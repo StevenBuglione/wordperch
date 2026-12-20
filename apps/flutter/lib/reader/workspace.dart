@@ -507,6 +507,7 @@ class _Workspace extends State<Workspace> {
             arguments: ReaderLocation(['reader', reading.id], reading.title),
           ),
           listening: resume != null || listen,
+          linkedPassage: href != null && displayOf(context).mobile,
           dockBounds: resume != null ? dockBounds : null,
           reduced: MediaQuery.disableAnimationsOf(context),
           builder: (_) => ReadingPage(

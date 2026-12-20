@@ -74,7 +74,17 @@ class NotesToolbar extends StatelessWidget {
             tool,
             select: create != null && index.catalog.entries.any(selectable),
           ),
-          circle(w.commonCancel, Icons.close, cancelSearch!, flat: true),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: d.w * .24),
+            child: action(
+              w.commonCancel,
+              null,
+              cancelSearch!,
+              flat: true,
+              size: 44,
+              tint: GlassSurface.selection(context),
+            ),
+          ),
         ],
       );
     }

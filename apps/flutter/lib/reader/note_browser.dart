@@ -21,6 +21,12 @@ class NoteSearch extends StatelessWidget {
     final w = context.words,
         tv = displayOf(context).couch,
         ink = Tones.of(context).ink;
+    final phone = displayOf(context).mobile;
+    void clear() {
+      search.clear();
+      index.query('');
+    }
+
     return Row(
       spacing: 6,
       children: [
@@ -33,9 +39,23 @@ class NoteSearch extends StatelessWidget {
             autocorrect: false,
             textInputAction: TextInputAction.done,
             decoration: InputDecoration(
-              hintText: displayOf(context).mobile
-                  ? w.clientSearchNotes
-                  : w.notesSearch,
+              hintText: phone ? w.clientSearchNotes : w.notesSearch,
+              suffixIcon: phone && search.text.isNotEmpty
+                  ? Press(
+                      w.notesClearSearch,
+                      clear,
+                      const SizedBox.square(
+                        dimension: 44,
+                        child: Center(
+                          child: WpGlyph(Icons.cancel_rounded, size: 19),
+                        ),
+                      ),
+                    )
+                  : null,
+              suffixIconConstraints: const BoxConstraints.tightFor(
+                width: 44,
+                height: 44,
+              ),
               filled: true,
               fillColor: ink.withValues(alpha: .06),
               isDense: true,
@@ -53,11 +73,8 @@ class NoteSearch extends StatelessWidget {
             ),
           ),
         ),
-        if (search.text.isNotEmpty)
-          circle(w.notesClearSearch, Icons.close, () {
-            search.clear();
-            index.query('');
-          }, size: tv ? 64 : 44),
+        if (!phone && search.text.isNotEmpty)
+          circle(w.notesClearSearch, Icons.close, clear, size: tv ? 64 : 44),
       ],
     );
   }

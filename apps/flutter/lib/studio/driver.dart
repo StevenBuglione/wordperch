@@ -442,6 +442,23 @@ class Driver {
         await inspect(parts.last);
       case 'retry':
         await perform('Try again|Retry', 'Continue reading');
+      case 'reviewNote':
+        if (!preset(display()).mobile) {
+          throw StateError('Select a phone layout');
+        }
+        final (action, expected) = switch (parts.last) {
+          'practice' => ('Practice', 'Reveal answer'),
+          'reveal' => ('Reveal answer', 'Try again'),
+          'again' => ('Try again', 'Reveal answer'),
+          'note' => ('Note', 'Read passage'),
+          'source' => ('Read passage', '@page'),
+          'back' => ('@back', 'Read passage'),
+          'filter' => ('#maps', 'Cancel'),
+          'clear' => ('Cancel', 'text:Recent Notes'),
+          'reopen' => ('The missing bridge The River Gate', '@detail'),
+          _ => throw StateError('Unknown review action'),
+        };
+        await perform(action, expected);
       case 'notebook':
         if (!preset(display()).mobile) {
           throw StateError('Select a phone layout');

@@ -68,7 +68,9 @@ Select a phone and the standard sample. Opening **Page display** selects **Adjus
 
 Opening **Notebook** selects **Organize notes**. Play opens the menu, selects a note in place, finishes selection, opens Highlights, returns, searches and cancels. Take over and long-press an editable note to bypass the menu. **Revisit a note** and **From passage to note** remain available in the journey picker.
 
-These three sequences apply only to the phone layouts. Other gallery entries show their own starting screen. For manual review, take over in the reader and try dragging the chapter sheet up and down, cancelling a mode change or changing type size. Replaying after takeover starts with a fresh sample.
+Opening **Open a note** selects **Review and trace a note**. Play switches to Practice, reveals the answer, resets the prompt, opens the source, returns, filters by tag, clears the filter and reopens the original note. In manual review, slide across the Note, Explain and Practice control. Lift to select or cancel the gesture to leave the current tab alone.
+
+These four sequences apply only to the phone layouts. Other gallery entries show their own starting screen. For manual review, take over in the reader and try dragging the chapter sheet up and down, cancelling a mode change or changing type size. Replaying after takeover starts with a fresh sample.
 
 ### Read and listen
 

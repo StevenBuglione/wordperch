@@ -23,6 +23,7 @@ class PageBody extends StatefulWidget {
     this.reader,
     this.note, {
     this.lookup,
+    this.linkedPassage,
     this.reveal,
     this.ask,
     this.highlight,
@@ -30,6 +31,7 @@ class PageBody extends StatefulWidget {
     super.key,
   });
   final VoidCallback? reveal;
+  final String? linkedPassage;
   final ReadingSession reader;
   final Widget end;
   final ValueChanged<PickedWord>? lookup;
@@ -488,6 +490,9 @@ class _PageBody extends State<PageBody> {
                         expose(r, range);
                       },
                       key: ValueKey((r.href, current)),
+                      showContext:
+                          d.mobile &&
+                          widget.linkedPassage == '${r.href}#${r.offset}',
                       remote: d.couch ? (fn) => r.turnPage = fn : null,
                       endReached: d.couch
                           ? () {

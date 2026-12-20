@@ -181,6 +181,20 @@ async def menu_motion(page, display, args):
         (args.output / f"{stem}.json").write_text(json.dumps(times))
 
 
+async def phone_note(page, display, initial, args):
+    assert {"Practice", "Read passage", "Edit note"} <= set(initial["controls"])
+    for step in ("practice", "reveal", "again", "note", "source", "back", "filter", "clear", "reopen"):
+        name = f"{display}-note-{step}"
+        current = await sample_step(page, "reviewNote/" + step, name, args.output)
+        if step == "source":
+            assert current["href"] == "a" and current["offset"] == len("The crossing\n\n"), current
+        if step == "filter":
+            assert "The pull of the Moon A World of Tides" in current["controls"], current
+        if step in ("back", "reopen"):
+            assert {"#maps", "Read passage", "Edit note"} <= set(current["controls"]), step
+        await capture(page, name, args)
+
+
 async def phone_notebook(page, display, initial, args):
     assert {"New note", "Notebook tools", "Highlights"} <= set(initial["controls"])
     for step in ("tools", "select", "mark", "stop", "highlights", "return", "search", "cancel"):
@@ -321,6 +335,8 @@ async def display_check(browser, model, display, args, limit):
                     if (scene == "controls" and args.motion and args.engine == "chromium"
                             and w >= 1000 and display != "tv"):
                         await swipe_spread(page, display, args.output)
+                    if scene == "note" and args.motion and display in ("phone", "small", "landscape"):
+                        await phone_note(page, display, state, args)
                     if scene == "notes" and args.motion and display in ("phone", "small", "landscape"):
                         await phone_notebook(page, display, state, args)
                     if scene == "chapters" and args.motion and display in ("phone", "small", "landscape"):
@@ -473,7 +489,7 @@ async def workspace(browser, args):
         await page.click("#environment")
         for scene, tour, count in (
             ("display", "Adjust the page", 6), ("chapters", "Find a chapter", 5),
-            ("notes", "Organize notes", 8),
+            ("notes", "Organize notes", 8), ("note", "Review and trace a note", 9),
         ):
             await page.goto(args.url + "#display=phone&scene=" + scene)
             await expect(page.locator("#flow")).to_have_value(tour)

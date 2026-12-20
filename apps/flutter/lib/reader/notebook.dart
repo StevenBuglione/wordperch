@@ -216,7 +216,10 @@ class NotebookPageState extends State<NotebookPage> {
   }
 
   void tag(String name) {
-    setState(() => expanded = false);
+    setState(() {
+      expanded = false;
+      if (displayOf(context).mobile) browsing = true;
+    });
     index.narrow(NoteFilter.all, null);
     search.text = '#$name';
     index.query(search.text);

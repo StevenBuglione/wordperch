@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:flutter/cupertino.dart' show CupertinoPageTransition;
 import 'package:flutter/material.dart';
 
 import '../kit.dart';
@@ -12,10 +13,12 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
     required this.listening,
     required this.reduced,
     this.dockBounds,
+    this.linkedPassage = false,
   });
 
   bool listening;
   final Rect? dockBounds;
+  final bool linkedPassage;
   final bool reduced;
   bool dragging = false;
   bool _interactive = false;
@@ -85,6 +88,14 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
   ) {
     if (reduced) return child;
     if (!listening) {
+      if (linkedPassage) {
+        return CupertinoPageTransition(
+          primaryRouteAnimation: animation,
+          secondaryRouteAnimation: secondaryAnimation,
+          linearTransition: false,
+          child: child,
+        );
+      }
       return super.buildTransitions(
         context,
         animation,

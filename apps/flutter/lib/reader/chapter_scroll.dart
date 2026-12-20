@@ -79,6 +79,16 @@ class _ChapterGeometry {
     return _lines.where((r) => r.at <= offset).lastOrNull?.top ?? block.top;
   }
 
+  double passagePosition(int offset) {
+    final line = position(offset);
+    final space = layout.size.height * .2;
+    if (line <= space) return 0;
+    final index = _floor((v) => v.top < line - space);
+    return index < _lines.length && _lines[index].top < line
+        ? _lines[index].top
+        : line - space;
+  }
+
   int _floor(bool Function(({double top, int at})) below) {
     int left = 0, right = _lines.length;
     while (left < right) {
@@ -123,10 +133,12 @@ class ChapterScroll extends StatefulWidget {
     this.end,
     this.changed, {
     this.remote,
+    this.showContext = false,
     this.endReached,
     super.key,
   });
   final PageLayout layout;
+  final bool showContext;
   final ValueChanged<ValueChanged<bool>>? remote;
   final VoidCallback? endReached;
   final int location;
@@ -143,7 +155,11 @@ class _ChapterScroll extends State<ChapterScroll> {
   late final origin = geometry.indexAt(widget.location);
   late final base = geometry._part(origin)!.top;
   late final scroll = ScrollController(
-    initialScrollOffset: geometry.position(widget.location) - base,
+    initialScrollOffset:
+        (widget.showContext
+            ? geometry.passagePosition(widget.location)
+            : geometry.position(widget.location)) -
+        base,
     keepScrollOffset: false,
   );
   int? reported;

@@ -28,7 +28,11 @@ Future<void> openNotebook(WidgetTester t, Display d) async {
     ReaderApplication(
       fixture(
         entries: [
-          {...storm, 'createdAt': 100},
+          {
+            ...storm,
+            'createdAt': 100,
+            'body': 'The warning\n\nWhy did the lamp go dark?\n\n#signal',
+          },
           {...lamp, 'createdAt': 80},
           {...lamp, 'createdAt': 60, 'id': 'c', 'title': 'Old note'}
             ..remove('revision'),
@@ -46,6 +50,85 @@ void main() {
   const tools = 'Notebook tools';
   const search = 'Search notes, books or #tags';
   for (final d in [Display.phone, Display.small, Display.landscape]) {
+    testWidgets(
+      '${d.name} return from a filtered tag and keep the note intact',
+      (t) async {
+        await openNotebook(t, d);
+        await click(t, first);
+        final words = t
+            .widgetList<SelectableText>(find.byType(SelectableText))
+            .map((text) => text.data);
+        expect(
+          words,
+          containsAll(['The warning', 'Why did the lamp go dark?']),
+        );
+        expect(button('Ask this question'), findsOneWidget);
+        await click(t, '#signal');
+        expect(
+          t.widget<TextField>(find.byType(TextField)).controller!.text,
+          '#signal',
+        );
+        expect(button('Chapter 10 The Keeper'), findsNothing);
+        final field = t.getRect(find.byType(TextField));
+        expect(field.contains(t.getCenter(button('Clear search'))), isTrue);
+        expect(field.contains(t.getCenter(button('Cancel'))), isFalse);
+        await click(t, 'Clear search');
+        expect(button('Cancel'), findsOneWidget);
+        expect(
+          t.widget<TextField>(find.byType(TextField)).controller!.text,
+          isEmpty,
+        );
+        await click(t, 'Cancel');
+        expect(find.text('Recent Notes'), findsOneWidget);
+        expect(button('Chapter 10 The Keeper'), findsOneWidget);
+        await t.pumpWidget(const SizedBox.shrink());
+      },
+    );
+    testWidgets(
+      '${d.name} drag to practice, cancel and reveal without leaving the note',
+      (t) async {
+        await openNotebook(t, d);
+        await click(t, first);
+        final start = t.getCenter(button('Note'));
+        final end = t.getCenter(button('Practice'));
+        final touch = await t.startGesture(start);
+        await touch.moveTo(end);
+        await t.pump();
+        await touch.cancel();
+        await t.pumpAndSettle();
+        expect(button('Read passage'), findsOneWidget);
+        expect(button('Reveal answer'), findsNothing);
+        await t.dragFrom(start, end - start);
+        await t.pumpAndSettle();
+        final prompt = find.text('The warning');
+        final position = t.getTopLeft(prompt);
+        await click(t, 'Reveal answer');
+        expect(t.getTopLeft(prompt), position);
+        await click(t, 'Try again');
+        await click(t, 'Note');
+        expect(button('Read passage'), findsOneWidget);
+        await t.pumpWidget(const SizedBox.shrink());
+      },
+    );
+    testWidgets(
+      '${d.name} large type keeps the passage and practice action reachable',
+      (t) async {
+        t.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+        await openNotebook(t, d);
+        await click(t, first);
+        await t.ensureVisible(button('Read passage'));
+        await t.pumpAndSettle();
+        expect(button('Read passage').hitTestable(), findsOneWidget);
+        await click(t, 'Practice');
+        await click(t, 'Reveal answer');
+        await click(t, 'Try again');
+        await click(t, 'Note');
+        await click(t, 'Back to notes');
+        expect(find.text('Recent Notes'), findsOneWidget);
+        await t.pumpWidget(const SizedBox.shrink());
+      },
+    );
     testWidgets('${d.name} last note clears the floating bar', (t) async {
       await openNotebook(t, d);
       final list = find.descendant(

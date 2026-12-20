@@ -13,6 +13,7 @@ import '../library_session.dart';
 import '../note_list.dart';
 import '../notebook_index.dart';
 import '../study/entry_controls.dart';
+import '../study/layout.dart';
 import '../study/note_tabs.dart';
 
 class NoteDetail extends StatelessWidget {
@@ -70,6 +71,33 @@ class NoteDetail extends StatelessWidget {
         ? 14.0
         : 18.0;
     final size = tv ? 64.0 : 44.0;
+    final tools = [
+      circle(
+        pinned ? w.notesUnpin : w.notesPin,
+        pinned ? Icons.bookmark : Icons.bookmark_add_outlined,
+        () => pin(context),
+        primary: pinned && !d.mobile,
+        tint: pinned && d.mobile ? GlassSurface.selection(context) : null,
+        flat: d.mobile,
+        size: size,
+      ),
+      if (history != null)
+        circle(
+          w.notesHistory,
+          Icons.history,
+          history!,
+          size: size,
+          flat: d.mobile,
+        ),
+      if (edit != null)
+        circle(
+          w.notesEditNote,
+          Icons.edit_outlined,
+          edit!,
+          size: size,
+          flat: d.mobile,
+        ),
+    ];
     final preview = NoteContent(
       note,
       index.catalog,
@@ -79,7 +107,7 @@ class NoteDetail extends StatelessWidget {
       related: related,
       split: split,
     );
-    return ColoredBox(
+    final page = ColoredBox(
       color: split ? Colors.transparent : t.canvas,
       child: LayoutBuilder(
         builder: (context, box) {
@@ -107,7 +135,17 @@ class NoteDetail extends StatelessWidget {
                         : 10,
                     children: [
                       if (back != null)
-                        circle(w.notesBackToList, Icons.chevron_left, back!),
+                        if (d.mobile)
+                          GlassSurface(
+                            child: circle(
+                              w.notesBackToList,
+                              Icons.chevron_left,
+                              back!,
+                              flat: true,
+                            ),
+                          )
+                        else
+                          circle(w.notesBackToList, Icons.chevron_left, back!),
                       if (split && note.note['bookId'] != null)
                         NoteCover(session, note, tv ? 48 : 42),
                       Expanded(
@@ -126,8 +164,12 @@ class NoteDetail extends StatelessWidget {
                               [
                                 if (note.location.isNotEmpty) note.location,
                                 kind,
-                              ].join('  ·  '),
-                              tv ? 21 : 14,
+                              ].join(d.mobile ? ' · ' : '  ·  '),
+                              tv
+                                  ? 21
+                                  : d.mobile && d.w < 390
+                                  ? 13
+                                  : 14,
                               color: muted,
                               lines: 1,
                             ),
@@ -147,38 +189,33 @@ class NoteDetail extends StatelessWidget {
                           ],
                         ),
                       ),
-                      circle(
-                        pinned ? w.notesUnpin : w.notesPin,
-                        pinned ? Icons.bookmark : Icons.bookmark_add_outlined,
-                        () => pin(context),
-                        primary: pinned,
-                        size: size,
-                      ),
-                      if (history != null)
-                        circle(
-                          w.notesHistory,
-                          Icons.history,
-                          history!,
-                          size: size,
-                        ),
-                      if (edit != null)
-                        circle(
-                          w.notesEditNote,
-                          Icons.edit_outlined,
-                          edit!,
-                          size: size,
-                        ),
+                      if (d.mobile)
+                        GlassSurface(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: tools,
+                          ),
+                        )
+                      else
+                        ...tools,
                     ],
                   ),
                 ),
               Expanded(
-                child: NoteTabs(session, note.note, preview, inset: pad),
+                child: NoteTabs(
+                  session,
+                  note.note,
+                  preview,
+                  inset: pad,
+                  reading: true,
+                ),
               ),
             ],
           );
         },
       ),
     );
+    return d.mobile ? StudyMotion(page) : page;
   }
 }
 
@@ -224,11 +261,21 @@ class NoteContent extends StatelessWidget {
         t = Tones.of(context),
         w = context.words;
     final k = tv ? 1.48 : 1.0;
-    final title = n.headline.trim();
+    final headline = n.headline.trim();
     final emphasis =
         n.category == NoteCategory.quote ||
         n.category == NoteCategory.highlight;
-    final body = n.entry.format != EntryFormat.note
+    final paragraph =
+        d.mobile &&
+            !emphasis &&
+            n.entry.format == EntryFormat.note &&
+            headline == n.prose
+        ? RegExp(r'^[^\r\n]{1,120}\r?\n[ \t]*\r?\n').firstMatch(headline)
+        : null;
+    final title = paragraph == null ? headline : paragraph[0]!.trimRight();
+    final body = paragraph != null
+        ? headline.substring(paragraph.end).trimLeft()
+        : n.entry.format != EntryFormat.note
         ? readingCopy(n.entry.back)
         : n.prose;
     final quote = n.quote.trim();
@@ -238,12 +285,26 @@ class NoteContent extends StatelessWidget {
         : n.entry.format.name;
     final labels = n.tags.where((v) => v != marker);
     final question =
-        title.endsWith('?') &&
-            title.length >= 2 &&
-            title.length <= 300 &&
+        headline.endsWith('?') &&
+            headline.length >= 2 &&
+            headline.length <= 300 &&
             n.entry.format != EntryFormat.flashcard
-        ? title
+        ? headline
         : null;
+    final narrow = d.mobile && d.w < 390;
+    final inlineTags = d.mobile && d.short;
+    final tags = [
+      for (final label in labels)
+        action(
+          '#$label',
+          null,
+          () => tag(label),
+          tv: tv,
+          flat: d.mobile,
+          size: d.mobile ? 44 : null,
+          tint: d.mobile ? GlassSurface.selection(context) : null,
+        ),
+    ];
     final connections =
         StyleScope.of(context)?.settings.chrome.enabled('connections') ?? true;
     final exact = connections ? catalog.onPassage(n) : const <NoteFacts>[];
@@ -316,12 +377,16 @@ class NoteContent extends StatelessWidget {
           if (body.isNotEmpty && body != title)
             _selectable(
               body,
-              style: type(18 * k, height: 1.48, color: t.secondary),
+              style: type(
+                18 * k,
+                height: 1.48,
+                color: d.mobile ? t.ink : t.secondary,
+              ),
             ),
           if (quote.isNotEmpty &&
               quote != title &&
               quote != body &&
-              !title.contains(excerpt.characters.take(60).toString()))
+              !headline.contains(excerpt.characters.take(60).toString()))
             Container(
               padding: const EdgeInsetsDirectional.only(start: 16),
               decoration: BoxDecoration(
@@ -339,18 +404,11 @@ class NoteContent extends StatelessWidget {
                 ).copyWith(fontStyle: FontStyle.italic),
               ),
             ),
-          if (labels.isNotEmpty)
+          if (tags.isNotEmpty && !inlineTags)
+            Wrap(spacing: 6, runSpacing: 6, children: tags),
+          if (read != null || ask != null || (inlineTags && tags.isNotEmpty))
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final label in labels)
-                  action('#$label', null, () => tag(label), tv: tv),
-              ],
-            ),
-          if (read != null || ask != null)
-            Wrap(
-              spacing: 9,
+              spacing: narrow ? 4 : 9,
               runSpacing: 10,
               children: [
                 if (read != null)
@@ -363,15 +421,19 @@ class NoteContent extends StatelessWidget {
                     Icons.menu_book_outlined,
                     read!,
                     primary: true,
+                    size: d.mobile ? 44 : null,
                     tv: tv,
                   ),
                 if (ask != null)
                   action(
                     question == null ? w.notesAsk : w.notesAskQuestion,
-                    Icons.auto_awesome_outlined,
+                    narrow ? null : Icons.auto_awesome_outlined,
                     () => ask!(question),
+                    flat: d.mobile,
+                    size: d.mobile ? 44 : null,
                     tv: tv,
                   ),
+                if (inlineTags) ...tags,
               ],
             ),
           if (exact.isNotEmpty) ...[

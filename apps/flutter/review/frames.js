@@ -68,6 +68,9 @@
     if(prior)frames.push([prior,'Before action',[prior,'Studio · before action']]);
     const sameBuild=name=>bundle?.revisions?.[key]===bundle?.revisions?.[id+'-'+name];
     const sequence={
+      note:[['practice','Practice'],['reveal','Reveal answer'],['again','Try again'],['note','Return to note'],
+          ['source','Read passage','reader'],['back','Resume the note'],['filter','Follow a tag'],
+          ['clear','Clear the filter'],['reopen','Reopen the note']],
       notes:[['tools','Notebook tools','noteTools'],['select','Select notes'],['mark','Choose a note'],
           ['stop','Finish selecting'],['highlights','Review highlights','highlights'],['return','Back to notes'],
           ['search','Search notes'],['cancel','Return to recent notes'],

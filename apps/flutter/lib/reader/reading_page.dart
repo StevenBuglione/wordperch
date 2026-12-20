@@ -488,6 +488,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                   final body = PageBody(
                     r,
                     note,
+                    linkedPassage: widget.href,
                     reveal: reveal,
                     end: ChapterEnd(
                       widget.session,

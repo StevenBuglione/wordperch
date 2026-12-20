@@ -4,6 +4,7 @@ import '../../data/api.dart';
 import '../../domain/study_entry.dart';
 import '../../domain/study_shortcuts.dart';
 import '../../kit.dart';
+import '../../ui/reader_segments.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -12,11 +13,19 @@ import 'layout.dart';
 import 'surface.dart';
 
 class NoteTabs extends StatefulWidget {
-  const NoteTabs(this.session, this.item, this.child, {this.inset, super.key});
+  const NoteTabs(
+    this.session,
+    this.item,
+    this.child, {
+    this.inset,
+    this.reading = false,
+    super.key,
+  });
   final LibrarySession session;
   final Json item;
   final Widget child;
   final double? inset;
+  final bool reading;
   @override
   State<NoteTabs> createState() => _NoteTabsState();
 }
@@ -40,8 +49,13 @@ class _NoteTabsState extends State<NoteTabs> {
       setState(() => tab = name);
     }
 
-    final names = ['Note', if (allowed) 'Explain', 'Practice'];
     final w = context.words;
+    final labels = {
+      'Note': w.notesTabNote,
+      if (allowed) 'Explain': w.notesTabExplain,
+      'Practice': w.notesTabPractice,
+    };
+    final segments = widget.reading && displayOf(context).mobile;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -52,15 +66,24 @@ class _NoteTabsState extends State<NoteTabs> {
             widget.inset ?? (tv ? 38 : 16),
             6,
           ),
-          child: NoteStrip(
-            [
-              w.notesTabNote,
-              if (allowed) w.notesTabExplain,
-              w.notesTabPractice,
-            ],
-            names.indexOf(active),
-            (i) => choose(names[i]),
-          ),
+          child: segments
+              ? Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: GlassSurface(
+                      child: ReaderSegments<String>(
+                        values: labels,
+                        selected: active,
+                        choose: choose,
+                      ),
+                    ),
+                  ),
+                )
+              : NoteStrip(
+                  labels.values.toList(),
+                  labels.keys.toList().indexOf(active),
+                  (i) => choose(labels.keys.elementAt(i)),
+                ),
         ),
         Expanded(
           child: Stack(
@@ -133,9 +156,32 @@ class _PracticeState extends State<_Practice> {
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch;
     final (prompt, answer) = recallPrompt(widget.item);
-    return Center(
+    final phone = displayOf(context).mobile;
+    final response = Container(
+      margin: const EdgeInsets.only(top: 20),
+      padding: EdgeInsets.all(phone ? 0 : 18),
+      decoration: phone
+          ? null
+          : BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              color: Tones.of(context).surface(context),
+            ),
+      child: Semantics(
+        liveRegion: true,
+        child: text(answer, tv ? 32 : 21, book: true, height: 1.42),
+      ),
+    );
+    return Align(
+      alignment: phone ? AlignmentDirectional.topStart : Alignment.center,
       child: SingleChildScrollView(
-        padding: EdgeInsets.all(tv ? 42 : 22),
+        padding: phone
+            ? EdgeInsets.fromLTRB(
+                20,
+                displayOf(context).short ? 12 : 48,
+                20,
+                32,
+              )
+            : EdgeInsets.all(tv ? 42 : 22),
         child: StudyMotion(
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -152,20 +198,17 @@ class _PracticeState extends State<_Practice> {
                 header: true,
                 child: text(prompt, tv ? 38 : 25, book: true, height: 1.32),
               ),
-              if (reveal) ...[
-                gap(20),
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    color: Tones.of(context).surface(context),
-                  ),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: text(answer, tv ? 32 : 21, book: true, height: 1.42),
-                  ),
-                ),
-              ],
+              if (phone)
+                AnimatedSize(
+                  duration: motion(context, 280),
+                  curve: curve,
+                  alignment: AlignmentDirectional.topStart,
+                  child: reveal
+                      ? StudyMotion(response)
+                      : const SizedBox.shrink(),
+                )
+              else if (reveal)
+                response,
               gap(22),
               action(
                 reveal

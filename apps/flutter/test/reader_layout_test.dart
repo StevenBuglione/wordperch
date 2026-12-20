@@ -1,5 +1,6 @@
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:flutter/cupertino.dart' show CupertinoPageTransition;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,11 +11,97 @@ import 'package:wordperch_playground/reader/chapter_surface.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/page_layout.dart';
 import 'package:wordperch_playground/reader/page_turn.dart';
+import 'package:wordperch_playground/reader/player_pull.dart';
 
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
 
 void main() {
+  for (final reduced in [false, true]) {
+    testWidgets(
+      'linked passage preserves the note underneath, reduced motion $reduced',
+      (t) async {
+        const note = Key('note');
+        const page = Key('source');
+        await t.pumpWidget(const MaterialApp(home: Scaffold(key: note)));
+        final navigator = Navigator.of(t.element(find.byKey(note)));
+        navigator.push(
+          ReaderRoute<void>(
+            settings: const RouteSettings(),
+            listening: false,
+            reduced: reduced,
+            linkedPassage: true,
+            builder: (_) => const Scaffold(key: page),
+          ),
+        );
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 90));
+        final moving = find.ancestor(
+          of: find.byKey(page),
+          matching: find.byType(CupertinoPageTransition),
+        );
+        expect(moving, reduced ? findsNothing : findsOneWidget);
+        expect(
+          t.getTopLeft(find.byKey(page)).dx,
+          reduced ? equals(0) : greaterThan(0),
+        );
+        await t.pumpAndSettle();
+        navigator.pop();
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 90));
+        if (!reduced) {
+          expect(t.getTopLeft(find.byKey(page)).dx, greaterThan(0));
+          expect(find.byKey(note), findsOneWidget);
+        }
+        await t.pumpAndSettle();
+        expect(find.byKey(page), findsNothing);
+        expect(find.byKey(note), findsOneWidget);
+      },
+    );
+  }
+  testWidgets('passage arrival includes context without simulating a scroll', (
+    t,
+  ) async {
+    const size = Size(320, 280);
+    final source = List.generate(140, (i) => 'Line $i').join('\n');
+    final layout = PageLayout(
+      source,
+      const TextStyle(fontSize: 16, height: 1.25),
+      TextScaler.noScaling,
+      size,
+    );
+    for (final line in [1, 7, 16, 71]) {
+      final target = source.indexOf('Line $line\n');
+      final movements = <int>[];
+      int? first, last;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: SizedBox.fromSize(
+              size: size,
+              child: ChapterScroll(
+                layout,
+                target,
+                (_, _) => const SizedBox.expand(),
+                const SizedBox(height: 80),
+                (range, moved) {
+                  first = range.start;
+                  last = range.end;
+                  if (moved) movements.add(range.start);
+                },
+                key: ValueKey(line),
+                showContext: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(first, lessThan(target));
+      expect(last, greaterThan(target));
+      expect(movements, isEmpty);
+    }
+  });
   testWidgets(
     'a mouse drag selects text in the same spread that accepts touch swipes',
     (t) async {
