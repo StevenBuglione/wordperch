@@ -11,15 +11,17 @@ class CoverLight extends StatefulWidget {
     super.key,
     this.tile,
     this.immersive = false,
+    this.spotlight = false,
   }) : art = null;
   const CoverLight.fromArt(this.art, this.size, this.dim, {super.key})
     : immersive = false,
+      spotlight = false,
       tile = null,
       image = null;
   final ImageProvider? image;
   final CustomPainter? art;
   final int? tile;
-  final bool immersive;
+  final bool immersive, spotlight;
   final Size size;
   final double dim;
 
@@ -43,6 +45,7 @@ class _CoverLight extends State<CoverLight> {
     super.didUpdateWidget(old);
     if (old.image != widget.image ||
         old.immersive != widget.immersive ||
+        old.spotlight != widget.spotlight ||
         old.tile != widget.tile ||
         old.dim != widget.dim ||
         old.art != widget.art ||
@@ -123,18 +126,45 @@ class _CoverLight extends State<CoverLight> {
       final frame = Offset.zero & target;
       final composed = ui.PictureRecorder();
       final layer = Canvas(composed);
-      layer.drawColor(const Color(0xff0a0a0b), BlendMode.src);
+      final spot = widget.spotlight;
+      final ground = spot ? Colors.black : const Color(0xff0a0a0b);
+      layer.drawColor(ground, BlendMode.src);
       layer.drawImageRect(
         blur,
         bounds,
         Rect.fromCenter(
-          center: frame.center,
-          width: target.width * 1.32,
-          height: target.height * 1.32,
+          center: spot
+              ? Offset(target.width / 2, target.height * .285)
+              : frame.center,
+          width: target.width * (spot ? 1.12 : 1.32),
+          height: target.height * (spot ? .85 : 1.32),
         ),
         Paint()
           ..filterQuality = FilterQuality.low
-          ..colorFilter = widget.immersive || widget.dim < .2
+          ..colorFilter = spot
+              ? const ColorFilter.matrix([
+                  2.02,
+                  -.54,
+                  -.05,
+                  0,
+                  2,
+                  -.17,
+                  1.69,
+                  -.05,
+                  0,
+                  2,
+                  -.17,
+                  -.54,
+                  2.18,
+                  0,
+                  2,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                ])
+              : widget.immersive || widget.dim < .2
               ? const ColorFilter.matrix([
                   1.51,
                   -.38,
@@ -160,7 +190,31 @@ class _CoverLight extends State<CoverLight> {
               : null,
       );
       for (final gradient
-          in widget.immersive
+          in spot
+              ? const [
+                  RadialGradient(
+                    center: Alignment(0, -.4),
+                    radius: .75,
+                    colors: [
+                      Color(0x00000000),
+                      Color(0x19000000),
+                      Color(0x99000000),
+                    ],
+                    stops: [0, .42, 1],
+                  ),
+                  LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x54000000),
+                      Color(0x00000000),
+                      Color(0x99000000),
+                      Colors.black,
+                    ],
+                    stops: [0, .29, .525, .70],
+                  ),
+                ]
+              : widget.immersive
               ? const [
                   LinearGradient(
                     begin: Alignment.topCenter,
@@ -198,10 +252,7 @@ class _CoverLight extends State<CoverLight> {
                 ]) {
         layer.drawRect(frame, Paint()..shader = gradient.createShader(frame));
       }
-      layer.drawColor(
-        const Color(0xff0a0a0b).withValues(alpha: widget.dim),
-        BlendMode.srcOver,
-      );
+      layer.drawColor(ground.withValues(alpha: widget.dim), BlendMode.srcOver);
       final photo = composed.endRecording();
       final ui.Image image;
       try {

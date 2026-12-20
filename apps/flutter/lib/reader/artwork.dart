@@ -6,6 +6,17 @@ import '../ui/cover_light.dart';
 import 'device_style.dart';
 import 'library_session.dart';
 
+Widget linkedJacket(BuildContext context, BookCover cover, {Key? key}) {
+  if (MediaQuery.disableAnimationsOf(context)) return cover;
+  return Hero(
+    key: key,
+    tag: ('featured', cover.book.id),
+    transitionOnUserGestures: true,
+    createRectTween: (begin, end) => RectTween(begin: begin, end: end),
+    child: cover,
+  );
+}
+
 class BookCover extends StatelessWidget {
   const BookCover(
     this.session,
@@ -134,7 +145,7 @@ class BookLight extends StatelessWidget {
     children: [
       ColoredBox(color: Tones.of(context).canvas),
       if (book != null &&
-          Tones.of(context) == Tones.dark &&
+          Tones.of(context).isDark &&
           (StyleScope.of(context)?.settings.chrome.enabled('ambient') ?? true))
         FutureBuilder(
           key: ValueKey((session, book!.id)),
@@ -152,6 +163,11 @@ class BookLight extends StatelessWidget {
                       b.biggest,
                       dim,
                       immersive: immersive,
+                      spotlight:
+                          !immersive &&
+                          dim < .2 &&
+                          Tones.of(context) == Tones.phoneDark &&
+                          b.maxHeight > b.maxWidth,
                     ),
                   ),
                 ),

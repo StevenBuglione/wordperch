@@ -169,7 +169,18 @@ class HighlightViewState extends State<HighlightView> {
                           onChanged: index.search,
                           style: TextStyle(fontSize: tv ? 24 : 16),
                           decoration: InputDecoration(
-                            hintText: context.words.notesHighlightsSearch,
+                            hintText: d.mobile
+                                ? null
+                                : context.words.notesHighlightsSearch,
+                            hint: d.mobile
+                                ? searchPrompt(
+                                    context,
+                                    width: d.w - 112,
+                                    size: 16,
+                                    full: context.words.notesHighlightsSearch,
+                                    short: context.words.appTabSearch,
+                                  )
+                                : null,
                             prefixIcon: const WpGlyph(Icons.search),
                             suffixIcon: search.text.isEmpty
                                 ? null

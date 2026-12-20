@@ -185,21 +185,7 @@ class _Frame extends State<WorkspaceFrame> {
                   height:
                       underlap +
                       (compact && playing != null && !d.short ? 60 : bottom),
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Tones.of(context).canvas.withValues(alpha: 0),
-                            Tones.of(context).canvas.withValues(alpha: .86),
-                          ],
-                          stops: const [.38, 1],
-                        ),
-                      ),
-                    ),
-                  ),
+                  child: const PhoneBarFade(),
                 ),
               if (visible && !keyboard && (d.mobile || playing != null))
                 Positioned(

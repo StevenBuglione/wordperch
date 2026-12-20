@@ -28,7 +28,8 @@ class MatchTile extends StatelessWidget {
   final int percent;
   @override
   Widget build(BuildContext context) {
-    final tv = displayOf(context).couch;
+    final d = displayOf(context);
+    final tv = d.couch;
     return Press(
       title,
       open,
@@ -60,7 +61,11 @@ class MatchTile extends StatelessWidget {
                         : tv
                         ? 28
                         : 17,
-                    book: book,
+                    book: book && !d.mobile,
+                    weight: d.mobile
+                        ? (featured ? FontWeight.w700 : FontWeight.w600)
+                        : null,
+                    tracking: d.mobile ? -.45 : 0,
                     lines: 2,
                   ),
                   if (detail.isNotEmpty)
@@ -78,6 +83,10 @@ class MatchTile extends StatelessWidget {
                     LinearProgressIndicator(
                       value: percent / 100,
                       minHeight: 3,
+                      color: d.mobile ? GlassSurface.selection(context) : null,
+                      backgroundColor: d.mobile
+                          ? Tones.of(context).ink.withValues(alpha: .18)
+                          : null,
                       borderRadius: BorderRadius.circular(4),
                     ),
                 ],

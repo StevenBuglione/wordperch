@@ -132,8 +132,8 @@ class _Tabs extends State<GlassTabs> {
                   : tv
                   ? 24
                   : 16,
-              bold: true,
-              tracking: phone ? -.18 : -.3,
+              weight: phone ? FontWeight.w500 : FontWeight.w600,
+              tracking: phone ? 0 : -.3,
               color: color,
               lines: 1,
             ),
@@ -163,13 +163,23 @@ class _Tabs extends State<GlassTabs> {
                         spacing: 2,
                         children: [
                           if (icon)
-                            NavigationMark(tab.icon, color, tv ? 30 : 24),
+                            NavigationMark(
+                              tab.icon,
+                              color,
+                              tv
+                                  ? 30
+                                  : phone && !widget.horizontal && size <= 1.5
+                                  ? 27
+                                  : 24,
+                            ),
                           if (!icon || phone && labels && !widget.horizontal)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 2,
+                            Flexible(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 2,
+                                ),
+                                child: title,
                               ),
-                              child: title,
                             ),
                         ],
                       ),

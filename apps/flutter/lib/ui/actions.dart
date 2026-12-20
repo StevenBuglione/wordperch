@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'access_scope.dart';
 import 'adaptive.dart';
+import 'navigation_mark.dart';
 import 'press.dart';
 import 'surfaces.dart';
 import 'tokens.dart';
@@ -15,6 +16,7 @@ Widget action(
   VoidCallback run, {
   String? caption,
   bool primary = false,
+  bool prominent = false,
   bool only = false,
   bool flat = false,
   bool first = false,
@@ -43,6 +45,8 @@ Widget action(
                 ? 7
                 : tv
                 ? 26
+                : prominent
+                ? 24
                 : 16,
           ),
           decoration: flat
@@ -56,11 +60,18 @@ Widget action(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (icon != null)
+              if (prominent && icon != null)
+                NavigationMark(icon, tones.resolve(ink), 22)
+              else if (icon != null)
                 WpGlyph(
                   icon,
                   color: tones.resolve(ink),
-                  size: only
+                  size:
+                      only &&
+                          icon == Icons.arrow_back_ios_new &&
+                          displayOf(c).mobile
+                      ? h * .76
+                      : only
                       ? h * (icon == Icons.play_arrow_rounded ? .48 : .50)
                       : tv
                       ? 28
@@ -73,9 +84,14 @@ Widget action(
                     fit: BoxFit.scaleDown,
                     child: text(
                       caption ?? name,
-                      tv ? 25 : 16,
+                      tv
+                          ? 25
+                          : prominent
+                          ? 21
+                          : 16,
+                      tracking: prominent ? -.45 : 0,
                       color: ink,
-                      weight: FontWeight.w500,
+                      weight: prominent ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),
                 ),
@@ -175,10 +191,14 @@ Widget option(
       decoration: pane(radius: 14, fill: selected ? glass : Colors.transparent),
       child: Row(
         children: [
-          WpGlyph(icon, size: tv ? 34 : 22, color: selected ? gold : muted),
+          WpGlyph(
+            icon,
+            size: tv ? 34 : 22,
+            color: selected ? Tones.of(c).accent : Tones.of(c).secondary,
+          ),
           gap(14),
           Expanded(child: text(name, tv ? 28 : 17, lines: 1)),
-          if (selected) const WpGlyph(Icons.check, color: gold),
+          if (selected) WpGlyph(Icons.check, color: Tones.of(c).accent),
         ],
       ),
     ),

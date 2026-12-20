@@ -7,14 +7,62 @@ import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/cover_grid.dart';
+import 'package:wordperch_playground/reader/details.dart';
 import 'package:wordperch_playground/reader/phone_bar.dart';
 import 'package:wordperch_playground/reader/workspace_frame.dart';
+import 'package:wordperch_playground/ui/glass_tabs.dart';
 
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
 
 void main() {
+  for (final reduced in [true, false]) {
+    testWidgets(
+      'Only the visible shelf can receive a returning jacket (reduced motion $reduced)',
+      (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = const Size(402, 874);
+        addTearDown(t.view.reset);
+        t.platformDispatcher.accessibilityFeaturesTestValue =
+            FakeAccessibilityFeatures(disableAnimations: reduced);
+        addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+        await t.pumpWidget(ReaderApplication(fixture()));
+        await t.pumpAndSettle();
+        await click(t, 'Library');
+        final jackets = find.byWidgetPredicate(
+          (w) => w is Hero && w.tag == ('featured', 'test'),
+          skipOffstage: false,
+        );
+        final sources = t
+            .elementList(jackets)
+            .where(
+              (e) =>
+                  e.findAncestorWidgetOfExactType<HeroMode>()?.enabled == true,
+            );
+        if (reduced) {
+          expect(jackets, findsNothing);
+        } else {
+          expect(jackets, findsNWidgets(2));
+          expect(
+            sources.single.findAncestorWidgetOfExactType<CoverGrid>(),
+            isNotNull,
+          );
+        }
+        final before = t.getRect(button('The Lantern'));
+        await click(t, 'The Lantern');
+        if (reduced) expect(jackets, findsNothing);
+        await t.binding.handlePopRoute();
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 100));
+        expect(t.takeException(), isNull);
+        await t.pumpAndSettle();
+        expect(t.getRect(button('The Lantern')), before);
+        await t.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
   for (final d in [Display.phone, Display.small, Display.landscape]) {
     testWidgets('${d.name} shelves continue behind the protected tab bar', (
       t,
@@ -37,6 +85,23 @@ void main() {
       checkShelf();
       await click(t, 'Library');
       checkShelf();
+      await click(t, 'The Lantern');
+      final details = find.byType(BookDetails);
+      final page = find
+          .descendant(of: details, matching: find.byType(SingleChildScrollView))
+          .first;
+      final tabs = find.descendant(
+        of: details,
+        matching: find.byType(GlassTabs),
+      );
+      expect(t.getBottomLeft(page).dy, d.h);
+      expect(t.getBottomLeft(tabs).dy, lessThanOrEqualTo(d.h - d.bottom));
+      await t.fling(page, const Offset(0, -580), 1900);
+      await t.pumpAndSettle();
+      final last = find
+          .descendant(of: details, matching: find.text('Chapter 1'))
+          .last;
+      expect(t.getBottomLeft(last).dy, lessThan(t.getTopLeft(tabs).dy));
       await t.pumpWidget(const SizedBox.shrink());
     });
   }
@@ -129,6 +194,28 @@ void main() {
         await t.binding.handlePopRoute();
         await t.pumpAndSettle();
       } else {
+        if (d.mobile) {
+          expect(button('Back'), findsNothing);
+          final prompt =
+              t.widget<TextField>(find.byType(TextField)).decoration!.hint!
+                  as Text;
+          expect(prompt.semanticsLabel, 'Books, series, authors and notes');
+          expect(prompt.style?.fontSize, 18);
+          expect(prompt.style?.color, const Color(0xffa3a3ab));
+          if (d == Display.small) expect(prompt.data, 'Search your library');
+          await t.tap(find.byType(TextField));
+          await t.pumpAndSettle();
+          expect(button('Back').hitTestable(), findsOneWidget);
+          await t.enterText(find.byType(TextField), 'lantern');
+          await t.pump();
+          await click(t, 'Clear search');
+          expect(
+            t.widget<TextField>(find.byType(TextField)).controller!.text,
+            isEmpty,
+          );
+          expect(button('Clear search'), findsNothing);
+          expect(t.testTextInput.isVisible, isTrue);
+        }
         await click(t, 'Back');
       }
       expect(button('Continue reading'), findsOneWidget);

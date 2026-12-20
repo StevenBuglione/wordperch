@@ -8,7 +8,10 @@ extension DiscoveryLayout on Display {
       ? 16
       : short
       ? side.clamp(20, 58)
+      : mobile
+      ? 20
       : (w * (wide ? .031 : .041)).clamp(18, 50);
+  double get detailJacketHeight => jacketHeight * .93;
   double get jacketHeight => couch
       ? (h * .437).clamp(240, 500)
       : short
@@ -26,6 +29,8 @@ extension DiscoveryLayout on Display {
       ? (w * .033).clamp(31, 50)
       : split
       ? 34
+      : mobile
+      ? 28
       : 26;
   double get shelfHeight =>
       (couch
@@ -61,7 +66,7 @@ class CoverStage extends StatelessWidget {
         : d.couch
         ? 28.0
         : d.mobile
-        ? 12.0
+        ? 17.0
         : 19.0;
     final info = Column(
       mainAxisSize: MainAxisSize.min,
@@ -83,6 +88,8 @@ class CoverStage extends StatelessWidget {
                   ? 58
                   : d.couch
                   ? 108
+                  : d.mobile
+                  ? (d.h * .098).clamp(66, 86)
                   : d.narrow && d.h >= 700
                   ? 106
                   : 66)
@@ -96,6 +103,8 @@ class CoverStage extends StatelessWidget {
                   : 16
             : d.couch
             ? 54
+            : detail && d.mobile
+            ? 13
             : 28,
       ),
       child: d.sideTitle

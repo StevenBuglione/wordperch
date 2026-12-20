@@ -186,7 +186,15 @@ class BookProgress extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
           ),
         ),
-        text(label, d.couch ? 24 : 13, color: muted),
+        text(
+          label,
+          d.couch
+              ? 24
+              : d.mobile && !d.short
+              ? 15
+              : 13,
+          color: Tones.of(context).coverCaption,
+        ),
       ],
     );
   }

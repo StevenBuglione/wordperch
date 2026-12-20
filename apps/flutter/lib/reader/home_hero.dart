@@ -35,9 +35,9 @@ class HomeHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final space = d.homeGap;
-    final cover = Hero(
-      tag: ('featured', book.id),
-      child: BookCover(session, book, d.jacketHeight, lifted: true),
+    final cover = linkedJacket(
+      context,
+      BookCover(session, book, d.jacketHeight, lifted: true),
     );
     final art = d.couch ? cover : Press(book.title, details, cover, radius: 10);
     return CoverStage(
@@ -153,6 +153,8 @@ class _BookIntroduction extends StatelessWidget {
                 ? 15
                 : d.wide
                 ? 21
+                : d.mobile
+                ? 20
                 : 18,
             lines: 1,
             tracking: -.4,
@@ -165,10 +167,12 @@ class _BookIntroduction extends StatelessWidget {
             d.couch
                 ? 27
                 : d.mobile
-                ? 15
+                ? d.short
+                      ? 15
+                      : 16
                 : 18,
             lines: 1,
-            color: muted,
+            color: Tones.of(context).coverCaption,
             align: alignment,
           ),
         ],
@@ -237,6 +241,7 @@ class _HomeButtons extends StatelessWidget {
                 ? words.libraryBookResume
                 : null,
             primary: true,
+            prominent: phone,
             tv: d.couch,
             first: d.couch,
             focusNode: resume,

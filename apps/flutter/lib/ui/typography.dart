@@ -1,8 +1,19 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'tones.dart';
+
+bool get _nativeApple =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.macOS);
+
+String interfaceFamily(double size) {
+  if (!_nativeApple) return 'Inter';
+  return size < 20 ? 'CupertinoSystemText' : 'CupertinoSystemDisplay';
+}
 
 TextStyle type(
   double size, {
@@ -12,16 +23,26 @@ TextStyle type(
   FontWeight? weight,
   Color color = white,
   double height = 1.26,
+  bool optical = false,
 }) => TextStyle(
-  fontFamily: book ? 'Newsreader' : 'Inter',
+  fontFamily: book ? 'Newsreader' : interfaceFamily(size),
   color: color,
   fontSize: size,
   height: height,
   letterSpacing: tracking,
   fontWeight: weight ?? (bold ? FontWeight.w600 : FontWeight.w400),
-  fontVariations: [
-    ui.FontVariation('wght', weight?.value.toDouble() ?? (bold ? 600 : 400)),
-  ],
+  fontVariations: !book && _nativeApple
+      ? null
+      : [
+          ui.FontVariation(
+            'wght',
+            weight?.value.toDouble() ?? (bold ? 600 : 400),
+          ),
+          if (optical)
+            ui.FontVariation.opticalSize(
+              book ? size.clamp(6.0, 72.0) : size.clamp(14.0, 32.0),
+            ),
+        ],
 );
 Widget text(
   String title,
@@ -32,6 +53,7 @@ Widget text(
   FontWeight? weight,
   Color color = white,
   double height = 1.26,
+  bool optical = false,
   int? lines,
   TextAlign? align,
 }) => Builder(
@@ -40,14 +62,71 @@ Widget text(
     style: type(
       size,
       book: book,
+      optical: optical || Tones.of(context) == Tones.phoneDark,
       bold: bold || MediaQuery.maybeOf(context)?.boldText == true,
       color: Tones.of(context).resolve(color),
       height: height,
       tracking: tracking,
-      weight: MediaQuery.maybeOf(context)?.boldText == true ? null : weight,
+      weight:
+          MediaQuery.maybeOf(context)?.boldText == true &&
+              (weight?.value ?? 400) < 600
+          ? FontWeight.w600
+          : weight,
     ),
     maxLines: lines,
     textAlign: align,
     overflow: lines == null ? null : TextOverflow.ellipsis,
   ),
 );
+
+class PhoneTitle extends StatelessWidget {
+  const PhoneTitle(this.label, {required this.landscape, super.key});
+  final String label;
+  final bool landscape;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = landscape ? 27.0 : 37.5;
+    return text(
+      label,
+      size,
+      height: 1.15,
+      lines: 1,
+      weight: FontWeight.w700,
+      tracking: _nativeApple
+          ? 0
+          : landscape
+          ? -.45
+          : -1.05,
+      optical: true,
+    );
+  }
+}
+
+Text searchPrompt(
+  BuildContext context, {
+  required double width,
+  required double size,
+  required String full,
+  required String short,
+  String? medium,
+}) {
+  final available = width / MediaQuery.textScalerOf(context).scale(size);
+  final prompt = available >= 16.5
+      ? full
+      : available >= 10.5
+      ? medium ?? short
+      : short;
+  return Text(
+    prompt,
+    semanticsLabel: full,
+    style: type(
+      size,
+      color: Tones.of(context).secondary,
+      tracking: -.35,
+      optical: true,
+    ),
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+  );
+}

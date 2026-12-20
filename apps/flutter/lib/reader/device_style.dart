@@ -4,6 +4,7 @@ import '../data/reader_account.dart';
 import '../data/reading_settings.dart';
 import '../domain/reading_pace.dart';
 import '../kit.dart';
+import '../ui/adaptive.dart';
 import 'i18n/language.dart';
 
 class DeviceStyle extends ChangeNotifier {
@@ -89,6 +90,16 @@ class AccessibleInterface extends StatelessWidget {
   }
 }
 
+Tones interfaceTones(
+  BuildContext context,
+  DeviceStyle? style, {
+  bool tv = false,
+}) {
+  final base = style?.tones ?? Tones.dark;
+  if (tv || !displayOf(context).mobile) return base;
+  return base.forPhone(increasedContrast: MediaQuery.highContrastOf(context));
+}
+
 ThemeData readerTheme(Tones tones) {
   final light = tones == Tones.paper;
   final colors = (light ? const ColorScheme.light() : const ColorScheme.dark())
@@ -105,7 +116,7 @@ ThemeData readerTheme(Tones tones) {
       );
   return ThemeData(
     colorScheme: colors,
-    fontFamily: 'Inter',
+    fontFamily: interfaceFamily(17),
     scaffoldBackgroundColor: tones.canvas,
     chipTheme: ChipThemeData(
       shape: const StadiumBorder(),

@@ -52,8 +52,10 @@ class Pending<T> extends StatelessWidget {
     this.retry,
     this.alternative,
     this.initial,
+    this.waiting,
   });
   final T? initial;
+  final Widget? waiting;
   final Future<T> future;
   final Widget Function(T) content;
   final VoidCallback? retry, alternative;
@@ -63,7 +65,8 @@ class Pending<T> extends StatelessWidget {
     initialData: initial,
     builder: (c, s) {
       if (!s.hasData && s.connectionState != ConnectionState.done) {
-        return const Center(child: CircularProgressIndicator.adaptive());
+        return waiting ??
+            const Center(child: CircularProgressIndicator.adaptive());
       }
       if (s.hasError) {
         return Notice(
@@ -111,8 +114,10 @@ Future<T?> showPage<T>(
   BuildContext context,
   Widget page, {
   ReaderLocation? location,
+  bool allowSnapshotting = true,
 }) => Navigator.of(context).push<T>(
   MaterialPageRoute(
+    allowSnapshotting: allowSnapshotting,
     settings: RouteSettings(arguments: location),
     builder: (_) => page,
   ),

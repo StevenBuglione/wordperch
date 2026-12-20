@@ -452,6 +452,7 @@ class _Workspace extends State<Workspace> {
           },
         ),
         location: ReaderLocation(['book', book.id], book.title),
+        allowSnapshotting: !displayOf(context).mobile,
       ),
     );
   }
@@ -822,7 +823,10 @@ class _Workspace extends State<Workspace> {
         for (final item in Destination.values)
           TickerMode(
             enabled: item == selected,
-            child: used.contains(item) ? page(item) : const SizedBox.shrink(),
+            child: HeroMode(
+              enabled: item == selected,
+              child: used.contains(item) ? page(item) : const SizedBox.shrink(),
+            ),
           ),
       ],
     );

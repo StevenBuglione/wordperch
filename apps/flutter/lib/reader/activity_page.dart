@@ -209,7 +209,7 @@ class _Daily extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
-        gradient: Tones.of(context) == Tones.dark
+        gradient: Tones.of(context).isDark
             ? const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,

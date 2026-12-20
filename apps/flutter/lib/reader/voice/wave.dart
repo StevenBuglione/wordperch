@@ -30,7 +30,7 @@ class _Wave extends State<TalkWave> with SingleTickerProviderStateMixin {
     final colors = Tones.of(context);
     final tide = switch (colors) {
       Tones.paper => const Color(0xff1f7376),
-      Tones.dark => const Color(0xff6fc7c9),
+      Tones.dark || Tones.phoneDark => const Color(0xff6fc7c9),
       Tones.contrast => const Color(0xff9aeef0),
     };
     return RepaintBoundary(

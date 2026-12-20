@@ -46,12 +46,10 @@ class _ServerField extends State<ServerField> {
     final hint = context.words.settingsServerAddress;
     const example = 'books.example.com';
     final size = tv ? 24.0 : 16.0;
-    final quiet = tones == Tones.dark
-        ? const Color(0xffa1a1a6)
-        : tones.secondary;
+    final quiet = tones.isDark ? const Color(0xffa1a1a6) : tones.secondary;
     final icon = PageIcon.server.glyph(quiet, size: tv ? 24 : 20);
     final shape = BorderRadius.circular(tv ? 32 : 22);
-    final fill = tones == Tones.dark ? const Color(0xff19191a) : tones.control;
+    final fill = tones.isDark ? const Color(0xff19191a) : tones.control;
     if (tv && !editing) {
       return Semantics(
         label: hint,

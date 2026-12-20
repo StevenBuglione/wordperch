@@ -148,3 +148,27 @@ Use `--scenes listenXray --motion --journeys` with one phone per run. Play chang
 Compared 402 × 874 against the kit first, then 360 × 800 and 874 × 402. The small phone keeps connections above the bottom inset at standard text size. In landscape the gradient now passes behind the controls. All 57 positions per phone decoded in the offline viewer. Linux WebKit repeated the iPhone tour. The Flutter check passed 1,899 tests including drag cancellation, 200% text, motion disabled and access limits.
 
 Studio reload initially replayed More on the outgoing player before X-Ray had settled. Build `2e59d65c3740` changes the Studio driver only. It waits for the guide route to become current and finish opening. Repeated direct entry, step one, reload and Play to completion on each phone in a 390 × 844 Chromium window. The private host served the checked bundle. Physical gesture timing, the other display families and owner review are separate.
+
+### Phone color, type and cover transitions
+
+Use the Navigation and Study kit for the page layouts. In the iPhone captures compare Apple Music `06-Search/Categories.png` and `06-Search/Film.mp4` at 3.06–3.56 s for the title, account control and field as a tab changes. Compare Apple Books `30-Details/Film.mp4` at 2.58–3.00 s for the expanding result. The reader keeps the kit’s centered cover and persistent navigation. The reference illustrates continuity, not a target playback duration.
+
+The five phone titles now share weight, optical sizing and alignment. At 402 × 874, the tops of the bright title pixels fall at y 69–70 across tabs. The corresponding kit titles start at 69. At the same width the Music Search title measures about 120 × 27 starting at (21, 71). Studio measures 114 × 28 at (21, 70). The remaining width difference matters when comparing browser and native builds.
+
+- Native iOS and macOS request Flutter’s Cupertino system text face below 20 points and display face above or at 20. No Apple font files ship. Browser and other targets use bundled Inter. Passages use Newsreader. The optical size ranges are 14–32 and 6–72 respectively.
+- The dark phone palette pairs white on black with raised surfaces at `#1C1C1F`, secondary text at `#A3A3AB` and a `#29ACFF` selection tint. The secondary label is lighter than the sampled Music gray for readability. Warm warnings and the reading focus retain separate colors. Check Paper, increased contrast, bold type and reduced transparency independently.
+- From Library tap a visible jacket, then return. The jacket should travel back to its own slot. Look for duplicated covers, metadata crossing the artwork or tabs moving with the route. Check with motion disabled. From Search check the clear and back actions separately. Compact prompts keep the full accessible name.
+
+Inspected 68 entry states at each size in order. Chromium release Studio with CanvasKit used synthetic books. Earlier frames stand in where the kit has no match. In particular, compare the kit’s playing Focus state separately from the paused controls, and the listening guide separately from the text X-Ray sheet.
+
+| Preset | First pass JS SHA-256 prefix | Follow-up |
+| --- | --- | --- |
+| 402 × 874 | `bf1c1af10868` | Rechecked cover movement on `447ff2aed7c3`. Chromium and Linux WebKit repeated Home, Library, Details, Search, results, Highlights and Browse the library on `46c1f079218b`. |
+| 360 × 800 | `447ff2aed7c3` | Repeated Search, results and Highlights on `46c1f079218b` after tuning compact field copy, size and color. |
+| 874 × 402 | `46c1f079218b` | Checked the short title row, landscape controls, jacket and return with the bottom bar present. Some study and administration views still feel dense. |
+
+For each size a separate Chromium touch replay sampled cover movement every 48 ms through 480 ms in both directions. The private viewer retains 96, 144, 192 and 288 ms on each leg, plus the start and settled frames. Verified both images decoded at all 18 positions per preset across the six stills and two transitions. These clock-controlled frames show geometry only. Native font rendering, physical touch timing, accessibility and owner review remain open. The full Flutter check passed 1,904 tests. Analysis and 80 targeted tests passed after the final hint style change.
+
+The final Studio workspace check covered comparison, gallery, replay, takeover, restore, player and phone tours. The isolated reader check used the matching Rust build with stock Kavita. It passed account separation and the Chromium page turn and bookmark followed by WebKit resume and removal. An earlier cached server executable required an obsolete Kotlin launcher and failed before that run. No installed service, user account or data was used.
+
+Keep the palette consistent before login, in the reader and on the Studio board. Sample the jacket once, with the color fading before the first shelf. Only opt into shared cover motion when the source is unambiguous. Home and Search can repeat one title. Reuse the same destination while details load and delay the metadata until the cover clears the title. Let content scroll under floating controls. Measure compact search copy in scaled em units and preserve the full label for accessibility.

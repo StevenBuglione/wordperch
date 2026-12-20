@@ -23,12 +23,14 @@ class BookHeading extends StatelessWidget {
     required this.writer,
     this.series,
     required this.tab,
+    this.jacketKey,
     super.key,
   });
   final LibrarySession session;
   final Details detail;
   final VoidCallback read, listen, more, showChapters;
   final int tab;
+  final Key? jacketKey;
   final ValueChanged<String>? writer;
   final VoidCallback? series;
 
@@ -42,9 +44,10 @@ class BookHeading extends StatelessWidget {
     final tv = d.couch;
     final author = book.author ?? detail.writers.firstOrNull;
 
-    Widget cover(double h) => Hero(
-      tag: ('featured', book.id),
-      child: BookCover(session, book, h, lifted: true),
+    Widget cover(double h) => linkedJacket(
+      context,
+      BookCover(session, book, h, lifted: true),
+      key: jacketKey,
     );
     if (d.mobile && tab != 0) {
       return Padding(
@@ -56,7 +59,13 @@ class BookHeading extends StatelessWidget {
             Expanded(
               child: Semantics(
                 header: true,
-                child: text(book.title, 20, book: true, lines: 2),
+                child: text(
+                  book.title,
+                  20,
+                  bold: true,
+                  tracking: -.4,
+                  lines: 2,
+                ),
               ),
             ),
           ],
@@ -64,7 +73,7 @@ class BookHeading extends StatelessWidget {
       );
     }
     final seriesLine = detail.seriesLine(w, short: true);
-    final height = d.jacketHeight * .93;
+    final height = d.detailJacketHeight;
     Widget link(String label, Widget content, VoidCallback? open) =>
         open == null
         ? content
@@ -113,7 +122,7 @@ class BookHeading extends StatelessWidget {
               author,
               tv
                   ? 29
-                  : d.mobile
+                  : d.short
                   ? 17
                   : 20,
               lines: 1,
@@ -161,7 +170,9 @@ class BookHeading extends StatelessWidget {
           Padding(
             padding: EdgeInsets.symmetric(horizontal: d.discoveryEdge),
             child: Align(
-              alignment: AlignmentDirectional.centerStart,
+              alignment: d.mobile && !d.short
+                  ? Alignment.center
+                  : AlignmentDirectional.centerStart,
               child: seriesLink,
             ),
           ),
@@ -212,6 +223,7 @@ class _BookControls extends StatelessWidget {
                 icon,
                 read,
                 primary: true,
+                prominent: d.mobile && !d.short,
                 size: size,
                 tv: tv,
                 first: tv,

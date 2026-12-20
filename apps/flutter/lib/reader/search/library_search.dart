@@ -17,6 +17,7 @@ import '../library_session.dart';
 import '../notebook_index.dart';
 import '../phone_chrome.dart';
 import '../shelves.dart';
+import 'phone_header.dart';
 import 'result_list.dart';
 import 'results_model.dart';
 import 'tv_keyboard.dart';
@@ -163,6 +164,19 @@ class _LibrarySearch extends State<LibrarySearch> {
     final d = displayOf(context), w = context.words;
     final book = widget.last ?? active;
     final profile = PhoneChrome.accountOf(context);
+    final inset = profile == null
+        ? libraryInset(context)
+        : d.short
+        ? 16.0
+        : d.w < 400
+        ? 16.0
+        : 20.0;
+    Widget padded(Widget sliver) => profile == null
+        ? sliver
+        : SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: inset),
+            sliver: sliver,
+          );
     final results = ListenableBuilder(
       listenable: model,
       builder: (context, _) {
@@ -177,19 +191,23 @@ class _LibrarySearch extends State<LibrarySearch> {
           );
         }
         if (model.result case final SearchResults hits) {
-          return ResultList(
-            session,
-            widget.open,
-            hits,
-            model.query,
-            key: ValueKey(model.query),
-            suggest: (v) => changed(v, now: true),
-            note: visit,
-            person: (item) => visit(item, person: true),
-            ask: session.reader.canAsk
-                ? () =>
-                      widget.ask(book, w.librarySearchAskQuestion(model.query))
-                : null,
+          return padded(
+            ResultList(
+              session,
+              widget.open,
+              hits,
+              model.query,
+              key: ValueKey(model.query),
+              suggest: (v) => changed(v, now: true),
+              note: visit,
+              person: (item) => visit(item, person: true),
+              ask: session.reader.canAsk
+                  ? () => widget.ask(
+                      book,
+                      w.librarySearchAskQuestion(model.query),
+                    )
+                  : null,
+            ),
           );
         }
         Widget suggestions() => FutureBuilder(
@@ -201,7 +219,16 @@ class _LibrarySearch extends State<LibrarySearch> {
                 for (final section in ['recent', 'also'])
                   if (groups?[section] case final rows?)
                     for (final row in rows)
-                      BookShelf(session, row, widget.open, flush: true),
+                      BookShelf(
+                        session,
+                        row,
+                        widget.open,
+                        flush: true,
+                        searchInset: profile == null ? null : inset,
+                        seeAll: profile != null && section == 'recent'
+                            ? widget.close
+                            : null,
+                      ),
               ],
             );
           },
@@ -221,98 +248,116 @@ class _LibrarySearch extends State<LibrarySearch> {
           );
         }
         final past = model.recent?.items ?? [];
-        return SliverList.list(
-          children: [
-            if (past.isEmpty) suggestions(),
-            if (past.isNotEmpty) ...[
-              Row(
+        return SliverMainAxisGroup(
+          slivers: [
+            if (past.isEmpty) SliverToBoxAdapter(child: suggestions()),
+            padded(
+              SliverList.list(
                 children: [
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      container: true,
-                      child: text(
-                        w.librarySearchRecent,
-                        15,
-                        color: muted,
-                        bold: true,
-                      ),
-                    ),
-                  ),
-                  Semantics(
-                    container: true,
-                    child: action(w.librarySearchClear, null, model.clear),
-                  ),
-                ],
-              ),
-              for (final term in past)
-                Press(
-                  term,
-                  () => changed(term, now: true),
-                  SizedBox(
-                    height: 48,
-                    child: Row(
-                      spacing: 12,
+                  if (past.isNotEmpty) ...[
+                    Row(
                       children: [
-                        const WpGlyph(Icons.history, size: 18, color: muted),
-                        Expanded(child: text(term, 16, lines: 1)),
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            container: true,
+                            child: text(
+                              w.librarySearchRecent,
+                              15,
+                              color: muted,
+                              bold: true,
+                            ),
+                          ),
+                        ),
+                        Semantics(
+                          container: true,
+                          child: action(
+                            w.librarySearchClear,
+                            null,
+                            model.clear,
+                          ),
+                        ),
                       ],
                     ),
-                  ),
-                ),
-            ] else if (book != null) ...[
-              text(w.librarySearchCurrentBook, 15, color: muted, bold: true),
-              gap(12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: action(
-                  book.title,
-                  Icons.menu_book_outlined,
-                  () => widget.open(book),
-                ),
+                    for (final term in past)
+                      Press(
+                        term,
+                        () => changed(term, now: true),
+                        SizedBox(
+                          height: 48,
+                          child: Row(
+                            spacing: 12,
+                            children: [
+                              const WpGlyph(
+                                Icons.history,
+                                size: 18,
+                                color: muted,
+                              ),
+                              Expanded(child: text(term, 16, lines: 1)),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ] else if (book != null) ...[
+                    text(
+                      w.librarySearchCurrentBook,
+                      15,
+                      color: muted,
+                      bold: true,
+                    ),
+                    gap(12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: action(
+                        book.title,
+                        Icons.menu_book_outlined,
+                        () => widget.open(book),
+                      ),
+                    ),
+                    if (session.reader.canAsk) ...[
+                      gap(10),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: action(
+                          w.librarySearchAskBook,
+                          Icons.auto_awesome_outlined,
+                          () => widget.ask(book, null),
+                        ),
+                      ),
+                    ],
+                  ] else ...[
+                    gap(24),
+                    const WpGlyph(Icons.search, size: 32),
+                    gap(12),
+                    text(
+                      w.librarySearchYourLibrary,
+                      22,
+                      align: TextAlign.center,
+                      bold: true,
+                    ),
+                    gap(8),
+                    text(
+                      w.librarySearchHint,
+                      16,
+                      color: muted,
+                      align: TextAlign.center,
+                    ),
+                    gap(16),
+                    Center(
+                      child: action(
+                        w.libraryBrowseLibrary,
+                        Icons.local_library_outlined,
+                        widget.close,
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              if (session.reader.canAsk) ...[
-                gap(10),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: action(
-                    w.librarySearchAskBook,
-                    Icons.auto_awesome_outlined,
-                    () => widget.ask(book, null),
-                  ),
-                ),
-              ],
-            ] else ...[
-              gap(24),
-              const WpGlyph(Icons.search, size: 32),
-              gap(12),
-              text(
-                w.librarySearchYourLibrary,
-                22,
-                align: TextAlign.center,
-                bold: true,
-              ),
-              gap(8),
-              text(
-                w.librarySearchHint,
-                16,
-                color: muted,
-                align: TextAlign.center,
-              ),
-              gap(16),
-              Center(
-                child: action(
-                  w.libraryBrowseLibrary,
-                  Icons.local_library_outlined,
-                  widget.close,
-                ),
-              ),
-            ],
+            ),
           ],
         );
       },
     );
-    final inset = libraryInset(context);
     if (d.couch) {
       return Padding(
         padding: EdgeInsets.fromLTRB(d.w * .047, d.h * .06, d.w * .047, 12),
@@ -330,106 +375,94 @@ class _LibrarySearch extends State<LibrarySearch> {
       );
     }
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: inset),
+      padding: EdgeInsets.symmetric(horizontal: profile == null ? inset : 0),
       child: CustomScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
           if (profile != null)
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.only(top: 8, bottom: 6),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: text(
-                          w.appTabSearch,
-                          34,
-                          bold: true,
-                          tracking: -1,
-                          lines: 1,
-                        ),
-                      ),
-                    ),
-                    GlassSurface(
-                      child: circle(
-                        w.commonBack,
-                        Icons.close,
-                        widget.back,
-                        flat: true,
-                      ),
-                    ),
-                    gap(10),
-                    profile,
-                  ],
+                padding: EdgeInsets.fromLTRB(
+                  inset,
+                  8,
+                  inset,
+                  MediaQuery.viewInsetsOf(context).bottom > 0 ? 12 : 24,
+                ),
+                child: PhoneSearchHeader(
+                  controller: input,
+                  account: profile,
+                  back: widget.back,
+                  edit: changed,
+                  submit: (value) => changed(value, now: true),
                 ),
               ),
-            ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.only(top: d.mobile ? 12 : 18, bottom: 14),
-              child: Row(
-                spacing: 8,
-                children: [
-                  if (profile == null)
+            )
+          else
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.only(top: d.mobile ? 12 : 18, bottom: 14),
+                child: Row(
+                  spacing: 8,
+                  children: [
                     circle(
                       w.commonBack,
                       Icons.arrow_back_ios_new,
                       widget.back,
                       flat: true,
                     ),
-                  Expanded(
-                    child: TweenAnimationBuilder<double>(
-                      duration: motion(context, 235),
-                      curve: curve,
-                      tween: Tween(begin: d.mobile ? 1.0 : .32, end: 1),
-                      builder: (context, fraction, child) => Align(
-                        alignment: Alignment.centerLeft,
-                        child: FractionallySizedBox(
-                          widthFactor: fraction,
-                          child: child,
+                    Expanded(
+                      child: TweenAnimationBuilder<double>(
+                        duration: motion(context, 235),
+                        curve: curve,
+                        tween: Tween(begin: d.mobile ? 1.0 : .32, end: 1),
+                        builder: (context, fraction, child) => Align(
+                          alignment: Alignment.centerLeft,
+                          child: FractionallySizedBox(
+                            widthFactor: fraction,
+                            child: child,
+                          ),
                         ),
-                      ),
-                      child: TextField(
-                        autofocus: !d.mobile && widget.initial.isEmpty,
-                        controller: input,
-                        autocorrect: false,
-                        style: type(16, color: Tones.of(context).ink),
-                        inputFormatters: [
-                          LengthLimitingTextInputFormatter(100),
-                        ],
-                        textInputAction: TextInputAction.search,
-                        onChanged: changed,
-                        onSubmitted: (v) => changed(v, now: true),
-                        decoration: InputDecoration(
-                          hintText: w.librarySearchPlaceholder,
-                          filled: true,
-                          isDense: true,
-                          fillColor: Tones.of(
-                            context,
-                          ).ink.withValues(alpha: .06),
-                          prefixIcon: const WpGlyph(Icons.search, size: 20),
-                          prefixIconConstraints: const BoxConstraints(
-                            minHeight: 44,
-                            minWidth: 44,
-                          ),
-                          contentPadding: EdgeInsets.symmetric(
-                            vertical: profile == null ? 10 : 16,
-                            horizontal: 16,
-                          ),
-                          border: const OutlineInputBorder(
-                            borderSide: BorderSide.none,
-                            borderRadius: BorderRadius.all(Radius.circular(32)),
+                        child: TextField(
+                          autofocus: !d.mobile && widget.initial.isEmpty,
+                          controller: input,
+                          autocorrect: false,
+                          style: type(16, color: Tones.of(context).ink),
+                          inputFormatters: [
+                            LengthLimitingTextInputFormatter(100),
+                          ],
+                          textInputAction: TextInputAction.search,
+                          onChanged: changed,
+                          onSubmitted: (v) => changed(v, now: true),
+                          decoration: InputDecoration(
+                            hintText: w.librarySearchPlaceholder,
+                            filled: true,
+                            isDense: true,
+                            fillColor: Tones.of(
+                              context,
+                            ).ink.withValues(alpha: .06),
+                            prefixIcon: const WpGlyph(Icons.search, size: 20),
+                            prefixIconConstraints: const BoxConstraints(
+                              minHeight: 44,
+                              minWidth: 44,
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 10,
+                              horizontal: 16,
+                            ),
+                            border: const OutlineInputBorder(
+                              borderSide: BorderSide.none,
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(32),
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
           results,
           const SliverToBoxAdapter(child: SizedBox(height: 148)),
         ],

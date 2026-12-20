@@ -85,6 +85,11 @@ void main() {
         );
         await t.pumpAndSettle();
         final button = find.bySemanticsLabel('Play').first;
+        expect(
+          Tones.of(t.element(button)),
+          display.mobile ? Tones.phoneDark : Tones.dark,
+          reason: display.name,
+        );
         final bounds = t.getRect(button);
         expect(bounds.left, greaterThanOrEqualTo(display.side));
         expect(bounds.top, greaterThanOrEqualTo(display.top));

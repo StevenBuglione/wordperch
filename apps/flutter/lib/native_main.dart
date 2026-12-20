@@ -164,7 +164,7 @@ class _NativeReader extends State<NativeReader> {
     if (api case final client?) {
       return ReaderApplication(client, style: style, changeServer: change);
     }
-    final tones = style?.tones ?? Tones.dark;
+    final tones = interfaceTones(context, style, tv: tv);
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       supportedLocales: readerLocales,

@@ -27,9 +27,7 @@ class ServerStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
-    final quiet = tones == Tones.dark
-        ? const Color(0xffa1a1a6)
-        : tones.secondary;
+    final quiet = tones.isDark ? const Color(0xffa1a1a6) : tones.secondary;
     final phone = !tv && MediaQuery.sizeOf(context).shortestSide < 600;
     final space = tv
         ? 20.0

@@ -259,7 +259,7 @@ class _AccountSignInState extends State<AccountSignIn> {
                 child: text(
                   context.words.clientCouldnTVerifyTheKeyCheckIt,
                   15,
-                  color: gold,
+                  color: Tones.of(context).notice,
                 ),
               ),
             if (step == ConnectionStep.device)

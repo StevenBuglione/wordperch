@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'access_scope.dart';
 
-const base = Color(0xff0a0a0b),
+const phoneTint = Color(0xff29acff),
+    base = Color(0xff0a0a0b),
     gold = Color(0xfff4c26b),
     muted = Color(0xffd1d1d6),
     glass = Color(0x1fffffff),
@@ -10,6 +11,14 @@ const base = Color(0xff0a0a0b),
 
 enum Tones {
   dark(base, white, muted, gold, glass, Color(0xff1c1c1e)),
+  phoneDark(
+    Colors.black,
+    Colors.white,
+    Color(0xffa3a3ab),
+    phoneTint,
+    glass,
+    Color(0xff1c1c1f),
+  ),
   paper(
     Color(0xfff4f1ea),
     Color(0xff1d1b18),
@@ -36,6 +45,16 @@ enum Tones {
     this.raised,
   );
   final Color canvas, ink, secondary, accent, control, raised;
+  Color get notice => this == phoneDark ? const Color(0xffffbf66) : accent;
+  Color get coverCaption =>
+      this == phoneDark ? const Color(0xffc8c8ce) : secondary;
+  bool get isDark => this == dark || this == phoneDark;
+
+  Tones forPhone({required bool increasedContrast}) {
+    if (!isDark) return this;
+    return increasedContrast ? contrast : phoneDark;
+  }
+
   static Tones of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ToneScope>()?.tones ?? dark;
   Color surface(BuildContext context) =>

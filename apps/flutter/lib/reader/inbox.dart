@@ -70,7 +70,7 @@ class Inbox extends StatelessWidget {
                   ? Icon(
                       Icons.circle,
                       size: 10,
-                      color: gold,
+                      color: Tones.of(context).accent,
                       semanticLabel: context.words.libraryVolumeUnread,
                     )
                   : const SizedBox(width: 10),

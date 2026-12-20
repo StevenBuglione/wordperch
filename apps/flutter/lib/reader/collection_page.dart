@@ -69,196 +69,229 @@ class _CollectionPage extends State<CollectionPage> {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
-    return Subpage(
-      series ? context.words.appTabSeries : context.words.librarySortAuthor,
-      Pending(request, (group) {
-        final q = filter.text.toLowerCase().trim();
-        final all = group.books;
-        final visible = q.isEmpty
-            ? all
-            : all
-                  .where(
-                    (b) =>
-                        b.title.toLowerCase().contains(q) ||
-                        b.series?.toLowerCase().contains(q) == true,
-                  )
-                  .toList();
-        final next = group.next;
-        final reading = all.where((b) => b.status == 'reading').firstOrNull;
-        final focus = next ?? reading ?? all.firstOrNull;
-        final seriesIds = <String, String>{
-          for (final b in all)
-            if (b.seriesId != null && b.series != null) b.seriesId!: b.series!,
-        };
-        return BookLight(
-          widget.session,
-          focus,
-          CustomScrollView(
-            key: PageStorageKey(widget.id),
-            slivers: [
-              SliverToBoxAdapter(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 880),
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(d.inset, 16, d.inset, 18),
-                      child: Column(
-                        children: [
-                          if (focus != null) ...[
-                            Press(
-                              'Details for ${focus.title}',
-                              () => widget.open(focus),
-                              BookCover(
-                                widget.session,
-                                focus,
-                                d.couch
-                                    ? 310
-                                    : d.short
-                                    ? 140
-                                    : 214,
-                              ),
-                              radius: 12,
-                            ),
-                            gap(24),
-                          ],
-                          text(
-                            group.name,
+    final title = series
+        ? context.words.appTabSeries
+        : context.words.librarySortAuthor;
+    final phone = d.mobile && !d.short;
+    final page = Pending(request, (group) {
+      final q = filter.text.toLowerCase().trim();
+      final all = group.books;
+      final visible = q.isEmpty
+          ? all
+          : all
+                .where(
+                  (b) =>
+                      b.title.toLowerCase().contains(q) ||
+                      b.series?.toLowerCase().contains(q) == true,
+                )
+                .toList();
+      final next = group.next;
+      final reading = all.where((b) => b.status == 'reading').firstOrNull;
+      final focus = next ?? reading ?? all.firstOrNull;
+      final seriesIds = <String, String>{
+        for (final b in all)
+          if (b.seriesId != null && b.series != null) b.seriesId!: b.series!,
+      };
+      final list = CustomScrollView(
+        key: PageStorageKey(widget.id),
+        slivers: [
+          SliverToBoxAdapter(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 880),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(d.inset, 16, d.inset, 18),
+                  child: Column(
+                    children: [
+                      if (focus != null) ...[
+                        Press(
+                          'Details for ${focus.title}',
+                          () => widget.open(focus),
+                          BookCover(
+                            widget.session,
+                            focus,
                             d.couch
-                                ? 52
-                                : d.mobile
-                                ? 34
-                                : 44,
-                            book: true,
-                            align: TextAlign.center,
+                                ? 310
+                                : d.short
+                                ? 140
+                                : 214,
                           ),
-                          if (group.author case final String writer)
-                            TextButton(
-                              onPressed: group.authorId == null
-                                  ? null
-                                  : () => showGroup(
-                                      context,
-                                      widget.session,
-                                      widget.open,
-                                      GroupType.author,
-                                      group.authorId!,
-                                    ),
-                              child: Text(writer),
-                            ),
-                          gap(8),
-                          text(
-                            '${group.read} of ${all.length + group.missing.length} read',
-                            d.couch ? 24 : 17,
-                            color: muted,
-                          ),
-                          if (next != null || reading != null) ...[
-                            gap(16),
-                            action(
-                              (next ?? reading)!.status == 'reading'
-                                  ? context.words.libraryContinueReading
-                                  : context.words.clientReadNext,
-                              Icons.menu_book,
-                              () => widget.open((next ?? reading)!),
-                              primary: true,
-                              tv: d.couch,
-                              first: d.couch,
-                            ),
-                            gap(12),
-                            text(
-                              (next ?? reading)!.title,
-                              18,
-                              lines: 2,
-                              align: TextAlign.center,
-                            ),
-                          ],
-                          if (group.missing.isNotEmpty) ...[
-                            gap(12),
-                            text(
-                              'Missing from your library · ${group.missing.join(', ')}',
-                              16,
-                              align: TextAlign.center,
-                              color: muted,
-                            ),
-                          ],
-                          if (group.summary case final String about
-                              when about.isNotEmpty) ...[
-                            gap(18),
-                            text(about, 19, book: true, height: 1.45),
-                          ],
-                        ],
+                          radius: 12,
+                        ),
+                        gap(24),
+                      ],
+                      text(
+                        group.name,
+                        d.couch
+                            ? 52
+                            : d.mobile
+                            ? 28
+                            : 44,
+                        book: !d.mobile,
+                        weight: d.mobile ? FontWeight.w700 : null,
+                        tracking: d.mobile ? -.85 : 0,
+                        align: TextAlign.center,
                       ),
-                    ),
+                      if (group.author case final String writer)
+                        TextButton(
+                          onPressed: group.authorId == null
+                              ? null
+                              : () => showGroup(
+                                  context,
+                                  widget.session,
+                                  widget.open,
+                                  GroupType.author,
+                                  group.authorId!,
+                                ),
+                          child: d.mobile
+                              ? text(
+                                  writer,
+                                  phone ? 20 : 17,
+                                  tracking: -.4,
+                                  lines: 1,
+                                )
+                              : Text(writer),
+                        ),
+                      gap(8),
+                      text(
+                        '${group.read} of ${all.length + group.missing.length} read',
+                        d.couch ? 24 : 17,
+                        color: Tones.of(context).coverCaption,
+                      ),
+                      if (next != null || reading != null) ...[
+                        gap(16),
+                        action(
+                          (next ?? reading)!.status == 'reading'
+                              ? context.words.libraryContinueReading
+                              : context.words.clientReadNext,
+                          phone ? Icons.menu_book_rounded : Icons.menu_book,
+                          () => widget.open((next ?? reading)!),
+                          primary: true,
+                          prominent: phone,
+                          size: phone ? 50 : null,
+                          tv: d.couch,
+                          first: d.couch,
+                        ),
+                        gap(12),
+                        text(
+                          (next ?? reading)!.title,
+                          18,
+                          lines: 2,
+                          align: TextAlign.center,
+                        ),
+                      ],
+                      if (group.missing.isNotEmpty) ...[
+                        gap(12),
+                        text(
+                          'Missing from your library · ${group.missing.join(', ')}',
+                          16,
+                          align: TextAlign.center,
+                          color: muted,
+                        ),
+                      ],
+                      if (group.summary case final String about
+                          when about.isNotEmpty) ...[
+                        gap(18),
+                        text(about, 19, book: true, height: 1.45),
+                      ],
+                    ],
                   ),
                 ),
               ),
-              if (!series && seriesIds.isNotEmpty)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: SizedBox(
-                      height: 56,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        padding: EdgeInsets.symmetric(horizontal: d.inset),
-                        itemCount: seriesIds.length,
-                        separatorBuilder: (_, _) => gap(10),
-                        itemBuilder: (c, i) {
-                          final entry = seriesIds.entries.elementAt(i);
-                          return Center(
-                            child: action(
-                              entry.value,
-                              Icons.collections_bookmark_outlined,
-                              () => showGroup(
-                                context,
-                                widget.session,
-                                widget.open,
-                                GroupType.series,
-                                entry.key,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-              if (all.length > 12)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(d.inset, 0, d.inset, 20),
-                    child: TextField(
-                      controller: filter,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        prefixIcon: const WpGlyph(Icons.search),
-                        hintText: context.words.clientFindATitle,
-                      ),
-                    ),
-                  ),
-                ),
-              if (visible.isEmpty)
-                SliverToBoxAdapter(
-                  child: Notice(context.words.clientNoTitlesFound),
-                )
-              else if (series)
-                SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: d.inset),
-                  sliver: SliverList.builder(
-                    itemCount: visible.length,
-                    itemBuilder: (c, i) => _Volume(
-                      widget.session,
-                      visible[i],
-                      widget.open,
-                      visible[i] == next,
-                    ),
-                  ),
-                )
-              else
-                CoverGrid(widget.session, visible, widget.open),
-              const SliverToBoxAdapter(child: SizedBox(height: 40)),
-            ],
+            ),
           ),
-        );
-      }, retry: refresh),
+          if (!series && seriesIds.isNotEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: SizedBox(
+                  height: 56,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: EdgeInsets.symmetric(horizontal: d.inset),
+                    itemCount: seriesIds.length,
+                    separatorBuilder: (_, _) => gap(10),
+                    itemBuilder: (c, i) {
+                      final entry = seriesIds.entries.elementAt(i);
+                      return Center(
+                        child: action(
+                          entry.value,
+                          Icons.collections_bookmark_outlined,
+                          () => showGroup(
+                            context,
+                            widget.session,
+                            widget.open,
+                            GroupType.series,
+                            entry.key,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          if (all.length > 12)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(d.inset, 0, d.inset, 20),
+                child: TextField(
+                  controller: filter,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    prefixIcon: const WpGlyph(Icons.search),
+                    hintText: context.words.clientFindATitle,
+                  ),
+                ),
+              ),
+            ),
+          if (visible.isEmpty)
+            SliverToBoxAdapter(child: Notice(context.words.clientNoTitlesFound))
+          else if (series)
+            SliverPadding(
+              padding: EdgeInsets.symmetric(horizontal: d.inset),
+              sliver: SliverList.builder(
+                itemCount: visible.length,
+                itemBuilder: (c, i) => _Volume(
+                  widget.session,
+                  visible[i],
+                  widget.open,
+                  visible[i] == next,
+                ),
+              ),
+            )
+          else
+            CoverGrid(widget.session, visible, widget.open),
+          const SliverToBoxAdapter(child: SizedBox(height: 40)),
+        ],
+      );
+      return BookLight(
+        widget.session,
+        focus,
+        d.mobile ? SafeArea(child: list) : list,
+        dim: d.mobile ? .08 : .32,
+      );
+    }, retry: refresh);
+    if (!d.mobile) return Subpage(title, page);
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        leadingWidth: 76,
+        leading: Navigator.canPop(context)
+            ? Center(
+                child: circle(
+                  context.words.commonBack,
+                  Icons.arrow_back_ios_new,
+                  () => Navigator.maybePop(context),
+                ),
+              )
+            : null,
+        centerTitle: true,
+        scrolledUnderElevation: 0,
+        backgroundColor: Colors.transparent,
+        title: text(title, 17, bold: true, tracking: -.25, lines: 1),
+      ),
+      body: page,
     );
   }
 }

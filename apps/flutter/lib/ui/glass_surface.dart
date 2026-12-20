@@ -13,7 +13,7 @@ class GlassSurface extends StatelessWidget {
   static Color selection(BuildContext context) => switch (Tones.of(context)) {
     Tones.paper => const Color(0xff0057a8),
     Tones.contrast => Colors.white,
-    _ => const Color(0xff29acff),
+    _ => phoneTint,
   };
 
   @override

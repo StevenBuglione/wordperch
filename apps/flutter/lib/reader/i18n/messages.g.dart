@@ -1366,6 +1366,7 @@ class ReaderStrings {
   String get libraryContinue => _language == 'es' ? "Seguir" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé ŏñ⟧" : "Continue";
   String get libraryContinueListening => _language == 'es' ? "Seguir escuchando" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé ļîšţéñîñĝ ŏñé ţ⟧" : "Continue listening";
   String get libraryContinueReading => _language == 'es' ? "Seguir leyendo" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé ŕéåđîñĝ ŏñé ţ⟧" : "Continue reading";
+  String get libraryContinueReadingHeading => _language == 'es' ? "Seguir leyendo" : kDebugMode && _language == 'en-XA' ? "Continue Reading" : "Continue Reading";
   String libraryContinueTitle(Object? v1) => _language == 'es' ? "Seguir con $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé $v1 ŏñé⟧" : "Continue $v1";
   String get libraryDetails => _language == 'es' ? "Detalles" : kDebugMode && _language == 'en-XA' ? "⟦Đéţåîļš ŏñ⟧" : "Details";
   String get libraryFilterAll => _language == 'es' ? "Todos" : kDebugMode && _language == 'en-XA' ? "⟦Åļļ ŏ⟧" : "All";
@@ -1536,6 +1537,7 @@ class ReaderStrings {
   String get libraryReadingNone => _language == 'es' ? "Nada en curso" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţĥîñĝ îñ þŕöĝŕéšš ŏñé ţŵ⟧" : "Nothing in progress";
   String get libraryReadingNoneNote => _language == 'es' ? "Los libros que empieces a leer en cualquier dispositivo aparecen aquí." : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķš ýöû šţåŕţ ŕéåđîñĝ öñ åñý đéʋîçé šĥöŵ ûþ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Books you start reading on any device show up here.";
   String get libraryRecentlyAdded => _language == 'es' ? "Añadidos recientemente" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçéñţļý åđđéđ ŏñé⟧" : "Recently added";
+  String get libraryRecentlyAddedHeading => _language == 'es' ? "Añadidos recientemente" : kDebugMode && _language == 'en-XA' ? "Recently Added" : "Recently Added";
   String get libraryRemovedFromDevice => _language == 'es' ? "Se quitó de este dispositivo. Sigue en tu servidor." : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋéđ ƒŕöɱ ţĥîš đéʋîçé. Îţ'š šţîļļ öñ ýöûŕ šéŕʋéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "Removed from this device. It's still on your server.";
   String get libraryResumeFocus => _language == 'es' ? "Reanudar Enfoque" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéšûɱé Ƒöçûš ŏñé⟧" : "Resume Focus";
   String get librarySavedNone => _language == 'es' ? "No hay libros guardados" : kDebugMode && _language == 'en-XA' ? "⟦Ñö šåʋéđ ƀööķš ŏñé⟧" : "No saved books";

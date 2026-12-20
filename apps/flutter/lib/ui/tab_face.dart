@@ -23,7 +23,7 @@ class TabIcon extends StatelessWidget {
       color: Tones.of(context).resolve(
         selected
             ? white
-            : Tones.of(context) == Tones.dark
+            : Tones.of(context).isDark
             ? const Color(0xffa1a1a6)
             : muted,
       ),

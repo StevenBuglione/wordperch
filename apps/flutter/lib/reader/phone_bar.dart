@@ -151,3 +151,27 @@ class LandscapeBar extends StatelessWidget {
     );
   }
 }
+
+class PhoneBarFade extends StatelessWidget {
+  const PhoneBarFade({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final canvas = Tones.of(context).canvas;
+    return IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              canvas.withValues(alpha: 0),
+              canvas.withValues(alpha: .86),
+            ],
+            stops: const [.38, 1],
+          ),
+        ),
+      ),
+    );
+  }
+}

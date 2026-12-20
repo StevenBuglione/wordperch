@@ -92,7 +92,12 @@ class _LibraryTile extends StatelessWidget {
           child: Press(
             book.title,
             () => open(book),
-            BookCover(session, book, height, lifted: true),
+            displayOf(context).mobile
+                ? linkedJacket(
+                    context,
+                    BookCover(session, book, height, lifted: true),
+                  )
+                : BookCover(session, book, height, lifted: true),
             radius: displayOf(context).couch ? 10 : 7,
           ),
         ),

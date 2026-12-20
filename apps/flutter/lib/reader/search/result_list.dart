@@ -52,7 +52,9 @@ class _Results extends State<ResultList> {
   };
   Widget heading(String title) => Semantics(
     header: true,
-    child: text(title, tv ? 24 : 15, bold: true, color: muted),
+    child: displayOf(context).mobile
+        ? text(title, 22, weight: FontWeight.w600, tracking: -.6)
+        : text(title, tv ? 24 : 15, bold: true, color: muted),
   );
   Widget column(List<Widget> children) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,

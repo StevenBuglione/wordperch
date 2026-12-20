@@ -146,7 +146,9 @@ class _ReaderApplication extends State<ReaderApplication> {
     super.dispose();
   }
 
-  Tones get tones => widget.style?.tones ?? Tones.dark;
+  Tones get tones =>
+      interfaceTones(context, widget.style, tv: widget.api.isDisplay);
+
   void _restyle() => setState(() {});
   @override
   Widget build(BuildContext context) => MaterialApp(

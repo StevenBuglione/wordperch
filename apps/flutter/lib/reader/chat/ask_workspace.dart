@@ -84,19 +84,21 @@ class AskWorkspace extends StatelessWidget {
                     Expanded(
                       child: Semantics(
                         header: true,
-                        child: text(
-                          title,
-                          title == words.appTabAsk
-                              ? d.couch
-                                    ? 44
-                                    : 34
-                              : d.couch
-                              ? 28
-                              : 18,
-                          tracking: -1,
-                          lines: 1,
-                          bold: true,
-                        ),
+                        child: d.mobile && title == words.appTabAsk
+                            ? PhoneTitle(title, landscape: d.short)
+                            : text(
+                                title,
+                                title == words.appTabAsk
+                                    ? d.couch
+                                          ? 44
+                                          : 34
+                                    : d.couch
+                                    ? 28
+                                    : 18,
+                                tracking: -1,
+                                lines: 1,
+                                bold: true,
+                              ),
                       ),
                     ),
                     ?activityButton,

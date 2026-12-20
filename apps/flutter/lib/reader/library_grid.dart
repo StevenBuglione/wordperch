@@ -7,6 +7,7 @@ import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/offline/saved_copy.dart';
 import '../kit.dart';
+import '../ui/navigation_mark.dart';
 import '../ui/wp_glyph.dart';
 import 'collections/shelf_index.dart';
 import 'components.dart';
@@ -215,8 +216,8 @@ class _LibraryGrid extends State<LibraryGrid> {
         child: Row(
           spacing: 14,
           children: [
-            WpGlyph(icon, size: 22),
-            Expanded(child: text(title, 19, tracking: -.4)),
+            NavigationMark(icon, Tones.of(context).ink, 24),
+            Expanded(child: text(title, 20, tracking: -.4)),
             const WpGlyph(Icons.chevron_right, color: muted, size: 18),
           ],
         ),
@@ -234,7 +235,7 @@ class _LibraryGrid extends State<LibraryGrid> {
                 : d.short
                 ? 4
                 : d.mobile
-                ? 14
+                ? 7
                 : (20 - d.top).clamp(2, 20).toDouble(),
             inset,
             d.couch
@@ -281,7 +282,7 @@ class _LibraryGrid extends State<LibraryGrid> {
                   gap(d.short ? 4 : 17),
                   section(
                     w.libraryBooks,
-                    Icons.local_library_outlined,
+                    Icons.auto_stories_outlined,
                     showBooks,
                   ),
                   if (!widget.session.offline) ...[
@@ -303,7 +304,12 @@ class _LibraryGrid extends State<LibraryGrid> {
                     }),
                   if (books.isNotEmpty && !shelf) ...[
                     gap(28),
-                    text(w.libraryRecentlyAdded, 22, bold: true, tracking: -.6),
+                    text(
+                      w.libraryRecentlyAddedHeading,
+                      25,
+                      bold: true,
+                      tracking: -.6,
+                    ),
                   ],
                 ] else if (allBooks &&
                     d.mobile &&
@@ -366,6 +372,7 @@ class _LibraryGrid extends State<LibraryGrid> {
               ),
               widget.open,
               seeAll: showBooks,
+              linkJackets: true,
             ),
           )
         else

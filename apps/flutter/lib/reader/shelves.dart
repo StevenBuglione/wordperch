@@ -70,18 +70,15 @@ class DiscoveryView extends StatelessWidget {
               Padding(
                 padding: EdgeInsets.fromLTRB(
                   d.short ? d.side.clamp(20, 58) : 20,
-                  10,
+                  8,
                   120,
                   4,
                 ),
                 child: Semantics(
                   header: true,
-                  child: text(
+                  child: PhoneTitle(
                     context.words.appTabHome,
-                    d.short ? 27 : 34,
-                    weight: FontWeight.w700,
-                    tracking: -1.3,
-                    lines: 1,
+                    landscape: d.short,
                   ),
                 ),
               ),
@@ -175,10 +172,13 @@ class BookShelf extends StatefulWidget {
     super.key,
     this.upNext = false,
     this.flush = false,
+    this.searchInset,
+    this.linkJackets = false,
     this.seeAll,
     this.seriesBook,
   });
-  final bool upNext, flush;
+  final bool upNext, flush, linkJackets;
+  final double? searchInset;
   final VoidCallback? seeAll;
   final String? seriesBook;
   final LibrarySession session;
@@ -212,10 +212,19 @@ class _BookShelf extends State<BookShelf> {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context), row = widget.row;
-    final height = d.shelfHeight;
-    final edge = widget.flush ? 0.0 : d.discoveryEdge;
+    final search = widget.searchInset != null;
+    final headingLink = d.mobile && widget.seriesBook == null && !widget.upNext;
+    final phone = d.mobile && !d.short;
+    final height = search && !d.short
+        ? (d.w * .368).clamp(114, 170) / .675
+        : d.shelfHeight;
+    final edge = widget.searchInset ?? (widget.flush ? 0.0 : d.discoveryEdge);
     final scale = MediaQuery.textScalerOf(context);
-    final labelSize = d.couch ? 23.0 : 15.0;
+    final labelSize = d.couch
+        ? 23.0
+        : phone
+        ? 17.0
+        : 15.0;
     final caption = widget.seriesBook != null
         ? 0.0
         : scale.scale(labelSize) * 2.85 + 12;
@@ -231,22 +240,9 @@ class _BookShelf extends State<BookShelf> {
           child: Row(
             children: [
               Expanded(
-                child: text(
-                  switch (row.builtIn) {
-                    'recent' => context.words.libraryRecentlyAdded,
-                    'also' => context.words.libraryContinueReading,
-                    'upnext' => context.words.libraryUpNext,
-                    _ => row.title,
-                  },
-                  d.couch
-                      ? 32
-                      : d.mobile
-                      ? 21
-                      : 25,
-                  bold: true,
-                ),
+                child: _ShelfHeading(row, headingLink ? widget.seeAll : null),
               ),
-              if (widget.seeAll != null)
+              if (!headingLink && widget.seeAll != null)
                 TextButton(
                   onPressed: widget.seeAll,
                   child: Text(
@@ -293,7 +289,12 @@ class _BookShelf extends State<BookShelf> {
         SizedBox(
           height: height + 46 + caption,
           child: ListView.separated(
-            padding: EdgeInsets.fromLTRB(edge, 15, edge, 31),
+            padding: EdgeInsets.fromLTRB(
+              edge,
+              phone && headingLink && widget.seeAll != null ? 6 : 15,
+              edge,
+              31,
+            ),
             controller: scroll,
             scrollDirection: Axis.horizontal,
             itemCount: row.books.length,
@@ -345,7 +346,13 @@ class _BookShelf extends State<BookShelf> {
                     children: [
                       Stack(
                         children: [
-                          BookCover(widget.session, book, height),
+                          if (widget.linkJackets)
+                            linkedJacket(
+                              context,
+                              BookCover(widget.session, book, height),
+                            )
+                          else
+                            BookCover(widget.session, book, height),
                           if (book.percent > 0 && row.builtIn == 'also')
                             Positioned(
                               left: 0,
@@ -363,7 +370,7 @@ class _BookShelf extends State<BookShelf> {
                       text(
                         book.title,
                         labelSize,
-                        bold: true,
+                        weight: phone ? FontWeight.w500 : FontWeight.w600,
                         lines: 1,
                         tracking: -.25,
                       ),
@@ -383,6 +390,60 @@ class _BookShelf extends State<BookShelf> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ShelfHeading extends StatelessWidget {
+  const _ShelfHeading(this.row, this.open);
+  final BookRow row;
+  final VoidCallback? open;
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    final d = displayOf(context);
+    final label = switch (row.builtIn) {
+      'recent' =>
+        d.mobile ? w.libraryRecentlyAddedHeading : w.libraryRecentlyAdded,
+      'also' =>
+        d.mobile ? w.libraryContinueReadingHeading : w.libraryContinueReading,
+      'upnext' => w.libraryUpNext,
+      _ => row.title,
+    };
+    final heading = text(
+      label,
+      d.couch
+          ? 32
+          : d.mobile && d.short
+          ? 21
+          : 25,
+      bold: true,
+      tracking: d.mobile ? -.6 : 0,
+    );
+    if (open == null) return heading;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Press(
+        '$label, ${row.builtIn == 'recent' ? w.libraryBrowseLibrary : w.libraryHomeSeeAll}',
+        open!,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [
+              Flexible(child: heading),
+              WpGlyph(
+                Icons.chevron_right,
+                size: 19,
+                color: Tones.of(context).secondary,
+              ),
+            ],
+          ),
+        ),
+        radius: 10,
+        grow: false,
+      ),
     );
   }
 }

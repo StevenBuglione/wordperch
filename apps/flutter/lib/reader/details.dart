@@ -13,6 +13,7 @@ import 'book_material.dart';
 import 'book_sections.dart';
 import 'collection_page.dart';
 import 'components.dart';
+import 'cover_stage.dart';
 import 'download_controls.dart';
 import 'finished_book.dart';
 import 'i18n/language.dart';
@@ -49,6 +50,7 @@ class BookDetails extends StatefulWidget {
 class _BookDetails extends State<BookDetails> {
   int menuRevision = 0, tab = 0;
   final scroll = ScrollController();
+  final jacketKey = GlobalKey();
   late Future<Details> view = load();
   Future<Details> load() async =>
       Details.fromJson(await widget.session.catalog.details(widget.book.id));
@@ -134,29 +136,85 @@ class _BookDetails extends State<BookDetails> {
     final d = displayOf(context);
     final phone = d.mobile;
     final topNavigation = !phone && widget.navigation != null;
+    final phoneBar =
+        phone &&
+        widget.navigation != null &&
+        MediaQuery.viewInsetsOf(context).bottom == 0;
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+    final gapBelowBar = safeBottom >= 18 ? safeBottom : safeBottom + 10;
+    final clearance = phoneBar
+        ? gapBelowBar +
+              (d.short
+                  ? 64
+                  : widget.dock == null
+                  ? 72
+                  : 132)
+        : 0.0;
     return Scaffold(
       body: BookLight(
         widget.session,
         widget.book,
         dim: .08,
         SafeArea(
+          bottom: !phoneBar,
           child: Stack(
             fit: StackFit.expand,
             children: [
               Padding(
                 padding: EdgeInsets.only(
-                  bottom: phone && widget.navigation != null
-                      ? d.short
-                            ? 64
-                            : (widget.dock == null ? 72 : 132)
-                      : topNavigation && widget.dock != null
+                  bottom: topNavigation && widget.dock != null
                       ? d.couch
                             ? 110
                             : 84
                       : 0,
                 ),
-                child: Pending(view, content, retry: refresh),
+                child: _BookArrival(
+                  child: Pending(
+                    view,
+                    (v) => content(v, clearance),
+                    waiting:
+                        phone &&
+                            widget.session.lastCover(widget.book.id) != null
+                        ? SingleChildScrollView(
+                            physics: const NeverScrollableScrollPhysics(),
+                            child: CoverStage(
+                              detail: true,
+                              art: linkedJacket(
+                                context,
+                                BookCover(
+                                  widget.session,
+                                  widget.book,
+                                  d.detailJacketHeight,
+                                  lifted: true,
+                                ),
+                                key: jacketKey,
+                              ),
+                              introduction: text(
+                                widget.book.title,
+                                d.displayTitle,
+                                weight: FontWeight.w700,
+                                tracking: -.85,
+                                lines: 2,
+                                align: TextAlign.center,
+                              ),
+                              actions: const Center(
+                                child: CircularProgressIndicator.adaptive(),
+                              ),
+                            ),
+                          )
+                        : null,
+                    retry: refresh,
+                  ),
+                ),
               ),
+              if (phoneBar)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: clearance,
+                  child: const PhoneBarFade(),
+                ),
               if (topNavigation)
                 Positioned(
                   top: 4,
@@ -201,13 +259,11 @@ class _BookDetails extends State<BookDetails> {
                     ),
                   ),
                 ),
-              if (phone &&
-                  widget.navigation != null &&
-                  MediaQuery.viewInsetsOf(context).bottom == 0)
+              if (phoneBar)
                 Positioned(
                   left: 16,
                   right: 16,
-                  bottom: MediaQuery.paddingOf(context).bottom >= 18 ? 0 : 10,
+                  bottom: gapBelowBar,
                   child: d.short
                       ? LandscapeBar(
                           Builder(builder: widget.navigation!),
@@ -229,7 +285,7 @@ class _BookDetails extends State<BookDetails> {
     );
   }
 
-  Widget content(Details v) {
+  Widget content(Details v, double clearance) {
     final d = displayOf(context);
     final double inset = d.mobile
         ? 20
@@ -268,6 +324,7 @@ class _BookDetails extends State<BookDetails> {
             session,
             v,
             tab: selected,
+            jacketKey: jacketKey,
             read: () => widget.read(v.book, null),
             listen: () => widget.listen(v.book),
             more: menu,
@@ -350,9 +407,30 @@ class _BookDetails extends State<BookDetails> {
                 PluginViews(session.api, PluginSlot.details, book: v.book.id),
               ),
             ),
-          gap(d.couch ? 60 : 24),
+          gap(d.couch ? 60 : 24 + clearance),
         ],
       ),
+    );
+  }
+}
+
+class _BookArrival extends StatelessWidget {
+  const _BookArrival({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final route = ModalRoute.of(context)?.animation;
+    if (route == null ||
+        !displayOf(context).mobile ||
+        MediaQuery.disableAnimationsOf(context)) {
+      return child;
+    }
+    return FadeTransition(
+      opacity: route.drive(
+        CurveTween(curve: const Interval(.54, .98, curve: Curves.easeOutCubic)),
+      ),
+      child: child,
     );
   }
 }

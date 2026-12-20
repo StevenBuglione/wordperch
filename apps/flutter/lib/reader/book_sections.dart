@@ -59,14 +59,19 @@ class BookTabs extends StatelessWidget {
                           tv
                               ? 30
                               : i == tab
-                              ? 21
+                              ? d.mobile && !d.short
+                                    ? 25
+                                    : 21
+                              : d.mobile && !d.short
+                              ? 17
                               : 16,
+                          tracking: d.mobile && !d.short ? -.5 : 0,
                           bold: i == tab,
                           color: i == tab ? white : muted,
                         ),
                         if (i == 1 && n != null && n > 0)
                           text('$n', tv ? 24 : 14, color: muted),
-                        if (i == tab)
+                        if (i == tab && !d.mobile)
                           WpGlyph(
                             Icons.chevron_right,
                             size: tv ? 28 : 18,
@@ -160,7 +165,7 @@ class BookChapters extends StatelessWidget {
         children: [
           if (heading != null)
             Align(
-              alignment: d.mobile && !d.short || d.couch
+              alignment: d.couch
                   ? Alignment.center
                   : AlignmentDirectional.centerStart,
               child: heading,
@@ -298,7 +303,10 @@ class _Chapter extends StatelessWidget {
                   ),
                   if (!stacked)
                     Flexible(
-                      child: FittedBox(fit: BoxFit.scaleDown, child: meta),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: FittedBox(fit: BoxFit.scaleDown, child: meta),
+                      ),
                     ),
                 ],
               ),

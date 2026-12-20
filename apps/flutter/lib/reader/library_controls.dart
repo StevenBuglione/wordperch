@@ -160,16 +160,17 @@ class LibraryControls extends StatelessWidget {
               fit: BoxFit.scaleDown,
               child: Semantics(
                 header: true,
-                child: text(
-                  selected == 'all' ? w.libraryLibrary : names[selected]!,
-                  tv
-                      ? 44
-                      : d.mobile
-                      ? 34
-                      : 32,
-                  tracking: -1,
-                  bold: true,
-                ),
+                child: d.mobile
+                    ? PhoneTitle(
+                        selected == 'all' ? w.libraryLibrary : names[selected]!,
+                        landscape: d.short,
+                      )
+                    : text(
+                        selected == 'all' ? w.libraryLibrary : names[selected]!,
+                        tv ? 44 : 32,
+                        tracking: -1,
+                        bold: true,
+                      ),
               ),
             ),
           ),

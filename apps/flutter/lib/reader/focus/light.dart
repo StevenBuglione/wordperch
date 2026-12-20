@@ -49,7 +49,7 @@ class PlayerLight extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final cover = session.cover(bookId);
-    final opacity = Tones.of(context) == Tones.dark ? .25 : .11;
+    final opacity = Tones.of(context).isDark ? .25 : .11;
     return IgnorePointer(
       child: FutureBuilder<Color?>(
         key: ObjectKey(cover),

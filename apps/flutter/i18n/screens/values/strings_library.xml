@@ -16,6 +16,7 @@
     <string name="library_ask">Ask</string>
     <string name="library_up_next">Up next</string>
     <string name="library_recently_added">Recently added</string>
+    <string name="library_recently_added_heading">Recently Added</string>
     <string name="library_browse_library">Browse library</string>
     <string name="library_search_your_library">Search your library</string>
     <string name="library_see_series">See series</string>
@@ -77,6 +78,7 @@
 
     <!-- The main button for a book, in the way the reader chose to read it -->
     <string name="library_continue_reading">Continue reading</string>
+    <string name="library_continue_reading_heading">Continue Reading</string>
     <string name="library_start_reading">Start reading</string>
     <string name="library_continue_listening">Continue listening</string>
     <string name="library_start_listening">Start listening</string>

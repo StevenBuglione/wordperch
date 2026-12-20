@@ -17,7 +17,7 @@ class _Components extends State<Components> {
   int selection = 0;
   @override
   Widget build(BuildContext context) {
-    final tones = widget.style.tones;
+    final tones = interfaceTones(context, widget.style);
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: readerTheme(tones),
@@ -79,6 +79,12 @@ class _Components extends State<Components> {
                               'Continue reading',
                               Icons.menu_book_rounded,
                               toggle,
+                              prominent:
+                                  displayOf(context).mobile &&
+                                  !displayOf(context).short,
+                              primary:
+                                  displayOf(context).mobile &&
+                                  !displayOf(context).short,
                               tv: tv,
                             ),
                             action(

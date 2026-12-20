@@ -81,8 +81,12 @@ class OwnerIdentity extends StatelessWidget {
             panel([
               if (configured) ...[
                 text(data['name'] as String? ?? '', 18, bold: true),
-                SelectableText(data['issuer'] as String? ?? ''),
-                SelectableText('Client ID  ${data['clientId']}'),
+                if (data['issuer'] case final String issuer
+                    when issuer.trim().isNotEmpty)
+                  SelectableText(issuer),
+                if (data['clientId'] case final String id
+                    when id.trim().isNotEmpty)
+                  SelectableText('Client ID  $id'),
               ],
               if (!fixed) ...[
                 Text(context.words.adminRedirectUri),

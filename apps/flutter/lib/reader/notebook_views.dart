@@ -148,7 +148,7 @@ class _PhoneTitle extends StatelessWidget {
     final short = d.short;
     final side = short ? 14.0 : 20.0;
     return Padding(
-      padding: EdgeInsets.fromLTRB(side, 6, side, short ? 0 : 10),
+      padding: EdgeInsets.fromLTRB(side, short ? 6 : 8, side, short ? 0 : 8),
       child: Row(
         spacing: 10,
         children: [
@@ -168,12 +168,9 @@ class _PhoneTitle extends StatelessWidget {
                 alignment: AlignmentDirectional.centerStart,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: text(
+                  child: PhoneTitle(
                     highlights ? w.notesKindHighlights : w.appTabNotes,
-                    d.titleSize,
-                    bold: true,
-                    tracking: -.95,
-                    lines: 1,
+                    landscape: d.short,
                   ),
                 ),
               ),

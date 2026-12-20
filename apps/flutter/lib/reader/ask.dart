@@ -217,7 +217,11 @@ class _AskPage extends State<AskPage> {
                   ? const EdgeInsets.symmetric(horizontal: 90, vertical: 40)
                   : EdgeInsets.symmetric(
                       horizontal: phoneAsk && !tight ? 20 : 12,
-                      vertical: tight ? 0 : 8,
+                      vertical: tight
+                          ? 0
+                          : phoneAsk && !display.short
+                          ? 6
+                          : 8,
                     );
               final unavailable = widget.thread != null && m.thread == null;
               final freeContext =
@@ -360,7 +364,12 @@ class _AskPage extends State<AskPage> {
                         ),
                       ),
                       if (m.error != null)
-                        text(m.error!, 15, color: gold, lines: tight ? 1 : 2),
+                        text(
+                          m.error!,
+                          15,
+                          color: Tones.of(context).notice,
+                          lines: tight ? 1 : 2,
+                        ),
                       if (m.busy || m.responding)
                         const LinearProgressIndicator(),
                       if (!centered)
