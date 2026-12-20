@@ -117,7 +117,7 @@ class AssistantTurn extends StatelessWidget {
             content,
             tv
                 ? 32
-                : d.portraitTablet
+                : d.tabletTools
                 ? 19
                 : 17,
             height: 1.45,

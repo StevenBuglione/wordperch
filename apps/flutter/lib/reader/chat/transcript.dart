@@ -149,7 +149,7 @@ class _PendingAnswerState extends State<_PendingAnswer> {
                 body,
                 tv
                     ? 32
-                    : d.portraitTablet
+                    : d.tabletTools
                     ? 19
                     : 17,
                 height: 1.45,

@@ -259,7 +259,7 @@ class _BookShelf extends State<BookShelf> {
     final scale = MediaQuery.textScalerOf(context);
     final labelSize = d.couch
         ? 23.0
-        : phone || d.portraitTablet
+        : phone || d.tabletTools
         ? 17.0
         : 15.0;
     final caption = widget.seriesBook != null
@@ -267,6 +267,7 @@ class _BookShelf extends State<BookShelf> {
         : scale.scale(labelSize) * 2.85 + 12;
     final arrows =
         d.wide &&
+        !d.touchTools &&
         !d.couch &&
         (height * .675 + 18) * row.books.length > d.w - edge * 2;
     Widget tile(BuildContext c, int i) {
@@ -355,7 +356,7 @@ class _BookShelf extends State<BookShelf> {
               text(
                 book.title,
                 labelSize,
-                weight: phone || d.portraitTablet
+                weight: phone || d.tabletTools
                     ? FontWeight.w400
                     : FontWeight.w600,
                 lines: 1,

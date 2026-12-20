@@ -278,7 +278,7 @@ class PageControls extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: side),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxWidth: d.portraitTablet ? 560 : double.infinity,
+                  maxWidth: d.tabletTools ? 560 : double.infinity,
                 ),
                 child: PageTimeline(r, showLabel: progress, open: switchModes),
               ),
@@ -336,7 +336,7 @@ class PageControls extends StatelessWidget {
                   child: Padding(
                     padding: EdgeInsets.symmetric(
                       horizontal: compact ? 12 : margin - 10,
-                      vertical: d.portraitTablet
+                      vertical: d.tabletTools
                           ? 9
                           : anchored
                           ? (top - 44) / 2
@@ -408,7 +408,7 @@ class PageControls extends StatelessWidget {
                         ? 8
                         : portrait &&
                               docked &&
-                              (d.portraitTablet ||
+                              (d.tabletTools ||
                                   MediaQuery.viewPaddingOf(context).bottom > 0)
                         ? 6
                         : compact
@@ -446,7 +446,7 @@ class PageControls extends StatelessWidget {
                                 constraints: BoxConstraints(
                                   maxWidth: d.short
                                       ? 470
-                                      : d.portraitTablet
+                                      : d.tabletTools
                                       ? 560
                                       : double.infinity,
                                 ),

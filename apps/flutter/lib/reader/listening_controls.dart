@@ -159,7 +159,7 @@ class ListeningControls extends StatelessWidget {
                 () => p.skip(-1),
               ),
               Flexible(
-                child: SizedBox(width: d.short || d.portraitTablet ? 56 : 36),
+                child: SizedBox(width: d.short || d.tabletTools ? 56 : 36),
               ),
               key(
                 p.playing ? w.readerPlaybackPause : w.settingsPlay,
@@ -168,7 +168,7 @@ class ListeningControls extends StatelessWidget {
                 play: true,
               ),
               Flexible(
-                child: SizedBox(width: d.short || d.portraitTablet ? 56 : 36),
+                child: SizedBox(width: d.short || d.tabletTools ? 56 : 36),
               ),
               key(
                 w.clientNextSentence,

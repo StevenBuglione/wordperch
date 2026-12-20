@@ -165,7 +165,7 @@ class BookProgress extends StatelessWidget {
           _ => w.libraryLeftHoursMinutes(time ~/ 60, time % 60),
         },
     ].join(', ');
-    if (d.portraitTablet) {
+    if (d.tabletTools) {
       return text(
         [
           if (book.chapter != null) w.libraryChapter(book.chapter),
@@ -173,7 +173,7 @@ class BookProgress extends StatelessWidget {
         ].join('  ·  '),
         17,
         color: Tones.of(context).coverCaption,
-        align: TextAlign.center,
+        align: d.landscapeTablet ? TextAlign.start : TextAlign.center,
       );
     }
     return Wrap(

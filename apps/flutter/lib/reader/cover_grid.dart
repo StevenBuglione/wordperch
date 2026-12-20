@@ -31,7 +31,7 @@ class CoverGrid extends StatelessWidget {
     final label = MediaQuery.textScalerOf(context).scale(
       d.couch
           ? 23
-          : d.portraitTablet
+          : d.tabletTools
           ? 17
           : 15,
     );
@@ -127,10 +127,10 @@ class _LibraryTile extends StatelessWidget {
           book.title,
           displayOf(context).couch
               ? 23
-              : displayOf(context).portraitTablet
+              : displayOf(context).tabletTools
               ? 17
               : 15,
-          bold: !displayOf(context).portraitTablet,
+          bold: !displayOf(context).tabletTools,
           tracking: -.3,
           lines: 1,
         ),
@@ -139,7 +139,7 @@ class _LibraryTile extends StatelessWidget {
             book.author!,
             displayOf(context).couch
                 ? 21
-                : displayOf(context).portraitTablet
+                : displayOf(context).tabletTools
                 ? 16
                 : 14,
             lines: 1,

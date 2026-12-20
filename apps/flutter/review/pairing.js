@@ -44,6 +44,10 @@ const pairing = (() => {
   }
   function match(scene,display,flow,index,pull) {
     if (phases.includes(Number(pull))) return 'pull'+pull;
+    if(display==='tablet' && flow==='Navigate without losing your place'){
+      if(index===1)return 'sidebar';
+      if(index===2)return 'home';
+    }
     const step=paths[flow]?.[index];
     if(roleGuard(display,scene)||remoteVariant(display,scene))return null;
     if(display==='tv' && step==='note')return null;

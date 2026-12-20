@@ -67,7 +67,7 @@
     frames=[];
     if(prior)frames.push([prior,'Before action',[prior,'Studio · before action']]);
     const sameBuild=name=>bundle?.revisions?.[key]===bundle?.revisions?.[id+'-'+name];
-    const sequence=(id==='pad' && model.tabletReview?.[scene]) || {
+    const sequence=(id==='tablet' && scene==='library' && model.landscapeNavigation) || (['pad','tablet'].includes(id) && model.tabletReview?.[scene]) || {
       home:model.phoneJourney,
       details:model.bookReview,
       controls:model.passageReview,

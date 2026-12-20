@@ -22,6 +22,9 @@ void main() {
         for (final s in scenes.entries) s.key: [s.value.$1, s.value.$2],
       },
       'states': states,
+      'landscapeNavigation': [
+        for (final step in landscapeNavigation) [step.$1, step.$2, step.$5],
+      ],
       'tabletReview': {
         for (final item in tabletReview.entries)
           item.key: [

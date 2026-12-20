@@ -11,14 +11,17 @@ class DisplayScope extends InheritedWidget {
   const DisplayScope(
     this.tv, {
     this.phoneScreen,
+    this.tabletScreen,
     required super.child,
     super.key,
   });
   final bool tv;
-  final bool? phoneScreen;
+  final bool? phoneScreen, tabletScreen;
   @override
   bool updateShouldNotify(DisplayScope old) =>
-      old.tv != tv || old.phoneScreen != phoneScreen;
+      old.tv != tv ||
+      old.phoneScreen != phoneScreen ||
+      old.tabletScreen != tabletScreen;
 }
 
 Display displayOf(BuildContext context) {
@@ -29,17 +32,28 @@ Display displayOf(BuildContext context) {
     return browserDisplay(
       size,
       phoneScreen: scope?.phoneScreen ?? browserPhone,
+      tabletScreen: scope?.tabletScreen ?? browserTablet,
     );
+  }
+  final tablet =
+      scope?.tabletScreen ??
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.android);
+  if (!tv && tablet) {
+    final landscape = Display('tablet', 'Window', size.width, size.height);
+    if (landscape.landscapeTablet) return landscape;
   }
   return Display.fromSize(size.width, size.height, tv: tv);
 }
 
 BoxConstraints? readingSheetConstraints(BuildContext context) =>
-    displayOf(context).portraitTablet
-    ? const BoxConstraints(maxWidth: 680)
-    : null;
+    displayOf(context).tabletTools ? const BoxConstraints(maxWidth: 680) : null;
 
-Display browserDisplay(Size size, {required bool phoneScreen}) {
+Display browserDisplay(
+  Size size, {
+  required bool phoneScreen,
+  bool tabletScreen = false,
+}) {
   final width = size.width;
   final phone = width < 600 || (phoneScreen && width < 1100);
   final short = phone && size.height < 540 && width >= 520;
@@ -49,6 +63,8 @@ Display browserDisplay(Size size, {required bool phoneScreen}) {
       ? 'phone'
       : width < 800
       ? 'compact'
+      : tabletScreen && size.width > size.height
+      ? 'tablet'
       : width < 1100
       ? 'pad'
       : 'web';

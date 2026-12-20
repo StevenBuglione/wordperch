@@ -58,7 +58,7 @@ class ReaderWelcome extends StatelessWidget {
             padding: EdgeInsets.only(
               top: 10,
               bottom:
-                  d.portraitTablet &&
+                  d.tabletTools &&
                       composer != null &&
                       MediaQuery.textScalerOf(context).scale(17) <= 21
                   ? d.h * .16
@@ -86,7 +86,7 @@ class ReaderWelcome extends StatelessWidget {
                   words.aiGreeting,
                   tv
                       ? 46
-                      : d.portraitTablet
+                      : d.tabletTools
                       ? 28
                       : d.mobile
                       ? 25

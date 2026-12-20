@@ -25,7 +25,9 @@ class PrintController extends ChangeNotifier {
   late int page;
   int jump = 0;
   double depth = 0, zoom = 1;
-  bool fit = false, bars = true, end = false;
+  bool preferFullPage = false, bars = true, end = false;
+  bool? _fit;
+  bool get fit => _fit ?? preferFullPage;
   bool _disposed = false;
   Timer? saveTimer;
   List<Annotation> highlights = [];
@@ -48,7 +50,7 @@ class PrintController extends ChangeNotifier {
   }
 
   void toggleFit() {
-    fit = !fit;
+    _fit = !fit;
     zoom = 1;
     notifyListeners();
   }

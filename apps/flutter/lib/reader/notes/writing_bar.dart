@@ -12,6 +12,7 @@ class WritingBar extends StatelessWidget implements PreferredSizeWidget {
     required this.close,
     required this.save,
     required this.history,
+    required this.changes,
     required this.promptFocus,
     required this.promptHistory,
     required this.manuscript,
@@ -25,6 +26,7 @@ class WritingBar extends StatelessWidget implements PreferredSizeWidget {
   final bool saving;
   final VoidCallback close, save;
   final UndoHistoryController history, promptHistory;
+  final Listenable changes;
   final FocusNode promptFocus;
   final Manuscript? manuscript;
   final ValueChanged<String>? option;
@@ -77,11 +79,7 @@ class WritingBar extends StatelessWidget implements PreferredSizeWidget {
               ),
             ),
             ListenableBuilder(
-              listenable: Listenable.merge([
-                manuscript ?? history,
-                promptFocus,
-                promptHistory,
-              ]),
+              listenable: Listenable.merge([?manuscript, promptFocus, changes]),
               builder: (c, _) {
                 final buffer = promptFocus.hasFocus ? null : manuscript;
                 final edits = promptFocus.hasFocus ? promptHistory : history;

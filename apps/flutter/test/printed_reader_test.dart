@@ -136,6 +136,18 @@ void main() {
         expect(find.byType(PrintedReader), findsOneWidget);
         expect(button('Play'), findsNothing);
         expect(find.text('1 / 4'), findsOneWidget);
+        if (d.landscapeTablet && layout != 'comic') {
+          final original = find.byWidgetPredicate(
+            (w) => w is PrintImage && w.index == 0,
+          );
+          final page = t.getRect(original);
+          expect(page.top, greaterThan(44));
+          expect(page.bottom, lessThan(d.h - 44));
+          await click(t, 'Fit width');
+          expect(t.getSize(original).height, greaterThan(page.height));
+          await click(t, 'Fit page');
+          expect(t.getRect(original), page);
+        }
         if (d.couch) {
           await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
           await t.pumpAndSettle();

@@ -179,7 +179,7 @@ class _SettingsFrameState extends State<SettingsFrame> {
                                   ),
                                 ],
                               )
-                            : d.portraitTablet
+                            : d.tabletTools
                             ? GlassSurface(
                                 radius: 26,
                                 child: Padding(

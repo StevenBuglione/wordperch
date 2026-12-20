@@ -42,7 +42,7 @@ class SettingsMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = context.words;
     final tv = displayOf(context).couch;
-    final tablet = displayOf(context).portraitTablet;
+    final tablet = displayOf(context).tabletTools;
     final tones = Tones.of(context);
     if (selected == null) return phoneMenu(context);
     final avatar = Row(

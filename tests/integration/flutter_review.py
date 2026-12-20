@@ -41,7 +41,7 @@ async def open_screen(page, origin, display, scene):
         await page.wait_for_function(
             "async value => JSON.parse(await wpStudio('probe')).controls.includes(value)",
             arg=marker, timeout=12000, polling=125)
-    if (scene in ("home", "library", "details", "author", "series", "search", "pdf", "comic", "scan")
+    if (scene in ("home", "library", "details", "author", "series", "search", "bookAsk", "pdf", "comic", "scan")
             or display == "tv" and scene.startswith("listen")):
         await command(page, "settle")
         await page.wait_for_timeout(950)
@@ -139,6 +139,11 @@ async def swipe_spread(page, display, output):
         await frame(3)
         await pull(-1)
         assert await position() == first, f"{display} previous spread was not restored"
+        if display == "tablet":
+            await touch("Start", width // 2)
+            await touch("End")
+            await page.wait_for_timeout(600)
+            assert "More" in (await command(page, "probe"))["controls"]
         (output / f"{stem}.json").write_text(json.dumps([{} for _ in range(4)]))
     finally:
         await session.send("Emulation.setTouchEmulationEnabled", {"enabled": False})
@@ -161,9 +166,9 @@ async def menu_motion(page, display, args, checks, model):
     # Between paints the browser may spend longer on readback than the whole
     # animation. Real-time samples above remain independent of this tap replay.
     await page.clock.install()
-    if "listen" in checks and display in ("phone", "small", "landscape", "pad"):
+    if "listen" in checks and display in ("phone", "small", "landscape", "pad", "tablet"):
         await phone_player_motion(page, display, args)
-    if display == "pad":
+    if display in ("pad", "tablet"):
         return
     if "settings" in checks:
         for tour in ("formReview", "settingsReview"):
@@ -273,7 +278,7 @@ async def phone_player_motion(page, display, args):
     touch_x = width / 2
     dock_x = width * .72 if sideways else touch_x
     top = 20 if sideways else 76 if display == "phone" else 50
-    dock = height - (52 if sideways else 61 if display == "pad" else 129 if display == "phone" else 117)
+    dock = height - (52 if sideways else 61 if display in ("pad", "tablet") else 129 if display == "phone" else 117)
     await page.clock.pause_at((await page.evaluate("Date.now()") + 1500) / 1000)
     session = await page.context.new_cdp_session(page)
 
@@ -719,7 +724,7 @@ async def variations(page, display, args, failures):
 async def display_check(browser, model, display, args, limit):
     async with limit:
         _, w, h = model["displays"][display]
-        page = await browser.new_page(viewport={"width": w, "height": h}, has_touch=display in ("phone", "small", "landscape", "pad"))
+        page = await browser.new_page(viewport={"width": w, "height": h}, has_touch=display in ("phone", "small", "landscape", "pad", "tablet"))
         errors = []
         await restrict_network(page, args.url, errors)
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -730,8 +735,8 @@ async def display_check(browser, model, display, args, limit):
         try:
             if args.variants:
                 await variations(page, display, args, failures)
-            touch_tours = display in ("phone", "small", "landscape", "pad")
-            phone_forms = touch_tours and display != "pad"
+            touch_tours = display in ("phone", "small", "landscape", "pad", "tablet")
+            phone_forms = touch_tours and display not in ("pad", "tablet")
             for scene in args.scenes if args.scenes is not None else model["scenes"]:
                 try:
                     state = await open_screen(page, args.url, display, scene)
@@ -742,12 +747,24 @@ async def display_check(browser, model, display, args, limit):
                     if (scene == "controls" and args.motion and args.engine == "chromium"
                             and w >= 1000 and display != "tv"):
                         await swipe_spread(page, display, args.output)
-                    if display == "pad" and args.motion and scene in model["tabletReview"]:
-                        for step, _, _ in model["tabletReview"][scene]:
+                    if display in ("pad", "tablet") and args.motion and scene in model["tabletReview"]:
+                        plan = model["landscapeNavigation"] if display == "tablet" and scene == "library" else model["tabletReview"][scene]
+                        for step, _, _ in plan:
                             name = f"{display}-{scene}-{step}"
                             state = await sample_step(page, f"tabletReview/{scene}/{step}", name, args.output)
                             if scene == "library":
-                                assert ("Close" in state["controls"]) == (step in ("show", "overlay", "panel")), state
+                                if step == "collapse":
+                                    # The recorded state predates readback of the last frame. Wait for
+                                    # the outgoing sidebar to unmount before inspecting the shelf.
+                                    await page.wait_for_function(
+                                        "async () => !JSON.parse(await wpStudio('probe')).controls.includes('Authors')",
+                                        timeout=3500, polling=80)
+                                    state = await command(page, "probe")
+                                controls = state["controls"]
+                                if display == "tablet" and step in ("show", "home", "collapse"):
+                                    assert "Navigation" in controls and ("Authors" in controls) == (step != "collapse"), state
+                                else:
+                                    assert ("Close" in controls) == (step in ("show", "overlay", "panel")), state
                             await capture(page, name, args)
                     if scene == "home" and args.motion and touch_tours:
                         await phone_journey(page, display, args, model["phoneJourney"])
@@ -861,7 +878,7 @@ async def phone_trip(page, url):
     await expect(flow).to_have_value("Read from Home")
     await page.click("#next")
     await expect(steps).to_have_count(1)
-    for device in ("phone", "landscape", "pad", "small"):
+    for device in ("phone", "landscape", "pad", "tablet", "small"):
         await page.select_option("#device", device)
         await expect(page.locator("#play")).to_be_enabled(timeout=30000)
         await expect(flow).to_have_value("Read from Home")
@@ -869,7 +886,7 @@ async def phone_trip(page, url):
     await page.reload()
     await expect(page.locator("#play")).to_be_enabled(timeout=30000)
     await expect(steps).to_have_count(1)
-    await page.select_option("#device", "tablet")
+    await page.select_option("#device", "android")
     await expect(flow).to_have_value("Read and listen")
     await expect(steps).to_have_count(0)
 

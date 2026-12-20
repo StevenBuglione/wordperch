@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const fields = ['scene', 'device', 'state', 'theme', 'material', 'scale', 'flow'];
 const refs = new Map();
-const portraitTours = {};
+const tabletTours = {};
 const readerTours = {
   listenXray: {name:'Explore while listening', command:'listenGuide', actions:[
     ['scope','Change the scope'],['book','Look across the book so far'],
@@ -41,11 +41,12 @@ const readerTours = {
     ['night','Switch to Night'],['dismiss','Return to the page'],['open','Reopen display']
   ]}
 };
-function touchTours(id){return ['phone','small','landscape','pad'].includes(id);}
+function touchTours(id){return ['phone','small','landscape','pad','tablet'].includes(id);}
 function tourForDevice(id) {
   const tour=readerTours[$('scene').value];
-  if(id==='pad' && portraitTours[$('scene').value]){
-    return $('state').value==='standard' ? portraitTours[$('scene').value] : null;
+  if(['pad','tablet'].includes(id) && tabletTours[$('scene').value]){
+    if($('state').value!=='standard')return null;
+    return id==='tablet' && $('scene').value==='library' ? tabletTours.landscapeNavigation : tabletTours[$('scene').value];
   }
   return touchTours(id) && tour && $('state').value===(tour.state||'standard') ? tour : null;
 }
@@ -332,7 +333,7 @@ async function gallery(){
   document.body.append(host);
   try{
     let f,previousReplay;
-    const sheet=portraitTours[$('scene').value] || readerTours[$('scene').value];
+    const sheet=tabletTours[$('scene').value] || readerTours[$('scene').value];
     for(const {id,w,h,card,image} of cards){
       if(ticket!==generation)return;
       const replayHere=canReplay(id);
@@ -410,8 +411,9 @@ async function init(){
   phoneTrip.actions=model.phoneJourney;
   for(const [scene,actions] of Object.entries(model.tabletReview||{})){
     const name={library:'Navigate without losing your place',profile:'Explore the account menu',settings:'Review tablet preferences'}[scene];
-    portraitTours[scene]={name,command:'tabletReview/'+scene,actions};
+    tabletTours[scene]={name,command:'tabletReview/'+scene,actions};
   }
+  tabletTours.landscapeNavigation={...tabletTours.library,actions:model.landscapeNavigation};
   forms.actions=model.formReview;
   for(const scene of ['pdf','scan','comic']) {
     readerTours[scene]={name:'Inspect original pages',command:'printReview',actions:model.printReview};

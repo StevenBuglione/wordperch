@@ -63,7 +63,7 @@ class _ReadingDock extends State<ReadingDock> {
       setState(() => choosing = !choosing);
     }
 
-    if ((d.short || d.portraitTablet) && r.focus && !r.listening && choosing) {
+    if ((d.short || d.tabletTools) && r.focus && !r.listening && choosing) {
       return TapRegion(
         onTapOutside: (_) => toggle(),
         child: PageModes(r, dismiss),
@@ -86,7 +86,7 @@ class _ReadingDock extends State<ReadingDock> {
       builder: (context, box) {
         final wide = box.maxWidth >= 540;
         final roomy =
-            d.portraitTablet &&
+            d.tabletTools &&
             box.maxWidth >= 670 &&
             MediaQuery.textScalerOf(context).scale(1) <= 1.1;
         final pill = GlassSurface(
@@ -111,7 +111,7 @@ class _ReadingDock extends State<ReadingDock> {
               children: [
                 Press(
                   w.clientReadingMode,
-                  (d.short || d.portraitTablet) && r.focus && !r.listening
+                  (d.short || d.tabletTools) && r.focus && !r.listening
                       ? toggle
                       : widget.chooseMode ?? toggle,
                   Container(

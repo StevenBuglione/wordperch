@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/catalog.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
+import '../ui/adaptive.dart';
 import 'book_labels.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
@@ -46,7 +47,7 @@ class PhoneBookActions extends StatelessWidget {
           spacing: 11,
           children: [
             action(
-              home
+              home || displayOf(context).landscapeTablet
                   ? name
                   : resume
                   ? words.libraryBookResume

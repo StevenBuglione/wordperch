@@ -136,11 +136,34 @@ class _Frame extends State<WorkspaceFrame> {
     );
     final column = Column(
       children: [
+        if (visible &&
+            d.landscapeTablet &&
+            widget.sidebar &&
+            selected == Destination.home)
+          SizedBox(
+            height: 56,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 34),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: text(
+                      context.words.appTabHome,
+                      32,
+                      bold: true,
+                      tracking: -.8,
+                    ),
+                  ),
+                  widget.activity,
+                ],
+              ),
+            ),
+          ),
         if (!d.mobile && visible && !widget.sidebar)
           SizedBox(
             height: tv
                 ? 98
-                : d.portraitTablet
+                : d.tabletTools
                 ? 56
                 : 64,
             child: Padding(
@@ -267,7 +290,23 @@ class _Frame extends State<WorkspaceFrame> {
           ),
           Row(
             children: [
-              if (widget.sidebar && visible)
+              if (d.landscapeTablet)
+                AnimatedSwitcher(
+                  duration: motion(context, 335),
+                  switchInCurve: curve,
+                  switchOutCurve: curve.flipped,
+                  transitionBuilder: (panel, animation) => AnimatedBuilder(
+                    animation: animation,
+                    child: panel,
+                    builder: (c, child) => Align(
+                      widthFactor: animation.value,
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: child,
+                    ),
+                  ),
+                  child: widget.sidebar && visible ? widget.nav : null,
+                )
+              else if (widget.sidebar && visible)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 14, 8, 14),
                   child: SizedBox(

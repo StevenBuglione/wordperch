@@ -98,7 +98,8 @@ class ReaderAskHostState extends State<ReaderAskHost>
 
   void hide(VoidCallback done) {
     FocusManager.instance.primaryFocus?.unfocus();
-    if (!_bar && (sheet || displayOf(context).short)) {
+    final d = displayOf(context);
+    if (!_bar && (sheet || d.short || d.landscapeTablet && !_floating)) {
       _motion.move(context, 0, after: done);
     } else {
       _motion.level.value = 0;
@@ -219,7 +220,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
 
   bool dismiss() {
     if (_question == null) return false;
-    if (!_bar && _draft && (sheet || displayOf(context).mobile)) {
+    if (!_bar && _draft && (sheet || displayOf(context).touchTools)) {
       minimize();
       return true;
     }
@@ -246,7 +247,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
     builder: (c, b) {
       final width = b.maxWidth;
       final display = displayOf(c);
-      final portrait = display.touchTools && !display.short;
+      final portrait = display.touchTools && !display.short && width < 840;
       final safe = MediaQuery.paddingOf(c).top;
       final tone = Tones.of(c);
       final keyboard = MediaQuery.viewInsetsOf(c).bottom;
@@ -272,7 +273,13 @@ class ReaderAskHostState extends State<ReaderAskHost>
       final panelWidth = display.short
           ? width * .5
           : (width * .37).clamp(340.0, 440.0);
-      final inset = active && layout == _Layout.dock ? panelWidth + 1 : 0.0;
+      final sliding = display.landscapeTablet && width >= 840 && !_floating;
+      final onLeft = sliding
+          ? Directionality.of(c) == TextDirection.rtl
+          : nativeTablet;
+      final inset = active && (layout == _Layout.dock || sliding)
+          ? panelWidth + 1
+          : 0.0;
       final about = c.words.studyAskAbout(widget.book.title);
       final top = math.min(80.0, height * .18);
       final rest = PaneMotion.rest(Size(width, height));
@@ -305,11 +312,20 @@ class ReaderAskHostState extends State<ReaderAskHost>
       return Stack(
         fit: StackFit.expand,
         children: [
-          Padding(
-            padding: EdgeInsets.only(
-              left: nativeTablet ? inset : 0,
-              right: nativeTablet ? 0 : inset,
-            ),
+          AnimatedBuilder(
+            animation: _motion.level,
+            builder: (c, child) {
+              final edge = sliding
+                  ? inset * _motion.level.value.clamp(0.0, 1.0)
+                  : inset;
+              return Padding(
+                padding: EdgeInsets.only(
+                  left: onLeft ? edge : 0,
+                  right: onLeft ? 0 : edge,
+                ),
+                child: child,
+              );
+            },
             child: ExcludeFocus(
               excluding: modal,
               child: ExcludeSemantics(
@@ -343,7 +359,13 @@ class ReaderAskHostState extends State<ReaderAskHost>
               animation: _motion.level,
               builder: (context, child) {
                 final expanded = (_motion.level.value - 1).clamp(0.0, 1.0);
-                final position = display.short && width >= 840
+                final position = sliding
+                    ? _motion.dock(
+                        Size(width, height),
+                        panelWidth,
+                        fromLeft: onLeft,
+                      )
+                    : display.short && width >= 840
                     ? rect.translate(
                         rect.width * (1 - _motion.level.value.clamp(0.0, 1.0)),
                         0,
@@ -397,7 +419,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
                       paneHeader: (title) => _PaneHeader(
                         title,
                         close: _full ? dismiss : close,
-                        motion: width < 840 ? _motion : null,
+                        motion: width < 840 || sliding ? _motion : null,
                         height: height,
                         resize: resize,
                         source: question.quote == null

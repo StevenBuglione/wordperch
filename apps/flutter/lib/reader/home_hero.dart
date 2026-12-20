@@ -234,6 +234,9 @@ class _BookIntroduction extends StatelessWidget {
                     constraints: const BoxConstraints(minHeight: 44),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: d.sideTitle
+                          ? CrossAxisAlignment.start
+                          : CrossAxisAlignment.center,
                       children: [
                         Row(
                           mainAxisSize: MainAxisSize.min,

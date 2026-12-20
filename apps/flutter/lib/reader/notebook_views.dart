@@ -32,7 +32,7 @@ class NotebookViews extends StatelessWidget {
               (!d.short || MediaQuery.viewInsetsOf(context).bottom == 0))
             _PhoneTitle(highlights, switchTo, create),
           Expanded(
-            child: d.portraitTablet
+            child: d.tabletTools
                 ? child
                 : _PhoneContent(highlights: highlights, child: child),
           ),
@@ -150,7 +150,7 @@ class _PhoneTitle extends StatelessWidget {
     final short = d.short;
     final side = short
         ? 14.0
-        : d.portraitTablet
+        : d.tabletTools
         ? 40.0
         : 20.0;
     return Padding(

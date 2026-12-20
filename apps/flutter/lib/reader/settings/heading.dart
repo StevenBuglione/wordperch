@@ -85,7 +85,11 @@ class PhoneSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final short = d.short;
-    final edge = d.portraitTablet ? (d.w - 644) / 2 : 16.0;
+    final edge = d.landscapeTablet
+        ? (d.w - 732) / 2
+        : d.portraitTablet
+        ? (d.w - 644) / 2
+        : 16.0;
     final base = preferenceBackground(context, sheet: sheet);
     return Scaffold(
       backgroundColor: base,

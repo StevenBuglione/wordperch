@@ -64,7 +64,7 @@ Studio starts ReaderApplication with a mock HTTP client and disposable device se
 
 ### Start on a phone
 
-Choose **iPhone** (402 × 874), **Android phone** (360 × 800) or **Phone landscape** (874 × 402), **Home**, the standard sample and **Read from Home**. Press **Play** to follow a book from the shelf to a chapter and into Listen. The tour starts playback explicitly, minimizes to Details, scrolls Home, reopens the player, reverses a pull and returns paused. Use **Next step** to stop and inspect a transition. Changing between phones and iPad portrait retains the current step. The gallery opens the starting screen on displays without this tour.
+Choose **iPhone** (402 × 874), **Android phone** (360 × 800) or **Phone landscape** (874 × 402), **Home**, the standard sample and **Read from Home**. Press **Play** to follow a book from the shelf to a chapter and into Listen. The tour starts playback explicitly, minimizes to Details, scrolls Home, reopens the player, reverses a pull and returns paused. Use **Next step** to stop and inspect a transition. Changing between phones and either iPad orientation retains the current step. The gallery opens the starting screen on displays without this tour.
 
 In **Phone landscape**, check that Listen folds toward the player beside the tabs. Try cancelling a downward pull and swiping up from the jacket. In **Page controls**, change to Focus, adjust speed and return to Page. Open a selected passage, ask a follow-up and minimize it. The page should reclaim the full width. **Open** brings back the draft and its source. Entering text gives the conversation room above the keyboard. **Catch me up** shows the recap beside its evidence. Try both swiping and using the previous and next buttons.
 
@@ -80,6 +80,17 @@ Select **iPad portrait** (834 × 1194), the standard sample and **Home**. Start 
 - From the account menu, play **Explore the account menu**. Open **Settings** for **Review tablet preferences**. Both use the two-column workspace. The longer phone preferences tour has its own layout and steps.
 
 The portrait design kit supplies composition and spacing. The recorded iPad interactions in Books, Music and TV use landscape. Compare the order of actions and the movement of the controls across those references. A missing portrait capture remains an open comparison.
+
+### Review the landscape iPad
+
+Select **iPad landscape** (1194 × 834) and **Home**. Play **Read from Home**. Watch the jacket stay centered as the controls change, then follow it down to the compact player. Return to the shelf, expand the player and reverse a pull. The transport should keep one playback position throughout.
+
+- In **Library**, play **Navigate without losing your place**. The sidebar shares the display with the shelves and stays open when you choose Home. Use its navigation button or flick toward the leading edge to collapse it. Over Details it floats so closing it preserves the book.
+- In **Page controls**, try dragging a two-page spread partway and reversing it. Turn forward and back. Enter Focus, inspect X-Ray, change speed and start playback explicitly. Open a PDF or scan to compare **Fit width** and **Fit page**. The first view shows the whole original page.
+- From **Explain selection**, play **Keep a question open**. Expand the conversation, reduce it, then minimize and restore the draft. The book and the answer share space while docked. Open the cited selection and save a note. Check the same passage on return.
+- From **Ask about a book**, compare the book and study actions with the exploration list beside them. Follow a recap, open its evidence and try the quiz. In Notebook, collapse the list, edit, undo, inspect a revision and return to the source.
+
+Use the [landscape review record](studio-review.md#1194--834-landscape-ipad) to distinguish direct kit pairs, Apple interaction references and comparisons with the previous implementation.
 
 ### Phone controls and account settings
 

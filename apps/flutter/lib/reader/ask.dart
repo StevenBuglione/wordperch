@@ -220,15 +220,14 @@ class _AskPage extends State<AskPage> {
               final portrait = display.mobile && !display.short;
               final phoneAsk =
                   portrait ||
-                  display.portraitTablet ||
+                  display.tabletTools ||
                   widget.paneHeader != null &&
                       widget.origin == null &&
                       display.mobile;
               final insets = tv && widget.header
                   ? const EdgeInsets.symmetric(horizontal: 90, vertical: 40)
                   : EdgeInsets.symmetric(
-                      horizontal:
-                          display.portraitTablet && widget.origin == null
+                      horizontal: display.tabletTools && widget.origin == null
                           ? 34
                           : phoneAsk && !tight
                           ? 20
@@ -378,7 +377,7 @@ class _AskPage extends State<AskPage> {
                               constraints: BoxConstraints(
                                 maxWidth: tv
                                     ? 1040
-                                    : display.portraitTablet
+                                    : display.tabletTools
                                     ? 672
                                     : 760,
                               ),
@@ -396,7 +395,7 @@ class _AskPage extends State<AskPage> {
                                                           ? 1020
                                                           : display.short ||
                                                                 display
-                                                                    .portraitTablet
+                                                                    .tabletTools
                                                           ? 620
                                                           : 680,
                                                     ),

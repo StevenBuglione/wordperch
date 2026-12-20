@@ -46,6 +46,13 @@ class _PrintedReader extends State<PrintedReader> {
     widget.book.id,
   );
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    controller.preferFullPage =
+        displayOf(context).landscapeTablet && !controller.layout.comic;
+  }
+
+  @override
   void dispose() {
     previews.dispose();
     controller.dispose();
@@ -125,12 +132,13 @@ class _PrintedReader extends State<PrintedReader> {
       }
       final end = IssueEnd(r, widget.book, widget.close);
       final barSize = d.couch ? 64.0 : 44.0;
+      final framed = scrolling && d.landscapeTablet && p.fit;
       final body = p.end
           ? end
           : scrolling
           ? PrintScroll(
               layout: l,
-              inset: phone(context)
+              inset: phone(context) && !framed
                   ? EdgeInsets.only(top: d.short ? 62 : 104, bottom: 72)
                   : EdgeInsets.zero,
               page: p.page,
@@ -198,7 +206,12 @@ class _PrintedReader extends State<PrintedReader> {
                   fit: scrolling ? p.toggleFit : null,
                   previous: current > 0 || p.end ? () => turn(-1) : null,
                   next: !p.end && (!last || l.comic) ? () => turn(1) : null,
-                  child: body,
+                  child: Padding(
+                    padding: framed
+                        ? const EdgeInsets.only(top: 68, bottom: 68)
+                        : EdgeInsets.zero,
+                    child: body,
+                  ),
                 )
               : Column(
                   children: [

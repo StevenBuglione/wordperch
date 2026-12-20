@@ -52,7 +52,27 @@ class MiniPlayer extends StatelessWidget {
                 padding: EdgeInsets.symmetric(horizontal: tv ? 12 : 5),
                 child: Row(
                   children: [
-                    if (!d.mobile && !d.narrow) ...[
+                    if (d.tabletTools) ...[
+                      PhoneTransport(
+                        w.clientPreviousSentence,
+                        TransportMark.previous,
+                        () => p.skip(-1),
+                        mini: true,
+                      ),
+                      PhoneTransport(
+                        running ? w.readerPlaybackPause : w.settingsPlay,
+                        running ? TransportMark.pause : TransportMark.play,
+                        p.toggle,
+                        mini: true,
+                      ),
+                      PhoneTransport(
+                        w.clientNextSentence,
+                        TransportMark.next,
+                        () => p.skip(1),
+                        mini: true,
+                      ),
+                      gap(14),
+                    ] else if (!d.mobile && !d.narrow) ...[
                       circle(
                         w.clientPreviousSentence,
                         Icons.fast_rewind_rounded,

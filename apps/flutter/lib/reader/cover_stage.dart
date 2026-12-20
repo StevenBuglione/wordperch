@@ -81,10 +81,16 @@ class PhoneCoverTitle extends StatelessWidget {
           maxLines: 2,
         )..layout(maxWidth: box.maxWidth);
         final long = measure.didExceedMaxLines;
+        final fit =
+            d.landscapeTablet &&
+                !long &&
+                MediaQuery.textScalerOf(context).scale(1) <= 1
+            ? (box.maxWidth / (measure.maxIntrinsicWidth + 2)).clamp(.84, 1.0)
+            : 1.0;
         measure.dispose();
         return text(
           title,
-          long ? (d.portraitTablet ? 28 : 22) : d.displayTitle,
+          long ? (d.tabletTools ? 28 : 22) : d.displayTitle * fit,
           tracking: long ? -.55 : -.85,
           weight: FontWeight.w700,
           lines: long ? 5 : 2,
@@ -160,12 +166,12 @@ class CoverStage extends StatelessWidget {
                   ? 108
                   : d.mobile
                   ? (d.h * .098).clamp(66, 86)
-                  : d.portraitTablet || d.narrow && d.h >= 700
+                  : d.tabletTools || d.narrow && d.h >= 700
                   ? 106
                   : 66)
             : d.short
             ? (d.h * .048).clamp(8, 20)
-            : d.portraitTablet
+            : d.tabletTools
             ? 9
             : 16,
         edge,

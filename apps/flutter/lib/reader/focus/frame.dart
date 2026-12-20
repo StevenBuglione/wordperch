@@ -89,7 +89,7 @@ class _FocusFrameState extends State<FocusFrame> {
               ? 24.0
               : math.min(width * .052, 100.0);
           final side = compact ? 12.0 : margin - 10;
-          final bottom = displayOf(c).portraitTablet
+          final bottom = displayOf(c).tabletTools
               ? 6.0
               : short
               ? 8.0

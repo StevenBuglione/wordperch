@@ -112,7 +112,8 @@ class _Workspace extends State<Workspace> {
   }
 
   void showNavigation(BuildContext source, {VoidCallback? leave}) {
-    if (!displayOf(source).portraitTablet) {
+    final d = displayOf(source);
+    if (!d.tabletTools || d.landscapeTablet && leave == null) {
       leave?.call();
       setState(() => sidebar = leave != null || !sidebar);
       return;
@@ -838,25 +839,37 @@ class _Workspace extends State<Workspace> {
         prefs.enabled('resume', fallback: false) &&
         (selected == Destination.library && !search.searching ||
             selected == Destination.home && scrolled);
-    final nav = PrimaryBar(
-      prefs: prefs,
-      selected: selected,
-      select: selectTab,
-      homeTab: homeTab,
-      notebookTab: notebookTab,
-      chats: chats,
-      leading: !d.mobile && !d.couch && !d.narrow
-          ? circle(
-              context.words.settingsNavigation,
-              Icons.view_sidebar_outlined,
-              () => showNavigation(context),
-              flat: true,
-            )
-          : null,
-      sidebar: pinned,
-      searching: selected == Destination.library && search.searching,
-      search: findBooks,
-    );
+    final nav = pinned && d.landscapeTablet
+        ? TabletSidebar(
+            prefs: prefs,
+            chats: chats,
+            selected: selected,
+            searching: selected == Destination.library && search.searching,
+            pinned: true,
+            select: selectTab,
+            search: findBooks,
+            account: profile,
+            close: () => setState(() => sidebar = false),
+          )
+        : PrimaryBar(
+            prefs: prefs,
+            selected: selected,
+            select: selectTab,
+            homeTab: homeTab,
+            notebookTab: notebookTab,
+            chats: chats,
+            leading: !d.mobile && !d.couch && !d.narrow
+                ? circle(
+                    context.words.settingsNavigation,
+                    Icons.view_sidebar_outlined,
+                    () => showNavigation(context),
+                    flat: true,
+                  )
+                : null,
+            sidebar: pinned,
+            searching: selected == Destination.library && search.searching,
+            search: findBooks,
+          );
     final shortcut = showResume
         ? ResumeStrip(
             session,

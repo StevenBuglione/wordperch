@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/personalization.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
+import 'package:wordperch_playground/reader/chat/pane_motion.dart';
 import 'package:wordperch_playground/reader/components.dart'
     show browserDisplay;
 import 'package:wordperch_playground/reader/primary_bar.dart';
@@ -37,6 +38,46 @@ void main() {
       browserDisplay(const Size(600, 400), phoneScreen: false).mobile,
       isFalse,
     );
+  });
+  test(
+    'The tablet conversation opens, expands and slides back to either edge',
+    () {
+      const size = Size(1194, 834);
+      final motion = PaneMotion(const TestVSync());
+      addTearDown(motion.dispose);
+      Rect dock({bool left = false}) => motion.dock(size, 440, fromLeft: left);
+      expect(dock().left, 1194);
+      expect(dock(left: true).right, 0);
+      motion.level.value = .5;
+      expect(dock().left, 974);
+      motion.level.value = 1;
+      expect(dock(), const Rect.fromLTWH(754, 0, 440, 834));
+      expect(dock(left: true).left, 0);
+      motion.level.value = 2;
+      expect(dock(), Offset.zero & size);
+      expect(dock(left: true), dock());
+    },
+  );
+  test('The landscape tablet keeps its touch tools at desktop widths', () {
+    const size = Size(1194, 834);
+    final tablet = browserDisplay(size, phoneScreen: false, tabletScreen: true);
+    expect(tablet.landscapeTablet, isTrue);
+    expect(tablet.tabletTools, isTrue);
+    expect(tablet.touchTools, isTrue);
+    expect(tablet.mobile, isFalse);
+    expect(tablet.portraitTablet, isFalse);
+    expect(browserDisplay(size, phoneScreen: false).touchTools, isFalse);
+    expect(
+      browserDisplay(
+        size.flipped,
+        phoneScreen: false,
+        tabletScreen: true,
+      ).portraitTablet,
+      isTrue,
+    );
+    expect(Display.tv.touchTools, isFalse);
+    expect(Display.web.touchTools, isFalse);
+    expect(Display.mini.landscapeTablet, isFalse);
   });
   test('tab preference keeps hidden tab positions when reordering a phone', () {
     final prefs = Personalization.read(

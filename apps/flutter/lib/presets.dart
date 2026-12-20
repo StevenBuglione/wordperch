@@ -78,7 +78,14 @@ class Display {
   bool get couch => name == 'tv';
   bool get mobile => name == 'phone' || name == 'small' || short;
   bool get short => name == 'landscape';
-  bool get touchTools => mobile || portraitTablet;
+  bool get touchTools => mobile || tabletTools;
+  bool get tabletTools => portraitTablet || landscapeTablet;
+  bool get landscapeTablet =>
+      wide &&
+      w < 1400 &&
+      w > h &&
+      h >= 720 &&
+      const {'tablet', 'large', 'slate'}.contains(name);
   bool get portraitTablet => split && !wide && h > w && !couch;
   bool get narrow => name == 'compact';
   bool get wide => w >= 1000;

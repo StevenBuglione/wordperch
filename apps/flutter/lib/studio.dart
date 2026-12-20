@@ -97,6 +97,7 @@ Future<void> _start() async {
               child: DisplayScope(
                 display.couch,
                 phoneScreen: display.mobile,
+                tabletScreen: display.landscapeTablet,
                 child: app!,
               ),
             ),

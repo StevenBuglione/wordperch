@@ -81,6 +81,18 @@ class PaneMotion {
     }
   }
 
+  Rect dock(Size view, double width, {required bool fromLeft}) {
+    final extent =
+        width + (view.width - width) * (level.value - 1).clamp(0.0, 1.0);
+    final visible = extent * level.value.clamp(0.0, 1.0);
+    return Rect.fromLTWH(
+      fromLeft ? visible - extent : view.width - visible,
+      0,
+      extent,
+      view.height,
+    );
+  }
+
   Rect place(Rect open, Size view, {required bool sheet}) {
     if (!sheet || view.height < 260) return open;
     final t = level.value;

@@ -89,6 +89,33 @@ class BookAskStart extends StatelessWidget {
           ],
         ],
       );
+      final heading = Semantics(
+        header: true,
+        child: text(w.studyExploreThisBook, 22, bold: true, tracking: -.6),
+      );
+      if (d.landscapeTablet) {
+        return Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 924,
+              minHeight: (d.h * .62).clamp(400, 640),
+            ),
+            child: Row(
+              children: [
+                Expanded(child: intro),
+                gap(58),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [heading, gap(16), links],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
       if (short) {
         return Row(
           children: [
@@ -100,16 +127,7 @@ class BookAskStart extends StatelessWidget {
       }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          intro,
-          gap(16),
-          Semantics(
-            header: true,
-            child: text(w.studyExploreThisBook, 22, bold: true, tracking: -.6),
-          ),
-          gap(8),
-          links,
-        ],
+        children: [intro, gap(16), heading, gap(8), links],
       );
     }
     return LayoutBuilder(

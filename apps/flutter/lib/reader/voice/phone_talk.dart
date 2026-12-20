@@ -33,7 +33,11 @@ Future<void> showPhoneTalk(
   ),
   clipBehavior: Clip.antiAlias,
   builder: (c) => FractionallySizedBox(
-    heightFactor: displayOf(c).portraitTablet ? .79 : .99,
+    heightFactor: displayOf(c).portraitTablet
+        ? .79
+        : displayOf(c).landscapeTablet
+        ? .9
+        : .99,
     child: BookLight(
       session,
       book,

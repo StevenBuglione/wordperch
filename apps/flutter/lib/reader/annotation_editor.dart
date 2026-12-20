@@ -85,6 +85,8 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   @override
   void initState() {
     super.initState();
+    history.addListener(refreshHistory);
+    promptHistory.addListener(refreshHistory);
     if (!accessible &&
         !kIsWeb &&
         defaultTargetPlatform == TargetPlatform.android) {
@@ -132,6 +134,19 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   final accessible = SemanticsBinding.instance.semanticsEnabled;
   final history = UndoHistoryController(),
       promptHistory = UndoHistoryController();
+  final historyChanges = ValueNotifier(0);
+  bool pendingHistory = false;
+
+  void refreshHistory() {
+    if (pendingHistory) return;
+    pendingHistory = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      pendingHistory = false;
+      if (mounted) historyChanges.value++;
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   late final manuscript = Manuscript(field);
   late final scroll = af.EditorScrollController(editorState: manuscript.state);
   final id = const Uuid().v4();
@@ -143,6 +158,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     FocusManager.instance.removeEarlyKeyEventHandler(_selectAll);
     history.dispose();
     promptHistory.dispose();
+    historyChanges.dispose();
     if (!accessible) {
       scroll.dispose();
       manuscript.dispose();
@@ -412,6 +428,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                 close: leave,
                 save: save,
                 history: history,
+                changes: historyChanges,
                 promptHistory: promptHistory,
                 promptFocus: promptFocus,
                 manuscript: accessible ? null : manuscript,

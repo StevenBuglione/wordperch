@@ -21,8 +21,7 @@ TextStyle pageTextStyle(BuildContext context, ReadingSession r) {
             : 25.0) *
         look.scale,
     book: look.serif,
-    optical:
-        (d.mobile || d.portraitTablet) && look.serif && r.pageFamily == null,
+    optical: (d.mobile || d.tabletTools) && look.serif && r.pageFamily == null,
     bold: MediaQuery.boldTextOf(context),
     color: ink,
     height:

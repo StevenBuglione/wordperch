@@ -397,7 +397,7 @@ class _LibrarySearch extends State<LibrarySearch> {
               child: Padding(
                 padding: EdgeInsets.only(
                   top: d.mobile ? 12 : 18,
-                  bottom: d.portraitTablet ? 24 : 14,
+                  bottom: d.tabletTools ? 24 : 14,
                 ),
                 child: Row(
                   spacing: 8,
@@ -425,7 +425,7 @@ class _LibrarySearch extends State<LibrarySearch> {
                           controller: input,
                           autocorrect: false,
                           style: type(
-                            d.portraitTablet ? 20 : 16,
+                            d.tabletTools ? 20 : 16,
                             color: Tones.of(context).ink,
                           ),
                           inputFormatters: [
@@ -438,16 +438,16 @@ class _LibrarySearch extends State<LibrarySearch> {
                             hintText: w.librarySearchPlaceholder,
                             filled: true,
                             isDense: true,
-                            fillColor: Tones.of(context).ink.withValues(
-                              alpha: d.portraitTablet ? .115 : .06,
-                            ),
+                            fillColor: Tones.of(
+                              context,
+                            ).ink.withValues(alpha: d.tabletTools ? .115 : .06),
                             prefixIcon: const WpGlyph(Icons.search, size: 20),
                             prefixIconConstraints: const BoxConstraints(
                               minHeight: 44,
                               minWidth: 44,
                             ),
                             contentPadding: EdgeInsets.symmetric(
-                              vertical: d.portraitTablet ? 16 : 10,
+                              vertical: d.tabletTools ? 16 : 10,
                               horizontal: 16,
                             ),
                             border: const OutlineInputBorder(

@@ -75,7 +75,7 @@ class _Tabs extends State<GlassTabs> {
         index = widget.index;
     final margin = widget.leading == null ? 0.0 : 44.0;
     final tone = Tones.of(context);
-    final tablet = displayOf(context).portraitTablet;
+    final tablet = displayOf(context).tabletTools;
     final size = MediaQuery.textScalerOf(context).scale(1);
     final height = tv
         ? 68.0

@@ -78,3 +78,16 @@ const tabletReview = {
     ),
   ],
 };
+
+final landscapeNavigation = [
+  tabletReview['library']!.first,
+  (
+    'home',
+    'Return Home beside navigation',
+    'Home',
+    'Continue reading',
+    'kit:sidebar',
+  ),
+  ('collapse', 'Collapse the sidebar', 'Navigation', 'Details', 'kit:home'),
+  ...tabletReview['library']!.skip(3),
+];
