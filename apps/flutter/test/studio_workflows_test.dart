@@ -90,7 +90,14 @@ void main() {
       final id = thread['id'] as String;
       await service.send(id, 'Why the bridge?', 'demo', model, []);
       expect((await service.load(id))['messages'], hasLength(2));
-      expect(await service.history(), hasLength(2));
+      final history = await service.history();
+      expect(
+        history.map((e) => e['id']),
+        unorderedEquals(['maps', 'journal', 'perspective', 'crossing', id]),
+      );
+      final pinned = history.singleWhere((e) => e['pinned'] == true);
+      expect(pinned['id'], 'maps');
+      expect((await service.load('maps'))['messages'], hasLength(2));
     });
     test(
       'Sample study uses source-only preparation and checked results, TV $tv',

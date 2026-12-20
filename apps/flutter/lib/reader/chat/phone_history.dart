@@ -24,6 +24,8 @@ class PhoneHistory extends StatefulWidget {
 
 class _PhoneHistoryState extends State<PhoneHistory>
     with SingleTickerProviderStateMixin {
+  final portal = OverlayPortalController()..show();
+  bool cancelled = false;
   late final slide = AnimationController(vsync: this);
   bool started = false;
 
@@ -61,6 +63,7 @@ class _PhoneHistoryState extends State<PhoneHistory>
   }
 
   void release(DragEndDetails end) {
+    if (cancelled) return settle();
     final speed = end.primaryVelocity ?? 0;
     if (widget.open && (speed < -490 || speed <= 300 && slide.value < .62)) {
       widget.close();
@@ -71,20 +74,37 @@ class _PhoneHistoryState extends State<PhoneHistory>
 
   @override
   Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: slide,
+      child: OverlayPortal(
+        controller: portal,
+        overlayChildBuilder: buildDrawer,
+      ),
+      builder: (_, drawer) =>
+          widget.open || slide.value > 0 ? drawer! : const SizedBox.shrink(),
+    );
+  }
+
+  Widget buildDrawer(BuildContext context) {
     final reduced = MediaQuery.disableAnimationsOf(context);
     return AnimatedBuilder(
       animation: slide,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onHorizontalDragStart: (_) => slide.stop(),
-        onHorizontalDragUpdate: (drag) =>
-            slide.value += drag.delta.dx / widget.width,
-        onHorizontalDragEnd: release,
-        onHorizontalDragCancel: settle,
-        child: widget.child,
+      child: Listener(
+        onPointerCancel: (_) => cancelled = true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragStart: (_) {
+            cancelled = false;
+            slide.stop();
+          },
+          onHorizontalDragUpdate: (drag) =>
+              slide.value += drag.delta.dx / widget.width,
+          onHorizontalDragEnd: release,
+          onHorizontalDragCancel: settle,
+          child: widget.child,
+        ),
       ),
       builder: (c, child) {
-        if (!widget.open && slide.value == 0) return const SizedBox.shrink();
         return IgnorePointer(
           ignoring: !widget.open,
           child: ExcludeSemantics(

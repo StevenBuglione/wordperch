@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../reader/annotation_editor.dart';
 import '../reader/book_material.dart';
 import '../reader/chat/composer.dart';
+import '../reader/chat/phone_passage.dart';
 import '../reader/focus/remote_key.dart';
 import '../reader/focus/speed.dart';
 import '../reader/focus/stage.dart';
@@ -27,6 +28,7 @@ import 'book_review.dart';
 import 'catalog.dart';
 import 'frame_samples.dart';
 import 'owner_review.dart';
+import 'question_review.dart';
 import 'settings_review.dart';
 
 class Driver {
@@ -100,6 +102,15 @@ class Driver {
       }
       if (w is MiniPlayer) found['@mini'] = e;
       if (w is ChatModel) found['@model'] = e;
+      if (w is IconButton &&
+          w.tooltip != null &&
+          e.findAncestorWidgetOfExactType<PhoneAskHeader>() != null) {
+        found[w.tooltip!] = e;
+      }
+      if (w is ChatComposer) found['@questionComposer'] = e;
+      if (w is ChatComposer && w.controller.draft.text == followUpDraft) {
+        found['@questionDraft'] = e;
+      }
       if (w is EditableText) found['@input'] = e;
       if (w is RemoteKey && w.target == PlayerTarget.speed) found['@speed'] = e;
       if (w is FocusSpeed) found['@speed'] = e;
@@ -313,6 +324,14 @@ class Driver {
     switch (action) {
       case '@explain' when !tv:
         await explainSelection();
+      case '@followUp' when !tv:
+        final composer = await _wait('@questionComposer');
+        _recording?.begin();
+        final chat = (composer.widget as ChatComposer).controller;
+        chat.draft.value = const TextEditingValue(
+          text: followUpDraft,
+          selection: TextSelection.collapsed(offset: followUpDraft.length),
+        );
       case '@compose' when !tv:
         const thought =
             'What changed at the crossing?\n\nMara trusts the river in front of her more than the old map.';
@@ -505,6 +524,7 @@ class Driver {
       case 'phoneJourney':
       case 'bookReview':
       case 'printReview':
+      case 'questionReview':
       case 'passageReview':
         final device = preset(display());
         if (!device.mobile || device.short) {
@@ -514,6 +534,7 @@ class Driver {
           'phoneJourney' => phoneJourney,
           'bookReview' => bookReview,
           'printReview' => printReview,
+          'questionReview' => questionReview,
           _ => passageReview,
         };
         final step = plan.singleWhere((s) => s.$1 == parts.last);

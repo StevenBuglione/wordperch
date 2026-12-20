@@ -100,7 +100,12 @@ class _ChatComposerState extends State<ChatComposer> {
             isDense: true,
             hint: ExcludeSemantics(
               child: Text(
-                widget.modelInHeader && chat.messages.isEmpty
+                widget.phoneAsk &&
+                        MediaQuery.textScalerOf(context).scale(18) > 27
+                    ? '${context.words.aiFeatureAsk}…'
+                    : widget.modelInHeader &&
+                          chat.messages.isEmpty &&
+                          chat.selection == null
                     ? chat.bookContext == null
                           ? 'Ask anything'
                           : context.words.studyAskAboutThisBook
@@ -114,7 +119,11 @@ class _ChatComposerState extends State<ChatComposer> {
             ),
             hintMaxLines: 1,
             contentPadding: EdgeInsets.symmetric(
-              horizontal: tv ? 28 : 4,
+              horizontal: tv
+                  ? 28
+                  : widget.phoneAsk && widget.pick == null
+                  ? 12
+                  : 4,
               vertical: tv ? 14 : 8,
             ),
           ),
@@ -151,7 +160,10 @@ class _ChatComposerState extends State<ChatComposer> {
   @override
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch;
-    final label = chat.bookContext?['label'] as String?;
+    final label =
+        widget.phoneAsk && !displayOf(context).short && widget.modelInHeader
+        ? null
+        : chat.bookContext?['label'] as String?;
     final send = chat.responding
         ? circle(
             context.words.aiStop,
@@ -209,7 +221,9 @@ class _ChatComposerState extends State<ChatComposer> {
               ValueListenableBuilder(
                 valueListenable: chat.draft,
                 builder: (_, value, _) =>
-                    value.text.trim().isEmpty ? const SizedBox.shrink() : send,
+                    value.text.trim().length < 2 || chat.busy
+                    ? const SizedBox.shrink()
+                    : send,
               )
             else if (!tv || chat.responding)
               send,
@@ -245,7 +259,12 @@ class _ChatComposerState extends State<ChatComposer> {
                 ),
                 decoration: pane(
                   radius: tv ? 40 : 29,
-                  fill: Tones.of(context).raised,
+                  fill: widget.phoneAsk && chat.origin != null
+                      ? Color.alphaBlend(
+                          Tones.of(context).control,
+                          Tones.of(context).raised,
+                        )
+                      : Tones.of(context).raised,
                 ),
                 child: inline
                     ? Row(
@@ -314,7 +333,12 @@ class ChatModel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TextButton(
     style: quiet
-        ? TextButton.styleFrom(foregroundColor: Tones.of(context).secondary)
+        ? TextButton.styleFrom(
+            foregroundColor: Tones.of(context).secondary,
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            minimumSize: const Size(44, 44),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          )
         : null,
     onPressed: chat.busy ? null : models,
     child: Row(
@@ -322,7 +346,9 @@ class ChatModel extends StatelessWidget {
       children: [
         Flexible(
           child: text(
-            chat.selected?.chip ?? context.words.aiChooseModel,
+            quiet && chat.selected != null && !chat.selected!.owner.free
+                ? chat.selected!.label
+                : chat.selected?.chip ?? context.words.aiChooseModel,
             tv
                 ? 26
                 : quiet

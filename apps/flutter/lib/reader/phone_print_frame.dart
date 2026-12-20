@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../kit.dart';
+import 'chat/phone_passage.dart';
 import 'i18n/language.dart';
 import 'phone_print_strip.dart';
 import 'print_controller.dart';
@@ -139,6 +140,10 @@ class PhonePrintFrame extends StatelessWidget {
                         ],
                       ],
                     ),
+                    if (PhoneQuestionSlot.of(context) case final bar?) ...[
+                      gap(6),
+                      bar,
+                    ],
                     if (!p.end) ...[
                       gap(9),
                       Semantics(

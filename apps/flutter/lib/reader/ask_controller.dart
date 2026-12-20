@@ -18,11 +18,15 @@ class AskController extends ChangeNotifier {
   }
   final TaskFeed? feed;
   final ReadingQuestion? origin;
-  String get mode => thread?['mode'] as String? ?? origin?.mode ?? 'ask';
+  String get mode =>
+      thread?['mode'] as String? ??
+      (includeBook ? origin?.mode : null) ??
+      'ask';
 
   Json? get selection {
     final target = book;
-    if (target == null ||
+    if (!includeBook ||
+        target == null ||
         messages.isNotEmpty ||
         remote.api.isDisplay ||
         (thread?['book'] != null && thread?['book'] != target.id)) {
@@ -131,6 +135,12 @@ class AskController extends ChangeNotifier {
       return;
     }
     includeBook = false;
+    _publish();
+  }
+
+  void restoreBook() {
+    if (busy || remote.api.isDisplay || contextTitle == null || _closed) return;
+    includeBook = true;
     _publish();
   }
 
@@ -305,10 +315,10 @@ class AskController extends ChangeNotifier {
         return;
       }
       thread ??= await remote.create(
-        book?.id,
+        includeBook ? book?.id : null,
         model,
         mode: mode,
-        title: book?.title,
+        title: includeBook ? book?.title : null,
       );
       _catalog?.defaults[mode] = model.id;
       if (_closed) return;

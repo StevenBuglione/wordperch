@@ -122,15 +122,18 @@ void main() {
         await click(t, 'Choose a book');
         await click(t, 'The Lantern');
         final label = 'The Lantern · up to ${d.couch ? 'Ch.' : 'Chapter'} 1';
-        expect(find.text(label), findsOneWidget);
+        final scope = find.text(
+          d.mobile && !d.short ? 'Up to Chapter 1' : label,
+        );
+        expect(scope, findsOneWidget);
         await click(t, 'Chats');
         await click(t, 'Close');
         await click(t, 'Library');
         await click(t, 'Ask');
-        expect(find.text(label), findsOneWidget);
+        expect(scope, findsOneWidget);
         await t.tap(find.byTooltip('Don’t include $label'));
         await t.pumpAndSettle();
-        expect(find.text(label), findsNothing);
+        expect(scope, findsNothing);
         if (!d.couch) expect(find.text('Which river?'), findsOneWidget);
         expect(writes, isEmpty);
       },
@@ -214,14 +217,15 @@ void main() {
       await click(t, 'The crossing, Ask, The Lantern');
       expect(find.text('On the river.'), findsOneWidget);
       final label = 'The Lantern · up to ${d.couch ? 'Ch.' : 'Chapter'} 4';
-      expect(find.text(label), findsOneWidget);
+      final scope = find.text(d.mobile && !d.short ? 'Up to Chapter 4' : label);
+      expect(scope, findsOneWidget);
       expect(writes, isEmpty);
       if (d.couch) {
         await click(t, 'Ask a follow-up');
       } else {
         await t.tap(find.byTooltip('Don’t include $label'));
         await t.pumpAndSettle();
-        expect(find.text(label), findsNothing);
+        expect(scope, findsNothing);
         await t.enterText(find.byType(TextField).last, '@');
         await t.pumpAndSettle();
         expect(find.text('Model for this chat'), findsOneWidget);

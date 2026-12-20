@@ -127,6 +127,14 @@ void main() {
       await click(t, 'Chats');
       expect(find.text('No chats yet'), findsOneWidget);
       await click(t, 'New chat');
+      if (display.mobile && !display.short) {
+        expect(button('Send'), findsNothing);
+        await t.enterText(
+          find.byType(TextField).last,
+          'Tell me about this book',
+        );
+        await t.pumpAndSettle();
+      }
       expect(button('Send'), findsOneWidget);
       await click(t, 'Back');
       await click(t, 'Close');

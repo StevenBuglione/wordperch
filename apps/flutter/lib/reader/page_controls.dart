@@ -4,6 +4,7 @@ import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/glass_menu.dart';
 import '../ui/wp_glyph.dart';
+import 'chat/phone_passage.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'display_options.dart';
@@ -124,6 +125,7 @@ class PageControls extends StatelessWidget {
 
       tint: quiet ? ink : Colors.white,
     );
+    final question = PhoneQuestionSlot.of(context);
     final anchored =
         d.mobile &&
         !d.short &&
@@ -145,16 +147,18 @@ class PageControls extends StatelessWidget {
             back,
             tint: ink,
           ),
-          SizedBox(width: anchored ? 62 : 10),
+          SizedBox(width: anchored && question == null ? 62 : 10),
           Expanded(
-            child: PageHeading(
-              session,
-              book,
-              r,
-              quiet: true,
-              about: about,
-              centered: anchored,
-            ),
+            child:
+                question ??
+                PageHeading(
+                  session,
+                  book,
+                  r,
+                  quiet: true,
+                  about: about,
+                  centered: anchored,
+                ),
           ),
           if (!d.mobile) ...[
             pageButton(
@@ -173,7 +177,8 @@ class PageControls extends StatelessWidget {
             ),
             BookmarkButton(places, r, quiet: true),
           ],
-          if (anchored) const SizedBox(width: 62),
+          if (anchored || question != null)
+            SizedBox(width: question == null ? 62 : 10),
           display(quiet: true),
         ],
       ),
@@ -353,15 +358,19 @@ class PageControls extends StatelessWidget {
                               back,
                             ),
                           ),
-                          SizedBox(width: portrait ? 62 : 10),
+                          SizedBox(
+                            width: portrait && question == null ? 62 : 10,
+                          ),
                           Expanded(
-                            child: text(
-                              book.title,
-                              16,
-                              lines: 1,
-                              bold: true,
-                              align: TextAlign.center,
-                            ),
+                            child:
+                                question ??
+                                text(
+                                  book.title,
+                                  16,
+                                  lines: 1,
+                                  bold: true,
+                                  align: TextAlign.center,
+                                ),
                           ),
                           gap(10),
                           GlassSurface(child: BookmarkButton(places, r)),
@@ -381,7 +390,7 @@ class PageControls extends StatelessWidget {
                             PageIcon.chevronLeft,
                             back,
                           ),
-                          const Spacer(),
+                          Expanded(child: question ?? const SizedBox.shrink()),
                           Builder(
                             builder: (anchor) => pageButton(
                               words.readerChromeMore,

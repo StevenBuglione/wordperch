@@ -5,6 +5,7 @@ import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/studio/book_review.dart';
 import 'package:wordperch_playground/studio/catalog.dart';
 import 'package:wordperch_playground/studio/owner_review.dart';
+import 'package:wordperch_playground/studio/question_review.dart';
 import 'package:wordperch_playground/studio/settings_review.dart';
 
 void main() {
@@ -22,6 +23,9 @@ void main() {
       ],
       'printReview': [
         for (final step in printReview) [step.$1, step.$2],
+      ],
+      'questionReview': [
+        for (final step in questionReview) [step.$1, step.$2, step.$5],
       ],
       'passageReview': [
         for (final step in passageReview) [step.$1, step.$2, step.$5],

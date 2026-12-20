@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/catalog.dart';
 import '../../kit.dart';
+import '../chat/phone_passage.dart';
 import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
@@ -125,6 +126,8 @@ class _FocusFrameState extends State<FocusFrame> {
               ),
               if (short)
                 Expanded(child: widget.dock())
+              else if (PhoneQuestionSlot.of(c) case final bar?)
+                Expanded(child: bar)
               else if (largeText)
                 Expanded(
                   child: Padding(

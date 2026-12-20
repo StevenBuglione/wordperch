@@ -14,7 +14,9 @@ class Transcript extends StatelessWidget {
   final ValueChanged<String> ask;
   @override
   Widget build(BuildContext context) {
-    final tv = displayOf(context).couch;
+    final d = displayOf(context);
+    final tv = d.couch;
+    final portrait = d.mobile && !d.short;
     final live = chat.thread?['liveTask'] as String?;
     final follow = live != null
         ? null
@@ -44,51 +46,55 @@ class Transcript extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: ListView.builder(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            reverse: true,
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            itemCount: count,
-            itemBuilder: (_, i) {
-              final at = count - 1 - i;
-              if (at == chat.messages.length) {
-                return _PendingAnswer(
-                  chat,
-                  live!,
-                  key: ValueKey('pending-$live'),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ListView.builder(
+              shrinkWrap: portrait,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              reverse: true,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              itemCount: count,
+              itemBuilder: (_, i) {
+                final at = count - 1 - i;
+                if (at == chat.messages.length) {
+                  return _PendingAnswer(
+                    chat,
+                    live!,
+                    key: ValueKey('pending-$live'),
+                  );
+                }
+                final message = chat.messages[at];
+                final previous = live == null
+                    ? questionBefore(chat.messages, at)
+                    : null;
+                return Padding(
+                  key: ValueKey(message['id']),
+                  padding: EdgeInsets.only(
+                    bottom: i == 0
+                        ? 0
+                        : tv
+                        ? 28
+                        : 18,
+                  ),
+                  child: message['role'] == 'reader'
+                      ? ReaderTurn(message)
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 10,
+                          children: [
+                            AssistantTurn(
+                              message,
+                              chat.feed?.state.tasks[message['task']],
+                              retry: previous == null
+                                  ? null
+                                  : () => ask(previous),
+                            ),
+                            if (i == 0 && !tv && prompts.isNotEmpty) choices(),
+                          ],
+                        ),
                 );
-              }
-              final message = chat.messages[at];
-              final previous = live == null
-                  ? questionBefore(chat.messages, at)
-                  : null;
-              return Padding(
-                key: ValueKey(message['id']),
-                padding: EdgeInsets.only(
-                  bottom: i == 0
-                      ? 0
-                      : tv
-                      ? 28
-                      : 18,
-                ),
-                child: message['role'] == 'reader'
-                    ? ReaderTurn(message)
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 10,
-                        children: [
-                          AssistantTurn(
-                            message,
-                            chat.feed?.state.tasks[message['task']],
-                            retry: previous == null
-                                ? null
-                                : () => ask(previous),
-                          ),
-                          if (i == 0 && !tv && prompts.isNotEmpty) choices(),
-                        ],
-                      ),
-              );
-            },
+              },
+            ),
           ),
         ),
         if (tv && prompts.isNotEmpty)

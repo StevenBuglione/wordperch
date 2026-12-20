@@ -559,6 +559,21 @@ async def phone_ask(page, display, initial, args):
         await capture(page, name, args)
 
 
+async def phone_question(page, display, initial, args, steps):
+    assert initial['href'] and 'Selected passage' in initial['controls'], initial
+    for step, _, _ in steps:
+        name = f"{display}-selection-{step}"
+        state = await sample_step(page, "questionReview/" + step, name, args.output)
+        if step in ("draft", "expand", "sheet", "restore", "save"):
+            assert {"@questionDraft", "Send", "Selected passage"} <= set(state["controls"]), state
+        if step in ("minimize", "read"):
+            assert "@questionDraft" not in state["controls"] and "@page" in state["controls"], state
+            assert (state["href"], state["offset"]) == (initial["href"], initial["offset"]), state
+        if step == "citation":
+            assert "Add note" not in state["controls"], state
+        await capture(page, name, args)
+
+
 async def phone_note(page, display, initial, args):
     assert {"Practice", "Read passage", "Edit note"} <= set(initial["controls"])
     for step in ("practice", "reveal", "again", "note", "source", "back", "filter", "clear", "reopen"):
@@ -737,6 +752,8 @@ async def display_check(browser, model, display, args, limit):
                         await phone_admin(page, display, state, args, model["ownerReview"])
                     if scene == "profile" and args.motion and display in ("phone", "small", "landscape"):
                         await phone_account(page, display, state, args)
+                    if scene == "selection" and args.motion and display == "phone":
+                        await phone_question(page, display, state, args, model["questionReview"])
                     if scene == "ask" and args.motion and display in ("phone", "small", "landscape"):
                         await phone_ask(page, display, state, args)
                     if scene == "note" and args.motion and display in ("phone", "small", "landscape"):
@@ -895,6 +912,7 @@ async def workspace(browser, args):
             ("display", "Adjust the page", 6), ("chapters", "Find a chapter", 5),
             ("details", "Explore the book", 11),
             ("controls", "Read with X-Ray", 18),
+            ("selection", "Keep a question open", 12),
             ("comic", "Inspect original pages", 5),
             ("listenXray", "Explore while listening", 7),
             ("profile", "Explore settings", 15), ("ask", "Prepare a question", 6),

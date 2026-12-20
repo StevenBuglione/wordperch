@@ -8,6 +8,7 @@ import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import 'phone_passage.dart';
 
 class ReaderTurn extends StatelessWidget {
   const ReaderTurn(this.message, {super.key});
@@ -83,6 +84,8 @@ class AssistantTurn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch;
+    final d = displayOf(context);
+    final portrait = d.mobile && !d.short;
     final content = bodyText(message);
     final hasText = content.trim().isNotEmpty;
     final cites = parts(message, 'citation');
@@ -92,9 +95,21 @@ class AssistantTurn extends StatelessWidget {
     final error = problemText(message, task);
     final answered = hasText && (task == null || task?['status'] == 'done');
     final line = answered ? answerLine(message, task, short: tv) : '';
+    final grouped =
+        portrait &&
+        cites.length == 1 &&
+        line.isEmpty &&
+        hasText &&
+        MediaQuery.textScalerOf(context).scale(14) <= 18;
+    Widget source(Json c) =>
+        PhoneAttribution(c['label'] as String, c['quote'] as String?);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: tv ? 16 : 10,
+      spacing: tv
+          ? 16
+          : portrait
+          ? 6
+          : 10,
       children: [
         if (steps != null) StepsLine(steps, done: true),
         if (hasText) text(content, tv ? 32 : 17, height: 1.45),
@@ -103,7 +118,9 @@ class AssistantTurn extends StatelessWidget {
             liveRegion: true,
             child: text(error, tv ? 26 : 15, color: muted),
           ),
-        if (cites.isNotEmpty)
+        if (portrait && !grouped && cites.isNotEmpty)
+          Wrap(spacing: 10, runSpacing: 6, children: cites.map(source).toList())
+        else if (!portrait && cites.isNotEmpty)
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -141,7 +158,12 @@ class AssistantTurn extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: line.isEmpty
+                child: grouped
+                    ? Align(
+                        alignment: Alignment.centerLeft,
+                        child: source(cites.single),
+                      )
+                    : line.isEmpty
                     ? const SizedBox.shrink()
                     : Semantics(
                         label: answerLine(message, task),
@@ -173,13 +195,21 @@ class AssistantTurn extends StatelessWidget {
                       }
                     }
                   },
-                  icon: const Icon(Icons.copy_outlined, size: 18),
+                  icon: WpGlyph(
+                    Icons.copy_outlined,
+                    size: 18,
+                    color: Tones.of(context).secondary,
+                  ),
                 ),
                 if (retry != null)
                   IconButton(
                     tooltip: context.words.aiAskAgain,
                     onPressed: retry,
-                    icon: const WpGlyph(Icons.refresh, size: 19),
+                    icon: WpGlyph(
+                      Icons.refresh,
+                      size: 19,
+                      color: Tones.of(context).secondary,
+                    ),
                   ),
               ],
             ],

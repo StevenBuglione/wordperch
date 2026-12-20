@@ -1,6 +1,56 @@
 import '../data/api.dart';
 
 class SampleChats {
+  SampleChats() {
+    for (final sample in [
+      (
+        'maps',
+        'Reading a map',
+        'How do I compare maps across chapters?',
+        'Pick one landmark and track what changes around it. Note who drew each map and what they could have known.',
+      ),
+      (
+        'journal',
+        'A reading journal',
+        'How should I keep track of a mystery?',
+        'Write down what you know, what you suspect and the next detail that would change your mind.',
+      ),
+      (
+        'perspective',
+        'Changing perspectives',
+        'What makes a narrator unreliable?',
+        'Look for moments when what the narrator tells you conflicts with what another character does.',
+      ),
+    ]) {
+      final (id, title, question, answer) = sample;
+      _threads[id] = {
+        'id': id,
+        'title': title,
+        'mode': 'ask',
+        'choice': choice,
+        'pinned': id == 'maps',
+        'createdAt': 1742300000000,
+        'updatedAt': 1742300000000,
+      };
+      _messages[id] = [
+        {
+          'id': '$id-q',
+          'role': 'reader',
+          'parts': [
+            {'type': 'text', 'text': question},
+          ],
+        },
+        {
+          'id': '$id-a',
+          'role': 'assistant',
+          'parts': [
+            {'type': 'text', 'text': answer},
+          ],
+        },
+      ];
+    }
+  }
+
   static const choice = {'account': 'studio', 'model': 'verse'};
   static const account = {
     'id': 'studio',
@@ -64,7 +114,13 @@ class SampleChats {
             'text':
                 'Mara knows the coast by heart. When she sees that the bridge has vanished, she has to choose between a familiar map and what she can see for herself.',
           },
-          {'type': 'citation', 'label': 'The River Gate · Chapter 1'},
+          {
+            'type': 'citation',
+            'label': 'The River Gate · Chapter 1',
+            'chapter': 1,
+            'quote':
+                'Only the river had changed. It was wider now, and the little bridge had gone.',
+          },
         ],
       },
     ],
@@ -138,7 +194,13 @@ class SampleChats {
                   : 'Try comparing what a character remembers with what they see. Save the difference as a question to revisit.',
             },
             if (book)
-              {'type': 'citation', 'label': 'The River Gate · Chapter 1'},
+              {
+                'type': 'citation',
+                'label': 'The River Gate · Chapter 1',
+                'chapter': 1,
+                'quote':
+                    'Only the river had changed. It was wider now, and the little bridge had gone.',
+              },
           ],
         },
       ]);

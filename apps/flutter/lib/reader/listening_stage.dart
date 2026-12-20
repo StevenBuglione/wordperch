@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
 import 'artwork.dart';
+import 'chat/phone_passage.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
@@ -266,6 +267,13 @@ class _ListeningStage extends State<ListeningStage> {
                 ),
               ),
             ),
+            if (PhoneQuestionSlot.of(context) case final bar?)
+              Positioned(
+                left: 12,
+                width: (width - 132) / 2,
+                top: 0,
+                child: bar,
+              ),
             Align(
               alignment: Alignment.topCenter,
               child: Press(

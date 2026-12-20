@@ -55,12 +55,17 @@ class AskWorkspace extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: SizedBox(
           width: width,
-          child: Chats(
-            Conversations(session.api, session.reader.id),
-            feed: session.activity,
-            active: active,
-            close: () => toggle(false),
-            open: open,
+          child: Padding(
+            padding: d.mobile
+                ? MediaQuery.paddingOf(Navigator.of(context).context)
+                : EdgeInsets.zero,
+            child: Chats(
+              Conversations(session.api, session.reader.id),
+              feed: session.activity,
+              active: active,
+              close: () => toggle(false),
+              open: open,
+            ),
           ),
         ),
       ),
@@ -144,7 +149,7 @@ class AskWorkspace extends StatelessWidget {
             ),
           ),
         ),
-        if (d.mobile)
+        if (d.mobile && active)
           PhoneHistory(
             open: history,
             close: () => toggle(false),

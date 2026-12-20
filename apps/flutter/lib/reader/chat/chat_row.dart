@@ -23,6 +23,7 @@ class ChatRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context), tv = d.couch;
+    final phone = d.mobile && !d.short;
     final book = thread.book;
     final line = thread.line(task, now);
     return Row(
@@ -33,7 +34,11 @@ class ChatRow extends StatelessWidget {
             open,
             Padding(
               padding: EdgeInsets.symmetric(
-                horizontal: tv ? 28 : 12,
+                horizontal: tv
+                    ? 28
+                    : phone
+                    ? 4
+                    : 12,
                 vertical: tv ? 20 : 12,
               ),
               child: Row(
@@ -64,14 +69,18 @@ class ChatRow extends StatelessWidget {
                             ),
                           ],
                         ),
-                        text(
-                          line,
-                          tv ? 24 : 14,
-                          color: task?['status'] == 'queued' ? gold : muted,
-                          lines: 1,
-                        ),
+                        if (!phone ||
+                            thread.live != null ||
+                            thread.preview != null ||
+                            thread.mode != 'ask')
+                          text(
+                            line,
+                            tv ? 24 : 14,
+                            color: task?['status'] == 'queued' ? gold : muted,
+                            lines: 1,
+                          ),
                         if (d.mobile && book != null)
-                          text(book, 13, color: muted, lines: 1),
+                          text(book, phone ? 15 : 13, color: muted, lines: 1),
                       ],
                     ),
                   ),

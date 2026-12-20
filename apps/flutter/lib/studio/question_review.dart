@@ -1,0 +1,82 @@
+const followUpDraft = 'What did Mara miss on the map?';
+
+const questionReview = [
+  (
+    'citation',
+    'Check the cited passage',
+    'Cited passage, The River Gate · Chapter 1',
+    'text:Cited passage',
+    'before:source',
+  ),
+  (
+    'answer',
+    'Return to the answer',
+    '@back',
+    'Selected passage',
+    'before:selection',
+  ),
+  (
+    'draft',
+    'Draft a follow-up',
+    '@followUp',
+    '@questionDraft',
+    'before:selection',
+  ),
+  (
+    'expand',
+    'Expand the same conversation',
+    'Open full screen',
+    'Back to reading',
+    'before:conversation',
+  ),
+  (
+    'sheet',
+    'Bring the book back into view',
+    'Smaller',
+    'Minimize',
+    'before:selection',
+  ),
+  (
+    'minimize',
+    'Minimize with the draft intact',
+    'Minimize',
+    'text:Open',
+    'kit:reader',
+  ),
+  (
+    'restore',
+    'Resume your draft',
+    'text:Open',
+    '@questionDraft',
+    'before:selection',
+  ),
+  (
+    'source',
+    'Open the original selection',
+    'Selected passage',
+    'Add note',
+    'before:source',
+  ),
+  (
+    'note',
+    'Start a linked note',
+    'Add note',
+    '@annotation',
+    'before:passageDraft',
+  ),
+  (
+    'write',
+    'Record a thought',
+    '@compose',
+    'text:Save',
+    'before:From-passage-to-note-4',
+  ),
+  (
+    'save',
+    'Save and return to the draft',
+    'text:Save',
+    '@questionDraft',
+    'before:selection',
+  ),
+  ('read', 'Return to the same page', '@back', 'text:Open', 'kit:reader'),
+];

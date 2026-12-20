@@ -14,6 +14,7 @@ import 'ask_controller.dart';
 import 'chat/composer.dart';
 import 'chat/message.dart';
 import 'chat/model_menu.dart';
+import 'chat/phone_context.dart';
 import 'chat/pick_book.dart';
 import 'chat/terms.dart';
 import 'chat/transcript.dart';
@@ -34,6 +35,7 @@ class AskPage extends StatefulWidget {
     this.thread,
     this.header = false,
     this.onThread,
+    this.onDraftChanged,
     super.key,
   });
   final LibrarySession session;
@@ -43,6 +45,7 @@ class AskPage extends StatefulWidget {
   final ReadingQuestion? origin;
   final Widget Function(String title)? paneHeader;
   final ValueChanged<String>? onThread;
+  final ValueChanged<bool>? onDraftChanged;
   final CatalogBook? book;
   final String? question, thread;
   @override
@@ -55,11 +58,16 @@ class _AskPage extends State<AskPage> {
     feed: widget.session.activity,
     origin: widget.origin,
   );
+  void draftChanged() {
+    widget.onDraftChanged?.call(controller.draft.text.trim().isNotEmpty);
+  }
+
   @override
   void initState() {
     super.initState();
     final ready = controller.refreshModels();
     if (widget.book != null) controller.reset(widget.book);
+    controller.draft.addListener(draftChanged);
     controller.draft.text = widget.question ?? '';
     if (widget.thread case final id?) unawaited(controller.load(id));
     final first = widget.question;
@@ -209,10 +217,12 @@ class _AskPage extends State<AskPage> {
           return LayoutBuilder(
             builder: (c, box) {
               final tight = box.maxHeight < 240;
+              final portrait = display.mobile && !display.short;
               final phoneAsk =
+                  portrait ||
                   widget.paneHeader != null &&
-                  widget.origin == null &&
-                  display.mobile;
+                      widget.origin == null &&
+                      display.mobile;
               final insets = tv && widget.header
                   ? const EdgeInsets.symmetric(horizontal: 90, vertical: 40)
                   : EdgeInsets.symmetric(
@@ -231,17 +241,18 @@ class _AskPage extends State<AskPage> {
               final conversation =
                   widget.paneHeader != null && widget.origin == null;
               final welcome =
-                  conversation &&
+                  (conversation || portrait && widget.header) &&
                   freeContext &&
                   m.messages.isEmpty &&
                   !m.responding &&
                   !tight;
               final topModel =
+                  portrait && !tight ||
                   conversation &&
-                  m.thread == null &&
-                  box.maxWidth < 620 &&
-                  !tv &&
-                  !tight;
+                      m.thread == null &&
+                      box.maxWidth < 620 &&
+                      !tv &&
+                      !tight;
               final input = ChatComposer(
                 m,
                 key: _input,
@@ -255,7 +266,10 @@ class _AskPage extends State<AskPage> {
                   ? Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        ChatModel(m, models, quiet: phoneAsk),
+                        if (portrait)
+                          PhoneChatOptions(m, ChatModel(m, models, quiet: true))
+                        else
+                          ChatModel(m, models, quiet: phoneAsk),
                         Flexible(child: input),
                       ],
                     )
@@ -280,7 +294,16 @@ class _AskPage extends State<AskPage> {
                         padding: EdgeInsets.symmetric(vertical: tv ? 16 : 0),
                         child: Row(
                           children: [
-                            if (!tv)
+                            if (portrait)
+                              GlassSurface(
+                                child: circle(
+                                  context.words.commonBack,
+                                  Icons.arrow_back_ios_new,
+                                  () => Navigator.maybePop(context),
+                                  flat: true,
+                                ),
+                              )
+                            else if (!tv)
                               SizedBox(
                                 width: 58,
                                 child: circle(
@@ -293,20 +316,39 @@ class _AskPage extends State<AskPage> {
                             Expanded(
                               child: Semantics(
                                 header: true,
-                                child: text(
-                                  title,
-                                  tv ? 30 : 16,
-                                  color: tv ? white : muted,
-                                  lines: 1,
-                                  bold: true,
-                                  align: tv ? TextAlign.left : TextAlign.center,
+                                child: Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: portrait ? 8 : 0,
+                                  ),
+                                  child: text(
+                                    title,
+                                    tv
+                                        ? 30
+                                        : portrait
+                                        ? 17
+                                        : 16,
+                                    color: portrait
+                                        ? Tones.of(c).ink
+                                        : tv
+                                        ? white
+                                        : muted,
+                                    lines: 1,
+                                    bold: true,
+                                    align: tv
+                                        ? TextAlign.left
+                                        : TextAlign.center,
+                                  ),
                                 ),
                               ),
                             ),
-                            if (!tv) const SizedBox(width: 58),
+                            if (!tv) SizedBox(width: portrait ? 44 : 58),
                           ],
                         ),
                       ),
+                    if (portrait &&
+                        !tight &&
+                        (widget.header || widget.origin != null))
+                      gap(8),
                     if (unavailable)
                       Expanded(
                         child: m.error == null
@@ -350,6 +392,10 @@ class _AskPage extends State<AskPage> {
                                                   )
                                                 : null,
                                           )
+                                        : portrait &&
+                                              (widget.origin != null ||
+                                                  m.bookContext != null)
+                                        ? PhoneChatWelcome(m, widget.session)
                                         : _EmptyChat(
                                             m,
                                             tv,

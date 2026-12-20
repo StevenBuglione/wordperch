@@ -141,6 +141,10 @@ def verify():
                 expect(button(page, "Send")).to_be_visible()
             click(page, "Chats")
             click(page, "New chat")
+            if page == first:
+                expect(button(page, "Send")).to_have_count(0)
+                focus_field(page, page.get_by_role("textbox", name="Ask anything about your books"))
+                page.keyboard.type("Why the river?")
             expect(button(page, "Send")).to_be_visible()
             click(page, "Back")
             click(page, "Close")

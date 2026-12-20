@@ -184,7 +184,9 @@ class _ChatsState extends State<Chats> {
                       header: true,
                       child: text(
                         context.words.appTabChats,
-                        tv
+                        d.mobile && !d.short
+                            ? 30
+                            : tv
                             ? 42
                             : widget.close != null
                             ? 24
@@ -196,21 +198,44 @@ class _ChatsState extends State<Chats> {
                       ),
                     ),
                   ),
-                  circle(
-                    context.words.aiNewChat,
-                    Icons.edit_outlined,
-                    () => open(null),
-                    flat: true,
-                    size: tv ? 62 : 44,
-                  ),
-                  if (widget.close case final close?)
+                  if (d.mobile && !d.short)
+                    GlassSurface(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          circle(
+                            context.words.aiNewChat,
+                            Icons.edit_square,
+                            () => open(null),
+                            flat: true,
+                          ),
+                          if (widget.close case final close?)
+                            circle(
+                              context.words.commonClose,
+                              Icons.close,
+                              close,
+                              flat: true,
+                            ),
+                        ],
+                      ),
+                    )
+                  else ...[
                     circle(
-                      context.words.commonClose,
-                      Icons.close,
-                      close,
+                      context.words.aiNewChat,
+                      Icons.edit_outlined,
+                      () => open(null),
                       flat: true,
                       size: tv ? 62 : 44,
                     ),
+                    if (widget.close case final close?)
+                      circle(
+                        context.words.commonClose,
+                        Icons.close,
+                        close,
+                        flat: true,
+                        size: tv ? 62 : 44,
+                      ),
+                  ],
                 ],
               ),
             ),
@@ -222,6 +247,7 @@ class _ChatsState extends State<Chats> {
   }
 
   Widget content(bool tv, double pad) {
+    final d = displayOf(context);
     if (error != null) return Notice(error!, retry: reload);
     if (rows == null) {
       return const Center(child: CircularProgressIndicator.adaptive());
@@ -246,7 +272,16 @@ class _ChatsState extends State<Chats> {
             padding: EdgeInsets.fromLTRB(4, tv ? 24 : 16, 0, 6),
             child: Semantics(
               header: true,
-              child: text(entry.key, tv ? 22 : 13, color: muted, bold: true),
+              child: text(
+                entry.key,
+                tv
+                    ? 22
+                    : d.mobile && !d.short
+                    ? 16
+                    : 13,
+                color: muted,
+                bold: true,
+              ),
             ),
           ),
           for (final t in entry.value)

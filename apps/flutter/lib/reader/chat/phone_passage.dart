@@ -1,0 +1,346 @@
+import 'package:flutter/material.dart';
+
+import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
+
+Future<bool?> showPhonePassage(
+  BuildContext context, {
+  required String label,
+  required String quote,
+  bool selected = false,
+  bool canAnnotate = false,
+}) {
+  FocusManager.instance.primaryFocus?.unfocus();
+  final tone = Tones.of(context);
+  return showModalBottomSheet<bool>(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    showDragHandle: false,
+    barrierColor: AccessScope.opaque(context)
+        ? tone.canvas.withValues(alpha: .94)
+        : const Color(0x62000000),
+    sheetAnimationStyle: AnimationStyle(
+      duration: motion(context, 335),
+      reverseDuration: motion(context, 255),
+    ),
+    backgroundColor: tone.raised,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+    ),
+    clipBehavior: Clip.antiAlias,
+    builder: (c) {
+      final w = c.words;
+      final title = selected ? w.aiSelectedPassage : w.tvReaderCited;
+      return SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 36,
+              height: 5,
+              margin: const EdgeInsets.only(top: 7, bottom: 4),
+              decoration: pane(fill: tone.ink.withValues(alpha: .28)),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                children: [
+                  circle(w.commonClose, Icons.close, () => Navigator.pop(c)),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: text(
+                        title,
+                        18,
+                        bold: true,
+                        tracking: -.3,
+                        lines: 2,
+                        align: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 44),
+                ],
+              ),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 26),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    text(quote, 23, book: true, height: 1.36),
+                    gap(20),
+                    Row(
+                      children: [
+                        WpGlyph(
+                          Icons.menu_book_outlined,
+                          size: 18,
+                          color: tone.secondary,
+                        ),
+                        gap(9),
+                        Expanded(child: text(label, 15, color: tone.secondary)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (canAnnotate)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: action(
+                    w.clientAddNote,
+                    Icons.edit_square,
+                    () => Navigator.pop(c, true),
+                    primary: true,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+class PhoneAskHeader extends StatelessWidget {
+  const PhoneAskHeader({
+    required this.title,
+    required this.close,
+    required this.expand,
+    required this.minimize,
+    required this.restore,
+    required this.source,
+    super.key,
+  });
+
+  final String title;
+  final VoidCallback close, minimize, restore;
+  final VoidCallback? expand, source;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    final tone = Tones.of(context);
+    final full = expand == null;
+    Widget tool(String name, IconData icon, VoidCallback tap) => IconButton(
+      tooltip: name,
+      onPressed: tap,
+      style: IconButton.styleFrom(
+        minimumSize: const Size.square(44),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      icon: WpGlyph(icon, size: 19, color: tone.ink),
+    );
+    final large = MediaQuery.textScalerOf(context).scale(17) > 22;
+    final head = source == null
+        ? Semantics(
+            header: true,
+            child: text(
+              title,
+              17,
+              bold: true,
+              lines: 1,
+              align: TextAlign.center,
+            ),
+          )
+        : Press(
+            w.aiSelectedPassage,
+            source!,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: text(
+                      w.aiSelectedPassage,
+                      16,
+                      tracking: -.28,
+                      weight: FontWeight.w600,
+                      lines: large ? 2 : 1,
+                      align: TextAlign.center,
+                    ),
+                  ),
+                  gap(4),
+                  WpGlyph(Icons.expand_more, size: 16, color: tone.secondary),
+                ],
+              ),
+            ),
+            grow: false,
+          );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!full)
+          Container(
+            width: 36,
+            height: 5,
+            margin: const EdgeInsets.only(top: 2, bottom: 5),
+            decoration: pane(fill: tone.ink.withValues(alpha: .28)),
+          ),
+        Row(
+          children: [
+            GlassSurface(
+              child: full
+                  ? tool(w.adminBackToReading, Icons.arrow_back_ios_new, close)
+                  : tool(w.commonClose, Icons.close, close),
+            ),
+            if (!full && !large) const SizedBox(width: 44),
+            Expanded(child: head),
+            GlassSurface(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!full) tool(w.studyMinimize, Icons.remove, minimize),
+                  full
+                      ? tool(w.readerSmaller, Icons.fullscreen_exit, restore)
+                      : tool(w.aiOpenFullScreen, Icons.fullscreen, expand!),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class PhoneAttribution extends StatelessWidget {
+  const PhoneAttribution(this.label, this.quote, {super.key});
+  final String label;
+  final String? quote;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = Tones.of(context);
+    final linked = quote != null && quote!.trim().isNotEmpty;
+    final color = linked ? GlassSurface.selection(context) : tone.secondary;
+    final line = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        WpGlyph(Icons.menu_book_outlined, size: 17, color: color),
+        gap(7),
+        Flexible(
+          child: text(
+            label,
+            14,
+            lines: 2,
+            weight: FontWeight.w500,
+            color: color,
+          ),
+        ),
+        if (linked) ...[
+          gap(2),
+          WpGlyph(Icons.chevron_right, size: 15, color: color),
+        ],
+      ],
+    );
+    if (!linked) return line;
+    return Press(
+      '${context.words.tvReaderCited}, $label',
+      () async {
+        await showPhonePassage(context, label: label, quote: quote!);
+      },
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: line,
+      ),
+      grow: false,
+    );
+  }
+}
+
+class PhoneQuestionSlot extends InheritedWidget {
+  const PhoneQuestionSlot(this.bar, {required super.child, super.key});
+  final PhoneQuestionBar? bar;
+
+  static PhoneQuestionBar? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<PhoneQuestionSlot>()?.bar;
+
+  @override
+  bool updateShouldNotify(PhoneQuestionSlot oldWidget) => oldWidget.bar != bar;
+}
+
+class PhoneQuestionBar extends StatelessWidget {
+  const PhoneQuestionBar(this.about, this.restore, this.close, {super.key});
+  final String about;
+  final VoidCallback restore, close;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      heightFactor: 1,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 172),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final color = GlassSurface.selection(context);
+            final label = context.words.aiOpen;
+            final showText = box.maxWidth >= 144;
+            final showIcon =
+                !showText || MediaQuery.textScalerOf(context).scale(16) <= 22;
+            return GlassSurface(
+              child: Material(
+                type: MaterialType.transparency,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Tooltip(
+                        message: about,
+                        child: TextButton(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(44, 44),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            foregroundColor: color,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: showText ? 12 : 0,
+                            ),
+                          ),
+                          onPressed: restore,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (showIcon)
+                                WpGlyph(
+                                  Icons.chat_bubble_outline,
+                                  size: 19,
+                                  color: color,
+                                ),
+                              if (showIcon && showText) gap(8),
+                              if (showText)
+                                Flexible(
+                                  child: Text(
+                                    label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    circle(
+                      context.words.commonClose,
+                      Icons.close,
+                      close,
+                      flat: true,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

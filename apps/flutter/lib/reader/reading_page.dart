@@ -434,7 +434,15 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                   void ask() {
                     r.stopVoice?.call();
                     r.pause();
-                    unawaited(askFromReading(c, widget.session, widget.book));
+                    unawaited(
+                      askFromReading(
+                        c,
+                        widget.session,
+                        widget.book,
+                        null,
+                        r.chapter(r.href),
+                      ),
+                    );
                   }
 
                   void showContents() => chapters(
