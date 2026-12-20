@@ -41,8 +41,14 @@ class PaneMotion {
     _delta = 0;
   }
 
-  static double rest(Size size) =>
-      size.width >= 600 && size.height > 900 ? .47 : .28;
+  bool anchored = false;
+
+  double rest(Size size) {
+    if (size.width >= 600 && size.height > 900) return .47;
+    if (!anchored || size.width >= 600 || size.height <= size.width) return .28;
+    final room = size.height - 522;
+    return (room / size.height).clamp(.16, .41);
+  }
 
   void update(BuildContext context, double dy, double height) {
     if (!dragging || height <= 0) return;

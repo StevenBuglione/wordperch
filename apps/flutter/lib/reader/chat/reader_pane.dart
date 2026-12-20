@@ -14,6 +14,7 @@ import '../ask.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../passage_lift.dart';
 import 'pane_motion.dart';
 import 'phone_passage.dart';
 
@@ -226,6 +227,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
         _ => null,
       };
       _annotate = annotate;
+      _motion.anchored = _passage != null;
       _full = false;
       _bar = false;
     });
@@ -297,7 +299,8 @@ class ReaderAskHostState extends State<ReaderAskHost>
           : 0.0;
       final about = c.words.studyAskAbout(widget.book.title);
       final top = math.min(80.0, height * .18);
-      final rest = PaneMotion.rest(Size(width, height));
+      final rest = _motion.rest(Size(width, height));
+      final anchored = portrait && display.mobile && _passage != null;
       final rect = switch (layout) {
         _Layout.dock => Rect.fromLTWH(
           nativeTablet ? 0 : width - panelWidth,
@@ -350,6 +353,13 @@ class ReaderAskHostState extends State<ReaderAskHost>
                       ? PhoneQuestionBar(about, restore, close)
                       : null,
                   passage: _passage,
+                  window: anchored && !_bar
+                      ? PassageWindow(
+                          _motion.level,
+                          b.maxHeight * _motion.rest(Size(width, b.maxHeight)) -
+                              safe,
+                        )
+                      : null,
                   child: widget.child,
                 ),
               ),
@@ -363,7 +373,8 @@ class ReaderAskHostState extends State<ReaderAskHost>
                       builder: (context, child) => ModalBarrier(
                         color: Colors.black.withValues(
                           alpha:
-                              (display.portraitTablet && _passage != null
+                              (anchored ||
+                                      display.portraitTablet && _passage != null
                                   ? .33
                                   : .52) *
                               _motion.level.value.clamp(0.0, 1.0),
@@ -438,7 +449,8 @@ class ReaderAskHostState extends State<ReaderAskHost>
                       askNow: question.first != null,
                       paneHeader: (title) => _PaneHeader(
                         title,
-                        close: _full ? dismiss : close,
+                        close: _full || anchored ? dismiss : close,
+                        annotate: anchored ? _annotate : null,
                         motion: width < 840 || sliding ? _motion : null,
                         height: height,
                         resize: resize,
@@ -502,10 +514,11 @@ class _PaneHeader extends StatelessWidget {
     required this.minimize,
     required this.expand,
     required this.source,
+    required this.annotate,
   });
   final String title;
   final VoidCallback close, minimize;
-  final VoidCallback? expand, source;
+  final VoidCallback? expand, source, annotate;
   final PaneMotion? motion;
   final double height;
   final ValueChanged<bool> resize;
@@ -535,6 +548,7 @@ class _PaneHeader extends StatelessWidget {
                 minimize: minimize,
                 expand: expand,
                 source: source,
+                annotate: annotate,
                 restore: () => resize(false),
               )
             : Stack(

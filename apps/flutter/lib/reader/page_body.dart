@@ -14,9 +14,11 @@ import 'components.dart';
 import 'display_options.dart';
 import 'hyphenation.dart';
 import 'i18n/language.dart';
+import 'page_heading.dart';
 import 'page_layout.dart';
 import 'page_turn.dart';
 import 'page_type.dart';
+import 'passage_lift.dart';
 import 'passage_tools.dart';
 import 'reading_session.dart';
 
@@ -65,6 +67,7 @@ class _PageBody extends State<PageBody> {
   (String, int, int)? selectedPage;
   Timer? _visible, _pendingTap;
   double? tapX;
+  double touchStart = 0, touchEnd = 0;
   void tap(bool continuous, void Function(bool) turn) {
     _pendingTap?.cancel();
     final x = tapX;
@@ -133,6 +136,13 @@ class _PageBody extends State<PageBody> {
     final r = widget.reader, d = displayOf(context);
     final look = r.look, ink = PageTone.of(r).palette(context).ink;
     final question = PhoneQuestionSlot.passageOf(context, r.href, r.text);
+    final window = PhoneQuestionSlot.windowOf(context);
+    final passage = window == null || question == null
+        ? null
+        : PassageWindow(
+            window.level,
+            window.height - pageHeadingHeight(context),
+          );
     final paragraphGap =
         look.paragraphGap ??
         (d.couch
@@ -180,6 +190,7 @@ class _PageBody extends State<PageBody> {
                 b.maxHeight,
               );
               final old = layout;
+              old?.refreshHighlights(r.markup);
               final auto = androidHyphenation && look.hyphens;
               if (old == null ||
                   old.autoHyphens != auto ||
@@ -298,10 +309,23 @@ class _PageBody extends State<PageBody> {
                 );
                 if (!validOffsets(r.text, range.start, range.end)) return [];
                 final existing = r.markup?.overlap(range.start, range.end);
-                final quote =
-                    (existing?.quote ??
-                            r.text.substring(range.start, range.end))
-                        .trim();
+                final source = r.text;
+                final chapter = r.href;
+                final words = selectedWords(source, range);
+                void ask(bool explain) {
+                  if (!mounted ||
+                      words == null ||
+                      r.text != source ||
+                      r.href != chapter) {
+                    return;
+                  }
+                  widget.ask?.call(
+                    source.substring(words.start, words.end),
+                    explain,
+                    words,
+                  );
+                }
+
                 return [
                   if (widget.highlight != null)
                     (
@@ -313,18 +337,19 @@ class _PageBody extends State<PageBody> {
                       Icons.border_color_outlined,
                       () => widget.highlight!(range),
                     ),
-                  ('Add note', Icons.edit_note, () => widget.note(range)),
-                  if (widget.ask != null && quote.isNotEmpty) ...[
+                  if (words != null)
+                    (
+                      context.words.clientAddNote,
+                      Icons.edit_note,
+                      () => widget.note(words),
+                    ),
+                  if (widget.ask != null && words != null) ...[
                     (
                       'Ask about selection',
                       Icons.chat_bubble_outline,
-                      () => widget.ask!(quote, false, range),
+                      () => ask(false),
                     ),
-                    (
-                      'Explain',
-                      Icons.lightbulb_outline,
-                      () => widget.ask!(quote, true, range),
-                    ),
+                    ('Explain', Icons.lightbulb_outline, () => ask(true)),
                   ],
                   if (picked(value) case final PickedWord word)
                     (
@@ -490,6 +515,8 @@ class _PageBody extends State<PageBody> {
                         expose(r, range);
                       },
                       key: ValueKey((r.href, current)),
+                      passage: passage,
+                      selection: question,
                       showContext:
                           d.mobile &&
                           (r.returningToWord ||
@@ -538,7 +565,18 @@ class _PageBody extends State<PageBody> {
                   pageSurface = PageFade(
                     key: ValueKey((r.href, current)),
                     start: page.start,
-                    child: pageSurface,
+                    child: PassageLift(
+                      passage,
+                      passage == null || question == null
+                          ? 0
+                          : passage.pageLift(
+                              current,
+                              page.start,
+                              page.end,
+                              question,
+                            ),
+                      pageSurface,
+                    ),
                   );
                 }
                 final canSwipe = !continuous && selection?.isCollapsed != false;
@@ -548,8 +586,10 @@ class _PageBody extends State<PageBody> {
                     Listener(
                       onPointerDown: (e) {
                         tapX = e.position.dx / d.w;
+                        touchStart = touchEnd = e.localPosition.dy;
                         _pendingTap?.cancel();
                       },
+                      onPointerMove: (e) => touchEnd = e.localPosition.dy,
                       child: GestureDetector(
                         excludeFromSemantics: true,
                         behavior: HitTestBehavior.opaque,
@@ -563,9 +603,20 @@ class _PageBody extends State<PageBody> {
                         width: b.maxWidth,
                         turn: turn,
                       ),
+                    if (passage != null)
+                      PassageEdge(
+                        passage,
+                        PageTone.of(r).palette(context).background,
+                      ),
                     if (tools.isNotEmpty)
                       Align(
-                        alignment: Alignment.bottomCenter,
+                        alignment: d.mobile && !d.short
+                            ? passageAlignment(
+                                touchStart,
+                                touchEnd,
+                                b.maxHeight,
+                              )
+                            : Alignment.bottomCenter,
                         child: PassageTools(tools, ink, () {
                           FocusManager.instance.primaryFocus?.unfocus();
                           setState(() => selection = null);

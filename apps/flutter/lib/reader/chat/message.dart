@@ -8,6 +8,7 @@ import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../notes/writing.dart';
 import 'phone_passage.dart';
 
 class ReaderTurn extends StatelessWidget {
@@ -233,7 +234,11 @@ class SelectionQuote extends StatelessWidget {
   final String quote;
   @override
   Widget build(BuildContext context) {
-    final tv = displayOf(context).couch;
+    final display = displayOf(context);
+    if (display.mobile && !display.short) {
+      return WritingQuote('“$quote”', limit: 4, prominent: true);
+    }
+    final tv = display.couch;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 560),
       child: Row(

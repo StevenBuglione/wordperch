@@ -23,6 +23,16 @@ String? anchorQuote(String text, num start, num end) {
   return validOffsets(text, a, b) ? text.substring(a, b) : null;
 }
 
+ReadRange? selectedWords(String text, ReadRange selection) {
+  final value = anchorQuote(text, selection.start, selection.end);
+  if (value == null) return null;
+  final trimmed = value.trimLeft();
+  final length = trimmed.trimRight().length;
+  if (length == 0) return null;
+  final start = selection.end - trimmed.length;
+  return (start: start, end: start + length);
+}
+
 List<ReadRange>? mergeReadRanges(String text, Iterable<ReadRange> spans) {
   final ordered = spans.toList()..sort((a, b) => a.start.compareTo(b.start));
   final out = <ReadRange>[];

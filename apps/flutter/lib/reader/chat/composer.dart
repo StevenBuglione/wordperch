@@ -51,7 +51,9 @@ class _ChatComposerState extends State<ChatComposer> {
   }
 
   Widget field(bool tv, bool short) {
-    final hint = chatPrompt(chat);
+    final hint = chat.messages.isEmpty && chat.selection != null
+        ? context.words.aiPlaceholderExplain
+        : chatPrompt(chat);
     if (tv && !editing) {
       return ValueListenableBuilder(
         valueListenable: chat.draft,

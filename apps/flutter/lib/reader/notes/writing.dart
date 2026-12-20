@@ -73,14 +73,25 @@ Future<bool> writingDecision(
 }
 
 class WritingQuote extends StatelessWidget {
-  const WritingQuote(this.quote, {this.limit, super.key});
+  const WritingQuote(
+    this.quote, {
+    this.limit,
+    this.prominent = false,
+    super.key,
+  });
+  final bool prominent;
   final String quote;
   final int? limit;
 
   @override
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
-    final style = type(17, book: true, height: 1.36, color: tones.secondary);
+    final style = type(
+      17,
+      book: true,
+      height: 1.36,
+      color: prominent ? tones.ink : tones.secondary,
+    );
     return Container(
       padding: const EdgeInsetsDirectional.only(start: 13),
       decoration: BoxDecoration(

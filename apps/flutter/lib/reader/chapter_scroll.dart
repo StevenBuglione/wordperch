@@ -5,55 +5,22 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import '../domain/text_anchor.dart';
 import 'page_layout.dart';
+import 'passage_lift.dart';
 
 class _ChapterGeometry {
   _ChapterGeometry(this.layout);
   final PageLayout layout;
   final _parts = <_Part>[];
-  final _lines = <({double top, int at})>[];
+  final _lines = <PageLine>[];
   bool get complete =>
       _parts.isNotEmpty && _parts.last.end == layout.source.length;
   double get bottom => _parts.lastOrNull?.bottom ?? 0;
   void _extend() {
     final start = _parts.lastOrNull?.end ?? 0;
     final page = layout.page(start);
-    final art = layout.pictures(start, page.end);
-    final cuts = {start, ...art.map((v) => v.at), page.end}.toList()..sort();
-    final runs = <({int at, double top})>[];
-    double height = 0;
-    for (int i = 0; i < cuts.length - 1; i++) {
-      final visual = layout.run(cuts[i], cuts[i + 1]);
-      final painter = layout.measure(cuts[i], cuts[i + 1], visual);
-      try {
-        for (final line in painter.computeLineMetrics()) {
-          final position = painter.getPositionForOffset(
-            Offset(0, line.baseline),
-          );
-          final first = painter.getLineBoundary(position).start;
-          runs.add((
-            at: cuts[i] + visual.sourceIndex(first),
-            top: height + line.baseline - line.ascent,
-          ));
-        }
-        height += painter.height;
-      } finally {
-        painter.dispose();
-      }
-    }
-    final figure = art.isEmpty
-        ? 0.0
-        : ((layout.size.height - height) / art.length).clamp(
-            0.0,
-            layout.figureHeight,
-          );
     final base = bottom;
-    for (final r in runs) {
-      final top = base + r.top + art.where((v) => v.at <= r.at).length * figure;
-      _lines.add((top: top, at: r.at));
-    }
-    _parts.add(
-      _Part(start, page.end, base, math.max(1.0, height + figure * art.length)),
-    );
+    final height = layout.measureLines(start, page.end, _lines.add, base: base);
+    _parts.add(_Part(start, page.end, base, math.max(1.0, height)));
   }
 
   _Part? _part(int index) {
@@ -73,10 +40,18 @@ class _ChapterGeometry {
         .clamp(0, _parts.length - 1);
   }
 
+  PageLine? lineAt(int offset) {
+    if (!complete && (_parts.isEmpty || _parts.last.end <= offset)) {
+      indexAt(offset);
+    }
+    final index = _floor((v) => v.at <= offset) - 1;
+    return index < 0 ? null : _lines[index];
+  }
+
   double position(int offset) {
     final block = _part(indexAt(offset))!;
     if (offset == block.start) return block.top;
-    return _lines.where((r) => r.at <= offset).lastOrNull?.top ?? block.top;
+    return lineAt(offset)?.top ?? block.top;
   }
 
   double passagePosition(int offset) {
@@ -89,7 +64,7 @@ class _ChapterGeometry {
         : line - space;
   }
 
-  int _floor(bool Function(({double top, int at})) below) {
+  int _floor(bool Function(PageLine) below) {
     int left = 0, right = _lines.length;
     while (left < right) {
       final i = (left + right) ~/ 2;
@@ -133,11 +108,15 @@ class ChapterScroll extends StatefulWidget {
     this.end,
     this.changed, {
     this.remote,
+    this.passage,
+    this.selection,
     this.showContext = false,
     this.endReached,
     super.key,
   });
   final PageLayout layout;
+  final PassageWindow? passage;
+  final ReadRange? selection;
   final bool showContext;
   final ValueChanged<ValueChanged<bool>>? remote;
   final VoidCallback? endReached;
@@ -255,39 +234,61 @@ class _ChapterScroll extends State<ChapterScroll> {
     );
   }
 
+  double get lift {
+    final window = widget.passage;
+    final range = widget.selection;
+    if (window == null || range == null || range.start >= range.end) {
+      return 0;
+    }
+    final origin =
+        base +
+        (scroll.hasClients && scroll.position.hasPixels
+            ? scroll.offset
+            : scroll.initialScrollOffset);
+    final first = geometry.lineAt(range.start);
+    if (first == null) return 0;
+    final top = first.top - origin;
+    if (top < 0 || top > widget.layout.size.height) return 0;
+    final last = geometry.lineAt(range.end - 1) ?? first;
+    return window.lift(top, last.bottom - origin);
+  }
+
   @override
-  Widget build(BuildContext context) =>
-      NotificationListener<ScrollNotification>(
-        onNotification: (n) {
-          if (n.depth == 0 &&
-              n is ScrollUpdateNotification &&
-              scroll.hasClients) {
-            queue(
-              scroll.position.userScrollDirection != ScrollDirection.idle ||
-                  n.dragDetails != null,
-            );
-          }
-          return false;
-        },
-        child: CustomScrollView(
-          primary: false,
-          physics: widget.remote != null
-              ? const NeverScrollableScrollPhysics()
-              : null,
-          controller: scroll,
-          center: center,
-          slivers: [
-            if (origin > 0)
-              SliverList.builder(
-                itemCount: origin,
-                itemBuilder: (_, i) => tile(origin - i - 1),
-              ),
+  Widget build(BuildContext context) => PassageLift(
+    widget.passage,
+    lift,
+    NotificationListener<ScrollNotification>(
+      onNotification: (n) {
+        if (n.depth == 0 &&
+            n is ScrollUpdateNotification &&
+            scroll.hasClients) {
+          queue(
+            scroll.position.userScrollDirection != ScrollDirection.idle ||
+                n.dragDetails != null,
+          );
+        }
+        return false;
+      },
+      child: CustomScrollView(
+        primary: false,
+        physics: widget.remote != null
+            ? const NeverScrollableScrollPhysics()
+            : null,
+        controller: scroll,
+        center: center,
+        slivers: [
+          if (origin > 0)
             SliverList.builder(
-              key: center,
-              itemBuilder: (_, i) => tile(origin + i),
+              itemCount: origin,
+              itemBuilder: (_, i) => tile(origin - i - 1),
             ),
-            SliverToBoxAdapter(child: widget.end),
-          ],
-        ),
-      );
+          SliverList.builder(
+            key: center,
+            itemBuilder: (_, i) => tile(origin + i),
+          ),
+          SliverToBoxAdapter(child: widget.end),
+        ],
+      ),
+    ),
+  );
 }

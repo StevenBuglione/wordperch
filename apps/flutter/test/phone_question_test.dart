@@ -7,12 +7,15 @@ import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/conversations.dart';
 import 'package:wordperch_playground/domain/reading_question.dart';
+import 'package:wordperch_playground/domain/text_anchor.dart';
+import 'package:wordperch_playground/reader/annotation_editor.dart';
 import 'package:wordperch_playground/reader/ask_controller.dart';
 import 'package:wordperch_playground/reader/chat/chats.dart';
 import 'package:wordperch_playground/reader/chat/composer.dart';
 import 'package:wordperch_playground/reader/chat/phone_passage.dart';
 import 'package:wordperch_playground/reader/chat/reader_pane.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
+import 'package:wordperch_playground/ui/editor/manuscript_view.dart';
 
 import 'library_test.dart' show click;
 import 'phone_playback_path_test.dart' show openPhone;
@@ -25,6 +28,26 @@ const quote =
     'Only the river had changed. It was wider now, and the little bridge had gone.';
 const citation = 'Cited passage, The River Gate · Chapter 1';
 
+Rect quoteBounds(WidgetTester t) {
+  final state = t
+      .stateList<EditableTextState>(
+        find.descendant(
+          of: find.byType(PageBody),
+          matching: find.byType(EditableText),
+        ),
+      )
+      .firstWhere((s) => s.widget.controller.text.contains(quote));
+  final start = state.widget.controller.text.indexOf(quote);
+  final edit = state.renderEditable;
+  final boxes = edit.getBoxesForSelection(
+    TextSelection(baseOffset: start, extentOffset: start + quote.length),
+  );
+  return Rect.fromPoints(
+    edit.localToGlobal(Offset(0, boxes.first.top)),
+    edit.localToGlobal(Offset(edit.size.width, boxes.last.bottom)),
+  );
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
@@ -34,6 +57,130 @@ void main() {
       )..addFont(rootBundle.load('assets/${name.toLowerCase()}.ttf'))).load();
     }
   });
+
+  test('A question trims only the ends and never splits a surrogate pair', () {
+    const text = '  🗺  key  ';
+    expect(selectedWords(text, (start: 0, end: text.length)), (
+      start: 2,
+      end: 9,
+    ));
+    expect(selectedWords(text, (start: 3, end: 8)), isNull);
+    expect(selectedWords(text, (start: 0, end: 2)), isNull);
+  });
+
+  for (final paging in [false, true]) {
+    testWidgets(
+      'The passage stays above Ask through a cancelled pull and a save, paged $paging',
+      (t) async {
+        await openPhone(t);
+        await click(t, 'Continue reading');
+        final body = t.widget<PageBody>(find.byType(PageBody));
+        final r = body.reader;
+        if (paging) {
+          r.look.set('layout', 'pages');
+          await t.pumpAndSettle();
+        }
+        expect(r.look.paged, paging);
+        if (!paging) {
+          final initial = quoteBounds(t);
+          await t.timedDragFrom(
+            const Offset(200, 590),
+            const Offset(0, -131),
+            const Duration(milliseconds: 950),
+          );
+          await t.pumpAndSettle();
+          expect(quoteBounds(t).top, lessThan(initial.top - 50));
+        }
+        final before = quoteBounds(t);
+        final saved = (r.href, r.offset);
+        final start = r.text.indexOf(quote);
+        body.ask!(quote, true, (start: start, end: start + quote.length));
+        await t.pumpAndSettle();
+        final header = find.byType(PhoneAskHeader);
+        final raised = quoteBounds(t);
+        expect(before.bottom, greaterThan(t.getTopLeft(header).dy));
+        expect(
+          raised.top,
+          greaterThanOrEqualTo(t.getTopLeft(find.byType(PageBody)).dy),
+        );
+        expect(raised.bottom, lessThan(t.getTopLeft(header).dy - 12));
+        final hand = await t.startGesture(t.getCenter(header));
+        await hand.moveBy(const Offset(0, 30));
+        await hand.moveBy(const Offset(0, 66));
+        await t.pump();
+        expect(quoteBounds(t).top, greaterThan(raised.top));
+        await hand.cancel();
+        await t.pumpAndSettle();
+        expect(quoteBounds(t), raised);
+        await t.enterText(find.byType(TextField).last, question);
+        t.view.viewInsets = const FakeViewPadding(bottom: 336);
+        await t.pumpAndSettle();
+        expect(button('Send').hitTestable(), findsOneWidget);
+        expect(quoteBounds(t), raised);
+        t.view.resetViewInsets();
+        await t.pumpAndSettle();
+        await t.tap(find.byTooltip('New note'));
+        await t.pumpAndSettle();
+        const thought = 'Where was the bridge?';
+        if (paging) {
+          await t.enterText(
+            find
+                .descendant(
+                  of: find.byType(AnnotationEditor),
+                  matching: find.byType(TextField),
+                )
+                .last,
+            thought,
+          );
+        } else {
+          final buffer = t
+              .widget<ManuscriptView>(find.byType(ManuscriptView))
+              .buffer;
+          await buffer.replacePlain(thought, thought.length);
+        }
+        await t.pumpAndSettle();
+        await t.tap(find.widgetWithText(TextButton, 'Save'));
+        await t.pumpAndSettle();
+        expect(find.text(question), findsOneWidget);
+        expect(quoteBounds(t), raised);
+        await t.tap(
+          find.descendant(of: header, matching: find.byTooltip('Close')),
+        );
+        await t.pumpAndSettle();
+        expect(find.widgetWithText(TextButton, 'Open'), findsOneWidget);
+        expect(quoteBounds(t), before);
+        expect((r.href, r.offset), saved);
+        await t.pumpWidget(const SizedBox.shrink());
+      },
+      semanticsEnabled: paging,
+    );
+  }
+
+  testWidgets(
+    'Asking about words within a longer highlight keeps its existing note intact',
+    (t) async {
+      await openPhone(t);
+      await click(t, 'Continue reading');
+      final body = t.widget<PageBody>(find.byType(PageBody));
+      final r = body.reader;
+      const part = 'tide lines';
+      final start = r.text.indexOf(part);
+      final range = (start: start, end: start + part.length);
+      expect(r.markup?.overlap(range.start, range.end)?.quote, isNot(part));
+      expect(r.markup?.overlap(range.start, range.end), isNotNull);
+      body.ask!(part, false, range);
+      await t.pumpAndSettle();
+      expect(find.text('Ask about this passage'), findsOneWidget);
+      expect(find.text('“$part”'), findsOneWidget);
+      await t.tap(find.byTooltip('New note'));
+      await t.pumpAndSettle();
+      final editor = t.widget<AnnotationEditor>(find.byType(AnnotationEditor));
+      expect(editor.original, isNull);
+      expect(editor.passage?.start, range.start);
+      expect(editor.passage?.end, range.end);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   test(
     'Removing a book before a first question removes the quote and all book metadata from both requests',

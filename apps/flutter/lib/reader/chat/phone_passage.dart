@@ -5,6 +5,7 @@ import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import '../passage_lift.dart';
 
 Future<bool?> showPhonePassage(
   BuildContext context, {
@@ -121,13 +122,14 @@ class PhoneAskHeader extends StatelessWidget {
     required this.minimize,
     required this.restore,
     required this.source,
+    this.annotate,
     super.key,
   });
 
   final String title;
   final bool draggable;
   final VoidCallback close, minimize, restore;
-  final VoidCallback? expand, source;
+  final VoidCallback? expand, source, annotate;
 
   @override
   Widget build(BuildContext context) {
@@ -194,11 +196,23 @@ class PhoneAskHeader extends StatelessWidget {
         Row(
           children: [
             GlassSurface(
-              child: full
-                  ? tool(w.adminBackToReading, Icons.arrow_back_ios_new, close)
-                  : tool(w.commonClose, Icons.close, close),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  full
+                      ? tool(
+                          w.adminBackToReading,
+                          Icons.arrow_back_ios_new,
+                          close,
+                        )
+                      : tool(w.commonClose, Icons.close, close),
+                  if (!full && !large && annotate != null)
+                    tool(w.notesNewNote, Icons.edit_square, annotate!),
+                ],
+              ),
             ),
-            if (!full && !large && source == null) const SizedBox(width: 44),
+            if (!full && !large && annotate == null && source == null)
+              const SizedBox(width: 44),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -272,10 +286,15 @@ class PhoneQuestionSlot extends InheritedWidget {
   const PhoneQuestionSlot(
     this.bar, {
     this.passage,
+    this.window,
     required super.child,
     super.key,
   });
   final ({String href, ReadRange range, String quote})? passage;
+  final PassageWindow? window;
+
+  static PassageWindow? windowOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<PhoneQuestionSlot>()?.window;
 
   static ReadRange? passageOf(BuildContext context, String href, String body) {
     final mark = context
@@ -295,7 +314,9 @@ class PhoneQuestionSlot extends InheritedWidget {
 
   @override
   bool updateShouldNotify(PhoneQuestionSlot oldWidget) =>
-      oldWidget.bar != bar || oldWidget.passage != passage;
+      oldWidget.bar != bar ||
+      oldWidget.passage != passage ||
+      oldWidget.window != window;
 }
 
 class PhoneQuestionBar extends StatelessWidget {

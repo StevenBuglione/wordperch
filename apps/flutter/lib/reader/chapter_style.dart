@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
@@ -84,11 +85,23 @@ class ChapterStyle {
   late final int firstBody;
   final String source;
   final _annotations = <Annotation>[];
+  Annotation? exact(int start, int end) =>
+      _annotations.where((n) => n.start == start && n.end == end).firstOrNull;
   Annotation? overlap(int start, int end) =>
+      exact(start, end) ??
       _annotations.where((n) => n.start < end && n.end > start).firstOrNull;
   final figures = <Figure>[];
   final notes = <InlineNote>[];
   final styles = <({int start, int end, String kind, int level})>[];
+
+  bool sameLayout(ChapterStyle other) =>
+      source == other.source &&
+      firstBody == other.firstBody &&
+      listEquals(figures, other.figures) &&
+      listEquals(
+        styles.where((s) => s.kind != 'highlight').toList(),
+        other.styles.where((s) => s.kind != 'highlight').toList(),
+      );
 
   String? highlighted(int start, int end, {required bool full}) {
     final ranges = styles.where(

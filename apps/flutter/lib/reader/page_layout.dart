@@ -8,13 +8,15 @@ import 'chapter_style.dart';
 import 'hyphenation.dart';
 import 'paragraph_run.dart';
 
+typedef PageLine = ({int at, double top, double bottom});
+
 class PageLayout {
   PageLayout(
     this.source,
     this.style,
     this.scaler,
     this.size, {
-    this.markup,
+    ChapterStyle? markup,
     this.titleStyle,
     this.dropCaps = true,
     this.justify = false,
@@ -22,13 +24,25 @@ class PageLayout {
     this.indent = 0,
     this.hyphens = const [],
     this.autoHyphens = false,
-  });
+  }) : _markup = markup;
   final List<int> hyphens;
   final bool autoHyphens;
   final _runs = <(int, int), ParagraphRun>{};
   final double? gap;
   final double indent;
-  final ChapterStyle? markup;
+  ChapterStyle? _markup;
+  ChapterStyle? get markup => _markup;
+
+  void refreshHighlights(ChapterStyle? updated) {
+    if (updated == null ||
+        updated == _markup ||
+        _markup?.sameLayout(updated) != true) {
+      return;
+    }
+    _markup = updated;
+    _runs.clear();
+  }
+
   final bool dropCaps, justify;
   double get figureHeight => math.min(size.width * .62, size.height * .55);
   List<Figure> pictures(int start, int end) => [
@@ -139,6 +153,46 @@ class PageLayout {
       }
     }
     return at;
+  }
+
+  double measureLines(
+    int start,
+    int end,
+    ValueChanged<PageLine> visit, {
+    double base = 0,
+  }) {
+    final art = pictures(start, end);
+    final cuts = {start, ...art.map((v) => v.at), end}.toList()..sort();
+    final runs = <({int at, double top, double height})>[];
+    double height = 0;
+    for (int i = 0; i < cuts.length - 1; i++) {
+      final visual = run(cuts[i], cuts[i + 1]);
+      final painter = measure(cuts[i], cuts[i + 1], visual);
+      try {
+        for (final line in painter.computeLineMetrics()) {
+          final position = painter.getPositionForOffset(
+            Offset(0, line.baseline),
+          );
+          final first = painter.getLineBoundary(position).start;
+          runs.add((
+            at: cuts[i] + visual.sourceIndex(first),
+            top: height + line.baseline - line.ascent,
+            height: line.height,
+          ));
+        }
+        height += painter.height;
+      } finally {
+        painter.dispose();
+      }
+    }
+    final figure = art.isEmpty
+        ? 0.0
+        : ((size.height - height) / art.length).clamp(0.0, figureHeight);
+    for (final r in runs) {
+      final top = base + r.top + art.where((v) => v.at <= r.at).length * figure;
+      visit((at: r.at, top: top, bottom: top + r.height));
+    }
+    return height + figure * art.length;
   }
 
   TextPainter measure(int start, int end, [ParagraphRun? visual]) =>

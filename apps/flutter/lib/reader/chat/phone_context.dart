@@ -6,7 +6,6 @@ import '../artwork.dart';
 import '../ask_controller.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
-import 'message.dart';
 
 class PhoneChatOptions extends StatelessWidget {
   const PhoneChatOptions(this.chat, this.model, {super.key});
@@ -121,7 +120,14 @@ class PhoneChatWelcome extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (quote != null)
-              SelectionQuote(quote)
+              text(
+                '“$quote”',
+                writing ? 19 : 24,
+                book: true,
+                align: TextAlign.center,
+                height: 1.28,
+                lines: writing ? 3 : 5,
+              )
             else ...[
               if (book != null && !writing) ...[
                 BookCover(session, book, 122, lifted: true),

@@ -385,7 +385,11 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> note(ReadRange range, {bool speak = false}) async {
+  Future<void> note(
+    ReadRange range, {
+    bool speak = false,
+    bool exact = false,
+  }) async {
     final r = reader!..pause();
     if (widget.session.api.isDisplay) {
       await handOff(
@@ -400,7 +404,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       );
       return;
     }
-    final existing = r.markup?.overlap(range.start, range.end);
+    final existing = exact
+        ? r.markup?.exact(range.start, range.end)
+        : r.markup?.overlap(range.start, range.end);
     final saved = await showWriting(
       context,
       AnnotationEditor(
@@ -581,7 +587,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                   }
                   final body = PageBody(
                     r,
-                    note,
+                    (range) => note(range, exact: true),
                     linkedPassage: widget.href,
                     reveal: reveal,
                     end: ChapterEnd(
@@ -607,7 +613,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                                 if (!mounted ||
                                     reader != r ||
                                     r.href != href ||
-                                    r.text != text) {
+                                    r.text != text ||
+                                    anchorQuote(text, range.start, range.end) !=
+                                        quote) {
                                   if (mounted) {
                                     toast(
                                       context,
@@ -618,7 +626,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                                   }
                                   return;
                                 }
-                                await note(range);
+                                FocusManager.instance.primaryFocus?.unfocus();
+                                await note(range, exact: true);
                               },
                             );
                           }

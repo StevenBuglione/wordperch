@@ -341,7 +341,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
             ),
           ),
         if (phoneWriting(context))
-          WritingQuote(quote, limit: 3)
+          WritingQuote(quote, limit: 3, prominent: displayOf(context).mobile)
         else
           text(
             '“$quote”',
