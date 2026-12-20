@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../data/catalog.dart';
 import '../kit.dart';
+import '../ui/adaptive.dart';
 import '../ui/cover_light.dart';
+import 'book_route.dart';
 import 'collection_chrome.dart';
 import 'device_style.dart';
 import 'library_session.dart';
@@ -11,11 +13,15 @@ Widget linkedJacket(BuildContext context, BookCover cover, {Key? key}) {
   if (MediaQuery.disableAnimationsOf(context)) return cover;
   final chrome = context.dependOnInheritedWidgetOfExactType<CollectionChrome>();
   final source = chrome?.jacketSource;
+  final route = key == null ? null : ModalRoute.of(context);
+  final opening = route is BookRoute ? route : null;
   return Hero(
     key: key ?? chrome?.sourceKey(cover.book.id),
     tag: source == null ? ('featured', cover.book.id) : (source, cover.book.id),
     transitionOnUserGestures: true,
-    createRectTween: (begin, end) => RectTween(begin: begin, end: end),
+    curve: opening == null ? Curves.fastOutSlowIn : Curves.linear,
+    createRectTween:
+        opening?.jacket ?? (begin, end) => RectTween(begin: begin, end: end),
     child: cover,
   );
 }
@@ -39,19 +45,31 @@ class BookCover extends StatelessWidget {
         .split(' ')
         .fold<int>(1, (n, word) => word.length > n ? word.length : n);
     final size = (width * 1.6 / longest).clamp(0.0, width * .16);
+    final d = displayOf(context);
+    final portrait = d.mobile && !d.short;
+    final tone = Tones.of(context);
     final fallback = Container(
       padding: EdgeInsets.all(width * .10),
       alignment: Alignment.bottomLeft,
-      color: Tones.of(context) == Tones.paper
-          ? const Color(0xffe5e1db)
-          : const Color(0xff2c2c2e),
+      decoration: BoxDecoration(
+        color: tone == Tones.paper
+            ? const Color(0xffe5e1db)
+            : const Color(0xff2c2c2e),
+        gradient: portrait && tone == Tones.phoneDark
+            ? const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xff313943), Color(0xff15191f)],
+              )
+            : null,
+      ),
       child: text(
         book.title,
         size,
         book: true,
         lines: 5,
         height: 1.15,
-        color: muted,
+        color: portrait ? tone.ink : muted,
       ),
     );
     final radius = BorderRadius.circular(
@@ -100,6 +118,7 @@ class BookCover extends StatelessWidget {
             width: width,
             height: height,
             fallback: fallback,
+            reveal: portrait,
           ),
         ),
       ),
@@ -114,6 +133,7 @@ class CoverImage extends StatelessWidget {
     required this.width,
     this.height,
     required this.fallback,
+    this.reveal = false,
     super.key,
   });
   final LibrarySession session;
@@ -121,6 +141,7 @@ class CoverImage extends StatelessWidget {
   final double width;
   final double? height;
   final Widget fallback;
+  final bool reveal;
 
   @override
   Widget build(BuildContext context) {
@@ -129,10 +150,9 @@ class CoverImage extends StatelessWidget {
       key: ValueKey((session, id)),
       future: session.cover(id),
       builder: (c, s) {
+        final previous = session.lastCover(id);
         final provider = s.data == null
-            ? (s.connectionState == ConnectionState.waiting
-                  ? session.lastCover(id)
-                  : null)
+            ? (s.connectionState == ConnectionState.waiting ? previous : null)
             : ResizeImage(
                 s.data!,
                 width: (width * pixels).ceil().clamp(1, 1536),
@@ -148,9 +168,39 @@ class CoverImage extends StatelessWidget {
           filterQuality: FilterQuality.low,
           fit: BoxFit.cover,
           excludeFromSemantics: true,
-          frameBuilder: (_, child, frame, _) {
-            if (frame != null) session.rememberCover(id, provider);
-            return child;
+          frameBuilder: (context, child, frame, sync) {
+            if (frame == null) {
+              if (!reveal) return child;
+              if (previous == null || previous == provider) return fallback;
+              return Image(
+                image: previous,
+                fit: BoxFit.cover,
+                excludeFromSemantics: true,
+                errorBuilder: (_, _, _) => fallback,
+              );
+            }
+            session.rememberCover(id, provider);
+            if (!reveal ||
+                sync ||
+                previous != null ||
+                MediaQuery.disableAnimationsOf(context)) {
+              return child;
+            }
+            return TweenAnimationBuilder<double>(
+              duration: const Duration(milliseconds: 210),
+              tween: Tween(begin: 0, end: 1),
+              curve: Curves.easeOut,
+              child: child,
+              builder: (_, opacity, image) => opacity == 1
+                  ? image!
+                  : Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        fallback,
+                        Opacity(opacity: opacity, child: image),
+                      ],
+                    ),
+            );
           },
           errorBuilder: (_, _, _) => fallback,
         );
@@ -191,27 +241,35 @@ class BookLight extends StatelessWidget {
           builder: (c, s) => s.data == null
               ? const SizedBox.shrink()
               : LayoutBuilder(
-                  builder: (_, b) => RepaintBoundary(
-                    child: CoverLight.fromImage(
-                      ResizeImage(
-                        s.data!,
-                        width: 120,
-                        policy: ResizeImagePolicy.fit,
+                  builder: (_, b) {
+                    final portrait =
+                        Tones.of(context) == Tones.phoneDark &&
+                        b.maxHeight > b.maxWidth;
+                    final immediate =
+                        portrait && b.maxWidth * b.maxHeight <= 640000;
+                    final spotlight = portrait && !immersive && dim < .2;
+                    final cached = immediate && spotlight
+                        ? session.lastCover(book!.id)
+                        : null;
+                    final image =
+                        cached != null && cached.imageProvider == s.data
+                        ? cached
+                        : ResizeImage(
+                            s.data!,
+                            width: 120,
+                            policy: ResizeImagePolicy.fit,
+                          );
+                    return RepaintBoundary(
+                      child: CoverLight.fromImage(
+                        image,
+                        b.biggest,
+                        dim,
+                        immersive: immersive,
+                        immediate: immediate,
+                        spotlight: spotlight,
                       ),
-                      b.biggest,
-                      dim,
-                      immersive: immersive,
-                      immediate:
-                          Tones.of(context) == Tones.phoneDark &&
-                          b.maxHeight > b.maxWidth &&
-                          b.maxWidth * b.maxHeight <= 640000,
-                      spotlight:
-                          !immersive &&
-                          dim < .2 &&
-                          Tones.of(context) == Tones.phoneDark &&
-                          b.maxHeight > b.maxWidth,
-                    ),
-                  ),
+                    );
+                  },
                 ),
         ),
       child,

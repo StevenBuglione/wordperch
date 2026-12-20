@@ -6,8 +6,14 @@ import 'access_scope.dart';
 import 'tones.dart';
 
 class GlassSurface extends StatelessWidget {
-  const GlassSurface({super.key, required this.child, this.radius = 100});
+  const GlassSurface({
+    super.key,
+    required this.child,
+    this.radius = 100,
+    this.overArtwork = false,
+  });
   final Widget child;
+  final bool overArtwork;
   final double radius;
 
   static Color selection(BuildContext context) => switch (Tones.of(context)) {
@@ -25,6 +31,8 @@ class GlassSurface extends StatelessWidget {
         !MediaQuery.highContrastOf(context);
     final light = tone == Tones.paper;
     final corners = BorderRadius.circular(radius);
+    final vibrant = overArtwork && clear && tone == Tones.phoneDark;
+    final blur = ui.ImageFilter.blur(sigmaX: 15, sigmaY: 15);
     final panel = DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -33,6 +41,8 @@ class GlassSurface extends StatelessWidget {
           colors: clear
               ? light
                     ? const [Color(0xeafffefb), Color(0xdde7e5df)]
+                    : vibrant
+                    ? const [Color(0x85222225), Color(0x90161619)]
                     : const [Color(0x9228282b), Color(0x991b1b1e)]
               : [tone.raised, tone.raised],
         ),
@@ -56,7 +66,9 @@ class GlassSurface extends StatelessWidget {
           foregroundPainter: _EdgeLight(radius, light, clear),
           child: clear
               ? BackdropFilter(
-                  filter: ui.ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+                  filter: vibrant
+                      ? ui.ImageFilter.compose(inner: blur, outer: _coverColor)
+                      : blur,
                   child: panel,
                 )
               : panel,
@@ -65,6 +77,29 @@ class GlassSurface extends StatelessWidget {
     );
   }
 }
+
+const _coverColor = ColorFilter.matrix([
+  1.71,
+  -.64,
+  -.07,
+  0,
+  0,
+  -.19,
+  1.26,
+  -.07,
+  0,
+  0,
+  -.19,
+  -.64,
+  1.83,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+]);
 
 class _EdgeLight extends CustomPainter {
   const _EdgeLight(this.radius, this.light, this.clear);

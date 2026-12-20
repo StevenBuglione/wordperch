@@ -292,6 +292,39 @@ void main() {
   );
 
   testWidgets(
+    'Add note expands the selected passage in place and preserves the draft',
+    (t) async {
+      await openPhone(t);
+      await click(t, 'Continue reading');
+      final body = t.widget<PageBody>(find.byType(PageBody));
+      final start = body.reader.text.indexOf(quote);
+      body.ask!(quote, true, (start: start, end: start + quote.length));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField).last, question);
+      await click(t, 'Selected passage');
+      final source = t.getTopLeft(find.byType(BottomSheet)).dy;
+      expect(source, inExclusiveRange(100, 820));
+      await t.tap(button('Add note').hitTestable());
+      await t.pump();
+      await t.pump();
+      final editor = find.byType(AnnotationEditor);
+      expect(t.getTopLeft(editor).dy, closeTo(source, 1));
+      await t.pump(const Duration(milliseconds: 115));
+      expect(t.getTopLeft(editor).dy, inExclusiveRange(0, source));
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(editor).dy, 0);
+      expect(find.text(quote), findsWidgets);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(editor, findsNothing);
+      final chat = t.widget<ChatComposer>(find.byType(ChatComposer));
+      expect(chat.controller.draft.text, question);
+      expect(chat.controller.origin?.quote, quote);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
     'Docking Listen keeps a passage draft and its answer in the same book',
     (t) async {
       await openPhone(t);

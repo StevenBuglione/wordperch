@@ -290,9 +290,20 @@ class _CoverLight extends State<CoverLight> {
   }
 
   @override
-  Widget build(BuildContext context) => RawImage(
-    image: _image,
-    fit: BoxFit.fill,
-    filterQuality: FilterQuality.none,
-  );
+  Widget build(BuildContext context) {
+    final light = RawImage(
+      image: _image,
+      fit: BoxFit.fill,
+      filterQuality: FilterQuality.none,
+    );
+    if (!widget.immediate || MediaQuery.disableAnimationsOf(context)) {
+      return light;
+    }
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOut,
+      opacity: _image == null ? 0 : 1,
+      child: light,
+    );
+  }
 }

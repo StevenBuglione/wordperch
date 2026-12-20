@@ -6,8 +6,9 @@ import '../ask_controller.dart';
 import '../library_session.dart';
 
 typedef ReadingPassage = ({String href, ReadRange range, String quote});
+typedef AnnotatePassage = Future<void> Function({double? sheetHeight});
 typedef PassageActions = ({
-  Future<void> Function() annotate,
+  AnnotatePassage annotate,
   Future<VoidCallback?>? talk,
 });
 

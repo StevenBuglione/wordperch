@@ -47,6 +47,7 @@ class MiniPlayer extends StatelessWidget {
     return _Lift(
       expand: expand,
       child: GlassSurface(
+        overArtwork: portrait,
         child: SizedBox(
           height: height,
           child: ListenableBuilder(

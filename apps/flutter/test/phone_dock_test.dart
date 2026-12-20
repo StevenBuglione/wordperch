@@ -98,7 +98,7 @@ void main() {
       expect(t.getBottomLeft(find.byType(GlassTabs)).dy, 840);
       await show(true);
       await t.pump(const Duration(milliseconds: 89));
-      expect(area().width, inExclusiveRange(222, open.width));
+      expect(area().width, inExclusiveRange(236, open.width));
       expect(button('Library').hitTestable(), findsNothing);
       expect(button('Search').hitTestable(), findsOneWidget);
       final held = area();
@@ -108,7 +108,9 @@ void main() {
       expect(area(), open);
       await show(true);
       await t.pumpAndSettle();
-      expect(area(), const Rect.fromLTWH(90, 785, 222, 48));
+      expect(area(), const Rect.fromLTWH(83, 785, 236, 48));
+      expect(area().left - t.getRect(button('Navigation')).right, 8);
+      expect(t.getRect(button('Search')).left - area().right, 8);
       for (final label in ['Navigation', 'Search']) {
         expect(t.getSize(button(label)), const Size.square(48));
         expect(t.getCenter(button(label)).dy, area().center.dy);

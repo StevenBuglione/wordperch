@@ -269,6 +269,7 @@ class _Tabs extends State<GlassTabs> {
             child: Listener(
               onPointerCancel: (_) => setState(() => drag = null),
               child: GlassSurface(
+                overArtwork: portrait,
                 child: Padding(
                   padding: const EdgeInsets.all(4),
                   child: Stack(

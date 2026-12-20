@@ -11,6 +11,7 @@ import 'book_actions.dart';
 import 'book_header.dart';
 import 'book_material.dart';
 import 'book_overview.dart';
+import 'book_route.dart';
 import 'book_scroll_edge.dart';
 import 'book_sections.dart';
 import 'collection_chrome.dart';
@@ -224,7 +225,9 @@ class _BookDetails extends State<BookDetails> {
                     (v) => content(v, clearance),
                     waiting:
                         phone &&
-                            widget.session.lastCover(widget.book.id) != null
+                            (!d.short ||
+                                widget.session.lastCover(widget.book.id) !=
+                                    null)
                         ? SingleChildScrollView(
                             physics: const NeverScrollableScrollPhysics(),
                             child: CoverStage(
@@ -300,10 +303,13 @@ class _BookDetails extends State<BookDetails> {
                 Positioned(
                   left: 16,
                   top: d.browserTools ? (d.browserBarHeight - 44) / 2 : 6,
-                  child: circle(
-                    context.words.commonBack,
-                    Icons.arrow_back_ios_new,
-                    () => Navigator.pop(context),
+                  child: BookRoute.tools(
+                    context,
+                    circle(
+                      context.words.commonBack,
+                      Icons.arrow_back_ios_new,
+                      () => Navigator.pop(context),
+                    ),
                   ),
                 ),
               if (!d.couch)
@@ -311,7 +317,10 @@ class _BookDetails extends State<BookDetails> {
                   top: d.browserTools ? (d.browserBarHeight - 44) / 2 : 6,
                   right: 16,
                   child: phone && !d.short && tab == 0
-                      ? PhoneBookTools(menu, () => select(2))
+                      ? BookRoute.tools(
+                          context,
+                          PhoneBookTools(menu, () => select(2)),
+                        )
                       : GlassSurface(
                           child: circle(
                             context.words.clientBookActions,
@@ -510,6 +519,7 @@ class _BookArrival extends StatelessWidget {
   Widget build(BuildContext context) {
     final route = ModalRoute.of(context)?.animation;
     if (route == null ||
+        !displayOf(context).short ||
         !displayOf(context).mobile ||
         MediaQuery.disableAnimationsOf(context)) {
       return child;

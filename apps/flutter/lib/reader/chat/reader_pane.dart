@@ -177,7 +177,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
     } on Object catch (_) {}
   }
 
-  Future<void> Function()? _annotate;
+  AnnotatePassage? _annotate;
   Future<VoidCallback?>? _talk;
   Future<void> source(ReadingQuestion question) async {
     final quote = question.quote;
@@ -185,6 +185,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
     final action = _annotate;
     final talk = _talk;
     final d = displayOf(context);
+    double? sheetHeight;
     final edit = d.readerChrome
         ? await showPhonePassage(
             context,
@@ -197,6 +198,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
             quote: quote,
             selected: true,
             canAnnotate: action != null,
+            onNoteHeight: d.mobile && !d.short ? (h) => sheetHeight = h : null,
             talk: talk,
           )
         : await showPanel<PassageChoice>(
@@ -232,7 +234,9 @@ class ReaderAskHostState extends State<ReaderAskHost>
             ),
           );
     if (!mounted || _question != question) return;
-    if (edit == PassageChoice.note) await action?.call();
+    if (edit == PassageChoice.note) {
+      await action?.call(sheetHeight: sheetHeight);
+    }
     if (edit == PassageChoice.talk) {
       final start = await talk;
       if (mounted && _question == question) start?.call();
@@ -249,7 +253,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
   void open(
     ReadingQuestion question, {
     ({String href, ReadRange range})? anchor,
-    Future<void> Function()? annotate,
+    AnnotatePassage? annotate,
     Future<VoidCallback?>? talk,
   }) {
     final s = widget.session;

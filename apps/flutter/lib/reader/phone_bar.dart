@@ -37,6 +37,7 @@ class PhoneBar extends StatelessWidget {
       VoidCallback run, {
       required bool selected,
     }) => GlassSurface(
+      overArtwork: true,
       child: Press(
         name,
         run,

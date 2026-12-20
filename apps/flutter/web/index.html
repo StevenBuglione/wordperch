@@ -6,7 +6,18 @@
   <meta http-equiv="Content-Security-Policy" content="connect-src 'self' data: blob:; font-src 'self' data: blob:">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>WordPerch Studio · Reader</title>
-  <style>body{margin:0;background:#0a0a0a;color:#fff;font:16px system-ui;display:grid;place-items:center;height:100vh}</style>
+  <style>
+    body {margin:0;background:#000;color:#fff;display:grid;place-items:center;height:100dvh}
+    #launch {width:72px;height:3px;border-radius:2px;overflow:hidden;background:#333}
+    #launch::after {display:block;content:"";width:50%;height:100%;border-radius:inherit;background:#ccc}
+    @media (prefers-reduced-motion:no-preference) {
+      #launch::after {animation:load 800ms ease-in-out infinite alternate}
+    }
+    @keyframes load {to {transform:translateX(100%)}}
+  </style>
 </head>
-<body><span>Opening the book…</span><script src="flutter_bootstrap.js" async></script></body>
+<body>
+  <div id="launch" role="status" aria-label="Loading"></div>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
 </html>

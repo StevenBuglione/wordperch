@@ -16,6 +16,7 @@ import '../kit.dart';
 import 'activity_page.dart';
 import 'ask.dart';
 import 'book_ask/page.dart';
+import 'book_route.dart';
 import 'chat/ask_workspace.dart';
 import 'collection_chrome.dart';
 import 'components.dart';
@@ -500,40 +501,53 @@ class _Workspace extends State<Workspace> {
     final size = displayOf(context);
     final source = size.mobile && !size.short ? routes?.collection : null;
     final localDock = GlobalKey();
-    unawaited(
-      showPage<void>(
-        context,
-        ListenableBuilder(
-          listenable: listening,
-          builder: (context, _) {
-            final item = listening.visibleItem;
-            return CollectionChrome(
-              collectionBar,
-              jacketSource: source,
-              child: BookDetails(
-                session,
-                book,
-                open,
-                read,
-                listen: (book) => read(book, null, null, true, null, localDock),
-                dock: item == null
-                    ? null
-                    : MiniPlayer(
-                        session,
-                        item,
-                        () =>
-                            read(item.book, null, null, true, null, localDock),
-                        key: localDock,
-                      ),
-                navigation: nestedNavigation,
-              ),
-            );
-          },
-        ),
-        location: ReaderLocation(['book', book.id], book.title),
-        allowSnapshotting: !displayOf(context).mobile,
-      ),
+    final page = ListenableBuilder(
+      listenable: listening,
+      builder: (context, _) {
+        final item = listening.visibleItem;
+        return CollectionChrome(
+          collectionBar,
+          jacketSource: source,
+          child: BookDetails(
+            session,
+            book,
+            open,
+            read,
+            listen: (book) => read(book, null, null, true, null, localDock),
+            dock: item == null
+                ? null
+                : MiniPlayer(
+                    session,
+                    item,
+                    () => read(item.book, null, null, true, null, localDock),
+                    key: localDock,
+                  ),
+            navigation: nestedNavigation,
+          ),
+        );
+      },
     );
+    final location = ReaderLocation(['book', book.id], book.title);
+    if (size.mobile && !size.short) {
+      unawaited(
+        Navigator.of(context).push(
+          BookRoute(
+            settings: RouteSettings(arguments: location),
+            reduced: MediaQuery.disableAnimationsOf(context),
+            builder: (_) => page,
+          ),
+        ),
+      );
+    } else {
+      unawaited(
+        showPage<void>(
+          context,
+          page,
+          location: location,
+          allowSnapshotting: !size.mobile,
+        ),
+      );
+    }
   }
 
   Future<void> read(

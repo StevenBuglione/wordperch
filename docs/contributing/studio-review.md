@@ -533,7 +533,24 @@ The private PhoneJourney viewer combines the initial `e1831b31792a` pass with `-
 
 I reviewed the entry screens, the seven standard journeys and the 36 chapter stops with 142 transition samples. The first book opening returned two samples. A separate replay captured 104 frames at fixed intervals for eight actions. The first pass showed Open twice during the rise and a fading line behind the Focus word. On the follow-up the incoming control waits for the outgoing control to leave, and the two text layers fade in sequence. Play in the Linux WebKit shell completed the chapter. Chromium also repeated it with nine simulated touch inputs among the scripted actions. A separate Linux WebKit recording covered reduced motion. The Flutter check passed 2,058 tests, including session boundaries and the paused return.
 
-Keep this size open. The cold start still shows placeholders before the jackets arrive. Check the first book opening at normal speed, the handoff from the sheet to the full note and the compact player against the original kit. The browser recordings cannot establish actual iPhone frame pacing, VoiceOver behavior or the system keyboard transition. Keep the reference library, screenshots and recordings private.
+#### iPhone book opening and return
+
+Stay on the 402 × 874 iPhone for #289, #290, #291 and #294. Use Studio `886e6b3a2107` with the standard synthetic sample. Start at Home after a reload. Then do these checks with the tour stopped before running **Study one chapter**.
+
+| Interaction | Compare with | What changed |
+| --- | --- | --- |
+| Open the featured jacket, go back, then open the first jacket on Continue Reading | Navigation Home and Details. Books iPhone 30-Details around 2.29 s and TV iPhone 04-Show around 2.15 s | The library holds a typeset cover until the first decoded frame. The page opens from the selected jacket. Title, actions and background move with it. A visible jacket supplies the first backdrop from the same session. The tabs hold their position. |
+| Start a short back swipe, reverse it, then complete a second swipe | Same book opening, played back in reverse | Interactive progress follows the finger. Cancel leaves Details usable. Completing it restores the original shelf. Unmatched covers use a dissolve and reduced motion skips the flight. |
+| Minimize Listen, scroll down and then back up | Navigation Mini and Compact Bar. Music iPhone 05-Bar around 3.35 s and 25-Center | The compact transport is 236 points wide with 8 points to either button. Both buttons retain 48-point targets. The dock picks up the cover colors. Solid material and increased contrast skip the color filter. |
+| Choose Selected passage, then Add note, Save and return to the draft | Study selection and Notebook. Books iPhone 21-Selection and 22-Actions | The editor rises from the measured top of the source sheet. Check the quote and unsent draft after saving. The Apple captures cover selection and the action menu. The transition into the full editor is a WordPerch adaptation. |
+
+The first review showed a jacket alone above empty space. The next showed an interim title in place of a cached image, a delayed response to the back swipe and clipped header tools. Real-time playback also exposed a second decode before the shelf backdrop appeared. Checked the corrections with clocked Chromium frames, simulated touch, ordinary-speed Chromium and Linux WebKit recordings, and a reduced-motion WebKit pass. The WebKit Studio shell completed all 36 steps.
+
+The release CanvasKit Studio review used smaller batches after an interrupted run. The final set contains 663 captures from one build, covering 68 entry screens, 13 environment cases, seven standard journeys and the Home, Details, Search and chapter sequences. The 455 transition samples include 142 from the continuous chapter. The Flutter check passed 2,063 tests before the final backdrop and glass adjustment. Analysis, dependency boundaries and 81 targeted tests passed after it.
+
+Open the private PhoneJourney viewer with `--follow-up Continuity --follow-up Arrival`. All 709 positions in this index loaded both sides. I reviewed the paired contact sheets and enlarged the changing areas. There are 243 kit comparisons, 14 kit guides and 137 Apple comparisons. The rest use earlier Studio captures, other sample states or adjacent steps. The prior 1,995-position index remains available as `Continuity.html` because the viewer keeps a motion sequence only with the matching still build.
+
+Keep the phone open for the remaining visual differences. In particular, compare the shelf clearance at larger type, the long title wrapping, and the compact controls against pale artwork. Library only shows the available categories. The two X-Ray layouts need separate references for Page and Listen. Browser samples cannot establish physical cadence, VoiceOver or keyboard behavior. The installed reader and real accounts were untouched.
 
 ### 360 × 800 portrait phone
 

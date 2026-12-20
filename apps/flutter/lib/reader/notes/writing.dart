@@ -20,13 +20,44 @@ Future<bool?> showWriting(
   Widget page, {
   ReaderLocation? location,
   bool history = false,
+  double? sheetHeight,
 }) {
   if (!phoneWriting(context)) {
     return showPage<bool>(context, page, location: location);
   }
   final settings = RouteSettings(arguments: location);
+  final reduced = MediaQuery.disableAnimationsOf(context);
+  if (!reduced && sheetHeight != null && !history) {
+    return Navigator.of(context).push<bool>(
+      PageRouteBuilder<bool>(
+        settings: settings,
+        fullscreenDialog: true,
+        transitionDuration: const Duration(milliseconds: 360),
+        reverseTransitionDuration: const Duration(milliseconds: 290),
+        pageBuilder: (_, _, _) => page,
+        transitionsBuilder: (context, animation, _, child) {
+          final h = MediaQuery.sizeOf(context).height;
+          final closing = animation.status == AnimationStatus.reverse;
+          final distance = closing ? h : (h - sheetHeight).clamp(0.0, h);
+          final t =
+              (closing ? Curves.easeOutCubic.flipped : Curves.easeOutCubic)
+                  .transform(animation.value);
+          return Transform.translate(
+            offset: Offset(0, distance * (1 - t)),
+            child: ClipRRect(
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular((32 * (1 - t) * 6).clamp(0, 32)),
+              ),
+              clipBehavior: t == 1 ? Clip.none : Clip.antiAlias,
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
+  }
   return Navigator.of(context).push<bool>(
-    MediaQuery.disableAnimationsOf(context)
+    reduced
         ? PageRouteBuilder<bool>(
             settings: settings,
             transitionDuration: Duration.zero,

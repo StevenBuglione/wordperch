@@ -15,6 +15,7 @@ Future<PassageChoice?> showPhonePassage(
   required String quote,
   bool selected = false,
   bool canAnnotate = false,
+  ValueChanged<double>? onNoteHeight,
   Future<VoidCallback?>? talk,
 }) {
   FocusManager.instance.primaryFocus?.unfocus();
@@ -102,12 +103,13 @@ Future<PassageChoice?> showPhonePassage(
                 child: FutureBuilder<VoidCallback?>(
                   future: talk,
                   builder: (context, available) {
-                    final note = action(
-                      w.clientAddNote,
-                      Icons.edit_square,
-                      () => Navigator.pop(c, PassageChoice.note),
-                      primary: true,
-                    );
+                    final note = action(w.clientAddNote, Icons.edit_square, () {
+                      final sheet = c.findRenderObject();
+                      if (sheet is RenderBox && sheet.hasSize) {
+                        onNoteHeight?.call(sheet.size.height);
+                      }
+                      Navigator.pop(c, PassageChoice.note);
+                    }, primary: true);
                     if (!available.hasData) {
                       return SizedBox(width: double.infinity, child: note);
                     }

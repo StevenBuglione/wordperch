@@ -397,8 +397,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
 
     return (
       talk: voice ? talkAccount.then(startTalk) : null,
-      annotate: () async {
-        if (stillHere()) await note(range, exact: true);
+      annotate: ({sheetHeight}) async {
+        if (stillHere()) {
+          await note(range, exact: true, sheetHeight: sheetHeight);
+        }
       },
     );
   }
@@ -438,6 +440,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     ReadRange range, {
     bool speak = false,
     bool exact = false,
+    double? sheetHeight,
   }) async {
     final r = reader!..pause();
     if (widget.session.api.isDisplay) {
@@ -474,6 +477,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                 chapter: r.section + 1,
               ),
       ),
+      sheetHeight: sheetHeight,
     );
     if (mounted && saved == true) await r.refreshMarks();
   }

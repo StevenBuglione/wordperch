@@ -7,10 +7,13 @@ import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/domain/note_facts.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
+import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/note_list.dart';
 import 'package:wordperch_playground/reader/phone_bar.dart';
+import 'package:wordperch_playground/ui/cover_light.dart';
 import 'package:wordperch_playground/ui/press.dart';
+import 'package:wordperch_playground/ui/tones.dart';
 
 import 'library_test.dart' show click;
 import 'note_proposal_test.dart' show storm, lamp;
@@ -98,6 +101,34 @@ void main() {
       });
       await t.pumpAndSettle();
       expect(current.lastCover('one'), image);
+      final book = CatalogBook.fromJson({
+        'id': 'one',
+        'title': 'One',
+        'library': 'Shelf',
+      });
+      await t.pumpWidget(
+        MaterialApp(
+          home: ToneScope(
+            Tones.phoneDark,
+            child: Center(
+              child: SizedBox(
+                width: 280,
+                height: 480,
+                child: BookLight(
+                  current,
+                  book,
+                  const SizedBox.shrink(),
+                  dim: .08,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final light = t.widget<CoverLight>(find.byType(CoverLight));
+      expect(light.spotlight, isTrue);
+      expect(light.image, same(image));
+      expect(t.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
       await t.pumpWidget(const SizedBox.shrink());
       await t.pumpWidget(frame(current, 'one'));
       expect(t.widget<Image>(find.byType(Image)).image, image);
