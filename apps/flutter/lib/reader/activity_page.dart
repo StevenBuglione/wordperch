@@ -28,10 +28,10 @@ class _ActivityPage extends State<ActivityPage> {
   late final activity = Activity(widget.session.api);
   String period = 'week';
   @override
-  Widget build(BuildContext context) => AccountPanel<ReadingActivity>(
+  Widget build(BuildContext context) => AccountPanel<ReadingActivity>.list(
     context.words.clientReadingActivity,
     activity.read,
-    (context, stats, update) {
+    (context, stats, update, refresh) {
       final data = stats.periods[period]!;
       Future<void> edit() async {
         final form = GoalsForm(activity, stats);
@@ -80,7 +80,8 @@ class _ActivityPage extends State<ActivityPage> {
       final editable = !activity.api.isDisplay;
       final phone = displayOf(context).mobile;
       final tone = Tones.of(context);
-      return ListView.builder(
+      return AccountList.builder(
+        refresh,
         padding: phone
             ? accountInsets(context)
             : const EdgeInsets.fromLTRB(16, 8, 16, 36),

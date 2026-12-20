@@ -54,38 +54,42 @@ class _Controls extends State<AlertControls> {
             color: muted,
           );
         }
+        final w = c.words;
         final form = host.form;
+        final phone = form == 'phone';
+        final device = phone ? w.settingsDevicePhone : w.settingsDeviceTablet;
+        final here = phone ? w.settingsThisPhone : w.settingsThisTablet;
         final status = switch (alerts.status) {
-          'on' =>
-            'While WordPerch is closed, news comes through ${host.service}.',
-          'background' =>
-            'While WordPerch is closed, this $form checks for news when the system lets it, about every 15 minutes or longer.',
-          'unavailable' =>
-            'Alerts reach this $form only while WordPerch is open.',
-          'failed' =>
-            "Couldn't reach your server to set up alerts while WordPerch is closed. They work while it's open.",
+          'on' => w.appAlertsClosedOn(host.service),
+          'background' => w.appAlertsClosedBackground(device),
+          'unavailable' => w.appAlertsClosedUnavailable(device),
+          'failed' => w.appAlertsClosedFailed,
+          'none' when displayOf(c).mobile =>
+            phone
+                ? w.appAlertsClosedNonePhone(device)
+                : w.appAlertsClosedNone(device),
           'none' =>
-            'No kind of news is set to alert on this $form. Choose ${form == "phone" ? "All devices or Phone alerts" : "All devices"} above.',
-          _ => 'Alerts are off on this $form. News still waits in your Inbox.',
+            'No kind of news is set to alert on this $form. Choose ${phone ? "All devices or Phone alerts" : "All devices"} above.',
+          _ => w.appAlertsClosedOff(device),
         };
         final ValueChanged<bool>? change = working
             ? null
             : (value) => _attempt(
                 () async => await alerts.enable(value)
                     ? null
-                    : "Alerts are off for WordPerch in this $form's settings. Turn them on there first.",
+                    : w.settingsAlertsBlocked(here),
               );
         return AccountGroup(context.words.settingsOnThisDevice, [
           if (displayOf(context).mobile)
             PhoneToggle(
-              'Alerts on this $form',
+              w.settingsAlertsToggle(here),
               alerts.enabled,
               change,
               subtitle: status,
             )
           else
             SwitchListTile.adaptive(
-              title: Text('Alerts on this $form'),
+              title: Text(w.settingsAlertsToggle(here)),
               subtitle: Text(status),
               value: alerts.enabled,
               onChanged: change,
@@ -95,16 +99,15 @@ class _Controls extends State<AlertControls> {
               container: true,
               child: SettingsItem(
                 context.words.settingsTestAlert,
-                detail:
-                    'Checks that news reaches this $form while WordPerch is closed.',
+                detail: w.settingsTestAlertNote(here),
                 action: SettingAction.perform,
                 disclose: true,
                 onTap: working
                     ? null
                     : () => _attempt(
                         () async => await alerts.test()
-                            ? 'Sent. It should arrive in a moment, even if you close WordPerch.'
-                            : "Your server couldn't send it. Alerts still work while WordPerch is open.",
+                            ? w.settingsTestAlertSent
+                            : w.settingsTestAlertFailed,
                       ),
               ),
             ),

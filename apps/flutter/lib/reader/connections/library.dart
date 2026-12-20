@@ -12,6 +12,7 @@ import '../reader_exit.dart';
 import '../session_host.dart';
 import '../settings/heading.dart';
 import '../settings/item.dart';
+import '../settings/series_visibility.dart';
 import 'automations.dart';
 import 'form.dart';
 import 'grants.dart';
@@ -29,7 +30,7 @@ class LibraryConnections extends StatelessWidget {
           title,
           detail: description,
           disclose: true,
-          onTap: () => showPage<void>(context, page),
+          onTap: () => openPreference<void>(context, page),
         );
     Widget grant(ReaderGrant kind, String description) => destination(
       kind.title,
@@ -70,6 +71,8 @@ class LibraryConnections extends StatelessWidget {
                     LibraryAccounts(session),
                   ),
               ]),
+              if (displayOf(context).mobile && !session.offline)
+                SeriesVisibility(session, key: ObjectKey(session)),
               if (!session.offline)
                 PluginSurface(PluginViews(api, PluginSlot.settings)),
               if (personal) ...[

@@ -41,6 +41,7 @@ import 'search/search_route.dart';
 import 'search_groups.dart';
 import 'settings/account_menu.dart';
 import 'settings/frame.dart';
+import 'settings/heading.dart';
 import 'shelves.dart';
 import 'tv_link.dart';
 import 'workspace_frame.dart';
@@ -594,7 +595,7 @@ class _Workspace extends State<Workspace> {
       Navigator.of(context).popUntil((route) => route.isFirst);
       tab(Destination.notebook, reopen: true);
     } else if (item == AccountAction.inbox) {
-      await showPage<void>(
+      await openPreference<void>(
         context,
         Inbox(session, open),
         location: const ReaderLocation(['inbox'], 'Inbox'),

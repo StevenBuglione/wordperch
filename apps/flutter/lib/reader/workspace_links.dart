@@ -30,6 +30,7 @@ import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'pairing.dart';
 import 'remote_screen.dart';
 import 'settings/frame.dart';
+import 'settings/heading.dart';
 import 'settings/reading.dart';
 import 'shelves.dart';
 import 'typefaces.dart';
@@ -174,7 +175,15 @@ class WorkspaceLinks {
             page(RemoteScreen(session, id, 'TV'), 'Remote');
           }
         case 'inbox':
-          page(Inbox(session, open), 'Inbox');
+          if (active()) {
+            unawaited(
+              openPreference<void>(
+                context,
+                Inbox(session, open),
+                location: route,
+              ),
+            );
+          }
         case 'settings':
           if (id == 'intelligence' && session.reader.canAsk) {
             page(IntelligenceAccounts(session, link: handoff), 'Intelligence');

@@ -56,8 +56,6 @@ class PhoneForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
-    final action = onSave;
-    final enabled = !busy && action != null;
     return PopScope(
       canPop: !busy,
       child: Column(
@@ -82,17 +80,7 @@ class PhoneForm extends StatelessWidget {
                 () => Navigator.maybePop(context, false),
               ),
             ),
-            actions: [
-              if (enabled)
-                Press(submit, action, const _Check(true))
-              else
-                Semantics(
-                  button: true,
-                  enabled: false,
-                  label: submit,
-                  child: const _Check(false),
-                ),
-            ],
+            actions: [FormAction(submit, busy ? null : onSave)],
           ),
           Flexible(
             child: SingleChildScrollView(
@@ -131,14 +119,23 @@ class PhoneForm extends StatelessWidget {
   }
 }
 
-class _Check extends StatelessWidget {
-  const _Check(this.enabled);
-  final bool enabled;
+class FormAction extends StatelessWidget {
+  const FormAction(
+    this.label,
+    this.onPressed, {
+    this.icon = Icons.check,
+    super.key,
+  });
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
-    return AnimatedContainer(
+    final action = onPressed;
+    final enabled = action != null;
+    final button = AnimatedContainer(
       duration: motion(context, 150),
       width: 44,
       height: 44,
@@ -148,11 +145,14 @@ class _Check extends StatelessWidget {
         color: enabled ? formAccent(tone) : tone.control,
       ),
       child: WpGlyph(
-        Icons.check,
+        icon,
         size: 26,
         color: enabled ? formInk(tone) : tone.secondary,
       ),
     );
+    return action != null
+        ? Press(label, action, button)
+        : Semantics(button: true, enabled: false, label: label, child: button);
   }
 }
 

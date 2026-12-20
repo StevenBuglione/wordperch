@@ -226,7 +226,7 @@ class _ReaderSettingsState extends State<ReaderSettings> {
                 'notifications',
                 w.settingsSectionNotifications,
                 Icons.notifications_none_rounded,
-                SyncedPreferences(session),
+                SyncedPreferences(session, open: widget.open),
                 summary: w.appTabInbox,
               ),
               if (style != null)
@@ -333,11 +333,15 @@ class _ReaderSettingsState extends State<ReaderSettings> {
                 ),
               simple('about', w.settingsSectionAbout, Icons.info_outline, [
                 group([
-                  SettingsItem(
-                    w.clientContactAdministrator,
-                    icon: Icons.mail_outline,
-                    onTap: () =>
-                        showPage<void>(context, FeedbackPage(session.account)),
+                  Builder(
+                    builder: (c) => SettingsItem(
+                      w.clientContactAdministrator,
+                      icon: Icons.mail_outline,
+                      onTap: () => openPreference<void>(
+                        c,
+                        FeedbackPage(session.account),
+                      ),
+                    ),
                   ),
                   SettingsItem(
                     w.clientOpenSourceLicenses,

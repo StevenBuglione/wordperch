@@ -63,6 +63,10 @@
     "en": "Admin pages",
     "es": "Páginas de administración"
   },
+  "clientAdminReplies": {
+    "en": "Admin replies",
+    "es": "Respuestas del administrador"
+  },
   "clientAdministration": {
     "en": "Administration",
     "es": "Administración"
@@ -110,6 +114,10 @@
   "clientBookDetails": {
     "en": "Book details",
     "es": "Detalles del libro"
+  },
+  "clientBookReportNotice": {
+    "en": "Your administrator will see your name, message and this book. Leave out passwords and keys.",
+    "es": "Tu administrador verá tu nombre, tu mensaje y este libro. No incluyas contraseñas ni claves."
   },
   "clientBooksAppearHereAsYouRead": {
     "en": "Books appear here as you read.",
@@ -287,6 +295,10 @@
     "en": "Delete this smart shelf?",
     "es": "¿Eliminar esta estantería inteligente?"
   },
+  "clientDeliveryNote": {
+    "en": "“Inbox only” keeps updates here without an alert. Choose Off to stop receiving them.",
+    "es": "«Solo bandeja de entrada» guarda las novedades aquí sin avisarte. Elige Desactivado para dejar de recibirlas."
+  },
   "clientDiscardThisDraft": {
     "en": "Discard this draft?",
     "es": "¿Descartar este borrador?"
@@ -430,6 +442,10 @@
   "clientGroupName": {
     "en": "Group name",
     "es": "Nombre del grupo"
+  },
+  "clientHideGapsNote": {
+    "en": "Skip books your library doesn’t have when showing a series or suggesting what to read next.",
+    "es": "Omite los libros que faltan en tu biblioteca al mostrar una serie o sugerir la siguiente lectura."
   },
   "clientHideNotes": {
     "en": "Hide notes",
@@ -586,6 +602,10 @@
   "clientMarkdown": {
     "en": "Markdown",
     "es": "Markdown"
+  },
+  "clientMessageNotice": {
+    "en": "Your administrator will see your name and message. Leave out passwords and keys.",
+    "es": "Tu administrador verá tu nombre y tu mensaje. No incluyas contraseñas ni claves."
   },
   "clientMonth": {
     "en": "Month",
@@ -1019,6 +1039,14 @@
     "en": "Sign in as the owner to manage this server.",
     "es": "Inicia sesión como propietario para administrar este servidor."
   },
+  "clientSilenceReading": {
+    "en": "Silence while reading",
+    "es": "Silenciar al leer"
+  },
+  "clientSilenceReadingNote": {
+    "en": "Pause alerts on all devices until you stop reading.",
+    "es": "Pausa los avisos en todos tus dispositivos hasta que dejes de leer."
+  },
   "clientSlower": {
     "en": "Slower",
     "es": "Más despacio"
@@ -1191,9 +1219,21 @@
     "en": "Unavailable on this server.",
     "es": "No disponible en este servidor."
   },
+  "clientUnsentFeedback": {
+    "en": "Your message hasn’t been sent.",
+    "es": "Tu mensaje no se ha enviado."
+  },
   "clientUnzipItIntoYourVaultEachBook": {
     "en": "Unzip it into your vault. Each book gets a folder of notes and a page listing them.",
     "es": "Descomprime el archivo en tu bóveda. Cada libro tendrá una carpeta de notas y una página con la lista de notas."
+  },
+  "clientUpdateBooks": {
+    "en": "New books",
+    "es": "Libros nuevos"
+  },
+  "clientUpdateXray": {
+    "en": "X-Ray guides",
+    "es": "Guías de X-Ray"
   },
   "clientUptimeMonitor": {
     "en": "Uptime monitor",

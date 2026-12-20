@@ -19,8 +19,48 @@ final settingsReview = [
     ),
     if (id == 'voice')
       ..._choices('history', 'Keep Ask history for', '90 days'),
-    if (id == 'notifications')
+    if (id == 'notifications') ...[
+      ..._choices('delivery', 'New books', 'Inbox only'),
       ..._choices('quiet', 'Quiet hours', '10 PM to 7 AM'),
+      (
+        id: 'inbox',
+        label: 'Check the spoiler limit in Inbox',
+        target: 'row:Inbox',
+        expected: 'text:Available after chapter 3',
+      ),
+      (
+        id: 'read',
+        label: 'Mark the sample updates as read',
+        target: 'Mark all as read',
+        expected: 'text:You’re caught up.',
+      ),
+      (
+        id: 'returnAlerts',
+        label: 'Return to Notifications',
+        target: 'Back',
+        expected: 'row:Inbox',
+      ),
+    ],
+    if (id == 'about') ...[
+      (
+        id: 'feedback',
+        label: 'Preview Contact administrator',
+        target: 'row:Contact administrator',
+        expected: '@input',
+      ),
+      (
+        id: 'problem',
+        label: 'Switch from Idea to Problem',
+        target: 'Problem',
+        expected: 'text:What happened?',
+      ),
+      (
+        id: 'returnAbout',
+        label: 'Leave without sending',
+        target: 'Back',
+        expected: 'row:Contact administrator',
+      ),
+    ],
     (
       id: '${id}Back',
       label: 'Return to Settings',
@@ -37,11 +77,13 @@ List<({String id, String label, String target, String expected})> _choices(
 ) => [
   (
     id: id,
-    label: id == 'history'
-        ? 'Review Ask history duration'
-        : 'Review quiet hours',
+    label: switch (id) {
+      'history' => 'Review Ask history duration',
+      'delivery' => 'See where new book alerts go',
+      _ => 'Review quiet hours',
+    },
     target: 'row:$title',
-    expected: 'text:$current',
+    expected: 'row:$current',
   ),
   (
     id: '${id}Back',

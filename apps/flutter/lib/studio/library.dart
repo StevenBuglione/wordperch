@@ -30,6 +30,7 @@ class StudioLibrary {
   final chats = SampleChats();
   final study = SampleStudy();
   bool _signedOut;
+  bool _inboxRead = false;
   Json _preferences = {'defaultModel': 'source'};
   int _revision = 0;
   late Json _goals = state == 'empty'
@@ -107,6 +108,47 @@ class StudioLibrary {
       if (r.method != 'GET') return http.Response('{}', 405);
       return jsonReply(ownerData(path));
     }
+    if (path == 'me/inbox/seen' && !tv && !_signedOut && r.method == 'POST') {
+      _inboxRead = true;
+      return http.Response('', 204);
+    }
+    if (path == 'me/inbox' && !tv && !_signedOut && r.method == 'GET') {
+      final items = [
+        if (books.isNotEmpty) ...[
+          {
+            'id': 'library',
+            'kind': 'book',
+            'at': 3,
+            'title': '${books[1]['title']} is in your library',
+            'body': 'Added to your server.',
+            'bookId': id(1),
+            'unread': !_inboxRead,
+          },
+          {
+            'id': 'reply',
+            'kind': 'reply',
+            'at': 2,
+            'title': 'Your reply',
+            'body': 'A future spoiler',
+            'waitsFor': 3,
+            'unread': !_inboxRead,
+          },
+          {
+            'id': 'guide',
+            'kind': 'xray',
+            'at': 1,
+            'title': 'X-Ray is ready',
+            'body': books.first['title'],
+            'bookId': id(0),
+            'unread': false,
+          },
+        ],
+      ];
+      return jsonReply({
+        'unread': items.where((item) => item['unread'] == true).length,
+        'items': items,
+      });
+    }
     if (path == 'me/stats/goals' && !tv && !_signedOut && r.method == 'PUT') {
       final edit = jsonDecode(r.body) as Json;
       final revision = _goals['revision'] as int? ?? 0;
@@ -180,6 +222,17 @@ class StudioLibrary {
     final body = r.body.isNotEmpty && r.body.startsWith('{')
         ? jsonDecode(r.body) as Json
         : <String, dynamic>{};
+    if (path == 'me/feedback' && !tv && !_signedOut && r.method == 'POST') {
+      return jsonReply({
+        'id': 'sample',
+        'reader': 'Reader',
+        'kind': body['kind'],
+        'bookId': ?body['bookId'],
+        'body': body['body'],
+        'state': 'new',
+        'createdAt': 1,
+      });
+    }
     if (path == 'highlights' && r.method == 'GET') {
       return jsonReply(notes.highlights(query, display: tv));
     }

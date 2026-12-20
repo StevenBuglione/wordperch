@@ -40,6 +40,15 @@ class Driver {
       if (node.widget case Offstage(offstage: true)) return;
       if (node.widget case Visibility(visible: false)) return;
       elements.add(node);
+      if (node case MultiChildRenderObjectElement(
+        renderObject: RenderIndexedStack(:final index),
+      )) {
+        var i = 0;
+        node.visitChildElements((child) {
+          if (i++ == index) visit(child);
+        });
+        return;
+      }
       node.visitChildElements(visit);
     }
 

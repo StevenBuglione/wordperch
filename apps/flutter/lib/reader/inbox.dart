@@ -8,6 +8,8 @@ import 'account_controls.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'settings/phone_feedback.dart';
+import 'settings/phone_inbox.dart';
 import 'shelves.dart';
 
 Future<void> fromAccount(
@@ -33,14 +35,26 @@ class Inbox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final account = session.account;
-    return AccountPanel<List<News>>(
+    return AccountPanel<List<News>>.list(
       context.words.appTabInbox,
       () async {
         final items = await account.inbox();
         await session.alerts.raise(items);
         return items;
       },
-      (c, entries, update) {
+      (c, entries, update, refresh) {
+        Future<void> markRead() => update(() async {
+          await account.seen();
+          return account.inbox();
+        });
+        if (displayOf(c).mobile) {
+          return PhoneInbox(
+            entries,
+            markRead,
+            refresh,
+            (id) => fromAccount(c, session, id, open),
+          );
+        }
         if (entries.isEmpty) return Notice(context.words.clientYouReCaughtUp);
         return ListView.builder(
           padding: const EdgeInsets.all(18),
@@ -51,10 +65,7 @@ class Inbox extends StatelessWidget {
                   ? Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
-                        onPressed: () => update(() async {
-                          await account.seen();
-                          return account.inbox();
-                        }),
+                        onPressed: markRead,
                         child: Text(context.words.clientMarkAllAsRead),
                       ),
                     )
@@ -127,63 +138,80 @@ class _FeedbackPage extends State<FeedbackPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Subpage(
-    context.words.clientContactAdministrator,
-    Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640),
-        child: ListView(
-          padding: const EdgeInsets.all(18),
-          children: [
-            if (widget.book == null)
-              SegmentedButton<String>(
-                segments: [
-                  ButtonSegment(
-                    value: 'idea',
-                    label: Text(context.words.studyFieldNameIdea),
-                  ),
-                  ButtonSegment(
-                    value: 'problem',
-                    label: Text(context.words.adminFeedbackProblem),
-                  ),
-                ],
-                selected: {kind},
-                onSelectionChanged: sending
-                    ? null
-                    : (v) => setState(() => kind = v.single),
+  Widget build(BuildContext context) {
+    if (displayOf(context).mobile) {
+      return ValueListenableBuilder(
+        valueListenable: input,
+        builder: (context, value, child) => PhoneFeedback(
+          report: widget.book != null,
+          sending: sending,
+          input: input,
+          kind: kind,
+          choose: (value) {
+            if (!sending) setState(() => kind = value);
+          },
+          send: send,
+        ),
+      );
+    }
+    return Subpage(
+      context.words.clientContactAdministrator,
+      Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: ListView(
+            padding: const EdgeInsets.all(18),
+            children: [
+              if (widget.book == null)
+                SegmentedButton<String>(
+                  segments: [
+                    ButtonSegment(
+                      value: 'idea',
+                      label: Text(context.words.studyFieldNameIdea),
+                    ),
+                    ButtonSegment(
+                      value: 'problem',
+                      label: Text(context.words.adminFeedbackProblem),
+                    ),
+                  ],
+                  selected: {kind},
+                  onSelectionChanged: sending
+                      ? null
+                      : (v) => setState(() => kind = v.single),
+                ),
+              gap(18),
+              TextField(
+                controller: input,
+                enabled: !sending,
+                minLines: 5,
+                maxLines: 10,
+                maxLength: 4000,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: context.words.adminColumnMessage,
+                  alignLabelWithHint: true,
+                  border: const OutlineInputBorder(),
+                ),
               ),
-            gap(18),
-            TextField(
-              controller: input,
-              enabled: !sending,
-              minLines: 5,
-              maxLines: 10,
-              maxLength: 4000,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: context.words.adminColumnMessage,
-                alignLabelWithHint: true,
-                border: const OutlineInputBorder(),
+              text(
+                'Your administrator will see your name and message${widget.book != null ? ' with this book' : ''}. Leave out passwords and keys.',
+                15,
+                color: muted,
               ),
-            ),
-            text(
-              'Your administrator will see your name and message${widget.book != null ? ' with this book' : ''}. Leave out passwords and keys.',
-              15,
-              color: muted,
-            ),
-            gap(18),
-            FilledButton(
-              onPressed: sending || input.text.trim().isEmpty ? null : send,
-              child: Text(
-                sending
-                    ? context.words.clientSending
-                    : context.words.settingsSend,
+              gap(18),
+              FilledButton(
+                onPressed: sending || input.text.trim().isEmpty ? null : send,
+                child: Text(
+                  sending
+                      ? context.words.clientSending
+                      : context.words.settingsSend,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

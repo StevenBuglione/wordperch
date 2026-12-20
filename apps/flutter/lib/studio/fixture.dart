@@ -15,7 +15,17 @@ Api fixture({
   bool strict = true,
   List<Json> entries = const [],
 }) {
-  final preferences = {'notify.quiet': '22-7', 'ask.keepDays': '90'};
+  final preferences = {
+    'notify.newBooks': 'inbox',
+    'notify.xray': 'inbox',
+    'notify.admin': 'inbox',
+    'notify.quiet': '22-7',
+    'notify.whileReading': 'hold',
+    'notify.reminder': 'off',
+    'ask.keepDays': '90',
+    'ui.language': 'device',
+    'library.missingVolumes': 'show',
+  };
   var seen = false;
   final book = {
     'title': 'The Lantern',

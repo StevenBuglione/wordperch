@@ -941,6 +941,7 @@ class ReaderStrings {
   String get clientAddProvider => _language == 'es' ? "Añadir proveedor" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ þŕöʋîđéŕ ŏñé⟧" : "Add provider";
   String get clientAddedToTheLibrary => _language == 'es' ? "Añadido a la biblioteca" : kDebugMode && _language == 'en-XA' ? "⟦Åđđéđ ţö ţĥé ļîƀŕåŕý ŏñé ţŵ⟧" : "Added to the library";
   String get clientAdminPages => _language == 'es' ? "Páginas de administración" : kDebugMode && _language == 'en-XA' ? "⟦Åđɱîñ þåĝéš ŏñé⟧" : "Admin pages";
+  String get clientAdminReplies => _language == 'es' ? "Respuestas del administrador" : kDebugMode && _language == 'en-XA' ? "⟦Åđɱîñ ŕéþļîéš ŏñé⟧" : "Admin replies";
   String get clientAdministration => _language == 'es' ? "Administración" : kDebugMode && _language == 'en-XA' ? "⟦Åđɱîñîšţŕåţîöñ ŏñé⟧" : "Administration";
   String get clientAllow => _language == 'es' ? "Permitir" : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ ŏñ⟧" : "Allow";
   String get clientAnEarlierVersionWasSavedYourCurrent => _language == 'es' ? "Se guardó una versión anterior. Tu texto actual sigue aquí." : kDebugMode && _language == 'en-XA' ? "⟦Åñ éåŕļîéŕ ʋéŕšîöñ ŵåš šåʋéđ. Ýöûŕ çûŕŕéñţ ţéхţ îš šţîļļ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "An earlier version was saved. Your current text is still here.";
@@ -953,6 +954,7 @@ class ReaderStrings {
   String get clientBookActions => _language == 'es' ? "Acciones del libro" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ åçţîöñš ŏñé⟧" : "Book actions";
   String get clientBookClub => _language == 'es' ? "Club de lectura" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ çļûƀ ŏñé⟧" : "Book club";
   String get clientBookDetails => _language == 'es' ? "Detalles del libro" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ đéţåîļš ŏñé⟧" : "Book details";
+  String get clientBookReportNotice => _language == 'es' ? "Tu administrador verá tu nombre, tu mensaje y este libro. No incluyas contraseñas ni claves." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ åđɱîñîšţŕåţöŕ ŵîļļ šéé ýöûŕ ñåɱé, ɱéššåĝé åñđ ţĥîš ƀööķ. Ļéåʋé öûţ þåššŵöŕđš åñđ ķéýš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "Your administrator will see your name, message and this book. Leave out passwords and keys.";
   String get clientBooksAppearHereAsYouRead => _language == 'es' ? "Los libros aparecerán aquí a medida que leas." : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķš åþþéåŕ ĥéŕé åš ýöû ŕéåđ. ŏñé ţŵŏ ţ⟧" : "Books appear here as you read.";
   String get clientCSV => _language == 'es' ? "CSV" : kDebugMode && _language == 'en-XA' ? "⟦ÇŠṼ ŏ⟧" : "CSV";
   String get clientChangeFreeModel => _language == 'es' ? "Cambiar modelo gratuito" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåñĝé ƒŕéé ɱöđéļ ŏñé ţ⟧" : "Change free model";
@@ -997,6 +999,7 @@ class ReaderStrings {
   String get clientDeleteThisCollection => _language == 'es' ? "¿Eliminar esta colección?" : kDebugMode && _language == 'en-XA' ? "⟦Đéļéţé ţĥîš çöļļéçţîöñ? ŏñé ţŵŏ⟧" : "Delete this collection?";
   String get clientDeleteThisNote => _language == 'es' ? "¿Eliminar esta nota?" : kDebugMode && _language == 'en-XA' ? "⟦Đéļéţé ţĥîš ñöţé? ŏñé ţ⟧" : "Delete this note?";
   String get clientDeleteThisSmartShelf => _language == 'es' ? "¿Eliminar esta estantería inteligente?" : kDebugMode && _language == 'en-XA' ? "⟦Đéļéţé ţĥîš šɱåŕţ šĥéļƒ? ŏñé ţŵŏ⟧" : "Delete this smart shelf?";
+  String get clientDeliveryNote => _language == 'es' ? "«Solo bandeja de entrada» guarda las novedades aquí sin avisarte. Elige Desactivado para dejar de recibirlas." : kDebugMode && _language == 'en-XA' ? "⟦“Îñƀöх öñļý” ķééþš ûþđåţéš ĥéŕé ŵîţĥöûţ åñ åļéŕţ. Çĥööšé Öƒƒ ţö šţöþ ŕéçéîʋîñĝ ţĥéɱ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧" : "“Inbox only” keeps updates here without an alert. Choose Off to stop receiving them.";
   String get clientDiscardThisDraft => _language == 'es' ? "¿Descartar este borrador?" : kDebugMode && _language == 'en-XA' ? "⟦Đîšçåŕđ ţĥîš đŕåƒţ? ŏñé ţŵ⟧" : "Discard this draft?";
   String get clientDisconnectTV => _language == 'es' ? "Desconectar televisor" : kDebugMode && _language == 'en-XA' ? "⟦Đîšçöññéçţ ŢṼ ŏñé⟧" : "Disconnect TV";
   String get clientDisplaySettingsWillLastUntilYouClose => _language == 'es' ? "Los ajustes de visualización se mantendrán hasta que cierres este libro." : kDebugMode && _language == 'en-XA' ? "⟦Đîšþļåý šéţţîñĝš ŵîļļ ļåšţ ûñţîļ ýöû çļöšé ţĥîš ƀööķ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "Display settings will last until you close this book.";
@@ -1033,6 +1036,7 @@ class ReaderStrings {
   String get clientGenresOrTags => _language == 'es' ? "Géneros o etiquetas" : kDebugMode && _language == 'en-XA' ? "⟦Ĝéñŕéš öŕ ţåĝš ŏñé⟧" : "Genres or tags";
   String get clientGetAKeyAtOpenRouter => _language == 'es' ? "Obtener una clave en OpenRouter" : kDebugMode && _language == 'en-XA' ? "⟦Ĝéţ å ķéý åţ ÖþéñŔöûţéŕ ŏñé ţŵŏ⟧" : "Get a key at OpenRouter";
   String get clientGroupName => _language == 'es' ? "Nombre del grupo" : kDebugMode && _language == 'en-XA' ? "⟦Ĝŕöûþ ñåɱé ŏñé⟧" : "Group name";
+  String get clientHideGapsNote => _language == 'es' ? "Omite los libros que faltan en tu biblioteca al mostrar una serie o sugerir la siguiente lectura." : kDebugMode && _language == 'en-XA' ? "⟦Šķîþ ƀööķš ýöûŕ ļîƀŕåŕý đöéšñ’ţ ĥåʋé ŵĥéñ šĥöŵîñĝ å šéŕîéš öŕ šûĝĝéšţîñĝ ŵĥåţ ţö ŕéåđ ñéхţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "Skip books your library doesn’t have when showing a series or suggesting what to read next.";
   String get clientHideNotes => _language == 'es' ? "Ocultar notas" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîđé ñöţéš ŏñé⟧" : "Hide notes";
   String get clientHistory => _language == 'es' ? "Historial" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîšţöŕý ŏñ⟧" : "History";
   String get clientIHaveAnInvitation => _language == 'es' ? "Tengo una invitación" : kDebugMode && _language == 'en-XA' ? "⟦Î ĥåʋé åñ îñʋîţåţîöñ ŏñé ţŵ⟧" : "I have an invitation";
@@ -1072,6 +1076,7 @@ class ReaderStrings {
   String get clientMarkAPlaceWithTheBookmarkAbove => _language == 'es' ? "Marca una posición con el marcador que hay encima de la página." : kDebugMode && _language == 'en-XA' ? "⟦Ṁåŕķ å þļåçé ŵîţĥ ţĥé ƀööķɱåŕķ åƀöʋé ţĥé þåĝé. ŏñé ţŵŏ ţĥŕéé⟧" : "Mark a place with the bookmark above the page.";
   String get clientMarkAllAsRead => _language == 'es' ? "Marcar todo como leído" : kDebugMode && _language == 'en-XA' ? "⟦Ṁåŕķ åļļ åš ŕéåđ ŏñé ţ⟧" : "Mark all as read";
   String get clientMarkdown => _language == 'es' ? "Markdown" : kDebugMode && _language == 'en-XA' ? "⟦Ṁåŕķđöŵñ ŏñ⟧" : "Markdown";
+  String get clientMessageNotice => _language == 'es' ? "Tu administrador verá tu nombre y tu mensaje. No incluyas contraseñas ni claves." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ åđɱîñîšţŕåţöŕ ŵîļļ šéé ýöûŕ ñåɱé åñđ ɱéššåĝé. Ļéåʋé öûţ þåššŵöŕđš åñđ ķéýš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "Your administrator will see your name and message. Leave out passwords and keys.";
   String get clientMonth => _language == 'es' ? "Mes" : kDebugMode && _language == 'en-XA' ? "⟦Ṁöñţĥ ŏñ⟧" : "Month";
   String get clientMoreBooks => _language == 'es' ? "Más libros" : kDebugMode && _language == 'en-XA' ? "⟦Ṁöŕé ƀööķš ŏñé⟧" : "More books";
   String get clientNeverAPaidModelWhateverCreditYour => _language == 'es' ? "Nunca se usará un modelo de pago, sea cual sea el saldo de tu clave. Los modelos gratuitos pueden conservar y usar lo que envíes." : kDebugMode && _language == 'en-XA' ? "⟦Ñéʋéŕ å þåîđ ɱöđéļ, ŵĥåţéʋéŕ çŕéđîţ ýöûŕ ķéý ĥåš. Ƒŕéé ɱöđéļš ɱåý ķééþ åñđ ûšé ŵĥåţ ýöû šéñđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "Never a paid model, whatever credit your key has. Free models may keep and use what you send.";
@@ -1180,6 +1185,8 @@ class ReaderStrings {
   String get clientShowNotes => _language == 'es' ? "Mostrar notas" : kDebugMode && _language == 'en-XA' ? "⟦Šĥöŵ ñöţéš ŏñé⟧" : "Show notes";
   String get clientSignInAsAReaderToPrepare => _language == 'es' ? "Inicia sesión como lector para preparar libros." : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñ îñ åš å ŕéåđéŕ ţö þŕéþåŕé ƀööķš. ŏñé ţŵŏ ţĥŕ⟧" : "Sign in as a reader to prepare books.";
   String get clientSignInAsTheOwnerToManage => _language == 'es' ? "Inicia sesión como propietario para administrar este servidor." : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñ îñ åš ţĥé öŵñéŕ ţö ɱåñåĝé ţĥîš šéŕʋéŕ. ŏñé ţŵŏ ţĥŕéé⟧" : "Sign in as the owner to manage this server.";
+  String get clientSilenceReading => _language == 'es' ? "Silenciar al leer" : kDebugMode && _language == 'en-XA' ? "⟦Šîļéñçé ŵĥîļé ŕéåđîñĝ ŏñé ţŵ⟧" : "Silence while reading";
+  String get clientSilenceReadingNote => _language == 'es' ? "Pausa los avisos en todos tus dispositivos hasta que dejes de leer." : kDebugMode && _language == 'en-XA' ? "⟦Þåûšé åļéŕţš öñ åļļ đéʋîçéš ûñţîļ ýöû šţöþ ŕéåđîñĝ. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Pause alerts on all devices until you stop reading.";
   String get clientSlower => _language == 'es' ? "Más despacio" : kDebugMode && _language == 'en-XA' ? "⟦Šļöŵéŕ ŏñ⟧" : "Slower";
   String get clientSpeedLimit => _language == 'es' ? "Límite de velocidad" : kDebugMode && _language == 'en-XA' ? "⟦Šþééđ ļîɱîţ ŏñé⟧" : "Speed limit";
   String get clientStartReadingToSeeMentions => _language == 'es' ? "Empieza a leer para ver menciones." : kDebugMode && _language == 'en-XA' ? "⟦Šţåŕţ ŕéåđîñĝ ţö šéé ɱéñţîöñš. ŏñé ţŵŏ ţ⟧" : "Start reading to see mentions.";
@@ -1223,7 +1230,10 @@ class ReaderStrings {
   String get clientTurnOnPluginsYourServerSOwner => _language == 'es' ? "Activa los complementos autorizados por el propietario del servidor." : kDebugMode && _language == 'en-XA' ? "⟦Ţûŕñ öñ þļûĝîñš ýöûŕ šéŕʋéŕ’š öŵñéŕ åļļöŵéđ. ŏñé ţŵŏ ţĥŕéé⟧" : "Turn on plugins your server’s owner allowed.";
   String get clientUnavailableOnThisDevice => _language == 'es' ? "No disponible en este dispositivo." : kDebugMode && _language == 'en-XA' ? "⟦Ûñåʋåîļåƀļé öñ ţĥîš đéʋîçé. ŏñé ţŵŏ⟧" : "Unavailable on this device.";
   String get clientUnavailableOnThisServer => _language == 'es' ? "No disponible en este servidor." : kDebugMode && _language == 'en-XA' ? "⟦Ûñåʋåîļåƀļé öñ ţĥîš šéŕʋéŕ. ŏñé ţŵŏ⟧" : "Unavailable on this server.";
+  String get clientUnsentFeedback => _language == 'es' ? "Tu mensaje no se ha enviado." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ɱéššåĝé ĥåšñ’ţ ƀééñ šéñţ. ŏñé ţŵŏ ţ⟧" : "Your message hasn’t been sent.";
   String get clientUnzipItIntoYourVaultEachBook => _language == 'es' ? "Descomprime el archivo en tu bóveda. Cada libro tendrá una carpeta de notas y una página con la lista de notas." : kDebugMode && _language == 'en-XA' ? "⟦Ûñžîþ îţ îñţö ýöûŕ ʋåûļţ. Éåçĥ ƀööķ ĝéţš å ƒöļđéŕ öƒ ñöţéš åñđ å þåĝé ļîšţîñĝ ţĥéɱ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧" : "Unzip it into your vault. Each book gets a folder of notes and a page listing them.";
+  String get clientUpdateBooks => _language == 'es' ? "Libros nuevos" : kDebugMode && _language == 'en-XA' ? "⟦Ñéŵ ƀööķš ŏñé⟧" : "New books";
+  String get clientUpdateXray => _language == 'es' ? "Guías de X-Ray" : kDebugMode && _language == 'en-XA' ? "⟦Х-Ŕåý ĝûîđéš ŏñé⟧" : "X-Ray guides";
   String get clientUptimeMonitor => _language == 'es' ? "Monitor de disponibilidad" : kDebugMode && _language == 'en-XA' ? "⟦Ûþţîɱé ɱöñîţöŕ ŏñé⟧" : "Uptime monitor";
   String get clientUseAKavitaAPIKey => _language == 'es' ? "Usar una clave de API de Kavita" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé å Ķåʋîţå ÅÞÎ ķéý ŏñé ţŵ⟧" : "Use a Kavita API key";
   String get clientUseAPassword => _language == 'es' ? "Usar una contraseña" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé å þåššŵöŕđ ŏñé⟧" : "Use a password";

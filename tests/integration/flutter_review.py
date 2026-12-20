@@ -337,7 +337,7 @@ async def phone_preferences(page, display, initial, args, steps, timed=False):
             if step in ("activity", "stats"):
                 await page.wait_for_timeout(1050)
         expected = "Close" if step.endswith("Done") and step not in ("exportDone", "forgetDone") else "Back"
-        if step.endswith("Back") and step not in ("historyBack", "quietBack"):
+        if step.endswith("Back") and step not in ("historyBack", "quietBack", "deliveryBack"):
             expected = "Close"
         if step in ("goals", "key"):
             expected = "@input"
@@ -345,7 +345,8 @@ async def phone_preferences(page, display, initial, args, steps, timed=False):
             await capture(page, name, args)
             continue
         for _ in range(20):
-            if expected in (await command(page, "probe"))["controls"]:
+            controls = (await command(page, "probe"))["controls"]
+            if expected in controls:
                 break
             if timed:
                 await page.clock.run_for(80)
@@ -353,6 +354,10 @@ async def phone_preferences(page, display, initial, args, steps, timed=False):
                 await page.wait_for_timeout(80)
         else:
             raise AssertionError((display, step, expected))
+        if step in ("inbox", "read"):
+            assert ("Mark all as read" in controls) == (step == "inbox"), (display, step, controls)
+        if step in ("feedback", "problem"):
+            assert "@input" in controls and "Send" not in controls, (display, step, controls)
         await capture(page, name, args)
 
 
@@ -741,7 +746,7 @@ async def workspace(browser, args):
             ("listenXray", "Explore while listening", 7),
             ("profile", "Explore settings", 15), ("ask", "Prepare a question", 6),
             ("notes", "Organize notes", 8), ("note", "Review and trace a note", 9),
-            ("settings", "Review preferences", 24),
+            ("settings", "Review preferences", 32),
             ("settings", "Review forms", 21),
             ("admin", "Review administration", 26),
         ):

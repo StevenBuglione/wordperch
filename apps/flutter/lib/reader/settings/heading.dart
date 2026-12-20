@@ -31,10 +31,12 @@ class PreferencePage extends StatelessWidget {
     this.title,
     this.content, {
     this.actions = const [],
+    this.underHeader = false,
     super.key,
   });
   final String title;
   final Widget content;
+  final bool underHeader;
   final List<Widget> actions;
 
   @override
@@ -42,16 +44,24 @@ class PreferencePage extends StatelessWidget {
     if (!displayOf(context).mobile) {
       return Subpage(title, content, actions: actions);
     }
+    final header = SettingsHeading(title, actions: actions);
     return Scaffold(
       backgroundColor: preferenceBackground(context),
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            SettingsHeading(title, actions: actions),
-            Expanded(child: content),
-          ],
-        ),
+        child: underHeader
+            ? Stack(
+                children: [
+                  content,
+                  Listener(behavior: HitTestBehavior.opaque, child: header),
+                ],
+              )
+            : Column(
+                children: [
+                  header,
+                  Expanded(child: content),
+                ],
+              ),
       ),
     );
   }
@@ -86,13 +96,7 @@ class PhoneSettingsPage extends StatelessWidget {
                 parent: AlwaysScrollableScrollPhysics(),
               ),
               slivers: [
-                SliverPersistentHeader(
-                  pinned: true,
-                  delegate: _PinnedHeading(
-                    base,
-                    SettingsHeading.height(context),
-                  ),
-                ),
+                settingsScrollEdge(context, sheet: sheet),
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(
                     16,
@@ -129,6 +133,17 @@ class PhoneSettingsPage extends StatelessWidget {
   }
 }
 
+SliverPersistentHeader settingsScrollEdge(
+  BuildContext context, {
+  bool sheet = false,
+}) => SliverPersistentHeader(
+  pinned: true,
+  delegate: _PinnedHeading(
+    preferenceBackground(context, sheet: sheet),
+    SettingsHeading.height(context),
+  ),
+);
+
 class _PinnedHeading extends SliverPersistentHeaderDelegate {
   const _PinnedHeading(this.base, this.height);
 
@@ -148,10 +163,9 @@ class _PinnedHeading extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) {
     final tones = Tones.of(context);
+    final scrolled = overlapsContent || shrinkOffset > 0;
     final frost =
-        overlapsContent &&
-        !AccessScope.opaque(context) &&
-        tones != Tones.contrast;
+        scrolled && !AccessScope.opaque(context) && tones != Tones.contrast;
     return ClipRect(
       child: BackdropFilter(
         enabled: frost,
@@ -159,7 +173,7 @@ class _PinnedHeading extends SliverPersistentHeaderDelegate {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: frost ? base.withValues(alpha: .75) : base,
-            border: overlapsContent
+            border: scrolled
                 ? Border(bottom: BorderSide(color: tones.control, width: .6))
                 : null,
           ),
@@ -200,6 +214,30 @@ class SettingsHeading extends StatelessWidget {
     );
   }
 
+  Widget _label(BuildContext context) {
+    final label = Semantics(
+      header: true,
+      child: text(
+        title,
+        20,
+        weight: FontWeight.w600,
+        tracking: -.12,
+        lines: 2,
+        align: TextAlign.center,
+      ),
+    );
+    final route = ModalRoute.of(context);
+    if (route is! SettingsDetail || route.reduced) return label;
+    return FadeTransition(
+      opacity: route.secondaryAnimation!.drive(
+        Tween<double>(begin: 1, end: 0).chain(
+          CurveTween(curve: const Interval(0, .25, curve: Curves.easeOut)),
+        ),
+      ),
+      child: label,
+    );
+  }
+
   static double height(BuildContext context) {
     final regular = displayOf(context).short ? 52.0 : 68.0;
     return MediaQuery.textScalerOf(context).scale(20) > 28
@@ -223,17 +261,7 @@ class SettingsHeading extends StatelessWidget {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Semantics(
-                  header: true,
-                  child: text(
-                    title,
-                    20,
-                    weight: FontWeight.w600,
-                    tracking: -.12,
-                    lines: 2,
-                    align: TextAlign.center,
-                  ),
-                ),
+                child: _label(context),
               ),
             ),
             if (inSheet)

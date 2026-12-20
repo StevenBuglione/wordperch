@@ -1,5 +1,10 @@
 import 'package:flutter/cupertino.dart'
-    show CupertinoAlertDialog, CupertinoDialogAction, showCupertinoDialog;
+    show
+        CupertinoActivityIndicator,
+        CupertinoSliverRefreshControl,
+        CupertinoAlertDialog,
+        CupertinoDialogAction,
+        showCupertinoDialog;
 import 'package:flutter/material.dart';
 
 import '../kit.dart';
@@ -19,16 +24,56 @@ EdgeInsets accountInsets(BuildContext context, {double other = 20}) =>
       )
     : EdgeInsets.all(other);
 
+typedef AccountUpdate<T> = Future<void> Function(Future<T> Function());
+
+class AccountList extends ListView {
+  AccountList(
+    this.refresh, {
+    required super.children,
+    super.keyboardDismissBehavior,
+    super.padding,
+    super.key,
+  }) : super(physics: _physics(refresh));
+
+  AccountList.builder(
+    this.refresh, {
+    required super.itemBuilder,
+    required int super.itemCount,
+    super.padding,
+    super.key,
+  }) : super.builder(physics: _physics(refresh));
+
+  final RefreshCallback? refresh;
+  static ScrollPhysics? _physics(RefreshCallback? refresh) => refresh == null
+      ? null
+      : const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
+
+  @override
+  List<Widget> buildSlivers(BuildContext context) => [
+    if (refresh != null) ...[
+      settingsScrollEdge(context),
+      CupertinoSliverRefreshControl(onRefresh: refresh),
+    ],
+    ...super.buildSlivers(context),
+  ];
+}
+
 class AccountPanel<T> extends StatefulWidget {
-  const AccountPanel(this.title, this.fetch, this.content, {super.key});
+  AccountPanel(
+    this.title,
+    this.fetch,
+    Widget Function(BuildContext, T, AccountUpdate<T>) build, {
+    super.key,
+  }) : content = ((c, value, update, _) => build(c, value, update)),
+       pullToRefresh = false;
+
+  const AccountPanel.list(this.title, this.fetch, this.content, {super.key})
+    : pullToRefresh = true;
   final String title;
   final Future<T> Function() fetch;
-  final Widget Function(
-    BuildContext,
-    T,
-    Future<void> Function(Future<T> Function()),
-  )
+  final Widget Function(BuildContext, T, AccountUpdate<T>, RefreshCallback?)
   content;
+  final bool pullToRefresh;
   @override
   State<AccountPanel<T>> createState() => _AccountPanel<T>();
 }
@@ -36,10 +81,18 @@ class AccountPanel<T> extends StatefulWidget {
 class _AccountPanel<T> extends State<AccountPanel<T>> {
   late Future<T> request = widget.fetch();
   T? snapshot;
-  bool saving = false;
-  Future<void> update(Future<T> Function() operation) async {
+  bool saving = false, refreshing = false;
+  bool get pull => widget.pullToRefresh && displayOf(context).mobile;
+  Future<void> refresh() => update(widget.fetch, pulling: true);
+  Future<void> update(
+    Future<T> Function() operation, {
+    bool pulling = false,
+  }) async {
     if (saving || !mounted) return;
-    setState(() => saving = true);
+    setState(() {
+      saving = true;
+      refreshing = pulling;
+    });
     try {
       final value = await operation();
       if (mounted) {
@@ -50,7 +103,12 @@ class _AccountPanel<T> extends State<AccountPanel<T>> {
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
-      if (mounted) setState(() => saving = false);
+      if (mounted) {
+        setState(() {
+          saving = false;
+          refreshing = false;
+        });
+      }
     }
   }
 
@@ -74,19 +132,28 @@ class _AccountPanel<T> extends State<AccountPanel<T>> {
         ),
         child: Column(
           children: [
-            SizedBox(
-              height: 4,
-              child: saving && ModalRoute.isCurrentOf(context) != false
-                  ? const LinearProgressIndicator()
-                  : null,
-            ),
+            if (!pull)
+              SizedBox(
+                height: 4,
+                child: saving && ModalRoute.isCurrentOf(context) != false
+                    ? const LinearProgressIndicator()
+                    : null,
+              ),
             Expanded(
               child: Pending(
                 request,
                 (v) => AbsorbPointer(
                   absorbing: saving,
-                  child: widget.content(context, snapshot ?? v, update),
+                  child: widget.content(
+                    context,
+                    snapshot ?? v,
+                    update,
+                    pull ? refresh : null,
+                  ),
                 ),
+                waiting: pull
+                    ? const Center(child: CupertinoActivityIndicator())
+                    : null,
                 retry: reload,
               ),
             ),
@@ -94,13 +161,20 @@ class _AccountPanel<T> extends State<AccountPanel<T>> {
         ),
       ),
     ),
+    underHeader: pull,
     actions: [
-      if (displayOf(context).mobile)
-        AbsorbPointer(
-          absorbing: saving,
-          child: circle(context.words.adminRefresh, Icons.refresh, reload),
-        )
-      else
+      if (displayOf(context).mobile) ...[
+        if (pull && saving && !refreshing)
+          const SizedBox.square(
+            dimension: 44,
+            child: Center(child: CupertinoActivityIndicator()),
+          )
+        else if (!pull || MediaQuery.accessibleNavigationOf(context))
+          AbsorbPointer(
+            absorbing: saving,
+            child: circle(context.words.adminRefresh, Icons.refresh, reload),
+          ),
+      ] else
         IconButton(
           tooltip: context.words.adminRefresh,
           onPressed: saving ? null : reload,

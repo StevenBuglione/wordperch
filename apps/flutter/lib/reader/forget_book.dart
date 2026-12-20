@@ -23,10 +23,10 @@ class _ForgetBook extends State<ForgetBook> {
   Future<List<CatalogBook>> load() async =>
       (await widget.session.catalog.page(status: 'reading')).books;
   @override
-  Widget build(BuildContext context) => AccountPanel<List<CatalogBook>>(
+  Widget build(BuildContext context) => AccountPanel<List<CatalogBook>>.list(
     context.words.settingsForgetBook,
     load,
-    (context, books, update) {
+    (context, books, update, refresh) {
       final visible = books.where(
         (book) =>
             book.title.toLowerCase().contains(query) ||
@@ -36,7 +36,8 @@ class _ForgetBook extends State<ForgetBook> {
       final phone = displayOf(context).mobile;
       final tone = Tones.of(context);
       void filter(String s) => setState(() => query = s.trim().toLowerCase());
-      return ListView(
+      return AccountList(
+        refresh,
         padding: accountInsets(context),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [

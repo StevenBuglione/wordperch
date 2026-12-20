@@ -13,8 +13,10 @@ import 'i18n/language.dart';
 import 'library_session.dart';
 import 'settings/heading.dart';
 import 'settings/item.dart';
+import 'settings/notifications.dart';
 import 'settings/phone_choice.dart';
 import 'settings/phone_rows.dart';
+import 'shelves.dart';
 
 const _routes = {
   'inbox': 'Inbox only',
@@ -37,18 +39,32 @@ const _retention = {
 };
 
 class SyncedPreferences extends StatelessWidget {
-  const SyncedPreferences(this.session, {this.voice, super.key});
+  const SyncedPreferences(this.session, {this.voice, this.open, super.key});
   final Widget? voice;
+  final BookAction? open;
   final LibrarySession session;
   @override
   Widget build(BuildContext context) {
     final account = session.account;
-    return AccountPanel<Values>(
+    return AccountPanel<Values>.list(
       voice == null
           ? context.words.settingsSectionNotifications
           : context.words.settingsSectionVoiceAsk,
       account.preferences,
-      (context, values, update) {
+      (context, values, update, refresh) {
+        Future<void> save(String key, String next) => update(() async {
+          final changed = await account.change(key, next);
+          if (key.startsWith('notify.')) {
+            await session.alerts.changed(changed);
+          }
+          if (key == 'library.missingVolumes') session.refresh();
+          return changed;
+        });
+
+        if (voice == null && displayOf(context).mobile) {
+          return PhoneNotifications(session, values, save, refresh, open: open);
+        }
+
         Widget setting(String key, String title, Values choices) {
           final current = values[key];
           final phone = displayOf(context).mobile;
@@ -91,14 +107,7 @@ class SyncedPreferences extends StatelessWidget {
                 return;
               }
             }
-            await update(() async {
-              final changed = await account.change(key, next);
-              if (key.startsWith('notify.')) {
-                await session.alerts.changed(changed);
-              }
-              if (key == 'library.missingVolumes') session.refresh();
-              return changed;
-            });
+            await save(key, next);
           }
 
           final label = choices[current] ?? 'Default';
@@ -114,7 +123,8 @@ class SyncedPreferences extends StatelessWidget {
           );
         }
 
-        return ListView(
+        return AccountList(
+          refresh,
           padding: accountInsets(context),
           children: [
             if (voice != null) ...[
@@ -170,11 +180,12 @@ class YourData extends StatelessWidget {
   final LibrarySession session;
   ReaderAccount get account => session.account;
   @override
-  Widget build(BuildContext context) => AccountPanel<Json>(
+  Widget build(BuildContext context) => AccountPanel<Json>.list(
     context.words.settingsFeatureData,
     account.data,
-    (context, data, update) {
-      return ListView(
+    (context, data, update, refresh) {
+      return AccountList(
+        refresh,
         padding: accountInsets(context),
         children: [
           AccountGroup(context.words.clientSavedOnTheServer, [

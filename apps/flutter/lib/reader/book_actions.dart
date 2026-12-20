@@ -14,6 +14,7 @@ import 'inbox.dart';
 import 'intelligence/book_privacy.dart';
 import 'library_session.dart';
 import 'loan_actions.dart';
+import 'settings/heading.dart';
 
 enum BookMenuResult { finish, returned }
 
@@ -213,7 +214,7 @@ class _BookActions extends State<BookActions> {
             title: Text(context.words.clientReportABookIssue),
             onTap: busy
                 ? null
-                : () => showPage<void>(
+                : () => openPreference<void>(
                     context,
                     FeedbackPage(widget.session.account, book: widget.book.id),
                   ),
