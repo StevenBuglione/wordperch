@@ -1,0 +1,148 @@
+import 'package:flutter/material.dart';
+
+import 'motion.dart';
+import 'press.dart';
+import 'tones.dart';
+import 'typography.dart';
+
+class ReaderSegments<T> extends StatefulWidget {
+  const ReaderSegments({
+    required this.values,
+    required this.selected,
+    required this.choose,
+    super.key,
+  });
+  final Map<T, String> values;
+  final T selected;
+  final ValueChanged<T> choose;
+
+  @override
+  State<ReaderSegments<T>> createState() => _ReaderSegmentsState<T>();
+}
+
+class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
+  double? position;
+  void cancel() {
+    if (position != null) setState(() => position = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tones = Tones.of(context);
+    final items = widget.values.keys.toList();
+    final index = items.indexOf(widget.selected);
+    final selected = position ?? index.toDouble();
+    final contrast =
+        tones == Tones.contrast || MediaQuery.highContrastOf(context);
+    final ink = contrast ? tones.canvas : tones.ink;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tones.canvas.withValues(alpha: .46),
+        borderRadius: BorderRadius.circular(60),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: LayoutBuilder(
+          builder: (context, size) {
+            final unit = size.maxWidth / items.length;
+            void move(double x) {
+              final location = rtl ? size.maxWidth - x : x;
+              setState(() {
+                position = (location / unit - .5)
+                    .clamp(0, items.length - 1)
+                    .toDouble();
+              });
+            }
+
+            void select(int n) {
+              if (index != n) widget.choose(items[n]);
+            }
+
+            return Listener(
+              onPointerCancel: (_) => cancel(),
+              child: GestureDetector(
+                excludeFromSemantics: true,
+                onHorizontalDragStart: (e) => move(e.localPosition.dx),
+                onHorizontalDragUpdate: (e) => move(e.localPosition.dx),
+                onHorizontalDragCancel: cancel,
+                onHorizontalDragEnd: (_) {
+                  final n = position?.round();
+                  cancel();
+                  if (n != null) select(n);
+                },
+                child: Stack(
+                  children: [
+                    AnimatedPositionedDirectional(
+                      duration: position != null
+                          ? Duration.zero
+                          : motion(context, 235),
+                      curve: curve,
+                      start: selected * unit,
+                      top: 0,
+                      bottom: 0,
+                      width: unit,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: contrast
+                              ? tones.ink
+                              : Color.alphaBlend(tones.control, tones.raised),
+                          borderRadius: BorderRadius.circular(60),
+                          border: Border.all(
+                            color: tones.ink.withValues(alpha: .09),
+                            width: .8,
+                          ),
+                          boxShadow: const [
+                            BoxShadow(blurRadius: 5, color: Color(0x20000000)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final (n, key) in items.indexed)
+                            Expanded(
+                              child: Semantics(
+                                selected: n == index,
+                                inMutuallyExclusiveGroup: true,
+                                child: Press(
+                                  widget.values[key]!,
+                                  () => select(n),
+                                  Container(
+                                    constraints: const BoxConstraints(
+                                      minHeight: 44,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 5,
+                                      vertical: 7,
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: text(
+                                      widget.values[key]!,
+                                      15,
+                                      weight: FontWeight.w600,
+                                      color: n == selected.round()
+                                          ? ink
+                                          : tones.secondary,
+                                      align: TextAlign.center,
+                                    ),
+                                  ),
+                                  grow: false,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

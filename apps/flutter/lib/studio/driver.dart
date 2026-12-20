@@ -442,6 +442,17 @@ class Driver {
         await inspect(parts.last);
       case 'retry':
         await perform('Try again|Retry', 'Continue reading');
+      case 'appearance':
+        final (action, expected) = switch (parts.last) {
+          'open' => ('Display', 'Page layout'),
+          'sepia' => ('Sepia', 'Page layout'),
+          'layout' => ('Page layout', 'text:Typeface'),
+          'back' => ('Back', 'Page layout'),
+          'night' => ('Night', 'Page layout'),
+          'dismiss' => ('Close', 'Display'),
+          _ => throw StateError('Unknown display action'),
+        };
+        await perform(action, expected);
       case 'resize':
         final target = preset(parts.last);
         if (target.couch == preset(display()).couch) resize(target.name);
@@ -479,6 +490,7 @@ class Driver {
       'compact': dock?.compact,
       'pull': inspection?.animation?.value,
       'speed': stage?.r.look.speedIndex,
+      if (page != null) 'pageTone': page.reader.look.get('theme') ?? 'night',
       'focus': FocusManager.instance.primaryFocus?.debugLabel,
     });
   }

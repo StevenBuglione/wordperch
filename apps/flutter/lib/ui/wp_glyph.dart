@@ -170,7 +170,7 @@ class WpGlyph extends Icon {
     Icons.format_quote: WpSymbol.textQuote,
     Icons.delete_outline: WpSymbol.trash2,
     Icons.tv: WpSymbol.tv,
-    Icons.text_fields: WpSymbol.type,
+    Icons.text_fields: WpSymbol.textSize,
     Icons.title: WpSymbol.type,
     Icons.person: WpSymbol.user,
     Icons.person_outline: WpSymbol.userRound,

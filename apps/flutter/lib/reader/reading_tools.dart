@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../data/catalog.dart';
 import '../kit.dart';
+import '../ui/reading_tray.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'display_options.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'page_display.dart';
 import 'reading_session.dart';
 import 'xray.dart';
 
@@ -51,7 +53,12 @@ class ReadingTools {
       ],
     ),
   );
-  void display(BuildContext context) =>
-      sheet(context, context.words.settingsDisplay, DisplayOptions(r));
+  Future<void> display(BuildContext context) {
+    if (!r.focus && displayOf(context).mobile) {
+      return showReadingTray(context, PageDisplay(r));
+    }
+    return sheet(context, context.words.settingsDisplay, DisplayOptions(r));
+  }
+
   void xray(BuildContext context) => openXray(context, session, book, r);
 }

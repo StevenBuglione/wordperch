@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/catalog.dart';
+import '../ui/motion.dart';
 import 'artwork.dart';
 import 'components.dart';
 import 'display_options.dart';
@@ -94,10 +95,70 @@ class ReadingFrame extends StatelessWidget {
         autofocus: !d.couch || r.focus,
         child: r.focus && !r.playing
             ? BookLight(session, book, content, dim: .66)
-            : ColoredBox(
+            : _Paper(
+                animate: d.mobile && !r.focus && !r.playing,
                 color: r.focus ? Colors.black : pageColor(r),
                 child: content,
               ),
+      ),
+    );
+  }
+}
+
+class _Paper extends StatefulWidget {
+  const _Paper({
+    required this.color,
+    required this.animate,
+    required this.child,
+  });
+
+  final Color color;
+  final bool animate;
+  final Widget child;
+
+  @override
+  State<_Paper> createState() => _PaperState();
+}
+
+class _PaperState extends State<_Paper> {
+  Color? previous;
+
+  @override
+  void didUpdateWidget(_Paper oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.animate || !oldWidget.animate) {
+      previous = null;
+    } else if (widget.color != oldWidget.color) {
+      previous = oldWidget.color;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = motion(context, 230);
+    return ColoredBox(
+      color: widget.color,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          widget.child,
+          if (previous != null && duration != Duration.zero)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: TweenAnimationBuilder<Color?>(
+                  key: ValueKey(widget.color),
+                  duration: duration,
+                  curve: curve,
+                  tween: ColorTween(
+                    begin: previous,
+                    end: previous!.withValues(alpha: 0),
+                  ),
+                  builder: (_, color, _) => ColoredBox(color: color!),
+                  onEnd: () => setState(() => previous = null),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

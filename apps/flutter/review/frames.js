@@ -66,6 +66,25 @@
     reference=adapted?[guide[0],guide[1]+' · interaction reference']: [ref,caption];
     frames=[];
     if(prior)frames.push([prior,'Before action',[prior,'Studio · before action']]);
+    const sameBuild=name=>bundle?.revisions?.[key]===bundle?.revisions?.[id+'-'+name];
+    if(scene==='display' && lookup('Review','display-layout') && sameBuild('display-layout')){
+      const page=lookup('Review',scene);
+      if(page)frames.push([page,'Page display']);
+      const layout=bundle?.guides?.[source+'-displayLayout'];
+      for(const [step,label] of [['sepia','Sepia'],['layout','Page layout'],['back','Back to display'],
+          ['night','Night'],['dismiss','Dismiss']]){
+        const name='display-'+step;
+        const still=lookup('Review',name);
+        if(!still || !sameBuild(name))continue;
+        const pair=step==='layout'&&layout?[layout[0],layout[1]+' · interaction reference']:null;
+        for(let i=0;i<4;i++){
+          const src=lookup('Review',name+'-frame'+i);
+          const ms=bundle?.times?.[id+'-'+name]?.[i]?.elapsedMs;
+          if(src)frames.push([src,label+' · '+(ms==null?'Sample '+(i+1):ms+' ms after input'),pair]);
+        }
+        frames.push([still,label,pair]);
+      }
+    }
     for(let i=0;i<4;i++){
       const src=lookup('Review',scene+'-frame'+i);
       const ms=bundle?.times?.[key]?.[i]?.elapsedMs;

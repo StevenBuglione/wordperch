@@ -83,6 +83,16 @@ enum Spacing {
   const Spacing(this.key, this.low, this.high, this.step);
   final String key;
   final double low, high, step;
+  String choice(String raw, Map<String, String> options) {
+    final custom = double.tryParse(raw);
+    if (custom != null && custom >= low && custom <= high) return 'custom';
+    if (options.containsKey(raw)) return raw;
+    return options.containsKey('book') ? 'book' : 'normal';
+  }
+
+  String store(double value) =>
+      ((value.clamp(low, high) * 1000).round() / 1000).toString();
+
   double value(ReadingSettings settings) => switch (this) {
     lines => settings.spacing,
     paragraphs => settings.paragraphGap ?? .8,
@@ -124,19 +134,10 @@ class SpacingOptions extends StatelessWidget {
     (String, String, Map<String, String>) choice,
   ) {
     final (label, raw, options) = choice;
-    final fallback = options.containsKey('book') ? 'book' : 'normal';
-    final custom = double.tryParse(raw);
-    final chosen = custom != null && custom >= kind.low && custom <= kind.high
-        ? 'custom'
-        : options.containsKey(raw)
-        ? raw
-        : fallback;
+    final chosen = kind.choice(raw, options);
     final current = kind.value(settings);
 
-    void set(double value) => adjust(
-      kind.key,
-      ((value.clamp(kind.low, kind.high) * 1000).round() / 1000).toString(),
-    );
+    void set(double value) => adjust(kind.key, kind.store(value));
     return Padding(
       padding: const EdgeInsets.only(top: 14),
       child: Column(

@@ -73,20 +73,7 @@ class DisplayOptions extends StatelessWidget {
 
       return Column(
         children: [
-          if (r.edition.layout == 'pdf')
-            ListTile(
-              leading: const Icon(Icons.picture_as_pdf_outlined),
-              title: Text(context.words.clientOriginalPages),
-              trailing: const WpGlyph(Icons.chevron_right),
-              onTap: () async {
-                try {
-                  await r.showPrinted(true);
-                  if (c.mounted) Navigator.pop(c);
-                } on Object catch (e) {
-                  if (c.mounted) toast(c, humanError(e));
-                }
-              },
-            ),
+          if (r.edition.layout == 'pdf') OriginalPages(r),
           if (!look.available)
             Text(context.words.clientDisplaySettingsWillLastUntilYouClose),
           if (r.focus) ...[
@@ -226,6 +213,26 @@ class DisplayOptions extends StatelessWidget {
           ],
         ],
       );
+    },
+  );
+}
+
+class OriginalPages extends StatelessWidget {
+  const OriginalPages(this.r, {super.key});
+  final ReadingSession r;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: const Icon(Icons.picture_as_pdf_outlined),
+    title: Text(context.words.clientOriginalPages),
+    trailing: const WpGlyph(Icons.chevron_right),
+    onTap: () async {
+      try {
+        await r.showPrinted(true);
+        if (context.mounted) Navigator.pop(context);
+      } on Object catch (e) {
+        if (context.mounted) toast(context, humanError(e));
+      }
     },
   );
 }
