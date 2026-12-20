@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/kit.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
@@ -9,6 +10,7 @@ import 'package:wordperch_playground/reader/focus/word.dart';
 import 'package:wordperch_playground/reader/listen_view.dart';
 import 'package:wordperch_playground/reader/mini_player.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
+import 'package:wordperch_playground/reader/phone_book_actions.dart';
 import 'package:wordperch_playground/reader/phone_xray_panel.dart';
 import 'package:wordperch_playground/reader/reading_dock.dart';
 import 'package:wordperch_playground/studio/library.dart';
@@ -38,6 +40,25 @@ void main() {
       )..addFont(rootBundle.load('assets/${font.toLowerCase()}.ttf'))).load();
     }
   });
+
+  testWidgets(
+    'The first shelf frame uses the returning book mode while preferences reload',
+    (t) async {
+      await openPhone(t);
+      final actions = t.widget<PhoneBookActions>(find.byType(PhoneBookActions));
+      final session = actions.session;
+      expect(button('Listen'), findsOneWidget);
+      session.returningToShelf(actions.book.id, ReadingWay.listen);
+      expect(session.returningWay('another'), isNull);
+      session.refresh();
+      await t.pump();
+      expect(button('Continue listening'), findsOneWidget);
+      expect(button('Listen'), findsNothing);
+      await t.pumpAndSettle();
+      expect(session.returningWay(actions.book.id), isNull);
+      expect(button('Listen'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'Leaving Focus keeps the paused line in view without moving the saved offset',

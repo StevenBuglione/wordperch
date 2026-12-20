@@ -25,7 +25,7 @@ Read the caption before comparing. A related composition, earlier build, previou
 
 ## Review status
 
-The catalog includes 68 entry states, seven journeys with 48 stops on a private display and 12 recovery and accessibility cases. Approval remains open for secondary screens without direct references, interrupted motion, real input, accessibility, device performance and the owner’s visual review. Browser presets cannot establish physical iPad rotation, screen reader behavior, TV remote focus or native memory pressure. Keep distribution separate.
+The catalog includes 68 entry states, seven journeys with 48 stops on a private display and 13 recovery and accessibility cases. Approval remains open for secondary screens without direct references, interrupted motion, real input, accessibility, device performance and the owner’s visual review. Browser presets cannot establish physical iPad rotation, screen reader behavior, TV remote focus or native memory pressure. Keep distribution separate.
 
 ### Evidence by display
 
@@ -412,3 +412,15 @@ Use **Environment** to compare an empty library, no shared library, unavailable 
 The original kit has an account menu but no exact enrollment or failure screens. Compare directory spacing to Music iPhone 05-Library and TV iPhone 16-Library. Use the earlier Studio frames for access, owner and failure states. Build `df184d2726da` replayed the phone account and administration tours, including a cancelled invitation and navigation through all ten owner areas. Chromium captured 204 intermediate samples across 51 actions. Linux WebKit captured 164 across 41 actions. Additional timed touch gestures ran only in Chromium.
 
 On `5d26aab93120`, the sign-in links and the owner Back button measured at least 44 logical pixels in both browsers. Check that removing the invitation clears its field while retaining the chosen sign-in method. The double-size title stays on a single line in Administration. Flutter tests covered recovery after books appear, invitation removal above the keyboard and account restrictions. All 1,978 tests passed. The separately packaged reader passed the two-browser loopback sign-in, handoff, conflict, recovery and sign-out checks. No account, provider, device or household data was changed.
+
+### 402 × 874 review decision
+
+Start with **Home → Read from Home**. Keep the same title in view through Details, Chapter 1 and Listen. The first entry into Listen is paused. After Play, minimize, scroll until the dock contracts, reopen, reverse a short pull, pause and close. The first visible shelf frame should show Continue listening for the same book. Changing the mode of one book must leave another book's actions alone.
+
+| Private evidence | Scope | Limits |
+| --- | --- | --- |
+| Phone402, `5d26aab93120` | 68 Chromium scenes, 13 environment cases, all seven standard journeys with 48 stops, three held pulls and a cancelled pull. Both images decoded for all 341 comparison positions. | 11 direct entries have named kit comparisons, 16 have Apple interaction guides, 35 have earlier Studio views and six use a related kit layout. A guide can illustrate one control without specifying the full composition. |
+| PhoneReturn, `ee5012043ea6` | The 16-step Home route, normal and reduced-motion recordings, a cancelled player dismissal and 62 timed samples. The earlier reduced-motion recording showed Resume and a duplicate listening action before the saved mode loaded. Both replays now show the right first action. | The first book opening yielded two samples. Use the recording for continuity. Neither sampling nor browser capture measures native frame pacing. |
+| Combined phone viewer | 133 selectable entries with both columns available at 1,700 positions across the recorded builds. Each follow-up keeps its own build stamp. | 402 positions use kit frames, 23 use kit motion guides and 243 use Apple captures. The rest use related layouts, earlier Studio, Home or a preceding step. Counts describe available comparisons, not approvals. |
+
+The visual review keeps one prominent cover on Home and Details, the compact reading bar and the book-linked voice sheet. Studio reserves system insets without drawing a pretend status bar. The synthetic library has different jackets and fewer categories than the private kit. Book information and chapter access move some content below the fold. The author and series layouts, short listening menus, interactive study answers and account recovery are adaptations. They still need design review. No physical iPhone timing, screen reader, device keyboard or real audio qualification is implied. Continue the same recovery sequence on the 360 × 800 phone independently.

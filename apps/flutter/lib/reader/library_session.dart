@@ -133,8 +133,26 @@ class LibrarySession extends ChangeNotifier {
   late Future<bool> admin = access.owner().then((v) => v != null);
   bool _disposed = false;
   final _ways = <String, Future<ReadingWay>>{};
-  Future<ReadingWay> openingWay(String id) => _ways[id] ??=
-      ReadingSettings.open(id, reader: reader.id).then((s) => s.way);
+  ({String book, ReadingWay way})? _returning;
+
+  void returningToShelf(String book, ReadingWay way) {
+    _returning = (book: book, way: way);
+    final _ = _ways.remove(book);
+  }
+
+  ReadingWay? returningWay(String book) =>
+      _returning?.book == book ? _returning?.way : null;
+
+  Future<ReadingWay> openingWay(String id) {
+    if (_ways[id] case final existing?) return existing;
+    late final Future<ReadingWay> request;
+    request = ReadingSettings.open(id, reader: reader.id).then((s) {
+      if (_ways[id] == request && _returning?.book == id) _returning = null;
+      return s.way;
+    });
+    return _ways[id] = request;
+  }
+
   final _visibleCovers = <String, ResizeImage>{};
   ResizeImage? lastCover(String id) => _visibleCovers[id];
 

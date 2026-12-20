@@ -26,9 +26,12 @@ class PhoneBookActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final words = context.words;
     return FutureBuilder<ReadingWay>(
+      key: ValueKey(book.id),
       future: session.openingWay(book.id),
       builder: (context, state) {
-        final mode = state.data ?? ReadingWay.page;
+        final mode = state.connectionState == ConnectionState.waiting
+            ? session.returningWay(book.id) ?? state.data ?? ReadingWay.page
+            : state.data ?? ReadingWay.page;
         final resume = book.percent > 0;
         final (name, icon) = readingAction(words, mode, resume);
         final listening = mode == ReadingWay.listen;

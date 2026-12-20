@@ -109,6 +109,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     player.r.onFocusBoundary = null;
     player.r.openAnother = null;
     widget.session.tv?.detach(player.r);
+    widget.session.returningToShelf(widget.book.id, player.r.look.way);
     widget.minimize!(player);
     Navigator.pop(context);
   }
@@ -303,6 +304,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         }
       }
       if (mounted) {
+        widget.session.returningToShelf(widget.book.id, r.look.way);
         destination?.call();
         Navigator.pop(context, next);
       }
@@ -326,6 +328,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         ),
       );
       if (mounted && leave == true) {
+        widget.session.returningToShelf(widget.book.id, r.look.way);
         destination?.call();
         Navigator.pop(context);
       }
