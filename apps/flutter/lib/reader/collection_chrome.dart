@@ -54,23 +54,28 @@ class CollectionDock extends StatelessWidget {
       jacketSource: display.mobile && !display.short
           ? ModalRoute.settingsOf(context)?.arguments
           : null,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          child,
-          if (visible)
-            Positioned(
-              bottom: inset >= 18 ? inset : inset + 10,
-              left: edge,
-              right: edge,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 440),
-                  child: Builder(builder: bar),
+      child: ScrollNotificationObserver(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            child,
+            if (visible)
+              Positioned(
+                bottom: inset >= 18 ? inset : inset + 10,
+                left: edge,
+                right: edge,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: Builder(builder: bar),
+                    ),
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

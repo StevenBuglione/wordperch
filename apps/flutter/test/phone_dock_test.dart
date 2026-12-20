@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/kit.dart';
 import 'package:wordperch_playground/reader/destinations.dart';
+import 'package:wordperch_playground/reader/mini_player.dart';
 import 'package:wordperch_playground/reader/phone_bar.dart';
 import 'package:wordperch_playground/ui/navigation_mark.dart';
 
+import 'library_test.dart' show click;
 import 'phone_playback_path_test.dart' show openPhone;
 import 'review_test.dart' show button;
 
@@ -60,6 +62,70 @@ void main() {
         );
       }
     }
+  });
+
+  testWidgets('Details folds on drag and restores the same session in place', (
+    t,
+  ) async {
+    await openPhone(t);
+    await click(t, 'Details');
+    await click(t, 'Listen');
+    await click(t, 'Minimize');
+    MiniPlayer player() => t.widget<MiniPlayer>(find.byType(MiniPlayer));
+    final session = player().item.player;
+    expect(player().compact, isFalse);
+    await t.timedDragFrom(
+      const Offset(164, 478),
+      const Offset(0, -172),
+      const Duration(milliseconds: 350),
+    );
+    await t.pumpAndSettle();
+    expect(player().compact, isTrue);
+    final chapter = find.text('Chapters');
+    final where = t.getTopLeft(chapter);
+    await click(t, 'Navigation');
+    expect(player().compact, isFalse);
+    expect(t.getTopLeft(chapter), where);
+    expect(player().item.player, same(session));
+    await click(t, 'Home');
+    expect(player().compact, isFalse);
+    expect(player().item.player, same(session));
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Author and series keep the book dock caption style', (t) async {
+    await openPhone(t);
+    await click(t, 'Details');
+    await click(t, 'Listen');
+    await click(t, 'Minimize');
+    final mini = find.byType(MiniPlayer);
+    final session = t.widget<MiniPlayer>(mini).item.player;
+    TextStyle? caption(String label) => t
+        .widget<RichText>(
+          find.descendant(
+            of: mini,
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w is RichText &&
+                  w.text.toPlainText() == label &&
+                  w.text.style?.fontSize ==
+                      (label == 'Chapter 1' ? 17.0 : 18.0),
+            ),
+          ),
+        )
+        .text
+        .style;
+    final title = caption('The River Gate');
+    final chapter = caption('Chapter 1');
+    await click(t, 'Details');
+    for (final collection in ['Mae Linden', '2 of 2 in The Harbour novels']) {
+      await click(t, collection);
+      expect(t.widget<MiniPlayer>(mini).item.player, same(session));
+      expect(caption('The River Gate'), title);
+      expect(caption('Chapter 1'), chapter);
+      await click(t, 'Back');
+    }
+    await t.pumpWidget(const SizedBox.shrink());
   });
 
   Rect lens(WidgetTester t) =>
@@ -157,6 +223,81 @@ void main() {
         },
       );
     }
+  }
+
+  for (final rtl in [false, true]) {
+    testWidgets(
+      'The player clears both moving targets and reverses in place (rtl $rtl)',
+      (t) async {
+        phone(t);
+        const player = ValueKey('moving-player');
+        final actions = <String>[];
+        Future<void> show(bool compact) => t.pumpWidget(
+          _surface(
+            PhoneBar(
+              nav: _tabs(actions.add),
+              dest: Destination.home,
+              compact: compact,
+              searching: false,
+              restore: () => actions.add('restore'),
+              back: () => actions.add('back'),
+              search: () => actions.add('find'),
+              player: (_) => const SizedBox(height: 48, key: player),
+            ),
+            rtl: rtl,
+          ),
+        );
+        Rect area() => t.getRect(find.byKey(player));
+        void check() {
+          for (final name in ['Search', 'Navigation']) {
+            expect(button(name), findsOneWidget);
+            expect(button(name).hitTestable(), findsOneWidget);
+            final r = t.getRect(button(name));
+            expect(t.getSize(button(name)), const Size.square(48));
+            expect(
+              area().overlaps(r),
+              isFalse,
+              reason: '$name $r behind ${area()}',
+            );
+          }
+        }
+
+        await show(false);
+        final open = area();
+        await show(true);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 48));
+        check();
+        expect(area().width, lessThan(open.width));
+        expect(area().top, open.top);
+        await t.tap(button('Search'));
+        expect(actions, ['restore', 'find']);
+        await t.pump(const Duration(milliseconds: 56));
+        final before = area();
+        await show(false);
+        expect(area(), before);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 58));
+        check();
+        expect(area().width, greaterThan(before.width));
+        await t.pump(const Duration(milliseconds: 51));
+        expect(area(), open);
+        await show(true);
+        await t.pump();
+        for (int i = 0; i < 23; i++) {
+          await t.pump(const Duration(milliseconds: 16));
+          check();
+        }
+        await show(false);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 155));
+        check();
+        await t.tap(button('Search'));
+        expect(actions, ['restore', 'find', 'restore', 'find']);
+        await t.pumpAndSettle();
+        expect(area(), open);
+      },
+    );
   }
 
   testWidgets(

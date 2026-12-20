@@ -5,6 +5,7 @@ import 'adaptive.dart';
 import 'glass_surface.dart';
 import 'motion.dart';
 import 'navigation_mark.dart';
+import 'phone_tab_fold.dart';
 import 'phone_tab_track.dart';
 import 'press.dart';
 import 'tones.dart';
@@ -153,6 +154,35 @@ class _Tabs extends State<GlassTabs> {
           );
         }
 
+        Widget label(int n, bool on, Color color) => FittedBox(
+          fit: BoxFit.scaleDown,
+          child: text(
+            tabs[n].title,
+            inline
+                ? 14
+                : portrait
+                ? 10.5
+                : phone
+                ? 11.0
+                : tv
+                ? 27
+                : tablet
+                ? 19
+                : desktop
+                ? 17
+                : 16,
+            weight: portrait && on
+                ? FontWeight.w600
+                : phone || tablet || desktop || tv
+                ? FontWeight.w500
+                : FontWeight.w600,
+            height: portrait ? 1.1 : 1.26,
+            tracking: phone ? 0 : -.3,
+            color: color,
+            lines: 1,
+          ),
+        );
+
         Widget item(int n, PhoneTabLens? lens) {
           final tab = tabs[n];
           Widget face(bool on) {
@@ -163,34 +193,7 @@ class _Tabs extends State<GlassTabs> {
                 : (highlight ? n == index : on)
                 ? GlassSurface.selection(context)
                 : tone.ink;
-            final title = FittedBox(
-              fit: BoxFit.scaleDown,
-              child: text(
-                tab.title,
-                inline
-                    ? 14
-                    : portrait
-                    ? 10.5
-                    : phone
-                    ? 11.0
-                    : tv
-                    ? 27
-                    : tablet
-                    ? 19
-                    : desktop
-                    ? 17
-                    : 16,
-                weight: portrait && on
-                    ? FontWeight.w600
-                    : phone || tablet || desktop || tv
-                    ? FontWeight.w500
-                    : FontWeight.w600,
-                height: portrait ? 1.1 : 1.26,
-                tracking: phone ? 0 : -.3,
-                color: color,
-                lines: 1,
-              ),
-            );
+            final title = label(n, on, color);
             return inline
                 ? Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 5),
@@ -257,6 +260,22 @@ class _Tabs extends State<GlassTabs> {
                   : null,
               grow: false,
             ),
+          );
+        }
+
+        final fold = portrait ? PhoneTabFold.of(context) : null;
+        if (fold != null && fold.progress > 0 && tabs.length >= 2) {
+          return FoldingTabs(
+            fold: fold,
+            count: tabs.length,
+            selected: index,
+            width: barWidth,
+            height: height + 8,
+            gutter: gutter,
+            unit: unit,
+            iconSize: size <= 1.5 ? 28 : 24,
+            middle: (i) => item(i, null),
+            label: labels ? label : null,
           );
         }
 

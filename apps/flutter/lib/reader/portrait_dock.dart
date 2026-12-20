@@ -9,14 +9,9 @@ abstract final class PortraitDock {
   static const lift = tabs + gap;
   static const expanded = lift + height;
   static const inset = (tabs - height) / 2;
-  static const duration = 330;
-
-  static Widget aboveTabs(Widget tabs, Widget? player) => Column(
-    verticalDirection: VerticalDirection.up,
-    mainAxisSize: MainAxisSize.min,
-    spacing: gap,
-    children: [tabs, ?player],
-  );
+  static const duration = 350;
+  static const narrow = Interval(0, .82, curve: Cubic(.28, .3, .18, 1));
+  static const descend = Interval(.2, 1, curve: Cubic(.4, .04, .37, 1));
 
   static double edge(double width) => ((width - 360) / 10 + 16).clamp(16, 20);
 

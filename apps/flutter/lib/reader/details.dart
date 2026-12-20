@@ -25,11 +25,13 @@ import 'i18n/language.dart';
 import 'landscape_dock.dart';
 import 'library_session.dart';
 import 'mini_player.dart';
+import 'nested_phone_bar.dart';
 import 'original_file.dart';
 import 'phone_bar.dart';
 import 'phone_book_panel.dart';
 import 'plugins/views.dart';
 import 'portrait_dock.dart';
+import 'primary_bar.dart';
 import 'remote_screen.dart';
 import 'search_groups.dart';
 import 'shelves.dart';
@@ -50,7 +52,7 @@ class BookDetails extends StatefulWidget {
   final BookAction open;
   final void Function(CatalogBook, String?, [ReaderCitation?]) read;
   final BookAction listen;
-  final WidgetBuilder? navigation;
+  final PrimaryBar Function(BuildContext)? navigation;
   final MiniPlayer? dock;
   @override
   State<BookDetails> createState() => _BookDetails();
@@ -347,9 +349,11 @@ class _BookDetails extends State<BookDetails> {
                           Builder(builder: widget.navigation!),
                           widget.dock,
                         )
-                      : PortraitDock.aboveTabs(
-                          Builder(builder: widget.navigation!),
-                          widget.dock,
+                      : Builder(
+                          builder: (c) => NestedPhoneBar(
+                            widget.navigation!(c),
+                            widget.dock,
+                          ),
                         ),
                 ),
             ],

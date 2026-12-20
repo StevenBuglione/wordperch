@@ -5,6 +5,7 @@ import '../ui/scroll_edge.dart';
 import 'artwork.dart';
 import 'components.dart';
 import 'destinations.dart';
+import 'dock_scroll.dart';
 import 'i18n/language.dart';
 import 'landscape_dock.dart';
 import 'library_session.dart';
@@ -48,19 +49,18 @@ class WorkspaceFrame extends StatefulWidget {
 }
 
 class _Frame extends State<WorkspaceFrame> {
-  bool compact = false, hideAccount = false;
-  double travel = 0;
+  final dock = DockScroll();
+  bool hideAccount = false;
   @override
   void didUpdateWidget(WorkspaceFrame old) {
     super.didUpdateWidget(old);
-    if (widget.player == null) travel = 0;
+    if (widget.player == null) dock.resetTravel();
     if (old.selected != widget.selected || old.searching != widget.searching) {
       if (widget.selected == Destination.home) {
         hideAccount =
             widget.homeScroll.hasClients && widget.homeScroll.offset > 26;
       }
-      compact = false;
-      travel = 0;
+      dock.restore();
     }
   }
 
@@ -71,25 +71,8 @@ class _Frame extends State<WorkspaceFrame> {
       final hide = event.metrics.extentBefore > 26;
       if (hide != hideAccount) setState(() => hideAccount = hide);
     }
-    if (event.depth != 0 ||
-        event.metrics.axis != Axis.vertical ||
-        event.dragDetails == null ||
-        event.metrics.outOfRange ||
-        !displayOf(context).mobile ||
-        MediaQuery.accessibleNavigationOf(context) ||
-        MediaQuery.viewInsetsOf(context).bottom > 0) {
-      return false;
-    }
-    if (widget.player == null) {
-      compact = false;
-      return false;
-    }
-    final delta = event.scrollDelta ?? 0;
-    travel = (travel.sign == delta.sign ? travel : 0) + delta;
-    if (!compact && travel >= 32 && event.metrics.extentBefore > 48) {
-      setState(() => compact = true);
-    } else if (compact && (travel <= -16 || event.metrics.extentBefore <= 4)) {
-      setState(() => compact = false);
+    if (dock.update(context, event, hasPlayer: widget.player != null)) {
+      setState(() {});
     }
     return false;
   }
@@ -287,11 +270,8 @@ class _Frame extends State<WorkspaceFrame> {
                           ? PhoneBar(
                               nav: widget.nav,
                               dest: selected,
-                              compact: compact && browse,
-                              restore: () => setState(() {
-                                travel = 0;
-                                compact = false;
-                              }),
+                              compact: dock.compact && browse,
+                              restore: () => setState(dock.restore),
                               searching: widget.searching,
                               search: widget.search,
                               back: widget.leaveSearch,

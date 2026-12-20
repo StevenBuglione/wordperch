@@ -31,11 +31,11 @@ import 'intelligence/activity_button.dart';
 import 'library_session.dart';
 import 'listening_dock.dart';
 import 'mini_player.dart';
+import 'nested_phone_bar.dart';
 import 'notebook.dart';
 import 'notebook_views.dart';
 import 'notes/writing.dart';
 import 'player_pull.dart';
-import 'portrait_dock.dart';
 import 'primary_bar.dart';
 import 'reader_exit.dart';
 import 'reader_settings.dart';
@@ -439,7 +439,7 @@ class _Workspace extends State<Workspace> {
     super.dispose();
   }
 
-  Widget nestedNavigation(BuildContext c) {
+  PrimaryBar nestedNavigation(BuildContext c) {
     final size = displayOf(c);
     void returnToShelf() {
       final nav = Navigator.of(c);
@@ -498,7 +498,7 @@ class _Workspace extends State<Workspace> {
     listenable: listening,
     builder: (context, _) {
       final item = listening.visibleItem;
-      return PortraitDock.aboveTabs(
+      return NestedPhoneBar(
         nestedNavigation(context),
         item == null ? null : mini(item),
       );

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/reader/artwork.dart';
+import 'package:wordperch_playground/reader/destinations.dart';
 import 'package:wordperch_playground/reader/listen_view.dart';
 import 'package:wordperch_playground/reader/listening_controls.dart';
 import 'package:wordperch_playground/reader/mini_player.dart';
 import 'package:wordperch_playground/reader/mode_transition.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
+import 'package:wordperch_playground/reader/phone_bar.dart';
 import 'package:wordperch_playground/reader/player_pull.dart';
 import 'package:wordperch_playground/reader/portrait_dock.dart';
 
@@ -84,15 +86,26 @@ void main() {
       color: Colors.red,
       child: SizedBox.square(dimension: 48),
     );
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(402, 874);
+    addTearDown(t.view.reset);
     await t.pumpWidget(
-      Directionality(
-        textDirection: TextDirection.ltr,
-        child: Center(
-          child: PortraitDock.aboveTabs(
-            tabs,
-            Transform.translate(
-              offset: const Offset(0, 48 + PortraitDock.gap),
-              child: player,
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: PhoneBar(
+              nav: tabs,
+              dest: Destination.home,
+              compact: false,
+              restore: () {},
+              searching: false,
+              back: () {},
+              search: () {},
+              player: (_) => Transform.translate(
+                offset: const Offset(0, PortraitDock.lift),
+                child: player,
+              ),
             ),
           ),
         ),
@@ -100,7 +113,7 @@ void main() {
     );
     expect(t.getRect(find.byWidget(player)), t.getRect(find.byWidget(tabs)));
     expect(
-      find.byType(Column),
+      find.byType(PhoneBar),
       paints
         ..rect(color: Colors.blue)
         ..rect(color: Colors.red),

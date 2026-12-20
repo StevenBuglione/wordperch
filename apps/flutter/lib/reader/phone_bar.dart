@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import '../kit.dart';
-import '../ui/navigation_mark.dart';
-import 'components.dart';
+import '../ui/adaptive.dart';
+import '../ui/phone_tab_fold.dart';
 import 'destinations.dart';
 import 'i18n/language.dart';
 import 'landscape_dock.dart';
@@ -29,150 +28,137 @@ class PhoneBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
-    final w = context.words;
     final mini = player;
-    Widget endpoint(
-      String name,
-      IconData icon,
-      VoidCallback run, {
-      required bool selected,
-    }) => GlassSurface.dock(
-      child: Press(
-        name,
-        run,
-        SizedBox.square(
-          dimension: PortraitDock.height,
-          child: ColoredBox(
-            color:
-                selected &&
-                    Tones.of(context) == Tones.phoneDark &&
-                    !AccessScope.opaque(context)
-                ? const Color(0x48000000)
-                : Colors.transparent,
-            child: Center(
-              child: NavigationMark(
-                icon,
-                selected
-                    ? GlassSurface.selection(context)
-                    : Tones.of(context).ink,
-                25,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
     if (d.short) {
       return LandscapeBar(nav, mini?.call(0));
     }
     if (mini == null) {
       return Column(mainAxisSize: MainAxisSize.min, children: [?shortcut, nav]);
     }
-    return LayoutBuilder(
-      builder: (context, bounds) => TweenAnimationBuilder<double>(
-        tween: Tween(end: compact ? 1 : 0),
-        duration: motion(context, PortraitDock.duration),
-        curve: Curves.easeOutCubic,
-        builder: (context, t, _) {
-          final inset = PortraitDock.playerInset(bounds.maxWidth) * t;
-          final showTabs = (1 - t / .62).clamp(0.0, 1.0);
-          final alpha = ((t - .32) / .60).clamp(0.0, 1.0);
-          return SizedBox(
-            height: PortraitDock.expanded,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                if (showTabs > 0)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: _DockLayer(
-                      active: !compact,
-                      opacity: showTabs,
-                      child: Transform.scale(
-                        scale: .88 + .12 * showTabs,
-                        alignment: AlignmentDirectional.centerStart,
-                        transformHitTests: false,
-                        child: nav,
-                      ),
-                    ),
-                  ),
-                if (alpha > 0)
-                  Positioned(
-                    bottom: PortraitDock.inset,
-                    left: PortraitDock.inset,
-                    right: PortraitDock.inset,
-                    child: _DockLayer(
-                      active: compact,
-                      opacity: alpha,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Transform.scale(
-                            scale: .88 + .12 * alpha,
-                            child: searching
-                                ? endpoint(
-                                    w.commonBack,
-                                    Icons.arrow_back_ios_new,
-                                    back,
-                                    selected: false,
-                                  )
-                                : endpoint(
-                                    w.settingsNavigation,
-                                    dest.icon,
-                                    restore,
-                                    selected: true,
-                                  ),
-                          ),
-                          Transform.scale(
-                            scale: .88 + .12 * alpha,
-                            child: endpoint(w.appTabSearch, Icons.search, () {
-                              restore();
-                              search();
-                            }, selected: searching),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                Positioned(
-                  bottom:
-                      PortraitDock.lift +
-                      (PortraitDock.inset - PortraitDock.lift) * t,
-                  left: inset,
-                  right: inset,
-                  child: mini(t),
-                ),
-              ],
+    final w = context.words;
+    return _ListeningBar(
+      compact: compact,
+      player: mini,
+      nav: nav,
+      start: searching
+          ? (
+              title: w.commonBack,
+              icon: Icons.arrow_back_ios_new,
+              open: back,
+              selected: false,
+            )
+          : (
+              title: w.settingsNavigation,
+              icon: dest.icon,
+              open: restore,
+              selected: true,
             ),
-          );
+      end: (
+        title: w.appTabSearch,
+        icon: Icons.search,
+        selected: searching,
+        open: () {
+          restore();
+          search();
         },
       ),
     );
   }
 }
 
-class _DockLayer extends StatelessWidget {
-  const _DockLayer({
-    required this.active,
-    required this.opacity,
-    required this.child,
+class _ListeningBar extends StatefulWidget {
+  const _ListeningBar({
+    required this.compact,
+    required this.player,
+    required this.nav,
+    required this.start,
+    required this.end,
   });
 
-  final bool active;
-  final double opacity;
-  final Widget child;
+  final bool compact;
+  final Widget Function(double) player;
+  final Widget nav;
+  final DockButton start, end;
 
   @override
-  Widget build(BuildContext context) => ExcludeFocus(
-    excluding: !active,
-    child: ExcludeSemantics(
-      excluding: !active,
-      child: IgnorePointer(
-        ignoring: !active,
-        child: Opacity(opacity: opacity, child: child),
-      ),
+  State<_ListeningBar> createState() => _ListeningBarState();
+}
+
+class _ListeningBarState extends State<_ListeningBar>
+    with SingleTickerProviderStateMixin {
+  late final _position = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: PortraitDock.duration),
+    value: widget.compact ? 1 : 0,
+  );
+  bool _reduced = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduced = MediaQuery.disableAnimationsOf(context);
+    if (_reduced) _position.value = widget.compact ? 1 : 0;
+  }
+
+  @override
+  void didUpdateWidget(_ListeningBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.compact == oldWidget.compact) return;
+    if (_reduced) {
+      _position.value = widget.compact ? 1 : 0;
+    } else if (widget.compact) {
+      _position.forward();
+    } else {
+      _position.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _position.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) => AnimatedBuilder(
+      animation: _position,
+      child: widget.nav,
+      builder: (context, nav) {
+        final t = _position.value;
+        final shrink = PortraitDock.narrow.transform(t);
+        final drop = PortraitDock.descend.transform(t);
+        final inset = PortraitDock.playerInset(bounds.maxWidth) * shrink;
+        return SizedBox(
+          height: PortraitDock.expanded,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: PhoneTabFold(
+                  start: widget.start,
+                  end: widget.end,
+                  progress: t,
+                  diameter: PortraitDock.height,
+                  height: PortraitDock.tabs,
+                  child: nav!,
+                ),
+              ),
+              Positioned(
+                bottom:
+                    PortraitDock.lift +
+                    (PortraitDock.inset - PortraitDock.lift) * drop,
+                left: inset,
+                right: inset,
+                child: widget.player(shrink),
+              ),
+            ],
+          ),
+        );
+      },
     ),
   );
 }
