@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/presets.dart';
@@ -296,7 +297,13 @@ void main() {
       expect(pages.last.queryParameters['status'], 'reading');
       await t.tap(find.byTooltip('Sort by Recently added'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Title').hitTestable().last);
+      if (d.couch) {
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await t.pumpAndSettle();
+        await t.sendKeyEvent(LogicalKeyboardKey.select);
+      } else {
+        await t.tap(find.text('Title').hitTestable().last);
+      }
       await t.pumpAndSettle();
       expect(pages.last.queryParameters, containsPair('sort', 'title'));
       expect(pages.last.queryParameters, containsPair('status', 'reading'));

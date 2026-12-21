@@ -73,6 +73,7 @@ class _ReadingDock extends State<ReadingDock> {
     }
     if (d.mobile && !d.short && !r.listening) {
       return TapRegion(
+        groupId: r,
         onTapOutside: choosing ? (_) => toggle() : null,
         child: PhoneReadingDock(
           reader: r,

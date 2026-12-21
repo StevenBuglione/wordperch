@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'access_scope.dart';
+import 'adaptive.dart';
 import 'glass_surface.dart';
 import 'menu_placement.dart';
 import 'menu_pull.dart';
@@ -88,8 +89,10 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>> {
   @override
   Widget build(BuildContext context) {
     final current = parents.lastOrNull;
+    final tv = televisionOf(context);
     final warning = Theme.of(context).colorScheme.error;
     final items = current?.submenu ?? widget.items;
+    final initial = tv ? items.whereType<GlassMenuItem<T>>().firstOrNull : null;
     final content = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -141,7 +144,7 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>> {
                   }
                 },
                 Container(
-                  constraints: const BoxConstraints(minHeight: 48),
+                  constraints: BoxConstraints(minHeight: tv ? 74 : 48),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 8,
@@ -165,13 +168,13 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>> {
                       Expanded(
                         child: text(
                           item.label,
-                          17,
+                          tv ? 26 : 17,
                           tracking: -.25,
                           color: item.destructive ? warning : white,
                         ),
                       ),
                       if (item.detail case final value?)
-                        text(value, 15, color: muted),
+                        text(value, tv ? 23 : 15, color: muted),
                       if (item.submenu != null)
                         WpGlyph(
                           Icons.chevron_right,
@@ -183,6 +186,7 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>> {
                     ],
                   ),
                 ),
+                first: item == initial,
                 radius: 15,
               ),
             ),
@@ -260,7 +264,19 @@ Future<T?> showGlassPopover<T>(
                   Offset.zero & anchor.size,
                 )
               : trigger;
-          return _MenuPanel(target, origin, width, animation, builder);
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
+                onTap: () {
+                  if (ModalRoute.isCurrentOf(c) == true) Navigator.pop(c);
+                },
+              ),
+              _MenuPanel(target, origin, width, animation, builder),
+            ],
+          );
         },
       ),
     ),

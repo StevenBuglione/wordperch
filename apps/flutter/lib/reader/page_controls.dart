@@ -294,12 +294,15 @@ class PageControls extends StatelessWidget {
                   constraints: BoxConstraints(
                     maxWidth: d.short ? 470 : timelineWidth,
                   ),
-                  child: PageTimeline(
-                    r,
-                    foreground: buttonInk,
-                    showLabel: progress,
-                    toggleInfo: toggle,
-                    hideInfo: hideInfo,
+                  child: TapRegion(
+                    groupId: r,
+                    child: PageTimeline(
+                      r,
+                      foreground: buttonInk,
+                      showLabel: progress,
+                      toggleInfo: toggle,
+                      hideInfo: hideInfo,
+                    ),
                   ),
                 ),
                 gap(

@@ -44,59 +44,6 @@ class LibraryControls extends StatelessWidget {
         selected != 'shelves' &&
         (selected != 'saved' || (counts['saved'] ?? 0) > 1);
     final narrow = d.mobile || MediaQuery.textScalerOf(context).scale(1) > 1.28;
-    final sortButton = PopupMenuButton<String>(
-      tooltip: w.librarySortBy(sortTitle),
-      onSelected: order,
-      itemBuilder: (_) => [
-        for (final e in sorts.entries)
-          CheckedPopupMenuItem(
-            value: e.key,
-            checked: e.key == sort,
-            child: Text(e.value),
-          ),
-      ],
-      borderRadius: BorderRadius.circular(22),
-      child: ExcludeSemantics(
-        child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: tv
-                ? 26
-                : portrait
-                ? 16
-                : 14,
-          ),
-          height: tv
-              ? 74
-              : portrait
-              ? 44
-              : 46,
-          decoration: phone != null
-              ? null
-              : pane(fill: Tones.of(context).ink.withValues(alpha: .055)),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 8,
-            children: [
-              if (portrait)
-                NavigationMark(Icons.sort, Tones.of(context).ink, 24)
-              else
-                WpGlyph(Icons.sort, size: tv ? 28 : 18),
-              if (!narrow) ...[
-                text(
-                  sortTitle,
-                  tv
-                      ? 27
-                      : d.mobile
-                      ? 16
-                      : 14,
-                ),
-                WpGlyph(Icons.keyboard_arrow_down, size: tv ? 24 : 16),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
     final names = {
       'all': w.libraryFilterAll,
       'reading': w.libraryFilterReading,
@@ -127,88 +74,75 @@ class LibraryControls extends StatelessWidget {
       String label,
       IconData icon,
       List<GlassMenuItem<String>?> options,
-      ValueChanged<String> apply,
-    ) => SizedBox(
-      width: portrait ? 56 : 46,
-      height: portrait ? 44 : 46,
-      child: GlassMenuButton<String>(
+      ValueChanged<String> apply, {
+      String? value,
+    }) {
+      final button = GlassMenuButton<String>(
         label: label,
         choose: apply,
+        width: tv ? 410 : 268,
         items: options,
-        child: Center(child: NavigationMark(icon, Tones.of(context).ink, 24)),
-      ),
-    );
-    final phoneFilter = menu(w.libraryMoreFilters, Icons.grid_view, [
-      for (final e in names.entries)
-        if (counts.containsKey(e.key))
-          GlassMenuItem(
-            e.key,
-            e.value,
-            null,
-            checked: selected == e.key,
-            detail: counts[e.key]?.toString(),
-          ),
-      if (!pinned) ...[
-        null,
-        GlassMenuItem(
-          'series',
-          w.librarySeries,
-          Icons.collections_bookmark_outlined,
-        ),
-        GlassMenuItem('author', w.libraryAuthors, Icons.person_outline),
-      ],
-    ], choose);
-    final phoneSort = menu(w.librarySortBy(sortTitle), Icons.sort, [
-      for (final e in sorts.entries)
-        GlassMenuItem(e.key, e.value, null, checked: e.key == sort),
-    ], order);
-    final filter = PopupMenuButton<String>(
-      tooltip: w.libraryMoreFilters,
-      icon: portrait
-          ? NavigationMark(Icons.grid_view, Tones.of(context).ink, 24)
-          : WpGlyph(Icons.more_horiz, size: tv ? 34 : 23),
-      padding: EdgeInsets.zero,
-      constraints: BoxConstraints(
-        minWidth: tv ? 330 : 224,
-        maxWidth: tv ? 440 : 320,
-      ),
-      borderRadius: BorderRadius.circular(20),
-      onSelected: choose,
-      itemBuilder: (_) => [
-        for (final e in names.entries)
-          if (counts.containsKey(e.key))
-            PopupMenuItem(
-              value: e.key,
-              height: tv ? 72 : 48,
-              child: Semantics(
-                selected: e.key == selected,
+        child: phone != null
+            ? SizedBox(
+                width: portrait ? 56 : 46,
+                height: portrait ? 44 : 46,
+                child: Center(
+                  child: NavigationMark(icon, Tones.of(context).ink, 24),
+                ),
+              )
+            : Container(
+                height: tv ? 74 : 46,
+                padding: EdgeInsets.symmetric(horizontal: tv ? 22 : 14),
                 child: Row(
-                  spacing: 12,
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
                   children: [
-                    Expanded(child: Text(e.value)),
-                    if (counts[e.key] case final count?)
-                      ExcludeSemantics(
-                        child: text('$count', tv ? 23 : 14, color: muted),
-                      ),
-                    if (selected == e.key) const WpGlyph(Icons.check, size: 18),
+                    WpGlyph(icon, size: tv ? 30 : 20),
+                    if (value != null && !narrow) ...[
+                      text(value, tv ? 27 : 15),
+                      WpGlyph(Icons.keyboard_arrow_down, size: tv ? 24 : 16),
+                    ],
                   ],
                 ),
               ),
+      );
+      return phone == null ? GlassSurface(child: button) : button;
+    }
+
+    final filter = menu(
+      w.libraryMoreFilters,
+      portrait ? Icons.grid_view : Icons.more_horiz,
+      [
+        for (final e in names.entries)
+          if (counts.containsKey(e.key))
+            GlassMenuItem(
+              e.key,
+              e.value,
+              null,
+              checked: selected == e.key,
+              detail: counts[e.key]?.toString(),
             ),
         if (!pinned) ...[
-          const PopupMenuDivider(),
-          PopupMenuItem(
-            value: 'series',
-            height: tv ? 72 : 48,
-            child: Text(w.librarySeries),
+          null,
+          GlassMenuItem(
+            'series',
+            w.librarySeries,
+            Icons.collections_bookmark_outlined,
           ),
-          PopupMenuItem(
-            value: 'author',
-            height: tv ? 72 : 48,
-            child: Text(w.libraryAuthors),
-          ),
+          GlassMenuItem('author', w.libraryAuthors, Icons.person_outline),
         ],
       ],
+      choose,
+    );
+    final sortButton = menu(
+      w.librarySortBy(sortTitle),
+      Icons.sort,
+      [
+        for (final e in sorts.entries)
+          GlassMenuItem(e.key, e.value, null, checked: e.key == sort),
+      ],
+      order,
+      value: sortTitle,
     );
     return Row(
       spacing: tv
@@ -244,16 +178,16 @@ class LibraryControls extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (portrait) phoneFilter,
-                if (showSort) phoneSort,
-                if (!portrait) phoneFilter,
+                if (portrait) filter,
+                if (showSort) sortButton,
+                if (!portrait) filter,
               ],
             ),
           ),
           phone,
         ] else ...[
           if (showSort) sortButton,
-          SizedBox.square(dimension: tv ? 74 : 46, child: filter),
+          filter,
         ],
       ],
     );

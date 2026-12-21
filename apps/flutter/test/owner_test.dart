@@ -22,6 +22,7 @@ import 'display_window.dart';
 
 class _Server {
   final requests = <http.Request>[];
+  final owner = SampleOwner();
   bool denied;
   _Server({this.denied = false});
   late final api = Api(
@@ -37,7 +38,13 @@ class _Server {
           ],
           'libraries': ['Books'],
         },
-        _ => ownerData(name),
+        _ =>
+          owner.reply(
+                r.method,
+                name,
+                r.body.isEmpty ? null : jsonDecode(r.body),
+              ) ??
+              {},
       };
       return http.Response.bytes(utf8.encode(jsonEncode(data)), 200);
     }),

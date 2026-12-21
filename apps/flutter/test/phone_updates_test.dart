@@ -10,10 +10,10 @@ import 'package:wordperch_playground/reader/account_controls.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/inbox.dart';
 import 'package:wordperch_playground/reader/settings/heading.dart';
-import 'package:wordperch_playground/reader/settings/phone_rows.dart';
 import 'package:wordperch_playground/reader/settings/phone_switch.dart';
 import 'package:wordperch_playground/studio/fixture.dart';
 import 'package:wordperch_playground/studio/library.dart';
+import 'package:wordperch_playground/ui/glass_menu.dart';
 
 import 'library_test.dart' show click;
 import 'reader_settings_test.dart' show back, tap;
@@ -79,7 +79,9 @@ void main() {
   ) async {
     await openSettings(t, Display.phone);
     await tap(t, 'Notifications');
-    await t.tap(find.text('New books'));
+    await t.ensureVisible(find.text('Inbox'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Inbox'));
     await t.pump();
     await t.pump(const Duration(milliseconds: 128));
     final label = find.descendant(
@@ -137,7 +139,15 @@ void main() {
       expect(find.text('Inbox only'), findsNWidgets(3));
       expect(find.text('Hide missing volumes'), findsNothing);
       await tap(t, 'New books');
-      expect(find.byType(PhoneCheck), findsNWidgets(4));
+      final choices = t.widget<GlassMenuChoices<String>>(
+        find.byType(GlassMenuChoices<String>),
+      );
+      expect(choices.items, hasLength(4));
+      expect(
+        choices.items.where((i) => i?.checked == true).single!.label,
+        'Inbox only',
+      );
+      expect(find.byType(GlassMenuReveal), findsOneWidget);
       await tap(t, 'Phones only');
       expect(find.text('Phones only'), findsOneWidget);
       await tap(t, 'Silence while reading');

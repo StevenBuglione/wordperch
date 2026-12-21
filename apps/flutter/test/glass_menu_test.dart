@@ -65,6 +65,23 @@ Future<List<int>> open(
 }
 
 void main() {
+  testWidgets('Outside tap dismisses a nested menu, system Back retreats', (
+    t,
+  ) async {
+    final picked = await open(t);
+    await t.tap(find.text('Options'));
+    await t.pumpAndSettle();
+    expect(find.text('Nested'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('Row 1'), findsOneWidget);
+    await t.tap(find.text('Options'));
+    await t.pumpAndSettle();
+    await t.tapAt(const Offset(30, 100));
+    await t.pumpAndSettle();
+    expect(menu, findsNothing);
+    expect(picked, isEmpty);
+  });
   testWidgets('Phone popup respects safe edges and flips above the keyboard', (
     t,
   ) async {

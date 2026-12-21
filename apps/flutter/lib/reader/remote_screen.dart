@@ -136,7 +136,8 @@ class _RemoteScreen extends State<RemoteScreen> {
   Widget build(BuildContext context) {
     final state = now;
     final d = displayOf(context);
-    final immersive = d.readerChrome && state != null && state.reading;
+    final immersive =
+        !d.short && d.readerChrome && state != null && state.reading;
     Widget control(String label, IconData icon, String name) => immersive
         ? GlassSurface(
             child: IconButton(

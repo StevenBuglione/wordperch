@@ -60,7 +60,7 @@ void main() {
   );
 
   testWidgets(
-    'speed preview can commit, cancel, cycle and respect the device cap',
+    'speed preview can commit, cancel, choose and respect the device cap',
     (t) async {
       final r = (await startFocus(t)).r;
       final pace = find.byType(FocusSpeed);
@@ -79,7 +79,11 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(pace);
       await t.pumpAndSettle();
+      expect(r.wpm, 400);
+      expect(button('500 words a minute'), findsNothing);
+      await click(t, '250 words a minute');
       expect(r.wpm, 250);
+      expect(button('250 words a minute'), findsNothing);
       await t.pumpWidget(const SizedBox());
     },
   );

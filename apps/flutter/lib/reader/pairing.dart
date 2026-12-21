@@ -55,12 +55,14 @@ class _DevicesPage extends State<DevicesPage> {
       final target = device ?? await service.review(code);
       if (!mounted) return;
       final label = device == null ? 'Approve' : 'Disconnect';
-      final accepted = await ownerDecision(context, '$label ${target["name"]}?',
-
-            device == null
-                ? context.words.clientThisTVWillBeAbleToShow
-                : context.words.clientThisTVWillNeedANewCode,
-          label, destructive:device!=null,
+      final accepted = await ownerDecision(
+        context,
+        '$label ${target["name"]}?',
+        device == null
+            ? context.words.clientThisTVWillBeAbleToShow
+            : context.words.clientThisTVWillNeedANewCode,
+        label,
+        destructive: device != null,
       );
       if (accepted != true || !mounted) return;
       final id = target['id'] as String;
@@ -122,7 +124,10 @@ class _DevicesPage extends State<DevicesPage> {
                     d['name'] as String,
                   ),
             trailing: TextButton(
-              style:TextButton.styleFrom(visualDensity:VisualDensity.standard, minimumSize:const Size(44,44)),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.standard,
+                minimumSize: const Size(44, 44),
+              ),
               onPressed: busy ? null : () => approve(d),
               child: Text(context.words.settingsDisconnect),
             ),
