@@ -41,6 +41,7 @@ flutter:
   assets:
     - assets/
     - assets/reader-fonts/
+    - assets/welcome/
   fonts:
     - family: Inter
       fonts:

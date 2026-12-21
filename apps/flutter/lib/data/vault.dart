@@ -68,13 +68,13 @@ class ReaderVault {
     );
   }
 
-  Future<void> remove(VaultEntry entry) async {
+  Future<void> remove(VaultEntry entry, {bool keepAccount = false}) async {
     if (api.isDisplay ||
         (!entry.kavita && entry.kind != 'intelligence') ||
         !RegExp(r'^[a-zA-Z0-9_-]{1,64}$').hasMatch(entry._handle)) {
       throw const ApiFailure(403, 'reader_required');
     }
     await ApiCalls(api).removeCredential(reader: reader, handle: entry._handle);
-    if (entry.kavita) await api.forgetRevokedSession();
+    if (entry.kavita && !keepAccount) await api.forgetRevokedSession();
   }
 }

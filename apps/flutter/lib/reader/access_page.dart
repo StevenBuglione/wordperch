@@ -50,7 +50,22 @@ class _AccessPage extends State<AccessPage> {
   void initState() {
     super.initState();
     problem = widget.access.takeResult(entry.oidc ?? 'your identity provider');
-    if (widget.invitation != null && (entry.kavita || !entry.wordPerch)) {
+    if (accountCode(widget.invitation) case final code?) {
+      if (entry.wordPerch) {
+        form = AccessForm.wordPerch;
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          if (mounted) {
+            await openEnrollment(
+              context,
+              widget.access,
+              EnrollmentKind.invitation,
+              invitation: code,
+            );
+          }
+        });
+      }
+    } else if (widget.invitation != null &&
+        (entry.kavita || !entry.wordPerch)) {
       invite = true;
       invitation.text = widget.invitation!;
       form = AccessForm.password;

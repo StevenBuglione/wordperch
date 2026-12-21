@@ -125,7 +125,7 @@ async fn show_on_wall<S: Services>(
 }
 
 fn wall_on<S: Services>(db: &Connection) -> wordperch_store::Result<bool> {
-    Ok(S::AccountsHousehold::setting(db, "sign_in_covers")?.is_none_or(|v| v != "false"))
+    Ok(S::AccountsHousehold::setting(db, "sign_in_covers")?.is_some_and(|v| v == "true"))
 }
 
 async fn wall<S: Services>(api: &Arc<Api<S>>) -> Result<Option<S::LibraryShowcase>, Stop> {

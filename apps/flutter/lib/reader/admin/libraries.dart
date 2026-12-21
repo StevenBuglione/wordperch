@@ -6,6 +6,8 @@ import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'common.dart';
 import 'folders.dart';
+import 'matches.dart';
+import 'phone_style.dart';
 
 class OwnerLibraries extends StatelessWidget {
   const OwnerLibraries(this.api, {super.key});
@@ -82,41 +84,21 @@ class OwnerLibraries extends StatelessWidget {
         if (kind['credential'] != null)
           OwnerField('credential', kind['credential'] as String, secret: true),
       ],
-      ok: kind['accounts'] == true
-          ? c.words.libraryContinue
-          : c.words.adminAddLibrary,
+      ok: c.words.adminAddLibrary,
+      detail: kind['accounts'] == true
+          ? 'Each reader connects with a personal key. The administrator key verifies the server.'
+          : null,
     );
     if (!c.mounted || values == null) return;
-    bool? own = false;
-    if (kind['accounts'] == true) {
-      own = await showDialog<bool>(
-        context: c,
-        builder: (context) => SimpleDialog(
-          title: Text('Accounts for ${values['name']}'),
-          children: [
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(c.words.clientReadersLinkTheirOwnAccounts),
-            ),
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(c.words.clientUseTheSharedAccount),
-            ),
-          ],
-        ),
-      );
-    }
-    if (own != null && c.mounted) {
-      await page.send(
-        Operation.adminLibraryAdd,
-        body: {
-          ...values,
-          'location': ?folder,
-          'provider': kind['id'],
-          'readerAccounts': own,
-        },
-      );
-    }
+    await page.send(
+      Operation.adminLibraryAdd,
+      body: {
+        ...values,
+        'location': ?folder,
+        'provider': kind['id'],
+        'readerAccounts': kind['accounts'] == true,
+      },
+    );
   }
 
   @override
@@ -142,6 +124,19 @@ class OwnerLibraries extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (all.isEmpty)
+            section(
+              'Start your library',
+              'Choose WordPerch to upload books, or connect a folder or library server.',
+            ),
+          if (all.length > 1) ...[
+            OwnerAction(
+              'Review duplicates',
+              Icons.copy_outlined,
+              () => showPage<void>(c, LibraryMatches(api)),
+            ),
+            gap(12),
+          ],
           if (targets.isNotEmpty) LibraryInbox(page, targets),
           for (final first in all.where((l) => l['first'] == true))
             panel([_Summary(first)]),
@@ -173,19 +168,13 @@ class OwnerLibraries extends StatelessWidget {
                           ),
                       ],
                     ),
+                    if (l['state'] == 'unavailable') _UnavailableLibrary(page),
                     if (enabled &&
                         (l['kind'] == 'managed' || l['kind'] == 'folder'))
                       FolderBooks(page, id),
                     if (l['accounts'] == true)
-                      OwnerToggle(
-                        title: context.words.clientReadersLinkTheirOwnAccounts,
-                        value: l['readerAccounts'] == true,
-                        subtitle: '${l['linkedReaders'] ?? 0} linked',
-                        onChanged: (v) => page.send(
-                          Operation.adminLibraryEnable,
-                          id: id,
-                          body: {'readerAccounts': v},
-                        ),
+                      Text(
+                        'Personal accounts · ${l['linkedReaders'] ?? 0} linked',
                       ),
                     actions([
                       if (others.length > 1)
@@ -270,6 +259,27 @@ class OwnerLibraries extends StatelessWidget {
   });
 }
 
+class _UnavailableLibrary extends StatelessWidget {
+  const _UnavailableLibrary(this.page);
+  final OwnerSectionState page;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      gap(8),
+      const Text(
+        'Check the connection and provider in Plugins. Your notes and reading positions are safe.',
+      ),
+      TextButton.icon(
+        icon: const WpGlyph(Icons.refresh),
+        label: Text(context.words.commonTryAgain),
+        onPressed: page.busy ? null : page.reload,
+      ),
+    ],
+  );
+}
+
 class _Summary extends StatelessWidget {
   const _Summary(this.library);
   final Json library;
@@ -288,7 +298,8 @@ class _Summary extends StatelessWidget {
               'folder' => 'Read-only folder',
               final kind => kind,
             },
-            if (library['state'] != 'connected') library['state'],
+            if (library['state'] == 'disabled') 'Paused',
+            if (library['state'] == 'unavailable') 'Needs attention',
             if (library['books'] == 1)
               '1 book'
             else if (library['books'] != null)

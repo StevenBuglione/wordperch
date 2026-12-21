@@ -46,7 +46,8 @@ Future<String?> chooseFolder(BuildContext c, OwnerSectionState page) async {
   );
 }
 
-Future<void> scanFolder(OwnerSectionState page, String id) async {
+Future<String?> scanFolder(OwnerSectionState page, String id) async {
+  String? summary;
   await page.change(() async {
     final result = await ApiCalls(page.api).folderScan(id: id);
     if (!page.mounted) return;
@@ -57,8 +58,9 @@ Future<void> scanFolder(OwnerSectionState page, String id) async {
       if (result.refused > 0) '${result.refused} could not be opened',
       if (result.remaining > 0) '${result.remaining} queued',
     ];
-    toast(page.context, updates.join(' · '));
+    summary = updates.join(' · ');
   });
+  return summary;
 }
 
 class FolderBooks extends StatefulWidget {
@@ -70,6 +72,27 @@ class FolderBooks extends StatefulWidget {
 }
 
 class _FolderBooksState extends State<FolderBooks> {
+  String? lastScan;
+  bool scanning = false;
+  Future<void> scan() async {
+    if (scanning || widget.page.busy) return;
+    setState(() {
+      scanning = true;
+      lastScan = null;
+    });
+    try {
+      final report = await scanFolder(widget.page, widget.id);
+      if (!mounted) return;
+      setState(() => lastScan = report);
+      if (_books != null) {
+        setState(() => _books = null);
+        await _show();
+      }
+    } finally {
+      if (mounted) setState(() => scanning = false);
+    }
+  }
+
   List<FolderEntry>? _books;
   int _shown = 8;
   String _query = '';
@@ -163,13 +186,7 @@ class _FolderBooksState extends State<FolderBooks> {
       children: [
         actions([
           TextButton.icon(
-            onPressed: () async {
-              await scanFolder(widget.page, widget.id);
-              if (mounted && _books != null) {
-                setState(() => _books = null);
-                await _show();
-              }
-            },
+            onPressed: scanning ? null : scan,
             icon: const WpGlyph(Icons.refresh),
             label: const Text('Scan now'),
           ),
@@ -178,6 +195,11 @@ class _FolderBooksState extends State<FolderBooks> {
             child: Text(results == null ? 'Edit book details' : 'Hide books'),
           ),
         ]),
+        if (scanning || lastScan != null)
+          Semantics(
+            liveRegion: true,
+            child: Text(scanning ? 'Scanning folder…' : lastScan!),
+          ),
         if (results != null) ...[
           if (_books!.length > 8)
             TextField(

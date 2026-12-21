@@ -180,9 +180,16 @@ class _OwnerPage extends State<OwnerPage> {
               if (overview == null) {
                 return Notice(w.clientSignInAsTheOwnerToManage);
               }
-              return KeyedSubtree(
-                key: ValueKey((place, revision)),
-                child: content(phoneOverview: overview),
+              return Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: SizedBox(
+                    key: ValueKey((place, revision)),
+                    width: double.infinity,
+                    child: content(phoneOverview: overview),
+                  ),
+                ),
               );
             }, retry: reload),
           ],

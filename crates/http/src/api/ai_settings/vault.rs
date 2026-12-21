@@ -62,9 +62,10 @@ pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
         let credentials = api
             .db(move |store| store.read(|db| S::AccountsVault::statuses(db, &principal, now())))
             .await?;
+        let primary = api.serves_library().await;
         let slots = vault::SLOTS
             .into_iter()
-            .filter(|s| s.reader_linked)
+            .filter(|s| s.reader_linked && (primary || *s != vault::KAVITA))
             .map(|s| SlotView {
                 kind: s.kind,
                 provider: s.provider,
@@ -139,7 +140,8 @@ async fn relink_kavita<S: Services>(
         .db(move |store| {
             store.read(|db| {
                 let grant = S::AccountsLocal::profile(db, token.as_deref(), now())?;
-                let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
+                let connection =
+                    S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("credential_slot_not_found"))?;
                 let base = S::LibrarySource::base_url(db, &connection)?;
                 Ok((grant, connection, base))
             })

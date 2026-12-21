@@ -31,6 +31,21 @@ Future<List<Uint8List>> showcase(Api api) async {
   }
 }
 
+const _classics = [
+  'pride-and-prejudice',
+  'moby-dick',
+  'to-the-lighthouse',
+  'dracula',
+  'the-age-of-innocence',
+  'the-great-gatsby',
+  'the-call-of-the-wild',
+  'a-room-with-a-view',
+  'the-awakening',
+  'the-picture-of-dorian-gray',
+  'north-and-south',
+  'the-time-machine',
+];
+
 const _bindings = [
   0xff3e6650,
   0xff8e3c36,
@@ -95,11 +110,8 @@ class _Wall extends State<CoverWall> {
                       future: loaded,
                       builder: (c, data) {
                         final covers = data.data ?? const <Uint8List>[];
-                        return AnimatedOpacity(
-                          duration: MediaQuery.disableAnimationsOf(c)
-                              ? Duration.zero
-                              : const Duration(milliseconds: 420),
-                          opacity: data.hasData ? opacity : 0,
+                        return Opacity(
+                          opacity: opacity,
                           child: Stack(
                             children: [
                               for (
@@ -144,7 +156,7 @@ class _Wall extends State<CoverWall> {
                                 end: Alignment.bottomCenter,
                                 colors: [
                                   canvas,
-                                  canvas.withValues(alpha: .68),
+                                  canvas.withValues(alpha: .42),
                                   canvas,
                                 ],
                                 stops: [
@@ -185,7 +197,14 @@ class _Wall extends State<CoverWall> {
         ),
       ),
     );
-    if (covers.isEmpty) return placeholder;
+    if (covers.isEmpty) {
+      return Image.asset(
+        'assets/welcome/${_classics[id % _classics.length]}.jpg',
+        fit: BoxFit.cover,
+        excludeFromSemantics: true,
+        errorBuilder: (_, _, _) => placeholder,
+      );
+    }
     return Image.memory(
       covers[id % covers.length],
       cacheWidth: widget.api.isDisplay ? 520 : 300,

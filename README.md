@@ -50,7 +50,7 @@ WordPerch is in **beta**. [Release notes](https://github.com/StevenBuglione/word
 
 ## Try WordPerch
 
-For a fresh development install, use Git, Nix, Docker Engine and Docker Compose v2. Nix builds the server's image; tag it `wordperch-server:local` and Compose adds the reader to it. You can connect an existing Kavita server or [run Kavita alongside WordPerch](deploy/README.md#managed-kavita).
+For a fresh development install, use Git, Nix, Docker Engine and Docker Compose v2. Nix builds the server's image; tag it `wordperch-server:local` and Compose adds the reader to it. Start with [a folder of books](docs/v2.0/platform/folder-library.md), connect existing library servers or [run Kavita alongside WordPerch](deploy/README.md#managed-kavita).
 
 ```sh
 git clone https://github.com/StevenBuglione/wordperch.git
@@ -65,7 +65,7 @@ docker compose exec wordperch wordperch admin claim
 Open [WordPerch on this computer](http://127.0.0.1:8785/reader/). Claim the installation with the one-time owner code. Keep it private.
 
 1. **Create a reader account.** Choose **Create a WordPerch account** and save your recovery code. You can open Notebook without connecting a library.
-2. **Connect books.** Add your [Kavita](https://www.kavitareader.com/) address and Auth Key. Check the library preview. The [installation guide](deploy/README.md) covers HTTPS, private networks and bundled Kavita.
+2. **Add books.** In **Administration → Libraries**, import files, index a read-only folder or connect [Kavita](docs/v2.0/platform/kavita-component.md) or [Stump](docs/v2.0/platform/stump-component.md). The [account and library guide](docs/v2.0/platform/account-library-review.md) explains permissions, ordering, duplicate review and recovery.
 3. **Invite readers.** Open **Administration → Readers**. Give each reader their own invitation. Existing households can [add WordPerch sign-in](docs/v2.0/platform/independent-accounts.md#existing-household) while keeping their place and notes.
 
 You can skip any step after the first. Server admin shows **Finish setting up** until every step is done. A phone or TV that reaches the server before setup is finished shows a QR code that opens setup in a browser.
@@ -80,7 +80,7 @@ Model-backed features depend on the permissions and models available to each rea
 
 ## Build and contribute
 
-The [Rust server](crates) connects to Kavita and serves the browser reader at `/reader/`. The browser, phone, tablet and TV clients use [Flutter](apps/flutter). They share [reader screens](apps/flutter/lib/reader) and [controls](apps/flutter/lib/kit.dart). The [client verification guide](docs/contributing/flutter-client.md) covers browser, device and upgrade checks.
+The [Rust server](crates) manages accounts, combines authorized libraries and serves the browser reader at `/reader/`. The browser, phone, tablet and TV clients use [Flutter](apps/flutter). They share [reader screens](apps/flutter/lib/reader) and [controls](apps/flutter/lib/kit.dart). The [client verification guide](docs/contributing/flutter-client.md) covers browser, device and upgrade checks.
 
 Choose a [task ready to start](https://github.com/users/StevenBuglione/projects/1/views/2), [propose an improvement](https://github.com/StevenBuglione/wordperch/issues/new/choose) or see the [release plan](https://github.com/users/StevenBuglione/projects/1/views/4). Our [planning guide](docs/contributing/planning.md) explains how we track progress and review changes.
 

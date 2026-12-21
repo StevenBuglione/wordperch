@@ -104,8 +104,9 @@ extension JsonLines on Api {
             code = value;
           }
         } on ApiFailure catch (_) {}
-        if (response.statusCode == 401) onUnauthorized?.call();
-        throw ApiFailure(response.statusCode, code);
+        final failure = ApiFailure(response.statusCode, code);
+        if (failure.signedOut) onUnauthorized?.call();
+        throw failure;
       }
       touch();
       await for (final line in splitLines(

@@ -136,7 +136,8 @@ class OwnerIdentity extends StatelessWidget {
           ],
         ]),
         OwnerToggle(
-          title: context.words.adminSignInWithKavita,
+          title: context.words.accessPasswordSignIn,
+          subtitle: context.words.accessPasswordScope,
           value: data['passwordSignIn'] == true,
           onChanged: configured && data['passwordSignInForced'] != true
               ? (on) => page.send(Operation.setPasswordSignIn, body: {'on': on})

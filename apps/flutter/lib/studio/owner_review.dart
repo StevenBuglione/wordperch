@@ -9,7 +9,12 @@ typedef OwnerStep = ({
 final ownerReview = <OwnerStep>[
   for (final (id, title, scene, mark) in const [
     ('libraries', 'Libraries', 'adminLibraries', 'Replace Kavita'),
-    ('readers', 'Readers and devices', 'adminReaders', 'Invite reader'),
+    (
+      'readers',
+      'Readers and devices',
+      'adminReaders',
+      'Invite a WordPerch reader',
+    ),
     ('identity', 'Sign-in', 'adminIdentity', 'Identity provider'),
     ('home', 'Home', 'adminHome', 'Preview'),
     ('ai', 'AI and X-Ray', 'adminAi', 'Agent programs'),
@@ -31,7 +36,7 @@ final ownerReview = <OwnerStep>[
         id: 'invite',
         label: 'Inspect the invitation form',
         scene: scene,
-        target: 'row:Invite reader',
+        target: 'row:Invite a WordPerch reader',
         expected: 'Cancel',
       ),
       (
@@ -39,7 +44,7 @@ final ownerReview = <OwnerStep>[
         label: 'Cancel without inviting anyone',
         scene: scene,
         target: 'Cancel',
-        expected: 'row:Invite reader',
+        expected: 'row:Invite a WordPerch reader',
       ),
     ],
     if (id == 'keys') ...[

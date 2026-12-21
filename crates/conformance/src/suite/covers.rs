@@ -149,6 +149,11 @@ fn covers(cx: &Context<'_>) -> anyhow::Result<()> {
     pair_tv(cx, As::Cookie(&other), "covers-tv", "covers-tv-id")?;
     let tv = cx.state.get("covers-tv").context("no TV paired")?;
     let books = shelf(cx, As::Cookie(&other))?;
+    let private = cover_path("/api/v2", book(&books, OPENED[0].0)?);
+    cx.client.get(As::Cookie(&other), &private)?.expect(200)?;
+    wall_is(cx, 0)?;
+    wall_setting(cx, true)?;
+    wall_is(cx, 0)?;
     for (who, base) in [(As::Cookie(&other), "/api/v2"), (As::Cookie(&tv), "/api/v2/display")] {
         let first = book(&books, OPENED[0].0)?;
         signed_out(cx, &Method::GET, &cover_path(base, first), None)?;

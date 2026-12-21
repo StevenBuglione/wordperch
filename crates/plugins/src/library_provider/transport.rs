@@ -10,6 +10,7 @@ use wordperch_library_provider_api::{ContentReceipt, LibraryFailure as Failure};
 use zeroize::Zeroizing;
 
 const MAX_JSON: usize = 4 * 1024 * 1024;
+const MAX_IMAGE: usize = 2 * 1024 * 1024;
 const MAX_REQUESTS: u8 = 32;
 pub(super) static CAPACITY: Semaphore = Semaphore::const_new(24);
 
@@ -236,6 +237,9 @@ impl Request {
         let mut bytes = Vec::new();
         while let Some(chunk) = response.chunk().await.map_err(|_| Failure::INCOMPLETE)? {
             self.received = self.received.saturating_add(chunk.len());
+            if op == "image" && bytes.len().saturating_add(chunk.len()) > MAX_IMAGE {
+                return Err(Failure::NOT_FOUND);
+            }
             if self.received > MAX_JSON {
                 return Err(Failure::TOO_LARGE);
             }
@@ -248,11 +252,8 @@ impl Request {
                 .and_then(|v| v.to_str().ok())
                 .and_then(|t| t.split(';').next())
                 .unwrap_or_default();
-            if !matches!(
-                mime,
-                "image/png" | "image/jpeg" | "image/webp" | "image/gif" | "image/avif"
-            ) {
-                return Err(Failure::CONTRACT);
+            if bytes.is_empty() || !matches!(mime, "image/png" | "image/jpeg" | "image/webp" | "image/gif") {
+                return Err(Failure::NOT_FOUND);
             }
             return Ok(json!({"mime":mime,"data":base64::engine::general_purpose::STANDARD.encode(bytes)}).to_string());
         }

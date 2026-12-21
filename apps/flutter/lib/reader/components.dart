@@ -33,6 +33,15 @@ String humanError(Object e) {
     if (e.code == 'lending_off') {
       return 'Your server’s owner has turned lending off.';
     }
+    if (e.libraryRejected) {
+      return 'The library declined this key. Check the account or enter a new key.';
+    }
+    if (e.code == 'upstream_version') {
+      return 'This library version isn’t supported.';
+    }
+    if (e.code == 'upstream_unavailable') {
+      return 'The library is offline. Try again in a moment.';
+    }
     if (e.signedOut) return 'Sign in again to continue.';
     if (e.status == 403) return 'This account doesn’t have access.';
     if (e.status == 429) return 'Please wait a moment before trying again.';

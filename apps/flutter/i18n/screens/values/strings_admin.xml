@@ -459,10 +459,10 @@
     <string name="admin_server_settings">Server settings</string>
     <string name="admin_server">Server</string>
     <string name="admin_signing_in">Signing in</string>
-    <string name="admin_covers_toggle">Sign-in covers</string>
-    <string name="admin_covers_note">The sign-in and TV pairing screens show covers from books readers open.</string>
+    <string name="admin_covers_toggle">Show library covers before sign-in</string>
+    <string name="admin_covers_note">Off by default. Anyone who reaches sign-in or TV pairing can see covers of books opened here if enabled. Otherwise the app uses classic covers.</string>
     <!-- %1$d is how many covers it has so far. -->
-    <string name="admin_covers_note_count">The sign-in and TV pairing screens use covers from books readers open. The server has collected %1$d so far.</string>
+    <string name="admin_covers_note_count">Anyone who reaches sign-in or TV pairing can see up to %1$d library covers. Turn off to show classic covers.</string>
     <string name="admin_owner_access">Owner access</string>
     <string name="admin_recover_note">If you lose this browser's owner session, run this on the server host and use the code on the setup page:</string>
     <string name="admin_name">Name</string>

@@ -7,6 +7,14 @@ class SampleFolders {
 
   static const kinds = [
     {
+      'id': 'wasm:sample',
+      'name': 'Sample provider',
+      'location': 'Library address',
+      'example': 'https://library.example.test',
+      'credential': 'API key',
+      'accounts': true,
+    },
+    {
       'id': 'managed',
       'name': 'WordPerch',
       'location': 'Folder name',
@@ -77,7 +85,11 @@ class SampleFolders {
       rows.add({
         'id': id,
         'name': input['name'],
-        'kind': input['provider'],
+        'kind': input['provider'] == 'wasm:sample'
+            ? 'Sample provider'
+            : input['provider'],
+        'accounts': input['provider'] == 'wasm:sample',
+        'readerAccounts': input['readerAccounts'] == true,
         'state': 'connected',
         'books': entries.length,
         'location': input['location'],

@@ -1,0 +1,18 @@
+WordPerch sign-in artwork
+
+These are the original 350 × 525 cover thumbnails distributed by Standard Ebooks. The underlying illustrations are public domain in the US. Standard Ebooks dedicates its own contributions to the public domain under CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+https://standardebooks.org/contribute/how-tos/how-to-choose-and-create-a-cover-image
+
+pride-and-prejudice.jpg  https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice/downloads/cover-thumbnail.jpg
+moby-dick.jpg  https://standardebooks.org/ebooks/herman-melville/moby-dick/downloads/cover-thumbnail.jpg
+to-the-lighthouse.jpg  https://standardebooks.org/ebooks/virginia-woolf/to-the-lighthouse/downloads/cover-thumbnail.jpg
+dracula.jpg  https://standardebooks.org/ebooks/bram-stoker/dracula/downloads/cover-thumbnail.jpg
+the-age-of-innocence.jpg  https://standardebooks.org/ebooks/edith-wharton/the-age-of-innocence/downloads/cover-thumbnail.jpg
+the-great-gatsby.jpg  https://standardebooks.org/ebooks/f-scott-fitzgerald/the-great-gatsby/downloads/cover-thumbnail.jpg
+the-call-of-the-wild.jpg  https://standardebooks.org/ebooks/jack-london/the-call-of-the-wild/downloads/cover-thumbnail.jpg
+a-room-with-a-view.jpg  https://standardebooks.org/ebooks/e-m-forster/a-room-with-a-view/downloads/cover-thumbnail.jpg
+the-awakening.jpg  https://standardebooks.org/ebooks/kate-chopin/the-awakening/downloads/cover-thumbnail.jpg
+the-picture-of-dorian-gray.jpg  https://standardebooks.org/ebooks/oscar-wilde/the-picture-of-dorian-gray/downloads/cover-thumbnail.jpg
+north-and-south.jpg  https://standardebooks.org/ebooks/elizabeth-gaskell/north-and-south/downloads/cover-thumbnail.jpg
+the-time-machine.jpg  https://standardebooks.org/ebooks/h-g-wells/the-time-machine/downloads/cover-thumbnail.jpg

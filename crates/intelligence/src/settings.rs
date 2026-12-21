@@ -90,7 +90,7 @@ pub fn read(db: &Connection, providers: &Providers) -> Result<Body> {
         };
     }
     Ok(Body {
-        sign_in_covers: strict_bool(value(db, SIGN_IN_COVERS)?.as_deref()).unwrap_or(true),
+        sign_in_covers: strict_bool(value(db, SIGN_IN_COVERS)?.as_deref()).unwrap_or(false),
         name: value(db, NAME)?.unwrap_or_else(|| DEFAULT_SERVER_NAME.to_owned()),
         offline_cache_gb: offline_cache_gb(db)?,
         offline_cache_used: db.query_row(

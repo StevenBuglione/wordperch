@@ -168,8 +168,8 @@ class DiscoveryView extends StatelessWidget {
       },
       retry: session.refresh,
       waiting: HomeStatus(session),
-      failure: (e) => e is ApiFailure && e.unavailable
-          ? HomeStatus(session, failed: true)
+      failure: (e) => e is ApiFailure && (e.libraryRejected || e.unavailable)
+          ? HomeStatus(session, failed: true, reconnect: e.libraryRejected)
           : Notice(humanError(e), retry: session.refresh),
     ),
   );

@@ -4,8 +4,10 @@ import '../data/discovery.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/wp_glyph.dart';
+import 'components.dart' show showPage;
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'linked_libraries.dart';
 import 'phone_chrome.dart';
 
 class PhoneHomeTitle extends StatelessWidget {
@@ -38,11 +40,17 @@ class PhoneHomeTitle extends StatelessWidget {
 }
 
 class HomeStatus extends StatelessWidget {
-  const HomeStatus(this.session, {this.home, this.failed = false, super.key});
+  const HomeStatus(
+    this.session, {
+    this.home,
+    this.failed = false,
+    this.reconnect = false,
+    super.key,
+  });
 
   final LibrarySession session;
   final Discovery? home;
-  final bool failed;
+  final bool failed, reconnect;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -60,7 +68,12 @@ class HomeStatus extends StatelessWidget {
             ),
             child: home == null && !failed
                 ? const CircularProgressIndicator.adaptive()
-                : LibraryNotice(session, home: home, failed: failed),
+                : LibraryNotice(
+                    session,
+                    home: home,
+                    failed: failed,
+                    reconnect: reconnect,
+                  ),
           ),
         ),
       ),
@@ -73,12 +86,13 @@ class LibraryNotice extends StatelessWidget {
     this.session, {
     this.home,
     this.failed = false,
+    this.reconnect = false,
     super.key,
   });
 
   final LibrarySession session;
   final Discovery? home;
-  final bool failed;
+  final bool failed, reconnect;
 
   @override
   Widget build(BuildContext context) {
@@ -88,6 +102,13 @@ class LibraryNotice extends StatelessWidget {
     final w = context.words;
     final tone = Tones.of(context);
     final (icon, title, detail) = switch (home) {
+      _ when reconnect => (
+        Icons.link_off,
+        'Reconnect your library',
+        tv
+            ? 'Update your library connection on your phone, then try again.'
+            : 'You’re still signed in to WordPerch. Update your library key to see your books again.',
+      ),
       _ when failed => (
         Icons.wifi_off,
         w.libraryHomeCantReach,
@@ -156,6 +177,15 @@ class LibraryNotice extends StatelessWidget {
             height: 1.32,
           ),
           gap(wide ? 24 : 6),
+          if (reconnect && !tv && !session.api.isDisplay) ...[
+            action(
+              'Your libraries',
+              Icons.link,
+              () => showPage<void>(context, LibraryAccounts(session)),
+              primary: true,
+            ),
+            gap(12),
+          ],
           GlassSurface(
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: tv ? 24 : 14),

@@ -1,28 +1,27 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/reader_account.dart';
+import '../data/vault.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'components.dart';
+import 'connections/credentials.dart' show connectReaderLibrary;
 import 'i18n/language.dart';
 import 'library_session.dart';
 
 class LibraryAccounts extends StatelessWidget {
-  const LibraryAccounts(this.session, {super.key});
+  const LibraryAccounts(this.session, {this.returnOnLink = false, super.key});
+  final bool returnOnLink;
   final LibrarySession session;
   @override
   Widget build(BuildContext context) {
     final account = session.account;
+    late final primary = ReaderVault(session.api, session.reader.id).list();
     return AccountPanel<List<LinkedLibrary>>(
       context.words.settingsYourLibraries,
       account.libraries,
       (context, list, update) {
-        if (list.isEmpty) {
-          return Notice(
-            context.words.clientThereAreNoAdditionalLibrariesToConnect,
-          );
-        }
         return ListView(
           padding: const EdgeInsets.all(20),
           children: [
@@ -32,6 +31,46 @@ class LibraryAccounts extends StatelessWidget {
               color: muted,
             ),
             gap(12),
+            FutureBuilder<VaultList>(
+              future: primary,
+              builder: (context, snapshot) {
+                if (snapshot.data?.acceptsKavita == true) {
+                  return AccountGroup('Kavita', [
+                    ListTile(
+                      leading: const WpGlyph(Icons.key),
+                      title: Text(
+                        snapshot.data?.kavita == null
+                            ? 'Link Kavita'
+                            : 'Update Kavita key',
+                      ),
+                      trailing: const WpGlyph(Icons.chevron_right),
+                      onTap: () async {
+                        if (await connectReaderLibrary(context, session) &&
+                            context.mounted) {
+                          if (returnOnLink) {
+                            Navigator.of(context).pop(true);
+                          } else {
+                            session.refresh();
+                            await update(account.libraries);
+                          }
+                        }
+                      },
+                    ),
+                  ]);
+                }
+                if ((list.isEmpty || snapshot.hasError) &&
+                    snapshot.connectionState == ConnectionState.done) {
+                  return Text(
+                    snapshot.hasError
+                        ? humanError(snapshot.error!)
+                        : context
+                              .words
+                              .clientThereAreNoAdditionalLibrariesToConnect,
+                  );
+                }
+                return const SizedBox.shrink();
+              },
+            ),
             for (final row in list)
               AccountGroup(row.name, [
                 ListTile(
@@ -53,7 +92,11 @@ class LibraryAccounts extends StatelessWidget {
                     );
                     if (result == null) return;
                     await update(() async => result);
-                    session.refresh();
+                    if (returnOnLink && context.mounted) {
+                      Navigator.of(context).pop(true);
+                    } else {
+                      session.refresh();
+                    }
                   },
                 ),
                 if (row.state != 'not_linked')
@@ -97,6 +140,7 @@ class _LinkFormState extends State<_LinkForm> {
   String? error;
   @override
   void dispose() {
+    secret.clear();
     secret.dispose();
     super.dispose();
   }
@@ -110,7 +154,7 @@ class _LinkFormState extends State<_LinkForm> {
     try {
       final accounts = await widget.account.link(
         widget.library.id,
-        secret.text,
+        secret.text.trim(),
       );
       if (mounted) Navigator.pop(context, accounts);
     } on Object catch (e) {

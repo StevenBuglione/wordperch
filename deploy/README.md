@@ -22,6 +22,10 @@ Open `http://127.0.0.1:8785` on the Docker host or forward its loopback port fro
 
 The application uses distinct named volumes for state and assets. Use local disk for the SQLite volume. If you change the host port, update `WORDPERCH_HOST_PORT` before starting Compose and open that port in the browser. The readiness endpoint is `/health/ready`, which Compose's health check polls with the image's busybox `wget`. For a setup problem, check `docker compose ps` and `docker compose logs wordperch`.
 
+## Standalone accounts and books
+
+Create a WordPerch account, save its recovery code and add a [managed or read-only library](../docs/v2.0/platform/folder-library.md) in Administration. Keep the library files, database and installation key in persistent storage. External [Kavita](../docs/v2.0/platform/kavita-component.md) and [Stump](../docs/v2.0/platform/stump-component.md) connections are optional. See [account and library administration](../docs/v2.0/platform/account-library-review.md) for enrollment, permissions, and recovery.
+
 ## Managed Kavita
 
 Set `KAVITA_BOOKS` to an existing EPUB directory and start `docker compose --profile kavita up --build -d --wait`. Open Kavita at `http://127.0.0.1:8786` on the host. Give Kavita the media path `/books` when creating a library and wait for its initial scan. Kavita has its own volume and stock account setup. Turn off **Send Data** in Kavita's admin settings for a local-only installation. The WordPerch server can reach this Compose service at `http://kavita:5000`. To try the reader shelf, initialize the encryption key once while the core is running:
@@ -52,13 +56,13 @@ Readers can also sign in with a household identity provider that speaks OpenID C
 
 Open **Admin → Sign-in** in the web reader. Enter the provider's issuer URL, the client ID, the client secret for a confidential client, and the name the sign-in button shows. Optionally, add administrator groups, whose members also get an owner session, and reader groups. When reader groups are set, only their members may sign in. The page shows the redirect URI and back-channel logout URI to register at the provider. WordPerch reads the provider's discovery document before saving, and refuses an issuer that doesn't answer or that names another issuer. The client secret is sealed with the installation key and never shown again. Leave the secret field empty to keep it. WordPerch asks the provider for `openid profile email`.
 
-**Linking readers.** In **Admin → Readers and devices → Permissions**, enter the email each reader uses at the provider. When that reader signs in at the provider with that address, and the provider marks it verified (`email_verified`), the provider account is linked to them. WordPerch ignores an unverified email, and never moves an account that is already linked. A reader can also sign in with Kavita once and link the account in **Settings → Account**. The owner can unlink an account from the same panel.
+**Linking readers.** A WordPerch account holder signs in and explicitly links the provider in **Settings → Account**. Matching a verified email alone cannot link an enrolled WordPerch account. For legacy readers, the owner can set the provider email in **Admin → Readers and devices → Permissions**. That legacy route requires a verified address and never moves an existing link. Review sign-in access before disabling password sign-in.
 
 **Permissions by group.** Under **Permissions by group**, set what members of each provider group may do: libraries, downloads, uploads, metadata and Intelligence. At each sign-in, WordPerch sets the reader's permissions from the groups the provider names. A reader in several groups gets everything any of them allows. A reader in no mapped group gets the defaults. Once you change a reader's permissions by hand, your choice wins over their groups from then on. **Use groups** in that reader's panel hands them back. Request limits are always yours to set.
 
-**Kavita passwords.** With a provider set up, you can turn **Sign in with Kavita** off. Readers then see only the provider's button. A reader with an invitation code still joins once with their Kavita account. You can't remove the provider while Kavita sign-in is off. If the provider stops working, set `WORDPERCH_PASSWORD_SIGN_IN=on` and recreate WordPerch. That turns Kavita sign-in back on until you remove the variable.
+**Password and library key sign-in.** With a provider configured, the owner can disable local password, passkey and Kavita sign-in. This also affects WordPerch enrollment and password recovery. Link accounts explicitly and test access through the provider first. Turn password sign-in back on before removing the provider. If the provider stops working, set `WORDPERCH_PASSWORD_SIGN_IN=on` and recreate WordPerch. Remove the override after restoring access.
 
-**TVs.** A TV pairs as before. Scanning its QR code with a phone opens the web reader. If the reader isn't signed in, they sign in, with the provider or with Kavita. The web reader then opens **Settings → Devices** with that TV ready to approve.
+**TVs.** A TV pairs as before. Scanning its QR code with a phone opens the web reader. If prompted, sign in to WordPerch with an enabled method. The web reader then opens **Settings → Devices** with that TV ready to approve.
 
 ### Set it up in the environment
 
@@ -77,7 +81,7 @@ The environment can set the provider instead. Admin then shows it without lettin
 | `WORDPERCH_OIDC_CHECK_MINUTES` | Optional. How often WordPerch asks the provider whether each sign-in still has access. Defaults to 15. |
 | `WORDPERCH_OIDC_SESSION_HOURS` | Optional. How long a provider sign-in lasts after the provider last confirmed it. Defaults to 12. At least twice the check interval. |
 
-A provider account is linked by the reader's verified email, as above, or by the reader in **Settings → Account** after a Kavita sign-in. From then on either sign-in works. A provider account links to one reader only, and an unlinked account signs no reader in. The owner's claim code is still needed to establish the first owner. Recreate WordPerch after changing these values.
+Use the linking steps above for each reader. A provider account links to one reader only, and an unlinked account signs no reader in. The owner's claim code is still needed to establish the first owner. Recreate WordPerch after changing these values.
 
 ### When the provider removes access
 
@@ -96,7 +100,7 @@ Readers send highlights, notes and reading milestones elsewhere from **Settings 
 | `WORDPERCH_AUTOMATION_EXPORT_DIR` | Optional. A folder where readers' Markdown exports go, each in a folder of its own. Readers can choose a Markdown folder only when this is set. Mount it where your notes app, such as an Obsidian vault, syncs from. |
 | `WORDPERCH_AUTOMATION_ALLOW_PRIVATE` | Optional. Set to `true` to let readers' webhooks reach addresses on your home network, over HTTP too. Off, webhooks reach only public HTTPS addresses. |
 
-The owner can narrow what each reader may do in **Admin → Readers**: which of their Kavita libraries they see, and whether they can download books, upload archives and metadata, edit metadata and use Intelligence. Everything is allowed until the owner changes it. These limits add to the Kavita account's own permissions and are enforced by the server for the reader's devices and paired TVs. The apps hide what's turned off. With Intelligence off, readers don't see Ask, Talk, X-Ray, the people in search, quizzes and recaps, Explain in the Notebook, or the Intelligence and AI-account settings. With downloads off, "Save to this device" is gone. With uploads off, so is importing an export. An app picks up a change the next time it starts or signs in, and the server refuses the action in the meantime.
+The owner can narrow what each reader may do in **Admin → Readers**: which libraries they see, and whether they can download books, upload archives and metadata, edit metadata and use Intelligence. Everything is allowed until the owner changes it. These limits add to the Kavita account's own permissions and are enforced by the server for the reader's devices and paired TVs. The apps hide what's turned off. With Intelligence off, readers don't see Ask, Talk, X-Ray, the people in search, quizzes and recaps, Explain in the Notebook, or the Intelligence and AI-account settings. With downloads off, "Save to this device" is gone. With uploads off, so is importing an export. An app picks up a change the next time it starts or signs in, and the server refuses the action in the meantime.
 
 ## Private proxy and Tailscale
 

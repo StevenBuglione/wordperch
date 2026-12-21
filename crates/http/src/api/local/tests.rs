@@ -39,7 +39,10 @@ impl Client {
     }
 
     async fn request(&self, path: &str, cookie: &str, body: Value, status: u16) -> (Value, String) {
-        let verb = if matches!(path, "me" | "me/preferences" | "notebook" | "auth/methods") {
+        let verb = if matches!(
+            path,
+            "me" | "me/preferences" | "notebook" | "auth/methods" | "me/credentials"
+        ) {
             "GET"
         } else {
             "POST"
@@ -87,6 +90,14 @@ async fn no_library_is_needed_to_enroll_sign_in_recover_and_revoke() {
     let (me, _) = cx.request("me", cookie, Value::Null, 200).await;
     assert_eq!(me["name"], "ada");
     assert_eq!(me["libraryAvailable"], false);
+    let (vault, _) = cx.request("me/credentials", cookie, Value::Null, 200).await;
+    assert!(
+        vault["slots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|slot| slot["provider"] != "kavita")
+    );
     assert_eq!(me["role"], "reader");
     cx.request("me/preferences", cookie, Value::Null, 200).await;
     let (notes, _) = cx.request("notebook", cookie, Value::Null, 200).await;

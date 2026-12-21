@@ -1,6 +1,6 @@
 # WordPerch accounts
 
-[Platform roadmap #87](https://github.com/StevenBuglione/wordperch/issues/87) · [Account milestone #302](https://github.com/StevenBuglione/wordperch/issues/302) · [Library identity](library-identity.md)
+[Platform roadmap #87](https://github.com/StevenBuglione/wordperch/issues/87) · [Account milestone #302](https://github.com/StevenBuglione/wordperch/issues/302) · [Library identity](library-identity.md) · [Reader and owner workflow](account-library-review.md)
 
 A reader can use WordPerch without a library connection. The installation owner controls admission. A reader account alone never grants administration or access to another person's books. Owner and reader sessions are separate even when the same person holds both.
 

@@ -377,6 +377,8 @@ class Books(BaseHTTPRequestHandler):
             body = [dict(id=2, name="Archive")] if archive else [dict(id=1, name="Stories")]
         elif self.path.startswith("/api/Series/v2?"):
             body = [] if archive else [dict(id=1, libraryId=1, name="The Lantern")]
+        elif self.path in {f"/api/Series/{series}" for series in range(9011, 9015)}:
+            body = dict(id=int(self.path.rsplit("/", 1)[1]), libraryId=90, name="Unshared archive")
         elif self.path == "/api/Series/1":
             body = dict(id=1, libraryId=1, name="The Lantern")
         elif self.path == "/api/Series/volumes?seriesId=1" and getattr(self.server, "epub", None):

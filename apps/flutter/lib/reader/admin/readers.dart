@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/reader_link.dart';
 import '../../data/wordperch_accounts.dart';
+import '../../ui/scan_code.dart';
 import '../i18n/language.dart';
 import 'common.dart';
 import 'permissions.dart';
@@ -101,6 +102,19 @@ Future<void> inviteAccount(
               : 'Choose I have an invitation on the WordPerch sign-in screen.',
         ),
         gap(12),
+        if (!upgrade && page.api.server.scheme == 'https') ...[
+          Center(
+            child: ScanCode(
+              accountInvitationUrl(page.api, code),
+              'WordPerch invitation QR code',
+              side: 176,
+            ),
+          ),
+          gap(12),
+          SelectableText(accountInvitationUrl(page.api, code)),
+          gap(12),
+          const Text('Or enter this code manually'),
+        ],
         SelectableText(code),
         gap(12),
         const Text(
@@ -122,25 +136,35 @@ class OwnerReaders extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            FutureBuilder<bool>(
-              future: WordPerchAccounts(api).supported(),
-              builder: (context, status) => status.data == true
-                  ? OwnerAction(
-                      'Invite a WordPerch reader',
-                      Icons.person_add_alt,
-                      () => inviteAccount(c, page),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-            FutureBuilder<bool>(
-              future: WordPerchAccounts(api).libraryConfigured(),
-              builder: (context, status) => status.data == true
-                  ? OwnerAction(
-                      context.words.clientInviteReader,
-                      Icons.person_add_alt,
-                      () => invite(c, page),
-                    )
-                  : const SizedBox.shrink(),
+            FutureBuilder(
+              future: WordPerchAccounts(api).invitationMethods(),
+              builder: (context, status) {
+                final methods = status.data;
+                if (status.hasError) {
+                  return Notice(humanError(status.error!), retry: page.reload);
+                }
+                if (methods == null) return const SizedBox.shrink();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (methods.local)
+                      OwnerAction(
+                        'Invite a WordPerch reader',
+                        Icons.person_add_alt,
+                        () => inviteAccount(c, page),
+                      ),
+                    if (methods.local && methods.kavita) gap(12),
+                    if (methods.kavita)
+                      OwnerAction(
+                        methods.local
+                            ? 'Invite with Kavita'
+                            : context.words.clientInviteReader,
+                        Icons.library_books_outlined,
+                        () => invite(c, page),
+                      ),
+                  ],
+                );
+              },
             ),
             section(context.words.adminReaders),
             if (all.isEmpty) Text(context.words.clientNoReadersYet),

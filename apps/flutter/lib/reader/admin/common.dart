@@ -196,7 +196,7 @@ class OwnerSectionState extends State<OwnerSection> {
       if (mounted && turn == _request) {
         setState(() {
           failure = humanError(e);
-          if (e is ApiFailure && [401, 403].contains(e.status)) data = null;
+          if (e is ApiFailure && (e.signedOut || e.status == 403)) data = null;
         });
       }
     }

@@ -245,9 +245,9 @@ class _Instructions extends StatelessWidget {
       text(context.words.clientUseYourPhoneSCamera, 30, color: muted),
       gap(40),
       for (final step in [
-        'Point your camera at the code',
-        'Sign in with your Kavita account',
-        'Tap Approve. This TV opens your shelf',
+        context.words.setupPairStepPoint,
+        context.words.accessPairStep,
+        context.words.setupPairStepApprove,
       ].indexed)
         Padding(
           padding: const EdgeInsets.only(bottom: 18),

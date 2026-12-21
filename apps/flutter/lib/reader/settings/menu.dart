@@ -63,7 +63,7 @@ class SettingsMenu extends StatelessWidget {
             children: [
               text(name, 16, bold: true, lines: 1),
               gap(2),
-              text(w.settingsYourKavitaAccount, 12, color: muted, lines: 2),
+              text(w.accessPersonalAccount, 12, color: muted, lines: 2),
             ],
           ),
         ),
@@ -197,7 +197,7 @@ class SettingsMenu extends StatelessWidget {
             name,
             emphasis: true,
             leading: ExcludeSemantics(child: AccountPortrait(name, 58)),
-            subtitle: context.words.settingsYourKavitaAccount,
+            subtitle: context.words.accessPersonalAccount,
             onTap: () => select(account),
           ),
         ], elevated: sheet),

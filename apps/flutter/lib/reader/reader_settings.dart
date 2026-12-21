@@ -266,7 +266,7 @@ class _ReaderSettingsState extends State<ReaderSettings> {
                   w.settingsSectionAccounts,
                   Icons.link,
                   ConnectedAccounts(session),
-                  summary: 'Kavita',
+                  summary: w.settingsYourLibraries,
                 ),
               simple('account', w.settingsAccount, Icons.person_outline, [
                 if (phone)

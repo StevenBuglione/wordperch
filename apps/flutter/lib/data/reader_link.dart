@@ -14,6 +14,17 @@ Uri readerLink(Api api, {Map<String, String>? query, String? fragment}) =>
 String invitationUrl(Api api, String code) =>
     readerLink(api, query: {'invite': code}).toString();
 
+String accountInvitationUrl(Api api, String code) =>
+    readerLink(api, fragment: '/join?invite=wp-$code').toString();
+
+String? accountCode(String? invitation) {
+  if (invitation == null ||
+      !RegExp(r'^wp-[a-zA-Z0-9_-]{43}$').hasMatch(invitation)) {
+    return null;
+  }
+  return invitation.substring(3);
+}
+
 class PairLink {
   PairLink({required this.read, required this.write, required this.clock});
   final String? Function() read;

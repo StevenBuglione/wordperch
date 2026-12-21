@@ -71,7 +71,7 @@ class OwnerSettings extends StatelessWidget {
             PhoneGroup([
               PhoneToggle(
                 w.adminCoversToggle,
-                value['signInCovers'] != false,
+                value['signInCovers'] == true,
                 (v) => update({'signInCovers': v}),
               ),
             ], footer: covers),
@@ -119,7 +119,7 @@ class OwnerSettings extends StatelessWidget {
           OwnerToggle(
             title: context.words.adminCoversToggle,
             subtitle: covers,
-            value: value['signInCovers'] != false,
+            value: value['signInCovers'] == true,
             onChanged: (v) => update({'signInCovers': v}),
           ),
           section(

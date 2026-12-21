@@ -16,15 +16,17 @@ enum EnrollmentKind { owner, invitation, upgrade, recover }
 Future<void> openEnrollment(
   BuildContext context,
   Access access,
-  EnrollmentKind kind,
-) => showPage<void>(
+  EnrollmentKind kind, {
+  String? invitation,
+}) => showPage<void>(
   context,
-  AccountEnrollment(access, kind),
+  AccountEnrollment(access, kind, invitation: invitation),
   allowSnapshotting: false,
 );
 
 class AccountEnrollment extends StatefulWidget {
-  const AccountEnrollment(this.access, this.kind, {super.key});
+  const AccountEnrollment(this.access, this.kind, {this.invitation, super.key});
+  final String? invitation;
   final Access access;
   final EnrollmentKind kind;
 
@@ -35,7 +37,7 @@ class AccountEnrollment extends StatefulWidget {
 class _AccountEnrollmentState extends State<AccountEnrollment> {
   final name = TextEditingController();
   final password = TextEditingController();
-  final code = TextEditingController();
+  late final code = TextEditingController(text: widget.invitation);
   String? problem, savedCode;
   bool busy = false;
   bool get recovering => widget.kind == EnrollmentKind.recover;

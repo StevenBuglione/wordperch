@@ -269,8 +269,9 @@ class Api {
           code = value;
         }
       } on ApiFailure catch (_) {}
-      if (reply.status == 401) onUnauthorized?.call();
-      throw ApiFailure(reply.status, code);
+      final failure = ApiFailure(reply.status, code);
+      if (failure.signedOut) onUnauthorized?.call();
+      throw failure;
     }
 
     try {

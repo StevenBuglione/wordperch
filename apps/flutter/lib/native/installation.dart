@@ -10,6 +10,35 @@ import '../data/api.dart';
 import '../data/native_session.dart';
 import '../data/reader_link.dart';
 
+({Uri server, String? invitation}) enteredDestination(
+  String input, {
+  required bool tv,
+  required Installations installations,
+}) {
+  final uri = Uri.tryParse(input.trim());
+  if (uri == null || !uri.hasFragment) {
+    return (server: installations.entered(input, tv: tv), invitation: null);
+  }
+  final route = Uri.tryParse(uri.fragment);
+  final code = route?.queryParameters['invite'];
+  if (tv ||
+      uri.scheme != 'https' ||
+      !uri.path.endsWith('/reader/') ||
+      route?.path != '/join' ||
+      route?.hasAuthority == true ||
+      route?.hasScheme == true ||
+      route?.hasFragment == true ||
+      route?.queryParametersAll.length != 1 ||
+      route?.queryParametersAll['invite']?.length != 1 ||
+      accountCode(code) == null) {
+    throw const FormatException('Invalid invitation');
+  }
+  return (
+    server: installations.entered(uri.removeFragment().toString(), tv: false),
+    invitation: code,
+  );
+}
+
 Uri enteredServer(
   String input, {
   bool allowLoopback = false,

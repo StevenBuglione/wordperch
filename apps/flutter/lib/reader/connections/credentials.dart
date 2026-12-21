@@ -9,6 +9,7 @@ import '../account_controls.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../linked_libraries.dart';
 import '../session_host.dart';
 import '../settings/form_sheet.dart';
 import '../settings/heading.dart';
@@ -45,6 +46,18 @@ class _ConnectedAccountsState extends State<ConnectedAccounts> {
             ? context.words.settingsManageElsewhere
             : 'Your server keeps these encrypted and never shows them again, to you or its owner.${widget.session.reader.canAsk ? ' AI accounts are under Intelligence.' : ''}';
         final entries = [
+          if (!tv)
+            SettingsItem(
+              context.words.settingsYourLibraries,
+              disclose: true,
+              onTap: () async {
+                await openPreference<void>(
+                  context,
+                  LibraryAccounts(widget.session),
+                );
+                reload();
+              },
+            ),
           if (list.kavita case final entry?)
             VaultRow(widget.session, entry, reload, list: list)
           else if (list.acceptsKavita && !tv)
@@ -150,6 +163,7 @@ class _DetailState extends State<_Detail> {
   Future<void> remove() async {
     final entry = widget.entry;
     final kavita = entry.kavita;
+    final personal = widget.session.reader.wordPerchAccount;
     if (busy ||
         !await confirmChange(
           context,
@@ -157,7 +171,9 @@ class _DetailState extends State<_Detail> {
               ? context.words.settingsRemoveKavitaTitle
               : 'Remove your ${entry.title}?',
           kavita
-              ? context.words.clientWordPerchCanTReachYourLibraryWithout
+              ? personal
+                    ? context.words.accessDisconnectPrimary
+                    : context.words.clientWordPerchCanTReachYourLibraryWithout
               : 'WordPerch stops using it right away. Removing it here doesn’t cancel it at ${entry.title.split(' ').first}.',
           context.words.commonRemove,
         ) ||
@@ -166,8 +182,10 @@ class _DetailState extends State<_Detail> {
     }
     setState(() => busy = true);
     try {
-      await widget.vault.remove(entry);
-      if (kavita) {
+      await widget.vault.remove(entry, keepAccount: personal);
+      if (kavita && personal) {
+        if (mounted) SessionHost.finish(context);
+      } else if (kavita) {
         try {
           await widget.session.alerts.forget(revoked: true);
           if (platformStore() case final store?) {

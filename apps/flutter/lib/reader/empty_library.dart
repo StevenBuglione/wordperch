@@ -2,12 +2,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/access.dart';
 import '../data/catalog.dart';
+import '../data/vault.dart';
 import '../data/wordperch_accounts.dart';
 import '../kit.dart';
 import 'components.dart';
 import 'connections/credentials.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'linked_libraries.dart';
 import 'notebook.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'passkey_settings.dart';
@@ -26,7 +28,18 @@ class EmptyLibrary extends StatefulWidget {
 
 class _EmptyLibraryState extends State<EmptyLibrary> {
   late final session = LibrarySession(widget.access, widget.reader);
-  late final source = WordPerchAccounts(widget.access.api).libraryConfigured();
+  late final access = (
+    session.account.libraries(),
+    ReaderVault(widget.access.api, widget.reader.id).list(),
+  ).wait;
+
+  Future<void> choose() async {
+    final linked = await showPage<bool>(
+      context,
+      LibraryAccounts(session, returnOnLink: true),
+    );
+    if (linked == true && mounted) SessionHost.finish(context);
+  }
 
   Future<void> connect() async {
     final linked = await connectReaderLibrary(context, session);
@@ -69,27 +82,63 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                     align: TextAlign.center,
                   ),
                   gap(12),
-                  text(
-                    owner
-                        ? 'Your reading account is ready. Add a library or invite readers from Administration.'
-                        : 'No library is available for this account. Your notebook is still here. Ask the server owner about access.',
-                    17,
-                    color: tone.secondary,
-                    align: TextAlign.center,
-                  ),
-                  gap(30),
-                  FutureBuilder<bool>(
-                    future: source,
-                    builder: (context, snapshot) => snapshot.data == true
-                        ? Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: action(
-                              'Connect your Kavita account',
+                  FutureBuilder(
+                    future: access,
+                    builder: (context, snapshot) {
+                      final words = context.words;
+                      final (members, primary) = snapshot.data ?? (null, null);
+                      final hasMembers = members?.isNotEmpty == true;
+                      final expired =
+                          members?.any((row) => row.state == 'needs_relink') ==
+                          true;
+                      final kavita = primary?.acceptsKavita == true;
+                      final stale = kavita && primary?.kavita != null;
+                      final detail = switch (snapshot.connectionState) {
+                        ConnectionState.done when snapshot.hasError =>
+                          words.accessLibraryError,
+                        ConnectionState.done when expired || stale =>
+                          words.accessLibraryExpired,
+                        ConnectionState.done when owner =>
+                          'Your reading account is ready. Add a library or invite readers from Administration.',
+                        ConnectionState.done when hasMembers || kavita =>
+                          words.accessLibraryReady,
+                        ConnectionState.done => words.accessLibraryMissing,
+                        _ => '',
+                      };
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          text(
+                            detail,
+                            17,
+                            color: tone.secondary,
+                            align: TextAlign.center,
+                          ),
+                          gap(30),
+                          if (hasMembers) ...[
+                            action(
+                              expired
+                                  ? words.accessLibraryReconnect
+                                  : words.accessLibraryConnect,
+                              Icons.library_books_outlined,
+                              choose,
+                              primary: !owner,
+                            ),
+                            gap(12),
+                          ],
+                          if (kavita) ...[
+                            action(
+                              stale
+                                  ? 'Reconnect Kavita'
+                                  : 'Connect your Kavita account',
                               Icons.link,
                               connect,
                             ),
-                          )
-                        : const SizedBox.shrink(),
+                            gap(12),
+                          ],
+                        ],
+                      );
+                    },
                   ),
                   if (owner) ...[
                     action(

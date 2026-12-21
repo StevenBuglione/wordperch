@@ -344,8 +344,14 @@ fn library_changes(cx: &Context<'_>) -> anyhow::Result<()> {
         422,
         "invalid_library",
     )?;
-    change("member-attic", json!({"readerAccounts": false, "enabled": true}))?.expect(200)?;
-    change("member-attic", json!({"readerAccounts": false}))?.expect(200)?;
+    refused(
+        &change("member-attic", json!({"readerAccounts": false, "enabled": true}))?,
+        422,
+        "invalid_library",
+    )?;
+    let activated = change("member-attic", json!({"readerAccounts": true, "enabled": true}))?.expect(200)?;
+    ensure!(activated.json()?.at("libraries").at(1).at("readerAccounts") == true);
+    change("member-attic", json!({"readerAccounts": true}))?.expect(200)?;
     let off = change("member-shelf", json!({"enabled": false}))?.expect(200)?;
     ensure!(
         *off.json()?.at("libraries").at(2).at("state") == json!("disabled"),

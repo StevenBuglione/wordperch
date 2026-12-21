@@ -135,7 +135,7 @@ def owner_libraries(state: Path, book: str):
             db.execute("INSERT INTO library_member(connection_id, key, name, provider, position, enabled, owner_link,"
                        " added_at, reader_accounts) VALUES(?, ?, ?, 'opds', ?, ?, x'00', ?, ?)",
                        (f"member-{key}", key, name, position, enabled, now, accounts))
-        db.execute("INSERT INTO library_member_account VALUES(?, 'member-attic', 'a-7', 'Attic reader', ?)", (reader, now))
+        db.execute("INSERT INTO library_member_account(reader_id, connection_id, upstream_id, account_name, linked_at) VALUES(?, 'member-attic', 'a-7', 'Attic reader', ?)", (reader, now))
         books = (("11", book, "identifier", "The Lantern", None, ()),
                  ("12", None, "origin", "The Lantern (EPUB)", None, ()),
                  ("13", None, "origin", "Moth Songs", "0-306-40615-2", ("Ann Reed",)),

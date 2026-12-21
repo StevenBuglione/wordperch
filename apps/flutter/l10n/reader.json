@@ -544,8 +544,8 @@
     "es": "Cuenta de Kavita"
   },
   "clientKavitaCouldNotListTheseLibrariesThe": {
-    "en": "Kavita could not list these libraries. The saved choice still applies.",
-    "es": "Kavita no pudo mostrar estas bibliotecas. Se sigue usando la selección guardada."
+    "en": "Couldn’t check these libraries. The saved choice still applies.",
+    "es": "No se pudieron comprobar estas bibliotecas. La opción guardada sigue vigente."
   },
   "clientKeepThisEditionUntilYouUnfreezeIt": {
     "en": "Keep this edition until you unfreeze it.",
@@ -1476,8 +1476,8 @@
     "es": "Sin acceso a la biblioteca"
   },
   "accessAskOwner": {
-    "en": "Ask the server owner to share a library with your Kavita account.",
-    "es": "Pide al propietario del servidor que comparta una biblioteca con tu cuenta de Kavita."
+    "en": "Ask the server owner to share a library with you.",
+    "es": "Pide al propietario del servidor que comparta una biblioteca contigo."
   },
   "accessNoBooks": {
     "en": "Books will appear here when they’re added to your library.",
@@ -1794,5 +1794,49 @@
   "rsvpRose": {
     "en": "Rose",
     "es": "Rosa"
+  },
+  "accessPersonalAccount": {
+    "en": "Your WordPerch account",
+    "es": "Tu cuenta de WordPerch"
+  },
+  "accessPasswordSignIn": {
+    "en": "Password and library key sign-in",
+    "es": "Acceso con contraseña y clave de biblioteca"
+  },
+  "accessPasswordScope": {
+    "en": "Allow WordPerch passwords and passkeys, plus Kavita sign-in if configured.",
+    "es": "Permitir contraseñas y llaves de acceso de WordPerch y el inicio de sesión con Kavita si está configurado."
+  },
+  "accessDisconnectPrimary": {
+    "en": "You’ll lose access to these copies. Your WordPerch account, notes and reading positions stay available. Sessions started with Kavita will end.",
+    "es": "Perderás el acceso a estos ejemplares. Conservarás tu cuenta de WordPerch, notas y posiciones de lectura. Se cerrarán las sesiones iniciadas con Kavita."
+  },
+  "accessPairStep": {
+    "en": "Sign in to WordPerch on your phone",
+    "es": "Inicia sesión en WordPerch en tu teléfono"
+  },
+  "accessLibraryReconnect": {
+    "en": "Reconnect your library",
+    "es": "Vuelve a conectar tu biblioteca"
+  },
+  "accessLibraryConnect": {
+    "en": "Connect a library",
+    "es": "Conectar una biblioteca"
+  },
+  "accessLibraryExpired": {
+    "en": "Your library key needs attention. Your notes and reading positions are safe.",
+    "es": "Revisa la clave de tu biblioteca. Tus notas y posiciones de lectura están a salvo."
+  },
+  "accessLibraryReady": {
+    "en": "Choose a library to see your books here. You can also use your notebook on its own.",
+    "es": "Elige una biblioteca para ver tus libros aquí. También puedes usar tu cuaderno de forma independiente."
+  },
+  "accessLibraryMissing": {
+    "en": "Your notebook is ready. Ask the server owner to share a library with you.",
+    "es": "Tu cuaderno está listo. Pide al propietario del servidor que comparta una biblioteca contigo."
+  },
+  "accessLibraryError": {
+    "en": "Couldn’t check your libraries. Try again.",
+    "es": "No se pudieron comprobar tus bibliotecas. Inténtalo de nuevo."
   }
 }

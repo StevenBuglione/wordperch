@@ -33,7 +33,7 @@ fn shown(cx: &Context<'_>, p: &Provider<'_>, owner: As<'_>) -> anyhow::Result<()
     ensure!(coded(&cx.client.get(As::Nobody, "/api/v2/admin/sign-in")?, 403)? == "owner_required");
     let methods = cx.client.get(As::Nobody, "/api/v2/auth/methods")?.expect(200)?;
     ensure!(
-        *methods.json()? == json!({"kavita": true, "oidc": {"name": p.oidc.name}}),
+        *methods.json()? == json!({"wordPerch": true, "kavita": true, "oidc": {"name": p.oidc.name}}),
         "methods: {}",
         methods.json()?
     );
@@ -122,7 +122,7 @@ pub(super) fn removal(cx: &Context<'_>) -> anyhow::Result<()> {
     );
     let methods = cx.client.get(As::Nobody, "/api/v2/auth/methods")?.expect(200)?;
     ensure!(
-        *methods.json()? == json!({"kavita": true, "oidc": null}),
+        *methods.json()? == json!({"wordPerch": true, "kavita": true, "oidc": null}),
         "methods: {}",
         methods.json()?
     );

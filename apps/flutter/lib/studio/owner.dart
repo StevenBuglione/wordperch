@@ -23,8 +23,13 @@ Object ownerData(String name) => switch (name) {
       for (final id in ['b', 'c'])
         {
           'id': id,
-          'name': 'Extra $id',
-          'location': 'https://example.test',
+          'name': id == 'b' ? 'Family stories' : 'Research archive',
+          'location': 'https://$id.example.test',
+          'kind': id == 'b' ? 'Kavita' : 'Sample provider',
+          'state': id == 'b' ? 'connected' : 'unavailable',
+          'readerAccounts': true,
+          'linkedReaders': id == 'b' ? 1 : 0,
+          'books': id == 'b' ? 42 : null,
           'accounts': true,
         },
     ],
@@ -90,6 +95,7 @@ Object ownerData(String name) => switch (name) {
 class SampleOwner {
   final plugins = SamplePlugins();
   final folders = SampleFolders();
+  String? _match;
   final _keys = <Json>[];
   final _pages = <String, Object>{};
   Object _read(String path) => _pages.putIfAbsent(path, () => ownerData(path));
@@ -98,6 +104,43 @@ class SampleOwner {
   int get _now => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   Object? reply(String method, String path, Object? input) {
+    if (path == 'admin/works/matches' && method == 'GET') {
+      const pair = {
+        'a': {
+          'work': 'story',
+          'title': 'The River Gate',
+          'library': 'Family stories',
+          'writers': ['Mae Linden'],
+        },
+        'b': {
+          'work': 'archive',
+          'title': 'The River Gate',
+          'library': 'Research archive',
+          'writers': ['Mae Linden'],
+        },
+      };
+      return {
+        'suggestions': [
+          if (_match == null)
+            {...pair, 'reason': 'title_and_author', 'sameLibrary': false},
+        ],
+        'links': <Json>[],
+        'decisions': [
+          if (_match != null) {...pair, 'decision': _match, 'decidedAt': _now},
+        ],
+      };
+    }
+    if (path == 'admin/works/decisions' && method == 'POST' && input is Json) {
+      _match = input['same'] == true ? 'same' : 'different';
+      return {};
+    }
+    if (path == 'admin/works/decisions/story/archive' && method == 'DELETE') {
+      _match = null;
+      return {};
+    }
+    if (path == 'admin/account-invitations' && method == 'POST') {
+      return {'code': 'x' * 43, 'expiresAt': _now + 3600};
+    }
     if (path.startsWith('admin/plugins') ||
         path.startsWith('admin/plugin-registries')) {
       return plugins.reply(method, path, input);
@@ -212,11 +255,12 @@ class SampleOwner {
     if (method == 'DELETE') {
       rows.remove(row);
     } else if (method == 'PUT') {
-      if (input['enabled'] case final bool enabled) {
-        row['state'] = enabled ? 'enabled' : 'disabled';
+      if (input.containsKey('readerAccounts') &&
+          input['readerAccounts'] != row['readerAccounts']) {
+        return null;
       }
-      if (input['readerAccounts'] case final bool link) {
-        row['readerAccounts'] = link;
+      if (input['enabled'] case final bool enabled) {
+        row['state'] = enabled ? 'connected' : 'disabled';
       }
     } else {
       return null;

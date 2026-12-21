@@ -57,6 +57,9 @@ class StudioLibrary {
   final _places = <String, Json>{};
   late final _organize = SampleBookLists(books, _places);
   var _failed = false;
+  late String _libraryLink = state == 'reconnect'
+      ? 'needs_relink'
+      : 'not_linked';
   static const _progress = [24, 37, 50, 63, 18, 83, 45, 9];
   late final catalogue = SampleCatalogue(books);
   static const chapters = ['The crossing', 'The map room', 'The last ferry'];
@@ -156,6 +159,31 @@ class StudioLibrary {
     if (_signedOut && path == 'pairings/sample-$_pairing/cancel') {
       return http.Response('', 204);
     }
+    if (!_signedOut &&
+        !tv &&
+        (path == 'me/libraries' || path == 'me/libraries/test')) {
+      if (path.endsWith('/test')) {
+        if (r.method == 'PUT') _libraryLink = 'linked';
+        if (r.method == 'DELETE') _libraryLink = 'not_linked';
+      }
+      return jsonReply({
+        'libraries': [
+          if (state != 'independent')
+            {
+              'id': 'test',
+              'name': 'Stories',
+              'credential': 'library/test',
+              'state': _libraryLink,
+              if (_libraryLink == 'linked') 'account': 'Alex',
+            },
+        ],
+      });
+    }
+    if (state == 'reconnect' &&
+        _libraryLink == 'needs_relink' &&
+        (path == 'home' || path == 'books')) {
+      return jsonReply({'code': 'upstream_key_rejected'}, 401);
+    }
     if (state == 'independent' && !tv) {
       if (path == 'auth/methods') {
         return jsonReply({'wordPerch': true, 'kavita': false});
@@ -199,7 +227,12 @@ class StudioLibrary {
         'libraryConfigured': true,
       });
     }
-    if (path == 'auth/methods') return jsonReply({'kavita': true});
+    if (path == 'auth/methods') {
+      return jsonReply({
+        'kavita': true,
+        if (state == 'owner') 'wordPerch': true,
+      });
+    }
     if (path.startsWith('admin/') || path.startsWith('metadata/')) {
       if (state != 'owner' || tv || _signedOut) return http.Response('{}', 403);
       if (path == 'admin/plugins' && r.method == 'POST') {
@@ -304,12 +337,13 @@ class StudioLibrary {
     if (path == 'me/credentials' && !tv && !_signedOut && r.method == 'GET') {
       return jsonReply({
         'slots': [
-          {
-            'kind': 'library',
-            'provider': 'kavita',
-            'method': 'api_key',
-            'title': 'Kavita',
-          },
+          if (state != 'independent' && state != 'reconnect')
+            {
+              'kind': 'library',
+              'provider': 'kavita',
+              'method': 'api_key',
+              'title': 'Kavita',
+            },
         ],
         'credentials': <Json>[],
       });

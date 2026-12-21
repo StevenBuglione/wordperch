@@ -34,8 +34,13 @@ class WordPerchAccounts {
 
   final ApiCalls _calls;
 
-  Future<bool> libraryConfigured() async =>
-      (await _calls.capabilities()).libraryConfigured;
+  Future<({bool local, bool kavita})> invitationMethods() async {
+    final methods = await _calls.signInMethods();
+    final primary =
+        methods.kavita != false &&
+        (await _calls.capabilities()).libraryConfigured;
+    return (local: methods.wordPerch == true, kavita: primary);
+  }
 
   Future<bool> supported() async =>
       (await _calls.signInMethods()).wordPerch == true;

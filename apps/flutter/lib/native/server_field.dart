@@ -105,6 +105,7 @@ class _ServerField extends State<ServerField> {
         enabled: widget.go != null,
         autocorrect: false,
         enableSuggestions: false,
+        enableIMEPersonalizedLearning: false,
         keyboardType: TextInputType.url,
         textInputAction: TextInputAction.done,
         onSubmitted: (_) {

@@ -53,15 +53,18 @@ def check(browser, wp, invitation):
     }})
     errors = []
     def inspect(req):
+        if invitation in req.url.split("#")[0]:
+            errors.append("invitation sent in request URL")
         if (req.url.startswith(("https:", "http:")) and not req.url.startswith(origin + "/")) or "/auth/kavita" in req.url:
             errors.append("unexpected destination")
     page.on("request", inspect)
     page.on("pageerror", lambda _e: errors.append("page error"))
-    page.goto(origin + "/reader/")
+    page.goto(origin + "/reader/#/join?invite=wp-" + invitation)
     accessible(page)
-    click(page, "I have an invitation")
+    page.get_by_role("textbox", name="Invitation code", exact=True).wait_for()
+    assert invitation not in page.url and "invite=" not in page.url
     secret = "Six blue lanterns by the sea."
-    for label, value in [("Username", "Alex"), ("Invitation code", invitation), ("New WordPerch password", secret)]:
+    for label, value in [("Username", "Alex"), ("New WordPerch password", secret)]:
         enter(page, page.get_by_role("textbox", name=label, exact=True), value)
     with page.expect_response(lambda r: r.url.endswith("/auth/enroll")) as enrolled:
         click(page, "Accept invitation")
