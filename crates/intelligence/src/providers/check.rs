@@ -12,6 +12,7 @@ use wordperch_agents::service::{Engines, EnginesFn};
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_agents::updates::Outcome;
 use wordperch_core::utf16;
+use wordperch_harness_api::Harnesses;
 
 use super::accounts::OPENAI_WAITING;
 use super::router::RouterRoute;
@@ -45,12 +46,12 @@ impl std::fmt::Debug for Check {
 }
 
 impl Check {
-    pub fn system() -> Self {
+    pub fn system(harnesses: Arc<dyn Harnesses>) -> Self {
         let env: Env = Arc::new(|name: &str| std::env::var(name).ok());
         Self {
             engines: private_engines(&env),
             env,
-            plans: super::plans::source(),
+            plans: super::plans::source(harnesses),
             egress_image: Arc::new(host::bundled_egress_image),
             prepare_image: Arc::new(host::bundled_prepare_image),
         }

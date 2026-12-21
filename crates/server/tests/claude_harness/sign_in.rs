@@ -188,6 +188,7 @@ async fn a_refreshed_sign_in_is_written_back_only_by_the_rules() {
         version: VERSION.into(),
         sha256: program_sha(),
         volume,
+        harness: world.hosting.harness(claude::PROVIDER).await.unwrap(),
         runs: Some(Arc::clone(&world.runs)),
     };
     let from = "ab".repeat(32);
@@ -199,7 +200,7 @@ async fn a_refreshed_sign_in_is_written_back_only_by_the_rules() {
             .engine
             .queue(&world.image, scripted(&report(&from, "acct", "acct", &access)));
         world.engine.queue(&world.image, Transcript::new(stored).input());
-        assert_eq!(claude::status(&program, &quick()).await, Ok(ClaudeAccount::Plan));
+        assert_eq!(claude::status(&program, &quick()).await, Ok(AccountState::Connected));
         assert_eq!(world.ledger()[0].0, "credentials");
         assert_eq!(world.ledger()[0].1, outcome);
     }
@@ -213,7 +214,7 @@ async fn a_refreshed_sign_in_is_written_back_only_by_the_rules() {
     world
         .engine
         .queue(&world.image, scripted(&report(&from, "acct", "other", &access)));
-    assert_eq!(claude::status(&program, &quick()).await, Ok(ClaudeAccount::Plan));
+    assert_eq!(claude::status(&program, &quick()).await, Ok(AccountState::Connected));
     assert_eq!(
         world.ledger()[0],
         (

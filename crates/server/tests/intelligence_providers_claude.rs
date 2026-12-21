@@ -23,12 +23,12 @@ use wordperch_agents::images::{ImageFacts, ProgramSource};
 use wordperch_agents::runs::AgentRuns;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::service::Engines;
+use wordperch_harness_api::AccountState;
 use wordperch_intelligence::providers::claude::BinaryRefusal::{
     Missing, NotAFile, Patched, SharedWrite, Unknown, Wrapper,
 };
 use wordperch_intelligence::providers::claude::{
-    self, ClaudeAccount, ClaudeContainers, ClaudeModel, ClaudeProblem, ClaudeProvider, CredentialsReport, Program,
-    Times,
+    self, ClaudeContainers, ClaudeModel, ClaudeProvider, CredentialsReport, Program, Step, Times,
 };
 use wordperch_intelligence::providers::hosting::Hosting;
 use wordperch_intelligence::providers::readers::ReaderProviders;
@@ -115,7 +115,7 @@ async fn world() -> World {
             Box::pin(async move { Ok(prepare) })
         }),
         runs: Arc::clone(&runs),
-        harnesses: Arc::new(wordperch_plugins::harness::Shipped::default()),
+        harnesses: wordperch_plugins::harness::Shipped::shared(),
     };
     World {
         _dir: dir,
@@ -203,68 +203,9 @@ fn grounded() -> Value {
     json!({"meaning": "Elinor goes to the harbour early, as the letter told her to.", "evidence": "walked to the harbour at dawn"})
 }
 
-fn replace_line(stream: &str, index: usize, line: &Value) -> String {
-    let mut lines: Vec<String> = stream.lines().map(str::to_owned).collect();
-    *lines.get_mut(index).unwrap() = line.to_string();
-    lines.join("\n")
-}
-
-#[test]
-fn the_event_stream_gives_one_isolated_grounded_answer() {
-    let haiku = ClaudeModel::Haiku;
-    let good = events("claude-haiku-4-5", &grounded());
-    let read = claude::answer(&good, PASSAGE, VERSION, haiku, "/work").unwrap();
-    assert_eq!(read.evidence, "walked to the harbour at dawn");
-    let failed = |stream: &str| {
-        claude::answer(stream, PASSAGE, VERSION, haiku, "/work")
-            .unwrap_err()
-            .problem
-    };
-    assert_eq!(failed(&events("claude-sonnet-4-5", &grounded())), ClaudeProblem::Model);
-    assert_eq!(
-        claude::answer(&good, PASSAGE, "2.0.0", haiku, "/work")
-            .unwrap_err()
-            .problem,
-        ClaudeProblem::Isolation
-    );
-    let mut tools: Value = serde_json::from_str(good.lines().nth(1).unwrap()).unwrap();
-    tools["tools"] = json!(["StructuredOutput", "Bash"]);
-    assert_eq!(failed(&replace_line(&good, 1, &tools)), ClaudeProblem::Isolation);
-    let bash = json!({"type": "assistant", "session_id": "s-5eedc000", "message": {"model": "claude-haiku-4-5",
-        "content": [{"type": "tool_use", "id": "t2", "name": "Bash"}]}});
-    assert_eq!(failed(&replace_line(&good, 2, &bash)), ClaudeProblem::Isolation);
-    let synthetic = json!({"type": "assistant", "session_id": "s-5eedc000", "message": {"model": "<synthetic>"}});
-    assert_eq!(failed(&replace_line(&good, 2, &synthetic)), ClaudeProblem::SignedOut);
-    let hook = json!({"type": "system", "subtype": "hook_started"});
-    assert_eq!(failed(&replace_line(&good, 0, &hook)), ClaudeProblem::Isolation);
-    let early = good.lines().skip(5).collect::<Vec<_>>().join("\n");
-    assert_eq!(failed(&early), ClaudeProblem::Isolation);
-    let ungrounded =
-        json!({"meaning": "Elinor goes to the harbour early, as she was told.", "evidence": "rode to the harbour"});
-    assert_eq!(
-        failed(&events("claude-haiku-4-5", &ungrounded)),
-        ClaudeProblem::Evidence
-    );
-    assert_eq!(
-        failed(&format!("{good}\n{{\"type\":\"result\"}}")),
-        ClaudeProblem::Response
-    );
-    assert_eq!(failed("not json"), ClaudeProblem::Response);
-    assert_eq!(failed(""), ClaudeProblem::Response);
-}
-
 #[test]
 fn the_process_boundary_is_fixed() {
-    let explain = claude::explain_arguments(ClaudeModel::Sonnet);
-    assert_eq!(explain[0], "--print");
-    assert!(explain.windows(2).any(|w| w == ["--model", "sonnet"]));
-    assert!(explain.windows(2).any(|w| w == ["--tools", ""]));
-    assert_eq!(claude::kind(&explain), "explain");
-    assert_eq!(claude::kind(&claude::status_arguments()), "status");
-    assert_eq!(claude::kind(&claude::sign_in_arguments()), "sign_in");
-    assert_eq!(claude::kind(&claude::sign_out_arguments()), "sign_out");
-    assert_eq!(claude::kind(&["--version".to_owned()]), "other");
-    assert!(claude::writes(&claude::sign_out_arguments()) && !claude::writes(&claude::status_arguments()));
+    assert!(Step::SignOut.writes() && !Step::Status.writes());
     assert_eq!(claude::environment()["CLAUDE_CONFIG_DIR"], "/profile");
     assert_eq!(ClaudeModel::of("opus"), Some(ClaudeModel::Opus));
     assert_eq!(ClaudeModel::of("gpt"), None);

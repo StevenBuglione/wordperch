@@ -93,7 +93,7 @@ pub(crate) fn refused(problem: &str) -> ExitCode {
 }
 
 fn agents_check() -> Result<Option<String>, String> {
-    let check = wordperch_intelligence::providers::check::Check::system();
+    let check = wordperch_intelligence::providers::check::Check::system(wordperch_plugins::harness::Shipped::shared());
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()

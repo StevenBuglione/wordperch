@@ -12,7 +12,7 @@ use wordperch_harness_api::{
 use zeroize::Zeroizing;
 
 use crate::providers::lines::{Lines, Stop};
-pub use answer::{Answer, Listener, Quiet, answer};
+pub use answer::{Answer, Listener, Quiet, account, answer};
 pub use talk::Talk;
 
 pub const MOST_LINE: usize = 1 << 20;

@@ -1,0 +1,76 @@
+{
+  "id": "wordperch-claude",
+  "name": "Claude",
+  "version": "1.0.0",
+  "api": 2,
+  "apiMinor": 1,
+  "description": "Runs AI tasks through the official Claude Code program in WordPerch's sandbox, with your own Claude sign-in.",
+  "author": "WordPerch",
+  "permissions": [],
+  "provides": [
+    {
+      "contract": "agent-harness",
+      "version": 1
+    }
+  ],
+  "data": {
+    "sends": "The passages you choose",
+    "to": "Anthropic",
+    "kept": "Your Claude plan's terms and privacy settings apply",
+    "paidBy": "READER",
+    "signIn": "READER"
+  },
+  "harness": {
+    "program": "claude",
+    "account": {
+      "arguments": [
+        "auth",
+        "status",
+        "--json"
+      ],
+      "protocol": {
+        "kind": "NOTHING"
+      }
+    },
+    "task": {
+      "arguments": [
+        "--print",
+        "--input-format",
+        "text",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--tools",
+        "",
+        "--strict-mcp-config",
+        "--mcp-config",
+        "{\"mcpServers\":{}}",
+        "--setting-sources",
+        "",
+        "--settings",
+        "{\"disableAllHooks\":true}",
+        "--safe-mode",
+        "--disable-slash-commands",
+        "--no-session-persistence",
+        "--no-chrome",
+        "--permission-mode",
+        "dontAsk",
+        "--permission-prompts",
+        "none",
+        [
+          "--model",
+          "$model"
+        ],
+        "--effort",
+        "low",
+        "--system-prompt",
+        "$instructions",
+        "--json-schema",
+        "$schema"
+      ],
+      "protocol": {
+        "kind": "PROMPT"
+      }
+    }
+  }
+}

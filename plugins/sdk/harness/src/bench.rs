@@ -20,8 +20,9 @@ impl<T: Translator> Bench<T> {
             Operation::Conversation(_) => (&spec.conversation, String::new()),
             Operation::Account | Operation::Models(_) => (&spec.account, String::new()),
         };
-        let nothing = Protocol::Lines { lines: Vec::new() };
-        let protocol = launch.as_ref().map_or(nothing, |launch| launch.protocol.clone());
+        let protocol = launch
+            .as_ref()
+            .map_or(Protocol::Nothing, |launch| launch.protocol.clone());
         let mut bench = Self {
             session: None,
             guard: Guard::new(protocol, prompt),

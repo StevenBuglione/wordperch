@@ -197,7 +197,7 @@ fn a_component_that_imports_anything_is_not_a_translator() {
 
 #[tokio::test]
 async fn the_samples_keep_the_harness_contract() {
-    for name in ["opencode", "codex", "harness-lab"] {
+    for name in ["opencode", "codex", "claude", "harness-lab"] {
         let harness = translator(name);
         contract::it_describes_what_it_can_do(&harness).await;
         contract::it_refuses_an_operation_it_does_not_support(&harness).await;

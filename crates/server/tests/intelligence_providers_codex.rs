@@ -136,7 +136,7 @@ async fn world() -> World {
             Box::pin(async move { Ok(prepare) })
         }),
         runs: Arc::clone(&runs),
-        harnesses: Arc::new(wordperch_plugins::harness::Shipped::default()),
+        harnesses: wordperch_plugins::harness::Shipped::shared(),
     };
     World {
         _dir: dir,

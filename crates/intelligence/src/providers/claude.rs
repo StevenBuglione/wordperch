@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use super::hosting::Hosting;
@@ -8,6 +7,7 @@ use super::{
     AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Failure, Problem, SignIn,
 };
 use crate::gate::Usage;
+use wordperch_harness_api::AccountState;
 
 mod containers;
 mod image;
@@ -15,17 +15,15 @@ mod session;
 mod stream;
 
 pub use containers::{
-    ClaudeContainers, ClaudeRun, NONCE, Program, WORKING_DIRECTORY, environment, explain_arguments, kind, schema,
-    sign_in_arguments, sign_out_arguments, status_arguments, writes,
+    ClaudeContainers, ClaudeRun, NONCE, Program, Step, environment, schema, sign_in_arguments, sign_out_arguments,
 };
 pub use image::{
     BinaryRefusal, ClaudeInstall, LauncherFn, anthropic_builds, bundled_launcher, interpreter, layout, plan, plan_with,
     qualification, verify,
 };
-pub use session::{ClaudeSignIn, Transcript, account as status, exec, explain, sign_out};
+pub use session::{ClaudeSignIn, Transcript, account as status, explain, sign_out};
 pub use stream::{
-    CREDENTIALS_LIMIT, CredentialsReport, account, answer, clean_code, describe_code, expected, redact,
-    valid_authorize_url, valid_code,
+    CREDENTIALS_LIMIT, CredentialsReport, clean_code, describe_code, expected, redact, valid_authorize_url, valid_code,
 };
 
 pub const PROVIDER: &str = "claude";
@@ -43,7 +41,6 @@ pub enum ClaudeProblem {
     Account,
     SignIn,
     Isolation,
-    Model,
     Response,
     Evidence,
     Cancelled,
@@ -60,7 +57,6 @@ impl ClaudeProblem {
             Self::Account => "ACCOUNT",
             Self::SignIn => "SIGN_IN",
             Self::Isolation => "ISOLATION",
-            Self::Model => "MODEL",
             Self::Response => "RESPONSE",
             Self::Evidence => "EVIDENCE",
             Self::Cancelled => "CANCELLED",
@@ -118,10 +114,6 @@ impl ClaudeModel {
         }
     }
 
-    pub const fn family(self) -> &'static str {
-        self.alias()
-    }
-
     pub const fn label(self) -> &'static str {
         match self {
             Self::Haiku => "Haiku",
@@ -141,13 +133,6 @@ impl ClaudeModel {
     pub fn of(alias: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|m| m.alias() == alias)
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ClaudeAccount {
-    SignedOut,
-    Plan,
-    Other,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -198,7 +183,6 @@ fn failure(problem: &ClaudeFailure, otherwise: Problem) -> Failure {
         | ClaudeProblem::Profile
         | ClaudeProblem::SignIn
         | ClaudeProblem::Isolation
-        | ClaudeProblem::Model
         | ClaudeProblem::Response
         | ClaudeProblem::Evidence
         | ClaudeProblem::Timeout => otherwise,
@@ -273,12 +257,15 @@ impl Inner {
         let runs = Some(Arc::clone(&self.hosting.runs));
         let containers = ClaudeContainers::new(runtime, &facts.image, &prepare, Arc::clone(&self.hosting.proxy), runs)
             .map_err(|f| self.refusing("other", f))?;
+        let harness = self.hosting.harness(PROVIDER).await;
+        let harness = harness.map_err(|e| self.sandbox("other", &e))?;
         let volume = containers.volume(reader).await.map_err(|f| self.refusing("other", f))?;
         Ok(Program {
             containers,
             version: facts.version,
             sha256: facts.sha256,
             volume,
+            harness,
             runs: Some(Arc::clone(&self.hosting.runs)),
         })
     }
@@ -317,8 +304,7 @@ impl Inner {
             .session(&request.reader, false)
             .await?
             .ok_or(Failure::new(Problem::SignedOut))?;
-        let cancelled = AtomicBool::new(false);
-        let answer = explain(&program, &self.times, model, passage, &cancelled)
+        let answer = explain(&program, &self.times, model, passage)
             .await
             .map_err(|f| failure(&f, Problem::Failed))?;
         Ok(TaskResult {
@@ -331,11 +317,11 @@ impl Inner {
     }
 }
 
-fn status_of(account: ClaudeAccount) -> AccountStatus {
+fn status_of(account: AccountState) -> AccountStatus {
     match account {
-        ClaudeAccount::SignedOut => AccountStatus::SignedOut,
-        ClaudeAccount::Plan => AccountStatus::Connected,
-        ClaudeAccount::Other => AccountStatus::OtherAccount,
+        AccountState::SignedOut => AccountStatus::SignedOut,
+        AccountState::Connected => AccountStatus::Connected,
+        AccountState::OtherAccount => AccountStatus::OtherAccount,
     }
 }
 
@@ -418,7 +404,7 @@ impl AccountProvider for ClaudeProvider {
                 return Ok(Disconnection::Removed);
             };
             let after = sign_out(&program, &self.0.times).await.ok();
-            if after != Some(ClaudeAccount::SignedOut) {
+            if after != Some(AccountState::SignedOut) {
                 return Ok(Disconnection::Unconfirmed);
             }
             self.0

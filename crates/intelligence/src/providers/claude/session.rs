@@ -3,86 +3,72 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use tokio::io::AsyncReadExt as _;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
+use wordperch_harness_api::{AccountState, Launch, Task, Values};
 
-use super::containers::{
-    ClaudeRun, Program, WORKING_DIRECTORY, explain_arguments, sign_in_arguments, sign_out_arguments, status_arguments,
-};
+use super::containers::{ClaudeRun, Program, Step, schema, sign_in_arguments, sign_out_arguments};
 use super::stream::{self, valid_authorize_url, valid_code};
-use super::{ClaudeAccount, ClaudeFailure, ClaudeModel, ClaudeProblem, Times};
-use crate::providers::codex::Answer;
+use super::{ClaudeFailure, ClaudeModel, ClaudeProblem, Times};
+use crate::harness::{self, Quiet};
+use crate::providers::codex::{Answer, INSTRUCTIONS, passage_answer};
 use crate::providers::lines::Lines;
 
 const LIMIT: usize = 1 << 20;
 
-pub async fn exec(
-    program: &Program,
-    arguments: &[String],
-    input: Option<&str>,
-    limit: Duration,
-    cancelled: Option<&AtomicBool>,
-) -> Result<(String, &'static str), ClaudeFailure> {
-    let stopped = || cancelled.is_some_and(|c| c.load(Ordering::SeqCst));
-    if stopped() {
-        return Err(ClaudeFailure::new(ClaudeProblem::Cancelled));
-    }
-    let run = program.start(arguments).await?;
-    let process = run.process();
-    let output = process.stdout().map(|stdout| tokio::spawn(bounded(stdout)));
-    if let Some(stderr) = process.stderr() {
-        tokio::spawn(crate::providers::lines::all(stderr, 0));
-    }
-    if let Some(input) = input {
-        drop(process.write(input.as_bytes()).await);
-    }
-    process.close_input().await;
-    if tokio::time::timeout(limit, run.wait()).await.is_err() {
-        run.close().await;
-        let problem = if stopped() {
-            ClaudeProblem::Cancelled
-        } else {
-            ClaudeProblem::Timeout
-        };
-        return Err(ClaudeFailure::new(problem));
-    }
-    if stopped() {
-        return Err(ClaudeFailure::new(ClaudeProblem::Cancelled));
-    }
-    let printed = match output {
-        Some(output) => tokio::time::timeout(Duration::from_secs(5), output)
-            .await
-            .ok()
-            .and_then(Result::ok)
-            .unwrap_or(Err(ClaudeFailure::new(ClaudeProblem::Response)))?,
-        None => String::new(),
+fn told(failure: &wordperch_harness_api::Failure) -> ClaudeFailure {
+    use wordperch_harness_api::Problem;
+    let problem = match failure.problem {
+        Problem::SignedOut => ClaudeProblem::SignedOut,
+        Problem::Account | Problem::Credit | Problem::Quota => ClaudeProblem::Account,
+        Problem::Cancelled => ClaudeProblem::Cancelled,
+        Problem::OutcomeUnknown => ClaudeProblem::Timeout,
+        Problem::NotAllowed => ClaudeProblem::Isolation,
+        Problem::Unavailable => ClaudeProblem::Sandbox,
+        Problem::Failed | Problem::Unsupported => ClaudeProblem::Response,
     };
-    run.close().await;
-    Ok((printed, WORKING_DIRECTORY))
+    let detail = failure.detail.as_deref().unwrap_or("did not answer");
+    ClaudeFailure::with(problem, format!("Claude {detail}"))
 }
 
-async fn bounded(stdout: tokio::io::DuplexStream) -> Result<String, ClaudeFailure> {
-    let mut bytes = Vec::new();
-    drop(
-        stdout
-            .take(u64::try_from(LIMIT).unwrap_or(u64::MAX).saturating_add(1))
-            .read_to_end(&mut bytes)
-            .await,
-    );
-    if bytes.len() > LIMIT {
-        return Err(ClaudeFailure::new(ClaudeProblem::Response));
+fn arguments(launch: Option<&Launch>, values: Values<'_>) -> Result<Vec<String>, ClaudeFailure> {
+    let filled = launch.and_then(|launch| launch.arguments(values));
+    filled.ok_or_else(|| ClaudeFailure::with(ClaudeProblem::Sandbox, "Claude can't be started this way"))
+}
+
+fn driven(run: &ClaudeRun) -> harness::Program {
+    harness::Program {
+        process: Arc::clone(run.process()),
+        secrets: Vec::new(),
     }
-    String::from_utf8(bytes).map_err(|_| ClaudeFailure::new(ClaudeProblem::Response))
 }
 
-pub async fn account(program: &Program, times: &Times) -> Result<ClaudeAccount, ClaudeFailure> {
-    let (reply, _) = exec(program, &status_arguments(), None, times.status, None).await?;
-    stream::account(&reply).ok_or_else(|| ClaudeFailure::new(ClaudeProblem::Account))
+async fn finish<T>(
+    run: &ClaudeRun,
+    limit: Duration,
+    result: Result<T, wordperch_harness_api::Failure>,
+) -> Result<T, ClaudeFailure> {
+    if result.is_ok() {
+        drop(tokio::time::timeout(limit, run.wait()).await);
+    }
+    run.close().await;
+    result.map_err(|failure| told(&failure))
 }
 
-pub async fn sign_out(program: &Program, times: &Times) -> Result<ClaudeAccount, ClaudeFailure> {
-    exec(program, &sign_out_arguments(), None, times.sign_out, None).await?;
+pub async fn account(program: &Program, times: &Times) -> Result<AccountState, ClaudeFailure> {
+    let arguments = arguments(program.harness.spec.account.as_ref(), Values::default())?;
+    let run = program.start(Step::Status, &arguments).await?;
+    let state = harness::account(&program.harness, driven(&run), times.status).await;
+    finish(&run, times.status, state).await
+}
+
+pub async fn sign_out(program: &Program, times: &Times) -> Result<AccountState, ClaudeFailure> {
+    let run = program.start(Step::SignOut, &sign_out_arguments()).await?;
+    super::containers::drain(run.process());
+    run.process().close_input().await;
+    let left = tokio::time::timeout(times.sign_out, run.wait()).await;
+    run.close().await;
+    left.map_err(|_| ClaudeFailure::new(ClaudeProblem::Timeout))?;
     account(program, times).await
 }
 
@@ -91,16 +77,32 @@ pub async fn explain(
     times: &Times,
     model: ClaudeModel,
     passage: &str,
-    cancelled: &AtomicBool,
 ) -> Result<Answer, ClaudeFailure> {
     match account(program, times).await? {
-        ClaudeAccount::Plan => {}
-        ClaudeAccount::SignedOut => return Err(ClaudeFailure::new(ClaudeProblem::SignedOut)),
-        ClaudeAccount::Other => return Err(ClaudeFailure::new(ClaudeProblem::Account)),
+        AccountState::Connected => {}
+        AccountState::SignedOut => return Err(ClaudeFailure::new(ClaudeProblem::SignedOut)),
+        AccountState::OtherAccount => return Err(ClaudeFailure::new(ClaudeProblem::Account)),
     }
-    let arguments = explain_arguments(model);
-    let (output, work) = exec(program, &arguments, Some(passage), times.explain, Some(cancelled)).await?;
-    stream::answer(&output, passage, &program.version, model, work)
+    let schema = schema();
+    let values = Values {
+        model: Some(model.alias()),
+        instructions: Some(INSTRUCTIONS),
+        schema: Some(&schema),
+    };
+    let arguments = arguments(program.harness.spec.task.as_ref(), values)?;
+    let task = Task {
+        name: "explain".into(),
+        instructions: INSTRUCTIONS.into(),
+        prompt: passage.into(),
+        schema: Some(schema.clone()),
+        model: Some(model.alias().into()),
+        program_version: program.version.clone(),
+        ..Task::default()
+    };
+    let run = program.start(Step::Explain, &arguments).await?;
+    let answered = harness::answer(&program.harness, driven(&run), task, times.explain, &Quiet).await;
+    let answered = finish(&run, times.explain, answered).await?;
+    passage_answer(&answered.text, passage).ok_or_else(|| ClaudeFailure::new(ClaudeProblem::Evidence))
 }
 
 #[derive(Default)]
@@ -170,7 +172,7 @@ impl std::fmt::Debug for ClaudeSignIn {
 
 impl ClaudeSignIn {
     pub async fn start(program: &Program, times: &Times) -> Result<Self, ClaudeFailure> {
-        let run = program.start(&sign_in_arguments()).await?;
+        let run = program.start(Step::SignIn, &sign_in_arguments()).await?;
         let transcript = Arc::new(Transcript::default());
         let (found, address) = oneshot::channel::<String>();
         let mut reads = Vec::new();
@@ -200,7 +202,7 @@ impl ClaudeSignIn {
         })
     }
 
-    pub async fn submit(&self, code: &str) -> Result<ClaudeAccount, ClaudeFailure> {
+    pub async fn submit(&self, code: &str) -> Result<AccountState, ClaudeFailure> {
         if !valid_code(code) {
             return Err(ClaudeFailure::with(
                 ClaudeProblem::SignIn,

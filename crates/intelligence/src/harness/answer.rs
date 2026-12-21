@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use tokio::time::Instant;
-use wordperch_harness_api::{Failure, Input, Loaded, Operation, Outcome, Output, Problem, Task, Usage};
+use wordperch_harness_api::{AccountState, Failure, Input, Loaded, Operation, Outcome, Output, Problem, Task, Usage};
 
 use super::{Program, Running};
 
@@ -26,6 +26,7 @@ pub struct Answer {
     pub text: String,
     pub usage: Usage,
     pub reference: Option<String>,
+    pub account: Option<AccountState>,
 }
 
 pub async fn answer(
@@ -35,8 +36,24 @@ pub async fn answer(
     limit: Duration,
     listener: &dyn Listener,
 ) -> Result<Answer, Failure> {
+    run(loaded, program, Operation::Task(task), limit, listener).await
+}
+
+pub async fn account(loaded: &Loaded, program: Program, limit: Duration) -> Result<AccountState, Failure> {
+    let told = run(loaded, program, Operation::Account, limit, &Quiet).await?;
+    let silent = || Failure::new(Problem::Account, "did not say which account is signed in");
+    told.account.ok_or_else(silent)
+}
+
+async fn run(
+    loaded: &Loaded,
+    program: Program,
+    operation: Operation,
+    limit: Duration,
+    listener: &dyn Listener,
+) -> Result<Answer, Failure> {
     let until = Instant::now() + limit;
-    let (mut running, mut outputs) = Running::start(loaded, program, Operation::Task(task)).await?;
+    let (mut running, mut outputs) = Running::start(loaded, program, operation).await?;
     let mut answer = Answer::default();
     let mut size = 0usize;
     loop {
@@ -51,6 +68,7 @@ pub async fn answer(
                 Output::Reasoning { text, last } => listener.reasoning(&text, last),
                 Output::Reference(id) => answer.reference = Some(id),
                 Output::Usage(counted) => answer.usage = counted,
+                Output::Account(state) => answer.account = Some(state),
                 Output::ToolCall { .. } => {
                     return Err(Failure::new(
                         Problem::NotAllowed,
@@ -63,7 +81,6 @@ pub async fn answer(
                 | Output::Heard { .. }
                 | Output::Audio { .. }
                 | Output::Proposed { .. }
-                | Output::Account(_)
                 | Output::Models(_) => {}
             }
         }

@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use tokio::sync::OnceCell;
 use wordperch_harness_api::{Fault, Harness as _, HarnessSpec, Harnesses, Loaded, OperationKind, Pending};
@@ -7,7 +7,7 @@ use super::{Bounds, Translator};
 use crate::manifest::Manifest;
 use crate::package;
 
-const PACKAGES: [(&str, &[u8]); 2] = [
+const PACKAGES: [(&str, &[u8]); 3] = [
     (
         "opencode",
         include_bytes!("../../../../plugins/harnesses/opencode/wordperch-opencode.wasm"),
@@ -16,11 +16,23 @@ const PACKAGES: [(&str, &[u8]); 2] = [
         "codex",
         include_bytes!("../../../../plugins/harnesses/codex/wordperch-codex.wasm"),
     ),
+    (
+        "claude",
+        include_bytes!("../../../../plugins/harnesses/claude/wordperch-claude.wasm"),
+    ),
 ];
 
 #[derive(Debug, Default)]
 pub struct Shipped {
     loaded: [OnceCell<Arc<Loaded>>; PACKAGES.len()],
+}
+
+static SHARED: LazyLock<Arc<Shipped>> = LazyLock::new(Arc::default);
+
+impl Shipped {
+    pub fn shared() -> Arc<Self> {
+        Arc::clone(&SHARED)
+    }
 }
 
 fn load(program: &str, bytes: &[u8]) -> Option<(Manifest, HarnessSpec, Translator)> {

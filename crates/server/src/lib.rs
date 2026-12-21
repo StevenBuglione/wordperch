@@ -126,7 +126,7 @@ impl wordperch_http::Services for Wired {
             store,
             aead,
             host,
-            std::sync::Arc::new(wordperch_plugins::harness::Shipped::default()),
+            wordperch_plugins::harness::Shipped::shared(),
             openrouter_api,
         )
     }
@@ -136,6 +136,6 @@ impl wordperch_http::Services for Wired {
     }
 
     fn agent_plans() -> wordperch_agents::host::PlanSource {
-        wordperch_intelligence::providers::plans::source()
+        wordperch_intelligence::providers::plans::source(wordperch_plugins::harness::Shipped::shared())
     }
 }

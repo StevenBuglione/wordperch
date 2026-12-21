@@ -400,7 +400,13 @@ impl Services for Tested {
         host: Option<&Arc<wordperch_agents::host::AgentHost>>,
         openrouter_api: String,
     ) -> wordperch_intelligence::providers::accounts::Accounts {
-        wordperch_intelligence::wiring::accounts::<<Self as Services>::AccountsVault>(store, aead, host, openrouter_api)
+        wordperch_intelligence::wiring::accounts::<<Self as Services>::AccountsVault>(
+            store,
+            aead,
+            host,
+            wordperch_plugins::harness::Shipped::shared(),
+            openrouter_api,
+        )
     }
 
     fn openrouter_models() -> wordperch_intelligence::catalog::OpenRouterList {
@@ -408,6 +414,6 @@ impl Services for Tested {
     }
 
     fn agent_plans() -> wordperch_agents::host::PlanSource {
-        wordperch_intelligence::providers::plans::source()
+        wordperch_intelligence::providers::plans::source(wordperch_plugins::harness::Shipped::shared())
     }
 }

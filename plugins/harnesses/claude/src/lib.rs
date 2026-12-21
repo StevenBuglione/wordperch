@@ -1,0 +1,60 @@
+mod account;
+mod events;
+
+#[cfg(test)]
+mod tests;
+
+use account::Account;
+use events::Events;
+use wordperch_harness::{Failure, Input, Operation, OperationKind, Output, Problem, Replies, Support, Translator};
+
+#[derive(Debug)]
+enum Claude {
+    Account(Account),
+    Task(Events),
+}
+
+impl Translator for Claude {
+    fn support() -> Support {
+        Support {
+            revision: wordperch_harness::REVISION,
+            operations: vec![OperationKind::Account, OperationKind::Task],
+            tasks: vec!["explain".into()],
+            streaming: false,
+            reasoning: false,
+            chooses_model: true,
+            images: false,
+            tools: false,
+            actions: Vec::new(),
+        }
+    }
+
+    fn open(operation: Operation, replies: &mut Replies) -> Result<Self, Failure> {
+        match operation {
+            Operation::Account => {
+                replies.push(Output::CloseInput);
+                Ok(Self::Account(Account::default()))
+            }
+            Operation::Task(task) => {
+                replies.write(task.prompt);
+                replies.push(Output::CloseInput);
+                Ok(Self::Task(Events::new(task.program_version, task.model)))
+            }
+            Operation::Models(_) => Err(Problem::Unsupported.because("has no model list")),
+            Operation::Conversation(_) => Err(Problem::Unsupported.because("has no live voice")),
+        }
+    }
+
+    fn handle(&mut self, input: Input, replies: &mut Replies) {
+        match (self, input) {
+            (Self::Account(account), Input::Line(line)) => account.line(&line),
+            (Self::Account(account), Input::Exited(_)) => account.exited(replies),
+            (Self::Task(events), Input::Line(line)) => events.line(&line, replies),
+            (Self::Task(events), Input::Exited(_)) => events.exited(replies),
+            (_, Input::Stop) => replies.fail(Problem::Cancelled.because("was stopped")),
+            (_, Input::Audio(_) | Input::Text(_) | Input::Interrupt | Input::ToolResult(_)) => {}
+        }
+    }
+}
+
+wordperch_harness::translator!(Claude);

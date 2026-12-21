@@ -13,6 +13,7 @@ const MOST_LINES: usize = 40;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "SCREAMING_SNAKE_CASE", deny_unknown_fields)]
 pub enum Protocol {
+    Nothing,
     Prompt,
     Lines { lines: Vec<Value> },
 }
@@ -98,6 +99,7 @@ impl Guard {
 
     pub fn allowed(&mut self, written: &str) -> Option<String> {
         match &self.protocol {
+            Protocol::Nothing => None,
             Protocol::Prompt => self.prompt.take().filter(|prompt| prompt == written),
             Protocol::Lines { lines } => {
                 let mut out = String::with_capacity(written.len());

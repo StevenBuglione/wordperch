@@ -91,7 +91,15 @@ async fn the_image_plan_waits_refuses_and_qualifies() {
         Arc::new(move |name| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| v.clone()))
     };
     let plan = |e: &wordperch_agents::host::Env| {
-        claude::plan_with(&world.runtime, e, &hosting, &published, Arc::clone(&launcher)).unwrap()
+        claude::plan_with(
+            &world.runtime,
+            e,
+            &hosting,
+            &published,
+            Arc::clone(&launcher),
+            Arc::clone(&world.hosting.harnesses),
+        )
+        .unwrap()
     };
     let waits = |p: &wordperch_agents::updates::HarnessPlan| match &p.source {
         ProgramSource::Refused(reason) => reason.clone(),
@@ -119,6 +127,10 @@ async fn the_image_plan_waits_refuses_and_qualifies() {
     );
     assert_eq!(layout.entrypoint, [claude::BINARY]);
     assert!(layout.files.iter().any(|f| f.path == "opt/claude/launch"));
+    qualifies(&world, &sha, &ready).await;
+}
+
+async fn qualifies(world: &World, sha: &str, ready: &wordperch_agents::updates::HarnessPlan) {
     world.engine.image(
         "wp/claude:candidate",
         json!({claude::LABEL: sha, claude::LAUNCH_LABEL: "1a".repeat(32)}),
@@ -165,7 +177,15 @@ async fn an_approved_claude_is_downloaded_with_its_libraries_when_no_file_is_set
     };
     let none: wordperch_agents::host::Env = Arc::new(|_| None);
     let launcher: claude::LauncherFn = Arc::new(|| Ok(b"synthetic launcher".to_vec()));
-    let plan = claude::plan_with(&world.runtime, &none, &hosting, &BTreeMap::new(), launcher).unwrap();
+    let plan = claude::plan_with(
+        &world.runtime,
+        &none,
+        &hosting,
+        &BTreeMap::new(),
+        launcher,
+        Arc::clone(&world.hosting.harnesses),
+    )
+    .unwrap();
     let ProgramSource::Supplied(supply) = &plan.source else {
         panic!("{:?}", plan.source);
     };

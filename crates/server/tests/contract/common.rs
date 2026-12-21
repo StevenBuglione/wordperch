@@ -71,7 +71,7 @@ impl Bench {
             proxy: Arc::new(|_| Box::pin(async { Ok("http://10.89.0.2:3128".to_owned()) })),
             prepare: Arc::new(|| Box::pin(async { Ok(id("wp/prepare:test")) })),
             runs: Arc::clone(&self.runs),
-            harnesses: Arc::new(wordperch_plugins::harness::Shipped::default()),
+            harnesses: wordperch_plugins::harness::Shipped::shared(),
         }
     }
 }

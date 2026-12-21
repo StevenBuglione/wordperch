@@ -269,6 +269,7 @@
               ./plugins/kavita/wordperch-kavita.wasm
               ./plugins/harnesses/opencode/wordperch-opencode.wasm
               ./plugins/harnesses/codex/wordperch-codex.wasm
+              ./plugins/harnesses/claude/wordperch-claude.wasm
               ./plugins/fixtures/SHA256SUMS
               # The host and the SDK read one definition of what a plugin declares.
               ./plugins/sdk/rust/src/manifest/declared.rs

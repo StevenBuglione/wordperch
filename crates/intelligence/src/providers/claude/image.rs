@@ -16,9 +16,10 @@ use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_agents::tar::TarEntry;
 use wordperch_agents::updates::HarnessPlan;
+use wordperch_harness_api::{AccountState, Harnesses, Loaded};
 
-use super::containers::{ClaudeContainers, Program};
-use super::{BINARY, ClaudeAccount, LABEL, LAUNCH, LAUNCH_LABEL, Times};
+use super::containers::{ClaudeContainers, Program, Step};
+use super::{BINARY, LABEL, LAUNCH, LAUNCH_LABEL, PROVIDER, Times};
 
 pub fn anthropic_builds(recipes: &Recipes, platform: &str) -> BTreeMap<String, String> {
     recipes
@@ -244,13 +245,19 @@ fn setting(env: &Env, name: &str) -> Option<String> {
     env(name).map(|v| v.trim().to_owned()).filter(|v| !v.is_empty())
 }
 
-pub fn plan(runtime: &AgentRuntime, env: &Env, hosting: &Hosting) -> Option<HarnessPlan> {
+pub fn plan(
+    runtime: &AgentRuntime,
+    env: &Env,
+    hosting: &Hosting,
+    harnesses: Arc<dyn Harnesses>,
+) -> Option<HarnessPlan> {
     plan_with(
         runtime,
         env,
         hosting,
         &anthropic_builds(&hosting.recipes, &runtime.platform().ok()?),
         bundled_launcher(runtime.clone()),
+        harnesses,
     )
 }
 
@@ -260,6 +267,7 @@ pub fn plan_with(
     hosting: &Hosting,
     published: &BTreeMap<String, String>,
     launcher: LauncherFn,
+    harnesses: Arc<dyn Harnesses>,
 ) -> Option<HarnessPlan> {
     let platform = runtime.platform().ok()?;
     let recipes = &hosting.recipes;
@@ -312,16 +320,28 @@ pub fn plan_with(
             install,
             Arc::clone(&hosting.prepare),
             Arc::clone(&hosting.proxy),
+            harnesses,
         ),
         unmanaged,
     })
 }
 
-pub fn qualification(runtime: AgentRuntime, install: ClaudeInstall, prepare: ImageFn, proxy: ProxyFn) -> SmokeFn {
+pub fn qualification(
+    runtime: AgentRuntime,
+    install: ClaudeInstall,
+    prepare: ImageFn,
+    proxy: ProxyFn,
+    harnesses: Arc<dyn Harnesses>,
+) -> SmokeFn {
     Arc::new(move |image: String| {
         let (runtime, install) = (runtime.clone(), install.clone());
-        let (prepare, proxy) = (Arc::clone(&prepare), Arc::clone(&proxy));
-        Box::pin(async move { qualify(runtime, install, prepare, proxy, &image).await })
+        let (prepare, proxy, harnesses) = (Arc::clone(&prepare), Arc::clone(&proxy), Arc::clone(&harnesses));
+        Box::pin(async move {
+            match harnesses.find(PROVIDER).await {
+                Ok(harness) => qualify(runtime, install, prepare, proxy, harness, &image).await,
+                Err(fault) => vec![format!("Claude did not start: {fault}")],
+            }
+        })
     })
 }
 
@@ -330,6 +350,7 @@ async fn qualify(
     install: ClaudeInstall,
     prepare: ImageFn,
     proxy: ProxyFn,
+    harness: Arc<Loaded>,
     image: &str,
 ) -> Vec<String> {
     let did_not_start = |message: &str| vec![format!("Claude did not start: {message}")];
@@ -345,7 +366,7 @@ async fn qualify(
         return did_not_start("no random id");
     };
     let reader = format!("qualification-{id}");
-    let checked = checks(&runtime, &containers, &install, &reader).await;
+    let checked = checks(&runtime, &containers, &install, harness, &reader).await;
     drop(containers.remove_volume(&reader).await);
     match checked {
         Ok(failures) => failures,
@@ -357,11 +378,12 @@ async fn checks(
     runtime: &AgentRuntime,
     containers: &ClaudeContainers,
     install: &ClaudeInstall,
+    harness: Arc<Loaded>,
     reader: &str,
 ) -> Result<Vec<String>, String> {
     let volume = containers.volume(reader).await.map_err(|f| f.message().to_owned())?;
     let run = containers
-        .sandbox_run(&volume, &["--version".to_owned()], &"0".repeat(32))
+        .sandbox_run(&volume, Step::Version, &["--version".to_owned()], &"0".repeat(32))
         .await
         .map_err(|f| f.message().to_owned())?;
     let process = runtime.start(&run).await.map_err(|e| e.message().to_owned())?;
@@ -381,6 +403,7 @@ async fn checks(
         version: install.version.clone(),
         sha256: install.sha256.clone(),
         volume,
+        harness,
         runs: None,
     };
     let account = super::session::account(&program, &Times::default())
@@ -390,7 +413,7 @@ async fn checks(
     if !String::from_utf8_lossy(&printed).contains(&install.version) {
         failures.push("Claude reported another version".to_owned());
     }
-    if account != ClaudeAccount::SignedOut {
+    if account != AccountState::SignedOut {
         failures.push("Claude did not report signed out in an empty volume".to_owned());
     }
     Ok(failures)

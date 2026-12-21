@@ -6216,6 +6216,7 @@ dependencies = [
  "wordperch-core",
  "wordperch-crypto",
  "wordperch-folders",
+ "wordperch-harness-api",
  "wordperch-http",
  "wordperch-intelligence",
  "wordperch-intelligence-api",

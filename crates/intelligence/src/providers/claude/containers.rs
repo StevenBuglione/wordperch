@@ -10,15 +10,14 @@ use wordperch_agents::process::ContainerProcess;
 use wordperch_agents::runs::{AgentRuns, CredentialsOutcome};
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::sandbox::{Network, Role, Run};
+use wordperch_harness_api::Loaded;
 
 use super::stream::{CREDENTIALS_LIMIT, CredentialsReport};
-use super::{BINARY, ClaudeFailure, ClaudeModel, ClaudeProblem, LABEL, LAUNCH, LAUNCH_LABEL, PROVIDER};
-use crate::providers::codex::INSTRUCTIONS;
+use super::{BINARY, ClaudeFailure, ClaudeProblem, LABEL, LAUNCH, LAUNCH_LABEL, PROVIDER};
 use crate::providers::pattern::Pattern;
 
 pub const NONCE: &str = "WORDPERCH_RESULT_NONCE";
 const STORE_CONFLICT: i64 = 3;
-pub const WORKING_DIRECTORY: &str = "/work";
 
 static IMAGE_ID: LazyLock<Pattern> = LazyLock::new(|| Pattern::new("^sha256:[0-9a-f]{64}$"));
 
@@ -58,47 +57,6 @@ fn owned(list: &[&str]) -> Vec<String> {
     list.iter().map(|s| (*s).to_owned()).collect()
 }
 
-pub fn explain_arguments(model: ClaudeModel) -> Vec<String> {
-    let mut arguments = owned(&[
-        "--print",
-        "--input-format",
-        "text",
-        "--output-format",
-        "stream-json",
-        "--verbose",
-        "--tools",
-        "",
-        "--strict-mcp-config",
-        "--mcp-config",
-        r#"{"mcpServers":{}}"#,
-        "--setting-sources",
-        "",
-        "--settings",
-        r#"{"disableAllHooks":true}"#,
-        "--safe-mode",
-        "--disable-slash-commands",
-        "--no-session-persistence",
-        "--no-chrome",
-        "--permission-mode",
-        "dontAsk",
-        "--permission-prompts",
-        "none",
-        "--model",
-        model.alias(),
-        "--effort",
-        "low",
-        "--system-prompt",
-        INSTRUCTIONS,
-        "--json-schema",
-    ]);
-    arguments.push(schema());
-    arguments
-}
-
-pub fn status_arguments() -> Vec<String> {
-    owned(&["auth", "status", "--json"])
-}
-
 pub fn sign_in_arguments() -> Vec<String> {
     owned(&["auth", "login", "--claudeai"])
 }
@@ -107,21 +65,28 @@ pub fn sign_out_arguments() -> Vec<String> {
     owned(&["auth", "logout"])
 }
 
-pub fn writes(arguments: &[String]) -> bool {
-    arguments == sign_in_arguments() || arguments == sign_out_arguments()
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Step {
+    Status,
+    Explain,
+    SignIn,
+    SignOut,
+    Version,
 }
 
-pub fn kind(arguments: &[String]) -> &'static str {
-    if arguments == status_arguments() {
-        "status"
-    } else if arguments == sign_in_arguments() {
-        "sign_in"
-    } else if arguments == sign_out_arguments() {
-        "sign_out"
-    } else if arguments.first().map(String::as_str) == Some("--print") {
-        "explain"
-    } else {
-        "other"
+impl Step {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Status => "status",
+            Self::Explain => "explain",
+            Self::SignIn => "sign_in",
+            Self::SignOut => "sign_out",
+            Self::Version => "other",
+        }
+    }
+
+    pub const fn writes(self) -> bool {
+        matches!(self, Self::SignIn | Self::SignOut)
     }
 }
 
@@ -205,7 +170,13 @@ impl ClaudeContainers {
             .map_err(ClaudeFailure::from)
     }
 
-    pub async fn sandbox_run(&self, volume: &str, arguments: &[String], nonce: &str) -> Result<Run, ClaudeFailure> {
+    pub async fn sandbox_run(
+        &self,
+        volume: &str,
+        step: Step,
+        arguments: &[String],
+        nonce: &str,
+    ) -> Result<Run, ClaudeFailure> {
         let network = self
             .runtime
             .internal_network(PROVIDER)
@@ -215,7 +186,7 @@ impl ClaudeContainers {
         let list: Vec<&str> = arguments.iter().map(String::as_str).collect();
         let mut run = Run::new(Role::Agent, &self.image, &list, PROVIDER);
         run.environment = environment();
-        if writes(arguments) {
+        if step.writes() {
             run.entrypoint = Some(vec![BINARY.to_owned()]);
         } else {
             run.entrypoint = Some(vec![LAUNCH.to_owned(), "run".to_owned()]);
@@ -230,7 +201,13 @@ impl ClaudeContainers {
         Ok(run)
     }
 
-    pub async fn start(&self, sha256: &str, volume: &str, arguments: &[String]) -> Result<ClaudeRun, ClaudeFailure> {
+    pub async fn start(
+        &self,
+        sha256: &str,
+        volume: &str,
+        step: Step,
+        arguments: &[String],
+    ) -> Result<ClaudeRun, ClaudeFailure> {
         let labels = self.runtime.labels(&self.image).await.map_err(ClaudeFailure::from)?;
         if labels.get(LABEL).map(String::as_str) != Some(sha256) {
             return Err(ClaudeFailure::with(
@@ -238,8 +215,8 @@ impl ClaudeContainers {
                 "The Claude image does not hold the verified program",
             ));
         }
-        if writes(arguments) {
-            let run = self.sandbox_run(volume, arguments, "").await?;
+        if step.writes() {
+            let run = self.sandbox_run(volume, step, arguments, "").await?;
             let process = self.runtime.start(&run).await.map_err(ClaudeFailure::from)?;
             return Ok(ClaudeRun::new(Arc::new(process), None));
         }
@@ -253,7 +230,7 @@ impl ClaudeContainers {
             Some(fixed) => fixed.clone(),
             None => nonce()?,
         };
-        let run = self.sandbox_run(volume, arguments, &nonce).await?;
+        let run = self.sandbox_run(volume, step, arguments, &nonce).await?;
         let process = Arc::new(self.runtime.start(&run).await.map_err(ClaudeFailure::from)?);
         let settled = self.report(&process, volume, &nonce);
         Ok(ClaudeRun::new(process, Some(settled)))
@@ -416,6 +393,7 @@ pub struct Program {
     pub version: String,
     pub sha256: String,
     pub volume: String,
+    pub harness: Arc<Loaded>,
     pub runs: Option<Arc<AgentRuns>>,
 }
 
@@ -432,9 +410,9 @@ async fn settle(settled: Option<watch::Receiver<bool>>) {
 }
 
 impl Program {
-    pub async fn start(&self, arguments: &[String]) -> Result<ClaudeRun, ClaudeFailure> {
-        let kind = kind(arguments);
-        let started = self.containers.start(&self.sha256, &self.volume, arguments).await;
+    pub async fn start(&self, step: Step, arguments: &[String]) -> Result<ClaudeRun, ClaudeFailure> {
+        let kind = step.name();
+        let started = self.containers.start(&self.sha256, &self.volume, step, arguments).await;
         let Some(runs) = &self.runs else {
             return started;
         };
