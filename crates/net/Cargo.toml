@@ -14,8 +14,18 @@ layer = "platform"
 workspace = true
 
 [dependencies]
+base64 = "0.23"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 reqwest.workspace = true
+ring = "0.17"
 rustls.workspace = true
-tokio = { version = "1", features = ["net"] }
+sha1 = "0.11"
+thiserror.workspace = true
+tokio = { version = "1", features = ["net", "time"] }
+tokio-tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }
 webpki-roots.workspace = true
+zeroize = "1.9"
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["io-util", "macros", "rt-multi-thread"] }

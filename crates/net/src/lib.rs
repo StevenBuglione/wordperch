@@ -1,5 +1,7 @@
 use workspace_hack as _;
 
+pub mod service;
+
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
