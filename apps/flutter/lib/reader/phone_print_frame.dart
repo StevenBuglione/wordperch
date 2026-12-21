@@ -30,7 +30,8 @@ class PhonePrintFrame extends StatelessWidget {
   final PagePreviews previews;
   final bool rtl;
   final VoidCallback close, bookmarks, toggleMark, zoom;
-  final VoidCallback? previous, next, settings, fit;
+  final VoidCallback? previous, next, fit;
+  final ValueChanged<BuildContext>? settings;
   final Widget child;
 
   @override
@@ -123,15 +124,17 @@ class PhonePrintFrame extends StatelessWidget {
                                         : Icons.aspect_ratio,
                                     fit!,
                                   ),
-                                if (settings != null)
-                                  button(
-                                    p.layout.comic
-                                        ? w.readerDisplay
-                                        : w.clientTextView,
-                                    p.layout.comic
-                                        ? Icons.tune
-                                        : Icons.text_fields,
-                                    settings!,
+                                if (settings case final show?)
+                                  Builder(
+                                    builder: (anchor) => button(
+                                      p.layout.comic
+                                          ? w.readerDisplay
+                                          : w.clientTextView,
+                                      p.layout.comic
+                                          ? Icons.tune
+                                          : Icons.text_fields,
+                                      () => show(anchor),
+                                    ),
                                   ),
                                 button(
                                   p.zoom >= 3

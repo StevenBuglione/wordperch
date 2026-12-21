@@ -125,6 +125,7 @@ void main() {
     expect(frame.right, closeTo(origin.right, 3));
     expect(frame.top, closeTo(origin.bottom + 8, 1));
     expect(button('Find in book').hitTestable(), findsOneWidget);
+    expect(find.text('Add bookmark'), findsNothing);
     await t.drag(menu, const Offset(0, 120));
     await t.pumpAndSettle();
     expect(menu, findsNothing);

@@ -208,9 +208,9 @@ class _PrintedReader extends State<PrintedReader> {
                   close: widget.close,
                   bookmarks: bookmarks,
                   settings: l.comic
-                      ? () => comicDisplay(context, r, wide)
+                      ? (anchor) => comicDisplay(anchor, r, wide)
                       : l.hasText
-                      ? () => run(() => r.showPrinted(false))
+                      ? (_) => run(() => r.showPrinted(false))
                       : null,
                   toggleMark: () => run(p.toggleMark),
                   zoom: zoom,

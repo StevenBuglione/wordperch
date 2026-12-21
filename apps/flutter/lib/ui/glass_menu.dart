@@ -19,12 +19,23 @@ class GlassMenuItem<T> {
     this.checked,
     this.destructive = false,
     this.detail,
-  }) : submenu = null;
-  const GlassMenuItem.submenu(this.label, this.icon, this.submenu)
-    : value = null,
-      checked = null,
-      detail = null,
-      destructive = false;
+  }) : submenu = null,
+       body = null,
+       onEnter = null,
+       onExit = null;
+  const GlassMenuItem.submenu(
+    this.label,
+    this.icon,
+    this.submenu, {
+    this.body,
+    this.onEnter,
+    this.onExit,
+  }) : value = null,
+       checked = null,
+       detail = null,
+       destructive = false;
+  final Widget? body;
+  final VoidCallback? onEnter, onExit;
   final T? value;
   final List<GlassMenuItem<T>?>? submenu;
   final String label;
@@ -62,6 +73,11 @@ class _MenuChoices<T> extends StatefulWidget {
 
 class _ChoicesState<T> extends State<_MenuChoices<T>> {
   final parents = <GlassMenuItem<T>>[];
+  void back() {
+    parents.last.onExit?.call();
+    setState(parents.removeLast);
+  }
+
   @override
   Widget build(BuildContext context) {
     final current = parents.lastOrNull;
@@ -73,7 +89,7 @@ class _ChoicesState<T> extends State<_MenuChoices<T>> {
         if (current != null)
           Press(
             MaterialLocalizations.of(context).backButtonTooltip,
-            () => setState(parents.removeLast),
+            back,
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
               child: Row(
@@ -93,6 +109,7 @@ class _ChoicesState<T> extends State<_MenuChoices<T>> {
               child: text(title, 14, weight: FontWeight.w600, color: muted),
             ),
           ),
+        ?current?.body,
         for (final item in items)
           if (item == null)
             Divider(
@@ -108,6 +125,7 @@ class _ChoicesState<T> extends State<_MenuChoices<T>> {
                 item.label,
                 () {
                   if (item.submenu != null) {
+                    item.onEnter?.call();
                     setState(() => parents.add(item));
                   } else {
                     Navigator.pop(context, item.value);
@@ -166,7 +184,7 @@ class _ChoicesState<T> extends State<_MenuChoices<T>> {
       canPop: current == null,
       onPopInvokedWithResult: (popped, _) {
         if (!popped && mounted && parents.isNotEmpty) {
-          setState(parents.removeLast);
+          back();
         }
       },
       child: MediaQuery.disableAnimationsOf(context)

@@ -55,21 +55,22 @@ class PageControls extends StatelessWidget {
   final ValueChanged<String> talk;
   final Widget child;
 
-  Future<void> more(BuildContext context) async {
+  Future<void> more(BuildContext context, {bool hasBookmark = false}) async {
     final words = context.words;
     final saved = places.here(r) != null;
     final options = <(IconData, String, VoidCallback)>[
       (Icons.search, words.clientFindInBook, find),
-      (
-        saved ? Icons.bookmark : Icons.bookmark_border,
-        saved ? words.readerRemoveBookmark : words.clientAddBookmark,
-        () async {
-          await places.toggle(r);
-          if (context.mounted && places.error != null) {
-            toast(context, humanError(places.error!));
-          }
-        },
-      ),
+      if (!hasBookmark)
+        (
+          saved ? Icons.bookmark : Icons.bookmark_border,
+          saved ? words.readerRemoveBookmark : words.clientAddBookmark,
+          () async {
+            await places.toggle(r);
+            if (context.mounted && places.error != null) {
+              toast(context, humanError(places.error!));
+            }
+          },
+        ),
       if (notebook != null) (Icons.edit_note, words.readerNotebook, notebook!),
       if (about != null)
         (Icons.menu_book_outlined, words.readerAboutBook, about!),
@@ -81,7 +82,7 @@ class PageControls extends StatelessWidget {
             dismiss: MaterialLocalizations.of(context).modalBarrierDismissLabel,
             items: [
               for (final (i, item) in options.indexed) ...[
-                if (i == 2) null,
+                if (i == (hasBookmark ? 1 : 2)) null,
                 GlassMenuItem(i, item.$2, item.$1),
               ],
             ],
@@ -489,7 +490,7 @@ class PageControls extends StatelessWidget {
                               child: pageButton(
                                 words.readerChromeMore,
                                 PageIcon.ellipsis,
-                                () => more(anchor),
+                                () => more(anchor, hasBookmark: true),
                                 tint: buttonInk,
                               ),
                             ),

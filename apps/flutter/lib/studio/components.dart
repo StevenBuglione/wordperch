@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../kit.dart';
 import '../reader/device_style.dart';
+import '../reader/page_modes.dart';
 import '../ui/adaptive.dart';
 
 class Components extends StatefulWidget {
@@ -15,6 +16,8 @@ class Components extends StatefulWidget {
 class _Components extends State<Components> {
   bool playing = false;
   int selection = 0;
+  bool choosing = false;
+  int mode = 2;
   @override
   Widget build(BuildContext context) {
     final tones = interfaceTones(context, widget.style);
@@ -90,12 +93,22 @@ class _Components extends State<Components> {
                             action(
                               'Reading mode',
                               Icons.text_fields,
-                              toggle,
+                              () => setState(() => choosing = !choosing),
                               arrow: true,
                               tv: tv,
                             ),
                           ],
                         ),
+                        if (choosing) ...[
+                          gap(14),
+                          ReadingModeSelector(
+                            selected: mode,
+                            choose: (i) => setState(() {
+                              mode = i;
+                              choosing = false;
+                            }),
+                          ),
+                        ],
                         gap(36),
                         text('The River Gate', tv ? 64 : 36, book: true),
                         gap(12),

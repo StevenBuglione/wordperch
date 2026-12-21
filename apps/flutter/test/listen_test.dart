@@ -260,6 +260,13 @@ void main() {
   testWidgets(
     'Portrait listening menus follow their controls and cancel in place',
     (t) async {
+      const speech = MethodChannel('wordperch/speech');
+      final messenger = t.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        speech,
+        (call) async => call.method == 'voices' ? <Object>[] : null,
+      );
+      addTearDown(() => messenger.setMockMethodCallHandler(speech, null));
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = const Size(402, 874);
       addTearDown(t.view.reset);
@@ -280,6 +287,15 @@ void main() {
       expect(menu, findsNothing);
       expect(button('Play'), findsOneWidget);
       await click(t, 'More');
+      await click(t, 'Voice');
+      expect(t.getRect(menu).bottomRight, more.topRight - const Offset(0, 8));
+      expect(button('Preview Device default').hitTestable(), findsOneWidget);
+      expect(
+        t.getSize(button('Preview Device default')).shortestSide,
+        greaterThanOrEqualTo(44),
+      );
+      await click(t, 'Back');
+      expect(button('Voice').hitTestable(), findsOneWidget);
       await click(t, 'Sleep timer');
       expect(t.getRect(menu).bottomRight, more.topRight - const Offset(0, 8));
       await click(t, 'Back');

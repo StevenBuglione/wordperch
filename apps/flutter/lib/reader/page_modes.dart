@@ -5,32 +5,56 @@ import 'components.dart';
 import 'i18n/language.dart';
 import 'reading_session.dart';
 
-class PageModes extends StatefulWidget {
+class PageModes extends StatelessWidget {
   const PageModes(this.r, this.dismiss, {this.embedded = false, super.key});
   final bool embedded;
   final ReadingSession r;
   final VoidCallback dismiss;
   @override
-  State<PageModes> createState() => _PageModesState();
+  Widget build(BuildContext context) {
+    final selected = r.listening
+        ? 1
+        : r.focus
+        ? 0
+        : 2;
+    return ReadingModeSelector(
+      selected: selected,
+      embedded: embedded,
+      choose: (i) {
+        dismiss();
+        if (i == selected) return;
+        if (i == 0) r.mode(true);
+        if (i == 2) r.mode(false);
+        if (i == 1) r.listen();
+      },
+    );
+  }
 }
 
-class _PageModesState extends State<PageModes> {
-  int get selected => widget.r.listening
-      ? 1
-      : widget.r.focus
-      ? 0
-      : 2;
+class ReadingModeSelector extends StatefulWidget {
+  const ReadingModeSelector({
+    required this.selected,
+    required this.choose,
+    this.embedded = false,
+    super.key,
+  });
+  final bool embedded;
+  final int selected;
+  final ValueChanged<int> choose;
+
+  @override
+  State<ReadingModeSelector> createState() => _SelectorState();
+}
+
+class _SelectorState extends State<ReadingModeSelector> {
   int? drag;
   void cancel() {
     if (drag != null) setState(() => drag = null);
   }
 
   void change(int i) {
-    widget.dismiss();
-    if (i == selected) return;
-    if (i == 0) widget.r.mode(true);
-    if (i == 2) widget.r.mode(false);
-    if (i == 1) widget.r.listen();
+    cancel();
+    widget.choose(i);
   }
 
   @override
@@ -46,9 +70,13 @@ class _PageModesState extends State<PageModes> {
     final options = LayoutBuilder(
       builder: (context, box) {
         final width = box.maxWidth / 3;
-        final hover = drag ?? selected;
+        final hover = drag ?? widget.selected;
+        final reverse = Directionality.of(context) == TextDirection.rtl;
         void preview(double x) {
-          final next = (x / width).floor().clamp(0, 2);
+          final next = ((reverse ? box.maxWidth - x : x) / width).floor().clamp(
+            0,
+            2,
+          );
           if (next != drag) setState(() => drag = next);
         }
 
@@ -65,7 +93,7 @@ class _PageModesState extends State<PageModes> {
             child: Stack(
               children: [
                 AnimatedPositioned(
-                  left: width * hover,
+                  left: width * (reverse ? 2 - hover : hover),
                   top: widget.embedded ? 1 : 5,
                   duration: MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero
@@ -87,7 +115,7 @@ class _PageModesState extends State<PageModes> {
                     for (final (i, label) in labels.indexed)
                       Expanded(
                         child: Semantics(
-                          selected: i == selected,
+                          selected: i == widget.selected,
                           child: Press(
                             label,
                             () => change(i),

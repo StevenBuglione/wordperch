@@ -4,6 +4,7 @@ import '../data/bookmarks.dart';
 import '../data/catalog.dart';
 import '../domain/print_layout.dart';
 import '../kit.dart';
+import '../ui/glass_menu.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -27,7 +28,22 @@ Future<Bookmark?> printBookmarks(
       builder: (c) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          text(context.words.readerBookmarks, 23, bold: true),
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: text(context.words.readerBookmarks, 21, bold: true),
+                ),
+              ),
+              if (displayOf(c).mobile)
+                circle(
+                  c.words.commonClose,
+                  Icons.close_rounded,
+                  () => Navigator.pop(c),
+                ),
+            ],
+          ),
           gap(12),
           if (items.isEmpty)
             text(context.words.clientNoBookmarksYet, 17, color: muted),
@@ -55,64 +71,115 @@ Future<Bookmark?> printBookmarks(
 Future<void> comicDisplay(BuildContext context, ReadingSession r, bool wide) {
   final layout = r.print!;
   final mobile = displayOf(context).mobile;
-  return showPanel<void>(
-    context,
-    ListenableBuilder(
-      listenable: r,
-      builder: (c, _) {
-        final rtl = r.look.rightToLeft(layout.rtl);
-        final mode = r.look.comicLayout(wide);
-        Widget option(String label, bool chosen, VoidCallback apply) =>
-            ListTile(
+  final options = ListenableBuilder(
+    listenable: r,
+    builder: (c, _) {
+      final rtl = r.look.rightToLeft(layout.rtl);
+      final mode = r.look.comicLayout(wide);
+      Widget option(String label, bool chosen, VoidCallback apply) => mobile
+          ? Semantics(
+              checked: chosen,
+              child: Press(
+                label,
+                apply,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Row(
+                    spacing: 10,
+                    children: [
+                      SizedBox.square(
+                        dimension: 20,
+                        child: chosen
+                            ? const WpGlyph(Icons.check, size: 19)
+                            : null,
+                      ),
+                      Expanded(child: text(label, 17)),
+                    ],
+                  ),
+                ),
+                radius: 16,
+              ),
+            )
+          : ListTile(
               title: Text(label),
               selected: chosen,
               trailing: chosen ? const WpGlyph(Icons.check) : null,
               onTap: apply,
             );
-        final series = layout.series?.trim();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            text(context.words.readerComicDirection, 20, bold: true),
-            option(
-              context.words.readerComicLtr,
-              !rtl,
-              () => r.appearance((s) => s.setDirection(false)),
-            ),
-            option(
-              context.words.readerComicRtl,
-              rtl,
-              () => r.appearance((s) => s.setDirection(true)),
-            ),
+      final series = layout.series?.trim();
+      Widget heading(String name) => mobile
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+              child: text(name, 14, weight: FontWeight.w600, color: muted),
+            )
+          : text(name, 20, bold: true);
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          heading(context.words.readerComicDirection),
+          option(
+            context.words.readerComicLtr,
+            !rtl,
+            () => r.appearance((s) => s.setDirection(false)),
+          ),
+          option(
+            context.words.readerComicRtl,
+            rtl,
+            () => r.appearance((s) => s.setDirection(true)),
+          ),
+          if (mobile)
+            const Divider(height: 12, indent: 10, endIndent: 10)
+          else
             gap(18),
-            text(context.words.clientPageLayout, 20, bold: true),
+          heading(context.words.clientPageLayout),
+          option(
+            context.words.readerComicSingle,
+            mode == 'single' || mobile && mode == 'two',
+            () => r.appearance((s) => s.setComicLayout('single')),
+          ),
+          if (!mobile)
             option(
-              context.words.readerComicSingle,
-              mode == 'single' || mobile && mode == 'two',
-              () => r.appearance((s) => s.setComicLayout('single')),
+              context.words.readerComicTwo,
+              mode == 'two',
+              () => r.appearance((s) => s.setComicLayout('two')),
             ),
-            if (!mobile)
-              option(
-                context.words.readerComicTwo,
-                mode == 'two',
-                () => r.appearance((s) => s.setComicLayout('two')),
-              ),
-            option(
-              context.words.readerScroll,
-              mode == 'scroll',
-              () => r.appearance((s) => s.setComicLayout('scroll')),
+          option(
+            context.words.readerScroll,
+            mode == 'scroll',
+            () => r.appearance((s) => s.setComicLayout('scroll')),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              mobile ? 12 : 0,
+              10,
+              mobile ? 12 : 0,
+              8,
             ),
-            gap(12),
-            text(
+            child: text(
               'Saved for ${series == null || series.isEmpty ? 'this book' : series} on this device.',
               15,
               color: muted,
             ),
-          ],
-        );
-      },
-    ),
+          ),
+        ],
+      );
+    },
   );
+  if (mobile) {
+    return showGlassPopover<void>(
+      context,
+      dismiss: context.words.commonClose,
+      origin: AlignmentDirectional.topEnd,
+      width: 292,
+      builder: (_) => options,
+    );
+  }
+  return showPanel<void>(context, options);
 }
 
 class IssueEnd extends StatefulWidget {

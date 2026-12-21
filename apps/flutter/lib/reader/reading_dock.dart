@@ -73,11 +73,21 @@ class _ReadingDock extends State<ReadingDock> {
     }
     if (d.mobile && !d.short && !r.listening) {
       return TapRegion(
-        onTapOutside: r.focus && choosing ? (_) => toggle() : null,
+        onTapOutside: choosing ? (_) => toggle() : null,
         child: PhoneReadingDock(
           reader: r,
           active: active,
-          actions: items,
+          actions: [
+            for (final (label, icon, run) in items)
+              (
+                label,
+                icon,
+                (anchor) {
+                  if (choosing) toggle();
+                  run(anchor);
+                },
+              ),
+          ],
           choosing: choosing,
           toggle: toggle,
           dismiss: dismiss,

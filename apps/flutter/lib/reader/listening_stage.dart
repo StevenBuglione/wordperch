@@ -17,6 +17,7 @@ import 'listening_layout.dart';
 import 'mode_transition.dart';
 import 'player_pull.dart';
 import 'reading_dock.dart';
+import 'voice_choices.dart';
 import 'xray.dart';
 
 class ListeningStage extends StatefulWidget {
@@ -82,6 +83,19 @@ class _ListeningStage extends State<ListeningStage> {
     );
     final close = (w.clientCloseBook, Icons.close, widget.close);
     if (floating) {
+      bool previewing = false, resume = false;
+      void finishPreview() {
+        if (!previewing || !mounted) return;
+        previewing = false;
+        p.speaker.stop();
+        if (resume &&
+            !p.playing &&
+            WidgetsBinding.instance.lifecycleState ==
+                AppLifecycleState.resumed) {
+          p.toggle();
+        }
+      }
+
       final selected = await showGlassMenu<VoidCallback>(
         anchor,
         origin: AlignmentDirectional.bottomEnd,
@@ -91,12 +105,24 @@ class _ListeningStage extends State<ListeningStage> {
           for (final (label, icon, run) in reading)
             GlassMenuItem(run, label, icon),
           null,
-          GlassMenuItem(voice.$3, voice.$1, voice.$2),
+          GlassMenuItem<VoidCallback>.submenu(
+            voice.$1,
+            voice.$2,
+            const [],
+            body: VoiceChoices(p, widget.book.title, inline: true),
+            onEnter: () {
+              previewing = true;
+              resume = p.playing;
+              p.pause();
+            },
+            onExit: finishPreview,
+          ),
           sleepSubmenu(context, p),
           null,
           GlassMenuItem(close.$3, close.$1, close.$2),
         ],
       );
+      finishPreview();
       if (mounted && anchor.mounted) selected?.call();
       return;
     }
