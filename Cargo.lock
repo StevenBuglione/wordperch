@@ -5781,6 +5781,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-harness-api"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "workspace-hack",
+]
+
+[[package]]
 name = "wordperch-http"
 version = "0.0.0"
 dependencies = [
@@ -5865,6 +5875,7 @@ dependencies = [
  "wordperch-content",
  "wordperch-core",
  "wordperch-crypto",
+ "wordperch-harness-api",
  "wordperch-intelligence-api",
  "wordperch-library-api",
  "wordperch-net",
@@ -6116,6 +6127,7 @@ dependencies = [
  "wordperch-contract",
  "wordperch-core",
  "wordperch-crypto",
+ "wordperch-harness-api",
  "wordperch-library-provider-api",
  "wordperch-net",
  "wordperch-notify-api",

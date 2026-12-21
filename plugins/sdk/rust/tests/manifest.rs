@@ -68,7 +68,7 @@ fn the_kit_refuses_unknown_missing_and_mistyped_fields() {
     assert_eq!(
         check(unknown).1.problems,
         [
-            "unknown fields 'color', 'icon'; the fields are id, name, version, api, apiMinor, description, author, permissions, settings, provides, service, data, reads"
+            "unknown fields 'color', 'icon'; the fields are id, name, version, api, apiMinor, description, author, permissions, settings, provides, service, data, reads, harness"
         ]
     );
     assert_eq!(
@@ -196,6 +196,32 @@ fn a_plugin_says_which_contract_service_and_data_it_uses() {
     );
     assert_eq!(
         aloud(|m| m["apiMinor"] = json!(0)),
-        ["provides, service, data and reads need \"apiMinor\": 1"]
+        ["provides, service, data, reads and harness need \"apiMinor\": 1"]
+    );
+}
+
+#[test]
+fn a_harness_names_its_program_and_messages_and_asks_for_nothing_else() {
+    let manifest = |change: fn(&mut serde_json::Value)| {
+        let mut json = serde_json::json!({"id": "home.assistant", "name": "Assistant", "version": "1.0.0", "api": 2,
+            "apiMinor": 1, "description": "Runs a program.", "provides": [{"contract": "agent-harness", "version": 1}],
+            "data": {"sends": "The passage", "to": "The program's service", "kept": "Not kept", "paidBy": "READER",
+                "signIn": "READER"},
+            "harness": {"program": "assistant", "protocol": {"kind": "PROMPT"}}});
+        change(&mut json);
+        problems(&json.to_string())
+    };
+    assert_eq!(manifest(|_| {}), Vec::<String>::new());
+    assert_eq!(
+        manifest(|m| m["permissions"] = serde_json::json!(["storage"])),
+        ["a harness plugin asks for no permissions or service and provides nothing else"]
+    );
+    assert_eq!(
+        manifest(|m| m["harness"] = serde_json::Value::Null),
+        ["agent-harness needs a harness section that names its program and messages"]
+    );
+    assert_eq!(
+        manifest(|m| m["harness"]["protocol"] = serde_json::json!({"kind": "LINES", "lines": [{"id": "$all"}]})),
+        ["harness.protocol.lines[0] has an unknown placeholder '$all'; use $text, $number, $id or $refusal"]
     );
 }

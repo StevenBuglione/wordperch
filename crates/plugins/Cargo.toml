@@ -40,6 +40,7 @@ wordperch-crypto = { path = "../crypto" }
 wordperch-core = { path = "../core" }
 # The test-only library-plugin world behind the library contract (#269; nothing serves it until #209).
 wordperch-library-provider-api = { path = "../library-provider-api" }
+wordperch-harness-api = { path = "../harness-api" }
 wordperch-notify-api = { path = "../notify-api" }
 wordperch-net = { path = "../net" }
 wordperch-speech-api = { path = "../speech-api" }
@@ -48,6 +49,7 @@ wordperch-store = { path = "../store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+wordperch-harness-api = { path = "../harness-api", features = ["contract"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 tokio-tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }
 wordperch-speech-api = { path = "../speech-api", features = ["contract"] }

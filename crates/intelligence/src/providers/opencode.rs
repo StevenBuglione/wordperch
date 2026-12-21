@@ -9,7 +9,6 @@ use super::task::{TaskRequest, TaskResult};
 use super::{AccountProvider, AccountStatus, BoxFuture, Declaration, Disconnection, Failure, Problem, SignIn};
 use crate::gate::Usage;
 
-mod acp;
 mod containers;
 mod image;
 mod settings;
@@ -215,11 +214,14 @@ impl OpenCodeProvider {
             let image = self.hosting.verified(PROGRAM).await?.image;
             let relay = (self.relay)().await?;
             let proxy = self.hosting.proxy(PROVIDER).await?;
-            Ok::<_, wordperch_agents::Error>((runtime, image, relay, proxy))
+            let harness = self.hosting.harness(PROGRAM).await?;
+            Ok::<_, wordperch_agents::Error>((runtime, image, relay, proxy, harness))
         };
         match built.await {
-            Ok((runtime, image, relay, proxy)) => OpenCodeContainers::new(runtime, &image, &relay, &proxy)
-                .map_err(|f| Failure::with(Problem::Unavailable, f.detail)),
+            Ok((runtime, image, relay, proxy, harness)) => {
+                OpenCodeContainers::new(runtime, &image, &relay, &proxy, harness)
+                    .map_err(|f| Failure::with(Problem::Unavailable, f.detail))
+            }
             Err(failure) => {
                 let reason = match failure.message() {
                     "" => "The container engine did not answer".to_owned(),

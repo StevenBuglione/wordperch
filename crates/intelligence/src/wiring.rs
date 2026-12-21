@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use wordperch_accounts_api::vault::Vault;
 use wordperch_agents::host::AgentHost;
+use wordperch_harness_api::Harnesses;
 use wordperch_store::{Sqlite, Store};
 
 use crate::catalog::{Fetch, OpenRouterList};
@@ -18,9 +19,10 @@ pub fn accounts<V: Vault<Sqlite>>(
     store: Arc<Store>,
     aead: AeadFn,
     host: Option<&Arc<AgentHost>>,
+    harnesses: Arc<dyn Harnesses>,
     openrouter_api: String,
 ) -> Accounts {
-    let hosting = host.map_or_else(Hosting::unavailable, Hosting::of);
+    let hosting = host.map_or_else(Hosting::unavailable, |host| Hosting::of(host, harnesses));
     let wiring = Wiring {
         store,
         aead,

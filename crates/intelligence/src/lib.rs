@@ -5,6 +5,7 @@ pub mod assistant;
 pub mod catalog;
 pub mod consents;
 pub mod gate;
+pub mod harness;
 mod ports;
 pub use wordperch_intelligence_api::generation;
 pub use wordperch_intelligence_api::openrouter;

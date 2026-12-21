@@ -1,0 +1,23 @@
+[package]
+name = "wordperch-harness-api"
+description = "The agent harness contract: what a translator is asked, what it answers and what it may send its program."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "api"
+
+[lints]
+workspace = true
+
+[features]
+contract = []
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

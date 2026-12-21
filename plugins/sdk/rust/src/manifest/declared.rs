@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use super::harness::HarnessSpec;
+
 pub const SERVICE: &str = "network:service";
 pub const SINCE_MINOR: i32 = 1;
 
@@ -80,6 +82,7 @@ pub struct Declared<'a> {
     pub service: Option<&'a ServiceSpec>,
     pub data: Option<&'a DataUse>,
     pub reads: &'a [String],
+    pub harness: Option<&'a HarnessSpec>,
 }
 
 pub fn network_host(permission: &str) -> Option<&str> {
@@ -146,9 +149,13 @@ impl DataUse {
 impl Declared<'_> {
     pub fn problems(&self) -> Vec<String> {
         let mut out = Vec::new();
-        let used = !self.provides.is_empty() || self.service.is_some() || self.data.is_some() || !self.reads.is_empty();
+        let used = !self.provides.is_empty()
+            || self.service.is_some()
+            || self.data.is_some()
+            || !self.reads.is_empty()
+            || self.harness.is_some();
         if used && self.api_minor < SINCE_MINOR {
-            out.push("provides, service, data and reads need \"apiMinor\": 1".into());
+            out.push("provides, service, data, reads and harness need \"apiMinor\": 1".into());
         }
         self.provided(&mut out);
         let asks = self.permissions.iter().any(|permission| permission == SERVICE);
@@ -171,7 +178,27 @@ impl Declared<'_> {
         for wrong in self.reads.iter().filter(|text| !path(text)) {
             out.push(format!("reads path '{wrong}' is invalid"));
         }
+        self.harnessed(&mut out);
         out
+    }
+
+    fn harnessed(&self, out: &mut Vec<String>) {
+        let provides = self.provides.iter().any(|one| one.contract == AGENT_HARNESS);
+        match self.harness {
+            Some(harness) => {
+                if !provides {
+                    out.push("harness needs 'agent-harness' in provides".into());
+                }
+                if !self.permissions.is_empty() || self.service.is_some() || self.provides.len() > 1 {
+                    out.push("a harness plugin asks for no permissions or service and provides nothing else".into());
+                }
+                out.extend(harness.problems());
+            }
+            None if provides => {
+                out.push("agent-harness needs a harness section that names its program and messages".into());
+            }
+            None => {}
+        }
     }
 
     fn provided(&self, out: &mut Vec<String>) {

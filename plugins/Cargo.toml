@@ -10,7 +10,7 @@
 # with the fixtures'.
 [workspace]
 resolver = "3"
-members = ["stump", "kavita", "fixtures/*", "open-library", "samples/*", "sdk/rust", "sdk/library", "sdk/cli"]
+members = ["stump", "kavita", "fixtures/*", "open-library", "samples/*", "sdk/rust", "sdk/library", "sdk/harness", "sdk/cli", "harnesses/opencode"]
 
 [workspace.package]
 version = "0.0.0"
@@ -30,6 +30,7 @@ serde_json = { version = "1", default-features = false, features = ["std", "pres
 ring = { version = "0.17", default-features = false, features = ["alloc"] }
 base64 = { version = "0.22", default-features = false, features = ["std"] }
 wordperch-plugin = { path = "sdk/rust", version = "0.0.0" }
+wordperch-harness = { path = "sdk/harness", version = "0.0.0" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

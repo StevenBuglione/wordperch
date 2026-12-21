@@ -3,6 +3,7 @@
 e24cd52d915bc9b025c6f301f5c0f0dfe485c20c4d365c9512dd6a954abdfdae  codex-voice/codex-voice.wasm
 9154ff84ee2833936ac421530a68e8832faa5721707047beac3033fdf62e4a2d  greeter-v1/greeter-v1.wasm
 9e6e6f2d1139681a86e4ad30bfab279ad3cd3a3f2ce06516b9de1b187f5fe492  greeter-v2/greeter-v2.wasm
+217b4c0622c1c2cad0e660dfd35cb97adc70c07d7157452306fd97f3111869c7  ../harnesses/opencode/wordperch-opencode.wasm
 bb1244d9c3d822137c85940a1fdde91fb488d4b4005fb36335c3c2fd0632b4d2  harness-lab/harness-lab.wasm
 7d3f73a5dd1708630745e951312b8d2e84074208a859fabf98246815a7d91f39  hook-recorder/hook-recorder.wasm
 6a6c25fe07387b54454eb84d1b57d7f75f36f58a686a29aa34766c2bbd272143  host-foreign/host-foreign.wasm

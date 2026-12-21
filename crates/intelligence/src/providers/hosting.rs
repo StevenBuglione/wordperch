@@ -6,6 +6,7 @@ use wordperch_agents::images::ImageFacts;
 use wordperch_agents::runs::AgentRuns;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::supervisor::{BoxFuture, ImageFn};
+use wordperch_harness_api::{Fault, Harnesses, Loaded, Pending};
 
 pub type VerifiedFn = Arc<dyn Fn(String) -> BoxFuture<Result<ImageFacts, Error>> + Send + Sync>;
 
@@ -16,6 +17,16 @@ pub struct Hosting {
     pub proxy: ProxyFn,
     pub prepare: ImageFn,
     pub runs: Arc<AgentRuns>,
+    pub harnesses: Arc<dyn Harnesses>,
+}
+
+#[derive(Debug)]
+struct NoHarness;
+
+impl Harnesses for NoHarness {
+    fn find<'a>(&'a self, _program: &'a str) -> Pending<'a, Arc<Loaded>> {
+        Box::pin(async { Err(Fault::Unloaded) })
+    }
 }
 
 impl std::fmt::Debug for Hosting {
@@ -25,7 +36,7 @@ impl std::fmt::Debug for Hosting {
 }
 
 impl Hosting {
-    pub fn of(host: &Arc<AgentHost>) -> Self {
+    pub fn of(host: &Arc<AgentHost>, harnesses: Arc<dyn Harnesses>) -> Self {
         let images = Arc::clone(host);
         let egress = Arc::clone(host);
         Self {
@@ -40,6 +51,7 @@ impl Hosting {
             }),
             prepare: Arc::clone(&host.prepare),
             runs: Arc::clone(&host.runs),
+            harnesses,
         }
     }
 
@@ -50,6 +62,7 @@ impl Hosting {
             proxy: Arc::new(|_| Box::pin(async { Err(Error::refused(NO_ENGINE)) })),
             prepare: Arc::new(|| Box::pin(async { Err(Error::refused(NO_ENGINE)) })),
             runs: Arc::new(AgentRuns::default()),
+            harnesses: Arc::new(NoHarness),
         }
     }
 
@@ -59,6 +72,11 @@ impl Hosting {
 
     pub async fn verified(&self, program: &str) -> Result<ImageFacts, Error> {
         (self.verified)(program.to_owned()).await
+    }
+
+    pub async fn harness(&self, program: &str) -> Result<Arc<Loaded>, Error> {
+        let found = self.harnesses.find(program).await;
+        found.map_err(|fault| Error::refused(fault.to_string()))
     }
 
     pub async fn proxy(&self, provider: &str) -> Result<String, Error> {

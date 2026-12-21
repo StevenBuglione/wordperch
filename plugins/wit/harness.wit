@@ -1,8 +1,7 @@
 package wordperch:plugin@2.0.0;
 
-// Proposed (#310), test-only: how an agent harness plugin's translator talks to WordPerch. The server registers no
-// harness from a plugin yet, so this world may change. The decision and the measurements behind it are in
-// docs/v2.0/platform/harness-contract.md.
+// The agent harness contract, version 1 (#310): how a harness plugin's translator talks to WordPerch. The decision and
+// the measurements behind it are in docs/v2.0/platform/harness-contract.md.
 //
 // A translator is a state machine with no imports: no network, files, clock, settings, log or randomness. WordPerch
 // starts the vendor's program from the plugin's recipe, gives each line it prints to `handle`, and does what the
@@ -26,17 +25,10 @@ interface harness {
         /// Whether a task may name a model.
         chooses-model: bool,
         images: bool,
-        /// How the program reaches WordPerch's tools, if it can.
-        tools: list<tool-route>,
+        /// Whether the program can ask for WordPerch's tools, which the translator passes on as `tool-call`.
+        tools: bool,
         /// The actions a conversation may propose.
         actions: list<string>,
-    }
-
-    enum tool-route {
-        /// The program is an MCP client and connects to WordPerch's own server.
-        mcp,
-        /// The program asks for a call in its own protocol, and the translator passes it on.
-        relayed,
     }
 
     // ---- What WordPerch asks for ------------------------------------------------------------------------------
@@ -60,21 +52,11 @@ interface harness {
         /// The JSON Schema the answer must follow, or none for prose.
         schema: option<string>,
         model: option<string>,
-        tools: option<tools>,
+        /// The WordPerch tools this task allows. WordPerch refuses any other.
+        tools: list<tool>,
     }
 
     record image { media-type: string, data: list<u8> }
-
-    /// WordPerch's tools, already limited to what this task allows.
-    record tools {
-        /// Names, descriptions and input schemas, for the `relayed` route.
-        offered: list<tool>,
-        /// The address of WordPerch's MCP server on the container's network, for the `mcp` route.
-        address: option<string>,
-        /// Written where the program wants the bearer token. WordPerch replaces it on the way to the program, so the
-        /// translator never holds the token.
-        token-placeholder: string,
-    }
 
     record tool { name: string, description: string, input-schema: string }
 
@@ -113,7 +95,8 @@ interface harness {
     // ---- What a session returns ----------------------------------------------------------------------------------
 
     variant output {
-        /// Text for the program's standard input, exactly as given, line breaks included.
+        /// Text for the program's standard input. WordPerch checks it against the messages the plugin's manifest lists and
+        /// ends the session if it doesn't match one.
         write(string),
         close-input,
         /// The request was accepted or the conversation is open. Carries the model the program reports, if any.
@@ -180,7 +163,8 @@ interface harness {
         not-allowed,
     }
 
-    /// `detail` is for the server's owner. It never quotes the reader, the book or the program's raw output.
+    /// `detail` is for the server's owner and follows the program's name, such as `used a tool`. It never quotes the reader,
+    /// the book or the program's raw output.
     record failure { problem: problem, detail: option<string> }
 
     describe: func() -> support;

@@ -126,6 +126,7 @@ impl wordperch_http::Services for Wired {
             store,
             aead,
             host,
+            std::sync::Arc::new(wordperch_plugins::harness::Shipped::default()),
             openrouter_api,
         )
     }

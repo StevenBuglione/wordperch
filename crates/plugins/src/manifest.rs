@@ -5,10 +5,17 @@ use serde::Deserialize;
 
 #[path = "../../../plugins/sdk/rust/src/manifest/declared.rs"]
 pub mod declared;
+#[path = "../../../plugins/sdk/rust/src/manifest/harness.rs"]
+mod harness;
+mod protocol {
+    pub(super) use wordperch_harness_api::Protocol;
+}
+
+pub use harness::HarnessSpec;
 
 pub use declared::{
-    CONTRACTS, DataUse, Declared, KeyHeader, KeyUse, Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn,
-    network_host,
+    AGENT_HARNESS, CONTRACTS, DataUse, Declared, KeyHeader, KeyUse, Payer, Provided, READING_ALOUD, SERVICE,
+    ServiceSpec, SignIn, network_host,
 };
 
 pub const API_MAJOR: i32 = 2;
@@ -75,6 +82,8 @@ pub struct Manifest {
     pub data: Option<DataUse>,
     #[serde(default)]
     pub reads: Vec<String>,
+    #[serde(default)]
+    pub harness: Option<HarnessSpec>,
     #[serde(default)]
     pub main: Option<serde_json::Value>,
 }
@@ -174,6 +183,7 @@ impl Manifest {
             service: self.service.as_ref(),
             data: self.data.as_ref(),
             reads: &self.reads,
+            harness: self.harness.as_ref(),
         }
     }
 

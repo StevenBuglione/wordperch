@@ -36,6 +36,7 @@ wordperch-core = { path = "../core" }
 wordperch-openui = { path = "../openui" }
 wordperch-store = { path = "../store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
+wordperch-harness-api = { path = "../harness-api" }
 wordperch-intelligence-api = { path = "../intelligence-api" }
 wordperch-reading-api = { path = "../reading-api" }
 wordperch-library-api = { path = "../library-api" }

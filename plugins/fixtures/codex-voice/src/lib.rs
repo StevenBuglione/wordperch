@@ -40,7 +40,7 @@ impl Guest for Component {
             reasoning: false,
             chooses_model: false,
             images: false,
-            tools: Vec::new(),
+            tools: false,
             actions: vec!["bookmark".into()],
         }
     }
@@ -101,4 +101,9 @@ fn output(reply: Reply) -> Output {
     }
 }
 
-bindings::export!(Component);
+#[expect(unsafe_code, reason = "wit-bindgen generates this code")]
+mod component {
+    use super::{Component, bindings};
+
+    bindings::export!(Component);
+}

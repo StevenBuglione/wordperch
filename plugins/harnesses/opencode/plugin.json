@@ -1,0 +1,47 @@
+{
+  "id": "wordperch-opencode",
+  "name": "OpenCode",
+  "version": "1.0.0",
+  "api": 2,
+  "apiMinor": 1,
+  "description": "Runs AI tasks through the official OpenCode program in WordPerch's sandbox, with your own OpenRouter key.",
+  "author": "WordPerch",
+  "permissions": [],
+  "provides": [{ "contract": "agent-harness", "version": 1 }],
+  "data": {
+    "sends": "The passages you choose and your question",
+    "to": "OpenRouter and the model's provider",
+    "kept": "Free models may keep and use what you send",
+    "paidBy": "READER",
+    "signIn": "READER"
+  },
+  "harness": {
+    "program": "opencode",
+    "protocol": {
+      "kind": "LINES",
+      "lines": [
+        {
+          "jsonrpc": "2.0",
+          "id": "$id",
+          "method": "initialize",
+          "params": {
+            "protocolVersion": 1,
+            "clientCapabilities": { "fs": { "readTextFile": false, "writeTextFile": false }, "terminal": false },
+            "clientInfo": { "name": "wordperch", "version": "1" }
+          }
+        },
+        { "jsonrpc": "2.0", "id": "$id", "method": "session/new", "params": { "cwd": "/work", "mcpServers": [] } },
+        {
+          "jsonrpc": "2.0",
+          "id": "$id",
+          "method": "session/prompt",
+          "params": { "sessionId": "$text", "prompt": [{ "type": "text", "text": "$text" }] }
+        },
+        { "jsonrpc": "2.0", "method": "session/cancel", "params": { "sessionId": "$text" } },
+        { "jsonrpc": "2.0", "id": "$id", "result": { "outcome": { "outcome": "selected", "optionId": "$refusal" } } },
+        { "jsonrpc": "2.0", "id": "$id", "result": { "outcome": { "outcome": "cancelled" } } },
+        { "jsonrpc": "2.0", "id": "$id", "error": { "code": -32601, "message": "refused by WordPerch" } }
+      ]
+    }
+  }
+}

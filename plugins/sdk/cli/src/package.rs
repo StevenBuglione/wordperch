@@ -31,6 +31,7 @@ pub const EXPORTS: [&str; 7] = [
     "schedules",
 ];
 
+const HARNESS: &str = "harness";
 const MODULE: [u8; 8] = *b"\0asm\x01\0\0\0";
 const COMPONENT: [u8; 8] = *b"\0asm\x0d\0\x01\0";
 
@@ -107,6 +108,15 @@ pub fn inspect(bytes: &[u8], fixture: bool) -> Inspection {
         }
         return found;
     }
+    if found
+        .manifest
+        .as_ref()
+        .is_some_and(|manifest| manifest.harness.is_some())
+    {
+        let problems = harness_problems(&found);
+        found.report.problems.extend(problems);
+        return found;
+    }
     for name in &found.imports {
         if let Some(problem) = import_problem(name, fixture) {
             found.report.problems.push(problem);
@@ -124,6 +134,21 @@ pub fn inspect(bytes: &[u8], fixture: bool) -> Inspection {
         found.report.advice.extend(advice);
     }
     found
+}
+
+fn harness_problems(found: &Inspection) -> Vec<String> {
+    let mut problems: Vec<String> = found
+        .imports
+        .iter()
+        .map(|name| format!("A harness component imports nothing, but this one imports {name}."))
+        .collect();
+    let export = interface(HARNESS);
+    if !found.exports.contains(&export) {
+        problems.push(format!(
+            "The component doesn't export {export}; the wordperch-harness SDK supplies it."
+        ));
+    }
+    problems
 }
 
 fn component(bytes: &[u8]) -> Result<(), String> {

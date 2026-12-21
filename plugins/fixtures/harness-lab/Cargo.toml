@@ -9,9 +9,8 @@ publish.workspace = true
 [lib]
 crate-type = ["cdylib"]
 
-# Not on the SDK: its bindings are for the plugin world, and a component carries the worlds of every crate it links.
 [dependencies]
-wit-bindgen.workspace = true
+wordperch-harness.workspace = true
 
 [lints]
 workspace = true

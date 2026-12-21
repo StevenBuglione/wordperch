@@ -85,7 +85,7 @@
       # Plugins that `tools/plugin-kit/new` added to the guests' workspace: the members of plugins/Cargo.toml that no glob
       # or fixed entry in `pluginSources` already covers, such as `anki-export`.
       scaffoldedPlugins = lib: builtins.filter
-        (member: !(lib.hasInfix "*" member) && !(builtins.elem member [ "open-library" "sdk/rust" "sdk/library" "sdk/cli" ]))
+        (member: !(lib.hasInfix "*" member) && !(builtins.elem member [ "open-library" "sdk/rust" "sdk/library" "sdk/harness" "sdk/cli" ]))
         (builtins.fromTOML (builtins.readFile ./plugins/Cargo.toml)).workspace.members;
       # The guests' workspace as the Nix builds see it: sources, manifests and the lock, never a built package.
       pluginSources = lib: lib.fileset.difference
@@ -267,9 +267,12 @@
               # wordperch-plugins generates its host bindings from the plugin API's WIT at build time.
               ./plugins/wit
               ./plugins/kavita/wordperch-kavita.wasm
+              ./plugins/harnesses/opencode/wordperch-opencode.wasm
               ./plugins/fixtures/SHA256SUMS
               # The host and the SDK read one definition of what a plugin declares.
               ./plugins/sdk/rust/src/manifest/declared.rs
+              ./plugins/sdk/rust/src/manifest/harness.rs
+              ./plugins/sdk/rust/src/manifest/protocol.rs
               ./VERSION
               (pkgs.lib.fileset.maybeMissing ./CHANGELOG.md)
             ];

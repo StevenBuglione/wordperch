@@ -111,7 +111,10 @@ pub fn read(engine: &Engine, bytes: &[u8], testing: bool) -> Result<Package, Inv
             first.lines().next().unwrap_or("")
         ))
     })?;
-    if manifest.permissions.iter().any(|p| p == crate::manifest::PROVIDE) {
+    if manifest.harness.is_some() {
+        crate::harness::Translator::of(engine.clone(), &component, crate::harness::Bounds::default())
+            .map_err(|refusal| invalid(format!("The component is {refusal}.")))?;
+    } else if manifest.permissions.iter().any(|p| p == crate::manifest::PROVIDE) {
         if !manifest.settings.is_empty()
             || manifest
                 .permissions

@@ -1,0 +1,66 @@
+pub mod acp;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod bench;
+#[cfg(not(target_arch = "wasm32"))]
+mod protocol;
+mod translator;
+
+#[doc(hidden)]
+#[expect(
+    clippy::mem_forget,
+    clippy::same_length_and_capacity,
+    reason = "wit-bindgen generates this code"
+)]
+pub mod bindings {
+    wit_bindgen::generate!({
+        world: "harness-plugin",
+        path: "../../wit",
+        pub_export_macro: true,
+        export_macro_name: "export_world",
+        default_bindings_module: "wordperch_harness::bindings",
+        additional_derives: [PartialEq, Eq],
+    });
+}
+
+pub use bindings::exports::wordperch::plugin::harness::{
+    AccountState, AnswerAudio, AnswerPiece, Conversation, Failure, HeardPiece, Image, Input, Model, Operation,
+    OperationKind, Outcome, Output, Piece, Problem, ProposedAction, Support, Task, Tool, ToolCall, ToolResult, Usage,
+};
+#[cfg(not(target_arch = "wasm32"))]
+pub use protocol::{Guard, Protocol};
+pub use translator::{REVISION, Replies, Translator};
+
+#[doc(hidden)]
+pub mod __private {
+    pub use crate::translator::{describe, handle, open};
+}
+
+#[macro_export]
+macro_rules! translator {
+    ($translator:ty) => {
+        #[doc(hidden)]
+        struct __WordPerchHarness;
+
+        ::std::thread_local! {
+            static __SESSION: ::core::cell::RefCell<::core::option::Option<$translator>> =
+                const { ::core::cell::RefCell::new(None) };
+        }
+
+        impl $crate::bindings::exports::wordperch::plugin::harness::Guest for __WordPerchHarness {
+            fn describe() -> $crate::Support {
+                $crate::__private::describe::<$translator>()
+            }
+
+            fn open(operation: $crate::Operation) -> ::std::vec::Vec<$crate::Output> {
+                __SESSION.with_borrow_mut(|session| $crate::__private::open(session, operation))
+            }
+
+            fn handle(input: $crate::Input) -> ::std::vec::Vec<$crate::Output> {
+                __SESSION.with_borrow_mut(|session| $crate::__private::handle(session, input))
+            }
+        }
+
+        #[cfg(target_arch = "wasm32")]
+        $crate::bindings::export_world!(__WordPerchHarness with_types_in $crate::bindings);
+    };
+}

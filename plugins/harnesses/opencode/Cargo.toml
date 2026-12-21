@@ -1,0 +1,16 @@
+[package]
+name = "wordperch-harness-opencode"
+description = "OpenCode as a WordPerch harness: it speaks ACP itself, so this is the SDK's ACP translator."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+wordperch-harness.workspace = true
+
+[lints]
+workspace = true

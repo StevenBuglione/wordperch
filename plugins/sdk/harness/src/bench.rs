@@ -1,0 +1,89 @@
+use serde_json::Value;
+
+use crate::{Failure, Guard, Input, Operation, Outcome, Output, Protocol, Support, Translator, translator};
+
+#[derive(Debug)]
+pub struct Bench<T> {
+    session: Option<T>,
+    guard: Guard,
+    pub written: Vec<Value>,
+    pub refused: Vec<String>,
+    pub outputs: Vec<Output>,
+}
+
+impl<T: Translator> Bench<T> {
+    pub fn open(protocol: Protocol, operation: Operation) -> Self {
+        let prompt = if let Operation::Task(task) = &operation {
+            task.prompt.clone()
+        } else {
+            String::new()
+        };
+        let mut bench = Self {
+            session: None,
+            guard: Guard::new(protocol, prompt),
+            written: Vec::new(),
+            refused: Vec::new(),
+            outputs: Vec::new(),
+        };
+        let outputs = translator::open(&mut bench.session, operation);
+        bench.keep(outputs);
+        bench
+    }
+
+    pub fn support() -> Support {
+        translator::describe::<T>()
+    }
+
+    pub fn handle(&mut self, input: Input) {
+        if let Input::Line(line) = &input {
+            self.guard.heard(line);
+        }
+        let outputs = translator::handle(&mut self.session, input);
+        self.keep(outputs);
+    }
+
+    pub fn line(&mut self, message: &Value) {
+        self.handle(Input::Line(message.to_string()));
+    }
+
+    fn keep(&mut self, outputs: Vec<Output>) {
+        for output in outputs {
+            if let Output::Write(text) = &output {
+                match self.guard.allowed(text) {
+                    Some(sent) => self.written.extend(sent.lines().map(message)),
+                    None => self.refused.push(text.clone()),
+                }
+            } else {
+                self.outputs.push(output);
+            }
+        }
+    }
+
+    pub const fn is_open(&self) -> bool {
+        self.session.is_some()
+    }
+
+    pub fn methods(&self) -> Vec<&str> {
+        self.written
+            .iter()
+            .filter_map(|line| line.get("method")?.as_str())
+            .collect()
+    }
+
+    pub fn ending(&self) -> Option<Result<&str, &Failure>> {
+        self.outputs.iter().find_map(|output| {
+            if let Output::Ended(outcome) = output {
+                Some(match outcome {
+                    Outcome::Finished(text) => Ok(text.as_str()),
+                    Outcome::Failed(failure) => Err(failure),
+                })
+            } else {
+                None
+            }
+        })
+    }
+}
+
+fn message(line: &str) -> Value {
+    serde_json::from_str(line).unwrap_or_else(|_| Value::String(line.to_owned()))
+}

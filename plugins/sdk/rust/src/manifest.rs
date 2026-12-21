@@ -4,11 +4,16 @@ use serde_json::{Map, Value};
 use crate::text::{blank, length};
 
 pub mod declared;
+mod harness;
+mod protocol;
 
 pub use declared::{
     CONTRACTS, DataUse, Declared, KeyHeader, KeyUse, Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn,
     VOICE_AGENT,
 };
+
+pub use harness::HarnessSpec;
+pub use protocol::{Guard, Protocol};
 
 pub const API_MAJOR: i32 = 2;
 pub const API_MINOR: i32 = 1;
@@ -27,7 +32,7 @@ pub const EVENT_KINDS: [&str; 6] = [
     "book.added",
 ];
 
-pub const FIELDS: [&str; 13] = [
+pub const FIELDS: [&str; 14] = [
     "id",
     "name",
     "version",
@@ -41,6 +46,7 @@ pub const FIELDS: [&str; 13] = [
     "service",
     "data",
     "reads",
+    "harness",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -68,6 +74,8 @@ pub struct Manifest {
     pub data: Option<DataUse>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reads: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub harness: Option<HarnessSpec>,
 }
 
 fn is_default<T: Default + PartialEq>(value: &T) -> bool {
@@ -154,6 +162,7 @@ impl Manifest {
             service: self.service.as_ref(),
             data: self.data.as_ref(),
             reads: &self.reads,
+            harness: self.harness.as_ref(),
         };
         problems.extend(declared.problems());
         problems

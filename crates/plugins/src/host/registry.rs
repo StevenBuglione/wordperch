@@ -58,6 +58,7 @@ impl registry::Host for Host {
             service: None,
             data: None,
             reads: Vec::new(),
+            harness: None,
             main: None,
         }
         .problems()

@@ -1,14 +1,16 @@
 use std::time::{Duration, Instant};
 
-use wasmtime::component::{InstancePre, Linker};
+use wasmtime::component::{Component, InstancePre, Linker};
 use wasmtime::{Engine, ResourceLimiter, Store, StoreLimits, StoreLimitsBuilder, Trap, UpdateDeadline};
 
-pub use self::world::exports::wordperch::plugin::harness::{
-    AccountState, AnswerAudio, AnswerPiece, Conversation, Failure, HeardPiece, Image, Input, Model, Operation,
-    OperationKind, Outcome, Output, Piece, Problem, ProposedAction, Support, Task, Tool, ToolCall, ToolResult,
-    ToolRoute, Tools, Usage,
-};
+use wordperch_harness_api::{Fault, Harness, Input, Model, Opened, Operation, Outcome, Output, Pending, Support};
+
 use self::world::{HarnessPlugin, HarnessPluginPre};
+
+mod convert;
+mod shipped;
+
+pub use shipped::Shipped;
 
 mod world {
     wasmtime::component::bindgen!({
@@ -43,18 +45,6 @@ impl Default for Bounds {
 #[derive(Debug, thiserror::Error)]
 #[error("not a harness translator: {0}")]
 pub struct Refusal(String);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum Fault {
-    #[error("The harness plugin stopped working")]
-    Stopped,
-    #[error("The harness plugin took too long")]
-    TooSlow,
-    #[error("The harness plugin or its program sent too much at once")]
-    TooMuch,
-    #[error("The session has ended")]
-    Ended,
-}
 
 struct State {
     limits: StoreLimits,
@@ -112,6 +102,11 @@ impl Translator {
         let refused = |error: wasmtime::Error| Refusal(error.to_string());
         let engine = crate::engine::engine().map_err(refused)?;
         let component = crate::engine::compile(&engine, bytes).map_err(refused)?;
+        Self::of(engine, &component, bounds)
+    }
+
+    pub(crate) fn of(engine: Engine, component: &Component, bounds: Bounds) -> Result<Self, Refusal> {
+        let refused = |error: wasmtime::Error| Refusal(error.to_string());
         let imports: Vec<String> = component
             .component_type()
             .imports(&engine)
@@ -120,28 +115,24 @@ impl Translator {
         if !imports.is_empty() {
             return Err(Refusal(format!("it imports {}", imports.join(", "))));
         }
-        let pre: InstancePre<State> = Linker::new(&engine).instantiate_pre(&component).map_err(refused)?;
+        let pre: InstancePre<State> = Linker::new(&engine).instantiate_pre(component).map_err(refused)?;
         let pre = HarnessPluginPre::new(pre).map_err(refused)?;
         crate::engine::tick(&engine, "harness-epoch");
         Ok(Self { engine, pre, bounds })
     }
 
-    pub async fn describe(&self) -> Result<Support, Fault> {
+    async fn describe(&self) -> Result<Support, Fault> {
         let mut live = self.instance().await?;
-        let answer = live
-            .plugin
-            .wordperch_plugin_harness()
-            .call_describe(&mut live.store)
-            .await;
-        answer.map_err(|error| fault(&error))
+        let guest = live.plugin.wordperch_plugin_harness();
+        let answer = guest.call_describe(&mut live.store).await;
+        answer.map(convert::support).map_err(|error| fault(&error))
     }
 
-    pub async fn open(&self, operation: &Operation) -> Result<(Session, Vec<Output>), Fault> {
+    pub async fn begin(&self, operation: Operation) -> Result<(Session, Vec<Output>), Fault> {
         let mut live = self.instance().await?;
-        let outputs = live
-            .plugin
-            .wordperch_plugin_harness()
-            .call_open(&mut live.store, operation)
+        let guest = live.plugin.wordperch_plugin_harness();
+        let outputs = guest
+            .call_open(&mut live.store, &convert::operation(operation))
             .await
             .map_err(|error| fault(&error))?;
         let mut session = Session {
@@ -151,7 +142,7 @@ impl Translator {
             stopped: 0,
             muted: false,
         };
-        let outputs = session.accept(outputs)?;
+        let outputs = session.accept(outputs.into_iter().map(convert::output).collect())?;
         Ok((session, outputs))
     }
 
@@ -203,32 +194,27 @@ impl std::fmt::Debug for Session {
 }
 
 impl Session {
-    pub async fn handle(&mut self, input: &Input) -> Result<Vec<Output>, Fault> {
+    pub async fn feed(&mut self, input: Input) -> Result<Vec<Output>, Fault> {
         let Some(mut live) = self.live.take() else {
             return Err(Fault::Ended);
         };
-        match input {
+        match &input {
             Input::Line(text) if text.len() > MOST_LINE => return Err(Fault::TooMuch),
             Input::Interrupt => {
                 self.stopped = self.newest;
                 self.muted = true;
             }
             Input::Audio(_) | Input::Text(_) => self.muted = false,
-            Input::Line(_) | Input::Exited(_) | Input::ToolResult(_) | Input::Stop => {}
+            Input::Line(_) | Input::Exited(_) | Input::ToolResult { .. } | Input::Stop => {}
         }
         arm(&mut live.store, self.bounds)?;
-        let outputs = live
-            .plugin
-            .wordperch_plugin_harness()
-            .call_handle(&mut live.store, input)
+        let guest = live.plugin.wordperch_plugin_harness();
+        let outputs = guest
+            .call_handle(&mut live.store, &convert::input(input))
             .await
             .map_err(|error| fault(&error))?;
         self.live = Some(live);
-        self.accept(outputs)
-    }
-
-    pub const fn is_open(&self) -> bool {
-        self.live.is_some()
+        self.accept(outputs.into_iter().map(convert::output).collect())
     }
 
     pub fn memory(&self) -> usize {
@@ -254,7 +240,7 @@ impl Session {
     }
 
     fn wanted(&mut self, output: &Output) -> bool {
-        let (Output::Answer(AnswerPiece { answer, .. }) | Output::Audio(AnswerAudio { answer, .. })) = output else {
+        let (Output::Answer { answer, .. } | Output::Audio { answer, .. }) = output else {
             return true;
         };
         self.newest = self.newest.max(*answer);
@@ -265,17 +251,39 @@ impl Session {
     }
 }
 
+impl Harness for Translator {
+    fn support(&self) -> Pending<'_, Support> {
+        Box::pin(self.describe())
+    }
+
+    fn open(&self, operation: Operation) -> Pending<'_, Opened> {
+        Box::pin(async move {
+            let (session, outputs) = self.begin(operation).await?;
+            let session: Box<dyn wordperch_harness_api::Session> = Box::new(session);
+            Ok((session, outputs))
+        })
+    }
+}
+
+impl wordperch_harness_api::Session for Session {
+    fn handle(&mut self, input: Input) -> Pending<'_, Vec<Output>> {
+        Box::pin(self.feed(input))
+    }
+
+    fn is_open(&self) -> bool {
+        self.live.is_some()
+    }
+}
+
 fn size(output: &Output) -> usize {
     size_of::<Output>()
         + match output {
             Output::Write(text) | Output::Reference(text) | Output::Ended(Outcome::Finished(text)) => text.len(),
             Output::Started(model) => model.as_ref().map_or(0, String::len),
-            Output::Answer(piece) => piece.text.len(),
-            Output::Reasoning(piece) => piece.text.len(),
-            Output::Heard(piece) => piece.text.len(),
-            Output::Audio(audio) => audio.pcm.len(),
-            Output::Proposed(proposal) => proposal.action.len(),
-            Output::ToolCall(call) => call.id.len() + call.name.len() + call.arguments.len(),
+            Output::Answer { text, .. } | Output::Reasoning { text, .. } | Output::Heard { text, .. } => text.len(),
+            Output::Audio { pcm, .. } => pcm.len(),
+            Output::Proposed { action, .. } => action.len(),
+            Output::ToolCall { id, name, arguments } => id.len() + name.len() + arguments.len(),
             Output::Usage(usage) => usage.model.as_ref().map_or(0, String::len),
             Output::Models(models) => models.iter().map(model_size).sum(),
             Output::Ended(Outcome::Failed(failure)) => failure.detail.as_ref().map_or(0, String::len),

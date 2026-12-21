@@ -9,12 +9,13 @@ use wordperch_agents::images::PROGRAM_LABEL;
 use wordperch_agents::process::ContainerProcess;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::sandbox::{Network, Role, Run};
+use wordperch_harness_api::{Loaded, Problem, Task};
 
-use super::acp::Acp;
 use super::settings::{environment, ipv4, session_model};
 use super::{
     BINARY, LOG_END, OpenCodeFailure, OpenCodeOutcome, OpenCodeProblem, PROGRAM, PROVIDER, RelayLine, relay, sandbox,
 };
+use crate::harness::{self, Listener, Program};
 use crate::providers::lines::Lines;
 use crate::providers::router::Secret;
 
@@ -25,6 +26,7 @@ pub struct OpenCodeContainers {
     relay_image: String,
     proxy: String,
     provider: String,
+    harness: Arc<Loaded>,
 }
 
 impl std::fmt::Debug for OpenCodeContainers {
@@ -111,6 +113,31 @@ impl Log {
     }
 }
 
+struct Busy(Arc<Log>);
+
+impl Listener for Busy {
+    fn stopped(&self) -> bool {
+        self.0.busy()
+    }
+}
+
+fn told(failure: &wordperch_harness_api::Failure) -> (OpenCodeProblem, String) {
+    let problem = match failure.problem {
+        Problem::NotAllowed => OpenCodeProblem::Tool,
+        Problem::Cancelled => OpenCodeProblem::Cancelled,
+        Problem::OutcomeUnknown => OpenCodeProblem::Timeout,
+        Problem::Unavailable => OpenCodeProblem::Sandbox,
+        Problem::SignedOut
+        | Problem::Account
+        | Problem::Failed
+        | Problem::Unsupported
+        | Problem::Credit
+        | Problem::Quota => OpenCodeProblem::Failed,
+    };
+    let detail = failure.detail.as_deref().unwrap_or("didn't answer");
+    (problem, format!("OpenCode {detail}"))
+}
+
 fn read_log(process: &ContainerProcess, log: Arc<Log>) {
     drop(process.stderr());
     let Some(out) = process.stdout() else {
@@ -131,7 +158,13 @@ fn read_log(process: &ContainerProcess, log: Arc<Log>) {
 }
 
 impl OpenCodeContainers {
-    pub fn new(runtime: AgentRuntime, image: &str, relay_image: &str, proxy: &str) -> Result<Self, OpenCodeFailure> {
+    pub fn new(
+        runtime: AgentRuntime,
+        image: &str,
+        relay_image: &str,
+        proxy: &str,
+        harness: Arc<Loaded>,
+    ) -> Result<Self, OpenCodeFailure> {
         if !image_id(image) || !image_id(relay_image) {
             return Err(OpenCodeFailure::new(OpenCodeProblem::Sandbox, "Failed requirement."));
         }
@@ -141,6 +174,7 @@ impl OpenCodeContainers {
             relay_image: relay_image.to_owned(),
             proxy: proxy.to_owned(),
             provider: PROVIDER.to_owned(),
+            harness,
         })
     }
 
@@ -234,19 +268,23 @@ impl OpenCodeContainers {
             .agent_run(model, &format!("http://{address}:{}", relay::PORT))
             .await?;
         let agent = cleanup.keep(self.runtime.start(&run).await.map_err(|e| sandbox(&e))?);
-        let busy = {
-            let log = Arc::clone(&log);
-            move || log.busy()
+        let program = Program {
+            process: Arc::clone(&agent),
+            secrets: Vec::new(),
         };
-        let asked = Acp::open(Arc::clone(&agent))
-            .ask(&session_model(model), prompt, seconds, &busy)
-            .await;
+        let task = Task {
+            prompt: prompt.to_owned(),
+            model: Some(session_model(model)),
+            ..Task::default()
+        };
+        let limit = Duration::from_secs(seconds);
+        let asked = harness::answer(&self.harness, program, task, limit, &Busy(Arc::clone(&log))).await;
         let drained = drain(&agent, &key_relay, &log).await;
         cleanup.now().await;
         let (problem, detail) = match asked {
-            Ok(text) if drained => {
+            Ok(answer) if drained => {
                 return Ok(OpenCodeOutcome {
-                    text,
+                    text: answer.text,
                     relay: log.lines(),
                 });
             }
@@ -256,7 +294,7 @@ impl OpenCodeContainers {
                 OpenCodeProblem::Busy,
                 "OpenRouter is rate limiting the model".to_owned(),
             ),
-            Err(failure) => (failure.problem, failure.detail),
+            Err(failure) => told(&failure),
         };
         Err(OpenCodeFailure {
             problem,
