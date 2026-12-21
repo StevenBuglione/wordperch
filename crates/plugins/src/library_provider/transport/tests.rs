@@ -68,3 +68,11 @@ async fn permission_and_invocation_are_both_required_and_revocation_wins() {
     allowed.store(false, Ordering::SeqCst);
     assert_eq!(edit.execute("post", path, None).await, Err(Failure::ACCESS_DENIED));
 }
+
+#[test]
+fn credentials_returned_by_the_service_are_removed_before_the_guest_receives_the_reply() {
+    let mut data =
+        json!({"username":"Reader","authKeys":[{"key":"secret"}],"devices":[{"token":"second","name":"desk"}]});
+    super::redact(&mut data);
+    assert_eq!(data, json!({"username":"Reader","devices":[{"name":"desk"}]}));
+}

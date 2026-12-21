@@ -35,6 +35,11 @@ pub struct Inspected {
 pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
     type Running: Running;
     type Provider: wordperch_library_provider_api::LibraryProvider + Clone + std::fmt::Debug + 'static;
+    fn bundled_library(
+        &self,
+        base: &str,
+        ca: Option<&std::path::Path>,
+    ) -> impl Future<Output = Option<Self::Provider>> + Send;
     fn library_provider(
         &self,
         id: &str,

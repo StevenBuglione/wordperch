@@ -266,7 +266,13 @@ impl<P: LibraryProvider + Clone + 'static> wordperch_kavita_api::client::Client 
     ) -> Option<wordperch_core::reading::kavita::ProgressLocator> {
         match self {
             Self::Legacy(client) => wordperch_kavita_api::client::Client::reader_progress(client, key, chapter).await,
-            Self::Connected(_) => None,
+            Self::Connected(p) => p.progress(key, chapter).await.ok().flatten().map(|value| {
+                wordperch_core::reading::kavita::ProgressLocator {
+                    section: value.section,
+                    anchor: value.anchor,
+                    updated_at: value.updated_at,
+                }
+            }),
         }
     }
     #[inline]

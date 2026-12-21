@@ -228,6 +228,7 @@
               ./xtask
               # wordperch-plugins generates its host bindings from the plugin API's WIT at build time.
               ./plugins/wit
+              ./plugins/kavita/wordperch-kavita.wasm
               ./VERSION
               (pkgs.lib.fileset.maybeMissing ./CHANGELOG.md)
             ];

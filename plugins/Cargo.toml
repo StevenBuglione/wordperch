@@ -8,7 +8,7 @@
 # samples; their packages are built and checked with the fixtures'.
 [workspace]
 resolver = "3"
-members = ["fixtures/*", "open-library", "samples/*", "sdk/rust", "sdk/cli"]
+members = ["kavita", "fixtures/*", "open-library", "samples/*", "sdk/rust", "sdk/cli"]
 
 [workspace.package]
 version = "0.0.0"

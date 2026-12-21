@@ -52,6 +52,10 @@ impl wordperch_plugins_api::host::Host<Sqlite> for Host {
     type Running = Running;
     type Provider = crate::library_provider::WasmLibraryProvider;
     #[inline]
+    async fn bundled_library(&self, base: &str, ca: Option<&std::path::Path>) -> Option<Self::Provider> {
+        self.open_bundled(base, ca).await
+    }
+    #[inline]
     async fn library_provider(&self, id: &str, base: &str, ca: Option<&std::path::Path>) -> Option<Self::Provider> {
         self.open_provider(id, base, ca).await
     }

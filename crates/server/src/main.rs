@@ -139,7 +139,14 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
             comparisons: var("WORDPERCH_MODEL_COMPARISON").as_deref() == Some("true"),
         },
         ai: wordperch_http::AiOptions::read(&raw),
-        plugins: wordperch_http::api::Plugins { folder: plugins },
+        plugins: wordperch_http::api::Plugins {
+            folder: plugins,
+            native_kavita: match var("WORDPERCH_KAVITA_ADAPTER").as_deref() {
+                None | Some("wasm") => false,
+                Some("native") => true,
+                Some(_) => anyhow::bail!("WORDPERCH_KAVITA_ADAPTER must be wasm or native"),
+            },
+        },
     })
 }
 

@@ -1,5 +1,7 @@
 # Library provider contract
 
+For current Kavita operation, verification and rollback see the [bundled adapter](kavita-component.md).
+
 [Core boundary](core-boundary.md) · [Native protocol](library-protocol.md) · [Server map](../../contributing/rust.md#server-map)
 
 **Decision record · December 13, 2026 · [#89](https://github.com/StevenBuglione/wordperch/issues/89), under [#87](https://github.com/StevenBuglione/wordperch/issues/87), building on [#88](https://github.com/StevenBuglione/wordperch/issues/88).** It defines `LibraryProvider`, the contract every library implements, and the WordPerch Library Protocol that a library server can speak natively. [#90](https://github.com/StevenBuglione/wordperch/issues/90) (several libraries, work/edition/copy identity), [#91](https://github.com/StevenBuglione/wordperch/issues/91) (account linking), [#92](https://github.com/StevenBuglione/wordperch/issues/92) (two-way sync), [#133](https://github.com/StevenBuglione/wordperch/issues/133) (folders without Kavita), [#124](https://github.com/StevenBuglione/wordperch/issues/124), [#125](https://github.com/StevenBuglione/wordperch/issues/125) and [#127](https://github.com/StevenBuglione/wordperch/issues/127) build on it.

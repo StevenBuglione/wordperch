@@ -10,7 +10,14 @@ pub(in crate::api) async fn endpoint<S: Services>(
     base: &str,
 ) -> Option<S::KavitaClient> {
     if kind == "kavita" {
-        return api.kavita(base);
+        if api.config.plugins.native_kavita {
+            return api.kavita(base);
+        }
+        let host = api.plugin_host().await?;
+        return host
+            .bundled_library(base, api.config.kavita_ca.as_deref())
+            .await
+            .map(S::KavitaClient::remote);
     }
     let id = kind.strip_prefix("wasm:")?;
     let host = api.plugin_host().await?;
@@ -25,7 +32,7 @@ pub(in crate::api) async fn connection<S: Services>(
 ) -> Option<S::KavitaClient> {
     let base = base?;
     if !connection.starts_with("member-") {
-        return api.kavita(&base);
+        return endpoint(api, "kavita", &base).await;
     }
     let id = connection.to_owned();
     let kind = api

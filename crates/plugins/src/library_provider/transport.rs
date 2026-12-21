@@ -18,6 +18,7 @@ pub(crate) struct Remote {
     client: Client,
     base: Url,
     writable: bool,
+    queries: &'static [&'static str],
     approved: Arc<dyn Fn() -> bool + Send + Sync>,
 }
 
@@ -99,8 +100,13 @@ impl Remote {
             client,
             base,
             writable,
+            queries: &[],
             approved,
         })
+    }
+    pub(crate) const fn with_queries(mut self, queries: &'static [&'static str]) -> Self {
+        self.queries = queries;
+        self
     }
     pub(super) fn request(&self, key: &str, action: Permit<'_>) -> Result<Request, Failure> {
         if !(self.approved)() {
@@ -165,7 +171,7 @@ impl Request {
         if let Some(body) = query.body {
             request = request.json(&body);
         }
-        let result = request.send().await.map_err(|_| Failure::UNAVAILABLE)?;
+        let result = request.send().await.map_err(|e| transport(&e))?;
         match result.status().as_u16() {
             200..=299 => Ok(result),
             300..=399 => Err(Failure::REDIRECT_DENIED),
@@ -194,6 +200,15 @@ impl Request {
             "put" if self.writes => Method::PUT,
             "delete" if self.writes => Method::DELETE,
             "post" if self.writes => Method::POST,
+            "query" | "lookup"
+                if query
+                    .path
+                    .split('?')
+                    .next()
+                    .is_some_and(|p| self.remote.queries.contains(&p)) =>
+            {
+                Method::POST
+            }
             "get" | "account" | "installation" | "series" | "sections" | "collections" | "cover" | "position"
             | "image" => Method::GET,
             "download" | "file" if self.book.is_some() && query.book == self.book => Method::GET,
@@ -202,7 +217,7 @@ impl Request {
         if method == Method::GET && query.body.is_some() {
             return Err(Failure::ACCESS_DENIED);
         }
-        let mut response = self.send(method, query).await?;
+        let response = self.send(method, query).await?;
         if matches!(op, "download" | "file") {
             let receipt = forward(
                 response,
@@ -215,6 +230,9 @@ impl Request {
             self.delivered = Some(receipt);
             return Ok(value.to_string());
         }
+        self.decode(op, response).await
+    }
+    async fn decode(&mut self, op: &str, mut response: Response) -> Result<String, Failure> {
         let mut bytes = Vec::new();
         while let Some(chunk) = response.chunk().await.map_err(|_| Failure::INCOMPLETE)? {
             self.received = self.received.saturating_add(chunk.len());
@@ -238,10 +256,27 @@ impl Request {
             }
             return Ok(json!({"mime":mime,"data":base64::engine::general_purpose::STANDARD.encode(bytes)}).to_string());
         }
-        if bytes.is_empty() {
+        if bytes.is_empty()
+            || (self.writes
+                && response
+                    .headers()
+                    .get("content-type")
+                    .and_then(|h| h.to_str().ok())
+                    .is_some_and(|v| v.split(';').next() == Some("text/plain")))
+        {
             return Ok("null".into());
         }
-        let data: Value = serde_json::from_slice(&bytes).map_err(|_| Failure::CONTRACT)?;
+        let mut data: Value = serde_json::from_slice(&bytes).map_err(|_| Failure::CONTRACT)?;
+        if op == "query" {
+            let page = response
+                .headers()
+                .get("Pagination")
+                .map(|h| serde_json::from_slice::<Value>(h.as_bytes()))
+                .transpose()
+                .map_err(|_| Failure::CONTRACT)?;
+            data = json!({"data":data,"pagination":page});
+        }
+        redact(&mut data);
         if exposed(&data, &self.key) {
             return Err(Failure::CONTRACT);
         }
@@ -249,6 +284,26 @@ impl Request {
     }
 }
 
+fn redact(value: &mut Value) {
+    match value {
+        Value::Object(fields) => fields.retain(|name, child| {
+            if matches!(
+                name.to_ascii_lowercase().as_str(),
+                "apikey" | "api_key" | "authkey" | "authkeys" | "token" | "refreshtoken" | "password" | "accesstoken"
+            ) {
+                return false;
+            }
+            redact(child);
+            true
+        }),
+        Value::Array(rows) => {
+            for row in rows {
+                redact(row);
+            }
+        }
+        Value::Null | Value::Number(_) | Value::Bool(_) | Value::String(_) => {}
+    }
+}
 fn exposed(value: &Value, key: &str) -> bool {
     match value {
         Value::String(s) => s.contains(key),
@@ -259,7 +314,10 @@ fn exposed(value: &Value, key: &str) -> bool {
 }
 
 fn instruction(op: &str, input: &str) -> Result<Query, Failure> {
-    if matches!(op, "get" | "put" | "post" | "delete" | "image" | "download") {
+    if matches!(
+        op,
+        "query" | "lookup" | "get" | "put" | "post" | "delete" | "image" | "download"
+    ) {
         return serde_json::from_str(input).map_err(|_| Failure::CONTRACT);
     }
     let args: Value = serde_json::from_str(input).map_err(|_| Failure::CONTRACT)?;
@@ -332,3 +390,23 @@ async fn forward(
 
 #[cfg(test)]
 mod tests;
+
+fn transport(error: &(dyn std::error::Error + 'static)) -> Failure {
+    let mut source = Some(error);
+    while let Some(e) = source {
+        if e.downcast_ref::<rustls::Error>().is_some() {
+            return Failure::TLS_ERROR;
+        }
+        if e.to_string().contains("dns error") {
+            return Failure::DNS_ERROR;
+        }
+        source = match e.downcast_ref::<std::io::Error>().and_then(std::io::Error::get_ref) {
+            Some(wrapped) => {
+                let wrapped: &(dyn std::error::Error + 'static) = wrapped;
+                Some(wrapped)
+            }
+            None => e.source(),
+        };
+    }
+    Failure::UNAVAILABLE
+}

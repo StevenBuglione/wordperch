@@ -63,6 +63,36 @@ pub fn inspect(bytes: &[u8], fixture: bool) -> Inspection {
             .push(format!("The component is not valid: {error}"));
     }
     manifest_section(&sections, &mut found);
+    if let Some(manifest) = &found.manifest
+        && manifest.permissions.iter().any(|s| s == "library:provide")
+    {
+        if !manifest.settings.is_empty()
+            || manifest
+                .permissions
+                .iter()
+                .any(|p| !matches!(p.as_str(), "library:provide" | "library:write"))
+        {
+            found
+                .report
+                .problems
+                .push("Library components accept only library permissions and no settings.".to_owned());
+        }
+        for name in &found.imports {
+            if name != &interface("library-types") && name != &interface("library-upstream") {
+                found
+                    .report
+                    .problems
+                    .push(format!("A library component cannot import {name}."));
+            }
+        }
+        if !found.exports.contains(&interface("library-provider")) {
+            found
+                .report
+                .problems
+                .push("Missing library-provider export.".to_owned());
+        }
+        return found;
+    }
     for name in &found.imports {
         if let Some(problem) = import_problem(name, fixture) {
             found.report.problems.push(problem);

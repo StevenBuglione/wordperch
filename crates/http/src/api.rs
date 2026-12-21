@@ -100,6 +100,7 @@ pub struct ApiConfig {
 #[derive(Debug, Clone, Default)]
 pub struct Plugins {
     pub folder: PathBuf,
+    pub native_kavita: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default)]

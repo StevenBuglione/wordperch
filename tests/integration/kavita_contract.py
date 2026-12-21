@@ -2,7 +2,7 @@
 from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, suppress
 from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -280,6 +280,8 @@ class WordPerch(Kavita):
             response = error
         with response:
             if response.code not in ((status,) if isinstance(status, int) else status):
+                with suppress(ValueError, AttributeError):
+                    print("Fixture failure code", json.loads(response.read()).get("code"))
                 raise AssertionError(f"WordPerch {request.get_method()} /api/v2/{path}: HTTP {response.code}, expected {status}")
             data = response.read()
             record_wire(request.get_method(), request.full_url, response.code, response.headers, data)

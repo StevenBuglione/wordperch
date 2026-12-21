@@ -548,6 +548,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-library-kavita"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "serde",
+ "serde_json",
+ "wit-bindgen",
+]
+
+[[package]]
 name = "wordperch-open-library"
 version = "0.0.0"
 dependencies = [

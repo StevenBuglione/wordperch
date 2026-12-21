@@ -17,7 +17,7 @@ stage=$root/flake/$kind-$(printf %s "$repo" | sha256sum | cut -c1-12)
 mkdir -p "$stage"
 files=(flake.nix flake.lock)
 if [[ $kind == source ]]; then
-  files+=(Cargo.toml Cargo.lock .cargo/config.toml VERSION crates xtask plugins/wit
+  files+=(Cargo.toml Cargo.lock .cargo/config.toml VERSION crates xtask plugins/wit plugins/kavita/wordperch-kavita.wasm
     # The agent runtime's Go helpers, which the server package carries (#268).
     tools/dev/opencode/go.mod tools/dev/opencode/{egress,prepare,claudelaunch,relay,tools})
 elif [[ $kind == plugins ]]; then

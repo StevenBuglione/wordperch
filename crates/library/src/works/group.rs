@@ -8,9 +8,12 @@ pub(crate) fn canonical(db: &Connection, work: &str) -> rusqlite::Result<String>
         .unwrap_or_else(|| work.to_owned()))
 }
 
-fn connected(db: &Connection, a: &str, b: &str) -> rusqlite::Result<bool> {
+fn blocked(db: &Connection, a: &str, b: &str) -> rusqlite::Result<bool> {
     db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM work_alias WHERE alias IN (?1,?2) OR work_id=?1)",
+        "SELECT EXISTS(SELECT 1 FROM work_alias WHERE alias IN (?1,?2) OR work_id=?1)
+         OR EXISTS(SELECT 1 FROM library_copy c JOIN library_connection s ON s.id=c.connection_id
+           WHERE c.work_id IN (?1,?2) AND s.generation IS NOT NULL
+           AND NOT EXISTS(SELECT 1 FROM library_active_source active WHERE active.connection_id=s.id))",
         params![a, b],
         |r| r.get(0),
     )
@@ -24,7 +27,7 @@ pub(super) fn confirm(db: &Connection, a: &str, b: &str, now: i64) -> Result<()>
     let [first, later] = works.as_slice() else {
         return Err(Error::Failure("book_not_found"));
     };
-    if connected(db, later, first)? {
+    if blocked(db, later, first)? {
         return Err(Error::Failure("invalid_decision"));
     }
     let valid = db.query_row(
@@ -90,7 +93,7 @@ pub(super) fn identify(db: &Connection, copy: &str, digest: &str, now: i64) -> R
         .query_map([digest], |r| r.get::<_, String>(0))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let [first] = matched.as_slice() else { return Ok(work) };
-    if *first == work || connected(db, &work, first)? {
+    if *first == work || blocked(db, &work, first)? {
         return Ok(work);
     }
     let same_source = db.query_row(

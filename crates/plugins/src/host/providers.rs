@@ -31,3 +31,36 @@ impl Host {
         WasmLibraryProvider::connect(self.0.engine.clone(), package.component, remote).await
     }
 }
+
+const BUNDLED: &[u8] = include_bytes!("../../../../plugins/kavita/wordperch-kavita.wasm");
+
+impl Host {
+    pub async fn open_bundled(&self, base: &str, ca: Option<&Path>) -> Option<WasmLibraryProvider> {
+        let package = self
+            .0
+            .bundled
+            .get_or_try_init(|| async {
+                let engine = self.0.engine.clone();
+                tokio::task::spawn_blocking(move || bundled(&engine))
+                    .await
+                    .map_err(|_| ())?
+            })
+            .await
+            .ok()?;
+        let writable = package.manifest.permissions.iter().any(|p| p == MODIFY);
+        let remote = Remote::new(base, ca, writable, Arc::new(|| true))?
+            .with_queries(&["api/Series/v2", "api/ReadingList/lists"]);
+        WasmLibraryProvider::connect(self.0.engine.clone(), package.component.clone(), remote).await
+    }
+}
+
+fn bundled(engine: &wasmtime::Engine) -> Result<Package, ()> {
+    let package = crate::package::read(engine, BUNDLED, false).map_err(|_| ())?;
+    if package.manifest.id != "wordperch-kavita"
+        || !package.provider()
+        || package.sha256 != "a3e7035c91ef19532a90606944a0f102b432e6b1e3a1d2411b6549ed3e95cd0b"
+    {
+        return Err(());
+    }
+    Ok(package)
+}
