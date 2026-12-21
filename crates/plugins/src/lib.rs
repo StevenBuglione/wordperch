@@ -16,7 +16,6 @@ pub mod registry;
 pub mod reviewed;
 pub mod running;
 mod service;
-pub mod signing;
 pub mod state;
 
 pub use host::{Host, HostError, Options};

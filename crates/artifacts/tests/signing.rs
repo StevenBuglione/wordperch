@@ -4,7 +4,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use wordperch_plugins::signing::{self, Keys};
+use wordperch_artifacts::signing::{self, Keys};
 
 const KEY: &str = include_str!("../../../tests/fixtures/plugins/cosign/cosign.pub");
 const OTHER: &str = include_str!("../../../tests/fixtures/plugins/cosign/other.pub");

@@ -5625,6 +5625,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-artifacts"
+version = "0.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "futures-util",
+ "http",
+ "http-body-util",
+ "oci-client",
+ "reqwest",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tower",
+ "wordperch-crypto",
+ "wordperch-net",
+ "workspace-hack",
+]
+
+[[package]]
 name = "wordperch-conformance"
 version = "0.0.0"
 dependencies = [
@@ -6070,10 +6090,6 @@ name = "wordperch-plugins"
 version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
- "futures-util",
- "http",
- "http-body-util",
- "oci-client",
  "regex",
  "reqwest",
  "ring",
@@ -6090,6 +6106,7 @@ dependencies = [
  "tracing",
  "wasmtime",
  "webpki-roots",
+ "wordperch-artifacts",
  "wordperch-contract",
  "wordperch-core",
  "wordperch-crypto",
@@ -6338,6 +6355,7 @@ dependencies = [
  "hyper-util",
  "indexmap 2.15.0",
  "inout",
+ "jiff 1.1.1",
  "libc",
  "linux-raw-sys",
  "memchr",

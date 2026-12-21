@@ -16,7 +16,7 @@ const CONFINED: &[(&str, &[&str])] = &[
     ("axum-extra", &["wordperch-http", "wordperch-server"]),
     ("tower-http", &["wordperch-http", "wordperch-server"]),
     ("wasmtime", &["wordperch-plugins"]),
-    ("oci-client", &["wordperch-plugins"]),
+    ("oci-client", &["wordperch-artifacts"]),
     ("bollard", &["wordperch-agents", "wordperch-testkit"]),
     ("pdfium-render", &["wordperch-content-helper"]),
     ("unrar", &["wordperch-content-helper"]),

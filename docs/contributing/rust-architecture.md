@@ -8,7 +8,7 @@ Every crate declares its layer in `[package.metadata.wordperch] layer = "..."`.
 
 | Layer | What it holds | It may depend on |
 |---|---|---|
-| `platform` | Building blocks with no product rules: `core` (including the `Db` and `Pool` traits), `store`, `crypto`, `content`, `content-helper`, `openui`, `wire-derive`, `contract`, `agents`, `net` | other platform crates |
+| `platform` | Building blocks with no product rules: `core` (including the `Db` and `Pool` traits), `store`, `crypto`, `content`, `content-helper`, `openui`, `wire-derive`, `contract`, `agents`, `net`, `artifacts` | other platform crates |
 | `api` | One crate per domain, `crates/<domain>-api`: its traits, value types and failures, plus a `contract` feature with the tests every implementation must pass | other api crates and `core`. Never an IO crate: rusqlite, tokio, reqwest, hyper, axum, wasmtime, bollard or `store` |
 | `domain` | The implementation, `crates/<domain>` | its own api crate, other api crates and platform crates. Never another domain crate |
 | `adapter` | `http`, the way in | api and platform crates. Never a domain crate, except in its own tests |

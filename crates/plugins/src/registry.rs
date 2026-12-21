@@ -9,6 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ring::rand::{SecureRandom as _, SystemRandom};
+use wordperch_artifacts::signing::{self, Keys};
 use wordperch_core::utf16;
 use wordperch_store::{Connection, Store, StoreError};
 
@@ -22,11 +23,9 @@ use wire::{
 };
 pub use wordperch_plugins_api::registry::{Failure, Gate, wire};
 
-use crate::signing::{self, Keys};
-
 pub const API: (u32, u32) = (2, 0);
 pub const MAX_PACKAGE: u64 = 64 * 1024 * 1024;
-pub const DEFAULT_REGISTRY_KEYS: &[&str] = &[];
+pub const DEFAULT_REGISTRY_KEYS: &[&str] = signing::WORDPERCH_KEYS;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -138,7 +137,7 @@ impl Registries {
     #[doc(hidden)]
     #[must_use]
     pub fn allowing_loopback_http_for_tests(mut self) -> Self {
-        self.oci.loopback_http = true;
+        self.oci = self.oci.allowing_loopback_http_for_tests();
         self
     }
 
@@ -307,7 +306,7 @@ impl Registries {
             .install(
                 download.package,
                 manifest.permissions.clone(),
-                default_keys().any(|(key, _)| key == download.signed_by),
+                signing::wordperch_keys().contains_key(&download.signed_by),
             )
             .await?;
         let mut permissions = manifest.permissions;
@@ -441,19 +440,12 @@ fn matches(manifest: &PackageManifest, entry: &CatalogEntry) -> bool {
         && set(&manifest.permissions) == set(&entry.permissions)
 }
 
-fn default_keys() -> impl Iterator<Item = (String, Vec<u8>)> {
-    DEFAULT_REGISTRY_KEYS
-        .iter()
-        .filter_map(|text| signing::decode_key(text))
-        .map(|raw| (signing::key_id(&raw), raw.to_vec()))
-}
-
 fn registry_and_keys(db: &Connection, id: &str) -> Result<(RegistryOut, Keys), Error> {
     let registry = rows::registries(db)?
         .into_iter()
         .find(|registry| registry.id == id)
         .ok_or_else(|| Failure::new("registry_not_found", 404, "That registry isn't added."))?;
-    let mut keys: Keys = default_keys().collect();
+    let mut keys = signing::wordperch_keys();
     keys.extend(rows::keys(db, id)?);
     Ok((registry, keys))
 }

@@ -1,0 +1,32 @@
+[package]
+name = "wordperch-artifacts"
+description = "Signed artifacts from OCI registries: the registry client and cosign's key signatures."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "platform"
+
+[lints]
+workspace = true
+
+[dependencies]
+# Cosign bundles (#307) are read here, with P-256 from ring, which rustls already brings (no OpenSSL or aws-lc).
+base64 = "0.23"
+futures-util = { version = "0.3", default-features = false }
+http = "1"
+http-body-util = "0.1"
+# OCI registries (#307), over this crate's own reqwest client: no default TLS.
+oci-client = { version = "0.20", default-features = false, features = ["rustls-tls-no-provider"] }
+reqwest.workspace = true
+ring = "0.17"
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+tower = { version = "0.5", default-features = false, features = ["util"] }
+wordperch-crypto = { path = "../crypto" }
+wordperch-net = { path = "../net" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

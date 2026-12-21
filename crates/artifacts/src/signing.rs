@@ -7,6 +7,7 @@ use serde::Deserialize;
 
 pub const BUNDLE: &str = "application/vnd.dev.sigstore.bundle.v0.3+json";
 pub const KEY_BYTES: usize = 65;
+pub const WORDPERCH_KEYS: &[&str] = &[];
 
 const PAYLOAD: &str = "application/vnd.in-toto+json";
 const STATEMENT: &str = "https://in-toto.io/Statement/v1";
@@ -67,6 +68,14 @@ pub fn decode_key(text: &str) -> Option<[u8; KEY_BYTES]> {
 
 pub fn key_id(point: &[u8; KEY_BYTES]) -> String {
     wordperch_crypto::tokens::plugin_key_id(&[&P256[..], point].concat())
+}
+
+pub fn wordperch_keys() -> Keys {
+    WORDPERCH_KEYS
+        .iter()
+        .filter_map(|text| decode_key(text))
+        .map(|raw| (key_id(&raw), raw.to_vec()))
+        .collect()
 }
 
 pub fn message(kind: &str, payload: &[u8]) -> Vec<u8> {
