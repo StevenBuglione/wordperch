@@ -2,6 +2,7 @@ mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde::{Deserialize, Serialize};
+use wordperch_store::CachedReads as _;
 
 use crate::{Error, Result};
 pub use wordperch_accounts_api::household::{Change, Found, Progress, Step};
@@ -59,14 +60,14 @@ pub fn set_setting(db: &Connection, name: &str, value: &str) -> Result<()> {
 
 pub fn setting(db: &Connection, name: &str) -> Result<Option<String>> {
     Ok(db
-        .query_row("SELECT value FROM server_setting WHERE name=?", [name], |row| {
+        .query_row_cached("SELECT value FROM server_setting WHERE name=?", [name], |row| {
             row.get(0)
         })
         .optional()?)
 }
 
 fn count(db: &Connection, sql: &str) -> Result<i64> {
-    Ok(db.query_row(sql, [], |row| row.get(0))?)
+    Ok(db.query_row_cached(sql, [], |row| row.get(0))?)
 }
 
 pub fn record_found(tx: &Transaction<'_>, found: &Found) -> Result<()> {

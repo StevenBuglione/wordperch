@@ -1,6 +1,7 @@
 mod service;
 
 use std::collections::HashMap;
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_core::utf16;
@@ -64,7 +65,7 @@ pub fn create(db: &Transaction<'_>, principal: Option<&str>, input: &Input, now:
     if days.is_some_and(|d| !(1..=MAX_DAYS).contains(&d)) {
         return Err(invalid());
     }
-    let active: i64 = db.query_row(
+    let active: i64 = db.query_row_cached(
         "SELECT COUNT(*) FROM api_key WHERE kind='script' AND principal_id IS ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>?)",
         params![principal, now],
         |row| row.get(0),
@@ -112,7 +113,7 @@ pub fn create(db: &Transaction<'_>, principal: Option<&str>, input: &Input, now:
 
 pub fn list(db: &Connection, principal: Option<&str>, now: i64) -> Result<List> {
     let mut recent = HashMap::<String, Vec<Use>>::new();
-    let mut query = db.prepare(
+    let mut query = db.prepare_cached(
         "SELECT key_id, method, path, status, at FROM (
             SELECT u.*, ROW_NUMBER() OVER (PARTITION BY u.key_id ORDER BY u.at DESC, u.id DESC) AS n
             FROM api_key_use u JOIN api_key k ON k.id=u.key_id WHERE k.kind='script' AND k.principal_id IS ?
@@ -127,7 +128,7 @@ pub fn list(db: &Connection, principal: Option<&str>, now: i64) -> Result<List> 
             at: row.get(4)?,
         });
     }
-    let mut query = db.prepare(
+    let mut query = db.prepare_cached(
         "SELECT k.id, k.label, k.hint, k.scopes, k.libraries, k.created_at, k.expires_at, k.last_used_at, k.revoked_at,
             (SELECT COUNT(*) FROM api_key_use u WHERE u.key_id=k.id)
          FROM api_key k WHERE k.kind='script' AND k.principal_id IS ?
@@ -166,7 +167,7 @@ pub fn list(db: &Connection, principal: Option<&str>, now: i64) -> Result<List> 
 
 pub fn revoke(db: &Transaction<'_>, principal: Option<&str>, id: &str, now: i64) -> Result<()> {
     let known = db
-        .query_row(
+        .query_row_cached(
             "SELECT revoked_at FROM api_key WHERE kind='script' AND id=? AND principal_id IS ?",
             params![id, principal],
             |_| Ok(()),
@@ -273,7 +274,7 @@ pub fn authenticate(
     }
     let digest = verifier(token);
     let row = db
-        .query_row(
+        .query_row_cached(
             "SELECT k.id, k.principal_id, k.verifier, k.scopes, k.libraries, k.last_used_at FROM api_key k
              LEFT JOIN library_reader r ON r.id=k.principal_id
              WHERE k.verifier=? AND k.kind='script' AND k.revoked_at IS NULL AND (k.expires_at IS NULL OR k.expires_at>?)

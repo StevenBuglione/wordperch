@@ -2,6 +2,7 @@ mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_crypto::tokens::verifier;
+use wordperch_store::CachedReads as _;
 use wordperch_store::Store;
 
 use crate::{Error, Result, token_shaped};
@@ -9,7 +10,7 @@ use crate::{Error, Result, token_shaped};
 pub const SESSION_SECONDS: i64 = 30 * 24 * 60 * 60;
 pub fn active_connection(db: &Connection) -> Result<Option<String>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT connection_id FROM library_active_source WHERE singleton=1",
             [],
             |row| row.get(0),
@@ -38,7 +39,7 @@ pub fn for_digest(db: &Connection, digest: &[u8], connection: &str, now: i64) ->
         }
         return Ok(grant);
     }
-    db.query_row(
+    db.query_row_cached(
         "SELECT r.id, r.name, s.expiry < ? AND NOT EXISTS (SELECT 1 FROM oidc_sign_in WHERE reader_session=s.verifier), r.key_ciphertext
          FROM library_reader r JOIN reader_session s ON s.reader_id=r.id
          JOIN library_active_source a ON a.connection_id=r.connection_id
@@ -60,7 +61,7 @@ fn key_grant(db: &Connection, token: &str, connection: &str, now: i64) -> Result
     else {
         return Err(Error::Failure("sign_in_required"));
     };
-    db.query_row(
+    db.query_row_cached(
         "SELECT r.id, r.name, r.key_ciphertext FROM library_reader r
          JOIN library_active_source a ON a.connection_id=r.connection_id
          WHERE r.id=? AND r.active=1 AND a.connection_id=?",
@@ -90,7 +91,7 @@ pub fn display_grant(db: &Connection, token: Option<&str>, connection: &str, now
         return Err(Error::Failure("sign_in_required"));
     };
     let digest = verifier(token);
-    db.query_row(
+    db.query_row_cached(
         "SELECT r.id, r.name, r.key_ciphertext FROM display_device d
          JOIN library_reader r ON r.id = d.principal_id
          JOIN library_active_source a ON a.connection_id = r.connection_id
@@ -120,7 +121,9 @@ pub(crate) fn native_access(db: &Connection, principal: &str) -> Result<bool> {
         return Ok(false);
     }
     let sections = db
-        .prepare("SELECT connection_id FROM library_member WHERE enabled=1 AND provider IN ('managed','folder')")?
+        .prepare_cached(
+            "SELECT connection_id FROM library_member WHERE enabled=1 AND provider IN ('managed','folder')",
+        )?
         .query_map([], |r| r.get(0))?
         .collect::<rusqlite::Result<Vec<String>>>()?;
     Ok(!crate::upstream::allowed_sections(db, principal, &sections)?.is_empty())
@@ -140,7 +143,7 @@ fn personal(db: &Connection, g: &Grant, now: i64) -> Result<bool> {
         "SELECT 1 FROM reader_session s JOIN account_session a USING(verifier) JOIN library_reader r ON r.id=s.reader_id WHERE r.id=? AND r.key_ciphertext=? AND s.verifier=? AND s.expiry>?"
     };
     Ok(db
-        .query_row(live, params![g.id, g.fence, g.digest.as_slice(), now], |_| Ok(()))
+        .query_row_cached(live, params![g.id, g.fence, g.digest.as_slice(), now], |_| Ok(()))
         .optional()?
         .is_some())
 }
@@ -150,7 +153,7 @@ fn paired(db: &Connection, token: Option<&str>, now: i64) -> Result<Grant> {
         .filter(|s| token_shaped(s))
         .ok_or(Error::Failure("sign_in_required"))?;
     let digest = verifier(raw);
-    db.query_row("SELECT r.id,r.name,r.key_ciphertext FROM display_device d JOIN library_reader r ON r.id=d.principal_id WHERE d.verifier=? AND d.expires_at>?",
+    db.query_row_cached("SELECT r.id,r.name,r.key_ciphertext FROM display_device d JOIN library_reader r ON r.id=d.principal_id WHERE d.verifier=? AND d.expires_at>?",
         params![digest.as_slice(),now],|row|Ok(Grant{id:row.get(0)?,name:row.get(1)?,digest,fence:column_bytes(row.get_ref(2)?),renew:false,display:true,key:false,key_libraries:None}))
         .optional()?.ok_or(Error::Failure("sign_in_required"))
 }
@@ -188,14 +191,14 @@ pub fn still_current(db: &Connection, grant: &Grant, connection: &str, now: i64)
     let reader = "SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
                   WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND a.connection_id=?";
     let found = if grant.key {
-        db.query_row(reader, params![grant.id, grant.fence, connection], |_| Ok(()))
+        db.query_row_cached(reader, params![grant.id, grant.fence, connection], |_| Ok(()))
     } else {
         let live = if grant.display {
             "EXISTS(SELECT 1 FROM display_device d WHERE d.principal_id=r.id AND d.verifier=? AND d.expires_at>?)"
         } else {
             "EXISTS(SELECT 1 FROM reader_session s WHERE s.reader_id=r.id AND s.verifier=? AND s.expiry>?)"
         };
-        db.query_row(
+        db.query_row_cached(
             &format!("{reader} AND {live}"),
             params![grant.id, grant.fence, connection, grant.digest.as_slice(), now],
             |_| Ok(()),
@@ -262,7 +265,7 @@ pub fn renew(db: &Transaction<'_>, digest: &[u8; 32], now: i64) -> Result<bool> 
 
 pub fn sign_out(db: &Transaction<'_>, token: &str) -> Result<Option<String>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "DELETE FROM reader_session WHERE verifier=? RETURNING reader_id",
             [verifier(token).as_slice()],
             |row| row.get(0),
@@ -272,7 +275,7 @@ pub fn sign_out(db: &Transaction<'_>, token: &str) -> Result<Option<String>> {
 
 pub fn require_active(db: &Connection, connection: &str) -> Result<()> {
     let active = db
-        .query_row(
+        .query_row_cached(
             "SELECT 1 FROM library_active_source WHERE singleton=1 AND connection_id=?",
             [connection],
             |_| Ok(()),
@@ -288,7 +291,7 @@ pub fn require_active(db: &Connection, connection: &str) -> Result<()> {
 
 pub fn active_name(db: &Connection, reader: &str) -> Result<Option<String>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT name FROM library_reader WHERE id=? AND active=1",
             [reader],
             |r| r.get(0),
@@ -298,21 +301,21 @@ pub fn active_name(db: &Connection, reader: &str) -> Result<Option<String>> {
 
 pub fn active_on(db: &Connection, connection: &str) -> Result<Vec<String>> {
     Ok(db
-        .prepare("SELECT id FROM library_reader WHERE active=1 AND connection_id=?")?
+        .prepare_cached("SELECT id FROM library_reader WHERE active=1 AND connection_id=?")?
         .query_map([connection], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?)
 }
 
 pub fn installed(db: &Connection) -> Result<bool> {
     Ok(db
-        .query_row("SELECT 1 FROM installation WHERE singleton=1", [], |_| Ok(()))
+        .query_row_cached("SELECT 1 FROM installation WHERE singleton=1", [], |_| Ok(()))
         .optional()?
         .is_some())
 }
 
 pub fn session_principal(db: &Connection, verifier: &[u8], now: i64) -> Result<Option<String>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT reader_id FROM reader_session WHERE verifier=? AND expiry>?",
             params![verifier, now],
             |r| r.get(0),

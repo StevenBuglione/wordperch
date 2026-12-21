@@ -4,6 +4,7 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::reading::anchor::valid_offsets;
 use wordperch_core::utf16;
 pub use wordperch_reading_api::display::{Attachment, Command, Owner, Reading, Revision, Share};
+use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
 use crate::archive::int;
@@ -21,7 +22,7 @@ pub fn share(db: &Connection, owner: Owner<'_>, place: &Share<'_>, epoch: &str, 
         session,
     } = owner;
     let registered = db
-        .query_row(
+        .query_row_cached(
             "SELECT 1 FROM display_device WHERE id=? AND principal_id=? AND expires_at>?",
             params![place.device, reader, now],
             |_| Ok(()),
@@ -32,7 +33,7 @@ pub fn share(db: &Connection, owner: Owner<'_>, place: &Share<'_>, epoch: &str, 
         return Err(Error::Failure("display_not_found"));
     }
     let shared = db
-        .query_row(
+        .query_row_cached(
             "SELECT 1 FROM shared_reading WHERE display_id=?",
             [place.device],
             |_| Ok(()),
@@ -73,7 +74,7 @@ pub fn command(
     now: i64,
 ) -> Result<Revision> {
     let revision: i64 = db
-        .query_row(
+        .query_row_cached(
             "SELECT s.revision FROM display_reader_session s JOIN display_device d ON d.id=s.device_id
              WHERE s.device_id=? AND d.principal_id=? AND d.expires_at>? AND s.edition_id=?
                  AND s.owner_session=? AND s.epoch=? AND s.lease_until>?",
@@ -84,7 +85,7 @@ pub fn command(
         .ok_or(Error::Failure("display_command_expired"))?;
     let revision = int(revision);
     let receipt: Option<(String, i64, String, i64)> = db
-        .query_row(
+        .query_row_cached(
             "SELECT epoch,expected_revision,href,utf16_offset FROM display_command_receipt WHERE device_id=? AND operation_id=?",
             params![command.device, command.operation],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
@@ -137,7 +138,7 @@ pub fn command(
 }
 
 pub fn display_self(db: &Connection, verifier: &[u8], now: i64) -> Result<String> {
-    db.query_row(
+    db.query_row_cached(
         "SELECT d.id FROM display_device d JOIN library_reader r ON r.id=d.principal_id
          JOIN library_active_source a ON a.connection_id=r.connection_id
          WHERE d.verifier=? AND d.expires_at>? AND r.active=1",
@@ -150,7 +151,7 @@ pub fn display_self(db: &Connection, verifier: &[u8], now: i64) -> Result<String
 
 pub fn attachment(db: &Connection, device: &str, now: i64) -> Result<Option<Attachment>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT d.edition_id,d.href,d.utf16_offset,d.title,d.owner_session,d.revision FROM display_reader_session d
              JOIN reader_session s ON s.verifier=d.owner_session
              JOIN display_device device ON device.id=d.device_id AND device.principal_id=s.reader_id
@@ -172,7 +173,7 @@ pub fn attachment(db: &Connection, device: &str, now: i64) -> Result<Option<Atta
 
 pub fn word(db: &Connection, edition: &str, href: &str, offset: i32) -> Result<String> {
     let text: String = db
-        .query_row(
+        .query_row_cached(
             "SELECT text FROM reading_resource WHERE edition_id=? AND href=?",
             params![edition, href],
             |r| r.get(0),

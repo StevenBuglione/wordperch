@@ -230,7 +230,7 @@ fn notes_md<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>
     names: &mut archive::Names<'_>,
 ) -> Result<String> {
     let mut notes = format!("# Notes and highlights\n\nExported for {name} from your WordPerch server.\n");
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT book_id, chapter, quote, body, created_at, id, href, start_offset, end_offset FROM reader_note
          WHERE principal_id=? ORDER BY book_id, href, start_offset",
     )?;
@@ -276,7 +276,7 @@ fn reading_csv<L: wordperch_reading_api::library::Library<wordperch_store::Sqlit
 ) -> Result<String> {
     let wanted = |book: &str| o.book.as_deref().is_none_or(|b| b == book);
     let mut csv = String::from("book,where,progress,last_read\n");
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT e.series_id, c.href, c.saved_at FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id
          WHERE c.principal_id=?",
     )?;
@@ -291,7 +291,7 @@ fn reading_csv<L: wordperch_reading_api::library::Library<wordperch_store::Sqlit
         let place = format!("WordPerch, {}", r.get::<_, String>(1)?);
         let _ = writeln!(csv, "{},{},,{at}", cell(&names.title::<L>(&book)?), cell(&place));
     }
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT b.book_id, p.pages_read, b.pages, p.last_read_at FROM catalog_progress p JOIN catalog_book b
            ON b.connection_id=p.connection_id AND b.upstream_series=p.upstream_series AND b.upstream_chapter=p.upstream_chapter
          WHERE p.principal_id=? AND p.pages_read > 0",

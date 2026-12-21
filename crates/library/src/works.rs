@@ -4,6 +4,7 @@ pub(crate) use group::canonical;
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_store::{Error, Result};
@@ -21,7 +22,7 @@ struct Row {
 
 fn rows(db: &Connection) -> rusqlite::Result<Vec<Row>> {
     let mut writers: HashMap<(String, String, String), Vec<String>> = HashMap::new();
-    let mut query = db.prepare(
+    let mut query = db.prepare_cached(
         "SELECT connection_id, upstream_series, upstream_chapter, name FROM catalog_writer ORDER BY position",
     )?;
     let mut found = query.query([])?;
@@ -31,7 +32,7 @@ fn rows(db: &Connection) -> rusqlite::Result<Vec<Row>> {
             .or_default()
             .push(r.get(3)?);
     }
-    let mut query = db.prepare(
+    let mut query = db.prepare_cached(
         "SELECT c.work_id, b.title, b.isbn, b.connection_id, b.upstream_series,b.upstream_chapter FROM catalog_book b JOIN library_copy c ON c.id=b.copy_id ORDER BY b.rowid",
     )?;
     let rows = query.query_map([], |r| {
@@ -126,7 +127,7 @@ pub fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<
 }
 
 fn same_files(db: &Connection) -> rusqlite::Result<Vec<(String, String)>> {
-    let mut query = db.prepare(
+    let mut query = db.prepare_cached(
         "SELECT DISTINCT a.series_id, b.series_id FROM reading_edition a JOIN reading_edition b
          ON b.source_sha256=a.source_sha256 AND b.text_version=a.text_version AND b.series_id>a.series_id",
     )?;
@@ -136,7 +137,7 @@ fn same_files(db: &Connection) -> rusqlite::Result<Vec<(String, String)>> {
 }
 
 fn decided(db: &Connection, book: &dyn Fn(&str) -> MatchBook) -> rusqlite::Result<Vec<Decision>> {
-    let mut query = db.prepare(
+    let mut query = db.prepare_cached(
         "SELECT work_a, work_b, decision, decided_by, decided_at FROM work_link_decision ORDER BY decided_at DESC",
     )?;
     let rows = query.query_map([], |r| {
@@ -157,7 +158,7 @@ fn auto_links(
     name_of: &dyn Fn(&str) -> String,
     joined_to: &dyn Fn(&str, &str) -> String,
 ) -> rusqlite::Result<Vec<AutoLink>> {
-    let mut query = db.prepare(
+    let mut query = db.prepare_cached(
         "SELECT b.book_id, c.id, c.connection_id, c.link, c.linked_at, b.title FROM library_copy c
          JOIN catalog_book b ON b.copy_id=c.id WHERE c.link IN ('identifier', 'hash') ORDER BY c.linked_at DESC",
     )?;
@@ -178,7 +179,7 @@ fn auto_links(
 
 pub fn split(db: &Connection, work: &str, copy: &str, now: i64) -> Result<String> {
     let link: Option<String> = db
-        .query_row(
+        .query_row_cached(
             "SELECT link FROM library_copy c JOIN catalog_book b ON b.copy_id=c.id WHERE c.id=? AND b.book_id=?",
             params![copy, work],
             |r| r.get(0),
@@ -220,7 +221,7 @@ pub fn decide(db: &Connection, a: &str, b: &str, decision: &str, now: i64) -> ru
 }
 
 pub fn decide_different(db: &Connection, a: &str, b: &str, now: i64) -> Result<()> {
-    let known: i64 = db.query_row(
+    let known: i64 = db.query_row_cached(
         "SELECT count(*) FROM library_series WHERE id IN (?, ?)",
         params![a, b],
         |r| r.get(0),

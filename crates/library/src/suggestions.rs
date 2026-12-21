@@ -131,7 +131,7 @@ fn mentions(note: &Note, tag: &str) -> bool {
 }
 
 fn placed(db: &Connection, principal: &str) -> rusqlite::Result<Vec<(Note, String)>> {
-    db.prepare(&format!(
+    db.prepare_cached(&format!(
         "SELECT {} FROM reader_note WHERE principal_id=? AND placement IS NULL ORDER BY book_id, href, start_offset LIMIT 5000",
         notes::COLUMNS
     ))?
@@ -231,12 +231,12 @@ pub fn list<S: std::hash::BuildHasher>(
 ) -> Result<Vec<Suggestion>> {
     let found = candidates(db, principal, books)?;
     let decided: HashSet<String> = db
-        .prepare("SELECT id FROM note_suggestion WHERE principal_id=? AND status<>'open'")?
+        .prepare_cached("SELECT id FROM note_suggestion WHERE principal_id=? AND status<>'open'")?
         .query_map([principal], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     let ids: HashSet<&str> = found.iter().map(|c| c.id.as_str()).collect();
     let open: Vec<String> = db
-        .prepare("SELECT id FROM note_suggestion WHERE principal_id=? AND status='open'")?
+        .prepare_cached("SELECT id FROM note_suggestion WHERE principal_id=? AND status='open'")?
         .query_map([principal], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     if books.is_none() {
@@ -293,7 +293,7 @@ fn is_operation(id: &str) -> bool {
 
 pub fn forget_book_results(db: &Connection, principal: &str, book: &str) -> Result<()> {
     let affected: Vec<(String, String)> = db
-        .prepare(
+        .prepare_cached(
             "SELECT operation_id, result FROM note_operation WHERE principal_id=? AND EXISTS (
                 SELECT 1 FROM json_each(note_operation.result,'$.changed') WHERE json_extract(value,'$.bookId')=?)",
         )?
@@ -306,7 +306,7 @@ pub fn forget_book_results(db: &Connection, principal: &str, book: &str) -> Resu
         result.changed.retain(|note| note.book_id != book);
         kept.push((operation, result.stored()));
     }
-    let mut update = db.prepare("UPDATE note_operation SET result=? WHERE principal_id=? AND operation_id=?")?;
+    let mut update = db.prepare_cached("UPDATE note_operation SET result=? WHERE principal_id=? AND operation_id=?")?;
     for (operation, result) in kept {
         update.execute(params![result, principal, operation])?;
     }

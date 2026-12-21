@@ -27,7 +27,7 @@ fn int(r: &rusqlite::Row<'_>, at: usize) -> rusqlite::Result<i64> {
 
 pub fn every_book(db: &Connection) -> rusqlite::Result<Vec<Book>> {
     let mut writers: HashMap<String, Vec<(String, String)>> = HashMap::new();
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT connection_id, upstream_series, upstream_chapter, person_id, name FROM catalog_writer ORDER BY position",
     )?;
     let mut rows = statement.query([])?;
@@ -43,7 +43,7 @@ pub fn every_book(db: &Connection) -> rusqlite::Result<Vec<Book>> {
             .or_default()
             .push((scoped(&r.get::<_, String>(0)?, &r.get::<_, String>(3)?), r.get(4)?));
     }
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "
                 SELECT b.book_id, b.title, b.upstream_series, b.upstream_chapter, b.number, b.position, b.genres, b.release_year, b.word_count, b.pages,
                     b.readable, b.added_at, s.name, s.book_count, s.library_id, b.connection_id, b.tags, b.age_rating, b.language
@@ -95,7 +95,7 @@ pub struct Labelled {
 }
 
 pub fn household(db: &Connection, connection: &str) -> rusqlite::Result<Vec<Labelled>> {
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "
             SELECT b.book_id, b.title, b.genres, b.tags FROM catalog_book b JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
             ORDER BY b.book_id, b.connection_id=? DESC
@@ -151,7 +151,7 @@ pub fn newest_series(
         args.push(raw.to_owned().into());
     }
     args.push(limit.into());
-    let mut statement = db.prepare(&sql)?;
+    let mut statement = db.prepare_cached(&sql)?;
     let rows = statement.query_map(rusqlite::params_from_iter(args), |r| {
         Ok((
             Series {
@@ -171,7 +171,7 @@ pub fn kavita_progress(
     connection: &str,
 ) -> rusqlite::Result<Vec<(String, KavitaProgress)>> {
     let mut out: Vec<(String, KavitaProgress)> = Vec::new();
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "
             SELECT b.book_id, p.pages_read, b.pages, p.last_read_at FROM catalog_progress p
             JOIN catalog_book b ON b.connection_id=p.connection_id AND b.upstream_series=p.upstream_series AND b.upstream_chapter=p.upstream_chapter
@@ -195,7 +195,7 @@ pub fn kavita_progress(
 }
 
 pub fn in_progress(db: &Connection, principal: &str, connection: &str) -> rusqlite::Result<Vec<String>> {
-    db.prepare(
+    db.prepare_cached(
         "
                     SELECT s.upstream_series FROM reading_checkpoint c
                     JOIN reading_edition e ON e.id = c.edition_id

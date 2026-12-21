@@ -1,6 +1,7 @@
 mod service;
 
 use std::collections::HashMap;
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::numeric::Wrap;
@@ -21,7 +22,7 @@ fn to_int(value: i64) -> i32 {
 }
 
 fn section_words(db: &Connection, edition: &str) -> rusqlite::Result<Vec<(String, i64, i64)>> {
-    db.prepare(
+    db.prepare_cached(
         "SELECT href, LENGTH(text),
         CASE WHEN LENGTH(t) = 0 THEN 0 ELSE 1 + LENGTH(t) - LENGTH(REPLACE(REPLACE(REPLACE(t, ' ', ''), char(10), ''), char(9), '')) END
         FROM (SELECT href, text, TRIM(text, ' ' || char(9) || char(10) || char(13)) AS t, rowid AS r FROM reading_resource WHERE edition_id=?)
@@ -103,7 +104,7 @@ pub fn summaries(db: &Connection, principal: &str, books: &[String]) -> rusqlite
     let mut out = HashMap::new();
     for book in books {
         let row: Option<EditionRow> = db
-            .query_row(
+            .query_row_cached(
                 &format!(
                     "
             SELECT e.id, m.fields, c.href, c.utf16_offset, c.saved_at
@@ -127,7 +128,7 @@ pub fn summaries(db: &Connection, principal: &str, books: &[String]) -> rusqlite
         let recency = if href.is_none() {
             0
         } else {
-            db.query_row(
+            db.query_row_cached(
                 "SELECT COALESCE(MAX(rowid), 0) FROM reading_checkpoint_receipt WHERE principal_id = ? AND edition_id = ?",
                 params![principal, edition],
                 |r| r.get(0),
@@ -189,7 +190,7 @@ fn before_last_space(units: &[u16]) -> &[u16] {
 
 pub fn passage_at(db: &Connection, edition: &str, href: &str, offset: i32) -> rusqlite::Result<Option<String>> {
     let text: Option<String> = db
-        .query_row(
+        .query_row_cached(
             "SELECT text FROM reading_resource WHERE edition_id=? AND href=?",
             [edition, href],
             |r| r.get(0),

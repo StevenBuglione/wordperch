@@ -4,6 +4,7 @@ use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use wordperch_core::utf16;
 use wordperch_library_api::ReaderEdition;
 pub use wordperch_library_api::bookmarks::{Bookmark, Input, SCAN_PAGE_DEPTH};
+use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
 const MAX_PER_BOOK: i64 = 500;
@@ -45,7 +46,7 @@ pub fn scan_page(href: &str) -> bool {
 pub fn for_book(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Vec<Bookmark>> {
     let canonical = crate::works::canonical(db, book)?;
     let book = canonical.as_str();
-    db.prepare(&format!(
+    db.prepare_cached(&format!(
         "SELECT {COLUMNS} FROM reader_bookmark WHERE principal_id=? AND (book_id=?2 OR book_id IN (SELECT alias FROM work_alias WHERE work_id=?2)) ORDER BY href, utf16_offset"
     ))?
     .query_map([principal, book], read)?
@@ -82,7 +83,7 @@ pub fn insert(
         edition,
     } = at;
     let existing = db
-        .query_row(
+        .query_row_cached(
             &format!(
                 "SELECT {COLUMNS} FROM reader_bookmark WHERE principal_id=? AND book_id=? AND href=? AND utf16_offset=?"
             ),
@@ -93,7 +94,7 @@ pub fn insert(
     if let Some(existing) = existing {
         return Ok(existing);
     }
-    let count: i64 = db.query_row(
+    let count: i64 = db.query_row_cached(
         "SELECT count(*) FROM reader_bookmark WHERE principal_id=? AND book_id=?",
         [principal, book],
         |r| r.get(0),

@@ -5,7 +5,7 @@ use super::{Note, Review, Spot, chapter, for_book};
 
 fn texts(db: &Connection, edition: &str) -> rusqlite::Result<Vec<(String, Vec<u16>)>> {
     let rows = db
-        .prepare("SELECT href, text FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
+        .prepare_cached("SELECT href, text FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
         .query_map([edition], |r| {
             Ok((
                 r.get::<_, String>(0)?,

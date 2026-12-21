@@ -216,6 +216,8 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+const STATEMENTS: usize = 64;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Role {
     Reader,
@@ -244,6 +246,7 @@ pub(crate) fn connect(path: &Path, options: &StoreOptions, role: Role) -> Result
             Some(format!("the database stayed in journal mode {journal}, not WAL")),
         )));
     }
+    connection.set_prepared_statement_cache_capacity(STATEMENTS);
     if role == Role::Reader {
         connection.pragma_update(None, "query_only", true).map_err(open)?;
     }

@@ -1,6 +1,7 @@
 mod service;
 
 use std::cmp::Ordering;
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_core::utf16;
@@ -37,7 +38,7 @@ fn utf16_sorted(mut list: Vec<String>) -> Vec<String> {
 
 pub fn text(db: &Connection, name: &str) -> Result<Option<String>> {
     Ok(db
-        .query_row("SELECT value FROM server_setting WHERE name=?", [name], |row| {
+        .query_row_cached("SELECT value FROM server_setting WHERE name=?", [name], |row| {
             row.get(0)
         })
         .optional()?)
@@ -51,7 +52,7 @@ fn list(db: &Connection, name: &str) -> Result<Vec<String>> {
 
 fn secret(db: &Connection, name: &str) -> Result<Option<Vec<u8>>> {
     Ok(db
-        .query_row("SELECT ciphertext FROM server_secret WHERE name=?", [name], |row| {
+        .query_row_cached("SELECT ciphertext FROM server_secret WHERE name=?", [name], |row| {
             Ok(crate::reader::column_bytes(row.get_ref(0)?))
         })
         .optional()?)
@@ -140,7 +141,7 @@ pub fn group_name(name: &str) -> bool {
 }
 
 pub fn groups(db: &Connection) -> Result<Vec<GroupPermission>> {
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT group_name,libraries,download,upload,metadata,intelligence FROM oidc_group_permission ORDER BY group_name",
     )?;
     let rows = statement.query_map([], |row| {
@@ -416,7 +417,7 @@ pub fn normal_email(raw: &str) -> Option<String> {
 
 pub fn reader_for_email(db: &Connection, email: &str) -> Result<Option<String>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT principal_id FROM reader_sign_in_email WHERE email=?",
             [email],
             |row| row.get(0),

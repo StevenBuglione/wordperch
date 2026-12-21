@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, params};
 use wordperch_core::java;
@@ -11,7 +12,7 @@ pub fn accept(db: &Connection, principal: &str, request: &Accept, now: i64) -> R
     if !is_operation(&request.operation) {
         return Err(Error::Failure("invalid_note"));
     }
-    let stored: Option<String> = rusqlite::OptionalExtension::optional(db.query_row(
+    let stored: Option<String> = rusqlite::OptionalExtension::optional(db.query_row_cached(
         "SELECT result FROM note_operation WHERE principal_id=? AND operation_id=?",
         [principal, &request.operation],
         |r| r.get(0),
@@ -29,7 +30,7 @@ pub fn accept(db: &Connection, principal: &str, request: &Accept, now: i64) -> R
         return Err(Error::Failure("invalid_note"));
     }
     let known: HashMap<String, String> = db
-        .prepare("SELECT id, status FROM note_suggestion WHERE principal_id=?")?
+        .prepare_cached("SELECT id, status FROM note_suggestion WHERE principal_id=?")?
         .query_map([principal], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?;
     if wanted.iter().any(|id| !known.contains_key(*id)) {

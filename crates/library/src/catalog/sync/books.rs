@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::utf16;
@@ -91,12 +92,12 @@ fn blank_to_none(value: Option<&str>) -> Option<&str> {
 
 fn identified_work(db: &Connection, connection: &str, isbn: &str) -> rusqlite::Result<Option<String>> {
     let works: Vec<String> = db
-        .prepare("SELECT DISTINCT book_id FROM catalog_book WHERE isbn13=? LIMIT 2")?
+        .prepare_cached("SELECT DISTINCT book_id FROM catalog_book WHERE isbn13=? LIMIT 2")?
         .query_map([isbn], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     let [work] = works.as_slice() else { return Ok(None) };
     let here = db
-        .query_row(
+        .query_row_cached(
             "SELECT 1 FROM library_copy WHERE work_id=? AND connection_id=? LIMIT 1",
             params![work, connection],
             |_| Ok(()),
@@ -131,7 +132,7 @@ fn native_ids(
     let mut rows = Vec::with_capacity(chapters.len());
     for chapter in chapters {
         let moved: Option<String> = db
-            .query_row(
+            .query_row_cached(
                 "SELECT id FROM library_copy WHERE connection_id=? AND upstream_chapter=? AND upstream_series<>?",
                 params![source, chapter, id],
                 |row| row.get(0),
@@ -175,7 +176,7 @@ fn book_ids(
         |chapter: &str, book: &str| copies::find_or_create(db, connection, id, chapter, now, || identified(book));
     let adopt = |copy: Copy, book: &str| -> Result<Copy> {
         let listed = db
-            .query_row(
+            .query_row_cached(
                 "SELECT 1 FROM catalog_book WHERE book_id=? LIMIT 1",
                 [&copy.work],
                 |_| Ok(()),
@@ -200,7 +201,7 @@ fn book_ids(
     }
     if let Some(whole) = copies::at(db, connection, id, WHOLE_SERIES)? {
         let was: Option<String> = db
-            .query_row(
+            .query_row_cached(
                 "SELECT c.upstream_chapter FROM catalog_book c WHERE c.copy_id=?",
                 [&whole.id],
                 |r| r.get(0),
@@ -257,14 +258,14 @@ pub fn store_books(
     let mut known = HashSet::new();
     for work in &works {
         if db
-            .query_row("SELECT 1 FROM catalog_book WHERE book_id=? LIMIT 1", [work], |_| Ok(()))
+            .query_row_cached("SELECT 1 FROM catalog_book WHERE book_id=? LIMIT 1", [work], |_| Ok(()))
             .optional()?
             .is_some()
         {
             known.insert(work.clone());
         }
     }
-    let first_sync: bool = db.query_row(
+    let first_sync: bool = db.query_row_cached(
         "SELECT NOT EXISTS (SELECT 1 FROM catalog_sync WHERE connection_id=? AND finished_at IS NOT NULL)",
         [connection],
         |r| r.get(0),
@@ -300,7 +301,7 @@ fn insert_books(
     isbns: &HashMap<String, Option<String>>,
 ) -> Result<()> {
     let single = series.single;
-    let mut insert = db.prepare(
+    let mut insert = db.prepare_cached(
         "INSERT INTO catalog_book(connection_id, upstream_series, upstream_chapter, book_id, position, number, title, sort_title,
              summary, genres, release_year, language, isbn, word_count, pages, age_rating, readable, added_at, copy_id, tags, format, isbn13)
          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -340,7 +341,7 @@ fn insert_books(
             people.push((key, person, name, at));
         }
     }
-    let mut writer = db.prepare("INSERT OR IGNORE INTO catalog_writer VALUES(?,?,?,?,?,?)")?;
+    let mut writer = db.prepare_cached("INSERT OR IGNORE INTO catalog_writer VALUES(?,?,?,?,?,?)")?;
     for (key, person, name, at) in people {
         writer.execute(params![series.connection, series.id, key, person, name, count(at)])?;
     }
@@ -348,7 +349,7 @@ fn insert_books(
 }
 
 fn store_progress(db: &Connection, series: &Series<'_>, books: &[BookListing], chapters: &[String]) -> Result<()> {
-    let mut progress = db.prepare(
+    let mut progress = db.prepare_cached(
         "INSERT INTO catalog_progress(principal_id, connection_id, upstream_series, upstream_chapter, pages_read, last_read_at)
          VALUES(?,?,?,?,?,?)
          ON CONFLICT(principal_id, connection_id, upstream_series, upstream_chapter) DO UPDATE SET

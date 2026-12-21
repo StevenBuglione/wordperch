@@ -1,6 +1,7 @@
 mod service;
 
 use std::fmt::Write as _;
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params_from_iter};
 use wordperch_core::{java, utf16};
@@ -104,7 +105,7 @@ pub fn matching(db: &Connection, principal: &str, filter: &Filter) -> rusqlite::
     sql.push_str(" ORDER BY n.created_at DESC, n.id LIMIT ?");
     args.push(MOST.into());
     let rows = db
-        .prepare(&sql)?
+        .prepare_cached(&sql)?
         .query_map(params_from_iter(args), |r| {
             let body: String = r.get(5)?;
             let href: String = r.get(2)?;
@@ -328,7 +329,7 @@ pub fn csv(highlights: &[Highlight]) -> String {
 
 pub fn file(db: &Connection, principal: &str, request: &ExportRequest, now: i64) -> Result<(Vec<u8>, String)> {
     let active = db
-        .query_row(
+        .query_row_cached(
             "SELECT 1 FROM library_reader WHERE id=? AND active=1",
             [principal],
             |_| Ok(()),

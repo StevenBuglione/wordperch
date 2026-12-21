@@ -7,6 +7,7 @@ use wordperch_core::utf16;
 pub use wordperch_reading_api::edition::{
     BlockDescriptor, Manifest, Metadata, Publication, PublicationExport, Section, TextBlock,
 };
+use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
 use crate::archive::int;
@@ -24,7 +25,7 @@ fn descriptor(row: &rusqlite::Row<'_>) -> rusqlite::Result<BlockDescriptor> {
 
 pub fn manifest(db: &Connection, edition: &str) -> Result<Manifest> {
     let (source_sha256, text_version): (String, String) = db
-        .query_row(
+        .query_row_cached(
             "SELECT source_sha256,text_version FROM reading_edition WHERE id=?",
             [edition],
             |r| Ok((r.get(0)?, r.get(1)?)),
@@ -32,7 +33,7 @@ pub fn manifest(db: &Connection, edition: &str) -> Result<Manifest> {
         .optional()?
         .ok_or(Error::Internal("Check failed."))?;
     let blocks: Vec<BlockDescriptor> = db
-        .prepare(
+        .prepare_cached(
             "SELECT id,href,spine_index,start_utf16,end_utf16,sha256 FROM reading_block
              WHERE edition_id=? ORDER BY spine_index,start_utf16",
         )?
@@ -51,7 +52,7 @@ pub fn manifest(db: &Connection, edition: &str) -> Result<Manifest> {
 
 pub fn block(db: &Connection, edition: &str, id: &str) -> Result<TextBlock> {
     let found = db
-        .query_row(
+        .query_row_cached(
             "SELECT b.id,b.href,b.spine_index,b.start_utf16,b.end_utf16,b.sha256,r.text
              FROM reading_block b JOIN reading_resource r ON r.edition_id=b.edition_id AND r.href=b.href
              WHERE b.edition_id=? AND b.id=?",
@@ -78,7 +79,7 @@ pub fn block(db: &Connection, edition: &str, id: &str) -> Result<TextBlock> {
 
 pub fn publication(db: &Connection, edition: &str) -> Result<Metadata> {
     let row: Option<(String, String, String)> = db
-        .query_row(
+        .query_row_cached(
             "SELECT e.source_sha256,e.text_version,m.fields FROM reading_edition e
              JOIN edition_metadata m ON m.edition_id=e.id WHERE e.id=?",
             [edition],
@@ -127,7 +128,7 @@ fn read_publication(fields: &str) -> Option<Publication> {
 }
 
 pub fn section(db: &Connection, edition: &str, href: &str) -> Result<Section> {
-    db.query_row(
+    db.query_row_cached(
         "SELECT text, sha256 FROM reading_resource WHERE edition_id=? AND href=?",
         params![edition, href],
         |r| {
@@ -144,7 +145,7 @@ pub fn section(db: &Connection, edition: &str, href: &str) -> Result<Section> {
 
 pub fn source(db: &Connection, edition: &str) -> Result<Option<(String, String)>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT source_sha256, text_version FROM reading_edition WHERE id=?",
             [edition],
             |r| Ok((r.get(0)?, r.get(1)?)),
@@ -154,7 +155,7 @@ pub fn source(db: &Connection, edition: &str) -> Result<Option<(String, String)>
 
 pub fn series(db: &Connection, edition: &str) -> Result<Option<String>> {
     Ok(db
-        .query_row("SELECT series_id FROM reading_edition WHERE id=?", [edition], |r| {
+        .query_row_cached("SELECT series_id FROM reading_edition WHERE id=?", [edition], |r| {
             r.get(0)
         })
         .optional()?)
@@ -162,14 +163,14 @@ pub fn series(db: &Connection, edition: &str) -> Result<Option<String>> {
 
 pub fn series_digests(db: &Connection, series: &str) -> Result<Vec<String>> {
     Ok(db
-        .prepare("SELECT DISTINCT source_sha256 FROM reading_edition WHERE series_id=?")?
+        .prepare_cached("SELECT DISTINCT source_sha256 FROM reading_edition WHERE series_id=?")?
         .query_map([series], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?)
 }
 
 pub fn fields(db: &Connection, edition: &str) -> Result<Option<String>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT fields FROM edition_metadata WHERE edition_id=?",
             [edition],
             |r| r.get(0),
@@ -179,14 +180,14 @@ pub fn fields(db: &Connection, edition: &str) -> Result<Option<String>> {
 
 pub fn resource_lengths(db: &Connection, edition: &str) -> Result<Vec<(String, i32)>> {
     Ok(db
-        .prepare("SELECT href, LENGTH(text) FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
+        .prepare_cached("SELECT href, LENGTH(text) FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
         .query_map([edition], |r| Ok((r.get(0)?, r.get::<_, Option<i32>>(1)?.unwrap_or(0))))?
         .collect::<rusqlite::Result<_>>()?)
 }
 
 pub fn resource(db: &Connection, edition: &str, href: &str) -> Result<Option<(String, String)>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT text, sha256 FROM reading_resource WHERE edition_id=? AND href=?",
             [edition, href],
             |r| Ok((r.get(0)?, r.get(1)?)),

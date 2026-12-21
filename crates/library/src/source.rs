@@ -1,6 +1,7 @@
 mod service;
 
 use std::fmt::Write as _;
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use unicode_normalization::UnicodeNormalization as _;
@@ -55,7 +56,7 @@ fn to_ascii(text: &str) -> String {
 }
 
 pub fn active(db: &Connection) -> rusqlite::Result<Option<Source>> {
-    db.query_row(
+    db.query_row_cached(
         "SELECT c.id,c.generation,c.base_url,c.kavita_install_id
          FROM library_connection c JOIN library_active_source a ON a.connection_id=c.id WHERE a.singleton=1",
         [],
@@ -119,7 +120,7 @@ pub fn connect(tx: &Transaction<'_>, existing: Option<&str>, origin: &str, insta
 }
 
 fn archive_counts(db: &Connection, source: &str) -> rusqlite::Result<ArchiveCounts> {
-    db.query_row(
+    db.query_row_cached(
         "SELECT (SELECT count(*) FROM library_reader WHERE connection_id=?1),
                 (SELECT count(DISTINCT work_id) FROM library_copy WHERE connection_id=?1),
                 (SELECT count(*) FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id
@@ -169,7 +170,7 @@ pub fn review(tx: &Transaction<'_>, token: &str, next: &Reviewed<'_>, now: i64) 
 fn kept(db: &Connection, token: &str, id: &str, now: i64) -> Result<Review> {
     type Row = (Option<Vec<u8>>, String, String, String, i64, Option<String>);
     let row: Option<Row> = db
-        .query_row(
+        .query_row_cached(
             "SELECT owner_session,previous_source,origin,kavita_install_id,expires_at,activated_source
              FROM library_replacement_review WHERE singleton=1 AND id=?",
             [id],
@@ -241,7 +242,7 @@ fn retire(db: &Connection, source: &str) -> rusqlite::Result<()> {
 }
 
 pub fn base_url(db: &Connection, connection: &str) -> rusqlite::Result<Option<String>> {
-    db.query_row(
+    db.query_row_cached(
         "SELECT base_url FROM library_connection WHERE id=?",
         [connection],
         |r| r.get(0),

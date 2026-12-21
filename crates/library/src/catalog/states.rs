@@ -1,6 +1,7 @@
 mod service;
 
 use std::collections::HashMap;
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::java;
@@ -12,7 +13,7 @@ pub fn minutes_for(chars: i64) -> i32 {
 }
 
 pub fn section_words(db: &Connection, edition: &str) -> rusqlite::Result<Vec<SectionWords>> {
-    db.prepare(
+    db.prepare_cached(
         "SELECT href, LENGTH(text),
         CASE WHEN LENGTH(t) = 0 THEN 0 ELSE 1 + LENGTH(t) - LENGTH(REPLACE(REPLACE(REPLACE(t, ' ', ''), char(10), ''), char(9), '')) END
         FROM (SELECT href, text, TRIM(text, ' ' || char(9) || char(10) || char(13)) AS t, rowid AS r FROM reading_resource WHERE edition_id=?)
@@ -104,7 +105,7 @@ pub fn summaries(db: &Connection, principal: &str, books: &[String]) -> rusqlite
     let mut out = HashMap::new();
     for book in books {
         let edition: Option<Edition> = db
-            .query_row(
+            .query_row_cached(
                 "
             SELECT e.id, m.fields, c.href, c.utf16_offset, c.saved_at
             FROM reading_edition e
@@ -127,7 +128,7 @@ pub fn summaries(db: &Connection, principal: &str, books: &[String]) -> rusqlite
         let recency = if href.is_none() {
             0
         } else {
-            db.query_row(
+            db.query_row_cached(
                 "SELECT COALESCE(MAX(rowid), 0) FROM reading_checkpoint_receipt WHERE principal_id = ? AND edition_id = ?",
                 params![principal, edition],
                 |r| r.get(0),
@@ -152,7 +153,7 @@ pub fn summaries(db: &Connection, principal: &str, books: &[String]) -> rusqlite
 }
 
 fn kavita_progress(db: &Connection, principal: &str, connection: &str) -> rusqlite::Result<Vec<(String, i64, i64)>> {
-    db.prepare(
+    db.prepare_cached(
         "
             SELECT b.book_id, p.pages_read, b.pages, p.last_read_at FROM catalog_progress p
             JOIN catalog_book b ON b.connection_id=p.connection_id AND b.upstream_series=p.upstream_series AND b.upstream_chapter=p.upstream_chapter
@@ -187,7 +188,7 @@ pub fn reading_states_ordered(
 ) -> rusqlite::Result<(HashMap<String, BookState>, Vec<String>)> {
     let mut put: Vec<String> = Vec::new();
     let started: Vec<String> = db
-        .prepare(
+        .prepare_cached(
             "
             SELECT DISTINCT COALESCE(a.work_id,e.series_id) FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id LEFT JOIN work_alias a ON a.alias=e.series_id WHERE c.principal_id=?
         ",
@@ -238,7 +239,7 @@ pub fn reading_states_ordered(
         );
     }
     let finished: Vec<String> = db
-        .prepare("SELECT book_id FROM reader_book_mark WHERE principal_id=? AND mark=? ORDER BY at DESC")?
+        .prepare_cached("SELECT book_id FROM reader_book_mark WHERE principal_id=? AND mark=? ORDER BY at DESC")?
         .query_map(params![principal, "finished"], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     for id in finished {
@@ -258,7 +259,7 @@ pub fn reading_states_ordered(
 
 pub fn series_changed_at(db: &Connection, connection: &str, series: &str) -> rusqlite::Result<Option<String>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT changed_at FROM catalog_series WHERE connection_id=? AND upstream_id=?",
             [connection, series],
             |r| r.get::<_, Option<String>>(0),

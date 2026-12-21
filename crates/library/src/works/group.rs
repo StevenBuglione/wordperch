@@ -1,15 +1,16 @@
 use super::{Connection, Error, Result, params};
 use rusqlite::OptionalExtension as _;
+use wordperch_store::CachedReads as _;
 
 pub(crate) fn canonical(db: &Connection, work: &str) -> rusqlite::Result<String> {
     Ok(db
-        .query_row("SELECT work_id FROM work_alias WHERE alias=?", [work], |r| r.get(0))
+        .query_row_cached("SELECT work_id FROM work_alias WHERE alias=?", [work], |r| r.get(0))
         .optional()?
         .unwrap_or_else(|| work.to_owned()))
 }
 
 fn blocked(db: &Connection, a: &str, b: &str) -> rusqlite::Result<bool> {
-    db.query_row(
+    db.query_row_cached(
         "SELECT EXISTS(SELECT 1 FROM work_alias WHERE alias IN (?1,?2) OR work_id=?1)
          OR EXISTS(SELECT 1 FROM library_copy c JOIN library_connection s ON s.id=c.connection_id
            WHERE c.work_id IN (?1,?2) AND s.generation IS NOT NULL
@@ -21,7 +22,7 @@ fn blocked(db: &Connection, a: &str, b: &str) -> rusqlite::Result<bool> {
 
 pub(super) fn confirm(db: &Connection, a: &str, b: &str, now: i64) -> Result<()> {
     let works = db
-        .prepare("SELECT id FROM library_series WHERE id IN (?,?) ORDER BY rowid")?
+        .prepare_cached("SELECT id FROM library_series WHERE id IN (?,?) ORDER BY rowid")?
         .query_map(params![a, b], |r| r.get::<_, String>(0))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let [first, later] = works.as_slice() else {
@@ -30,7 +31,7 @@ pub(super) fn confirm(db: &Connection, a: &str, b: &str, now: i64) -> Result<()>
     if blocked(db, later, first)? {
         return Err(Error::Failure("invalid_decision"));
     }
-    let valid = db.query_row(
+    let valid = db.query_row_cached(
         "SELECT EXISTS(SELECT 1 FROM library_copy a CROSS JOIN library_copy b
         LEFT JOIN catalog_series sa ON sa.connection_id=a.connection_id AND sa.upstream_id=a.upstream_series
         LEFT JOIN catalog_series sb ON sb.connection_id=b.connection_id AND sb.upstream_id=b.upstream_series
@@ -60,7 +61,7 @@ fn combine(db: &Connection, later: &str, first: &str) -> rusqlite::Result<()> {
 
 pub(super) fn undo(db: &Connection, a: &str, b: &str) -> rusqlite::Result<()> {
     let alias: Option<String> = db
-        .query_row(
+        .query_row_cached(
             "DELETE FROM work_alias WHERE (alias=?1 AND work_id=?2) OR (alias=?2 AND work_id=?1) RETURNING alias",
             params![a, b],
             |r| r.get(0),
@@ -76,7 +77,7 @@ pub(super) fn undo(db: &Connection, a: &str, b: &str) -> rusqlite::Result<()> {
 }
 
 pub(super) fn identify(db: &Connection, copy: &str, digest: &str, now: i64) -> Result<String> {
-    let (work, source): (String, String) = db.query_row(
+    let (work, source): (String, String) = db.query_row_cached(
         "SELECT work_id,connection_id FROM library_copy WHERE id=?",
         [copy],
         |r| Ok((r.get(0)?, r.get(1)?)),
@@ -86,7 +87,7 @@ pub(super) fn identify(db: &Connection, copy: &str, digest: &str, now: i64) -> R
         return Ok(target);
     }
     let matched = db
-        .prepare(
+        .prepare_cached(
             "SELECT DISTINCT COALESCE(a.work_id,e.series_id) FROM reading_edition e
         LEFT JOIN work_alias a ON a.alias=e.series_id WHERE e.source_sha256=? LIMIT 2",
         )?
@@ -96,7 +97,7 @@ pub(super) fn identify(db: &Connection, copy: &str, digest: &str, now: i64) -> R
     if *first == work || blocked(db, &work, first)? {
         return Ok(work);
     }
-    let same_source = db.query_row(
+    let same_source = db.query_row_cached(
         "SELECT EXISTS(SELECT 1 FROM library_copy WHERE work_id=? AND connection_id=?)",
         params![first, source],
         |r| r.get::<_, bool>(0),

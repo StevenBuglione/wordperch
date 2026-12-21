@@ -2,12 +2,13 @@ mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_crypto::tokens::verifier;
+use wordperch_store::CachedReads as _;
 
 use crate::{Result, secret_token, token_shaped};
 pub use wordperch_accounts_api::owner::{Claim, SESSION_SECONDS};
 
 pub fn name(db: &Connection) -> Result<Option<String>> {
-    Ok(db.query_row("SELECT owner FROM installation WHERE singleton=1", [], |row| row.get(0))?)
+    Ok(db.query_row_cached("SELECT owner FROM installation WHERE singleton=1", [], |row| row.get(0))?)
 }
 
 pub fn for_session(db: &Connection, token: Option<&str>, now: i64) -> Result<Option<String>> {
@@ -15,7 +16,7 @@ pub fn for_session(db: &Connection, token: Option<&str>, now: i64) -> Result<Opt
         return Ok(None);
     };
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT owner FROM installation WHERE singleton=1 AND EXISTS(SELECT 1 FROM admin_session WHERE verifier=? AND expiry>?)",
             params![verifier(token).as_slice(), now],
             |row| row.get::<_, Option<String>>(0),
@@ -49,7 +50,7 @@ pub fn issue(db: &Transaction<'_>, recovery: bool, now: i64) -> Result<String> {
 pub fn claim(db: &Transaction<'_>, token: &str, name: &str, now: i64) -> Result<Claim> {
     let claimed = self::name(db)?.is_some();
     let challenge = db
-        .query_row(
+        .query_row_cached(
             "SELECT verifier, expiry, attempts, recovery FROM bootstrap_challenge WHERE singleton=1",
             [],
             |row| {

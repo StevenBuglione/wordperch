@@ -3,6 +3,7 @@ mod service;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::reading::checkpoint::CheckpointRequest;
 use wordperch_core::reading::shared::{self as rules, Command, Outcome, Receipt, Session, SharedBook, Update};
+use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
 use crate::{archive::int, display, evidence, position};
@@ -10,7 +11,7 @@ pub use wordperch_reading_api::shared::{Access, Owner, Reply, Sender, Snapshot, 
 
 pub fn web_access(db: &Connection, edition: &str, web: &[u8], now_ms: i64) -> Result<Option<Access>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT r.display_id FROM shared_reading r JOIN display_device d ON d.id=r.display_id
              WHERE r.edition_id=? AND r.owner_session=? AND d.expires_at>?",
             params![edition, web, now_ms / 1000],
@@ -27,7 +28,7 @@ pub fn web_access(db: &Connection, edition: &str, web: &[u8], now_ms: i64) -> Re
 pub fn tv_access(db: &Connection, verifier: &[u8], now_ms: i64) -> Result<Option<Access>> {
     let device = display::display_self(db, verifier, now_ms / 1000)?;
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT r.display_id,r.edition_id,r.owner_session
              FROM shared_reading r JOIN reader_session s ON s.verifier=r.owner_session
              JOIN display_device d ON d.id=r.display_id AND d.principal_id=s.reader_id
@@ -46,7 +47,7 @@ pub fn tv_access(db: &Connection, verifier: &[u8], now_ms: i64) -> Result<Option
 
 pub fn row(db: &Connection, device: &str) -> Result<Option<Session>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT edition_id,title,href,offset,wpm,playing,started_ms,writer,epoch,revision,pending,pending_ms,lease_ms,boot,
                 checkpoint_revision,resume_offset,session_id,evidence_offset,evidence_ms
              FROM shared_reading WHERE display_id=?",
@@ -81,7 +82,7 @@ pub fn row(db: &Connection, device: &str) -> Result<Option<Session>> {
 
 fn next_section(db: &Connection, edition: &str, href: &str) -> Result<Option<String>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT href FROM reading_block WHERE edition_id=?1 AND end_utf16>0
                 AND spine_index>(SELECT MIN(spine_index) FROM reading_block WHERE edition_id=?1 AND href=?2)
              ORDER BY spine_index LIMIT 1",
@@ -132,7 +133,7 @@ pub fn snapshot(db: &Connection, access: &Access, now_ms: i64, boot: &str) -> Re
 }
 
 fn resource(db: &Connection, edition: &str, href: &str) -> Result<(String, String)> {
-    db.query_row(
+    db.query_row_cached(
         "SELECT text,sha256 FROM reading_resource WHERE edition_id=? AND href=?",
         params![edition, href],
         |r| Ok((r.get(0)?, r.get(1)?)),
@@ -149,7 +150,7 @@ pub fn start(db: &Connection, owner: Owner<'_>, request: &Start<'_>, now_ms: i64
         title,
     } = owner;
     let mine = db
-        .query_row(
+        .query_row_cached(
             "SELECT 1 FROM display_device WHERE principal_id=? AND expires_at>? AND id=?",
             params![user, now_ms / 1000, request.device],
             |_| Ok(()),
@@ -162,7 +163,7 @@ pub fn start(db: &Connection, owner: Owner<'_>, request: &Start<'_>, now_ms: i64
     let (text, _) = resource(db, edition, request.href)?;
     rules::require_point(&text, request.offset)?;
     let in_use = db
-        .query_row(
+        .query_row_cached(
             "SELECT 1 FROM shared_reading WHERE (display_id=? OR owner_session=?) AND boot=? AND lease_ms>?
                 AND (playing=1 OR writer='tv')",
             params![request.device, web, boot, now_ms],
@@ -286,7 +287,7 @@ pub fn command(db: &Connection, sender: Sender<'_>, command: &Command, now_ms: i
     let Sender { user, access, actor } = sender;
     let state = current(db, access, now_ms, boot)?;
     let receipt = db
-        .query_row(
+        .query_row_cached(
             "SELECT actor,request,revision FROM shared_reading_receipt WHERE display_id=? AND operation=?",
             params![access.device, command.operation_id],
             |r| {

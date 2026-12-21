@@ -2,13 +2,14 @@ mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde_json::Value;
+use wordperch_store::CachedReads as _;
 
 use crate::Result;
 pub use wordperch_accounts_api::permissions::{ReaderPermissions, Stored, provider_id};
 
 pub fn read(db: &Connection, principal: &str) -> Result<ReaderPermissions> {
     let row = db
-        .query_row(
+        .query_row_cached(
             "SELECT libraries,download,upload,metadata,intelligence,daily_requests,monthly_requests FROM reader_permission WHERE principal_id=?",
             [principal],
             |row| {
@@ -74,7 +75,7 @@ pub fn library_json(ids: &[String]) -> String {
 
 pub fn read_stored(db: &Connection, principal: &str) -> Result<Stored> {
     let row = db
-        .query_row(
+        .query_row_cached(
             "SELECT libraries,download,upload,metadata,intelligence,daily_requests,monthly_requests FROM reader_permission WHERE principal_id=?",
             [principal],
             |row| {
@@ -106,7 +107,7 @@ pub fn read_stored(db: &Connection, principal: &str) -> Result<Stored> {
 
 pub fn set_by(db: &Connection, principal: &str) -> Result<Option<String>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT set_by FROM reader_permission WHERE principal_id=?",
             [principal],
             |row| row.get::<_, Option<String>>(0),

@@ -17,6 +17,7 @@ const CALLS: &[(&str, usize)] = &[
     ("execute_batch", 1),
     ("execute", 2),
     ("query_row", 3),
+    ("query_row_cached", 3),
     ("query_one", 3),
     ("query_row_and_then", 3),
 ];

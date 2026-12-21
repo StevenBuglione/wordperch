@@ -1,6 +1,7 @@
 mod service;
 
 use std::collections::HashMap;
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::reading::coverage::ReadRange;
@@ -12,7 +13,7 @@ pub use wordperch_reading_api::prepared::{Carried, Contents, REUSABLE_TEXT_VERSI
 
 pub fn prepared_from(db: &Connection, book: &str, digest: &str) -> Result<Option<(String, String)>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT id, text_version FROM reading_edition WHERE series_id=? AND source_sha256=? AND text_version IN (?,?,?)",
             params![
                 book,
@@ -38,16 +39,16 @@ pub fn store(
         "INSERT OR IGNORE INTO reading_edition VALUES(?,?,?,?)",
         params![id, book, digest, version],
     )?;
-    let inserted: String = db.query_row(
+    let inserted: String = db.query_row_cached(
         "SELECT id FROM reading_edition WHERE series_id=? AND source_sha256=? AND text_version=?",
         params![book, digest, version],
         |r| r.get(0),
     )?;
-    let mut resource = db.prepare("INSERT OR IGNORE INTO reading_resource VALUES(?,?,?,?)")?;
+    let mut resource = db.prepare_cached("INSERT OR IGNORE INTO reading_resource VALUES(?,?,?,?)")?;
     for section in contents.sections {
         resource.execute(params![inserted, section.href, section.text, section.sha256])?;
     }
-    let mut block = db.prepare("INSERT OR IGNORE INTO reading_block VALUES(?,?,?,?,?,?,?)")?;
+    let mut block = db.prepare_cached("INSERT OR IGNORE INTO reading_block VALUES(?,?,?,?,?,?,?)")?;
     for b in contents.blocks {
         block.execute(params![
             inserted,
@@ -68,7 +69,7 @@ pub fn store(
 
 fn texts(db: &Connection, edition: &str) -> Result<Vec<(String, String)>> {
     Ok(db
-        .prepare("SELECT href, text FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
+        .prepare_cached("SELECT href, text FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
         .query_map([edition], |r| {
             Ok((r.get(0)?, r.get::<_, Option<String>>(1)?.unwrap_or_default()))
         })?
@@ -119,7 +120,7 @@ pub fn carry_over<L: wordperch_reading_api::library::Library<wordperch_store::Sq
     now: i64,
 ) -> Result<i32> {
     let old: Vec<(String, String, i32, String)> = db
-        .prepare(
+        .prepare_cached(
             "SELECT id, href, start_offset, quote FROM reader_note
              WHERE principal_id=? AND book_id=? AND edition_id<>? AND COALESCE(placement,'')<>'left'",
         )?
@@ -167,7 +168,7 @@ struct Last {
 
 fn last_place(db: &Connection, principal: &str, book: &str, edition: &str) -> Result<Option<Last>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT c.edition_id, c.href, c.utf16_offset, c.saved_by, c.saved_at,
                     e.source_sha256 = (SELECT source_sha256 FROM reading_edition WHERE id=?) AND e.text_version LIKE 'wp-pdf-text-%'
              FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id
@@ -201,7 +202,7 @@ pub fn carry_places<L: wordperch_reading_api::library::Library<wordperch_store::
     let mut others = Others::new(db);
     let mut moved = carry_bookmarks::<L>(db, principal, book, edition, &texts, &mut others)?;
     let own_saved_at: Option<Option<i64>> = db
-        .query_row(
+        .query_row_cached(
             "SELECT saved_at FROM reading_checkpoint WHERE principal_id=? AND edition_id=?",
             params![principal, edition],
             |r| r.get(0),
@@ -258,7 +259,7 @@ fn carry_bookmarks<L: wordperch_reading_api::library::Library<wordperch_store::S
     others: &mut Others<'_>,
 ) -> Result<i32> {
     let marks: Vec<(String, String, String, i32)> = db
-        .prepare(
+        .prepare_cached(
             "SELECT id, edition_id, href, utf16_offset FROM reader_bookmark WHERE principal_id=? AND book_id=? AND edition_id<>?",
         )?
         .query_map(params![principal, book, edition], |r| {
@@ -271,7 +272,7 @@ fn carry_bookmarks<L: wordperch_reading_api::library::Library<wordperch_store::S
             continue;
         };
         let taken = db
-            .query_row(
+            .query_row_cached(
                 "SELECT 1 FROM reader_bookmark WHERE principal_id=? AND book_id=? AND href=? AND utf16_offset=? AND id<>?",
                 params![principal, book, at_href, at, id],
                 |_| Ok(()),
@@ -301,7 +302,7 @@ fn carry_confirmed(
     others: &mut Others<'_>,
 ) -> Result<i32> {
     let ranges: Vec<(String, String, i32, i32)> = db
-        .prepare(
+        .prepare_cached(
             "SELECT c.edition_id, c.href, c.start_utf16, c.end_utf16 FROM confirmed_reading_range c JOIN reading_edition e ON e.id=c.edition_id
              WHERE c.principal_id=? AND e.series_id=? AND c.edition_id<>? ORDER BY c.edition_id, c.href, c.start_utf16",
         )?
@@ -318,7 +319,7 @@ fn carry_confirmed(
             continue;
         };
         let text = db
-            .query_row(
+            .query_row_cached(
                 "SELECT text FROM reading_resource WHERE edition_id=? AND href=?",
                 params![edition, at_href],
                 |r| r.get::<_, Option<String>>(0),
@@ -342,7 +343,7 @@ fn carry_confirmed(
 
 pub fn write_through(db: &Connection, principal: &str, edition: &str) -> Result<()> {
     let Some((book, digest, version)) = db
-        .query_row(
+        .query_row_cached(
             "SELECT series_id, source_sha256, text_version FROM reading_edition WHERE id=?",
             [edition],
             |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)),
@@ -355,7 +356,7 @@ pub fn write_through(db: &Connection, principal: &str, edition: &str) -> Result<
         return Ok(());
     }
     let Some(older) = db
-        .query_row(
+        .query_row_cached(
             "SELECT id FROM reading_edition WHERE series_id=? AND source_sha256=? AND text_version=?",
             params![book, digest, wordperch_content::pdf::PDFBOX_TEXT_VERSION],
             |r| r.get::<_, String>(0),
@@ -365,7 +366,7 @@ pub fn write_through(db: &Connection, principal: &str, edition: &str) -> Result<
         return Ok(());
     };
     let Some((href, offset, saved_by)) = db
-        .query_row(
+        .query_row_cached(
             "SELECT href, utf16_offset, saved_by FROM reading_checkpoint WHERE principal_id=? AND edition_id=?",
             params![principal, edition],
             |r| {

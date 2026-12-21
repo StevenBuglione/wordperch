@@ -1,3 +1,4 @@
+mod cached;
 mod common;
 mod error;
 mod history;
@@ -9,6 +10,7 @@ pub mod writes;
 
 use std::path::Path;
 
+pub use cached::CachedReads;
 pub use common::{Error, Result, Sqlite, column_bytes, now, now_millis, uuid};
 pub use error::{SchemaError, StoreError};
 pub use history::SchemaReport;

@@ -1,6 +1,7 @@
 mod service;
 
 use std::collections::HashMap;
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde_json::value::RawValue;
@@ -65,7 +66,7 @@ pub fn grade(db: &Connection, principal: &str, input: &Grade, now: i64) -> Resul
         return Err(Error::Failure("invalid_card_grade"));
     }
     let current = db
-        .query_row(
+        .query_row_cached(
             "SELECT * FROM ai_card_review WHERE principal_id=? AND id=?",
             [principal, &input.review_id],
             |r| review_read(r, now),
@@ -73,7 +74,7 @@ pub fn grade(db: &Connection, principal: &str, input: &Grade, now: i64) -> Resul
         .optional()?
         .ok_or(Error::Failure("note_not_found"))?;
     let seen = db
-        .query_row(
+        .query_row_cached(
             "SELECT review_id, base_revision, recalled FROM ai_card_action WHERE principal_id=? AND operation_id=?",
             [principal, &input.operation_id],
             |r| Ok((r.get::<_, String>(0)?, r.get::<_, i32>(1)?, r.get::<_, bool>(2)?)),
@@ -147,7 +148,7 @@ fn body(text: String, full: bool) -> String {
 
 fn study_notes(db: &Connection, principal: &str, page: (i64, i64, &str), full: bool) -> rusqlite::Result<Vec<Entry>> {
     let (limit, before, after) = page;
-    db.prepare(
+    db.prepare_cached(
         "SELECT n.id, n.href, n.content, n.created_at, COALESCE(m.fields, '')
          FROM saved_study_note n LEFT JOIN edition_metadata m ON m.edition_id = n.edition_id
          WHERE n.principal_id = ? AND (n.created_at < ? OR (n.created_at = ? AND n.id > ?))
@@ -173,7 +174,7 @@ fn study_notes(db: &Connection, principal: &str, page: (i64, i64, &str), full: b
 
 fn vault_notes(db: &Connection, principal: &str, page: (i64, i64, &str), full: bool) -> rusqlite::Result<Vec<Entry>> {
     let (limit, before, after) = page;
-    db.prepare(
+    db.prepare_cached(
         "SELECT id, vault_path, content_markdown, created_at FROM legacy_markdown_note
          WHERE principal_id = ? AND status = 'imported' AND (created_at < ? OR (created_at = ? AND id > ?))
          ORDER BY created_at DESC, id LIMIT ?",
@@ -204,7 +205,7 @@ fn vault_notes(db: &Connection, principal: &str, page: (i64, i64, &str), full: b
 }
 
 fn recent(db: &Connection, principal: &str, limit: i64, before: i64, after: &str) -> rusqlite::Result<Vec<Note>> {
-    db.prepare(&format!(
+    db.prepare_cached(&format!(
         "SELECT {} FROM reader_note WHERE principal_id=? AND (updated_at < ? OR (updated_at = ? AND id > ?))
          ORDER BY updated_at DESC, id LIMIT ?",
         notes::COLUMNS
@@ -227,7 +228,7 @@ fn reviews(
     let slots = vec!["?"; own.len()].join(",");
     let mut args: Vec<&str> = vec![principal];
     args.extend(own.iter().map(|n| n.id.as_str()));
-    db.prepare(&format!(
+    db.prepare_cached(&format!(
         "SELECT * FROM ai_card_review WHERE principal_id=? AND note_id IN ({slots})"
     ))?
     .query_map(rusqlite::params_from_iter(args), |r| {
@@ -253,7 +254,7 @@ fn collect(db: &Connection, principal: &str, page: (i64, i64, &str), full: Optio
     for n in &own {
         if !titles.contains_key(&n.book_id) {
             let title: Option<String> = db
-                .query_row(
+                .query_row_cached(
                     "SELECT title FROM catalog_book WHERE book_id=? LIMIT 1",
                     [&n.book_id],
                     |r| r.get(0),
@@ -287,7 +288,7 @@ fn collect(db: &Connection, principal: &str, page: (i64, i64, &str), full: Optio
 
 pub fn notes_in_order(db: &Connection, principal: &str, book: &str) -> Result<Vec<NoteText>> {
     Ok(db
-        .prepare(
+        .prepare_cached(
             "SELECT quote, body, chapter FROM reader_note WHERE principal_id=? AND book_id=? AND placement IS NOT 'left'
              ORDER BY chapter IS NULL, chapter, href, start_offset, created_at",
         )?
@@ -297,14 +298,14 @@ pub fn notes_in_order(db: &Connection, principal: &str, book: &str) -> Result<Ve
 
 pub fn note_counts(db: &Connection, principal: &str, book: &str) -> Result<Vec<(String, i32)>> {
     Ok(db
-        .prepare("SELECT href, COUNT(*) FROM reader_note WHERE principal_id = ? AND book_id = ? GROUP BY href")?
+        .prepare_cached("SELECT href, COUNT(*) FROM reader_note WHERE principal_id = ? AND book_id = ? GROUP BY href")?
         .query_map([principal, book], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?)
 }
 
 pub fn recent_notes(db: &Connection, principal: &str, limit: i32) -> Result<Vec<Note>> {
     Ok(db
-        .prepare(
+        .prepare_cached(
             "SELECT id, book_id, chapter, quote, body, created_at, updated_at FROM reader_note WHERE principal_id=?
              AND (updated_at < ? OR (updated_at = ? AND id > ?)) ORDER BY updated_at DESC, id LIMIT ?",
         )?
@@ -329,7 +330,7 @@ pub fn recent_notes(db: &Connection, principal: &str, limit: i32) -> Result<Vec<
 
 pub fn cards(db: &Connection, principal: &str, due: bool, limit: i32, now: i64) -> Result<Vec<Card>> {
     Ok(db
-        .prepare(
+        .prepare_cached(
             "SELECT n.id, n.book_id, n.chapter, n.quote, n.body, c.streak, c.due_at FROM ai_card_review c
              JOIN reader_note n ON n.id=c.note_id AND n.principal_id=c.principal_id
              WHERE c.principal_id=? AND (? = 0 OR c.due_at<=?) ORDER BY c.due_at, n.id LIMIT ?",
@@ -349,7 +350,7 @@ pub fn cards(db: &Connection, principal: &str, due: bool, limit: i32, now: i64) 
 }
 
 pub fn cards_due(db: &Connection, principal: &str, now: i64) -> Result<i64> {
-    Ok(db.query_row(
+    Ok(db.query_row_cached(
         "SELECT count(*) FROM ai_card_review WHERE principal_id=? AND due_at<=?",
         params![principal, now],
         |r| r.get(0),

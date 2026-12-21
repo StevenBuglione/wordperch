@@ -1,11 +1,12 @@
 mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, params_from_iter};
+use wordperch_store::CachedReads as _;
 use wordperch_store::Result;
 
 fn table_has(db: &Connection, table: &str, column: &str) -> rusqlite::Result<bool> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT 1 FROM pragma_table_info(?) WHERE name=?",
             [table, column],
             |_| Ok(()),

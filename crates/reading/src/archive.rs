@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;
@@ -184,7 +185,7 @@ impl<'a> Names<'a> {
         }
         let sha = self
             .db
-            .query_row("SELECT source_sha256 FROM reading_edition WHERE id=?", [edition], |r| {
+            .query_row_cached("SELECT source_sha256 FROM reading_edition WHERE id=?", [edition], |r| {
                 r.get::<_, Option<String>>(0)
             })
             .optional()?
@@ -307,7 +308,7 @@ fn notes<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     names: &mut Names<'_>,
     principal: &str,
 ) -> rusqlite::Result<Vec<Note>> {
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT id, book_id, edition_id, href, start_offset, end_offset, quote, body, chapter, created_at, updated_at
          FROM reader_note WHERE principal_id=? ORDER BY book_id, href, start_offset",
     )?;
@@ -336,7 +337,7 @@ fn bookmarks<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>
     names: &mut Names<'_>,
     principal: &str,
 ) -> rusqlite::Result<Vec<Bookmark>> {
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT book_id, edition_id, href, utf16_offset, excerpt, chapter, created_at FROM reader_bookmark
          WHERE principal_id=? ORDER BY book_id, href, utf16_offset",
     )?;
@@ -360,7 +361,7 @@ fn places<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     names: &mut Names<'_>,
     principal: &str,
 ) -> rusqlite::Result<Vec<Place>> {
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT e.series_id, c.edition_id, c.href, c.utf16_offset FROM reading_checkpoint c
          JOIN reading_edition e ON e.id=c.edition_id WHERE c.principal_id=?",
     )?;
@@ -382,7 +383,7 @@ fn marks<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     principal: &str,
 ) -> rusqlite::Result<(Vec<Mark>, Vec<Rating>)> {
     let mut statement =
-        db.prepare("SELECT book_id, mark, at FROM reader_book_mark WHERE principal_id=? ORDER BY at")?;
+        db.prepare_cached("SELECT book_id, mark, at FROM reader_book_mark WHERE principal_id=? ORDER BY at")?;
     let mut rows = statement.query([principal])?;
     let mut marks = Vec::new();
     while let Some(r) = rows.next()? {
@@ -395,7 +396,7 @@ fn marks<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
         });
     }
     let mut statement =
-        db.prepare("SELECT book_id, rating, at FROM reader_book_rating WHERE principal_id=? ORDER BY at")?;
+        db.prepare_cached("SELECT book_id, rating, at FROM reader_book_rating WHERE principal_id=? ORDER BY at")?;
     let mut rows = statement.query([principal])?;
     let mut ratings = Vec::new();
     while let Some(r) = rows.next()? {
@@ -415,7 +416,7 @@ fn chapters<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>
     names: &mut Names<'_>,
     principal: &str,
 ) -> rusqlite::Result<Vec<Chapter>> {
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT e.series_id, c.edition_id, c.href, c.completed_at, c.mode FROM reader_chapter_completion c
          JOIN reading_edition e ON e.id=c.edition_id WHERE c.principal_id=? ORDER BY e.series_id, c.completed_at, c.href",
     )?;
@@ -441,7 +442,7 @@ fn time<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     names: &mut Names<'_>,
     principal: &str,
 ) -> rusqlite::Result<(Vec<ReadingTime>, Vec<Finish>)> {
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT book_id, hour, millis, words FROM reader_reading_time WHERE principal_id=? ORDER BY book_id, hour",
     )?;
     let mut rows = statement.query([principal])?;
@@ -457,7 +458,7 @@ fn time<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
         });
     }
     let mut statement =
-        db.prepare("SELECT book_id, at, source FROM reader_finish_event WHERE principal_id=? ORDER BY at")?;
+        db.prepare_cached("SELECT book_id, at, source FROM reader_finish_event WHERE principal_id=? ORDER BY at")?;
     let mut rows = statement.query([principal])?;
     let mut finishes = Vec::new();
     while let Some(r) = rows.next()? {
@@ -510,14 +511,14 @@ impl Listed {
 
 pub fn goodreads(db: &Connection, principal: &str) -> rusqlite::Result<String> {
     let mut rows = Listed::default();
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT DISTINCT e.series_id FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id
          WHERE c.principal_id=?",
     )?;
     for book in statement.query_map([principal], |r| r.get::<_, String>(0))? {
         rows.get_or_put(book?, "currently-reading");
     }
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT book_id, mark, at FROM reader_book_mark WHERE principal_id=? AND mark IN ('finished','next')",
     )?;
     let mut marked = statement.query([principal])?;
@@ -533,7 +534,7 @@ pub fn goodreads(db: &Connection, principal: &str) -> rusqlite::Result<String> {
             row.added = Some(time);
         }
     }
-    let mut statement = db.prepare("SELECT book_id, rating FROM reader_book_rating WHERE principal_id=?")?;
+    let mut statement = db.prepare_cached("SELECT book_id, rating FROM reader_book_rating WHERE principal_id=?")?;
     let mut rated = statement.query([principal])?;
     while let Some(r) = rated.next()? {
         let book: String = r.get(0)?;
@@ -555,7 +556,7 @@ fn goodreads_rows(db: &Connection, rows: &[(String, Shelved)]) -> rusqlite::Resu
         })
     };
     let mut out = String::from("Title,Author,ISBN,My Rating,Date Read,Date Added,Exclusive Shelf\n");
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT b.title, COALESCE(b.isbn,''), COALESCE((SELECT w.name FROM catalog_writer w WHERE w.connection_id=b.connection_id
            AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter ORDER BY w.position LIMIT 1), '')
          FROM catalog_book b WHERE b.book_id=?",

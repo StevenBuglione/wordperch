@@ -1,6 +1,7 @@
 mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
+use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
 use crate::catalog::title;
@@ -23,7 +24,7 @@ fn read(r: &Row<'_>) -> rusqlite::Result<Loan> {
 }
 
 fn list(db: &Connection, condition: &str, args: &[&str]) -> rusqlite::Result<Vec<Loan>> {
-    db.prepare(&format!(
+    db.prepare_cached(&format!(
         "SELECT {COLUMNS} FROM book_loan WHERE ended_at IS NULL {condition} ORDER BY due_at"
     ))?
     .query_map(rusqlite::params_from_iter(args), read)?
@@ -32,7 +33,7 @@ fn list(db: &Connection, condition: &str, args: &[&str]) -> rusqlite::Result<Vec
 
 pub fn expire(db: &Connection, now: i64) -> Result<()> {
     let due: Vec<Loan> = db
-        .prepare(&format!(
+        .prepare_cached(&format!(
             "SELECT {COLUMNS} FROM book_loan WHERE ended_at IS NULL AND due_at<=?"
         ))?
         .query_map([now], read)?
@@ -72,7 +73,7 @@ pub fn lend(db: &Connection, book: &str, lender: &str, borrower: &str, now: i64,
     if open(db, borrower, book, now)?.is_some() {
         return Err(Error::Failure("loan_exists"));
     }
-    let count: i64 = db.query_row(
+    let count: i64 = db.query_row_cached(
         "SELECT count(*) FROM book_loan WHERE lender_id=? AND ended_at IS NULL",
         [lender],
         |r| r.get(0),
@@ -191,14 +192,16 @@ pub fn end_all(db: &Connection, now: i64) -> Result<()> {
 
 pub fn reader_name(db: &Connection, id: &str) -> rusqlite::Result<String> {
     Ok(db
-        .query_row("SELECT name FROM library_reader WHERE id=?", [id], |r| r.get(0))
+        .query_row_cached("SELECT name FROM library_reader WHERE id=?", [id], |r| r.get(0))
         .optional()?
         .unwrap_or_else(|| "A reader".to_owned()))
 }
 
 pub fn household(db: &Connection, connection: &str, except: &[&str]) -> rusqlite::Result<Vec<Candidate>> {
     let all = db
-        .prepare("SELECT id, name FROM library_reader WHERE connection_id=? AND active=1 ORDER BY name COLLATE NOCASE")?
+        .prepare_cached(
+            "SELECT id, name FROM library_reader WHERE connection_id=? AND active=1 ORDER BY name COLLATE NOCASE",
+        )?
         .query_map([connection], |r| {
             Ok(Candidate {
                 id: r.get(0)?,

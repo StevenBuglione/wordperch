@@ -4,13 +4,14 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::utf16;
 use wordperch_library_api::inbox::Post;
 pub use wordperch_reading_api::feedback::{Change, Input, Item, List, Reply};
+use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
 pub fn list<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     db: &Connection,
 ) -> rusqlite::Result<List> {
     let rows: Vec<Item> = db
-        .prepare(
+        .prepare_cached(
             "SELECT id, reader_name, kind, book_id, body, diagnostics, state, created_at, reply, reply_up_to FROM reader_feedback
              ORDER BY CASE state WHEN 'new' THEN 0 WHEN 'read' THEN 1 ELSE 2 END, created_at DESC LIMIT ?",
         )?
@@ -68,7 +69,7 @@ pub fn reply<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>
         return Err(Error::Failure("invalid_feedback"));
     }
     let (principal, book, kind): (String, Option<String>, String) = db
-        .query_row(
+        .query_row_cached(
             "SELECT principal_id, book_id, kind FROM reader_feedback WHERE id=?",
             [id],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),

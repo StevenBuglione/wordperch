@@ -1,6 +1,7 @@
 mod service;
 
 use std::collections::HashSet;
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 pub use wordperch_reading_api::marks::{Change, Marks, UpNextOrder};
@@ -8,11 +9,11 @@ use wordperch_store::{Error, Result};
 
 pub fn marks(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Marks> {
     let set: HashSet<String> = db
-        .prepare("SELECT mark FROM reader_book_mark WHERE principal_id=? AND book_id=?")?
+        .prepare_cached("SELECT mark FROM reader_book_mark WHERE principal_id=? AND book_id=?")?
         .query_map(params![principal, book], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     let rating = db
-        .query_row(
+        .query_row_cached(
             "SELECT rating FROM reader_book_rating WHERE principal_id=? AND book_id=?",
             params![principal, book],
             |r| r.get(0),
@@ -27,7 +28,7 @@ pub fn marks(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<M
 }
 
 pub fn marked(db: &Connection, principal: &str, mark: &str) -> rusqlite::Result<Vec<String>> {
-    db.prepare("SELECT book_id FROM reader_book_mark WHERE principal_id=? AND mark=? ORDER BY at DESC")?
+    db.prepare_cached("SELECT book_id FROM reader_book_mark WHERE principal_id=? AND mark=? ORDER BY at DESC")?
         .query_map(params![principal, mark], |r| r.get(0))?
         .collect()
 }
@@ -36,7 +37,7 @@ pub fn reorder_up_next(db: &Connection, principal: &str, books: &[String], now: 
     let queued: HashSet<String> = marked(db, principal, "next")?.into_iter().collect();
     let mut seen = HashSet::new();
     let mut update =
-        db.prepare("UPDATE reader_book_mark SET at=? WHERE principal_id=? AND book_id=? AND mark='next'")?;
+        db.prepare_cached("UPDATE reader_book_mark SET at=? WHERE principal_id=? AND book_id=? AND mark='next'")?;
     let order = books
         .iter()
         .filter(|b| seen.insert(b.as_str()))
@@ -132,7 +133,7 @@ pub fn start_over(db: &Connection, principal: &str, book: &str) -> rusqlite::Res
 }
 
 pub fn finished_at(db: &Connection, principal: &str, book: &str) -> Result<Option<i64>> {
-    Ok(db.query_row(
+    Ok(db.query_row_cached(
         "SELECT MAX(at) FROM reader_finish_event WHERE principal_id=? AND book_id=?",
         [principal, book],
         |r| r.get(0),
@@ -141,7 +142,7 @@ pub fn finished_at(db: &Connection, principal: &str, book: &str) -> Result<Optio
 
 pub fn finish_order(db: &Connection, principal: &str) -> Result<Vec<String>> {
     Ok(db
-        .prepare("SELECT book_id, at FROM reader_finish_event WHERE principal_id=? ORDER BY at")?
+        .prepare_cached("SELECT book_id, at FROM reader_finish_event WHERE principal_id=? ORDER BY at")?
         .query_map([principal], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?)
 }

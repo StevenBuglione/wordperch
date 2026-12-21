@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::Mutex;
 use std::time::Duration;
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde_json::Value;
@@ -68,7 +69,7 @@ fn confirm(store: &Store, token: &str, secret: &str, now: i64) -> Result<(String
     let (reader, username, encoded) = store.read(|db| -> Result<_> {
         let reader = subject(db, token, now)?;
         let (name, encoded) = db
-            .query_row(
+            .query_row_cached(
                 "SELECT username,password_hash FROM reader_account WHERE principal_id=?",
                 [&reader],
                 |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
@@ -128,8 +129,9 @@ impl Passkeys<Sqlite> for Authenticator {
         let party = relying_party(origin)?;
         let (reader, name) = confirm(store, token, secret, now)?;
         let excluded = store.read(|db| -> Result<_> {
-            let mut stmt =
-                db.prepare("SELECT credential_id FROM reader_passkey WHERE principal_id=? AND origin=? LIMIT 12")?;
+            let mut stmt = db.prepare_cached(
+                "SELECT credential_id FROM reader_passkey WHERE principal_id=? AND origin=? LIMIT 12",
+            )?;
             let keys = stmt
                 .query_map(params![reader, origin], |row| row.get::<_, Vec<u8>>(0))?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -217,7 +219,7 @@ impl Passkeys<Sqlite> for Authenticator {
             .map_err(|_| DENIED)?;
         let reader = user.to_string();
         let record = store.read(|db| -> Result<_> {
-            db.query_row(
+            db.query_row_cached(
                 "SELECT record FROM reader_passkey WHERE credential_id=? AND principal_id=? AND origin=?",
                 params![id, reader, origin],
                 |r| r.get::<_, String>(0),

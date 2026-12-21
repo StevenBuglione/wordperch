@@ -1,4 +1,5 @@
 use rusqlite::Connection;
+use wordperch_store::CachedReads as _;
 
 use super::{SeriesTotal, resolve};
 
@@ -19,7 +20,7 @@ pub fn series_total(db: &Connection, connection: &str, id: &str, now: i64) -> ru
     let Some(upstream) = long_id(series) else {
         return Ok(None);
     };
-    db.query_row(
+    db.query_row_cached(
         "SELECT total_count, total_for IS changed_at AND total_checked_at >= ? FROM catalog_series WHERE connection_id=? AND upstream_id=?",
         rusqlite::params![now - SERIES_TOTAL_SECONDS, connection, upstream],
         |r| {

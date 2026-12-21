@@ -2,6 +2,7 @@ mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_crypto::tokens::verifier;
+use wordperch_store::CachedReads as _;
 
 use crate::{Error, Result, secret_token};
 pub use wordperch_accounts_api::display::{Candidate, Code, Device, SESSION_SECONDS};
@@ -14,7 +15,7 @@ fn failure(code: &'static str) -> Error {
 
 pub fn create(db: &Transaction<'_>, name: &str, now: i64) -> Result<Code> {
     prune(db, now)?;
-    let pending: i64 = db.query_row("SELECT count(*) FROM display_pairing", [], |row| row.get(0))?;
+    let pending: i64 = db.query_row_cached("SELECT count(*) FROM display_pairing", [], |row| row.get(0))?;
     if pending >= 200 {
         return Err(failure("display_pairing_limit"));
     }
@@ -45,7 +46,7 @@ pub fn create(db: &Transaction<'_>, name: &str, now: i64) -> Result<Code> {
 }
 
 pub fn inspect(db: &Connection, code: &str, now: i64) -> Result<Candidate> {
-    db.query_row(
+    db.query_row_cached(
         "SELECT id,name,expires_at FROM display_pairing WHERE code_digest=? AND expires_at>? AND principal_id IS NULL",
         params![verifier(code).as_slice(), now],
         |row| {
@@ -83,7 +84,7 @@ pub fn record_provider_sign_in(db: &Transaction<'_>, reader_token: &str, pairing
 
 pub fn redeem(db: &Transaction<'_>, id: &str, proof: &str, now: i64) -> Result<(Device, String)> {
     let row = db
-        .query_row(
+        .query_row_cached(
             "SELECT p.principal_id,p.name,r.active,a.connection_id
              FROM display_pairing p LEFT JOIN library_reader r ON r.id=p.principal_id
              LEFT JOIN library_active_source a ON a.connection_id=r.connection_id
@@ -140,7 +141,7 @@ pub fn cancel(db: &Transaction<'_>, id: &str, proof: &str) -> Result<()> {
 
 pub fn list(db: &Connection, user: &str, now: i64) -> Result<Vec<Device>> {
     let mut query =
-        db.prepare("SELECT id,name,expires_at FROM display_device WHERE principal_id=? AND expires_at>? ORDER BY expires_at DESC,id")?;
+        db.prepare_cached("SELECT id,name,expires_at FROM display_device WHERE principal_id=? AND expires_at>? ORDER BY expires_at DESC,id")?;
     let rows = query.query_map(params![user, now], |row| {
         Ok(Device {
             id: row.get(0)?,
@@ -166,7 +167,7 @@ pub fn revoke(db: &Transaction<'_>, user: &str, id: &str) -> Result<()> {
 
 pub fn device_for(db: &Connection, verifier: &[u8]) -> Result<Option<String>> {
     Ok(db
-        .query_row("SELECT id FROM display_device WHERE verifier=?", [verifier], |r| {
+        .query_row_cached("SELECT id FROM display_device WHERE verifier=?", [verifier], |r| {
             r.get(0)
         })
         .optional()?)
@@ -174,13 +175,13 @@ pub fn device_for(db: &Connection, verifier: &[u8]) -> Result<Option<String>> {
 
 pub fn device_name(db: &Connection, id: &str) -> Result<Option<String>> {
     Ok(db
-        .query_row("SELECT name FROM display_device WHERE id=?", [id], |r| r.get(0))
+        .query_row_cached("SELECT name FROM display_device WHERE id=?", [id], |r| r.get(0))
         .optional()?)
 }
 
 pub fn device_principal(db: &Connection, verifier: &[u8], now: i64) -> Result<Option<String>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT principal_id FROM display_device WHERE verifier=? AND expires_at>?",
             params![verifier, now],
             |r| r.get(0),
@@ -191,7 +192,7 @@ pub fn device_principal(db: &Connection, verifier: &[u8], now: i64) -> Result<Op
 pub fn current(db: &Connection, token: &str, now: i64) -> Result<Device> {
     let digest = verifier(token);
     let mut device = db
-        .query_row(
+        .query_row_cached(
             "SELECT d.id,d.name,d.expires_at FROM display_device d JOIN library_reader r ON r.id=d.principal_id
              LEFT JOIN library_active_source a ON a.connection_id=r.connection_id
              WHERE d.verifier=? AND d.expires_at>? AND ((r.active=1 AND a.connection_id IS NOT NULL)
@@ -210,7 +211,7 @@ pub fn current(db: &Connection, token: &str, now: i64) -> Result<Device> {
         .optional()?
         .ok_or(failure("sign_in_required"))?;
     let principal: Option<String> = db
-        .query_row(
+        .query_row_cached(
             "SELECT principal_id FROM display_device WHERE verifier=? AND expires_at>?",
             params![digest.as_slice(), now],
             |row| row.get(0),

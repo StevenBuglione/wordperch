@@ -4,6 +4,7 @@ use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_core::utf16;
 use wordperch_crypto::tink::Aead;
 use wordperch_crypto::vault::{self, DataKey};
+use wordperch_store::CachedReads as _;
 use zeroize::Zeroizing;
 
 use crate::{Error, Result};
@@ -29,7 +30,7 @@ pub fn fixed(kind: &str, provider: &str) -> Option<Slot> {
 
 fn existing_key(db: &Connection, aead: &Aead, principal: &str) -> Result<Option<DataKey>> {
     let wrapped: Option<Vec<u8>> = db
-        .query_row(
+        .query_row_cached(
             "SELECT wrapped_key FROM reader_vault_key WHERE principal_id=?",
             [principal],
             |row| row.get(0),
@@ -47,7 +48,7 @@ pub fn peek(
     now: i64,
 ) -> Result<Option<Zeroizing<String>>> {
     let row: Option<(String, Vec<u8>)> = db
-        .query_row(
+        .query_row_cached(
             "SELECT handle,ciphertext FROM reader_credential WHERE principal_id=? AND kind=? AND provider=?
                 AND (? OR (state='linked' AND (expires_at IS NULL OR expires_at>?)))",
             params![principal, slot.kind, slot.provider, refused, now],
@@ -201,7 +202,7 @@ fn link_as(
 
 fn handle_of(db: &Connection, principal: &str, slot: CredentialSlot<'_>) -> Result<Option<String>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT handle FROM reader_credential WHERE principal_id=? AND kind=? AND provider=?",
             params![principal, slot.kind, slot.provider],
             |row| row.get(0),
@@ -225,7 +226,7 @@ fn audit(
 }
 
 pub fn statuses(db: &Connection, principal: &str, now: i64) -> Result<Vec<Status>> {
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT handle,kind,provider,method,label,state,expires_at,created_at,updated_at,last_used_at
          FROM reader_credential WHERE principal_id=? ORDER BY kind,provider",
     )?;
@@ -257,7 +258,7 @@ pub fn statuses(db: &Connection, principal: &str, now: i64) -> Result<Vec<Status
 
 pub fn slot_of(db: &Connection, principal: &str, handle: &str) -> Result<Option<(String, String)>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT kind,provider FROM reader_credential WHERE principal_id=? AND handle=?",
             params![principal, handle],
             |row| Ok((row.get(0)?, row.get(1)?)),
@@ -267,7 +268,7 @@ pub fn slot_of(db: &Connection, principal: &str, handle: &str) -> Result<Option<
 
 pub fn remove(tx: &Transaction<'_>, principal: &str, handle: &str, now: i64) -> Result<()> {
     let removed: Option<(String, String)> = tx
-        .query_row(
+        .query_row_cached(
             "DELETE FROM reader_credential WHERE principal_id=? AND handle=? RETURNING kind,provider",
             params![principal, handle],
             |row| Ok((row.get(0)?, row.get(1)?)),
@@ -279,7 +280,7 @@ pub fn remove(tx: &Transaction<'_>, principal: &str, handle: &str, now: i64) -> 
 
 pub fn needs_relink(tx: &Transaction<'_>, principal: &str, slot: CredentialSlot<'_>, now: i64) -> Result<()> {
     let handle: Option<String> = tx
-        .query_row(
+        .query_row_cached(
             "UPDATE reader_credential SET state='needs_relink',updated_at=? WHERE principal_id=? AND kind=? AND provider=? AND state='linked'
              RETURNING handle",
             params![now, principal, slot.kind, slot.provider],
@@ -309,7 +310,7 @@ pub fn opened(
     now: i64,
 ) -> Result<Option<(Zeroizing<String>, bool)>> {
     let last_used: Option<Option<i64>> = db
-        .query_row(
+        .query_row_cached(
             "SELECT last_used_at FROM reader_credential WHERE principal_id=? AND kind=? AND provider=?
                 AND state='linked' AND (expires_at IS NULL OR expires_at>?)",
             params![principal, slot.kind, slot.provider, now],

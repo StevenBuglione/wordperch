@@ -3,6 +3,7 @@ mod service;
 use rusqlite::{OptionalExtension as _, Transaction, params};
 use wordperch_crypto::tink::Aead;
 use wordperch_crypto::tokens::verifier;
+use wordperch_store::CachedReads as _;
 
 use crate::{Error, Result, invitations, reader, vault};
 pub use wordperch_accounts_api::kavita::{Account, Admission, VerifiedLink};
@@ -16,7 +17,7 @@ struct Existing {
 
 fn existing(tx: &Transaction<'_>, connection: &str, account: &Account<'_>) -> Result<Option<Existing>> {
     let previous = tx
-        .query_row(
+        .query_row_cached(
             "SELECT id,upstream_created_utc,key_ciphertext,key_in_vault FROM library_reader WHERE connection_id=? AND upstream_id=?",
             params![connection, account.id],
             |row| {
@@ -30,7 +31,7 @@ fn existing(tx: &Transaction<'_>, connection: &str, account: &Account<'_>) -> Re
         )
         .optional()?;
     if let Some(prior) = &previous
-        && tx.query_row(
+        && tx.query_row_cached(
             "SELECT EXISTS(SELECT 1 FROM reader_account WHERE principal_id=? AND legacy_sign_in=0)",
             [&prior.id],
             |row| row.get::<_, bool>(0),
@@ -134,7 +135,7 @@ pub fn attach(
     } else {
         if grant.key
             || grant.display
-            || !tx.query_row(
+            || !tx.query_row_cached(
                 "SELECT EXISTS(SELECT 1 FROM account_session a JOIN reader_session s ON a.verifier=s.verifier
              WHERE a.verifier=? AND s.reader_id=? AND s.expiry>?)",
                 params![grant.digest.as_slice(), grant.id, now],
@@ -210,8 +211,9 @@ pub fn move_keys_into_vault(tx: &Transaction<'_>, aead: &Aead, now: i64) -> Resu
 type Legacy = (String, String, String, Vec<u8>);
 
 fn legacy_keys(tx: &Transaction<'_>) -> Result<Vec<Legacy>> {
-    let mut query =
-        tx.prepare("SELECT id,connection_id,upstream_id,key_ciphertext FROM library_reader WHERE key_in_vault=0")?;
+    let mut query = tx.prepare_cached(
+        "SELECT id,connection_id,upstream_id,key_ciphertext FROM library_reader WHERE key_in_vault=0",
+    )?;
     let rows = query.query_map([], |row| {
         Ok((
             row.get(0)?,

@@ -3,6 +3,7 @@ mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_crypto::tink::Aead;
+use wordperch_store::CachedReads as _;
 use wordperch_store::Store;
 use zeroize::Zeroizing;
 
@@ -17,7 +18,7 @@ pub fn scheduled(db: &Connection, reader: &str, connection: &str) -> Result<Link
     if connection.starts_with("member-") {
         return members::scheduled(db, reader, connection)?.ok_or(Error::Failure("sign_in_required"));
     }
-    db.query_row(
+    db.query_row_cached(
         "SELECT r.id,r.upstream_id,r.name,r.key_ciphertext,r.upstream_created_utc,r.key_in_vault FROM library_reader r
          JOIN library_active_source a ON a.connection_id=r.connection_id
          WHERE r.id=? AND r.active=1 AND a.connection_id=?",
@@ -42,7 +43,7 @@ pub fn still_current(db: &Connection, linked: &Linked, connection: &str) -> Resu
         return Ok(members::scheduled(db, &linked.id, connection)?.is_some_and(|l| l.fence == linked.fence));
     }
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
              WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND a.connection_id=?",
             params![linked.id, linked.fence, connection],
@@ -75,7 +76,7 @@ pub fn key(
             return Ok(None);
         };
         let last: Option<Option<i64>> = db
-            .query_row(
+            .query_row_cached(
                 "SELECT last_used_at FROM reader_credential WHERE principal_id=? AND kind=? AND provider=?",
                 params![linked.id, slot.kind, slot.provider],
                 |row| row.get(0),
@@ -101,7 +102,7 @@ pub fn key(
 }
 
 pub fn of_grant(db: &Connection, grant: &crate::reader::Grant) -> Result<Linked> {
-    db.query_row(
+    db.query_row_cached(
         "SELECT upstream_id, upstream_created_utc, key_in_vault FROM library_reader
          WHERE id=? AND active=1 AND connection_id=(SELECT connection_id FROM library_active_source WHERE singleton=1)
          AND key_ciphertext=?",
@@ -169,7 +170,7 @@ pub fn key_rejected(tx: &Transaction<'_>, linked: &Linked, now: i64) -> Result<(
     )?;
     let slot = vault::KAVITA;
     let handle: Option<String> = tx
-        .query_row(
+        .query_row_cached(
             "UPDATE reader_credential SET state='needs_relink',updated_at=? WHERE principal_id=? AND kind=? AND provider=? AND state='linked'
              RETURNING handle",
             params![now, linked.id, slot.kind, slot.provider],

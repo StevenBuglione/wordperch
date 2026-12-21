@@ -1,6 +1,7 @@
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Deserialize;
 use wordperch_core::utf16;
+use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
 use super::{Note, Revision, Revisions, one};
@@ -126,7 +127,7 @@ impl Absorbed {
 pub fn revisions(db: &Connection, principal: &str, id: &str) -> Result<Revisions> {
     let (note, _) = one(db, principal, id)?.ok_or(Error::Failure("note_not_found"))?;
     let kept = db
-        .prepare(
+        .prepare_cached(
             "SELECT revision, body, quote, chapter, reason, created_at, absorbed FROM reader_note_revision
              WHERE note_id=? AND principal_id=? ORDER BY revision DESC LIMIT 200",
         )?
@@ -184,7 +185,7 @@ pub fn restore(db: &Connection, principal: &str, id: &str, revision: i32, expect
         return Ok(note);
     }
     let target = db
-        .query_row(
+        .query_row_cached(
             "SELECT edition_id, href, start_offset, end_offset, quote, body, chapter FROM reader_note_revision
              WHERE note_id=? AND principal_id=? AND revision=?",
             params![id, principal, revision],
@@ -206,7 +207,7 @@ pub fn restore(db: &Connection, principal: &str, id: &str, revision: i32, expect
         .optional()?
         .ok_or(Error::Failure("note_revision_not_found"))?;
     let absorbed = db
-        .prepare(
+        .prepare_cached(
             "SELECT absorbed FROM reader_note_revision WHERE note_id=? AND principal_id=? AND revision>? AND absorbed IS NOT NULL",
         )?
         .query_map(params![id, principal, revision], |r| r.get::<_, String>(0))?

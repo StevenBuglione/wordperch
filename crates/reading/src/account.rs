@@ -1,6 +1,7 @@
 mod service;
 
 use std::collections::{HashMap, HashSet};
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde_json::Value;
@@ -26,7 +27,7 @@ pub const DEFAULTS: &[(&str, &str, &[&str])] = &[
 
 pub fn preferences(db: &Connection, principal: &str) -> rusqlite::Result<Preferences> {
     let stored: HashMap<String, String> = db
-        .prepare("SELECT name, value FROM reader_preference WHERE principal_id=?")?
+        .prepare_cached("SELECT name, value FROM reader_preference WHERE principal_id=?")?
         .query_map([principal], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?;
     let values = DEFAULTS
@@ -55,7 +56,7 @@ pub fn change(db: &Connection, principal: &str, values: &[(String, String)], now
             return Err(Error::Failure("invalid_preferences"));
         }
     }
-    let mut upsert = db.prepare(
+    let mut upsert = db.prepare_cached(
         "INSERT INTO reader_preference(principal_id, name, value, updated_at) VALUES(?,?,?,?)
          ON CONFLICT(principal_id, name) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
     )?;
@@ -85,18 +86,21 @@ pub fn prune(db: &Connection, principal: &str, now: i64) -> rusqlite::Result<()>
 }
 
 fn count(db: &Connection, sql: &str, principal: &str) -> rusqlite::Result<i64> {
-    Ok(db.query_row(sql, [principal], |r| r.get(0)).optional()?.unwrap_or(0))
+    Ok(db
+        .query_row_cached(sql, [principal], |r| r.get(0))
+        .optional()?
+        .unwrap_or(0))
 }
 
 fn started_books(db: &Connection, principal: &str) -> rusqlite::Result<usize> {
     let mut books: HashSet<String> = db
-        .prepare(
+        .prepare_cached(
             "SELECT DISTINCT e.series_id FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id WHERE c.principal_id=?",
         )?
         .query_map([principal], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     let kavita = db
-        .prepare(
+        .prepare_cached(
             "SELECT b.book_id FROM catalog_progress p JOIN catalog_book b ON b.connection_id=p.connection_id
                AND b.upstream_series=p.upstream_series AND b.upstream_chapter=p.upstream_chapter
              WHERE p.principal_id=? AND p.pages_read > 0",
@@ -108,12 +112,12 @@ fn started_books(db: &Connection, principal: &str) -> rusqlite::Result<usize> {
 }
 
 pub fn data(db: &Connection, principal: &str) -> rusqlite::Result<Data> {
-    let first_saved: Option<i64> = db.query_row(
+    let first_saved: Option<i64> = db.query_row_cached(
         "SELECT MIN(saved_at) FROM reading_checkpoint WHERE principal_id=? AND saved_at > 0",
         [principal],
         |r| r.get(0),
     )?;
-    let first_kavita: Option<String> = db.query_row(
+    let first_kavita: Option<String> = db.query_row_cached(
         "SELECT MIN(last_read_at) FROM catalog_progress WHERE principal_id=? AND pages_read > 0",
         [principal],
         |r| r.get(0),
@@ -162,7 +166,7 @@ pub fn ai_log<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
 ) -> rusqlite::Result<AiLog> {
     const LIMIT: i64 = 200;
     let asks: Vec<(Option<String>, String, Option<i64>, i64)> = db
-        .prepare("SELECT book_id, question, up_to, created_at FROM ask_history WHERE principal_id=? ORDER BY created_at DESC LIMIT ?")?
+        .prepare_cached("SELECT book_id, question, up_to, created_at FROM ask_history WHERE principal_id=? ORDER BY created_at DESC LIMIT ?")?
         .query_map(params![principal, LIMIT], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
         .collect::<rusqlite::Result<_>>()?;
     let mut entries = Vec::new();
@@ -177,7 +181,7 @@ pub fn ai_log<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
         });
     }
     let jobs: Vec<(Option<String>, String, i64)> = db
-        .prepare(
+        .prepare_cached(
             "SELECT series_id, recipe, state, updated_at FROM metadata_job
              WHERE principal_id=? AND state IN ('running', 'succeeded', 'partial') ORDER BY updated_at DESC LIMIT ?",
         )?

@@ -2,6 +2,7 @@ mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_crypto::tokens::{verifier, verifier_matches};
+use wordperch_store::CachedReads as _;
 
 use crate::oidc::Identity;
 use crate::{Error, Result, identity, owner, reader, secret_token, token_shaped};
@@ -35,7 +36,7 @@ pub fn start(
 
 pub fn take(db: &Transaction<'_>, state: &str, binding: Option<&str>, now: i64) -> Result<Option<Pending>> {
     let row = db
-        .query_row(
+        .query_row_cached(
             "DELETE FROM oidc_pending WHERE state_verifier=? RETURNING binding_verifier,code_verifier,nonce,principal_id,expires_at",
             [verifier(state).as_slice()],
             |row| {
@@ -62,7 +63,7 @@ pub fn take(db: &Transaction<'_>, state: &str, binding: Option<&str>, now: i64) 
 
 fn linked_reader(db: &Connection, identity: &Identity) -> Result<Option<String>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT principal_id FROM reader_oidc_identity WHERE issuer=? AND subject=?",
             params![identity.issuer, identity.subject],
             |row| row.get(0),
@@ -111,7 +112,7 @@ fn email_match(db: &Transaction<'_>, identity: &Identity, role: &str, now: i64) 
         return Ok(None);
     }
     let taken = db
-        .query_row(
+        .query_row_cached(
             "SELECT 1 FROM reader_oidc_identity WHERE principal_id=? AND issuer=?",
             params![reader, identity.issuer],
             |_| Ok(()),
@@ -134,7 +135,7 @@ pub fn reader_session(db: &Transaction<'_>, principal: &str, now: i64) -> Result
     }
     let connection = reader::active_connection(db)?.ok_or(Error::Failure("source_changed"))?;
     let active = db
-        .query_row(
+        .query_row_cached(
             "SELECT 1 FROM library_reader WHERE id=? AND connection_id=? AND active=1",
             params![principal, connection],
             |_| Ok(()),
@@ -171,7 +172,7 @@ pub fn owner_session(db: &Transaction<'_>, now: i64) -> Result<Option<String>> {
 
 pub fn link_of(db: &Connection, principal: &str, issuer: &str) -> Result<Option<(i64, Option<i64>)>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT linked_at,signed_in_at FROM reader_oidc_identity WHERE principal_id=? AND issuer=?",
             params![principal, issuer],
             |row| Ok((row.get(0)?, row.get(1)?)),

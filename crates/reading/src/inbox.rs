@@ -5,6 +5,7 @@ use wordperch_core::reading::ConfirmedRange;
 use wordperch_core::reading::reach::{ConfirmedReach, EvidenceSection};
 use wordperch_core::utf16;
 use wordperch_library_api::inbox::SEEN;
+use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
 use crate::account;
@@ -53,7 +54,7 @@ pub fn inbox<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>
     let prefs = account::preferences(db, principal)?;
     let on = |name: &str| prefs.values.get(name).and_then(|v| v.as_str()) != Some("off");
     let seen = db
-        .query_row(
+        .query_row_cached(
             "SELECT value FROM reader_preference WHERE principal_id=? AND name=?",
             [principal, SEEN],
             |r| r.get::<_, Option<String>>(0),
@@ -95,7 +96,9 @@ fn new_books(news: &mut News<'_, '_>, now: i64) -> Result<()> {
     let mut added: Vec<Added> = Vec::new();
     let rows = news
         .db
-        .prepare("SELECT book_id, title, added_at FROM catalog_book WHERE readable=1 ORDER BY added_at DESC LIMIT 400")?
+        .prepare_cached(
+            "SELECT book_id, title, added_at FROM catalog_book WHERE readable=1 ORDER BY added_at DESC LIMIT 400",
+        )?
         .query_map([], |r| {
             Ok((
                 r.get::<_, String>(0)?,
@@ -163,7 +166,10 @@ fn started(db: &Connection, principal: &str) -> rusqlite::Result<Vec<String>> {
            AND b.upstream_series=p.upstream_series AND b.upstream_chapter=p.upstream_chapter
          WHERE p.principal_id=? AND p.pages_read > 0",
     ] {
-        for book in db.prepare(sql)?.query_map([principal], |r| r.get::<_, String>(0))? {
+        for book in db
+            .prepare_cached(sql)?
+            .query_map([principal], |r| r.get::<_, String>(0))?
+        {
             let book = book?;
             if !books.contains(&book) {
                 books.push(book);
@@ -181,7 +187,7 @@ fn xrays<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(ne
     }
     let ready = news
         .db
-        .prepare(
+        .prepare_cached(
             "SELECT e.series_id, MIN(f.created_at) FROM enrichment_field_revision f JOIN reading_edition e ON e.id=f.edition_id
              WHERE f.review_state='published' AND (f.audience='shared' OR f.owner_principal_id=?) GROUP BY e.series_id",
         )?
@@ -211,7 +217,7 @@ fn xrays<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(ne
 fn answers(news: &mut News<'_, '_>) -> Result<()> {
     let rows = news
         .db
-        .prepare(
+        .prepare_cached(
             "SELECT id, kind, body, state, updated_at FROM reader_feedback
              WHERE principal_id=? AND state<>'new' AND updated_at IS NOT NULL AND reply IS NULL",
         )?
@@ -267,7 +273,7 @@ fn kept<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
 ) -> Result<()> {
     let kept = news
         .db
-        .prepare(
+        .prepare_cached(
             "SELECT id, kind, title, body, book_id, spoiler_chapter, created_at FROM reader_inbox_item
              WHERE principal_id=? ORDER BY created_at DESC LIMIT 100",
         )?
@@ -379,7 +385,7 @@ fn drafts<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(n
 
 pub fn chapters(db: &Connection, principal: &str, book: &str) -> Result<Option<(i32, i32)>> {
     let edition: Option<String> = db
-        .query_row(
+        .query_row_cached(
             "SELECT e.id FROM reading_edition e
              LEFT JOIN reading_checkpoint c ON c.edition_id = e.id AND c.principal_id = ?
              WHERE e.series_id = ? ORDER BY (e.text_version = 'wp-pdf-text-1'), (c.revision IS NOT NULL) DESC, e.rowid DESC LIMIT 1",
@@ -395,7 +401,7 @@ pub fn chapters(db: &Connection, principal: &str, book: &str) -> Result<Option<(
         return Ok(Some((i32::MAX, i32::MAX)));
     }
     let sections: Vec<(String, usize)> = db
-        .prepare("SELECT href, text FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
+        .prepare_cached("SELECT href, text FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
         .query_map([&edition], |r| {
             let text: Option<String> = r.get(1)?;
             Ok((r.get(0)?, text.map_or(0, |t| utf16::utf16_len(&t))))
@@ -403,7 +409,7 @@ pub fn chapters(db: &Connection, principal: &str, book: &str) -> Result<Option<(
         .collect::<rusqlite::Result<_>>()?;
     let read = reach.place().and_then(|p| up_to(&sections, &p.href)).unwrap_or(0);
     let saved: Option<String> = db
-        .query_row(
+        .query_row_cached(
             "SELECT href FROM reading_checkpoint WHERE principal_id=? AND edition_id=?",
             [principal, &edition],
             |r| r.get(0),
@@ -434,7 +440,7 @@ fn up_to(sections: &[(String, usize)], href: &str) -> Option<i32> {
 
 fn reach(db: &Connection, principal: &str, edition: &str) -> Result<ConfirmedReach> {
     let sections = db
-        .prepare(
+        .prepare_cached(
             "SELECT href, max(end_utf16) FROM reading_block WHERE edition_id=? GROUP BY href ORDER BY min(spine_index)",
         )?
         .query_map([edition], |r| {
@@ -445,7 +451,7 @@ fn reach(db: &Connection, principal: &str, edition: &str) -> Result<ConfirmedRea
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let ranges = db
-        .prepare(
+        .prepare_cached(
             "SELECT href, start_utf16, end_utf16 FROM confirmed_reading_range WHERE principal_id=? AND edition_id=?",
         )?
         .query_map([principal, edition], |r| {
@@ -457,7 +463,7 @@ fn reach(db: &Connection, principal: &str, edition: &str) -> Result<ConfirmedRea
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     ConfirmedReach::of(sections, &ranges, |href| {
-        db.query_row(
+        db.query_row_cached(
             "SELECT text FROM reading_resource WHERE edition_id=? AND href=?",
             [edition, href],
             |r| r.get::<_, Option<String>>(0),

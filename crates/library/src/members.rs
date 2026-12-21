@@ -2,6 +2,7 @@ mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 pub use wordperch_library_api::members::{AdminLibraries, AdminLibrary, LibraryKind};
+use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
 #[derive(Debug)]
@@ -16,7 +17,7 @@ struct Member {
 }
 
 fn members(db: &Connection) -> rusqlite::Result<Vec<Member>> {
-    let mut query = db.prepare(
+    let mut query = db.prepare_cached(
         "SELECT m.connection_id, m.key, m.name, m.provider, c.base_url, m.enabled, m.reader_accounts,
             (SELECT count(*) FROM library_member_account a WHERE a.connection_id=m.connection_id)
          FROM library_member m JOIN library_connection c ON c.id=m.connection_id ORDER BY m.position",
@@ -36,7 +37,7 @@ fn members(db: &Connection) -> rusqlite::Result<Vec<Member>> {
 }
 
 fn active_source(db: &Connection) -> rusqlite::Result<Option<(String, String)>> {
-    db.query_row(
+    db.query_row_cached(
         "SELECT c.id,c.base_url FROM library_connection c JOIN library_active_source a ON a.connection_id=c.id
          WHERE a.singleton=1",
         [],
@@ -46,7 +47,7 @@ fn active_source(db: &Connection) -> rusqlite::Result<Option<(String, String)>> 
 }
 
 fn books(db: &Connection, connection: &str) -> rusqlite::Result<Option<i32>> {
-    db.query_row(
+    db.query_row_cached(
         "SELECT EXISTS(SELECT 1 FROM catalog_sync WHERE connection_id=?1 AND finished_at IS NOT NULL),
                 (SELECT count(*) FROM catalog_book WHERE connection_id=?1)",
         [connection],
@@ -73,7 +74,7 @@ pub fn libraries(db: &Connection, served: bool) -> rusqlite::Result<AdminLibrari
     for m in members(db)? {
         let native = matches!(m.provider.as_str(), "folder" | "managed");
         let available = if native {
-            db.query_row(
+            db.query_row_cached(
                 "SELECT EXISTS(SELECT 1 FROM folder_source WHERE connection_id=? AND failure IS NULL)",
                 [&m.connection],
                 |r| r.get::<_, bool>(0),
@@ -82,7 +83,7 @@ pub fn libraries(db: &Connection, served: bool) -> rusqlite::Result<AdminLibrari
             m.reader_accounts
         };
         let count = if native {
-            Some(db.query_row(
+            Some(db.query_row_cached(
                 "SELECT count(*) FROM folder_entry WHERE connection_id=? AND missing_since IS NULL",
                 [&m.connection],
                 |r| r.get(0),
@@ -109,7 +110,7 @@ pub fn libraries(db: &Connection, served: bool) -> rusqlite::Result<AdminLibrari
             linked_readers: m.linked_readers,
         });
     }
-    let mut priority = db.prepare("SELECT connection_id,rank FROM library_priority")?;
+    let mut priority = db.prepare_cached("SELECT connection_id,rank FROM library_priority")?;
     let ranks = priority
         .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?
         .collect::<rusqlite::Result<std::collections::HashMap<_, _>>>()?;
@@ -167,7 +168,7 @@ fn audit(db: &Connection, action: &str, now: i64) -> rusqlite::Result<()> {
 
 fn renumber(db: &Connection, ids: &[String]) -> rusqlite::Result<()> {
     db.execute("UPDATE library_member SET position = position + 1000000", [])?;
-    let mut update = db.prepare("UPDATE library_member SET position=? WHERE connection_id=?")?;
+    let mut update = db.prepare_cached("UPDATE library_member SET position=? WHERE connection_id=?")?;
     for (i, id) in (1_i64..).zip(ids) {
         update.execute(params![i, id])?;
     }
@@ -270,7 +271,7 @@ pub fn unlink_account(db: &Connection, reader: &str, key: &str, now: i64) -> Res
         params![reader, connection],
     )?;
     let handle: Option<String> = db
-        .query_row(
+        .query_row_cached(
             "SELECT handle FROM reader_credential WHERE principal_id=? AND kind='library' AND provider=?",
             params![reader, connection],
             |r| r.get(0),
@@ -278,7 +279,7 @@ pub fn unlink_account(db: &Connection, reader: &str, key: &str, now: i64) -> Res
         .optional()?;
     if let Some(handle) = &handle {
         let slot: Option<(String, String)> = db
-            .query_row(
+            .query_row_cached(
                 "DELETE FROM reader_credential WHERE principal_id=? AND handle=? RETURNING kind,provider",
                 params![reader, handle],
                 |r| Ok((r.get(0)?, r.get(1)?)),
@@ -341,7 +342,7 @@ pub fn connect(
     {
         return Err(Error::Failure("invalid_library"));
     }
-    let previous:Option<String>=db.query_row("SELECT id FROM library_connection WHERE generation IS NULL AND saved_provider=? AND base_url=? AND kavita_install_id=? AND id LIKE 'member-%' LIMIT 1",params![provider,location,installation],|r|r.get(0)).optional()?;
+    let previous:Option<String>=db.query_row_cached("SELECT id FROM library_connection WHERE generation IS NULL AND saved_provider=? AND base_url=? AND kavita_install_id=? AND id LIKE 'member-%' LIMIT 1",params![provider,location,installation],|r|r.get(0)).optional()?;
     if let Some(id) = previous {
         let key = id.strip_prefix("member-").ok_or(Error::Failure("invalid_library"))?;
         db.execute(
@@ -365,7 +366,7 @@ pub fn connect(
 }
 
 fn provider(db: &Connection, connection: &str) -> rusqlite::Result<Option<String>> {
-    db.query_row(
+    db.query_row_cached(
         "SELECT provider FROM library_member WHERE connection_id=? AND enabled=1 AND reader_accounts=1",
         [connection],
         |row| row.get(0),

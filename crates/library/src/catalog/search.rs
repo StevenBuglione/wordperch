@@ -46,7 +46,7 @@ pub fn view_names(this: &View, db: &Connection) -> rusqlite::Result<Vec<String>>
             UNION SELECT w.name {JOINED} JOIN catalog_writer w ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series
                 AND w.upstream_chapter=b.upstream_chapter WHERE {at}
         ") ;
-    db.prepare(&sql)?.query_map([], |r| r.get(0))?.collect()
+    db.prepare_cached(&sql)?.query_map([], |r| r.get(0))?.collect()
 }
 
 fn distance(a: &[u16], b: &[u16]) -> usize {

@@ -5,6 +5,7 @@ mod terms;
 mod totals;
 
 use std::collections::HashMap;
+use wordperch_store::CachedReads as _;
 
 use rusqlite::types::{Value, ValueRef};
 use rusqlite::{Connection, Row};
@@ -76,7 +77,7 @@ pub fn view_visible_books(this: &View, db: &Connection, ids: &[String]) -> rusql
             "SELECT b.book_id {JOINED} WHERE {} AND b.book_id IN ({marks})",
             view_visible(this)
         );
-        let mut statement = db.prepare(&sql)?;
+        let mut statement = db.prepare_cached(&sql)?;
         let rows = statement.query_map(rusqlite::params_from_iter(chunk.iter()), |r| r.get::<_, String>(0))?;
         for row in rows {
             let id = row?;
@@ -366,7 +367,7 @@ pub fn view_books(this: &View, db: &Connection, query: &Query) -> rusqlite::Resu
         sql.text(&format!("SELECT count(*) {JOINED} WHERE "));
         sql.text.push_str(&condition.text);
         sql.args.extend(condition.args.iter().cloned());
-        Some(db.query_row(&sql.text, rusqlite::params_from_iter(&sql.args), |r| r.get(0))?)
+        Some(db.query_row_cached(&sql.text, rusqlite::params_from_iter(&sql.args), |r| r.get(0))?)
     } else {
         None
     };
@@ -389,7 +390,7 @@ pub fn view_books(this: &View, db: &Connection, query: &Query) -> rusqlite::Resu
         marks(keys.len())
     );
     let mut by_row: HashMap<i64, Book> = HashMap::new();
-    let mut statement = db.prepare(&sql)?;
+    let mut statement = db.prepare_cached(&sql)?;
     let mut rows = statement.query(rusqlite::params_from_iter(keys.iter().map(|(row, _)| row)))?;
     while let Some(r) = rows.next()? {
         by_row.insert(r.get(21)?, read_book(r, 22)?);
@@ -427,7 +428,7 @@ pub fn view_counts(this: &View, db: &Connection, query: &Query, groups: &[&[Stri
     sql.text(&format!(" {JOINED} WHERE "));
     sql.text.push_str(&condition.text);
     sql.args.extend(condition.args.iter().cloned());
-    db.query_row(&sql.text, rusqlite::params_from_iter(&sql.args), |r| {
+    db.query_row_cached(&sql.text, rusqlite::params_from_iter(&sql.args), |r| {
         (0..=groups.len()).map(|i| r.get(i)).collect()
     })
 }
@@ -475,7 +476,7 @@ fn page_keys(
         }
     }
     page.add(" LIMIT ? OFFSET ?", [Key::Int(query.limit), Key::Int(query.offset)]);
-    let mut statement = db.prepare(&page.text)?;
+    let mut statement = db.prepare_cached(&page.text)?;
     let mut rows = statement.query(rusqlite::params_from_iter(&page.args))?;
     let mut keys = Vec::new();
     while let Some(r) = rows.next()? {
@@ -499,7 +500,7 @@ pub fn view_series(this: &View, db: &Connection, matched: Option<&str>) -> rusql
             WHERE s.book_count > 1 AND {}
             {filter}
             GROUP BY s.connection_id, s.upstream_id ORDER BY s.sort_name, s.connection_id" , view_visible(this)) ;
-    let mut statement = db.prepare(&sql)?;
+    let mut statement = db.prepare_cached(&sql)?;
     let read = |r: &Row<'_>| {
         Ok(Series {
             id: scoped(&r.get::<_, String>(8)?, &r.get::<_, String>(0)?),
@@ -548,7 +549,7 @@ pub(super) fn view_authors_of(
         .iter()
         .flat_map(|(from, person)| [from, person]);
     let mut authors: Vec<Author> = db
-        .prepare(&sql)?
+        .prepare_cached(&sql)?
         .query_map(rusqlite::params_from_iter(args), |r| {
             Ok(Author {
                 id: scoped(&r.get::<_, String>(5)?, &r.get::<_, String>(0)?),

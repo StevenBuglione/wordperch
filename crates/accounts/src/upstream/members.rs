@@ -1,6 +1,7 @@
 use super::{Aead, Connection, Error, Linked, Result, Transaction, params, vault};
 use rusqlite::OptionalExtension as _;
 use wordperch_accounts_api::upstream::{Binding, Member};
+use wordperch_store::CachedReads as _;
 
 pub(super) fn slot(connection: &str) -> vault::CredentialSlot<'_> {
     if connection.starts_with("member-") {
@@ -14,7 +15,7 @@ pub(super) fn slot(connection: &str) -> vault::CredentialSlot<'_> {
 }
 
 pub(crate) fn linked_sources(db: &Connection, principal: &str, now: i64) -> Result<Vec<String>> {
-    let mut stmt=db.prepare("SELECT m.connection_id FROM library_member m
+    let mut stmt=db.prepare_cached("SELECT m.connection_id FROM library_member m
         JOIN library_member_account a ON a.connection_id=m.connection_id
         JOIN reader_credential c ON c.principal_id=a.reader_id AND c.provider=m.connection_id AND c.kind='library'
         WHERE m.enabled=1 AND m.reader_accounts=1 AND a.reader_id=? AND c.state='linked' AND (c.expires_at IS NULL OR c.expires_at>?) ORDER BY m.position")?;
@@ -25,7 +26,7 @@ pub(crate) fn linked_sources(db: &Connection, principal: &str, now: i64) -> Resu
 
 pub(super) fn scheduled(db: &Connection, reader: &str, source: &str) -> Result<Option<Linked>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT a.upstream_id,a.account_name,a.upstream_created,c.ciphertext FROM library_member_account a
         JOIN library_member m ON m.connection_id=a.connection_id
         JOIN reader_credential c ON c.principal_id=a.reader_id AND c.kind='library' AND c.provider=m.connection_id
@@ -54,7 +55,7 @@ pub(super) fn reject(tx: &Transaction<'_>, source: &str, linked: &Linked, now: i
 }
 
 pub(super) fn list(db: &Connection, principal: &str) -> Result<Vec<Member>> {
-    let mut stmt = db.prepare(
+    let mut stmt = db.prepare_cached(
         "SELECT m.key,m.name, CASE WHEN a.reader_id IS NULL OR c.handle IS NULL THEN 'not_linked'
         WHEN c.state='linked' AND (c.expires_at IS NULL OR c.expires_at>?) THEN 'linked' ELSE 'needs_relink' END,
         a.account_name,a.linked_at FROM library_member m

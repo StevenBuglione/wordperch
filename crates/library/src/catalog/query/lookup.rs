@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use wordperch_store::CachedReads as _;
 
 use rusqlite::Connection;
 
@@ -15,7 +16,7 @@ pub fn series_of(db: &Connection, connection: &str, books: &[String]) -> rusqlit
     let args: Vec<&str> = books.iter().map(String::as_str).chain([connection]).collect();
     let mut out: Vec<(String, String)> = Vec::new();
     let mut at: HashMap<String, usize> = HashMap::new();
-    let mut statement = db.prepare(&sql)?;
+    let mut statement = db.prepare_cached(&sql)?;
     let mut rows = statement.query(rusqlite::params_from_iter(args))?;
     while let Some(r) = rows.next()? {
         let (book, series): (String, String) = (r.get(0)?, scoped(&r.get::<_, String>(2)?, &r.get::<_, String>(1)?));
@@ -40,7 +41,7 @@ pub fn writers_of(db: &Connection, books: &[String]) -> rusqlite::Result<HashMap
         marks(books.len())
     );
     let mut out: HashMap<String, Vec<String>> = HashMap::new();
-    let mut statement = db.prepare(&sql)?;
+    let mut statement = db.prepare_cached(&sql)?;
     let mut rows = statement.query(rusqlite::params_from_iter(books))?;
     while let Some(r) = rows.next()? {
         out.entry(r.get(0)?)
@@ -52,7 +53,7 @@ pub fn writers_of(db: &Connection, books: &[String]) -> rusqlite::Result<HashMap
 
 pub fn book(db: &Connection, connection: &str, id: &str) -> rusqlite::Result<Option<Book>> {
     use rusqlite::OptionalExtension as _;
-    db.query_row(
+    db.query_row_cached(
         &format!(
             "SELECT {BOOK_COLUMNS}, b.age_rating {JOINED} WHERE b.book_id=? AND b.connection_id=? ORDER BY b.copy_id LIMIT 1"
         ),
@@ -64,7 +65,7 @@ pub fn book(db: &Connection, connection: &str, id: &str) -> rusqlite::Result<Opt
 
 pub fn book_by_copy(db: &Connection, id: &str, copy: &str) -> rusqlite::Result<Option<Book>> {
     use rusqlite::OptionalExtension as _;
-    db.query_row(
+    db.query_row_cached(
         &format!("SELECT {BOOK_COLUMNS}, b.age_rating {JOINED} WHERE b.book_id=? AND b.copy_id=?"),
         [&crate::works::canonical(db, id)?, copy],
         |r| read_book(r, 21),

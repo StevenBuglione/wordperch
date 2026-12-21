@@ -1,6 +1,7 @@
 mod service;
 
 use std::path::Path;
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 pub use wordperch_library_api::offline::{Candidate, DOWN, REFUSALS};
@@ -30,7 +31,7 @@ pub fn revoke(db: &Connection, principal: &str, work: &str) -> rusqlite::Result<
 }
 
 pub fn title(db: &Connection, principal: &str, work: &str, now: i64) -> rusqlite::Result<Option<String>> {
-    db.query_row(
+    db.query_row_cached(
         "SELECT title FROM offline_access WHERE principal_id=? AND work_id=? AND confirmed_at>=?",
         params![principal, work, now - GRACE_SECONDS],
         |r| r.get(0),
@@ -39,7 +40,7 @@ pub fn title(db: &Connection, principal: &str, work: &str, now: i64) -> rusqlite
 }
 
 pub fn books(db: &Connection, principal: &str, now: i64) -> rusqlite::Result<Vec<(String, String)>> {
-    db.prepare(
+    db.prepare_cached(
         "SELECT work_id,title FROM offline_access WHERE principal_id=? AND confirmed_at>=? ORDER BY confirmed_at DESC",
     )?
     .query_map(params![principal, now - GRACE_SECONDS], |r| Ok((r.get(0)?, r.get(1)?)))?
@@ -59,7 +60,7 @@ fn is_file(path: &Path) -> bool {
 }
 
 pub fn copy(db: &Connection, work: &str, originals: &Path) -> rusqlite::Result<Option<(String, String, String)>> {
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT e.id,e.source_sha256,e.text_version FROM reading_edition e
          LEFT JOIN offline_original o ON o.sha256=e.source_sha256
          WHERE e.series_id=? AND o.evicted_at IS NULL ORDER BY (e.text_version = 'wp-pdf-text-1'), e.rowid DESC",
@@ -93,11 +94,11 @@ pub fn read(db: &Connection, sha: &str, now: i64) -> rusqlite::Result<()> {
 
 pub fn reconcile(db: &Connection, originals: &Path, now: i64) -> rusqlite::Result<()> {
     let known: std::collections::HashSet<String> = db
-        .prepare("SELECT sha256 FROM offline_original WHERE evicted_at IS NULL")?
+        .prepare_cached("SELECT sha256 FROM offline_original WHERE evicted_at IS NULL")?
         .query_map([], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     let digests: Vec<String> = db
-        .prepare("SELECT DISTINCT source_sha256 FROM reading_edition")?
+        .prepare_cached("SELECT DISTINCT source_sha256 FROM reading_edition")?
         .query_map([], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     for sha in digests {
@@ -124,7 +125,7 @@ pub fn reconcile(db: &Connection, originals: &Path, now: i64) -> rusqlite::Resul
 }
 
 pub fn used(db: &Connection) -> rusqlite::Result<i64> {
-    db.query_row(
+    db.query_row_cached(
         "SELECT COALESCE(SUM(bytes),0) FROM offline_original WHERE evicted_at IS NULL",
         [],
         |r| r.get(0),
@@ -136,7 +137,7 @@ pub fn candidates<S: std::hash::BuildHasher>(
     protected: &std::collections::HashSet<String, S>,
 ) -> rusqlite::Result<Vec<Candidate>> {
     let all: Vec<Candidate> = db
-        .prepare(
+        .prepare_cached(
             "SELECT sha256,bytes,last_read_at FROM offline_original WHERE evicted_at IS NULL ORDER BY last_read_at, sha256",
         )?
         .query_map([], |r| {

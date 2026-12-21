@@ -1,6 +1,7 @@
 mod service;
 
 use std::collections::HashMap;
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
@@ -38,7 +39,7 @@ pub fn today(now: i64) -> Date {
 
 pub fn settings(db: &Connection) -> rusqlite::Result<Settings> {
     let body: Option<String> = db
-        .query_row("SELECT body FROM home_setting WHERE id=1", [], |r| r.get(0))
+        .query_row_cached("SELECT body FROM home_setting WHERE id=1", [], |r| r.get(0))
         .optional()?;
     let mut s: Settings = body.and_then(|b| serde_json::from_str(&b).ok()).unwrap_or_default();
     let mut seen: Vec<String> = Vec::with_capacity(s.off.len());
@@ -62,7 +63,7 @@ pub fn save_settings(db: &Connection, value: &Settings) -> Result<()> {
 
 pub fn dates(db: &Connection) -> Result<Vec<OwnerDate>> {
     let rows: Vec<(String, String, String, String, String)> = db
-        .prepare("SELECT id, title, starts, ends, words FROM home_date ORDER BY starts, title")?
+        .prepare_cached("SELECT id, title, starts, ends, words FROM home_date ORDER BY starts, title")?
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
         .collect::<rusqlite::Result<_>>()?;
     rows.into_iter()
@@ -175,7 +176,7 @@ pub fn for_day(db: &Connection, connection: &str, day: Date, now: i64) -> Result
 
 pub fn stored(db: &Connection, day: Date) -> rusqlite::Result<Option<Edition>> {
     let body: Option<String> = db
-        .query_row("SELECT body FROM home_edition WHERE day=?", [day.to_string()], |r| {
+        .query_row_cached("SELECT body FROM home_edition WHERE day=?", [day.to_string()], |r| {
             r.get(0)
         })
         .optional()?;
@@ -206,7 +207,7 @@ fn save(db: &Connection, edition: &Edition, now: i64) -> Result<()> {
             featured.push(id);
         }
     }
-    let mut insert = db.prepare("INSERT OR IGNORE INTO home_featured(book_id, day) VALUES(?,?)")?;
+    let mut insert = db.prepare_cached("INSERT OR IGNORE INTO home_featured(book_id, day) VALUES(?,?)")?;
     for id in featured {
         insert.execute(params![id, edition.day])?;
     }
@@ -228,14 +229,14 @@ fn featured(db: &Connection, day: Date) -> Result<HashMap<String, String>> {
         .plus(-ROTATION_DAYS)
         .ok_or(Error::Internal("a Home edition's day is out of range"))?;
     let rows = db
-        .prepare("SELECT book_id, max(day) FROM home_featured WHERE day<? AND day>=? GROUP BY book_id")?
+        .prepare_cached("SELECT book_id, max(day) FROM home_featured WHERE day<? AND day>=? GROUP BY book_id")?
         .query_map([day.to_string(), since.to_string()], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?;
     Ok(rows)
 }
 
 fn model_tags(db: &Connection) -> rusqlite::Result<HashMap<String, Vec<String>>> {
-    db.prepare("SELECT book_id, tags FROM home_book_tags")?
+    db.prepare_cached("SELECT book_id, tags FROM home_book_tags")?
         .query_map([], |r| {
             let tags: String = r.get(1)?;
             Ok((r.get(0)?, serde_json::from_str(&tags).unwrap_or_default()))

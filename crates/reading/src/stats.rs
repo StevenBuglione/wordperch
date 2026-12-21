@@ -1,6 +1,7 @@
 mod service;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::java;
@@ -37,7 +38,7 @@ fn days(db: &Connection, principal: &str, day_of: impl Fn(i64) -> i64) -> rusqli
         finishes: Vec::new(),
     };
     let hours: Vec<(i64, i64, i64)> = db
-        .prepare("SELECT hour, SUM(millis), SUM(words) FROM reader_reading_time WHERE principal_id=? GROUP BY hour ORDER BY hour")?
+        .prepare_cached("SELECT hour, SUM(millis), SUM(words) FROM reader_reading_time WHERE principal_id=? GROUP BY hour ORDER BY hour")?
         .query_map([principal], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
         .collect::<rusqlite::Result<_>>()?;
     for (hour, millis, words) in hours {
@@ -47,14 +48,14 @@ fn days(db: &Connection, principal: &str, day_of: impl Fn(i64) -> i64) -> rusqli
         *out.words.entry(day).or_default() += words;
     }
     let completed: Vec<i64> = db
-        .prepare("SELECT completed_at FROM reader_chapter_completion WHERE principal_id=? AND mode<>'coverage'")?
+        .prepare_cached("SELECT completed_at FROM reader_chapter_completion WHERE principal_id=? AND mode<>'coverage'")?
         .query_map([principal], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     for at in completed {
         *out.chapters.entry(day_of(at)).or_default() += 1;
     }
     out.finishes = db
-        .prepare("SELECT book_id, at FROM reader_finish_event WHERE principal_id=? ORDER BY at")?
+        .prepare_cached("SELECT book_id, at FROM reader_finish_event WHERE principal_id=? ORDER BY at")?
         .query_map([principal], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?;
     for (_, at) in &out.finishes {
@@ -180,7 +181,7 @@ fn books<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
 ) -> rusqlite::Result<Vec<BookHistory>> {
     let mut seen = Seen::default();
     let times: Vec<(String, i64, i64, i64)> = db
-        .prepare("SELECT book_id, MIN(hour), MAX(hour), SUM(millis) FROM reader_reading_time WHERE principal_id=? GROUP BY book_id")?
+        .prepare_cached("SELECT book_id, MIN(hour), MAX(hour), SUM(millis) FROM reader_reading_time WHERE principal_id=? GROUP BY book_id")?
         .query_map([principal], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
         .collect::<rusqlite::Result<_>>()?;
     for (id, first, last, millis) in times {
@@ -191,7 +192,7 @@ fn books<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
         }
     }
     let chapters: Vec<(String, i64, i64)> = db
-        .prepare(
+        .prepare_cached(
             "SELECT e.series_id, MIN(c.completed_at), MAX(c.completed_at) FROM reader_chapter_completion c
              JOIN reading_edition e ON e.id=c.edition_id WHERE c.principal_id=? AND c.mode<>'coverage' GROUP BY e.series_id",
         )?
@@ -209,7 +210,7 @@ fn books<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
         ended.entry(id.as_str()).or_default().push(*when);
     }
     let ratings: HashMap<String, String> = db
-        .prepare("SELECT book_id, rating FROM reader_book_rating WHERE principal_id=?")?
+        .prepare_cached("SELECT book_id, rating FROM reader_book_rating WHERE principal_id=?")?
         .query_map([principal], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?;
     let mut out = Vec::with_capacity(seen.books.len());
@@ -257,7 +258,7 @@ pub fn streak<S: std::hash::BuildHasher>(active: &HashSet<i64, S>, today: i64) -
 
 pub fn goals(db: &Connection, principal: &str) -> rusqlite::Result<Goals> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT books_per_year, minutes_per_day, revision FROM reader_reading_goal WHERE principal_id=?",
             [principal],
             |r| {
@@ -284,7 +285,7 @@ pub fn change_finish(db: &Connection, principal: &str, change: &FinishChange, no
     }
     let has = |at: i64| -> rusqlite::Result<bool> {
         Ok(db
-            .query_row(
+            .query_row_cached(
                 "SELECT 1 FROM reader_finish_event WHERE principal_id=? AND book_id=? AND at=?",
                 params![principal, change.book_id, at],
                 |_| Ok(()),
@@ -316,7 +317,7 @@ pub fn change_finish(db: &Connection, principal: &str, change: &FinishChange, no
         )?;
     }
     Ok(db
-        .prepare("SELECT at FROM reader_finish_event WHERE principal_id=? AND book_id=? ORDER BY at")?
+        .prepare_cached("SELECT at FROM reader_finish_event WHERE principal_id=? AND book_id=? ORDER BY at")?
         .query_map(params![principal, change.book_id], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?)
 }

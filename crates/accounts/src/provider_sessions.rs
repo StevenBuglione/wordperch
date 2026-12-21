@@ -73,7 +73,7 @@ pub fn due(db: &Transaction<'_>, now: i64, check_seconds: i64, confirmed_seconds
     end(db, &lapsed)?;
     forget_signed_out(db, now)?;
     apply_window(db, confirmed_seconds)?;
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT id,subject,role,refresh_ciphertext FROM oidc_sign_in
          WHERE refresh_ciphertext IS NOT NULL AND checked_at<=? ORDER BY checked_at LIMIT ?",
     )?;
@@ -166,7 +166,7 @@ fn forget_signed_out(db: &Connection, now: i64) -> Result<()> {
 }
 
 fn ids(db: &Connection, sql: &str, values: impl rusqlite::Params) -> Result<Vec<String>> {
-    let mut statement = db.prepare(sql)?;
+    let mut statement = db.prepare_cached(sql)?;
     let rows = statement.query_map(values, |row| row.get(0))?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }

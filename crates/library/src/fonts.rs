@@ -4,6 +4,7 @@ use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use wordperch_content::fonts::Checked;
 use wordperch_core::utf16;
 pub use wordperch_library_api::fonts::{Font, Fonts, Rename};
+use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
 pub const MAX_FILE_BYTES: i64 = 10 * 1024 * 1024;
@@ -37,7 +38,7 @@ fn font(r: &Row<'_>) -> rusqlite::Result<Font> {
 
 pub fn list(db: &Connection, principal: &str) -> rusqlite::Result<Fonts> {
     let fonts = db
-        .prepare(&format!(
+        .prepare_cached(&format!(
             "SELECT {COLUMNS} FROM reader_font WHERE principal_id=? ORDER BY family COLLATE NOCASE, italic, weight, id"
         ))?
         .query_map([principal], font)?
@@ -51,7 +52,7 @@ pub fn list(db: &Connection, principal: &str) -> rusqlite::Result<Fonts> {
 }
 
 pub fn data(db: &Connection, principal: &str, id: &str) -> Result<(Vec<u8>, String)> {
-    db.query_row(
+    db.query_row_cached(
         "SELECT data, sha256 FROM reader_font WHERE principal_id=? AND id=?",
         params![principal, id],
         |r| Ok((wordperch_store::column_bytes(r.get_ref(0)?), r.get(1)?)),
@@ -79,7 +80,7 @@ pub fn add(db: &Connection, principal: &str, file_name: &str, font: &Checked, no
     if let Some(kept) = list(db, principal)?.fonts.into_iter().find(|f| f.sha256 == sha) {
         return Ok(kept);
     }
-    let (count, total): (i64, i64) = db.query_row(
+    let (count, total): (i64, i64) = db.query_row_cached(
         "SELECT count(*), coalesce(sum(size), 0) FROM reader_font WHERE principal_id=?",
         [principal],
         |r| Ok((r.get(0)?, r.get(1)?)),

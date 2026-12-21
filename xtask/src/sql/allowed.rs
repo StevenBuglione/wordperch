@@ -177,6 +177,11 @@ pub(crate) const BUILT: &[Allowed] = &[
         "deletes from the table and column each caller names",
     ),
     allow(
+        "crates/store/src/cached.rs",
+        "Connection::query_row_cached",
+        "a helper given whole statements: its callers' literals are checked where they are written",
+    ),
+    allow(
         "crates/store/src/migrate.rs",
         "apply",
         "the migration files, which the migration itself runs",

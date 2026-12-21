@@ -2,6 +2,7 @@ mod books;
 mod service;
 
 use std::collections::HashMap;
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::utf16;
@@ -15,7 +16,7 @@ pub use wordperch_library_api::catalog::sync::{Finish, SyncState};
 
 pub fn fill_isbn13(db: &Connection, connection: &str) -> rusqlite::Result<usize> {
     let found: Vec<(i64, String)> = {
-        let mut query = db.prepare(
+        let mut query = db.prepare_cached(
             "SELECT rowid, isbn FROM catalog_book WHERE isbn13 IS NULL AND isbn IS NOT NULL AND connection_id=?",
         )?;
         let rows = query.query_map([connection], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?;
@@ -25,7 +26,7 @@ pub fn fill_isbn13(db: &Connection, connection: &str) -> rusqlite::Result<usize>
         })
         .collect::<rusqlite::Result<_>>()?
     };
-    let mut update = db.prepare("UPDATE catalog_book SET isbn13=? WHERE rowid=?")?;
+    let mut update = db.prepare_cached("UPDATE catalog_book SET isbn13=? WHERE rowid=?")?;
     for (row, isbn) in &found {
         update.execute(params![isbn, row])?;
     }
@@ -33,7 +34,7 @@ pub fn fill_isbn13(db: &Connection, connection: &str) -> rusqlite::Result<usize>
 }
 
 pub fn state(db: &Connection, principal: &str, connection: &str) -> rusqlite::Result<Option<SyncState>> {
-    db.query_row(
+    db.query_row_cached(
         "SELECT started_at, finished_at, series_total, series_done, failure FROM catalog_sync WHERE principal_id=? AND connection_id=?",
         params![principal, connection],
         |r| {
@@ -55,7 +56,7 @@ pub fn ready(db: &Connection, principal: &str, connection: &str) -> rusqlite::Re
 
 pub fn outdated(db: &Connection, connection: &str) -> rusqlite::Result<bool> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT 1 FROM catalog_series WHERE connection_id=? AND detail_changed_at IS NOT NULL AND detail_changed_at NOT LIKE ? LIMIT 1",
             params![connection, format!("{FORMAT}:%")],
             |_| Ok(()),
@@ -102,7 +103,7 @@ pub fn store_listed(
     generation: i64,
 ) -> Result<Vec<String>> {
     let mut previous: HashMap<String, (Option<String>, i64)> = HashMap::new();
-    let mut query = db.prepare(
+    let mut query = db.prepare_cached(
         "SELECT upstream_id, detail_changed_at, changed_at, book_count FROM catalog_series WHERE connection_id=?",
     )?;
     for row in query.query_map([connection], |r| {
@@ -112,7 +113,7 @@ pub fn store_listed(
         previous.insert(id, (detail, books.unwrap_or(0)));
     }
     let mut old_progress: HashMap<String, i64> = HashMap::new();
-    let mut query = db.prepare(
+    let mut query = db.prepare_cached(
         "SELECT upstream_series, pages_read FROM catalog_progress WHERE principal_id=? AND connection_id=? AND upstream_chapter='0'",
     )?;
     for row in query.query_map(params![principal, connection], |r| {
@@ -122,7 +123,7 @@ pub fn store_listed(
         old_progress.insert(id, pages);
     }
     let mut ids = Vec::with_capacity(listed.len());
-    let mut upsert = db.prepare(
+    let mut upsert = db.prepare_cached(
         "INSERT INTO catalog_series(connection_id, upstream_id, library_id, name, sort_name, added_at, changed_at, word_count, seen)
          VALUES(?,?,?,?,?,?,?,?,?)
          ON CONFLICT(connection_id, upstream_id) DO UPDATE SET library_id=excluded.library_id, name=excluded.name,
@@ -151,7 +152,7 @@ pub fn store_listed(
         ])?;
         ids.push(id);
     }
-    let mut progress = db.prepare(
+    let mut progress = db.prepare_cached(
         "INSERT INTO catalog_progress(principal_id, connection_id, upstream_series, upstream_chapter, pages_read, last_read_at)
          VALUES(?,?,?,'0',?,?)
          ON CONFLICT(principal_id, connection_id, upstream_series, upstream_chapter) DO UPDATE SET

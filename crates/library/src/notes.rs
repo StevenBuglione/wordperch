@@ -11,6 +11,7 @@ use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use wordperch_core::utf16;
 use wordperch_library_api::ReaderEdition;
 pub use wordperch_library_api::notes::{Draft, Input, Note, Place, Review, Revision, Revisions, Spot};
+use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
 pub(crate) const COLUMNS: &str = "id, book_id, href, start_offset, end_offset, quote, body, chapter, created_at, updated_at, placement, revision, edition_id";
@@ -36,7 +37,7 @@ pub(crate) fn read(r: &Row<'_>) -> rusqlite::Result<(Note, String)> {
 }
 
 pub fn one(db: &Connection, principal: &str, id: &str) -> rusqlite::Result<Option<(Note, String)>> {
-    db.query_row(
+    db.query_row_cached(
         &format!("SELECT {COLUMNS} FROM reader_note WHERE id=? AND principal_id=?"),
         [id, principal],
         read,
@@ -47,7 +48,7 @@ pub fn one(db: &Connection, principal: &str, id: &str) -> rusqlite::Result<Optio
 pub fn for_book(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Vec<Note>> {
     let canonical = crate::works::canonical(db, book)?;
     let book = canonical.as_str();
-    db.prepare(&format!(
+    db.prepare_cached(&format!(
         "SELECT {COLUMNS} FROM reader_note WHERE principal_id=? AND (book_id=?2 OR book_id IN (SELECT alias FROM work_alias WHERE work_id=?2)) ORDER BY href, start_offset"
     ))?
     .query_map([principal, book], |r| read(r).map(|(note, _)| note))?
@@ -78,14 +79,14 @@ pub fn discard_draft(db: &Connection, principal: &str, id: &str) -> rusqlite::Re
 }
 
 pub fn book_of(db: &Connection, note: &str) -> Result<String> {
-    db.query_row("SELECT book_id FROM reader_note WHERE id=?", [note], |r| r.get(0))
+    db.query_row_cached("SELECT book_id FROM reader_note WHERE id=?", [note], |r| r.get(0))
         .optional()?
         .ok_or(Error::Failure("note_not_found"))
 }
 
 pub fn newest_edition(db: &Connection, book: &str, principal: &str) -> rusqlite::Result<Option<String>> {
     let latest = db
-        .query_row(
+        .query_row_cached(
             "SELECT c.edition_id FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id
              WHERE c.principal_id=? AND e.series_id=? ORDER BY (e.text_version = 'wp-pdf-text-1'), c.saved_at DESC LIMIT 1",
             [principal, book],
@@ -95,7 +96,7 @@ pub fn newest_edition(db: &Connection, book: &str, principal: &str) -> rusqlite:
     if latest.is_some() {
         return Ok(latest);
     }
-    db.query_row(
+    db.query_row_cached(
         "SELECT e.id FROM reading_edition e WHERE e.series_id=? ORDER BY (e.text_version = 'wp-pdf-text-1'), e.rowid DESC LIMIT 1",
         [book],
         |r| r.get(0),
@@ -107,7 +108,7 @@ const CHAPTER_MIN_CHARS: i64 = 1000;
 
 pub fn chapter(db: &Connection, edition: &str, href: &str) -> rusqlite::Result<Option<i32>> {
     let sections = db
-        .prepare("SELECT href, LENGTH(text) FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
+        .prepare_cached("SELECT href, LENGTH(text) FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
         .query_map([edition], |r| {
             Ok((r.get::<_, String>(0)?, r.get::<_, Option<i64>>(1)?.unwrap_or(0)))
         })?
@@ -129,7 +130,7 @@ pub fn chapter(db: &Connection, edition: &str, href: &str) -> rusqlite::Result<O
 
 pub fn section(db: &Connection, edition: &str, href: &str) -> rusqlite::Result<Option<String>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT text FROM reading_resource WHERE edition_id=? AND href=?",
             [edition, href],
             |r| r.get::<_, Option<String>>(0),
@@ -140,7 +141,7 @@ pub fn section(db: &Connection, edition: &str, href: &str) -> rusqlite::Result<O
 
 fn owned(db: &Connection, principal: &str, note: &str) -> Result<()> {
     let owner: Option<String> = db
-        .query_row("SELECT principal_id FROM reader_note WHERE id=?", [note], |r| r.get(0))
+        .query_row_cached("SELECT principal_id FROM reader_note WHERE id=?", [note], |r| r.get(0))
         .optional()?;
     if owner.as_deref() == Some(principal) {
         Ok(())
@@ -222,7 +223,7 @@ pub fn section_length(db: &Connection, edition: &str, href: &str) -> rusqlite::R
 }
 
 pub fn edition_for(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Option<String>> {
-    db.query_row(
+    db.query_row_cached(
         "SELECT e.id FROM reading_edition e
          LEFT JOIN edition_metadata m ON m.edition_id = e.id
          LEFT JOIN reading_checkpoint c ON c.edition_id = e.id AND c.principal_id = ?
@@ -237,7 +238,7 @@ pub fn edition_for(db: &Connection, principal: &str, book: &str) -> rusqlite::Re
 
 pub fn has_edition(db: &Connection, book: &str) -> rusqlite::Result<bool> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT 1 FROM reading_edition WHERE series_id=? LIMIT 1",
             [book],
             |_| Ok(()),
@@ -279,17 +280,17 @@ fn insert_as(db: &Connection, at: ReaderEdition<'_>, input: &Input, now: i64, em
     } = at;
     if let Some(id) = &input.id {
         let owner: Option<String> = db
-            .query_row("SELECT principal_id FROM reader_note WHERE id=?", [id], |r| r.get(0))
+            .query_row_cached("SELECT principal_id FROM reader_note WHERE id=?", [id], |r| r.get(0))
             .optional()?;
         if owner.as_deref() == Some(principal) {
-            let stored = db.query_row(&format!("SELECT {COLUMNS} FROM reader_note WHERE id=?"), [id], read)?;
+            let stored = db.query_row_cached(&format!("SELECT {COLUMNS} FROM reader_note WHERE id=?"), [id], read)?;
             return Ok(stored.0);
         }
         if owner.is_some() {
             return Err(Error::Failure("invalid_note"));
         }
         let into: Option<String> = db
-            .query_row(
+            .query_row_cached(
                 "SELECT into_id FROM reader_note_absorbed WHERE id=? AND principal_id=?",
                 [id, principal],
                 |r| r.get(0),

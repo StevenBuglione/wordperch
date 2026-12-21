@@ -1,6 +1,7 @@
 mod service;
 
 use std::collections::HashMap;
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::utf16;
@@ -33,7 +34,7 @@ pub fn create(db: &Connection, principal: &str, label: &str, now: i64) -> Result
     if name.is_empty() || utf16::utf16_len(name) > 60 || name.chars().any(utf16::is_iso_control) {
         return Err(Error::Failure("invalid_reading_app"));
     }
-    let active: i64 = db.query_row(
+    let active: i64 = db.query_row_cached(
         "SELECT COUNT(*) FROM reading_app_password WHERE principal_id=? AND revoked_at IS NULL",
         [principal],
         |r| r.get(0),
@@ -67,7 +68,7 @@ pub fn create(db: &Connection, principal: &str, label: &str, now: i64) -> Result
 
 pub fn list(db: &Connection, principal: &str) -> Result<List> {
     let mut recent: HashMap<String, Vec<Download>> = HashMap::new();
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT password_id, book_id, title, downloaded_at FROM (
             SELECT d.*, ROW_NUMBER() OVER (PARTITION BY password_id ORDER BY downloaded_at DESC, id DESC) AS n
             FROM reading_app_download d WHERE principal_id=?
@@ -82,7 +83,7 @@ pub fn list(db: &Connection, principal: &str) -> Result<List> {
         });
     }
     let passwords = db
-        .prepare(
+        .prepare_cached(
             "SELECT p.id, p.label, p.login, p.created_at, p.last_used_at, p.revoked_at,
                 (SELECT COUNT(*) FROM reading_app_download d WHERE d.password_id=p.id)
             FROM reading_app_password p WHERE p.principal_id=?
@@ -112,7 +113,7 @@ pub fn revoke(db: &Connection, principal: &str, id: &str, now: i64) -> Result<()
     )?;
     if changed == 0 {
         let known = db
-            .query_row(
+            .query_row_cached(
                 "SELECT 1 FROM reading_app_password WHERE id=? AND principal_id=?",
                 [id, principal],
                 |_| Ok(()),
@@ -127,7 +128,7 @@ pub fn revoke(db: &Connection, principal: &str, id: &str, now: i64) -> Result<()
 
 pub fn password(db: &Connection, login: &str, connection: &str) -> Result<Option<Login>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT p.id, p.principal_id, p.verifier, p.last_used_at FROM reading_app_password p
              JOIN library_reader r ON r.id=p.principal_id
              WHERE p.login=? AND p.revoked_at IS NULL AND r.active=1 AND r.connection_id=?",

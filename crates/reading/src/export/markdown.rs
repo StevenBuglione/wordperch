@@ -18,7 +18,7 @@ pub(super) fn markdown<L: wordperch_reading_api::library::Library<wordperch_stor
     let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
     let mut by_book: Vec<(String, Vec<String>)> = Vec::new();
     let mut used: HashSet<String> = HashSet::new();
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT book_id, chapter, quote, body, created_at, id, revision, updated_at FROM reader_note
          WHERE principal_id=? ORDER BY book_id, href, start_offset",
     )?;

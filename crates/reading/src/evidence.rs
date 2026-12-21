@@ -2,6 +2,7 @@ mod service;
 mod study;
 
 use std::collections::HashMap;
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::reading::chapters::{self, ChapterSection, CompletedChapter, EditionKind};
@@ -23,7 +24,7 @@ pub fn evidence_text(db: &Connection, edition: &str, href: &str) -> Result<Strin
 
 fn ranges(db: &Connection, user: &str, edition: &str) -> Result<Vec<ConfirmedRange>> {
     Ok(db
-        .prepare(
+        .prepare_cached(
             "SELECT href, start_utf16, end_utf16 FROM confirmed_reading_range WHERE principal_id=? AND edition_id=?",
         )?
         .query_map(params![user, edition], |r| {
@@ -38,7 +39,7 @@ fn ranges(db: &Connection, user: &str, edition: &str) -> Result<Vec<ConfirmedRan
 
 pub fn confirmed_reach(db: &Connection, user: &str, edition: &str) -> Result<ConfirmedReach> {
     let sections: Vec<EvidenceSection> = db
-        .prepare(
+        .prepare_cached(
             "SELECT href, max(end_utf16) FROM reading_block WHERE edition_id=? GROUP BY href ORDER BY min(spine_index)",
         )?
         .query_map([edition], |r| {
@@ -59,7 +60,7 @@ pub fn reach(db: &Connection, user: &str, edition: &str) -> Result<ReadingReach>
 pub fn ranges_in(db: &Connection, user: &str, edition: &str, href: &str) -> Result<Vec<ConfirmedRange>> {
     evidence_text(db, edition, href)?;
     Ok(db
-        .prepare(
+        .prepare_cached(
             "SELECT start_utf16,end_utf16 FROM confirmed_reading_range
              WHERE principal_id=? AND edition_id=? AND href=? ORDER BY start_utf16 LIMIT 1000",
         )?
@@ -75,7 +76,7 @@ pub fn ranges_in(db: &Connection, user: &str, edition: &str, href: &str) -> Resu
 
 fn chapter_sections(db: &Connection, edition: &str, ranges: &[ConfirmedRange]) -> Result<Vec<ChapterSection>> {
     let ends: HashMap<String, i32> = db
-        .prepare("SELECT href, MAX(end_utf16) FROM reading_block WHERE edition_id=? GROUP BY href")?
+        .prepare_cached("SELECT href, MAX(end_utf16) FROM reading_block WHERE edition_id=? GROUP BY href")?
         .query_map([edition], |r| Ok((r.get(0)?, r.get::<_, Option<i32>>(1)?)))?
         .filter_map(|row| row.map(|(href, end)| end.map(|e| (href, e))).transpose())
         .collect::<rusqlite::Result<_>>()?;
@@ -101,7 +102,7 @@ fn chapter_sections(db: &Connection, edition: &str, ranges: &[ConfirmedRange]) -
 
 fn recorded(db: &Connection, user: &str, edition: &str) -> Result<Vec<CompletedChapter>> {
     Ok(db
-        .prepare(
+        .prepare_cached(
             "SELECT href, completed_at, mode FROM reader_chapter_completion WHERE principal_id=? AND edition_id=?",
         )?
         .query_map(params![user, edition], |r| {
@@ -135,7 +136,7 @@ pub fn complete_chapter<L: wordperch_reading_api::library::Library<wordperch_sto
     let ranges = ranges(db, user, edition)?;
     let sections = chapter_sections(db, edition, &ranges)?;
     let comic = db
-        .query_row("SELECT text_version FROM reading_edition WHERE id=?", [edition], |r| {
+        .query_row_cached("SELECT text_version FROM reading_edition WHERE id=?", [edition], |r| {
             r.get::<_, Option<String>>(0)
         })
         .optional()?
@@ -189,7 +190,7 @@ pub fn complete_chapter<L: wordperch_reading_api::library::Library<wordperch_sto
 
 pub fn writer(db: &Connection, user: &str) -> Result<Option<WriterRow>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT edition_id,href,epoch,server_epoch,session_verifier,checkpoint_revision,next_offset,sequence,
                 last_end,last_batch,last_recorded_ms,expires_ms FROM reading_evidence_writer WHERE principal_id=?",
             [user],
@@ -215,7 +216,7 @@ pub fn writer(db: &Connection, user: &str) -> Result<Option<WriterRow>> {
 
 pub fn reading_session_current(db: &Connection, user: &str, session: &[u8], now_ms: i64) -> Result<bool> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT 1 FROM reader_session WHERE reader_id=?1 AND verifier=?2 AND expiry>?3
              UNION ALL SELECT 1 FROM display_device WHERE principal_id=?1 AND verifier=?2 AND expires_at>?3",
             params![user, session, now_ms / 1000],
@@ -238,7 +239,7 @@ pub fn solo_writer_active(db: &Connection, user: &str, boot: &str, now_ms: i64) 
 
 pub fn shared_writer_active(db: &Connection, user: &str, boot: &str, now_ms: i64) -> Result<bool> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT 1 FROM shared_reading r JOIN reader_session s ON r.owner_session=s.verifier
              JOIN display_device d ON r.display_id=d.id
              WHERE s.reader_id=? AND r.boot=? AND r.lease_ms>? AND s.expiry>? AND d.expires_at>? AND r.playing=1",
@@ -379,7 +380,7 @@ pub fn save_range(
     const OVERLAPS: &str = "principal_id=? AND edition_id=? AND href=? AND end_utf16>=? AND start_utf16<=?";
     let bound = params![user, edition, href, incoming.start, incoming.end];
     let overlapping: Vec<ReadRange> = db
-        .prepare(&format!(
+        .prepare_cached(&format!(
             "SELECT start_utf16,end_utf16 FROM confirmed_reading_range WHERE {OVERLAPS}"
         ))?
         .query_map(bound, |r| {

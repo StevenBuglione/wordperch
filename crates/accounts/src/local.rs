@@ -4,6 +4,7 @@ use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_accounts_api::invitations::Invitation;
 use wordperch_accounts_api::local::{Enrolled, Enrollment};
 use wordperch_crypto::{password, tokens::verifier};
+use wordperch_store::CachedReads as _;
 use wordperch_store::Store;
 
 use crate::reader::{self, Grant};
@@ -43,7 +44,7 @@ pub fn invite(
         return Err(Error::Failure("owner_required"));
     }
     let name = handle(username)?;
-    if tx.query_row(
+    if tx.query_row_cached(
         "SELECT EXISTS(SELECT 1 FROM reader_account WHERE username=? OR principal_id=?)",
         params![name, existing],
         |r| r.get::<_, bool>(0),
@@ -59,7 +60,7 @@ pub fn invite(
         "DELETE FROM account_invitation WHERE expires_at<=? OR username=? OR existing_reader=?",
         params![now, name, existing],
     )?;
-    if tx.query_row("SELECT count(*) FROM account_invitation", [], |r| r.get::<_, i64>(0))? >= 20 {
+    if tx.query_row_cached("SELECT count(*) FROM account_invitation", [], |r| r.get::<_, i64>(0))? >= 20 {
         return Err(Error::Failure("invitation_limit"));
     }
     let code = secret_token()?;
@@ -73,7 +74,7 @@ pub fn invite(
 
 fn accept(tx: &Transaction<'_>, request: &Enrollment<'_>, username: &str, now: i64) -> Result<String> {
     let target: Option<String> = tx
-        .query_row(
+        .query_row_cached(
             "DELETE FROM account_invitation WHERE verifier=? AND username=? AND expires_at>? RETURNING existing_reader",
             params![verifier(request.invitation).as_slice(), username, now],
             |row| row.get(0),
@@ -143,7 +144,7 @@ pub fn login(store: &Store, username: &str, password: &str, now: i64) -> Result<
     let username = username.trim();
     let encoded = store.read(|db| -> Result<Option<String>> {
         Ok(db
-            .query_row(
+            .query_row_cached(
                 "SELECT password_hash FROM reader_account WHERE username=?",
                 [username],
                 |r| r.get(0),
@@ -155,7 +156,7 @@ pub fn login(store: &Store, username: &str, password: &str, now: i64) -> Result<
     }
     store.write(|tx| {
         let id: String = tx
-            .query_row(
+            .query_row_cached(
                 "SELECT principal_id FROM reader_account WHERE username=? AND password_hash=?",
                 params![username, encoded],
                 |r| r.get(0),
@@ -175,7 +176,7 @@ pub fn recover(store: &Store, username: &str, code: &str, password: &str, now: i
     let replacement = secret_token()?;
     store.write(|tx| {
         let id: String = tx
-            .query_row(
+            .query_row_cached(
                 "UPDATE reader_account SET password_hash=?,recovery_verifier=?,changed_at=?
              WHERE username=? AND recovery_verifier=? RETURNING principal_id",
                 params![
@@ -212,7 +213,7 @@ pub fn revoke(tx: &Transaction<'_>, token: &str, now: i64) -> Result<String> {
 }
 
 pub(crate) fn by_digest(db: &Connection, digest: [u8; 32], now: i64) -> Result<Option<Grant>> {
-    let row = db.query_row(
+    let row = db.query_row_cached(
             "SELECT r.id,r.name,s.expiry < ? AND NOT EXISTS (SELECT 1 FROM oidc_sign_in WHERE reader_session=s.verifier),r.key_ciphertext
              FROM reader_session s JOIN account_session a ON a.verifier=s.verifier
              JOIN reader_account p ON p.principal_id=s.reader_id JOIN library_reader r ON r.id=s.reader_id
@@ -236,7 +237,7 @@ pub fn profile(db: &Connection, token: Option<&str>, now: i64) -> Result<Grant> 
 }
 
 pub(crate) fn enrolled(db: &Connection, reader: &str) -> Result<bool> {
-    Ok(db.query_row(
+    Ok(db.query_row_cached(
         "SELECT EXISTS(SELECT 1 FROM reader_account WHERE principal_id=?)",
         [reader],
         |r| r.get(0),

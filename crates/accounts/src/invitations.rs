@@ -2,6 +2,7 @@ mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_crypto::tokens::verifier;
+use wordperch_store::CachedReads as _;
 
 use crate::{Error, Result};
 pub use wordperch_accounts_api::invitations::Invitation;
@@ -25,7 +26,7 @@ pub fn invite(
         "DELETE FROM reader_invitation WHERE expires_at<=?",
         [now - EXPIRED_KEPT],
     )?;
-    let outstanding: i64 = tx.query_row(
+    let outstanding: i64 = tx.query_row_cached(
         "SELECT count(*) FROM reader_invitation WHERE connection_id=? AND upstream_name<>? AND expires_at>?",
         params![connection, name, now],
         |row| row.get(0),
@@ -52,7 +53,7 @@ pub fn consume(tx: &Transaction<'_>, code: &str, connection: &str, name: &str, n
 
 pub fn refusal(db: &Connection, code: &str, connection: &str, now: i64) -> Result<&'static str> {
     let expires: Option<i64> = db
-        .query_row(
+        .query_row_cached(
             "SELECT expires_at FROM reader_invitation WHERE token_verifier=? AND connection_id=?",
             params![verifier(code).as_slice(), connection],
             |row| row.get(0),

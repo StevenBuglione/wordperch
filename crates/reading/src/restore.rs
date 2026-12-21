@@ -1,6 +1,7 @@
 mod service;
 
 use std::collections::HashSet;
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::reading::checkpoint::CheckpointRequest;
@@ -48,7 +49,7 @@ fn text_of(db: &Connection, edition: &str, href: &str) -> Result<Option<Vec<u16>
 }
 
 fn hrefs(db: &Connection, edition: &str) -> rusqlite::Result<Vec<String>> {
-    db.prepare("SELECT href FROM reading_resource WHERE edition_id=?")?
+    db.prepare_cached("SELECT href FROM reading_resource WHERE edition_id=?")?
         .query_map([edition], |r| r.get(0))?
         .collect()
 }
@@ -182,7 +183,7 @@ fn restore_notes<L: wordperch_reading_api::library::Library<wordperch_store::Sql
             continue;
         };
         let exists: Option<String> = db
-            .query_row("SELECT principal_id FROM reader_note WHERE id=?", [&n.id], |r| r.get(0))
+            .query_row_cached("SELECT principal_id FROM reader_note WHERE id=?", [&n.id], |r| r.get(0))
             .optional()?;
         if exists.as_deref() == Some(principal) {
             tally.report.already_here += 1;
@@ -263,7 +264,7 @@ fn restore_places(
             continue;
         };
         let started = db
-            .query_row(
+            .query_row_cached(
                 "SELECT 1 FROM reading_checkpoint WHERE principal_id=? AND edition_id=?",
                 [principal, edition.as_str()],
                 |_| Ok(()),

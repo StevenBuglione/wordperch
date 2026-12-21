@@ -2,6 +2,7 @@ use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use wordperch_core::java;
+use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
 use super::{Listed, Options, failed, int};
@@ -40,7 +41,7 @@ fn asks<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     o: &Options,
     names: &mut archive::Names<'_>,
 ) -> Result<Vec<Value>> {
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT book_id, question, up_to, created_at FROM ask_history WHERE principal_id=? ORDER BY created_at",
     )?;
     let mut rows = statement.query([principal])?;
@@ -76,7 +77,7 @@ fn intelligence<L: wordperch_reading_api::library::Library<wordperch_store::Sqli
     {
         out.insert("preferences".into(), settings);
     }
-    let mut statement = db.prepare("SELECT book_id FROM ai_book_policy WHERE principal_id=? AND private=1")?;
+    let mut statement = db.prepare_cached("SELECT book_id FROM ai_book_policy WHERE principal_id=? AND private=1")?;
     let mut private = Vec::new();
     for book in statement.query_map([principal], |r| r.get::<_, String>(0))? {
         let book = book?;
@@ -87,7 +88,7 @@ fn intelligence<L: wordperch_reading_api::library::Library<wordperch_store::Sqli
     if !private.is_empty() {
         out.insert("privateBooks".into(), Value::Array(private));
     }
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT book_id,task,model,destination,state,started_at FROM ai_operation
          WHERE principal_id=? AND started_at>=? ORDER BY started_at",
     )?;
@@ -149,7 +150,7 @@ struct Preferences {
 fn preferences(db: &Connection, principal: &str) -> Result<Option<Value>> {
     use rusqlite::OptionalExtension as _;
     let row: Option<(i64, String)> = db
-        .query_row(
+        .query_row_cached(
             "SELECT revision,settings FROM ai_preference WHERE principal_id=?",
             [principal],
             |r| Ok((r.get(0)?, r.get(1)?)),

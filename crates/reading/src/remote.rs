@@ -4,6 +4,7 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::numeric::Wrap;
 use wordperch_core::utf16;
 pub use wordperch_reading_api::remote::{Now, Report, Request};
+use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
 const LIVE_SECONDS: i64 = 20;
@@ -42,7 +43,7 @@ fn device_name(db: &Connection, principal: &str, device: &str, now: i64) -> Resu
         return Err(Error::Failure("display_not_found"));
     }
     let name: Option<Option<String>> = db
-        .query_row(
+        .query_row_cached(
             "SELECT name FROM display_device WHERE id=? AND principal_id=? AND expires_at>?",
             params![device, principal, now],
             |row| row.get(0),
@@ -55,7 +56,7 @@ pub fn now(db: &Connection, principal: &str, device: &str, now: i64) -> Result<N
     let name = device_name(db, principal, device, now)?;
     let name = device_label(name.as_deref()).unwrap_or_else(|| "TV".to_owned());
     let row: Option<Row> = db
-        .query_row(
+        .query_row_cached(
             "SELECT mode, book_id, edition_id, title, chapter, href, utf16_offset, playing, updated_at FROM display_now
              WHERE device_id=? AND principal_id=?",
             params![device, principal],
@@ -121,7 +122,7 @@ const ACTIONS: [&str; 4] = ["pause", "play", "next", "previous"];
 
 pub fn book_of(db: &Connection, device: &str) -> Result<Option<String>> {
     Ok(db
-        .query_row("SELECT book_id FROM display_now WHERE device_id=?", [device], |r| {
+        .query_row_cached("SELECT book_id FROM display_now WHERE device_id=?", [device], |r| {
             r.get::<_, Option<String>>(0)
         })
         .optional()?
@@ -170,7 +171,7 @@ pub fn report(db: &Connection, device: &str, principal: &str, report: &Report, n
     let reading = report.mode != "home";
     if reading {
         let known = db
-            .query_row(
+            .query_row_cached(
                 "SELECT 1 FROM reading_resource WHERE edition_id=? AND href=?",
                 params![report.edition_id, report.href],
                 |_| Ok(()),
@@ -205,7 +206,7 @@ pub fn report(db: &Connection, device: &str, principal: &str, report: &Report, n
         params![device, now - COMMAND_SECONDS],
     )?;
     let waiting: Vec<Request> = db
-        .prepare(
+        .prepare_cached(
             "SELECT id, action FROM display_remote_command WHERE device_id=? AND principal_id=? ORDER BY created_at, rowid",
         )?
         .query_map(params![device, principal], |r| {
@@ -236,7 +237,7 @@ pub fn command(db: &Connection, principal: &str, device: &str, action: &str, id:
     device_name(db, principal, device, now)?;
     let reading = if open.is_some() { "" } else { " AND mode<>'home'" };
     let reported: Option<i64> = db
-        .query_row(
+        .query_row_cached(
             &format!("SELECT updated_at FROM display_now WHERE device_id=? AND principal_id=?{reading}"),
             params![device, principal],
             |r| r.get::<_, Option<i64>>(0),
@@ -259,7 +260,7 @@ pub fn command(db: &Connection, principal: &str, device: &str, action: &str, id:
 
 pub fn passage(db: &Connection, edition: &str, href: &str, offset: i32) -> Result<Option<(String, i32, i32)>> {
     let text: Option<String> = db
-        .query_row(
+        .query_row_cached(
             "SELECT text FROM reading_resource WHERE edition_id=? AND href=?",
             params![edition, href],
             |row| row.get(0),

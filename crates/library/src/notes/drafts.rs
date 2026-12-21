@@ -1,12 +1,13 @@
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use wordperch_core::utf16;
 use wordperch_library_api::ReaderEdition;
+use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
 use super::{Draft, Input};
 
 pub fn drafts(db: &Connection, principal: &str) -> rusqlite::Result<Vec<Draft>> {
-    db.prepare(
+    db.prepare_cached(
         "SELECT id, book_id, href, start_offset, end_offset, quote, body, chapter, from_device, created_at FROM note_draft WHERE principal_id=? ORDER BY created_at DESC LIMIT 50",
     )?
     .query_map([principal], |r| {
@@ -58,7 +59,7 @@ pub fn save_draft(
     } = at;
     let id = input.id.as_deref().ok_or(Error::Failure("invalid_note"))?;
     let owner_of = |table: &str| -> rusqlite::Result<Option<String>> {
-        db.query_row(&format!("SELECT principal_id FROM {table} WHERE id=?"), [id], |r| {
+        db.query_row_cached(&format!("SELECT principal_id FROM {table} WHERE id=?"), [id], |r| {
             r.get(0)
         })
         .optional()
@@ -80,7 +81,7 @@ pub fn save_draft(
         )?;
     }
     let stored = db
-        .query_row(
+        .query_row_cached(
             &format!("SELECT {DRAFT_COLUMNS} FROM note_draft WHERE id=? AND principal_id=?"),
             [id, principal],
             draft,

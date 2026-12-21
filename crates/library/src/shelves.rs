@@ -1,6 +1,7 @@
 mod service;
 
 use std::collections::HashSet;
+use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde::Serialize;
@@ -176,19 +177,19 @@ fn shelf(
 pub fn list(db: &Connection, principal: &str, connection: &str, book: Option<&str>) -> rusqlite::Result<Listed> {
     let holding: HashSet<String> = match book {
         Some(book) => db
-            .prepare("SELECT shelf_id FROM reader_shelf_book WHERE principal_id=? AND book_id=?")?
+            .prepare_cached("SELECT shelf_id FROM reader_shelf_book WHERE principal_id=? AND book_id=?")?
             .query_map(params![principal, book], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?,
         None => HashSet::new(),
     };
     let mine = db
-        .prepare(&format!(
+        .prepare_cached(&format!(
             "SELECT {COLUMNS} FROM reader_shelf s WHERE s.principal_id=? ORDER BY s.position, s.created_at"
         ))?
         .query_map([principal], |r| shelf(r, principal, None, &holding, book.is_some()))?
         .collect::<rusqlite::Result<_>>()?;
     let shared = db
-        .prepare(&format!(
+        .prepare_cached(&format!(
             "SELECT {COLUMNS}, r.name FROM reader_shelf s JOIN library_reader r ON r.id = s.principal_id
              WHERE s.shared = 1 AND s.principal_id <> ? AND r.connection_id = ? AND r.active = 1
              ORDER BY r.name COLLATE NOCASE, s.name COLLATE NOCASE, s.id"
@@ -201,7 +202,7 @@ pub fn list(db: &Connection, principal: &str, connection: &str, book: Option<&st
 }
 
 pub fn get(db: &Connection, principal: &str, connection: &str, id: &str) -> Result<Shelf> {
-    db.query_row(
+    db.query_row_cached(
         &format!(
             "SELECT {COLUMNS}, r.name FROM reader_shelf s JOIN library_reader r ON r.id = s.principal_id
              WHERE s.id = ? AND (s.principal_id = ? OR (s.shared = 1 AND r.connection_id = ? AND r.active = 1))"
@@ -218,7 +219,7 @@ pub fn get(db: &Connection, principal: &str, connection: &str, id: &str) -> Resu
 }
 
 fn own(db: &Connection, principal: &str, id: &str) -> Result<Shelf> {
-    db.query_row(
+    db.query_row_cached(
         &format!("SELECT {COLUMNS} FROM reader_shelf s WHERE s.id=? AND s.principal_id=?"),
         params![id, principal],
         |r| shelf(r, principal, None, &HashSet::new(), false),
@@ -231,7 +232,7 @@ pub fn create(db: &Connection, principal: &str, input: &Input, now: i64) -> Resu
     if !input_valid(input) {
         return Err(Error::Failure("invalid_shelf"));
     }
-    let (count, last): (i64, i64) = db.query_row(
+    let (count, last): (i64, i64) = db.query_row_cached(
         "SELECT count(*), coalesce(max(position), -1) FROM reader_shelf WHERE principal_id=?",
         [principal],
         |r| Ok((r.get(0)?, r.get(1)?)),
@@ -299,14 +300,14 @@ pub fn remove(db: &Connection, principal: &str, id: &str) -> Result<()> {
 
 pub fn order(db: &Connection, principal: &str, order: &Order) -> Result<()> {
     let ids: HashSet<String> = db
-        .prepare("SELECT id FROM reader_shelf WHERE principal_id=?")?
+        .prepare_cached("SELECT id FROM reader_shelf WHERE principal_id=?")?
         .query_map([principal], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     let wanted = order.set();
     if !order.valid() || wanted.len() != ids.len() || !ids.iter().all(|id| wanted.contains(id.as_str())) {
         return Err(Error::Failure("invalid_shelf_order"));
     }
-    let mut update = db.prepare("UPDATE reader_shelf SET position=? WHERE id=? AND principal_id=?")?;
+    let mut update = db.prepare_cached("UPDATE reader_shelf SET position=? WHERE id=? AND principal_id=?")?;
     for (i, id) in order.ids.iter().enumerate() {
         update.execute(params![i64::try_from(i).unwrap_or(i64::MAX), id, principal])?;
     }
@@ -322,7 +323,7 @@ pub fn change_books(db: &Connection, principal: &str, id: &str, change: &BooksCh
     }
     if !change.remove.is_empty() {
         let mut delete =
-            db.prepare("DELETE FROM reader_shelf_book WHERE shelf_id=? AND principal_id=? AND book_id=?")?;
+            db.prepare_cached("DELETE FROM reader_shelf_book WHERE shelf_id=? AND principal_id=? AND book_id=?")?;
         for book in &change.remove {
             delete.execute(params![id, principal, book])?;
         }
@@ -340,12 +341,12 @@ pub fn change_books(db: &Connection, principal: &str, id: &str, change: &BooksCh
         return Err(Error::Failure("shelf_full"));
     }
     if !added.is_empty() {
-        let last: i64 = db.query_row(
+        let last: i64 = db.query_row_cached(
             "SELECT coalesce(max(position), -1) FROM reader_shelf_book WHERE shelf_id=?",
             [id],
             |r| r.get(0),
         )?;
-        let mut insert = db.prepare(
+        let mut insert = db.prepare_cached(
             "INSERT INTO reader_shelf_book(principal_id, shelf_id, book_id, position, added_at) VALUES(?,?,?,?,?)",
         )?;
         for (i, book) in added.iter().enumerate() {
@@ -365,7 +366,7 @@ pub fn order_books(db: &Connection, principal: &str, id: &str, order: &Order, no
     if shelf.smart() || !order.valid() || !same {
         return Err(Error::Failure("invalid_shelf_order"));
     }
-    let mut update = db.prepare("UPDATE reader_shelf_book SET position=? WHERE shelf_id=? AND book_id=?")?;
+    let mut update = db.prepare_cached("UPDATE reader_shelf_book SET position=? WHERE shelf_id=? AND book_id=?")?;
     for (i, book) in order.ids.iter().enumerate() {
         update.execute(params![i64::try_from(i).unwrap_or(i64::MAX), id, book])?;
     }
@@ -374,7 +375,7 @@ pub fn order_books(db: &Connection, principal: &str, id: &str, order: &Order, no
 }
 
 pub fn books(db: &Connection, id: &str) -> rusqlite::Result<Vec<String>> {
-    db.prepare("SELECT book_id FROM reader_shelf_book WHERE shelf_id=? ORDER BY position, book_id")?
+    db.prepare_cached("SELECT book_id FROM reader_shelf_book WHERE shelf_id=? ORDER BY position, book_id")?
         .query_map([id], |r| r.get(0))?
         .collect()
 }

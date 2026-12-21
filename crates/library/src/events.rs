@@ -2,6 +2,7 @@ mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 pub use wordperch_library_api::events::{BOOK_FINISHED, CHAPTER_COMPLETED, Event};
+use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
 pub const BOOK_ADDED: &str = "book.added";
@@ -11,7 +12,7 @@ const TEXT_EVENTS: [&str; 2] = [HIGHLIGHT_CREATED, NOTE_CREATED];
 
 pub fn emit_to_all(db: &Connection, kind: &str, subject: &str, book: &str, now: i64) -> Result<()> {
     let readers: Vec<String> = db
-        .prepare("SELECT DISTINCT principal_id FROM automation WHERE events LIKE ?")?
+        .prepare_cached("SELECT DISTINCT principal_id FROM automation WHERE events LIKE ?")?
         .query_map([format!("%\"{kind}\"%")], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     for reader in readers {
@@ -39,7 +40,7 @@ pub fn emit(db: &Connection, event: Event<'_>, now: i64) -> Result<()> {
         data,
     } = event;
     let mut takers = Vec::new();
-    let mut rows = db.prepare("SELECT id, events FROM automation WHERE principal_id=?")?;
+    let mut rows = db.prepare_cached("SELECT id, events FROM automation WHERE principal_id=?")?;
     for row in rows.query_map([principal], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
         let (id, events) = row?;
         let parsed: serde_json::Value =
@@ -101,7 +102,7 @@ fn primitive(value: &serde_json::Value) -> Option<String> {
 
 pub fn private_book(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<bool> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT private FROM ai_book_policy WHERE principal_id=? AND book_id=?",
             [principal, book],
             |r| r.get::<_, Option<i64>>(0),

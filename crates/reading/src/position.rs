@@ -4,13 +4,14 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::reading::checkpoint::{self, Checkpoint, CheckpointRequest, Receipt, Save};
 use wordperch_core::reading::kavita::{self, KavitaProgress, ProgressLocator};
 pub use wordperch_reading_api::position::{RecoveryCode, RecoveryPreview, Saved, TvSave};
+use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
 pub const RECOVERY_SECONDS: i64 = 30 * 24 * 3600;
 
 pub fn checkpoint(db: &Connection, user: &str, edition: &str) -> Result<Option<Checkpoint>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT href,utf16_offset,revision,saved_by,saved_at FROM reading_checkpoint WHERE principal_id=? AND edition_id=?",
             params![user, edition],
             |r| {
@@ -28,7 +29,7 @@ pub fn checkpoint(db: &Connection, user: &str, edition: &str) -> Result<Option<C
 
 pub fn section_text(db: &Connection, edition: &str, href: &str) -> Result<Option<String>> {
     Ok(db
-        .query_row(
+        .query_row_cached(
             "SELECT text FROM reading_resource WHERE edition_id=? AND href=?",
             params![edition, href],
             |r| r.get(0),
@@ -38,14 +39,14 @@ pub fn section_text(db: &Connection, edition: &str, href: &str) -> Result<Option
 
 pub fn section_hrefs(db: &Connection, edition: &str) -> Result<Vec<String>> {
     Ok(db
-        .prepare("SELECT href FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
+        .prepare_cached("SELECT href FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
         .query_map([edition], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?)
 }
 
 pub fn book_of(db: &Connection, edition: &str) -> Result<Option<String>> {
     Ok(db
-        .query_row("SELECT series_id FROM reading_edition WHERE id=?", [edition], |r| {
+        .query_row_cached("SELECT series_id FROM reading_edition WHERE id=?", [edition], |r| {
             r.get(0)
         })
         .optional()?)
@@ -60,7 +61,7 @@ pub fn save(
     request: &CheckpointRequest,
 ) -> Result<Saved> {
     let receipt = db
-        .query_row(
+        .query_row_cached(
             "SELECT edition_id,href,utf16_offset,expected_revision,revision FROM reading_checkpoint_receipt
              WHERE principal_id=? AND operation_id=?",
             params![user, operation],
@@ -133,7 +134,7 @@ pub fn save_tv(db: &Connection, user: &str, edition: &str, tv: TvSave<'_>) -> Re
         saved_by,
     } = tv;
     let length: i32 = db
-        .query_row(
+        .query_row_cached(
             "SELECT LENGTH(text) FROM reading_resource WHERE edition_id=? AND href=?",
             params![edition, href],
             |r| Ok(r.get::<_, Option<i32>>(0)?.unwrap_or(0)),
@@ -217,7 +218,7 @@ pub fn kavita_progress<L: wordperch_reading_api::library::Library<wordperch_stor
         return Ok(None);
     }
     let mut found = None;
-    let mut statement = db.prepare(
+    let mut statement = db.prepare_cached(
         "SELECT b.book_id, p.pages_read, b.pages, p.last_read_at FROM catalog_progress p
             JOIN catalog_book b ON b.connection_id=p.connection_id AND b.upstream_series=p.upstream_series AND b.upstream_chapter=p.upstream_chapter
             WHERE p.principal_id=? AND p.connection_id=? AND p.pages_read > 0",
@@ -276,7 +277,7 @@ struct Recovery {
 
 fn recovery(db: &Connection, reader: &str, edition: &str, code: &str, now: i64) -> Result<Recovery> {
     let found = db
-        .query_row(
+        .query_row_cached(
             "SELECT original.generation,r.href,r.utf16_offset,r.operation_id,r.accepted_principal,r.accepted_edition
              FROM checkpoint_recovery r
              JOIN library_reader oldreader ON oldreader.id=r.previous_principal
