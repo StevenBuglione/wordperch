@@ -89,13 +89,16 @@ class ReadingSession extends ChangeNotifier {
   }
 
   ChapterTime get remaining => look.pace.remaining(sections, href, offset);
-  Future<void> readTimes() async {
+  Future<Json?>? _details;
+  Future<List<Json>?>? _marks;
+  Future<void>? caching;
+  Future<Json?> _readTimes() async {
     try {
       final copy = editions.saved;
       final details = copy == null
           ? await Catalog(editions.api).details(_book)
           : copy.data['detail'] as Json?;
-      if (_closed || details == null) return;
+      if (_closed || details == null) return details;
       sections = (details['sections'] as List? ?? []).cast<Json>();
       completed.addAll(
         sections
@@ -103,7 +106,30 @@ class ReadingSession extends ChangeNotifier {
             .map((e) => e['href'] as String),
       );
       notifyListeners();
-    } on ApiFailure catch (_) {}
+      return details;
+    } on ApiFailure catch (_) {
+      return null;
+    }
+  }
+
+  void _keep(Checkpoint place) {
+    final current = book;
+    final storage = downloads;
+    if (editions.saved != null ||
+        current == null ||
+        storage == null ||
+        original ||
+        href != place.href) {
+      return;
+    }
+    caching = storage.keepCurrent(
+      current,
+      edition,
+      place,
+      source: text,
+      details: _details,
+      markup: _marks,
+    );
   }
 
   int? _focusReturn;
@@ -366,7 +392,7 @@ class ReadingSession extends ChangeNotifier {
     r._book = id;
     r.downloads = downloads;
     r.book = book;
-    if (book != null) unawaited(r.readTimes());
+    if (book != null) r._details = r._readTimes();
     r.notes = annotations ?? Annotations(api, reader);
     r.print = print;
     try {
@@ -405,6 +431,16 @@ class ReadingSession extends ChangeNotifier {
       if (target == null && !r.original) {
         r.focus = r.look.way == ReadingWay.focus;
         r.listening = r.look.way == ReadingWay.listen;
+        r._keep(
+          place ??
+              (
+                href: r.href,
+                offset: r.offset,
+                revision: 0,
+                device: null,
+                at: null,
+              ),
+        );
       }
       r._pulse = Timer.periodic(
         const Duration(seconds: 2),
@@ -429,18 +465,12 @@ class ReadingSession extends ChangeNotifier {
     }
     final generation = ++_load;
     final anchor = edition.chapters[chapter];
-    String source;
-    try {
-      source = await editions.chapter(edition, anchor);
-    } on ApiFailure catch (e) {
-      if (!e.unavailable || editions.saved != null) rethrow;
-      final copy = await downloads?.cached(_book, edition: edition.id);
-      if (copy == null) rethrow;
-      source = await Editions(
-        editions.api,
-        saved: copy,
-      ).chapter(edition, anchor);
-    }
+    final current = book;
+    final local = current == null || editions.saved != null
+        ? null
+        : await downloads?.localText(current, edition, anchor);
+    if (_closed || generation != _load) return;
+    final source = local ?? await editions.chapter(edition, anchor);
     if (_closed || generation != _load) return;
     if (at < 0) at = source.length;
     if (!validOffsets(source, at, at)) {
@@ -455,12 +485,12 @@ class ReadingSession extends ChangeNotifier {
     markup = null;
     _decorations = [];
     _citation = null;
-    unawaited(_loadStyle(_load, href));
+    _marks = _loadStyle(_load, href);
     playback.layout(FocusLine(text), at);
     seek(at);
   }
 
-  Future<void> _loadStyle(int generation, String anchor) async {
+  Future<List<Json>?> _loadStyle(int generation, String anchor) async {
     try {
       List<Json> marks;
       try {
@@ -474,12 +504,15 @@ class ReadingSession extends ChangeNotifier {
             ))?.marks(anchor) ??
             [];
       }
-      if (_closed || generation != _load || anchor != href) return;
+      if (_closed || generation != _load || anchor != href) return marks;
       _decorations = marks;
     } on ApiFailure catch (e) {
-      if (e.signedOut) return;
+      if (e.signedOut) return null;
     }
-    if (!_closed && generation == _load && anchor == href) await refreshMarks();
+    if (!_closed && generation == _load && anchor == href) {
+      unawaited(refreshMarks());
+    }
+    return _decorations;
   }
 
   void seek(int at) {
@@ -606,9 +639,7 @@ class ReadingSession extends ChangeNotifier {
           checkpoint,
           waiting: false,
         );
-        if (editions.saved == null && book != null) {
-          unawaited(storage.keepCurrent(book!, edition, checkpoint));
-        }
+        _keep(checkpoint);
       } on Object catch (_) {}
     }
     if (ok && place == (href: href, offset: offset)) changed = false;

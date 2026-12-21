@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -16,6 +17,8 @@ import 'package:wordperch_playground/data/progress.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
 import 'package:wordperch_playground/reader/ready_chapter.dart';
+
+import 'package:wordperch_playground/studio/library.dart';
 
 import 'queue_fixture.dart';
 import 'reader_ui_test.dart' show fixture;
@@ -396,6 +399,133 @@ void main() {
       store.data['notes.lastReader'] = 'another';
       expect(await ReadyChapter.local(client, book, look), isNull);
       api.close();
+    },
+  );
+
+  test(
+    'The open chapter survives a restart before prefetch completes',
+    () async {
+      final sample = StudioLibrary('missing');
+      final fetching = Completer<void>();
+      final allowNext = Completer<void>();
+      var currentBlocks = 0, nextBlocks = 0, writes = 0, details = 0;
+      final api = fixture(
+        strict: false,
+        intercept: (req) async {
+          final path = req.url.path;
+          if (path.endsWith('/block0')) currentBlocks++;
+          if (path.endsWith('/detail')) details++;
+          if (path.endsWith('/progress') && req.method == 'PUT') writes++;
+          if (path.endsWith('/block1')) {
+            nextBlocks++;
+            if (!fetching.isCompleted) fetching.complete();
+            await allowNext.future;
+          }
+          return sample.handle(req);
+        },
+      );
+      addTearDown(api.close);
+      final first = downloads(api);
+      final r = await ReadingSession.open(
+        api,
+        'u',
+        book.id,
+        null,
+        book: book,
+        downloads: first,
+      );
+      final source = r.text;
+      addTearDown(r.dispose);
+      await fetching.future.timeout(const Duration(seconds: 3));
+      final look = await ReadingSettings.open(
+        book.id,
+        read: (_) async => {'reader.way': 'focus'},
+      );
+      final restarted = Downloads(
+        SavedBooks(store, files, owner),
+        api,
+        'u',
+        allowed: true,
+      );
+      final cached = await ReadyChapter.local(restarted, book, look);
+      expect(cached?.source, source);
+      expect(cached?.offset, 0);
+      expect(currentBlocks, 1);
+      expect(details, 1);
+      expect(writes, 0);
+      allowNext.complete();
+      await r.caching;
+      first.dispose();
+      final after = await ReadingSession.open(
+        api,
+        'u',
+        book.id,
+        null,
+        book: book,
+        downloads: restarted,
+      );
+      addTearDown(after.dispose);
+      await after.caching;
+      expect(after.text, source);
+      await after.load(1, 0);
+      expect(after.text, startsWith('The map room'));
+      expect(currentBlocks, 1);
+      expect(nextBlocks, 1);
+      expect(writes, 0);
+      final stored = (await shelf.open(book.id))!;
+      expect(
+        (stored.data['texts'] as Json).keys,
+        unorderedEquals(['block0', 'block1']),
+      );
+      expect(stored.waiting, isFalse);
+    },
+  );
+
+  test('A newer checkpoint wins a race with an older automatic copy', () async {
+    final api = fixture();
+    addTearDown(api.close);
+    final edition = await Editions(api).prepare('test');
+    final client = downloads(api);
+    await client.keepCurrent(book, edition, at(8, revision: 5));
+    await client.keepCurrent(book, edition, at(2, revision: 3));
+    expect((await shelf.open('test'))!.place, at(8, revision: 5));
+    await shelf.place(book.id, edition.id, at(10, revision: 5), waiting: true);
+    await client.keepCurrent(book, edition, at(22, revision: 6));
+    expect((await shelf.open('test'))!.place, at(10, revision: 5));
+    expect((await shelf.open('test'))!.waiting, isTrue);
+  });
+
+  test(
+    'A damaged cached block is fetched and repaired during a live open',
+    () async {
+      var reads = 0;
+      final api = fixture(
+        intercept: (req) async {
+          if (req.url.path.endsWith('/blocks/b')) reads++;
+          return null;
+        },
+      );
+      addTearDown(api.close);
+      final storage = downloads(api);
+      final edition = await Editions(api).prepare('test');
+      await storage.keepCurrent(book, edition, at(0, revision: 0));
+      final before = reads;
+      final broken = jsonDecode(files.data['book-test']!) as Json;
+      (broken['texts'] as Json)['b'] = 'wrong text';
+      files.data['book-test'] = jsonEncode(broken);
+      final r = await ReadingSession.open(
+        api,
+        'u',
+        book.id,
+        null,
+        book: book,
+        downloads: storage,
+      );
+      addTearDown(r.dispose);
+      await r.caching;
+      expect(reads, before + 1);
+      expect(r.text, isNot('wrong text'));
+      expect((await shelf.open(book.id))!.text('b'), r.text);
     },
   );
 

@@ -172,11 +172,19 @@ class SavedBooks {
     Json data, {
     bool automatic = false,
     Future<int> Function()? pages,
+    bool Function()? current,
   }) => _run((entries) async {
+    if (current != null && !current()) return false;
     final id = data['bookId'] as String;
     final old = entries.where((e) => e.id == id).firstOrNull;
     if (old != null && (!old.automatic || old.waiting)) return false;
     if (automatic && entries.any((e) => e.automatic && e.waiting)) return false;
+    if (automatic && old != null && old.edition == data['editionId']) {
+      final previous = await _read(old);
+      final revision = (data['place'] as Json?)?['revision'] as int?;
+      if ((previous?.place?.revision ?? 0) > (revision ?? 0)) return false;
+    }
+    if (current != null && !current()) return false;
     final replaced = entries
         .where((e) => e.id != id && automatic && e.automatic)
         .toList();

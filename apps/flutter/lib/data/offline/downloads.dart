@@ -18,7 +18,7 @@ class Downloads {
   final String reader;
   final bool allowed;
   final _saving = <String>{};
-  bool _keeping = false;
+  int _window = 0;
   bool _active = true;
   void dispose() {
     _active = false;
@@ -46,10 +46,11 @@ class Downloads {
   Future<Json> _base(
     CatalogBook book,
     Edition edition,
-    Checkpoint? place,
-  ) async {
-    final details = await Catalog(api).details(book.id);
-    final entry = details['book'];
+    Checkpoint? place, {
+    Future<Json?>? opened,
+  }) async {
+    final details = await (opened ?? Catalog(api).details(book.id));
+    final entry = details?['book'];
     if (entry is! Json || entry['loan'] != null) {
       throw const ApiFailure(403, 'download_disabled');
     }
@@ -70,14 +71,15 @@ class Downloads {
     Json data,
     List<String> chapters,
     Fraction progress, {
-    bool automatic = false,
+    bool Function()? current,
     SavedCopy? previous,
   }) async {
     final client = Editions(api);
     final texts = <String, String>{};
     final marks = <String, List<Json>>{};
     final blocks = chapters.expand(copy.blocks).toList();
-    await _batch(blocks, automatic ? 1 : 6, (block) async {
+    await _batch(blocks, current == null ? 6 : 1, (block) async {
+      if (current != null && !current()) throw const ApiFailure(0, 'cancelled');
       final cached = previous?.text(block.id);
       texts[block.id] = cached == null
           ? await client.block(copy.id, block)
@@ -85,18 +87,18 @@ class Downloads {
       progress(texts.length / blocks.length);
     });
     for (final href in chapters) {
-      final old = previous?.marks(href);
-      final values = old != null && old.isNotEmpty
-          ? old
-          : await _optional(() => client.markup(copy.id, href));
+      final old = (previous?.data['markup'] as Json?)?.containsKey(href) == true
+          ? previous!.marks(href)
+          : null;
+      final values = old ?? await _optional(() => client.markup(copy.id, href));
       if (values != null && values.isNotEmpty) marks[href] = values;
     }
     if (!_active) return false;
-    return books.keep({
-      ...data,
-      'texts': texts,
-      if (marks.isNotEmpty) 'markup': marks,
-    }, automatic: automatic);
+    return books.keep(
+      {...data, 'texts': texts, if (marks.isNotEmpty) 'markup': marks},
+      automatic: current != null,
+      current: current,
+    );
   }
 
   Future<bool> _comic(
@@ -141,54 +143,109 @@ class Downloads {
     );
   }
 
+  bool _eligible(CatalogBook book, Edition edition) =>
+      allowed &&
+      _active &&
+      !api.isDisplay &&
+      book.loan == null &&
+      edition.layout != 'comic' &&
+      edition.layout != 'pdf-scan';
+
+  Future<String?> localText(
+    CatalogBook book,
+    Edition edition,
+    String href,
+  ) async {
+    if (!_eligible(book, edition)) return null;
+    final file = await cached(book.id, edition: edition.id);
+    if (file == null || !_active) return null;
+    try {
+      return await Editions(api, saved: file).chapter(edition, href);
+    } on Object {
+      return null;
+    }
+  }
+
   Future<void> keepCurrent(
     CatalogBook book,
     Edition edition,
-    Checkpoint place,
-  ) async {
-    if (book.loan != null ||
-        !allowed ||
-        !_active ||
-        _keeping ||
-        _saving.contains(book.id) ||
-        api.isDisplay ||
-        edition.layout == 'comic' ||
-        edition.layout == 'pdf-scan') {
-      return;
-    }
+    Checkpoint place, {
+    String? source,
+    Future<Json?>? details,
+    Future<List<Json>?>? markup,
+  }) async {
+    if (!_eligible(book, edition) || _saving.contains(book.id)) return;
     final index = edition.chapters.indexOf(place.href);
     if (index < 0) return;
-    _keeping = true;
+    final window = ++_window;
+    bool current() =>
+        _active && window == _window && !_saving.contains(book.id);
     try {
       final entries = await books.list();
-      if (entries.any(
-        (e) => e.id == book.id && !e.automatic || e.automatic && e.waiting,
-      )) {
+      if (!current() ||
+          entries.any(
+            (e) => e.id == book.id && !e.automatic || e.automatic && e.waiting,
+          )) {
         return;
       }
       final wanted = edition.chapters.skip(index).take(2).toList();
       final old = await books.open(book.id);
+      if (!current() || old?.waiting == true) return;
       final previous = old?.edition == edition.id ? old : null;
-      if (previous != null &&
-          (previous.data['texts'] as Json).length ==
-              wanted.expand(edition.blocks).length &&
-          wanted
-              .expand(edition.blocks)
-              .every((block) => previous.text(block.id) != null)) {
-        return;
+      final data = await _base(book, edition, place, opened: details);
+      if (!current()) return;
+      final blocks = wanted.expand(edition.blocks).toList();
+      final texts = <String, String>{};
+      final styles = <String, List<Json>>{};
+      if (previous != null) {
+        for (final block in blocks) {
+          final value = _verifiedText(previous, block);
+          if (value != null) texts[block.id] = value;
+        }
+        for (final href in wanted) {
+          final marks = previous.marks(href);
+          if (marks.isNotEmpty) styles[href] = marks;
+        }
+        if (previous.place == place &&
+            texts.length == blocks.length &&
+            (previous.data['texts'] as Json).length == blocks.length) {
+          return;
+        }
       }
-      final data = await _base(book, edition, place);
+      if (source != null) {
+        for (final block in edition.blocks(place.href)) {
+          texts[block.id] = Editions.checkedBlock(
+            source.substring(block.start, block.end),
+            block,
+          );
+        }
+        final marks = await markup;
+        if (!current()) return;
+        if (marks != null) styles[place.href] = marks;
+      }
+      final seed = {...data, 'texts': texts, 'markup': styles};
+      if (source != null) {
+        final kept = await books.keep(seed, automatic: true, current: current);
+        if (!kept || !current() || texts.length == blocks.length) return;
+      }
       await _text(
         edition,
         data,
         wanted,
         (_) {},
-        automatic: true,
-        previous: previous,
+        current: current,
+        previous: SavedCopy(seed, books.files),
       );
-    } on Object catch (_) {
-    } finally {
-      _keeping = false;
+    } on Object catch (_) {}
+  }
+
+  String? _verifiedText(SavedCopy copy, Block block) {
+    final value = copy.text(block.id);
+    if (value == null) return null;
+    try {
+      return Editions.checkedBlock(value, block);
+    } on ApiFailure {
+      return null;
     }
   }
 

@@ -37,9 +37,10 @@ def accessible(page):
 
 
 def open_reader(browser, origin, width, height, errors, *, allowed_ai_writes=(), service_workers='allow'):
-    page = browser.new_page(viewport=dict(width=width, height=height), service_workers=service_workers)
-    page.set_default_timeout(9000)
-    page.on("pageerror", lambda e: errors.append(str(e)[:120]))
+    context = browser.new_context(viewport=dict(width=width, height=height), service_workers=service_workers)
+    context.set_default_timeout(9000)
+    context.on("weberror", lambda e: errors.append(str(e.error)[:120]))
+    page = context.new_page()
 
     def inspect(req):
         path = urlsplit(req.url).path
@@ -48,9 +49,11 @@ def open_reader(browser, origin, width, height, errors, *, allowed_ai_writes=(),
         if "/ai/" in path and req.method != "GET" and (req.method, path) not in allowed_ai_writes:
             errors.append("Unexpected AI write")
 
-    page.on("request", inspect)
+    context.on("request", inspect)
     page.goto(origin + "/reader/")
     accessible(page)
+    if width < 600 and height >= 540:
+        click(page, "More sign-in options")
     click(page, "Use a Kavita API key")
     focus_field(page, page.get_by_role("textbox", name="Kavita API key"))
     page.keyboard.type("synthetic-reader")

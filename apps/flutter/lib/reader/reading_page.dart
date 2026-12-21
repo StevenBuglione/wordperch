@@ -107,6 +107,21 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   final askHost = GlobalKey<ReaderAskHostState>();
   ReadingSession? reader;
   bool mobilePace = false;
+  ReadingSpot? get openingSpot {
+    final arrival = widget.arrival;
+    if (arrival != null) return arrival.spot;
+    if (widget.href != null ||
+        widget.citation != null ||
+        widget.person != null ||
+        widget.resume != null ||
+        widget.startListening ||
+        widget.book.loan != null) {
+      return null;
+    }
+    final spot = widget.session.readingSpot.value;
+    return spot?.book.id == widget.book.id && spot?.ready != null ? spot : null;
+  }
+
   late Future<ReadingSession> opened;
   bool transferred = false;
   ListenController? returning;
@@ -176,7 +191,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           widget.session.reader.id,
           widget.book.id,
           widget.href,
-          ready: widget.arrival?.spot.ready,
+          ready: openingSpot?.ready,
           annotations: widget.session.notes,
           book: widget.book,
           downloads: widget.session.downloads,
@@ -523,7 +538,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     Tones.dark,
     child: Theme(data: readerTheme(Tones.dark), child: _body(context)),
   );
-  Widget _body(BuildContext context) => PopScope(
+  Widget _body(BuildContext context) =>
+      _content(context, mobilePace ? openingSpot : null);
+
+  Widget _content(BuildContext context, ReadingSpot? saved) => PopScope(
     canPop: false,
     onPopInvokedWithResult: (popped, _) {
       if (!popped && !(askHost.currentState?.dismiss() ?? false)) {
@@ -869,18 +887,14 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                 },
               ),
               initial: widget.resume?.r,
-              waiting: widget.arrival != null
-                  ? ReadingStill(
-                      widget.session,
-                      widget.arrival!.spot,
-                      close: close,
-                    )
+              waiting: saved != null
+                  ? ReadingStill(widget.session, saved, close: close)
                   : !widget.startListening &&
                         (displayOf(context).mobile || displayOf(context).couch)
                   ? OpeningPage(widget.book.title)
                   : null,
               retry: retryOpen,
-              failure: widget.arrival == null
+              failure: saved == null
                   ? null
                   : (error) => Stack(
                       fit: StackFit.expand,
@@ -890,8 +904,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                       ],
                     ),
             ),
-            if (reader == null && widget.arrival == null)
-              cancelOpening(context),
+            if (reader == null && saved == null) cancelOpening(context),
           ],
         ),
       ),

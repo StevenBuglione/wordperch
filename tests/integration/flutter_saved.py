@@ -10,6 +10,33 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 SAVED = "JSON.parse(localStorage.getItem('wordperch.saved.books'))?.[0]"
 
 
+def verify_auto(browser):
+    with reading_server() as (wp, book):
+        errors = []
+        page = open_reader(browser, wp.origin, 402, 874, errors)
+        context = page.context
+        try:
+            page.wait_for_function(f"() => {SAVED}?.automatic === true")
+            assert page.evaluate(SAVED)["bookId"] == book
+            click(page, "Close book")
+            expect(button(page, "Start")).to_be_visible()
+            page.close()
+            page = context.new_page()
+            requests = []
+            page.on("request", lambda req: requests.append(req.url))
+            page.goto(wp.origin + "/reader/")
+            accessible(page)
+            click(page, "The Lantern")
+            click(page, "Start")
+            expect(button(page, "Reading mode")).to_be_visible()
+            assert any("/manifest" in r for r in requests)
+            assert not any("/blocks/" in r for r in requests)
+            assert not errors, errors
+            print(browser.browser_type.name, "reopened with a fresh manifest and no text requests", flush=True)
+        finally:
+            context.close()
+
+
 def verify(browser, comic=False):
     fixture = {"publication": FIXTURES / "comics/sky-harbor-1.cbz"} if comic else {}
     with reading_server(**fixture) as (wp, book):
@@ -73,5 +100,7 @@ def verify(browser, comic=False):
 
 if __name__ == "__main__":
     with sync_playwright() as pw, pw.chromium.launch() as chrome, pw.webkit.launch() as webkit:
+        verify_auto(chrome)
+        verify_auto(webkit)
         verify(chrome)
         verify(webkit, comic=True)

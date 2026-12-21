@@ -29,6 +29,9 @@ Decision record for [#93](https://github.com/StevenBuglione/wordperch/issues/93)
   - The owner's download permission governs it as before.
   - Turning it off, removing the book in Settings or the More menu, and Remove downloads all leave a book whose place read on the device hasn't reached the server yet. That book goes once the place is sent.
 - **Kept automatically.** While reading from the server, the reader keeps the current chapter and the next one as a single automatic entry. Opening another book replaces it.
+  - A regular open of a text edition starts the cache in the background even if the reader closes without turning a page. It uses the chapter text and metadata the reader already fetched, publishes the current chapter first and then fills in the next one. The initial local position in a new book makes no progress write to the server.
+  - An online open still checks the edition manifest and current position. The reader uses the device copy for matching text blocks, including the next chapter. A missing or damaged block falls back to the server. A newer position, a pending offline save or a manual download takes precedence over a late prefetch.
+  - On a phone, Resume and the reading bar can display the cached page or paused word while these checks run. The temporary view is read-only and records no reading time.
   - The automatic copy is enough to carry on if the connection drops mid-chapter. It is not counted as a kept book: it gets no offline mark and doesn't appear in Saved.
   - It is skipped when the owner has turned off downloads for the reader.
 - **Storage.**
