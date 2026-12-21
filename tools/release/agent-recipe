@@ -1,0 +1,269 @@
+#!/usr/bin/env python3
+"""Qualify a recipe for an AI program, and prepare it for publishing (#307).
+
+    tools/release/agent-recipe qualify --recipe FILE --file PATH [--file PATH ...] --out RESULT [--podman PATH]
+    tools/release/agent-recipe prepare --recipe FILE --result RESULT [--result RESULT ...] --registry ADDRESS --out FOLDER
+    tools/release/agent-recipe nightly FOLDER [--podman PATH]
+
+`qualify` runs the candidate program in WordPerch's real sandbox, in a Podman store made for the run and deleted after
+it, against stand-ins for its vendor. Nothing is downloaded: give the vendor's program file and each library package the
+recipe names with --file, and they are matched by SHA-256. No account is used and no request leaves the machine. The
+result says whether each check passed: contract, canary, tool-refusal and sign-in.
+
+`prepare` accepts only passing results for exactly these recipe bytes, one from each platform the recipe offers. It
+writes a folder to publish from and prints the commands. It never publishes, signs or reads a key.
+
+`nightly` qualifies every candidate in a folder: FOLDER/<name>/recipe.json with its files in FOLDER/<name>/files. It
+writes FOLDER/<name>/result-<architecture>.json. Nothing runs it until the owner turns it on
+(docs/v2.0/platform/agent-recipes.md).
+
+`qualify` and `nightly` need Go for the stand-ins: nix shell --inputs-from . nixpkgs#go --command tools/release/agent-recipe ...
+"""
+import argparse
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import secrets
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+STAND_INS = ROOT / "tools/dev/opencode"
+HELPERS = ("prepare", "relay", "claudelaunch", "vendorstub")
+MEDIA_TYPE = "application/vnd.wordperch.agent.recipe.v1+json"
+CHECKS = ("contract", "canary", "tool-refusal", "sign-in")
+PROGRAMS = ("claude", "codex", "opencode")
+ARCHITECTURES = {"x86_64": "amd64", "aarch64": "arm64"}
+
+
+class Refused(Exception):
+    pass
+
+
+def sha256(path):
+    with open(path, "rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def architecture():
+    machine = platform.machine()
+    if machine not in ARCHITECTURES:
+        raise Refused(f"AI programs aren't offered for {machine}")
+    return ARCHITECTURES[machine]
+
+
+def read_recipe(path):
+    data = Path(path).read_bytes()
+    recipe = json.loads(data)
+    if recipe.get("program") not in PROGRAMS:
+        raise Refused("The recipe isn't for a program WordPerch knows")
+    return data, recipe
+
+
+def pins(recipe, wanted):
+    download = recipe["downloads"].get(wanted)
+    if not download:
+        reason = recipe.get("unavailable", {}).get(wanted, "no reason is given")
+        raise Refused(f"The recipe has no download for {wanted}: {reason}")
+    return [download, *download["libraries"]]
+
+
+def supply(recipe, wanted, files, folder):
+    """Copy each file the recipe pins into `folder` under its SHA-256, as the server keeps its downloads."""
+    supplied = {sha256(file): file for file in files}
+    folder.mkdir(mode=0o700)
+    for pin in pins(recipe, wanted):
+        if pin["sha256"] not in supplied:
+            raise Refused(f"No supplied file has SHA-256 {pin['sha256']}. Its source is {pin['source']}")
+        shutil.copyfile(supplied[pin["sha256"]], folder / pin["sha256"])
+        (folder / pin["sha256"]).chmod(0o600)
+
+
+def build_helpers(folder, arch):
+    if not shutil.which("go"):
+        raise Refused("Go isn't on the PATH. See this command's help")
+    folder.mkdir()
+    env = os.environ | {"CGO_ENABLED": "0", "GOOS": "linux", "GOARCH": arch, "GOTOOLCHAIN": "local"}
+    for name in HELPERS:
+        subprocess.run(["go", "build", "-buildvcs=false", "-trimpath", "-o", folder / f"{name}-linux-{arch}", f"./{name}"],
+                       cwd=STAND_INS, env=env, check=True)
+
+
+def private_store(podman, folder):
+    folder.mkdir()
+    script = folder / "podman"
+    options = [podman, "--root", folder / "root", "--runroot", folder / "run", "--tmpdir", folder / "tmp",
+               "--network-config-dir", folder / "networks"]
+    script.write_text(f'#!/bin/sh\nexec {shlex.join(map(str, options))} "$@"\n')
+    script.chmod(0o755)
+    return script
+
+
+def revision():
+    git = ["git", "-C", str(ROOT)]
+    commit = subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    changed = subprocess.run([*git, "status", "--porcelain"], capture_output=True, text=True, check=True).stdout
+    return commit, bool(changed.strip())
+
+
+def checks_command(*options):
+    return [ROOT / "tools/dev/cargo", "nextest", "run", "-p", "wordperch-server", "--test",
+            "intelligence_provider_contract", *options]
+
+
+def run_checks(state, folder, podman, program):
+    script = private_store(podman, folder / "store")
+    live = os.environ | {
+        "WORDPERCH_LIVE_PODMAN": str(script), "WORDPERCH_LIVE_RUNTIME_DIR": os.environ["XDG_RUNTIME_DIR"],
+        "WORDPERCH_AGENT_HELPERS": str(folder / "helpers"), "WORDPERCH_QUALIFY_STATE": str(state),
+        "WORDPERCH_QUALIFY_PROGRAM": program, "WORDPERCH_QUALIFY_CANARY": f"canary-{secrets.token_hex(12)}",
+    }
+    try:
+        done = subprocess.run(checks_command("--run-ignored", "only", "--no-capture", "qualification::"), cwd=ROOT,
+                              env=live, capture_output=True, text=True)
+    finally:
+        subprocess.run([script, "rm", "--all", "--force", "--time", "0"], capture_output=True)
+        subprocess.run([script, "unshare", "rm", "-rf", folder / "store/root", folder / "store/run"],
+                       capture_output=True)
+    checked = state / "checks.json"
+    if done.returncode or not checked.exists():
+        lines = [line.strip() for line in (done.stdout + done.stderr).splitlines()]
+        said = [after for line, after in zip(lines, lines[1:]) if "panicked at" in line]
+        why = said[0] if said else "\n".join(lines[-20:])
+        return {"podman": None, "checks": [{"name": name, "passed": False, "detail": why} for name in CHECKS]}
+    return json.loads(checked.read_text())
+
+
+def qualify(recipe_path, files, out, podman):
+    data, recipe = read_recipe(recipe_path)
+    arch = architecture()
+    wanted = f"linux/{arch}"
+    commit, changed = revision()
+    engine = shutil.which(podman)
+    if not engine:
+        raise Refused(f"{podman} isn't installed")
+    with tempfile.TemporaryDirectory(prefix="wordperch-qualify-") as temporary:
+        folder = Path(temporary)
+        state = folder / "state"
+        state.mkdir(mode=0o700)
+        (state / "recipe.json").write_bytes(data)
+        supply(recipe, wanted, files, state / "agent-programs")
+        build_helpers(folder / "helpers", arch)
+        subprocess.run([folder / f"helpers/vendorstub-linux-{arch}", "ca", state], check=True)
+        subprocess.run(checks_command("--no-run"), cwd=ROOT, check=True)
+        found = run_checks(state, folder, engine, recipe["program"])
+    result = {
+        "format": 1, "recipeSha256": hashlib.sha256(data).hexdigest(), "program": recipe["program"],
+        "version": recipe["version"], "revision": recipe["revision"], "platform": wanted,
+        "programSha256": recipe["downloads"][wanted]["sha256"], "wordperch": commit, "uncommittedChanges": changed,
+        "podman": found["podman"], "checkedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "checks": found["checks"], "passed": passed(found["checks"]),
+    }
+    Path(out).write_text(json.dumps(result, indent=2) + "\n")
+    for check in result["checks"]:
+        print(f"{'pass' if check['passed'] else 'FAIL'}  {check['name']}: {check['detail']}")
+    return result
+
+
+def passed(checks):
+    return [check["name"] for check in checks] == list(CHECKS) and all(check["passed"] is True for check in checks)
+
+
+def refuse_result(result, data, recipe):
+    """Why this result doesn't let the recipe be published, or None."""
+    if result.get("format") != 1 or result.get("recipeSha256") != hashlib.sha256(data).hexdigest():
+        return "it is for another recipe. Qualify this one"
+    download = recipe["downloads"].get(result.get("platform"))
+    if not download or result.get("programSha256") != download["sha256"]:
+        return "it is for a program the recipe doesn't offer"
+    if result.get("passed") is not True or not passed(result.get("checks", [])):
+        return "not every check passed"
+    if result.get("uncommittedChanges") is not False:
+        return "WordPerch had uncommitted changes when it ran"
+    return None
+
+
+def prepare(recipe_path, results, registry, out):
+    data, recipe = read_recipe(recipe_path)
+    covered = {}
+    for path in results:
+        result = json.loads(Path(path).read_text())
+        if why := refuse_result(result, data, recipe):
+            raise Refused(f"{path} can't be used: {why}")
+        covered[result["platform"]] = result
+    missing = sorted(set(recipe["downloads"]) - set(covered))
+    if missing:
+        raise Refused(f"No passing result for {', '.join(missing)}. Qualify it there, or list it under unavailable")
+    folder = Path(out)
+    folder.mkdir(parents=True)
+    (folder / "recipe.json").write_bytes(data)
+    (folder / "qualification.json").write_text(json.dumps([covered[name] for name in sorted(covered)], indent=2) + "\n")
+    repository = f"{registry.rstrip('/')}/{recipe['program']}"
+    tag = f"{recipe['version']}-r{recipe['revision']}"
+    commands = [
+        f"cd {shlex.quote(str(folder.resolve()))}",
+        shlex.join(["oras", "push", "--artifact-type", MEDIA_TYPE, f"{repository}:{tag}", f"recipe.json:{MEDIA_TYPE}"]),
+        f"cosign sign --key YOUR_KEY {shlex.quote(repository)}@DIGEST_FROM_ORAS",
+        shlex.join(["oras", "tag", f"{repository}:{tag}", "latest"]),
+    ]
+    print("Nothing was published. To publish, run these with your own registry account and key:\n")
+    print("\n".join(f"  {command}" for command in commands))
+    return folder
+
+
+def nightly(folder, podman):
+    failed = []
+    candidates = sorted(path.parent for path in Path(folder).glob("*/recipe.json"))
+    for candidate in candidates:
+        print(candidate.name)
+        out = candidate / f"result-{architecture()}.json"
+        out.unlink(missing_ok=True)
+        try:
+            files = sorted(path for path in (candidate / "files").glob("*") if path.is_file())
+            good = qualify(candidate / "recipe.json", files, out, podman)["passed"]
+        except (Refused, KeyError, ValueError, OSError, subprocess.CalledProcessError) as error:
+            print(f"FAIL  {error}")
+            good = False
+        if not good:
+            failed.append(candidate.name)
+    print(f"{len(candidates) - len(failed)} of {len(candidates)} candidates passed")
+    return not failed
+
+
+def main(arguments=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    one = commands.add_parser("qualify")
+    one.add_argument("--recipe", required=True, type=Path)
+    one.add_argument("--file", action="append", default=[], type=Path)
+    one.add_argument("--out", required=True, type=Path)
+    one.add_argument("--podman", default="podman")
+    ready = commands.add_parser("prepare")
+    ready.add_argument("--recipe", required=True, type=Path)
+    ready.add_argument("--result", action="append", required=True, type=Path)
+    ready.add_argument("--registry", required=True)
+    ready.add_argument("--out", required=True, type=Path)
+    every = commands.add_parser("nightly")
+    every.add_argument("folder", type=Path)
+    every.add_argument("--podman", default="podman")
+    options = parser.parse_args(arguments)
+    try:
+        if options.command == "qualify":
+            return 0 if qualify(options.recipe, options.file, options.out, options.podman)["passed"] else 1
+        if options.command == "prepare":
+            prepare(options.recipe, options.result, options.registry, options.out)
+            return 0
+        return 0 if nightly(options.folder, options.podman) else 1
+    except (Refused, KeyError, ValueError, OSError, subprocess.CalledProcessError) as error:
+        print(error, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

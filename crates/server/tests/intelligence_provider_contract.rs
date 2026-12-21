@@ -12,6 +12,12 @@ mod contract {
     pub(crate) mod opencode;
 }
 
+mod qualification {
+    mod programs;
+    mod run;
+    mod vendor;
+}
+
 mod claude {
     wordperch_testkit::provider_contract!(crate::contract::claude::open);
 }

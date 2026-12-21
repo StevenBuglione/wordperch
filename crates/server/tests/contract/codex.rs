@@ -156,6 +156,15 @@ fn database(dir: &std::path::Path) -> Arc<Store> {
     Arc::new(Store::open(&path).unwrap())
 }
 
+pub(crate) fn vault(dir: &std::path::Path) -> Vault {
+    let aead = Arc::new(wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap());
+    Vault::new(
+        database(dir),
+        Arc::new(move || Some(Arc::clone(&aead))),
+        wordperch_intelligence::providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
+    )
+}
+
 struct CodexSubject {
     _engine: Bench,
     _dir: tempfile::TempDir,
@@ -173,12 +182,7 @@ pub(crate) async fn open() -> Arc<dyn Subject> {
     engine.engine.program(&image, Arc::<StandIn>::clone(&stand_in));
     engine.engine.file("/profile/auth.json", &auth());
     let dir = tempfile::tempdir().unwrap();
-    let aead = Arc::new(wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap());
-    let vault = Vault::new(
-        database(dir.path()),
-        Arc::new(move || Some(Arc::clone(&aead))),
-        wordperch_intelligence::providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
-    );
+    let vault = vault(dir.path());
     let times = Times {
         prompt: Duration::from_secs(5),
         sign_in: Duration::from_secs(5),
