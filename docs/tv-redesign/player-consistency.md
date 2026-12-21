@@ -63,7 +63,7 @@ Swipe up on the page by 48 logical pixels to bring the player between Navigation
 
 The page observes the finger independently of scroll position. Layout changes, jumps to a saved position and elastic rebound do not count as input. A horizontal shelf swipe, a second touch or gestures on the player itself do not fold the bar. Reduce Motion changes layout immediately. With accessible navigation enabled the tabs stay expanded.
 
-Now Reading uses the same mode icon as Resume, at both widths. The label fades as the player narrows. The listening player keeps Play or Pause visible and retracts Next sentence as space runs out. During the next-chapter countdown the same Pause symbol cancels the countdown in both the player and the guide.
+Now Reading always shows an upward chevron. Tap anywhere on the book or swipe up to reopen the reader at the saved position. The mode label fades as the player narrows. The accessible label still includes the mode and position at larger text sizes. The listening player keeps Play or Pause visible and retracts Next sentence as space runs out. During the next-chapter countdown the same Pause symbol cancels the countdown in both the player and the guide.
 
 ## The remote
 

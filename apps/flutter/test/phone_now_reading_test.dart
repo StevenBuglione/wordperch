@@ -15,6 +15,43 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadPhoneFonts);
   final strip = find.byType(ResumeStrip);
+  testWidgets('Large text keeps one open action for a paused Focus book', (
+    t,
+  ) async {
+    t.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await DeviceStorage({
+      'reader.way': 'focus',
+      'reader.focusWpm': '330',
+      'welcomed': '1',
+    }).isolate(() async {
+      await openPhone(t);
+      final expand = find.descendant(
+        of: strip,
+        matching: find.byIcon(Icons.keyboard_arrow_up),
+      );
+      expect(expand.hitTestable(), findsOneWidget);
+      expect(
+        find.descendant(of: strip, matching: find.text('Focus')),
+        findsNothing,
+      );
+      await t.timedDragFrom(
+        const Offset(190, 520),
+        const Offset(0, -56),
+        const Duration(seconds: 1),
+      );
+      await t.pumpAndSettle();
+      expect(t.widget<ResumeStrip>(strip).collapse, 1);
+      expect(expand.hitTestable(), findsOneWidget);
+      await t.tap(expand);
+      await t.pumpAndSettle();
+      final reader = t.widget<FocusStage>(find.byType(FocusStage)).r;
+      expect(reader.playing, isFalse);
+      expect(reader.wpm, 330);
+      await t.pumpWidget(const SizedBox.shrink());
+    });
+  });
+
   testWidgets('Now Reading survives a tab change and cancels a short drag', (
     t,
   ) async {

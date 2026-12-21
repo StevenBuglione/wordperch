@@ -4,7 +4,6 @@ import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/mini_player.dart';
 import 'package:wordperch_playground/reader/phone_bar.dart';
 import 'package:wordperch_playground/reader/resume_strip.dart';
-import 'package:wordperch_playground/ui/navigation_mark.dart';
 import 'package:wordperch_playground/ui/phone_transport.dart';
 
 import 'library_test.dart' show click;
@@ -32,19 +31,16 @@ void main() {
         );
         await t.pumpAndSettle();
         bool compact() => t.widget<PhoneBar>(bar).compact;
-        IconData? mode() => t
-            .widget<NavigationMark>(
-              find.descendant(
-                of: resume,
-                matching: find.byType(NavigationMark),
-              ),
-            )
-            .icon;
+        final expand = find.descendant(
+          of: resume,
+          matching: find.byIcon(Icons.keyboard_arrow_up),
+        );
         final start = Offset(d.w * .45, d.h * .58);
         Future<void> check(String name) async {
           expect(compact(), isFalse, reason: name);
           final before = t.getRect(resume);
-          expect(mode(), Icons.menu_book_rounded);
+          expect(expand.hitTestable(), findsOneWidget);
+          final inset = before.right - t.getCenter(expand).dx;
           final gesture = await t.startGesture(start);
           for (var i = 0; i < 11; i++) {
             await gesture.moveBy(const Offset(0, -4));
@@ -60,11 +56,12 @@ void main() {
             inExclusiveRange(0, 1),
             reason: name,
           );
-          expect(mode(), Icons.menu_book_rounded);
+          expect(expand, findsOneWidget);
           await gesture.up();
           await t.pumpAndSettle();
           final folded = t.getRect(resume);
-          expect(mode(), Icons.menu_book_rounded);
+          expect(expand.hitTestable(), findsOneWidget);
+          expect(folded.right - t.getCenter(expand).dx, closeTo(inset, 1));
           expect(folded.center.dx, closeTo(d.w / 2, 1));
           expect(
             folded.center.dy,

@@ -47,6 +47,7 @@ enum WpSymbol {
   chevronDown(['m6 9 6 6 6-6']),
   chevronLeft(['m15 18-6-6 6-6']),
   chevronRight(['m9 18 6-6-6-6']),
+  chevronUp(['m6 15 6-6 6 6']),
   circleAlert([
     'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0',
     'M12 8L12 12',

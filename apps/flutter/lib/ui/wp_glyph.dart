@@ -69,6 +69,7 @@ class WpGlyph extends Icon {
     Icons.expand_more_rounded: WpSymbol.chevronDown,
     Icons.keyboard_arrow_down: WpSymbol.chevronDown,
     Icons.keyboard_arrow_down_rounded: WpSymbol.chevronDown,
+    Icons.keyboard_arrow_up: WpSymbol.chevronUp,
     Icons.chevron_left: WpSymbol.chevronLeft,
     Icons.arrow_back_ios_new: WpSymbol.chevronLeft,
     Icons.chevron_right: WpSymbol.chevronRight,

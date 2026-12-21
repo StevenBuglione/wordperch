@@ -3,9 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
-import '../ui/navigation_mark.dart';
+import '../ui/wp_glyph.dart';
 import 'artwork.dart';
-import 'book_labels.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'navigation_ask.dart';
@@ -82,7 +81,7 @@ class ResumeStrip extends ShelfPlayer {
                   Padding(
                     padding: const EdgeInsetsDirectional.only(
                       start: 12,
-                      end: 10,
+                      end: 14,
                     ),
                     child: Row(
                       spacing: 10,
@@ -148,10 +147,10 @@ class ResumeStrip extends ShelfPlayer {
                                   ),
                                 ),
                               ),
-                            NavigationMark(
-                              readingAction(w, spot.way, true).$2,
-                              Tones.of(context).ink,
-                              20,
+                            WpGlyph(
+                              Icons.keyboard_arrow_up,
+                              color: Tones.of(context).ink,
+                              size: 24,
                             ),
                           ],
                         ),
