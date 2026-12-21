@@ -25,7 +25,7 @@ typedef PageActions = ({
   VoidCallback contents,
   VoidCallback? ask,
   VoidCallback xray,
-  void Function(bool more, bool compact) menu,
+  void Function(BuildContext trigger, bool more) menu,
 });
 
 class RemoteBar extends StatelessWidget {
@@ -67,23 +67,17 @@ class RemoteBar extends StatelessWidget {
         ? w.readerThisSection
         : w.readerNumberedChapter(chapter);
     void menu(bool more) {
+      final target = more ? PlayerTarget.more : PlayerTarget.display;
+      final trigger = nodes[target]?.context ?? context;
       if (listen != null) {
-        unawaited(listen!.menu(context, book.title, more, compact));
+        unawaited(listen!.menu(trigger, book.title, more));
         return;
       }
       if (page != null) {
-        page!.menu(more, compact);
+        page!.menu(trigger, more);
         return;
       }
-      unawaited(
-        focusMenu(
-          context,
-          r,
-          more: more,
-          tv: true,
-          inset: EdgeInsets.fromLTRB(92, 60, 92, compact ? 334 : 386),
-        ),
-      );
+      unawaited(focusMenu(trigger, r, more: more, tv: true));
     }
 
     Widget key(

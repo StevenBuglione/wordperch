@@ -6,6 +6,7 @@ import 'package:wordperch_playground/reader/chapter_scroll.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/page_heading.dart';
 import 'package:wordperch_playground/studio/library.dart';
+import 'package:wordperch_playground/ui/glass_menu.dart';
 
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
@@ -88,7 +89,13 @@ void main() {
         await key(up);
         await key(up);
         expect(FocusManager.instance.primaryFocus?.debugLabel, 'display');
+        final trigger = t.getRect(button('Display'));
         await key(select);
+        final surface = t.getRect(find.byType(GlassMenuReveal));
+        final scale =
+            surface.width / t.getSize(find.byType(GlassMenuReveal)).width;
+        expect(surface.bottom, closeTo(trigger.top - 8 * scale, .5));
+        expect(surface.right, lessThanOrEqualTo(trigger.right + 1));
         expect(button('Theme, Night'), findsOneWidget);
         await key(select);
         expect(button('Paper'), findsOneWidget);

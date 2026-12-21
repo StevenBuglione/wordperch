@@ -16,8 +16,8 @@ import 'cover_grid.dart';
 import 'download_controls.dart';
 import 'i18n/language.dart';
 import 'library_controls.dart';
+import 'library_notice.dart';
 import 'library_session.dart';
-import 'phone_library_notice.dart';
 import 'search_groups.dart';
 import 'shelves.dart';
 
@@ -374,17 +374,19 @@ class _LibraryGrid extends State<LibraryGrid> {
             !loading &&
             problem == null &&
             status == 'all' &&
-            d.mobile &&
             !widget.session.offline)
           SliverFillRemaining(
             hasScrollBody: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 142),
+              padding: EdgeInsets.fromLTRB(24, 24, 24, d.mobile ? 142 : 48),
               child: Center(
                 child: FutureBuilder(
                   future: widget.session.home,
-                  builder: (_, result) =>
-                      PhoneLibraryNotice(widget.session, home: result.data),
+                  builder: (_, result) => LibraryNotice(
+                    widget.session,
+                    home: result.data,
+                    failed: result.hasError,
+                  ),
                 ),
               ),
             ),

@@ -122,17 +122,16 @@ class _TvPageState extends State<TvPage> {
     action();
   }
 
-  Future<void> menu(bool more, bool compact) async {
+  Future<void> menu(BuildContext trigger, bool more) async {
     final canSpeak = more && widget.session.api.isDisplay && await speech;
-    if (!mounted || !widget.expanded) return;
+    if (!mounted || !trigger.mounted || !widget.expanded) return;
     final w = context.words,
         tools = ReadingTools(widget.session, widget.book, widget.r);
     await focusMenu(
-      context,
+      trigger,
       widget.r,
       more: more,
       tv: true,
-      inset: EdgeInsets.fromLTRB(92, 60, 92, compact ? 334 : 386),
       extensions: more ? extensions : null,
       actions: more
           ? [

@@ -55,19 +55,13 @@ class ListenTransport {
     player.chooseRate(listenRates[(index + 1) % listenRates.length]);
   }
 
-  Future<void> menu(
-    BuildContext context,
-    String title,
-    bool more,
-    bool compact,
-  ) async {
+  Future<void> menu(BuildContext context, String title, bool more) async {
     final w = context.words;
     await focusMenu(
       context,
       player.r,
       more: more,
       tv: true,
-      inset: EdgeInsets.fromLTRB(92, 60, 92, compact ? 334 : 386),
       actions: more
           ? [
               (w.readerListenVoice, () => listenVoices(context, player, title)),

@@ -8,6 +8,7 @@ import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/studio/fixture.dart';
 import 'package:wordperch_playground/studio/library.dart';
 
+import 'display_window.dart';
 import 'library_test.dart' show click;
 import 'review_test.dart' show button;
 
@@ -41,6 +42,25 @@ void main() {
     return library;
   }
 
+  for (final d in [Display.pad, Display.tablet, Display.web, Display.tv]) {
+    testWidgets('Missing access keeps recovery in view on ${d.name}', (
+      t,
+    ) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = Size(d.w, d.h);
+      addTearDown(t.view.reset);
+      final api = StudioLibrary('unshared').open(tv: d.couch);
+      addTearDown(api.close);
+      await t.pumpWidget(presetWindow(d, ReaderApplication(api)));
+      await t.pumpAndSettle();
+      expect(find.text('No library access'), findsOneWidget);
+      final retry = button('Check again').hitTestable();
+      expect(retry, findsOneWidget);
+      if (d.couch) expect(t.getSize(retry).height, greaterThan(60));
+      await click(t, 'Check again');
+      expect(find.text('No library access'), findsOneWidget);
+    });
+  }
   for (final state in ['empty', 'unshared']) {
     testWidgets(
       'Phone distinguishes $state from failure and recovers in place',

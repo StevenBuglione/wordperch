@@ -44,7 +44,6 @@ class FocusFrame extends StatefulWidget {
 
 class _FocusFrameState extends State<FocusFrame> {
   final preview = ValueNotifier<double?>(null);
-  final lower = GlobalKey();
   bool hidden = false;
   double pull = 0;
 
@@ -102,20 +101,7 @@ class _FocusFrameState extends State<FocusFrame> {
               ? 16.0
               : math.min(height * .055, 62.0);
           void display(BuildContext trigger) {
-            final depth = lower.currentContext?.size?.height ?? 120;
-            unawaited(
-              focusMenu(
-                trigger,
-                r,
-                more: false,
-                inset: EdgeInsets.fromLTRB(
-                  12,
-                  12,
-                  margin,
-                  short ? 14 : math.min(depth + bottom + 12, height * .43),
-                ),
-              ),
-            );
+            unawaited(focusMenu(trigger, r, more: false));
           }
 
           final phone = displayOf(c).readerChrome && width >= 360;
@@ -157,17 +143,7 @@ class _FocusFrameState extends State<FocusFrame> {
                   builder: (trigger) => pageButton(
                     w.readerChromeMore,
                     PageIcon.ellipsis,
-                    () => focusMenu(
-                      trigger,
-                      r,
-                      more: true,
-                      inset: EdgeInsets.fromLTRB(
-                        12,
-                        compact || short ? 68 : 82,
-                        side,
-                        12,
-                      ),
-                    ),
+                    () => focusMenu(trigger, r, more: true),
                   ),
                 ),
               ),
@@ -204,7 +180,6 @@ class _FocusFrameState extends State<FocusFrame> {
           final controls = ProgressControls(
             r,
             (toggle, hide) => Column(
-              key: lower,
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (sentence &&

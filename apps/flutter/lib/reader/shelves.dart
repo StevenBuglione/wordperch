@@ -17,9 +17,9 @@ import 'cover_stage.dart';
 import 'device_style.dart';
 import 'home_hero.dart';
 import 'i18n/language.dart';
+import 'library_notice.dart';
 import 'library_session.dart';
 import 'on_tv.dart';
-import 'phone_library_notice.dart';
 import 'plugins/views.dart';
 import 'shelf_navigation.dart';
 
@@ -56,17 +56,7 @@ class DiscoveryView extends StatelessWidget {
         final d = displayOf(context), book = home.featured;
         final rows =
             StyleScope.of(context)?.settings.homeRows ?? HomeRows.read(null);
-        if (!home.hasBooks) {
-          if (d.mobile || d.narrow) return PhoneHomeStatus(session, home: home);
-          return Notice(
-            home.noLibrary
-                ? context.words.clientThisAccountHasNoLibraryAccess
-                : home.offline
-                ? context.words.clientYourLibraryIsOffline
-                : context.words.clientYourLibraryIsEmpty,
-            retry: session.refresh,
-          );
-        }
+        if (!home.hasBooks) return HomeStatus(session, home: home);
         return RefreshIndicator(
           onRefresh: () async {
             session.refresh();
@@ -187,14 +177,10 @@ class DiscoveryView extends StatelessWidget {
         );
       },
       retry: session.refresh,
-      waiting: displayOf(context).mobile || displayOf(context).narrow
-          ? PhoneHomeStatus(session)
-          : null,
-      failure: displayOf(context).mobile || displayOf(context).narrow
-          ? (e) => e is ApiFailure && e.unavailable
-                ? PhoneHomeStatus(session, failed: true)
-                : Notice(humanError(e), retry: session.refresh)
-          : null,
+      waiting: HomeStatus(session),
+      failure: (e) => e is ApiFailure && e.unavailable
+          ? HomeStatus(session, failed: true)
+          : Notice(humanError(e), retry: session.refresh),
     ),
   );
 }

@@ -1,9 +1,6 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
-import '../../ui/adaptive.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/wp_glyph.dart';
 import '../device_style.dart';
@@ -21,76 +18,27 @@ Future<void> focusMenu(
   String? initial,
   List<PlayerAction>? actions,
   Future<List<PlayerAction>>? extensions,
-  required EdgeInsets inset,
 }) {
-  final solid = AccessScope.opaque(context);
-  final device = displayOf(context);
-  final tones = device.mobile && !device.short ? Tones.of(context) : Tones.dark;
   final duration = motion(context, 160);
-  if (!tv && device.readerChrome && actions == null) {
-    return showGlassPopover<VoidCallback>(
-      context,
-      dismiss: context.words.commonClose,
-      origin: more && initial == null
-          ? AlignmentDirectional.topEnd
-          : AlignmentDirectional.bottomEnd,
-      width: MediaQuery.textScalerOf(context).scale(16) > 21 ? 356 : 292,
-      builder: (_) => _Menu(
-        reader,
-        more,
-        solid,
-        duration,
-        false,
-        null,
-        extensions,
-        embedded: true,
-        initial: initial,
-      ),
-    ).then((picked) {
-      if (context.mounted) picked?.call();
-    });
-  }
-  return showGeneralDialog<VoidCallback>(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: base.withValues(alpha: .42),
-    transitionDuration: duration,
-    transitionBuilder: (c, a, _, child) => FadeTransition(
-      opacity: a,
-      child: ScaleTransition(
-        scale: Tween(
-          begin: .78,
-          end: 1.0,
-        ).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
-        alignment: more && !tv ? Alignment.topRight : Alignment.bottomRight,
-        child: child,
-      ),
-    ),
-    pageBuilder: (c, _, _) => GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      excludeFromSemantics: true,
-      onTap: () => Navigator.pop(c),
-      child: SafeArea(
-        child: Padding(
-          padding: inset,
-          child: Align(
-            alignment: more && !tv ? Alignment.topRight : Alignment.bottomRight,
-            child: ToneScope(
-              tones,
-              child: _Menu(
-                reader,
-                more,
-                solid,
-                duration,
-                tv,
-                actions,
-                extensions,
-              ),
-            ),
-          ),
-        ),
-      ),
+  return showGlassPopover<VoidCallback>(
+    context,
+    dismiss: context.words.commonClose,
+    origin: !tv && more && initial == null
+        ? AlignmentDirectional.topEnd
+        : AlignmentDirectional.bottomEnd,
+    width: tv
+        ? 550
+        : MediaQuery.textScalerOf(context).scale(16) > 21
+        ? 356
+        : 292,
+    builder: (_) => _Menu(
+      reader,
+      more,
+      duration,
+      tv,
+      actions,
+      extensions,
+      initial: initial,
     ),
   ).then((picked) {
     if (context.mounted) picked?.call();
@@ -101,21 +49,18 @@ class _Menu extends StatefulWidget {
   const _Menu(
     this.reader,
     this.more,
-    this.solid,
     this.duration,
     this.tv,
     this.actions,
     this.extensions, {
-    this.embedded = false,
     this.initial,
   });
-  final bool embedded;
   final String? initial;
   final List<PlayerAction>? actions;
   final Future<List<PlayerAction>>? extensions;
   final bool tv;
   final ReadingSession reader;
-  final bool more, solid;
+  final bool more;
   final Duration duration;
   @override
   State<_Menu> createState() => _MenuState();
@@ -124,7 +69,6 @@ class _Menu extends StatefulWidget {
 class _MenuState extends State<_Menu> {
   late String? open = widget.initial;
   String? last;
-  double pull = 0;
   @override
   Widget build(BuildContext context) {
     final r = widget.reader, w = context.words;
@@ -231,61 +175,21 @@ class _MenuState extends State<_Menu> {
           ],
         );
         final fromSpeed = widget.initial != null;
-        if (widget.embedded) {
-          return PopScope(
-            canPop: active == null || fromSpeed,
-            onPopInvokedWithResult: (popped, _) {
-              if (!popped && mounted) setState(() => open = null);
-            },
-            child: widget.duration == Duration.zero
-                ? content
-                : AnimatedSize(
-                    duration: widget.duration,
-                    curve: curve,
-                    alignment: widget.more && !fromSpeed
-                        ? Alignment.topRight
-                        : Alignment.bottomRight,
-                    child: content,
-                  ),
-          );
-        }
         return PopScope(
-          canPop: active == null,
+          canPop: active == null || fromSpeed,
           onPopInvokedWithResult: (popped, _) {
             if (!popped && mounted) setState(() => open = null);
           },
-          child: GestureDetector(
-            onTap: () {},
-            onVerticalDragStart: (_) => pull = 0,
-            onVerticalDragUpdate: (e) => pull += e.delta.dy,
-            onVerticalDragEnd: (_) {
-              if (pull > 48) Navigator.pop(c);
-            },
-            child: _MenuSurface(
-              solid: widget.solid,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: widget.tv ? 550 : 320,
-                  maxHeight: widget.tv ? 610 : 490,
+          child: widget.duration == Duration.zero
+              ? content
+              : AnimatedSize(
+                  duration: widget.duration,
+                  curve: curve,
+                  alignment: !widget.tv && widget.more && !fromSpeed
+                      ? Alignment.topRight
+                      : Alignment.bottomRight,
+                  child: content,
                 ),
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.symmetric(
-                    vertical: 6,
-                    horizontal: widget.tv ? 14 : 6,
-                  ),
-                  child: widget.duration == Duration.zero
-                      ? content
-                      : AnimatedSize(
-                          duration: widget.duration,
-                          child: AnimatedSwitcher(
-                            duration: widget.duration,
-                            child: content,
-                          ),
-                        ),
-                ),
-              ),
-            ),
-          ),
         );
       },
     );
@@ -410,31 +314,4 @@ class _Line extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _MenuSurface extends StatelessWidget {
-  const _MenuSurface({required this.solid, required this.child});
-  final bool solid;
-  final Widget child;
-  @override
-  Widget build(BuildContext context) {
-    final device = displayOf(context);
-    if (device.mobile && !device.short) {
-      return GlassSurface(
-        radius: 24,
-        child: Material(type: MaterialType.transparency, child: child),
-      );
-    }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: BackdropFilter(
-        enabled: !solid,
-        filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-        child: Material(
-          color: solid ? Tones.dark.raised : const Color(0xd9272729),
-          child: child,
-        ),
-      ),
-    );
-  }
 }

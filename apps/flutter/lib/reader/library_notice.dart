@@ -37,13 +37,8 @@ class PhoneHomeTitle extends StatelessWidget {
   }
 }
 
-class PhoneHomeStatus extends StatelessWidget {
-  const PhoneHomeStatus(
-    this.session, {
-    this.home,
-    this.failed = false,
-    super.key,
-  });
+class HomeStatus extends StatelessWidget {
+  const HomeStatus(this.session, {this.home, this.failed = false, super.key});
 
   final LibrarySession session;
   final Discovery? home;
@@ -65,7 +60,7 @@ class PhoneHomeStatus extends StatelessWidget {
             ),
             child: home == null && !failed
                 ? const CircularProgressIndicator.adaptive()
-                : PhoneLibraryNotice(session, home: home, failed: failed),
+                : LibraryNotice(session, home: home, failed: failed),
           ),
         ),
       ),
@@ -73,8 +68,8 @@ class PhoneHomeStatus extends StatelessWidget {
   );
 }
 
-class PhoneLibraryNotice extends StatelessWidget {
-  const PhoneLibraryNotice(
+class LibraryNotice extends StatelessWidget {
+  const LibraryNotice(
     this.session, {
     this.home,
     this.failed = false,
@@ -87,6 +82,9 @@ class PhoneLibraryNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final d = displayOf(context);
+    final tv = d.couch;
+    final wide = tv || d.tabletTools || d.wideBrowser;
     final w = context.words;
     final tone = Tones.of(context);
     final (icon, title, detail) = switch (home) {
@@ -108,34 +106,69 @@ class PhoneLibraryNotice extends StatelessWidget {
       _ => (Icons.library_books_outlined, w.libraryNoBooks, w.accessNoBooks),
     };
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 330),
+      constraints: BoxConstraints(
+        maxWidth: tv
+            ? 740
+            : wide
+            ? 460
+            : 330,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           ExcludeSemantics(
-            child: WpGlyph(icon, color: tone.secondary, size: 48),
+            child: WpGlyph(
+              icon,
+              color: tone.secondary,
+              size: tv
+                  ? 82
+                  : wide
+                  ? 58
+                  : 48,
+            ),
           ),
-          gap(16),
+          gap(tv ? 26 : 16),
           Semantics(
             header: true,
             liveRegion: true,
             child: text(
               title,
-              23,
+              tv
+                  ? 44
+                  : wide
+                  ? 30
+                  : 23,
               weight: FontWeight.w700,
               tracking: -.55,
               align: TextAlign.center,
             ),
           ),
           gap(6),
-          text(detail, 16, color: muted, align: TextAlign.center, height: 1.32),
-          gap(6),
-          action(
-            failed ? w.commonTryAgain : w.libraryCheckAgain,
-            null,
-            session.refresh,
-            flat: true,
-            tint: tone.accent,
+          text(
+            detail,
+            tv
+                ? 28
+                : wide
+                ? 19
+                : 16,
+            color: muted,
+            align: TextAlign.center,
+            height: 1.32,
+          ),
+          gap(wide ? 24 : 6),
+          GlassSurface(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: tv ? 24 : 14),
+              child: action(
+                failed ? w.commonTryAgain : w.libraryCheckAgain,
+                null,
+                session.refresh,
+                flat: true,
+                tint: tv ? tone.ink : tone.accent,
+                tv: tv,
+                first: tv,
+              ),
+            ),
           ),
         ],
       ),

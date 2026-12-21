@@ -66,15 +66,7 @@ class _FocusSpeedState extends State<FocusSpeed> {
         words.readerWpm(speeds[i.clamp(0, speeds.length - 1)]);
     void choose() {
       if (displayOf(context).readerChrome) {
-        unawaited(
-          focusMenu(
-            context,
-            r,
-            more: true,
-            initial: 'focusWpm',
-            inset: EdgeInsets.zero,
-          ),
-        );
+        unawaited(focusMenu(context, r, more: true, initial: 'focusWpm'));
       } else {
         r.paceStep((selected + 1) % speeds.length);
       }
