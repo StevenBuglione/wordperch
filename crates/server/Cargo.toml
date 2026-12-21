@@ -65,3 +65,8 @@ path = "src/lib.rs"
 [[bin]]
 name = "wordperch"
 path = "src/main.rs"
+
+# Native against Wasm for a harness translator (#310): tools/dev/cargo bench -p wordperch-server --bench harness_translator
+[[bench]]
+name = "harness_translator"
+harness = false
