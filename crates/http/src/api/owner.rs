@@ -1,3 +1,4 @@
+mod folders;
 use std::path::PathBuf;
 use std::sync::Arc;
 use wordperch_library_api::members::Members as _;
@@ -25,12 +26,16 @@ pub(super) enum Route {
     Reverse { a: String, b: String },
     Libraries,
     AddLibrary,
+    Folder(folders::Action),
     OrderLibraries,
     ChangeLibrary(String),
     RemoveLibrary(String),
 }
 
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
+    if let Some(action) = folders::route(method, local) {
+        return Some(Route::Folder(action));
+    }
     match (method, local) {
         (&Method::GET, "admin/works/matches") => return Some(Route::Matches),
         (&Method::POST, "admin/works/decisions") => return Some(Route::Decide),
@@ -70,6 +75,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Decide => (Private::After, decide(api, &mut call).await),
         Route::Reverse { a, b } => (Private::After, reverse(api, &call.parts, a, b).await),
         Route::Libraries => (Private::Before, libraries(api, &call.parts).await),
+        Route::Folder(action) => (Private::Before, folders::serve(api, &mut call, action).await),
         Route::AddLibrary => (Private::Before, add_library(api, &mut call).await),
         Route::OrderLibraries => (Private::Before, order_libraries(api, &mut call).await),
         Route::ChangeLibrary(id) => (Private::Before, change_library(api, &mut call, id).await),
@@ -152,21 +158,20 @@ async fn libraries<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Resp
 #[serde(deny_unknown_fields)]
 struct NewLibrary {
     #[serde(rename = "provider")]
-    _provider: String,
+    provider: String,
     #[serde(rename = "name")]
-    _name: String,
+    name: String,
     #[serde(rename = "location")]
-    _location: String,
+    location: String,
     #[serde(default, rename = "credential")]
-    _credential: Option<String>,
+    credential: Option<String>,
     #[serde(default, rename = "readerAccounts")]
-    _reader_accounts: bool,
+    reader_accounts: bool,
 }
 
 async fn add_library<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
-    drop::<NewLibrary>(call.json(8_192, "invalid_library").await?);
-    Err(Stop::Fail(Error::Failure("invalid_library")))
+    folders::add(api, call.json(8_192, "invalid_library").await?).await
 }
 
 #[derive(Deserialize)]
@@ -212,10 +217,9 @@ async fn change_members<S: Services>(
     let served = api.serves_library().await;
     let key: Option<PathBuf> = api.config.key_file.clone();
     api.db(move |store| {
-        store.write(|tx| change(tx, wordperch_store::now()))?;
         let readable = key.is_some_and(|path| wordperch_crypto::tink::read_key(&path).is_ok());
         if readable {
-            Ok(())
+            store.write(|tx| change(tx, wordperch_store::now()))
         } else {
             Err(Error::Failure("installation_key_required"))
         }

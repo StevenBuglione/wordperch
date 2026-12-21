@@ -6387,6 +6387,254 @@ final class FinishDates {
   };
 }
 
+final class FolderDone {
+  const FolderDone({
+    required this.ok,
+  });
+
+  factory FolderDone.fromJson(Json json) => FolderDone(
+    ok: switch (json['ok']) { final v? => v as bool, _ => throw const FormatException('ok') },
+  );
+
+  final bool ok;
+
+  Json toJson() => {
+    'ok': ok,
+  };
+}
+
+final class FolderEdit {
+  const FolderEdit({
+    required this.title,
+    required this.authors,
+    required this.series,
+  });
+
+  factory FolderEdit.fromJson(Json json) => FolderEdit(
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    authors: switch (json['authors']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('authors') },
+    series: switch (json['series']) { null => null, final v => v as String },
+  );
+
+  final String title;
+  final List<String> authors;
+  final String? series;
+
+  Json toJson() => {
+    'title': title,
+    'authors': authors,
+    'series': series == null ? null : series!,
+  };
+}
+
+final class FolderEntry {
+  const FolderEntry({
+    required this.id,
+    required this.path,
+    required this.digest,
+    required this.metadata,
+    required this.addedAt,
+    required this.changedAt,
+  });
+
+  factory FolderEntry.fromJson(Json json) => FolderEntry(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    path: switch (json['path']) { final v? => v as String, _ => throw const FormatException('path') },
+    digest: switch (json['digest']) { final v? => v as String, _ => throw const FormatException('digest') },
+    metadata: switch (json['metadata']) { final v? => FolderMetadata.fromJson(v as Json), _ => throw const FormatException('metadata') },
+    addedAt: switch (json['addedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('addedAt') },
+    changedAt: switch (json['changedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('changedAt') },
+  );
+
+  final String id;
+  final String path;
+  final String digest;
+  final FolderMetadata metadata;
+  final int addedAt;
+  final int changedAt;
+
+  Json toJson() => {
+    'id': id,
+    'path': path,
+    'digest': digest,
+    'metadata': metadata.toJson(),
+    'addedAt': addedAt,
+    'changedAt': changedAt,
+  };
+}
+
+final class FolderFile {
+  const FolderFile({
+    required this.name_,
+    required this.stamp,
+  });
+
+  factory FolderFile.fromJson(Json json) => FolderFile(
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    stamp: switch (json['stamp']) { final v? => v as String, _ => throw const FormatException('stamp') },
+  );
+
+  final String name_;
+  final String stamp;
+
+  Json toJson() => {
+    'name': name_,
+    'stamp': stamp,
+  };
+}
+
+final class FolderMetadata {
+  const FolderMetadata({
+    required this.title,
+    required this.authors,
+    required this.series,
+    required this.language,
+    required this.publisher,
+    required this.isbn,
+    required this.cover,
+    required this.words,
+  });
+
+  factory FolderMetadata.fromJson(Json json) => FolderMetadata(
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    authors: switch (json['authors']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('authors') },
+    series: switch (json['series']) { null => null, final v => v as String },
+    language: switch (json['language']) { null => null, final v => v as String },
+    publisher: switch (json['publisher']) { null => null, final v => v as String },
+    isbn: switch (json['isbn']) { null => null, final v => v as String },
+    cover: switch (json['cover']) { null => null, final v => v as String },
+    words: switch (json['words']) { final v? => (v as num).toInt(), _ => throw const FormatException('words') },
+  );
+
+  final String title;
+  final List<String> authors;
+  final String? series;
+  final String? language;
+  final String? publisher;
+  final String? isbn;
+  final String? cover;
+  final int words;
+
+  Json toJson() => {
+    'title': title,
+    'authors': authors,
+    'series': series == null ? null : series!,
+    'language': language == null ? null : language!,
+    'publisher': publisher == null ? null : publisher!,
+    'isbn': isbn == null ? null : isbn!,
+    'cover': cover == null ? null : cover!,
+    'words': words,
+  };
+}
+
+final class FolderPatch {
+  const FolderPatch({
+    required this.correction,
+  });
+
+  factory FolderPatch.fromJson(Json json) => FolderPatch(
+    correction: switch (json['correction']) { null => null, final v => FolderEdit.fromJson(v as Json) },
+  );
+
+  final FolderEdit? correction;
+
+  Json toJson() => {
+    'correction': correction == null ? null : correction!.toJson(),
+  };
+}
+
+final class FolderScan {
+  const FolderScan({
+    required this.found,
+    required this.indexed,
+    required this.unchanged,
+    required this.removed,
+    required this.remaining,
+    required this.refused,
+  });
+
+  factory FolderScan.fromJson(Json json) => FolderScan(
+    found: switch (json['found']) { final v? => (v as num).toInt(), _ => throw const FormatException('found') },
+    indexed: switch (json['indexed']) { final v? => (v as num).toInt(), _ => throw const FormatException('indexed') },
+    unchanged: switch (json['unchanged']) { final v? => (v as num).toInt(), _ => throw const FormatException('unchanged') },
+    removed: switch (json['removed']) { final v? => (v as num).toInt(), _ => throw const FormatException('removed') },
+    remaining: switch (json['remaining']) { final v? => (v as num).toInt(), _ => throw const FormatException('remaining') },
+    refused: switch (json['refused']) { final v? => (v as num).toInt(), _ => throw const FormatException('refused') },
+  );
+
+  final int found;
+  final int indexed;
+  final int unchanged;
+  final int removed;
+  final int remaining;
+  final int refused;
+
+  Json toJson() => {
+    'found': found,
+    'indexed': indexed,
+    'unchanged': unchanged,
+    'removed': removed,
+    'remaining': remaining,
+    'refused': refused,
+  };
+}
+
+final class FolderSource {
+  const FolderSource({
+    required this.directory,
+    required this.writable,
+    required this.connection,
+    required this.failure,
+    required this.scannedAt,
+  });
+
+  factory FolderSource.fromJson(Json json) => FolderSource(
+    directory: switch (json['directory']) { final v? => v as String, _ => throw const FormatException('directory') },
+    writable: switch (json['writable']) { final v? => v as bool, _ => throw const FormatException('writable') },
+    connection: switch (json['connection']) { null => null, final v => v as String },
+    failure: switch (json['failure']) { null => null, final v => v as String },
+    scannedAt: switch (json['scannedAt']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String directory;
+  final bool writable;
+  final String? connection;
+  final String? failure;
+  final int? scannedAt;
+
+  Json toJson() => {
+    'directory': directory,
+    'writable': writable,
+    'connection': connection == null ? null : connection!,
+    'failure': failure == null ? null : failure!,
+    'scannedAt': scannedAt == null ? null : scannedAt!,
+  };
+}
+
+final class FolderUpload {
+  const FolderUpload({
+    required this.name_,
+    required this.stamp,
+    required this.bytes,
+  });
+
+  factory FolderUpload.fromJson(Json json) => FolderUpload(
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    stamp: switch (json['stamp']) { final v? => v as String, _ => throw const FormatException('stamp') },
+    bytes: switch (json['bytes']) { final v? => (v as num).toInt(), _ => throw const FormatException('bytes') },
+  );
+
+  final String name_;
+  final String stamp;
+  final int bytes;
+
+  Json toJson() => {
+    'name': name_,
+    'stamp': stamp,
+    'bytes': bytes,
+  };
+}
+
 final class FontRename {
   const FontRename({
     required this.family,

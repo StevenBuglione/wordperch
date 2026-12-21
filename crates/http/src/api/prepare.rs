@@ -524,7 +524,7 @@ pub(in crate::api) fn start<S: Services>(api: &Arc<Api<S>>) {
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(Duration::from_secs(1)).await;
-            if api.serves_library().await {
+            if api.serves_books().await {
                 evict(&api, None).await;
                 return;
             }

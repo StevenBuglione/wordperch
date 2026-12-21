@@ -31,6 +31,13 @@ pub fn for_digest(db: &Connection, digest: &[u8], connection: &str, now: i64) ->
     let Ok(digest) = <[u8; 32]>::try_from(digest) else {
         return Err(Error::Failure("sign_in_required"));
     };
+    if connection == NATIVE {
+        let grant = crate::local::by_digest(db, digest, now)?.ok_or(Error::Failure("sign_in_required"))?;
+        if !native_current(db, &grant, now)? {
+            return Err(Error::Failure("sign_in_required"));
+        }
+        return Ok(grant);
+    }
     db.query_row(
         "SELECT r.id, r.name, s.expiry < ? AND NOT EXISTS (SELECT 1 FROM oidc_sign_in WHERE reader_session=s.verifier), r.key_ciphertext
          FROM library_reader r JOIN reader_session s ON s.reader_id=r.id
@@ -106,7 +113,57 @@ pub fn display_grant(db: &Connection, token: Option<&str>, connection: &str, now
     .ok_or(Error::Failure("sign_in_required"))
 }
 
+const NATIVE: &str = "native-folders";
+
+pub(crate) fn native_access(db: &Connection, principal: &str) -> Result<bool> {
+    if !crate::local::enrolled(db, principal)? {
+        return Ok(false);
+    }
+    let sections = db
+        .prepare("SELECT connection_id FROM library_member WHERE enabled=1 AND provider IN ('managed','folder')")?
+        .query_map([], |r| r.get(0))?
+        .collect::<rusqlite::Result<Vec<String>>>()?;
+    Ok(!crate::upstream::allowed_sections(db, principal, &sections)?.is_empty())
+}
+
+fn native_current(db: &Connection, g: &Grant, now: i64) -> Result<bool> {
+    if g.key || !native_access(db, &g.id)? {
+        return Ok(false);
+    }
+    let live = if g.display {
+        "SELECT 1 FROM display_device d JOIN library_reader r ON r.id=d.principal_id WHERE r.id=? AND r.key_ciphertext=? AND d.verifier=? AND d.expires_at>?"
+    } else {
+        "SELECT 1 FROM reader_session s JOIN account_session a USING(verifier) JOIN library_reader r ON r.id=s.reader_id WHERE r.id=? AND r.key_ciphertext=? AND s.verifier=? AND s.expiry>?"
+    };
+    Ok(db
+        .query_row(live, params![g.id, g.fence, g.digest.as_slice(), now], |_| Ok(()))
+        .optional()?
+        .is_some())
+}
+
+fn paired(db: &Connection, token: Option<&str>, now: i64) -> Result<Grant> {
+    let raw = token
+        .filter(|s| token_shaped(s))
+        .ok_or(Error::Failure("sign_in_required"))?;
+    let digest = verifier(raw);
+    db.query_row("SELECT r.id,r.name,r.key_ciphertext FROM display_device d JOIN library_reader r ON r.id=d.principal_id WHERE d.verifier=? AND d.expires_at>?",
+        params![digest.as_slice(),now],|row|Ok(Grant{id:row.get(0)?,name:row.get(1)?,digest,fence:column_bytes(row.get_ref(2)?),renew:false,display:true,key:false,key_libraries:None}))
+        .optional()?.ok_or(Error::Failure("sign_in_required"))
+}
+
+pub fn source_for(db: &Connection, grant: &Grant, now: i64) -> Result<Option<String>> {
+    if let Some(connection) = active_connection(db)?
+        && still_current(db, grant, &connection, now)?
+    {
+        return Ok(Some(connection));
+    }
+    Ok(native_current(db, grant, now)?.then(|| NATIVE.to_owned()))
+}
+
 pub fn still_current(db: &Connection, grant: &Grant, connection: &str, now: i64) -> Result<bool> {
+    if connection == NATIVE {
+        return native_current(db, grant, now);
+    }
     let reader = "SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
                   WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND a.connection_id=?";
     let found = if grant.key {
@@ -128,12 +185,13 @@ pub fn still_current(db: &Connection, grant: &Grant, connection: &str, now: i64)
 
 pub fn signed_in(store: &Store, token: Option<&str>, display: bool, now: i64) -> Result<Grant> {
     let grant = store.read(|db| {
-        let connection = active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
-        if display {
-            display_grant(db, token, &connection, now)
+        let authenticated = if display {
+            paired(db, token, now)?
         } else {
-            grant(db, token, &connection, now)
-        }
+            crate::local::profile(db, token, now)?
+        };
+        source_for(db, &authenticated, now)?.ok_or(Error::Failure("sign_in_required"))?;
+        Ok::<_, Error>(authenticated)
     })?;
     if grant.renew {
         store.write(|tx| renew(tx, &grant.digest, now))?;
@@ -149,8 +207,7 @@ pub fn account<T>(
     block: impl FnOnce(&Connection) -> Result<T>,
 ) -> Result<T> {
     let current = |db: &Connection| -> Result<()> {
-        let connection = active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
-        if still_current(db, grant, &connection, now)? {
+        if source_for(db, grant, now)?.is_some() {
             Ok(())
         } else {
             Err(Error::Failure("sign_in_required"))

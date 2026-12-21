@@ -190,6 +190,7 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type LibraryHomeShelves: wordperch_library_api::home::shelves::Shelves<wordperch_store::Sqlite>;
     type LibraryInbox: wordperch_library_api::inbox::Inbox<wordperch_store::Sqlite>;
     type LibraryLoans: wordperch_library_api::loans::Loans<wordperch_store::Sqlite>;
+    type Folders: wordperch_folders_api::Folders<wordperch_store::Sqlite>;
     type LibraryMembers: wordperch_library_api::members::Members<wordperch_store::Sqlite>;
     type LibraryNotebook: wordperch_library_api::notebook::Notebook<wordperch_store::Sqlite>;
     type LibraryNotes: wordperch_library_api::notes::Notes<wordperch_store::Sqlite>;
@@ -219,7 +220,8 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type NotifySender: wordperch_notify_api::sender::Sender<wordperch_store::Sqlite>;
     type NotifyTargets: wordperch_notify_api::targets::Targets<wordperch_store::Sqlite>;
     type NotifyVapid: wordperch_notify_api::vapid::Vapid<wordperch_store::Sqlite>;
-    type KavitaClient: wordperch_kavita_api::client::Client;
+    type FolderProvider: std::fmt::Debug + wordperch_folders_api::NativeProvider<wordperch_store::Sqlite>;
+    type KavitaClient: wordperch_kavita_api::client::Client + From<Self::FolderProvider>;
     type McpJson: wordperch_mcp_api::json::JsonCalls<wordperch_store::Sqlite>;
     type McpRpc: wordperch_mcp_api::rpc::Rpc<wordperch_store::Sqlite>;
     type McpTokens: wordperch_mcp_api::tokens::Tokens<wordperch_store::Sqlite>;
@@ -322,6 +324,7 @@ impl Services for Tested {
     type LibraryHomeShelves = wordperch_library::Library;
     type LibraryInbox = wordperch_library::Library;
     type LibraryLoans = wordperch_library::Library;
+    type Folders = wordperch_folders::Folders;
     type LibraryMembers = wordperch_library::Library;
     type LibraryNotebook = wordperch_library::Library;
     type LibraryNotes = wordperch_library::Library;
@@ -351,7 +354,8 @@ impl Services for Tested {
     type NotifySender = wordperch_notify::Notify;
     type NotifyTargets = wordperch_notify::Notify;
     type NotifyVapid = wordperch_notify::Notify;
-    type KavitaClient = wordperch_kavita::Kavita;
+    type FolderProvider = wordperch_folders::Provider;
+    type KavitaClient = wordperch_kavita::LibraryClient<Self::FolderProvider>;
     type McpJson = wordperch_mcp::Mcp;
     type McpRpc = wordperch_mcp::Mcp;
     type McpTokens = wordperch_mcp::Mcp;

@@ -1,3 +1,4 @@
+pub(super) mod native;
 use std::collections::HashSet;
 use std::sync::Arc;
 use wordperch_accounts_api::display::Display as _;
@@ -152,8 +153,13 @@ pub(super) async fn reader<S: Services>(
             let now = now();
             let grant = S::AccountsReader::signed_in(store, token.as_deref(), display, now)?;
             store.read(|db| {
-                let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
-                let linked = S::AccountsUpstream::of_grant(db, &grant)?;
+                let connection =
+                    S::AccountsReader::source_for(db, &grant, now)?.ok_or(Error::Failure("sign_in_required"))?;
+                let linked = if connection == wordperch_folders_api::NATIVE {
+                    native::link(&grant)
+                } else {
+                    S::AccountsUpstream::of_grant(db, &grant)?
+                };
                 let device = if grant.display {
                     S::AccountsDisplay::device_for(db, grant.digest.as_slice())?
                 } else {
@@ -173,36 +179,8 @@ pub(super) async fn reader<S: Services>(
         .await?)
 }
 
-pub(super) async fn scheduled<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Reader, Stop> {
-    let p = principal.to_owned();
-    Ok(api
-        .db(move |store| {
-            store.read(|db| {
-                let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
-                let linked = S::AccountsUpstream::scheduled(db, &p, &connection)?;
-                let grant = Grant {
-                    id: linked.id.clone(),
-                    name: linked.name.clone(),
-                    digest: [0; 32],
-                    fence: linked.fence.clone(),
-                    renew: false,
-                    display: false,
-                    key: false,
-                    key_libraries: None,
-                };
-                Ok(Reader {
-                    grant,
-                    linked,
-                    connection,
-                    device: None,
-                    scheduled: true,
-                    key_libraries: None,
-                })
-            })
-        })
-        .await?)
-}
-
+mod scheduled;
+pub(super) use scheduled::scheduled;
 pub(super) struct Upstream<K> {
     pub(super) kavita: K,
     pub(super) key: Zeroizing<String>,
@@ -242,6 +220,11 @@ pub(super) async fn with_upstream_and<S: Services, T, F>(
 where
     F: Future<Output = T>,
 {
+    if reader.connection == wordperch_folders_api::NATIVE {
+        let upstream = native::open(api, reader).await?;
+        let extra = also(upstream.kavita.clone(), upstream.key.clone()).await;
+        return Ok((upstream, extra));
+    }
     let aead = api.aead().ok_or_else(super::served::unavailable)?;
     let c = reader.connection.clone();
     let base: Option<String> = api

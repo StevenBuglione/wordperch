@@ -109,10 +109,7 @@ pub(super) fn reader_profile<S: Services>(
         store.read(|db| -> wordperch_store::Result<_> {
             let grant = S::AccountsLocal::profile(db, Some(token), now)?;
             let permissions = S::AccountsPermissions::read(db, &grant.id)?;
-            let available = match S::AccountsReader::active_connection(db)? {
-                Some(connection) => S::AccountsReader::still_current(db, &grant, &connection, now)?,
-                None => false,
-            };
+            let available = S::AccountsReader::source_for(db, &grant, now)?.is_some();
             let enrolled = S::AccountsLocal::enrolled(db, &grant.id)?;
             Ok((
                 grant,

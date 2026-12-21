@@ -1,7 +1,7 @@
 mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
-pub use wordperch_library_api::members::{AdminLibraries, AdminLibrary};
+pub use wordperch_library_api::members::{AdminLibraries, AdminLibrary, LibraryKind};
 use wordperch_store::{Error, Result};
 
 #[derive(Debug)]
@@ -71,20 +71,62 @@ pub fn libraries(db: &Connection, served: bool) -> rusqlite::Result<AdminLibrari
         });
     }
     for m in members(db)? {
+        let native = matches!(m.provider.as_str(), "folder" | "managed");
+        let available = native
+            && db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM folder_source WHERE connection_id=? AND failure IS NULL)",
+                [&m.connection],
+                |r| r.get::<_, bool>(0),
+            )?;
+        let count = if native {
+            Some(db.query_row(
+                "SELECT count(*) FROM folder_entry WHERE connection_id=? AND missing_since IS NULL",
+                [&m.connection],
+                |r| r.get(0),
+            )?)
+        } else {
+            books(db, &m.connection)?
+        };
         libraries.push(AdminLibrary {
-            books: books(db, &m.connection)?,
+            books: count,
             id: m.connection,
             name: m.name,
             kind: m.provider,
             location: m.location,
             first: false,
-            state: if m.enabled { "unavailable" } else { "disabled" },
+            state: if !m.enabled {
+                "disabled"
+            } else if available {
+                "connected"
+            } else {
+                "unavailable"
+            },
             accounts: false,
             reader_accounts: m.reader_accounts,
             linked_readers: m.linked_readers,
         });
     }
-    Ok(AdminLibraries { libraries, kinds: [] })
+    Ok(AdminLibraries {
+        libraries,
+        kinds: vec![
+            LibraryKind {
+                id: "managed",
+                name: "WordPerch",
+                location: "Folder name",
+                example: "Books",
+                credential: None,
+                accounts: false,
+            },
+            LibraryKind {
+                id: "folder",
+                name: "Read-only folder",
+                location: "Mounted folder name",
+                example: "Archive",
+                credential: None,
+                accounts: false,
+            },
+        ],
+    })
 }
 
 pub fn names(db: &Connection) -> rusqlite::Result<Vec<(String, String)>> {
@@ -210,4 +252,32 @@ pub fn unlink_account(db: &Connection, reader: &str, key: &str, now: i64) -> Res
         return Err(Error::Failure("library_not_found"));
     }
     Ok(())
+}
+
+pub fn register(db: &Connection, name: &str, location: &str, provider: &str, now: i64) -> Result<String> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 80 || name.chars().any(char::is_control) {
+        return Err(Error::Failure("invalid_library"));
+    }
+    let key: String = wordperch_store::uuid()?
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .take(16)
+        .collect();
+    let id = format!("member-{key}");
+    db.execute(
+        "INSERT OR IGNORE INTO library_connection(id,base_url) VALUES('native-folders','folder:')",
+        [],
+    )?;
+    db.execute(
+        "INSERT INTO library_connection(id,base_url) VALUES(?,?)",
+        params![id, location],
+    )?;
+    db.execute(
+        "INSERT INTO library_member(connection_id,key,name,provider,position,owner_link,added_at)
+          SELECT ?,?,?,?,coalesce(max(position),0)+1,X'',? FROM library_member",
+        params![id, key, name, provider, now],
+    )?;
+    audit(db, "library-added", now)?;
+    Ok(id)
 }

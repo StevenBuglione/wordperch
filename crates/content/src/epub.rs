@@ -169,3 +169,14 @@ pub(crate) fn safe_path(path: &str) -> bool {
 pub(crate) fn stored(units: &[u16]) -> String {
     utf16::from_units(units)
 }
+
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct CatalogFields {
+    pub cover: Option<String>,
+    pub series: Option<String>,
+    pub isbn: Option<String>,
+}
+pub fn catalog(path: &Path) -> Result<CatalogFields, Failure> {
+    let archive = ZipFile::open(path).map_err(|e| invalid(format!("unreadable: {e}")))?;
+    package::catalog(&mut Book::new(archive))
+}

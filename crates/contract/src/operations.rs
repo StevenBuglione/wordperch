@@ -78,6 +78,7 @@ pub fn paths() -> Vec<&'static PathItem> {
         admin::setup::PATHS,
         admin::overview::PATHS,
         admin::readers::PATHS,
+        admin::folders::PATHS,
         admin::libraries::PATHS,
         admin::curation::PATHS,
         admin::plugins::PATHS,

@@ -378,7 +378,7 @@ pub(in crate::api) fn spawn<S: Services>(api: &Arc<Api<S>>) {
         api.queue.started().await;
         loop {
             tokio::time::sleep(Duration::from_secs(1)).await;
-            if !api.serves_library().await {
+            if !api.serves_books().await {
                 continue;
             }
             let waiting = api.db(move |store| store.read(|db| Ok(S::Jobs::waiting(db, share)?)));

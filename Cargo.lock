@@ -5493,6 +5493,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-folders"
+version = "0.0.0"
+dependencies = [
+ "rusqlite",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+ "wordperch-content",
+ "wordperch-core",
+ "wordperch-folders-api",
+ "wordperch-library-provider-api",
+ "wordperch-store",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-folders-api"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "wordperch-core",
+ "wordperch-library-provider-api",
+ "workspace-hack",
+]
+
+[[package]]
 name = "wordperch-http"
 version = "0.0.0"
 dependencies = [
@@ -5524,6 +5553,8 @@ dependencies = [
  "wordperch-contract",
  "wordperch-core",
  "wordperch-crypto",
+ "wordperch-folders",
+ "wordperch-folders-api",
  "wordperch-intelligence",
  "wordperch-intelligence-api",
  "wordperch-jobs",
@@ -5896,6 +5927,7 @@ dependencies = [
  "wordperch-content",
  "wordperch-core",
  "wordperch-crypto",
+ "wordperch-folders",
  "wordperch-http",
  "wordperch-intelligence",
  "wordperch-intelligence-api",

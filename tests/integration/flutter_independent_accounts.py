@@ -30,7 +30,7 @@ def standalone():
             wait_for_server(wp, process)
             _, owner = wp.request("setup/claim", body=dict(code=claim, name="Synthetic"), status=201)
             invitation, _ = wp.request("admin/account-invitations", session=owner, body={"username": "Alex"})
-            yield wp, invitation["code"]
+            yield wp, invitation["code"], owner, Path(env["WORDPERCH_STATE_DIR"])
         finally:
             stop(process)
 
@@ -125,7 +125,7 @@ def upgrade():
 
 if __name__ == "__main__":
     upgrade()
-    with standalone() as (wp, invitation), sync_playwright() as pw:
+    with standalone() as (wp, invitation, _, _), sync_playwright() as pw:
         with pw.chromium.launch(executable_path=os.environ.get("CHROME_BIN")) as browser:
             check(browser, wp, invitation)
     print("Standalone enrollment, WebAuthn registration, sign-in, logout and recovery with revocation passed")

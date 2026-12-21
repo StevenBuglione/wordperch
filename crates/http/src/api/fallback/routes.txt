@@ -109,9 +109,22 @@ health
           (method:POST) *
           order
             (method:PUT) *
+          folders
+            (method:GET) *
+          inbox
+            (method:GET) *
+            (method:POST) *
           {id}
             (method:PUT) *
             (method:DELETE) *
+            file
+              (method:POST) *
+            scan
+              (method:POST) *
+            entries
+              (method:GET) *
+              {book}
+                (method:PUT) *
         works
           matches
             (method:GET) *

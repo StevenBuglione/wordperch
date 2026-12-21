@@ -235,8 +235,8 @@ struct ReaderShelves {
 pub(super) async fn my_shelves<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let book = bounded(parts, "book", 200);
     let token = token(api, parts, display).await?;
-    let listed = act(api, token.clone(), display, false, move |db, g, _| {
-        let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
+    let listed = act(api, token.clone(), display, false, move |db, g, now| {
+        let connection = S::AccountsReader::source_for(db, g, now)?.ok_or(Error::Failure("sign_in_required"))?;
         Ok(S::LibraryShelves::list(db, &g.id, &connection, book.as_deref())?)
     })
     .await?;

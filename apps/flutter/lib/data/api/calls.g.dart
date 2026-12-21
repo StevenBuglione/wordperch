@@ -1617,6 +1617,41 @@ final class ApiCalls {
     return _decode(() => IdentitySetup.fromJson(_json(reply) as Json));
   }
 
+  Future<List<FolderSource>> adminFolders({String? reader}) async {
+    final reply = await api.call(Operation.adminFolders, reader: reader);
+    return _decode(() => [for (final e in _json(reply) as List) FolderSource.fromJson(e as Json)]);
+  }
+
+  Future<List<FolderUpload>> folderInbox({String? reader}) async {
+    final reply = await api.call(Operation.folderInbox, reader: reader);
+    return _decode(() => [for (final e in _json(reply) as List) FolderUpload.fromJson(e as Json)]);
+  }
+
+  Future<FolderDone> folderUpload({required String name_, required Uint8List bytes, String? reader}) async {
+    final reply = await api.call(Operation.folderUpload, query: {'name': name_}, archive: bytes, reader: reader);
+    return _decode(() => FolderDone.fromJson(_json(reply) as Json));
+  }
+
+  Future<FolderDone> folderFile({required String id, required FolderFile body, String? reader}) async {
+    final reply = await api.call(Operation.folderFile, path: {'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => FolderDone.fromJson(_json(reply) as Json));
+  }
+
+  Future<FolderScan> folderScan({required String id, String? reader}) async {
+    final reply = await api.call(Operation.folderScan, path: {'id': id}, reader: reader);
+    return _decode(() => FolderScan.fromJson(_json(reply) as Json));
+  }
+
+  Future<List<FolderEntry>> folderEntries({required String id, String? reader}) async {
+    final reply = await api.call(Operation.folderEntries, path: {'id': id}, reader: reader);
+    return _decode(() => [for (final e in _json(reply) as List) FolderEntry.fromJson(e as Json)]);
+  }
+
+  Future<FolderDone> folderCorrect({required String id, required String book, required FolderPatch body, String? reader}) async {
+    final reply = await api.call(Operation.folderCorrect, path: {'id': id, 'book': book}, body: body.toJson(), reader: reader);
+    return _decode(() => FolderDone.fromJson(_json(reply) as Json));
+  }
+
   Future<AdminHome> adminHome({String? reader}) async {
     final reply = await api.call(Operation.adminHome, reader: reader);
     return _decode(() => AdminHome.fromJson(_json(reply) as Json));
@@ -2254,6 +2289,13 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.removeAdminSignIn, 200) => IdentitySetup.fromJson(json as Json),
     (Operation.setPasswordSignIn, 200) => IdentitySetup.fromJson(json as Json),
     (Operation.setGroupPermissions, 200) => IdentitySetup.fromJson(json as Json),
+    (Operation.adminFolders, 200) => [for (final e in json as List) FolderSource.fromJson(e as Json)],
+    (Operation.folderInbox, 200) => [for (final e in json as List) FolderUpload.fromJson(e as Json)],
+    (Operation.folderUpload, 200) => FolderDone.fromJson(json as Json),
+    (Operation.folderFile, 200) => FolderDone.fromJson(json as Json),
+    (Operation.folderScan, 200) => FolderScan.fromJson(json as Json),
+    (Operation.folderEntries, 200) => [for (final e in json as List) FolderEntry.fromJson(e as Json)],
+    (Operation.folderCorrect, 200) => FolderDone.fromJson(json as Json),
     (Operation.adminHome, 200) => AdminHome.fromJson(json as Json),
     (Operation.updateAdminHome, 200) => AdminHome.fromJson(json as Json),
     (Operation.addAdminHomeDate, 200) => AdminHome.fromJson(json as Json),

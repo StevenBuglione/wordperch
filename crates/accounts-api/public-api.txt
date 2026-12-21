@@ -232,6 +232,7 @@ reader::trait Reader< D : Db >::fn renew (db : & D :: Tx < '_ > , digest : & [u8
 reader::trait Reader< D : Db >::fn session_principal (db : & D :: Conn , verifier : & [u8] , now : i64) -> Result < Option < String > , D :: Failure >
 reader::trait Reader< D : Db >::fn sign_out (db : & D :: Tx < '_ > , token : & str) -> Result < Option < String > , D :: Failure >
 reader::trait Reader< D : Db >::fn signed_in (store : & D :: Store , token : Option < & str > , display : bool , now : i64) -> Result < Grant , D :: Failure >
+reader::trait Reader< D : Db >::fn source_for (db : & D :: Conn , grant : & Grant , now : i64) -> Result < Option < String > , D :: Failure >
 reader::trait Reader< D : Db >::fn still_current (db : & D :: Conn , grant : & Grant , connection : & str , now : i64) -> Result < bool , D :: Failure >
 reading_apps::# [derive (Debug , Clone , Copy)] pub struct Fetch < 'a > { pub principal : & 'a str , pub password : & 'a str , pub book : & 'a str , pub title : & 'a str , }
 reading_apps::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Login { pub id : String , pub principal : String , pub verifier : Vec < u8 > , pub last_used_at : Option < i64 > , }

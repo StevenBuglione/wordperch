@@ -25,7 +25,7 @@ fn declared_length(response: &reqwest::Response) -> Option<i64> {
 
 const BUFFER: usize = 32 * 1024;
 
-struct FileSink(tokio::fs::File);
+pub(crate) struct FileSink(pub(crate) tokio::fs::File);
 
 impl ContentSink for FileSink {
     fn write<'a>(&'a mut self, bytes: &'a [u8]) -> Call<'a, ()> {

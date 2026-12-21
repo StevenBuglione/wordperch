@@ -1,0 +1,32 @@
+[package]
+name = "wordperch-folders"
+description = "The folders domain."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "domain"
+
+[lints]
+workspace = true
+
+[dependencies]
+wordperch-library-provider-api = { path = "../library-provider-api" }
+tokio = { version = "1", features = ["fs","rt","io-util"] }
+wordperch-core = {path="../core"}
+rustix = { version = "1", features = ["fs"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+tempfile = "3"
+wordperch-content = { path = "../content" }
+rusqlite.workspace = true
+wordperch-folders-api = { path = "../folders-api" }
+wordperch-store = { path = "../store" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+wordperch-folders-api = { path = "../folders-api", features = ["contract"] }

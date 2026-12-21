@@ -19,10 +19,20 @@ pub struct AdminLibrary {
 #[derive(Debug, Serialize)]
 pub struct AdminLibraries {
     pub libraries: Vec<AdminLibrary>,
-    pub kinds: [(); 0],
+    pub kinds: Vec<LibraryKind>,
 }
 
+#[derive(Debug, Serialize)]
+pub struct LibraryKind {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub location: &'static str,
+    pub example: &'static str,
+    pub credential: Option<&'static str>,
+    pub accounts: bool,
+}
 pub trait Members<D: Db> {
+    fn register(db: &D::Conn, name: &str, location: &str, provider: &str, now: i64) -> Result<String, D::Failure>;
     fn libraries(db: &D::Conn, served: bool) -> Result<AdminLibraries, D::Error>;
     fn names(db: &D::Conn) -> Result<Vec<(String, String)>, D::Error>;
     fn order(db: &D::Conn, ids: &[String], now: i64) -> Result<(), D::Failure>;

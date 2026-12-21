@@ -6806,6 +6806,163 @@
         }
       }
     },
+    "/api/v2/admin/libraries/folders": {
+      "get": {
+        "operationId": "adminFolders",
+        "responses": {
+          "200": {
+            "description": "Folder library response",
+            "content": {
+              "application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/FolderSource"}}}
+            }
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/libraries/inbox": {
+      "get": {
+        "operationId": "folderInbox",
+        "responses": {
+          "200": {
+            "description": "Folder library response",
+            "content": {
+              "application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/FolderUpload"}}}
+            }
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "folderUpload",
+        "parameters": [{"name": "name", "in": "query", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Folder library response",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FolderDone"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/libraries/{id}/file": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+      "post": {
+        "operationId": "folderFile",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FolderFile"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Folder library response",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FolderDone"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/libraries/{id}/scan": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+      "post": {
+        "operationId": "folderScan",
+        "responses": {
+          "200": {
+            "description": "Folder library response",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FolderScan"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/libraries/{id}/entries": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+      "get": {
+        "operationId": "folderEntries",
+        "responses": {
+          "200": {
+            "description": "Folder library response",
+            "content": {
+              "application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/FolderEntry"}}}
+            }
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/libraries/{id}/entries/{book}": {
+      "parameters": [
+        {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+        {"name": "book", "in": "path", "required": true, "schema": {"type": "string"}}
+      ],
+      "put": {
+        "operationId": "folderCorrect",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FolderPatch"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Folder library response",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FolderDone"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/home": {
       "get": {
         "operationId": "adminHome",
@@ -10688,6 +10845,93 @@
         "type": "object",
         "required": ["finishes"],
         "properties": {"finishes": {"type": "array", "items": {"type": "integer"}}}
+      },
+      "FolderDone": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ok"],
+        "properties": {"ok": {"type": "boolean"}}
+      },
+      "FolderEdit": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "authors", "series"],
+        "properties": {
+          "title": {"type": "string"},
+          "authors": {"type": "array", "items": {"type": "string"}},
+          "series": {"type": ["string", "null"]}
+        }
+      },
+      "FolderEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "path", "digest", "metadata", "addedAt", "changedAt"],
+        "properties": {
+          "id": {"type": "string"},
+          "path": {"type": "string"},
+          "digest": {"type": "string"},
+          "metadata": {"$ref": "#/components/schemas/FolderMetadata"},
+          "addedAt": {"type": "integer"},
+          "changedAt": {"type": "integer"}
+        }
+      },
+      "FolderFile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "stamp"],
+        "properties": {"name": {"type": "string"}, "stamp": {"type": "string"}}
+      },
+      "FolderMetadata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "authors", "series", "language", "publisher", "isbn", "cover", "words"],
+        "properties": {
+          "title": {"type": "string"},
+          "authors": {"type": "array", "items": {"type": "string"}},
+          "series": {"type": ["string", "null"]},
+          "language": {"type": ["string", "null"]},
+          "publisher": {"type": ["string", "null"]},
+          "isbn": {"type": ["string", "null"]},
+          "cover": {"type": ["string", "null"]},
+          "words": {"type": "integer"}
+        }
+      },
+      "FolderPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["correction"],
+        "properties": {"correction": {"oneOf": [{"$ref": "#/components/schemas/FolderEdit"}, {"type": "null"}]}}
+      },
+      "FolderScan": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["found", "indexed", "unchanged", "removed", "remaining", "refused"],
+        "properties": {
+          "found": {"type": "integer"},
+          "indexed": {"type": "integer"},
+          "unchanged": {"type": "integer"},
+          "removed": {"type": "integer"},
+          "remaining": {"type": "integer"},
+          "refused": {"type": "integer"}
+        }
+      },
+      "FolderSource": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["directory", "writable", "connection", "failure", "scannedAt"],
+        "properties": {
+          "directory": {"type": "string"},
+          "writable": {"type": "boolean"},
+          "connection": {"type": ["string", "null"]},
+          "failure": {"type": ["string", "null"]},
+          "scannedAt": {"type": ["integer", "null"]}
+        }
+      },
+      "FolderUpload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "stamp", "bytes"],
+        "properties": {"name": {"type": "string"}, "stamp": {"type": "string"}, "bytes": {"type": "integer"}}
       },
       "FontRename": {
         "type": "object",

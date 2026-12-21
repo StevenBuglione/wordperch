@@ -1,6 +1,8 @@
+pub mod bridge;
 mod browse;
 mod catalog;
-pub mod client;
+pub use bridge::LibraryClient;
+mod client;
 mod cover;
 mod download;
 mod provider;

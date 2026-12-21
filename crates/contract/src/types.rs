@@ -8,6 +8,7 @@ mod common;
 mod devices;
 mod display;
 mod editions;
+mod folders;
 mod highlights;
 mod home;
 mod loans;
@@ -83,6 +84,10 @@ pub use editions::{
     SharedSnapshot, SharedSnapshotPending, SharedSnapshotWriter, SharedStart, SharedText, StaleCheckpoint,
     StudyJobStatus, StudyNote, StudyNoteChange, StudyNoteInput, StudyNoteRevision, StudyPrompt, TextBlock,
 };
+pub use folders::{
+    FolderDone, FolderEdit, FolderEntry, FolderFile, FolderMetadata, FolderPatch, FolderScan, FolderSource,
+    FolderUpload,
+};
 pub use highlights::{
     HighlightBookCount, HighlightEntry, HighlightExportRequest, HighlightExportRequestFormat, HighlightFilter,
     HighlightPage,
@@ -156,6 +161,15 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
 
 fn register_ac_to_ap(registry: &mut crate::wire::Registry) {
     registry.include::<AcceptSuggestions>();
+    registry.include::<FolderSource>();
+    registry.include::<FolderUpload>();
+    registry.include::<FolderFile>();
+    registry.include::<FolderScan>();
+    registry.include::<FolderMetadata>();
+    registry.include::<FolderEntry>();
+    registry.include::<FolderEdit>();
+    registry.include::<FolderPatch>();
+    registry.include::<FolderDone>();
     registry.include::<AdminAiTasks>();
     registry.include::<AdminCredential>();
     registry.include::<AdminDevice>();

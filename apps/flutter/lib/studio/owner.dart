@@ -1,4 +1,5 @@
 import '../data/api.dart';
+import 'sample_folders.dart';
 import 'sample_plugins.dart';
 
 Object ownerData(String name) => switch (name) {
@@ -11,6 +12,7 @@ Object ownerData(String name) => switch (name) {
     'health': {'memoryPercent': 30},
   },
   'admin/libraries' => <String, dynamic>{
+    'kinds': SampleFolders.kinds,
     'libraries': <Json>[
       {
         'id': 'a',
@@ -87,6 +89,7 @@ Object ownerData(String name) => switch (name) {
 
 class SampleOwner {
   final plugins = SamplePlugins();
+  final folders = SampleFolders();
   final _keys = <Json>[];
   final _pages = <String, Object>{};
   Object _read(String path) => _pages.putIfAbsent(path, () => ownerData(path));
@@ -100,6 +103,15 @@ class SampleOwner {
       return plugins.reply(method, path, input);
     }
     if (path == 'admin/keys' && method == 'GET') return {'keys': _keys};
+    if (path.startsWith('admin/libraries') && input is Json) {
+      final result = folders.reply(
+        method,
+        path,
+        input,
+        _page('admin/libraries'),
+      );
+      if (result != null) return result;
+    }
     if (method == 'GET') return _read(path);
     if (path == 'admin/sign-in/groups' && method == 'PUT' && input is List) {
       return _page('admin/sign-in')..['groups'] = input;

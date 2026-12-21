@@ -315,3 +315,59 @@ pub(crate) fn image(book: &mut Book, path: &str) -> Result<Option<(Vec<u8>, Stri
     }
     Ok(book.picture(path).map(|bytes| (bytes, media_type)))
 }
+
+pub(crate) fn catalog(book: &mut Book) -> Result<super::CatalogFields, Failure> {
+    check_entries(book)?;
+    let opf = rootfile(book)?;
+    read_xml(book, &opf, |doc| {
+        let mut series = None;
+        let mut legacy = None;
+        for node in doc.elements_by_tag_name_ns(OPF_NS, "meta").take(128) {
+            match doc.attribute(node, "name").as_str() {
+                "calibre:series" => series = Some(doc.attribute(node, "content")),
+                "cover" => legacy = Some(doc.attribute(node, "content")),
+                _ if doc.attribute(node, "property") == "belongs-to-collection" => {
+                    series = Some(doc.text_content(node));
+                }
+                _ => {}
+            }
+        }
+        let isbn = doc
+            .elements_by_tag_name_ns(DC_NS, "identifier")
+            .take(16)
+            .map(|node| doc.text_content(node))
+            .map(|s| s.trim().trim_start_matches("urn:isbn:").replace(['-', ' '], ""))
+            .find(|s| matches!(s.len(), 10 | 13) && s.bytes().all(|b| b.is_ascii_digit() || b == b'X'));
+        let mut cover = None;
+        for item in doc.elements_by_tag_name_ns(OPF_NS, "item").take(MAX_ENTRIES) {
+            let explicit = doc
+                .attribute(item, "properties")
+                .split_ascii_whitespace()
+                .any(|p| p == "cover-image")
+                || legacy.as_ref() == Some(&doc.attribute(item, "id"));
+            let href = doc.attribute(item, "href");
+            let fallback = cover.is_none()
+                && href
+                    .rsplit('/')
+                    .next()
+                    .is_some_and(|n| n.to_ascii_lowercase().starts_with("cover."));
+            if !explicit && !fallback {
+                continue;
+            }
+            let Ok((_, path)) = spine_path(&opf, &href) else {
+                continue;
+            };
+            cover = Some(path);
+            if explicit {
+                break;
+            }
+        }
+        super::CatalogFields {
+            cover,
+            isbn,
+            series: series
+                .map(|s| collapse_whitespace(&s))
+                .filter(|s| !s.is_empty() && s.len() <= 256 && !s.chars().any(char::is_control)),
+        }
+    })
+}

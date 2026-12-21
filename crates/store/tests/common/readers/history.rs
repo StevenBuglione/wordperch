@@ -372,4 +372,12 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             "INSERT INTO reader_passkey VALUES(x'1234','alice','https://reader.example.test','fixture-passkey',1700005001)",
         ],
     ),
+    (
+        87,
+        &[
+            "INSERT INTO folder_source VALUES('shelf','Books',0,'dev:one',1700005002,NULL)",
+            "INSERT INTO folder_entry VALUES('file-1','shelf','Night.epub','stamp','digest','{}','{}',1700005002,1700005002,NULL)",
+            "INSERT INTO folder_pending VALUES('shelf','Rain.epub','stamp',NULL)",
+        ],
+    ),
 ];

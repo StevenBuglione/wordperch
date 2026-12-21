@@ -207,6 +207,9 @@ class StudioLibrary {
             ? jsonReply({})
             : http.Response('{"code":"invalid_plugin"}', 422);
       }
+      if (path == 'admin/libraries/inbox' && r.method == 'POST') {
+        return jsonReply(_owner.folders.upload(r.bodyBytes.length));
+      }
       final result = _owner.reply(
         r.method,
         path,

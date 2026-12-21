@@ -53,6 +53,7 @@ impl wordperch_http::Services for Wired {
     type LibraryHomeShelves = wordperch_library::Library;
     type LibraryInbox = wordperch_library::Library;
     type LibraryLoans = wordperch_library::Library;
+    type Folders = wordperch_folders::Folders;
     type LibraryMembers = wordperch_library::Library;
     type LibraryNotebook = wordperch_library::Library;
     type LibraryNotes = wordperch_library::Library;
@@ -82,7 +83,8 @@ impl wordperch_http::Services for Wired {
     type NotifySender = wordperch_notify::Notify;
     type NotifyTargets = wordperch_notify::Notify;
     type NotifyVapid = wordperch_notify::Notify;
-    type KavitaClient = wordperch_kavita::Kavita;
+    type FolderProvider = wordperch_folders::Provider;
+    type KavitaClient = wordperch_kavita::LibraryClient<Self::FolderProvider>;
     type McpJson = wordperch_mcp::Mcp;
     type McpRpc = wordperch_mcp::Mcp;
     type McpTokens = wordperch_mcp::Mcp;

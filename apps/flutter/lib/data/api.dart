@@ -165,7 +165,16 @@ class Api {
       abortTrigger: abort.future,
     )..followRedirects = false;
     final headers = request.headers;
-    if (archive != null && op == Operation.postMeImport) {
+    if (archive != null && op == Operation.folderUpload) {
+      if (body != null ||
+          fontFile != null ||
+          archive.isEmpty ||
+          archive.length > 128 * 1024 * 1024) {
+        throw ArgumentError('Invalid book upload');
+      }
+      headers['content-type'] = 'application/octet-stream';
+      request.bodyBytes = archive;
+    } else if (archive != null && op == Operation.postMeImport) {
       if (body != null ||
           fontFile != null ||
           archive.length > 32 * 1024 * 1024) {

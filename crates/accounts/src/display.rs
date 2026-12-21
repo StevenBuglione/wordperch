@@ -102,7 +102,7 @@ pub fn redeem(db: &Transaction<'_>, id: &str, proof: &str, now: i64) -> Result<(
         .ok_or(failure("display_pairing_invalid"))?;
     let (principal, name, active, connection) = row;
     let principal = principal.ok_or(failure("display_pairing_pending"))?;
-    if !active || connection.is_none() {
+    if (!active || connection.is_none()) && !crate::reader::native_access(db, &principal)? {
         return Err(failure("display_pairing_invalid"));
     }
     let token = secret_token()?;
@@ -193,8 +193,10 @@ pub fn current(db: &Connection, token: &str, now: i64) -> Result<Device> {
     let mut device = db
         .query_row(
             "SELECT d.id,d.name,d.expires_at FROM display_device d JOIN library_reader r ON r.id=d.principal_id
-             JOIN library_active_source a ON a.connection_id=r.connection_id
-             WHERE d.verifier=? AND d.expires_at>? AND r.active=1",
+             LEFT JOIN library_active_source a ON a.connection_id=r.connection_id
+             WHERE d.verifier=? AND d.expires_at>? AND ((r.active=1 AND a.connection_id IS NOT NULL)
+             OR (EXISTS(SELECT 1 FROM reader_account WHERE principal_id=r.id)
+              AND EXISTS(SELECT 1 FROM library_member WHERE enabled=1 AND provider IN ('managed','folder'))))",
             params![digest.as_slice(), now],
             |row| {
                 Ok(Device {

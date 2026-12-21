@@ -3,6 +3,11 @@ use wordperch_store::Sqlite;
 
 impl wordperch_library_api::members::Members<Sqlite> for crate::Library {
     #[inline]
+    fn register(db: &Connection, name: &str, location: &str, provider: &str, now: i64) -> Result<String> {
+        super::register(db, name, location, provider, now)
+    }
+
+    #[inline]
     fn libraries(db: &Connection, served: bool) -> rusqlite::Result<AdminLibraries> {
         super::libraries(db, served)
     }

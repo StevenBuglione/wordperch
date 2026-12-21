@@ -526,4 +526,19 @@ pub(crate) const FACTS: &[Fact] = &[
             "SELECT principal_id, hex(credential_id), origin, record, added_at FROM reader_passkey ORDER BY 1, 2",
         ),
     },
+    Fact {
+        name: "folder libraries",
+        since: 87,
+        sql: Sql::Same("SELECT * FROM folder_source ORDER BY connection_id"),
+    },
+    Fact {
+        name: "folder imports",
+        since: 87,
+        sql: Sql::Same("SELECT * FROM folder_entry ORDER BY id"),
+    },
+    Fact {
+        name: "folder queue",
+        since: 87,
+        sql: Sql::Same("SELECT * FROM folder_pending ORDER BY connection_id,path"),
+    },
 ];

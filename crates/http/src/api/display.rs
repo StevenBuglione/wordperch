@@ -82,7 +82,7 @@ fn pairing_code(code: &str) -> Result<(), Error> {
 }
 
 async fn require_library<S: Services>(api: &Api<S>) -> Result<(), Response> {
-    if api.serves_library().await {
+    if api.serves_books().await {
         Ok(())
     } else {
         Err(failure(&Error::Failure("reader_unavailable")))
@@ -96,19 +96,13 @@ async fn manage<S: Services, T: Send + 'static>(
 ) -> wordperch_store::Result<T> {
     api.db(move |store| {
         let now = wordperch_store::now();
-        let (grant, connection) = store.read(|db| -> wordperch_store::Result<_> {
-            let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
-            Ok((
-                S::AccountsReader::grant(db, token.as_deref(), &connection, now)?,
-                connection,
-            ))
-        })?;
-        if grant.renew {
-            store.write(|tx| S::AccountsReader::renew(tx, &grant.digest, now))?;
+        let grant = S::AccountsReader::signed_in(store, token.as_deref(), false, now)?;
+        if grant.key {
+            return Err(Error::Failure("sign_in_required"));
         }
         store.write(|tx| {
             let now = wordperch_store::now();
-            if !S::AccountsReader::still_current(tx, &grant, &connection, now)? {
+            if S::AccountsReader::source_for(tx, &grant, now)?.is_none() {
                 return Err(Error::Failure("sign_in_required"));
             }
             action(tx, &grant.id, now)

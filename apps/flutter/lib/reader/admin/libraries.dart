@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'common.dart';
+import 'folders.dart';
 
 class OwnerLibraries extends StatelessWidget {
   const OwnerLibraries(this.api, {super.key});
@@ -64,16 +65,20 @@ class OwnerLibraries extends StatelessWidget {
   }
 
   Future<void> add(BuildContext c, OwnerSectionState page, Json kind) async {
+    final readOnly = kind['id'] == 'folder';
+    final folder = readOnly ? await chooseFolder(c, page) : null;
+    if (!c.mounted || (readOnly && folder == null)) return;
     final values = await ownerForm(
       c,
       'Add ${kind['name']}',
       [
-        OwnerField('name', c.words.clientLibraryName),
-        OwnerField(
-          'location',
-          kind['location'] as String,
-          hint: kind['example'] as String?,
-        ),
+        OwnerField('name', c.words.clientLibraryName, value: folder ?? ''),
+        if (!readOnly)
+          OwnerField(
+            'location',
+            kind['location'] as String,
+            hint: kind['example'] as String?,
+          ),
         if (kind['credential'] != null)
           OwnerField('credential', kind['credential'] as String, secret: true),
       ],
@@ -104,7 +109,12 @@ class OwnerLibraries extends StatelessWidget {
     if (own != null && c.mounted) {
       await page.send(
         Operation.adminLibraryAdd,
-        body: {...values, 'provider': kind['id'], 'readerAccounts': own},
+        body: {
+          ...values,
+          'location': ?folder,
+          'provider': kind['id'],
+          'readerAccounts': own,
+        },
       );
     }
   }
@@ -113,17 +123,15 @@ class OwnerLibraries extends StatelessWidget {
   Widget build(
     BuildContext context,
   ) => OwnerSection(api, Operation.adminOverview, (c, overview, p) {
-    if (overview['kavitaOrigin'] == null) {
-      return actions([
-        FilledButton(
-          onPressed: () => kavita(c, p, false),
-          child: Text(context.words.adminConnectKavita),
-        ),
-      ]);
-    }
+    final connected = overview['kavitaOrigin'] != null;
     return OwnerSection(api, Operation.adminLibraries, (c, value, page) {
       final all = items(value, 'libraries'),
           others = all.where((l) => l['first'] != true).toList();
+      final targets = <String, String>{
+        for (final l in others)
+          if (l['kind'] == 'managed' && l['state'] != 'disabled')
+            l['id'] as String: l['name'] as String,
+      };
       void reorder(int from, int to) {
         if (from == to || page.busy) return;
         final ids = others.map((l) => l['id']).toList();
@@ -134,6 +142,7 @@ class OwnerLibraries extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (targets.isNotEmpty) LibraryInbox(page, targets),
           for (final first in all.where((l) => l['first'] == true))
             panel([_Summary(first)]),
           if (others.isNotEmpty)
@@ -154,15 +163,19 @@ class OwnerLibraries extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(child: _Summary(l)),
-                        ReorderableDragStartListener(
-                          index: i,
-                          child: const Padding(
-                            padding: EdgeInsets.all(12),
-                            child: WpGlyph(Icons.drag_indicator),
+                        if (others.length > 1)
+                          ReorderableDragStartListener(
+                            index: i,
+                            child: const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: WpGlyph(Icons.drag_indicator),
+                            ),
                           ),
-                        ),
                       ],
                     ),
+                    if (enabled &&
+                        (l['kind'] == 'managed' || l['kind'] == 'folder'))
+                      FolderBooks(page, id),
                     if (l['accounts'] == true)
                       OwnerToggle(
                         title: context.words.clientReadersLinkTheirOwnAccounts,
@@ -175,18 +188,20 @@ class OwnerLibraries extends StatelessWidget {
                         ),
                       ),
                     actions([
-                      IconButton(
-                        tooltip: 'Move ${l['name']} up',
-                        onPressed: i > 0 ? () => reorder(i, i - 1) : null,
-                        icon: const WpGlyph(Icons.arrow_upward),
-                      ),
-                      IconButton(
-                        tooltip: 'Move ${l['name']} down',
-                        onPressed: i + 1 < others.length
-                            ? () => reorder(i, i + 1)
-                            : null,
-                        icon: const WpGlyph(Icons.arrow_downward),
-                      ),
+                      if (others.length > 1)
+                        IconButton(
+                          tooltip: 'Move ${l['name']} up',
+                          onPressed: i > 0 ? () => reorder(i, i - 1) : null,
+                          icon: const WpGlyph(Icons.arrow_upward),
+                        ),
+                      if (others.length > 1)
+                        IconButton(
+                          tooltip: 'Move ${l['name']} down',
+                          onPressed: i + 1 < others.length
+                              ? () => reorder(i, i + 1)
+                              : null,
+                          icon: const WpGlyph(Icons.arrow_downward),
+                        ),
                       TextButton(
                         onPressed: () => page.send(
                           Operation.adminLibraryEnable,
@@ -231,17 +246,24 @@ class OwnerLibraries extends StatelessWidget {
                 icon: const WpGlyph(Icons.add),
                 label: Text('Add ${kind['name']}'),
               ),
+            if (!connected)
+              OutlinedButton(
+                onPressed: () => kavita(c, p, false),
+                child: Text(context.words.adminConnectKavita),
+              ),
           ]),
-          section(
-            context.words.adminReplaceKavita,
-            'Review the new connection first. Your current library stays active during review.',
-          ),
-          actions([
-            OutlinedButton(
-              onPressed: () => kavita(c, page, true),
-              child: Text(context.words.adminReplaceReviewNew),
+          if (connected) ...[
+            section(
+              context.words.adminReplaceKavita,
+              'Review the new connection first. Your current library stays active during review.',
             ),
-          ]),
+            actions([
+              OutlinedButton(
+                onPressed: () => kavita(c, page, true),
+                child: Text(context.words.adminReplaceReviewNew),
+              ),
+            ]),
+          ],
         ],
       );
     });
@@ -261,18 +283,26 @@ class _Summary extends StatelessWidget {
           library['books'] != null)
         Text(
           [
-            library['kind'],
-            library['state'],
-            if (library['books'] != null) '${library['books']} books',
+            switch (library['kind']) {
+              'managed' => 'WordPerch',
+              'folder' => 'Read-only folder',
+              final kind => kind,
+            },
+            if (library['state'] != 'connected') library['state'],
+            if (library['books'] == 1)
+              '1 book'
+            else if (library['books'] != null)
+              '${library['books']} books',
           ].nonNulls.join(' · '),
         ),
-      if (displayOf(context).readerChrome)
-        SelectableText(
-          library['location'] as String,
-          style: type(16, color: Tones.of(context).secondary),
-        )
-      else
-        SelectableText(library['location'] as String),
+      if (library['location'] != library['name'])
+        if (displayOf(context).readerChrome)
+          SelectableText(
+            library['location'] as String,
+            style: type(16, color: Tones.of(context).secondary),
+          )
+        else
+          SelectableText(library['location'] as String),
     ],
   );
 }

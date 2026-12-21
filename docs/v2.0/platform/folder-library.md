@@ -1,0 +1,25 @@
+# Built-in library
+
+A WordPerch account can read a folder library on a fresh installation without a remote library service. The owner manages libraries in Administration → Libraries. Readers use the same catalog, covers, editions, progress and Notebook as other books.
+
+## Add books
+
+1. Sign in as the installation owner. Choose **Add WordPerch**, give the library a display name and choose a single directory name such as Books. The server creates the directory and inbox under `$WORDPERCH_STATE_DIR/library-files`.
+2. Choose **Review inbox**. In a web browser, drag books into the open inbox or choose files. An operator can also put complete files directly into `library-files/inbox`. Publish by renaming from a staging file after writing.
+3. Review each name and size. Select a destination to file a book. WordPerch checks the selected file again, refuses to overwrite an existing book and indexes the destination. Pending files are invisible to readers.
+4. Use **Scan now** after large changes. **Edit book details** changes the title, authors and series in WordPerch. Restore file metadata to discard an override. These operations leave the publication intact.
+
+The browser accepts EPUB, FB2, PDF, CBZ, CBR and CB7 publications up to 128 MiB each. File validation runs before publication. WordPerch needs the content helper for printed books and comics. Files already in a library can be larger, subject to the server's content limits. Private editions and metadata are subject to each reader's grants. An owner can restrict folders in the reader's permissions.
+
+## Mount a read-only library
+
+Mount an existing folder or network share on the server as a child of `library-files`, for example `library-files/Archive`. For a container, mount at that location inside the server's state directory. Grant the service read and traverse access. Mount the share read-only at the operating system level. Select **Add Read-only folder**, choose the mount and name the library. Directory paths, links and hard-linked files cannot be imported through the browser. The reserved inbox is never a source.
+
+A scan verifies the registered root device and inode before treating a missing book as removed. An unavailable root leaves the prior index in place. Restore the original mount and rescan. A different root needs explicit review. Ensure remote storage reports failures as errors. A mount returning a successful empty listing with the same identity cannot be distinguished from an intentionally emptied folder. Back up originals, the WordPerch state and its key. A database snapshot alone does not restore mounted files.
+
+## Implementation and verification
+
+- The Rust folders domain owns discovery, descriptor-relative opens, resumable jobs and metadata. It provides an implementation of the shared library contract. Owner routes coordinate registration with the library domain. No local file path is a reader-facing identifier.
+- The worker checks enabled folders on startup and every minute. It imports up to 256 pending files per pass and runs sooner while there is a backlog. Each pass compares file stamps. Only new or changed publications are hashed and parsed. A unique digest can recover a moved entry. A missing entry retains its identity for reappearance. A current file must still match its indexed digest before delivery.
+- A grant is rechecked before getting a reader's projection. The set of permitted folders is part of that projection. WordPerch keeps progress locally. Source merging, edition matching and ambiguous duplicates are tracked in [#303](https://github.com/StevenBuglione/wordperch/issues/303).
+- Build with `tools/dev/cargo build -p wordperch-server -p wordperch-content-helper` and `tools/dev/flutter-reader`. Run `tools/dev/cargo nextest run -p wordperch-folders --success-output immediate` for the interrupted import and 1,000-book fixture. Run `WORDPERCH_RUST_SERVER="$PWD/target/debug/wordperch" CHROME_BIN="$(command -v chromium)" python3 tests/integration/flutter_folder_library.py` with Playwright for the isolated installation. Use disposable sample books only.

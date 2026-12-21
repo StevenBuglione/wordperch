@@ -142,6 +142,7 @@ pub struct Api<S: Services> {
     served: AtomicBool,
     exports: export::Tickets,
     library_setup: tokio::sync::Mutex<()>,
+    folders: catalog::native::Cache<S::FolderProvider>,
     format_checked: Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
     access_written: std::sync::Mutex<std::collections::HashMap<String, i64>>,
     live_writers: std::sync::Mutex<std::collections::HashMap<String, (i64, Option<String>)>>,
@@ -181,6 +182,7 @@ impl<S: Services> Api<S> {
             identity: sign_in::Identity::default(),
             exports: export::Tickets::default(),
             library_setup: tokio::sync::Mutex::new(()),
+            folders: catalog::native::Cache::default(),
             format_checked: Arc::default(),
             access_written: std::sync::Mutex::default(),
             live_writers: std::sync::Mutex::default(),
@@ -232,6 +234,7 @@ impl<S: Services> Api<S> {
         agents::start(self);
         plugins::start(self);
         home::spawn(self);
+        catalog::native::start(self);
     }
 
     pub(crate) fn owns(&self, request: &Request) -> bool {

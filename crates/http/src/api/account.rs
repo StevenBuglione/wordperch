@@ -216,7 +216,7 @@ pub(super) fn finish(private: Private, result: Result<Response, Stop>) -> Respon
 }
 
 pub(super) async fn token<S: Services>(api: &Api<S>, parts: &Parts, display: bool) -> Result<Option<String>, Stop> {
-    if !api.serves_library().await {
+    if !api.serves_books().await {
         return Err(Stop::Fail(Error::Failure("reader_unavailable")));
     }
     let headers = &parts.headers;
@@ -475,7 +475,7 @@ pub(super) async fn owner_session<S: Services>(api: &Arc<Api<S>>, parts: &Parts)
 }
 
 pub(super) async fn library<S: Services>(api: &Api<S>) -> Result<(), Stop> {
-    if api.serves_library().await {
+    if api.serves_books().await {
         Ok(())
     } else {
         Err(Stop::Fail(Error::Failure("reader_unavailable")))

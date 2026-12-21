@@ -211,10 +211,8 @@ pub fn revoke(tx: &Transaction<'_>, token: &str, now: i64) -> Result<String> {
     Ok(grant.id)
 }
 
-pub fn profile(db: &Connection, token: Option<&str>, now: i64) -> Result<Grant> {
-    if let Some(raw) = token.filter(|t| token_shaped(t)) {
-        let digest = verifier(raw);
-        let row = db.query_row(
+pub(crate) fn by_digest(db: &Connection, digest: [u8; 32], now: i64) -> Result<Option<Grant>> {
+    let row = db.query_row(
             "SELECT r.id,r.name,s.expiry < ? AND NOT EXISTS (SELECT 1 FROM oidc_sign_in WHERE reader_session=s.verifier),r.key_ciphertext
              FROM reader_session s JOIN account_session a ON a.verifier=s.verifier
              JOIN reader_account p ON p.principal_id=s.reader_id JOIN library_reader r ON r.id=s.reader_id
@@ -222,6 +220,13 @@ pub fn profile(db: &Connection, token: Option<&str>, now: i64) -> Result<Grant> 
             params![now + reader::SESSION_SECONDS - 86_400,digest.as_slice(),now],
             |r| Ok(Grant{id:r.get(0)?,name:r.get(1)?,digest,renew:r.get(2)?,fence:reader::column_bytes(r.get_ref(3)?),display:false,key:false,key_libraries:None}),
         ).optional()?;
+    Ok(row)
+}
+
+pub fn profile(db: &Connection, token: Option<&str>, now: i64) -> Result<Grant> {
+    if let Some(raw) = token.filter(|t| token_shaped(t)) {
+        let digest = verifier(raw);
+        let row = by_digest(db, digest, now)?;
         if let Some(grant) = row {
             return Ok(grant);
         }
