@@ -162,7 +162,17 @@ class _XrayPerson extends State<XrayPerson> {
         ),
         gap(12),
         if (confirmation != null)
-          Semantics(liveRegion: true, child: text(confirmation!, 15)),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Semantics(
+              liveRegion: true,
+              child: text(
+                confirmation!,
+                15,
+                align: widget.panel ? TextAlign.center : TextAlign.start,
+              ),
+            ),
+          ),
         Semantics(
           liveRegion: true,
           child: Column(
@@ -234,6 +244,16 @@ class _XrayPerson extends State<XrayPerson> {
               Icons.search,
               () => Navigator.pop(context, Mentions(widget.name)),
             ),
+            if (widget.panel && saved)
+              Semantics(
+                label: words.studySaved,
+                child: SizedBox.square(
+                  dimension: UiSize.action,
+                  child: Center(
+                    child: WpGlyph(Icons.bookmark, color: tone.accent),
+                  ),
+                ),
+              ),
             if (moments.isNotEmpty && !saved)
               if (widget.panel)
                 Tooltip(

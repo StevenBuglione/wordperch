@@ -672,6 +672,13 @@ class StudioLibrary {
     final texts = [
       for (final chapter in chapters) sampleChapter(chapter, b.line),
     ];
+    if (path.endsWith('/read-ranges/reach')) {
+      return jsonReply({
+        'href': 'a',
+        'offset': texts.first.length,
+        'done': false,
+      });
+    }
     final blocks = [
       for (final (j, t) in texts.indexed)
         {

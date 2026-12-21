@@ -7,6 +7,7 @@ import 'package:wordperch_playground/data/browse.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/model_usage.dart';
 import 'package:wordperch_playground/data/print_pages.dart';
+import 'package:wordperch_playground/data/progress.dart';
 import 'package:wordperch_playground/data/shelf_repository.dart';
 import 'package:wordperch_playground/domain/print_layout.dart';
 import 'package:wordperch_playground/reader/book_ask/round.dart';
@@ -36,6 +37,19 @@ void main() {
       expect((await places.list()).single.excerpt, contains('crossing'));
     },
   );
+  test(
+    'Mentions search stops at the end of the first sample chapter',
+    () async {
+      final reach = await Progress(open(), 'test', 'u').reach();
+      expect(reach.href, 'a');
+      expect(
+        reach.offset,
+        sampleChapter('The crossing', sampleBooks.first.line).length,
+      );
+      expect(reach.done, isFalse);
+    },
+  );
+
   test('Each exploration shortcut cites an actual sample passage', () async {
     final round = BookRound(BookQuestions(open(), 'u', 'test'));
     addTearDown(round.dispose);
