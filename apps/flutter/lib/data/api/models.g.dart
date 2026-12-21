@@ -24,6 +24,110 @@ final class AcceptSuggestions {
   };
 }
 
+final class AccountEnrollment {
+  const AccountEnrollment({
+    required this.username,
+    required this.password,
+    required this.invitation,
+  });
+
+  factory AccountEnrollment.fromJson(Json json) => AccountEnrollment(
+    username: switch (json['username']) { final v? => v as String, _ => throw const FormatException('username') },
+    password: switch (json['password']) { final v? => v as String, _ => throw const FormatException('password') },
+    invitation: switch (json['invitation']) { final v? => v as String, _ => throw const FormatException('invitation') },
+  );
+
+  final String username;
+  final String password;
+  final String invitation;
+
+  Json toJson() => {
+    'username': username,
+    'password': password,
+    'invitation': invitation,
+  };
+}
+
+final class AccountInvitationRequest {
+  const AccountInvitationRequest({
+    required this.username,
+    this.readerId,
+  });
+
+  factory AccountInvitationRequest.fromJson(Json json) => AccountInvitationRequest(
+    username: switch (json['username']) { final v? => v as String, _ => throw const FormatException('username') },
+    readerId: switch (json['readerId']) { null => null, final v => v as String },
+  );
+
+  final String username;
+  final String? readerId;
+
+  Json toJson() => {
+    'username': username,
+    if (readerId != null) 'readerId': readerId!,
+  };
+}
+
+final class AccountLogin {
+  const AccountLogin({
+    required this.username,
+    required this.password,
+  });
+
+  factory AccountLogin.fromJson(Json json) => AccountLogin(
+    username: switch (json['username']) { final v? => v as String, _ => throw const FormatException('username') },
+    password: switch (json['password']) { final v? => v as String, _ => throw const FormatException('password') },
+  );
+
+  final String username;
+  final String password;
+
+  Json toJson() => {
+    'username': username,
+    'password': password,
+  };
+}
+
+final class AccountRecovery {
+  const AccountRecovery({
+    required this.username,
+    required this.password,
+    required this.recoveryCode,
+  });
+
+  factory AccountRecovery.fromJson(Json json) => AccountRecovery(
+    username: switch (json['username']) { final v? => v as String, _ => throw const FormatException('username') },
+    password: switch (json['password']) { final v? => v as String, _ => throw const FormatException('password') },
+    recoveryCode: switch (json['recoveryCode']) { final v? => v as String, _ => throw const FormatException('recoveryCode') },
+  );
+
+  final String username;
+  final String password;
+  final String recoveryCode;
+
+  Json toJson() => {
+    'username': username,
+    'password': password,
+    'recoveryCode': recoveryCode,
+  };
+}
+
+final class AccountRecoveryCode {
+  const AccountRecoveryCode({
+    required this.recoveryCode,
+  });
+
+  factory AccountRecoveryCode.fromJson(Json json) => AccountRecoveryCode(
+    recoveryCode: switch (json['recoveryCode']) { final v? => v as String, _ => throw const FormatException('recoveryCode') },
+  );
+
+  final String recoveryCode;
+
+  Json toJson() => {
+    'recoveryCode': recoveryCode,
+  };
+}
+
 final class AdminAiTasks {
   const AdminAiTasks({
     this.running,
@@ -626,6 +730,7 @@ final class AdminReader {
     required this.signedIn,
     required this.devices,
     this.oidcLinked,
+    this.wordPerchAccount,
     this.credentials,
   });
 
@@ -636,6 +741,7 @@ final class AdminReader {
     signedIn: switch (json['signedIn']) { final v? => v as bool, _ => throw const FormatException('signedIn') },
     devices: switch (json['devices']) { final v? => [for (final e in v as List) AdminDevice.fromJson(e as Json)], _ => throw const FormatException('devices') },
     oidcLinked: switch (json['oidcLinked']) { null => null, final v => v as bool },
+    wordPerchAccount: switch (json['wordPerchAccount']) { null => null, final v => v as bool },
     credentials: switch (json['credentials']) { null => null, final v => [for (final e in v as List) AdminCredential.fromJson(e as Json)] },
   );
 
@@ -645,6 +751,7 @@ final class AdminReader {
   final bool signedIn;
   final List<AdminDevice> devices;
   final bool? oidcLinked;
+  final bool? wordPerchAccount;
   final List<AdminCredential>? credentials;
 
   Json toJson() => {
@@ -654,6 +761,7 @@ final class AdminReader {
     'signedIn': signedIn,
     'devices': [for (final e in devices) e.toJson()],
     if (oidcLinked != null) 'oidcLinked': oidcLinked!,
+    if (wordPerchAccount != null) 'wordPerchAccount': wordPerchAccount!,
     if (credentials != null) 'credentials': [for (final e in credentials!) e.toJson()],
   };
 }
@@ -8711,6 +8819,62 @@ final class Passage {
   };
 }
 
+final class PasskeyChallenge {
+  const PasskeyChallenge({
+    required this.ticket,
+    required this.options,
+  });
+
+  factory PasskeyChallenge.fromJson(Json json) => PasskeyChallenge(
+    ticket: switch (json['ticket']) { final v? => v as String, _ => throw const FormatException('ticket') },
+    options: switch (json['options']) { final v? => v as Json, _ => throw const FormatException('options') },
+  );
+
+  final String ticket;
+  final Json options;
+
+  Json toJson() => {
+    'ticket': ticket,
+    'options': options,
+  };
+}
+
+final class PasskeyFinish {
+  const PasskeyFinish({
+    required this.ticket,
+    required this.credential,
+  });
+
+  factory PasskeyFinish.fromJson(Json json) => PasskeyFinish(
+    ticket: switch (json['ticket']) { final v? => v as String, _ => throw const FormatException('ticket') },
+    credential: switch (json['credential']) { final v? => v as Json, _ => throw const FormatException('credential') },
+  );
+
+  final String ticket;
+  final Json credential;
+
+  Json toJson() => {
+    'ticket': ticket,
+    'credential': credential,
+  };
+}
+
+final class PasskeyPassword {
+  const PasskeyPassword({
+    required this.password,
+  });
+
+  factory PasskeyPassword.fromJson(Json json) => PasskeyPassword(
+    password: switch (json['password']) { final v? => v as String, _ => throw const FormatException('password') },
+  );
+
+  final String password;
+
+  Json toJson() => {
+    'password': password,
+  };
+}
+
 final class PasswordSignInChange {
   const PasswordSignInChange({
     required this.on,
@@ -9699,6 +9863,8 @@ final class Reader {
     required this.name_,
     required this.role,
     this.permissions,
+    this.libraryAvailable,
+    this.wordPerchAccount,
   });
 
   factory Reader.fromJson(Json json) => Reader(
@@ -9706,18 +9872,24 @@ final class Reader {
     name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
     role: switch (json['role']) { final v? => v as String, _ => throw const FormatException('role') },
     permissions: switch (json['permissions']) { null => null, final v => ReaderPermissions.fromJson(v as Json) },
+    libraryAvailable: switch (json['libraryAvailable']) { null => null, final v => v as bool },
+    wordPerchAccount: switch (json['wordPerchAccount']) { null => null, final v => v as bool },
   );
 
   final String id;
   final String name_;
   final String role;
   final ReaderPermissions? permissions;
+  final bool? libraryAvailable;
+  final bool? wordPerchAccount;
 
   Json toJson() => {
     'id': id,
     'name': name_,
     'role': role,
     if (permissions != null) 'permissions': permissions!.toJson(),
+    if (libraryAvailable != null) 'libraryAvailable': libraryAvailable!,
+    if (wordPerchAccount != null) 'wordPerchAccount': wordPerchAccount!,
   };
 }
 
@@ -10224,6 +10396,7 @@ final class ReaderPermissionsPage {
     required this.libraries,
     this.librariesAvailable,
     this.oidcLinked,
+    this.wordPerchAccount,
     this.signInEmail,
     this.setBy,
     this.groups,
@@ -10237,6 +10410,7 @@ final class ReaderPermissionsPage {
     libraries: switch (json['libraries']) { final v? => [for (final e in v as List) ReaderPermissionsPageLibrariesItem.fromJson(e as Json)], _ => throw const FormatException('libraries') },
     librariesAvailable: switch (json['librariesAvailable']) { null => null, final v => v as bool },
     oidcLinked: switch (json['oidcLinked']) { null => null, final v => v as bool },
+    wordPerchAccount: switch (json['wordPerchAccount']) { null => null, final v => v as bool },
     signInEmail: switch (json['signInEmail']) { null => null, final v => v as String },
     setBy: switch (json['setBy']) { null => null, final v => ReaderPermissionsPageSetBy.fromJson(v) },
     groups: switch (json['groups']) { null => null, final v => [for (final e in v as List) e as String] },
@@ -10249,6 +10423,7 @@ final class ReaderPermissionsPage {
   final List<ReaderPermissionsPageLibrariesItem> libraries;
   final bool? librariesAvailable;
   final bool? oidcLinked;
+  final bool? wordPerchAccount;
   final String? signInEmail;
   final ReaderPermissionsPageSetBy? setBy;
   final List<String>? groups;
@@ -10261,6 +10436,7 @@ final class ReaderPermissionsPage {
     'libraries': [for (final e in libraries) e.toJson()],
     if (librariesAvailable != null) 'librariesAvailable': librariesAvailable!,
     if (oidcLinked != null) 'oidcLinked': oidcLinked!,
+    if (wordPerchAccount != null) 'wordPerchAccount': wordPerchAccount!,
     if (signInEmail != null) 'signInEmail': signInEmail!,
     if (setBy != null) 'setBy': setBy!.toJson(),
     if (groups != null) 'groups': groups!,
@@ -12790,19 +12966,23 @@ final class Showcase {
 
 final class SignInMethods {
   const SignInMethods({
+    this.wordPerch,
     this.kavita,
     this.oidc,
   });
 
   factory SignInMethods.fromJson(Json json) => SignInMethods(
+    wordPerch: switch (json['wordPerch']) { null => null, final v => v as bool },
     kavita: switch (json['kavita']) { null => null, final v => v as bool },
     oidc: switch (json['oidc']) { null => null, final v => OidcMethod.fromJson(v as Json) },
   );
 
+  final bool? wordPerch;
   final bool? kavita;
   final OidcMethod? oidc;
 
   Json toJson() => {
+    if (wordPerch != null) 'wordPerch': wordPerch!,
     if (kavita != null) 'kavita': kavita!,
     if (oidc != null) 'oidc': oidc!.toJson(),
   };

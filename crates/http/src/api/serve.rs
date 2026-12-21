@@ -117,6 +117,7 @@ impl<S: Services> Api<S> {
 
     async fn sign_in(self: &Arc<Self>, request: Request, route: SignIn) -> Response {
         match route {
+            SignIn::Local(action) => super::local::serve(self, request, action).await,
             SignIn::OidcStart => oidc::start(self, request).await,
             SignIn::OidcCallback => oidc::callback(self, request).await,
             SignIn::OidcLogout => oidc::back_channel(self, request).await,

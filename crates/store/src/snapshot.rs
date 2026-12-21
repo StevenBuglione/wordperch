@@ -242,6 +242,8 @@ fn reset(file: &Path) -> Result<(), SnapshotError> {
         "display_device",
         "display_pairing",
         "reading_evidence_writer",
+        "account_session",
+        "account_invitation",
         "reader_session",
         "local_provider_grant",
     ] {

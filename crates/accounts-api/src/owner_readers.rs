@@ -28,6 +28,10 @@ pub struct Credential {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the admin wire format reports independent account, session, source and OIDC states"
+)]
 pub struct Reader {
     pub id: String,
     pub name: String,
@@ -35,6 +39,7 @@ pub struct Reader {
     pub signed_in: bool,
     pub devices: Vec<Device>,
     pub oidc_linked: bool,
+    pub word_perch_account: bool,
     pub credentials: Vec<Credential>,
 }
 

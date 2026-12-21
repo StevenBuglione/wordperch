@@ -25,6 +25,7 @@ serde_json.workspace = true
 subtle = "2.6"
 thiserror.workspace = true
 tokio = { version = "1", features = ["sync", "time"] }
+webauthn-rs = { version = "0.6.3", default-features = false, features = ["conditional-ui"] }
 webpki-roots.workspace = true
 zeroize = "1.9"
 wordperch-crypto = { path = "../crypto" }

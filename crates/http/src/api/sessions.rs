@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use wordperch_accounts_api::local::Local as _;
 use wordperch_accounts_api::owner::Owner as _;
 use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_accounts_api::reader::Reader as _;
@@ -23,11 +24,9 @@ enum Me {
 pub(super) async fn me<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     let reader = cookie(request.headers(), "wordperch-reader").map(str::to_owned);
     let owner = cookie(request.headers(), "wordperch-owner").map(str::to_owned);
-    let served = reader.is_some() && api.serves_library().await;
     let answer = api
         .db(move |store| {
             let now = wordperch_store::now();
-            let reader = reader.filter(|_| served);
             if let Some(token) = reader {
                 let profile = reader_profile::<S>(store, &token, now);
                 return Ok(profile.map_or_else(Me::ReaderFailed, Me::Reader));
@@ -59,9 +58,7 @@ pub(super) async fn logout<S: Services>(api: &Arc<Api<S>>, request: Request) -> 
         return error(StatusCode::FORBIDDEN, "untrusted_origin");
     };
     let token = cookie(request.headers(), "wordperch-reader").map(str::to_owned);
-    if let Some(token) = token
-        && api.serves_library().await
-    {
+    if let Some(token) = token {
         let signed_out = token.clone();
         let ended = api
             .db(move |store| store.write(|tx| S::AccountsReader::sign_out(tx, &signed_out)))
@@ -72,6 +69,10 @@ pub(super) async fn logout<S: Services>(api: &Arc<Api<S>>, request: Request) -> 
             Err(e) => return failure(&e),
         }
     }
+    cleared(api, &origin)
+}
+
+pub(super) fn cleared<S: Services>(api: &Api<S>, origin: &str) -> Response {
     let clear = Cookie {
         name: "wordperch-reader",
         value: "",
@@ -104,13 +105,22 @@ pub(super) fn reader_profile<S: Services>(
     token: &str,
     now: i64,
 ) -> wordperch_store::Result<reader::Profile> {
-    let (grant, permissions) = store.read(|db| -> wordperch_store::Result<_> {
-        let connection =
-            S::AccountsReader::active_connection(db)?.ok_or(wordperch_store::Error::Failure("sign_in_required"))?;
-        let grant = S::AccountsReader::grant(db, Some(token), &connection, now)?;
-        let permissions = S::AccountsPermissions::read(db, &grant.id)?;
-        Ok((grant, permissions))
-    })?;
+    let (grant, permissions, library_available, word_perch_account) =
+        store.read(|db| -> wordperch_store::Result<_> {
+            let grant = S::AccountsLocal::profile(db, Some(token), now)?;
+            let permissions = S::AccountsPermissions::read(db, &grant.id)?;
+            let available = match S::AccountsReader::active_connection(db)? {
+                Some(connection) => S::AccountsReader::still_current(db, &grant, &connection, now)?,
+                None => false,
+            };
+            let enrolled = S::AccountsLocal::enrolled(db, &grant.id)?;
+            Ok((
+                grant,
+                permissions,
+                (!available).then_some(false),
+                enrolled.then_some(true),
+            ))
+        })?;
     if grant.renew {
         store.write(|tx| S::AccountsReader::renew(tx, &grant.digest, now))?;
     }
@@ -118,6 +128,8 @@ pub(super) fn reader_profile<S: Services>(
         id: grant.id,
         name: grant.name,
         role: "reader",
+        library_available,
+        word_perch_account,
         permissions,
     })
 }

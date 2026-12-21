@@ -80,6 +80,8 @@
     {"installed_rank": 78, "version": "81", "description": "catalog isbn13", "type": "SQL", "script": "V81__catalog_isbn13.sql", "checksum": -1957111371, "success": true},
     {"installed_rank": 79, "version": "82", "description": "ai task", "type": "SQL", "script": "V82__ai_task.sql", "checksum": 934784860, "success": true},
     {"installed_rank": 80, "version": "83", "description": "ai thread", "type": "SQL", "script": "V83__ai_thread.sql", "checksum": 1873713573, "success": true},
-    {"installed_rank": 81, "version": "84", "description": "ai task stopped by", "type": "SQL", "script": "V84__ai_task_stopped_by.sql", "checksum": -902306155, "success": true}
+    {"installed_rank": 81, "version": "84", "description": "ai task stopped by", "type": "SQL", "script": "V84__ai_task_stopped_by.sql", "checksum": -902306155, "success": true},
+    {"installed_rank": 82, "version": "85", "description": "independent readers", "type": "SQL", "script": "V85__independent_readers.sql", "checksum": -1150612521, "success": true},
+    {"installed_rank": 83, "version": "86", "description": "reader passkeys", "type": "SQL", "script": "V86__reader_passkeys.sql", "checksum": 1557861714, "success": true}
   ]
 }

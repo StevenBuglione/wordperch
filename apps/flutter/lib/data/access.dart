@@ -51,7 +51,9 @@ class Access {
     final calls = ApiCalls(api);
     final caps = await calls.capabilities();
     final admin = await owner() != null;
-    if (!caps.libraryConfigured) {
+    final methods = await calls.signInMethods();
+    final local = methods.wordPerch == true;
+    if (!caps.libraryConfigured && !local && methods.oidc == null) {
       return Entrance(
         form: !browser
             ? AccessForm.wait
@@ -61,10 +63,14 @@ class Access {
         admin: admin,
       );
     }
-    final methods = await calls.signInMethods();
-    final enabled = methods.kavita != false;
+    final enabled = caps.libraryConfigured && methods.kavita != false;
     return Entrance(
-      form: enabled ? AccessForm.password : AccessForm.external,
+      form: local
+          ? AccessForm.wordPerch
+          : enabled
+          ? AccessForm.password
+          : AccessForm.external,
+      wordPerch: local,
       admin: admin,
       kavita: enabled,
       oidc: methods.oidc?.name_,
@@ -75,16 +81,26 @@ class Access {
       api.address(Operation.startOidcSignIn, query: {'intent': 'sign-in'});
 }
 
-enum AccessForm { claim, recover, connect, password, key, external, wait }
+enum AccessForm {
+  claim,
+  recover,
+  connect,
+  wordPerch,
+  password,
+  key,
+  external,
+  wait,
+}
 
 class Entrance {
   const Entrance({
     required this.form,
     this.admin = false,
     this.kavita = false,
+    this.wordPerch = false,
     this.oidc,
   });
   final AccessForm form;
-  final bool admin, kavita;
+  final bool admin, kavita, wordPerch;
   final String? oidc;
 }

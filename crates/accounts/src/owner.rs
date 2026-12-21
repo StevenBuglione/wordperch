@@ -90,6 +90,7 @@ pub fn claim(db: &Transaction<'_>, token: &str, name: &str, now: i64) -> Result<
     db.execute("DELETE FROM bootstrap_challenge WHERE singleton=1", [])?;
     if claimed {
         db.execute("DELETE FROM admin_session", [])?;
+        db.execute("DELETE FROM account_invitation", [])?;
     }
     let session = secret_token()?;
     db.execute(

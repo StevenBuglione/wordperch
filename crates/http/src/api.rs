@@ -31,6 +31,7 @@ mod keys;
 mod library_setup;
 mod library_start;
 mod limit;
+mod local;
 pub(crate) use fallback::{Respelled, decoded as decoded_segment};
 mod lists;
 mod mcp;
@@ -130,6 +131,8 @@ pub struct Api<S: Services> {
     store: OnceLock<Arc<Store>>,
     pairing: limit::Bucket,
     sign_in: limit::Bucket,
+    passkeys: S::AccountPasskeys,
+    password_slots: Arc<tokio::sync::Semaphore>,
     kavita: std::sync::Mutex<Option<(String, S::KavitaClient)>>,
     oidc_limit: limit::Bucket,
     reading_apps: limit::Bucket,
@@ -168,6 +171,8 @@ impl<S: Services> Api<S> {
             served: AtomicBool::new(false),
             pairing: limit::Bucket::new(180, 60),
             sign_in: limit::Bucket::new(15, 60),
+            passkeys: S::AccountPasskeys::default(),
+            password_slots: Arc::new(tokio::sync::Semaphore::new(2)),
             kavita: std::sync::Mutex::new(None),
             oidc_limit: limit::Bucket::new(60, 60),
             reading_apps: limit::Bucket::new(600, 60),

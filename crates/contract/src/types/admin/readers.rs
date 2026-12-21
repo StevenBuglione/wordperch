@@ -51,6 +51,9 @@ pub struct AdminReader {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub oidc_linked: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub word_perch_account: Option<bool>,
     #[wire(
         description = "The secrets the reader keeps in the credential vault: which ones and their state, never a value or handle."
     )]
@@ -350,6 +353,9 @@ pub struct ReaderPermissionsPage {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub oidc_linked: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub word_perch_account: Option<bool>,
     #[wire(description = "The email the owner expects this reader to sign in with at the provider")]
     #[serde(default)]
     #[wire(optional, nullable)]

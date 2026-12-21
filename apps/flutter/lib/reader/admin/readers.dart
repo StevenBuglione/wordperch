@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/reader_link.dart';
+import '../../data/wordperch_accounts.dart';
 import '../i18n/language.dart';
 import 'common.dart';
 import 'permissions.dart';
@@ -63,6 +64,54 @@ Future<void> invite(BuildContext context, OwnerSectionState page) async {
   }
 }
 
+Future<void> inviteAccount(
+  BuildContext context,
+  OwnerSectionState page, [
+  Json? reader,
+]) async {
+  final upgrade = reader != null;
+  final form = await ownerForm(
+    context,
+    upgrade ? 'Add sign-in for ${reader['name']}' : 'Invite a WordPerch reader',
+    [OwnerField('name', context.words.settingsUsername)],
+    ok: context.words.clientCreateInvitation,
+    detail: upgrade
+        ? 'The reader must be signed in to this account to accept.'
+        : 'Use 3–64 letters, numbers, periods, underscores or hyphens.',
+  );
+  if (form == null || !context.mounted) return;
+  final name = form['name']!.trim();
+  late String code;
+  final created = await page.change(() async {
+    code = await WordPerchAccounts(
+      page.api,
+    ).invite(name, readerId: reader?['id'] as String?);
+  });
+  if (!created || !context.mounted) return;
+  final again = await ownerReceipt(
+    context,
+    title: 'Invitation for $name',
+    secondary: context.words.adminCreateAnother,
+    content: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          upgrade
+              ? 'Ask this reader to open Settings and choose Add WordPerch sign-in.'
+              : 'Choose I have an invitation on the WordPerch sign-in screen.',
+        ),
+        gap(12),
+        SelectableText(code),
+        gap(12),
+        const Text(
+          'Share privately. The code works once and expires in one hour.',
+        ),
+      ],
+    ),
+  );
+  if (again == true && context.mounted) await inviteAccount(context, page);
+}
+
 class OwnerReaders extends StatelessWidget {
   const OwnerReaders(this.api, {super.key});
   final Api api;
@@ -73,10 +122,25 @@ class OwnerReaders extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            OwnerAction(
-              context.words.clientInviteReader,
-              Icons.person_add_alt,
-              () => invite(c, page),
+            FutureBuilder<bool>(
+              future: WordPerchAccounts(api).supported(),
+              builder: (context, status) => status.data == true
+                  ? OwnerAction(
+                      'Invite a WordPerch reader',
+                      Icons.person_add_alt,
+                      () => inviteAccount(c, page),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            FutureBuilder<bool>(
+              future: WordPerchAccounts(api).libraryConfigured(),
+              builder: (context, status) => status.data == true
+                  ? OwnerAction(
+                      context.words.clientInviteReader,
+                      Icons.person_add_alt,
+                      () => invite(c, page),
+                    )
+                  : const SizedBox.shrink(),
             ),
             section(context.words.adminReaders),
             if (all.isEmpty) Text(context.words.clientNoReadersYet),
@@ -100,15 +164,23 @@ class OwnerReaders extends StatelessWidget {
                               'Signed in'
                             else
                               'Invited',
-                            r['oidcLinked'] == true
-                                ? 'Kavita or identity provider'
-                                : 'Kavita',
+                            if (r['wordPerchAccount'] == true)
+                              'WordPerch'
+                            else
+                              'Kavita',
+                            if (r['oidcLinked'] == true) 'Identity provider',
                             '${items(r, 'devices').length} devices',
                             if (usage[r['id']] case final totals?)
                               usageLabel(totals),
                           ].join(' · '),
                         ),
                         actions([
+                          if (r['wordPerchAccount'] == false &&
+                              r['active'] == true)
+                            TextButton(
+                              onPressed: () => inviteAccount(c, page, r),
+                              child: const Text('Invite to WordPerch'),
+                            ),
                           TextButton(
                             onPressed: () async {
                               final child = ReaderPermissions(

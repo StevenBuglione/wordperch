@@ -2,7 +2,9 @@
 
 ## Your library and server
 
-WordPerch connects to the Kavita server configured by the installation owner. Readers sign in with their own Kavita identities. The WordPerch server uses a reader’s library permissions to request catalog information, covers and EPUBs. It stores the Kavita reader key encrypted with the installation key.
+A [WordPerch account](docs/v2.0/platform/independent-accounts.md) works without a library. Your server stores your username, a salted password hash, a verifier for your recovery code and any registered public passkey credentials. Your authenticator keeps the private keys. Protect your server backups as you would the live installation.
+
+When connected, WordPerch contacts the Kavita server configured by the installation owner. Existing readers can continue signing in through Kavita. The WordPerch server uses a reader’s library permissions to request catalog information, covers and EPUBs. It stores the Kavita reader key encrypted with the installation key.
 
 The server stores reading editions, positions, reading activity, bookmarks, notes and study history. An installation can retain copies of imported EPUBs, including previous editions. Anyone administering the underlying machine or its backups may be able to access private reading data. Protect the host, volumes, exports and encryption key. See the [installation](deploy/README.md) and [backup](docs/v2.0/WP-10-OPERATIONS.md) guides.
 

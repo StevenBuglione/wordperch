@@ -50,9 +50,6 @@ fn failure_with(e: &Error, cookies: &[HeaderValue]) -> Response {
 }
 
 async fn linking_reader<S: Services>(api: &Arc<Api<S>>, headers: &HeaderMap) -> Result<String, Response> {
-    if !api.serves_library().await {
-        return Err(finish(api, "sign_in_required", &[]));
-    }
     match api
         .principal_of(cookie(headers, READER_COOKIE).map(str::to_owned))
         .await
@@ -64,7 +61,7 @@ async fn linking_reader<S: Services>(api: &Arc<Api<S>>, headers: &HeaderMap) -> 
 }
 
 pub(super) async fn start<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
-    let key = api.installation_key().await;
+    let key = api.installation_key();
     let client = match api.provider(key).await {
         Ok(Some(client)) => client,
         Ok(None) => return error(StatusCode::NOT_FOUND, "oidc_not_configured"),
@@ -153,7 +150,7 @@ fn to_provider(cookie: &Cookie<'_>, url: &str) -> Response {
 }
 
 pub(super) async fn callback<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
-    let key = api.installation_key().await;
+    let key = api.installation_key();
     let client = match api.provider(key.clone()).await {
         Ok(Some(client)) => client,
         Ok(None) => return error(StatusCode::NOT_FOUND, "oidc_not_configured"),
@@ -359,9 +356,6 @@ async fn reader_session<S: Services>(
     let Some(reader) = principal else {
         return Ok(None);
     };
-    if !api.serves_library().await {
-        return Err(finish(api, "reader_unavailable", cookies));
-    }
     let session = api
         .db(move |store| store.write(|tx| S::AccountsOidcSignIn::reader_session(tx, &reader, wordperch_store::now())))
         .await;
@@ -447,7 +441,7 @@ fn logout_error(status: StatusCode, code: &str) -> Response {
 }
 
 pub(super) async fn back_channel<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
-    let key = api.installation_key().await;
+    let key = api.installation_key();
     let client = match api.provider(key).await {
         Ok(Some(client)) => client,
         Ok(None) => return logout_error(StatusCode::NOT_FOUND, "oidc_not_configured"),
@@ -507,7 +501,7 @@ pub(crate) fn spawn_rounds<S: Services>(api: &Arc<Api<S>>) {
 }
 
 async fn round<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<()> {
-    let key = api.installation_key().await;
+    let key = api.installation_key();
     let Some(client) = api.provider(key).await? else {
         return Ok(());
     };
@@ -528,7 +522,7 @@ async fn check_one<S: Services>(
     client: &S::AccountsOidc,
     sign: provider_sessions::Due,
 ) -> wordperch_store::Result<()> {
-    let key = api.installation_key().await;
+    let key = api.installation_key();
     let context = aad::oidc_refresh_token(&sign.id);
     let token = key
         .as_ref()

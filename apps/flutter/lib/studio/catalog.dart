@@ -84,6 +84,7 @@ const states = {
   'catalogue': 'Large library',
   'empty': 'Empty library',
   'unshared': 'No shared library',
+  'independent': 'WordPerch account without a library',
   'loading': 'Slow startup',
   'error': 'Failure, then retry',
   'offline': 'Library offline',

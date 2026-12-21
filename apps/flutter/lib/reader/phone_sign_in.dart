@@ -56,11 +56,13 @@ class PhoneSignInButton extends StatelessWidget {
   const PhoneSignInButton({
     required this.busy,
     required this.submit,
+    this.label,
     super.key,
   });
 
   final bool busy;
   final VoidCallback submit;
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -79,7 +81,7 @@ class PhoneSignInButton extends StatelessWidget {
               maintainAnimation: true,
               maintainState: true,
               child: text(
-                w.optionsAccountSignIn,
+                label ?? w.optionsAccountSignIn,
                 19,
                 height: 1.2,
                 tracking: -.28,
@@ -107,6 +109,6 @@ class PhoneSignInButton extends StatelessWidget {
             excludeSemantics: true,
             child: face,
           )
-        : Press(w.optionsAccountSignIn, submit, face);
+        : Press(label ?? w.optionsAccountSignIn, submit, face);
   }
 }

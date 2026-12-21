@@ -9,7 +9,7 @@ contract::permissions::fn the_owner_lists_readers_and_their_sign_in_emails < 'c 
 contract::sessions::fn a_key_grant_has_no_session_digest < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Reader < D > + Keys < D > ,
 contract::sessions::fn a_key_is_created_used_and_revoked < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Keys < D > + Common < D > ,
 contract::sessions::fn a_reader_session_grants_its_reader_until_sign_out < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Reader < D > + OidcSignIn < D > ,
-contract::sessions::fn an_invitation_needs_an_owner_session < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Invitations < D > + Owner < D > + OidcSignIn < D > + Common < D > ,
+contract::sessions::fn an_invitation_needs_an_owner_session < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Invitations < D > + Owner < D > + OidcSignIn < D > + Common < D > + crate :: local :: Local < D > ,
 display::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct Candidate { pub id : String , pub name : String , pub expires_at : i64 , }
 display::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct Code { pub id : String , pub code : String , pub proof : String , pub expires_at : i64 , }
 display::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct Device { pub id : String , pub name : String , pub expires_at : i64 , pub permissions : Option < ReaderPermissions > , }
@@ -90,7 +90,11 @@ invitations::trait Invitations< D : Db >
 invitations::trait Invitations< D : Db >::fn invite (tx : & D :: Tx < '_ > , owner_session : Option < & str > , connection : & str , name : & str , now : i64 ,) -> Result < Invitation , D :: Failure >
 kavita::# [derive (Debug , Clone , Copy)] pub struct Admission < 'a > { pub invitation : Option < & 'a str > , pub owner : bool , pub open : bool , }
 kavita::# [derive (Debug , Clone)] pub struct Account < 'a > { pub id : & 'a str , pub name : & 'a str , pub created : & 'a str , }
+kavita::impl VerifiedLink < '_ > : std :: fmt :: Debug
+kavita::impl VerifiedLink < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+kavita::pub struct VerifiedLink < 'a > { pub connection : & 'a str , pub account : Account < 'a > , pub key : & 'a str , }
 kavita::trait Kavita< D : Db >
+kavita::trait Kavita< D : Db >::fn attach (tx : & D :: Tx < '_ > , aead : & Aead , grant : & reader :: Grant , link : VerifiedLink < '_ > , now : i64 ,) -> Result < () , D :: Failure >
 kavita::trait Kavita< D : Db >::fn move_keys_into_vault (tx : & D :: Tx < '_ > , aead : & Aead , now : i64) -> Result < usize , D :: Failure >
 kavita::trait Kavita< D : Db >::fn relink (tx : & D :: Tx < '_ > , aead : & Aead , grant : & reader :: Grant , connection : & str , key : & str , now : i64 ,) -> Result < () , D :: Failure >
 kavita::trait Kavita< D : Db >::fn same_account (linked : & crate :: upstream :: Linked , account : & Account < '_ >) -> bool
@@ -114,6 +118,20 @@ keys::trait Keys< D : Db >::fn log_use (db : & D :: Conn , access : & Access , m
 keys::trait Keys< D : Db >::fn revoke (db : & D :: Tx < '_ > , principal : Option < & str > , id : & str , now : i64) -> Result < () , D :: Failure >
 keys::trait Keys< D : Db >::fn scope_for (method : & str , path : & str) -> Option < & 'static str >
 keys::trait Keys< D : Db >::fn token_shaped (token : & str) -> bool
+local::# [derive (Clone , Copy)] pub struct Enrollment < 'a > { pub username : & 'a str , pub password : & 'a str , pub invitation : & 'a str , pub reader_session : Option < & 'a str > , }
+local::impl Enrolled : std :: fmt :: Debug
+local::impl Enrolled::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+local::impl Enrollment < '_ > : std :: fmt :: Debug
+local::impl Enrollment < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+local::pub struct Enrolled { pub token : String , pub recovery_code : String , }
+local::trait Local< D : Db >
+local::trait Local< D : Db >::fn enroll (store : & D :: Store , request : Enrollment < '_ > , now : i64) -> Result < Enrolled , D :: Failure >
+local::trait Local< D : Db >::fn enrolled (db : & D :: Conn , reader : & str) -> Result < bool , D :: Failure >
+local::trait Local< D : Db >::fn invite (tx : & D :: Tx < '_ > , owner : Option < & str > , username : & str , reader : Option < & str > , now : i64 ,) -> Result < Invitation , D :: Failure >
+local::trait Local< D : Db >::fn login (store : & D :: Store , username : & str , password : & str , now : i64) -> Result < String , D :: Failure >
+local::trait Local< D : Db >::fn profile (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Grant , D :: Failure >
+local::trait Local< D : Db >::fn recover (store : & D :: Store , username : & str , code : & str , password : & str , now : i64) -> Result < String , D :: Failure >
+local::trait Local< D : Db >::fn revoke (tx : & D :: Tx < '_ > , token : & str , now : i64) -> Result < String , D :: Failure >
 macro accounts_contract
 oidc::# [derive (Clone , PartialEq , Eq)] pub struct Identity { pub issuer : String , pub subject : String , pub role : Option < & 'static str > , pub sid : Option < String > , pub refresh_token : Option < String > , pub email : Option < String > , pub groups : Vec < String > , }
 oidc::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Failure (pub & 'static str) ;
@@ -152,9 +170,9 @@ owner::trait Owner< D : Db >::fn claim (db : & D :: Tx < '_ > , token : & str , 
 owner::trait Owner< D : Db >::fn for_session (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Option < String > , D :: Failure >
 owner::trait Owner< D : Db >::fn name (db : & D :: Conn) -> Result < Option < String > , D :: Failure >
 owner_readers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Counts { pub origin : Option < String > , pub books : Option < i32 > , pub readers : i64 , pub devices : i64 , }
+owner_readers::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] # [expect (clippy :: struct_excessive_bools , reason = "the admin wire format reports independent account, session, source and OIDC states")] pub struct Reader { pub id : String , pub name : String , pub active : bool , pub signed_in : bool , pub devices : Vec < Device > , pub oidc_linked : bool , pub word_perch_account : bool , pub credentials : Vec < Credential > , }
 owner_readers::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Credential { pub kind : String , pub provider : String , pub state : String , pub updated_at : i64 , }
 owner_readers::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Device { pub id : String , pub name : String , pub expires_at : i64 , }
-owner_readers::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Reader { pub id : String , pub name : String , pub active : bool , pub signed_in : bool , pub devices : Vec < Device > , pub oidc_linked : bool , pub credentials : Vec < Credential > , }
 owner_readers::# [derive (Debug , Clone , Serialize)] pub struct Readers { pub readers : Vec < Reader > , }
 owner_readers::trait OwnerReaders< D : Db >
 owner_readers::trait OwnerReaders< D : Db >::fn active_source (db : & D :: Conn) -> Result < Option < (String , String) > , D :: Failure >
@@ -165,6 +183,18 @@ owner_readers::trait OwnerReaders< D : Db >::fn name (db : & D :: Conn , id : & 
 owner_readers::trait OwnerReaders< D : Db >::fn oidc_linked (db : & D :: Conn , id : & str) -> Result < bool , D :: Failure >
 owner_readers::trait OwnerReaders< D : Db >::fn set_sign_in_email (tx : & D :: Tx < '_ > , id : & str , email : Option < & str > , now : i64) -> Result < bool , D :: Failure >
 owner_readers::trait OwnerReaders< D : Db >::fn sign_in_email (db : & D :: Conn , id : & str) -> Result < Option < String > , D :: Failure >
+passkeys::impl Ceremony : Debug
+passkeys::impl Ceremony::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+passkeys::impl Proof < '_ > : Debug
+passkeys::impl Proof < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+passkeys::pub struct Ceremony { pub ticket : String , pub options : Value , }
+passkeys::pub struct Proof < 'a > { pub ticket : & 'a str , pub credential : Value , }
+passkeys::trait Passkeys< D : Db >
+passkeys::trait Passkeys< D : Db >::fn authenticate (& self , store : & D :: Store , origin : & str , proof : Proof < '_ > , now : i64) -> Result < String , D :: Failure >
+passkeys::trait Passkeys< D : Db >::fn challenge (& self , origin : & str , now : i64) -> Result < Ceremony , D :: Failure >
+passkeys::trait Passkeys< D : Db >::fn clear (& self , store : & D :: Store , token : & str , password : & str , now : i64) -> Result < () , D :: Failure >
+passkeys::trait Passkeys< D : Db >::fn register (& self , store : & D :: Store , origin : & str , token : & str , password : & str , now : i64 ,) -> Result < Ceremony , D :: Failure >
+passkeys::trait Passkeys< D : Db >::fn save (& self , store : & D :: Store , origin : & str , token : & str , proof : Proof < '_ > , now : i64) -> Result < () , D :: Failure >
 permissions::# [expect (clippy :: struct_excessive_bools , reason = "the table's own columns")] # [derive (Debug , Clone , PartialEq , Eq)] pub struct Stored { pub libraries : Option < Vec < String > > , pub download : bool , pub upload : bool , pub metadata : bool , pub intelligence : bool , pub daily_requests : Option < i64 > , pub monthly_requests : Option < i64 > , }
 permissions::# [expect (clippy :: struct_excessive_bools , reason = "the wire format's own fields")] # [derive (Debug , Clone , PartialEq , Serialize)] # [serde (rename_all = "camelCase")] pub struct ReaderPermissions { pub libraries : Option < Vec < Value > > , pub download : bool , pub upload : bool , pub metadata : bool , pub intelligence : bool , pub daily_requests : Option < i64 > , pub monthly_requests : Option < i64 > , }
 permissions::fn provider_id (id : & str) -> Value
@@ -187,7 +217,7 @@ provider_sessions::trait ProviderSessions< D : Db >::fn record (db : & D :: Tx <
 provider_sessions::trait ProviderSessions< D : Db >::fn rejected (db : & D :: Tx < '_ > , id : & str) -> Result < () , D :: Failure >
 provider_sessions::trait ProviderSessions< D : Db >::fn unrefreshable (db : & D :: Tx < '_ > , id : & str) -> Result < () , D :: Failure >
 reader::# [derive (Debug , Clone)] pub struct Grant { pub id : String , pub name : String , pub digest : [u8 ; 32] , pub fence : Vec < u8 > , pub renew : bool , pub display : bool , pub key : bool , pub key_libraries : Option < Vec < String > > , }
-reader::# [derive (Debug , Serialize)] pub struct Profile { pub id : String , pub name : String , pub role : & 'static str , pub permissions : ReaderPermissions , }
+reader::# [derive (Debug , Serialize)] pub struct Profile { pub id : String , pub name : String , pub role : & 'static str , # [serde (rename = "libraryAvailable" , skip_serializing_if = "Option::is_none")] pub library_available : Option < bool > , # [serde (rename = "wordPerchAccount" , skip_serializing_if = "Option::is_none")] pub word_perch_account : Option < bool > , pub permissions : ReaderPermissions , }
 reader::const COOKIE_SECONDS: i64
 reader::impl Grant::fn session (& self) -> Result < [u8 ; 32] , wordperch_core :: db :: Internal >
 reader::trait Reader< D : Db >

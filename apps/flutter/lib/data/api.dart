@@ -286,8 +286,14 @@ class Api {
     await _cookies?.clear();
   }
 
-  Future<void> signOut() async {
-    await call(isDisplay ? Operation.disconnectDisplay : Operation.signOut);
+  Future<void> signOut({bool everywhere = false}) async {
+    await call(
+      isDisplay
+          ? Operation.disconnectDisplay
+          : everywhere
+          ? Operation.signOutEverywhere
+          : Operation.signOut,
+    );
     await _cookies?.clear();
   }
 

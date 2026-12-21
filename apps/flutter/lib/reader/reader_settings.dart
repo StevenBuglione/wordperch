@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/release.dart';
+import '../data/wordperch_accounts.dart';
 import '../kit.dart';
 import 'accessibility.dart';
+import 'account_enrollment.dart';
 import 'account_preferences.dart';
 import 'activity_page.dart';
 import 'archive_actions.dart';
@@ -18,6 +20,7 @@ import 'intelligence/accounts.dart';
 import 'library_session.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'pairing.dart';
+import 'passkey_settings.dart';
 import 'pending_notes.dart';
 import 'primary_bar.dart';
 import 'provider_sign_in.dart';
@@ -311,6 +314,40 @@ class _ReaderSettingsState extends State<ReaderSettings> {
                 ],
                 if (personal && !session.offline) ...[
                   group([
+                    if (session.reader.wordPerchAccount &&
+                        WordPerchAccounts(session.api).passkeys)
+                      SettingsItem(
+                        'Passkeys',
+                        icon: Icons.key_rounded,
+                        onTap: () => PasskeySettings.open(context, session.api),
+                      ),
+                    if (!session.reader.wordPerchAccount)
+                      FutureBuilder<bool>(
+                        future: session.localAccounts,
+                        builder: (context, snapshot) => snapshot.data == true
+                            ? SettingsItem(
+                                'Add WordPerch sign-in',
+                                icon: Icons.person_add_alt,
+                                onTap: () => openEnrollment(
+                                  context,
+                                  session.access,
+                                  EnrollmentKind.upgrade,
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    if (session.reader.wordPerchAccount)
+                      SettingsItem(
+                        'Sign out everywhere',
+                        action: SettingAction.perform,
+                        icon: Icons.devices,
+                        onTap: () => signOutReader(
+                          context,
+                          session,
+                          () => SessionHost.finish(context),
+                          everywhere: true,
+                        ),
+                      ),
                     SettingsItem(
                       w.settingsSignOut,
                       action: SettingAction.perform,

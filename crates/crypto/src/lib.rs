@@ -3,6 +3,7 @@ use workspace_hack as _;
 pub mod aad;
 mod error;
 mod gcm;
+pub mod password;
 pub mod tink;
 pub mod tokens;
 pub mod vault;

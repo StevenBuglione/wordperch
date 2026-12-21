@@ -16,7 +16,26 @@ pub struct Admission<'a> {
     pub open: bool,
 }
 
+pub struct VerifiedLink<'a> {
+    pub connection: &'a str,
+    pub account: Account<'a>,
+    pub key: &'a str,
+}
+
+impl std::fmt::Debug for VerifiedLink<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("VerifiedLink").finish_non_exhaustive()
+    }
+}
+
 pub trait Kavita<D: Db> {
+    fn attach(
+        tx: &D::Tx<'_>,
+        aead: &Aead,
+        grant: &reader::Grant,
+        link: VerifiedLink<'_>,
+        now: i64,
+    ) -> Result<(), D::Failure>;
     fn sign_in(
         tx: &D::Tx<'_>,
         aead: &Aead,

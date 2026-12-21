@@ -55,7 +55,8 @@ fn refusals(code: &str) -> Option<u16> {
 
 fn missing(code: &str) -> Option<u16> {
     Some(match code {
-        "book_not_found"
+        "reader_not_found"
+        | "book_not_found"
         | "copy_not_found"
         | "decision_not_found"
         | "list_not_found"
@@ -112,7 +113,8 @@ fn missing(code: &str) -> Option<u16> {
 
 fn conflicts(code: &str) -> Option<u16> {
     Some(match code {
-        "invitation_limit"
+        "account_exists"
+        | "invitation_limit"
         | "display_pairing_pending"
         | "operation_reused"
         | "card_review_changed"
@@ -199,7 +201,10 @@ fn provider_conflicts(code: &str) -> Option<u16> {
 fn refused_input(code: &str) -> Option<u16> {
     Some(match code {
         "font_too_large" => 413,
-        "intelligence_spend_invalid"
+        "invalid_account_request"
+        | "invalid_account_password"
+        | "invalid_account_name"
+        | "intelligence_spend_invalid"
         | "invalid_kavita_origin"
         | "invalid_display_request"
         | "invalid_checkpoint_recovery"
@@ -344,7 +349,7 @@ fn unavailable(code: &str) -> Option<u16> {
         | "openrouter_failed"
         | "codex_unavailable"
         | "codex_failed" => 503,
-        "sign_in_required" => 401,
+        "sign_in_required" | "invalid_account_credentials" => 401,
         _ => return None,
     })
 }

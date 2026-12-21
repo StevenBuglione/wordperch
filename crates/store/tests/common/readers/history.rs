@@ -362,4 +362,14 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             ('message-2', 'thread-1', 'alice', 'assistant', '[{"type":"text","text":"The gulls"}]', 'The gulls', 'op-2', NULL, NULL, 1400, '{"upToChapter":1}', 1700003100, 2, NULL)"#,
         ],
     ),
+    (
+        85,
+        &["INSERT INTO reader_account VALUES('alice', 'alice', 'fixture-credential', zeroblob(32), 1700005000, 1)"],
+    ),
+    (
+        86,
+        &[
+            "INSERT INTO reader_passkey VALUES(x'1234','alice','https://reader.example.test','fixture-passkey',1700005001)",
+        ],
+    ),
 ];

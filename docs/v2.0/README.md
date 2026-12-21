@@ -9,6 +9,7 @@ WordPerch brings a household’s Kavita library to the screens people read on. E
 | Area | Current approach | Next verification |
 | --- | --- | --- |
 | [Reading experience](../tv-redesign/ux-lockdown-handoff.md) | One Flutter UI across touch, keyboard and remote, the browser reader included. | Check real touch, directional focus, screen readers and reduced motion on target devices. |
+| [WordPerch accounts](platform/independent-accounts.md) | Invitations, recovery, local credentials, browser passkeys and linked OIDC. | Test keychains and handoff on target devices. |
 | [Server and library](../contributing/rust.md#server-map) | The Rust server authenticates each reader, consults Kavita, prepares editions and owns durable reading data. | Exercise disconnection, access changes and recovery with two readers. |
 | [Study and Intelligence](11-intelligence.md) | Source-based study is available without a model. Provider and voice previews are isolated. | Follow [account and task qualification](intelligence/qualification.md) before enabling any new provider. |
 | [Plugins and core boundary](platform/core-boundary.md) | Core owns identity, reading state, the spoiler fence, consent, receipts and sandboxes. Library, AI and voice become plugins behind versioned contracts. | Retire the local Ollama paths (#271), then put Kavita behind the library contract (#209). |

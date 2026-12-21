@@ -3182,6 +3182,239 @@
         }
       }
     },
+    "/api/v2/admin/account-invitations": {
+      "post": {
+        "operationId": "inviteAccount",
+        "summary": "Issue a one-hour invitation as the installation owner",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccountInvitationRequest"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Issue a one-hour invitation as the installation owner",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderInvitation"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/auth/enroll": {
+      "post": {
+        "operationId": "enrollAccount",
+        "summary": "Enroll a reader and issue a private recovery code and session cookie",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccountEnrollment"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Enroll a reader and issue a private recovery code and session cookie",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccountRecoveryCode"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/auth/wordperch": {
+      "post": {
+        "operationId": "signInWordPerch",
+        "summary": "Sign in to this installation with a WordPerch account",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccountLogin"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Sign in to this installation with a WordPerch account",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Reader"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/auth/recover": {
+      "post": {
+        "operationId": "recoverAccount",
+        "summary": "Replace the password and recovery code and end reader sessions",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccountRecovery"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Replace the password and recovery code and end reader sessions",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccountRecoveryCode"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/auth/logout-all": {
+      "post": {
+        "operationId": "signOutEverywhere",
+        "summary": "Sign out this reader on all devices",
+        "responses": {
+          "204": {"description": "Sessions removed"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/auth/passkeys/register": {
+      "post": {
+        "operationId": "beginPasskeyRegistration",
+        "summary": "Begin registering a passkey for the signed-in reader",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PasskeyPassword"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Begin registering a passkey for the signed-in reader",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PasskeyChallenge"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/auth/passkeys/save": {
+      "post": {
+        "operationId": "savePasskey",
+        "summary": "Finish registering a passkey",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PasskeyFinish"}}}
+        },
+        "responses": {
+          "204": {"description": "Finish registering a passkey"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/auth/passkeys/challenge": {
+      "post": {
+        "operationId": "beginPasskeySignIn",
+        "summary": "Request a one-time discoverable passkey challenge",
+        "responses": {
+          "200": {
+            "description": "Request a one-time discoverable passkey challenge",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PasskeyChallenge"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/auth/passkeys/authenticate": {
+      "post": {
+        "operationId": "signInWithPasskey",
+        "summary": "Verify a passkey and start a reader session",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PasskeyFinish"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Verify a passkey and start a reader session",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Reader"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/auth/passkeys/clear": {
+      "post": {
+        "operationId": "clearPasskeys",
+        "summary": "Remove this reader’s passkeys after password confirmation",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PasskeyPassword"}}}
+        },
+        "responses": {
+          "204": {"description": "Remove this reader’s passkeys after password confirmation"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/auth/kavita": {
       "post": {
         "operationId": "signInKavita",
@@ -8204,6 +8437,56 @@
         "required": ["operation", "ids"],
         "properties": {"operation": {"type": "string"}, "ids": {"type": "array", "items": {"type": "string"}}}
       },
+      "AccountEnrollment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["username", "password", "invitation"],
+        "properties": {
+          "username": {"type": "string"},
+          "password": {"type": "string", "format": "password", "minLength": 15},
+          "invitation": {"type": "string", "pattern": "^[A-Za-z0-9_-]{43}$"}
+        }
+      },
+      "AccountInvitationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["username"],
+        "properties": {
+          "username": {"type": "string", "minLength": 3, "maxLength": 64},
+          "readerId": {
+            "type": "string",
+            "description": "Existing reader who must also prove control of their active session"
+          }
+        }
+      },
+      "AccountLogin": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["username", "password"],
+        "properties": {"username": {"type": "string"}, "password": {"type": "string", "format": "password"}}
+      },
+      "AccountRecovery": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["username", "password", "recoveryCode"],
+        "properties": {
+          "username": {"type": "string"},
+          "password": {"type": "string", "format": "password", "minLength": 15},
+          "recoveryCode": {"type": "string", "pattern": "^[A-Za-z0-9_-]{43}$"}
+        }
+      },
+      "AccountRecoveryCode": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["recoveryCode"],
+        "properties": {
+          "recoveryCode": {
+            "type": "string",
+            "description": "Save this code once to recover the reader account",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          }
+        }
+      },
       "AdminAiTasks": {
         "type": "object",
         "properties": {
@@ -8447,6 +8730,7 @@
           "signedIn": {"type": "boolean"},
           "devices": {"type": "array", "items": {"$ref": "#/components/schemas/AdminDevice"}},
           "oidcLinked": {"type": "boolean"},
+          "wordPerchAccount": {"type": "boolean"},
           "credentials": {
             "type": "array",
             "items": {"$ref": "#/components/schemas/AdminCredential"},
@@ -11316,6 +11600,30 @@
         "required": ["text"],
         "properties": {"text": {"type": "string"}, "chapter": {"type": ["integer", "null"]}}
       },
+      "PasskeyChallenge": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ticket", "options"],
+        "properties": {
+          "ticket": {"type": "string", "pattern": "^[A-Za-z0-9_-]{43}$"},
+          "options": {"type": "object", "additionalProperties": true}
+        }
+      },
+      "PasskeyFinish": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ticket", "credential"],
+        "properties": {
+          "ticket": {"type": "string", "pattern": "^[A-Za-z0-9_-]{43}$"},
+          "credential": {"type": "object", "additionalProperties": true}
+        }
+      },
+      "PasskeyPassword": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["password"],
+        "properties": {"password": {"type": "string", "format": "password"}}
+      },
       "PasswordSignInChange": {
         "type": "object",
         "additionalProperties": false,
@@ -11679,7 +11987,12 @@
           "id": {"type": "string", "format": "uuid"},
           "name": {"type": "string"},
           "role": {"type": "string", "const": "reader"},
-          "permissions": {"$ref": "#/components/schemas/ReaderPermissions"}
+          "permissions": {"$ref": "#/components/schemas/ReaderPermissions"},
+          "libraryAvailable": {
+            "type": "boolean",
+            "description": "False if a reader has signed in without a usable library link"
+          },
+          "wordPerchAccount": {"type": "boolean"}
         }
       },
       "ReaderBookmark": {
@@ -11862,6 +12175,7 @@
           },
           "librariesAvailable": {"type": "boolean"},
           "oidcLinked": {"type": "boolean"},
+          "wordPerchAccount": {"type": "boolean"},
           "signInEmail": {
             "type": ["string", "null"],
             "description": "The email the owner expects this reader to sign in with at the provider"
@@ -12750,6 +13064,7 @@
       "SignInMethods": {
         "type": "object",
         "properties": {
+          "wordPerch": {"type": "boolean"},
           "kavita": {"type": "boolean"},
           "oidc": {"oneOf": [{"$ref": "#/components/schemas/OidcMethod"}, {"type": "null"}]}
         }

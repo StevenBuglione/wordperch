@@ -15,6 +15,7 @@ import '../kit.dart';
 import 'access_page.dart';
 import 'components.dart';
 import 'device_style.dart';
+import 'empty_library.dart';
 import 'i18n/language.dart';
 import 'offline_home.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
@@ -248,6 +249,11 @@ class _ReaderApplication extends State<ReaderApplication> {
               }
             }
             if (s.reader case final reader?) {
+              if (!reader.libraryAvailable && !widget.api.isDisplay) {
+                entered = true;
+                widget.api.onUnauthorized = reset;
+                return EmptyLibrary(access, reader);
+              }
               final style = StyleScope.of(context);
               if (!widget.api.isDisplay &&
                   style != null &&

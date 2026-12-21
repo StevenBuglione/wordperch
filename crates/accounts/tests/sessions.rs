@@ -3,6 +3,9 @@
     reason = "the shared helpers fail the test the way a test would"
 )]
 
+#[path = "sessions/local.rs"]
+mod standalone;
+
 use rusqlite::{Connection, params};
 use wordperch_accounts::owner::{self, Claim};
 use wordperch_accounts::{display, reader};

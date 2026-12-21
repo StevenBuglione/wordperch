@@ -23,6 +23,8 @@ health
         setup
           (method:GET) *
           (method:POST) *
+        account-invitations
+          (method:POST) *
         reader-invitations
           (method:POST) *
         readers
@@ -157,6 +159,25 @@ health
         capabilities
           (method:GET) *
       auth
+        passkeys
+          register
+            (method:POST) *
+          save
+            (method:POST) *
+          challenge
+            (method:POST) *
+          authenticate
+            (method:POST) *
+          clear
+            (method:POST) *
+        enroll
+          (method:POST) *
+        wordperch
+          (method:POST) *
+        recover
+          (method:POST) *
+        logout-all
+          (method:POST) *
         logout
           (method:POST) *
         methods

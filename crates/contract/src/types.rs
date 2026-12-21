@@ -51,7 +51,10 @@ pub use admin::{
 pub use assistant::{
     AssistantActionReceipt, AssistantCandidateOption, AssistantCitation, AssistantTurnRequest, AssistantTurnResponse,
 };
-pub use auth::{OidcMethod, SignInMethods, SignInRequest};
+pub use auth::{
+    AccountEnrollment, AccountInvitationRequest, AccountLogin, AccountRecovery, AccountRecoveryCode, OidcMethod,
+    PasskeyChallenge, PasskeyFinish, PasskeyPassword, SignInMethods, SignInRequest,
+};
 pub use authors::{Author, AuthorDetail, Authors};
 pub use books::{
     AskAnswer, AskMoment, AskNote, AskPart, AskPartBarsItem, AskPartQuizItem, AskRequest, AskTab, AskTabEntriesItem,
@@ -517,6 +520,11 @@ fn register_se_to_vo(registry: &mut crate::wire::Registry) {
     registry.include::<ShelfPreview>();
     registry.include::<ShelfRules>();
     registry.include::<Showcase>();
+    registry.include::<AccountInvitationRequest>();
+    registry.include::<AccountEnrollment>();
+    registry.include::<AccountLogin>();
+    registry.include::<AccountRecovery>();
+    registry.include::<AccountRecoveryCode>();
     registry.include::<SignInMethods>();
     registry.include::<SignInRequest>();
     registry.include::<SourceReplacementInput>();

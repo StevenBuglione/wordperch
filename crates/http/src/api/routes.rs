@@ -56,6 +56,7 @@ pub(super) enum Keys {
 
 #[derive(Debug, Clone)]
 pub(super) enum SignIn {
+    Local(super::local::Route),
     OidcStart,
     OidcCallback,
     OidcLogout,
@@ -169,7 +170,17 @@ impl<S: Services> Api<S> {
             Some(&self.pairing)
         } else if route.oidc() {
             Some(&self.oidc_limit)
-        } else if signing_in {
+        } else if signing_in
+            || matches!(
+                route,
+                Route::SignIn(SignIn::Local(
+                    super::local::Route::Login
+                        | super::local::Route::Enroll
+                        | super::local::Route::Recover
+                        | super::local::Route::Passkey(_)
+                ))
+            )
+        {
             Some(&self.sign_in)
         } else if route.opds() {
             Some(&self.reading_apps)
@@ -235,6 +246,26 @@ fn fixed(method: &Method, local: &str) -> Option<Route> {
         (&Method::DELETE, "display") => Route::Devices(Devices::DisplayDisconnect),
         (&Method::GET, "devices") => Route::Devices(Devices::List),
         (&Method::GET, "admin/keys") => Route::Keys(Keys::Admin),
+        (&Method::POST, "admin/account-invitations") => Route::SignIn(SignIn::Local(super::local::Route::Invite)),
+        (&Method::POST, "auth/passkeys/register") => Route::SignIn(SignIn::Local(super::local::Route::Passkey(
+            super::local::Passkey::Register,
+        ))),
+        (&Method::POST, "auth/passkeys/save") => {
+            Route::SignIn(SignIn::Local(super::local::Route::Passkey(super::local::Passkey::Save)))
+        }
+        (&Method::POST, "auth/passkeys/challenge") => Route::SignIn(SignIn::Local(super::local::Route::Passkey(
+            super::local::Passkey::Challenge,
+        ))),
+        (&Method::POST, "auth/passkeys/authenticate") => Route::SignIn(SignIn::Local(super::local::Route::Passkey(
+            super::local::Passkey::Authenticate,
+        ))),
+        (&Method::POST, "auth/passkeys/clear") => Route::SignIn(SignIn::Local(super::local::Route::Passkey(
+            super::local::Passkey::Clear,
+        ))),
+        (&Method::POST, "auth/enroll") => Route::SignIn(SignIn::Local(super::local::Route::Enroll)),
+        (&Method::POST, "auth/wordperch") => Route::SignIn(SignIn::Local(super::local::Route::Login)),
+        (&Method::POST, "auth/recover") => Route::SignIn(SignIn::Local(super::local::Route::Recover)),
+        (&Method::POST, "auth/logout-all") => Route::SignIn(SignIn::Local(super::local::Route::Revoke)),
         (&Method::POST, "auth/kavita") => Route::Setup(Setup::KavitaSignIn),
         (&Method::POST, "admin/reader-invitations") => Route::Setup(Setup::Invite),
         (&Method::GET, "admin/setup") => Route::Setup(Setup::Progress),

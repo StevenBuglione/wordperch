@@ -253,10 +253,20 @@ where
     D: Db,
     D::Tx<'c>: Deref<Target = D::Conn>,
     D::Failure: Debug,
-    A: Invitations<D> + Owner<D> + OidcSignIn<D> + Common<D>,
+    A: Invitations<D> + Owner<D> + OidcSignIn<D> + Common<D> + crate::local::Local<D>,
 {
     let db: &D::Conn = tx;
     assert_eq!(held("owner", <A as Owner<D>>::name(db))?.as_deref(), Some(OWNER));
+    refused(
+        "independent enrollment needs an owner",
+        <A as crate::local::Local<D>>::invite(tx, None, "Newcomer", None, NOW),
+        "owner_required",
+    )?;
+    refused(
+        "no profile without a credential",
+        <A as crate::local::Local<D>>::profile(db, None, NOW),
+        "sign_in_required",
+    )?;
     refused(
         "invite without an owner session",
         <A as Invitations<D>>::invite(tx, None, SOURCE, "Newcomer", NOW),

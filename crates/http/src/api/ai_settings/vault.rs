@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use wordperch_accounts_api::kavita::Kavita as _;
+use wordperch_accounts_api::local::Local as _;
 use wordperch_accounts_api::reader::Reader as _;
-use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_accounts_api::vault::Vault as _;
 use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::source::SourceCalls as _;
@@ -46,6 +46,9 @@ struct Input {
 }
 
 async fn principal<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<String, Stop> {
+    if !display {
+        return super::super::account::personal(api, parts, false, false, |_, g, _| Ok(g.id.clone())).await;
+    }
     let token = token(api, parts, display).await?;
     let grant = api
         .db(move |store| S::AccountsReader::signed_in(store, token.as_deref(), display, now()))
@@ -132,14 +135,13 @@ async fn relink_kavita<S: Services>(
     key: zeroize::Zeroizing<String>,
 ) -> Result<vault::Status, Stop> {
     let token = token(api, parts, false).await?;
-    let (grant, linked, connection, base) = api
+    let (grant, connection, base) = api
         .db(move |store| {
-            let grant = S::AccountsReader::signed_in(store, token.as_deref(), false, now())?;
             store.read(|db| {
+                let grant = S::AccountsLocal::profile(db, token.as_deref(), now())?;
                 let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
-                let linked = S::AccountsUpstream::of_grant(db, &grant)?;
                 let base = S::LibrarySource::base_url(db, &connection)?;
-                Ok((grant, linked, connection, base))
+                Ok((grant, connection, base))
             })
         })
         .await?;
@@ -153,19 +155,20 @@ async fn relink_kavita<S: Services>(
         }
         Err(refused) => return Err(Stop::Reply(library_failure(refused.0))),
     };
-    let account = kavita::Account {
-        id: &account.id,
-        name: &account.name,
-        created: &account.created,
-    };
-    if !S::AccountsKavita::same_account(&linked, &account) {
-        return Err(Stop::Fail(Error::Failure("upstream_identity_changed")));
-    }
     let aead = api.aead().ok_or(Stop::Fail(Error::Failure("reader_unavailable")))?;
     Ok(api
         .db(move |store| {
             let now = now();
-            store.write(|tx| S::AccountsKavita::relink(tx, &aead, &grant, &connection, &key, now))?;
+            let link = kavita::VerifiedLink {
+                connection: &connection,
+                account: kavita::Account {
+                    id: &account.id,
+                    name: &account.name,
+                    created: &account.created,
+                },
+                key: &key,
+            };
+            store.write(|tx| S::AccountsKavita::attach(tx, &aead, &grant, link, now))?;
             status_of::<S>(store, &grant.id, vault::KAVITA, now)
         })
         .await?)

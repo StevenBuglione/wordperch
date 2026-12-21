@@ -350,7 +350,6 @@ async fn discard_draft<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String
 }
 
 async fn notebook<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
-    early(library(api).await)?;
     let query = Query::of(parts);
     let before = query.get("before");
     let number = query.number("before");
@@ -360,13 +359,11 @@ async fn notebook<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) 
         || after
             .as_deref()
             .is_some_and(|a| !(1..=256).contains(&utf16::utf16_len(a)));
-    let gate = Gate {
-        refusal: refused.then_some("invalid_catalog_query"),
-        ..Gate::default()
-    };
     let first = before.is_none();
-    let token = token(api, parts, display).await?;
-    let page = act(api, token, display, gate, false, move |db, g, now| {
+    let page = super::account::personal(api, parts, display, false, move |db, g, now| {
+        if refused {
+            return Err(Error::Failure("invalid_catalog_query"));
+        }
         let until = match number {
             Number::Is(n) => n,
             Number::Absent | Number::Invalid => i64::MAX,

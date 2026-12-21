@@ -62,6 +62,10 @@ Run `tools/dev/flutter-review build` once to assemble the interactive workspace,
 
 Studio starts ReaderApplication with a mock HTTP client and disposable device settings. No account bootstrap, remote socket, provider, real reading origin or host credentials are needed. The only permitted review origins serve synthetic assets. Do not enter personal data. New scenarios belong in lib/studio/catalog.dart and fixtures belong in lib/studio, never in a shipping widget. Use explicit empty, slow startup, retry, offline flag, missing art, long title and restricted capability fixtures for the states they affect. An offline flag simulates the library response only.
 
+## Review independent accounts
+
+Open [Sign in](http://127.0.0.1:19782/#display=phone&scene=signin&state=independent) and choose **Reset password** or **I have an invitation**. Use disposable values only. Check the recovery receipt and the [reader without a source](http://127.0.0.1:19782/#display=phone&scene=home&state=independent). Open Notebook, return and sign out. TV uses pairing. Studio simulates credentials and never needs your real server. Use the [isolated account check](../v2.0/platform/independent-accounts.md#reproduce) for the real authentication protocol.
+
 ## Inspect a workflow
 
 ### Start on a phone

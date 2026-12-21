@@ -13,15 +13,26 @@ import 'library_session.dart';
 Future<void> signOutReader(
   BuildContext context,
   LibrarySession session,
-  VoidCallback finish,
-) async {
+  VoidCallback finish, {
+  bool everywhere = false,
+}) async {
+  if (everywhere &&
+      (!await confirmChange(
+            context,
+            'Sign out everywhere?',
+            'All reader sessions will end, including this one. Paired displays will need to be linked again.',
+            'Sign out',
+          ) ||
+          !context.mounted)) {
+    return;
+  }
   if (!await reviewOnExit(context, session, Departure.signOut) ||
       !context.mounted) {
     return;
   }
   try {
     await session.alerts.forget();
-    await session.api.signOut();
+    await session.api.signOut(everywhere: everywhere);
     if (platformStore() case final store?) await rememberOwner(store, null);
     if (context.mounted) finish();
   } on Object catch (e) {

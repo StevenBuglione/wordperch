@@ -156,7 +156,35 @@ class StudioLibrary {
     if (_signedOut && path == 'pairings/sample-$_pairing/cancel') {
       return http.Response('', 204);
     }
-    if (path == 'auth/logout') {
+    if (state == 'independent' && !tv) {
+      if (path == 'auth/methods') {
+        return jsonReply({'wordPerch': true, 'kavita': false});
+      }
+      if (path == 'capabilities') {
+        return jsonReply({
+          'apiMajor': 2,
+          'displayMajor': 2,
+          'libraryConfigured': false,
+        });
+      }
+      if (path == 'auth/enroll' || path == 'auth/recover') {
+        _signedOut = path == 'auth/recover';
+        return jsonReply({
+          'recoveryCode': 'Studio-only-recovery-code-do-not-use-for-sign-in',
+        });
+      }
+      if (path == 'auth/wordperch') _signedOut = false;
+      if (!_signedOut && (path == 'auth/wordperch' || path == 'me')) {
+        return jsonReply({
+          'id': 'sample',
+          'name': 'Alex',
+          'role': 'reader',
+          'wordPerchAccount': true,
+          'libraryAvailable': false,
+        });
+      }
+    }
+    if (path == 'auth/logout' || path == 'auth/logout-all') {
       _signedOut = true;
       return http.Response('', 204);
     }

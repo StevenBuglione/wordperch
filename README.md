@@ -14,7 +14,7 @@
   <a href="docs/contributing/README.md">Contribute</a>
 </p>
 
-WordPerch is a self-hosted EPUB reader for your [Kavita](https://www.kavitareader.com/) library. Start a chapter on your tablet, listen on your phone, then pick up at the same word on your TV. Your notes and bookmarks come with you.
+WordPerch is a self-hosted EPUB reader with personal accounts and a private notebook for each reader. Start a chapter on your tablet, listen on your phone, then pick up at the same word on your TV. Your notes and bookmarks come with you.
 
 **Our mission is to make more room for reading in everyday life.** Whether you have five minutes on the train or an evening on the couch, choose the pace and format that fit. Your library stays on your own server.
 
@@ -34,7 +34,7 @@ Opening a book leaves playback paused. You decide when to start.
 
 - **Come back after a break.** Resume the same edition at your saved word. Use chapter references to revisit a passage without losing your place in a quiz.
 - **Build a notebook as you read.** Keep a quote with your own thoughts, follow it back to the chapter, or turn it into a flashcard for later review.
-- **Share a library with your household.** Each reader signs in with their own Kavita account. WordPerch respects their library access and keeps reading progress and notes separate.
+- **Share a library with your household.** Each reader can [sign in to WordPerch](docs/v2.0/platform/independent-accounts.md) before connecting a library. WordPerch respects their library access and keeps reading progress and notes separate.
 - **Read on your own terms.** The core reader, notebook and source-based study tools work without an AI account. Your own WordPerch server keeps track of the books you read.
 
 ## Devices
@@ -62,13 +62,11 @@ docker compose exec wordperch wordperch admin init-key
 docker compose exec wordperch wordperch admin claim
 ```
 
-Open [WordPerch on this computer](http://127.0.0.1:8785/reader/). Setup takes five short steps in the browser:
+Open [WordPerch on this computer](http://127.0.0.1:8785/reader/). Claim the installation with the one-time owner code. Keep it private.
 
-1. **Owner.** Enter the one-time owner code. Keep the code private.
-2. **Library.** Connect Kavita with its address and an Auth Key. The [installation guide](deploy/README.md) covers HTTPS, private networks and the bundled Kavita option.
-3. **Preview.** Check the libraries and books WordPerch found.
-4. **Invite.** Make an invitation link or QR code for each reader's Kavita username.
-5. **Read.** Open your first book. You don't have to enter your Kavita key again.
+1. **Create a reader account.** Choose **Create a WordPerch account** and save your recovery code. You can open Notebook without connecting a library.
+2. **Connect books.** Add your [Kavita](https://www.kavitareader.com/) address and Auth Key. Check the library preview. The [installation guide](deploy/README.md) covers HTTPS, private networks and bundled Kavita.
+3. **Invite readers.** Open **Administration → Readers**. Give each reader their own invitation. Existing households can [add WordPerch sign-in](docs/v2.0/platform/independent-accounts.md#existing-household) while keeping their place and notes.
 
 You can skip any step after the first. Server admin shows **Finish setting up** until every step is done. A phone or TV that reaches the server before setup is finished shows a QR code that opens setup in a browser.
 

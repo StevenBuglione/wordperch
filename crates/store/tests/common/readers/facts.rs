@@ -512,4 +512,18 @@ pub(crate) const FACTS: &[Fact] = &[
         since: 83,
         sql: Sql::Same("SELECT * FROM ai_message ORDER BY id"),
     },
+    Fact {
+        name: "independent accounts",
+        since: 85,
+        sql: Sql::Same(
+            "SELECT principal_id, username, password_hash, hex(recovery_verifier), changed_at, legacy_sign_in FROM reader_account ORDER BY principal_id",
+        ),
+    },
+    Fact {
+        name: "reader passkeys",
+        since: 86,
+        sql: Sql::Same(
+            "SELECT principal_id, hex(credential_id), origin, record, added_at FROM reader_passkey ORDER BY 1, 2",
+        ),
+    },
 ];

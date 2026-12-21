@@ -21,6 +21,8 @@ impl wordperch_http::Services for Wired {
     type AccountsHousehold = wordperch_accounts::Accounts;
     type AccountsIdentity = wordperch_accounts::Accounts;
     type AccountsInvitations = wordperch_accounts::Accounts;
+    type AccountPasskeys = wordperch_accounts::passkeys::Authenticator;
+    type AccountsLocal = wordperch_accounts::Accounts;
     type AccountsKavita = wordperch_accounts::Accounts;
     type AccountsKeys = wordperch_accounts::Accounts;
     type AccountsOidcSignIn = wordperch_accounts::Accounts;

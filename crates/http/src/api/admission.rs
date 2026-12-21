@@ -219,7 +219,12 @@ async fn sent_credentials(request: Request) -> Result<Credentials, Response> {
     credentials(text(&bytes)?)
 }
 
-fn signed_in_reply<S: Services, T: serde::Serialize>(api: &Api<S>, token: &str, profile: &T, origin: &str) -> Response {
+pub(super) fn signed_in_reply<S: Services, T: serde::Serialize>(
+    api: &Api<S>,
+    token: &str,
+    profile: &T,
+    origin: &str,
+) -> Response {
     let cookie = Cookie {
         name: "wordperch-reader",
         value: token,

@@ -31,6 +31,15 @@ pub struct Reader {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub permissions: Option<ReaderPermissions>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "False if a reader has signed in without a usable library link"
+    )]
+    pub library_available: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub word_perch_account: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

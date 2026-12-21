@@ -1,0 +1,40 @@
+# WordPerch accounts
+
+[Platform roadmap #87](https://github.com/StevenBuglione/wordperch/issues/87) · [Account milestone #302](https://github.com/StevenBuglione/wordperch/issues/302) · [Library identity](library-identity.md)
+
+A reader can use WordPerch without a library connection. The installation owner controls admission. A reader account alone never grants administration or access to another person's books. Owner and reader sessions are separate even when the same person holds both.
+
+## First reader
+
+1. Claim the installation with the one-time owner code. In setup choose **Create a WordPerch account**. For another reader open **Administration → Readers → Invite a WordPerch reader**. The named invitation expires in an hour and works once. Send its username and code privately.
+2. Choose **I have an invitation**. Enter the username, invitation code and a unique password of at least 15 characters. Usernames accept 3–64 ASCII letters, numbers, periods, hyphens and underscores. Case is ignored.
+3. Save the recovery code with the username in your password manager. Confirm you saved it. Open Notebook immediately or connect to an available library. A disconnected reader keeps the same personal workspace. Book content requires an active grant.
+4. On a supported browser, choose **Passkeys** and confirm the password to add a discoverable passkey. Use the same HTTPS address when returning. Localhost works for development. Installed clients without an associated web origin use the other available methods. TV keeps the pairing flow.
+
+## Existing household
+
+Use a verified backup of the database, originals and installation key. Keep the previous binary and web build together. Rehearse the upgrade on a private copy first. A rollback means restoring the compatible pre-upgrade snapshot alongside those builds. Keep a separate copy of any later changes for reconciliation. Never open the upgraded database with an older server or assume a new credential works after a rollback.
+
+The owner selects **Invite to WordPerch** on the existing reader. The reader signs in the old way, opens **Settings → Add WordPerch sign-in**, and redeems that targeted invitation. A fresh invitation creates a separate reader and cannot merge data. Prove the new login in a second browser and retain the recovery code before changing the old connection.
+
+The reader ID, notes, progress, vault entries and permissions stay with their original owner. The previous Kavita sign-in remains available for an upgraded reader with a valid link. A new reader connecting a library grants access to that library only. Losing the grant invalidates provider sessions. A WordPerch session can still open personal data. Connecting the library again requires a verified credential for the expected upstream identity.
+
+## Recovery and boundaries
+
+- **Reset password** takes the username, the one-use recovery code and a new password. Save the new code. Recovery expires reader sessions, paired displays and registered passkeys. Sign in again. **Sign out everywhere** expires sessions and pairings without changing credentials.
+- Use the separate installation owner recovery command for lost owner access. This invalidates old owner sessions and pending WordPerch invitations. It does not reveal personal recovery codes. Keep backups secured. There is no email password reset.
+- The existing sign-in policy also controls local methods. Link configured OpenID Connect explicitly while signed in. WordPerch accounts require the linked issuer and subject even if an email matches. Pre-existing provider-only accounts retain their configured legacy mapping rules.
+- Credentials and invitations travel only to the trusted WordPerch origin. The server persists salted Argon2id password hashes, random token verifiers and WebAuthn public credentials. Password work is bounded and performed outside the database writer. Challenges expire after three minutes, are single-use and require user verification. Registration is tied to the initiating session.
+
+## Reproduce
+
+Use the [Rust development environment](../../contributing/rust.md), the compiled reader and the isolated synthetic fixtures. Run from the task worktree.
+
+```sh
+tools/dev/cargo build -p wordperch-server -p wordperch-content-helper
+tools/dev/flutter-reader
+WORDPERCH_RUST_SERVER="$PWD/target/debug/wordperch" CHROME_BIN="$(command -v chromium)" \
+  python3 tests/integration/flutter_independent_accounts.py
+```
+
+The browser check uses Playwright and a Chromium virtual authenticator. It exercises the real web client, a new server without Kavita, recovery, revocation, and an existing synthetic reader disconnecting and reconnecting. It does not qualify device keychains. See [Studio](../../contributing/studio.md) for disposable review data.

@@ -3,6 +3,17 @@ use wordperch_store::Sqlite;
 
 impl wordperch_accounts_api::kavita::Kavita<Sqlite> for crate::Accounts {
     #[inline]
+    fn attach(
+        tx: &Transaction<'_>,
+        aead: &Aead,
+        grant: &reader::Grant,
+        link: super::VerifiedLink<'_>,
+        now: i64,
+    ) -> Result<()> {
+        super::attach(tx, aead, grant, link, now)
+    }
+
+    #[inline]
     fn sign_in(
         tx: &Transaction<'_>,
         aead: &Aead,

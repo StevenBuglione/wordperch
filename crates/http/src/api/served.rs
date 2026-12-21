@@ -64,7 +64,7 @@ pub(super) mod tests {
     use super::*;
     use crate::api::{ApiConfig, Startup};
 
-    fn migrated(state: &Path) -> rusqlite::Connection {
+    pub(in crate::api) fn migrated(state: &Path) -> rusqlite::Connection {
         let db = rusqlite::Connection::open(state.join(wordperch_store::DATABASE_FILE)).unwrap();
         db.execute_batch(
             "CREATE TABLE flyway_schema_history(installed_rank INT PRIMARY KEY, version TEXT, success BOOLEAN NOT NULL);",

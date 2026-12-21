@@ -783,6 +783,53 @@ final class ApiCalls {
     return _decode(() => MetadataImportSummary.fromJson(_json(reply) as Json));
   }
 
+  Future<ReaderInvitation> inviteAccount({required AccountInvitationRequest body, String? reader}) async {
+    final reply = await api.call(Operation.inviteAccount, body: body.toJson(), reader: reader);
+    return _decode(() => ReaderInvitation.fromJson(_json(reply) as Json));
+  }
+
+  Future<AccountRecoveryCode> enrollAccount({required AccountEnrollment body, String? reader}) async {
+    final reply = await api.call(Operation.enrollAccount, body: body.toJson(), reader: reader);
+    return _decode(() => AccountRecoveryCode.fromJson(_json(reply) as Json));
+  }
+
+  Future<Reader> signInWordPerch({required AccountLogin body, String? reader}) async {
+    final reply = await api.call(Operation.signInWordPerch, body: body.toJson(), reader: reader);
+    return _decode(() => Reader.fromJson(_json(reply) as Json));
+  }
+
+  Future<AccountRecoveryCode> recoverAccount({required AccountRecovery body, String? reader}) async {
+    final reply = await api.call(Operation.recoverAccount, body: body.toJson(), reader: reader);
+    return _decode(() => AccountRecoveryCode.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> signOutEverywhere({String? reader}) async {
+    await api.call(Operation.signOutEverywhere, reader: reader);
+  }
+
+  Future<PasskeyChallenge> beginPasskeyRegistration({required PasskeyPassword body, String? reader}) async {
+    final reply = await api.call(Operation.beginPasskeyRegistration, body: body.toJson(), reader: reader);
+    return _decode(() => PasskeyChallenge.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> savePasskey({required PasskeyFinish body, String? reader}) async {
+    await api.call(Operation.savePasskey, body: body.toJson(), reader: reader);
+  }
+
+  Future<PasskeyChallenge> beginPasskeySignIn({String? reader}) async {
+    final reply = await api.call(Operation.beginPasskeySignIn, reader: reader);
+    return _decode(() => PasskeyChallenge.fromJson(_json(reply) as Json));
+  }
+
+  Future<Reader> signInWithPasskey({required PasskeyFinish body, String? reader}) async {
+    final reply = await api.call(Operation.signInWithPasskey, body: body.toJson(), reader: reader);
+    return _decode(() => Reader.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> clearPasskeys({required PasskeyPassword body, String? reader}) async {
+    await api.call(Operation.clearPasskeys, body: body.toJson(), reader: reader);
+  }
+
   Future<Reader> signInKavita({required SignInRequest body, String? reader}) async {
     final reply = await api.call(Operation.signInKavita, body: body.toJson(), reader: reader);
     return _decode(() => Reader.fromJson(_json(reply) as Json));
@@ -2064,6 +2111,13 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.updateMetadataSchedule, 200) => MetadataScheduleView.fromJson(json as Json),
     (Operation.deleteMetadataSchedule, 200) => DeletedScheduleView.fromJson(json as Json),
     (Operation.importMetadataBundle, 200) => MetadataImportSummary.fromJson(json as Json),
+    (Operation.inviteAccount, 200) => ReaderInvitation.fromJson(json as Json),
+    (Operation.enrollAccount, 200) => AccountRecoveryCode.fromJson(json as Json),
+    (Operation.signInWordPerch, 200) => Reader.fromJson(json as Json),
+    (Operation.recoverAccount, 200) => AccountRecoveryCode.fromJson(json as Json),
+    (Operation.beginPasskeyRegistration, 200) => PasskeyChallenge.fromJson(json as Json),
+    (Operation.beginPasskeySignIn, 200) => PasskeyChallenge.fromJson(json as Json),
+    (Operation.signInWithPasskey, 200) => Reader.fromJson(json as Json),
     (Operation.signInKavita, 200) => Reader.fromJson(json as Json),
     (Operation.signInMethods, 200) => SignInMethods.fromJson(json as Json),
     (Operation.requestDisplayPairing, 201) => DisplayCode.fromJson(json as Json),

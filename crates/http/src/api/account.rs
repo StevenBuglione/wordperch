@@ -5,6 +5,7 @@ mod shelf_routes;
 
 use std::sync::Arc;
 use wordperch_accounts_api::Common as _;
+use wordperch_accounts_api::local::Local as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_library_api::inbox::Inbox as _;
 use wordperch_reading_api::account::Account as _;
@@ -231,6 +232,35 @@ pub(super) async fn token<S: Services>(api: &Api<S>, parts: &Parts, display: boo
     Ok(cookie(headers, READER_COOKIE).map(str::to_owned))
 }
 
+pub(super) async fn personal<S: Services, T: Send + 'static>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+    write: bool,
+    block: impl FnOnce(&Connection, &Grant, i64) -> wordperch_store::Result<T> + Send + 'static,
+) -> Result<T, Stop> {
+    let raw = cookie(&parts.headers, READER_COOKIE).filter(|t| S::Accounts::token_shaped(t));
+    if display || raw.is_none() || super::script_keys::of(parts).is_some() {
+        let token = token(api, parts, display).await?;
+        return act(api, token, display, write, block).await;
+    }
+    let session = raw.map(str::to_owned);
+    Ok(api
+        .db(move |store| {
+            let perform = |db: &Connection| {
+                let now = wordperch_store::now();
+                let grant = S::AccountsLocal::profile(db, session.as_deref(), now)?;
+                block(db, &grant, now)
+            };
+            if write {
+                store.write(|tx| perform(tx))
+            } else {
+                store.read(perform)
+            }
+        })
+        .await?)
+}
+
 pub(super) async fn act<S: Services, T: Send + 'static>(
     api: &Arc<Api<S>>,
     token: Option<String>,
@@ -333,8 +363,7 @@ async fn read<S: Services, T: Serialize + Send + 'static>(
     display: bool,
     block: impl FnOnce(&Connection, &Grant) -> wordperch_store::Result<T> + Send + 'static,
 ) -> Result<Response, Stop> {
-    let token = token(api, parts, display).await?;
-    let value = act(api, token, display, false, move |db, g, _| block(db, g)).await?;
+    let value = personal(api, parts, display, false, move |db, g, _| block(db, g)).await?;
     Ok(ok(&value))
 }
 
@@ -343,9 +372,8 @@ async fn change_preferences<S: Services>(api: &Arc<Api<S>>, call: &mut Call, dis
         return Err(untrusted());
     }
     let change: account::Change = call.json(8_000, "invalid_preferences").await?;
-    let token = token(api, &call.parts, display).await?;
     let values = change.values.0;
-    let changed = act(api, token, display, true, move |db, g, now| {
+    let changed = personal(api, &call.parts, display, true, move |db, g, now| {
         S::ReadingAccount::change(db, &g.id, &values, now)
     })
     .await?;

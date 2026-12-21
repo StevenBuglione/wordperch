@@ -6,9 +6,11 @@ import '../data/access.dart';
 import '../data/catalog.dart';
 import '../data/reader_link.dart';
 import '../data/setup.dart';
+import '../data/wordperch_accounts.dart';
 import '../kit.dart';
 import '../ui/scan_code.dart';
 import '../ui/wp_glyph.dart';
+import 'account_enrollment.dart';
 import 'i18n/language.dart';
 import 'phone_sign_in.dart';
 import 'settings/form_sheet.dart';
@@ -196,6 +198,7 @@ class _Step extends StatefulWidget {
 
 class _StepState extends State<_Step> {
   SetupSession get session => widget.state;
+  late final localAccounts = WordPerchAccounts(session.api).supported();
   late final name = TextEditingController(
     text: session.step == 'library'
         ? session.address ?? session.overview['kavitaOrigin'] as String? ?? ''
@@ -355,9 +358,32 @@ class _StepState extends State<_Step> {
         ]);
       case 'library':
         result.addAll([
+          if (!s.reading)
+            FutureBuilder<bool>(
+              future: localAccounts,
+              builder: (context, status) => status.data == true
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ...heading(
+                          'Start with WordPerch',
+                          'Create your own reader account. You can connect a library later.',
+                        ),
+                        primary('Create a WordPerch account', () async {
+                          await openEnrollment(
+                            context,
+                            s.access,
+                            EnrollmentKind.owner,
+                          );
+                        }),
+                        gap(24),
+                      ],
+                    )
+                  : const SizedBox.shrink(),
+            ),
           ...heading(
             context.words.setupConnectKavitaTitle,
-            'Readers sign in with their own Kavita accounts. WordPerch leaves the original books in place.',
+            'Connect an existing library. WordPerch leaves the original books in place.',
           ),
           field(context.words.setupKavitaAddress, address: true),
           gap(12),

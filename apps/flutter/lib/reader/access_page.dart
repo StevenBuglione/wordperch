@@ -4,7 +4,9 @@ import '../data/access.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/reader_link.dart';
+import '../data/wordperch_accounts.dart';
 import '../kit.dart';
+import 'account_enrollment.dart';
 import 'components.dart';
 import 'cover_wall.dart';
 import 'i18n/language.dart';
@@ -48,15 +50,17 @@ class _AccessPage extends State<AccessPage> {
   void initState() {
     super.initState();
     problem = widget.access.takeResult(entry.oidc ?? 'your identity provider');
-    if (widget.invitation != null) {
+    if (widget.invitation != null && (entry.kavita || !entry.wordPerch)) {
       invite = true;
       invitation.text = widget.invitation!;
-      if (form == AccessForm.external) form = AccessForm.password;
+      form = AccessForm.password;
     }
   }
 
   String? problem;
-  bool get signingIn => [AccessForm.password, AccessForm.key].contains(form);
+  bool get local => form == AccessForm.wordPerch;
+  bool get signingIn =>
+      local || [AccessForm.password, AccessForm.key].contains(form);
 
   @override
   void dispose() {
@@ -72,6 +76,11 @@ class _AccessPage extends State<AccessPage> {
       form = next;
       label.clear();
       secret.clear();
+      if (local) {
+        invite = false;
+        invitation.clear();
+        options = false;
+      }
       problem = null;
     });
   }
@@ -94,13 +103,21 @@ class _AccessPage extends State<AccessPage> {
     });
   }
 
-  Future<void> submit() async {
+  Future<void> submit({bool passkey = false}) async {
     if (busy) return;
     setState(() {
       busy = true;
       problem = null;
     });
     try {
+      if (local) {
+        final accounts = WordPerchAccounts(widget.access.api);
+        final reader = passkey
+            ? await accounts.passkeySignIn()
+            : await accounts.signIn(label.text, secret.text);
+        if (mounted) widget.open(reader);
+        return;
+      }
       if (signingIn) {
         final reader = await Accounts(widget.access.api).signIn(
           key: form == AccessForm.key ? secret.text : '',
@@ -124,7 +141,9 @@ class _AccessPage extends State<AccessPage> {
     } on Object catch (e) {
       if (mounted) {
         setState(() {
-          problem = e is ApiFailure && (e.status == 401 || e.status == 400)
+          problem = passkey
+              ? 'Passkey sign-in didn’t finish. Try again or use your password.'
+              : e is ApiFailure && (e.status == 401 || e.status == 400)
               ? context.words.accessRejected
               : humanError(e);
         });
@@ -132,6 +151,11 @@ class _AccessPage extends State<AccessPage> {
     } finally {
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  Future<void> enroll(EnrollmentKind kind) async {
+    choose(AccessForm.wordPerch);
+    await openEnrollment(context, widget.access, kind);
   }
 
   Future<void> openOwner() async {
@@ -207,7 +231,11 @@ class _AccessPage extends State<AccessPage> {
         Semantics(
           header: true,
           child: text(
-            context.words.setupSigninTitle,
+            local
+                ? 'Sign in to WordPerch'
+                : entry.wordPerch && signingIn
+                ? 'Sign in to Kavita'
+                : context.words.setupSigninTitle,
             short
                 ? 24
                 : width < 600
@@ -237,6 +265,8 @@ class _AccessPage extends State<AccessPage> {
           Text(
             !signingIn
                 ? 'Sign in with your $provider account.'
+                : local
+                ? 'Use the account you created on this server.'
                 : withKey
                 ? context.words.setupSigninKeyIntro
                 : context.words.setupSigninPasswordIntro,
@@ -317,6 +347,31 @@ class _AccessPage extends State<AccessPage> {
             primary: true,
           ),
         if (phone) gap(9),
+        if (local && !busy) ...[
+          if (WordPerchAccounts(widget.access.api).passkeys)
+            TextButton.icon(
+              style: secondary,
+              onPressed: () => submit(passkey: true),
+              icon: const Icon(Icons.key_rounded),
+              label: const Text('Use a passkey'),
+            ),
+          TextButton(
+            style: secondary,
+            onPressed: () => enroll(
+              entry.admin ? EnrollmentKind.owner : EnrollmentKind.invitation,
+            ),
+            child: Text(
+              entry.admin
+                  ? 'Create a WordPerch account'
+                  : context.words.clientIHaveAnInvitation,
+            ),
+          ),
+          TextButton(
+            style: secondary,
+            onPressed: () => enroll(EnrollmentKind.recover),
+            child: const Text('Reset password'),
+          ),
+        ],
         if (!busy || phone) ...[
           if (provider != null && widget.navigate != null) ...[
             gap(12),
@@ -332,13 +387,29 @@ class _AccessPage extends State<AccessPage> {
               ),
             ),
           ],
-          if (phone && !options && !invite && form == AccessForm.password)
+          if (phone &&
+              !options &&
+              !invite &&
+              (local && (entry.kavita || widget.access.browser) ||
+                  form == AccessForm.password))
             TextButton(
               style: secondary,
               onPressed: busy ? null : () => setState(() => options = true),
               child: Text(context.words.clientMoreSignInOptions),
             )
           else ...[
+            if (entry.wordPerch && !local)
+              TextButton(
+                style: secondary,
+                onPressed: busy ? null : () => choose(AccessForm.wordPerch),
+                child: const Text('Use WordPerch instead'),
+              ),
+            if (local && entry.kavita)
+              TextButton(
+                style: secondary,
+                onPressed: busy ? null : () => choose(AccessForm.password),
+                child: const Text('Use a Kavita password'),
+              ),
             if (entry.kavita || invite)
               TextButton(
                 style: secondary,
@@ -354,16 +425,17 @@ class _AccessPage extends State<AccessPage> {
                   textAlign: TextAlign.center,
                 ),
               ),
-            TextButton(
-              style: secondary,
-              onPressed: busy ? null : toggleInvitation,
-              child: Text(
-                invite
-                    ? context.words.accessRemoveInvite
-                    : context.words.clientIHaveAnInvitation,
-                textAlign: TextAlign.center,
+            if (!local)
+              TextButton(
+                style: secondary,
+                onPressed: busy ? null : toggleInvitation,
+                child: Text(
+                  invite
+                      ? context.words.accessRemoveInvite
+                      : context.words.clientIHaveAnInvitation,
+                  textAlign: TextAlign.center,
+                ),
               ),
-            ),
             if (widget.access.browser)
               TextButton(
                 style: phone

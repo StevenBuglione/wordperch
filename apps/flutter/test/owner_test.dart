@@ -32,6 +32,12 @@ class _Server {
       if (denied) return http.Response('{}', 403);
       final name = r.url.path.split('/api/v2/').last;
       final Object data = switch (name) {
+        'capabilities' => {
+          'apiMajor': 2,
+          'displayMajor': 2,
+          'libraryConfigured': true,
+        },
+        'auth/methods' => {'kavita': true},
         'books' => {
           'books': [
             {'title': 'Sample', 'id': 'item', 'library': 'Books'},

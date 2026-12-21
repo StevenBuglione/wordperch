@@ -30,6 +30,8 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
         "a session or a sign-in in progress; a restore ends them and people sign in again",
         &[
             "admin_session",
+            "account_session",
+            "account_invitation",
             "bootstrap_challenge",
             "reader_session",
             "oidc_pending",

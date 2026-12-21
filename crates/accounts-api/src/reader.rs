@@ -31,6 +31,10 @@ pub struct Profile {
     pub id: String,
     pub name: String,
     pub role: &'static str,
+    #[serde(rename = "libraryAvailable", skip_serializing_if = "Option::is_none")]
+    pub library_available: Option<bool>,
+    #[serde(rename = "wordPerchAccount", skip_serializing_if = "Option::is_none")]
+    pub word_perch_account: Option<bool>,
     pub permissions: ReaderPermissions,
 }
 

@@ -265,6 +265,21 @@ class _DetailState extends State<_Detail> {
   }
 }
 
+Future<bool> connectReaderLibrary(
+  BuildContext context,
+  LibrarySession session,
+) async {
+  final vault = ReaderVault(session.api, session.reader.id);
+  try {
+    final current = await vault.list();
+    if (!context.mounted || !current.acceptsKavita) return false;
+    return await _edit(context, vault, current);
+  } on Object catch (error) {
+    if (context.mounted) toast(context, humanError(error));
+    return false;
+  }
+}
+
 Future<bool> _edit(
   BuildContext context,
   ReaderVault vault,

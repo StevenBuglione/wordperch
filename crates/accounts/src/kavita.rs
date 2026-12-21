@@ -5,7 +5,7 @@ use wordperch_crypto::tink::Aead;
 use wordperch_crypto::tokens::verifier;
 
 use crate::{Error, Result, invitations, reader, vault};
-pub use wordperch_accounts_api::kavita::{Account, Admission};
+pub use wordperch_accounts_api::kavita::{Account, Admission, VerifiedLink};
 
 struct Existing {
     id: String,
@@ -14,15 +14,7 @@ struct Existing {
     in_vault: bool,
 }
 
-pub fn sign_in(
-    tx: &Transaction<'_>,
-    aead: &Aead,
-    key: &str,
-    account: &Account<'_>,
-    admission: Admission<'_>,
-    now: i64,
-) -> Result<String> {
-    let connection = reader::active_connection(tx)?.ok_or(Error::Failure("source_changed"))?;
+fn existing(tx: &Transaction<'_>, connection: &str, account: &Account<'_>) -> Result<Option<Existing>> {
     let previous = tx
         .query_row(
             "SELECT id,upstream_created_utc,key_ciphertext,key_in_vault FROM library_reader WHERE connection_id=? AND upstream_id=?",
@@ -37,6 +29,28 @@ pub fn sign_in(
             },
         )
         .optional()?;
+    if let Some(prior) = &previous
+        && tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM reader_account WHERE principal_id=? AND legacy_sign_in=0)",
+            [&prior.id],
+            |row| row.get::<_, bool>(0),
+        )?
+    {
+        return Err(Error::Failure("reader_admission_closed"));
+    }
+    Ok(previous)
+}
+
+pub fn sign_in(
+    tx: &Transaction<'_>,
+    aead: &Aead,
+    key: &str,
+    account: &Account<'_>,
+    admission: Admission<'_>,
+    now: i64,
+) -> Result<String> {
+    let connection = reader::active_connection(tx)?.ok_or(Error::Failure("source_changed"))?;
+    let previous = existing(tx, &connection, account)?;
     let previous_key = match &previous {
         Some(p) if p.in_vault => vault::peek(tx, aead, &p.id, vault::KAVITA, true, now)?.map(|k| k.as_bytes().to_vec()),
         Some(p) => aead
@@ -100,6 +114,57 @@ pub fn same_account(linked: &crate::upstream::Linked, account: &Account<'_>) -> 
     linked.upstream_id == account.id && linked.created.as_deref().is_none_or(|c| c == account.created)
 }
 
+pub fn attach(
+    tx: &Transaction<'_>,
+    aead: &Aead,
+    grant: &reader::Grant,
+    link: VerifiedLink<'_>,
+    now: i64,
+) -> Result<()> {
+    let VerifiedLink {
+        connection,
+        key,
+        account,
+    } = link;
+    reader::require_active(tx, connection)?;
+    if reader::still_current(tx, grant, connection, now)? {
+        if !same_account(&crate::upstream::of_grant(tx, grant)?, &account) {
+            return Err(Error::Failure("upstream_identity_changed"));
+        }
+    } else {
+        if grant.key
+            || grant.display
+            || !tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM account_session a JOIN reader_session s ON a.verifier=s.verifier
+             WHERE a.verifier=? AND s.reader_id=? AND s.expiry>?)",
+                params![grant.digest.as_slice(), grant.id, now],
+                |row| row.get::<_, bool>(0),
+            )?
+        {
+            return Err(Error::Failure("sign_in_required"));
+        }
+        if tx.execute(
+            "UPDATE OR IGNORE library_reader SET connection_id=?,upstream_id=?,upstream_created_utc=?,active=1
+             WHERE id=? AND key_ciphertext=? AND
+             (connection_id IS NULL OR (connection_id=? AND upstream_id=? AND upstream_created_utc=?))",
+            params![
+                connection,
+                account.id,
+                account.created,
+                grant.id,
+                grant.fence,
+                connection,
+                account.id,
+                account.created
+            ],
+        )? != 1
+        {
+            return Err(Error::Failure("upstream_identity_changed"));
+        }
+    }
+    relink(tx, aead, grant, connection, key, now)
+}
+
 pub fn relink(
     tx: &Transaction<'_>,
     aead: &Aead,
@@ -124,7 +189,10 @@ pub fn relink(
 pub fn unlink(tx: &Transaction<'_>, principal: &str, handle: &str, now: i64) -> Result<()> {
     vault::remove(tx, principal, handle, now)?;
     tx.execute("UPDATE library_reader SET active=0 WHERE id=?", [principal])?;
-    tx.execute("DELETE FROM reader_session WHERE reader_id=?", [principal])?;
+    tx.execute(
+        "DELETE FROM reader_session WHERE verifier NOT IN (SELECT verifier FROM account_session) AND reader_id=?",
+        [principal],
+    )?;
     Ok(())
 }
 

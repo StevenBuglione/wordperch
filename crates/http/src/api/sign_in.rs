@@ -1,6 +1,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use wordperch_accounts_api::identity::Identity as _;
+use wordperch_accounts_api::local::Local as _;
 use wordperch_accounts_api::oidc_sign_in::OidcSignIn as _;
 use wordperch_accounts_api::owner::Owner as _;
 use wordperch_accounts_api::reader::Reader as _;
@@ -40,10 +41,7 @@ impl<C> Default for Identity<C> {
 }
 
 impl<S: Services> Api<S> {
-    pub(super) async fn installation_key(&self) -> Option<Arc<Aead>> {
-        if !self.serves_library().await {
-            return None;
-        }
+    pub(super) fn installation_key(&self) -> Option<Arc<Aead>> {
         if let Some(key) = self.identity.key.get() {
             return Some(Arc::clone(key));
         }
@@ -96,10 +94,8 @@ impl<S: Services> Api<S> {
     ) -> wordperch_store::Result<Option<String>> {
         self.db(move |store| {
             let now = wordperch_store::now();
-            let grant = store.read(|db| -> wordperch_store::Result<_> {
-                let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
-                S::AccountsReader::grant(db, token.as_deref(), &connection, now)
-            });
+            let grant =
+                store.read(|db| -> wordperch_store::Result<_> { S::AccountsLocal::profile(db, token.as_deref(), now) });
             let grant = match grant {
                 Ok(grant) => grant,
                 Err(Error::Failure(_)) => return Ok(None),
@@ -153,9 +149,6 @@ async fn setup<S: Services>(api: &Arc<Api<S>>, key: Option<Arc<Aead>>) -> Respon
 }
 
 async fn signed_in_reader<S: Services>(api: &Arc<Api<S>>, headers: &HeaderMap) -> Result<String, Response> {
-    if !api.serves_library().await {
-        return Err(failure(&Error::Failure("reader_unavailable")));
-    }
     let token = cookie(headers, READER_COOKIE).map(str::to_owned);
     match api.principal_of(token).await {
         Ok(Some(principal)) => Ok(principal),
@@ -165,15 +158,15 @@ async fn signed_in_reader<S: Services>(api: &Arc<Api<S>>, headers: &HeaderMap) -
 }
 
 pub(super) async fn methods<S: Services>(api: &Arc<Api<S>>) -> Response {
-    let key = api.installation_key().await;
+    let key = api.installation_key();
     let reader = Arc::clone(api);
     let answer = api
         .db(move |store| {
             store.read(|db| {
                 let env = &reader.config.identity;
-                let kavita = S::AccountsIdentity::password_sign_in(db, env, key.as_deref())?;
+                let password_allowed = S::AccountsIdentity::password_sign_in(db, env, key.as_deref())?;
                 let provider = S::AccountsIdentity::provider(db, env, key.as_deref())?;
-                Ok(json!({ "kavita": kavita, "oidc": provider.map(|p| json!({ "name": p.name })) }))
+                Ok(json!({ "wordPerch": password_allowed, "kavita": password_allowed, "oidc": provider.map(|p| json!({ "name": p.name })) }))
             })
         })
         .await;
@@ -188,7 +181,7 @@ pub(super) async fn mine<S: Services>(api: &Arc<Api<S>>, request: Request) -> Re
         Err(refused) => return refused,
         Ok(principal) => principal,
     };
-    let key = api.installation_key().await;
+    let key = api.installation_key();
     let reader = Arc::clone(api);
     let answer = api
         .db(move |store| {
@@ -235,7 +228,7 @@ pub(super) async fn admin<S: Services>(api: &Arc<Api<S>>, request: Request) -> R
     if let Err(refused) = owner(api, request.headers()).await {
         return refused;
     }
-    let key = api.installation_key().await;
+    let key = api.installation_key();
     setup(api, key).await
 }
 
@@ -248,7 +241,7 @@ pub(super) async fn save<S: Services>(api: &Arc<Api<S>>, request: Request) -> Re
     if let Err(refused) = source_owner(api, request.headers()).await {
         return refused;
     }
-    let key = api.installation_key().await;
+    let key = api.installation_key();
     let change: identity::Change = match input(request, 16_384, "oidc_misconfigured").await {
         Ok(change) => change,
         Err(refused) => return refused,
@@ -303,7 +296,7 @@ pub(super) async fn remove<S: Services>(api: &Arc<Api<S>>, request: Request) -> 
     if let Err(refused) = source_owner(api, request.headers()).await {
         return refused;
     }
-    let key = api.installation_key().await;
+    let key = api.installation_key();
     let reader = Arc::clone(api);
     let removed = api
         .db(move |store| store.write(|tx| S::AccountsIdentity::remove(tx, &reader.config.identity)))
@@ -321,7 +314,7 @@ pub(super) async fn password<S: Services>(api: &Arc<Api<S>>, request: Request) -
     if let Err(refused) = source_owner(api, request.headers()).await {
         return refused;
     }
-    let key = api.installation_key().await;
+    let key = api.installation_key();
     let change: identity::PasswordChange = match input(request, 256, "invalid_request").await {
         Ok(change) => change,
         Err(refused) => return refused,
@@ -348,7 +341,7 @@ pub(super) async fn groups<S: Services>(api: &Arc<Api<S>>, request: Request) -> 
     if let Err(refused) = source_owner(api, request.headers()).await {
         return refused;
     }
-    let key = api.installation_key().await;
+    let key = api.installation_key();
     let groups: Vec<identity::GroupPermissionInput> = match input(request, 65_536, "invalid_permissions").await {
         Ok(groups) => groups,
         Err(refused) => return refused,

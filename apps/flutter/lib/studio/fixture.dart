@@ -214,6 +214,7 @@ Api fixture({
             },
           ],
         },
+        'auth/methods' => {'kavita': true},
         'me' || 'display' => {
           'id': 'u',
           'name': 'Reader',

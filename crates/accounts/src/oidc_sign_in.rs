@@ -107,6 +107,9 @@ fn email_match(db: &Transaction<'_>, identity: &Identity, role: &str, now: i64) 
     let Some(reader) = identity::reader_for_email(db, email)? else {
         return Ok(None);
     };
+    if crate::local::enrolled(db, &reader)? {
+        return Ok(None);
+    }
     let taken = db
         .query_row(
             "SELECT 1 FROM reader_oidc_identity WHERE principal_id=? AND issuer=?",
@@ -126,6 +129,9 @@ fn email_match(db: &Transaction<'_>, identity: &Identity, role: &str, now: i64) 
 }
 
 pub fn reader_session(db: &Transaction<'_>, principal: &str, now: i64) -> Result<String> {
+    if crate::local::enrolled(db, principal)? {
+        return crate::local::session(db, principal, now);
+    }
     let connection = reader::active_connection(db)?.ok_or(Error::Failure("source_changed"))?;
     let active = db
         .query_row(

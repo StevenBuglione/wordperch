@@ -226,7 +226,7 @@ pub fn activate(tx: &Transaction<'_>, token: &str, id: &str, now: i64) -> Result
 
 fn retire(db: &Connection, source: &str) -> rusqlite::Result<()> {
     db.execute(
-        "DELETE FROM reader_session WHERE reader_id IN (SELECT id FROM library_reader WHERE connection_id=?)",
+        "DELETE FROM reader_session WHERE verifier NOT IN (SELECT verifier FROM account_session) AND reader_id IN (SELECT id FROM library_reader WHERE connection_id=?)",
         [source],
     )?;
     db.execute("DELETE FROM reader_invitation WHERE connection_id=?", [source])?;

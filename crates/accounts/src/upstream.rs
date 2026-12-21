@@ -92,8 +92,10 @@ pub fn key(
 
 pub fn of_grant(db: &Connection, grant: &crate::reader::Grant) -> Result<Linked> {
     db.query_row(
-        "SELECT upstream_id, upstream_created_utc, key_in_vault FROM library_reader WHERE id=?",
-        [&grant.id],
+        "SELECT upstream_id, upstream_created_utc, key_in_vault FROM library_reader
+         WHERE id=? AND active=1 AND connection_id=(SELECT connection_id FROM library_active_source WHERE singleton=1)
+         AND key_ciphertext=?",
+        params![grant.id, grant.fence],
         |row| {
             Ok(Linked {
                 id: grant.id.clone(),
@@ -151,7 +153,10 @@ pub fn key_rejected(tx: &Transaction<'_>, linked: &Linked, now: i64) -> Result<(
     if suspended != 1 {
         return Ok(());
     }
-    tx.execute("DELETE FROM reader_session WHERE reader_id=?", [&linked.id])?;
+    tx.execute(
+        "DELETE FROM reader_session WHERE verifier NOT IN (SELECT verifier FROM account_session) AND reader_id=?",
+        [&linked.id],
+    )?;
     let slot = vault::KAVITA;
     let handle: Option<String> = tx
         .query_row(

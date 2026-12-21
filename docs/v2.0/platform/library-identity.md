@@ -111,7 +111,7 @@ Code moves from `library_series`'s upstream columns to `library_copy` in the sam
 
 ## What depends on #91
 
-Several libraries at once need each reader to have a link to each library. Today a reader is one account on one connection (`library_reader.connection_id`). #91 moves links into the credential vault under a WordPerch reader. Until then, a second library (such as #133's folders, which have no accounts of their own) is shown to readers through the owner's per-reader permissions. The identity model above does not depend on #91.
+[Independent accounts](independent-accounts.md) keep the existing reader ID stable. A reader can now have no upstream connection. A connected reader may have one primary Kavita link and additional member accounts. Source credentials grant library access separately from personal sign-in. The following first-library design describes the compatibility path for existing installations.
 
 ## Deliverables
 

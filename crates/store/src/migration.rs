@@ -144,13 +144,13 @@ mod tests {
     #[test]
     fn the_migrations_are_embedded_in_order() {
         let all = migrations();
-        assert!(all.len() >= 81, "{} migrations", all.len());
+        assert!(all.len() >= 82, "{} migrations", all.len());
         assert!(all.windows(2).all(|pair| pair[0].version < pair[1].version));
         let non_transactional: Vec<_> = all
             .iter()
             .filter(|m| !m.transactional)
             .map(|m| m.version.as_str())
             .collect();
-        assert_eq!(non_transactional, ["8", "33", "55", "62", "78"]);
+        assert_eq!(non_transactional, ["8", "33", "55", "62", "78", "85"]);
     }
 }
