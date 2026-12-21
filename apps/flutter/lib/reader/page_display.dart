@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../kit.dart';
 import '../ui/reader_segments.dart';
+import '../ui/reader_sheet.dart';
 import '../ui/reader_slider.dart';
 import '../ui/reading_tray.dart';
 import '../ui/wp_glyph.dart';
+
 import 'display_options.dart';
 import 'i18n/language.dart';
 import 'page_typography.dart';
@@ -26,18 +28,11 @@ class _PageDisplayState extends State<PageDisplay> {
       setState(() => typography = true);
       return;
     }
-    final done = await showModalBottomSheet<bool>(
+    final done = await showReaderSheet<bool>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: false,
-      elevation: 0,
       backgroundColor: Colors.transparent,
       barrierColor: const Color(0x99000000),
-      sheetAnimationStyle: AnimationStyle(
-        duration: motion(context, 475),
-        reverseDuration: motion(context, 335),
-      ),
+      timing: SheetMotion.preview,
       builder: (_) => ListenableBuilder(
         listenable: widget.reader,
         builder: (context, _) => PageTypography(widget.reader, fullSheet: true),

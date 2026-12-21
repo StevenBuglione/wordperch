@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../domain/text_anchor.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
+import '../../ui/reader_sheet.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../passage_lift.dart';
@@ -20,24 +21,13 @@ Future<PassageChoice?> showPhonePassage(
 }) {
   FocusManager.instance.primaryFocus?.unfocus();
   final tone = Tones.of(context);
-  return showModalBottomSheet<PassageChoice>(
+  return showReaderSheet<PassageChoice>(
     context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
-    showDragHandle: false,
     constraints: readingSheetConstraints(context),
-    barrierColor: AccessScope.opaque(context)
-        ? tone.canvas.withValues(alpha: .94)
-        : const Color(0x62000000),
-    sheetAnimationStyle: AnimationStyle(
-      duration: motion(context, 335),
-      reverseDuration: motion(context, 255),
-    ),
+    barrierColor: const Color(0x62000000),
+
     backgroundColor: tone.raised,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-    ),
-    clipBehavior: Clip.antiAlias,
+    rounded: true,
     builder: (c) {
       final w = c.words;
       final title = selected ? w.aiSelectedPassage : w.tvReaderCited;

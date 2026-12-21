@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
+import '../../ui/reader_sheet.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 
@@ -8,21 +9,11 @@ Future<T?> showChatSheet<T>(
   BuildContext context,
   String title,
   Widget Function(ScrollController scroll) content,
-) => showModalBottomSheet<T>(
+) => showReaderSheet<T>(
   context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
   backgroundColor: Colors.transparent,
-  elevation: 0,
-  showDragHandle: false,
   constraints: const BoxConstraints(maxWidth: 680),
-  barrierColor: AccessScope.opaque(context)
-      ? Tones.of(context).canvas.withValues(alpha: .94)
-      : const Color(0x52000000),
-  sheetAnimationStyle: AnimationStyle(
-    duration: motion(context, 335),
-    reverseDuration: motion(context, 255),
-  ),
+  barrierColor: const Color(0x52000000),
   builder: (c) => _PhoneSheet(title, content),
 );
 
@@ -56,15 +47,7 @@ class _PhoneSheet extends StatelessWidget {
             child: LayoutBuilder(
               builder: (c, box) => Column(
                 children: [
-                  Container(
-                    height: 4,
-                    width: 34,
-                    margin: const EdgeInsets.only(top: 7, bottom: 3),
-                    decoration: pane(
-                      radius: 2,
-                      fill: tone.ink.withValues(alpha: .27),
-                    ),
-                  ),
+                  const SheetGrip(),
                   if (box.maxHeight > 210)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 14),

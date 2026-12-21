@@ -1,31 +1,21 @@
 import 'package:flutter/material.dart';
 
 import '../kit.dart';
+import '../ui/reader_sheet.dart';
+
 import 'components.dart';
 
 Future<void> showCollectionSheet(
   BuildContext context,
   Widget page,
   ReaderLocation location,
-) => showModalBottomSheet<void>(
+) => showReaderSheet<void>(
   context: context,
   routeSettings: RouteSettings(arguments: location),
-  isScrollControlled: true,
-  useSafeArea: true,
-  showDragHandle: false,
   constraints: const BoxConstraints(maxWidth: 780),
   backgroundColor: Tones.of(context).canvas,
-  barrierColor: AccessScope.opaque(context)
-      ? Tones.of(context).canvas.withValues(alpha: .94)
-      : const Color(0x99000000),
-  shape: const RoundedRectangleBorder(
-    borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-  ),
-  clipBehavior: Clip.antiAlias,
-  sheetAnimationStyle: AnimationStyle(
-    duration: motion(context, 335),
-    reverseDuration: motion(context, 255),
-  ),
+  barrierColor: const Color(0x99000000),
+  rounded: true,
   builder: (context) => LayoutBuilder(
     builder: (context, bounds) => SizedBox(
       height:

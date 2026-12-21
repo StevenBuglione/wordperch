@@ -3,28 +3,20 @@ import 'package:flutter/material.dart';
 import '../data/discovery.dart';
 import '../kit.dart';
 import '../ui/reader_segments.dart';
+import '../ui/reader_sheet.dart';
 import '../ui/wp_glyph.dart';
+
 import 'book_overview.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 
 Future<T?> showBookPanel<T>(BuildContext context, Widget panel) =>
-    showModalBottomSheet<T>(
+    showReaderSheet<T>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       backgroundColor: Colors.transparent,
-      barrierColor: AccessScope.opaque(context)
-          ? Tones.of(context).canvas.withValues(alpha: .94)
-          : const Color(0x56000000),
-      elevation: 0,
-      showDragHandle: false,
+      barrierColor: const Color(0x56000000),
       constraints: readingSheetConstraints(context),
-      sheetAnimationStyle: AnimationStyle(
-        duration: motion(context, 335),
-        reverseDuration: motion(context, 255),
-      ),
       builder: (_) => panel,
     );
 

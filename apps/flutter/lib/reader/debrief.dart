@@ -47,7 +47,9 @@ class _Debrief extends State<Debrief> {
         'chapter': widget.chapter,
       });
       saved.add(key);
-      if (mounted) toast(context, context.words.studyDebriefSaved);
+      if (mounted && !displayOf(context).mobile) {
+        toast(context, context.words.studyDebriefSaved);
+      }
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
@@ -122,7 +124,20 @@ class _Debrief extends State<Debrief> {
             children: [
               if (item['kind'] != 'note')
                 if (saved.contains(key))
-                  Text(context.words.libraryFilterSaved)
+                  Semantics(
+                    liveRegion: true,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 12,
+                        horizontal: 6,
+                      ),
+                      child: text(
+                        context.words.libraryFilterSaved,
+                        16,
+                        weight: FontWeight.w500,
+                      ),
+                    ),
+                  )
                 else if (pending.contains(key))
                   const CircularProgressIndicator.adaptive()
                 else

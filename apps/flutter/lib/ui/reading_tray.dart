@@ -4,6 +4,7 @@ import 'actions.dart';
 import 'adaptive.dart';
 import 'glass_surface.dart';
 import 'motion.dart';
+import 'reader_sheet.dart';
 import 'tones.dart';
 import 'typography.dart';
 
@@ -17,12 +18,8 @@ bool roomyTray(BuildContext context) =>
 
 Future<void> showReadingTray(BuildContext context, Widget content) {
   final phone = floatingTray(context);
-  return showModalBottomSheet<void>(
+  return showReaderSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    elevation: 0,
-    showDragHandle: false,
     backgroundColor: Colors.transparent,
     barrierColor: phone ? const Color(0x80000000) : const Color(0x44000000),
     sheetAnimationStyle: AnimationStyle(

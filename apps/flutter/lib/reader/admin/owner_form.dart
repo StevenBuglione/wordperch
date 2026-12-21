@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
+import '../../ui/reader_sheet.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
@@ -129,20 +130,11 @@ Future<Map<String, String>?> ownerForm(
     },
   );
   if (!phone) return showDialog(context: context, builder: form);
-  return showModalBottomSheet<Map<String, String>>(
+  return showReaderSheet<Map<String, String>>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: false,
     backgroundColor: Tones.of(context).raised,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-    ),
-    clipBehavior: Clip.antiAlias,
-    sheetAnimationStyle: AnimationStyle(
-      duration: motion(context, 385),
-      reverseDuration: motion(context, 290),
-    ),
+    rounded: true,
+    timing: SheetMotion.form,
     builder: form,
   );
 }

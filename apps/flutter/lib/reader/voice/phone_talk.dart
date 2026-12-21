@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import '../../data/catalog.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
+import '../../ui/reader_sheet.dart';
 import '../artwork.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../notes/writing.dart';
+
 import 'conversation.dart';
 import 'voice_controls.dart';
 import 'wave.dart';
@@ -16,23 +18,12 @@ Future<void> showPhoneTalk(
   LibrarySession session,
   CatalogBook book,
   Widget content,
-) => showModalBottomSheet<void>(
+) => showReaderSheet<void>(
   context: context,
-  useSafeArea: true,
-  isScrollControlled: true,
-  showDragHandle: false,
   constraints: readingSheetConstraints(context),
-  barrierColor: AccessScope.opaque(context)
-      ? Tones.of(context).canvas
-      : Colors.black54,
-  sheetAnimationStyle: AnimationStyle(
-    duration: motion(context, 335),
-    reverseDuration: motion(context, 255),
-  ),
-  shape: const RoundedRectangleBorder(
-    borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-  ),
-  clipBehavior: Clip.antiAlias,
+  barrierColor: Colors.black54,
+
+  rounded: true,
   builder: (c) => FractionallySizedBox(
     heightFactor: displayOf(c).portraitTablet
         ? .79

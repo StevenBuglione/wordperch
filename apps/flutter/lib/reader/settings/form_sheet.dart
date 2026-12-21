@@ -7,6 +7,7 @@ import 'package:flutter/cupertino.dart'
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
+import '../../ui/reader_sheet.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -14,22 +15,12 @@ import 'heading.dart';
 import 'route.dart';
 
 Future<bool?> showPhoneForm(BuildContext context, Widget form) {
-  return showModalBottomSheet<bool>(
+  return showReaderSheet<bool>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    elevation: 0,
     constraints: const BoxConstraints(),
     backgroundColor: preferenceBackground(context, sheet: true),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-    ),
-    clipBehavior: Clip.antiAlias,
-    showDragHandle: false,
-    sheetAnimationStyle: AnimationStyle(
-      duration: motion(context, 385),
-      reverseDuration: motion(context, 290),
-    ),
+    rounded: true,
+    timing: SheetMotion.form,
     builder: (c) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
       child: SafeArea(top: false, child: form),

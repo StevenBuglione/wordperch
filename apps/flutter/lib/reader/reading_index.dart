@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/reader_segments.dart';
+import '../ui/reader_sheet.dart';
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'place_store.dart';
@@ -17,23 +18,14 @@ Future<(int, int)?> showReadingIndex(
   Places places, {
   required bool offline,
   required bool saved,
-}) => showModalBottomSheet<(int, int)>(
+}) => showReaderSheet<(int, int)>(
   context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
   backgroundColor: Colors.transparent,
-  barrierColor: AccessScope.opaque(context)
-      ? Tones.of(context).canvas.withValues(alpha: .94)
-      : const Color(0x52000000),
-  elevation: 0,
-  showDragHandle: false,
+  barrierColor: const Color(0x52000000),
   constraints: BoxConstraints(
     maxWidth: displayOf(context).portraitTablet ? 650 : 760,
   ),
-  sheetAnimationStyle: AnimationStyle(
-    duration: motion(context, 335),
-    reverseDuration: motion(context, 255),
-  ),
+
   builder: (_) => ReadingIndex(r, places, offline: offline, saved: saved),
 );
 
@@ -218,15 +210,7 @@ class _ReadingIndexState extends State<ReadingIndex> {
             top: false,
             child: Column(
               children: [
-                Container(
-                  height: 4,
-                  width: 34,
-                  margin: const EdgeInsets.only(top: 7, bottom: 3),
-                  decoration: pane(
-                    radius: 2,
-                    fill: tones.ink.withValues(alpha: .27),
-                  ),
-                ),
+                const SheetGrip(),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Row(

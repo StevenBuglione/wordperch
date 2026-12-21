@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../kit.dart';
+import '../../ui/reader_sheet.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+
 import 'menu.dart';
 import 'route.dart';
 
@@ -17,19 +19,12 @@ Future<void> openSettingsMenu(
   if (!displayOf(context).mobile) {
     return showPage<void>(context, page, location: location);
   }
-  return showModalBottomSheet<void>(
+  return showReaderSheet<void>(
     context: context,
     routeSettings: RouteSettings(arguments: location),
-    isScrollControlled: true,
-    useSafeArea: true,
-    elevation: 0,
     backgroundColor: Colors.transparent,
-    showDragHandle: false,
     constraints: const BoxConstraints(),
-    sheetAnimationStyle: AnimationStyle(
-      duration: motion(context, 385),
-      reverseDuration: motion(context, 290),
-    ),
+    timing: SheetMotion.form,
     builder: (context) => settingsBounds(page),
   );
 }

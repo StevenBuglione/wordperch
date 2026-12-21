@@ -4,6 +4,9 @@ import '../data/api.dart';
 import '../data/offline/storage.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
+import '../ui/glass_notice.dart';
+import '../ui/reader_sheet.dart';
+
 import 'i18n/language.dart';
 import 'navigation.dart';
 
@@ -125,31 +128,48 @@ Future<T?> showPage<T>(
     builder: (_) => page,
   ),
 );
-Future<T?> showPanel<T>(BuildContext context, Widget child) =>
-    showModalBottomSheet<T>(
-      context: context,
-      showDragHandle: true,
-      barrierColor: AccessScope.opaque(context)
-          ? Tones.of(context).canvas.withValues(alpha: .94)
-          : null,
-      useSafeArea: true,
-      isScrollControlled: true,
-      backgroundColor: Tones.of(context).raised,
-      constraints: BoxConstraints(
-        maxWidth: displayOf(context).couch ? UiSize.tvSheet : UiSize.sheet,
-      ),
-      builder: (c) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(22, 0, 22, 24),
-            child: child,
-          ),
+Future<T?> showPanel<T>(BuildContext context, Widget child) {
+  final d = displayOf(context);
+  final phone = d.mobile;
+  return showReaderSheet<T>(
+    context: context,
+    rounded: true,
+    backgroundColor: Tones.of(context).raised,
+    constraints: BoxConstraints(
+      maxWidth: d.couch ? UiSize.tvSheet : UiSize.sheet,
+    ),
+    builder: (c) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: SheetGrip(),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(22, 0, 22, 24),
+                child: SizedBox(
+                  width: phone ? double.infinity : null,
+                  child: child,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
-    );
+    ),
+  );
+}
+
 void toast(BuildContext context, String label) {
+  if (displayOf(context).mobile) {
+    showGlassNotice(context, label);
+    return;
+  }
   ScaffoldMessenger.of(context)
     ..clearSnackBars()
     ..showSnackBar(SnackBar(content: Text(label)));
