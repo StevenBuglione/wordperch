@@ -171,7 +171,7 @@ class _PrintedReader extends State<PrintedReader> {
             )
           : PrintSpread(
               pages: views[current],
-              singlePageCount: d.narrow && mode == 'single'
+              singlePageCount: (d.narrow || d.mobile) && mode == 'single'
                   ? l.pages.length
                   : null,
               rtl: rtl,
