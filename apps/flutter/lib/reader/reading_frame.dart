@@ -3,10 +3,10 @@ import 'package:flutter/services.dart';
 
 import '../data/catalog.dart';
 import '../ui/motion.dart';
-import '../ui/tones.dart';
 import 'artwork.dart';
 import 'components.dart';
 import 'display_options.dart';
+import 'focus/canvas.dart';
 import 'focus/frame.dart';
 import 'focus/remote.dart';
 import 'library_session.dart';
@@ -97,35 +97,12 @@ class ReadingFrame extends StatelessWidget {
       },
       child: Focus(
         autofocus: !d.couch || r.focus,
-        child: r.focus && d.mobile && !d.short
-            ? ColoredBox(
-                color: Colors.black,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    IgnorePointer(
-                      child: AnimatedOpacity(
-                        opacity: r.playing ? 0 : 1,
-                        curve: curve,
-                        duration: motion(context, r.playing ? 140 : 220),
-                        child: ToneScope(
-                          Tones.of(context) == Tones.contrast
-                              ? Tones.contrast
-                              : Tones.phoneDark,
-                          child: BookLight(
-                            session,
-                            book,
-                            const SizedBox.expand(),
-                            immersive: true,
-                            dim: .44,
-                            navigation: true,
-                          ),
-                        ),
-                      ),
-                    ),
-                    content,
-                  ],
-                ),
+        child: r.focus && d.mobile
+            ? MobileFocusCanvas(
+                session,
+                book,
+                playing: r.playing,
+                child: content,
               )
             : r.focus && !r.playing
             ? BookLight(session, book, content, dim: .66)

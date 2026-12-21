@@ -143,6 +143,12 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (displayOf(context).mobile) unawaited(widget.session.focusProfile.ready);
+  }
+
+  @override
   void initState() {
     super.initState();
     places = Places(Bookmarks(widget.session.api, widget.book.id));
@@ -218,6 +224,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     final number = r.chapter(r.href);
     if (number != null) {
       final tv = displayOf(context).couch;
+      final profile = displayOf(context).mobile
+          ? widget.session.focusProfile
+          : null;
       final result = await showGeneralDialog<NextChoice>(
         context: context,
         barrierColor: base.withValues(alpha: .94),
@@ -226,6 +235,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           number,
           review: !widget.session.offline && widget.session.reader.canAsk,
           tv: tv,
+          appearance: profile,
         ),
       );
       if (!mounted ||

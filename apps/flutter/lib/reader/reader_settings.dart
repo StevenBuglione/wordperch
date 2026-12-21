@@ -111,6 +111,9 @@ class _ReaderSettingsState extends State<ReaderSettings> {
                   w.settingsSectionReading,
                   Icons.menu_book_outlined,
                   ReadingSettingsPage(
+                    focusProfile: displayOf(context).mobile
+                        ? session.focusProfile
+                        : null,
                     fonts: session.fonts,
                     downloads: session.downloads,
                   ),

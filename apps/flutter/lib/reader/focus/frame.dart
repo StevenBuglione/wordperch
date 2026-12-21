@@ -15,8 +15,10 @@ import '../page_heading.dart';
 import '../page_icons.dart';
 import '../page_timeline.dart';
 import '../reading_session.dart';
+import 'appearance.dart';
 import 'light.dart';
 import 'menu.dart';
+import 'palette.dart';
 import 'progress.dart';
 import 'speed.dart';
 import 'stage.dart';
@@ -73,11 +75,22 @@ class _FocusFrameState extends State<FocusFrame> {
     final sentence = style?.enabled('sentence', fallback: false) ?? false;
     final device = displayOf(context);
     final handset = device.mobile && !device.short;
+    final appearance = PhoneFocusStyle.of(context);
+    final brightness = appearance?.profile.collection.brightness ?? 100;
+    final paint = appearance?.paint;
+    final progress = paint?.lit(paint.progress) ?? Colors.white;
+    final background = paint?.lit(paint.background) ?? Colors.black;
+    final light = background.computeLuminance() > .179;
+    final titleInk = light ? Colors.black : Colors.white;
     final contrast =
         MediaQuery.highContrastOf(context) ||
         Tones.of(context) == Tones.contrast;
     return ToneScope(
-      handset ? (contrast ? Tones.contrast : Tones.phoneDark) : Tones.dark,
+      light
+          ? Tones.paper
+          : device.mobile
+          ? (contrast ? Tones.contrast : Tones.phoneDark)
+          : Tones.dark,
       child: LayoutBuilder(
         builder: (c, box) {
           final width = box.maxWidth, height = box.maxHeight;
@@ -101,10 +114,23 @@ class _FocusFrameState extends State<FocusFrame> {
               ? 16.0
               : math.min(height * .055, 62.0);
           void display(BuildContext trigger) {
+            if (appearance != null) {
+              r.pause();
+              unawaited(
+                showFocusAppearance(
+                  trigger,
+                  appearance.profile,
+                  r.look,
+                  reader: r,
+                ),
+              );
+              return;
+            }
             unawaited(focusMenu(trigger, r, more: false));
           }
 
-          final phone = displayOf(c).readerChrome && width >= 360;
+          final phone =
+              device.mobile || displayOf(c).readerChrome && width >= 360;
           final largeText =
               phone && !short && MediaQuery.textScalerOf(c).scale(17) > 22;
           Widget button(Widget child) =>
@@ -116,6 +142,7 @@ class _FocusFrameState extends State<FocusFrame> {
                   w.clientCloseBook,
                   PageIcon.chevronLeft,
                   widget.close,
+                  tint: titleInk,
                 ),
               ),
               if (PhoneQuestionSlot.of(c) case final bar?)
@@ -133,6 +160,7 @@ class _FocusFrameState extends State<FocusFrame> {
                       quiet: false,
                       slim: true,
                       centered: true,
+                      foreground: titleInk,
                     ),
                   ),
                 )
@@ -144,6 +172,7 @@ class _FocusFrameState extends State<FocusFrame> {
                     w.readerChromeMore,
                     PageIcon.ellipsis,
                     () => focusMenu(trigger, r, more: true),
+                    tint: titleInk,
                   ),
                 ),
               ),
@@ -153,7 +182,7 @@ class _FocusFrameState extends State<FocusFrame> {
             r,
             small: slim || !stacked && width < 820,
           );
-          final tools = phone && (!short || width >= 650)
+          final tools = phone && (device.mobile || !short || width >= 650)
               ? PhonePace(r)
               : Row(
                   mainAxisSize: MainAxisSize.min,
@@ -174,8 +203,9 @@ class _FocusFrameState extends State<FocusFrame> {
             widget.book,
             r,
             quiet: false,
-            slim: slim,
+            slim: slim || handset && width < 382,
             stacked: stacked,
+            foreground: titleInk,
           );
           final controls = ProgressControls(
             r,
@@ -209,6 +239,19 @@ class _FocusFrameState extends State<FocusFrame> {
                   ),
                 if (largeText)
                   tools
+                else if (handset && stacked)
+                  Row(
+                    children: [
+                      Expanded(child: heading),
+                      gap(10),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: (width - margin * 2) * .60,
+                        ),
+                        child: tools,
+                      ),
+                    ],
+                  )
                 else if (stacked || width < 470) ...[
                   OverflowBar(
                     alignment: MainAxisAlignment.spaceBetween,
@@ -238,6 +281,7 @@ class _FocusFrameState extends State<FocusFrame> {
                   ),
                 PageTimeline(
                   r,
+                  foreground: readableInk(progress, background),
                   showLabel: elapsed,
                   toggleInfo: toggle,
                   hideInfo: hide,
@@ -284,14 +328,16 @@ class _FocusFrameState extends State<FocusFrame> {
                   child: ExcludeSemantics(
                     excluding: !visible,
                     child: AnimatedOpacity(
-                      opacity: visible ? 1 : 0,
+                      opacity: visible
+                          ? (light ? 1 : brightness.clamp(60, 100) / 100)
+                          : 0,
                       duration: visible
                           ? (phone ? motion(context, 200) : Duration.zero)
                           : motion(context, 140),
                       curve: phone ? curve : Curves.linear,
                       child: Stack(
                         children: [
-                          if (!handset)
+                          if (!device.mobile)
                             Positioned.fill(
                               child: PlayerLight(
                                 widget.session,
@@ -329,8 +375,10 @@ class _FocusFrameState extends State<FocusFrame> {
                     semanticsLabel: w.clientChapterProgress,
                     minHeight: stacked && width < 520 ? 3 : 2,
                     value: r.fraction,
-                    color: Colors.white,
-                    backgroundColor: glass,
+                    color: progress,
+                    backgroundColor: appearance == null
+                        ? glass
+                        : progress.withValues(alpha: .17),
                   ),
                 ),
                 Positioned.fill(

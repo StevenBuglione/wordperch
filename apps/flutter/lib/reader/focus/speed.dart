@@ -25,7 +25,11 @@ class PhonePace extends StatelessWidget {
           : SizedBox.square(
               dimension: 44,
               child: Center(
-                child: WpGlyph(icon, size: 20, color: Colors.white30),
+                child: WpGlyph(
+                  icon,
+                  size: 20,
+                  color: Tones.of(context).ink.withValues(alpha: .30),
+                ),
               ),
             );
     }
@@ -148,7 +152,7 @@ class _FocusSpeedState extends State<FocusSpeed> {
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 decoration: BoxDecoration(
                   color: highlighted
-                      ? white
+                      ? Tones.of(context).ink
                       : hover
                       ? glass
                       : Colors.transparent,

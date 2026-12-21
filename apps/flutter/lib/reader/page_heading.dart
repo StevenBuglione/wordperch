@@ -20,12 +20,14 @@ class PageHeading extends StatelessWidget {
     this.slim = false,
     this.stacked = false,
     this.centered = false,
+    this.foreground = Colors.white,
     super.key,
   });
   final LibrarySession session;
   final CatalogBook book;
   final ReadingSession r;
   final bool quiet, slim, stacked, centered;
+  final Color foreground;
   final VoidCallback? about;
   @override
   Widget build(BuildContext context) {
@@ -54,7 +56,7 @@ class PageHeading extends StatelessWidget {
                   text(
                     words.readerNumberedChapter(chapter),
                     d.mobile || slim || r.focus && d.w < 660 ? 13 : 16,
-                    color: Colors.white.withValues(alpha: .74),
+                    color: foreground.withValues(alpha: .74),
                     lines: 1,
                   ),
                 text(
@@ -67,7 +69,7 @@ class PageHeading extends StatelessWidget {
                       ? 25
                       : 30,
                   bold: true,
-                  color: Colors.white,
+                  color: foreground,
                   lines: d.short || slim || r.focus && !stacked ? 1 : 2,
                   height: r.focus ? 1.1 : 1.26,
                 ),

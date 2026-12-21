@@ -713,6 +713,12 @@ class Driver {
           await route.completed.timeout(const Duration(seconds: 3));
           await WidgetsBinding.instance.endOfFrame;
         }
+      case 'focusStyle':
+        if (!preset(display()).mobile) {
+          throw StateError('Choose a phone layout');
+        }
+        final step = focusStyleReview.singleWhere((s) => s.$1 == parts.last);
+        await perform(step.$3, step.$4);
       case 'focusReview':
         if (display() != 'phone') throw StateError('Choose the iPhone layout');
         final step = focusReview.singleWhere((step) => step.$1 == parts.last);

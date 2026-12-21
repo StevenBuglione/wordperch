@@ -12,6 +12,7 @@ class FocusTransport extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
+    final ink = Tones.of(context).ink;
     final size = small ? 46.0 : 54.0, play = small ? 54.0 : 68.0;
     Widget skip(int sign) => Press(
       sign < 0 ? w.readerChromeBackSentence : w.readerChromeAheadSentence,
@@ -20,7 +21,7 @@ class FocusTransport extends StatelessWidget {
         dimension: size,
         child: Center(
           child: (sign < 0 ? PageIcon.backSentence : PageIcon.aheadSentence)
-              .glyph(white, size: size * .51),
+              .glyph(ink, size: size * .51),
         ),
       ),
     );
@@ -36,7 +37,7 @@ class FocusTransport extends StatelessWidget {
             dimension: play,
             child: Center(
               child: CustomPaint(
-                painter: const PlayGlyph(),
+                painter: PlayGlyph(ink),
                 size: Size.square(play * .65),
               ),
             ),

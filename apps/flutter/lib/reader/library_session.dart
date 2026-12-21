@@ -24,6 +24,7 @@ import '../data/reader_fonts.dart';
 import '../data/reading_settings.dart';
 import '../data/shelf_repository.dart';
 import '../data/task_feed.dart';
+import 'focus/profile.dart';
 import 'reading_spot.dart';
 import 'tv_link.dart';
 
@@ -89,6 +90,8 @@ class LibrarySession extends ChangeNotifier {
   final Access access;
   final ReaderIdentity reader;
   Api get api => access.api;
+  FocusProfile? _focusProfile;
+  FocusProfile get focusProfile => _focusProfile ??= FocusProfile(fonts);
   late final fonts = _fonts();
   ReaderFonts _fonts() {
     final store = platformStore();
@@ -227,6 +230,7 @@ class LibrarySession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _focusProfile?.dispose();
     readingSpot.dispose();
     alerts.dispose();
     _feed?.dispose();

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../kit.dart';
 import '../i18n/language.dart';
+import 'palette.dart';
+import 'profile.dart';
 
 enum NextChoice { proceed, stay, review }
 
@@ -12,8 +14,10 @@ class FocusNext extends StatefulWidget {
     this.chapter, {
     required this.review,
     required this.tv,
+    this.appearance,
     super.key,
   });
+  final FocusProfile? appearance;
   final int chapter;
   final bool review, tv;
   @override
@@ -108,7 +112,14 @@ class _FocusNextState extends State<FocusNext> with WidgetsBindingObserver {
                                         strokeWidth: tv ? 5 : 3,
                                         strokeCap: StrokeCap.round,
                                         value: left / 10,
-                                        color: gold,
+                                        color: widget.appearance == null
+                                            ? gold
+                                            : readableInk(
+                                                FocusPaint(
+                                                  widget.appearance!.design,
+                                                ).accent,
+                                                base,
+                                              ),
                                         backgroundColor: glass,
                                       ),
                                     ),

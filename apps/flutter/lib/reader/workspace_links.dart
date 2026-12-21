@@ -219,6 +219,9 @@ class WorkspaceLinks {
           } else if (id == 'reading' && StyleScope.of(context) != null) {
             page(
               ReadingSettingsPage(
+                focusProfile: displayOf(context).mobile
+                    ? session.focusProfile
+                    : null,
                 fonts: session.fonts,
                 downloads: session.downloads,
               ),

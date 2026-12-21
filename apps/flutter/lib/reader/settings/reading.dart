@@ -9,6 +9,8 @@ import '../components.dart';
 import '../device_style.dart';
 import '../display_options.dart';
 import '../download_controls.dart';
+import '../focus/appearance.dart';
+import '../focus/profile.dart';
 import '../home_settings.dart';
 import '../hyphenation.dart';
 import '../i18n/language.dart';
@@ -20,7 +22,13 @@ import 'phone_rows.dart';
 import 'spacing_row.dart';
 
 class ReadingSettingsPage extends StatelessWidget {
-  const ReadingSettingsPage({this.fonts, this.downloads, super.key});
+  const ReadingSettingsPage({
+    this.fonts,
+    this.downloads,
+    this.focusProfile,
+    super.key,
+  });
+  final FocusProfile? focusProfile;
   final ReaderFonts? fonts;
   final Downloads? downloads;
 
@@ -218,6 +226,11 @@ class ReadingSettingsPage extends StatelessWidget {
             ? [w.settingsFocusNote, w.settingsFocusPauseNote].join(' ')
             : w.settingsFocusNote,
         [
+          if (d.mobile && focusProfile != null)
+            Option(
+              w.rsvpAppearance,
+              onTap: () => showFocusAppearance(context, focusProfile!, look),
+            ),
           OptionPicker(
             w.settingsPace,
             {for (final n in look.speeds) n: w.settingsWordsAMinute(n)},

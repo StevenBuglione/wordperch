@@ -49,3 +49,22 @@ const appearanceReview = [
   ('done', 'Return to the page', 'Done', 'Display', 'kit:reader'),
   ('open', 'Reopen display', 'Display', 'Page layout', 'display'),
 ];
+
+const focusStyleReview = [
+  ('themes', 'Open Themes & Settings', 'Display', 'Night'),
+  ('night', 'Read in Night', 'Night', 'Larger text'),
+  ('size', 'Enlarge the word', 'Larger text', 'Minimum brightness'),
+  ('dim', 'Preview extra dimming', 'Minimum brightness', 'Reset brightness'),
+  ('restore', 'Restore brightness', 'Reset brightness', 'Customize'),
+  ('customize', 'Customize Night', 'Customize', 'Guided'),
+  ('lines', 'Add focus guides', 'Guided', 'Highlight color'),
+  ('colors', 'Choose a highlight color', 'Highlight color', 'Mint'),
+  ('mint', 'Try Mint', 'Mint', 'Done'),
+  ('ready', 'Return to the same word', 'Done', 'Play'),
+  ('play', 'Read at your pace', 'Play', '@playing'),
+  ('pause', 'Pause here', '@center', '@paused'),
+  ('again', 'Open the display controls', 'Display', 'Words at once, 1'),
+  ('group', 'Choose a phrase length', 'Words at once, 1', 'Three'),
+  ('three', 'Highlight the middle word', 'Three', 'Done'),
+  ('finish', 'Keep this phrase paused', 'Done', '@paused'),
+];

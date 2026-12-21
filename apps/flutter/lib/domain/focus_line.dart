@@ -120,14 +120,16 @@ class FocusLine {
   }
 }
 
+int focusPivotIndex(int length) => switch (length) {
+  <= 1 => 0,
+  <= 5 => 1,
+  <= 9 => 2,
+  <= 13 => 3,
+  _ => 4,
+};
+
 ({int start, int end}) focusPivot(String word) {
-  final target = switch (word.length) {
-    <= 1 => 0,
-    <= 5 => 1,
-    <= 9 => 2,
-    <= 13 => 3,
-    _ => 4,
-  };
+  final target = focusPivotIndex(word.length);
   var start = 0;
   for (final glyph in word.characters) {
     final end = start + glyph.length;

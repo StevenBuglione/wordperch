@@ -166,7 +166,13 @@ class _ReadingDock extends State<ReadingDock> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            WpGlyph(item.$2, size: 20),
+                            WpGlyph(
+                              item.$2,
+                              size: 20,
+                              color: d.short && r.focus && !r.listening
+                                  ? tones.ink
+                                  : null,
+                            ),
                             gap(7),
                             text(
                               item.$1,

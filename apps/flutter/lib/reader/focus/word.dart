@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../domain/focus_line.dart';
 import '../../kit.dart';
+import 'guides.dart';
+import 'palette.dart';
+import 'recognition.dart';
 
 class WordMetrics {
   const WordMetrics(
@@ -12,13 +15,24 @@ class WordMetrics {
     this.serif,
     this.at, {
     this.centered = false,
+    this.paint,
   });
+  final FocusPaint? paint;
   final bool centered;
   final double size, at;
   final TextScaler scaler;
   final bool serif;
 
   TextSpan span(String value, double points, bool phrase) {
+    if (paint case final appearance?) {
+      return mobileWordSpan(
+        appearance,
+        appearance.font ?? (serif ? 'Newsreader' : 'Inter'),
+        value,
+        points,
+        phrase: phrase,
+      );
+    }
     final pivot = focusPivot(value);
     return TextSpan(
       style: TextStyle(
@@ -53,15 +67,18 @@ class WordMetrics {
       textDirection: TextDirection.ltr,
       maxLines: 1,
     )..layout();
-    final pivot = focusPivot(value);
-    final glyph = painter
-        .getBoxesForSelection(
-          TextSelection(baseOffset: pivot.start, extentOffset: pivot.end),
-        )
-        .firstOrNull;
-    final x = centered || phrase || glyph == null
-        ? painter.width / 2
-        : glyph.toRect().center.dx;
+    final pivot = paint == null
+        ? focusPivot(value)
+        : recognitionRange(value, phrase: phrase);
+    final center = centered || phrase && paint == null;
+    final glyph = pivot == null || center
+        ? null
+        : painter
+              .getBoxesForSelection(
+                TextSelection(baseOffset: pivot.start, extentOffset: pivot.end),
+              )
+              .firstOrNull;
+    final x = glyph == null ? painter.width / 2 : glyph.toRect().center.dx;
     final result = (
       anchor: x,
       right: painter.width - x,
@@ -92,6 +109,7 @@ class FocusWord extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final at = metrics.at;
+    final paint = metrics.paint;
     final tick = Visibility(
       visible: showAnchor,
       maintainSize: true,
@@ -108,7 +126,10 @@ class FocusWord extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Align(alignment: Alignment(at * 2 - 1, 0), child: tick),
+          if (paint != null)
+            FocusGuide(paint, top: true)
+          else
+            Align(alignment: Alignment(at * 2 - 1, 0), child: tick),
           SizedBox(
             height: tv ? 168 : metrics.size * 1.5,
             child: LayoutBuilder(
@@ -149,7 +170,10 @@ class FocusWord extends StatelessWidget {
               },
             ),
           ),
-          Align(alignment: Alignment(at * 2 - 1, 0), child: tick),
+          if (paint != null)
+            FocusGuide(paint, top: false)
+          else
+            Align(alignment: Alignment(at * 2 - 1, 0), child: tick),
         ],
       ),
     );

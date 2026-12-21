@@ -23,6 +23,7 @@ Future<T?> showReaderSheet<T>({
   Color? barrierColor,
   SheetMotion timing = SheetMotion.panel,
   bool rounded = false,
+  bool edgeToEdge = false,
   AnimationStyle? sheetAnimationStyle,
 }) {
   final phone = displayOf(context).mobile;
@@ -35,7 +36,7 @@ Future<T?> showReaderSheet<T>({
     context: context,
     routeSettings: routeSettings,
     isScrollControlled: true,
-    useSafeArea: true,
+    useSafeArea: !edgeToEdge,
     showDragHandle: false,
     constraints: constraints,
     elevation: 0,
@@ -58,21 +59,23 @@ Future<T?> showReaderSheet<T>({
     builder: (c) => phone
         ? ToneScope(
             tones,
-            child: _HeaderPull(child: Builder(builder: builder)),
+            child: edgeToEdge
+                ? Builder(builder: builder)
+                : SheetHeaderPull(child: Builder(builder: builder)),
           )
         : builder(c),
   );
 }
 
-class _HeaderPull extends StatefulWidget {
-  const _HeaderPull({required this.child});
+class SheetHeaderPull extends StatefulWidget {
+  const SheetHeaderPull({required this.child, super.key});
   final Widget child;
 
   @override
-  State<_HeaderPull> createState() => _PullState();
+  State<SheetHeaderPull> createState() => _PullState();
 }
 
-class _PullState extends State<_HeaderPull> {
+class _PullState extends State<SheetHeaderPull> {
   PointerDownEvent? start;
 
   void up(PointerUpEvent e) {

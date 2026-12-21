@@ -481,6 +481,22 @@ async def phone_book_review(page, display, args, steps):
         await capture(page, name, args)
 
 
+async def mobile_focus_appearance(page, display, args, steps, start):
+    saved = start["offset"]
+    for step, _ in steps:
+        name = f"{display}-focusStyle-{step}"
+        state = await sample_step(page, "focusStyle/" + step, name, args.output)
+        assert state["href"] == start["href"] and state["speed"] == start["speed"], state
+        if step == "play":
+            assert "@playing" in state["controls"], state
+        else:
+            if step == "pause":
+                assert state["offset"] > saved, state
+                saved = state["offset"]
+            assert "@paused" in state["controls"] and state["offset"] == saved, state
+        await capture(page, name, args)
+
+
 async def phone_focus_review(page, args, steps, start):
     assert "@paused" in start["controls"], start
     saved = None
@@ -1092,8 +1108,11 @@ async def display_check(browser, model, display, args, limit):
                             expected = 2 if step in ("next", "zoom") else 1
                             assert f"@printPage{expected}" in state["controls"], state
                             await capture(page, name, args)
-                    if scene == "focus" and display == "phone" and args.motion:
-                        await phone_focus_review(page, args, model["focusReview"], state)
+                    if scene == "focus" and display in ("phone", "small", "landscape") and args.motion:
+                        if display == "phone":
+                            await phone_focus_review(page, args, model["focusReview"], state)
+                            state = await open_screen(page, args.url, display, scene)
+                        await mobile_focus_appearance(page, display, args, model["focusStyle"], state)
                     if scene == "controls" and args.motion and reader_tours:
                         await phone_passage_review(page, display, args, model["passageReview"], state)
                     if scene == "author" and args.motion and display == "phone":

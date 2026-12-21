@@ -4,6 +4,8 @@
 
 [Objective #282](https://github.com/StevenBuglione/wordperch/issues/282) tracks delivery. The design under review must be the screen a reader receives. Review data is disposable. A screenshot, mock response or TV-sized viewport alone cannot qualify a feature.
 
+[Review mobile Focus](mobile-focus.md) covers RSVP themes, recognition, guide lines, extra dimming and playback on the three phone layouts.
+
 ## Delivery record
 
 | Work | Outcome | Evidence required |

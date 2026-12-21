@@ -1478,5 +1478,293 @@
   "accessRejected": {
     "en": "Check your details and try again.",
     "es": "Revisa tus datos e inténtalo de nuevo."
+  },
+  "rsvpAppearance": {
+    "en": "Focus Appearance",
+    "es": "Apariencia de Enfoque"
+  },
+  "rsvpThemes": {
+    "en": "Themes & Settings",
+    "es": "Temas y ajustes"
+  },
+  "rsvpPure": {
+    "en": "Pure",
+    "es": "Puro"
+  },
+  "rsvpMidnight": {
+    "en": "Midnight",
+    "es": "Medianoche"
+  },
+  "rsvpCustomize": {
+    "en": "Customize",
+    "es": "Personalizar"
+  },
+  "rsvpEdit": {
+    "en": "Customize Theme",
+    "es": "Personalizar tema"
+  },
+  "rsvpBrightness": {
+    "en": "Reader brightness",
+    "es": "Brillo del lector"
+  },
+  "rsvpRestoreBrightness": {
+    "en": "Reset brightness",
+    "es": "Restablecer brillo"
+  },
+  "rsvpDim": {
+    "en": "Minimum brightness",
+    "es": "Brillo mínimo"
+  },
+  "rsvpSmaller": {
+    "en": "Smaller text",
+    "es": "Texto más pequeño"
+  },
+  "rsvpLarger": {
+    "en": "Larger text",
+    "es": "Texto más grande"
+  },
+  "rsvpSingle": {
+    "en": "1 word",
+    "es": "1 palabra"
+  },
+  "rsvpGroup": {
+    "en": "%1$d words",
+    "es": "%1$d palabras"
+  },
+  "rsvpCue": {
+    "en": "Focus Point",
+    "es": "Punto de enfoque"
+  },
+  "rsvpMinimal": {
+    "en": "Minimal",
+    "es": "Mínimo"
+  },
+  "rsvpPoint": {
+    "en": "Pivot",
+    "es": "Pivote"
+  },
+  "rsvpGuided": {
+    "en": "Guided",
+    "es": "Guías"
+  },
+  "rsvpPinPhrase": {
+    "en": "Keep middle word centered",
+    "es": "Centrar la palabra del medio"
+  },
+  "rsvpPin": {
+    "en": "Anchor letter at center",
+    "es": "Fijar letra en el centro"
+  },
+  "rsvpEmphasize": {
+    "en": "Highlight letter",
+    "es": "Resaltar letra"
+  },
+  "rsvpEmphasizePhrase": {
+    "en": "Highlight center word",
+    "es": "Resaltar palabra central"
+  },
+  "rsvpPair": {
+    "en": "Two words stay centered together. Choose three to highlight the middle word.",
+    "es": "Dos palabras se centran juntas. Elige tres para resaltar la del centro."
+  },
+  "rsvpSpeech": {
+    "en": "Read aloud shows one word at a time.",
+    "es": "Leer en voz alta muestra una palabra a la vez."
+  },
+  "rsvpTypeface": {
+    "en": "Text",
+    "es": "Texto"
+  },
+  "rsvpWeight": {
+    "en": "Weight",
+    "es": "Grosor"
+  },
+  "rsvpLight": {
+    "en": "Light",
+    "es": "Ligero"
+  },
+  "rsvpNormal": {
+    "en": "Regular",
+    "es": "Normal"
+  },
+  "rsvpMedium": {
+    "en": "Medium",
+    "es": "Medio"
+  },
+  "rsvpSemibold": {
+    "en": "Semibold",
+    "es": "Seminegrita"
+  },
+  "rsvpBold": {
+    "en": "Bold",
+    "es": "Negrita"
+  },
+  "rsvpSpacing": {
+    "en": "Letter spacing",
+    "es": "Espaciado entre letras"
+  },
+  "rsvpPosition": {
+    "en": "Vertical position",
+    "es": "Posición vertical"
+  },
+  "rsvpHighlightWeight": {
+    "en": "Highlight weight",
+    "es": "Grosor del resaltado"
+  },
+  "rsvpLines": {
+    "en": "Guides",
+    "es": "Guías"
+  },
+  "rsvpUpper": {
+    "en": "Top guide",
+    "es": "Guía superior"
+  },
+  "rsvpLower": {
+    "en": "Bottom guide",
+    "es": "Guía inferior"
+  },
+  "rsvpWidth": {
+    "en": "Width",
+    "es": "Ancho"
+  },
+  "rsvpThickness": {
+    "en": "Thickness",
+    "es": "Grosor"
+  },
+  "rsvpOpacity": {
+    "en": "Opacity",
+    "es": "Opacidad"
+  },
+  "rsvpGap": {
+    "en": "Distance from text",
+    "es": "Distancia del texto"
+  },
+  "rsvpColors": {
+    "en": "Colors",
+    "es": "Colores"
+  },
+  "rsvpBackground": {
+    "en": "Background",
+    "es": "Fondo"
+  },
+  "rsvpInk": {
+    "en": "Text color",
+    "es": "Color del texto"
+  },
+  "rsvpAccent": {
+    "en": "Highlight color",
+    "es": "Color de resaltado"
+  },
+  "rsvpGuide": {
+    "en": "Guide color",
+    "es": "Color de las guías"
+  },
+  "rsvpProgress": {
+    "en": "Progress color",
+    "es": "Color de progreso"
+  },
+  "rsvpMatch": {
+    "en": "Match theme",
+    "es": "Según el tema"
+  },
+  "rsvpCustom": {
+    "en": "Custom color",
+    "es": "Color personalizado"
+  },
+  "rsvpHue": {
+    "en": "Hue",
+    "es": "Tono"
+  },
+  "rsvpSaturation": {
+    "en": "Saturation",
+    "es": "Saturación"
+  },
+  "rsvpLightness": {
+    "en": "Lightness",
+    "es": "Luminosidad"
+  },
+  "rsvpContrast": {
+    "en": "Adjusted for contrast",
+    "es": "Ajustado para mejorar el contraste"
+  },
+  "rsvpCopy": {
+    "en": "Save a Copy",
+    "es": "Guardar una copia"
+  },
+  "rsvpMyThemes": {
+    "en": "My Themes",
+    "es": "Mis temas"
+  },
+  "rsvpName": {
+    "en": "Theme name",
+    "es": "Nombre del tema"
+  },
+  "rsvpDuplicate": {
+    "en": "Choose another name.",
+    "es": "Elige otro nombre."
+  },
+  "rsvpDelete": {
+    "en": "Delete Theme",
+    "es": "Eliminar tema"
+  },
+  "rsvpConfirmDelete": {
+    "en": "Delete “%1$s”?",
+    "es": "¿Eliminar “%1$s”?"
+  },
+  "rsvpReset": {
+    "en": "Reset Theme",
+    "es": "Restablecer tema"
+  },
+  "rsvpResetQuestion": {
+    "en": "Reset changes to “%1$s”?",
+    "es": "¿Restablecer los cambios en “%1$s”?"
+  },
+  "rsvpFallback": {
+    "en": "This font is unavailable. Using Newsreader.",
+    "es": "Esta fuente no está disponible. Se usa Newsreader."
+  },
+  "rsvpPreview": {
+    "en": "Reading",
+    "es": "Lectura"
+  },
+  "rsvpSample": {
+    "en": "The river flows",
+    "es": "El río fluye"
+  },
+  "rsvpHint": {
+    "en": "Slide up or down on the left edge to adjust brightness and on the right to change speed.",
+    "es": "Desliza hacia arriba o abajo en el borde izquierdo para ajustar el brillo y en el derecho para cambiar la velocidad."
+  },
+  "rsvpSnow": {
+    "en": "White",
+    "es": "Blanco"
+  },
+  "rsvpCoal": {
+    "en": "Black",
+    "es": "Negro"
+  },
+  "rsvpCoral": {
+    "en": "Coral",
+    "es": "Coral"
+  },
+  "rsvpAmber": {
+    "en": "Amber",
+    "es": "Ámbar"
+  },
+  "rsvpMint": {
+    "en": "Mint",
+    "es": "Menta"
+  },
+  "rsvpAzure": {
+    "en": "Blue",
+    "es": "Azul"
+  },
+  "rsvpLilac": {
+    "en": "Lilac",
+    "es": "Lila"
+  },
+  "rsvpRose": {
+    "en": "Rose",
+    "es": "Rosa"
   }
 }

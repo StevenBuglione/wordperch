@@ -9,6 +9,9 @@ import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
+import 'mobile_word.dart';
+import 'palette.dart';
+import 'profile.dart';
 import 'word.dart';
 
 class FocusStage extends StatefulWidget {
@@ -30,6 +33,8 @@ class _FocusStageState extends State<FocusStage> {
   Timer? hint;
   int? initial;
   double drag = 0;
+  FocusProfile? dimmer;
+  bool dimHint = false;
   @override
   void dispose() {
     hint?.cancel();
@@ -39,7 +44,13 @@ class _FocusStageState extends State<FocusStage> {
   void adjust(DragUpdateDetails e) {
     drag += e.delta.dy;
     if (initial == null || drag.abs() <= 20) return;
-    widget.r.paceStep(initial! - (drag / 42).round());
+    if (dimmer case final profile?) {
+      profile.brightness(initial! - (drag / 2.8).round());
+    } else {
+      final step = initial! - (drag / 42).round();
+      if (step != widget.r.look.speedIndex) widget.r.paceStep(step);
+    }
+    dimHint = dimmer != null;
     hint?.cancel();
     setState(
       () => hint = Timer(
@@ -55,6 +66,7 @@ class _FocusStageState extends State<FocusStage> {
     final accessible = !kIsWeb && MediaQuery.accessibleNavigationOf(context);
     final scaler = MediaQuery.textScalerOf(context);
     final p = r.playback;
+    final phone = PhoneFocusStyle.of(context);
     return LayoutBuilder(
       builder: (c, box) {
         final wide = box.maxWidth > box.maxHeight && box.maxHeight < 560;
@@ -103,12 +115,23 @@ class _FocusStageState extends State<FocusStage> {
           excludeFromSemantics: true,
           onTap: widget.toggle,
           onVerticalDragStart: (e) {
-            initial = e.localPosition.dx >= box.maxWidth - 60
-                ? r.look.speedIndex
-                : null;
+            dimmer = e.localPosition.dx <= 56 ? phone?.profile : null;
+            initial =
+                dimmer?.collection.brightness ??
+                (e.localPosition.dx >= box.maxWidth - 60
+                    ? r.look.speedIndex
+                    : null);
             drag = 0;
           },
           onVerticalDragUpdate: adjust,
+          onVerticalDragCancel: () {
+            if (initial != null) dimmer?.brightness(initial!);
+            dimmer = null;
+          },
+          onVerticalDragEnd: (_) {
+            if (dimmer case final profile?) unawaited(profile.flush());
+            dimmer = null;
+          },
           onHorizontalDragStart: (_) => drag = 0,
           onHorizontalDragUpdate: (e) => drag += e.delta.dx,
           onHorizontalDragEnd: (_) {
@@ -135,11 +158,20 @@ class _FocusStageState extends State<FocusStage> {
                               d.couch ? 44 : 26,
                               book: true,
                               height: 1.45,
-                            ),
+                            ).copyWith(color: phone?.paint.text),
                             textAlign: TextAlign.center,
                           ),
                         ),
                       ),
+                    );
+                  }
+                  if (phone != null) {
+                    return MobileWord(
+                      value,
+                      phone.paint,
+                      defaultSerif: serif,
+                      phrase: p.count > 1,
+                      landscape: wide,
                     );
                   }
                   final word = Align(
@@ -157,18 +189,10 @@ class _FocusStageState extends State<FocusStage> {
                           (!d.readerChrome || d.short || !r.playing),
                     ),
                   );
-                  if (!upright) return word;
-                  return TweenAnimationBuilder<double>(
-                    tween: Tween(begin: .95, end: 1),
-                    duration: motion(c, 240),
-                    curve: curve,
-                    builder: (_, scale, child) =>
-                        Transform.scale(scale: scale, child: child),
-                    child: word,
-                  );
+                  return word;
                 },
               ),
-              if (hint != null && r.playing)
+              if (hint != null && phone == null && r.playing)
                 Positioned(
                   top: 22,
                   left: 0,
@@ -178,6 +202,47 @@ class _FocusStageState extends State<FocusStage> {
                       context.words.readerWpm(r.wpm),
                       17,
                       color: muted,
+                    ),
+                  ),
+                ),
+              if (hint != null && phone != null)
+                Positioned(
+                  top: wide && !r.playing ? 61 : 22,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: IgnorePointer(
+                      child: GlassSurface(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (dimHint) ...[
+                                Icon(
+                                  Icons.light_mode_outlined,
+                                  size: 17,
+                                  color: Tones.of(context).ink,
+                                ),
+                                gap(6),
+                              ],
+                              Flexible(
+                                child: text(
+                                  dimHint
+                                      ? context.words.readerPercent(
+                                          phone.profile.collection.brightness,
+                                        )
+                                      : context.words.readerWpm(r.wpm),
+                                  16,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
