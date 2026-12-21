@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use common::Lab;
 use wordperch_contract::types::PluginStatus;
+use wordperch_library_provider_api::{LibraryFailure, LibraryProvider as _};
 use wordperch_plugins::bindings::exports::wordperch::plugin::assistants::Passage;
 use wordperch_plugins::bindings::exports::wordperch::plugin::views::{ViewAction, ViewRequest};
 use wordperch_plugins::bindings::wordperch::plugin::types::{Access, Caller as WitCaller};
@@ -158,11 +159,22 @@ async fn hello_library_and_hello_provider_install_and_start() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_contract_components_are_refused_as_plugins() {
+async fn only_the_library_contract_is_eligible_for_approval() {
     let lab = Lab::new(|_| {});
-    for id in ["hello-library-contract", "hello-provider-contract"] {
-        assert!(lab.host.install(sample(id, id)).await.is_err(), "{id}");
-    }
+    let id = "hello-provider-contract";
+    assert!(lab.host.install(sample(id, id)).await.is_err());
+    let id = "hello-library-contract";
+    let installed = lab.host.install(sample(id, id)).await.unwrap();
+    assert_eq!(installed.status, PluginStatus::AwaitingApproval);
+    assert!(lab.host.open_provider(id, "https://example.org", None).await.is_none());
+    lab.host.approve(id, &["library:provide".to_owned()]).await.unwrap();
+    let instance = lab.host.open_provider(id, "https://example.org", None).await.unwrap();
+    lab.host.set_enabled(id, false).await.unwrap();
+    assert_eq!(
+        instance.account("synthetic-reader").await,
+        Err(LibraryFailure::UNAVAILABLE)
+    );
+    assert!(lab.host.open_provider(id, "https://example.org", None).await.is_none());
 }
 
 mod library {

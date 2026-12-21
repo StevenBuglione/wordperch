@@ -163,7 +163,7 @@ async fn libraries<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Resp
     let list = api
         .db(move |store| store.read(|db| Ok(S::LibraryMembers::libraries(db, served)?)))
         .await?;
-    Ok(ok(&list))
+    Ok(ok(&super::catalog::present(api, list).await))
 }
 
 #[derive(Deserialize)]
@@ -185,7 +185,7 @@ async fn add_library<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<
     use wordperch_kavita_api::client::Client as _;
     source_owner(api, &call.parts).await?;
     let input: NewLibrary = call.json(8_192, "invalid_library").await?;
-    if input.provider != "kavita" {
+    if input.provider != "kavita" && !input.provider.starts_with("wasm:") {
         return folders::add(api, input).await;
     }
     let invalid = || Stop::Fail(Error::Failure("invalid_library"));
@@ -194,7 +194,9 @@ async fn add_library<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<
     if !input.reader_accounts || key.trim().is_empty() {
         return Err(invalid());
     }
-    let client = api.kavita(&base).ok_or_else(invalid)?;
+    let client = super::catalog::endpoint(api, &input.provider, &base)
+        .await
+        .ok_or_else(invalid)?;
     let verified = client.installation(key.trim()).await.map_err(|f| Stop::Library(f.0))?;
     if !verified.administrator {
         return Err(invalid());
@@ -281,5 +283,5 @@ async fn change_members<S: Services>(
     let list = api
         .db(move |store| store.read(|db| Ok(S::LibraryMembers::libraries(db, served)?)))
         .await?;
-    Ok(ok(&list))
+    Ok(ok(&super::catalog::present(api, list).await))
 }

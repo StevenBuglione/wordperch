@@ -3,6 +3,6 @@
   "name": "Hello Library contract",
   "version": "0.1.0",
   "api": 2,
-  "description": "Test only, never installed: Hello Library's library provider as a component of the library-plugin world (plugins/wit/library-provider.wit), which the library contract kit runs. The server refuses it as a plugin.",
-  "permissions": ["network:library.example"]
+  "description": "An example library component for a disposable Hello Library HTTP service. Each reader links their own account.",
+  "permissions": ["library:provide"]
 }

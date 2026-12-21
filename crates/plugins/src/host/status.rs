@@ -78,7 +78,13 @@ pub(super) fn info(
         .get(&manifest.id)
         .filter(|(digest, _)| *digest == package.sha256)
         .map(|(_, problem)| problem.clone());
-    let status = if loaded.get(&manifest.id) == Some(&package.sha256) {
+    let status = if package.provider() {
+        if record.and_then(|r| r.setting(super::providers::PIN)) == Some(package.sha256.as_str()) {
+            blocker(manifest, record).unwrap_or(PluginStatus::Active)
+        } else {
+            PluginStatus::AwaitingApproval
+        }
+    } else if loaded.get(&manifest.id) == Some(&package.sha256) {
         PluginStatus::Active
     } else if failure.is_some() {
         PluginStatus::Failed

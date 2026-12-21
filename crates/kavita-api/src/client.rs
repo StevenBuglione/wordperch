@@ -90,3 +90,8 @@ pub trait Client: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
     fn library_names(&self, key: &str) -> impl Future<Output = Result<Vec<String>, Failure>> + Send;
     fn found(&self, key: &str) -> impl Future<Output = Result<Found, Failure>> + Send;
 }
+
+pub trait Adapt<L, W>: Sized {
+    fn local(value: L) -> Self;
+    fn remote(value: W) -> Self;
+}

@@ -233,7 +233,9 @@ pub(super) async fn with_upstream<S: Services>(
             })
         })
         .await?;
-    let kavita = base.and_then(|b| api.kavita(&b)).ok_or(Reach::Unexpected)?;
+    let kavita = super::catalog::connection(api, connection, base)
+        .await
+        .ok_or(Reach::Library("upstream_unavailable"))?;
     let (c, l, a) = (connection.to_owned(), linked.clone(), Arc::clone(&aead));
     let key = api
         .db(move |store| Ok(S::AccountsUpstream::key(store, &a, &l, &c, now())))

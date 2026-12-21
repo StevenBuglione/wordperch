@@ -50,6 +50,11 @@ impl From<registry::Error> for Refused {
 
 impl wordperch_plugins_api::host::Host<Sqlite> for Host {
     type Running = Running;
+    type Provider = crate::library_provider::WasmLibraryProvider;
+    #[inline]
+    async fn library_provider(&self, id: &str, base: &str, ca: Option<&std::path::Path>) -> Option<Self::Provider> {
+        self.open_provider(id, base, ca).await
+    }
     type Services = Services;
 
     fn services(store: Arc<Store>, library: Option<Arc<dyn Library>>) -> Result<Services, String> {

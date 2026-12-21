@@ -22,4 +22,5 @@ serde_json = { workspace = true, features = ["raw_value"] }
 thiserror.workspace = true
 wordperch-contract = { path = "../contract" }
 wordperch-core = { path = "../core" }
+wordperch-library-provider-api = { path = "../library-provider-api" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }

@@ -77,7 +77,10 @@ impl Host {
             ));
         }
         let store = &self.0.services.store;
-        let settings = state::record(store, id)?.map_or_else(Vec::new, |record| record.settings);
+        let mut settings = state::record(store, id)?.map_or_else(Vec::new, |record| record.settings);
+        if package.provider() {
+            settings = vec![(super::providers::PIN.to_owned(), package.sha256)];
+        }
         state::save(
             store,
             &Record {

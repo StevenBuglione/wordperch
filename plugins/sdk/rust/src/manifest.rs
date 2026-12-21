@@ -240,7 +240,7 @@ fn repeats<'a>(values: impl Iterator<Item = &'a str>) -> bool {
 }
 
 pub fn known_permission(permission: &str) -> bool {
-    if [STORAGE, LIBRARY_READ, TEXT_READ].contains(&permission) {
+    if [STORAGE, LIBRARY_READ, TEXT_READ, "library:provide", "library:write"].contains(&permission) {
         return true;
     }
     if let Some(kind) = permission.strip_prefix(EVENTS_PREFIX) {

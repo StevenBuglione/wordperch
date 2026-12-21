@@ -8,6 +8,9 @@ catalog::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelC
 catalog::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase")] pub struct ReadingListItem { pub id : i32 , # [serde (default)] pub order : i32 , pub chapter_id : i32 , pub series_id : i32 , }
 catalog::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Series { pub id : String , pub library_id : String , pub name : String , }
 catalog::# [derive (Debug , Clone)] pub struct Page { pub rows : Vec < SeriesListing > , pub more : bool , }
+client::trait Adapt< L , W >
+client::trait Adapt< L , W >::fn local (value : L) -> Self
+client::trait Adapt< L , W >::fn remote (value : W) -> Self
 client::trait Client
 client::trait Client::fn account (& self , key : & str) -> impl Future < Output = Result < Account , Failure > > + Send
 client::trait Client::fn add_to_reading_list (& self , key : & str , list : & str , series : & str , chapter : Option < & str > ,) -> impl Future < Output = Result < () , Failure > > + Send

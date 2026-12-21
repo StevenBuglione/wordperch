@@ -29,6 +29,7 @@ rustls.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
 sha2 = "0.11"
+zeroize = "1"
 thiserror.workspace = true
 tokio = { version = "1", features = ["rt", "sync", "time"] }
 tracing = "0.1"

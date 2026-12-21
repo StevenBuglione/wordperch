@@ -81,7 +81,7 @@ async fn kavita_libraries<S: Services>(
     let Some((connection, linked, base)) = found else {
         return Ok(None);
     };
-    let Some(kavita) = base.and_then(|b| api.kavita(&b)) else {
+    let Some(kavita) = crate::api::catalog::connection(api, &connection, base).await else {
         return Ok(None);
     };
     let scope = connection.clone();

@@ -67,6 +67,14 @@
             "description": "Passages of book text, for reading assistants."
           },
           {
+            "const": "library:provide",
+            "description": "Read the configured external library with a linked account."
+          },
+          {
+            "const": "library:write",
+            "description": "Send explicit reading-list and progress edits to the configured library."
+          },
+          {
             "type": "string",
             "pattern": "^network:(\\*\\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$",
             "description": "Outbound HTTPS to one host, or *.host for its subdomains."

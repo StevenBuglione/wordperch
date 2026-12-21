@@ -123,24 +123,24 @@ pub fn libraries(db: &Connection, served: bool) -> rusqlite::Result<AdminLibrari
 fn kinds() -> Vec<LibraryKind> {
     vec![
         LibraryKind {
-            id: "kavita",
-            name: "Kavita",
+            id: "kavita".into(),
+            name: "Kavita".into(),
             location: "Server address",
             example: "https://books.example.org",
             credential: Some("Administrator API key"),
             accounts: true,
         },
         LibraryKind {
-            id: "managed",
-            name: "WordPerch",
+            id: "managed".into(),
+            name: "WordPerch".into(),
             location: "Folder name",
             example: "Books",
             credential: None,
             accounts: false,
         },
         LibraryKind {
-            id: "folder",
-            name: "Read-only folder",
+            id: "folder".into(),
+            name: "Read-only folder".into(),
             location: "Mounted folder name",
             example: "Archive",
             credential: None,
@@ -362,4 +362,13 @@ pub fn connect(
         [&id],
     )?;
     Ok(id)
+}
+
+fn provider(db: &Connection, connection: &str) -> rusqlite::Result<Option<String>> {
+    db.query_row(
+        "SELECT provider FROM library_member WHERE connection_id=? AND enabled=1 AND reader_accounts=1",
+        [connection],
+        |row| row.get(0),
+    )
+    .optional()
 }

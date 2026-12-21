@@ -1,3 +1,5 @@
+mod pair;
+pub use pair::Pair;
 use std::path::Path;
 use tokio::io::AsyncWriteExt as _;
 use wordperch_library_provider_api::{LibraryFailure, LibraryProvider, PageRequest, SeriesFilter};
@@ -144,6 +146,17 @@ impl<P: LibraryProvider + Clone + 'static> wordperch_kavita_api::client::Client 
     async fn reading_lists(&self, key: &str) -> Result<Vec<ReadingList>, Failure> {
         match self {
             Self::Legacy(client) => wordperch_kavita_api::client::Client::reading_lists(client, key).await,
+            Self::Connected(p)
+                if p.capabilities()
+                    .contains(&wordperch_library_provider_api::Capability::ReadingLists) =>
+            {
+                p.reading_lists(key)
+                    .await
+                    .map_err(failed)?
+                    .into_iter()
+                    .map(convert_list)
+                    .collect()
+            }
             Self::Connected(_) => Ok(Vec::new()),
         }
     }
@@ -151,14 +164,20 @@ impl<P: LibraryProvider + Clone + 'static> wordperch_kavita_api::client::Client 
     async fn reading_list_items(&self, key: &str, list: &str) -> Result<Vec<ReadingListItem>, Failure> {
         match self {
             Self::Legacy(client) => wordperch_kavita_api::client::Client::reading_list_items(client, key, list).await,
-            Self::Connected(_) => Err(failed(LibraryFailure::UNSUPPORTED)),
+            Self::Connected(p) => p
+                .reading_list_items(key, list)
+                .await
+                .map_err(failed)?
+                .iter()
+                .map(convert_item)
+                .collect(),
         }
     }
     #[inline]
     async fn create_reading_list(&self, key: &str, title: &str) -> Result<ReadingList, Failure> {
         match self {
             Self::Legacy(client) => wordperch_kavita_api::client::Client::create_reading_list(client, key, title).await,
-            Self::Connected(_) => Err(failed(LibraryFailure::UNSUPPORTED)),
+            Self::Connected(p) => convert_list(p.create_reading_list(key, title).await.map_err(failed)?),
         }
     }
     #[inline]
@@ -173,7 +192,7 @@ impl<P: LibraryProvider + Clone + 'static> wordperch_kavita_api::client::Client 
             Self::Legacy(client) => {
                 wordperch_kavita_api::client::Client::add_to_reading_list(client, key, list, series, chapter).await
             }
-            Self::Connected(_) => Err(failed(LibraryFailure::UNSUPPORTED)),
+            Self::Connected(p) => p.add_to_reading_list(key, list, series, chapter).await.map_err(failed),
         }
     }
     #[inline]
@@ -182,7 +201,7 @@ impl<P: LibraryProvider + Clone + 'static> wordperch_kavita_api::client::Client 
             Self::Legacy(client) => {
                 wordperch_kavita_api::client::Client::remove_from_reading_list(client, key, list, item).await
             }
-            Self::Connected(_) => Err(failed(LibraryFailure::UNSUPPORTED)),
+            Self::Connected(p) => p.remove_from_reading_list(key, list, item).await.map_err(failed),
         }
     }
     #[inline]
@@ -364,4 +383,25 @@ impl<P: LibraryProvider + Clone + 'static> wordperch_kavita_api::client::Client 
             Self::Connected(_) => Err(failed(LibraryFailure::UNSUPPORTED)),
         }
     }
+}
+
+fn number(value: &str) -> Result<i32, Failure> {
+    value.parse().map_err(|_| failed(LibraryFailure::CONTRACT))
+}
+fn convert_list(row: wordperch_library_provider_api::ReadingList) -> Result<ReadingList, Failure> {
+    Ok(ReadingList {
+        id: number(&row.id)?,
+        title: row.title,
+        item_count: row.item_count,
+        promoted: row.promoted,
+        owner_user_name: row.owner,
+    })
+}
+fn convert_item(row: &wordperch_library_provider_api::ReadingListItem) -> Result<ReadingListItem, Failure> {
+    Ok(ReadingListItem {
+        id: number(&row.id)?,
+        order: row.order,
+        chapter_id: number(&row.book)?,
+        series_id: number(&row.series)?,
+    })
 }

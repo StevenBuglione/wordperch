@@ -46,6 +46,11 @@ pub struct Package {
     pub component: Component,
 }
 
+impl Package {
+    pub(crate) fn provider(&self) -> bool {
+        self.manifest.permissions.iter().any(|p| p == crate::manifest::PROVIDE)
+    }
+}
 impl std::fmt::Debug for Package {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Package")
@@ -104,7 +109,24 @@ pub fn read(engine: &Engine, bytes: &[u8], testing: bool) -> Result<Package, Inv
             first.lines().next().unwrap_or("")
         ))
     })?;
-    check_interfaces(engine, &component, testing)?;
+    if manifest.permissions.iter().any(|p| p == crate::manifest::PROVIDE) {
+        if !manifest.settings.is_empty()
+            || manifest
+                .permissions
+                .iter()
+                .any(|p| !matches!(p.as_str(), crate::manifest::PROVIDE | crate::manifest::MODIFY))
+            || !crate::library_provider::WasmLibraryProvider::supported(engine, &component)
+        {
+            return Err(invalid(
+                "Library providers require the library-plugin interface and only library permissions.",
+            ));
+        }
+    } else {
+        if manifest.permissions.iter().any(|p| p == crate::manifest::MODIFY) {
+            return Err(invalid("Library writes need a provider."));
+        }
+        check_interfaces(engine, &component, testing)?;
+    }
     Ok(Package {
         manifest,
         sha256: sha256(bytes),

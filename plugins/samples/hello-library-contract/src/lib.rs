@@ -25,6 +25,7 @@ use wordperch::plugin::library_types::{
     BookListing, BookRef, CatalogPage, ContentReceipt, CoverImage, LibraryCollection, LibraryInstallation,
     LibrarySection, LinkedAccount, Person, ProgressLocator, SeriesDescription, SeriesFilter, SeriesPage, SeriesRef,
 };
+use wordperch::plugin::library_types::{Capability, ChangePage, ListItem, ReadingList};
 use wordperch::plugin::library_upstream;
 
 struct Service;
@@ -50,6 +51,34 @@ fn provider() -> Provider<Service> {
 }
 
 impl Guest for Component {
+    fn contract_version() -> u32 {
+        1
+    }
+    fn capabilities() -> Vec<Capability> {
+        Vec::new()
+    }
+    fn write_progress(_: String, _: String, _: ProgressLocator) -> Result<(), Failure> {
+        Err("upstream_unsupported".into())
+    }
+    fn changes(_: String, _: Option<String>) -> Result<ChangePage, Failure> {
+        Err("upstream_unsupported".into())
+    }
+    fn reading_lists(_: String) -> Result<Vec<ReadingList>, Failure> {
+        Err("upstream_unsupported".into())
+    }
+    fn reading_list_items(_: String, _: String) -> Result<Vec<ListItem>, Failure> {
+        Err("upstream_unsupported".into())
+    }
+    fn create_reading_list(_: String, _: String) -> Result<ReadingList, Failure> {
+        Err("upstream_unsupported".into())
+    }
+    fn add_to_reading_list(_: String, _: String, _: String, _: Option<String>) -> Result<(), Failure> {
+        Err("upstream_unsupported".into())
+    }
+    fn remove_from_reading_list(_: String, _: String, _: String) -> Result<(), Failure> {
+        Err("upstream_unsupported".into())
+    }
+
     fn installation(link: String) -> Result<LibraryInstallation, Failure> {
         provider().installation(&link)
     }

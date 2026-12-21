@@ -84,6 +84,15 @@ impl<U: Upstream> Provider<U> {
         match self.upstream.upstream(op, input) {
             Ok(answer) => serde_json::from_str(&answer).map_err(|_| CONTRACT.into()),
             Err(reason) if reason == "unavailable" => Err(UNAVAILABLE.into()),
+            Err(reason)
+                if reason.starts_with("upstream_")
+                    || matches!(
+                        reason.as_str(),
+                        "epub_size_limit" | "download_denied" | "incomplete_epub" | "book_not_found"
+                    ) =>
+            {
+                Err(reason)
+            }
             Err(_) => Err(CONTRACT.into()),
         }
     }
@@ -195,6 +204,7 @@ impl<U: Upstream> Provider<U> {
         let mut listed = Vec::new();
         for b in s.list("books") {
             listed.push(BookListing {
+                tags: vec![],
                 id: b.text("id"),
                 number: b.field("number").as_f64(),
                 volume_name: None,
@@ -288,6 +298,7 @@ impl<U: Upstream> Provider<U> {
             })
             .and_then(|year| year.parse::<i32>().ok());
         Ok(SeriesDescription {
+            total_count: None,
             summary: Some(s.text("summary")),
             genres: s
                 .list("genres")
@@ -386,6 +397,13 @@ impl<U: Upstream> Provider<U> {
         if size > limit {
             return Err(TOO_LARGE.into());
         }
+        if let Some(hash) = file.get("sha256").and_then(Value::as_str) {
+            return Ok(ContentReceipt {
+                bytes: size,
+                sha256: hash.to_owned(),
+                declared_bytes: file.get("declared").and_then(Value::as_i64),
+            });
+        }
         let handle = int32(file.int("handle"));
         let mut digest = Sha256::new();
         let mut written: i64 = 0;
@@ -421,6 +439,8 @@ impl<U: Upstream> Provider<U> {
             return Ok(None);
         }
         Ok(Some(ProgressLocator {
+            fraction: None,
+            locator: None,
             book: book.into(),
             section: position.field("section").as_i64().map(int32),
             anchor: optional(position.field("anchor")),

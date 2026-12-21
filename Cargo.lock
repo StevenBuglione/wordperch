@@ -5851,6 +5851,7 @@ dependencies = [
  "wordperch-store",
  "wordperch-testkit",
  "workspace-hack",
+ "zeroize",
 ]
 
 [[package]]
@@ -5862,6 +5863,7 @@ dependencies = [
  "thiserror 2.0.21",
  "wordperch-contract",
  "wordperch-core",
+ "wordperch-library-provider-api",
  "workspace-hack",
 ]
 

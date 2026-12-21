@@ -222,7 +222,11 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type NotifyTargets: wordperch_notify_api::targets::Targets<wordperch_store::Sqlite>;
     type NotifyVapid: wordperch_notify_api::vapid::Vapid<wordperch_store::Sqlite>;
     type FolderProvider: std::fmt::Debug + wordperch_folders_api::NativeProvider<wordperch_store::Sqlite>;
-    type KavitaClient: wordperch_kavita_api::client::Client + From<Self::FolderProvider>;
+    type KavitaClient: wordperch_kavita_api::client::Client
+        + wordperch_kavita_api::client::Adapt<
+            Self::FolderProvider,
+            <Self::PluginHost as wordperch_plugins_api::host::Host<wordperch_store::Sqlite>>::Provider,
+        >;
     type McpJson: wordperch_mcp_api::json::JsonCalls<wordperch_store::Sqlite>;
     type McpRpc: wordperch_mcp_api::rpc::Rpc<wordperch_store::Sqlite>;
     type McpTokens: wordperch_mcp_api::tokens::Tokens<wordperch_store::Sqlite>;
@@ -356,7 +360,9 @@ impl Services for Tested {
     type NotifyTargets = wordperch_notify::Notify;
     type NotifyVapid = wordperch_notify::Notify;
     type FolderProvider = wordperch_folders::Provider;
-    type KavitaClient = wordperch_kavita::LibraryClient<Self::FolderProvider>;
+    type KavitaClient = wordperch_kavita::LibraryClient<
+        wordperch_kavita::bridge::Pair<Self::FolderProvider, wordperch_plugins::library_provider::WasmLibraryProvider>,
+    >;
     type McpJson = wordperch_mcp::Mcp;
     type McpRpc = wordperch_mcp::Mcp;
     type McpTokens = wordperch_mcp::Mcp;

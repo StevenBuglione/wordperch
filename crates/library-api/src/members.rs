@@ -24,14 +24,15 @@ pub struct AdminLibraries {
 
 #[derive(Debug, Serialize)]
 pub struct LibraryKind {
-    pub id: &'static str,
-    pub name: &'static str,
+    pub id: String,
+    pub name: String,
     pub location: &'static str,
     pub example: &'static str,
     pub credential: Option<&'static str>,
     pub accounts: bool,
 }
 pub trait Members<D: Db> {
+    fn provider(db: &D::Conn, connection: &str) -> Result<Option<String>, D::Error>;
     fn connect(
         db: &D::Conn,
         name: &str,

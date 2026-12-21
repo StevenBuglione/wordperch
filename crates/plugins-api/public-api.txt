@@ -41,6 +41,7 @@ host::trait Host< D : Db >::fn configure (& self , id : & str , values : & [(Str
 host::trait Host< D : Db >::fn info (& self , id : & str) -> Result < Option < PluginInfo > , HostError < D :: Failure > >
 host::trait Host< D : Db >::fn inspect (& self , bytes : Arc < [u8] >) -> impl Future < Output = Result < Inspected , InvalidPlugin > > + Send
 host::trait Host< D : Db >::fn install (& self , bytes : Arc < [u8] >) -> impl Future < Output = Result < PluginInfo , HostError < D :: Failure > > > + Send
+host::trait Host< D : Db >::fn library_provider (& self , id : & str , base : & str , ca : Option < & std :: path :: Path > ,) -> impl Future < Output = Option < Self :: Provider > > + Send
 host::trait Host< D : Db >::fn list (& self) -> Result < Vec < PluginInfo > , HostError < D :: Failure > >
 host::trait Host< D : Db >::fn open (folder : PathBuf , services : Self :: Services) -> Result < Self , HostError < D :: Failure > >
 host::trait Host< D : Db >::fn plugin (& self , id : & str) -> Option < Arc < Self :: Running > >
@@ -50,6 +51,7 @@ host::trait Host< D : Db >::fn services (store : Arc < D :: Store > , library : 
 host::trait Host< D : Db >::fn set_enabled (& self , id : & str , enabled : bool ,) -> impl Future < Output = Result < PluginInfo , HostError < D :: Failure > > > + Send
 host::trait Host< D : Db >::fn uninstall (& self , id : & str , keep_data : bool) -> impl Future < Output = Result < bool , HostError < D :: Failure > > > + Send
 host::trait Host< D : Db >::fn watch (& self)
+host::trait Host< D : Db >::type type Provider : wordperch_library_provider_api :: LibraryProvider + Clone + std :: fmt :: Debug + 'static ;
 host::trait Host< D : Db >::type type Running : Running ;
 host::trait Host< D : Db >::type type Services : Send + 'static ;
 library::# [derive (Debug , Clone , PartialEq , Eq , Hash , PartialOrd , Ord)] pub enum Caller { Owner , Reader (String) , Plugin , }

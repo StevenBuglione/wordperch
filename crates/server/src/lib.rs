@@ -84,7 +84,9 @@ impl wordperch_http::Services for Wired {
     type NotifyTargets = wordperch_notify::Notify;
     type NotifyVapid = wordperch_notify::Notify;
     type FolderProvider = wordperch_folders::Provider;
-    type KavitaClient = wordperch_kavita::LibraryClient<Self::FolderProvider>;
+    type KavitaClient = wordperch_kavita::LibraryClient<
+        wordperch_kavita::bridge::Pair<Self::FolderProvider, wordperch_plugins::library_provider::WasmLibraryProvider>,
+    >;
     type McpJson = wordperch_mcp::Mcp;
     type McpRpc = wordperch_mcp::Mcp;
     type McpTokens = wordperch_mcp::Mcp;

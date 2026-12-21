@@ -19,6 +19,7 @@ use status::{blocker, file_of, info, unreadable};
 
 mod files;
 mod manage;
+mod providers;
 mod registry;
 mod status;
 
@@ -284,6 +285,9 @@ impl Host {
                 .is_some_and(|(digest, _)| *digest == package.sha256);
             (shared.loaded.contains_key(id), failed)
         };
+        if package.provider() {
+            return Ok(());
+        }
         if let (true, false, false, Some(record)) = (wanted, loaded, failed, record) {
             self.load(file, package, record).await;
         }

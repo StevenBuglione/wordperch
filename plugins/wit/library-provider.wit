@@ -1,10 +1,5 @@
 package wordperch:plugin@2.0.0;
 
-// Test-only (#269): the library provider contract as a world, so the library-provider contract kit can run against a
-// WebAssembly provider (the Hello Library sample). The server opens no library from a plugin yet (#209), so no host
-// serves this world, and it may change with that issue. It replaces the #94 spike's JSON ABI (its
-// hello-library/wit/library.wit, since retired) with the same operations and records, typed.
-
 interface library-types {
     /// One of the contract's failure codes: upstream_unavailable, upstream_key_rejected, book_not_found, and so on.
     type failure = string;
@@ -28,13 +23,18 @@ interface library-types {
         range: option<string>, special: bool, pages: s32, pages-read: s32, last-read-at: option<string>,
         summary: option<string>, writers: list<person>, genres: list<string>, age-rating: s32,
         release-date: option<string>, language: option<string>, isbn: option<string>, word-count: s64,
-        formats: list<string>, created-at: option<string>,
+        formats: list<string>, created-at: option<string>, tags: list<string>,
     }
-    record series-description { summary: option<string>, genres: list<string>, release-year: option<s32>, writers: list<string> }
+    record series-description { summary: option<string>, genres: list<string>, release-year: option<s32>, writers: list<string>, total-count: option<s32> }
     record library-collection { id: string, title: option<string>, item-count: option<s32> }
     record cover-image { %type: string, bytes: list<u8> }
     record content-receipt { bytes: s64, sha256: string, declared-bytes: option<s64> }
-    record progress-locator { book: string, section: option<s32>, anchor: option<string>, updated-at: option<string> }
+    enum capability { progress-write, changes, reading-lists }
+    variant change { changed(series-listing), removed(string) }
+    record change-page { rows: list<change>, cursor: string, has-more: bool }
+    record reading-list { id: string, title: string, item-count: s32, promoted: bool, owner: option<string> }
+    record list-item {id: string, %order: s32, series: string, book: string }
+    record progress-locator { book: string, section: option<s32>, anchor: option<string>, fraction: option<f64>, locator: option<string>, updated-at: option<string> }
 }
 
 /// What the host grants a library provider: its one library service, a book file it opened, and the reader's sink.
@@ -48,11 +48,21 @@ interface library-upstream {
     sink: func(bytes: list<u8>) -> result<_, string>;
 }
 
-/// The provider's operations. `link` is the reader's credential for the library.
+/// The host gives production components an opaque link scoped to one invocation.
 interface library-provider {
     use library-types.{failure, linked-account, library-installation, library-section, catalog-page, book-listing, book-ref,
         series-page, series-filter, series-ref, series-description, person, library-collection, cover-image, content-receipt,
-        progress-locator};
+        progress-locator, capability, change-page, reading-list, list-item};
+
+    contract-version: func() -> u32;
+    capabilities: func() -> list<capability>;
+    write-progress: func(link: string, book: string, position: progress-locator) -> result<_,failure>;
+    changes: func(link: string, since: option<string>) -> result<change-page,failure>;
+    reading-lists: func(link: string) -> result<list<reading-list>,failure>;
+    reading-list-items: func(link: string, id: string) -> result<list<list-item>,failure>;
+    create-reading-list: func(link: string, title: string) -> result<reading-list,failure>;
+    add-to-reading-list: func(link: string, id: string, series: string, book: option<string>) -> result<_,failure>;
+    remove-from-reading-list: func(link: string, id: string, item: string) -> result<_,failure>;
 
     installation: func(link: string) -> result<library-installation, failure>;
     account: func(link: string) -> result<linked-account, failure>;

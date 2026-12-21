@@ -1,7 +1,15 @@
+mod extras;
+mod mapping;
+use mapping::{book, listing, person, reference};
+mod imports;
+mod transport;
 use std::collections::HashMap;
 use std::io::Read;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use transport::Permit;
+pub(crate) use transport::Remote;
+use wordperch_library_provider_api::{ChangePage, ReadingList, ReadingListItem};
 
 use serde_json::Value;
 use tokio::sync::{Mutex, mpsc};
@@ -22,7 +30,6 @@ mod world {
         world: "library-plugin",
         path: "../../plugins/wit",
         imports: {
-            "wordperch:plugin/library-upstream.upstream": trappable,
             "wordperch:plugin/library-upstream.read": trappable,
             default: async | trappable,
         },
@@ -55,7 +62,8 @@ pub trait Upstream: Send + Sync {
 pub struct Refusal(String);
 
 struct State {
-    upstream: Arc<dyn Upstream>,
+    request: Option<transport::Request>,
+    upstream: Option<Arc<dyn Upstream>>,
     files: HashMap<i32, Box<dyn Read + Send>>,
     sink: Option<mpsc::Sender<Vec<u8>>>,
     limits: StoreLimits,
@@ -67,12 +75,15 @@ struct Live {
     plugin: LibraryPlugin,
 }
 
+#[derive(Clone)]
 pub struct WasmLibraryProvider {
     engine: Engine,
     component: Component,
     linker: Linker<State>,
-    upstream: Arc<dyn Upstream>,
-    live: Mutex<Option<Live>>,
+    upstream: Option<Arc<dyn Upstream>>,
+    remote: Option<Remote>,
+    capabilities: Vec<Capability>,
+    live: Arc<Mutex<Option<Live>>>,
 }
 
 impl std::fmt::Debug for WasmLibraryProvider {
@@ -102,14 +113,17 @@ impl WasmLibraryProvider {
             engine,
             component,
             linker,
-            upstream,
-            live: Mutex::new(None),
+            upstream: Some(upstream),
+            remote: None,
+            capabilities: vec![],
+            live: Arc::new(Mutex::new(None)),
         })
     }
 
     async fn fresh(&self) -> Result<Live, LibraryFailure> {
         let state = State {
-            upstream: Arc::clone(&self.upstream),
+            upstream: self.upstream.clone(),
+            request: None,
             files: HashMap::new(),
             sink: None,
             limits: StoreLimitsBuilder::new()
@@ -140,27 +154,49 @@ impl WasmLibraryProvider {
 
     async fn run<R>(
         &self,
+        key: &str,
+        permit: Permit<'_>,
         sink: Option<mpsc::Sender<Vec<u8>>>,
-        call: impl AsyncFnOnce(&mut Store<State>, &wit::Guest) -> wasmtime::Result<Result<R, String>>,
+        call: impl AsyncFnOnce(&mut Store<State>, &wit::Guest, &str) -> wasmtime::Result<Result<R, String>>,
     ) -> Result<R, LibraryFailure> {
-        let outcome = tokio::time::timeout(CALL_TIMEOUT, async {
+        let timeout = if sink.is_some() && self.remote.is_some() {
+            Duration::from_secs(180)
+        } else {
+            CALL_TIMEOUT
+        };
+        let outcome = tokio::time::timeout(timeout, async {
+            let _capacity = transport::CAPACITY
+                .acquire()
+                .await
+                .map_err(|_| LibraryFailure::UNAVAILABLE)?;
+            let request = self.remote.as_ref().map(|r| r.request(key, permit)).transpose()?;
+            let link = if request.is_some() { "@reader" } else { key };
             let mut guard = self.live.lock().await;
             let mut live = match guard.take() {
                 Some(live) => live,
                 None => self.fresh().await?,
             };
             let state = live.store.data_mut();
-            state.deadline = Instant::now() + CALL_TIMEOUT;
+            state.deadline = Instant::now() + timeout;
+            state.request = request;
             state.sink = sink;
             state.files.clear();
-            drop(live.store.set_fuel(FUEL));
+            live.store.set_fuel(FUEL).map_err(|_| LibraryFailure::CONTRACT)?;
             live.store.set_epoch_deadline(1);
-            let answer = call(&mut live.store, live.plugin.wordperch_plugin_library_provider()).await;
+            let answer = call(&mut live.store, live.plugin.wordperch_plugin_library_provider(), link).await;
             let state = live.store.data_mut();
             state.sink = None;
             state.files.clear();
             let answer = answer.map_err(|error| failure(&error))?;
-            *guard = Some(live);
+            if answer.is_ok()
+                && matches!(permit, Permit::Content(_, _))
+                && state.request.as_ref().is_some_and(|r| r.delivered.is_none())
+            {
+                return Err(LibraryFailure::INCOMPLETE);
+            }
+            if self.remote.is_none() {
+                *guard = Some(live);
+            }
             answer.map_err(|code| LibraryFailure::of(&code).unwrap_or(LibraryFailure::CONTRACT))
         });
         outcome.await.unwrap_or(Err(LibraryFailure::UNAVAILABLE))
@@ -176,61 +212,6 @@ fn failure(error: &wasmtime::Error) -> LibraryFailure {
 
 impl library_types::Host for State {}
 
-impl library_upstream::Host for State {
-    fn upstream(&mut self, op: String, input: String) -> wasmtime::Result<Result<String, String>> {
-        let Ok(input) = serde_json::from_str::<Value>(&input) else {
-            return Ok(Err("contract".into()));
-        };
-        let mut answer = match self.upstream.ask(&op, &input) {
-            Ok(answer) => answer,
-            Err(Refused::Unavailable) => return Ok(Err("unavailable".into())),
-            Err(Refused::Contract) => return Ok(Err("contract".into())),
-        };
-        if op == "file"
-            && let Some(object) = answer.as_object_mut()
-        {
-            let book = input.get("book").and_then(Value::as_str).unwrap_or_default();
-            match self.upstream.open(input.get("account").unwrap_or(&Value::Null), book) {
-                Some(file) => {
-                    let handle = i32::try_from(self.files.len()).unwrap_or(i32::MAX) + 1;
-                    self.files.insert(handle, file);
-                    object.insert("handle".into(), handle.into());
-                }
-                None => answer = Value::Null,
-            }
-        }
-        Ok(Ok(answer.to_string()))
-    }
-
-    fn read(&mut self, handle: i32, max: u32) -> wasmtime::Result<Result<Vec<u8>, String>> {
-        let Some(file) = self.files.get_mut(&handle) else {
-            return Ok(Err("no such file".into()));
-        };
-        let mut bytes = vec![0; usize::try_from(max).map_or(MOST_READ, |max| max.min(MOST_READ))];
-        Ok(match file.read(&mut bytes) {
-            Ok(n) => {
-                bytes.truncate(n);
-                Ok(bytes)
-            }
-            Err(_) => Err("unavailable".into()),
-        })
-    }
-
-    async fn sink(&mut self, bytes: Vec<u8>) -> wasmtime::Result<Result<(), String>> {
-        let Some(sink) = &self.sink else {
-            return Ok(Err("no sink".into()));
-        };
-        Ok(sink.send(bytes).await.map_err(|_| "the sink is closed".to_owned()))
-    }
-}
-
-async fn drain(mut received: mpsc::Receiver<Vec<u8>>, sink: &mut dyn ContentSink) -> Result<(), LibraryFailure> {
-    while let Some(bytes) = received.recv().await {
-        sink.write(&bytes).await?;
-    }
-    Ok(())
-}
-
 fn size(value: u32) -> i32 {
     i32::try_from(value).unwrap_or(i32::MAX)
 }
@@ -241,12 +222,16 @@ impl LibraryProvider for WasmLibraryProvider {
     }
 
     fn capabilities(&self) -> &[Capability] {
-        &[]
+        &self.capabilities
     }
 
     fn installation<'a>(&'a self, owner: &'a str) -> Call<'a, LibraryInstallation> {
         Box::pin(async move {
-            let i = self.run(None, async |s, p| p.call_installation(s, owner).await).await?;
+            let i = self
+                .run(owner, Permit::Read, None, async |s, p, link| {
+                    p.call_installation(s, link).await
+                })
+                .await?;
             Ok(LibraryInstallation {
                 install_id: i.install_id,
                 version: i.version,
@@ -257,7 +242,11 @@ impl LibraryProvider for WasmLibraryProvider {
 
     fn account<'a>(&'a self, link: &'a str) -> Call<'a, LinkedAccount> {
         Box::pin(async move {
-            let a = self.run(None, async |s, p| p.call_account(s, link).await).await?;
+            let a = self
+                .run(link, Permit::Read, None, async |s, p, link| {
+                    p.call_account(s, link).await
+                })
+                .await?;
             Ok(LinkedAccount {
                 id: a.id,
                 name: a.name,
@@ -273,7 +262,11 @@ impl LibraryProvider for WasmLibraryProvider {
 
     fn libraries<'a>(&'a self, link: &'a str) -> Call<'a, Vec<LibrarySection>> {
         Box::pin(async move {
-            let found = self.run(None, async |s, p| p.call_libraries(s, link).await).await?;
+            let found = self
+                .run(link, Permit::Read, None, async |s, p, link| {
+                    p.call_libraries(s, link).await
+                })
+                .await?;
             Ok(found
                 .into_iter()
                 .map(|l| LibrarySection { id: l.id, name: l.name })
@@ -285,7 +278,9 @@ impl LibraryProvider for WasmLibraryProvider {
         Box::pin(async move {
             let (n, size) = (size(page.page), size(page.size));
             let found = self
-                .run(None, async |s, p| p.call_catalog(s, link, n, size).await)
+                .run(link, Permit::Read, None, async |s, p, link| {
+                    p.call_catalog(s, link, n, size).await
+                })
                 .await?;
             Ok(CatalogPage {
                 rows: found.rows.into_iter().map(listing).collect(),
@@ -296,7 +291,11 @@ impl LibraryProvider for WasmLibraryProvider {
 
     fn books<'a>(&'a self, link: &'a str, series: &'a str) -> Call<'a, Vec<BookListing>> {
         Box::pin(async move {
-            let found = self.run(None, async |s, p| p.call_books(s, link, series).await).await?;
+            let found = self
+                .run(link, Permit::Read, None, async |s, p, link| {
+                    p.call_books(s, link, series).await
+                })
+                .await?;
             Ok(found.into_iter().map(book).collect())
         })
     }
@@ -304,7 +303,9 @@ impl LibraryProvider for WasmLibraryProvider {
     fn reading_order<'a>(&'a self, link: &'a str, series: &'a str) -> Call<'a, Vec<BookRef>> {
         Box::pin(async move {
             let found = self
-                .run(None, async |s, p| p.call_reading_order(s, link, series).await)
+                .run(link, Permit::Read, None, async |s, p, link| {
+                    p.call_reading_order(s, link, series).await
+                })
                 .await?;
             Ok(found
                 .into_iter()
@@ -329,7 +330,7 @@ impl LibraryProvider for WasmLibraryProvider {
                 SeriesFilter::Collection(id) => library_types::SeriesFilter::Collection(id.clone()),
             });
             let found = self
-                .run(None, async |s, p| {
+                .run(link, Permit::Read, None, async |s, p, link| {
                     p.call_series(s, link, n, size, filter.as_ref()).await
                 })
                 .await?;
@@ -344,7 +345,9 @@ impl LibraryProvider for WasmLibraryProvider {
     fn series_detail<'a>(&'a self, link: &'a str, series: &'a str) -> Call<'a, SeriesRef> {
         Box::pin(async move {
             let found = self
-                .run(None, async |s, p| p.call_series_detail(s, link, series).await)
+                .run(link, Permit::Read, None, async |s, p, link| {
+                    p.call_series_detail(s, link, series).await
+                })
                 .await?;
             Ok(reference(found))
         })
@@ -353,35 +356,49 @@ impl LibraryProvider for WasmLibraryProvider {
     fn series_metadata<'a>(&'a self, link: &'a str, series: &'a str) -> Call<'a, SeriesMetadata> {
         Box::pin(async move {
             let d = self
-                .run(None, async |s, p| p.call_series_metadata(s, link, series).await)
+                .run(link, Permit::Read, None, async |s, p, link| {
+                    p.call_series_metadata(s, link, series).await
+                })
                 .await?;
             Ok(SeriesMetadata {
                 summary: d.summary,
                 genres: d.genres,
                 release_year: d.release_year,
                 writers: d.writers,
-                total_count: None,
+                total_count: d.total_count,
             })
         })
     }
 
     fn search<'a>(&'a self, link: &'a str, query: &'a str) -> Call<'a, Vec<SeriesRef>> {
         Box::pin(async move {
-            let found = self.run(None, async |s, p| p.call_search(s, link, query).await).await?;
+            let found = self
+                .run(link, Permit::Read, None, async |s, p, link| {
+                    p.call_search(s, link, query).await
+                })
+                .await?;
             Ok(found.into_iter().map(reference).collect())
         })
     }
 
     fn authors<'a>(&'a self, link: &'a str) -> Call<'a, Vec<Person>> {
         Box::pin(async move {
-            let found = self.run(None, async |s, p| p.call_authors(s, link).await).await?;
+            let found = self
+                .run(link, Permit::Read, None, async |s, p, link| {
+                    p.call_authors(s, link).await
+                })
+                .await?;
             Ok(found.into_iter().map(person).collect())
         })
     }
 
     fn collections<'a>(&'a self, link: &'a str) -> Call<'a, Vec<LibraryCollection>> {
         Box::pin(async move {
-            let found = self.run(None, async |s, p| p.call_collections(s, link).await).await?;
+            let found = self
+                .run(link, Permit::Read, None, async |s, p, link| {
+                    p.call_collections(s, link).await
+                })
+                .await?;
             Ok(found
                 .into_iter()
                 .map(|c| LibraryCollection {
@@ -396,7 +413,9 @@ impl LibraryProvider for WasmLibraryProvider {
     fn cover<'a>(&'a self, link: &'a str, series: &'a str, book: Option<&'a str>) -> Call<'a, Cover> {
         Box::pin(async move {
             let found = self
-                .run(None, async |s, p| p.call_cover(s, link, series, book).await)
+                .run(link, Permit::Read, None, async |s, p, link| {
+                    p.call_cover(s, link, series, book).await
+                })
                 .await?;
             Ok(Cover {
                 content_type: found.type_,
@@ -415,10 +434,29 @@ impl LibraryProvider for WasmLibraryProvider {
         Box::pin(async move {
             let limit = i64::try_from(limit).unwrap_or(i64::MAX);
             let (sender, received) = mpsc::channel::<Vec<u8>>(1);
-            let call = self.run(Some(sender), async |s, p| p.call_content(s, link, book, limit).await);
-            let (receipt, drained) = tokio::join!(call, drain(received, sink));
-            drained.map_err(|_| LibraryFailure::UNAVAILABLE)?;
-            let r = receipt?;
+            let call = self.run(
+                link,
+                Permit::Content(book, limit.unsigned_abs()),
+                Some(sender),
+                async |s, p, link| p.call_content(s, link, book, limit).await,
+            );
+            let budget = if self.remote.is_some() {
+                Duration::from_secs(180)
+            } else {
+                CALL_TIMEOUT
+            };
+            let (receipt, drained) = tokio::time::timeout(budget, async {
+                tokio::try_join!(call, extras::drain(received, sink, limit.unsigned_abs()))
+            })
+            .await
+            .map_err(|_| LibraryFailure::UNAVAILABLE)??;
+            let r = receipt;
+            if drained.bytes != r.bytes.unsigned_abs()
+                || drained.sha256 != r.sha256
+                || r.declared_bytes.is_some_and(|n| n != r.bytes)
+            {
+                return Err(LibraryFailure::INCOMPLETE);
+            }
             Ok(ContentReceipt {
                 bytes: u64::try_from(r.bytes).map_err(|_| LibraryFailure::CONTRACT)?,
                 sha256: r.sha256,
@@ -427,71 +465,113 @@ impl LibraryProvider for WasmLibraryProvider {
         })
     }
 
+    fn write_progress<'a>(&'a self, key: &'a str, book: &'a str, pos: &'a ProgressLocator) -> Call<'a, ()> {
+        Box::pin(async move {
+            self.require(Capability::ProgressWrite)?;
+            let locator = library_types::ProgressLocator {
+                book: book.to_owned(),
+                section: pos.section,
+                anchor: pos.anchor.clone(),
+                fraction: pos.fraction,
+                locator: pos.locator.clone(),
+                updated_at: pos.updated_at.clone(),
+            };
+            self.run(key, Permit::Modify, None, async |s, p, k| {
+                p.call_write_progress(s, k, book, &locator).await
+            })
+            .await
+        })
+    }
+    fn changes<'a>(&'a self, key: &'a str, since: Option<&'a str>) -> Call<'a, ChangePage> {
+        Box::pin(async move {
+            self.require(Capability::ChangeFeed)?;
+            let page = self
+                .run(key, Permit::Read, None, async |s, p, k| {
+                    p.call_changes(s, k, since).await
+                })
+                .await?;
+            Ok(extras::changes(page))
+        })
+    }
+    fn reading_lists<'a>(&'a self, key: &'a str) -> Call<'a, Vec<ReadingList>> {
+        Box::pin(async move {
+            self.require(Capability::ReadingLists)?;
+            let lists = self
+                .run(key, Permit::Read, None, async |s, p, k| {
+                    p.call_reading_lists(s, k).await
+                })
+                .await?;
+            Ok(lists.into_iter().map(extras::list).collect())
+        })
+    }
+    fn reading_list_items<'a>(&'a self, key: &'a str, id: &'a str) -> Call<'a, Vec<ReadingListItem>> {
+        Box::pin(async move {
+            self.require(Capability::ReadingLists)?;
+            let items = self
+                .run(key, Permit::Read, None, async |s, p, k| {
+                    p.call_reading_list_items(s, k, id).await
+                })
+                .await?;
+            Ok(items
+                .into_iter()
+                .map(|i| ReadingListItem {
+                    id: i.id,
+                    order: i.order,
+                    series: i.series,
+                    book: i.book,
+                })
+                .collect())
+        })
+    }
+    fn create_reading_list<'a>(&'a self, key: &'a str, title: &'a str) -> Call<'a, ReadingList> {
+        Box::pin(async move {
+            self.require(Capability::ReadingLists)?;
+            self.run(key, Permit::Modify, None, async |s, p, k| {
+                p.call_create_reading_list(s, k, title).await
+            })
+            .await
+            .map(extras::list)
+        })
+    }
+    fn add_to_reading_list<'a>(
+        &'a self,
+        key: &'a str,
+        id: &'a str,
+        series: &'a str,
+        book: Option<&'a str>,
+    ) -> Call<'a, ()> {
+        Box::pin(async move {
+            self.require(Capability::ReadingLists)?;
+            self.run(key, Permit::Modify, None, async |s, p, k| {
+                p.call_add_to_reading_list(s, k, id, series, book).await
+            })
+            .await
+        })
+    }
+    fn remove_from_reading_list<'a>(&'a self, key: &'a str, id: &'a str, item: &'a str) -> Call<'a, ()> {
+        Box::pin(async move {
+            self.require(Capability::ReadingLists)?;
+            self.run(key, Permit::Modify, None, async |s, p, k| {
+                p.call_remove_from_reading_list(s, k, id, item).await
+            })
+            .await
+        })
+    }
     fn progress<'a>(&'a self, link: &'a str, book: &'a str) -> Call<'a, Option<ProgressLocator>> {
         Box::pin(async move {
             let found = self
-                .run(None, async |s, p| p.call_progress(s, link, book).await)
+                .run(link, Permit::Read, None, async |s, p, link| {
+                    p.call_progress(s, link, book).await
+                })
                 .await?;
             Ok(found.map(|l| ProgressLocator {
                 book: l.book,
                 section: l.section,
                 anchor: l.anchor,
                 updated_at: l.updated_at,
-                ..ProgressLocator::default()
+                fraction: l.fraction,
+                locator: l.locator,
             }))
         })
-    }
-}
-
-fn reference(s: library_types::SeriesRef) -> SeriesRef {
-    SeriesRef {
-        id: s.id,
-        section: s.section,
-        name: s.name,
-    }
-}
-
-fn person(p: library_types::Person) -> Person {
-    Person { id: p.id, name: p.name }
-}
-
-fn listing(s: library_types::SeriesListing) -> SeriesListing {
-    SeriesListing {
-        id: s.id,
-        section: s.section,
-        name: s.name,
-        sort_name: s.sort_name,
-        created_at: s.created_at,
-        revision: s.revision,
-        word_count: s.word_count,
-        pages: s.pages,
-        pages_read: s.pages_read,
-        last_read_at: s.last_read_at,
-    }
-}
-
-fn book(b: library_types::BookListing) -> BookListing {
-    BookListing {
-        id: b.id,
-        number: b.number,
-        volume_name: b.volume_name,
-        title: b.title,
-        title_name: b.title_name,
-        range: b.range,
-        special: b.special,
-        pages: b.pages,
-        pages_read: b.pages_read,
-        last_read_at: b.last_read_at,
-        summary: b.summary,
-        writers: b.writers.into_iter().map(person).collect(),
-        genres: b.genres,
-        age_rating: b.age_rating,
-        release_date: b.release_date,
-        language: b.language,
-        isbn: b.isbn,
-        word_count: b.word_count,
-        formats: b.formats,
-        created_at: b.created_at,
-        tags: Vec::new(),
     }
 }

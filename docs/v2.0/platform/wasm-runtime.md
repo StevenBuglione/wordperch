@@ -39,8 +39,29 @@ The limits live in `wordperch_plugins::running`. `crates/plugins/tests/limits.rs
 
 `plugins/fixtures/build` builds them all with Nix for `wasm32-unknown-unknown`.
 
+## Library components
+
+The library world uses plugin API 2 and library contract revision 1. The server checks the component type at installation and negotiates the revision and optional capabilities before opening a source. The example is [Hello Library contract](../../../plugins/samples/hello-library-contract). The native folder library works with an empty plugin directory.
+
+### Connect a library
+
+1. An owner uploads the component to `POST /api/v2/admin/plugins` using `application/wasm`. Review its source and digest before approval. It chooses requests inside the configured library and interprets that library's access policy.
+2. Approve its exact permissions through `POST /api/v2/admin/plugins/{id}/approve`. A library requests `library:provide`. A component that edits upstream lists or progress also needs `library:write`. A different binary needs fresh approval, even if its name and permissions match.
+3. Choose its `wasm:<id>` entry from `GET /api/v2/admin/libraries`. Supply that provider, a name, the service address, the administrator credential and `readerAccounts` set to true when creating the source. The server uses the owner's credential for the installation check and discards it.
+4. Each reader signs in to WordPerch and links their own key through `PUT /api/v2/me/libraries/{key}`. WordPerch stores it encrypted and checks current account, section, age and download access. Disabling or replacing a component stops new requests, including reopening a cached book. A reachable second source remains available.
+5. To roll back, reinstall the previous reviewed package and approve it. Keep the source registered to retain its identity and links. Removing a library or uninstalling an extension has different consequences from disabling it.
+
+### Runtime boundary
+
+Production calls use a fresh guest instance, an opaque link and one reader credential attached by the host. No WASI, raw sockets, shared plugin storage, free-form headers, proxy environment or redirects. The owner must trust the chosen service and the provider's interpretation of the service's catalog. The host accepts paths relative to the approved base, rejects path escapes, and checks approval again on each request. The guest can request JSON and bounded cover images. Only a write invocation with the required permission can issue a mutation.
+
+The host budgets 24 concurrent invocations, 16 MiB of linear memory per guest, 32 upstream calls and 4 MiB of response bytes per invocation excluding a streamed book. It enforces fuel and epoch checks, 10 seconds for ordinary calls and 180 seconds for content. A cancelled request drops the invocation and its pending network operations. File bytes go directly to a bounded host channel and reader sink. The host enforces the book size limit, verifies nonempty content, length and SHA-256, and rejects incomplete receipts. The in-memory service, guest file handles and guest sink used by the contract test kit are unavailable in production.
+
+### Reproduce
+
+Run `tools/dev/rust-gate check` for the contract, package, runtime and resource checks. Run `tests/integration/wasm_library.py` in the isolated integration environment with the built reader, server and content helper. It installs and replaces the component through HTTP, tests two readers and two libraries on loopback, and verifies continued access to the same edition, progress and notes after rollback. No personal service or account is needed.
+
 ## Not yet
 
-- Library and AI providers loaded from plugins ([#209](https://github.com/StevenBuglione/wordperch/issues/209),
-  [#191](https://github.com/StevenBuglione/wordperch/issues/191)). Their WIT worlds are test-only today.
+- AI providers loaded from plugins ([#191](https://github.com/StevenBuglione/wordperch/issues/191)). That WIT world remains a test fixture.
 - WASI preview 2, if a plugin ever needs it.

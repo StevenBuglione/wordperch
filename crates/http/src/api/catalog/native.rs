@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use wordperch_accounts_api::{permissions::Permissions as _, reader::Reader as _, upstream::Upstream as _};
 use wordperch_folders_api::{Folders as _, Job, NATIVE, NativeProvider as _};
+use wordperch_kavita_api::client::Adapt as _;
 use wordperch_library_api::catalog::sync::{Finish, Sync as _};
 use wordperch_library_provider_api::LibrarySection;
 use wordperch_store::{Error, Result, now, now_millis};
@@ -85,7 +86,7 @@ pub(super) async fn open<S: Services>(
     Ok(Upstream {
         source: reader.clone(),
         others: Vec::new(),
-        kavita: S::KavitaClient::from(snapshot),
+        kavita: S::KavitaClient::local(snapshot),
         key: Zeroizing::new(String::new()),
         libraries: sections.into_iter().map(|s| (s.id, s.name)).collect(),
         can_download,

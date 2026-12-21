@@ -16,7 +16,9 @@ pub use wordperch_plugins_api::manifest::LIBRARY_READ;
 pub const TEXT_READ: &str = "text:read";
 pub const NETWORK_PREFIX: &str = "network:";
 pub const EVENTS_PREFIX: &str = "events:";
-pub const KNOWN: &[&str] = &[STORAGE, LIBRARY_READ, TEXT_READ];
+pub const PROVIDE: &str = "library:provide";
+pub const MODIFY: &str = "library:write";
+pub const KNOWN: &[&str] = &[STORAGE, LIBRARY_READ, TEXT_READ, PROVIDE, MODIFY];
 
 pub const EVENT_KINDS: &[&str] = &[
     "book.finished",
