@@ -5609,6 +5609,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+ "wordperch-artifacts",
  "wordperch-contract",
  "workspace-hack",
 ]
@@ -6306,6 +6307,7 @@ dependencies = [
  "tokio",
  "tracing",
  "wordperch-agents",
+ "wordperch-artifacts",
  "wordperch-core",
  "wordperch-intelligence-api",
  "wordperch-library-provider-api",
@@ -6383,7 +6385,6 @@ dependencies = [
  "subtle",
  "syn 2.0.119",
  "syn 3.0.10",
- "sync_wrapper",
  "tokio",
  "tokio-tungstenite",
  "tokio-util",

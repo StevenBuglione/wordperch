@@ -8,17 +8,18 @@ use wordperch_contract::types as t;
 
 use crate::Error;
 use crate::discovery::{self, EngineStatus};
-use crate::images::{FileLedger, ImageFacts, ProgramImages, RecipeImages};
+use crate::images::{FileLedger, ImageFacts, ImageLedger, ProgramImages, RecipeImages};
+use crate::recipes::book::{Recipes, SignedRecipe, Trust};
 use crate::recipes::document::AMD64;
-use crate::recipes::programs::provider_of;
+use crate::recipes::programs::{PROGRAMS, provider_of};
 use crate::recipes::{self, EgressPlans};
 use crate::runs::AgentRuns;
-use crate::runtime::{AgentRuntime, VOLUME_KEY, volume_key};
+use crate::runtime::{AgentRuntime, LimitsFn, VOLUME_KEY, volume_key};
 use crate::sandbox::Role;
 use crate::service::Engines;
-use crate::status::{Probe, ViewParts};
+use crate::status::{HarnessesFn, Probe, ViewParts};
 use crate::supervisor::{Clock, EgressState, EgressSupervisor, ImageFn};
-use crate::updates::{HarnessPlan, ImageUpdates, PlansFn, UpdateRecord};
+use crate::updates::{HarnessPlan, ImageUpdates, PlansFn, RefreshFn, UpdateRecord};
 
 pub const NO_ENGINE: &str = "AI programs run only in Podman on your server, and it isn't ready";
 pub const SIGN_IN_AGAIN: &str =
@@ -34,6 +35,7 @@ pub type PlanSource = Arc<dyn Fn(&AgentRuntime, &Env, &Hosting) -> Vec<HarnessPl
 pub struct Hosting {
     pub prepare: ImageFn,
     pub proxy: ProxyFn,
+    pub recipes: Arc<Recipes>,
 }
 
 impl std::fmt::Debug for Hosting {
@@ -47,6 +49,7 @@ impl Hosting {
         Self {
             prepare: Arc::new(|| Box::pin(async { Err(Error::refused(NO_ENGINE)) })),
             proxy: Arc::new(|_| Box::pin(async { Err(Error::refused(NO_ENGINE)) })),
+            recipes: Arc::new(Recipes::only_bundled()),
         }
     }
 }
@@ -141,7 +144,8 @@ impl Images {
             env,
             hosting,
         };
-        managed(runtime, state, plans, "manual", Arc::new(SystemTime::now))
+        let ledger = Arc::new(FileLedger::new(&state.join("agent-images.json")));
+        managed(runtime, ledger, plans, "manual", Arc::new(SystemTime::now))
     }
 
     pub fn schedule(&self) -> &'static str {
@@ -276,6 +280,7 @@ pub struct AgentHost {
     pub probe: Probe,
     pub prepare: ImageFn,
     pub engines: Engines,
+    pub recipes: Arc<Recipes>,
     sign_ins: Option<SignIns>,
 }
 
@@ -292,37 +297,48 @@ fn random_key() -> Vec<u8> {
 }
 
 impl AgentHost {
-    pub async fn system(env: Env, state: &Path, plans: PlanSource) -> Result<Self, String> {
+    pub async fn system(env: Env, state: &Path, plans: PlanSource, trust: Trust) -> Result<Self, String> {
         let engines = Engines::system(&env, &state.to_string_lossy()).await;
-        Self::on(engines, env, state, plans).await
+        Self::on(engines, env, state, plans, Recipes::open(state, trust)).await
     }
 
-    pub fn unavailable(engines: Engines, schedule: &'static str) -> Self {
+    pub fn unavailable(engines: Engines, schedule: &'static str, recipes: Arc<Recipes>) -> Self {
         Self {
             runtime: None,
             images: Images::None { schedule },
             egress: Egress::None,
             runs: Arc::new(AgentRuns::default()),
-            probe: Probe::new(engines.clone(), recipes::harnesses()),
+            probe: Probe::new(engines.clone(), harnesses(&recipes)),
             prepare: Arc::new(|| Box::pin(async { Err(Error::refused(NO_ENGINE)) })),
             engines,
+            recipes,
             sign_ins: None,
         }
     }
 
-    pub async fn on(engines: Engines, env: Env, state: &Path, plans: PlanSource) -> Result<Self, String> {
+    pub async fn on(
+        engines: Engines,
+        env: Env,
+        state: &Path,
+        plans: PlanSource,
+        recipes: Recipes,
+    ) -> Result<Self, String> {
+        let recipes = Arc::new(recipes);
         let open_web = recipes::open_web(env("WORDPERCH_AGENT_OPEN_WEB").as_deref())?;
         let schedule = schedule(env("WORDPERCH_AGENT_UPDATES").as_deref())?;
         let status = engines.detect().await;
         if !matches!(status, EngineStatus::Ready { .. }) {
-            return Ok(Self::unavailable(engines, schedule));
+            return Ok(Self::unavailable(engines, schedule, recipes));
         }
-        let probe = Probe::new(engines.clone(), recipes::harnesses());
+        let probe = Probe::new(engines.clone(), harnesses(&recipes));
+        let ledger: Arc<dyn ImageLedger> = Arc::new(FileLedger::new(&state.join("agent-images.json")));
         let runs = Arc::new(AgentRuns::default());
         let clock: Clock = Arc::new(SystemTime::now);
         let sign_ins = SignIns::open(state);
         let key = volume_key(state).map_err(|e| e.message().to_owned())?;
-        let runtime = AgentRuntime::new(status.clone(), &key).map_err(|e| e.0)?;
+        let runtime = AgentRuntime::new(status.clone(), &key)
+            .map_err(|e| e.0)?
+            .limited(limits(&ledger));
         match runtime.sweep().await {
             Ok(removed) => tracing::info!(removed, "containers left by the last start were removed"),
             Err(error) => tracing::warn!(error = error.message(), "the container sweep failed"),
@@ -332,7 +348,7 @@ impl AgentHost {
         let image = bundled_egress_image(&egress_runtime);
         let egress = Egress::supervised(
             egress_runtime,
-            EgressPlans::built_in(open_web),
+            egress_plans(&recipes, &ledger, open_web),
             image,
             Arc::clone(&clock),
         );
@@ -340,13 +356,14 @@ impl AgentHost {
         let hosting = Hosting {
             prepare: Arc::clone(&prepare),
             proxy: egress.proxy(),
+            recipes: Arc::clone(&recipes),
         };
         let plans = ImagePlans {
             source: plans,
             env,
             hosting,
         };
-        let images = managed(images_runtime, state, plans, schedule, clock);
+        let images = managed(images_runtime, ledger, plans, schedule, clock);
         Ok(Self {
             runtime: Some(runtime),
             images,
@@ -355,6 +372,7 @@ impl AgentHost {
             probe,
             prepare,
             engines,
+            recipes,
             sign_ins: Some(sign_ins),
         })
     }
@@ -436,14 +454,57 @@ struct ImagePlans {
     hosting: Hosting,
 }
 
-fn managed(runtime: AgentRuntime, state: &Path, plans: ImagePlans, schedule: &'static str, clock: Clock) -> Images {
+fn running(ledger: &Arc<dyn ImageLedger>, program: &str) -> Option<SignedRecipe> {
+    ledger.get(program)?.running()?.signed.clone()
+}
+
+fn limits(ledger: &Arc<dyn ImageLedger>) -> LimitsFn {
+    let ledger = Arc::clone(ledger);
+    Arc::new(move |image: &str| {
+        PROGRAMS
+            .iter()
+            .filter_map(|program| ledger.get(program.id)?.facts.get(image)?.signed.clone())
+            .map(|signed| signed.limits)
+            .next()
+    })
+}
+
+fn egress_plans(recipes: &Arc<Recipes>, ledger: &Arc<dyn ImageLedger>, open_web: bool) -> EgressPlans {
+    let (recipes, ledger) = (Arc::clone(recipes), Arc::clone(ledger));
+    EgressPlans::new(
+        Arc::new(move || recipes.declarations(&|program| running(&ledger, program))),
+        open_web,
+    )
+}
+
+fn harnesses(recipes: &Arc<Recipes>) -> HarnessesFn {
+    let recipes = Arc::clone(recipes);
+    Arc::new(move |platform: &str| recipes::harnesses(&recipes, platform))
+}
+
+fn managed(
+    runtime: AgentRuntime,
+    ledger: Arc<dyn ImageLedger>,
+    plans: ImagePlans,
+    schedule: &'static str,
+    clock: Clock,
+) -> Images {
     let ImagePlans {
         source: plans,
         env,
         hosting,
     } = plans;
-    let ledger = Arc::new(FileLedger::new(&state.join("agent-images.json")));
-    let images = Arc::new(RecipeImages::new(runtime.clone(), ledger, BTreeSet::new()));
+    let trusting = Arc::clone(&hosting.recipes);
+    let images = RecipeImages::new(runtime.clone(), ledger, BTreeSet::new())
+        .trusting(Arc::new(move |signed| trusting.trusts(signed)));
+    let images = Arc::new(images);
+    let refreshing = Arc::clone(&hosting.recipes);
+    let refresh: RefreshFn = Arc::new(move |program: String| {
+        let recipes = Arc::clone(&refreshing);
+        Box::pin(async move {
+            recipes.refresh(&program, SystemTime::now()).await;
+        })
+    });
     let plans_runtime = runtime.clone();
     let plans: PlansFn = Arc::new(move || plans(&plans_runtime, &env, &hosting));
     let busy_runtime = runtime;
@@ -456,7 +517,7 @@ fn managed(runtime: AgentRuntime, state: &Path, plans: ImagePlans, schedule: &'s
                 .map_or(true, |n| n > 0)
         })
     });
-    let updates = Arc::new(ImageUpdates::new(Arc::clone(&images), plans, busy, clock));
+    let updates = Arc::new(ImageUpdates::new(Arc::clone(&images), plans, busy, clock).refreshing(refresh));
     if schedule == "daily" {
         drop(updates.start(Duration::from_secs(120), Duration::from_secs(300)));
     }

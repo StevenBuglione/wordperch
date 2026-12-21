@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::recipes::ImageRecipe;
+use crate::recipes::book::SignedRecipe;
 use crate::runtime::{AgentRuntime, ImageBuild};
 use crate::sandbox::AGENT_USER;
 use crate::supervisor::BoxFuture;
@@ -25,6 +26,8 @@ pub struct ImageFacts {
     pub version: String,
     pub revision: String,
     pub sha256: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signed: Option<SignedRecipe>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -34,6 +37,14 @@ pub struct LedgerEntry {
     pub previous: Option<String>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub facts: IndexMap<String, ImageFacts>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<String>,
+}
+
+impl LedgerEntry {
+    pub fn running(&self) -> Option<&ImageFacts> {
+        self.facts.get(&self.current)
+    }
 }
 
 pub trait ImageLedger: Send + Sync {
@@ -95,8 +106,6 @@ impl ImageLedger for FileLedger {
     }
 
     fn put(&self, program: &str, entry: LedgerEntry) -> Result<(), Error> {
-        use std::io::Write as _;
-        use std::os::unix::fs::OpenOptionsExt as _;
         let _guard = self.lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut all = self.read()?;
         let value = serde_json::to_value(&entry).map_err(|e| Error::refused(e.to_string()))?;
@@ -109,27 +118,8 @@ impl ImageLedger for FileLedger {
                 serde_json::to_value(entry).map_err(|e| Error::refused(e.to_string()))?,
             );
         }
-        let folder = self.file.parent().unwrap_or(Path::new("."));
-        std::fs::create_dir_all(folder).map_err(|e| Error::refused(e.to_string()))?;
-        let temporary = folder.join(format!(".images{}.json", crate::hex(&random())));
-        let mut out = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&temporary)
-            .map_err(|e| Error::refused(e.to_string()))?;
-        let text = serde_json::Value::Object(next).to_string();
-        out.write_all(text.as_bytes())
-            .map_err(|e| Error::refused(e.to_string()))?;
-        drop(out);
-        std::fs::rename(&temporary, &self.file).map_err(|e| Error::refused(e.to_string()))
+        crate::files::replace(&self.file, serde_json::Value::Object(next).to_string().as_bytes())
     }
-}
-
-fn random() -> [u8; 8] {
-    let mut bytes = [0u8; 8];
-    let _ = getrandom::fill(&mut bytes);
-    bytes
 }
 
 #[derive(Debug, Clone)]
@@ -172,6 +162,7 @@ impl ProgramSource {
 }
 
 pub type LayoutFn = Arc<dyn Fn(&[u8]) -> Result<ImageLayout, String> + Send + Sync>;
+pub type TrustsFn = Arc<dyn Fn(&SignedRecipe) -> bool + Send + Sync>;
 pub type SmokeFn = Arc<dyn Fn(String) -> BoxFuture<Vec<String>> + Send + Sync>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -198,11 +189,23 @@ pub struct RecipeImages {
     runtime: AgentRuntime,
     ledger: Arc<dyn ImageLedger>,
     approved_bases: BTreeSet<String>,
+    trusts: TrustsFn,
 }
 
 impl std::fmt::Debug for RecipeImages {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("RecipeImages")
+    }
+}
+
+fn facts(recipe: &ImageRecipe, image: &str) -> ImageFacts {
+    ImageFacts {
+        image: image.to_owned(),
+        program: recipe.program.clone(),
+        version: recipe.version.clone(),
+        revision: recipe.revision.clone(),
+        sha256: recipe.sha256.clone(),
+        signed: recipe.signed.clone(),
     }
 }
 
@@ -216,7 +219,18 @@ impl RecipeImages {
             runtime,
             ledger,
             approved_bases,
+            trusts: Arc::new(|_| false),
         }
+    }
+
+    #[must_use]
+    pub fn trusting(mut self, trusts: TrustsFn) -> Self {
+        self.trusts = trusts;
+        self
+    }
+
+    pub fn held(&self, program: &str) -> Option<String> {
+        self.ledger.get(program)?.held
     }
 
     pub async fn current(&self, program: &str) -> Option<String> {
@@ -331,6 +345,7 @@ impl RecipeImages {
             Err(e) => return failed(format!("The image could not be built: {}", short(e.message()))),
         };
         if Some(&candidate) == working.as_ref() {
+            self.follow(recipe, entry);
             return ImageUpdate::Unchanged { image: candidate };
         }
         let problems = smoke(candidate.clone()).await;
@@ -351,6 +366,19 @@ impl RecipeImages {
             })
     }
 
+    fn follow(&self, recipe: &ImageRecipe, entry: Option<LedgerEntry>) {
+        let Some(mut entry) = entry else { return };
+        let facts = facts(recipe, &entry.current);
+        if entry.held.is_none() && entry.running() == Some(&facts) {
+            return;
+        }
+        entry.held = None;
+        entry.facts.insert(entry.current.clone(), facts);
+        if let Err(problem) = self.ledger.put(&recipe.program, entry) {
+            tracing::warn!(problem = problem.message(), "the image's recipe could not be recorded");
+        }
+    }
+
     async fn record(
         &self,
         recipe: &ImageRecipe,
@@ -358,14 +386,7 @@ impl RecipeImages {
         working: Option<&String>,
         entry: Option<&LedgerEntry>,
     ) -> Result<ImageUpdate, String> {
-        let facts = ImageFacts {
-            image: candidate.to_owned(),
-            program: recipe.program.clone(),
-            version: recipe.version.clone(),
-            revision: recipe.revision.clone(),
-            sha256: recipe.sha256.clone(),
-        };
-        let mut kept = IndexMap::from([(candidate.to_owned(), facts)]);
+        let mut kept = IndexMap::from([(candidate.to_owned(), facts(recipe, candidate))]);
         if let Some(old) = working.and_then(|w| entry?.facts.get(w)) {
             kept.insert(old.image.clone(), old.clone());
         }
@@ -373,6 +394,7 @@ impl RecipeImages {
             current: candidate.to_owned(),
             previous: working.cloned(),
             facts: kept,
+            held: None,
         };
         self.ledger
             .put(&recipe.program, next)
@@ -407,7 +429,9 @@ impl RecipeImages {
                 lowered.as_str()
             )));
         }
+        let held = entry.running().map(|facts| facts.revision.clone());
         let next = LedgerEntry {
+            held,
             current: previous.clone(),
             previous: Some(entry.current),
             facts: entry.facts,
@@ -436,6 +460,9 @@ impl RecipeImages {
             return Some(format!("The image is not labelled as {program}"));
         }
         let facts = facts?;
+        if facts.signed.as_ref().is_some_and(|signed| !(self.trusts)(signed)) {
+            return Some("The image was built from a recipe this server no longer trusts".into());
+        }
         let expected = [
             (VERSION_LABEL, &facts.version),
             (REVISION_LABEL, &facts.revision),

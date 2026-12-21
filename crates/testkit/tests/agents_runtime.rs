@@ -11,6 +11,7 @@ use wordperch_agents::egress::EgressPolicy;
 use wordperch_agents::host::{AgentHost, SIGN_IN_AGAIN};
 use wordperch_agents::images::{ImageLayout, ImageUpdate, MemoryLedger, ProgramSource, RecipeImages};
 use wordperch_agents::recipes::ImageRecipe;
+use wordperch_agents::recipes::book::Recipes;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::sandbox::{self, Network, Role, Run};
 use wordperch_agents::service::Engines;
@@ -149,6 +150,7 @@ fn recipe(bytes: &[u8], version: &str) -> ImageRecipe {
         sha256: wordperch_agents::sha256(bytes),
         revision: "0123456789ab".into(),
         base_image: None,
+        signed: None,
     }
 }
 
@@ -227,6 +229,114 @@ async fn images_are_built_verified_updated_and_rolled_back() {
         "{}",
         build.target
     );
+}
+
+#[tokio::test]
+async fn a_signed_recipes_image_keeps_its_limits_and_stops_with_its_trust() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use wordperch_agents::recipes::book::SignedRecipe;
+    use wordperch_agents::recipes::document::Limits;
+    let (_dir, engine, runtime) = on_fake().await;
+    let trusted = Arc::new(AtomicBool::new(true));
+    let trusts = Arc::clone(&trusted);
+    let images = RecipeImages::new(
+        runtime.clone(),
+        Arc::new(MemoryLedger::default()),
+        std::collections::BTreeSet::new(),
+    )
+    .trusting(Arc::new(move |_| trusts.load(Ordering::SeqCst)));
+    let layout: wordperch_agents::images::LayoutFn = Arc::new(|bytes: &[u8]| {
+        let files = vec![TarEntry::new("bin/stub", Some(bytes.to_vec()), 0o755).map_err(|e| e.0)?];
+        Ok(ImageLayout::new(files, vec!["/bin/stub".into()]))
+    });
+    let passes: wordperch_agents::images::SmokeFn = Arc::new(|_| Box::pin(async { Vec::new() }));
+    let source = ProgramSource::Bytes(b"one".to_vec());
+    let limits = Limits {
+        memory_mib: 512,
+        processes: 64,
+    };
+    let mut signed = recipe(b"one", "1.0.0");
+    signed.signed = Some(SignedRecipe {
+        key: "0123456789abcdef".into(),
+        hosts: vec!["claude.ai".into()],
+        limits,
+    });
+    let bundled = recipe(b"one", "1.0.0");
+    let ImageUpdate::Updated { image, .. } = images.update(&bundled, &source, &layout, &passes).await else {
+        panic!("not updated");
+    };
+    images.update(&signed, &source, &layout, &passes).await;
+    let facts = images.describe("stub").await.current.unwrap().facts.unwrap();
+    assert_eq!(
+        facts.signed, signed.signed,
+        "the same image now follows the signed recipe"
+    );
+    trusted.store(false, Ordering::SeqCst);
+    assert_eq!(
+        images.verified("stub").await.unwrap_err().message(),
+        "The image was built from a recipe this server no longer trusts"
+    );
+    engine.script(&image, Transcript::new(0));
+    let limited = runtime.limited(Arc::new(move |asked| (asked == image).then_some(limits)));
+    limited
+        .create(&Run::new(Role::Agent, &facts.image, &["x"], "claude"))
+        .await
+        .unwrap();
+    let body = engine.created().pop().unwrap();
+    assert_eq!(body["HostConfig"]["PidsLimit"], 64);
+    assert_eq!(body["HostConfig"]["Memory"], 512 << 20);
+}
+
+#[tokio::test]
+async fn a_rolled_back_program_stays_back_until_a_newer_recipe_or_the_owner_asks() {
+    use wordperch_agents::updates::{HarnessPlan, ImageUpdates, Outcome};
+    let (_dir, _engine, runtime) = on_fake().await;
+    let images = Arc::new(RecipeImages::new(
+        runtime,
+        Arc::new(MemoryLedger::default()),
+        std::collections::BTreeSet::new(),
+    ));
+    let offered = Arc::new(std::sync::Mutex::new((b"one".to_vec(), "1.0.0", "000000000001")));
+    let plans = Arc::clone(&offered);
+    let plan = move || {
+        let (bytes, version, revision) = plans.lock().unwrap().clone();
+        let mut recipe = recipe(&bytes, version);
+        recipe.revision = revision.into();
+        vec![HarnessPlan {
+            recipe,
+            source: ProgramSource::Bytes(bytes),
+            layout: Arc::new(|bytes: &[u8]| {
+                let file = TarEntry::new("bin/stub", Some(bytes.to_vec()), 0o755).map_err(|e| e.0)?;
+                Ok(ImageLayout::new(vec![file], vec!["/bin/stub".into()]))
+            }),
+            smoke: Arc::new(|_| Box::pin(async { Vec::new() })),
+            unmanaged: false,
+        }]
+    };
+    let idle: wordperch_agents::updates::BusyFn = Arc::new(|_| Box::pin(async { false }));
+    let mut updates = ImageUpdates::new(images, Arc::new(plan), idle, Arc::new(SystemTime::now));
+    updates.interval = Duration::ZERO;
+    let daily = async || {
+        let record = updates.tick().await.remove("stub").unwrap();
+        (record.outcome, record.image.unwrap())
+    };
+    let (_, one) = daily().await;
+    *offered.lock().unwrap() = (b"two".to_vec(), "2.0.0", "000000000002");
+    let (outcome, two) = daily().await;
+    assert_eq!(outcome, Outcome::Updated);
+    assert_eq!(updates.rollback("stub").await.unwrap(), one);
+    assert_eq!(
+        daily().await,
+        (Outcome::Unchanged, one.clone()),
+        "the daily check leaves it"
+    );
+    *offered.lock().unwrap() = (b"three".to_vec(), "3.0.0", "000000000003");
+    let (outcome, three) = daily().await;
+    assert_eq!(outcome, Outcome::Updated);
+    assert!(three != one && three != two);
+    updates.rollback("stub").await.unwrap();
+    let asked = updates.check_now("stub").await.unwrap();
+    assert_eq!((asked.outcome, asked.image), (Outcome::Updated, Some(three)));
 }
 
 #[tokio::test]
@@ -353,9 +463,15 @@ async fn the_host_on_a_rootless_engine_reports_it_and_queues_the_owners_update()
 }
 
 async fn open(socket: &std::path::Path, state: &std::path::Path) -> AgentHost {
-    AgentHost::on(engines(socket), Arc::new(|_| None), state, waiting())
-        .await
-        .unwrap()
+    AgentHost::on(
+        engines(socket),
+        Arc::new(|_| None),
+        state,
+        waiting(),
+        Recipes::only_bundled(),
+    )
+    .await
+    .unwrap()
 }
 
 fn waiting() -> wordperch_agents::host::PlanSource {

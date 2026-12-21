@@ -7,7 +7,6 @@ use sha2::Digest as _;
 use tokio::io::AsyncReadExt as _;
 use wordperch_agents::host::{Env, Hosting, ProxyFn, waiting};
 use wordperch_agents::images::{ImageLayout, LayoutFn, ProgramSource, SmokeFn};
-use wordperch_agents::recipes;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_agents::tar::{self, TarEntry};
@@ -86,22 +85,27 @@ fn setting(env: &Env, name: &str) -> Option<String> {
 
 pub fn plan(runtime: &AgentRuntime, env: &Env, hosting: &Hosting) -> Option<HarnessPlan> {
     let platform = runtime.platform().ok()?;
-    let document = recipes::bundled("codex")?;
-    let Some(recipe) = document.harness(&platform).and_then(|r| r.image_recipe().ok()) else {
-        return HarnessPlan::unavailable(document, &platform);
+    let placed = setting(env, "WORDPERCH_CODEX_ARCHIVE").map(PathBuf::from);
+    let chosen = placed
+        .as_ref()
+        .and_then(|archive| hosting.recipes.matching("codex", &platform, archive))
+        .or_else(|| hosting.recipes.chosen("codex", &platform))?;
+    let version = chosen.document.version.clone();
+    let Some(recipe) = chosen.document.harness(&platform).and_then(|r| chosen.image(&r)) else {
+        return HarnessPlan::unavailable(&chosen.document, &platform);
     };
-    let Some(archive) = setting(env, "WORDPERCH_CODEX_ARCHIVE") else {
-        return Some(HarnessPlan::waiting(recipe, &waiting("codex", &document.version)));
+    let Some(archive) = placed else {
+        return Some(HarnessPlan::waiting(recipe, &waiting("codex", &version)));
     };
     let trust =
         setting(env, "WORDPERCH_CODEX_TRUST_STORE").unwrap_or_else(|| "/etc/ssl/certs/ca-certificates.crt".to_owned());
     Some(HarnessPlan {
         recipe,
-        source: ProgramSource::Local(PathBuf::from(archive)),
+        source: ProgramSource::Local(archive),
         layout: archive_layout(PathBuf::from(trust)),
         smoke: qualification(
             runtime.clone(),
-            document.version.clone(),
+            version,
             Arc::clone(&hosting.prepare),
             Arc::clone(&hosting.proxy),
         ),

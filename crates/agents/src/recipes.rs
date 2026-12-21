@@ -6,9 +6,12 @@ use serde::{Deserialize, Serialize};
 use crate::egress::EgressPolicy;
 use crate::{Refused, matches, pattern};
 
+pub mod book;
 pub mod document;
+pub mod fetch;
 pub mod programs;
 
+use book::{Recipes, SignedRecipe};
 use document::{AMD64, Addresses, Document, Library};
 use programs::{PROGRAMS, Program};
 
@@ -63,6 +66,7 @@ pub struct ImageRecipe {
     pub sha256: String,
     pub revision: String,
     pub base_image: Option<String>,
+    pub signed: Option<SignedRecipe>,
 }
 
 impl ImageRecipe {
@@ -93,6 +97,7 @@ impl HarnessRecipe {
             sha256: published,
             revision,
             base_image: self.base_image.clone(),
+            signed: None,
         })
     }
 }
@@ -131,9 +136,10 @@ pub fn built_in() -> Vec<Declaration> {
     PROGRAMS.iter().map(declaration).collect()
 }
 
-pub fn harnesses() -> Vec<crate::status::Harness> {
-    bundled("claude")
-        .map(|d| crate::status::Harness::new(&d.program, "Claude", &d.version))
+pub fn harnesses(recipes: &Recipes, platform: &str) -> Vec<crate::status::Harness> {
+    recipes
+        .chosen("claude", platform)
+        .map(|chosen| crate::status::Harness::new("claude", "Claude", &chosen.document.version))
         .into_iter()
         .collect()
 }

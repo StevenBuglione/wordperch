@@ -10,7 +10,7 @@ use tokio::io::AsyncReadExt as _;
 use wordperch_agents::host::{Env, Hosting, ProxyFn, VENDOR_WAITING};
 use wordperch_agents::images::{ImageLayout, LayoutFn, ProgramSource, SmokeFn};
 use wordperch_agents::libraries::Libraries;
-use wordperch_agents::recipes;
+use wordperch_agents::recipes::book::Recipes;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_agents::tar::TarEntry;
@@ -19,10 +19,14 @@ use wordperch_agents::updates::HarnessPlan;
 use super::containers::{ClaudeContainers, Program};
 use super::{BINARY, ClaudeAccount, LABEL, LAUNCH, LAUNCH_LABEL, Times};
 
-pub fn anthropic_builds(platform: &str) -> BTreeMap<String, String> {
-    recipes::bundled("claude")
-        .and_then(|recipe| Some((recipe.version.clone(), recipe.downloads.get(platform)?.sha256.clone())))
-        .into_iter()
+pub fn anthropic_builds(recipes: &Recipes, platform: &str) -> BTreeMap<String, String> {
+    recipes
+        .known("claude")
+        .iter()
+        .filter_map(|known| {
+            let recipe = &known.document;
+            Some((recipe.version.clone(), recipe.downloads.get(platform)?.sha256.clone()))
+        })
         .collect()
 }
 
@@ -231,7 +235,7 @@ pub fn plan(runtime: &AgentRuntime, env: &Env, hosting: &Hosting) -> Option<Harn
         runtime,
         env,
         hosting,
-        &anthropic_builds(&runtime.platform().ok()?),
+        &anthropic_builds(&hosting.recipes, &runtime.platform().ok()?),
         bundled_launcher(runtime.clone()),
     )
 }
@@ -244,9 +248,10 @@ pub fn plan_with(
     launcher: LauncherFn,
 ) -> Option<HarnessPlan> {
     let platform = runtime.platform().ok()?;
-    let document = recipes::bundled("claude")?;
-    let Some(declared) = document.harness(&platform) else {
-        return HarnessPlan::unavailable(document, &platform);
+    let recipes = &hosting.recipes;
+    let newest = recipes.chosen("claude", &platform)?;
+    let Some(declared) = newest.document.harness(&platform) else {
+        return HarnessPlan::unavailable(&newest.document, &platform);
     };
     let waiting = |reason: &str| Some(HarnessPlan::waiting(declared.image_recipe().ok()?, reason));
     let Some(chosen) = setting(env, "WORDPERCH_CLAUDE_PROGRAM") else {
@@ -260,12 +265,17 @@ pub fn plan_with(
         Ok(install) => install,
         Err(refused) => return waiting(&format!("The chosen Claude program is refused: {}", refused.reason())),
     };
-    let mut recipe = declared.clone();
+    let known = recipes.known("claude").into_iter().find(|known| {
+        let download = known.document.downloads.get(&platform);
+        download.is_some_and(|download| download.sha256 == install.sha256)
+    });
+    let source = known.unwrap_or(newest);
+    let mut recipe = source.document.harness(&platform)?;
     recipe.version.clone_from(&install.version);
     recipe.sha256 = Some(install.sha256.clone());
     "local".clone_into(&mut recipe.source);
     Some(HarnessPlan {
-        recipe: recipe.image_recipe().ok()?,
+        recipe: source.image(&recipe)?,
         source: ProgramSource::Local(install.binary.clone()),
         layout: layout(
             Libraries::Folder(PathBuf::from(glibc)),

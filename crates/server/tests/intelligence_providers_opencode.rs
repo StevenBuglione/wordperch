@@ -72,6 +72,7 @@ async fn world() -> World {
         version: opencode::VERSION.into(),
         revision: "r".into(),
         sha256: "00".repeat(32),
+        signed: None,
     };
     let hosting = Hosting {
         runtime: Some(runtime),

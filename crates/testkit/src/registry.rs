@@ -90,6 +90,16 @@ impl Entry {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct Artifact {
+    pub repository: String,
+    pub tag: String,
+    pub media: String,
+    pub bytes: Vec<u8>,
+    pub signing: Signing,
+    pub serving: Serving,
+}
+
 #[derive(Debug)]
 pub struct Registry {
     address: SocketAddr,
@@ -101,6 +111,8 @@ pub struct Registry {
 struct State {
     objects: HashMap<String, Answer>,
     entries: Vec<Entry>,
+    artifacts: Vec<Artifact>,
+    files: HashMap<String, Vec<u8>>,
     catalog: Option<Vec<u8>>,
     catalog_signing: Option<Signing>,
     token: bool,
@@ -127,6 +139,20 @@ impl Registry {
         let state = Arc::clone(&registry.state);
         std::thread::spawn(move || accept(&listener, address, &state));
         Ok(registry)
+    }
+
+    pub fn host(&self) -> String {
+        self.address.to_string()
+    }
+
+    pub fn set_artifacts(&self, artifacts: Vec<Artifact>) {
+        lock(&self.state).artifacts = artifacts;
+        self.publish();
+    }
+
+    pub fn set_file(&self, path: &str, bytes: &[u8]) {
+        lock(&self.state).files.insert(path.to_owned(), bytes.to_vec());
+        self.publish();
     }
 
     pub fn address(&self) -> String {
@@ -182,17 +208,42 @@ impl Registry {
         );
         let signing = state.catalog_signing.unwrap_or(Signing::Registry);
         self.push_signature(&mut objects, REPOSITORY, &digest(&manifest), signing);
+        self.push_artifacts(&mut objects, &state.artifacts);
+        for (path, bytes) in &state.files {
+            objects.insert(path.clone(), found("application/octet-stream", bytes.clone()));
+        }
         state.objects = objects;
     }
 
+    fn push_artifacts(&self, objects: &mut HashMap<String, Answer>, artifacts: &[Artifact]) {
+        for artifact in artifacts {
+            let how = (artifact.signing, artifact.serving);
+            let manifest = manifest(EMPTY, &artifact.media, &artifact.bytes, None);
+            self.push_content(objects, &artifact.repository, &manifest, &artifact.bytes, how);
+            let tagged = format!("/v2/{}/manifests/{}", artifact.repository, artifact.tag);
+            objects.insert(tagged, found(MANIFEST, manifest));
+        }
+    }
+
     fn push_package(&self, objects: &mut HashMap<String, Answer>, repository: &str, entry: &Entry) {
-        let manifest = entry.manifest();
-        push(objects, repository, &manifest, &entry.bytes);
-        let blob = format!("/v2/{repository}/blobs/{}", digest(&entry.bytes));
-        match entry.serving {
+        let how = (entry.signing, entry.serving);
+        self.push_content(objects, repository, &entry.manifest(), &entry.bytes, how);
+    }
+
+    fn push_content(
+        &self,
+        objects: &mut HashMap<String, Answer>,
+        repository: &str,
+        manifest: &[u8],
+        content: &[u8],
+        (signing, serving): (Signing, Serving),
+    ) {
+        push(objects, repository, manifest, content);
+        let blob = format!("/v2/{repository}/blobs/{}", digest(content));
+        match serving {
             Serving::Exact | Serving::Mislabelled => {}
             Serving::Tampered => {
-                let mut bytes = entry.bytes.clone();
+                let mut bytes = content.to_vec();
                 if let Some(last) = bytes.last_mut() {
                     *last ^= 0xff;
                 }
@@ -201,14 +252,14 @@ impl Registry {
             Serving::Redirect => {
                 let moved = format!("/moved/{repository}");
                 let location = format!("http://{}{moved}", self.address);
-                objects.insert(moved, found("application/octet-stream", entry.bytes.clone()));
+                objects.insert(moved, found("application/octet-stream", content.to_vec()));
                 objects.insert(blob, (307, Vec::new(), vec![("Location", location)]));
             }
             Serving::Missing => {
                 objects.remove(&blob);
             }
         }
-        self.push_signature(objects, repository, &digest(&manifest), entry.signing);
+        self.push_signature(objects, repository, &digest(manifest), signing);
     }
 
     fn push_signature(&self, objects: &mut HashMap<String, Answer>, repository: &str, about: &str, signing: Signing) {

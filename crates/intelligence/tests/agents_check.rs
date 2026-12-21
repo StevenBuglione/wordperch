@@ -81,6 +81,7 @@ fn plan(program: &str, smoke: Vec<String>) -> HarnessPlan {
         sha256: wordperch_agents::sha256(&bytes),
         revision: REVISION.into(),
         base_image: None,
+        signed: None,
     };
     let path = format!("bin/{program}");
     let entry = format!("/{path}");

@@ -6,7 +6,7 @@ pub fn built_in(runtime: &AgentRuntime, env: &Env, hosting: &Hosting) -> Vec<Har
     [
         super::claude::plan(runtime, env, hosting),
         super::codex::plan(runtime, env, hosting),
-        super::opencode::plan(runtime, env),
+        super::opencode::plan(runtime, env, &hosting.recipes),
     ]
     .into_iter()
     .flatten()

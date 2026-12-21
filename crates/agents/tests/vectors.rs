@@ -157,7 +157,7 @@ fn volume_names_match_the_vectors() {
 #[test]
 fn recipes_match_the_vectors() {
     let vectors = fixture("intelligence/runtime.json").unwrap();
-    let harnesses: Vec<Value> = recipes::harnesses()
+    let harnesses: Vec<Value> = recipes::harnesses(&recipes::book::Recipes::only_bundled(), "linux/amd64")
         .iter()
         .map(|h| json!({"program": h.program, "label": h.label, "version": h.version}))
         .collect();
@@ -261,6 +261,7 @@ fn podman_parts(runs: &AgentRuns) -> ViewParts<'_> {
         version: "2.1.337".into(),
         revision: "0123456789ab".into(),
         sha256: "e1".repeat(32),
+        signed: None,
     };
     let previous = format!("sha256:{}", "b2".repeat(32));
     ViewParts {
@@ -376,11 +377,13 @@ fn the_image_ledger_file_matches_the_vectors() {
         version: "2.1.337".into(),
         revision: "0123456789ab".into(),
         sha256: "e1".repeat(32),
+        signed: None,
     };
     let entry = |current: &str, previous: Option<&str>, facts: Vec<ImageFacts>| LedgerEntry {
         current: current.into(),
         previous: previous.map(str::to_owned),
         facts: facts.into_iter().map(|f| (f.image.clone(), f)).collect(),
+        held: None,
     };
     ledger.put("claude", entry(&a, None, vec![])).unwrap();
     assert_eq!(

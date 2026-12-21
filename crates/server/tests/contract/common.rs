@@ -60,6 +60,7 @@ impl Bench {
             version: version.into(),
             revision: "r".into(),
             sha256: sha256.into(),
+            signed: None,
         };
         Hosting {
             runtime: Some(self.runtime.clone()),

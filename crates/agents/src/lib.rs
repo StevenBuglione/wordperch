@@ -1,6 +1,7 @@
 pub mod discovery;
 pub mod egress;
 pub mod engine;
+mod files;
 pub mod helpers;
 pub mod host;
 pub mod images;

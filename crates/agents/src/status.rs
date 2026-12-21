@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant, SystemTime};
 
 use regex::Regex;
@@ -9,6 +9,7 @@ use wordperch_contract::types as t;
 use crate::discovery::{EngineFacts, EngineStatus};
 use crate::engine::encode;
 use crate::images::{ImageReport, PROGRAM_LABEL, ProgramImages, VERSION_LABEL};
+use crate::recipes::document::AMD64;
 use crate::runs::AgentRuns;
 use crate::service::Engines;
 use crate::supervisor::{EgressState, EgressStatus};
@@ -143,9 +144,11 @@ async fn installed(
     Ok(found)
 }
 
+pub type HarnessesFn = Arc<dyn Fn(&str) -> Vec<Harness> + Send + Sync>;
+
 pub struct Probe {
     engines: Engines,
-    harnesses: Vec<Harness>,
+    harnesses: HarnessesFn,
     cached: tokio::sync::Mutex<Option<(Instant, RuntimeReport)>>,
 }
 
@@ -156,7 +159,7 @@ impl std::fmt::Debug for Probe {
 }
 
 impl Probe {
-    pub fn new(engines: Engines, harnesses: Vec<Harness>) -> Self {
+    pub fn new(engines: Engines, harnesses: HarnessesFn) -> Self {
         Self {
             engines,
             harnesses,
@@ -172,13 +175,17 @@ impl Probe {
             return report.clone();
         }
         let status = self.engines.detect().await;
-        let fresh = report(&status, &self.harnesses).await;
+        let platform = match &status {
+            EngineStatus::Ready { facts, .. } => format!("linux/{}", facts.architecture),
+            EngineStatus::Unavailable(_) => AMD64.to_owned(),
+        };
+        let fresh = report(&status, &(self.harnesses)(&platform)).await;
         *cached = Some((Instant::now(), fresh.clone()));
         fresh
     }
 }
 
-fn epoch(time: SystemTime) -> i64 {
+pub(crate) fn epoch(time: SystemTime) -> i64 {
     match time.duration_since(SystemTime::UNIX_EPOCH) {
         Ok(d) => i64::try_from(d.as_secs()).unwrap_or(i64::MAX),
         Err(e) => {

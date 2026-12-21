@@ -76,6 +76,7 @@ async fn the_image_plan_waits_refuses_and_qualifies() {
     let hosting = wordperch_agents::host::Hosting {
         prepare: Arc::clone(&world.hosting.prepare),
         proxy: Arc::clone(&world.hosting.proxy),
+        recipes: Arc::new(wordperch_agents::recipes::book::Recipes::only_bundled()),
     };
     let launcher: claude::LauncherFn = Arc::new(|| Ok(b"synthetic launcher".to_vec()));
     let env = |pairs: Vec<(&'static str, String)>| -> wordperch_agents::host::Env {

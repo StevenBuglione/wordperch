@@ -5,6 +5,7 @@ use std::time::SystemTime;
 use serde_json::{Map, Value};
 use wordperch_agents::discovery::EngineStatus;
 use wordperch_agents::host::{self, Egress, Env, Hosting, Images, PlanSource};
+use wordperch_agents::recipes::book::Recipes;
 use wordperch_agents::recipes::{self, EgressPlans};
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::service::{Engines, EnginesFn};
@@ -164,6 +165,7 @@ impl Check {
                 let hosting = Hosting {
                     prepare: (self.prepare_image)(&runtime),
                     proxy: egress.proxy(),
+                    recipes: Arc::new(Recipes::only_bundled()),
                 };
                 let images = Images::manual(
                     runtime,

@@ -37,6 +37,7 @@ async fn the_plan_waits_for_the_archive_and_checks_the_version() {
     let hosting = wordperch_agents::host::Hosting {
         prepare: Arc::clone(&world.hosting.prepare),
         proxy: Arc::clone(&world.hosting.proxy),
+        recipes: Arc::new(wordperch_agents::recipes::book::Recipes::only_bundled()),
     };
     let none: wordperch_agents::host::Env = Arc::new(|_| None);
     let waiting = codex::plan(&runtime, &none, &hosting).unwrap();

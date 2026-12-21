@@ -100,6 +100,7 @@ async fn world() -> World {
         version: VERSION.into(),
         revision: "r".into(),
         sha256: program_sha(),
+        signed: None,
     };
     let prepared = prepare.clone();
     let hosting = Hosting {

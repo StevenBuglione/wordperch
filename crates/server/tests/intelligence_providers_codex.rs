@@ -123,6 +123,7 @@ async fn world() -> World {
         version: codex::VERSION.into(),
         revision: "r".into(),
         sha256: "00".repeat(32),
+        signed: None,
     };
     let hosting = Hosting {
         runtime: Some(runtime),

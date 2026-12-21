@@ -10,11 +10,12 @@ fn archive(entries: &[TarEntry]) -> Vec<u8> {
 async fn the_plan_waits_for_the_owners_archive_and_builds_the_image_from_it() {
     let world = world().await;
     let runtime = world.hosting.runtime.clone().unwrap();
+    let recipes = wordperch_agents::recipes::book::Recipes::only_bundled();
     let folder = world.dir.path();
     let settings = |pairs: Vec<(&'static str, String)>| -> Env {
         Arc::new(move |name: &str| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| v.clone()))
     };
-    let unplaced = opencode::plan(&runtime, &settings(vec![])).unwrap();
+    let unplaced = opencode::plan(&runtime, &settings(vec![]), &recipes).unwrap();
     assert!(
         matches!(unplaced.source, ProgramSource::Refused(ref why) if *why == waiting("opencode", opencode::VERSION))
     );
@@ -22,6 +23,7 @@ async fn the_plan_waits_for_the_owners_archive_and_builds_the_image_from_it() {
     let no_glibc = opencode::plan(
         &runtime,
         &settings(vec![("WORDPERCH_OPENCODE_ARCHIVE", archive_path.display().to_string())]),
+        &recipes,
     )
     .unwrap();
     assert!(matches!(no_glibc.source, ProgramSource::Refused(ref why) if why.contains("WORDPERCH_OPENCODE_GLIBC")));
@@ -47,6 +49,7 @@ async fn the_plan_waits_for_the_owners_archive_and_builds_the_image_from_it() {
             ("WORDPERCH_CLAUDE_GLIBC", glibc.display().to_string()),
             ("WORDPERCH_OPENCODE_TRUST_STORE", trust.display().to_string()),
         ]),
+        &recipes,
     )
     .unwrap();
     assert!(matches!(plan.source, ProgramSource::Local(ref path) if *path == archive_path));

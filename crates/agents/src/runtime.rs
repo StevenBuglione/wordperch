@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use regex::Regex;
@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use crate::discovery::{EngineFacts, EngineStatus};
 use crate::engine::{Engine, encode};
 use crate::process::ContainerProcess;
+use crate::recipes::document::Limits;
 use crate::sandbox::{self, LABEL, PREFIX, Role, Run};
 use crate::{Error, Refused, matches, pattern};
 
@@ -43,10 +44,13 @@ fn labels_of(value: Option<&Value>) -> BTreeMap<String, String> {
     })
 }
 
+pub type LimitsFn = Arc<dyn Fn(&str) -> Option<Limits> + Send + Sync>;
+
 #[derive(Clone)]
 pub struct AgentRuntime {
     status: EngineStatus,
     key: Vec<u8>,
+    limits: Option<LimitsFn>,
 }
 
 impl std::fmt::Debug for AgentRuntime {
@@ -63,7 +67,23 @@ impl AgentRuntime {
         Ok(Self {
             status,
             key: volume_key.to_vec(),
+            limits: None,
         })
+    }
+
+    #[must_use]
+    pub fn limited(mut self, limits: LimitsFn) -> Self {
+        self.limits = Some(limits);
+        self
+    }
+
+    fn within(&self, run: &Run) -> Run {
+        let mut run = run.clone();
+        if let Some(limits) = self.limits.as_ref().and_then(|limits| limits(&run.image)) {
+            run.memory_mib = run.memory_mib.min(limits.memory_mib);
+            run.processes = run.processes.min(limits.processes);
+        }
+        run
     }
 
     pub fn ready(&self) -> Result<(&EngineFacts, &Engine), Error> {
@@ -185,7 +205,7 @@ impl AgentRuntime {
 
     pub async fn create(&self, run: &Run) -> Result<String, Error> {
         check_provider(&run.provider)?;
-        let spec = sandbox::spec(run);
+        let spec = sandbox::spec(&self.within(run));
         sandbox::check(&spec, run.role)?;
         let name = format!("{PREFIX}{}-{}-{}", run.provider, run.role.name(), suffix());
         let api = self.api()?;

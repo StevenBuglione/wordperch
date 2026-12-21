@@ -5,6 +5,7 @@ use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use serde_json::json;
 use wordperch_agents::host::{AgentHost, Env};
+use wordperch_agents::recipes::book::{Recipes, Trust};
 use wordperch_agents::service::Engines;
 
 use super::Api;
@@ -69,7 +70,9 @@ impl Agents {
 
 async fn build<S: Services>(state: &std::path::Path) -> Result<Arc<AgentHost>, String> {
     let env: Env = Arc::new(|name: &str| std::env::var(name).ok());
-    AgentHost::system(env, state, S::agent_plans()).await.map(Arc::new)
+    AgentHost::system(env, state, S::agent_plans(), Trust::default())
+        .await
+        .map(Arc::new)
 }
 
 impl<S: Services> Api<S> {
@@ -112,7 +115,11 @@ fn unavailable() -> Arc<AgentHost> {
     let env: Env = Arc::new(|name: &str| std::env::var(name).ok());
     let schedule = wordperch_agents::host::schedule(env("WORDPERCH_AGENT_UPDATES").as_deref()).unwrap_or("daily");
     let engines = Engines::unavailable(wordperch_agents::host::NO_ENGINE);
-    Arc::new(AgentHost::unavailable(engines, schedule))
+    Arc::new(AgentHost::unavailable(
+        engines,
+        schedule,
+        Arc::new(Recipes::only_bundled()),
+    ))
 }
 
 fn not_found() -> Response {

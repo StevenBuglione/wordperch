@@ -64,6 +64,7 @@ pub struct UpdateRecord {
 }
 
 pub type BusyFn = Arc<dyn Fn(String) -> BoxFuture<bool> + Send + Sync>;
+pub type RefreshFn = Arc<dyn Fn(String) -> BoxFuture<()> + Send + Sync>;
 pub type PlansFn = Arc<dyn Fn() -> Vec<HarnessPlan> + Send + Sync>;
 
 pub struct ImageUpdates {
@@ -71,6 +72,7 @@ pub struct ImageUpdates {
     plans: PlansFn,
     busy: BusyFn,
     clock: Clock,
+    refresh: RefreshFn,
     pub interval: Duration,
     pub retry: Duration,
     records: Mutex<BTreeMap<String, UpdateRecord>>,
@@ -101,12 +103,23 @@ impl ImageUpdates {
             plans,
             busy,
             clock,
+            refresh: Arc::new(|_| Box::pin(async {})),
             interval: Duration::from_hours(24),
             retry: Duration::from_mins(15),
             records: Mutex::new(BTreeMap::new()),
             due: Mutex::new(BTreeMap::new()),
             turn: tokio::sync::Mutex::new(()),
         }
+    }
+
+    #[must_use]
+    pub fn refreshing(mut self, refresh: RefreshFn) -> Self {
+        self.refresh = refresh;
+        self
+    }
+
+    fn plan(&self, program: &str) -> Option<HarnessPlan> {
+        (self.plans)().into_iter().find(|p| p.recipe.program == program)
     }
 
     pub fn last(&self) -> BTreeMap<String, UpdateRecord> {
@@ -120,8 +133,7 @@ impl ImageUpdates {
         let _turn = self.turn.lock().await;
         let now = (self.clock)();
         let mut done = BTreeMap::new();
-        for plan in (self.plans)() {
-            let program = plan.recipe.program.clone();
+        for program in self.programs() {
             let due = self
                 .due
                 .lock()
@@ -131,21 +143,26 @@ impl ImageUpdates {
             if due.is_some_and(|d| d > now) {
                 continue;
             }
-            done.insert(program, self.check(&plan, now).await);
+            (self.refresh)(program.clone()).await;
+            if let Some(plan) = self.plan(&program) {
+                done.insert(program, self.check(&plan, now, false).await);
+            }
         }
         done
     }
 
     pub async fn check_now(&self, program: &str) -> Result<UpdateRecord, Error> {
         let _turn = self.turn.lock().await;
-        let plan = (self.plans)()
-            .into_iter()
-            .find(|p| p.recipe.program == program)
+        if self.programs().iter().any(|p| p == program) {
+            (self.refresh)(program.to_owned()).await;
+        }
+        let plan = self
+            .plan(program)
             .ok_or_else(|| Error::refused(format!("No recipe for {program}")))?;
-        Ok(self.check(&plan, (self.clock)()).await)
+        Ok(self.check(&plan, (self.clock)(), true).await)
     }
 
-    async fn check(&self, plan: &HarnessPlan, now: SystemTime) -> UpdateRecord {
+    async fn check(&self, plan: &HarnessPlan, now: SystemTime, asked: bool) -> UpdateRecord {
         let program = plan.recipe.program.clone();
         let busy = (self.busy)(program.clone()).await;
         let (next, record) = if busy {
@@ -154,6 +171,9 @@ impl ImageUpdates {
                 now + self.retry,
                 record(now, Outcome::WaitingForIdle, image, Vec::new()),
             )
+        } else if !asked && self.images.held(&program).as_ref() == Some(&plan.recipe.revision) {
+            let image = self.images.current(&program).await;
+            (now + self.interval, record(now, Outcome::Unchanged, image, Vec::new()))
         } else {
             let update = self
                 .images
