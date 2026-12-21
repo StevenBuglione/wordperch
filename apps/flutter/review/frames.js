@@ -31,6 +31,7 @@
       for(const phase of [25,50,75])add('Listening','Pull '+phase+'%','pull'+phase);
       add('Listening','Release and return','cancel');
       if(device.value==='phone'){
+        add('Listening','Tap to expand','listen-expand');
         for(const phase of [25,50,75])add('Listening','Lift '+phase+'%','expand'+phase);
       }
     }
@@ -64,7 +65,8 @@
     if(bundle)$('build').textContent=buildFor(key)||bundle.build;
     const lookup=(group,name)=>images[group+'/'+id+'-'+name+'.png'];
     const tablet=model.reviewLayouts?.[id];
-    const match=scene==='catalogueTrip'?'author':scene==='chapterTrip'?'home':pairing.match(scene,id,flow,index,null,tablet);
+    const opening=id==='phone' && scene==='listen-expand';
+    const match=opening?'expand100':scene==='catalogueTrip'?'author':scene==='chapterTrip'?'home':pairing.match(scene,id,flow,index,null,tablet);
     const exact=match && lookup('Kit',match);
     const before=lookup('Before',scene);
     const prior=flow && index ? lookup('Review',flow.replaceAll(' ','-')+'-'+(index-1)) :
@@ -176,10 +178,13 @@
     }
     for(let i=0;i<4;i++){
       const src=lookup('Review',scene+'-frame'+i);
-      const ms=bundle?.times?.[key]?.[i]?.elapsedMs;
-      const phase=pairing.phase(flow,index,i);
+      const stamp=bundle?.times?.[key]?.[i];
+      const ms=stamp?.elapsedMs;
+      const phase=opening?pairing.playerStep('expand',i):pairing.phase(flow,index,i);
       const photo=phase&&lookup('Kit',phase);
-      if(src)frames.push([src,ms===undefined?'Sample '+(i+1):ms+' ms after input',
+      const label=stamp?.virtualMs!=null ? stamp.virtualMs+' ms on test clock'
+        : ms===undefined?'Sample '+(i+1):ms+' ms after input';
+      if(src)frames.push([src,label,
         photo?[photo,'Kit guide · '+pairing.names[phase]+' · independent timing']:null]);
     }
     frames.push([lookup('Review',scene),guarded?'Restricted path':title]);
@@ -188,6 +193,8 @@
     time.hidden=$('play').hidden=frames.length<2;
     const ready=frames.at(-1)[0];
     $('status').textContent=!ready?'Capture unavailable · '+key:guarded?'Check that no private editor or administration is visible.':
+      opening?'Tap samples use elapsed time. The kit has its own timing.':
+      id==='phone' && /^expand(25|50|75)$/.test(scene)?'Lift measures finger travel. Choose Tap to expand to compare timed frames.':
       frames.length>1?'Sampled frames only. Replay speed is illustrative.':
       exact?'Check layout, type and control placement.':
       adapted?'Apple capture for comparison. Review the adaptation for this display.':'No equivalent in the original kit. Review the adaptation.'

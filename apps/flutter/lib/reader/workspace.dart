@@ -582,6 +582,7 @@ class _Workspace extends State<Workspace> {
         return;
       }
     }
+    final display = displayOf(context);
     final dockViewport = MediaQuery.sizeOf(context);
     final origin = (sourceDock ?? dockKey).currentContext?.findRenderObject();
     final dockBounds = same && origin is RenderBox && origin.hasSize
@@ -602,6 +603,7 @@ class _Workspace extends State<Workspace> {
           ),
           listening: resume != null || listen,
           linkedPassage: href != null && displayOf(context).mobile,
+          portraitDock: display.mobile && !display.short,
           dockBounds: resume != null ? dockBounds : null,
           dockViewport: dockViewport,
           lifted: resume != null ? lifted : null,

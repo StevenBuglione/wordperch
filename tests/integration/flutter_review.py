@@ -63,7 +63,7 @@ async def open_screen(page, origin, display, scene, *, library=None):
 
 
 _PHONE_SURFACES = {
-    "home", "home-tabs", "library", "search", "results", "details", "author", "series",
+    "home", "home-tabs", "listen-expand", "library", "search", "results", "details", "author", "series",
     "notes", "note", "ask", "listenXray", "pdf", "scan", "comic",
     "home-scroll", "home-minimize", "home-home", "details-chapterLight",
     "details-coverLight", "details-minimize", "ask-prompt",
@@ -525,7 +525,7 @@ async def player_motion(page, display, args, *, panels):
         await record("release", False, (16, 80, 160, 240))
         pointer = page.mouse.click if browser else page.touchscreen.tap
         await pointer(dock_x, dock)
-        await record("expand", True, (96, 192, 288, 400))
+        await record("expand", True, (128, 224, 336, 448) if display == "phone" else (96, 192, 288, 400))
         await pointer(width / 2, top)
         await record("shrink", False, (80, 160, 240, 336))
         touch_x = dock_x
@@ -1160,6 +1160,41 @@ async def phone_trip(page, url):
     await expect(steps).to_have_count(0)
 
 
+async def phone_opening_review(browser, url):
+    page = await browser.new_page()
+    errors = []
+    await restrict_network(page, url, errors)
+    try:
+        model = await (await page.request.get(url + "manifest.json")).json()
+        key = "phone-listen-expand"
+        times = (128, 224, 336, 448)
+        evidence = {
+            "model": model, "builds": {"phone": "sample"},
+            "times": {key: [{"virtualMs": ms} for ms in times]},
+            "images": {name + ".png": "flutter/assets/assets/river-gate.jpg" for name in (
+                "Review/" + key, "Review/phone-expand25",
+                *(f"Review/{key}-frame{i}" for i in range(4)),
+                *(f"Kit/phone-expand{phase}" for phase in (25, 50, 75, 100)),
+            )},
+        }
+        await page.add_init_script("window.localEvidence=" + json.dumps(evidence))
+        await page.goto(url + "frames.html#display=phone&scene=listen-expand")
+        timeline = page.locator("#time")
+        await expect(timeline).to_have_attribute("max", "4")
+        await timeline.press("Home")
+        for i, ms in enumerate(times):
+            if i:
+                await timeline.press("ArrowRight")
+            await expect(page.locator("#right")).to_contain_text(f"{ms} ms on test clock")
+            await expect(page.locator("#left")).to_contain_text("Expanded" if i == 3 else f"Expand {25 * (i + 1)}%")
+        await page.select_option("#item", "expand25")
+        await expect(page.locator("#status")).to_contain_text("finger travel")
+        await expect(timeline).to_be_hidden()
+        assert not errors, errors
+    finally:
+        await page.close()
+
+
 async def review_retake(browser, url):
     page = await browser.new_page()
     errors = []
@@ -1187,6 +1222,7 @@ async def review_retake(browser, url):
 
 
 async def workspace(browser, args):
+    await phone_opening_review(browser, args.url)
     await review_retake(browser, args.url)
     page = await browser.new_page(viewport={"width": 1520, "height": 960})
     errors = []

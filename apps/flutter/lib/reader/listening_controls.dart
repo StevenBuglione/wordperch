@@ -17,9 +17,9 @@ class ListeningControls extends StatelessWidget {
     required this.short,
     required this.gapY,
     this.bookmark,
+    this.lift = 1,
     super.key,
   }) : expanded = 1,
-       lift = 1,
        collapse = 0;
 
   const ListeningControls.lifting(

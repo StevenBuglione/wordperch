@@ -51,6 +51,9 @@ const kit = (() => {
   function show() {
     const image = $('reference').firstElementChild;
     const caption = $('comparison').querySelector('span');
+    const lift = $('pull').dataset.lift;
+    $('comparison').querySelector('span:last-child').textContent =
+      lift && $('pull').value===lift ? 'Finger travel · '+lift+'%' : 'Live reader';
     detach();
     image.hidden=!!clip;
     $('film').hidden=$('loop').hidden=!clip;

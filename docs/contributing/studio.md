@@ -246,6 +246,8 @@ Open **Environment** to compare **Controls → Frosted** and **Solid**. For a mo
 
 On **402 × 874**, try the reverse trip. Choose **Home → Read from Home** and pause after step 11 for the wide mini player or 12 for the compact one. In **Environment → Player pull**, go from 25% to 75% and back. Studio holds an upward gesture on the mini player. **Rest** cancels it. **Slow replay** lifts and returns to the dock. Advance to step 13 to inspect the downward pull instead. With the kit loaded and **Follow the journey** selected, the left image changes between the `expand` and `pull` series. The percentages describe finger travel. A timed still may show a different position. Leave the walkthrough paused and drag directly to test releasing at your own speed.
 
+For the timed comparison, capture **Listen** with motion on the phone in Chromium. In the private frame viewer, choose **Listening → Tap to expand** and press **Replay samples**. The four pictures use the test clock after tapping the mini player. The kit guides have their own clock. Stepping through **Lift** compares a held drag with those same guides. Live Compare labels the distance as **Finger travel**. Check the first letters of the title, the gap under the jacket and the moment the grip appears. Follow the same interaction using a real tap on the title at steps 11 and 12.
+
 Useful fragments for a local Studio address are `#display=phone&scene=home&flow=Read+and+listen`, `#display=phone&scene=home&flow=Read+and+listen&step=13` and `#display=tablet&scene=listen`. A copied link with a step replays the sample from Home. A live resize within the same device role keeps the running reader. Crossing the TV boundary creates a new session.
 
 ### Compare against a design reference

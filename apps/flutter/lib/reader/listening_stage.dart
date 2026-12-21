@@ -11,10 +11,10 @@ import 'library_session.dart';
 import 'listen_controller.dart';
 import 'listen_options.dart';
 import 'listen_passage.dart';
+import 'listening_arrival.dart';
 import 'listening_controls.dart';
 import 'listening_layout.dart';
 import 'mode_transition.dart';
-import 'player_motion.dart';
 import 'player_pull.dart';
 import 'reading_dock.dart';
 import 'xray.dart';
@@ -164,8 +164,9 @@ class _ListeningStage extends State<ListeningStage> {
         final gapY = layout.gapY, height = layout.height;
         final question = PhoneQuestionSlot.of(context);
         final mode = widget.status != null || readAlong;
-        final controls = ListeningControls(
+        Widget controls(double lift) => ListeningControls(
           p,
+          lift: lift,
           title: widget.book.title,
           more: tools,
           bookmark: widget.bookmark,
@@ -183,7 +184,9 @@ class _ListeningStage extends State<ListeningStage> {
           duration: motion(context, 420),
           curve: Curves.easeOutCubic,
           child: Hero(
-            curve: flight == null ? Curves.fastOutSlowIn : PlayerMotion.opening,
+            curve: flight != null && route is ReaderRoute<Object?>
+                ? route.jacketCurve
+                : Curves.fastOutSlowIn,
             reverseCurve: flight,
             flightShuttleBuilder: flight?.jacket,
             createRectTween: route is ReaderRoute<Object?>
@@ -233,7 +236,10 @@ class _ListeningStage extends State<ListeningStage> {
                     child: Center(child: panel),
                   ),
                   SizedBox(width: width * .045),
-                  SizedBox(width: math.min(348, width * .49), child: controls),
+                  SizedBox(
+                    width: math.min(348, width * .49),
+                    child: controls(1),
+                  ),
                 ],
               )
             : ConstrainedBox(
@@ -247,32 +253,14 @@ class _ListeningStage extends State<ListeningStage> {
                         route is ReaderRoute<Object?> &&
                         (route.dockBounds != null || route.lifted != null) &&
                         !mode)
-                      AnimatedBuilder(
-                        animation: route.animation!,
-                        child: controls,
-                        builder: (_, child) => Transform.translate(
-                          offset: Offset(
-                            0,
-                            route.controlOffset(
-                              math.min(available * .65, height * 1.42),
-                              phone: phone,
-                            ),
-                          ),
-                          child: Opacity(
-                            opacity: phone
-                                ? 1 -
-                                      const Interval(
-                                        .07,
-                                        .29,
-                                        curve: Curves.easeOut,
-                                      ).transform(route.expansionInset)
-                                : 1,
-                            child: child,
-                          ),
-                        ),
+                      ArrivingControls(
+                        route: route,
+                        phone: phone,
+                        distance: math.min(available * .65, height * 1.42),
+                        buildControls: controls,
                       )
                     else
-                      controls,
+                      controls(1),
                   ],
                 ),
               );
@@ -302,12 +290,15 @@ class _ListeningStage extends State<ListeningStage> {
                   width: 100,
                   height: 44,
                   child: Center(
-                    child: Container(
-                      width: 60,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: ink.withValues(alpha: .42),
-                        borderRadius: BorderRadius.circular(9),
+                    child: ArrivingGrip(
+                      route: route,
+                      child: Container(
+                        width: 60,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: ink.withValues(alpha: .42),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
                       ),
                     ),
                   ),

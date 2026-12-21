@@ -1,5 +1,24 @@
 import 'package:flutter/material.dart';
 
+abstract final class DockOpening {
+  static const duration = Duration(milliseconds: 422);
+  static const jacket = Cubic(.2, .78, .2, 1);
+  static const sheet = Interval(0, 390 / 422, curve: jacket);
+  static const _controls = Interval(0, 395 / 422, curve: jacket);
+  static const _grip = Interval(0, 405 / 422, curve: jacket);
+
+  static double sheetWidth(double time, double start, double viewport) {
+    final scale = (start / viewport).clamp(0.0, 1.0);
+    return scale + (1 - scale) * sheet.transform(time);
+  }
+
+  static double controls(double time) =>
+      const Interval(.22, 1).transform(_controls.transform(time));
+
+  static double grip(double time) =>
+      const Interval(.65, 1).transform(_grip.transform(time));
+}
+
 class PlayerMotion extends Curve {
   const PlayerMotion(this._release);
   final double Function() _release;

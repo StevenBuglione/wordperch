@@ -16,6 +16,7 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
     required super.settings,
     required this.listening,
     required this.reduced,
+    this.portraitDock = false,
     this.dockBounds,
     this.lifted,
     this.dockViewport,
@@ -27,7 +28,18 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
   double? _commitFrom;
   bool listening;
   bool docking = false;
+  final bool portraitDock;
   final Rect? dockBounds, lifted;
+  bool get timedDock =>
+      portraitDock && dockBounds != null && lifted == null && !reduced;
+  bool get openingDock =>
+      timedDock &&
+      !_interactive &&
+      animation?.status == AnimationStatus.forward;
+
+  Curve get jacketCurve =>
+      timedDock ? DockOpening.jacket : PlayerMotion.opening;
+
   final Size? dockViewport;
   final VoidCallback? expanded;
   final bool linkedPassage;
@@ -52,6 +64,13 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
 
   double controlOffset(double distance, {required bool phone}) {
     if (expansionInset == 0) return 0;
+    if (openingDock && _jacketTravel != null) {
+      final time = animation!.value;
+      final progress = DockOpening.jacket.transform(time);
+      final sheet = DockOpening.sheet.transform(time);
+      return dockBounds!.top * (sheet - progress) -
+          _jacketTravel! * (1 - progress);
+    }
     if (_jacketTravel != null && (phone || lifted != null)) {
       return -_jacketTravel! *
           (1 - PlayerMotion.opening.transform(animation!.value));
@@ -71,7 +90,7 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
         : 1 -
               (lifted!.height - PortraitDock.height) /
                   (dockViewport!.height - PortraitDock.height);
-    return (1 - PlayerMotion.opening.transform(animation!.value)) * fraction;
+    return (1 - jacketCurve.transform(animation!.value)) * fraction;
   }
 
   @override
@@ -84,6 +103,8 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
   @override
   Duration get transitionDuration => reduced
       ? Duration.zero
+      : timedDock
+      ? DockOpening.duration
       : listening
       ? const Duration(milliseconds: 380)
       : super.transitionDuration;
@@ -205,6 +226,8 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
         animation.status == AnimationStatus.reverse;
     final t = follow
         ? 0.0
+        : openingDock
+        ? 1 - DockOpening.sheet.transform(animation.value)
         : animation.status == AnimationStatus.forward
         ? 1 -
               (phone ? PlayerMotion.opening : Curves.easeOutCubic).transform(
@@ -226,6 +249,8 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
         !AccessScope.opaque(context) && !MediaQuery.highContrastOf(context);
     final content = hiding
         ? 1.0
+        : openingDock
+        ? const Interval(.05, .58, curve: Curves.easeInOut).transform(1 - t)
         : 1 -
               (phone
                       ? const Interval(.31, .89, curve: Curves.easeInOut)

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/destinations.dart';
 import 'package:wordperch_playground/reader/listen_view.dart';
+import 'package:wordperch_playground/reader/listening_arrival.dart';
 import 'package:wordperch_playground/reader/listening_controls.dart';
 import 'package:wordperch_playground/reader/mini_player.dart';
 import 'package:wordperch_playground/reader/mode_transition.dart';
@@ -232,6 +233,85 @@ void main() {
     );
   }
 
+  testWidgets('The opening dock keeps its title, grip and transport clear', (
+    t,
+  ) async {
+    await openPhone(t);
+    await click(t, 'Details');
+    await click(t, 'Listen');
+    await click(t, 'Minimize');
+    await click(t, 'Home');
+    final mini = find.byType(MiniPlayer);
+    final stage = find.byType(ListenView);
+    final controls = find.byType(ListeningControls);
+    final play = find.descendant(of: stage, matching: button('Play'));
+    final grip = find.descendant(
+      of: find.byType(ArrivingGrip),
+      matching: find.byType(Opacity),
+    );
+    double opacity(Finder target) => t
+        .widgetList<Opacity>(
+          find.ancestor(of: target, matching: find.byType(Opacity)),
+        )
+        .fold(1.0, (v, o) => v * o.opacity);
+    for (final compact in [false, true]) {
+      if (compact) {
+        await t.timedDragFrom(
+          const Offset(190, 505),
+          const Offset(0, -329),
+          const Duration(milliseconds: 480),
+        );
+        await t.pumpAndSettle();
+      }
+      expect(t.widget<MiniPlayer>(mini).compact, compact);
+      final start = t.getRect(mini);
+      await t.tap(button('Continue listening'));
+      await t.pump();
+      int last = 0;
+      for (final ms in [32, 48, 64, 80, 96, 112, 128, 160, 211, 317, 390]) {
+        await t.pump(Duration(milliseconds: ms - last));
+        last = ms;
+        final at = const Cubic(.2, .78, .2, 1).transform(ms / 390);
+        final sheet = Rect.lerp(start, Offset.zero & t.view.physicalSize, at)!;
+        final label = t.getRect(controls);
+        final cover = t.getRect(find.byType(BookCover).last);
+        expect(
+          label.left,
+          greaterThan(sheet.left + 10),
+          reason: 'Left edge at $ms',
+        );
+        expect(
+          label.right,
+          lessThan(sheet.right - 10),
+          reason: 'Right edge at $ms',
+        );
+        expect(
+          label.top,
+          greaterThan(cover.bottom + 10),
+          reason: 'Jacket at $ms',
+        );
+        if (ms <= 64) expect(t.widget<Opacity>(grip).opacity, 0);
+        if (ms >= 112) {
+          expect(t.widget<Opacity>(grip).opacity, greaterThan(.35));
+        }
+        if (ms >= 80) expect(opacity(controls), greaterThan(.45));
+        if (opacity(play) > .05) {
+          expect(
+            t.getRect(play).bottom,
+            lessThanOrEqualTo(sheet.bottom + 1),
+            reason: 'Play at $ms',
+          );
+        }
+        if (ms >= 128) expect(opacity(play), greaterThan(.65));
+      }
+      await t.pumpAndSettle();
+      expect(mini, findsNothing);
+      expect(button('Play').hitTestable(), findsOneWidget);
+      await click(t, 'Minimize');
+    }
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('A released phone jacket travels with the sheet to either dock', (
     t,
   ) async {
@@ -248,14 +328,26 @@ void main() {
     Rect jacket() => t.getRect(cover.last);
     Future<void> pump(int ms) => t.pump(Duration(milliseconds: ms));
 
-    Future<void> verifyFlight(Rect large, int time) async {
+    Future<void> verifyFlight(Rect large, int time, {int? openingMs}) async {
       await pump(time);
       final sheet = t.widget<Transform>(surface).transform.getTranslation().y;
       final frame = jacket();
       expect(frame.top, greaterThanOrEqualTo(sheet - 1));
       expect(frame.height, inExclusiveRange(30, large.height));
       final progress = (frame.height - 36) / (large.height - 36);
-      expect(frame.top - sheet, closeTo(7 + (large.top - 7) * progress, 3));
+      if (openingMs == null) {
+        expect(frame.top - sheet, closeTo(7 + (large.top - 7) * progress, 3));
+        return;
+      }
+      const ease = Cubic(.2, .78, .2, 1);
+      final start = t.getTopLeft(mini).dy;
+      final art = ease.transform((openingMs / 422).clamp(0, 1));
+      final background = ease.transform((openingMs / 390).clamp(0, 1));
+      expect(sheet, closeTo(start * (1 - background), 1));
+      expect(progress, closeTo(art, .006));
+      expect(frame.top, closeTo(start + 7 + (large.top - start - 7) * art, 2));
+      final caption = t.getRect(find.byType(ListeningControls));
+      expect(caption.top - frame.bottom, inInclusiveRange(15, 60));
     }
 
     final drag = await t.startGesture(t.getCenter(find.byType(PlayerPull)));
@@ -276,7 +368,7 @@ void main() {
 
     await t.tap(button('Continue listening'));
     await pump(0);
-    await verifyFlight(full, 95);
+    await verifyFlight(full, 95, openingMs: 95);
     expect(jacket().height, greaterThan(full.height * .64));
     final controls = t.getRect(find.byType(ListeningControls));
     expect(
@@ -288,7 +380,7 @@ void main() {
       lessThan(t.view.physicalSize.height),
     );
     expect(mini, findsOneWidget);
-    await verifyFlight(full, 95);
+    await verifyFlight(full, 95, openingMs: 190);
     await t.pumpAndSettle();
     expect(t.widget<ListenView>(player).reader, same(session));
     expect(t.getRect(find.descendant(of: player, matching: cover)), full);
@@ -305,12 +397,12 @@ void main() {
     expect(t.widget<MiniPlayer>(mini).compact, isTrue);
     await t.tap(button('Continue listening'));
     await pump(0);
-    await verifyFlight(full, 52);
+    await verifyFlight(full, 52, openingMs: 52);
     expect(
       t.getRect(find.byType(ListeningControls)).top,
       greaterThanOrEqualTo(jacket().bottom),
     );
-    await verifyFlight(full, 43);
+    await verifyFlight(full, 43, openingMs: 95);
     await t.pumpAndSettle();
     expect(t.widget<ListenView>(player).reader, same(session));
     expect(session.playing, isFalse);
