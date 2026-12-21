@@ -4,7 +4,7 @@ use std::time::Duration;
 use serde_json::Value;
 use wordperch_core::db::Db;
 
-use super::{Bench, GREETER, GREETER_PERMISSIONS, OTHER, READER, VIEWS, approved, held, opened, some};
+use super::{Bench, GREETER, GREETER_PERMISSIONS, OTHER, READER, VIEWS, approved, developing, held, some};
 use crate::host::Host;
 use crate::library::Caller;
 use crate::running::{CALL_TIMEOUT, CallError, LOOKUP_TIMEOUT, RENDER_TIMEOUT, Running};
@@ -85,7 +85,7 @@ pub async fn an_endpoint_answers_with_its_parameters_and_storage<D: Db, H: Host<
 where
     D::Failure: Debug,
 {
-    let host = opened::<D, H>(bench)?;
+    let host = developing::<D, H>(bench).await?;
     approved::<D, H>(&host, &bench.packages.greeter, GREETER, GREETER_PERMISSIONS).await?;
     let running = some("running", host.plugin(GREETER))?;
     let contributions = running.contributions();
@@ -115,7 +115,7 @@ pub async fn a_call_past_its_limit_times_out<D: Db, H: Host<D>>(bench: &Bench<D:
 where
     D::Failure: Debug,
 {
-    let host = opened::<D, H>(bench)?;
+    let host = developing::<D, H>(bench).await?;
     approved::<D, H>(&host, &bench.packages.greeter, GREETER, GREETER_PERMISSIONS).await?;
     let running = some("running", host.plugin(GREETER))?;
     let slow = running
@@ -139,7 +139,7 @@ pub async fn views_render_and_act_for_each_caller<D: Db, H: Host<D>>(bench: &Ben
 where
     D::Failure: Debug,
 {
-    let host = opened::<D, H>(bench)?;
+    let host = developing::<D, H>(bench).await?;
     approved::<D, H>(&host, &bench.packages.views, VIEWS, &[]).await?;
     let running = some("running", host.plugin(VIEWS))?;
     let counter = some(
@@ -198,7 +198,7 @@ pub async fn lookups_and_assistants_a_plugin_lacks_answer_emptily<D: Db, H: Host
 where
     D::Failure: Debug,
 {
-    let host = opened::<D, H>(bench)?;
+    let host = developing::<D, H>(bench).await?;
     approved::<D, H>(&host, &bench.packages.greeter, GREETER, GREETER_PERMISSIONS).await?;
     let running = some("running", host.plugin(GREETER))?;
     let contributions = running.contributions();

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use wordperch_contract::types::PluginInfo;
+use wordperch_contract::types::{PluginDeveloper, PluginInfo};
 use wordperch_plugins_api::host::Inspected;
 use wordperch_plugins_api::library::{Caller, Library};
 use wordperch_plugins_api::registry::Gate;
@@ -22,6 +22,7 @@ use crate::host::{Host, HostError, Options};
 use crate::imports::Services;
 use crate::package::InvalidPlugin;
 use crate::registry::{self, Failure, Registries};
+use crate::reviewed::Developer;
 use crate::running::Running;
 
 type Plain = wordperch_plugins_api::host::HostError<wordperch_store::Error>;
@@ -95,6 +96,17 @@ impl wordperch_plugins_api::host::Host<Sqlite> for Host {
             id: package.manifest.id,
             sha256: package.sha256,
         })
+    }
+
+    #[inline]
+    fn developer(&self) -> Result<PluginDeveloper, Plain> {
+        let Developer { on, kept } = Self::developer(self).map_err(HostError::from)?;
+        Ok(PluginDeveloper { on, kept })
+    }
+
+    #[inline]
+    async fn set_developer(&self, on: bool) -> Result<(), Plain> {
+        Self::set_developer(self, on).await.map_err(Into::into)
     }
 
     #[inline]

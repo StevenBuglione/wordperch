@@ -368,6 +368,10 @@
     <string name="admin_update">Actualizar</string>
     <string name="admin_allow_update">Permitir y actualizar</string>
     <string name="admin_installed">Instalado</string>
+    <string name="admin_developer_plugins">Complementos de desarrollador</string>
+    <string name="admin_developer_plugins_help">Permite que se ejecuten en este servidor complementos que WordPerch no ha revisado. Sigues aprobando lo que puede usar cada uno y sus límites no cambian. Desactívalo para detenerlos. Sus datos se conservan.</string>
+    <string name="admin_developer_plugins_kept">Está activado porque tu servidor ya ejecutaba complementos antes de que existiera esta opción.</string>
+    <string name="admin_plugin_not_reviewed">No revisado por WordPerch</string>
     <string name="admin_plugin_no_access">No pide acceso a tu biblioteca, a la red ni al almacenamiento.</string>
     <string name="admin_permission_new">%1$s (nuevo en esta versión)</string>
     <string name="admin_deny">Denegar</string>

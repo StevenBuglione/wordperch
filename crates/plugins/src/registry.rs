@@ -88,6 +88,7 @@ pub trait Host: Sync {
         &self,
         package: Vec<u8>,
         permissions: Vec<String>,
+        reviewed: bool,
     ) -> impl Future<Output = Result<Self::Info, Failure>> + Send;
 }
 
@@ -294,10 +295,7 @@ impl Registries {
         let manifest = host
             .manifest(&download.package)
             .map_err(|detail| Failure::new("invalid_plugin", 422, &detail))?;
-        if manifest.id != entry.id
-            || manifest.version != entry.version
-            || set(&manifest.permissions) != set(&entry.permissions)
-        {
+        if !matches(&manifest, entry) {
             return Err(Failure::new(
                 "package_mismatch",
                 422,
@@ -305,7 +303,13 @@ impl Registries {
             )
             .into());
         }
-        let info = host.install(download.package, manifest.permissions.clone()).await?;
+        let info = host
+            .install(
+                download.package,
+                manifest.permissions.clone(),
+                default_keys().any(|(key, _)| key == download.signed_by),
+            )
+            .await?;
         let mut permissions = manifest.permissions;
         permissions.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
         let row = InstallRow {
@@ -431,16 +435,25 @@ impl InstallRow {
     }
 }
 
+fn matches(manifest: &PackageManifest, entry: &CatalogEntry) -> bool {
+    manifest.id == entry.id
+        && manifest.version == entry.version
+        && set(&manifest.permissions) == set(&entry.permissions)
+}
+
+fn default_keys() -> impl Iterator<Item = (String, Vec<u8>)> {
+    DEFAULT_REGISTRY_KEYS
+        .iter()
+        .filter_map(|text| signing::decode_key(text))
+        .map(|raw| (signing::key_id(&raw), raw.to_vec()))
+}
+
 fn registry_and_keys(db: &Connection, id: &str) -> Result<(RegistryOut, Keys), Error> {
     let registry = rows::registries(db)?
         .into_iter()
         .find(|registry| registry.id == id)
         .ok_or_else(|| Failure::new("registry_not_found", 404, "That registry isn't added."))?;
-    let mut keys: Keys = DEFAULT_REGISTRY_KEYS
-        .iter()
-        .filter_map(|text| signing::decode_key(text))
-        .map(|raw| (signing::key_id(&raw), raw.to_vec()))
-        .collect();
+    let mut keys: Keys = default_keys().collect();
     keys.extend(rows::keys(db, id)?);
     Ok((registry, keys))
 }

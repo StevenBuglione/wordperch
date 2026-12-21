@@ -47,7 +47,7 @@ Third-party plugins still don't ship in 1.0 ([#88](https://github.com/StevenBugl
 - **The `sigstore` crates.** `sigstore` 0.16 says it isn't stable before 1.0. `sigstore-verify` 0.18 brings certificate, log and timestamp checks a plain key doesn't use, and a second TLS crypto library as an option. The check WordPerch needs is one P-256 signature over one JSON statement, so [`signing`](../../../crates/plugins/src/signing.rs) does it with `ring`, which the server already ships. `oci-client` 0.20 is the registry client, on the server's own TLS settings, size caps and redirect rule.
 - **Signing only the packages, or only the catalog.** Signing packages keeps mirrors verifiable. Signing the catalog keeps its descriptions, permissions and versions the publisher's own. Both are signed.
 - **Automatic updates.** Not now. Every install and update is the owner's action, so a compromised publisher key can't push code by itself.
-- **Developer mode for unsigned files.** Uploading a WebAssembly component in Admin stays the developer path. A separate mode adds nothing while the owner is the only one who can upload.
+- **No separate setting for unreviewed plugins.** This record first said a developer mode adds nothing while only the owner can upload. [#309](https://github.com/StevenBuglione/wordperch/issues/309) reversed that: anyone may write a plugin, so an owner should decide once, knowingly, to run code WordPerch hasn't reviewed. See [Developer plugins](wasm-runtime.md#developer-plugins).
 - **Readers installing plugins themselves.** Rejected: the owner approves once for the household, and readers choose among approved plugins.
 
 ## Dependencies

@@ -73,6 +73,7 @@ impl Host for FakeHost {
         &self,
         package: Vec<u8>,
         permissions: Vec<String>,
+        _reviewed: bool,
     ) -> impl Future<Output = Result<Installed, Failure>> + Send {
         std::future::ready(self.install_now(&package, permissions))
     }

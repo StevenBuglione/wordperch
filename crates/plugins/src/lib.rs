@@ -13,6 +13,7 @@ pub mod library_provider;
 pub mod manifest;
 pub mod package;
 pub mod registry;
+pub mod reviewed;
 pub mod running;
 pub mod signing;
 pub mod state;

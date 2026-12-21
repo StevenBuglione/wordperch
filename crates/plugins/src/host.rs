@@ -12,6 +12,7 @@ use wordperch_store::StoreError;
 use crate::bindings::{WordperchPlugin, WordperchPluginPre};
 use crate::imports::{Env, Services, State};
 use crate::package::{self, InvalidPlugin, Package};
+use crate::reviewed::{self, Developer};
 use crate::running::{Limits, Running, Start};
 use crate::state::{self, Record};
 use files::{Kind, files, kind, modified};
@@ -96,6 +97,7 @@ struct Shared {
     failures: HashMap<String, (String, String)>,
     compiled: HashMap<String, Package>,
     unsettled: bool,
+    vouched: Option<String>,
 }
 
 struct Inner {
@@ -172,6 +174,16 @@ impl Host {
 
     pub fn allows_loopback_http(&self) -> bool {
         self.0.options.loopback_http
+    }
+
+    pub fn developer(&self) -> Result<Developer, StoreError> {
+        reviewed::developer(&self.0.services.store)
+    }
+
+    pub async fn set_developer(&self, on: bool) -> Result<(), HostError> {
+        let _changing = self.0.changes.lock().await;
+        reviewed::set_developer(&self.0.services.store, on)?;
+        self.reconcile_locked().await
     }
 
     pub fn changes(&self) -> tokio::sync::watch::Receiver<u64> {
@@ -271,7 +283,7 @@ impl Host {
 
     async fn settle_one(&self, id: &str, file: &str, package: &Package) -> Result<(), HostError> {
         let record = state::record(&self.0.services.store, id)?;
-        let wanted = blocker(&package.manifest, record.as_ref()).is_none();
+        let wanted = blocker(package, record.as_ref(), self.developer()?.on).is_none();
         let current = lock(&self.0.shared).loaded.get(id).cloned();
         if let Some(current) = current
             && (!wanted || current.sha256() != package.sha256)
@@ -365,6 +377,7 @@ impl Host {
                 .collect();
             (shared.known.clone(), loaded, shared.failures.clone())
         };
+        let developer = self.developer()?.on;
         known
             .iter()
             .map(|entry| match entry {
@@ -372,7 +385,7 @@ impl Host {
                 Entry::Java { file, id } => Ok(unreadable(id, file, PluginStatus::Failed, JAVA_PROBLEM)),
                 Entry::Valid { file, package } => {
                     let record = state::record(&self.0.services.store, &package.manifest.id)?;
-                    Ok(info(file, package, record.as_ref(), &loaded, &failures))
+                    Ok(info(file, package, record.as_ref(), &loaded, &failures, developer))
                 }
             })
             .collect()

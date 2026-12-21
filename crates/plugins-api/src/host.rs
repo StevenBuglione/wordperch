@@ -2,7 +2,7 @@ use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use wordperch_contract::types::PluginInfo;
+use wordperch_contract::types::{PluginDeveloper, PluginInfo};
 use wordperch_core::db::Db;
 
 use crate::library::Library;
@@ -59,6 +59,10 @@ pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
     fn close(&self) -> impl Future<Output = ()> + Send;
 
     fn inspect(&self, bytes: Arc<[u8]>) -> impl Future<Output = Result<Inspected, InvalidPlugin>> + Send;
+
+    fn developer(&self) -> Result<PluginDeveloper, HostError<D::Failure>>;
+
+    fn set_developer(&self, on: bool) -> impl Future<Output = Result<(), HostError<D::Failure>>> + Send;
 
     fn list(&self) -> Result<Vec<PluginInfo>, HostError<D::Failure>>;
 

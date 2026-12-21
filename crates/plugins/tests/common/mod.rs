@@ -124,6 +124,7 @@ impl Lab {
         options.poll = Duration::from_millis(100);
         options.settle = Duration::from_millis(50);
         configure(&mut options);
+        wordperch_plugins::reviewed::set_developer(&store, true).unwrap();
         let host = Host::new(dir.path().join("plugins"), services, options).unwrap();
         Self {
             dir,

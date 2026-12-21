@@ -97,6 +97,7 @@ def example():
 
 
 def install(wp, owner, data):
+    wp.request("admin/plugin-developer", method="PUT", session=owner, body={"on": True})
     req = Request(
         wp.origin + "/api/v2/admin/plugins",
         data=data,

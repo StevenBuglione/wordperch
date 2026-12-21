@@ -38,16 +38,17 @@ pub use admin::{
     EgressViewState, FeedbackChange, FeedbackChangeState, FeedbackList, FeedbackReply, GroupPermission, HarnessCheck,
     HarnessCheckOutcome, HarnessReadiness, HarnessReadinessState, IdentitySetup, IdentitySetupChange,
     InviteReaderRequest, LibraryChange, LibraryConfiguration, LibraryConfigured, LibraryKind, LibraryOrder,
-    LocalProviderGrant, LocalProviderGrantUpdate, MatchBook, ModelOption, NewLibrary, PasswordSignInChange, PluginInfo,
-    PluginList, PluginProblem, PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput,
-    PluginRegistryInstall, PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginStatus, ProviderId,
-    ReaderInvitation, ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem, ReaderSignInEmail,
-    ReaderUsage, ServerHealth, ServerJob, ServerJobActionsItem, ServerJobState, ServerJobs, ServerSettings,
-    ServerSettingsReaderOpenCode, SettingInfo, SettingSpec, SettingType, SettingsChange, SetupChange, SetupFound,
-    SetupProgress, SetupStep, SourceReplacementInput, SourceReplacementPreview, SourceReplacementPreviewArchived,
-    SourceReplacementResult, UsageSpend, UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches,
-    WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem, WorkMatchesLinksItemLink,
-    WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
+    LocalProviderGrant, LocalProviderGrantUpdate, MatchBook, ModelOption, NewLibrary, PasswordSignInChange,
+    PluginDeveloper, PluginDeveloperChange, PluginInfo, PluginList, PluginProblem, PluginRegistry, PluginRegistryEntry,
+    PluginRegistryEntryAction, PluginRegistryInput, PluginRegistryInstall, PluginRegistryKey, PluginRegistryList,
+    PluginRegistryListing, PluginStatus, ProviderId, ReaderInvitation, ReaderPermissions, ReaderPermissionsPage,
+    ReaderPermissionsPageLibrariesItem, ReaderSignInEmail, ReaderUsage, ServerHealth, ServerJob, ServerJobActionsItem,
+    ServerJobState, ServerJobs, ServerSettings, ServerSettingsReaderOpenCode, SettingInfo, SettingSpec, SettingType,
+    SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep, SourceReplacementInput,
+    SourceReplacementPreview, SourceReplacementPreviewArchived, SourceReplacementResult, UsageSpend, UsageSummary,
+    UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches, WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision,
+    WorkMatchesLinksItem, WorkMatchesLinksItemLink, WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason,
+    WorkPair, WorkSplit,
 };
 pub use assistant::{
     AssistantActionReceipt, AssistantCandidateOption, AssistantCitation, AssistantTurnRequest, AssistantTurnResponse,
@@ -420,6 +421,8 @@ fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<PersonResult>();
     registry.include::<PluginInfo>();
     registry.include::<PluginList>();
+    registry.include::<PluginDeveloper>();
+    registry.include::<PluginDeveloperChange>();
     registry.include::<PluginProblem>();
     registry.include::<PluginRegistry>();
     registry.include::<PluginRegistryEntry>();

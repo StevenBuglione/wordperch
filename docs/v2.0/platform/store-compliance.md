@@ -29,7 +29,7 @@ server's owner.
 | 4 | **No plugin store in the store apps.** The apps never browse, rank, recommend, price or install plugins. Registries, installs and the owner's approval of each version's permissions happen in the server's web admin ([registry](plugin-registry.md), #95). | Admin is offered only to the server's owner. A reader's Settings → Plugins lists only plugins the owner already installed, to turn on or off for themselves. | Apple 3.2.2(i) and 4.7.4 |
 | 5 | **Nothing is sold in the apps.** WordPerch sells nothing. AI accounts (#101) are the reader's own, created and paid for on the provider's site; the apps sign in to them or hold a key, and the server keeps the secrets ([credential vault](credential-vault.md)). Plugins can't take payments or unlock app features. | No purchase, plan or checkout surface exists in `apps/flutter/lib`. Links to providers go to sign-in, key or usage settings, never to pricing, plans or checkout. | Apple 3.1.1 and 3.1.3; Google Play Payments |
 | 6 | **Your own content.** Listings and onboarding describe connecting to your own server and library. WordPerch supplies no books and promotes no source of them. | Setup asks for the address of the reader's own server. | Apple 5.2; Google Play Intellectual Property |
-| 7 | **The owner answers for what they install.** Plugins come from registries the owner trusts, or from developer mode. Readers see each contribution under its plugin's name. | `PluginViewOut.pluginName` heads every card and sheet. | Apple 4.7 |
+| 7 | **The owner answers for what they install.** Plugins come from WordPerch, or from anyone else once the owner turns on [developer plugins](wasm-runtime.md#developer-plugins) in the server's web admin. The store apps don't show that switch. Readers see each contribution under its plugin's name. | `PluginViewOut.pluginName` heads every card and sheet. | Apple 4.7 |
 
 ### How firm each guideline is
 
@@ -48,7 +48,7 @@ server's owner.
   description, permissions and an on or off switch; a plugin's name on its cards.
 - **May not:** a catalog of plugins that aren't installed, an install or update button, prices, ratings,
   recommendations, links to a registry or a plugin's sales page, or any web view of plugin content.
-- **Developer mode:** a plugin the owner uploaded directly serves every reader. Its contributions show under its
+- **Developer plugins:** a plugin the owner uploaded directly serves every reader. Its contributions show under its
   name, like any other. It does not appear in the reader's Plugins list, which holds registry plugins only.
 
 ## Alternatives considered

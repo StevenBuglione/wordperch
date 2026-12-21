@@ -63,7 +63,13 @@ impl registry::Host for Host {
         })
     }
 
-    async fn install(&self, package: Vec<u8>, permissions: Vec<String>) -> Result<PluginInfo, Failure> {
+    async fn install(&self, package: Vec<u8>, permissions: Vec<String>, reviewed: bool) -> Result<PluginInfo, Failure> {
+        if reviewed {
+            return self
+                .install_reviewed(Arc::from(package), &permissions)
+                .await
+                .map_err(failure);
+        }
         let installed = self.install(Arc::from(package)).await.map_err(failure)?;
         self.approve(&installed.id, &permissions).await.map_err(failure)
     }

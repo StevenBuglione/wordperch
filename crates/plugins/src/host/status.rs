@@ -7,6 +7,7 @@ use wordperch_contract::types::{
 use super::Entry;
 use crate::manifest::{Manifest, SettingType};
 use crate::package::Package;
+use crate::reviewed::{DEVELOPER_OFF, shipped};
 use crate::state::Record;
 
 pub(super) fn file_of(entry: &Entry) -> &str {
@@ -15,7 +16,15 @@ pub(super) fn file_of(entry: &Entry) -> &str {
     }
 }
 
-pub(super) fn blocker(manifest: &Manifest, record: Option<&Record>) -> Option<PluginStatus> {
+pub(super) fn reviewed(package: &Package, record: Option<&Record>) -> bool {
+    shipped(&package.sha256) || record.and_then(|record| record.reviewed.as_deref()) == Some(package.sha256.as_str())
+}
+
+pub(super) fn blocker(package: &Package, record: Option<&Record>, developer: bool) -> Option<PluginStatus> {
+    if !developer && !reviewed(package, record) {
+        return Some(PluginStatus::Disabled);
+    }
+    let manifest = &package.manifest;
     let Some(record) = record else {
         return Some(PluginStatus::AwaitingApproval);
     };
@@ -63,6 +72,7 @@ pub(super) fn unreadable(id: &str, file: &str, status: PluginStatus, problem: &s
         permissions: Some(Vec::new()),
         granted: Some(Vec::new()),
         settings: Some(Vec::new()),
+        reviewed: None,
     }
 }
 
@@ -72,6 +82,7 @@ pub(super) fn info(
     record: Option<&Record>,
     loaded: &HashMap<String, String>,
     failures: &HashMap<String, (String, String)>,
+    developer: bool,
 ) -> PluginInfo {
     let manifest = &package.manifest;
     let failure = failures
@@ -80,7 +91,7 @@ pub(super) fn info(
         .map(|(_, problem)| problem.clone());
     let status = if package.provider() {
         if record.and_then(|r| r.setting(super::providers::PIN)) == Some(package.sha256.as_str()) {
-            blocker(manifest, record).unwrap_or(PluginStatus::Active)
+            blocker(package, record, developer).unwrap_or(PluginStatus::Active)
         } else {
             PluginStatus::AwaitingApproval
         }
@@ -89,10 +100,14 @@ pub(super) fn info(
     } else if failure.is_some() {
         PluginStatus::Failed
     } else {
-        blocker(manifest, record).unwrap_or(PluginStatus::Failed)
+        blocker(package, record, developer).unwrap_or(PluginStatus::Failed)
     };
     let missing = missing_settings(manifest, record);
-    let problem = failure.or_else(|| (!missing.is_empty()).then(|| format!("Set {} first.", missing.join(", "))));
+    let reviewed = reviewed(package, record);
+    let refused = (!developer && !reviewed).then(|| DEVELOPER_OFF.to_owned());
+    let problem = refused
+        .or(failure)
+        .or_else(|| (!missing.is_empty()).then(|| format!("Set {} first.", missing.join(", "))));
     let settings = manifest
         .settings
         .iter()
@@ -128,5 +143,6 @@ pub(super) fn info(
         permissions: Some(manifest.permissions.clone()),
         granted: Some(record.map_or_else(Vec::new, |record| record.granted.iter().cloned().collect())),
         settings: Some(settings),
+        reviewed: Some(reviewed),
     }
 }

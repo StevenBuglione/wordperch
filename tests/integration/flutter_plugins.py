@@ -90,6 +90,7 @@ def upload(browser, wp, owner, width, height, errors):
 def verify(engine, width, height):
     errors = []
     with reading_server(owner=True) as (wp, book, owner), engine.launch() as browser:
+        wp.request("admin/plugin-developer", method="PUT", session=owner, body={"on": True})
         upload(browser, wp, owner, width, height, errors)
         print(engine.name, "Admin upload sent application/wasm; the server installed it; the JAR was refused as Java",
               flush=True)

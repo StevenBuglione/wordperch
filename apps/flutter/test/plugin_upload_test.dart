@@ -71,6 +71,63 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
+  testWidgets('developer plugins are switched in the web admin only', (
+    t,
+  ) async {
+    final sent = <http.Request>[];
+    final api = Api(
+      Uri.parse('https://example.test'),
+      client: MockClient((r) async {
+        if (r.method == 'PUT') sent.add(r);
+        final on = sent.isEmpty;
+        return http.Response(
+          jsonEncode({
+            'plugins': [
+              {
+                'id': 'probe',
+                'name': 'Probe',
+                'version': '1.0.0',
+                'status': on ? 'ACTIVE' : 'DISABLED',
+                'reviewed': false,
+              },
+            ],
+            'registries': <Object>[],
+            'developer': {'on': on, 'kept': on},
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    Future<void> show({required bool web}) async {
+      await t.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [
+            ReaderStringsDelegate(),
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: Scaffold(
+            body: ListView(
+              children: [OwnerPlugins(api, key: ValueKey(web), web: web)],
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    await show(web: false);
+    expect(find.text(en.adminDeveloperPlugins), findsNothing);
+    expect(find.text(en.adminPluginNotReviewed), findsOneWidget);
+    await show(web: true);
+    expect(find.textContaining(en.adminDeveloperPluginsKept), findsOneWidget);
+    await t.tap(find.text(en.adminDeveloperPlugins));
+    await t.pumpAndSettle();
+    expect(sent.single.url.path, endsWith('/admin/plugin-developer'));
+    expect(jsonDecode(sent.single.body), {'on': false});
+    expect(find.textContaining(en.adminDeveloperPluginsKept), findsNothing);
+  });
+
   testWidgets('a cancelled choice sends nothing', (t) async {
     final s = _Server((_) => http.Response('{}', 201));
     await _upload(t, s, null);

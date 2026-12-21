@@ -6,7 +6,8 @@ use wordperch_contract::types::PluginInfo;
 
 use super::{Entry, Host, HostError, lock};
 use crate::manifest::{SettingType, length};
-use crate::package::{self, InvalidPlugin};
+use crate::package::{self, InvalidPlugin, Package};
+use crate::reviewed;
 use crate::state::{self, Record};
 
 impl Host {
@@ -16,6 +17,7 @@ impl Host {
         }
         let package = self.inspect(Arc::clone(&bytes)).await?;
         let id = package.manifest.id.clone();
+        self.admit(&package)?;
         let _changing = self.0.changes.lock().await;
         let temp = self.0.incoming.join(format!("upload-{}.wasm", &package.sha256[..16]));
         std::fs::write(&temp, &bytes)?;
@@ -48,6 +50,28 @@ impl Host {
             .ok_or_else(|| HostError::Invalid("The plugin disappeared during installation.".into()))
     }
 
+    fn vouched(&self, package: &Package) -> bool {
+        reviewed::shipped(&package.sha256) || lock(&self.0.shared).vouched.as_deref() == Some(package.sha256.as_str())
+    }
+
+    fn admit(&self, package: &Package) -> Result<(), HostError> {
+        let known = state::record(&self.0.services.store, &package.manifest.id)?;
+        if self.vouched(package) || super::status::reviewed(package, known.as_ref()) || self.developer()?.on {
+            return Ok(());
+        }
+        Err(InvalidPlugin(reviewed::DEVELOPER_OFF.into()).into())
+    }
+
+    pub(super) async fn install_reviewed(
+        &self,
+        bytes: Arc<[u8]>,
+        permissions: &[String],
+    ) -> Result<PluginInfo, HostError> {
+        lock(&self.0.shared).vouched = Some(package::sha256(&bytes));
+        let installed = self.install(bytes).await?;
+        self.approve(&installed.id, permissions).await
+    }
+
     pub async fn uninstall(&self, id: &str, keep_data: bool) -> Result<bool, HostError> {
         let _changing = self.0.changes.lock().await;
         let file = lock(&self.0.shared).known.iter().find_map(|entry| match entry {
@@ -76,6 +100,8 @@ impl Host {
                 "Approve the exact permissions the plugin requests.".into(),
             ));
         }
+        self.admit(&package)?;
+        let reviewed = self.vouched(&package).then(|| package.sha256.clone());
         let store = &self.0.services.store;
         let mut settings = state::record(store, id)?.map_or_else(Vec::new, |record| record.settings);
         if package.provider() {
@@ -88,6 +114,7 @@ impl Host {
                 enabled: true,
                 granted: requested,
                 settings,
+                reviewed,
             },
         )?;
         lock(&self.0.shared).failures.remove(id);

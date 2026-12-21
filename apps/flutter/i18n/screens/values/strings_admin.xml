@@ -404,6 +404,10 @@
     <string name="admin_update">Update</string>
     <string name="admin_allow_update">Allow and update</string>
     <string name="admin_installed">Installed</string>
+    <string name="admin_developer_plugins">Developer plugins</string>
+    <string name="admin_developer_plugins_help">Let plugins WordPerch hasn\'t reviewed run on this server. You still approve what each one may use, and its limits stay the same. Turn this off to stop them. Their data is kept.</string>
+    <string name="admin_developer_plugins_kept">This is on because your server already ran plugins before the setting was added.</string>
+    <string name="admin_plugin_not_reviewed">Not reviewed by WordPerch</string>
     <string name="admin_plugin_no_access">It asks for no access to your library, network or storage.</string>
     <string name="admin_permission_new">%1$s (new in this version)</string>
     <string name="admin_deny">Deny</string>

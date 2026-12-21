@@ -7470,6 +7470,26 @@
         }
       }
     },
+    "/api/v2/admin/plugin-developer": {
+      "put": {
+        "operationId": "setPluginDeveloper",
+        "description": "Lets plugins WordPerch hasn't reviewed run, or stops them. Turning it off keeps them installed with their data, grants and settings. It never changes what an approved plugin may do.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginDeveloperChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The plugins as they are now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginList"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/plugins/{id}": {
       "delete": {
         "operationId": "deleteAdminPluginsId",
@@ -11948,6 +11968,23 @@
           "firstChapter": {"type": "integer"}
         }
       },
+      "PluginDeveloper": {
+        "type": "object",
+        "required": ["on", "kept"],
+        "properties": {
+          "on": {"type": "boolean", "description": "Whether plugins WordPerch hasn't reviewed may run"},
+          "kept": {
+            "type": "boolean",
+            "description": "On because this server already ran plugins before the setting existed"
+          }
+        }
+      },
+      "PluginDeveloperChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["on"],
+        "properties": {"on": {"type": "boolean"}}
+      },
       "PluginInfo": {
         "type": "object",
         "required": ["id", "name", "version", "description", "author", "status", "file"],
@@ -11963,7 +12000,11 @@
           "sha256": {"type": ["string", "null"]},
           "permissions": {"type": "array", "items": {"type": "string"}},
           "granted": {"type": "array", "items": {"type": "string"}},
-          "settings": {"type": "array", "items": {"$ref": "#/components/schemas/SettingInfo"}}
+          "settings": {"type": "array", "items": {"$ref": "#/components/schemas/SettingInfo"}},
+          "reviewed": {
+            "type": "boolean",
+            "description": "Whether WordPerch shipped or signed this build. Any other runs only while developer plugins are on."
+          }
         }
       },
       "PluginList": {
@@ -11971,7 +12012,8 @@
         "required": ["plugins", "retainedAfterUnload"],
         "properties": {
           "plugins": {"type": "array", "items": {"$ref": "#/components/schemas/PluginInfo"}},
-          "retainedAfterUnload": {"type": "array", "items": {"type": "string"}}
+          "retainedAfterUnload": {"type": "array", "items": {"type": "string"}},
+          "developer": {"$ref": "#/components/schemas/PluginDeveloper"}
         }
       },
       "PluginProblem": {

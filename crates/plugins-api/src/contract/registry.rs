@@ -5,7 +5,7 @@ use wordperch_contract::types::PluginStatus;
 use wordperch_core::db::Db;
 
 use super::{
-    Bench, GREETER, GREETER_PERMISSIONS, MINIMAL, OTHER, READER, approved, empty, held, opened, some, strings,
+    Bench, GREETER, GREETER_PERMISSIONS, MINIMAL, OTHER, READER, approved, developing, empty, held, some, strings,
 };
 use crate::contract::running::greet;
 use crate::host::Host;
@@ -135,7 +135,7 @@ where
     assert!(held("remove", registries.remove(&registry.id))?);
     assert!(!held("remove again", registries.remove(&registry.id))?);
     empty("list", &held("list", registries.registries())?.registries);
-    let host = opened::<D, H>(bench)?;
+    let host = developing::<D, H>(bench).await?;
     assert_eq!(
         refused("a removed registry", registries.listing(&registry.id, &host).await)?,
         ("registry_not_found", 404)
@@ -154,7 +154,7 @@ where
     H: Host<D>,
     R: Registries<D, Host = H>,
 {
-    let host = opened::<D, H>(bench)?;
+    let host = developing::<D, H>(bench).await?;
     let registries = reaching(Arc::clone(&bench.store));
     let registry = added::<D, R>(bench, &registries)?;
     let listing = held("listing", registries.listing(&registry.id, &host).await)?;
@@ -191,7 +191,7 @@ where
     H: Host<D>,
     R: Registries<D, Host = H>,
 {
-    let host = opened::<D, H>(bench)?;
+    let host = developing::<D, H>(bench).await?;
     let registries = reaching(Arc::clone(&bench.store));
     let registry = added::<D, R>(bench, &registries)?;
     for (step, request, refusal) in [
@@ -228,7 +228,7 @@ where
     H: Host<D>,
     R: Registries<D, Host = H>,
 {
-    let host = opened::<D, H>(bench)?;
+    let host = developing::<D, H>(bench).await?;
     let registries = reaching(Arc::clone(&bench.store));
     approved::<D, H>(&host, &bench.packages.minimal, MINIMAL, &[]).await?;
     let registry = added::<D, R>(bench, &registries)?;
@@ -284,7 +284,7 @@ where
     H: Host<D>,
     R: Registries<D, Host = H>,
 {
-    let host = opened::<D, H>(bench)?;
+    let host = developing::<D, H>(bench).await?;
     let registries = reaching(Arc::clone(&bench.store));
     let registry = added::<D, R>(bench, &registries)?;
     installed::<D, H, R>(&registries, &registry.id, &host).await?;

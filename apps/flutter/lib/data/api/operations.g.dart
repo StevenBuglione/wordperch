@@ -366,6 +366,7 @@ enum Operation {
   postAdminMetadataJobsIdRetry('POST', '/api/v2/admin/metadata/jobs/{id}/retry'),
   getAdminPlugins('GET', '/api/v2/admin/plugins'),
   adminInstallPlugin('POST', '/api/v2/admin/plugins'),
+  setPluginDeveloper('PUT', '/api/v2/admin/plugin-developer'),
   deleteAdminPluginsId('DELETE', '/api/v2/admin/plugins/{id}'),
   pluginRegistriesList('GET', '/api/v2/admin/plugin-registries'),
   pluginRegistryAdd('POST', '/api/v2/admin/plugin-registries'),

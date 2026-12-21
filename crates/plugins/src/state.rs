@@ -11,6 +11,7 @@ pub struct Record {
     pub enabled: bool,
     pub granted: BTreeSet<String>,
     pub settings: Vec<(String, String)>,
+    pub reviewed: Option<String>,
 }
 
 impl Record {
@@ -20,6 +21,7 @@ impl Record {
             enabled: false,
             granted: BTreeSet::new(),
             settings: Vec::new(),
+            reviewed: None,
         }
     }
 
@@ -56,20 +58,21 @@ fn from_sql(error: rusqlite::Error) -> StoreError {
 pub fn record(store: &Store, id: &str) -> Result<Option<Record>, StoreError> {
     let row = store.read(|db| {
         db.query_row(
-            "SELECT enabled, granted_json, settings_json FROM plugin_installation WHERE id = ?",
+            "SELECT enabled, granted_json, settings_json, reviewed_sha256 FROM plugin_installation WHERE id = ?",
             [id],
             |row| {
                 Ok((
                     row.get::<_, i64>(0)?,
                     row.get::<_, String>(1)?,
                     row.get::<_, String>(2)?,
+                    row.get::<_, Option<String>>(3)?,
                 ))
             },
         )
         .optional()
         .map_err(from_sql)
     })?;
-    Ok(row.and_then(|(enabled, granted, settings)| {
+    Ok(row.and_then(|(enabled, granted, settings, reviewed)| {
         let granted: BTreeSet<String> = serde_json::from_str(&granted).ok()?;
         let settings: Map<String, Value> = serde_json::from_str(&settings).ok()?;
         let settings = settings
@@ -81,6 +84,7 @@ pub fn record(store: &Store, id: &str) -> Result<Option<Record>, StoreError> {
             enabled: enabled == 1,
             granted,
             settings,
+            reviewed,
         })
     }))
 }
@@ -88,15 +92,18 @@ pub fn record(store: &Store, id: &str) -> Result<Option<Record>, StoreError> {
 pub fn save(store: &Store, record: &Record) -> Result<(), StoreError> {
     store.write(|db| {
         db.execute(
-            "INSERT INTO plugin_installation(id, enabled, granted_json, settings_json, updated_at) VALUES (?,?,?,?,?)
+            "INSERT INTO plugin_installation(id, enabled, granted_json, settings_json, updated_at, reviewed_sha256)
+             VALUES (?,?,?,?,?,?)
              ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled, granted_json = excluded.granted_json,
-             settings_json = excluded.settings_json, updated_at = excluded.updated_at",
+             settings_json = excluded.settings_json, updated_at = excluded.updated_at,
+             reviewed_sha256 = excluded.reviewed_sha256",
             params![
                 record.id,
                 i64::from(record.enabled),
                 granted_json(&record.granted),
                 settings_json(&record.settings),
-                now()
+                now(),
+                record.reviewed
             ],
         )
         .map(|_| ())

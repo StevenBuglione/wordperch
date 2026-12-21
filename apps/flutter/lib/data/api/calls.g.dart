@@ -1783,6 +1783,11 @@ final class ApiCalls {
     return _decode(() => PluginInfo.fromJson(_json(reply) as Json));
   }
 
+  Future<PluginList> setPluginDeveloper({required PluginDeveloperChange body, String? reader}) async {
+    final reply = await api.call(Operation.setPluginDeveloper, body: body.toJson(), reader: reader);
+    return _decode(() => PluginList.fromJson(_json(reply) as Json));
+  }
+
   Future<void> deleteAdminPluginsId({required String id, String? deleteData, String? reader}) async {
     await api.call(Operation.deleteAdminPluginsId, path: {'id': id}, query: {'deleteData': ?deleteData}, reader: reader);
   }
@@ -2319,6 +2324,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.postAdminMetadataJobsIdRetry, 200) => MetadataJobSummary.fromJson(json as Json),
     (Operation.getAdminPlugins, 200) => PluginList.fromJson(json as Json),
     (Operation.adminInstallPlugin, 201) => PluginInfo.fromJson(json as Json),
+    (Operation.setPluginDeveloper, 200) => PluginList.fromJson(json as Json),
     (Operation.pluginRegistriesList, 200) => PluginRegistryList.fromJson(json as Json),
     (Operation.pluginRegistryAdd, 201) => PluginRegistry.fromJson(json as Json),
     (Operation.pluginRegistryListing, 200) => PluginRegistryListing.fromJson(json as Json),

@@ -258,7 +258,9 @@ pub(crate) const FACTS: &[Fact] = &[
     Fact {
         name: "plugins",
         since: 30,
-        sql: Sql::Same("SELECT * FROM plugin_installation ORDER BY id"),
+        sql: Sql::Same(
+            "SELECT id, enabled, granted_json, settings_json, updated_at FROM plugin_installation ORDER BY id",
+        ),
     },
     Fact {
         name: "plugin storage",
@@ -268,7 +270,7 @@ pub(crate) const FACTS: &[Fact] = &[
     Fact {
         name: "server settings",
         since: 31,
-        sql: Sql::Same("SELECT * FROM server_setting ORDER BY name"),
+        sql: Sql::Same("SELECT * FROM server_setting WHERE name<>'plugins.developer' ORDER BY name"),
     },
     Fact {
         name: "preferences",
@@ -564,5 +566,12 @@ pub(crate) const FACTS: &[Fact] = &[
         name: "plugin packages in OCI registries",
         since: 89,
         sql: Sql::Same("SELECT plugin_id, manifest_digest FROM plugin_registry_install ORDER BY 1"),
+    },
+    Fact {
+        name: "reviewed plugins and the developer setting",
+        since: 90,
+        sql: Sql::Same(
+            "SELECT id, reviewed_sha256, (SELECT value FROM server_setting WHERE name='plugins.developer') FROM plugin_installation ORDER BY 1",
+        ),
     },
 ];

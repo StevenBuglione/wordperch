@@ -6,7 +6,7 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
 use serde_json::{Map, Value};
-use wordperch_contract::types::{PluginInfo, PluginList, PluginProblem};
+use wordperch_contract::types::{PluginDeveloperChange, PluginInfo, PluginList, PluginProblem};
 use wordperch_plugins_api::host::{Host as _, HostError, InvalidPlugin};
 use wordperch_plugins_api::registry::Registries as _;
 use wordperch_store::Error;
@@ -26,8 +26,12 @@ pub(super) async fn list<S: Services>(
     parts: &Parts,
 ) -> Result<Response, Stop> {
     owner_only(api, parts).await?;
+    listed(plugins).await
+}
+
+async fn listed<S: Services>(plugins: &Plugins<S>) -> Result<Response, Stop> {
     let host = plugins.host.clone();
-    let listed = tokio::task::spawn_blocking(move || host.list())
+    let (listed, developer) = tokio::task::spawn_blocking(move || Ok((host.list()?, host.developer()?)))
         .await
         .map_err(|_| Stop::Fail(Error::Internal("the plugin list failed")))?
         .map_err(host_failure)?;
@@ -36,8 +40,20 @@ pub(super) async fn list<S: Services>(
         &PluginList {
             plugins: listed,
             retained_after_unload: Vec::new(),
+            developer: Some(developer),
         },
     ))
+}
+
+pub(super) async fn developer<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins<S>,
+    call: &mut Call,
+) -> Result<Response, Stop> {
+    source_owner(api, &call.parts).await?;
+    let change: PluginDeveloperChange = source_request(call, "invalid_plugin_request", 256).await?;
+    plugins.host.set_developer(change.on).await.map_err(host_failure)?;
+    listed(plugins).await
 }
 
 fn package_type(parts: &Parts) -> Option<bool> {

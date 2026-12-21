@@ -353,6 +353,10 @@
     <string name="admin_update">⟦Ûþđåţé ŏñ⟧</string>
     <string name="admin_allow_update">⟦Åļļöŵ åñđ ûþđåţé ŏñé ţ⟧</string>
     <string name="admin_installed">⟦Îñšţåļļéđ ŏñé⟧</string>
+    <string name="admin_developer_plugins">⟦Đéʋéļöþéŕ þļûĝîñš ŏñé ţ⟧</string>
+    <string name="admin_developer_plugins_help">⟦Ļéţ þļûĝîñš ŴöŕđÞéŕçĥ ĥåšñ\'ţ ŕéʋîéŵéđ ŕûñ öñ ţĥîš šéŕʋéŕ. Ýöû šţîļļ åþþŕöʋé ŵĥåţ éåçĥ öñé ɱåý ûšé, åñđ îţš ļîɱîţš šţåý ţĥé šåɱé. Ţûŕñ ţĥîš öƒƒ ţö šţöþ ţĥéɱ. Ţĥéîŕ đåţå îš ķéþţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñîñé ţéñ éļé⟧</string>
+    <string name="admin_developer_plugins_kept">⟦Ţĥîš îš öñ ƀéçåûšé ýöûŕ šéŕʋéŕ åļŕéåđý ŕåñ þļûĝîñš ƀéƒöŕé ţĥé šéţţîñĝ ŵåš åđđéđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
+    <string name="admin_plugin_not_reviewed">⟦Ñöţ ŕéʋîéŵéđ ƀý ŴöŕđÞéŕçĥ ŏñé ţŵŏ⟧</string>
     <string name="admin_plugin_no_access">⟦Îţ åšķš ƒöŕ ñö åççéšš ţö ýöûŕ ļîƀŕåŕý, ñéţŵöŕķ öŕ šţöŕåĝé. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
     <string name="admin_permission_new">⟦%1$s (ñéŵ îñ ţĥîš ʋéŕšîöñ) ŏñé ţŵŏ⟧</string>
     <string name="admin_deny">⟦Đéñý ŏ⟧</string>

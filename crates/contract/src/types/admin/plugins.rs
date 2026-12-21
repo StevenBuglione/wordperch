@@ -28,6 +28,12 @@ pub struct PluginInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub settings: Option<Vec<SettingInfo>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Whether WordPerch shipped or signed this build. Any other runs only while developer plugins are on."
+    )]
+    pub reviewed: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -35,6 +41,25 @@ pub struct PluginInfo {
 pub struct PluginList {
     pub plugins: Vec<PluginInfo>,
     pub retained_after_unload: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub developer: Option<PluginDeveloper>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginDeveloper {
+    #[wire(description = "Whether plugins WordPerch hasn't reviewed may run")]
+    pub on: bool,
+    #[serde(default)]
+    #[wire(description = "On because this server already ran plugins before the setting existed")]
+    pub kept: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PluginDeveloperChange {
+    pub on: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

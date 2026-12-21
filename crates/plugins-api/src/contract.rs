@@ -77,6 +77,15 @@ where
     held("open", H::open(bench.folder.clone(), services))
 }
 
+async fn developing<D: Db, H: Host<D>>(bench: &Bench<D::Store>) -> Result<H, String>
+where
+    D::Failure: Debug,
+{
+    let host = opened::<D, H>(bench)?;
+    held("allow developer plugins", host.set_developer(true).await)?;
+    Ok(host)
+}
+
 async fn approved<D: Db, H: Host<D>>(
     host: &H,
     bytes: &Arc<[u8]>,
@@ -124,6 +133,10 @@ macro_rules! plugins_contract {
             host::an_empty_folder_holds_no_plugins);
         $crate::plugins_contract!(@host $db, $host, $fresh,
             host::inspecting_reads_a_package_without_installing_it);
+        $crate::plugins_contract!(@host $db, $host, $fresh,
+            host::plugins_wordperch_has_not_reviewed_run_only_in_developer_mode);
+        $crate::plugins_contract!(@host $db, $host, $fresh,
+            host::turning_developer_plugins_off_stops_them_and_keeps_their_data);
         $crate::plugins_contract!(@host $db, $host, $fresh,
             host::a_plugin_asking_for_permissions_waits_for_approval);
         $crate::plugins_contract!(@host $db, $host, $fresh,

@@ -159,4 +159,4 @@ The owner browses your registry in Admin → Plugins and sees each version's pub
 
 [`tests/integration/plugin_registry.py`](../../../tests/integration/plugin_registry.py) runs these steps with the real tools against a registry on your own machine, then installs and updates the result.
 
-An owner can also upload a package directly in Admin → Plugins → Install a plugin, unsigned, as the developer path. Java plugins are not supported. A `.jar` is refused there with a reason, and one left in the plugins folder is listed as failed: "Built for the Java plugin system. Install its WebAssembly version."
+An owner can also upload a package directly in Admin → Plugins → Install a plugin, unsigned. Any plugin WordPerch hasn't reviewed, uploaded or from your registry, needs [developer plugins](wasm-runtime.md#developer-plugins) turned on first. Java plugins are not supported. A `.jar` is refused there with a reason, and one left in the plugins folder is listed as failed: "Built for the Java plugin system. Install its WebAssembly version."

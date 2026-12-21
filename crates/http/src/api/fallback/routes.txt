@@ -80,6 +80,8 @@ health
             (method:POST) *
             {id}
               (method:DELETE) *
+        plugin-developer
+          (method:PUT) *
         plugin-registries
           (method:GET) *
           (method:POST) *

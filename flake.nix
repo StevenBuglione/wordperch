@@ -229,6 +229,7 @@
               # wordperch-plugins generates its host bindings from the plugin API's WIT at build time.
               ./plugins/wit
               ./plugins/kavita/wordperch-kavita.wasm
+              ./plugins/fixtures/SHA256SUMS
               ./VERSION
               (pkgs.lib.fileset.maybeMissing ./CHANGELOG.md)
             ];

@@ -43,9 +43,19 @@ The limits live in `wordperch_plugins::running`. `crates/plugins/tests/limits.rs
 
 The library world uses plugin API 2 and library contract revision 1. The server checks the component type at installation and negotiates the revision and optional capabilities before opening a source. The example is [Hello Library contract](../../../plugins/samples/hello-library-contract). The native folder library works with an empty plugin directory.
 
+### Developer plugins
+
+**Admin → Plugins → Developer plugins** decides whether plugins WordPerch hasn't reviewed may run. It is off by default, and only the server's owner can change it, in the web admin (`PUT /api/v2/admin/plugin-developer`).
+
+- **Reviewed** means the exact build a WordPerch release carries, or one signed with WordPerch's own registry key. The host compares the SHA-256 digest, never a name. Every other plugin is unreviewed, including one from a registry the owner added, and Admin labels it.
+- **Off:** the host refuses to install, approve or start an unreviewed plugin. Turning it off stops the running ones at once and keeps their data, permissions and settings.
+- **On:** those plugins run under the same rules as any other: the owner approves the exact permissions, and the sandbox, limits, reader consent, per-book privacy and spoiler limits don't change.
+- **Upgrades:** a server that already runs a plugin when it gets this setting starts with it on, and Admin says why. A new server starts with it off.
+- **After an update:** a reviewed build the owner approved stays reviewed when a later release carries a newer one.
+
 ### Connect a library
 
-1. An owner uploads the component to `POST /api/v2/admin/plugins` using `application/wasm`. Review its source and digest before approval. It chooses requests inside the configured library and interprets that library's access policy.
+1. For a component WordPerch hasn't reviewed, turn on [developer plugins](#developer-plugins). An owner uploads the component to `POST /api/v2/admin/plugins` using `application/wasm`. Review its source and digest before approval. It chooses requests inside the configured library and interprets that library's access policy.
 2. Approve its exact permissions through `POST /api/v2/admin/plugins/{id}/approve`. A library requests `library:provide`. A component that edits upstream lists or progress also needs `library:write`. A different binary needs fresh approval, even if its name and permissions match.
 3. Choose its `wasm:<id>` entry from `GET /api/v2/admin/libraries`. Supply that provider, a name, the service address, the administrator credential and `readerAccounts` set to true when creating the source. The server uses the owner's credential for the installation check and discards it.
 4. Each reader signs in to WordPerch and links their own key through `PUT /api/v2/me/libraries/{key}`. WordPerch stores it encrypted and checks current account, section, age and download access. Disabling or replacing a component stops new requests, including reopening a cached book. A reachable second source remains available.

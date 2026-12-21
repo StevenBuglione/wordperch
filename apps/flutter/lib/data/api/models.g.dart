@@ -9333,6 +9333,42 @@ final class PersonResult {
   };
 }
 
+final class PluginDeveloper {
+  const PluginDeveloper({
+    required this.on,
+    required this.kept,
+  });
+
+  factory PluginDeveloper.fromJson(Json json) => PluginDeveloper(
+    on: switch (json['on']) { final v? => v as bool, _ => throw const FormatException('on') },
+    kept: switch (json['kept']) { final v? => v as bool, _ => throw const FormatException('kept') },
+  );
+
+  final bool on;
+  final bool kept;
+
+  Json toJson() => {
+    'on': on,
+    'kept': kept,
+  };
+}
+
+final class PluginDeveloperChange {
+  const PluginDeveloperChange({
+    required this.on,
+  });
+
+  factory PluginDeveloperChange.fromJson(Json json) => PluginDeveloperChange(
+    on: switch (json['on']) { final v? => v as bool, _ => throw const FormatException('on') },
+  );
+
+  final bool on;
+
+  Json toJson() => {
+    'on': on,
+  };
+}
+
 final class PluginInfo {
   const PluginInfo({
     required this.id,
@@ -9347,6 +9383,7 @@ final class PluginInfo {
     this.permissions,
     this.granted,
     this.settings,
+    this.reviewed,
   });
 
   factory PluginInfo.fromJson(Json json) => PluginInfo(
@@ -9362,6 +9399,7 @@ final class PluginInfo {
     permissions: switch (json['permissions']) { null => null, final v => [for (final e in v as List) e as String] },
     granted: switch (json['granted']) { null => null, final v => [for (final e in v as List) e as String] },
     settings: switch (json['settings']) { null => null, final v => [for (final e in v as List) SettingInfo.fromJson(e as Json)] },
+    reviewed: switch (json['reviewed']) { null => null, final v => v as bool },
   );
 
   final String id;
@@ -9376,6 +9414,7 @@ final class PluginInfo {
   final List<String>? permissions;
   final List<String>? granted;
   final List<SettingInfo>? settings;
+  final bool? reviewed;
 
   Json toJson() => {
     'id': id,
@@ -9390,6 +9429,7 @@ final class PluginInfo {
     if (permissions != null) 'permissions': permissions!,
     if (granted != null) 'granted': granted!,
     if (settings != null) 'settings': [for (final e in settings!) e.toJson()],
+    if (reviewed != null) 'reviewed': reviewed!,
   };
 }
 
@@ -9397,19 +9437,23 @@ final class PluginList {
   const PluginList({
     required this.plugins,
     required this.retainedAfterUnload,
+    this.developer,
   });
 
   factory PluginList.fromJson(Json json) => PluginList(
     plugins: switch (json['plugins']) { final v? => [for (final e in v as List) PluginInfo.fromJson(e as Json)], _ => throw const FormatException('plugins') },
     retainedAfterUnload: switch (json['retainedAfterUnload']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('retainedAfterUnload') },
+    developer: switch (json['developer']) { null => null, final v => PluginDeveloper.fromJson(v as Json) },
   );
 
   final List<PluginInfo> plugins;
   final List<String> retainedAfterUnload;
+  final PluginDeveloper? developer;
 
   Json toJson() => {
     'plugins': [for (final e in plugins) e.toJson()],
     'retainedAfterUnload': retainedAfterUnload,
+    if (developer != null) 'developer': developer!.toJson(),
   };
 }
 

@@ -396,4 +396,10 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             "INSERT INTO plugin_registry_install VALUES('plugin.oci', 'reg-2', 'registry.test/plugins', '1.0.0', '0000000000000000000000000000000000000000000000000000000000000000', 'fedcba9876543210', 'Fixture Press', '[]', 1700001801, 'sha256:0000000000000000000000000000000000000000000000000000000000000000')",
         ],
     ),
+    (
+        90,
+        &[
+            "INSERT INTO plugin_installation VALUES('plugin.reviewed',1,'[]','{}',1700001900,'1111111111111111111111111111111111111111111111111111111111111111')",
+        ],
+    ),
 ];

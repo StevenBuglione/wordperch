@@ -170,6 +170,7 @@ pub(super) fn start<S: Services>(api: &Arc<Api<S>>) {
 pub(super) enum Route {
     List,
     Install,
+    Developer,
     Approve(String),
     Enable(String),
     Disable(String),
@@ -200,6 +201,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         return registry_route(method, rest);
     }
     match (method, local) {
+        (&Method::PUT, "admin/plugin-developer") => Some(Route::Developer),
         (&Method::GET, "me/plugins") => Some(Route::Mine),
         (&Method::PUT, mine) if mine.starts_with("me/plugins/") => {
             Some(Route::Choose(super::segment(mine.strip_prefix("me/plugins/")?)?))
@@ -294,6 +296,7 @@ async fn dispatch<S: Services>(
     match route {
         Route::List => admin::list(api, plugins, &call.parts).await,
         Route::Install => admin::install(api, plugins, call).await,
+        Route::Developer => admin::developer(api, plugins, call).await,
         Route::Approve(id) => admin::approve(api, plugins, call, id).await,
         Route::Enable(id) => admin::enable(api, plugins, &call.parts, id, true).await,
         Route::Disable(id) => admin::enable(api, plugins, &call.parts, id, false).await,
@@ -326,6 +329,7 @@ async fn extension<S: Services>(
         Route::Providers => providers::serve(api, plugins, &call.parts).await,
         Route::List
         | Route::Install
+        | Route::Developer
         | Route::Approve(_)
         | Route::Enable(_)
         | Route::Disable(_)
@@ -474,6 +478,7 @@ mod tests {
             (Method::POST, "admin/plugins/a.b/disable", r#"Disable("a.b")"#),
             (Method::PUT, "admin/plugins/a.b/settings", r#"Settings("a.b")"#),
             (Method::DELETE, "admin/plugins/a%2Eb", r#"Uninstall("a.b")"#),
+            (Method::PUT, "admin/plugin-developer", "Developer"),
             (Method::GET, "admin/plugin-registries", "Registries"),
             (Method::DELETE, "admin/plugin-registries/r", r#"RemoveRegistry("r")"#),
             (Method::GET, "admin/plugin-registries/r/listing", r#"Listing("r")"#),

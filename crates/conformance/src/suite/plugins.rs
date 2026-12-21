@@ -9,6 +9,7 @@ use crate::client::{As, NO_ORIGIN, Payload, Reply};
 use crate::json::Lookup as _;
 
 pub(super) const ADMIN: &str = "/api/v2/admin/plugins";
+const DEVELOPER: &str = "/api/v2/admin/plugin-developer";
 const REGISTRIES: &str = "/api/v2/admin/plugin-registries";
 pub(super) const VIEWS: &str = "/api/v2/plugin-views";
 const GREETER: &str = "fixture.greeter";
@@ -50,7 +51,14 @@ pub(super) fn tv(cx: &Context<'_>) -> anyhow::Result<String> {
     cx.state.get("plugins-tv").context("no TV paired")
 }
 
+fn developer(cx: &Context<'_>, on: bool) -> anyhow::Result<Reply> {
+    cx.client
+        .put(As::Cookie(&owner(cx)), DEVELOPER, &json!({ "on": on }))?
+        .expect(200)
+}
+
 fn upload(cx: &Context<'_>, name: &str) -> anyhow::Result<Reply> {
+    developer(cx, true)?;
     let (bytes, media) = cx.plugin_package(name)?;
     cx.client.post_raw(As::Cookie(&owner(cx)), ADMIN, media, &bytes)
 }
@@ -121,8 +129,29 @@ fn admin_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
         413,
         "request_too_large",
     )?;
+    developer_refusals(cx, owner)?;
     unknown_plugin(cx, owner)?;
     registry_refusals(cx, owner)
+}
+
+fn developer_refusals(cx: &Context<'_>, owner: As<'_>) -> anyhow::Result<()> {
+    for who in [As::Nobody, cx.reader()] {
+        refused(
+            &cx.client.put(who, DEVELOPER, &json!({"on": true}))?,
+            403,
+            "owner_required",
+        )?;
+    }
+    let malformed = cx.client.put(owner, DEVELOPER, &json!({"on": "yes"}))?;
+    refused(&malformed, 400, "invalid_plugin_request")?;
+    let off = developer(cx, false)?;
+    ensure!(
+        *off.json()?.at("developer") == json!({"on": false, "kept": false}),
+        "{}",
+        off.json()?
+    );
+    let (bytes, media) = cx.plugin_package("greeter-v1")?;
+    refused(&cx.client.post_raw(owner, ADMIN, media, &bytes)?, 422, "invalid_plugin")
 }
 
 fn unknown_plugin(cx: &Context<'_>, owner: As<'_>) -> anyhow::Result<()> {
@@ -401,6 +430,15 @@ fn lifecycle(cx: &Context<'_>) -> anyhow::Result<()> {
         "plugin_endpoint_not_found",
     )?;
     switched(cx, &owner, &hello)?;
+    let stopped = developer(cx, false)?;
+    let stopped = stopped.json()?.at("plugins").at(0);
+    ensure!(
+        stopped.at("status") == "DISABLED" && *stopped.at("reviewed") == json!(false),
+        "{stopped}"
+    );
+    refused(&cx.client.get(cx.reader(), &hello)?, 404, "plugin_endpoint_not_found")?;
+    developer(cx, true)?;
+    cx.client.get(cx.reader(), &hello)?.expect(200)?;
     let upgraded = upload(cx, "greeter-v2")?.expect(201)?;
     ensure!(upgraded.json()?.at("status") == "ACTIVE", "{}", upgraded.json()?);
     let answer = cx.client.get(cx.reader(), &hello)?.expect(200)?;

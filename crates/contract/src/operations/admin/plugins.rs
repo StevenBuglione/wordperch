@@ -80,6 +80,42 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         ],
     },
     PathItem {
+        path: "/api/v2/admin/plugin-developer",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Put,
+            id: "setPluginDeveloper",
+            summary: None,
+            description: Some(
+                "Lets plugins WordPerch hasn't reviewed run, or stops them. Turning it off keeps them installed with their data, grants and settings. It never changes what an approved plugin may do.",
+            ),
+            public: false,
+            parameters: &[],
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::PluginDeveloperChange>(),
+                }],
+            }),
+            responses: &[
+                reply(
+                    "200",
+                    "The plugins as they are now",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::PluginList>(),
+                    }],
+                ),
+                error("400"),
+                error("401"),
+                error("403"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/admin/plugins/{id}",
         parameters: &[],
         operations: &[Operation {
