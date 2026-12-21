@@ -69,7 +69,9 @@ Now Reading always shows an upward chevron. Tap anywhere on the book or swipe up
 
 The glass panel follows an upward drag using the same geometry as Listen. The opening animation starts at the panel's last position, including when the mini-player is folded between the tabs. The panel stays in place for the first frame while Flutter lays out the new route offstage. A cancelled drag settles back without opening the book. A downward swipe dismisses the shortcut.
 
-The book cover stays visible until the chapter is ready. The reader fades in over it and stays paused. If opening takes longer than 650 milliseconds, the loading view and Close control become available. Reduce Motion skips the lift and the animated handoff. The tests in `phone_reading_lift_test.dart` cover the release point, direction of travel and delayed loading.
+The cover stays in the collapsed bar. Page and Focus lift the reading surface directly, with no cover screen, minimum wait or second fade. Reduce Motion skips the lift. The phone can show the last page or paused word during the gesture from the current session or an existing verified local chapter. The preview does not run the reading clock or report progress. Close remains available while the reader checks the current edition and position. Without a local chapter the reader uses the opening surface until the content arrives.
+
+Only the current book has a warm chapter. A fresh checkpoint selects the position, including changes from another device. The reader reuses text only when the book, edition, source, text version, chapter and all block descriptors still match. Otherwise it loads the requested chapter normally. Borrowed books skip the shortcut. See `phone_reading_lift_test.dart` and `saved_books_test.dart` for gesture, latency and chapter validation checks.
 
 ## The remote
 

@@ -24,11 +24,33 @@ import '../domain/text_anchor.dart';
 import '../ui/reader_preferences.dart';
 import 'chapter_style.dart';
 import 'focus/playback.dart';
+import 'ready_chapter.dart';
 
 class ReadingSession extends ChangeNotifier {
   ReadingSession._(this.editions, this.edition, this.journal, this.look) {
     _refreshLook();
   }
+  factory ReadingSession.still(Api api, String reader, ReadyChapter chapter) {
+    final edition = chapter.edition;
+    final r = ReadingSession._(
+      Editions(api),
+      edition,
+      ReadingJournal(Progress(api, edition.id, reader), null),
+      chapter.look,
+    );
+    r._book = chapter.bookId;
+    r.section = edition.chapters.indexOf(chapter.href);
+    r.offset = chapter.offset;
+    r.text = chapter.source;
+    r.sections = chapter.sections;
+    r.pageFamily = chapter.family;
+    r.markup = chapter.markup;
+    r.focus = chapter.look.way == ReadingWay.focus;
+    r.playback.mobilePace = true;
+    if (r.focus) r.playback.layout(FocusLine(r.text), r.offset);
+    return r;
+  }
+
   ReaderLookup lookup(String book) =>
       ReaderLookup(editions, edition, journal.progress, book);
   List<Json> sections = [];
@@ -279,9 +301,19 @@ class ReadingSession extends ChangeNotifier {
     Downloads? downloads,
     CatalogBook? book,
     bool offline = false,
+    ReadyChapter? ready,
   }) async {
-    Future<ReadingSession> read(SavedCopy? saved) =>
-        _open(api, reader, id, target, annotations, saved, downloads, book);
+    Future<ReadingSession> read(SavedCopy? saved) => _open(
+      api,
+      reader,
+      id,
+      target,
+      annotations,
+      saved,
+      downloads,
+      book,
+      ready,
+    );
     if (!offline) {
       try {
         return await read(null);
@@ -306,6 +338,7 @@ class ReadingSession extends ChangeNotifier {
     SavedCopy? saved,
     Downloads? downloads,
     CatalogBook? book,
+    ReadyChapter? ready,
   ) async {
     final editions = Editions(api, saved: saved);
     final edition = await editions.prepare(id);
@@ -356,7 +389,18 @@ class ReadingSession extends ChangeNotifier {
       }
       final section = edition.chapters.indexOf(anchor);
       if (section < 0) throw const ApiFailure(409, 'edition_changed');
-      await r.load(section, offset);
+      if (ready != null &&
+          target == null &&
+          !r.original &&
+          ready.matches(id, edition, anchor) &&
+          validOffsets(ready.source, offset, offset)) {
+        r.section = section;
+        r._setText(ready.source, offset);
+        r.markup = ready.markup;
+        if (r.sections.isEmpty) r.sections = ready.sections;
+      } else {
+        await r.load(section, offset);
+      }
       r.changed = false;
       if (target == null && !r.original) {
         r.focus = r.look.way == ReadingWay.focus;

@@ -28,6 +28,7 @@ class PageBody extends StatefulWidget {
     this.reader,
     this.note, {
     this.lookup,
+    this.still = false,
     this.linkedPassage,
     this.reveal,
     this.ask,
@@ -35,6 +36,7 @@ class PageBody extends StatefulWidget {
     required this.end,
     super.key,
   });
+  final bool still;
   final VoidCallback? reveal;
   final String? linkedPassage;
   final ReadingSession reader;
@@ -89,6 +91,7 @@ class _PageBody extends State<PageBody> {
 
   (String, int, int)? _seen;
   void expose(ReadingSession r, ReadRange visible) {
+    if (widget.still) return;
     r.visiblePage = visible;
     final target = (r.href, visible.start, visible.end);
     if (_seen == target) return;

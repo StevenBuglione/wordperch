@@ -26,6 +26,7 @@ import '../data/shelf_repository.dart';
 import '../data/task_feed.dart';
 import 'focus/profile.dart';
 import 'reading_spot.dart';
+import 'ready_chapter.dart';
 import 'tv_link.dart';
 
 class LibrarySession extends ChangeNotifier {
@@ -117,7 +118,7 @@ class LibrarySession extends ChangeNotifier {
   Future<Map<String, BookRow>> personal(int wpm) =>
       _personal.putIfAbsent(wpm, () => shelves.homeRows(wpm));
   final readingSpot = ValueNotifier<ReadingSpot?>(null);
-  bool hasOpenedBook = false;
+  bool hasOpenedBook = false, phoneResume = false;
   void rememberReading(ReadingSpot? spot) {
     if (_disposed) return;
     hasOpenedBook = true;
@@ -142,13 +143,30 @@ class LibrarySession extends ChangeNotifier {
             unawaited(
               settings.then((s) {
                 if (_disposed || request != _home || hasOpenedBook) return;
-                readingSpot.value = ReadingSpot(
+                ReadingSpot spot([ReadyChapter? ready]) => ReadingSpot(
                   book,
                   s.way,
                   book.chapter,
                   book.percent,
                   wpm: s.way == ReadingWay.focus ? s.phoneSpeed : null,
+                  ready: ready,
                 );
+                final first = spot();
+                readingSpot.value = first;
+                if (downloads case final storage?
+                    when phoneResume && !api.isDisplay) {
+                  unawaited(
+                    ReadyChapter.local(storage, book, s).then((ready) {
+                      if (ready != null &&
+                          !_disposed &&
+                          request == _home &&
+                          !hasOpenedBook &&
+                          readingSpot.value == first) {
+                        readingSpot.value = spot(ready);
+                      }
+                    }),
+                  );
+                }
               }),
             );
           } else {

@@ -1,12 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/device_storage.dart';
+import 'package:wordperch_playground/presets.dart';
+import 'package:wordperch_playground/reader/application.dart';
+import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/focus/stage.dart';
 import 'package:wordperch_playground/reader/home_hero.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/player_motion.dart';
 import 'package:wordperch_playground/reader/reading_lift.dart';
+import 'package:wordperch_playground/reader/reading_still.dart';
 import 'package:wordperch_playground/reader/resume_strip.dart';
+import 'package:wordperch_playground/studio/fixture.dart';
+import 'package:wordperch_playground/studio/library.dart';
+
+import 'library_test.dart' show click;
 
 import 'phone_playback_path_test.dart' show loadPhoneFonts, openPhone;
 import 'review_test.dart' show button;
@@ -33,22 +43,38 @@ void main() {
           await drag.moveBy(const Offset(0, -116));
           await t.pump(const Duration(milliseconds: 130));
           final release = DockOpening.lift(origin, screen.size, 150);
-          final jacket = find
+          final lift = find
               .descendant(of: strip, matching: find.byType(IgnorePointer))
               .first;
           expect(t.getTopLeft(home), under);
-          expect(t.getRect(jacket).top, closeTo(origin.top - 150, .01));
+          expect(t.getRect(lift).top, closeTo(origin.top - 150, .01));
           await drag.up();
           await t.pump();
           final sheet = find.byType(ReadingSheet);
-          expect(t.getRect(jacket).top, closeTo(release.top, .01));
+          expect(t.getRect(lift).top, closeTo(release.top, .01));
           await t.pump();
           final arrival = t.widget<ReadingSheet>(sheet).launch;
           expect(arrival.dock, origin);
           expect(arrival.release, release);
           final surface = find.byKey(const ValueKey('reading-surface'));
           double surfaceTop() =>
-              t.widget<Transform>(surface).transform.getTranslation().y;
+              (t
+                          .widget<ClipRRect>(
+                            find
+                                .ancestor(
+                                  of: surface,
+                                  matching: find.byType(ClipRRect),
+                                )
+                                .first,
+                          )
+                          .clipper!
+                      as PlayerBounds)
+                  .rect
+                  .top;
+          expect(
+            find.descendant(of: sheet, matching: find.byType(BookCover)),
+            findsNothing,
+          );
           var top = surfaceTop();
           expect(top, closeTo(release.top, .01));
           for (final step in [32, 57, 90, 100, 155]) {
@@ -74,49 +100,106 @@ void main() {
         },
       );
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
-  }
 
-  testWidgets(
-    'A delayed reopen covers transient loading controls but still allows cancellation',
-    (t) async {
-      const dock = Rect.fromLTWH(20, 720, 362, 48);
-      final launch = ReadingLaunch(
-        dock,
-        dock,
-        const SizedBox(width: 23, height: 35),
-        'Book',
-      );
-      var tapped = false;
-      await t.pumpWidget(
-        MaterialApp(
-          home: ReadingSheet(
-            launch,
-            const AlwaysStoppedAnimation(1),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => tapped = true,
-              child: const Text('Cancel'),
-            ),
-          ),
-        ),
-      );
-      await t.pump(const Duration(milliseconds: 360));
-      expect(
-        DefaultTextStyle.of(
-          t.element(find.text('Book').first),
-        ).style.decoration,
-        TextDecoration.none,
-      );
-      await t.tapAt(const Offset(20, 20));
-      expect(tapped, isFalse);
-      await t.pump(const Duration(milliseconds: 300));
-      await t.pump(const Duration(milliseconds: 170));
-      await t.tapAt(const Offset(20, 20));
-      expect(tapped, isTrue);
-      await t.pumpWidget(const SizedBox.shrink());
-      launch.ready.complete();
-      await t.pump();
-      expect(t.takeException(), isNull);
-    },
-  );
+    testWidgets(
+      'The $mode lift shows saved content before the server replies',
+      (t) async {
+        await DeviceStorage({'reader.way': mode, 'welcomed': '1'}).isolate(
+          () async {
+            const d = Display.phone;
+            t.view.devicePixelRatio = 1;
+            t.view.physicalSize = Size(d.w, d.h);
+            t.view.padding = FakeViewPadding(top: d.top, bottom: d.bottom);
+            addTearDown(t.view.reset);
+            final sample = StudioLibrary('missing');
+            final wait = Completer<void>();
+            var delayed = false, blocks = 0, writes = 0;
+            final api = fixture(
+              strict: false,
+              intercept: (req) async {
+                final path = req.url.path;
+                if (path.endsWith('/block0')) blocks++;
+                if (delayed && path.endsWith('/prepare')) await wait.future;
+                if (delayed && path.contains('/read-ranges')) writes++;
+                if (delayed &&
+                    path.endsWith('/progress') &&
+                    req.method == 'GET') {
+                  return jsonReply({'href': 'a', 'offset': 13, 'revision': 3});
+                }
+                return sample.handle(req);
+              },
+            );
+            addTearDown(api.close);
+            await t.pumpWidget(ReaderApplication(api));
+            await t.pumpAndSettle();
+            final strip = find.byType(ResumeStrip);
+            await t.tap(strip);
+            await t.pumpAndSettle();
+            final focus = mode == 'focus';
+            final body = find.byType(focus ? FocusStage : PageBody);
+            expect(body, findsOneWidget);
+            final current = focus
+                ? t.widget<FocusStage>(body).r
+                : t.widget<PageBody>(body).reader;
+            final original = current.text;
+            await click(t, 'Close book');
+            expect(t.widget<ResumeStrip>(strip).spot.ready?.source, original);
+            expect(blocks, 1);
+            delayed = true;
+            final origin = t.getCenter(strip);
+            final gesture = await t.startGesture(origin);
+            await gesture.moveBy(const Offset(0, -180));
+            await t.pump();
+            expect(body, findsOneWidget);
+            final lifted = DockOpening.lift(
+              t.getRect(strip),
+              t.view.physicalSize,
+              180,
+            );
+            if (focus) {
+              expect(
+                (t.getCenter(body).dy - lifted.center.dy).abs(),
+                lessThan(10),
+              );
+            } else {
+              expect(
+                t.getTopLeft(body).dy - lifted.top,
+                inInclusiveRange(76, 102),
+              );
+            }
+            await gesture.cancel();
+            await t.pumpAndSettle();
+            expect(find.byType(ReadingStill), findsNothing);
+            await t.tap(strip);
+            await t.pump();
+            await t.pump(const Duration(milliseconds: 40));
+            expect(body, findsOneWidget);
+            expect(
+              find.descendant(
+                of: find.byType(ReadingSheet),
+                matching: find.byType(BookCover),
+              ),
+              findsNothing,
+            );
+            await t.pump(const Duration(seconds: 1));
+            expect(body, findsOneWidget);
+            expect(writes, 0);
+            expect(button('Close book').hitTestable(), findsOneWidget);
+            wait.complete();
+            await t.pumpAndSettle();
+            expect(find.byType(ReadingStill), findsNothing);
+            final resumed = focus
+                ? t.widget<FocusStage>(body).r
+                : t.widget<PageBody>(body).reader;
+            expect(resumed.offset, 13);
+            expect(resumed.text, original);
+            expect(resumed.playing, isFalse);
+            expect(blocks, 1);
+            await t.pumpWidget(const SizedBox.shrink());
+          },
+        );
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+  }
 }

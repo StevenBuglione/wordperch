@@ -900,6 +900,7 @@ class _Workspace extends State<Workspace> {
     final d = displayOf(context);
     final prefs =
         StyleScope.of(context)?.settings.chrome ?? Personalization.defaults;
+    session.phoneResume = d.mobile && prefs.enabled('resume');
     final chats = widget.reader.canAsk;
     final expandedNote = expandedEditor;
     final player = shelfPlayer(context, key: dockKey);

@@ -13,7 +13,9 @@ import 'package:wordperch_playground/data/offline/saved_books.dart';
 import 'package:wordperch_playground/data/offline/saved_copy.dart';
 import 'package:wordperch_playground/data/offline/storage.dart';
 import 'package:wordperch_playground/data/progress.dart';
+import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
+import 'package:wordperch_playground/reader/ready_chapter.dart';
 
 import 'queue_fixture.dart';
 import 'reader_ui_test.dart' show fixture;
@@ -355,6 +357,45 @@ void main() {
       expect(await downloads(api).sendPlaces(), 1);
       expect((await shelf.open('test'))!.place, at(35));
       expect((await shelf.list()).single.waiting, isTrue);
+    },
+  );
+
+  test(
+    'A saved phone chapter is scoped to its owner and exact edition blocks',
+    () async {
+      final api = fixture();
+      final edition = await Editions(api).prepare(book.id);
+      final client = downloads(api);
+      await client.keepCurrent(book, edition, at(9));
+      final look = await ReadingSettings.open(
+        book.id,
+        read: (_) async => {'reader.way': 'read'},
+      );
+      final ready = await ReadyChapter.local(client, book, look);
+      expect(ready?.offset, 9);
+      expect(ready!.matches(book.id, edition, 'a'), isTrue);
+      expect(ready.matches('another', edition, 'a'), isFalse);
+      expect(ready.matches(book.id, edition, 'b'), isFalse);
+      final manifest = edition.manifest!;
+      final changed = Edition.fromJson(manifest, {
+        ...manifest,
+        'blocks': [
+          for (final part in (manifest['blocks'] as List).cast<Json>())
+            {...part, 'sha256': 'changed'},
+        ],
+      });
+      expect(ready.matches(book.id, changed, 'a'), isFalse);
+      expect(
+        await ReadyChapter.local(
+          Downloads(shelf, api, 'u', allowed: false),
+          book,
+          look,
+        ),
+        isNull,
+      );
+      store.data['notes.lastReader'] = 'another';
+      expect(await ReadyChapter.local(client, book, look), isNull);
+      api.close();
     },
   );
 

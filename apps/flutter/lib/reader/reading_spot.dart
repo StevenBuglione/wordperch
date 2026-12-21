@@ -1,6 +1,7 @@
 import '../data/catalog.dart';
 import '../data/reading_settings.dart';
 import 'reading_session.dart';
+import 'ready_chapter.dart';
 
 class ReadingSpot {
   const ReadingSpot(
@@ -9,11 +10,13 @@ class ReadingSpot {
     this.chapter,
     this.percent, {
     this.wpm,
+    this.ready,
   });
   final CatalogBook book;
   final ReadingWay way;
   final int? chapter, wpm;
   final int percent;
+  final ReadyChapter? ready;
 
   factory ReadingSpot.saved(CatalogBook book, ReadingSession r) {
     final fraction = r.bookFraction;
@@ -27,6 +30,24 @@ class ReadingSpot {
       r.section + 1,
       fraction == null ? book.percent : (fraction * 100).floor(),
       wpm: r.focus ? r.wpm : null,
+      ready:
+          r.playback.mobilePace &&
+              book.loan == null &&
+              !r.original &&
+              !r.listening &&
+              r.text.isNotEmpty
+          ? ReadyChapter(
+              bookId: book.id,
+              edition: r.edition,
+              href: r.href,
+              offset: r.offset,
+              source: r.text,
+              look: r.look,
+              sections: r.sections,
+              markup: r.markup,
+              family: r.pageFamily,
+            )
+          : null,
     );
   }
 }

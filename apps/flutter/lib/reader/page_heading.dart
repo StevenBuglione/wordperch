@@ -213,7 +213,14 @@ class TvPageHeading extends StatelessWidget {
 }
 
 class OpeningPage extends StatelessWidget {
-  const OpeningPage(this.title, {super.key});
+  const OpeningPage(
+    this.title, {
+    this.resuming = false,
+    this.chapter,
+    super.key,
+  });
+  final bool resuming;
+  final int? chapter;
   final String title;
 
   @override
@@ -253,7 +260,11 @@ class OpeningPage extends StatelessWidget {
             height: pageHeadingHeight(context),
             child: _PageLabel(
               title,
-              context.words.commonLoading,
+              resuming
+                  ? (chapter == null
+                        ? null
+                        : context.words.readerNumberedChapter(chapter!))
+                  : context.words.commonLoading,
               palette.ink,
               centered,
             ),

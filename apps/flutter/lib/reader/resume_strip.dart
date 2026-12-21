@@ -11,6 +11,7 @@ import 'navigation_ask.dart';
 import 'portrait_dock.dart';
 import 'reading_lift.dart';
 import 'reading_spot.dart';
+import 'reading_still.dart';
 import 'shelf_player.dart';
 
 class ResumeStrip extends ShelfPlayer {
@@ -58,20 +59,19 @@ class ResumeStrip extends ShelfPlayer {
       else if (spot.percent > 0 || spot.chapter == null)
         '${spot.percent}%',
     ].join(' · ');
-    final cover = BookCover(session, book, ReadingLaunch.coverHeight);
     void expand() {
       final render = context.findRenderObject();
       if (render is RenderBox && render.hasSize) {
         final dock = render.localToGlobal(Offset.zero) & render.size;
-        open(ReadingLaunch(dock, dock, cover, book.title));
+        open(ReadingLaunch(dock, dock, spot));
       }
     }
 
     final extra = ask;
     return ReadingLift(
       open: open,
-      cover: cover,
-      title: book.title,
+      spot: spot,
+      preview: ReadingStill(session, spot, key: ObjectKey(spot)),
       dismiss: dismiss,
       child: GlassSurface.dock(
         captioned: true,
@@ -91,7 +91,7 @@ class ResumeStrip extends ShelfPlayer {
                     child: Row(
                       spacing: 10,
                       children: [
-                        SizedBox(height: 35, child: FittedBox(child: cover)),
+                        BookCover(session, book, 35),
                         Expanded(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,

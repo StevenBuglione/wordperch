@@ -36,6 +36,7 @@ import 'reading_index.dart';
 import 'reading_lift.dart';
 import 'reading_session.dart';
 import 'reading_spot.dart';
+import 'reading_still.dart';
 import 'reading_tools.dart';
 import 'tv_page.dart';
 import 'tv_places.dart';
@@ -164,12 +165,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       unawaited(widget.session.alerts.opened(widget.book.title));
     }
     returning = widget.resume;
-    final launch = widget.arrival;
-    opened = launch == null
-        ? open()
-        : open().whenComplete(() {
-            if (!launch.ready.isCompleted) launch.ready.complete();
-          });
+    opened = open();
   }
 
   Future<ReadingSession> open() async {
@@ -180,6 +176,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           widget.session.reader.id,
           widget.book.id,
           widget.href,
+          ready: widget.arrival?.spot.ready,
           annotations: widget.session.notes,
           book: widget.book,
           downloads: widget.session.downloads,
@@ -872,30 +869,44 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                 },
               ),
               initial: widget.resume?.r,
-              waiting:
-                  !widget.startListening &&
-                      (displayOf(context).mobile || displayOf(context).couch)
+              waiting: widget.arrival != null
+                  ? ReadingStill(
+                      widget.session,
+                      widget.arrival!.spot,
+                      close: close,
+                    )
+                  : !widget.startListening &&
+                        (displayOf(context).mobile || displayOf(context).couch)
                   ? OpeningPage(widget.book.title)
                   : null,
-              retry: () => setState(() {
-                opened = open();
-              }),
+              retry: retryOpen,
+              failure: widget.arrival == null
+                  ? null
+                  : (error) => Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Notice(humanError(error), retry: retryOpen),
+                        cancelOpening(context),
+                      ],
+                    ),
             ),
-            if (reader == null)
-              Positioned(
-                top: 6,
-                left: 12,
-                child: SafeArea(
-                  child: circle(
-                    context.words.clientCloseBook,
-                    Icons.close,
-                    close,
-                  ),
-                ),
-              ),
+            if (reader == null && widget.arrival == null)
+              cancelOpening(context),
           ],
         ),
       ),
+    ),
+  );
+
+  void retryOpen() => setState(() {
+    opened = open();
+  });
+
+  Widget cancelOpening(BuildContext context) => Positioned(
+    top: 6,
+    left: 12,
+    child: SafeArea(
+      child: circle(context.words.clientCloseBook, Icons.close, close),
     ),
   );
 }
