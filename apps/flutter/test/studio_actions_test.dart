@@ -1,0 +1,141 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/book_privacy.dart';
+import 'package:wordperch_playground/data/book_questions.dart';
+import 'package:wordperch_playground/data/bookmarks.dart';
+import 'package:wordperch_playground/data/model_usage.dart';
+import 'package:wordperch_playground/data/print_pages.dart';
+import 'package:wordperch_playground/domain/print_layout.dart';
+import 'package:wordperch_playground/reader/book_ask/round.dart';
+import 'package:wordperch_playground/studio/library.dart';
+import 'package:wordperch_playground/studio/sample_books.dart';
+import 'package:wordperch_playground/studio/sample_chapter.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  Api open({String state = 'standard', bool tv = false, String? layout}) {
+    final api = StudioLibrary(state, layout: layout).open(tv: tv);
+    addTearDown(api.close);
+    return api;
+  }
+
+  test(
+    'A PDF bookmark uses the rendered words through the print adapter',
+    () async {
+      final api = open(layout: 'pdf');
+      final pages = PrintPages(api, 'test');
+      final layout = await pages.layout();
+      final words = await pages.words(0, layout.pages.first.href);
+      expect(words, isNotEmpty);
+      final mark = markOn(layout, 0, 0, words);
+      final places = Bookmarks(api, 'test');
+      await places.addExcerpt(mark.href, mark.offset, mark.excerpt);
+      expect((await places.list()).single.excerpt, contains('crossing'));
+    },
+  );
+  test('Each exploration shortcut cites an actual sample passage', () async {
+    final round = BookRound(BookQuestions(open(), 'u', 'test'));
+    addTearDown(round.dispose);
+    final chapter = sampleChapter('The crossing', sampleBooks.first.line);
+    for (final q in [
+      'Who are the characters so far?',
+      'Chapter by chapter',
+      'Make me a glossary',
+      'Chart the most mentioned people',
+      'My notes',
+    ]) {
+      await round.submit(q);
+      expect(round.error, isNull, reason: q);
+      final result = round.answer!;
+      expect(result.moments, isNotEmpty, reason: q);
+      for (final p in result.moments) {
+        expect(
+          chapter.substring(p['start'] as int, p['end'] as int),
+          p['quote'],
+        );
+      }
+      if (q == 'My notes') {
+        expect(result.note?['body'], contains('missing bridge'));
+      }
+    }
+  });
+  test(
+    'Page and print bookmarks survive a reload only inside their own sample',
+    () async {
+      for (final layout in [null, 'pdf', 'comic', 'scan']) {
+        final api = open(layout: layout);
+        final mark = await Bookmarks(
+          api,
+          'test',
+        ).addExcerpt(layout == null ? 'a' : 'page/1', 3, 'A passage');
+        expect((await Bookmarks(api, 'test').list()).single.id, mark.id);
+        expect(await Bookmarks(api, 'v1').list(), isEmpty);
+        expect(await Bookmarks(open(), 'test').list(), isEmpty);
+        await Bookmarks(api, 'test').remove(mark);
+        expect(await Bookmarks(api, 'test').list(), isEmpty);
+      }
+    },
+  );
+  test(
+    'Book privacy is scoped, revision checked and separate from receipts',
+    () async {
+      final api = open();
+      final privacy = BookPrivacy(api, 'u', 'test');
+      final start = await privacy.read();
+      final next = await privacy.toggle(start);
+      expect(next.blocked, isTrue);
+      expect(await privacy.read(), next);
+      await expectLater(
+        privacy.toggle(start),
+        throwsA(isA<ApiFailure>().having((e) => e.status, 'status', 409)),
+      );
+      expect((await BookPrivacy(api, 'u', 'v1').read()).blocked, isFalse);
+      expect((await privacy.toggle(next)).blocked, isFalse);
+      expect(await ModelUsage(api, 'u').list(), isEmpty);
+    },
+  );
+  test(
+    'Owner edits are isolated from new sessions and from reader access',
+    () async {
+      final api = open(state: 'owner');
+      await api.call(Operation.updateAdminHome, body: {'frozen': true});
+      expect((await api.get(Operation.adminHome))['frozen'], '2026-11-01');
+      await api.call(Operation.updateAdminHome, body: {'frozen': false});
+      expect((await api.get(Operation.adminHome))['frozen'], isNull);
+      await api.call(
+        Operation.updateAdminSettings,
+        body: {'signInCovers': false},
+      );
+      expect((await api.get(Operation.adminSettings))['signInCovers'], false);
+      expect(
+        (await open(
+          state: 'owner',
+        ).get(Operation.adminSettings))['signInCovers'],
+        isNull,
+      );
+      await api.call(
+        Operation.adminLibraryOrder,
+        body: {
+          'ids': ['c', 'b'],
+        },
+      );
+      await api.call(
+        Operation.adminLibraryEnable,
+        path: {'id': 'c'},
+        body: {'readerAccounts': true},
+      );
+      final rows =
+          ((await api.get(Operation.adminLibraries))['libraries'] as List)
+              .cast<Json>();
+      expect(rows.map((e) => e['id']), ['a', 'c', 'b']);
+      expect(rows[1]['readerAccounts'], true);
+      await expectLater(
+        open().call(
+          Operation.updateAdminSettings,
+          body: {'signInCovers': false},
+        ),
+        throwsA(isA<ApiFailure>()),
+      );
+    },
+  );
+}

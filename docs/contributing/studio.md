@@ -304,3 +304,9 @@ Start a design change in the owning reader widget, hot reload it, then compare t
 ### Limits
 
 Studio exposes real reader surfaces, plus a kit catalog. It does not recreate every historical idea as a product feature. See the [archived prototype](../../apps/flutter/lib/experiments/README.md) for unshipped rich documents and other concepts. Sample accounts cannot manage a real installation. The tests do not establish native rendering speed, physical remote or microphone behavior, assistive hardware support, live inference or synchronization. WebKit uses a CPU fallback in the review build. Validate those cases separately before distribution.
+
+### Interaction recovery on the phone
+
+Use the standard 402 × 874 iPhone first. Verify the button, the opening frames, the destination, cancellation, selection and the state on reopening. Compare the relevant Apple Music, Books and TV captures privately. Check reverse gestures, large text, keyboard insets, reduced motion and opaque surfaces before adapting the same controls to the remaining presets. A successful scripted navigation check alone cannot establish visual acceptance.
+
+Each fresh Studio library starts with disposable state. The five book shortcuts in Ask use excerpts from the synthetic chapter. My notes can read the sample reader's own notes only. Recent activity starts empty because no real model runs. Change privacy, reopen and check it, then add and remove a bookmark in Page, Listen, PDF, Comic and Scan. Verify the saved PDF excerpt contains words from the page. In the owner sample, check library order, reader linking, Home themes, freeze, settings, feedback and the job states. Retry and cancel act on sample rows only. Reset the scene to discard changes. These checks require no credentials and provide no evidence of live provider operation or server administration.

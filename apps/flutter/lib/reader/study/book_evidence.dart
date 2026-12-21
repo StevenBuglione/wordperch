@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../domain/book_answer.dart';
 import '../../kit.dart';
+import '../../ui/reader_segments.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import 'layout.dart';
@@ -69,18 +70,33 @@ class _BookEvidenceState extends State<BookEvidence> {
 
       return group([
         text(w.studyFromYourReading, size, bold: true, color: muted),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final (i, item) in entries.indexed)
-              ChoiceChip(
-                label: text(name(item['chapter'] as int), size),
-                selected: i == cursor,
-                onSelected: (_) => setState(() => cursor = i),
-              ),
-          ],
-        ),
+        if (!tv &&
+            entries.length <= 3 &&
+            MediaQuery.textScalerOf(context).scale(16) < 23)
+          ReaderSegments<int>(
+            values: {
+              for (final (i, item) in entries.indexed)
+                i: name(item['chapter'] as int),
+            },
+            selected: cursor,
+            choose: (i) => setState(() => cursor = i),
+          )
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (i, item) in entries.indexed)
+                ChoiceChip(
+                  label: Text(
+                    name(item['chapter'] as int),
+                    style: TextStyle(fontSize: size),
+                  ),
+                  selected: i == cursor,
+                  onSelected: (_) => setState(() => cursor = i),
+                ),
+            ],
+          ),
         text(
           selected['quote'] as String,
           tv ? 32 : 22,

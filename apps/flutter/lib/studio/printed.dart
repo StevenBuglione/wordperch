@@ -25,6 +25,7 @@ class PrintedSamples {
           'text': pdf,
         }),
         200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
       );
     }
     final words = path.endsWith('/words');
@@ -42,6 +43,7 @@ class PrintedSamples {
           'words': pdf ? _words[n] : <Object>[],
         }),
         200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
       );
     }
     return http.Response.bytes(

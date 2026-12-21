@@ -12,6 +12,7 @@ import 'fixture.dart';
 import 'notebook.dart';
 import 'owner.dart';
 import 'printed.dart';
+import 'reading_actions.dart';
 import 'sample_books.dart';
 import 'sample_chapter.dart';
 import 'study.dart';
@@ -31,6 +32,8 @@ class StudioLibrary {
   final covers = Covers();
   late final notes = SampleNotebook(state == 'empty' || state == 'unshared');
   final chats = SampleChats();
+  final _reading = SampleReadingActions();
+  final _owner = SampleOwner();
   final study = SampleStudy();
   bool _signedOut;
   int _pairing = 0;
@@ -157,8 +160,12 @@ class StudioLibrary {
     if (path == 'auth/methods') return jsonReply({'kavita': true});
     if (path.startsWith('admin/') || path.startsWith('metadata/')) {
       if (state != 'owner' || tv || _signedOut) return http.Response('{}', 403);
-      if (r.method != 'GET') return http.Response('{}', 405);
-      return jsonReply(ownerData(path));
+      final result = _owner.reply(
+        r.method,
+        path,
+        r.body.isEmpty ? <String, dynamic>{} : jsonDecode(r.body),
+      );
+      return result == null ? http.Response('{}', 405) : jsonReply(result);
     }
     if (path == 'me/inbox/seen' && !tv && !_signedOut && r.method == 'POST') {
       _inboxRead = true;
@@ -288,6 +295,30 @@ class StudioLibrary {
     if (path == 'highlights' && r.method == 'GET') {
       return jsonReply(notes.highlights(query, display: tv));
     }
+    if (path.startsWith('bookmarks/') && r.method == 'DELETE') {
+      if (_signedOut) return http.Response('{}', 401);
+      return http.Response(
+        '',
+        _reading.remove(path.substring('bookmarks/'.length)) ? 204 : 404,
+      );
+    }
+    if (path.startsWith('me/books/') &&
+        path.endsWith('/intelligence') &&
+        r.method == 'PUT') {
+      if (tv || _signedOut || state == 'restricted') {
+        return http.Response('{}', 403);
+      }
+      final book = path.split('/')[2];
+      if (!books.any((b) => b['id'] == book)) return http.Response('{}', 404);
+      final result = _reading.change(book, body);
+      return result == null ? http.Response('{}', 409) : jsonReply(result);
+    }
+    if (path == 'me/intelligence/usage' && r.method == 'GET') {
+      if (tv || _signedOut || state == 'restricted') {
+        return http.Response('{}', 403);
+      }
+      return jsonReply(<Json>[]);
+    }
     if (path == 'me/intelligence') {
       if (state == 'restricted' || _signedOut) return http.Response('{}', 403);
       if (r.method == 'PATCH') {
@@ -297,6 +328,10 @@ class StudioLibrary {
         _revision++;
       }
       return jsonReply({
+        if (tv ? null : query['book'] case final String book) ...{
+          'bookPrivate': _reading.privacy(book)['private'],
+          'bookRevision': _reading.privacy(book)['revision'],
+        },
         'settings': _preferences,
         'revision': _revision,
         'models': <Json>[],
@@ -304,6 +339,7 @@ class StudioLibrary {
     }
     if (path.startsWith('me/ai/')) {
       if (state == 'restricted') return http.Response('{}', 403);
+      if (_signedOut) return http.Response('{}', 401);
       final answer = chats.reply(r.method, path, body, books);
       if (answer != null) return jsonReply(answer);
     }
@@ -415,8 +451,30 @@ class StudioLibrary {
             : http.Response.bytes(await covers.get(i), 200);
       }
       if (parts.first == 'books' && parts.length == 2) return jsonReply(book);
-      if (path.endsWith('/bookmarks') && r.method == 'GET') {
-        return jsonReply({'bookmarks': <Json>[]});
+      if (parts.first == 'books' &&
+          parts.length == 3 &&
+          parts.last == 'bookmarks') {
+        if (_signedOut) return http.Response('{}', 401);
+        return switch (r.method) {
+          'GET' => jsonReply({'bookmarks': _reading.bookmarks(parts[1])}),
+          'POST' => jsonReply(_reading.add(parts[1], body), 201),
+          _ => http.Response('{}', 405),
+        };
+      }
+      if (parts.first == 'books' &&
+          parts.length == 3 &&
+          parts.last == 'ask' &&
+          r.method == 'POST') {
+        if (_signedOut || state == 'restricted') {
+          return http.Response('{}', 403);
+        }
+        return jsonReply(
+          _reading.answer(
+            i,
+            body['question'] as String,
+            tv ? [] : notes.sources(parts[1]),
+          ),
+        );
       }
       if (path.endsWith('/debrief')) {
         const start = 'The crossing\n\n';

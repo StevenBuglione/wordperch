@@ -1,7 +1,7 @@
 import '../data/api.dart';
 
 Object ownerData(String name) => switch (name) {
-  'admin/overview' => {
+  'admin/overview' => <String, dynamic>{
     'kavitaOrigin': 'https://example.test',
     'version': '0.1',
     'books': 13,
@@ -9,8 +9,8 @@ Object ownerData(String name) => switch (name) {
     'devices': 1,
     'health': {'memoryPercent': 30},
   },
-  'admin/libraries' => {
-    'libraries': [
+  'admin/libraries' => <String, dynamic>{
+    'libraries': <Json>[
       {
         'id': 'a',
         'first': true,
@@ -26,19 +26,19 @@ Object ownerData(String name) => switch (name) {
         },
     ],
   },
-  'admin/home' => {
-    'themes': [
-      {'id': 'a', 'title': 'Autumn', 'window': 'Oct 1–31'},
+  'admin/home' => <String, dynamic>{
+    'themes': <Json>[
+      {'id': 'a', 'off': false, 'title': 'Autumn', 'window': 'Oct 1–31'},
     ],
     'today': {'day': '2026-11-01'},
     'tomorrow': {'day': '2026-11-02'},
   },
-  'admin/readers' => {
+  'admin/readers' => <String, dynamic>{
     'readers': [
       {'id': 'user', 'name': 'A reader', 'active': true},
     ],
   },
-  'admin/sign-in' => {
+  'admin/sign-in' => <String, dynamic>{
     'source': 'environment',
     'name': 'Identity',
     'groups': [
@@ -46,13 +46,33 @@ Object ownerData(String name) => switch (name) {
     ],
   },
   'admin/intelligence/usage' || 'metadata/schedules' => <Json>[],
-  'admin/settings' => {
+  'admin/jobs' => <String, dynamic>{
+    'jobs': <Json>[
+      {
+        'id': 'scan',
+        'title': 'Refresh sample library',
+        'state': 'running',
+        'done': 8,
+        'total': 13,
+        'actions': ['cancel'],
+      },
+      {
+        'id': 'cover',
+        'title': 'Load sample covers',
+        'state': 'failed',
+        'advice': 'The sample library was unavailable.',
+        'actions': ['retry'],
+      },
+      {'id': 'index', 'title': 'Index sample chapters', 'state': 'done'},
+    ],
+  },
+  'admin/settings' => <String, dynamic>{
     'name': 'Studio',
     'readerOpenCode': {'on': false, 'fixed': true},
     'claudeOffered': true,
   },
-  'admin/plugins' => {
-    'plugins': [
+  'admin/plugins' => <String, dynamic>{
+    'plugins': <Json>[
       {
         'id': 'book',
         'name': 'Catalog',
@@ -61,8 +81,8 @@ Object ownerData(String name) => switch (name) {
       },
     ],
   },
-  'admin/feedback' => {
-    'items': [
+  'admin/feedback' => <String, dynamic>{
+    'items': <Json>[
       {
         'id': 'f',
         'reader': 'Test',
@@ -73,3 +93,137 @@ Object ownerData(String name) => switch (name) {
   },
   _ => <String, dynamic>{},
 };
+
+class SampleOwner {
+  final _pages = <String, Object>{};
+  Object _read(String path) => _pages.putIfAbsent(path, () => ownerData(path));
+  Json _page(String path) => _read(path) as Json;
+  int _number = 0;
+
+  Object? reply(String method, String path, Object? input) {
+    if (method == 'GET') return _read(path);
+    if (path == 'admin/sign-in/groups' && method == 'PUT' && input is List) {
+      return _page('admin/sign-in')..['groups'] = input;
+    }
+    if (input is! Json) return null;
+    if (path.startsWith('admin/libraries')) {
+      return _libraries(method, path, input);
+    }
+    if (path.startsWith('admin/home')) return _home(method, path, input);
+    if (path.startsWith('admin/jobs/') && method == 'POST') return _jobs(path);
+    if (path == 'admin/settings' && method == 'PUT') {
+      return _page(path)..addAll({
+        for (final key in [
+          'name',
+          'signInCovers',
+          'offlineCacheGb',
+          'lending',
+          'claudeOffered',
+        ])
+          if (input.containsKey(key)) key: input[key],
+      });
+    }
+    if (path == 'admin/sign-in/password' && method == 'PUT') {
+      return _page('admin/sign-in')..['passwordSignIn'] = input['on'];
+    }
+    if (path == 'admin/readers/user/permissions' && method == 'PUT') {
+      return _page(path)..['permissions'] = input;
+    }
+    if (path == 'admin/feedback/f' && method == 'PATCH' ||
+        path == 'admin/feedback/f/reply' && method == 'POST') {
+      final item = (_page('admin/feedback')['items'] as List).first as Json;
+      if (method == 'PATCH') {
+        item['state'] = input['state'];
+      } else {
+        item.addAll({
+          'reply': input['body'],
+          'replyUpTo': input['upToChapter'],
+          'state': 'read',
+        });
+      }
+      return item;
+    }
+    return null;
+  }
+
+  Json? _libraries(String method, String path, Json input) {
+    final data = _page('admin/libraries');
+    final rows = (data['libraries'] as List).cast<Json>();
+    if (path == 'admin/libraries/order' && method == 'PUT') {
+      final ids = (input['ids'] as List).cast<String>();
+      final extra = {
+        for (final row in rows)
+          if (row['first'] != true) row['id']: row,
+      };
+      if (ids.length != extra.length || !ids.toSet().containsAll(extra.keys)) {
+        return null;
+      }
+      data['libraries'] = [rows.first, for (final id in ids) extra[id]!];
+      return data;
+    }
+    final row = rows
+        .where((e) => e['first'] != true && e['id'] == path.split('/').last)
+        .firstOrNull;
+    if (row == null) return null;
+    if (method == 'DELETE') {
+      rows.remove(row);
+    } else if (method == 'PUT') {
+      if (input['enabled'] case final bool enabled) {
+        row['state'] = enabled ? 'enabled' : 'disabled';
+      }
+      if (input['readerAccounts'] case final bool link) {
+        row['readerAccounts'] = link;
+      }
+    } else {
+      return null;
+    }
+    return data;
+  }
+
+  Json? _home(String method, String path, Json input) {
+    final data = _page('admin/home');
+    final dates = (data.putIfAbsent('dates', () => <Json>[]) as List)
+        .cast<Json>();
+    if (path == 'admin/home/dates' && method == 'POST') {
+      dates.add({...input, 'id': 'date-${++_number}'});
+    } else if (path.startsWith('admin/home/dates/') && method == 'DELETE') {
+      dates.removeWhere((e) => e['id'] == path.split('/').last);
+    } else if (path == 'admin/home' && method == 'PUT') {
+      if (input['frozen'] case final bool freeze) {
+        data['frozen'] = freeze ? (data['today'] as Json)['day'] : null;
+      }
+      if (input.containsKey('pin')) data['pinned'] = input['pin'];
+      for (final row in [...(data['themes'] as List).cast<Json>(), ...dates]) {
+        if (row['id'] == input['turnOn']) row['off'] = false;
+        if (row['id'] == input['turnOff']) row['off'] = true;
+      }
+    } else {
+      return null;
+    }
+    return data;
+  }
+
+  Json? _jobs(String path) {
+    final data = _page('admin/jobs');
+    final jobs = (data['jobs'] as List).cast<Json>();
+    if (path == 'admin/jobs/backup') {
+      jobs.insert(0, {
+        'id': 'backup-${++_number}',
+        'kind': 'backup',
+        'title': 'Sample backup',
+        'state': 'done',
+      });
+    } else {
+      final parts = path.split('/');
+      if (parts.length != 4) return null;
+      final row = jobs.where((j) => j['id'] == parts[2]).firstOrNull;
+      if (row == null ||
+          !(row['actions'] as List? ?? []).contains(parts.last)) {
+        return null;
+      }
+      row['state'] = parts.last == 'retry' ? 'done' : 'cancelled';
+      row['actions'] = <String>[];
+    }
+    return data;
+  }
+}

@@ -59,12 +59,16 @@ class SampleNotebook {
     'n': [_note('n', 0, 'The old map is incomplete.')],
   };
 
-  List<Json> forBook(String id) => [
+  List<Json> sources(String id) => [
     for (final note in _notes.values)
       if (note['bookId'] == id &&
           note['kind'] == 'note' &&
           note['href'] != null)
-        {...note, 'chapter': 'Chapter ${note['chapter']}'},
+        note,
+  ];
+  List<Json> forBook(String id) => [
+    for (final note in sources(id))
+      {...note, 'chapter': 'Chapter ${note['chapter']}'},
   ];
 
   Json highlights(Map<String, String> filters, {required bool display}) {
