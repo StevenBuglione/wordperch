@@ -7,7 +7,6 @@ import android.os.Handler;
 import android.os.Looper;
 import io.flutter.plugin.common.BinaryMessenger;
 import io.flutter.plugin.common.MethodChannel;
-import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -64,7 +63,7 @@ final class AudioBridge {
             });
             next.prepareAsync();
             return true;
-        } catch (IOException | RuntimeException failure) {
+        } catch (RuntimeException failure) {
             return false;
         }
     }
