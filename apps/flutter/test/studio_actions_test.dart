@@ -3,8 +3,11 @@ import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/book_privacy.dart';
 import 'package:wordperch_playground/data/book_questions.dart';
 import 'package:wordperch_playground/data/bookmarks.dart';
+import 'package:wordperch_playground/data/browse.dart';
+import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/model_usage.dart';
 import 'package:wordperch_playground/data/print_pages.dart';
+import 'package:wordperch_playground/data/shelf_repository.dart';
 import 'package:wordperch_playground/domain/print_layout.dart';
 import 'package:wordperch_playground/reader/book_ask/round.dart';
 import 'package:wordperch_playground/studio/library.dart';
@@ -136,6 +139,50 @@ void main() {
         ),
         throwsA(isA<ApiFailure>()),
       );
+    },
+  );
+
+  test(
+    'Book actions are scoped to a sample title and a single session',
+    () async {
+      final api = open();
+      final browse = Browse(api);
+      await browse.change('v1', 'next', true);
+      await browse.change('v1', 'rating', 'liked');
+      expect(await browse.marks('v1'), containsPair('next', true));
+      expect(await browse.marks('v1'), containsPair('rating', 'liked'));
+      expect((await browse.marks('test'))['rating'], isNull);
+      expect((await Browse(open()).marks('v1'))['next'], isNull);
+      await browse.reset('v1');
+      expect(
+        (await Catalog(
+          api,
+        ).page(status: 'unread')).books.any((b) => b.id == 'v1'),
+        isTrue,
+      );
+    },
+  );
+  test(
+    'Reading lists and custom collections support adding and removing books',
+    () async {
+      final api = open();
+      final shelves = ShelfRepository(api);
+      final list = (await shelves.updateList('test', title: 'Rivers')).single;
+      expect(list['has'], isTrue);
+      expect((await shelves.lists(book: 'v1')).single['has'], isFalse);
+      expect(
+        (await shelves.updateList('test', list: list)).single['has'],
+        isFalse,
+      );
+      final entry = await shelves.save({
+        'kind': 'collection',
+        'name': 'Harbours',
+      });
+      final id = entry['id'] as String;
+      await shelves.change(id, 'v1');
+      expect((await Catalog(api).page(shelf: id)).books.single.id, 'v1');
+      await shelves.change(id, 'v1', remove: true);
+      expect((await Catalog(api).page(shelf: id)).books, isEmpty);
     },
   );
 }

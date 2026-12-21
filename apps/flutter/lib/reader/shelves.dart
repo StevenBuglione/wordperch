@@ -12,6 +12,7 @@ import 'collections/arrange.dart';
 import 'collections/shelf_index.dart';
 import 'components.dart';
 import 'cover_grid.dart';
+import 'cover_press.dart';
 import 'cover_stage.dart';
 import 'device_style.dart';
 import 'home_hero.dart';
@@ -345,10 +346,18 @@ class _BookShelf extends State<BookShelf> {
           selected: selected,
           child: selected
               ? child
-              : Press(book.title, () => widget.open(book), child, radius: 10),
+              : CoverPress(
+                  widget.session,
+                  book,
+                  book.title,
+                  () => widget.open(book),
+                  child,
+                ),
         );
       }
-      return Press(
+      return CoverPress(
+        widget.session,
+        book,
         book.title,
         () => widget.open(book),
         SizedBox(
@@ -413,7 +422,6 @@ class _BookShelf extends State<BookShelf> {
             ],
           ),
         ),
-        radius: 10,
       );
     }
 

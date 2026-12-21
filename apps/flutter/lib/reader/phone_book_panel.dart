@@ -183,7 +183,8 @@ class _Panel extends State<PhoneBookPanel> {
 
 class PhoneBookTools extends StatelessWidget {
   const PhoneBookTools(this.menu, this.info, {super.key});
-  final VoidCallback menu, info;
+  final ValueChanged<BuildContext> menu;
+  final VoidCallback info;
 
   @override
   Widget build(BuildContext context) => GlassSurface(
@@ -191,19 +192,22 @@ class PhoneBookTools extends StatelessWidget {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final (name, icon, tap) in [
-          (context.words.libraryDetails, Icons.info_outline, info),
-          (context.words.clientBookActions, Icons.more_horiz, menu),
-        ])
-          Press(
-            name,
-            tap,
-            SizedBox(
-              width: 56,
-              height: 44,
-              child: Center(child: WpGlyph(icon, size: 24)),
+        for (final (name, icon, tap)
+            in <(String, IconData, ValueChanged<BuildContext>)>[
+              (context.words.libraryDetails, Icons.info_outline, (_) => info()),
+              (context.words.clientBookActions, Icons.more_horiz, menu),
+            ])
+          Builder(
+            builder: (anchor) => Press(
+              name,
+              () => tap(anchor),
+              SizedBox(
+                width: 56,
+                height: 44,
+                child: Center(child: WpGlyph(icon, size: 24)),
+              ),
+              grow: false,
             ),
-            grow: false,
           ),
       ],
     ),

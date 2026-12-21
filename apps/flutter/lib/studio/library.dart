@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../data/api.dart';
 import '../domain/reading_pace.dart';
+import 'book_lists.dart';
 import 'catalogue.dart';
 import 'conversations.dart';
 import 'covers.dart';
@@ -45,6 +46,7 @@ class StudioLibrary {
       : {'minutesPerDay': 15, 'booksPerYear': 12, 'revision': 1};
 
   final _places = <String, Json>{};
+  late final _organize = SampleBookLists(books, _places);
   var _failed = false;
   static const _progress = [24, 37, 50, 63, 18, 83, 45, 9];
   late final catalogue = SampleCatalogue(books);
@@ -281,6 +283,17 @@ class StudioLibrary {
     final body = r.body.isNotEmpty && r.body.startsWith('{')
         ? jsonDecode(r.body) as Json
         : <String, dynamic>{};
+    if (_organize.reply(
+          r.method,
+          path,
+          body,
+          query['book'],
+          display: tv,
+          signedOut: _signedOut,
+        )
+        case (final code, final data)) {
+      return data == null ? http.Response('', code) : jsonReply(data, code);
+    }
     if (path == 'me/feedback' && !tv && !_signedOut && r.method == 'POST') {
       return jsonReply({
         'id': 'sample',
@@ -358,13 +371,15 @@ class StudioLibrary {
       return jsonReply({'error': 'unavailable'}, 503);
     }
     if (path == 'home') {
+      final visible = books.where(_organize.visible).toList();
       return jsonReply({
         'readerName': 'Lee',
         'canRead': true,
         'notes': <Json>[],
-        'books': books,
-        'reading': books.where((b) => b['status'] == 'reading').toList(),
-        'featured': ?books.firstOrNull,
+        'books': visible,
+        'upNext': visible.where(_organize.queued).toList(),
+        'reading': visible.where((b) => b['status'] == 'reading').toList(),
+        'featured': ?visible.firstOrNull,
         if (state == 'offline') 'libraryOffline': true,
         if (state == 'unshared') 'noLibrary': true,
       });
@@ -375,6 +390,7 @@ class StudioLibrary {
       final list = books
           .where(
             (b) =>
+                _organize.includes(query['shelf'], b) &&
                 (matches(b['title'] as String) ||
                     matches(b['author'] as String)) &&
                 (query['status'] == null || query['status'] == b['status']) &&

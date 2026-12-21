@@ -248,4 +248,20 @@ void main() {
       }
     },
   );
+
+  testWidgets('A cover hold stays on Home until About the book is chosen', (
+    t,
+  ) async {
+    await openPhone(t);
+    final jacket = button('The River Gate').hitTestable().first;
+    final center = t.getCenter(jacket);
+    await t.longPress(jacket);
+    await t.pumpAndSettle();
+    expect(button('About the book').hitTestable(), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(t.getCenter(jacket), center);
+    expect(button('Book actions'), findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
 }

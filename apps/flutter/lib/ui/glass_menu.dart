@@ -58,20 +58,27 @@ Future<T?> showGlassMenu<T>(
     dismiss: dismiss,
     origin: origin,
     width: width,
-    builder: (_) => _MenuChoices(items, origin, heading),
+    builder: (_) => GlassMenuChoices(items, origin: origin, heading: heading),
   );
 }
 
-class _MenuChoices<T> extends StatefulWidget {
-  const _MenuChoices(this.items, this.origin, this.heading);
+class GlassMenuChoices<T> extends StatefulWidget {
+  const GlassMenuChoices(
+    this.items, {
+    this.origin = AlignmentDirectional.topEnd,
+    this.heading,
+    this.choose,
+    super.key,
+  });
+  final ValueChanged<T>? choose;
   final List<GlassMenuItem<T>?> items;
   final AlignmentDirectional origin;
   final String? heading;
   @override
-  State<_MenuChoices<T>> createState() => _ChoicesState<T>();
+  State<GlassMenuChoices<T>> createState() => _ChoicesState<T>();
 }
 
-class _ChoicesState<T> extends State<_MenuChoices<T>> {
+class _ChoicesState<T> extends State<GlassMenuChoices<T>> {
   final parents = <GlassMenuItem<T>>[];
   void back() {
     parents.last.onExit?.call();
@@ -127,6 +134,8 @@ class _ChoicesState<T> extends State<_MenuChoices<T>> {
                   if (item.submenu != null) {
                     item.onEnter?.call();
                     setState(() => parents.add(item));
+                  } else if (widget.choose case final choose?) {
+                    choose(item.value as T);
                   } else {
                     Navigator.pop(context, item.value);
                   }

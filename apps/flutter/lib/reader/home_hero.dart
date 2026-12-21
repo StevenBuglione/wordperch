@@ -8,6 +8,7 @@ import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'book_labels.dart';
 import 'components.dart';
+import 'cover_press.dart';
 import 'cover_stage.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
@@ -46,7 +47,9 @@ class HomeHero extends StatelessWidget {
       context,
       BookCover(session, book, d.coverHeight(context), lifted: true),
     );
-    final art = d.couch ? cover : Press(book.title, details, cover, radius: 10);
+    final art = d.couch
+        ? cover
+        : CoverPress(session, book, book.title, details, cover);
     final stage = CoverStage(
       progress: d.mobile && !d.short
           ? ValueListenableBuilder(

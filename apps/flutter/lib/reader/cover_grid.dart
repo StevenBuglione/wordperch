@@ -7,6 +7,7 @@ import '../kit.dart';
 import '../ui/browse_layout.dart';
 import 'artwork.dart';
 import 'components.dart';
+import 'cover_press.dart';
 import 'cover_stage.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
@@ -95,7 +96,9 @@ class _LibraryTile extends StatelessWidget {
       children: [
         Semantics(
           container: true,
-          child: Press(
+          child: CoverPress(
+            session,
+            book,
             book.title,
             () => open(book),
             displayOf(context).mobile

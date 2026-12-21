@@ -6,6 +6,7 @@ import '../data/discovery.dart';
 import '../data/remote.dart';
 import '../domain/reader_citation.dart';
 import '../kit.dart';
+import '../ui/glass_menu.dart';
 import 'artwork.dart';
 import 'book_actions.dart';
 import 'book_header.dart';
@@ -130,11 +131,20 @@ class _BookDetails extends State<BookDetails> {
     }
   }
 
-  Future<void> menu() async {
-    final tv = await showPanel<Object>(
-      context,
-      BookActions(widget.session, widget.book),
-    );
+  Future<void> menu([BuildContext? trigger]) async {
+    final tv = trigger != null && displayOf(context).mobile
+        ? await showGlassPopover<Object>(
+            trigger,
+            dismiss: context.words.commonClose,
+            origin: AlignmentDirectional.topEnd,
+            width: 302,
+            builder: (_) =>
+                BookActions(widget.session, widget.book, compact: true),
+          )
+        : await showPanel<Object>(
+            context,
+            BookActions(widget.session, widget.book),
+          );
     if (!mounted) return;
     setState(() => menuRevision++);
     if (tv == BookMenuResult.returned) {
@@ -407,12 +417,14 @@ class _BookDetails extends State<BookDetails> {
     );
   }
 
-  Widget moreButton() => GlassSurface(
-    child: circle(
-      context.words.clientBookActions,
-      Icons.more_horiz,
-      menu,
-      flat: true,
+  Widget moreButton() => Builder(
+    builder: (anchor) => GlassSurface(
+      child: circle(
+        context.words.clientBookActions,
+        Icons.more_horiz,
+        () => menu(anchor),
+        flat: true,
+      ),
     ),
   );
 

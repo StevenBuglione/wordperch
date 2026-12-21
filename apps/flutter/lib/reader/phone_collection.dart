@@ -7,6 +7,7 @@ import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'components.dart';
 import 'cover_grid.dart';
+import 'cover_press.dart';
 import 'cover_stage.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
@@ -324,14 +325,15 @@ class _Jackets extends StatelessWidget {
                 ),
               ),
             ),
-          Press(
+          CoverPress(
+            session,
+            focus,
             'Details for ${focus.title}',
             () => open(focus),
             linkedJacket(
               context,
               BookCover(session, focus, height, lifted: true),
             ),
-            radius: 10,
           ),
         ],
       ),
@@ -401,7 +403,9 @@ class _Continue extends StatelessWidget {
           WpGlyph(Icons.chevron_right, size: 17, color: tone.coverCaption),
         ],
       );
-      return Press(
+      return CoverPress(
+        session,
+        book,
         '${book.title}, $info',
         () => open(book),
         series
@@ -421,7 +425,9 @@ class _Continue extends StatelessWidget {
         grow: false,
       );
     }
-    return Press(
+    return CoverPress(
+      session,
+      book,
       '${book.title}, $info',
       () => open(book),
       Container(

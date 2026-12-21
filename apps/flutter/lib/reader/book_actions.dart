@@ -5,6 +5,7 @@ import '../data/book_privacy.dart';
 import '../data/catalog.dart';
 import '../data/remote.dart';
 import '../kit.dart';
+import '../ui/glass_menu.dart';
 import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'collections/membership.dart';
@@ -16,10 +17,17 @@ import 'library_session.dart';
 import 'loan_actions.dart';
 import 'settings/heading.dart';
 
-enum BookMenuResult { finish, returned }
+enum BookMenuResult { finish, returned, about }
 
 class BookActions extends StatefulWidget {
-  const BookActions(this.session, this.book, {super.key});
+  const BookActions(
+    this.session,
+    this.book, {
+    this.compact = false,
+    this.preview = false,
+    super.key,
+  });
+  final bool compact, preview;
   final LibrarySession session;
   final CatalogBook book;
   @override
@@ -66,13 +74,174 @@ class _BookActions extends State<BookActions> {
     }
   }
 
+  Future<void> restart() async {
+    if (await confirmChange(
+      context,
+      context.words.libraryMenuStartOverTitle,
+      context.words.clientThisClearsYourSavedPositionAndFinished,
+      context.words.libraryMenuStartOver,
+    )) {
+      await change(() => widget.session.browse.reset(widget.book.id));
+    }
+  }
+
+  void save(String field, Object value) => change(() async {
+    await widget.session.browse.change(widget.book.id, field, value);
+  });
+
+  void report() => openPreference<void>(
+    context,
+    FeedbackPage(widget.session.account, book: widget.book.id),
+  );
+
+  Widget get privacy => BookPrivacySwitch(
+    BookPrivacy(widget.session.api, widget.session.reader.id, widget.book.id),
+    key: ValueKey(widget.book.id),
+  );
+  Widget get loans => LoanActions(
+    widget.session,
+    widget.book,
+    onReturned: () {
+      if (mounted) Navigator.pop(context, BookMenuResult.returned);
+    },
+  );
+
+  void membership(bool lists) => showPage<void>(
+    context,
+    Membership(widget.session, widget.book.id, lists: lists),
+  );
+
+  Widget compact(Json marks) {
+    final w = context.words;
+    final rated = marks['rating'];
+    final hidden = marks['hidden'] == true;
+    final next = marks['next'] == true;
+    final finished = marks['finished'] == true;
+    final preview = widget.preview;
+    final manage = !widget.session.api.isDisplay;
+    final ratings = {
+      'loved': w.libraryFinishedLoved,
+      'liked': w.libraryFinishedLiked,
+      'not': w.libraryFinishedNotForMe,
+    };
+    return IgnorePointer(
+      ignoring: busy,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (busy) const LinearProgressIndicator(),
+          GlassMenuChoices<VoidCallback>(
+            [
+              if (preview)
+                GlassMenuItem(
+                  () => Navigator.pop(context, BookMenuResult.about),
+                  w.readerAboutBook,
+                  Icons.info_outline,
+                ),
+              GlassMenuItem(
+                () => save('next', !next),
+                next ? 'Remove from Read next' : w.clientReadNext,
+                Icons.playlist_add,
+              ),
+              if (manage)
+                GlassMenuItem.submenu(
+                  w.libraryMenuAdd,
+                  Icons.add_circle_outline,
+                  [
+                    GlassMenuItem(
+                      () => membership(false),
+                      w.libraryMenuAddToCollection,
+                      Icons.collections_bookmark_outlined,
+                    ),
+                    GlassMenuItem(
+                      () => membership(true),
+                      w.libraryMenuAddToList,
+                      Icons.playlist_add_check,
+                    ),
+                  ],
+                ),
+              if (!preview) ...[
+                GlassMenuItem.submenu(
+                  w.libraryShelfRuleRating,
+                  Icons.star_border,
+                  [
+                    for (final entry in ratings.entries)
+                      GlassMenuItem(
+                        () =>
+                            save('rating', rated == entry.key ? '' : entry.key),
+                        entry.value,
+                        null,
+                        checked: rated == entry.key,
+                      ),
+                  ],
+                ),
+                null,
+                GlassMenuItem(
+                  () => finished
+                      ? save('finished', false)
+                      : Navigator.pop(context, BookMenuResult.finish),
+                  finished
+                      ? w.libraryMenuMarkUnfinished
+                      : w.libraryMenuMarkFinished,
+                  Icons.check_circle_outline,
+                ),
+                GlassMenuItem<VoidCallback>.submenu(
+                  w.settingsSectionPrivacy,
+                  Icons.lock_outline,
+                  [
+                    GlassMenuItem(
+                      () => save('hidden', !hidden),
+                      hidden ? w.libraryMenuShowHome : w.libraryMenuHideHome,
+                      hidden
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                  ],
+                  body: widget.session.reader.canAsk && manage ? privacy : null,
+                ),
+                null,
+                GlassMenuItem(
+                  report,
+                  w.clientReportABookIssue,
+                  Icons.outlined_flag,
+                ),
+                GlassMenuItem(
+                  restart,
+                  w.libraryMenuStartOver,
+                  Icons.restart_alt,
+                  destructive: true,
+                ),
+              ],
+            ],
+            heading: preview ? widget.book.title : null,
+            choose: (run) => run(),
+          ),
+          if (manage && !preview) ...[
+            FutureBuilder(
+              future: devices,
+              builder: (c, s) => Column(
+                children: [
+                  for (final device in s.data ?? const <RemoteNow>[])
+                    ListTile(
+                      leading: const WpGlyph(Icons.tv),
+                      title: Text('Read on ${device.name}'),
+                      onTap: () => send(device),
+                    ),
+                ],
+              ),
+            ),
+            loans,
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Pending(
     request,
     (marks) {
-      void save(String field, Object value) => change(() async {
-        await widget.session.browse.change(widget.book.id, field, value);
-      });
+      if (widget.compact) return compact(marks);
       Widget toggle(String key, IconData icon, String add, String remove) {
         final active = marks[key] == true;
         return ListTile(
@@ -143,16 +312,7 @@ class _BookActions extends State<BookActions> {
                       ? context.words.libraryMenuAddToList
                       : context.words.libraryMenuAddToCollection,
                 ),
-                onTap: busy
-                    ? null
-                    : () => showPage<void>(
-                        context,
-                        Membership(
-                          widget.session,
-                          widget.book.id,
-                          lists: lists,
-                        ),
-                      ),
+                onTap: busy ? null : () => membership(lists),
               ),
           toggle(
             'next',
@@ -166,14 +326,7 @@ class _BookActions extends State<BookActions> {
             'Mark as finished',
             'Mark as unfinished',
           ),
-          if (!widget.session.api.isDisplay)
-            LoanActions(
-              widget.session,
-              widget.book,
-              onReturned: () {
-                if (mounted) Navigator.pop(context, BookMenuResult.returned);
-              },
-            ),
+          if (!widget.session.api.isDisplay) loans,
           toggle(
             'hidden',
             Icons.visibility_off_outlined,
@@ -181,43 +334,16 @@ class _BookActions extends State<BookActions> {
             'Show on Home',
           ),
           if (widget.session.reader.canAsk && !widget.session.api.isDisplay)
-            BookPrivacySwitch(
-              BookPrivacy(
-                widget.session.api,
-                widget.session.reader.id,
-                widget.book.id,
-              ),
-              key: ValueKey(widget.book.id),
-            ),
+            privacy,
           ListTile(
             leading: const Icon(Icons.restart_alt),
             title: Text(context.words.libraryMenuStartOver),
-            onTap: busy
-                ? null
-                : () async {
-                    if (await confirmChange(
-                      context,
-                      context.words.libraryMenuStartOverTitle,
-                      context
-                          .words
-                          .clientThisClearsYourSavedPositionAndFinished,
-                      context.words.libraryMenuStartOver,
-                    )) {
-                      await change(
-                        () => widget.session.browse.reset(widget.book.id),
-                      );
-                    }
-                  },
+            onTap: busy ? null : restart,
           ),
           ListTile(
             leading: const Icon(Icons.outlined_flag),
             title: Text(context.words.clientReportABookIssue),
-            onTap: busy
-                ? null
-                : () => openPreference<void>(
-                    context,
-                    FeedbackPage(widget.session.account, book: widget.book.id),
-                  ),
+            onTap: busy ? null : report,
           ),
         ],
       );
