@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../domain/focus_design.dart';
 import '../../domain/focus_line.dart';
 import '../../kit.dart';
 import 'guides.dart';
@@ -17,6 +18,7 @@ class WordMetrics {
     this.centered = false,
     this.paint,
   });
+  static const mobileInset = 14.0;
   final FocusPaint? paint;
   final bool centered;
   final double size, at;
@@ -88,8 +90,21 @@ class WordMetrics {
     return result;
   }
 
+  double get minimum => paint == null ? size * .7 : math.min(24.0, size * .65);
+  Record get fitKey => (
+    minimum,
+    at,
+    centered,
+    paint?.font,
+    paint?.design.family,
+    paint?.weight,
+    paint?.highlight,
+    paint?.design.value(FocusDial.tracking),
+    paint?.design.value(FocusDial.accentWeight),
+  );
+
   bool fits(String value, double room) {
-    final m = measure(value, size * .7);
+    final m = measure(value, minimum);
     return m.anchor <= room * at && m.right <= room * (1 - at);
   }
 }
@@ -122,12 +137,18 @@ class FocusWord extends StatelessWidget {
       ),
     );
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: tv ? 120 : 24),
+      padding: EdgeInsets.symmetric(
+        horizontal: tv
+            ? 120
+            : paint == null
+            ? 24
+            : WordMetrics.mobileInset,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (paint != null)
-            FocusGuide(paint, top: true)
+            FocusGuide(paint, top: true, at: at)
           else
             Align(alignment: Alignment(at * 2 - 1, 0), child: tick),
           SizedBox(
@@ -171,7 +192,7 @@ class FocusWord extends StatelessWidget {
             ),
           ),
           if (paint != null)
-            FocusGuide(paint, top: false)
+            FocusGuide(paint, top: false, at: at)
           else
             Align(alignment: Alignment(at * 2 - 1, 0), child: tick),
         ],

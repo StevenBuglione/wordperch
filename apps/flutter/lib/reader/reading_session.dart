@@ -212,7 +212,8 @@ class ReadingSession extends ChangeNotifier {
   final Edition edition;
   final ReadingJournal journal;
   final prefs = ReaderPreferences();
-  int section = 0, offset = 0, wpm = 350;
+  int section = 0, offset = 0;
+  int get wpm => playback.speed;
   bool listening = false;
   VoidCallback? stopVoice;
   void spoken(int offset) {
@@ -453,15 +454,14 @@ class ReadingSession extends ChangeNotifier {
     if (next != wpm) pace(next);
   }
 
-  void pace(int next) {
-    wpm = next.clamp(150, look.top);
-    look.set('focusWpm', wpm.toString());
-    playback.restart();
+  void pace(int next, {bool keepClock = false}) {
+    final limit = playback.mobilePace ? look.phoneTop : look.top;
+    look.set('focusWpm', next.clamp(150, limit).toString());
+    if (!keepClock || playback.voiced) playback.restart();
     notifyListeners();
   }
 
   void _refreshLook() {
-    wpm = look.speed;
     prefs.font = ((look.scale - 1) * 10).round().clamp(-2, 5);
   }
 

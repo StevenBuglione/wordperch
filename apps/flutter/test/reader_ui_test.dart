@@ -114,7 +114,15 @@ void main() {
       expect(find.text('350 wpm'), findsOneWidget);
       await t.tap(find.byType(FocusSpeed));
       await t.pumpAndSettle();
-      await click(t, '400 words a minute');
+      if (display.mobile) {
+        for (var step = 0; step < 5; step++) {
+          await click(t, 'Faster');
+        }
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+      } else {
+        await click(t, '400 words a minute');
+      }
       expect(find.text('400 wpm'), findsOneWidget);
       await t.tap(button('Play'));
       await t.pump();

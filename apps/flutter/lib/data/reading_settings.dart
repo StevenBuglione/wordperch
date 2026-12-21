@@ -216,8 +216,8 @@ class ReadingSettings {
       key(k): v,
       if (k == 'focusTop' &&
           cap != null &&
-          focusSpeeds.contains(cap) &&
-          speed > cap)
+          phoneLimits.contains(cap) &&
+          _number('focusWpm', 150, 1200, 350) > cap)
         'reader.focusWpm': v,
     });
   }
@@ -265,6 +265,15 @@ class ReadingSettings {
   }
 
   static const focusSpeeds = [250, 300, 350, 400, 500, 600];
+  static const phoneLimits = [...focusSpeeds, 900, 1200];
+  int get phoneTop => focusVoice ? top : phoneLimit;
+  int get phoneLimit {
+    final cap = int.tryParse(get('focusTop') ?? '');
+    return phoneLimits.contains(cap) ? cap! : phoneLimits.last;
+  }
+
+  int get phoneSpeed =>
+      _number('focusWpm', 150, 1200, 350).clamp(150, phoneTop);
   int get top {
     final cap = int.tryParse(get('focusTop') ?? '');
     return focusSpeeds.contains(cap) ? cap! : focusSpeeds.last;
@@ -297,7 +306,7 @@ class ReadingSettings {
     _ => _decimal('words', -.1, .6, 0),
   };
 
-  int get speed => _number('focusWpm', 150, 900, 350).clamp(150, top);
+  int get speed => _number('focusWpm', 150, 1200, 350).clamp(150, top);
   int get words => _number('focusWords', 1, 3, 1);
   bool get linger => get('focusPause') != 'off';
   bool get serif => get('font') != 'inter';

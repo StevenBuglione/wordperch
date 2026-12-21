@@ -57,6 +57,7 @@ function tourForDevice(id) {
 }
 const chapterTrip = {name:'Study one chapter', command:'chapterJourney'};
 const phoneTrip = {name:'Read from Home', command:'phoneJourney'};
+const focusPace = {name:'Long words and speed',command:'focusPace'};
 const focusStyle = {name:'Customize Focus',command:'focusStyle'};
 function offersFocusStyle(id) {
   return ['phone','small','landscape'].includes(id) && $('scene').value==='focus' && $('state').value==='standard';
@@ -68,11 +69,12 @@ function chooseReaderTour(id) {
   const chapter=$('chapterTrip');
   chapter.hidden=chapter.disabled=trip.disabled || id!=='phone';
   if((trip.disabled && trip.selected)||(chapter.disabled && chapter.selected))$('flow').selectedIndex=0;
-  const style=$('focusStyle');
+  const style=$('focusStyle'), pace=$('focusPace');
   style.hidden=style.disabled=!offersFocusStyle(id);
-  if(style.disabled && style.selected)$('flow').selectedIndex=0;
+  pace.hidden=pace.disabled=style.disabled;
+  if(style.disabled && (style.selected||pace.selected))$('flow').selectedIndex=0;
   const tour=tourForDevice(id);
-  if(!style.disabled && !tour)style.selected=true;
+  if(!style.disabled && !tour && !pace.selected)style.selected=true;
   const option=$('readerTour');
   const alternate=$('formTour');
   const available=tour?.command==='settingsReview';
@@ -80,7 +82,7 @@ function chooseReaderTour(id) {
   if(tour){
     option.value=option.textContent=tour.name;
     option.hidden=option.disabled=false;
-    if(!style.selected && (!available || !alternate.selected))option.selected=true;
+    if(!style.selected && !pace.selected && (!available || !alternate.selected))option.selected=true;
   }else{
     if(option.selected||alternate.selected)$('flow').selectedIndex=0;
     option.hidden=option.disabled=true;
@@ -89,6 +91,7 @@ function chooseReaderTour(id) {
 function activeTour(){
   if($('chapterTrip').selected && !$('chapterTrip').disabled)return chapterTrip;
   if($('phoneTrip').selected && !$('phoneTrip').disabled)return phoneTrip;
+  if($('focusPace').selected && !$('focusPace').disabled)return focusPace;
   if($('focusStyle').selected && !$('focusStyle').disabled)return focusStyle;
   if($('formTour').selected && !$('formTour').disabled)return forms;
   return $('readerTour').selected ? tourForDevice($('device').value) : null;
@@ -265,7 +268,7 @@ async function load(resize=false,restore=0) {
   $('pull').closest('label').hidden=display==='tv';
   chooseReaderTour(display);
   for(const choice of $('flow').options){
-    if(choice.id==='chapterTrip'||choice.id==='phoneTrip'||choice.id==='readerTour'||choice.id==='formTour'||choice.id==='focusStyle')continue;
+    if(choice.id==='chapterTrip'||choice.id==='phoneTrip'||choice.id==='readerTour'||choice.id==='formTour'||choice.id==='focusStyle'||choice.id==='focusPace')continue;
     choice.hidden=choice.disabled=display==='tv'&&model.privateJourneys.includes(choice.value);
   }
   const privateFlow=$('flow').selectedOptions[0].disabled;
@@ -326,7 +329,7 @@ async function gallery(){
     if(!trip)return true;
     if(trip===chapterTrip)return id==='phone';
     if(trip===phoneTrip)return supportsTours(id);
-    if(trip===focusStyle)return offersFocusStyle(id);
+    if(trip===focusStyle||trip===focusPace)return offersFocusStyle(id);
     const tour=tourForDevice(id);
     return trip===forms ? tour?.command==='settingsReview' : trip===tour;
   };
@@ -428,6 +431,7 @@ function present(on) {
 async function init(){
   model=await (await fetch('manifest.json')).json();
   focusStyle.actions=model.focusStyle;
+  focusPace.actions=model.focusPace;
   phoneBook.actions=model.phoneBookReview;
   phoneAppearance.actions=model.appearanceReview;
   chapterTrip.actions=model.chapterJourney;
@@ -494,6 +498,10 @@ async function init(){
   style.id='focusStyle';
   style.hidden=style.disabled=true;
   $('flow').add(style);
+  const pace=new Option(focusPace.name,focusPace.name);
+  pace.id='focusPace';
+  pace.hidden=pace.disabled=true;
+  $('flow').add(pace);
   $('device').onchange=()=>load(true);
   for(const id of ['state','scene','theme','material','motion','scale']) $(id).onchange=()=>load();
   $('flow').onchange=()=>{

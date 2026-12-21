@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/wp_glyph.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
 import 'menu_rows.dart';
+import 'pace_ruler.dart';
 
 typedef PlayerAction = (String, VoidCallback);
 
@@ -140,7 +142,9 @@ class _MenuState extends State<_Menu> {
                   indent: 14,
                   endIndent: 14,
                 ),
-              if (key == 'spacing')
+              if (key == 'focusWpm' && displayOf(context).mobile)
+                PaceRuler(r.wpm, r.look.phoneTop, r.pace)
+              else if (key == 'spacing')
                 for (final group in layoutChoices(r, w).entries) ...[
                   Align(
                     alignment: Alignment.centerLeft,

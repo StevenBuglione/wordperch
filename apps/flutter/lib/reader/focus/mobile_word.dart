@@ -20,8 +20,13 @@ class MobileWord extends StatelessWidget {
   final String value;
   final FocusPaint paint;
   final bool defaultSerif, phrase, landscape, preview;
-  @override
-  Widget build(BuildContext context) {
+  static WordMetrics metrics(
+    FocusPaint paint,
+    TextScaler scaler, {
+    required bool defaultSerif,
+    required bool landscape,
+    required bool phrase,
+  }) {
     final design = paint.design;
     final serif = design.family == null
         ? defaultSerif
@@ -33,21 +38,42 @@ class MobileWord extends StatelessWidget {
             ? 58.0
             : 48.0) *
         paint.scale;
-    final scaler = MediaQuery.textScalerOf(context);
+    final dial = landscape ? FocusDial.landscapeAnchor : FocusDial.anchor;
+    return WordMetrics(
+      preferred,
+      scaler,
+      serif,
+      phrase || !paint.fixed ? .5 : design.value(dial) / 100,
+      centered: !paint.fixed,
+      paint: paint,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final design = paint.design;
+    final spec = metrics(
+      paint,
+      MediaQuery.textScalerOf(context),
+      defaultSerif: defaultSerif,
+      landscape: landscape,
+      phrase: phrase,
+    );
+
     return LayoutBuilder(
       builder: (context, box) {
         final top = preview ? 0.0 : 80.0;
         final bottom = preview
             ? 0.0
             : landscape
-            ? 118.0
+            ? math.min(156.0, box.maxHeight * .41)
             : box.maxHeight < 620
             ? 218.0
-            : 286.0;
+            : 322.0;
         final space = math.max(72.0, box.maxHeight - top - bottom);
         final gap = design.value(FocusDial.gap) + 12.0;
         final size = math.min(
-          preferred,
+          spec.size,
           math.max(18.0, (space - 2 * gap) / 1.5),
         );
         final shift = math.max(0.0, (space - 2 * gap - size * 1.5) / 2);
@@ -72,10 +98,10 @@ class MobileWord extends StatelessWidget {
               child: FocusWord(
                 WordMetrics(
                   size,
-                  scaler,
-                  serif,
-                  .5,
-                  centered: !paint.fixed,
+                  spec.scaler,
+                  spec.serif,
+                  spec.at,
+                  centered: spec.centered,
                   paint: paint,
                 ),
                 value,

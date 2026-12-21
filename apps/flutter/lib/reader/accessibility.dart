@@ -198,9 +198,12 @@ class AccessibilityPage extends StatelessWidget {
         }, look.words.toString()),
         if (!phone) gap(16),
         pick(w.settingsTopSpeed, 'focusTop', {
-          for (final speed in ReadingSettings.focusSpeeds)
+          for (final speed
+              in phone
+                  ? ReadingSettings.phoneLimits
+                  : ReadingSettings.focusSpeeds)
             '$speed': '$speed wpm',
-        }, look.top.toString()),
+        }, (phone ? look.phoneLimit : look.top).toString()),
         toggle('follow', w.settingsFollowVoice, w.settingsFollowVoiceNote),
       ], note: w.settingsFollowVoiceNote),
       group(w.settingsScreenReader, [

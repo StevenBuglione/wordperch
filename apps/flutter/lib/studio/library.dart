@@ -29,12 +29,14 @@ class StudioLibrary {
   StudioLibrary(
     this.state, {
     this.layout,
+    this.focusPractice = false,
     bool signedOut = false,
     bool paired = false,
   }) : _signedOut = signedOut,
        _display = SampleDisplay(paired);
   final SampleDisplay _display;
   final String? layout;
+  final bool focusPractice;
   final printed = PrintedSamples();
   final String state;
   final covers = Covers();
@@ -58,14 +60,17 @@ class StudioLibrary {
   static const _progress = [24, 37, 50, 63, 18, 83, 45, 9];
   late final catalogue = SampleCatalogue(books);
   static const chapters = ['The crossing', 'The map room', 'The last ferry'];
-  static final _wordCounts = <int, List<int>>{};
-  static List<int> _chapterWords(int index) => _wordCounts.putIfAbsent(
-    index,
+  String _line(int index) {
+    final line = sampleBooks[index].line;
+    return focusPractice && index == 0 ? '$line $focusPassage' : line;
+  }
+
+  static final _wordCounts = <(int, bool), List<int>>{};
+  List<int> _chapterWords(int index) => _wordCounts.putIfAbsent(
+    (index, focusPractice && index == 0),
     () => [
       for (final title in chapters)
-        RegExp(
-          r'\S+',
-        ).allMatches(sampleChapter(title, sampleBooks[index].line)).length,
+        RegExp(r'\S+').allMatches(sampleChapter(title, _line(index))).length,
     ],
   );
   static String id(int i) => i == 0 ? 'test' : 'v$i';
@@ -652,7 +657,6 @@ class StudioLibrary {
   }
 
   http.Response? _edition(int i, String path, http.Request request) {
-    final b = sampleBooks[i];
     final copy = {
       'title': books[i]['title'],
       'editionId': id(i),
@@ -693,7 +697,7 @@ class StudioLibrary {
       });
     }
     final texts = [
-      for (final chapter in chapters) sampleChapter(chapter, b.line),
+      for (final chapter in chapters) sampleChapter(chapter, _line(i)),
     ];
     if (path.endsWith('/read-ranges/reach')) {
       return jsonReply({

@@ -147,7 +147,7 @@ class LibrarySession extends ChangeNotifier {
                   s.way,
                   book.chapter,
                   book.percent,
-                  wpm: s.way == ReadingWay.focus ? s.speed : null,
+                  wpm: s.way == ReadingWay.focus ? s.phoneSpeed : null,
                 );
               }),
             );

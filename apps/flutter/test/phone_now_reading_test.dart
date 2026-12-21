@@ -51,7 +51,9 @@ void main() {
       final r = t.widget<PageBody>(find.byType(PageBody)).reader;
       await click(t, 'Reading mode');
       await click(t, 'Focus');
-      await click(t, 'Faster');
+      await t.drag(find.text('${r.wpm} wpm'), const Offset(0, -48));
+      await t.pumpAndSettle();
+      expect(r.wpm, 380);
       final at = r.text.indexOf('traced');
       r.seek(at);
       await t.pumpAndSettle();

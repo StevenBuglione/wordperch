@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/focus_design.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/reader_segments.dart';
 import '../i18n/language.dart';
 import '../settings/phone_switch.dart';
@@ -56,14 +57,14 @@ class FocusEditor extends StatelessWidget {
             values: {0: w.rsvpMinimal, 1: w.rsvpPoint, 2: w.rsvpGuided},
             selected: guides
                 ? 2
-                : marked || paint.fixed
+                : marked
                 ? 1
                 : 0,
             choose: (mode) => profile.update(
               design
                   .toggle(FocusMark.top, mode == 2)
                   .toggle(FocusMark.bottom, mode == 2)
-                  .toggle(FocusMark.fixed, mode != 0)
+                  .toggle(FocusMark.fixed, true)
                   .toggle(FocusMark.highlight, mode != 0),
             ),
           ),
@@ -76,6 +77,13 @@ class FocusEditor extends StatelessWidget {
           ),
           adjust(FocusDial.size, w.readerTextSize),
           adjust(FocusDial.tracking, w.rsvpSpacing),
+          if (words == 1 && paint.fixed)
+            adjust(
+              displayOf(context).short
+                  ? FocusDial.landscapeAnchor
+                  : FocusDial.anchor,
+              w.rsvpAnchor,
+            ),
           adjust(FocusDial.position, w.rsvpPosition),
         ]),
         if (profile.fontUnavailable)

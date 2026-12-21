@@ -46,7 +46,12 @@ class FocusFrame extends StatefulWidget {
 
 class _FocusFrameState extends State<FocusFrame> {
   final preview = ValueNotifier<double?>(null);
-  bool hidden = false;
+  bool hidden = false, rulerShown = false;
+  final speedKey = GlobalKey();
+  void rulerChanged(bool shown) {
+    if (mounted) setState(() => rulerShown = shown);
+  }
+
   double pull = 0;
 
   @override
@@ -182,7 +187,19 @@ class _FocusFrameState extends State<FocusFrame> {
             r,
             small: slim || !stacked && width < 820,
           );
-          final tools = phone && (device.mobile || !short || width >= 650)
+          Widget underRuler(Widget child) => !device.mobile
+              ? child
+              : AnimatedOpacity(
+                  opacity: rulerShown ? 0 : 1,
+                  duration: motion(context, rulerShown ? 110 : 220),
+                  curve: Curves.easeIn,
+                  child: child,
+                );
+          final tools = device.mobile
+              ? underRuler(
+                  FocusSpeed(r, key: speedKey, rulerChanged: rulerChanged),
+                )
+              : phone && (!short || width >= 650)
               ? PhonePace(r)
               : Row(
                   mainAxisSize: MainAxisSize.min,
@@ -238,11 +255,16 @@ class _FocusFrameState extends State<FocusFrame> {
                     ),
                   ),
                 if (largeText)
-                  tools
+                  Align(
+                    alignment: device.mobile
+                        ? AlignmentDirectional.centerEnd
+                        : Alignment.center,
+                    child: tools,
+                  )
                 else if (handset && stacked)
                   Row(
                     children: [
-                      Expanded(child: heading),
+                      Expanded(child: underRuler(heading)),
                       gap(10),
                       ConstrainedBox(
                         constraints: BoxConstraints(
@@ -269,7 +291,10 @@ class _FocusFrameState extends State<FocusFrame> {
                     children: [
                       Expanded(child: heading),
                       gap(slim ? 6 : 12),
-                      transport,
+                      if (device.mobile && short)
+                        underRuler(transport)
+                      else
+                        transport,
                       gap(slim ? 6 : 12),
                       Expanded(
                         child: Align(
@@ -279,13 +304,15 @@ class _FocusFrameState extends State<FocusFrame> {
                       ),
                     ],
                   ),
-                PageTimeline(
-                  r,
-                  foreground: readableInk(progress, background),
-                  showLabel: elapsed,
-                  toggleInfo: toggle,
-                  hideInfo: hide,
-                  onPreview: (v) => preview.value = v,
+                underRuler(
+                  PageTimeline(
+                    r,
+                    foreground: readableInk(progress, background),
+                    showLabel: elapsed,
+                    toggleInfo: toggle,
+                    hideInfo: hide,
+                    onPreview: (v) => preview.value = v,
+                  ),
                 ),
                 if (stacked) ...[
                   gap(slim ? 6 : 16),

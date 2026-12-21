@@ -56,6 +56,7 @@ Future<void> _start() async {
     final canvas = GlobalKey();
     final library = StudioLibrary(
       query['state'] ?? 'standard',
+      focusPractice: scene == 'focus' && active.value.mobile,
       signedOut: scene == 'signin',
       paired: scene == 'devices' && query['state'] != 'empty',
       layout: switch (scene) {

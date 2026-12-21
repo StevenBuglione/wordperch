@@ -26,6 +26,9 @@ class FocusPlayback {
   FocusLine _line = FocusLine('');
   int _index = 0;
   bool sentences = false;
+  bool mobilePace = false;
+  int get speed => mobilePace ? settings.phoneSpeed : settings.speed;
+  int? previewPace;
   bool get playing => _timer != null || _speaker != null;
   bool get voiced => settings.focusVoice && !sentences;
   int get count => sentences
@@ -62,6 +65,7 @@ class FocusPlayback {
   }
 
   void stop() {
+    previewPace = null;
     _generation++;
     _timer?.cancel();
     _timer = null;
@@ -88,7 +92,7 @@ class FocusPlayback {
   void _schedule() {
     final end = (_index + count).clamp(0, _line.length);
     _timer = Timer(
-      _line.delay(_index, end, settings.speed, linger: settings.linger),
+      _line.delay(_index, end, previewPace ?? speed, linger: settings.linger),
       () {
         if (_advance(end)) {
           _schedule();

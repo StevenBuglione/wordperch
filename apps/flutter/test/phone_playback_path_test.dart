@@ -7,6 +7,8 @@ import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/details.dart';
 import 'package:wordperch_playground/reader/focus/appearance.dart';
+import 'package:wordperch_playground/reader/focus/pace_scale.dart';
+import 'package:wordperch_playground/reader/focus/speed.dart';
 import 'package:wordperch_playground/reader/focus/word.dart';
 import 'package:wordperch_playground/reader/listen_view.dart';
 import 'package:wordperch_playground/reader/mini_player.dart';
@@ -151,16 +153,26 @@ void main() {
     final speed = session.wpm;
     expect(t.getRect(bar).width, closeTo(before.width, 1));
     expect(t.getRect(bar).bottom, closeTo(before.bottom, 2));
-    for (final label in ['Slower', 'Faster', 'Display', 'X-Ray', 'Play']) {
+    final labelButton = find.byType(FocusSpeed).hitTestable();
+    expect(t.getRect(labelButton).shortestSide, greaterThanOrEqualTo(44));
+    expect(button('Faster'), findsNothing);
+    for (final label in ['Display', 'X-Ray', 'Play']) {
       expect(
         t.getRect(button(label).hitTestable()).shortestSide,
         greaterThanOrEqualTo(44),
       );
     }
+    await t.tap(labelButton);
+    await t.pumpAndSettle();
+    for (final item in ['Faster', 'Slower']) {
+      expect(t.getRect(button(item)).shortestSide, greaterThanOrEqualTo(44));
+    }
     await click(t, 'Faster');
-    expect(session.wpm, greaterThan(speed));
+    expect(session.wpm, speed + 10);
     await click(t, 'Slower');
     expect(session.wpm, speed);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
     await click(t, 'Display');
     final appearance = find.byType(FocusAppearance);
     expect(appearance, findsOneWidget);
@@ -177,7 +189,10 @@ void main() {
     await t.tap(find.text('$speed wpm'));
     await t.pumpAndSettle();
     expect(menu, findsOneWidget);
-    await t.tap(find.text('400 words a minute'));
+    final scale = t.getRect(find.byType(PaceScale));
+    await t.tapAt(scale.centerLeft + Offset(24 + (scale.width - 48) / 3, 0));
+    await t.pumpAndSettle();
+    await t.tapAt(const Offset(50, 300));
     await t.pumpAndSettle();
     expect(session.wpm, 400);
     expect(menu, findsNothing);

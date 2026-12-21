@@ -233,6 +233,7 @@ Future<T?> showGlassPopover<T>(
   required double width,
   required WidgetBuilder builder,
   Rect? fallbackAnchor,
+  double horizontalMargin = 0,
 }) {
   final anchor = context.findRenderObject()! as RenderBox;
   final navigator = Navigator.of(context);
@@ -281,7 +282,16 @@ Future<T?> showGlassPopover<T>(
                   if (ModalRoute.isCurrentOf(c) == true) Navigator.pop(c);
                 },
               ),
-              _MenuPanel(target, origin, width, animation, builder),
+              _MenuPanel(
+                target,
+                origin,
+                math.min(
+                  width,
+                  math.max(0.0, box.maxWidth - 2 * horizontalMargin),
+                ),
+                animation,
+                builder,
+              ),
             ],
           );
         },

@@ -497,6 +497,45 @@ async def mobile_focus_appearance(page, display, args, steps, start):
         await capture(page, name, args)
 
 
+async def mobile_focus_pace(page, display, args, steps, start):
+    targets = {
+        "word": "extraordinary",
+        "conversation": "Conversation",
+        "responsibility": "Responsibility",
+        "unexpected": "Unexpectedly,",
+    }
+    speeds = {
+        "label": 360, "beginner": 250, "expert": 750, "maximum": 1200,
+        "intermediate": 360, "scroll": 400, "step": 390, "edge": 440,
+    }
+    speed, offset = start["wpm"], start["offset"]
+    for step, _ in steps:
+        name = f"{display}-pace-{step}"
+        state = await sample_step(page, "focusPace/" + step, name, args.output)
+        speed = speeds.get(step, speed)
+        assert state["wpm"] == speed and state["href"] == start["href"], state
+        if step in ("guides", "move", "restore"):
+            default = 46 if display == "landscape" else 38
+            if step == "move":
+                assert state["pivot"] > default, state
+            else:
+                assert state["pivot"] == default, state
+        if step in targets:
+            assert state["word"] == targets[step] and state["offset"] > offset, state
+        elif step in ("start", "edge", "pause"):
+            assert state["offset"] >= offset, state
+            if step != "pause":
+                assert state["offset"] > offset, state
+        else:
+            assert state["offset"] == offset, state
+        offset = state["offset"]
+        assert ("@playing" in state["controls"]) == (step in ("start", "edge")), state
+        assert ("@ruler" in state["controls"]) == (step in (
+            "open", "beginner", "expert", "maximum", "intermediate", "scroll", "step"
+        )), state
+        await capture(page, name, args)
+
+
 async def phone_focus_review(page, args, steps, start):
     assert "@paused" in start["controls"], start
     saved = None
@@ -515,7 +554,7 @@ async def phone_focus_review(page, args, steps, start):
             if saved is not None:
                 assert state["offset"] == saved, state
             if step in ("pace", "start", "pause", "reopen", "return"):
-                assert state["speed"] == start["speed"] + 1, state
+                assert state["wpm"] == start["wpm"] + 10, state
                 assert ("@playing" if step == "start" else "@paused") in controls, state
             if step in ("page", "openPage"):
                 first, end = state["visible"]
@@ -531,10 +570,11 @@ async def phone_passage_review(page, display, args, steps, start):
         name = f"{display}-controls-{step}"
         state = await sample_step(page, "passageReview/" + step, name, args.output)
         if step == "focus":
-            pace = state["speed"]
+            pace = state.get("wpm", state["speed"])
         if step in ("focus", "faster", "slower", "resume", "pause"):
             assert "@paused" in state["controls"], state
-            assert state["speed"] == pace + (step == "faster"), state
+            delta = 10 if "wpm" in state else 1
+            assert state.get("wpm", state["speed"]) == pace + delta * (step == "faster"), state
         if step == "pause":
             paused = state["offset"]
         if step == "page":
@@ -970,7 +1010,7 @@ async def walkthrough(page, display, name, steps, args):
             assert state["offset"] == 0, state
             await turn_page(page, display, state)
         if name == "Focus reading" and index == 4:
-            assert state["speed"] > previous["speed"], state
+            assert state.get("wpm", state["speed"]) > previous.get("wpm", previous["speed"]), state
         if name == "Focus reading" and index == 5:
             await page.wait_for_timeout(480)
             assert (await command(page, "probe"))["offset"] > state["offset"], state
@@ -1113,6 +1153,8 @@ async def display_check(browser, model, display, args, limit):
                             await phone_focus_review(page, args, model["focusReview"], state)
                             state = await open_screen(page, args.url, display, scene)
                         await mobile_focus_appearance(page, display, args, model["focusStyle"], state)
+                        state = await open_screen(page, args.url, display, scene)
+                        await mobile_focus_pace(page, display, args, model["focusPace"], state)
                     if scene == "controls" and args.motion and reader_tours:
                         await phone_passage_review(page, display, args, model["passageReview"], state)
                     if scene == "author" and args.motion and display == "phone":

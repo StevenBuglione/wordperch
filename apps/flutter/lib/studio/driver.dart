@@ -10,6 +10,9 @@ import '../reader/book_material.dart';
 import '../reader/chat/composer.dart';
 import '../reader/chat/phone_passage.dart';
 import '../reader/collection_page.dart';
+import '../reader/focus/appearance_controls.dart';
+import '../reader/focus/pace_ruler.dart';
+import '../reader/focus/pace_scale.dart';
 import '../reader/focus/remote_key.dart';
 import '../reader/focus/speed.dart';
 import '../reader/focus/stage.dart';
@@ -29,6 +32,7 @@ import '../reader/study/phone_moment.dart';
 import '../reader/tv_page.dart';
 import '../reader/voice/phone_talk.dart';
 import '../ui/editor/manuscript_view.dart';
+import '../ui/reader_slider.dart';
 import 'appearance_review.dart';
 import 'book_review.dart';
 import 'catalog.dart';
@@ -150,6 +154,13 @@ class Driver {
       if (w is RemoteKey && w.target == PlayerTarget.speed) found['@speed'] = e;
       if (w is ResumeStrip) found['@nowReading'] = e;
       if (w is FocusSpeed) found['@speed'] = e;
+      if (w is ReaderSlider &&
+          e.findAncestorWidgetOfExactType<FocusDialRow>()?.label ==
+              'Horizontal position') {
+        found['@pivot'] = e;
+      }
+      if (w is PaceRuler) found['@ruler'] = e;
+      if (w is PaceScale) found['@paceScale'] = e;
       if (w is FocusStage) {
         found['@focus'] = e;
         found[w.r.playing ? '@playing' : '@paused'] = e;
@@ -190,13 +201,23 @@ class Driver {
     if (!hit.path.any((entry) => entry.target == render)) {
       throw StateError('Control is covered or outside the viewport');
     }
+    await _tapPoint(point);
+  }
+
+  Future<void> _tapPoint(Offset point) async {
+    final binding = WidgetsBinding.instance;
     binding.handlePointerEvent(PointerDownEvent(pointer: 42, position: point));
     await Future<void>.delayed(const Duration(milliseconds: 65));
     _recording?.begin();
     binding.handlePointerEvent(PointerUpEvent(pointer: 42, position: point));
   }
 
-  Future<void> drag(Offset from, double delta, {bool settle = false}) async {
+  Future<void> drag(
+    Offset from,
+    double delta, {
+    bool settle = false,
+    bool horizontal = false,
+  }) async {
     _recording?.begin();
     final binding = WidgetsBinding.instance;
     var point = from;
@@ -205,7 +226,8 @@ class Driver {
       final t = i / 14;
       final next =
           from +
-          Offset(0, delta * (settle ? Curves.easeInOutCubic.transform(t) : t));
+          (horizontal ? Offset(delta, 0) : Offset(0, delta)) *
+              (settle ? Curves.easeInOutCubic.transform(t) : t);
       final diff = next - point;
       point = next;
       binding.handlePointerEvent(
@@ -380,6 +402,68 @@ class Driver {
       _recording?.begin();
     }
     switch (action) {
+      case '@practice':
+        final stage = (await _wait('@paused')).widget as FocusStage;
+        final at = stage.r.text.indexOf('extraordinary');
+        if (at < 0) throw StateError('Open Focus with the phone sample');
+        _recording?.begin();
+        stage.r.seek(at);
+      case '@movePivot' || '@resetPivot':
+        final slider = await _wait('@pivot');
+        await Scrollable.ensureVisible(
+          slider,
+          alignment: .5,
+          duration: const Duration(milliseconds: 230),
+          curve: Curves.easeOut,
+        );
+        await WidgetsBinding.instance.endOfFrame;
+        if (!slider.mounted) throw StateError('The position slider moved');
+        final dial = slider.findAncestorWidgetOfExactType<FocusDialRow>()!.dial;
+        final control = slider.widget as ReaderSlider;
+        final box = slider.findRenderObject()! as RenderBox;
+        final side = control.padding!.horizontal / 2;
+        final unit = (box.size.width - 2 * side) / (dial.max - dial.min);
+        Offset at(double value) => box.localToGlobal(
+          Offset(side + (value - dial.min) * unit, box.size.height / 2),
+        );
+        if (action == '@movePivot') {
+          await drag(at(control.value), 8 * unit, horizontal: true);
+        } else {
+          await _tapPoint(at(dial.initial.toDouble()));
+        }
+      case '@paceUp' || '@paceDown' when preset(display()).mobile:
+        final box = (await _wait('@speed')).findRenderObject()! as RenderBox;
+        await drag(
+          box.localToGlobal(box.size.center(Offset.zero)),
+          action == '@paceUp' ? -22 : 22,
+        );
+      case '@rulerSwipe' || '@maxPace':
+        final box =
+            (await _wait('@paceScale')).findRenderObject()! as RenderBox;
+        final span = box.size.width - 48;
+        final start = action == '@maxPace' ? .25 : .2;
+        final end = action == '@maxPace' ? 1.0 : 1 / 3;
+        await drag(
+          box.localToGlobal(Offset(24 + span * start, box.size.height / 2)),
+          span * (end - start),
+          horizontal: true,
+        );
+      case '@dismissRuler':
+        final ruler = await _wait('@ruler');
+        final route = ModalRoute.of(ruler)!;
+        _recording?.begin();
+        if (!await Navigator.maybePop(ruler)) {
+          throw StateError('The speed ruler did not dismiss');
+        }
+        await route.completed.timeout(const Duration(seconds: 5));
+      case '@edgeSpeed':
+        final box = (await _wait('@playing')).findRenderObject()! as RenderBox;
+        await drag(
+          box.localToGlobal(Offset(box.size.width - 25, box.size.height * .56)),
+          -84,
+        );
+      case '@paceUp' || '@paceDown':
+        await _tap(action == '@paceUp' ? 'Faster|@speed' : 'Slower');
       case '@explain' when !tv:
         await explainSelection();
       case '@followUp' when !tv:
@@ -713,6 +797,12 @@ class Driver {
           await route.completed.timeout(const Duration(seconds: 3));
           await WidgetsBinding.instance.endOfFrame;
         }
+      case 'focusPace':
+        if (!preset(display()).mobile) {
+          throw StateError('Choose a phone layout');
+        }
+        final step = focusPaceReview.singleWhere((s) => s.$1 == parts.last);
+        await perform(step.$3, step.$4);
       case 'focusStyle':
         if (!preset(display()).mobile) {
           throw StateError('Choose a phone layout');
@@ -928,6 +1018,11 @@ class Driver {
       if (lift != null) 'lift': lift?.progress,
       if (route is ReaderRoute<Object?>) 'touchPull': route.displacement,
       'speed': stage?.r.look.speedIndex,
+      if (c['@pivot']?.widget case ReaderSlider(:final value)) 'pivot': value,
+      if (stage != null && preset(display()).mobile) ...{
+        'wpm': stage.r.wpm,
+        'word': stage.r.word,
+      },
       if (page != null) ...{
         'pageTone': page.reader.look.get('theme') ?? 'night',
         'pageSerif': page.reader.look.serif,

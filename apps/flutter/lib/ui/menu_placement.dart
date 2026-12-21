@@ -49,7 +49,12 @@ class MenuPlacement extends SingleChildLayoutDelegate {
               (!fitsBelow &&
                   trigger.center.dy >
                       (size.height + insets.top - insets.bottom) / 2);
-    final y = (placeAbove ? above : below).clamp(insets.top, maxY).toDouble();
+    final preferred = direction.y == 0
+        ? trigger.center.dy - childSize.height / 2
+        : placeAbove
+        ? above
+        : below;
+    final y = preferred.clamp(insets.top, maxY).toDouble();
     final left =
         trigger.left +
         (trigger.width - childSize.width) * (direction.x + 1) / 2;

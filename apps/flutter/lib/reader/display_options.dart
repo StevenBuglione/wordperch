@@ -6,6 +6,7 @@ import '../ui/reader_slider.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'device_style.dart';
+import 'focus/pace_ruler.dart';
 import 'hyphenation.dart';
 import 'i18n/language.dart';
 import 'reading_session.dart';
@@ -94,16 +95,25 @@ class DisplayOptions extends StatelessWidget {
           if (!look.available)
             Text(context.words.clientDisplaySettingsWillLastUntilYouClose),
           if (r.focus) ...[
-            text('${r.wpm} words per minute', 18),
-            if (look.speeds.length > 1)
-              ReaderSlider(
-                max: (look.speeds.length - 1).toDouble(),
-                divisions: look.speeds.length - 1,
-                value: look.speedIndex.toDouble(),
-                semanticFormatterCallback: (v) =>
-                    '${look.speeds[v.round()]} words per minute',
-                onChanged: (v) => r.pace(look.speeds[v.round()]),
-              ),
+            if (displayOf(context).mobile)
+              PaceRuler(
+                r.wpm,
+                look.phoneTop,
+                r.pace,
+                key: ValueKey(look.phoneTop),
+              )
+            else ...[
+              text('${r.wpm} words per minute', 18),
+              if (look.speeds.length > 1)
+                ReaderSlider(
+                  max: (look.speeds.length - 1).toDouble(),
+                  divisions: look.speeds.length - 1,
+                  value: look.speedIndex.toDouble(),
+                  semanticFormatterCallback: (v) =>
+                      '${look.speeds[v.round()]} words per minute',
+                  onChanged: (v) => r.pace(look.speeds[v.round()]),
+                ),
+            ],
             choices(context.words.settingsWordsAtATime, 'focusWords', const {
               '1': 'One',
               '2': 'Two',
@@ -115,9 +125,12 @@ class DisplayOptions extends StatelessWidget {
               onChanged: (b) => r.adjust('focusPause', b ? 'on' : 'off'),
             ),
             choices(context.words.clientSpeedLimit, 'focusTop', {
-              for (final speed in ReadingSettings.focusSpeeds)
+              for (final speed
+                  in displayOf(context).mobile
+                      ? ReadingSettings.phoneLimits
+                      : ReadingSettings.focusSpeeds)
                 '$speed': '$speed',
-            }, '600'),
+            }, displayOf(context).mobile ? '1200' : '600'),
           ] else ...[
             Wrap(
               spacing: 10,

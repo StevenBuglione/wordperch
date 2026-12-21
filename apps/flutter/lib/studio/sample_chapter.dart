@@ -1,5 +1,11 @@
 import '../data/api.dart';
 
+const focusPassage =
+    'The map told an extraordinary story. Conversation faded as the fog lifted. '
+    'Responsibility for the crossing was hers now. Unexpectedly, the lighthouse '
+    'flashed again across the water. The signal was unmistakable. '
+    'Mara took a deep breath and followed the old path down to the ferry.';
+
 String sampleChapter(String chapter, String line) =>
     '''$chapter
 

@@ -1,5 +1,5 @@
 const focusReview = [
-  ('pace', 'Increase the reading pace', 'Faster', 'Slower', 'before:focus'),
+  ('pace', 'Increase the reading pace', '@paceUp', '@paused', 'before:focus'),
   ('start', 'Start Focus', 'Play', '@playing', 'kit:focus'),
   ('pause', 'Pause on this word', '@center', '@paused', 'before:focus'),
   ('shelf', 'Leave the book paused', 'Close book', '@nowReading', 'kit:mini'),
@@ -281,8 +281,8 @@ const passageReview = [
   ('tools', 'Show the reading tools', '@center', 'Reading mode', 'kit:reader'),
   ('modes', 'Open the mode picker', 'Reading mode', 'Focus', 'before:mode'),
   ('focus', 'Enter Focus paused', 'Focus', '@paused', 'before:focus'),
-  ('faster', 'Increase the pace', 'Faster', 'Slower', 'before:focus'),
-  ('slower', 'Restore your pace', 'Slower', 'Faster', 'before:focus'),
+  ('faster', 'Increase the pace', '@paceUp', '@paused', 'before:focus'),
+  ('slower', 'Restore your pace', '@paceDown', '@paused', 'before:focus'),
   (
     'check',
     'Look up the chapter in Focus',

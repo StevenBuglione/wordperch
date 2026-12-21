@@ -101,6 +101,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   late final Places places;
   final askHost = GlobalKey<ReaderAskHostState>();
   ReadingSession? reader;
+  bool mobilePace = false;
   late Future<ReadingSession> opened;
   bool transferred = false;
   ListenController? returning;
@@ -145,7 +146,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (displayOf(context).mobile) unawaited(widget.session.focusProfile.ready);
+    mobilePace = displayOf(context).mobile;
+    reader?.playback.mobilePace = mobilePace;
+    if (mobilePace) unawaited(widget.session.focusProfile.ready);
   }
 
   @override
@@ -185,6 +188,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           }
         });
       }
+      r.playback.mobilePace = mobilePace;
       r.connectFonts(widget.session.fonts);
       r.onFocusBoundary = () => unawaited(nextFocus(r));
       r.openAnother = (book) => close(next: book);

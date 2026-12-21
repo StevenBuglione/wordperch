@@ -132,7 +132,7 @@ const journeys = <String, List<(String, String, String)>>{
     ('Reveal controls', '@center', 'Reading mode'),
     ('Choose a mode', 'Reading mode', 'Focus'),
     ('Switch to Focus', 'Focus', '@focus'),
-    ('Increase speed', 'Faster|@speed', '@focus'),
+    ('Increase speed', '@paceUp', '@focus'),
     ('Play', 'Play', '@playing'),
     ('Pause', '@center', '@paused'),
   ],

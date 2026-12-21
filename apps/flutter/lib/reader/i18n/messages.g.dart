@@ -2892,9 +2892,11 @@ class ReaderStrings {
   String get readerYourNote => _language == 'es' ? "Tu nota" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ñöţé ŏñé⟧" : "Your note";
   String get rsvpAccent => _language == 'es' ? "Color de resaltado" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţ çöļöŕ ŏñé⟧" : "Highlight color";
   String get rsvpAmber => _language == 'es' ? "Ámbar" : kDebugMode && _language == 'en-XA' ? "⟦Åɱƀéŕ ŏñ⟧" : "Amber";
+  String get rsvpAnchor => _language == 'es' ? "Posición horizontal" : kDebugMode && _language == 'en-XA' ? "⟦Ĥöŕîžöñţåļ þöšîţîöñ ŏñé ţŵ⟧" : "Horizontal position";
   String get rsvpAppearance => _language == 'es' ? "Apariencia de Enfoque" : kDebugMode && _language == 'en-XA' ? "⟦Ƒöçûš Åþþéåŕåñçé ŏñé ţ⟧" : "Focus Appearance";
   String get rsvpAzure => _language == 'es' ? "Azul" : kDebugMode && _language == 'en-XA' ? "⟦Ɓļûé ŏ⟧" : "Blue";
   String get rsvpBackground => _language == 'es' ? "Fondo" : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķĝŕöûñđ ŏñé⟧" : "Background";
+  String get rsvpBeginner => _language == 'es' ? "Principiante" : kDebugMode && _language == 'en-XA' ? "⟦Ɓéĝîññéŕ ŏñ⟧" : "Beginner";
   String get rsvpBold => _language == 'es' ? "Negrita" : kDebugMode && _language == 'en-XA' ? "⟦Ɓöļđ ŏ⟧" : "Bold";
   String get rsvpBrightness => _language == 'es' ? "Brillo del lector" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđéŕ ƀŕîĝĥţñéšš ŏñé ţ⟧" : "Reader brightness";
   String get rsvpCoal => _language == 'es' ? "Negro" : kDebugMode && _language == 'en-XA' ? "⟦Ɓļåçķ ŏñ⟧" : "Black";
@@ -2912,6 +2914,7 @@ class ReaderStrings {
   String get rsvpEdit => _language == 'es' ? "Personalizar tema" : kDebugMode && _language == 'en-XA' ? "⟦Çûšţöɱîžé Ţĥéɱé ŏñé⟧" : "Customize Theme";
   String get rsvpEmphasize => _language == 'es' ? "Resaltar letra" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţ ļéţţéŕ ŏñé ţ⟧" : "Highlight letter";
   String get rsvpEmphasizePhrase => _language == 'es' ? "Resaltar palabra central" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţ çéñţéŕ ŵöŕđ ŏñé ţŵ⟧" : "Highlight center word";
+  String get rsvpExpert => _language == 'es' ? "Experto" : kDebugMode && _language == 'en-XA' ? "⟦Éхþéŕţ ŏñ⟧" : "Expert";
   String get rsvpFallback => _language == 'es' ? "Esta fuente no está disponible. Se usa Newsreader." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ƒöñţ îš ûñåʋåîļåƀļé. Ûšîñĝ Ñéŵšŕéåđéŕ. ŏñé ţŵŏ ţĥŕéé⟧" : "This font is unavailable. Using Newsreader.";
   String get rsvpGap => _language == 'es' ? "Distancia del texto" : kDebugMode && _language == 'en-XA' ? "⟦Đîšţåñçé ƒŕöɱ ţéхţ ŏñé ţ⟧" : "Distance from text";
   String rsvpGroup(Object? v1) => _language == 'es' ? "$v1 palabras" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ŵöŕđš ŏñ⟧" : "$v1 words";
@@ -2921,6 +2924,7 @@ class ReaderStrings {
   String get rsvpHint => _language == 'es' ? "Desliza hacia arriba o abajo en el borde izquierdo para ajustar el brillo y en el derecho para cambiar la velocidad." : kDebugMode && _language == 'en-XA' ? "⟦Šļîđé ûþ öŕ đöŵñ öñ ţĥé ļéƒţ éđĝé ţö åđĵûšţ ƀŕîĝĥţñéšš åñđ öñ ţĥé ŕîĝĥţ ţö çĥåñĝé šþééđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧" : "Slide up or down on the left edge to adjust brightness and on the right to change speed.";
   String get rsvpHue => _language == 'es' ? "Tono" : kDebugMode && _language == 'en-XA' ? "⟦Ĥûé ŏ⟧" : "Hue";
   String get rsvpInk => _language == 'es' ? "Color del texto" : kDebugMode && _language == 'en-XA' ? "⟦Ţéхţ çöļöŕ ŏñé⟧" : "Text color";
+  String get rsvpIntermediate => _language == 'es' ? "Intermedio" : kDebugMode && _language == 'en-XA' ? "⟦Îñţéŕɱéđîåţé ŏñé⟧" : "Intermediate";
   String get rsvpLarger => _language == 'es' ? "Texto más grande" : kDebugMode && _language == 'en-XA' ? "⟦Ļåŕĝéŕ ţéхţ ŏñé⟧" : "Larger text";
   String get rsvpLight => _language == 'es' ? "Ligero" : kDebugMode && _language == 'en-XA' ? "⟦Ļîĝĥţ ŏñ⟧" : "Light";
   String get rsvpLightness => _language == 'es' ? "Luminosidad" : kDebugMode && _language == 'en-XA' ? "⟦Ļîĝĥţñéšš ŏñé⟧" : "Lightness";
@@ -2937,7 +2941,7 @@ class ReaderStrings {
   String get rsvpNormal => _language == 'es' ? "Normal" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéĝûļåŕ ŏñ⟧" : "Regular";
   String get rsvpOpacity => _language == 'es' ? "Opacidad" : kDebugMode && _language == 'en-XA' ? "⟦Öþåçîţý ŏñ⟧" : "Opacity";
   String get rsvpPair => _language == 'es' ? "Dos palabras se centran juntas. Elige tres para resaltar la del centro." : kDebugMode && _language == 'en-XA' ? "⟦Ţŵö ŵöŕđš šţåý çéñţéŕéđ ţöĝéţĥéŕ. Çĥööšé ţĥŕéé ţö ĥîĝĥļîĝĥţ ţĥé ɱîđđļé ŵöŕđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "Two words stay centered together. Choose three to highlight the middle word.";
-  String get rsvpPin => _language == 'es' ? "Fijar letra en el centro" : kDebugMode && _language == 'en-XA' ? "⟦Åñçĥöŕ ļéţţéŕ åţ çéñţéŕ ŏñé ţŵŏ⟧" : "Anchor letter at center";
+  String get rsvpPin => _language == 'es' ? "Fijar posición de la letra" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ ļéţţéŕ îñ þļåçé ŏñé ţŵ⟧" : "Keep letter in place";
   String get rsvpPinPhrase => _language == 'es' ? "Centrar la palabra del medio" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ ɱîđđļé ŵöŕđ çéñţéŕéđ ŏñé ţŵŏ⟧" : "Keep middle word centered";
   String get rsvpPoint => _language == 'es' ? "Pivote" : kDebugMode && _language == 'en-XA' ? "⟦Þîʋöţ ŏñ⟧" : "Pivot";
   String get rsvpPosition => _language == 'es' ? "Posición vertical" : kDebugMode && _language == 'en-XA' ? "⟦Ṽéŕţîçåļ þöšîţîöñ ŏñé ţ⟧" : "Vertical position";

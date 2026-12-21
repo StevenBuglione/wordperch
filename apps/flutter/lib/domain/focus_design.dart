@@ -9,6 +9,8 @@ enum FocusDial {
   weight(3, 7, 5),
   tracking(-3, 12, 0),
   position(-100, 100, 0),
+  anchor(28, 60, 38),
+  landscapeAnchor(32, 64, 46),
   accentWeight(3, 7, 6),
   width(20, 100, 72),
   thickness(1, 4, 1),
@@ -43,7 +45,8 @@ class FocusDesign {
   bool enabled(FocusMark mark) =>
       _marks[mark] ??
       switch (mark) {
-        FocusMark.fixed || FocusMark.highlight => preset != FocusPreset.pure,
+        FocusMark.fixed => true,
+        FocusMark.highlight => preset != FocusPreset.pure,
         _ => false,
       };
   bool get adjusted =>

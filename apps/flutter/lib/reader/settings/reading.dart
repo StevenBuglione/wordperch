@@ -10,6 +10,7 @@ import '../device_style.dart';
 import '../display_options.dart';
 import '../download_controls.dart';
 import '../focus/appearance.dart';
+import '../focus/pace_ruler.dart';
 import '../focus/profile.dart';
 import '../home_settings.dart';
 import '../hyphenation.dart';
@@ -231,12 +232,29 @@ class ReadingSettingsPage extends StatelessWidget {
               w.rsvpAppearance,
               onTap: () => showFocusAppearance(context, focusProfile!, look),
             ),
-          OptionPicker(
-            w.settingsPace,
-            {for (final n in look.speeds) n: w.settingsWordsAMinute(n)},
-            look.speed,
-            (v) => adjust('focusWpm', v.toString()),
-          ),
+          if (d.mobile)
+            Builder(
+              builder: (anchor) => PhoneRow(
+                w.settingsPace,
+                value: w.settingsWordsAMinute(look.phoneSpeed),
+                onTap: () => showPaceRuler(
+                  anchor,
+                  PaceRuler(
+                    look.phoneSpeed,
+                    look.phoneTop,
+                    (v) => adjust('focusWpm', v.toString()),
+                  ),
+                  inPlace: false,
+                ),
+              ),
+            )
+          else
+            OptionPicker(
+              w.settingsPace,
+              {for (final n in look.speeds) n: w.settingsWordsAMinute(n)},
+              look.speed,
+              (v) => adjust('focusWpm', v.toString()),
+            ),
           Option(
             w.settingsWordsAtATime,
             child: Options(
