@@ -155,6 +155,18 @@
     "en": "Change retention",
     "es": "Cambiar el periodo de conservación"
   },
+  "clientChapterClock": {
+    "en": "Chapter %1$d% · %2$s left",
+    "es": "Capítulo %1$d % · Quedan %2$s"
+  },
+  "clientFocusProgress": {
+    "en": "Chapter progress in Focus",
+    "es": "Progreso del capítulo en Enfoque"
+  },
+  "clientPageProgress": {
+    "en": "Chapter progress in Page",
+    "es": "Progreso del capítulo en Página"
+  },
   "clientChapterProgress": {
     "en": "Chapter progress",
     "es": "Progreso del capítulo"

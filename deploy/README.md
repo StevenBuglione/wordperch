@@ -2,7 +2,7 @@
 
 This checkout builds a development image with the browser owner-setup page. See the [implementation status](../docs/v2.0/IMPLEMENTATION_STATUS.md) before using it with a library you depend on.
 
-The [development image](Dockerfile) builds the Flutter release reader and adds it to the Rust server's Nix image (`.#wordperch-image`), which carries the server, its content helper, pdfium, the agent runtime's Go helpers, the CA bundle, the time zones and a busybox shell. The web build checks out Flutter 3.47.4 at the pinned release commit, enforces `pubspec.lock` and seals the offline bundle. The runtime serves the Flutter reader from `/opt/wordperch/web`. The Playground and test controls stay outside the image.
+The [development image](Dockerfile) builds the Flutter release reader and adds it to the Rust server's Nix image (`.#wordperch-image`), which carries the server, its content helper, pdfium, the agent runtime's Go helpers, the CA bundle, the time zones and a busybox shell. The web build checks out Flutter 3.50.3 at the pinned release commit, enforces `pubspec.lock` and seals the offline bundle. The runtime serves the Flutter reader from `/opt/wordperch/web`. The Playground and test controls stay outside the image.
 
 For an existing private installation, see [household releases, device updates and recovery](household/README.md).
 

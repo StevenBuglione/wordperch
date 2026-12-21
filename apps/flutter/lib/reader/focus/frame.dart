@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../kit.dart';
@@ -16,6 +16,7 @@ import '../page_icons.dart';
 import '../page_timeline.dart';
 import '../reading_session.dart';
 import 'appearance.dart';
+import 'chapter_clock.dart';
 import 'light.dart';
 import 'menu.dart';
 import 'palette.dart';
@@ -76,10 +77,13 @@ class _FocusFrameState extends State<FocusFrame> {
     final visible = !hidden && !r.playing;
     final style = StyleScope.of(context)?.settings.chrome;
     final accessible = !kIsWeb && MediaQuery.accessibleNavigationOf(context);
-    final elapsed = style?.enabled('playerProgress', fallback: false) ?? false;
-    final sentence = style?.enabled('sentence', fallback: false) ?? false;
     final device = displayOf(context);
-    final handset = device.mobile && !device.short;
+    final mobile = device.mobile;
+    final elapsed = mobile
+        ? style?.enabled('focusProgress') ?? true
+        : style?.enabled('playerProgress', fallback: false) ?? false;
+    final sentence = style?.enabled('sentence', fallback: false) ?? false;
+    final handset = mobile && !device.short;
     final appearance = PhoneFocusStyle.of(context);
     final brightness = appearance?.profile.collection.brightness ?? 100;
     final paint = appearance?.paint;
@@ -398,14 +402,25 @@ class _FocusFrameState extends State<FocusFrame> {
                   left: stacked && width < 520 ? 22 : 0,
                   right: stacked && width < 520 ? 22 : 0,
                   bottom: stacked && width < 520 ? 6 : 0,
-                  child: LinearProgressIndicator(
-                    semanticsLabel: w.clientChapterProgress,
-                    minHeight: stacked && width < 520 ? 3 : 2,
-                    value: r.fraction,
-                    color: progress,
-                    backgroundColor: appearance == null
-                        ? glass
-                        : progress.withValues(alpha: .17),
+                  child: IgnorePointer(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (mobile && elapsed) ...[
+                          ChapterClock(chapterClock(w, r), progress),
+                          gap(short ? 4 : 9),
+                        ],
+                        LinearProgressIndicator(
+                          semanticsLabel: w.clientChapterProgress,
+                          minHeight: stacked && width < 520 ? 3 : 2,
+                          value: r.fraction,
+                          color: progress,
+                          backgroundColor: appearance == null
+                              ? glass
+                              : progress.withValues(alpha: .17),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 Positioned.fill(

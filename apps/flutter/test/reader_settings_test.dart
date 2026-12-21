@@ -1,9 +1,9 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/components.dart';
@@ -149,6 +149,17 @@ void main() {
         await t.pumpAndSettle();
         final prefs = jsonDecode(entries['appearance.v1']!) as Map;
         expect(prefs['playerProgress'], true);
+        if (d.mobile) {
+          final clock = find.byType(PhoneSwitch).at(1);
+          expect(t.widget<PhoneSwitch>(clock).value, isTrue);
+          await t.ensureVisible(clock);
+          await t.pumpAndSettle();
+          await t.tap(clock);
+          await t.pumpAndSettle();
+          final after = jsonDecode(entries['appearance.v1']!) as Map;
+          expect(after['focusProgress'], false);
+          expect(after['playerProgress'], true);
+        }
         expect(prefs['unknown'], 123);
         if (d.mobile) {
           await back(t);

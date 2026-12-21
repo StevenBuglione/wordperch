@@ -36,6 +36,33 @@ class Speech implements Speaker {
 }
 
 void main() {
+  test('chapter estimates follow the scheduled groups, pauses and pace', () {
+    final line = FocusLine('A slow, extraordinary day. Next one!');
+    for (final words in [1, 3, 2, 1]) {
+      for (final speed in [120, 350, 1200]) {
+        for (final pause in [false, true]) {
+          for (var at = 0; at <= line.length; at++) {
+            var total = Duration.zero;
+            for (var i = at; i < line.length; i += words) {
+              total += line.delay(
+                i,
+                (i + words).clamp(i, line.length),
+                speed,
+                linger: pause,
+              );
+            }
+            final left = line.timeLeft(at, words, speed, linger: pause);
+            expect(
+              left.inMilliseconds,
+              closeTo(total.inMilliseconds, line.length),
+            );
+          }
+        }
+      }
+    }
+    expect(FocusLine('').timeLeft(0, 1, 300, linger: true), Duration.zero);
+  });
+
   test('balanced phone splits preserve every original UTF-16 anchor', () {
     const source = '   a😀bcdefghij\n   short';
     final line = FocusLine(source, fits: (s) => s.length <= 7);

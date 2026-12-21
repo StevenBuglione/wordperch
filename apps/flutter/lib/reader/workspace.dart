@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data/access.dart';
 import '../data/api.dart';
@@ -646,6 +646,7 @@ class _Workspace extends State<Workspace> {
           ),
           listening: resume != null || listen,
           linkedPassage: href != null && displayOf(context).mobile,
+          mobile: display.mobile,
           portraitDock: display.mobile && !display.short,
           dockBounds: resume != null ? dockBounds : null,
           dockViewport: dockViewport,

@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/scroll_edge.dart';
+import '../ui/scroll_value.dart';
 import 'artwork.dart';
 import 'components.dart';
 import 'destinations.dart';
@@ -370,18 +371,15 @@ class _WorkspaceLight extends StatelessWidget {
       color: display.mobile
           ? Tones.of(context).navigationCanvas
           : Tones.of(context).canvas,
-      child: ListenableBuilder(
-        listenable: scroll,
+      child: ScrollValue<double>(
+        source: scroll,
+        read: () =>
+            scroll.positions.length == 1 && scroll.position.hasContentDimensions
+            ? -scroll.position.extentBefore.clamp(0.0, display.h)
+            : 0,
         child: light,
-        builder: (_, child) => Transform.translate(
-          offset: Offset(
-            0,
-            scroll.hasClients && scroll.position.hasContentDimensions
-                ? -scroll.position.extentBefore.clamp(0.0, display.h)
-                : 0,
-          ),
-          child: child,
-        ),
+        builder: (_, dy, child) =>
+            Transform.translate(offset: Offset(0, dy), child: child),
       ),
     );
   }

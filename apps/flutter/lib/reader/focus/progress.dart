@@ -1,11 +1,13 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../i18n/language.dart';
 import '../listen_controller.dart';
 import '../reading_session.dart';
+import 'chapter_clock.dart';
 
 class ProgressPopover extends StatefulWidget {
   const ProgressPopover(
@@ -59,7 +61,9 @@ class _ProgressPopoverState extends State<ProgressPopover> {
         ? w.readerDurationHours(m ~/ 60)
         : w.readerDurationHoursMinutes(m ~/ 60, m % 60);
     final lines = [
-      left == null
+      r.focus && displayOf(context).mobile
+          ? chapterClock(w, r)
+          : left == null
           ? w.readerChapterLine(chapter)
           : w.readerChapterLineMinutesLeft(chapter, left),
       if (share != null)

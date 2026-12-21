@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/domain/narration.dart';
 import 'package:wordperch_playground/domain/reading_pace.dart';

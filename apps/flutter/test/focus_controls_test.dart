@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/application.dart';
+import 'package:wordperch_playground/reader/focus/chapter_clock.dart';
 import 'package:wordperch_playground/reader/focus/frame.dart';
 import 'package:wordperch_playground/reader/focus/pace_ruler.dart';
 import 'package:wordperch_playground/reader/focus/speed.dart';
@@ -30,6 +31,37 @@ Future<FocusFrame> startFocus(WidgetTester t, {bool multi = false}) async {
 }
 
 void main() {
+  testWidgets('mobile Focus shows a chapter clock paused and playing', (
+    t,
+  ) async {
+    final r = (await startFocus(t)).r;
+    final clock = find.byType(ChapterClock);
+    String label() => t.widget<ChapterClock>(clock.last).label;
+    expect(label(), matches(RegExp(r'^Chapter 0% · [0-9]+:[0-5][0-9] left$')));
+    final start = r.playback.timeLeft();
+    r.pace(150);
+    await t.pumpAndSettle();
+    expect(r.playback.timeLeft(), greaterThan(start));
+    final slow = label();
+    r.seek(r.text.length ~/ 2);
+    await t.pumpAndSettle();
+    expect(label(), isNot(slow));
+    r.toggle();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 160));
+    expect(r.playing, isTrue);
+    expect(
+      find.ancestor(of: clock.last, matching: find.byType(PageTimeline)),
+      findsNothing,
+    );
+    expect(
+      label(),
+      matches(RegExp(r'^Chapter [1-9]\d?% · [0-9]+:[0-5][0-9] left$')),
+    );
+    r.pause();
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'at the chapter boundary pause keeps the last word, continue opens the next chapter',
     (t) async {

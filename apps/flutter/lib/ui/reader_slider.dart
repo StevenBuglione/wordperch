@@ -1,7 +1,7 @@
-import 'package:flutter/cupertino.dart' show CupertinoSlider;
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoSlider;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ReaderSlider extends StatefulWidget {
   const ReaderSlider({

@@ -26,7 +26,7 @@ new MutationObserver(changes => {
   }
 }).observe(document.body, {subtree: true, childList: true, attributeFilter: ['aria-label', 'role']});
 
-// The 3.47 loader probes WasmGC and WebGL. Older WebKit builds can
+// The loader probes WasmGC and WebGL. Older WebKit builds can
 // expose GC without supporting the exception instructions Dart needs.
 // A standalone Home Screen app may omit the Safari version altogether.
 const webKit = navigator.vendor === 'Apple Computer, Inc.' ||

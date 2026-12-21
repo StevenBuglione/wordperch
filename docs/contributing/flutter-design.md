@@ -93,7 +93,7 @@ Use the reviewed [Flutter architecture](https://github.com/StevenBuglione/wordpe
 
 **Component definition of done.** Each shared component has a named owner, typed inputs, events and accessibility semantics, a catalog example using the actual widget, and tests for supported states. A second use should share meaningful behavior or appearance. Keep feature-specific logic local. Avoid a single adaptive widget with dozens of flags. For example, the tab group receives visible destinations, current selection, accessory state and callbacks. It knows nothing about accounts, routes or book fetching.
 
-**Upgrade strategy.** Keep Flutter 3.47.4 and the existing lockfile as the trial baseline. Evaluate a renderer upgrade separately from visual changes. Keep the package-free treatment usable and preserve attribution. Retire superseded code once the replacement passes its journey. An experiment must have a named decision and removal point.
+**Upgrade strategy.** Use the pinned Flutter 3.50.3 SDK and committed lockfile for new measurements. Earlier 3.47.4 captures remain historical comparisons. Evaluate a renderer upgrade separately from visual changes. Keep the package-free treatment usable and preserve attribution. Retire superseded code once the replacement passes its journey. An experiment must have a named decision and removal point.
 
 ## Visual language
 

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../data/offline/downloads.dart';
 import '../../data/reader_fonts.dart';
@@ -129,7 +129,14 @@ class ReadingSettingsPage extends StatelessWidget {
       ]),
       if (d.mobile)
         PhoneGroup([
-          PhoneToggle(w.clientChapterProgress, progress, setProgress),
+          PhoneToggle(w.clientPageProgress, progress, setProgress),
+          PhoneToggle(
+            w.clientFocusProgress,
+            look.chrome.enabled('focusProgress'),
+            (v) => style.change(
+              (s) => s.setChrome(s.chrome.change('focusProgress', v)),
+            ),
+          ),
         ], footer: w.settingsPlayerProgressNote),
       OptionGroup(title: w.settingsThePage, [
         Option(

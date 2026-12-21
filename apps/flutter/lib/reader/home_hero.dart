@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
 import '../ui/cover_layout.dart';
+import '../ui/scroll_value.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'book_labels.dart';
@@ -165,19 +166,23 @@ class _MovingCover extends StatelessWidget {
     }
     final d = displayOf(context);
     final anchored = d.mobile && !d.short;
-    return AnimatedBuilder(
-      animation: position,
+    return ScrollValue<double>(
+      source: position,
+      read: () =>
+          anchored ? position.pixels.clamp(0.0, 246.0) : position.pixels,
       child: child,
-      builder: (_, art) {
-        final fraction = (position.pixels / 246).clamp(0.0, 1.0);
-        return Transform.translate(
-          offset: Offset(0, anchored ? 0 : position.pixels * .16),
-          child: Transform.scale(
-            alignment: anchored ? Alignment.bottomCenter : Alignment.center,
-            scale: 1 - fraction * .12,
-            child: art,
-          ),
+      builder: (_, pixels, art) {
+        final scale = Transform.scale(
+          alignment: anchored ? Alignment.bottomCenter : Alignment.center,
+          scale: 1 - (pixels / 246).clamp(0.0, 1.0) * .12,
+          child: art,
         );
+        return anchored
+            ? scale
+            : Transform.translate(
+                offset: Offset(0, pixels * .16),
+                child: scale,
+              );
       },
     );
   }

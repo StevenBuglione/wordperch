@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/book_route.dart';
 import 'package:wordperch_playground/reader/details.dart';
+import 'package:wordperch_playground/ui/glass_flight.dart';
 
 import 'library_test.dart' show click;
 import 'phone_playback_path_test.dart' show loadPhoneFonts, openPhone;
@@ -10,6 +11,34 @@ import 'review_test.dart' show button;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadPhoneFonts);
+  testWidgets('iOS book controls restore live glass when the cover settles', (
+    t,
+  ) async {
+    await openPhone(t);
+    await t.tap(button('Details').first);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 135));
+    final flight = find.byType(GlassFlight);
+    expect(t.widget<GlassFlight>(flight).moving, isTrue);
+    final filters = find.descendant(
+      of: flight,
+      matching: find.byType(BackdropFilter),
+    );
+    expect(
+      t.widgetList<BackdropFilter>(filters).any((f) => !f.enabled),
+      isTrue,
+    );
+    await t.pumpAndSettle();
+    expect(t.widget<GlassFlight>(flight).moving, isFalse);
+    expect(t.widgetList<BackdropFilter>(filters), isNotEmpty);
+    expect(
+      t.widgetList<BackdropFilter>(filters).every((f) => f.enabled),
+      isTrue,
+    );
+    await click(t, 'Back');
+    expect(flight, findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   for (final name in ['The River Gate', 'The Last Light']) {
     testWidgets(
       'Opening $name keeps the tabs still and reveals the page from its jacket',

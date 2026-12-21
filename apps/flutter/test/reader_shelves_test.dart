@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/location.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
@@ -16,6 +16,7 @@ import 'package:wordperch_playground/reader/application.dart';
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
+import 'support/tooltip.dart';
 
 void main() {
   test(
@@ -228,7 +229,7 @@ void main() {
       );
       await t.pumpAndSettle();
       await click(t, 'Library');
-      await t.tap(find.byTooltip('More filters'));
+      await t.tap(materialTooltip('More filters'));
       await t.pumpAndSettle();
       await t.ensureVisible(find.text('Shelves'));
       await t.pumpAndSettle();

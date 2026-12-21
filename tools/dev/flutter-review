@@ -6,7 +6,7 @@ app="$root/apps/flutter"
 out="$app/build/review"
 export FLUTTER_SUPPRESS_ANALYTICS=true
 if ! command -v flutter >/dev/null; then
-  export PATH="$HOME/.cache/wordperch/flutter-review/sdk/bin:$PATH"
+  export PATH="$HOME/.cache/wordperch/sdk-3.50.3/flutter/bin:$HOME/.cache/wordperch/flutter-review/sdk/bin:$PATH"
 fi
 
 prepare() {

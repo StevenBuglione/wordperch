@@ -1,9 +1,9 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/artwork.dart';
@@ -16,6 +16,7 @@ import 'package:wordperch_playground/ui/glass_tabs.dart';
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
+import 'support/tooltip.dart';
 
 void main() {
   for (final reduced in [true, false]) {
@@ -289,13 +290,13 @@ void main() {
         ),
         findsOneWidget,
       );
-      await t.tap(find.byTooltip('More filters'));
+      await t.tap(materialTooltip('More filters'));
       await t.pumpAndSettle();
       expect(find.text('123'), findsOneWidget);
       await t.tap(find.text('Reading'));
       await t.pumpAndSettle();
       expect(pages.last.queryParameters['status'], 'reading');
-      await t.tap(find.byTooltip('Sort by Recently added'));
+      await t.tap(materialTooltip('Sort by Recently added'));
       await t.pumpAndSettle();
       if (d.couch) {
         await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -307,7 +308,7 @@ void main() {
       await t.pumpAndSettle();
       expect(pages.last.queryParameters, containsPair('sort', 'title'));
       expect(pages.last.queryParameters, containsPair('status', 'reading'));
-      await t.tap(find.byTooltip('More filters'));
+      await t.tap(materialTooltip('More filters'));
       await t.pumpAndSettle();
       await t.tap(find.text('Not started'));
       await t.pumpAndSettle();
@@ -320,7 +321,7 @@ void main() {
       await click(t, 'Library');
       expect(find.byType(TextField), findsNothing);
       expect(button('A winter lantern'), findsOneWidget);
-      expect(find.byTooltip('Sort by Title'), findsOneWidget);
+      expect(materialTooltip('Sort by Title'), findsOneWidget);
       await t.pumpWidget(const SizedBox.shrink());
     });
   }

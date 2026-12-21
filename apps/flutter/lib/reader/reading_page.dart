@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data/bookmarks.dart';
 import '../data/catalog.dart';
@@ -61,6 +61,7 @@ Future<CatalogBook?> openCitedPassage(
       builder: (_) => page,
       settings: RouteSettings(arguments: location),
       listening: false,
+      mobile: true,
       linkedPassage: true,
       expanded: covered,
       reduced: MediaQuery.disableAnimationsOf(context),

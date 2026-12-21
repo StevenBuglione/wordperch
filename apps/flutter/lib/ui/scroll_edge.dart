@@ -1,8 +1,10 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
+import 'glass_flight.dart';
+import 'scroll_value.dart';
 import 'tones.dart';
 
 class ScrollEdge extends StatelessWidget {
@@ -60,7 +62,7 @@ class ScrollEdge extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (!solid)
+            if (!solid && !GlassFlight.of(context))
               BackdropFilter(
                 filter: ui.ImageFilter.blur(
                   sigmaX: sigma,
@@ -90,16 +92,17 @@ class StatusEdge extends StatelessWidget {
       right: 0,
       top: -inset,
       height: inset + 8,
-      child: AnimatedBuilder(
-        animation: scroll,
-        builder: (_, _) => ScrollEdge(
+      child: ScrollValue<double>(
+        source: scroll,
+        read: () => scroll.positions.length == 1
+            ? (scroll.offset / 52).clamp(0.0, 1.0)
+            : 0,
+        builder: (_, strength, _) => ScrollEdge(
           top: true,
           blur: 6,
           shade: .38,
           topPlateau: .48,
-          strength: scroll.positions.length == 1
-              ? (scroll.offset / 52).clamp(0.0, 1.0)
-              : 0,
+          strength: strength,
         ),
       ),
     );

@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 
 class PhoneTabGlass extends StatelessWidget {
   const PhoneTabGlass({required this.size, required this.lift, super.key});
@@ -14,19 +15,22 @@ class PhoneTabGlass extends StatelessWidget {
       painter: _LensLight(lift),
       child: const SizedBox.expand(),
     );
-    if (lift == 0) return surface;
+    final gain = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+        ? const Interval(.32, 1, curve: Curves.easeOut).transform(lift)
+        : lift;
+    if (gain == 0) return surface;
     return RepaintBoundary(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(size.height / 2),
         child: Stack(
           fit: StackFit.expand,
           children: [
-            BackdropFilter(filter: _magnify(size, lift), child: surface),
-            if (lift > .25)
+            BackdropFilter(filter: _magnify(size, gain), child: surface),
+            if (gain > .25)
               ClipPath(
-                clipper: _Crests(lift),
+                clipper: _Crests(gain),
                 child: BackdropFilter(
-                  filter: _refract(size, lift),
+                  filter: _refract(size, gain),
                   child: const ColoredBox(color: Color(0x53020a16)),
                 ),
               ),

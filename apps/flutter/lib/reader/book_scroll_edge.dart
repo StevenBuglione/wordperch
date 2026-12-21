@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/scroll_edge.dart';
+import '../ui/scroll_value.dart';
 
 class BookScrollEdge extends StatelessWidget {
   const BookScrollEdge(
@@ -47,8 +48,15 @@ class BookScrollEdge extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: scroll,
+  Widget build(BuildContext context) => ScrollValue<(double, double)>(
+    source: scroll,
+    read: () {
+      final offset = scroll.positions.length == 1 ? scroll.offset : 0.0;
+      return (
+        (offset / 68).clamp(0.0, 1.0),
+        title == null || offset <= 0 ? 0.0 : _compact(),
+      );
+    },
     child: title == null
         ? null
         : text(
@@ -59,15 +67,14 @@ class BookScrollEdge extends StatelessWidget {
             lines: 1,
             align: TextAlign.center,
           ),
-    builder: (context, child) {
-      final offset = scroll.hasClients ? scroll.offset : 0.0;
-      final compact = child == null || offset <= 0 ? 0.0 : _compact();
+    builder: (context, values, child) {
+      final (strength, compact) = values;
       return Stack(
         fit: StackFit.expand,
         children: [
           ScrollEdge(
             top: true,
-            strength: (offset / 68).clamp(0.0, 1.0),
+            strength: strength,
             shade: .12 + compact * .62,
             topPlateau: child == null
                 ? .55

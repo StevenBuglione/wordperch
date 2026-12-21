@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
@@ -14,6 +14,7 @@ import 'package:wordperch_playground/ui/reading_tray.dart';
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
+import 'support/tooltip.dart';
 
 Future<ReadingSession> open(WidgetTester t, Display d) async {
   t.view.devicePixelRatio = 1;
@@ -46,7 +47,7 @@ void main() {
       await t.tap(find.text('Drop caps'));
       await t.pumpAndSettle();
       expect(r.look.dropCaps, !oldCaps);
-      final row = find.byTooltip('Line spacing');
+      final row = materialTooltip('Line spacing');
       await t.ensureVisible(row);
       await t.pumpAndSettle();
       await t.tap(row);
@@ -72,7 +73,7 @@ void main() {
           expect(t.getTopLeft(tray).dy, greaterThan(d.h * .34));
           expect(t.getBottomRight(tray).dy, lessThanOrEqualTo(d.h - d.bottom));
         }
-        await t.tap(find.byTooltip('Larger'));
+        await t.tap(materialTooltip('Larger'));
         await t.pumpAndSettle();
         expect(r.look.scale, 1.05);
         final scroll = t.getCenter(find.text('Scroll'));
@@ -101,16 +102,16 @@ void main() {
         );
         await t.pumpAndSettle();
         expect(find.byType(PageTypography), findsOneWidget);
-        await t.tap(find.byTooltip('Typeface'));
+        await t.tap(materialTooltip('Typeface'));
         await t.pumpAndSettle();
         await t.ensureVisible(find.text('Inter'));
         await t.pumpAndSettle();
         await t.tap(find.text('Inter').hitTestable());
         await t.pumpAndSettle();
         expect(r.look.get('font'), 'inter');
-        await t.ensureVisible(find.byTooltip('Line spacing'));
+        await t.ensureVisible(materialTooltip('Line spacing'));
         await t.pumpAndSettle();
-        await t.tap(find.byTooltip('Line spacing'));
+        await t.tap(materialTooltip('Line spacing'));
         await t.pumpAndSettle();
         expect(find.byType(GlassMenuReveal), findsOneWidget);
         await t.tap(button('Custom').hitTestable());
@@ -166,7 +167,7 @@ void main() {
       final sampleText = t.widget<Text>(sample).textSpan!.toPlainText();
       expect(sampleText, isNotEmpty);
       expect(t.widget<Text>(sample).style!.fontFamily, 'Newsreader');
-      await t.tap(find.byTooltip('Typeface'));
+      await t.tap(materialTooltip('Typeface'));
       await t.pumpAndSettle();
       expect(find.text('Inter').hitTestable(), findsOneWidget);
       await t.tap(find.text('Inter'));
@@ -216,7 +217,7 @@ void main() {
     await t.pump();
     await t.pump();
     expect(t.getTopLeft(button('Done')).dy, 78);
-    await t.tap(find.byTooltip('Typeface'));
+    await t.tap(materialTooltip('Typeface'));
     await t.pump();
     expect(find.text('Inter').hitTestable(), findsOneWidget);
     await t.tap(find.text('Inter'));
@@ -247,7 +248,7 @@ void main() {
       final sample = t.widget<Text>(preview);
       expect(sample.maxLines, greaterThanOrEqualTo(1));
       expect(sample.overflow, TextOverflow.ellipsis);
-      final row = find.byTooltip('Line spacing');
+      final row = materialTooltip('Line spacing');
       await Scrollable.ensureVisible(t.element(row), alignment: .82);
       await t.pumpAndSettle();
       await t.tap(row);

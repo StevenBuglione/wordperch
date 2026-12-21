@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:flutter/cupertino.dart' show CupertinoPageTransition;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransition;
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/adaptive.dart';
+import '../ui/glass_flight.dart';
 import 'landscape_dock.dart';
 import 'player_motion.dart';
 import 'portrait_dock.dart';
@@ -16,6 +18,7 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
     required super.settings,
     required this.listening,
     required this.reduced,
+    this.mobile = false,
     this.portraitDock = false,
     this.dockBounds,
     this.readingBounds,
@@ -29,7 +32,12 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
   double? _commitFrom;
   bool listening;
   bool docking = false;
-  final bool portraitDock;
+  final bool mobile, portraitDock;
+
+  @override
+  bool canTransitionFrom(TransitionRoute<dynamic> previousRoute) =>
+      !mobile && super.canTransitionFrom(previousRoute);
+
   final Rect? dockBounds, lifted, readingBounds;
   bool get timedDock =>
       portraitDock && dockBounds != null && lifted == null && !reduced;
@@ -286,13 +294,14 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
                   .transform(rising && lifted != null ? expansionInset : t);
     final frost = phone ? 1 - const Interval(.72, .99).transform(t) : 1.0;
     final color = Tones.of(context).raised;
-    return ClipRRect(
+    final ios = phone && !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+    final sheet = ClipRRect(
       clipper: PlayerBounds(rect, radius),
       child: Stack(
         fit: StackFit.expand,
         children: [
           if (t > 0 && content < 1 && frost > 0)
-            if (transparent)
+            if (transparent && !ios)
               BackdropFilter(
                 filter: ui.ImageFilter.blur(
                   sigmaX: 17 * frost,
@@ -301,14 +310,37 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
                 child: ColoredBox(color: color.withValues(alpha: .43 * frost)),
               )
             else
-              ColoredBox(color: color.withValues(alpha: frost)),
+              ColoredBox(
+                color: color.withValues(
+                  alpha: transparent ? .64 * frost : frost,
+                ),
+              ),
           Transform.translate(
             key: const ValueKey('listening-surface'),
             offset: Offset(0, rect.top),
-            child: Opacity(opacity: content, child: child),
+            child: Opacity(
+              opacity: content,
+              child: ios ? GlassFlight(moving: raw > 0, child: child) : child,
+            ),
           ),
         ],
       ),
+    );
+    if (!phone) return sheet;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          height: rect.width == size.width ? rect.top + radius : size.height,
+          child: ColoredBox(
+            color: Colors.black.withValues(alpha: .22 * (1 - raw)),
+          ),
+        ),
+        sheet,
+      ],
     );
   }
 }

@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../presets.dart';
 import 'screen_kind.dart' if (dart.library.js_interop) 'screen_kind_web.dart';

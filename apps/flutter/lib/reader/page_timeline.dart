@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../domain/text_anchor.dart';
 import '../kit.dart';
 import 'components.dart';
 import 'display_options.dart';
+import 'focus/chapter_clock.dart';
 import 'i18n/language.dart';
 import 'reading_session.dart';
 
@@ -49,10 +50,13 @@ class _PageTimeline extends State<PageTimeline> {
     final ink = quiet ? pageInk(r) : widget.foreground;
     final fraction = preview ?? r.fraction;
     final percent = (fraction * 100).round();
-    final left = r.remaining;
-    final label = left.chapter == null || preview != null
+    final clock = r.focus && d.mobile;
+    final left = clock ? null : r.remaining.chapter;
+    final label = clock
+        ? chapterClock(words, r, preview: preview)
+        : left == null || preview != null
         ? '$percent%'
-        : words.readerChapterBriefMinutesLeft(percent, left.chapter);
+        : words.readerChapterBriefMinutesLeft(percent, left);
     final original = r.focus ? d.mobile : d.readerChrome && r.prefs.line == 0;
     final track = LinearProgressIndicator(
       semanticsLabel: words.clientChapterProgress,
@@ -117,7 +121,7 @@ class _PageTimeline extends State<PageTimeline> {
             Semantics(
               container: true,
               slider: true,
-              value: '$percent%',
+              value: clock && widget.showLabel ? label : '$percent%',
               increasedValue: '${(percent + 5).clamp(0, 100)}%',
               decreasedValue: '${(percent - 5).clamp(0, 100)}%',
               label: r.focus
@@ -168,8 +172,15 @@ class _PageTimeline extends State<PageTimeline> {
                           if (preview != null || widget.showLabel)
                             Positioned(
                               right: 0,
-                              top: -4,
-                              child: text(label, 13, color: ink),
+                              left: clock ? 0 : null,
+                              bottom: clock ? 30 : null,
+                              top: clock ? null : -4,
+                              child: clock
+                                  ? Align(
+                                      alignment: Alignment.centerRight,
+                                      child: ChapterClock(label, ink),
+                                    )
+                                  : text(label, 13, color: ink),
                             ),
                         ],
                       ),

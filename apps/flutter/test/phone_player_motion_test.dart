@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/destinations.dart';
+import 'package:wordperch_playground/reader/home_hero.dart';
 import 'package:wordperch_playground/reader/listen_view.dart';
 import 'package:wordperch_playground/reader/listening_arrival.dart';
 import 'package:wordperch_playground/reader/listening_controls.dart';
@@ -17,6 +18,39 @@ import 'phone_playback_path_test.dart' show openPhone;
 import 'review_test.dart' show button;
 
 void main() {
+  testWidgets('iOS keeps the page still while pulling the player down', (
+    t,
+  ) async {
+    await openPhone(t);
+    final underlying = find.byType(HomeHero);
+    final before = t.getTopLeft(underlying);
+    await click(t, 'Listen');
+    for (final commit in [false, true]) {
+      final drag = await t.startGesture(t.getCenter(find.byType(PlayerPull)));
+      await drag.moveBy(const Offset(0, 30));
+      for (final distance in [90.0, 125.0, -55.0]) {
+        await drag.moveBy(Offset(0, distance));
+        await t.pump(const Duration(milliseconds: 32));
+        expect(t.getTopLeft(underlying), before);
+      }
+      if (commit) {
+        await drag.moveBy(const Offset(0, 145));
+        await drag.up();
+      } else {
+        await drag.cancel();
+      }
+      await t.pump();
+      for (var i = 0; i < 4; i++) {
+        await t.pump(const Duration(milliseconds: 30));
+        expect(t.getTopLeft(underlying), before);
+      }
+      await t.pumpAndSettle();
+    }
+    expect(find.byType(MiniPlayer), findsOneWidget);
+    expect(t.getTopLeft(underlying), before);
+    await t.pumpWidget(const SizedBox.shrink());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
   for (final scale in [1.0, 2.0]) {
     testWidgets(
       'A full upward pull meets the open player at text scale $scale',

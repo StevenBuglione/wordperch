@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../domain/home_rows.dart';
 import '../ui/wp_glyph.dart';

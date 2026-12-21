@@ -13,10 +13,44 @@ class TabRefraction {
 
   static Future<ui.FragmentProgram?> _load() async {
     try {
-      return await ui.FragmentProgram.fromAsset('shaders/tab_ink.frag');
+      final program = await ui.FragmentProgram.fromAsset(
+        'shaders/tab_ink.frag',
+      );
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+        await _warm(program);
+      }
+      return program;
     } on Object catch (error) {
       debugPrint('Tab refraction unavailable. Using mesh. $error');
       return null;
+    }
+  }
+
+  static Future<void> _warm(ui.FragmentProgram program) async {
+    const size = ui.Size.square(8);
+    final source = ui.PictureRecorder();
+    ui.Canvas(source).drawColor(const ui.Color(0xffffffff), ui.BlendMode.src);
+    final ink = await _raster(source);
+    try {
+      final effect = TabRefraction(program, ink, 1);
+      try {
+        final target = ui.PictureRecorder();
+        effect.paint(ui.Canvas(target), size, size, 3, 1);
+        (await _raster(target)).dispose();
+      } finally {
+        effect.dispose();
+      }
+    } finally {
+      ink.dispose();
+    }
+  }
+
+  static Future<ui.Image> _raster(ui.PictureRecorder recorder) async {
+    final picture = recorder.endRecording();
+    try {
+      return await picture.toImage(8, 8);
+    } finally {
+      picture.dispose();
     }
   }
 

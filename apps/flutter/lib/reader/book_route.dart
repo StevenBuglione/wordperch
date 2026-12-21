@@ -1,5 +1,8 @@
-import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageRoute;
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../ui/glass_flight.dart';
 
 class BookRoute extends CupertinoPageRoute<void> {
   BookRoute({
@@ -61,7 +64,10 @@ class BookRoute extends CupertinoPageRoute<void> {
     return AnimatedBuilder(
       animation: animation,
       child: content,
-      builder: (context, page) {
+      builder: (context, body) {
+        final page = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+            ? GlassFlight(moving: animation.isAnimating, child: body!)
+            : body;
         final start = _source, end = _target;
         final t = animation.value;
         if (start == null || end == null || end.isEmpty) {

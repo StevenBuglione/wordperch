@@ -964,6 +964,7 @@ class ReaderStrings {
   String get clientCSV => _language == 'es' ? "CSV" : kDebugMode && _language == 'en-XA' ? "⟦ÇŠṼ ŏ⟧" : "CSV";
   String get clientChangeFreeModel => _language == 'es' ? "Cambiar modelo gratuito" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåñĝé ƒŕéé ɱöđéļ ŏñé ţ⟧" : "Change free model";
   String get clientChangeRetention => _language == 'es' ? "Cambiar el periodo de conservación" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåñĝé ŕéţéñţîöñ ŏñé ţ⟧" : "Change retention";
+  String clientChapterClock(Object? v1, Object? v2) => _language == 'es' ? "Capítulo $v1 % · Quedan $v2" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕ $v1% · $v2 ļéƒţ ŏñé ţ⟧" : "Chapter $v1% · $v2 left";
   String get clientChapterProgress => _language == 'es' ? "Progreso del capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕ þŕöĝŕéšš ŏñé ţ⟧" : "Chapter progress";
   String get clientCheckTheDestinationWithoutSendingYourReading => _language == 'es' ? "Comprueba el destino sin enviar tus datos de lectura." : kDebugMode && _language == 'en-XA' ? "⟦Çĥéçķ ţĥé đéšţîñåţîöñ ŵîţĥöûţ šéñđîñĝ ýöûŕ ŕéåđîñĝ. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Check the destination without sending your reading.";
   String get clientCheckTheNameDatesAndTags => _language == 'es' ? "Revisa el nombre, las fechas y las etiquetas." : kDebugMode && _language == 'en-XA' ? "⟦Çĥéçķ ţĥé ñåɱé, đåţéš åñđ ţåĝš. ŏñé ţŵŏ ţ⟧" : "Check the name, dates and tags.";
@@ -1029,6 +1030,7 @@ class ReaderStrings {
   String get clientFinishOnPhone => _language == 'es' ? "Terminar en el teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñîšĥ öñ þĥöñé ŏñé⟧" : "Finish on phone";
   String get clientFitPage => _language == 'es' ? "Ajustar a la página" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîţ þåĝé ŏñ⟧" : "Fit page";
   String get clientFitWidth => _language == 'es' ? "Ajustar al ancho" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîţ ŵîđţĥ ŏñé⟧" : "Fit width";
+  String get clientFocusProgress => _language == 'es' ? "Progreso del capítulo en Enfoque" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕ þŕöĝŕéšš îñ Ƒöçûš ŏñé ţŵŏ⟧" : "Chapter progress in Focus";
   String get clientFootnote => _language == 'es' ? "Nota al pie" : kDebugMode && _language == 'en-XA' ? "⟦Ƒööţñöţé ŏñ⟧" : "Footnote";
   String get clientForANotesAppSuchAsObsidian => _language == 'es' ? "Para una aplicación de notas como Obsidian. Cada pasaje aparece citado junto a tus notas y etiquetas." : kDebugMode && _language == 'en-XA' ? "⟦Ƒöŕ å ñöţéš åþþ šûçĥ åš Öƀšîđîåñ. Éåçĥ þåššåĝé îš ǫûöţéđ ŵîţĥ ýöûŕ ñöţéš åñđ ţåĝš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧" : "For a notes app such as Obsidian. Each passage is quoted with your notes and tags.";
   String get clientForASpreadsheetEachRowIncludesThe => _language == 'es' ? "Para una hoja de cálculo. Cada fila incluye el libro, el capítulo, la nota, las etiquetas y las fechas." : kDebugMode && _language == 'en-XA' ? "⟦Ƒöŕ å šþŕéåđšĥééţ. Éåçĥ ŕöŵ îñçļûđéš ţĥé ƀööķ, çĥåþţéŕ, ñöţé, ţåĝš åñđ đåţéš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "For a spreadsheet. Each row includes the book, chapter, note, tags and dates.";
@@ -1128,6 +1130,7 @@ class ReaderStrings {
   String get clientOtherDevice => _language == 'es' ? "Otro dispositivo" : kDebugMode && _language == 'en-XA' ? "⟦Öţĥéŕ đéʋîçé ŏñé⟧" : "Other device";
   String get clientOtherReadersCanSeeBooksTheyHave => _language == 'es' ? "Los demás lectores pueden ver los libros a los que tienen acceso." : kDebugMode && _language == 'en-XA' ? "⟦Öţĥéŕ ŕéåđéŕš çåñ šéé ƀööķš ţĥéý ĥåʋé åççéšš ţö. ŏñé ţŵŏ ţĥŕéé⟧" : "Other readers can see books they have access to.";
   String get clientPageLayout => _language == 'es' ? "Diseño de página" : kDebugMode && _language == 'en-XA' ? "⟦Þåĝé ļåýöûţ ŏñé⟧" : "Page layout";
+  String get clientPageProgress => _language == 'es' ? "Progreso del capítulo en Página" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕ þŕöĝŕéšš îñ Þåĝé ŏñé ţŵŏ⟧" : "Chapter progress in Page";
   String get clientPartOfThisChapterHasnTBeen => _language == 'es' ? "Queda una parte del capítulo sin leer. El capítulo seguirá incompleto." : kDebugMode && _language == 'en-XA' ? "⟦Þåŕţ öƒ ţĥîš çĥåþţéŕ ĥåšñ’ţ ƀééñ ŕéåđ. Îţ šţåýš îñçöɱþļéţé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Part of this chapter hasn’t been read. It stays incomplete.";
   String get clientPassageSentToNotebook => _language == 'es' ? "Pasaje enviado al cuaderno." : kDebugMode && _language == 'en-XA' ? "⟦Þåššåĝé šéñţ ţö Ñöţéƀööķ. ŏñé ţŵŏ⟧" : "Passage sent to Notebook.";
   String get clientPendingGroups => _language == 'es' ? "Guarda los grupos para aplicar estos cambios." : kDebugMode && _language == 'en-XA' ? "⟦Šåʋé ĝŕöûþš ţö åþþļý ţĥéšé çĥåñĝéš. ŏñé ţŵŏ ţĥ⟧" : "Save groups to apply these changes.";

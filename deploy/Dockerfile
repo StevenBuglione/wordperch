@@ -11,8 +11,8 @@ USER builder
 WORKDIR /home/builder
 ENV PATH="/home/builder/flutter/bin:${PATH}" FLUTTER_SUPPRESS_ANALYTICS=true CI=true
 # Pin both the release and its commit before executing the SDK.
-RUN git clone --depth 1 --branch 3.47.4 https://github.com/flutter/flutter.git flutter \
-    && test "$(git -C flutter rev-parse HEAD)" = 9584c6713b324636289d067944a46fd6b49df14b \
+RUN git clone --depth 1 --branch 3.50.3 https://github.com/flutter/flutter.git flutter \
+    && test "$(git -C flutter rev-parse HEAD)" = 493b58a7f990b9f69491a0116208c713946ece77 \
     && flutter precache --web
 COPY --chown=builder:builder apps/flutter/pubspec.yaml apps/flutter/pubspec.lock apps/flutter/
 RUN cd apps/flutter && flutter pub get --enforce-lockfile

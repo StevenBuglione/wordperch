@@ -141,8 +141,8 @@ def rust():
 
 
 # The Flutter release docs/contributing/README.md names, from Google's release index (releases_linux.json).
-FLUTTER = ("3.47.4", "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.47.4-stable.tar.xz",
-           "5b45f0ceda99b9bebdc873e7e69f6450aeb4c30f454b505e2e62fc9255a907d3")
+FLUTTER = ("3.50.3", "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.3-stable.tar.xz",
+           "2e33e549e2dc61593bad95296ca55da2bae072c2d84e9c010d80a982037364ce")
 
 
 def source_from_env(name):
@@ -160,8 +160,8 @@ def flutter():
     if platform.machine() != "x86_64":
         sys.exit("Google publishes the Linux Flutter SDK for x86_64 only.")
     home = PREFIX / "flutter"
-    version_file = home / "version"
-    if not (version_file.exists() and version_file.read_text().strip() == version):
+    version_file = home / "bin/cache/flutter.version.json"
+    if not (version_file.exists() and json.loads(version_file.read_text()).get("frameworkVersion") == version):
         downloads = PREFIX / "downloads"
         downloads.mkdir(parents=True, exist_ok=True)
         archive = fetch(url, downloads / f"flutter-{version}.tar.xz", digest, "sha256")

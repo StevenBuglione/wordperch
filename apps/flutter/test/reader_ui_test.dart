@@ -1,19 +1,19 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/focus/speed.dart';
 import 'package:wordperch_playground/reader/focus/word.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
-
 import 'package:wordperch_playground/studio/fixture.dart';
 
 import 'display_window.dart';
 import 'library_test.dart' show click;
 import 'review_test.dart' show button;
+import 'support/tooltip.dart';
 
 export 'package:wordperch_playground/studio/fixture.dart' show fixture;
 
@@ -86,7 +86,7 @@ void main() {
       expect(button('Reading mode'), findsOneWidget);
       expect(button('Play'), findsNothing);
       await click(t, 'Display');
-      await t.tap(find.byTooltip('Sepia'));
+      await t.tap(materialTooltip('Sepia'));
       await t.pumpAndSettle();
       await click(t, 'Close');
       expect(

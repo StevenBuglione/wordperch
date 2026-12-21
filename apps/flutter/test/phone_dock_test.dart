@@ -1,6 +1,6 @@
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/kit.dart';
 import 'package:wordperch_playground/reader/destinations.dart';
 import 'package:wordperch_playground/reader/mini_player.dart';

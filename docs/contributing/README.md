@@ -36,7 +36,7 @@ Local `.dev-stack*` directories hold sample or private Playground state. The def
 
 ### Run a sample library
 
-Use Flutter 3.47.4, Python 3, Docker and the Rust toolchain that `tools/dev/cargo` provides ([Rust development](rust.md)). `nix build .#wordperch-server` also builds the Go helpers that run inside agent containers; a `tools/dev/cargo` build finds them through `WORDPERCH_AGENT_HELPERS`, and without them the server refuses agent runs. For Android builds on the NixOS workstation, first run `nix-build tools/android/sdk.nix -o .android-sdk`.
+Use Flutter 3.50.3, Python 3, Docker and the Rust toolchain that `tools/dev/cargo` provides ([Rust development](rust.md)). `nix build .#wordperch-server` also builds the Go helpers that run inside agent containers; a `tools/dev/cargo` build finds them through `WORDPERCH_AGENT_HELPERS`, and without them the server refuses agent runs. For Android builds on the NixOS workstation, first run `nix-build tools/android/sdk.nix -o .android-sdk`.
 
 ```sh
 tools/dev/cargo build -p wordperch-server -p wordperch-content-helper

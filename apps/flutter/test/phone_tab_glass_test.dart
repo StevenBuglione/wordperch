@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/ui/phone_glass.dart';
 import 'package:wordperch_playground/ui/phone_tab_glass.dart';
 import 'package:wordperch_playground/ui/phone_tab_ink.dart';

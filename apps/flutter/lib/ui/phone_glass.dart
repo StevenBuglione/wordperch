@@ -1,6 +1,8 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'glass_flight.dart';
 
 class PhoneGlass extends StatefulWidget {
   const PhoneGlass({
@@ -41,6 +43,7 @@ class _PhoneGlassState extends State<PhoneGlass> {
   Widget build(BuildContext context) {
     final radius = widget.radius;
     final capsule = radius >= 40;
+    final moving = GlassFlight.of(context);
     final corners = BorderRadius.circular(radius);
     final reduced = MediaQuery.disableAnimationsOf(context);
     return DecoratedBox(
@@ -62,6 +65,7 @@ class _PhoneGlassState extends State<PhoneGlass> {
       child: ClipRRect(
         borderRadius: corners,
         child: BackdropFilter(
+          enabled: !moving,
           filter: widget.captioned
               ? _captioned
               : widget.dock
@@ -71,24 +75,31 @@ class _PhoneGlassState extends State<PhoneGlass> {
               : capsule
               ? _control
               : _menu,
-          child: Listener(
-            behavior: HitTestBehavior.translucent,
-            onPointerDown: (e) {
-              if (!mounted || _pointer != null) return;
-              _pointer = e.pointer;
-              _light.value = e.localPosition;
-            },
-            onPointerMove: (e) {
-              if (_pointer == e.pointer && !reduced) {
+          child: ColoredBox(
+            color: !moving
+                ? Colors.transparent
+                : widget.overArtwork
+                ? const Color(0x99424244)
+                : const Color(0xb83a3a3c),
+            child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (e) {
+                if (!mounted || _pointer != null) return;
+                _pointer = e.pointer;
                 _light.value = e.localPosition;
-              }
-            },
-            onPointerUp: _end,
-            onPointerCancel: _end,
-            child: CustomPaint(
-              painter: _TouchLight(_light),
-              foregroundPainter: _Rim(radius, _light, widget.dock),
-              child: widget.child,
+              },
+              onPointerMove: (e) {
+                if (_pointer == e.pointer && !reduced) {
+                  _light.value = e.localPosition;
+                }
+              },
+              onPointerUp: _end,
+              onPointerCancel: _end,
+              child: CustomPaint(
+                painter: _TouchLight(_light),
+                foregroundPainter: _Rim(radius, _light, widget.dock),
+                child: widget.child,
+              ),
             ),
           ),
         ),

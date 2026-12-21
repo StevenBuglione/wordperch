@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
-import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../data/api.dart';

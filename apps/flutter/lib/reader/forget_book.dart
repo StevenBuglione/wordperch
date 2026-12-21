@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart' show CupertinoSearchTextField;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoSearchTextField;
+import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
 import '../data/catalog.dart';

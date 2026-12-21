@@ -680,6 +680,25 @@ tools/dev/lock mac -- tools/dev/lock iphone -- tools/dev/remote run mac --role i
 
 For an authorized startup check, unlock the phone and append `--verify-launch`. The script requires an empty `com.wordperch.app.preview` slot. It removes URL registrations, checks isolation of the preview keychain group, checks that the process survives startup, removes its temporary installation and compares the original version and build. If the device disconnects, inspect the preview slot before retrying. This check does not establish upgrade, sign-in, playback or interactive parity. It does not enroll devices, register identifiers, export signing keys or upload a build.
 
+### Mobile motion and chapter timing
+
+Mobile reader routes opt out of horizontal parallax at push time because Page can later become Listen. Check that Home stays anchored through drag, cancellation and docking. A parked question can return a frame after the player, so Studio waits for the restore control before sampling. On iOS the tab shader draws to a small disposable image once. This moves first use away from the tap. The lens starts magnifying after the rim lifts. The book and player use tinted glass in motion and restore live backdrop filters at rest.
+
+The Focus countdown caches suffix weights in tenths of a word for the current group size. Each group uses its last word’s pause. Seeking or changing WPM reuses those weights. The countdown estimates whole seconds and includes the current group. The speech engine and timer scheduling can vary.
+
+### Measuring iPhone frame pacing
+
+Use a release build on a ProMotion iPhone. Check that Low Power Mode and Limit Frame Rate are off, and keep the handset cool. From a temporary copy of `apps/flutter` on a development Mac, build the synthetic probe with the pinned SDK.
+
+```sh
+flutter pub get --enforce-lockfile
+flutter build ios --release --no-pub --no-codesign --target=tool/phone_frames.dart
+```
+
+Follow the Mac and iPhone locking rules above. With the owner's approval, sign only a disposable copy using an unused development identifier and its own keychain group. Keep the regular app and Preview installed. The probe scrolls the shared reader over Studio fixtures, opens a book twice, switches tabs and pulls the player into the dock. Copy only `Documents/frames.json` from the disposable container once it finishes, then remove that app. The normal native and browser builds exclude the probe. For a separate control run, add `--dart-define=PREPARE_BYTES=true` to prepare Studio's encoded jackets before the measurement. The reader still has to decode its images.
+
+Reject results with a `failure` field. Report the sample count and the 95th percentile of `buildUs`, `rasterUs` and `totalUs` per action. Compare build and raster separately with 8,333 µs at 120 Hz. `totalUs` includes the pipeline and can span multiple refreshes. For `vsyncUs`, count intervals longer than 12,500 µs and compute cadence as 1,000,000 divided by the mean interval. Exclude idle time between actions. The pull uses consecutive manually requested frames followed by an animated release. Flutter timings describe the app's scheduling and work. Use Instruments to check actual presentation. The system varies the display rate and a synthetic book cannot represent every library or network.
+
 ### Session storage
 
 The native host keeps the session cookie in protected storage bound to the server origin. A fresh iOS install uses its own Keychain namespace. The standard release requires HTTPS. The `tv-household` release allows HTTP only to `127.0.0.1` or `localhost`, with no subdomains, and only on Leanback displays, for the household TV's port forward. A phone, a background refresh or a stored address cannot enable this exception. Debug builds use their own development policy.

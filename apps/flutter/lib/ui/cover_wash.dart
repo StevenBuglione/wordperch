@@ -1,9 +1,10 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
 import 'cover_colors.dart';
+import 'scroll_value.dart';
 import 'tones.dart';
 
 class CoverWash extends StatefulWidget {
@@ -112,16 +113,19 @@ class _CoverWash extends State<CoverWash> with SingleTickerProviderStateMixin {
     if (scroll == null) return wash;
     return ColoredBox(
       color: paper,
-      child: AnimatedBuilder(
-        animation: scroll,
-        child: wash,
-        builder: (context, child) {
-          final offset = scroll.hasClients ? math.max(0.0, scroll.offset) : 0.0;
-          return Transform.translate(
-            offset: Offset(0, -offset * (reduced ? 1.0 : .82)),
-            child: child,
-          );
-        },
+      child: LayoutBuilder(
+        builder: (_, bounds) => ScrollValue<double>(
+          source: scroll,
+          read: () => scroll.positions.length == 1
+              ? (scroll.offset * (reduced ? 1.0 : .82)).clamp(
+                  0.0,
+                  bounds.maxHeight,
+                )
+              : 0,
+          child: wash,
+          builder: (_, y, child) =>
+              Transform.translate(offset: Offset(0, -y), child: child),
+        ),
       ),
     );
   }

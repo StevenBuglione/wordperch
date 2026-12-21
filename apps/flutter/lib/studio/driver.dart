@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../reader/annotation_editor.dart';
 import '../reader/book_material.dart';
@@ -819,6 +819,9 @@ class Driver {
           (step) => step.$1 == parts.last,
         );
         await perform(step.$3, step.$4);
+        if (step.$1 == 'listen' || step.$1 == 'reopen') {
+          await _wait('@restoreQuestion');
+        }
       case 'phoneJourney':
       case 'catalogueReview':
       case 'discoveryReview':

@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:appflowy_editor/appflowy_editor.dart' show AppFlowyEditor;
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/notebook.dart';
 import 'package:wordperch_playground/data/notes.dart';
@@ -19,6 +19,7 @@ import 'library_test.dart' show click;
 import 'queue_fixture.dart';
 import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
+import 'support/tooltip.dart';
 
 const entry = <String, dynamic>{
   'id': 'n',
@@ -202,34 +203,34 @@ void main() {
             expect(find.text('Select for controls'), findsOneWidget);
             await t.binding.handlePopRoute();
             await t.pumpAndSettle();
-            expect(find.byTooltip('Note options'), findsNothing);
+            expect(materialTooltip('Note options'), findsNothing);
             expect(find.text('A good thought'), findsWidgets);
           } else {
             if (d.w >= 845 && d.h >= 525) {
-              await t.tap(find.byTooltip('Hide notes'));
+              await t.tap(materialTooltip('Hide notes'));
               await t.pumpAndSettle();
               expect(button('Chapter 2 The Lantern'), findsNothing);
               expect(button('Edit note'), findsOneWidget);
-              await t.tap(find.byTooltip('Show notes'));
+              await t.tap(materialTooltip('Show notes'));
               await t.pumpAndSettle();
               expect(button('Chapter 2 The Lantern'), findsOneWidget);
             }
             await click(t, 'Edit note');
-            expect(find.byTooltip('Note options'), findsOneWidget);
+            expect(materialTooltip('Note options'), findsOneWidget);
             if (d.split) {
               if (d.portraitTablet) {
                 expect(button('Chapter 2 The Lantern'), findsNothing);
-                await t.tap(find.byTooltip('Show notes'));
+                await t.tap(materialTooltip('Show notes'));
                 await t.pumpAndSettle();
                 expect(button('Chapter 2 The Lantern'), findsOneWidget);
               }
-              await t.tap(find.byTooltip('Hide notes'));
+              await t.tap(materialTooltip('Hide notes'));
               await t.pumpAndSettle();
               expect(button('Chapter 2 The Lantern'), findsNothing);
-              await t.tap(find.byTooltip('Show notes'));
+              await t.tap(materialTooltip('Show notes'));
               await t.pumpAndSettle();
               await click(t, 'Chapter 2 The Lantern');
-              expect(find.byTooltip('Note options'), findsOneWidget);
+              expect(materialTooltip('Note options'), findsOneWidget);
             }
             await t.tap(find.widgetWithText(Tab, 'Flashcard'));
             await t.pumpAndSettle();
@@ -242,7 +243,7 @@ void main() {
             expect(t.takeException(), isNull);
             t.view.resetViewInsets();
             await t.pumpAndSettle();
-            await t.tap(find.byTooltip('Close'));
+            await t.tap(materialTooltip('Close'));
             await t.pumpAndSettle();
             await t.tap(find.text('Discard'));
             await t.pumpAndSettle();
@@ -250,7 +251,7 @@ void main() {
           if (button('Back to notes').evaluate().isNotEmpty) {
             await click(t, 'Back to notes');
           }
-          await t.tap(find.byTooltip('Notebook tools'));
+          await t.tap(materialTooltip('Notebook tools'));
           await t.pumpAndSettle();
           expect(find.byType(GlassMenuReveal), findsOneWidget);
           if (d.couch) {

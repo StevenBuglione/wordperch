@@ -1,8 +1,8 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/kit.dart';
 import 'package:wordperch_playground/ui/wp_glyph.dart';
 import 'package:wordperch_playground/ui/wp_symbol.dart';

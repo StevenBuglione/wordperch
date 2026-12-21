@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/highlights.dart';
 import 'package:wordperch_playground/domain/reader_citation.dart';
@@ -17,6 +17,7 @@ import 'display_window.dart';
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
+import 'support/tooltip.dart';
 
 Json entry(String id) => {
   'id': id,
@@ -198,7 +199,7 @@ void main() {
         d.couch ? '/api/v2/display/highlights' : '/api/v2/highlights',
       );
       expect(
-        find.byTooltip('Export highlights'),
+        materialTooltip('Export highlights'),
         d.couch ? findsNothing : findsOneWidget,
       );
       await t.ensureVisible(find.text('Any time'));
@@ -230,7 +231,7 @@ void main() {
       }
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
-      expect(find.byTooltip('Notebook tools'), findsOneWidget);
+      expect(materialTooltip('Notebook tools'), findsOneWidget);
       await t.pumpWidget(const SizedBox.shrink());
       await t.pumpAndSettle();
     });

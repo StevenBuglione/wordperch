@@ -105,18 +105,34 @@ class FocusLine {
       .getRange(i, (i + count).clamp(i, length))
       .map((p) => p.text)
       .join(' ');
-  Duration delay(int i, int end, int wpm, {required bool linger}) {
+
+  int _tenths(int end) {
     final last = _trim(end - 1);
-    final factor = !linger
-        ? 1.0
-        : _end.hasMatch(last)
-        ? 2.0
-        : last.endsWith(',') || last.endsWith(';')
-        ? 1.5
-        : last.length > 8
-        ? 1.3
-        : 1.0;
+    if (_end.hasMatch(last)) return 20;
+    if (last.endsWith(',') || last.endsWith(';')) return 15;
+    return last.length > 8 ? 13 : 10;
+  }
+
+  Duration delay(int i, int end, int wpm, {required bool linger}) {
+    final factor = linger ? _tenths(end) / 10 : 1.0;
     return Duration(milliseconds: (60000 / wpm * (end - i) * factor).floor());
+  }
+
+  int _stride = 0;
+  List<int> _weights = const [];
+  Duration timeLeft(int index, int count, int wpm, {required bool linger}) {
+    assert(count > 0 && wpm > 0);
+    if (index >= length) return Duration.zero;
+    if (linger && count != _stride) {
+      _stride = count;
+      _weights = List.filled(length + 1, 0);
+      for (var i = length - 1; i >= 0; i--) {
+        final end = (i + count).clamp(i, length);
+        _weights[i] = _weights[end] + (end - i) * _tenths(end);
+      }
+    }
+    final weight = linger ? _weights[index] : (length - index) * 10;
+    return Duration(milliseconds: (weight * 6000 / wpm).round());
   }
 }
 

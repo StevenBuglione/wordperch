@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/experiments/app/route_host.dart';
 import 'package:wordperch_playground/experiments/catalog/stops.dart';
 import 'package:wordperch_playground/experiments/catalog/tours.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
 
 import '../data/notebook.dart';

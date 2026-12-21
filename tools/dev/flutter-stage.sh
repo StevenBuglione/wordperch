@@ -2,7 +2,7 @@
 # Each invocation owns an isolated copy with the same dependencies, assets,
 # account sources, release labels and entry point. Never stage signing keys.
 if ! command -v flutter >/dev/null; then
-  export PATH="$HOME/.cache/wordperch/sdk-3.47.4/flutter/bin:$HOME/.cache/wordperch/flutter-review/sdk/bin:$PATH"
+  export PATH="$HOME/.cache/wordperch/sdk-3.50.3/flutter/bin:$HOME/.cache/wordperch/flutter-review/sdk/bin:$PATH"
 fi
 stage="$(mktemp -d "$PWD/build/host.XXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT

@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../../apps/flutter"
 export FLUTTER_SUPPRESS_ANALYTICS=true
 if ! command -v flutter >/dev/null; then
-  export PATH="$HOME/.cache/wordperch/flutter-review/sdk/bin:$PATH"
+  export PATH="$HOME/.cache/wordperch/sdk-3.50.3/flutter/bin:$HOME/.cache/wordperch/flutter-review/sdk/bin:$PATH"
 fi
 # The voice-bookmark lab build (--voice-lab) was retired with its routes (M10 S5h).
 [[ $# == 0 ]] || { echo "usage: tools/dev/flutter-reader" >&2; exit 2; }
@@ -30,8 +30,7 @@ rm -rf "$stage"/lib/{studio,studio.dart,experiments,main.dart}
   flutter pub get --enforce-lockfile
   python3 ../../tool/web_editor.py
   options=(--wasm)
-  # Stable 3.47 bundles deferred imports in the Wasm target. Newer
-  # toolchains can split both targets. Keep the JS fallback in either case.
+  # Split deferred libraries when the compiler supports Wasm modules.
   flags="$(flutter build web -h -v)"
   if [[ $flags == *enable-wasm-deferred-loading* ]]; then
     options+=(--enable-wasm-deferred-loading)
