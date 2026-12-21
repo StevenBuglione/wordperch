@@ -23,7 +23,8 @@ class ReadingDock extends StatefulWidget {
   });
   final ReadingSession reader;
   final VoidCallback contents;
-  final VoidCallback? ask, xray, talk, chooseMode, close, display;
+  final VoidCallback? ask, xray, talk, chooseMode, close;
+  final ValueChanged<BuildContext>? display;
   final bool initiallyChoosing;
   @override
   State<ReadingDock> createState() => _ReadingDock();
@@ -39,13 +40,14 @@ class _ReadingDock extends State<ReadingDock> {
         : r.focus
         ? w.settingsFocus
         : w.settingsPage;
-    final items = <(String, IconData, VoidCallback)>[
-      (w.readerContents, Icons.list, widget.contents),
+    final items = <(String, IconData, ValueChanged<BuildContext>)>[
+      (w.readerContents, Icons.list, (_) => widget.contents()),
       if (widget.xray case final xray?)
-        (w.settingsXray, Icons.center_focus_strong, xray),
+        (w.settingsXray, Icons.center_focus_strong, (_) => xray()),
       if (widget.ask case final ask?)
-        (w.readerAsk, Icons.chat_bubble_outline_rounded, ask),
-      if (widget.talk case final talk?) (w.readerTalk, Icons.graphic_eq, talk),
+        (w.readerAsk, Icons.chat_bubble_outline_rounded, (_) => ask()),
+      if (widget.talk case final talk?)
+        (w.readerTalk, Icons.graphic_eq, (_) => talk()),
       if (widget.display case final display?)
         (w.settingsDisplay, Icons.text_fields, display),
     ];
@@ -147,7 +149,7 @@ class _ReadingDock extends State<ReadingDock> {
                                   item.$1 == w.readerTalk)))
                     Press(
                       item.$1,
-                      item.$3,
+                      () => item.$3(context),
                       SizedBox(
                         height: height,
                         child: Row(
@@ -165,7 +167,15 @@ class _ReadingDock extends State<ReadingDock> {
                       ),
                     )
                   else
-                    circle(item.$1, item.$2, item.$3, flat: true, size: height),
+                    Builder(
+                      builder: (anchor) => circle(
+                        item.$1,
+                        item.$2,
+                        () => item.$3(anchor),
+                        flat: true,
+                        size: height,
+                      ),
+                    ),
               ],
             ),
           ),

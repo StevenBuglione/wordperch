@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import 'access_scope.dart';
 import 'glass_surface.dart';
+import 'menu_placement.dart';
+import 'menu_pull.dart';
 import 'motion.dart';
 import 'press.dart';
 import 'tones.dart';
@@ -10,16 +12,26 @@ import 'typography.dart';
 import 'wp_glyph.dart';
 
 class GlassMenuItem<T> {
-  const GlassMenuItem(this.value, this.label, this.icon, {this.checked})
-    : submenu = null;
+  const GlassMenuItem(
+    this.value,
+    this.label,
+    this.icon, {
+    this.checked,
+    this.destructive = false,
+    this.detail,
+  }) : submenu = null;
   const GlassMenuItem.submenu(this.label, this.icon, this.submenu)
     : value = null,
-      checked = null;
+      checked = null,
+      detail = null,
+      destructive = false;
   final T? value;
   final List<GlassMenuItem<T>?>? submenu;
   final String label;
   final IconData? icon;
   final bool? checked;
+  final bool destructive;
+  final String? detail;
 }
 
 Future<T?> showGlassMenu<T>(
@@ -53,6 +65,7 @@ class _ChoicesState<T> extends State<_MenuChoices<T>> {
   @override
   Widget build(BuildContext context) {
     final current = parents.lastOrNull;
+    final warning = Theme.of(context).colorScheme.error;
     final items = current?.submenu ?? widget.items;
     final content = Column(
       mainAxisSize: MainAxisSize.min,
@@ -110,7 +123,11 @@ class _ChoicesState<T> extends State<_MenuChoices<T>> {
                     spacing: 12,
                     children: [
                       if (item.icon case final icon?)
-                        WpGlyph(icon, size: 20)
+                        WpGlyph(
+                          icon,
+                          size: 20,
+                          color: item.destructive ? warning : null,
+                        )
                       else if (item.checked != null)
                         SizedBox.square(
                           dimension: 19,
@@ -118,7 +135,16 @@ class _ChoicesState<T> extends State<_MenuChoices<T>> {
                               ? const WpGlyph(Icons.check, size: 19)
                               : null,
                         ),
-                      Expanded(child: text(item.label, 17, tracking: -.25)),
+                      Expanded(
+                        child: text(
+                          item.label,
+                          17,
+                          tracking: -.25,
+                          color: item.destructive ? warning : white,
+                        ),
+                      ),
+                      if (item.detail case final value?)
+                        text(value, 15, color: muted),
                       if (item.submenu != null)
                         WpGlyph(
                           Icons.chevron_right,
@@ -136,17 +162,28 @@ class _ChoicesState<T> extends State<_MenuChoices<T>> {
       ],
     );
     if (!widget.items.any((item) => item?.submenu != null)) return content;
-    return AnimatedSize(
-      duration: motion(context, 240),
-      alignment: widget.origin,
-      curve: curve,
-      child: TweenAnimationBuilder<double>(
-        key: ValueKey(current),
-        tween: Tween(begin: current == null ? 1 : 0, end: 1),
-        duration: motion(context, 180),
-        builder: (_, value, child) => Opacity(opacity: value, child: child),
-        child: content,
-      ),
+    return PopScope<T>(
+      canPop: current == null,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && mounted && parents.isNotEmpty) {
+          setState(parents.removeLast);
+        }
+      },
+      child: MediaQuery.disableAnimationsOf(context)
+          ? content
+          : AnimatedSize(
+              duration: motion(context, 240),
+              alignment: widget.origin,
+              curve: curve,
+              child: TweenAnimationBuilder<double>(
+                key: ValueKey(current),
+                tween: Tween(begin: current == null ? 1 : 0, end: 1),
+                duration: motion(context, 180),
+                builder: (_, value, child) =>
+                    Opacity(opacity: value, child: child),
+                child: content,
+              ),
+            ),
     );
   }
 }
@@ -157,12 +194,19 @@ Future<T?> showGlassPopover<T>(
   required AlignmentDirectional origin,
   required double width,
   required WidgetBuilder builder,
+  Rect? fallbackAnchor,
 }) {
   final anchor = context.findRenderObject()! as RenderBox;
   final navigator = Navigator.of(context);
   final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
-  final point = anchor.localToGlobal(Offset.zero, ancestor: overlay);
-  final trigger = point & anchor.size;
+  final tones = Tones.of(context);
+  final trigger =
+      fallbackAnchor ??
+      MatrixUtils.transformRect(
+        anchor.getTransformTo(overlay),
+        Offset.zero & anchor.size,
+      );
+  final viewport = overlay.size;
   return showGeneralDialog<T>(
     context: context,
     useRootNavigator: false,
@@ -174,13 +218,30 @@ Future<T?> showGlassPopover<T>(
         ? Colors.black12
         : Colors.black26,
     transitionDuration: motion(context, 340),
-    pageBuilder: (context, animation, _) =>
-        _MenuPanel(trigger, origin, width, animation, builder),
+    pageBuilder: (context, animation, _) => ToneScope(
+      tones,
+      child: LayoutBuilder(
+        builder: (c, box) {
+          final target =
+              fallbackAnchor == null &&
+                  box.biggest != viewport &&
+                  anchor.attached &&
+                  anchor.hasSize &&
+                  overlay.attached
+              ? MatrixUtils.transformRect(
+                  anchor.getTransformTo(overlay),
+                  Offset.zero & anchor.size,
+                )
+              : trigger;
+          return _MenuPanel(target, origin, width, animation, builder);
+        },
+      ),
+    ),
     transitionBuilder: (_, _, _, child) => child,
   );
 }
 
-class _MenuPanel extends StatelessWidget {
+class _MenuPanel extends StatefulWidget {
   const _MenuPanel(
     this.trigger,
     this.origin,
@@ -194,76 +255,10 @@ class _MenuPanel extends StatelessWidget {
   final AlignmentDirectional origin;
   final double width;
   @override
-  Widget build(BuildContext context) {
-    final padding = MediaQuery.paddingOf(context);
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    final alignment = origin.resolve(Directionality.of(context));
-    final above = alignment.y > 0;
-    final top = math.max(8.0, padding.top);
-    final bottom = math.max(12.0, math.max(keyboard, padding.bottom));
-    final left = math.max(14.0, padding.left);
-    final right = math.max(14.0, padding.right);
-    return LayoutBuilder(
-      builder: (context, box) {
-        final free = math.max(0.0, box.maxHeight - top - bottom - 320);
-        final y = above
-            ? (box.maxHeight - trigger.top + 8 - bottom)
-            : (trigger.top - top);
-        final offset = y.clamp(0.0, free).toDouble();
-        final start =
-            trigger.left + (trigger.width - width) * (alignment.x + 1) / 2;
-        final x = start
-            .clamp(left, math.max(left, box.maxWidth - width - right))
-            .toDouble();
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            x,
-            top + (above ? 0 : offset),
-            math.max(right, box.maxWidth - x - width),
-            bottom + (above ? offset : 0),
-          ),
-          child: Align(
-            alignment: alignment,
-            child: Material(
-              type: MaterialType.transparency,
-              child: GlassMenuReveal(
-                animation,
-                origin: origin,
-                originY: above ? trigger.height / 2 + 8 : 0,
-                child: SizedBox(
-                  width: width,
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(8),
-                    child: Builder(builder: builder),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
+  State<_MenuPanel> createState() => _PanelState();
 }
 
-class GlassMenuReveal extends StatefulWidget {
-  const GlassMenuReveal(
-    this.animation, {
-    required this.child,
-    this.originY = 0,
-    this.origin = AlignmentDirectional.topEnd,
-    super.key,
-  });
-  final Animation<double> animation;
-  final Widget child;
-  final double originY;
-  final AlignmentDirectional origin;
-
-  @override
-  State<GlassMenuReveal> createState() => _RevealState();
-}
-
-class _RevealState extends State<GlassMenuReveal> {
+class _PanelState extends State<_MenuPanel> {
   CurvedAnimation timing() => CurvedAnimation(
     parent: widget.animation,
     curve: Curves.linear,
@@ -271,9 +266,9 @@ class _RevealState extends State<GlassMenuReveal> {
   );
 
   late CurvedAnimation animation = timing();
-  double pull = 0;
+
   @override
-  void didUpdateWidget(GlassMenuReveal oldWidget) {
+  void didUpdateWidget(_MenuPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.animation != widget.animation) {
       animation.dispose();
@@ -289,48 +284,67 @@ class _RevealState extends State<GlassMenuReveal> {
 
   @override
   Widget build(BuildContext context) {
-    final anchor = widget.origin.resolve(Directionality.of(context));
-    return AnimatedBuilder(
-      animation: animation,
-      child: GestureDetector(
-        excludeFromSemantics: true,
-        onVerticalDragStart: (_) => pull = 0,
-        onVerticalDragUpdate: (event) => pull += event.delta.dy,
-        onVerticalDragEnd: (event) {
-          if ((pull > 48 || (event.primaryVelocity ?? 0) > 780) &&
-              widget.animation.isCompleted) {
-            Navigator.of(context).pop();
-          }
-        },
-        child: FadeTransition(
-          opacity: animation.drive(
-            CurveTween(curve: const Interval(.22, .8, curve: Curves.easeOut)),
+    final padding = MediaQuery.viewPaddingOf(context);
+    final safe = MediaQuery.paddingOf(context);
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final edge = EdgeInsets.fromLTRB(
+      math.max(14, math.max(padding.left, safe.left)),
+      math.max(8, math.max(padding.top, safe.top)),
+      math.max(14, math.max(padding.right, safe.right)),
+      math.max(12, math.max(keyboard, math.max(padding.bottom, safe.bottom))),
+    );
+    return CustomSingleChildLayout(
+      delegate: MenuPlacement(
+        trigger: widget.trigger,
+        direction: widget.origin.resolve(Directionality.of(context)),
+        insets: edge,
+        width: widget.width,
+        progress: animation,
+      ),
+      child: GlassMenuReveal(
+        animation,
+        child: Material(
+          type: MaterialType.transparency,
+          child: SingleChildScrollView(
+            primary: true,
+            physics: const ClampingScrollPhysics(),
+            padding: const EdgeInsets.all(8),
+            child: Builder(builder: widget.builder),
           ),
-          child: widget.child,
         ),
       ),
-      builder: (_, body) {
-        final p = curve.transform(animation.value);
-        final x = .15 + .85 * p;
-        final y = .08 + .92 * p;
-        return Transform.translate(
-          offset: Offset(0, widget.originY * (1 - p)),
-          child: GlassSurface(
-            radius: 26 + 100 * (1 - p) * (1 - p),
-            child: Align(
-              alignment: anchor,
-              widthFactor: x,
-              heightFactor: y,
-              child: Transform.scale(
-                alignment: anchor,
-                scaleX: x,
-                scaleY: y,
-                child: body,
-              ),
-            ),
+    );
+  }
+}
+
+class GlassMenuReveal extends StatelessWidget {
+  const GlassMenuReveal(this.animation, {required this.child, super.key});
+  final Animation<double> animation;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    return MenuPull(
+      child: AnimatedBuilder(
+        animation: animation,
+        child: FadeTransition(
+          opacity: animation.drive(
+            CurveTween(curve: const Interval(.16, .74, curve: Curves.easeOut)),
           ),
-        );
-      },
+          child: child,
+        ),
+        builder: (_, body) {
+          final p = curve.transform(animation.value);
+          return Transform.scale(
+            scaleX: .15 + .85 * p,
+            scaleY: .10 + .9 * p,
+            child: GlassSurface(
+              radius: 25 + 72 * (1 - p) * (1 - p),
+              overArtwork: true,
+              child: body!,
+            ),
+          );
+        },
+      ),
     );
   }
 }

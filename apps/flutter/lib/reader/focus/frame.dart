@@ -37,7 +37,7 @@ class FocusFrame extends StatefulWidget {
   final ReadingSession r;
   final VoidCallback close;
   final bool busy;
-  final Widget Function({VoidCallback? display}) dock;
+  final Widget Function({ValueChanged<BuildContext>? display}) dock;
   @override
   State<FocusFrame> createState() => _FocusFrameState();
 }
@@ -101,11 +101,11 @@ class _FocusFrameState extends State<FocusFrame> {
               : compact
               ? 16.0
               : math.min(height * .055, 62.0);
-          void display() {
+          void display(BuildContext trigger) {
             final depth = lower.currentContext?.size?.height ?? 120;
             unawaited(
               focusMenu(
-                c,
+                trigger,
                 r,
                 more: false,
                 inset: EdgeInsets.fromLTRB(
@@ -153,18 +153,20 @@ class _FocusFrameState extends State<FocusFrame> {
               else
                 const Spacer(),
               button(
-                pageButton(
-                  w.readerChromeMore,
-                  PageIcon.ellipsis,
-                  () => focusMenu(
-                    c,
-                    r,
-                    more: true,
-                    inset: EdgeInsets.fromLTRB(
-                      12,
-                      compact || short ? 68 : 82,
-                      side,
-                      12,
+                Builder(
+                  builder: (trigger) => pageButton(
+                    w.readerChromeMore,
+                    PageIcon.ellipsis,
+                    () => focusMenu(
+                      trigger,
+                      r,
+                      more: true,
+                      inset: EdgeInsets.fromLTRB(
+                        12,
+                        compact || short ? 68 : 82,
+                        side,
+                        12,
+                      ),
                     ),
                   ),
                 ),
@@ -182,7 +184,13 @@ class _FocusFrameState extends State<FocusFrame> {
                   children: [
                     Flexible(child: FocusSpeed(r)),
                     gap(8),
-                    pageButton(w.settingsDisplay, PageIcon.type, display),
+                    Builder(
+                      builder: (trigger) => pageButton(
+                        w.settingsDisplay,
+                        PageIcon.type,
+                        () => display(trigger),
+                      ),
+                    ),
                   ],
                 );
           final heading = PageHeading(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +9,7 @@ import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
+import 'menu.dart';
 
 class PhonePace extends StatelessWidget {
   const PhonePace(this.reader, {super.key});
@@ -61,7 +64,22 @@ class _FocusSpeedState extends State<FocusSpeed> {
     final phone = displayOf(context).mobile;
     String label(int i) =>
         words.readerWpm(speeds[i.clamp(0, speeds.length - 1)]);
-    void advance() => r.paceStep((selected + 1) % speeds.length);
+    void choose() {
+      if (displayOf(context).readerChrome) {
+        unawaited(
+          focusMenu(
+            context,
+            r,
+            more: true,
+            initial: 'focusWpm',
+            inset: EdgeInsets.zero,
+          ),
+        );
+      } else {
+        r.paceStep((selected + 1) % speeds.length);
+      }
+    }
+
     void add() => r.paceStep(selected + 1);
     void subtract() => r.paceStep(selected - 1);
     return Semantics(
@@ -69,7 +87,7 @@ class _FocusSpeedState extends State<FocusSpeed> {
       slider: true,
       label: words.readerGesturesPlaybackSpeed,
       value: label(selected),
-      onTap: advance,
+      onTap: choose,
       increasedValue: label(selected + 1),
       decreasedValue: label(selected - 1),
       onIncrease: selected < speeds.length - 1 ? add : null,
@@ -85,7 +103,7 @@ class _FocusSpeedState extends State<FocusSpeed> {
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) {
-              advance();
+              choose();
               return null;
             },
           ),
@@ -104,7 +122,7 @@ class _FocusSpeedState extends State<FocusSpeed> {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               dragStartBehavior: DragStartBehavior.down,
-              onTap: advance,
+              onTap: choose,
               onVerticalDragStart: (_) => setState(() {
                 dy = 0;
                 start = r.look.speedIndex;

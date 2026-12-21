@@ -23,20 +23,37 @@ Future<AccountAction?> chooseAccountAction(
   BuildContext context,
   String name, {
   required bool tv,
+  BuildContext? trigger,
 }) {
   final d = displayOf(context);
-  final phone = d.mobile && !tv;
-  final duration = motion(context, phone ? 340 : 240);
+  if (d.mobile && !tv) {
+    final bounds = MediaQuery.sizeOf(context);
+    final safe = MediaQuery.paddingOf(context);
+    return showGlassPopover<AccountAction>(
+      trigger ?? context,
+      dismiss: context.words.commonClose,
+      origin: AlignmentDirectional.topEnd,
+      fallbackAnchor: trigger == null
+          ? Rect.fromLTWH(
+              Directionality.of(context) == TextDirection.rtl
+                  ? safe.left + 20
+                  : bounds.width - safe.right - 64,
+              safe.top + 8,
+              44,
+              44,
+            )
+          : null,
+      width: MediaQuery.textScalerOf(context).scale(16) > 20 ? 350 : 272,
+      builder: (_) => PhoneAccountMenu(name),
+    );
+  }
   return showGeneralDialog<AccountAction>(
     context: context,
     barrierDismissible: true,
-    barrierColor: phone && !AccessScope.opaque(context)
-        ? Colors.black26
-        : Colors.black38,
+    barrierColor: Colors.black38,
     barrierLabel: context.words.commonClose,
-    transitionDuration: duration,
+    transitionDuration: motion(context, 240),
     transitionBuilder: (c, animation, _, child) {
-      if (phone) return child;
       final curve = animation.drive(CurveTween(curve: Curves.easeOutCubic));
       return FadeTransition(
         opacity: curve,
@@ -52,39 +69,20 @@ Future<AccountAction?> chooseAccountAction(
         alignment: AlignmentDirectional.topEnd,
         child: Padding(
           padding: EdgeInsetsDirectional.only(
-            end: tv
-                ? 58
-                : phone
-                ? 20
-                : 16,
+            end: tv ? 58 : 16,
             start: 16,
-            top: phone
-                ? 60
-                : tv
-                ? 100
-                : 64,
+            top: tv ? 100 : 64,
             bottom: 14,
           ),
           child: Material(
             type: MaterialType.transparency,
-            child: phone
-                ? GlassMenuReveal(
-                    animation,
-                    originY: -42,
-                    child: SizedBox(
-                      width: MediaQuery.textScalerOf(c).scale(16) > 20
-                          ? 334
-                          : 256,
-                      child: PhoneAccountMenu(name),
-                    ),
-                  )
-                : SizedBox(
-                    width: tv ? 530 : 308,
-                    child: GlassSurface(
-                      radius: tv ? 38 : 26,
-                      child: _AccountChoices(name, tv),
-                    ),
-                  ),
+            child: SizedBox(
+              width: tv ? 530 : 308,
+              child: GlassSurface(
+                radius: tv ? 38 : 26,
+                child: _AccountChoices(name, tv),
+              ),
+            ),
           ),
         ),
       ),

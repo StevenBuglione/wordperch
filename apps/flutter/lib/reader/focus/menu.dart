@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
+import '../../ui/glass_menu.dart';
 import '../../ui/wp_glyph.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
@@ -17,6 +18,7 @@ Future<void> focusMenu(
   ReadingSession reader, {
   required bool more,
   bool tv = false,
+  String? initial,
   List<PlayerAction>? actions,
   Future<List<PlayerAction>>? extensions,
   required EdgeInsets inset,
@@ -25,6 +27,29 @@ Future<void> focusMenu(
   final device = displayOf(context);
   final tones = device.mobile && !device.short ? Tones.of(context) : Tones.dark;
   final duration = motion(context, 160);
+  if (!tv && device.readerChrome && actions == null) {
+    return showGlassPopover<VoidCallback>(
+      context,
+      dismiss: context.words.commonClose,
+      origin: more && initial == null
+          ? AlignmentDirectional.topEnd
+          : AlignmentDirectional.bottomEnd,
+      width: MediaQuery.textScalerOf(context).scale(16) > 21 ? 356 : 292,
+      builder: (_) => _Menu(
+        reader,
+        more,
+        solid,
+        duration,
+        false,
+        null,
+        extensions,
+        embedded: true,
+        initial: initial,
+      ),
+    ).then((picked) {
+      if (context.mounted) picked?.call();
+    });
+  }
   return showGeneralDialog<VoidCallback>(
     context: context,
     barrierDismissible: true,
@@ -80,8 +105,12 @@ class _Menu extends StatefulWidget {
     this.duration,
     this.tv,
     this.actions,
-    this.extensions,
-  );
+    this.extensions, {
+    this.embedded = false,
+    this.initial,
+  });
+  final bool embedded;
+  final String? initial;
   final List<PlayerAction>? actions;
   final Future<List<PlayerAction>>? extensions;
   final bool tv;
@@ -93,7 +122,8 @@ class _Menu extends StatefulWidget {
 }
 
 class _MenuState extends State<_Menu> {
-  String? open, last;
+  late String? open = widget.initial;
+  String? last;
   double pull = 0;
   @override
   Widget build(BuildContext context) {
@@ -151,14 +181,21 @@ class _MenuState extends State<_Menu> {
                   ),
                 ),
             ] else ...[
-              _Line(
-                active.title,
-                () => setState(() => open = null),
-                back: true,
-                tv: widget.tv,
-                first: true,
-              ),
-              const Divider(height: 1, color: glass, indent: 14, endIndent: 14),
+              if (widget.initial == null)
+                _Line(
+                  active.title,
+                  () => setState(() => open = null),
+                  back: true,
+                  tv: widget.tv,
+                  first: true,
+                ),
+              if (widget.initial == null)
+                const Divider(
+                  height: 1,
+                  color: glass,
+                  indent: 14,
+                  endIndent: 14,
+                ),
               if (key == 'spacing')
                 for (final group in layoutChoices(r, w).entries) ...[
                   Align(
@@ -183,13 +220,35 @@ class _MenuState extends State<_Menu> {
                 for (final choice in active.options.entries)
                   _Line(
                     choice.value,
-                    () => r.adjust(key!, choice.key),
+                    () {
+                      r.adjust(key!, choice.key);
+                      if (widget.initial != null) Navigator.pop(c);
+                    },
                     tv: widget.tv,
                     checked: active.selected == choice.key,
                   ),
             ],
           ],
         );
+        final fromSpeed = widget.initial != null;
+        if (widget.embedded) {
+          return PopScope(
+            canPop: active == null || fromSpeed,
+            onPopInvokedWithResult: (popped, _) {
+              if (!popped && mounted) setState(() => open = null);
+            },
+            child: widget.duration == Duration.zero
+                ? content
+                : AnimatedSize(
+                    duration: widget.duration,
+                    curve: curve,
+                    alignment: widget.more && !fromSpeed
+                        ? Alignment.topRight
+                        : Alignment.bottomRight,
+                    child: content,
+                  ),
+          );
+        }
         return PopScope(
           canPop: active == null,
           onPopInvokedWithResult: (popped, _) {
@@ -214,13 +273,15 @@ class _MenuState extends State<_Menu> {
                     vertical: 6,
                     horizontal: widget.tv ? 14 : 6,
                   ),
-                  child: AnimatedSize(
-                    duration: widget.duration,
-                    child: AnimatedSwitcher(
-                      duration: widget.duration,
-                      child: content,
-                    ),
-                  ),
+                  child: widget.duration == Duration.zero
+                      ? content
+                      : AnimatedSize(
+                          duration: widget.duration,
+                          child: AnimatedSwitcher(
+                            duration: widget.duration,
+                            child: content,
+                          ),
+                        ),
                 ),
               ),
             ),
@@ -292,32 +353,49 @@ class _Line extends StatelessWidget {
                         ),
                         gap(6),
                       ],
-                      Expanded(
-                        child: text(
-                          title,
-                          tv ? 28 : 16,
-                          color: ink,
-                          bold: back || filled,
-                          lines: 2,
-                        ),
-                      ),
-                      if (value != null) ...[
-                        gap(8),
-                        ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: tv ? 190 : 126),
-                          child: text(
-                            value!,
-                            tv ? 28 : 15,
-                            color: secondary,
-                            lines: 1,
+                      if (!tv &&
+                          value != null &&
+                          MediaQuery.textScalerOf(c).scale(16) > 21) ...[
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              text(title, 16, color: ink),
+                              text(value!, 14, color: secondary),
+                            ],
                           ),
                         ),
-                        gap(4),
-                        WpGlyph(
-                          Icons.chevron_right,
-                          color: secondary,
-                          size: tv ? 28 : 19,
+                        const WpGlyph(Icons.chevron_right, size: 19),
+                      ] else ...[
+                        Expanded(
+                          child: text(
+                            title,
+                            tv ? 28 : 16,
+                            color: ink,
+                            bold: back || filled,
+                            lines: 2,
+                          ),
                         ),
+                        if (value != null) ...[
+                          gap(8),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: tv ? 190 : 126,
+                            ),
+                            child: text(
+                              value!,
+                              tv ? 28 : 15,
+                              color: secondary,
+                              lines: 1,
+                            ),
+                          ),
+                          gap(4),
+                          WpGlyph(
+                            Icons.chevron_right,
+                            color: secondary,
+                            size: tv ? 28 : 19,
+                          ),
+                        ],
                       ],
                     ],
                   ),

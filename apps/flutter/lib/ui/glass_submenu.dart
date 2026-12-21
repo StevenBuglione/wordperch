@@ -81,6 +81,7 @@ class _GlassSubmenuState extends State<GlassSubmenu>
                       child: IgnorePointer(
                         ignoring: !active,
                         child: SingleChildScrollView(
+                          primary: false,
                           child: quick ? shortcuts : menu,
                         ),
                       ),

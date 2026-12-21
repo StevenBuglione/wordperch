@@ -730,10 +730,11 @@ class _Workspace extends State<Workspace> {
     ),
   );
 
-  Future<void> profile() async {
+  Future<void> profile([BuildContext? trigger]) async {
     final item = await chooseAccountAction(
       context,
       widget.reader.name,
+      trigger: trigger,
       tv: session.api.isDisplay,
     );
     if (!mounted) return;
@@ -940,7 +941,10 @@ class _Workspace extends State<Workspace> {
             searching: selected == Destination.library && search.searching,
             search: findBooks,
           );
-    final account = AccountBadge(widget.reader.name, profile);
+    final account = Builder(
+      builder: (anchor) =>
+          AccountBadge(widget.reader.name, () => profile(anchor)),
+    );
     final activity = ActivityButton(session, openChat);
     final body = IndexedStack(
       key: pageStack,

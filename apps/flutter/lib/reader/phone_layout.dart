@@ -199,17 +199,9 @@ class _LayoutChoiceState extends State<LayoutChoice> {
       setState(() => expanded = !expanded);
       return;
     }
-    final anchor = context.findRenderObject()! as RenderBox;
-    final high = MediaQuery.textScalerOf(context).scale(17) > 24;
-    final belowCenter =
-        anchor.localToGlobal(Offset.zero).dy >
-        MediaQuery.sizeOf(context).height / 2;
     final selected = await showGlassMenu<String>(
       context,
       dismiss: context.words.commonClose,
-      origin: high && belowCenter
-          ? AlignmentDirectional.bottomEnd
-          : AlignmentDirectional.topEnd,
       heading: widget.title,
       items: [
         for (final entry in widget.options.entries)

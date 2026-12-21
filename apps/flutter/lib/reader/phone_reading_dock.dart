@@ -19,7 +19,7 @@ class PhoneReadingDock extends StatelessWidget {
 
   final ReadingSession reader;
   final String active;
-  final List<(String, IconData, VoidCallback)> actions;
+  final List<(String, IconData, ValueChanged<BuildContext>)> actions;
   final bool choosing;
   final VoidCallback toggle, dismiss;
 
@@ -127,7 +127,10 @@ class PhoneReadingDock extends StatelessWidget {
                   ),
                 ),
                 for (final (name, icon, run) in actions)
-                  circle(name, icon, run, flat: true),
+                  Builder(
+                    builder: (anchor) =>
+                        circle(name, icon, () => run(anchor), flat: true),
+                  ),
               ],
             ),
           ),

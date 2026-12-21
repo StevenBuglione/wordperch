@@ -36,7 +36,7 @@ class ReadingFrame extends StatelessWidget {
   final bool controls, busy;
   final Widget? page;
   final ReadingDock? remoteDock;
-  final Widget Function({VoidCallback? display}) dock;
+  final Widget Function({ValueChanged<BuildContext>? display}) dock;
 
   @override
   Widget build(BuildContext context) {

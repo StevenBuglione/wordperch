@@ -222,7 +222,7 @@ class PageControls extends StatelessWidget {
         r,
         contents: () => open(contents),
         display: docked
-            ? () => open(() => ReadingTools(session, book, r).display(context))
+            ? (_) => open(() => ReadingTools(session, book, r).display(context))
             : null,
         xray: !session.reader.canAsk
             ? null

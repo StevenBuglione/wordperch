@@ -296,9 +296,7 @@ void main() {
       expect(pages.last.queryParameters['status'], 'reading');
       await t.tap(find.byTooltip('Sort by Recently added'));
       await t.pumpAndSettle();
-      await t.tap(
-        find.widgetWithText(CheckedPopupMenuItem<String>, 'Title').last,
-      );
+      await t.tap(find.text('Title').hitTestable().last);
       await t.pumpAndSettle();
       expect(pages.last.queryParameters, containsPair('sort', 'title'));
       expect(pages.last.queryParameters, containsPair('status', 'reading'));

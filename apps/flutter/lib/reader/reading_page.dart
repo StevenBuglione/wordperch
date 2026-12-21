@@ -569,7 +569,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                     load,
                     offline: widget.session.offline,
                   );
-                  ReadingDock dock({VoidCallback? display, String? account}) {
+                  ReadingDock dock({
+                    ValueChanged<BuildContext>? display,
+                    String? account,
+                  }) {
                     final tools = ReadingTools(widget.session, widget.book, r);
                     void paused(VoidCallback open) {
                       r.stopVoice?.call();
@@ -607,7 +610,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                     );
                   }
 
-                  Widget focusDock({VoidCallback? display}) {
+                  Widget focusDock({ValueChanged<BuildContext>? display}) {
                     if (!canAsk || display == null) {
                       return dock(display: display);
                     }

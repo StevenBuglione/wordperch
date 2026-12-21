@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../data/browse.dart';
 import '../kit.dart';
 
+import '../ui/glass_menu.dart';
+import '../ui/menu_button.dart';
 import '../ui/navigation_mark.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
@@ -110,6 +112,56 @@ class LibraryControls extends StatelessWidget {
               context,
             )?.settings.chrome.enabled('libraryTabs', fallback: false) ??
             false);
+    void choose(String value) {
+      switch (value) {
+        case 'series':
+          group(GroupType.series);
+        case 'author':
+          group(GroupType.author);
+        default:
+          select(value);
+      }
+    }
+
+    Widget menu(
+      String label,
+      IconData icon,
+      List<GlassMenuItem<String>?> options,
+      ValueChanged<String> apply,
+    ) => SizedBox(
+      width: portrait ? 56 : 46,
+      height: portrait ? 44 : 46,
+      child: GlassMenuButton<String>(
+        label: label,
+        choose: apply,
+        items: options,
+        child: Center(child: NavigationMark(icon, Tones.of(context).ink, 24)),
+      ),
+    );
+    final phoneFilter = menu(w.libraryMoreFilters, Icons.grid_view, [
+      for (final e in names.entries)
+        if (counts.containsKey(e.key))
+          GlassMenuItem(
+            e.key,
+            e.value,
+            null,
+            checked: selected == e.key,
+            detail: counts[e.key]?.toString(),
+          ),
+      if (!pinned) ...[
+        null,
+        GlassMenuItem(
+          'series',
+          w.librarySeries,
+          Icons.collections_bookmark_outlined,
+        ),
+        GlassMenuItem('author', w.libraryAuthors, Icons.person_outline),
+      ],
+    ], choose);
+    final phoneSort = menu(w.librarySortBy(sortTitle), Icons.sort, [
+      for (final e in sorts.entries)
+        GlassMenuItem(e.key, e.value, null, checked: e.key == sort),
+    ], order);
     final filter = PopupMenuButton<String>(
       tooltip: w.libraryMoreFilters,
       icon: portrait
@@ -121,16 +173,7 @@ class LibraryControls extends StatelessWidget {
         maxWidth: tv ? 440 : 320,
       ),
       borderRadius: BorderRadius.circular(20),
-      onSelected: (value) {
-        switch (value) {
-          case 'series':
-            group(GroupType.series);
-          case 'author':
-            group(GroupType.author);
-          default:
-            select(value);
-        }
-      },
+      onSelected: choose,
       itemBuilder: (_) => [
         for (final e in names.entries)
           if (counts.containsKey(e.key))
@@ -201,9 +244,9 @@ class LibraryControls extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (portrait) SizedBox(width: 56, height: 44, child: filter),
-                if (showSort) sortButton,
-                if (!portrait) SizedBox.square(dimension: 46, child: filter),
+                if (portrait) phoneFilter,
+                if (showSort) phoneSort,
+                if (!portrait) phoneFilter,
               ],
             ),
           ),
