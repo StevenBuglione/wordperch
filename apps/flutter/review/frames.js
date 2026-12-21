@@ -5,7 +5,7 @@
   const model = bundle?.model || await (await fetch('manifest.json')).json();
   const records = [], urls = [];
   let images = bundle?.images || {}, timer = null, frames = [], reference;
-  const device = $('device'), item = $('item'), time = $('time');
+  const device = $('device'), item = $('item'), time = $('time'), compare = $('compare');
   for(const [id,[name]] of Object.entries(model.displays))device.add(new Option(name,id));
   function add(group,title,scene,flow,index) {
     records.push({title,scene,flow,index});
@@ -52,7 +52,8 @@
   }
   function paint(){
     const [src,label,paired]=frames[Number(time.value)];
-    const [left,caption]=paired||reference;
+    compare.hidden=frames[time.value]!==frames.at(-1) || !!paired || compare.length<2;
+    const [left,caption]=paired || reference[compare.hidden?0:compare.selectedIndex];
     $('left').textContent=caption;
     show('original',left);
     $('right').textContent='Studio · '+label;
@@ -85,7 +86,13 @@
     const source=['phone','small','landscape'].includes(id)?'iPhone':'iPad';
     const guide=bundle?.guides?.[source+'-'+(scene==='catalogueTrip'?'author':scene)];
     const adapted=guide&&!exact&&!guarded;
-    reference=adapted?[guide[0],guide[1]+' · interaction reference']: [ref,caption];
+    const interaction=guide && [guide[0],guide[1]+' · interaction reference'];
+    reference=[adapted?interaction:[ref,caption]];
+    if(!guarded && !sliding){
+      if(exact && interaction)reference.push(interaction);
+      if(before && (exact || adapted))reference.push([before,'Earlier Studio · same screen']);
+    }
+    compare.replaceChildren(...reference.map(([,label],i)=>new Option(label.split(' · ')[0],i)));
     frames=[];
     if(prior)frames.push([prior,'Before action',[prior,'Studio · before action']]);
     const sameBuild=name=>buildFor(key)===buildFor(id+'-'+name);
@@ -96,6 +103,7 @@
       search:model.discoveryReview,
       details:id==='phone' && model.phoneBookReview ? model.phoneBookReview : model.bookReview,
       controls:model.passageReview,
+      focus:id==='phone' && model.focusReview,
       person:model.connectionReview,
       signin:model.accessReview,
       talk:model.voiceReview,
@@ -131,9 +139,9 @@
         ['swipeCancel','Release a short swipe','kit:settings'],['swipeBack','Swipe back to Account'],
         ['edgeCancel','Release a short edge swipe','before:readingPrefs'],['edgeBack','Back to Settings','before:settings'],
         ['pullCancel','Keep Settings open','before:settings'],['pullClose','Pull down to dismiss','kit:home']],
-      ask:[['books','Choose a book'],['prompt','Stage a recap'],['models','Review models'],
-        ['resume','Resume the draft'],['history','Open chat history'],['return','Dismiss history'],
-        ['unfold','Touch replay · open books'],['dismiss','Touch replay · close books']],
+      ask:[['books','Choose a book','picker'],['prompt','Stage a recap'],['models','Review models','models'],
+        ['resume','Resume the draft'],['history','Open chat history','chats'],['return','Dismiss history'],
+        ['unfold','Touch replay · open books','picker'],['dismiss','Touch replay · close books']],
       note:[['practice','Practice'],['reveal','Reveal answer'],['again','Try again'],['note','Return to note'],
           ['source','Read passage','reader'],['back','Resume the note'],['filter','Follow a tag'],
           ['clear','Clear the filter'],['reopen','Reopen the note']],
@@ -154,13 +162,19 @@
         if(!still || !sameBuild(name))continue;
         const example=guideKey && bundle?.guides?.[source+'-'+guideKey];
         let pair=example?[example[0],example[1]+' · interaction reference']:null;
+        if(scene==='ask' && !pair){
+          const priorDraft=lookup('Before',name);
+          pair=priorDraft?[priorDraft,'Earlier Studio · '+label]:[null,'No direct reference for '+label];
+        }
         if(['details','home','controls','search','chapterTrip','catalogueTrip'].includes(scene) && !pair && guideKey && !guideKey.includes(':'))pair=[null,'No direct reference for '+label];
         if(guideKey?.includes(':')){
           const [group,requested]=guideKey.split(':');
           const kit=group==='kit';
           const state=kit?pairing.kitFrame(requested,id):requested;
-          const file=lookup(kit?'Kit':'Before',state);
-          const description=kit?'Kit · '+(pairing.names[state]||state):'Earlier Studio · '+(model.scenes[state]?.[1]||label)+' · no kit frame';
+          const sameStep=!kit && lookup('Before',name);
+          const file=sameStep || lookup(kit?'Kit':'Before',state);
+          const description=kit?'Kit · '+(pairing.names[state]||state):
+            sameStep?'Earlier Studio · '+label:'Earlier Studio · '+(model.scenes[state]?.[1]||label)+' · no kit frame';
           pair=file?[file,description]:[null,'No reference for '+state];
         }
         for(let i=0;i<4;i++){
@@ -168,7 +182,7 @@
           const stamp=bundle?.times?.[id+'-'+name]?.[i];
           const phase=stamp?.virtualMs!=null ? stamp.virtualMs+' ms on test clock'
             : stamp?.elapsedMs!=null ? stamp.elapsedMs+' ms after input' : 'Sample '+(i+1);
-          const earlier=scene==='settings' && lookup('Before',name+'-frame'+i);
+          const earlier=['settings','ask','selection'].includes(scene) && lookup('Before',name+'-frame'+i);
           const playerAction=scene==='listen'?step:scene==='chapterTrip'?{dock:'shrink',reopen:'expand'}[step]:null;
           const pose=playerAction && pairing.playerStep(playerAction,i);
           const guide=pose && lookup('Kit',pose);
@@ -214,7 +228,7 @@
       id==='phone' && /^expand(25|50|75)$/.test(scene)?'Lift measures finger travel. Choose Tap to expand to compare timed frames.':
       frames.length>1?'Sampled frames only. Replay speed is illustrative.':
       exact?'Check layout, type and control placement.':
-      adapted?'Apple capture for comparison. Review the adaptation for this display.':'No equivalent in the original kit. Review the adaptation.'
+      adapted?'Compare the interaction and hierarchy. This guide has no matching kit frame.':'No equivalent in the original kit. Review the adaptation.'
     paint();
     history.replaceState(null,'','#'+new URLSearchParams({display:id,scene}));
   }
@@ -227,7 +241,7 @@
     for(const url of urls)URL.revokeObjectURL(url);
     urls.length=0;images={};$('files').value='';$('clear').hidden=true;
     for(const id of ['original','current'])show(id,null);
-    time.hidden=$('play').hidden=true;
+    compare.hidden=time.hidden=$('play').hidden=true;
     $('status').textContent='Select the local review directory containing Kit, Review and optionally Before.';
   }
   $('choose').onclick=()=>$('files').click();
@@ -249,6 +263,7 @@
   $('prev').onclick=()=>change(-1);
   $('next').onclick=()=>change(1);
   item.onchange=refresh;
+  compare.onchange=()=>{stop();paint();};
   device.onchange=()=>{options(item.value);refresh();};
   time.oninput=()=>{stop();paint();};
   $('play').onclick=()=>{

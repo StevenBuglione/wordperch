@@ -15,7 +15,11 @@ class PageModes extends StatefulWidget {
 }
 
 class _PageModesState extends State<PageModes> {
-  int get selected => widget.r.focus ? 0 : 2;
+  int get selected => widget.r.listening
+      ? 1
+      : widget.r.focus
+      ? 0
+      : 2;
   int? drag;
   void cancel() {
     if (drag != null) setState(() => drag = null);

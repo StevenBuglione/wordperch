@@ -130,6 +130,15 @@ class PageControls extends StatelessWidget {
     final question = PhoneQuestionSlot.of(context);
     final anchored = centerPageHeading(context);
     final titleGap = anchored && !d.short && question == null ? 62.0 : 10.0;
+    Widget quietButton(Widget child) => d.mobile && !d.short
+        ? ToneScope(
+            pageControlsTone(
+              context,
+              PageTone.of(r).palette(context).background,
+            ),
+            child: GlassSurface(child: child),
+          )
+        : child;
     Widget quietBar() => Padding(
       padding: EdgeInsets.symmetric(
         horizontal: anchored
@@ -140,11 +149,13 @@ class PageControls extends StatelessWidget {
       ),
       child: Row(
         children: [
-          pageButton(
-            words.clientCloseBook,
-            PageIcon.chevronLeft,
-            back,
-            tint: ink,
+          quietButton(
+            pageButton(
+              words.clientCloseBook,
+              PageIcon.chevronLeft,
+              back,
+              tint: ink,
+            ),
           ),
           SizedBox(width: titleGap),
           Expanded(
@@ -177,7 +188,7 @@ class PageControls extends StatelessWidget {
             BookmarkButton(places, r, quiet: true),
           ],
           if (anchored || question != null) SizedBox(width: titleGap),
-          display(quiet: true),
+          quietButton(display(quiet: true)),
         ],
       ),
     );

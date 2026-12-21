@@ -10,8 +10,9 @@ import 'listen_options.dart';
 import 'listening_dock.dart';
 import 'player_lift.dart';
 import 'portrait_dock.dart';
+import 'shelf_player.dart';
 
-class MiniPlayer extends StatelessWidget {
+class MiniPlayer extends ShelfPlayer {
   const MiniPlayer(
     this.session,
     this.item,
@@ -25,6 +26,12 @@ class MiniPlayer extends StatelessWidget {
   void expand() => open(null);
   final double collapse;
   bool get compact => collapse == 1;
+
+  @override
+  String get listeningBook => item.book.id;
+  @override
+  Widget atCollapse(double fraction) =>
+      MiniPlayer(session, item, open, key: key, collapse: fraction);
 
   @override
   Widget build(BuildContext context) {

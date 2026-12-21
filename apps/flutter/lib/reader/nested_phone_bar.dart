@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 
 import 'destinations.dart';
 import 'dock_scroll.dart';
-import 'mini_player.dart';
 import 'phone_bar.dart';
 import 'primary_bar.dart';
+import 'shelf_player.dart';
 
 class NestedPhoneBar extends StatefulWidget {
   const NestedPhoneBar(this.tabs, this.player, {super.key});
   final PrimaryBar tabs;
-  final MiniPlayer? player;
+  final ShelfPlayer? player;
   @override
   State<NestedPhoneBar> createState() => _NestedPhoneBarState();
 }
@@ -66,13 +66,7 @@ class _NestedPhoneBarState extends State<NestedPhoneBar> {
       searching: tabs.searching,
       back: () => Navigator.maybePop(context),
       search: tabs.search!,
-      player: (collapse) => MiniPlayer(
-        player.session,
-        player.item,
-        player.open,
-        key: player.key,
-        collapse: collapse,
-      ),
+      player: player.atCollapse,
     );
   }
 }

@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/wp_glyph.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
@@ -21,6 +22,8 @@ Future<void> focusMenu(
   required EdgeInsets inset,
 }) {
   final solid = AccessScope.opaque(context);
+  final device = displayOf(context);
+  final tones = device.mobile && !device.short ? Tones.of(context) : Tones.dark;
   final duration = motion(context, 160);
   return showGeneralDialog<VoidCallback>(
     context: context,
@@ -49,7 +52,7 @@ Future<void> focusMenu(
           child: Align(
             alignment: more && !tv ? Alignment.topRight : Alignment.bottomRight,
             child: ToneScope(
-              Tones.dark,
+              tones,
               child: _Menu(
                 reader,
                 more,
@@ -199,32 +202,23 @@ class _MenuState extends State<_Menu> {
             onVerticalDragEnd: (_) {
               if (pull > 48) Navigator.pop(c);
             },
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(24),
-              child: BackdropFilter(
-                enabled: !widget.solid,
-                filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-                child: Material(
-                  color: widget.solid
-                      ? Tones.dark.raised
-                      : const Color(0xd9272729),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: widget.tv ? 550 : 320,
-                      maxHeight: widget.tv ? 610 : 490,
-                    ),
-                    child: SingleChildScrollView(
-                      padding: EdgeInsets.symmetric(
-                        vertical: 6,
-                        horizontal: widget.tv ? 14 : 6,
-                      ),
-                      child: AnimatedSize(
-                        duration: widget.duration,
-                        child: AnimatedSwitcher(
-                          duration: widget.duration,
-                          child: content,
-                        ),
-                      ),
+            child: _MenuSurface(
+              solid: widget.solid,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: widget.tv ? 550 : 320,
+                  maxHeight: widget.tv ? 610 : 490,
+                ),
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.symmetric(
+                    vertical: 6,
+                    horizontal: widget.tv ? 14 : 6,
+                  ),
+                  child: AnimatedSize(
+                    duration: widget.duration,
+                    child: AnimatedSwitcher(
+                      duration: widget.duration,
+                      child: content,
                     ),
                   ),
                 ),
@@ -338,4 +332,31 @@ class _Line extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _MenuSurface extends StatelessWidget {
+  const _MenuSurface({required this.solid, required this.child});
+  final bool solid;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final device = displayOf(context);
+    if (device.mobile && !device.short) {
+      return GlassSurface(
+        radius: 24,
+        child: Material(type: MaterialType.transparency, child: child),
+      );
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: BackdropFilter(
+        enabled: !solid,
+        filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+        child: Material(
+          color: solid ? Tones.dark.raised : const Color(0xd9272729),
+          child: child,
+        ),
+      ),
+    );
+  }
 }

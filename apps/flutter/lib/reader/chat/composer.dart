@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../kit.dart';
+import '../../ui/phone_composer.dart';
 import '../../ui/wp_glyph.dart';
 import '../ask_controller.dart';
 import '../components.dart';
@@ -189,10 +190,16 @@ class _ChatComposerState extends State<ChatComposer> {
   Widget build(BuildContext context) {
     final display = displayOf(context);
     final tv = display.couch;
-    final label = display.mobile && !display.short && widget.modelInHeader
-        ? null
-        : chat.bookContext?['label'] as String?;
-    final send = chat.responding
+    final phone = display.mobile && !display.short && widget.modelInHeader;
+    final label = phone ? null : chat.bookContext?['label'] as String?;
+    final send = phone
+        ? ComposerButton(
+            chat.responding ? context.words.aiStop : context.words.aiSend,
+            chat.responding ? Icons.stop_rounded : Icons.arrow_upward,
+            chat.responding ? chat.stop : widget.send,
+            primary: true,
+          )
+        : chat.responding
         ? circle(
             context.words.aiStop,
             Icons.stop_rounded,
@@ -213,15 +220,21 @@ class _ChatComposerState extends State<ChatComposer> {
         final cramped = box.maxHeight < 112;
         final inline = widget.modelInHeader || box.maxWidth >= 620 || cramped;
         final canPick = widget.pick != null && !chat.busy;
-        final pick = canPick
-            ? circle(
+        final pick = !canPick
+            ? null
+            : phone
+            ? ComposerButton(
+                context.words.notesChooseBook,
+                Icons.add_rounded,
+                widget.pick!,
+              )
+            : circle(
                 context.words.notesChooseBook,
                 Icons.add_rounded,
                 widget.pick!,
                 size: tv ? 62 : 44,
                 flat: true,
-              )
-            : null;
+              );
         final mic = SpeechPrompt(
           context.words.settingsSpeakQuestion,
           (words) {
@@ -235,7 +248,8 @@ class _ChatComposerState extends State<ChatComposer> {
             );
           },
           tv: tv,
-          waveform: widget.phoneAsk || tv,
+          waveform: !phone && (widget.phoneAsk || tv),
+          inComposer: phone,
         );
         final actions = Row(
           mainAxisSize: MainAxisSize.min,
@@ -266,11 +280,18 @@ class _ChatComposerState extends State<ChatComposer> {
                             : tv
                             ? 106
                             : 56) -
-                        (inline ? 10 : 44))
+                        (phone
+                            ? 12
+                            : inline
+                            ? 10
+                            : 44))
                     .clamp(36.0, 156.0),
           ),
           child: field(tv, cramped),
         );
+        if (phone) {
+          return PhoneComposer(field: editor, leading: pick, trailing: actions);
+        }
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [

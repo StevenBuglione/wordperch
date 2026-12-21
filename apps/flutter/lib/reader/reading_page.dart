@@ -34,6 +34,7 @@ import 'reading_dock.dart';
 import 'reading_frame.dart';
 import 'reading_index.dart';
 import 'reading_session.dart';
+import 'reading_spot.dart';
 import 'reading_tools.dart';
 import 'tv_page.dart';
 import 'tv_places.dart';
@@ -74,6 +75,7 @@ class ReadingPage extends StatefulWidget {
     this.href, {
     this.resume,
     this.minimize,
+    this.onReturn,
     this.person,
     this.citation,
     this.about,
@@ -83,6 +85,7 @@ class ReadingPage extends StatefulWidget {
   });
   final ListenController? resume;
   final ValueChanged<ListenController>? minimize;
+  final ValueChanged<ReadingSpot?>? onReturn;
   final VoidCallback? about, notebook;
   final String? person;
   final ReaderCitation? citation;
@@ -280,7 +283,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     r.pause();
     setState(() => busy = true);
     try {
-      if (!await r.save()) {
+      var keepLocal = await r.save();
+      if (!keepLocal) {
         if (!mounted) return;
         final decision = await showDialog<bool>(
           context: context,
@@ -303,6 +307,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         );
         if (!mounted || decision == null) return;
         if (decision) {
+          keepLocal = true;
           r.journal.acceptRevision();
           if (!await r.save()) {
             if (mounted) {
@@ -313,6 +318,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         }
       }
       if (mounted) {
+        widget.onReturn?.call(
+          keepLocal ? ReadingSpot.saved(widget.book, r) : null,
+        );
         widget.session.returningToShelf(widget.book.id, r.look.way);
         destination?.call();
         Navigator.pop(context, next);
@@ -337,6 +345,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         ),
       );
       if (mounted && leave == true) {
+        widget.onReturn?.call(null);
         widget.session.returningToShelf(widget.book.id, r.look.way);
         destination?.call();
         Navigator.pop(context);

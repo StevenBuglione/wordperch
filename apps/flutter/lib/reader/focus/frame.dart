@@ -72,8 +72,13 @@ class _FocusFrameState extends State<FocusFrame> {
     final accessible = !kIsWeb && MediaQuery.accessibleNavigationOf(context);
     final elapsed = style?.enabled('playerProgress', fallback: false) ?? false;
     final sentence = style?.enabled('sentence', fallback: false) ?? false;
+    final device = displayOf(context);
+    final handset = device.mobile && !device.short;
+    final contrast =
+        MediaQuery.highContrastOf(context) ||
+        Tones.of(context) == Tones.contrast;
     return ToneScope(
-      Tones.dark,
+      handset ? (contrast ? Tones.contrast : Tones.phoneDark) : Tones.dark,
       child: LayoutBuilder(
         builder: (c, box) {
           final width = box.maxWidth, height = box.maxHeight;
@@ -255,7 +260,19 @@ class _FocusFrameState extends State<FocusFrame> {
                   hideInfo: hide,
                   onPreview: (v) => preview.value = v,
                 ),
-                if (stacked) ...[gap(slim ? 6 : 16), transport],
+                if (stacked) ...[
+                  gap(slim ? 6 : 16),
+                  if (handset)
+                    GlassSurface(
+                      overArtwork: true,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: transport,
+                      ),
+                    )
+                  else
+                    transport,
+                ],
                 if (!short) ...[
                   gap(slim ? 4 : 10),
                   widget.dock(display: phone ? display : null),
@@ -291,9 +308,13 @@ class _FocusFrameState extends State<FocusFrame> {
                       curve: phone ? curve : Curves.linear,
                       child: Stack(
                         children: [
-                          Positioned.fill(
-                            child: PlayerLight(widget.session, widget.book.id),
-                          ),
+                          if (!handset)
+                            Positioned.fill(
+                              child: PlayerLight(
+                                widget.session,
+                                widget.book.id,
+                              ),
+                            ),
                           Positioned(
                             left: side,
                             right: side,

@@ -18,6 +18,7 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
     required this.reduced,
     this.portraitDock = false,
     this.dockBounds,
+    this.readingBounds,
     this.lifted,
     this.dockViewport,
     this.expanded,
@@ -29,7 +30,7 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
   bool listening;
   bool docking = false;
   final bool portraitDock;
-  final Rect? dockBounds, lifted;
+  final Rect? dockBounds, lifted, readingBounds;
   bool get timedDock =>
       portraitDock && dockBounds != null && lifted == null && !reduced;
   bool get openingDock =>
@@ -167,6 +168,33 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
   ) {
     if (reduced) return child;
     if (!listening) {
+      final origin = readingBounds;
+      if (origin != null &&
+          portraitDock &&
+          MediaQuery.sizeOf(context) == dockViewport) {
+        final t = DockOpening.sheet.transform(animation.value);
+        final rect = Rect.lerp(origin, Offset.zero & dockViewport!, t)!;
+        return ClipRRect(
+          clipper: PlayerBounds(rect, 24 * (1 - t)),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (t < 1) ColoredBox(color: Tones.of(context).raised),
+              Transform.translate(
+                offset: Offset(0, rect.top),
+                child: Opacity(
+                  opacity: const Interval(
+                    .1,
+                    .86,
+                    curve: Curves.easeOut,
+                  ).transform(t),
+                  child: child,
+                ),
+              ),
+            ],
+          ),
+        );
+      }
       if (linkedPassage) {
         return CupertinoPageTransition(
           primaryRouteAnimation: animation,

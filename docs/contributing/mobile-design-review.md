@@ -15,6 +15,16 @@ The active design sequence for [#288](https://github.com/StevenBuglione/wordperc
 | 7. Accounts and recovery | Apply the established hierarchy to sign-in, settings, owner administration and degraded states. | Exercise errors, recovery, empty states and a role change. Verify accessible labels, focus and availability of each action. |
 | 8. Interactive answers | After approval of the foundation, reuse the approved text, citation, action and revision patterns for OpenUI and GenUI. | Review the recap story, a tap-only quiz with a return from Explain, X-Ray relationships and suggested edits in notes. Include text alternatives, spoiler boundaries and source verification. |
 
+## Reader checks for phases 1 and 2
+
+On the 402 × 874 phone, start with **Focus → Resume across reading modes**. Stop the tour and try these actions by hand as well.
+
+- Open Focus from Page and change the pace without starting playback. The jacket color must extend above Back and More and below the controls. Check the chapter, title, centered word and speed at both ends of the slider. During playback only the centered word or phrase and chapter progress should remain. Tap to pause.
+- Close the book. The strip above the tabs shows the jacket, title and current mode. Page shows chapter and progress when available. Focus gives the pace. Swipe up or tap to return to the saved place. Cancel a short drag, then swipe down to hide the strip. Dismissal leaves the saved place intact.
+- Browse another title. Its Details page gives the first chapter room and offers its own reading action. Active narration takes precedence over a saved place. Scroll to fold the controls and use Navigation to unfold them. A paused book never starts speaking on return.
+- In Listen, switch modes from the center control. Try the sleep timer, speed and chapter list, cancel a pull and minimize over Home. Confirm there is only one set of playback controls. Check the same flows with solid material, reduced motion and large text. Use the screen reader labels to distinguish sentence jumps from changing chapters.
+- Compare the regular and expanded Ask composer with a draft from a passage. Keep the model, quote and draft intact on return. Private reference images stay in the offline comparison.
+
 ## Review checkpoints
 
 1. Review phases 1 and 2 together before continuing. Keep the display fixed. Inspect slow gestures and ordinary speed, including partial, reversed, cancelled and settled states. Compare against the captured recordings as well as the kit. An earlier Studio view alone cannot approve a design.

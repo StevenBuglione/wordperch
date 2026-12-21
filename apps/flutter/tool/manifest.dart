@@ -41,6 +41,9 @@ void main() {
       'appearanceReview': [
         for (final step in appearanceReview) [step.$1, step.$2, step.$5],
       ],
+      'focusReview': [
+        for (final step in focusReview) [step.$1, step.$2, step.$5],
+      ],
       'chapterJourney': [
         for (final step in chapterJourney) [step.$1, step.$2, step.$5],
       ],

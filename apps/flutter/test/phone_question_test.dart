@@ -20,6 +20,7 @@ import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/listen_view.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/ui/editor/manuscript_view.dart';
+import 'package:wordperch_playground/ui/tones.dart';
 
 import 'library_test.dart' show click;
 import 'phone_playback_path_test.dart' show openPhone;
@@ -507,6 +508,15 @@ void main() {
         await t.tap(find.byTooltip('Open full screen'));
         await t.pumpAndSettle();
         expect(editor.controller.selection, range);
+        final surfaces = find.ancestor(
+          of: find.byType(ChatComposer),
+          matching: find.byType(Material),
+        );
+        expect(
+          t.widgetList<Material>(surfaces).map((surface) => surface.color),
+          contains(phoneCanvas),
+        );
+        expect(Tones.of(t.element(find.byType(ChatComposer))), Tones.phoneDark);
         expect(find.byTooltip('Back to reading'), findsOneWidget);
         t.view.resetViewInsets();
         await t.pumpAndSettle();

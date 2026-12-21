@@ -6,7 +6,14 @@ import '../../domain/focus_line.dart';
 import '../../kit.dart';
 
 class WordMetrics {
-  const WordMetrics(this.size, this.scaler, this.serif, this.at);
+  const WordMetrics(
+    this.size,
+    this.scaler,
+    this.serif,
+    this.at, {
+    this.centered = false,
+  });
+  final bool centered;
   final double size, at;
   final TextScaler scaler;
   final bool serif;
@@ -21,7 +28,7 @@ class WordMetrics {
         fontSize: points,
       ),
       children: [
-        if (phrase)
+        if (phrase || centered)
           TextSpan(text: value)
         else ...[
           TextSpan(text: value.substring(0, pivot.start)),
@@ -52,7 +59,7 @@ class WordMetrics {
           TextSelection(baseOffset: pivot.start, extentOffset: pivot.end),
         )
         .firstOrNull;
-    final x = phrase || glyph == null
+    final x = centered || phrase || glyph == null
         ? painter.width / 2
         : glyph.toRect().center.dx;
     final result = (

@@ -430,6 +430,7 @@ async function init(){
   for(const scene of ['pdf','scan','comic']) {
     readerTours[scene]={name:'Inspect original pages',command:'printReview',actions:model.printReview};
   }
+  readerTours.focus={name:'Resume across reading modes',display:'phone',command:'focusReview',actions:model.focusReview};
   readerTours.person={name:'Follow a connection',command:'connectionReview',actions:model.connectionReview};
   readerTours.signin={name:'Recover sign-in',display:'phone',command:'accessReview',actions:model.accessReview};
   readerTours.talk={name:'Talk about the crossing',command:'voiceReview',actions:model.voiceReview};

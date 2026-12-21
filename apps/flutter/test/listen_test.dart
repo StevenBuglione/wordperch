@@ -309,6 +309,7 @@ void main() {
   ) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = const Size(402, 874);
+    t.view.padding = const FakeViewPadding(top: 54, bottom: 34);
     addTearDown(t.view.reset);
     await t.pumpWidget(ReaderApplication(fixture()));
     await t.pumpAndSettle();
@@ -319,6 +320,10 @@ void main() {
     t.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
     await t.pumpAndSettle();
+    for (final name in ['Reading mode', '1.0×', 'Contents']) {
+      expect(button(name).hitTestable(), findsOneWidget);
+      expect(t.getBottomRight(button(name)).dy, lessThanOrEqualTo(840));
+    }
     await click(t, '1.0×');
     expect(
       t.getCenter(button('0.8×')).dy,
@@ -381,7 +386,7 @@ void main() {
       await t.tap(find.text('1.5×'));
       await t.pumpAndSettle();
       expect(button('1.5×'), findsOneWidget);
-      if (!d.couch) await click(t, 'More');
+      if (!d.couch && (!d.mobile || d.short)) await click(t, 'More');
       await click(t, 'Reading mode');
       await t.tap(find.text('Page'));
       await t.pumpAndSettle();

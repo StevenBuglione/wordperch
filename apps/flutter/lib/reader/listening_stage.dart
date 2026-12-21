@@ -59,7 +59,7 @@ class _ListeningStage extends State<ListeningStage> {
     }
 
     final reading = <(String, IconData, VoidCallback)>[
-      if (d.chooseMode case final choose?)
+      if (d.chooseMode case final choose? when !floating)
         (w.clientReadingMode, Icons.chrome_reader_mode_outlined, choose),
       (
         readAlong ? w.settingsListen : w.clientReviewPassage,

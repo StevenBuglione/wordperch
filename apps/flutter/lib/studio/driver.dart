@@ -21,6 +21,7 @@ import '../reader/page_body.dart';
 import '../reader/phone_print_frame.dart';
 import '../reader/player_pull.dart';
 import '../reader/printed_reader.dart';
+import '../reader/resume_strip.dart';
 import '../reader/settings/phone_rows.dart';
 import '../reader/settings/phone_switch.dart';
 import '../reader/shelves.dart';
@@ -147,6 +148,7 @@ class Driver {
         }
       }
       if (w is RemoteKey && w.target == PlayerTarget.speed) found['@speed'] = e;
+      if (w is ResumeStrip) found['@nowReading'] = e;
       if (w is FocusSpeed) found['@speed'] = e;
       if (w is FocusStage) {
         found['@focus'] = e;
@@ -703,6 +705,10 @@ class Driver {
           await route.completed.timeout(const Duration(seconds: 3));
           await WidgetsBinding.instance.endOfFrame;
         }
+      case 'focusReview':
+        if (display() != 'phone') throw StateError('Choose the iPhone layout');
+        final step = focusReview.singleWhere((step) => step.$1 == parts.last);
+        await perform(step.$3, step.$4);
       case 'chapterJourney':
         if (display() != 'phone') throw StateError('Choose the iPhone layout');
         final step = chapterJourney.singleWhere(

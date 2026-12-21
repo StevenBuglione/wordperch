@@ -24,6 +24,7 @@ import '../data/reader_fonts.dart';
 import '../data/reading_settings.dart';
 import '../data/shelf_repository.dart';
 import '../data/task_feed.dart';
+import 'reading_spot.dart';
 import 'tv_link.dart';
 
 class LibrarySession extends ChangeNotifier {
@@ -112,6 +113,14 @@ class LibrarySession extends ChangeNotifier {
   final _personal = <int, Future<Map<String, BookRow>>>{};
   Future<Map<String, BookRow>> personal(int wpm) =>
       _personal.putIfAbsent(wpm, () => shelves.homeRows(wpm));
+  final readingSpot = ValueNotifier<ReadingSpot?>(null);
+  bool hasOpenedBook = false;
+  void rememberReading(ReadingSpot? spot) {
+    if (_disposed) return;
+    hasOpenedBook = true;
+    readingSpot.value = spot;
+  }
+
   Future<Discovery>? _home;
   List<String> _readingOrder = const [];
   List<String> get readingOrder => _readingOrder;
@@ -120,6 +129,29 @@ class LibrarySession extends ChangeNotifier {
     late final Future<Discovery> request;
     request = Discovery.load(api).then((result) {
       if (request == _home && !_disposed) {
+        if (!result.canRead) {
+          readingSpot.value = null;
+        } else if (!hasOpenedBook) {
+          final book = result.askBook;
+          if (book != null && book.percent < 100) {
+            final settings = ReadingSettings.open(book.id, reader: reader.id);
+            _ways.putIfAbsent(book.id, () => settings.then((s) => s.way));
+            unawaited(
+              settings.then((s) {
+                if (_disposed || request != _home || hasOpenedBook) return;
+                readingSpot.value = ReadingSpot(
+                  book,
+                  s.way,
+                  book.chapter,
+                  book.percent,
+                  wpm: s.way == ReadingWay.focus ? s.speed : null,
+                );
+              }),
+            );
+          } else {
+            readingSpot.value = null;
+          }
+        }
         _readingOrder = List.unmodifiable({
           ?result.featured?.id,
           for (final book in result.reading) book.id,
@@ -195,6 +227,7 @@ class LibrarySession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    readingSpot.dispose();
     alerts.dispose();
     _feed?.dispose();
     cancelReconnect?.call();

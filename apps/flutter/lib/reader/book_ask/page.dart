@@ -11,6 +11,7 @@ import '../../data/study.dart';
 import '../../domain/answer_part.dart';
 import '../../domain/reader_citation.dart';
 import '../../kit.dart';
+import '../../ui/phone_composer.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -148,6 +149,36 @@ class _BookAskPageState extends State<BookAskPage> {
       }
       final size = tv ? 24.0 : 16.0;
       final phone = d.readerChrome;
+      final portrait = d.mobile && !d.short;
+      final hint = round.question == null
+          ? w.studyAskAbout(book.title)
+          : w.studyAskFollowUp;
+      final submit = ValueListenableBuilder<TextEditingValue>(
+        valueListenable: field,
+        builder: (context, value, _) {
+          if (value.text.trim().isEmpty) {
+            return SpeechPrompt(
+              w.studyAskByVoice,
+              ask,
+              waveform: phone && !portrait,
+              inComposer: portrait,
+            );
+          }
+          return portrait
+              ? ComposerButton(
+                  w.studySendQuestion,
+                  Icons.arrow_upward,
+                  () => ask(field.text),
+                  primary: true,
+                )
+              : circle(
+                  w.studySendQuestion,
+                  Icons.arrow_upward,
+                  () => ask(field.text),
+                  flat: true,
+                );
+        },
+      );
       final models = StudyModels(study, 'ask', round.choice, round.select);
       return studyPage(
         context,
@@ -258,39 +289,47 @@ class _BookAskPageState extends State<BookAskPage> {
                 ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 720),
-                  child: TextField(
-                    controller: field,
-                    autofocus: d.name == 'web',
-                    onSubmitted: ask,
-                    textInputAction: TextInputAction.send,
-                    decoration: InputDecoration(
-                      hintText: round.question == null
-                          ? w.studyAskAbout(book.title)
-                          : w.studyAskFollowUp,
-                      filled: true,
-                      fillColor: phone ? Tones.of(context).raised : null,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(26),
-                        borderSide: BorderSide.none,
-                      ),
-                      suffixIcon: ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: field,
-                        builder: (context, value, _) =>
-                            value.text.trim().isEmpty
-                            ? SpeechPrompt(
-                                w.studyAskByVoice,
-                                ask,
-                                waveform: phone,
-                              )
-                            : circle(
-                                w.studySendQuestion,
-                                Icons.arrow_upward,
-                                () => ask(field.text),
-                                flat: true,
+                  child: portrait
+                      ? PhoneComposer(
+                          field: TextField(
+                            controller: field,
+                            onSubmitted: ask,
+                            textInputAction: TextInputAction.send,
+                            style: type(17, color: Tones.of(context).ink),
+                            decoration: InputDecoration(
+                              border: InputBorder.none,
+                              filled: false,
+                              isDense: true,
+                              hintText: hint,
+                              hintMaxLines: 1,
+                              hintStyle: type(
+                                18,
+                                color: Tones.of(context).secondary,
                               ),
-                      ),
-                    ),
-                  ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                            ),
+                          ),
+                          trailing: submit,
+                        )
+                      : TextField(
+                          controller: field,
+                          autofocus: d.name == 'web',
+                          onSubmitted: ask,
+                          textInputAction: TextInputAction.send,
+                          decoration: InputDecoration(
+                            hintText: hint,
+                            filled: true,
+                            fillColor: phone ? Tones.of(context).raised : null,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(26),
+                              borderSide: BorderSide.none,
+                            ),
+                            suffixIcon: submit,
+                          ),
+                        ),
                 ),
               ),
           ],

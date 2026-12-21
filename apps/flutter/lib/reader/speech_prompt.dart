@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../kit.dart';
 import '../speech/dictation.dart';
+import '../ui/phone_composer.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -13,12 +14,13 @@ class SpeechPrompt extends StatefulWidget {
     this.accept, {
     this.first = false,
     this.waveform = false,
+    this.inComposer = false,
     this.tv = false,
     super.key,
   });
   final String label;
   final ValueChanged<String> accept;
-  final bool tv, first, waveform;
+  final bool tv, first, waveform, inComposer;
   @override
   State<SpeechPrompt> createState() => _SpeechPromptState();
 }
@@ -52,16 +54,18 @@ class _SpeechPromptState extends State<SpeechPrompt> {
   @override
   Widget build(BuildContext context) => FutureBuilder<bool>(
     future: available,
-    builder: (context, s) => s.data == true
-        ? circle(
+    builder: (context, s) => s.data != true
+        ? const SizedBox.shrink()
+        : widget.inComposer
+        ? ComposerButton(widget.label, Icons.mic_none, hear)
+        : circle(
             widget.label,
             widget.waveform ? Icons.graphic_eq : Icons.mic_none,
             hear,
             first: widget.first,
             size: widget.tv ? 62 : 46,
             flat: true,
-          )
-        : const SizedBox.shrink(),
+          ),
   );
 }
 

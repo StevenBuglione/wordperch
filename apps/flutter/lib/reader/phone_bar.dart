@@ -17,10 +17,8 @@ class PhoneBar extends StatelessWidget {
     required this.search,
     required this.back,
     this.player,
-    this.shortcut,
   });
   final Widget nav;
-  final Widget? shortcut;
   final Widget Function(double)? player;
   final Destination dest;
   final bool compact, searching;
@@ -31,9 +29,6 @@ class PhoneBar extends StatelessWidget {
     final mini = player;
     if (d.short) {
       return LandscapeBar(nav, mini?.call(0));
-    }
-    if (mini == null) {
-      return Column(mainAxisSize: MainAxisSize.min, children: [?shortcut, nav]);
     }
     final w = context.words;
     return _ListeningBar(
@@ -76,7 +71,7 @@ class _ListeningBar extends StatefulWidget {
   });
 
   final bool compact;
-  final Widget Function(double) player;
+  final Widget Function(double)? player;
   final Widget nav;
   final DockButton start, end;
 
@@ -125,12 +120,13 @@ class _ListeningBarState extends State<_ListeningBar>
       animation: _position,
       child: widget.nav,
       builder: (context, nav) {
-        final t = _position.value;
+        final player = widget.player;
+        final t = player == null ? 0.0 : _position.value;
         final shrink = PortraitDock.narrow.transform(t);
         final drop = PortraitDock.descend.transform(t);
         final inset = PortraitDock.playerInset(bounds.maxWidth) * shrink;
         return SizedBox(
-          height: PortraitDock.expanded,
+          height: player == null ? PortraitDock.tabs : PortraitDock.expanded,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
@@ -147,14 +143,15 @@ class _ListeningBarState extends State<_ListeningBar>
                   child: nav!,
                 ),
               ),
-              Positioned(
-                bottom:
-                    PortraitDock.lift +
-                    (PortraitDock.inset - PortraitDock.lift) * drop,
-                left: inset,
-                right: inset,
-                child: widget.player(shrink),
-              ),
+              if (player != null)
+                Positioned(
+                  bottom:
+                      PortraitDock.lift +
+                      (PortraitDock.inset - PortraitDock.lift) * drop,
+                  left: inset,
+                  right: inset,
+                  child: player(shrink),
+                ),
             ],
           ),
         );

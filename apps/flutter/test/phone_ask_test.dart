@@ -4,6 +4,9 @@ import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/chat/chats.dart';
 import 'package:wordperch_playground/reader/phone_bar.dart';
+import 'package:wordperch_playground/reader/speech_prompt.dart';
+import 'package:wordperch_playground/ui/glass_surface.dart';
+import 'package:wordperch_playground/ui/phone_composer.dart';
 
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
@@ -25,6 +28,52 @@ Future<void> openAsk(WidgetTester t, Display d) async {
 }
 
 void main() {
+  testWidgets(
+    'The glass composer grows above its controls and clears the keyboard',
+    (t) async {
+      await openAsk(t, Display.phone);
+      final composer = find.byType(PhoneComposer);
+      final field = find.descendant(
+        of: composer,
+        matching: find.byType(TextField),
+      );
+      expect(
+        find.descendant(of: composer, matching: find.byType(GlassSurface)),
+        findsOneWidget,
+      );
+      final voice = t.widget<SpeechPrompt>(
+        find.descendant(of: composer, matching: find.byType(SpeechPrompt)),
+      );
+      expect(voice.inComposer, isTrue);
+      expect(voice.waveform, isFalse);
+      expect(t.getSize(composer).height, 56);
+      expect(t.getSize(button('Choose a book')), const Size.square(44));
+      await t.enterText(field, 'Why?');
+      t.view.viewInsets = const FakeViewPadding(bottom: 332);
+      await t.pumpAndSettle();
+      final send = button('Send');
+      expect(t.getSize(send), const Size.square(44));
+      expect(t.getCenter(send).dy, closeTo(t.getCenter(field).dy, 1));
+      expect(
+        t.getBottomLeft(composer).dy,
+        lessThanOrEqualTo(Display.phone.h - 332),
+      );
+      await t.enterText(field, 'Why?\nCan you explain\nwhat happened?');
+      await t.pumpAndSettle();
+      expect(t.getSize(composer).height, greaterThan(56));
+      expect(
+        t.getBottomLeft(send).dy,
+        closeTo(t.getBottomLeft(composer).dy - 6, 1),
+      );
+      expect(send.hitTestable(), findsOneWidget);
+      expect(button('Choose a book').hitTestable(), findsOneWidget);
+      expect(
+        t.getBottomLeft(composer).dy,
+        lessThanOrEqualTo(Display.phone.h - 332),
+      );
+    },
+  );
+
   for (final d in [Display.phone, Display.small, Display.landscape]) {
     testWidgets('Ask can dismiss the picker by pulling down on ${d.name}', (
       t,

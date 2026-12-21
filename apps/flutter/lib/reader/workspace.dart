@@ -47,6 +47,7 @@ import 'search_groups.dart';
 import 'settings/account_menu.dart';
 import 'settings/frame.dart';
 import 'settings/heading.dart';
+import 'shelf_player.dart';
 import 'shelves.dart';
 import 'tablet_sidebar.dart';
 import 'tv_link.dart';
@@ -105,6 +106,12 @@ class _Workspace extends State<Workspace> {
   );
   final search = SearchRoute();
   final listening = ListeningDock();
+  late final shelfChanges = Listenable.merge([listening, session.readingSpot]);
+
+  void changedSpot() {
+    if (mounted) setState(() {});
+  }
+
   final dockKey = GlobalKey();
   Destination? searchOrigin;
   bool sidebar = false;
@@ -358,6 +365,7 @@ class _Workspace extends State<Workspace> {
   @override
   void initState() {
     super.initState();
+    session.readingSpot.addListener(changedSpot);
     if (!session.api.isDisplay) unawaited(session.alerts.start());
     session.resumePending((message) {
       if (mounted) toast(context, message);
@@ -434,6 +442,7 @@ class _Workspace extends State<Workspace> {
     watcher?.cancel();
     if (_android) _inbox.setMethodCallHandler(null);
     routes?.visit = null;
+    session.readingSpot.removeListener(changedSpot);
     listening.dispose();
     session.dispose();
     super.dispose();
@@ -494,14 +503,49 @@ class _Workspace extends State<Workspace> {
         collapse: collapse,
       );
 
+  ShelfPlayer? shelfPlayer(
+    BuildContext c, {
+    GlobalKey? key,
+    bool root = false,
+    bool details = false,
+  }) {
+    final item = listening.visibleItem;
+    if (item != null) return mini(item, key: key);
+    final spot = session.readingSpot.value;
+    final d = displayOf(c);
+    if (spot == null || !d.mobile || d.short || details) {
+      return null;
+    }
+    final prefs = StyleScope.of(c)?.settings.chrome ?? Personalization.defaults;
+    if (!prefs.enabled('resume')) return null;
+    if (root &&
+        (selected == Destination.ask ||
+            expandedEditor ||
+            selected == Destination.library && search.searching)) {
+      return null;
+    }
+    return ResumeStrip(
+      session,
+      spot,
+      (rect) => read(spot.book, null, null, false, null, key, rect),
+      () => session.rememberReading(null),
+      ask:
+          widget.reader.canAsk &&
+              !session.offline &&
+              prefs.enabled('ask', fallback: false)
+          ? askFromBar
+          : null,
+      key: key,
+    );
+  }
+
+  bool get expandedEditor =>
+      selected == Destination.notebook && inspectingNote && !highlights;
+
   Widget collectionBar(BuildContext context) => ListenableBuilder(
-    listenable: listening,
+    listenable: shelfChanges,
     builder: (context, _) {
-      final item = listening.visibleItem;
-      return NestedPhoneBar(
-        nestedNavigation(context),
-        item == null ? null : mini(item),
-      );
+      return NestedPhoneBar(nestedNavigation(context), shelfPlayer(context));
     },
   );
 
@@ -510,9 +554,8 @@ class _Workspace extends State<Workspace> {
     final source = size.mobile && !size.short ? routes?.collection : null;
     final localDock = GlobalKey();
     final page = ListenableBuilder(
-      listenable: listening,
+      listenable: shelfChanges,
       builder: (context, _) {
-        final item = listening.visibleItem;
         return CollectionChrome(
           collectionBar,
           jacketSource: source,
@@ -522,7 +565,7 @@ class _Workspace extends State<Workspace> {
             open,
             read,
             listen: (book) => read(book, null, null, true, null, localDock),
-            dock: item == null ? null : mini(item, key: localDock),
+            dock: shelfPlayer(context, key: localDock, details: true),
             navigation: nestedNavigation,
           ),
         );
@@ -607,6 +650,9 @@ class _Workspace extends State<Workspace> {
           dockBounds: resume != null ? dockBounds : null,
           dockViewport: dockViewport,
           lifted: resume != null ? lifted : null,
+          readingBounds: !listen && resume == null && current == book
+              ? lifted
+              : null,
           expanded: resume == null || departing == null
               ? null
               : () {
@@ -623,6 +669,7 @@ class _Workspace extends State<Workspace> {
               setState(() => listening.park((book: reading, player: player)));
             },
             startListening: listen,
+            onReturn: session.rememberReading,
             person: person,
             about: () => about = true,
             notebook: () => notebook = true,
@@ -658,7 +705,6 @@ class _Workspace extends State<Workspace> {
     routes?.root(address(next));
     if (!session.api.isDisplay) FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
-      if (selected != next) resumeHidden = false;
       if (next == Destination.library) search.visitLibrary();
       selected = next;
       used.add(next);
@@ -725,7 +771,6 @@ class _Workspace extends State<Workspace> {
     }
   }
 
-  bool scrolled = false, resumeHidden = false;
   CatalogBook? lastBook;
 
   void askFromBar(CatalogBook? selectedBook, String? spoken) async {
@@ -758,36 +803,20 @@ class _Workspace extends State<Workspace> {
       item == Destination.series ? GroupType.series : GroupType.author,
       tab: true,
     ),
-    Destination.home => NotificationListener<ScrollNotification>(
-      onNotification: (event) {
-        if (event.depth == 0 &&
-            event.metrics.axis == Axis.vertical &&
-            selected == Destination.home) {
-          final next = event.metrics.pixels > 438;
-          if (next != scrolled) {
-            setState(() {
-              scrolled = next;
-              resumeHidden = false;
-            });
-          }
-        }
-        return false;
-      },
-      child: DiscoveryView(
-        session,
-        open,
-        read,
-        () => tab(Destination.library),
-        openStudyNote,
-        (book, action) =>
-            openChat(null, book: book, question: action.prompt, askNow: true),
-        scroll: displayOf(context).mobile || displayOf(context).narrow
-            ? homeScroll
-            : null,
-        resume: displayOf(context).couch ? resume : null,
-        listen: (book) => read(book, null, null, true),
-        listeningBook: listening.visibleItem?.book.id,
-      ),
+    Destination.home => DiscoveryView(
+      session,
+      open,
+      read,
+      () => tab(Destination.library),
+      openStudyNote,
+      (book, action) =>
+          openChat(null, book: book, question: action.prompt, askNow: true),
+      scroll: displayOf(context).mobile || displayOf(context).narrow
+          ? homeScroll
+          : null,
+      resume: displayOf(context).couch ? resume : null,
+      listen: (book) => read(book, null, null, true),
+      listeningBook: listening.visibleItem?.book.id,
     ),
     Destination.library => LibraryTab(
       session,
@@ -875,19 +904,10 @@ class _Workspace extends State<Workspace> {
     final prefs =
         StyleScope.of(context)?.settings.chrome ?? Personalization.defaults;
     final chats = widget.reader.canAsk;
-    final expandedNote =
-        selected == Destination.notebook && inspectingNote && !highlights;
-    final playing = listening.visibleItem;
+    final expandedNote = expandedEditor;
+    final player = shelfPlayer(context, key: dockKey, root: true);
     final pinned =
         sidebar && d.split && !d.narrow && !d.portraitTablet && !d.couch;
-    final showResume =
-        playing == null &&
-        d.mobile &&
-        !d.short &&
-        !resumeHidden &&
-        prefs.enabled('resume', fallback: false) &&
-        (selected == Destination.library && !search.searching ||
-            selected == Destination.home && scrolled);
     final nav = pinned && d.sidePanels
         ? TabletSidebar(
             prefs: prefs,
@@ -920,15 +940,6 @@ class _Workspace extends State<Workspace> {
             searching: selected == Destination.library && search.searching,
             search: findBooks,
           );
-    final shortcut = showResume
-        ? ResumeStrip(
-            session,
-            read,
-            askFromBar,
-            ask: chats && prefs.enabled('ask'),
-            dismiss: () => setState(() => resumeHidden = true),
-          )
-        : null;
     final account = AccountBadge(widget.reader.name, profile);
     final activity = ActivityButton(session, openChat);
     final body = IndexedStack(
@@ -964,10 +975,7 @@ class _Workspace extends State<Workspace> {
       leaveSearch: leaveSearch,
       sidebar: pinned,
       toggleSidebar: () => setState(() => sidebar = !sidebar),
-      shortcut: shortcut,
-      player: playing == null
-          ? null
-          : (collapse) => mini(playing, key: dockKey, collapse: collapse),
+      player: player?.atCollapse,
       back: back,
     );
     if (!d.browserTools) return frame;

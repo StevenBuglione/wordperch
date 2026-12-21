@@ -4,10 +4,12 @@ import 'package:wordperch_playground/reader/book_route.dart';
 import 'package:wordperch_playground/reader/details.dart';
 
 import 'library_test.dart' show click;
-import 'phone_playback_path_test.dart' show openPhone;
+import 'phone_playback_path_test.dart' show loadPhoneFonts, openPhone;
 import 'review_test.dart' show button;
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(loadPhoneFonts);
   for (final name in ['The River Gate', 'The Last Light']) {
     testWidgets(
       'Opening $name keeps the tabs still and reveals the page from its jacket',

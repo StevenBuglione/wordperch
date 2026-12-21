@@ -153,8 +153,15 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
         );
       },
     );
-    if (widget.minimize == null || displayOf(context).couch) return body;
-    return PlayerPull(minimize: minimize, child: body);
+    final d = displayOf(context);
+    final stage = widget.minimize == null || d.couch
+        ? body
+        : PlayerPull(minimize: minimize, child: body);
+    if (!d.mobile || d.short) return stage;
+    final contrast =
+        Tones.of(context) == Tones.contrast ||
+        MediaQuery.highContrastOf(context);
+    return ToneScope(contrast ? Tones.contrast : Tones.phoneDark, child: stage);
   }
 }
 

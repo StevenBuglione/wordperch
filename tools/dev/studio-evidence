@@ -114,15 +114,24 @@ def main():
     directory = root / "Guides"
     if directory.is_symlink():
         parser.error("Choose a local Guides directory without links")
-    for path in sorted(directory.glob("*.png")):
-        match = re.fullmatch(r"(Books|Music|TV)-(iPhone|iPad)-([a-zA-Z0-9]+)", path.stem)
+    for path in sorted(directory.glob("*")):
+        if path.suffix not in {".png", ".jpg"}:
+            continue
+        match = re.fullmatch(r"(Books|Music|TV|Claude|ChatGPT)-(iPhone|iPad)-([a-zA-Z0-9]+)", path.stem)
         if not match or path.is_symlink() or not path.is_file():
             continue
         app, source, scene = match.groups()
+        chat = app in {"Claude", "ChatGPT"}
+        if chat and (source != "iPhone" or scene not in {"ask", "chats", "conversation", "models"}):
+            continue
         tab_step = app == "Music" and source == "iPhone" and re.fullmatch(
             r"tabs(Rest|Hold|Across|Library|Ask|Notebook|Search|Reverse|Home|Restored)", scene)
         if tab_step or scene in model["scenes"] or scene in ("displayLayout", "displayFonts", "displaySpacing", "indexMarks", "noteTools", "bookInformation", "bookNotes", "albumTracks", "listenSpeed"):
-            guides[source + "-" + scene] = [path.relative_to(root).as_posix(), "Apple " + app + " · " + source]
+            key = source + "-" + scene
+            if key in guides:
+                parser.error(f"Choose a single interaction guide for {key}")
+            name = app if chat else "Apple " + app
+            guides[key] = [path.relative_to(root).as_posix(), name + " · " + source]
     payload = json.dumps({
         "guides": guides,
         "revisions": latest,

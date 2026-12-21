@@ -13,6 +13,7 @@ import 'device_style.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'phone_book_actions.dart';
+import 'reading_spot.dart';
 
 class HomeHero extends StatelessWidget {
   const HomeHero(
@@ -47,7 +48,15 @@ class HomeHero extends StatelessWidget {
     );
     final art = d.couch ? cover : Press(book.title, details, cover, radius: 10);
     final stage = CoverStage(
-      progress: _PositionLabel(book),
+      progress: d.mobile && !d.short
+          ? ValueListenableBuilder(
+              valueListenable: session.readingSpot,
+              builder: (_, spot, _) => _PositionLabel(
+                book,
+                saved: spot?.book.id == book.id ? spot : null,
+              ),
+            )
+          : _PositionLabel(book),
       art: _MovingCover(art),
       introduction: _BookIntroduction(
         book,
@@ -275,7 +284,8 @@ class _BookIntroduction extends StatelessWidget {
 }
 
 class _PositionLabel extends StatelessWidget {
-  const _PositionLabel(this.book);
+  const _PositionLabel(this.book, {this.saved});
+  final ReadingSpot? saved;
   final CatalogBook book;
   @override
   Widget build(BuildContext context) {
@@ -297,10 +307,12 @@ class _PositionLabel extends StatelessWidget {
         : book.percent > 0
         ? words.libraryPercentRead(book.percent)
         : null;
+    final chapter = saved?.chapter ?? book.chapter;
+    final progress = saved?.percent ?? book.percent;
     final caption = d.progressCaption(context, [
-      if (book.chapter != null && book.percent > 0) ...[
-        words.libraryChapter(book.chapter),
-        words.libraryPercentRead(book.percent),
+      if (chapter != null && (progress > 0 || saved != null)) ...[
+        words.libraryChapter(chapter),
+        if (progress > 0) words.libraryPercentRead(progress),
       ] else
         ?position,
     ]);

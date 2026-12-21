@@ -1,3 +1,37 @@
+const focusReview = [
+  ('pace', 'Increase the reading pace', 'Faster', 'Slower', 'before:focus'),
+  ('start', 'Start Focus', 'Play', '@playing', 'kit:focus'),
+  ('pause', 'Pause on this word', '@center', '@paused', 'before:focus'),
+  ('shelf', 'Leave the book paused', 'Close book', '@nowReading', 'kit:mini'),
+  (
+    'reopen',
+    'Resume from Now Reading',
+    '@nowReading',
+    '@paused',
+    'before:focus',
+  ),
+  ('modes', 'Open reading modes', 'Reading mode', 'Page', 'before:mode'),
+  ('page', 'Return to the page', 'Page', '@page', 'kit:reader'),
+  (
+    'shelfPage',
+    'Keep your place on the shelf',
+    'Close book',
+    '@nowReading',
+    'kit:mini',
+  ),
+  ('openPage', 'Resume reading', '@nowReading', '@page', 'kit:reader'),
+  ('choose', 'Choose another mode', 'Reading mode', 'Listen', 'before:mode'),
+  ('listen', 'Open Listen paused', 'Listen', '@silent', 'kit:listen'),
+  (
+    'chooseFocus',
+    'Change modes from Listen',
+    'Reading mode',
+    'Focus',
+    'before:mode',
+  ),
+  ('return', 'Return to Focus paused', 'Focus', '@paused', 'before:focus'),
+];
+
 const bookReview = [
   ('info', 'Inspect the book', 'Details', 'Mae Linden', 'bookInformation'),
   ('author', 'Open the author', 'Mae Linden', '@author', 'author'),
@@ -110,7 +144,7 @@ final phoneJourney = [
     'return',
     'Return to the same shelf',
     '@back',
-    'Home',
+    'Home|@nowReading',
     'before:Read-and-listen-16',
   ),
 ];

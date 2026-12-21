@@ -31,7 +31,6 @@ class WorkspaceFrame extends StatefulWidget {
     required this.leaveSearch,
     required this.sidebar,
     required this.toggleSidebar,
-    this.shortcut,
     this.player,
   });
   final LibrarySession session;
@@ -40,7 +39,6 @@ class WorkspaceFrame extends StatefulWidget {
   final Destination selected;
   final bool expandedNote, searching, sidebar;
   final Widget nav, body, account, activity;
-  final Widget? shortcut;
   final Widget Function(double)? player;
   final VoidCallback search, back, leaveSearch, toggleSidebar;
   @override
@@ -93,7 +91,7 @@ class _Frame extends State<WorkspaceFrame> {
         : d.mobile
         ? (d.short
               ? 70.0
-              : playing != null || widget.shortcut != null
+              : playing != null
               ? 138.0
               : 84.0)
         : playing != null
@@ -249,7 +247,6 @@ class _Frame extends State<WorkspaceFrame> {
                               search: widget.search,
                               back: widget.leaveSearch,
                               player: playing,
-                              shortcut: widget.shortcut,
                             )
                           : playing!(0),
                     ),

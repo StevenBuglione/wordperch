@@ -324,7 +324,11 @@ class ReaderAskHostState extends State<ReaderAskHost>
       final display = displayOf(c);
       final portrait = display.readerChrome && !display.short && width < 840;
       final safe = MediaQuery.paddingOf(c).top;
-      final tone = Tones.of(c);
+      final baseTone = Tones.of(c);
+      final phone = portrait && display.mobile;
+      final tone = phone
+          ? baseTone.forPhone(increasedContrast: MediaQuery.highContrastOf(c))
+          : baseTone;
       final keyboard = MediaQuery.viewInsetsOf(c).bottom;
       final height = math.max(0.0, b.maxHeight - keyboard);
       final nativeTablet =
@@ -470,7 +474,11 @@ class ReaderAskHostState extends State<ReaderAskHost>
                     offstage: _bar,
                     child: Material(
                       color: portrait
-                          ? Color.lerp(tone.raised, tone.canvas, expanded)
+                          ? Color.lerp(
+                              tone.raised,
+                              phone ? tone.navigationCanvas : tone.canvas,
+                              expanded,
+                            )
                           : base,
                       borderRadius: portrait
                           ? BorderRadius.vertical(
@@ -483,7 +491,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
                         padding: EdgeInsets.only(
                           top: portrait ? safe * expanded : 0,
                         ),
-                        child: child,
+                        child: ToneScope(tone, child: child!),
                       ),
                     ),
                   ),

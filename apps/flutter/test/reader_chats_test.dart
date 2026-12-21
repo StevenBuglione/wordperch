@@ -60,7 +60,15 @@ void main() {
       expect(button('Catch me up'), findsNothing);
       await click(t, 'Choose a book');
       await click(t, 'Catch me up');
-      expect(t.getCenter(button('Send')).dy, closeTo(t.getCenter(field).dy, 6));
+      expect(t.getSize(field).height, greaterThan(44));
+      expect(
+        t.getBottomLeft(button('Send')).dy,
+        closeTo(t.getBottomLeft(field).dy, 1),
+      );
+      expect(
+        t.getCenter(button('Choose a book')).dy,
+        t.getCenter(button('Send')).dy,
+      );
       final draft = t.widget<TextField>(field).controller!.text;
       expect(draft, contains('recap'));
       await t.tap(

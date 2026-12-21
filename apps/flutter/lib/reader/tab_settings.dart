@@ -28,7 +28,9 @@ class TabSettings extends StatelessWidget {
     Widget toggle(String field, String label) {
       final enabled = prefs.enabled(
         field,
-        fallback: field != 'resume' && field != 'libraryTabs',
+        fallback:
+            field != 'libraryTabs' &&
+            (phone ? field != 'ask' : field != 'resume'),
       );
       void change(bool value) => save(field, value);
       return phone
@@ -70,7 +72,7 @@ class TabSettings extends StatelessWidget {
           toggle('labels', words.settingsShowLabels),
           PhoneRow(words.settingsArrangeTabs, onTap: arrange),
           toggle('resume', words.settingsResumeTab),
-          if (prefs.enabled('resume', fallback: false) && chats)
+          if (prefs.enabled('resume') && chats)
             toggle('ask', words.settingsAskBesideResume),
         ]),
         PhoneGroup([toggle('ambient', words.settingsAmbientColors)]),

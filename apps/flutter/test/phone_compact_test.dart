@@ -58,6 +58,8 @@ void main() {
       final shifted = lightTop();
       expect(shifted, lessThan(top - 80));
       expect(shifted - top, closeTo(titleTop() - title, 1));
+      await click(t, 'Navigation');
+      expect(lightTop(), closeTo(shifted, 1));
       await click(t, 'Library');
       await click(t, 'Home');
       expect(lightTop(), closeTo(shifted, 1));

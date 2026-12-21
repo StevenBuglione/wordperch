@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../data/catalog.dart';
 import '../ui/motion.dart';
+import '../ui/tones.dart';
 import 'artwork.dart';
 import 'components.dart';
 import 'display_options.dart';
@@ -107,11 +108,18 @@ class ReadingFrame extends StatelessWidget {
                         opacity: r.playing ? 0 : 1,
                         curve: curve,
                         duration: motion(context, r.playing ? 140 : 220),
-                        child: BookLight(
-                          session,
-                          book,
-                          const SizedBox.expand(),
-                          dim: .66,
+                        child: ToneScope(
+                          Tones.of(context) == Tones.contrast
+                              ? Tones.contrast
+                              : Tones.phoneDark,
+                          child: BookLight(
+                            session,
+                            book,
+                            const SizedBox.expand(),
+                            immersive: true,
+                            dim: .44,
+                            navigation: true,
+                          ),
                         ),
                       ),
                     ),

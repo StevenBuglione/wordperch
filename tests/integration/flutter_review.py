@@ -51,6 +51,7 @@ async def open_screen(page, origin, display, scene, *, library=None):
     if missing_jacket:
         await page.wait_for_timeout(950)
     elif (scene in ("home", "library", "details", "author", "series", "search", "bookAsk", "pdf", "comic", "scan", "listen")
+            or scene == "focus" and display == "phone" and library is None
             or display == "tv" and scene.startswith("listen")):
         await command(page, "settle")
         await page.wait_for_timeout(950)
@@ -71,9 +72,11 @@ async def open_screen(page, origin, display, scene, *, library=None):
 
 _PHONE_SURFACES = {
     "home", "case-missing", "home-tabs", "listen-expand", "library", "search", "results", "details", "author", "series",
-    "notes", "note", "ask", "listenXray", "pdf", "scan", "comic",
+    "notes", "note", "ask", "conversation", "bookAsk", "selection-expand", "listenXray", "pdf", "scan", "comic",
     "home-scroll", "home-minimize", "home-home", "details-chapterLight",
     "details-coverLight", "details-minimize", "ask-prompt",
+    "focus", "focus-pace", "focus-shelf", "focus-reopen", "focus-shelfPage", "focus-openPage",
+    "focus-modes", "focus-choose", "focus-listen", "focus-chooseFocus", "focus-return",
     "catalogueTrip-shelf", "catalogueTrip-current", "catalogueTrip-next",
 }
 
@@ -87,6 +90,16 @@ def check_phone_surface(frame, name):
             before, after = (rgb.getpixel((3, row)) for row in (y - 1, y))
             assert max(abs(a - b) for a, b in zip(before, after)) <= 4, (name, y, before, after)
         return
+    if name in ("phone-focus", "phone-focus-pause", "phone-focus-reopen", "phone-focus-return"):
+        rgb = frame.convert("RGB")
+        # The synthetic jacket is teal at the upper right. The controls can
+        # become interactive before the image decoder has finished painting.
+        red, green, blue = rgb.getpixel((386, 10))
+        assert min(green, blue) - red >= 12, (name, red, green, blue)
+        for x in (8, 200, 393):
+            for row in (1, 54, 840):
+                above, below = (rgb.getpixel((x, y)) for y in (row - 1, row))
+                assert max(above) > 12 and max(abs(a - b) for a, b in zip(above, below)) <= 6, (name, x, row, above, below)
     if name.removeprefix("phone-").split("-frame")[0] not in _PHONE_SURFACES:
         return
     rgb = frame.convert("RGB")
@@ -362,6 +375,8 @@ async def phone_journey(page, display, args, steps):
             assert state["compact"] == (display in ("phone", "small")), state
         if step == "return":
             assert "@mini" not in controls and "@listen" not in controls, state
+            if display == "phone":
+                assert {"Navigation", "@nowReading", "Continue listening"} <= set(controls), state
         await capture(page, name, args)
         if display == "phone" and step == "scroll":
             for phase in (25, 50, 75):
@@ -401,7 +416,8 @@ async def chapter_journey(page, args, steps):
         if step == "close":
             assert "@restoreQuestion" not in controls, state
         if step == "return":
-            assert "Continue listening" in controls and "@listen" not in controls and "@mini" not in controls, state
+            assert {"Navigation", "@nowReading", "Continue listening"} <= set(controls), state
+            assert "@listen" not in controls and "@mini" not in controls, state
         await capture(page, name, args)
 
 
@@ -450,6 +466,34 @@ async def phone_book_review(page, display, args, steps):
             assert state["narrating"] is False, state
         if step == "minimize":
             assert "Listen" not in state["controls"] and "Chapter 1" in state["controls"], state
+        await capture(page, name, args)
+
+
+async def phone_focus_review(page, args, steps, start):
+    assert "@paused" in start["controls"], start
+    saved = None
+    for step, _, _ in steps:
+        name = f"phone-focus-{step}"
+        state = await sample_step(page, "focusReview/" + step, name, args.output)
+        controls = state["controls"]
+        if step in ("shelf", "shelfPage"):
+            mode = "Focus" if step == "shelf" else "Page"
+            assert "@nowReading" in controls and any(
+                c.startswith("Resume ") and f", {mode}," in c for c in controls), state
+        else:
+            assert state["href"] == start["href"], state
+            if step == "pause":
+                saved = state["offset"]
+            if saved is not None:
+                assert state["offset"] == saved, state
+            if step in ("pace", "start", "pause", "reopen", "return"):
+                assert state["speed"] == start["speed"] + 1, state
+                assert ("@playing" if step == "start" else "@paused") in controls, state
+            if step in ("page", "openPage"):
+                first, end = state["visible"]
+                assert first <= saved < end, state
+            if step in ("listen", "chooseFocus"):
+                assert "@silent" in controls, state
         await capture(page, name, args)
 
 
@@ -1035,6 +1079,8 @@ async def display_check(browser, model, display, args, limit):
                             expected = 2 if step in ("next", "zoom") else 1
                             assert f"@printPage{expected}" in state["controls"], state
                             await capture(page, name, args)
+                    if scene == "focus" and display == "phone" and args.motion:
+                        await phone_focus_review(page, args, model["focusReview"], state)
                     if scene == "controls" and args.motion and reader_tours:
                         await phone_passage_review(page, display, args, model["passageReview"], state)
                     if scene == "author" and args.motion and display == "phone":
@@ -1191,9 +1237,15 @@ async def phone_opening_review(browser, url):
         evidence = {
             "model": model, "builds": {"phone": "sample"},
             "times": {key: [{"virtualMs": ms} for ms in times]},
-            "guides": {"iPhone-tabsHold": ["flutter/assets/assets/river-gate.jpg", "Apple Music · iPhone"]},
+            "guides": {
+                "iPhone-tabsHold": ["flutter/assets/assets/river-gate.jpg", "Apple Music · iPhone"],
+                "iPhone-ask": ["flutter/assets/assets/river-gate.jpg", "Claude · iPhone"],
+                "iPhone-models": ["flutter/assets/assets/river-gate.jpg", "Claude · iPhone"],
+            },
             "images": {name + ".png": "flutter/assets/assets/river-gate.jpg" for name in (
                 "Review/" + key, "Review/phone-expand25",
+                "Kit/phone-ask", "Review/phone-ask", "Review/phone-ask-books", "Review/phone-ask-models",
+                "Before/phone-ask", "Before/phone-ask-books",
                 "Review/phone-home-tabs-frameHold", "Review/phone-home-tabs-frameAcross",
                 "Before/phone-home-tabs-frameAcross", "Review/phone-home-tabs-frameRestored",
                 *(f"Review/{key}-frame{i}" for i in range(4)),
@@ -1222,6 +1274,27 @@ async def phone_opening_review(browser, url):
         await timeline.press("ArrowRight")
         await expect(page.locator("#left")).to_contain_text("Earlier Studio")
         await expect(page.locator("#right")).to_contain_text("Cross to Library")
+        selector = page.locator("#compare")
+        await expect(selector).to_be_hidden()
+        await page.select_option("#item", "ask")
+        left = page.locator("#left")
+        await expect(left).to_contain_text("Kit")
+        await selector.select_option(label="Claude")
+        await expect(left).to_contain_text("Claude · iPhone · interaction reference")
+        await selector.select_option(label="Earlier Studio")
+        await expect(left).to_contain_text("Earlier Studio")
+        await timeline.press("Home")
+        await expect(selector).to_be_hidden()
+        await expect(left).to_contain_text("Kit")
+        await timeline.press("ArrowRight")
+        await expect(left).to_contain_text("Earlier Studio · Choose a book")
+        await timeline.press("ArrowRight")
+        await expect(left).to_contain_text("Claude · iPhone · interaction reference")
+        await timeline.press("End")
+        await expect(left).to_contain_text("Earlier Studio")
+        await page.select_option("#item", "expand25")
+        await expect(selector).to_be_hidden()
+        await expect(left).to_contain_text("Expand 25%")
         assert not errors, errors
     finally:
         await page.close()

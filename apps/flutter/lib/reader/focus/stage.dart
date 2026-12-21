@@ -75,7 +75,7 @@ class _FocusStageState extends State<FocusStage> {
             : p.count == 1 && d.split
             ? 90.0
             : 64.0;
-        final metrics = WordMetrics(size, scaler, serif, upright ? .38 : .5);
+        final metrics = WordMetrics(size, scaler, serif, .5, centered: upright);
         final split =
             upright && !accessible && (r.look.focusVoice || r.look.words == 1);
         final signature = (
@@ -152,7 +152,9 @@ class _FocusStageState extends State<FocusStage> {
                       value,
                       phrase: p.count > 1,
                       tv: d.couch,
-                      showAnchor: !d.readerChrome || d.short || !r.playing,
+                      showAnchor:
+                          !upright &&
+                          (!d.readerChrome || d.short || !r.playing),
                     ),
                   );
                   if (!upright) return word;

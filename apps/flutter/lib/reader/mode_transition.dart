@@ -112,20 +112,8 @@ class _ReadingModeTransition extends State<ReadingModeTransition>
         return Stack(
           fit: StackFit.expand,
           children: [
-            Opacity(
-              opacity: const Interval(
-                .40,
-                1,
-                curve: Curves.easeOut,
-              ).transform(t),
-              child: child!,
-            ),
-            Opacity(
-              opacity:
-                  1 -
-                  const Interval(0, .40, curve: Curves.easeInOut).transform(t),
-              child: still,
-            ),
+            child!,
+            Opacity(opacity: 1 - Curves.easeInOut.transform(t), child: still),
           ],
         );
       }

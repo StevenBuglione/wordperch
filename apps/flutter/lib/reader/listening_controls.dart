@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
+import '../ui/glass_menu.dart';
 import '../ui/phone_transport.dart';
-
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'listen_controller.dart';
 import 'listen_options.dart';
 import 'listening_timeline.dart';
+import 'page_modes.dart';
 
 class ListeningControls extends StatelessWidget {
   const ListeningControls(
@@ -90,6 +92,8 @@ class ListeningControls extends StatelessWidget {
           );
     final rate = '${p.rate.toStringAsFixed(1)}×';
     final mini = 1 - expanded;
+    Widget surface(Widget child) =>
+        portrait ? GlassSurface(overArtwork: true, child: child) : child;
     final heading = Row(
       children: [
         if (mini > 0) SizedBox(width: 42 * mini),
@@ -119,18 +123,25 @@ class ListeningControls extends StatelessWidget {
             ],
           ),
         ),
-        if (more case final action?) ...[
-          ?bookmark,
-          Builder(
-            builder: (anchor) => circle(
-              w.libraryMore,
-              Icons.more_horiz,
-              () => action(anchor),
-              flat: true,
-              tint: ink,
+        if (more case final action?)
+          surface(
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ?bookmark,
+                Builder(
+                  builder: (anchor) => circle(
+                    w.libraryMore,
+                    Icons.more_horiz,
+                    () => action(anchor),
+                    flat: true,
+                    tint: ink,
+                  ),
+                ),
+              ],
             ),
-          ),
-        ] else if (expanded < .5)
+          )
+        else if (expanded < .5)
           Opacity(
             opacity: 1 - 2 * expanded,
             child: Row(
@@ -200,46 +211,48 @@ class ListeningControls extends StatelessWidget {
         SizedBox(height: gapY),
         reveal(
           .69,
-          SizedBox(
-            width: 320,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                key(
-                  w.clientPreviousSentence,
-                  Icons.fast_rewind_rounded,
-                  () => p.skip(-1),
-                ),
-                Flexible(
-                  child: SizedBox(
-                    width: d.short || d.panelLayout
-                        ? 56
-                        : portrait
-                        ? 30
-                        : 36,
+          surface(
+            SizedBox(
+              width: portrait ? 268 : 320,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  key(
+                    w.clientPreviousSentence,
+                    Icons.fast_rewind_rounded,
+                    () => p.skip(-1),
                   ),
-                ),
-                key(
-                  p.playing ? w.readerPlaybackPause : w.settingsPlay,
-                  p.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                  p.toggle,
-                  play: true,
-                ),
-                Flexible(
-                  child: SizedBox(
-                    width: d.short || d.panelLayout
-                        ? 56
-                        : portrait
-                        ? 30
-                        : 36,
+                  Flexible(
+                    child: SizedBox(
+                      width: d.short || d.panelLayout
+                          ? 56
+                          : portrait
+                          ? 30
+                          : 36,
+                    ),
                   ),
-                ),
-                key(
-                  w.clientNextSentence,
-                  Icons.fast_forward_rounded,
-                  () => p.skip(1),
-                ),
-              ],
+                  key(
+                    p.playing ? w.readerPlaybackPause : w.settingsPlay,
+                    p.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                    p.toggle,
+                    play: true,
+                  ),
+                  Flexible(
+                    child: SizedBox(
+                      width: d.short || d.panelLayout
+                          ? 56
+                          : portrait
+                          ? 30
+                          : 36,
+                    ),
+                  ),
+                  key(
+                    w.clientNextSentence,
+                    Icons.fast_forward_rounded,
+                    () => p.skip(1),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -258,20 +271,31 @@ class ListeningControls extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Builder(
-                    builder: (anchor) => Press(
-                      rate,
-                      () => listenSpeed(anchor, p, anchored: portrait),
-                      Container(
-                        constraints: const BoxConstraints(minWidth: 48),
-                        height: 48,
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            child: text(
-                              p.rate == 1 ? '1×' : rate,
-                              18,
-                              weight: FontWeight.w600,
+                  surface(
+                    Builder(
+                      builder: (anchor) => Press(
+                        rate,
+                        () => listenSpeed(anchor, p, anchored: portrait),
+                        Container(
+                          constraints: BoxConstraints(
+                            minWidth: 48,
+                            maxWidth: portrait ? 68 : double.infinity,
+                          ),
+                          height: 48,
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: text(
+                                  p.rate == 1 ? '1×' : rate,
+                                  18,
+                                  weight: FontWeight.w600,
+                                  lines: 1,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -279,12 +303,14 @@ class ListeningControls extends StatelessWidget {
                     ),
                   ),
                   if (contents case final showIndex?)
-                    circle(
-                      w.readerContents,
-                      Icons.format_list_bulleted_rounded,
-                      showIndex,
-                      flat: true,
-                      tint: ink,
+                    surface(
+                      circle(
+                        w.readerContents,
+                        Icons.format_list_bulleted_rounded,
+                        showIndex,
+                        flat: true,
+                        tint: ink,
+                      ),
                     )
                   else
                     SizedBox.square(
@@ -296,25 +322,90 @@ class ListeningControls extends StatelessWidget {
                     ),
                 ],
               ),
-              if (p.sleep != 0)
-                Builder(
-                  builder: (anchor) => circle(
-                    w.readerListenSleepTimer,
-                    Icons.bedtime_outlined,
-                    () => listenSleep(
-                      anchor,
-                      p,
-                      origin: portrait
-                          ? AlignmentDirectional.bottomCenter
-                          : null,
+              if (portrait)
+                LayoutBuilder(
+                  builder: (anchor, bounds) => ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: (bounds.maxWidth - 148).clamp(102, 162),
                     ),
-                    flat: true,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(child: _ListenMode(p)),
+                        if (p.sleep != 0) const SizedBox(width: 6),
+                        if (p.sleep != 0) surface(_sleep(p, anchor)),
+                      ],
+                    ),
                   ),
-                ),
+                )
+              else if (p.sleep != 0)
+                _sleep(p, null),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  Widget _sleep(ListenController p, BuildContext? row) => Builder(
+    builder: (anchor) => circle(
+      anchor.words.readerListenSleepTimer,
+      Icons.bedtime_outlined,
+      () => listenSleep(
+        row ?? anchor,
+        p,
+        origin: row != null ? AlignmentDirectional.bottomCenter : null,
+      ),
+      flat: true,
+    ),
+  );
+}
+
+class _ListenMode extends StatelessWidget {
+  const _ListenMode(this.player);
+  final ListenController player;
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    return GlassSurface(
+      overArtwork: true,
+      child: Press(
+        w.clientReadingMode,
+        () async {
+          player.pause();
+          await showGlassPopover<void>(
+            context,
+            dismiss: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+            origin: AlignmentDirectional.bottomCenter,
+            width: 316,
+            builder: (menu) => Padding(
+              padding: const EdgeInsets.all(5),
+              child: PageModes(
+                player.r,
+                () => Navigator.pop(menu),
+                embedded: true,
+              ),
+            ),
+          );
+        },
+        SizedBox(
+          width: 108,
+          height: 48,
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 4,
+                children: [
+                  text(w.settingsListen, 16, bold: true, lines: 1),
+                  const WpGlyph(Icons.expand_more, size: 17),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

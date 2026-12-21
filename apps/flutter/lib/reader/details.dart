@@ -24,7 +24,6 @@ import 'finished_book.dart';
 import 'i18n/language.dart';
 import 'landscape_dock.dart';
 import 'library_session.dart';
-import 'mini_player.dart';
 import 'nested_phone_bar.dart';
 import 'original_file.dart';
 import 'phone_bar.dart';
@@ -34,6 +33,7 @@ import 'portrait_dock.dart';
 import 'primary_bar.dart';
 import 'remote_screen.dart';
 import 'search_groups.dart';
+import 'shelf_player.dart';
 import 'shelves.dart';
 
 class BookDetails extends StatefulWidget {
@@ -53,7 +53,7 @@ class BookDetails extends StatefulWidget {
   final void Function(CatalogBook, String?, [ReaderCitation?]) read;
   final BookAction listen;
   final PrimaryBar Function(BuildContext)? navigation;
-  final MiniPlayer? dock;
+  final ShelfPlayer? dock;
   @override
   State<BookDetails> createState() => _BookDetails();
 }
@@ -462,7 +462,7 @@ class _BookDetails extends State<BookDetails> {
             titleKey: d.mobile && !d.short ? titleKey : null,
             docked:
                 (d.panelLayout || d.mobile && clearance > 0) &&
-                widget.dock?.item.book.id == v.book.id,
+                widget.dock?.listeningBook == v.book.id,
             read: () => widget.read(v.book, null),
             listen: () => widget.listen(v.book),
             more: menu,
