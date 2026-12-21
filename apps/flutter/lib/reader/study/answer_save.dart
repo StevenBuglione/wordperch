@@ -42,6 +42,10 @@ class _AnswerSaveState extends State<AnswerSave> {
         ? (saved ? w.notesFlashcardSaved : w.notesMakeFlashcard)
         : (saved ? w.studySavedToNotebook : w.studySaveToNotebook);
     return TextButton.icon(
+      style: TextButton.styleFrom(
+        minimumSize: const Size(44, 44),
+        visualDensity: VisualDensity.standard,
+      ),
       icon: WpGlyph(
         saved
             ? Icons.check

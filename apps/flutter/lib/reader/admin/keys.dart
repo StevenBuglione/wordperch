@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../i18n/language.dart';
 import '../settings/phone_choice.dart';
 import 'common.dart';
+import 'receipt.dart';
 
 class OwnerKeys extends StatefulWidget {
   const OwnerKeys(this.api, {super.key});
@@ -34,31 +35,19 @@ class _OwnerKeysState extends State<OwnerKeys> {
       );
       if (!mounted) return;
       label.clear();
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (c) => AlertDialog(
-          scrollable: true,
-          title: Text('Key for $name'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(context.words.clientCopyItIntoYourScriptNowYour),
-              gap(12),
-              SelectableText(value['secret'] as String),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Clipboard.setData(
-                ClipboardData(text: value['secret'] as String),
-              ),
-              child: Text(context.words.adminCopyKey),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(c),
-              child: Text(context.words.commonDone),
-            ),
+      await ownerReceipt(
+        context,
+        title: 'Key for $name',
+        dismissible: false,
+        secondary: context.words.adminCopyKey,
+        copy: () =>
+            Clipboard.setData(ClipboardData(text: value['secret'] as String)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(context.words.clientCopyItIntoYourScriptNowYour),
+            gap(12),
+            SelectableText(value['secret'] as String),
           ],
         ),
       );

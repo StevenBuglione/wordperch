@@ -5,6 +5,7 @@ import '../i18n/language.dart';
 import 'common.dart';
 import 'permissions.dart';
 import 'phone_style.dart';
+import 'receipt.dart';
 
 export '../../data/reader_link.dart' show invitationUrl;
 
@@ -37,31 +38,19 @@ Future<void> invite(BuildContext context, OwnerSectionState page) async {
       if (!created || !context.mounted) return;
       final code = data['code'] as String;
       again =
-          await showDialog<bool>(
-            context: context,
-            builder: (c) => AlertDialog(
-              scrollable: true,
-              title: Text('Invitation for $name'),
-              content: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SelectableText(code),
-                  gap(14),
-                  SelectableText(invitationUrl(api, code)),
-                  gap(14),
-                  Text(
-                    'Only share with $name. Expires ${dateAt(data['expiresAt'] as int?)}.',
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(c, false),
-                  child: Text(context.words.commonDone),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(c, true),
-                  child: Text(context.words.adminCreateAnother),
+          await ownerReceipt(
+            context,
+            title: 'Invitation for $name',
+            secondary: context.words.adminCreateAnother,
+            content: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SelectableText(code),
+                gap(14),
+                SelectableText(invitationUrl(api, code)),
+                gap(14),
+                Text(
+                  'Only share with $name. Expires ${dateAt(data['expiresAt'] as int?)}.',
                 ),
               ],
             ),

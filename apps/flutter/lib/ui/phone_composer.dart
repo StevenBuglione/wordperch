@@ -30,11 +30,7 @@ class PhoneComposer extends StatelessWidget {
           Expanded(
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
-              child: Align(
-                heightFactor: 1,
-                alignment: AlignmentDirectional.centerStart,
-                child: field,
-              ),
+              child: field,
             ),
           ),
           trailing,

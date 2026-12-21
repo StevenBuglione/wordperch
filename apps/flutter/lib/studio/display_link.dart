@@ -1,7 +1,11 @@
 import '../data/api.dart';
 
+import 'sample_books.dart';
+import 'sample_chapter.dart';
+
 class SampleDisplay {
   SampleDisplay(this._paired);
+  late final _passage = samplePassage(sampleBooks.first.line, riverLine);
   bool _paired;
   bool _reviewed = false;
   bool _playing = false;
@@ -30,7 +34,11 @@ class SampleDisplay {
           'live': true,
           'mode': 'focus',
           'bookId': 'test',
-          'title': 'The River Gate',
+          'title': sampleBooks.first.title,
+          'passage': _passage['quote'],
+          'passageStart': _passage['start'],
+          'passageEnd': _passage['end'],
+          'href': _passage['href'],
           'chapter': 'Chapter 1',
           'playing': _playing,
         };

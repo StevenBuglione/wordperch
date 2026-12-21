@@ -281,6 +281,7 @@ class WorkspaceLinks {
   }
 
   void _edit(Widget page, ReaderLocation location) {
+    select(const ReaderLocation(['notebook'], 'Notebook'));
     unawaited(
       showWriting(
         context,

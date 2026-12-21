@@ -113,6 +113,7 @@ class _ChatComposerState extends State<ChatComposer> {
         label: hint,
         child: TextField(
           autofocus: tv,
+          textAlignVertical: widget.phoneAsk ? TextAlignVertical.center : null,
           controller: chat.draft,
           enabled: !chat.busy,
           minLines: 1,

@@ -47,6 +47,7 @@ void main() {
       expect(voice.inComposer, isTrue);
       expect(voice.waveform, isFalse);
       expect(t.getSize(composer).height, 56);
+      expect(t.getSize(field).height, greaterThanOrEqualTo(44));
       expect(t.getSize(button('Choose a book')), const Size.square(44));
       await t.enterText(field, 'Why?');
       t.view.viewInsets = const FakeViewPadding(bottom: 332);

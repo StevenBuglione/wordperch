@@ -16,6 +16,7 @@ import 'package:wordperch_playground/reader/book_ask/round.dart';
 import 'package:wordperch_playground/studio/library.dart';
 import 'package:wordperch_playground/studio/sample_books.dart';
 import 'package:wordperch_playground/studio/sample_chapter.dart';
+import 'package:wordperch_playground/studio/sample_plugins.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -69,10 +70,74 @@ void main() {
       await link.approve(id, 'demo-0001');
       expect((await link.devices()).single['name'], 'Studio TV');
       await remote.command(id, 'play');
-      expect((await remote.now(id)).playing, isTrue);
+      final now = await remote.now(id);
+      expect(now.playing, isTrue);
+      expect(now.anchored, isTrue);
+      expect(now.passage, riverLine);
       expect(await Pairing(open()).devices(), isEmpty);
       await link.revoke(id);
       expect(await link.devices(), isEmpty);
+    },
+  );
+
+  test(
+    'Studio keys, invitations and approvals stay in the sample session',
+    () async {
+      final api = open(state: 'owner');
+      final invitation = await api.get(
+        Operation.inviteReader,
+        body: {'upstreamName': 'Sample'},
+      );
+      expect(invitation['code'], startsWith('STUDIO-'));
+      expect((await api.get(Operation.adminReaders))['readers'], hasLength(2));
+      final secret = await api.get(
+        Operation.adminApiKeyCreate,
+        body: {'label': 'Demo', 'expiresInDays': 30},
+      );
+      expect(secret['secret'], startsWith('STUDIO ONLY'));
+      final keys = (await api.get(Operation.adminApiKeysList))['keys'] as List;
+      expect(keys.single, isNot(contains('secret')));
+      await api.call(
+        Operation.adminApiKeyRevoke,
+        path: {'id': secret['id'] as String},
+      );
+      expect(
+        (((await api.get(Operation.adminApiKeysList))['keys'] as List).single
+            as Json)['revokedAt'],
+        isNotNull,
+      );
+      expect(
+        (await open(state: 'owner').get(Operation.adminApiKeysList))['keys'],
+        isEmpty,
+      );
+      final sample = await SamplePlugins.pick();
+      await api.call(Operation.adminInstallPlugin, archive: sample);
+      Future<List<Json>> plugins() async =>
+          ((await api.get(Operation.getAdminPlugins))['plugins'] as List)
+              .cast<Json>();
+      expect((await plugins()).first['status'], 'AWAITING_APPROVAL');
+      const id = {'id': 'palette'};
+      await api.call(
+        Operation.adminPluginApprove,
+        path: id,
+        body: {
+          'permissions': ['library:read'],
+        },
+      );
+      expect((await plugins()).first['status'], 'ENABLED');
+      await api.call(Operation.adminPluginDisable, path: id);
+      expect((await plugins()).first['status'], 'DISABLED');
+      await api.call(Operation.deleteAdminPluginsId, path: id);
+      expect(await plugins(), hasLength(1));
+      await expectLater(
+        open().call(Operation.adminInstallPlugin, archive: sample),
+        throwsA(isA<ApiFailure>()),
+      );
+      sample.first = 0;
+      await expectLater(
+        api.call(Operation.adminInstallPlugin, archive: sample),
+        throwsA(isA<ApiFailure>()),
+      );
     },
   );
 

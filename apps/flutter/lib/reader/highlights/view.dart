@@ -150,6 +150,11 @@ class HighlightViewState extends State<HighlightView> {
                                 !widget.session.api.isDisplay &&
                                 count > 0)
                               IconButton(
+                                constraints: const BoxConstraints(
+                                  minWidth: 44,
+                                  minHeight: 44,
+                                ),
+                                visualDensity: VisualDensity.standard,
                                 tooltip:
                                     context.words.notesHighlightsExportLabel,
                                 onPressed: () => showPanel<void>(

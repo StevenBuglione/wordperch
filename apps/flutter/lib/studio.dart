@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'data/device_storage.dart';
 import 'data/reading_settings.dart';
+import 'reader/admin/plugins.dart' show pickPluginPackage;
 import 'reader/application.dart';
 import 'reader/device_style.dart';
 import 'reader/voice/talk.dart';
@@ -14,6 +15,7 @@ import 'studio/catalog.dart';
 import 'studio/components.dart';
 import 'studio/driver.dart';
 import 'studio/library.dart';
+import 'studio/sample_plugins.dart';
 import 'studio/speech.dart';
 import 'studio/voice.dart';
 import 'ui/adaptive.dart';
@@ -23,7 +25,11 @@ external set _drive(JSFunction callback);
 
 Future<void> main() => runZoned(
   _start,
-  zoneValues: {Speaker: SampleNarrator.new, Dictation: SampleDictation.new},
+  zoneValues: {
+    pickPluginPackage: SamplePlugins.pick,
+    Speaker: SampleNarrator.new,
+    Dictation: SampleDictation.new,
+  },
 );
 
 Future<void> _start() async {

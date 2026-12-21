@@ -790,7 +790,7 @@ class Driver {
           'settings' => ('Settings', 'text:Personalize'),
           'reading' => ('text:Reading', 'text:Preview'),
           'speed' => ('text:Reading speed', 'text:300 words a minute'),
-          'speedBack' => ('Back', 'text:App theme'),
+          'speedBack' => ('@back', 'text:App theme'),
           'access' => ('text:Accessibility', 'text:Bold text'),
           'textSize' => ('text:Text size', 'text:Larger'),
           'sizeBack' => ('Back', 'text:Bold text'),

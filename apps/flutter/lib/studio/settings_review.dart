@@ -83,12 +83,16 @@ List<({String id, String label, String target, String expected})> _choices(
       _ => 'Review quiet hours',
     },
     target: 'row:$title',
-    expected: 'row:$current',
+    expected: switch (id) {
+      'history' => 'text:Forever',
+      'delivery' => 'text:Phones only',
+      _ => 'text:9 PM to 7 AM',
+    },
   ),
   (
     id: '${id}Back',
     label: 'Keep $current',
-    target: 'Back',
+    target: '@back',
     expected: 'row:$title',
   ),
 ];

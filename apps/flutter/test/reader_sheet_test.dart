@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/ui/reader_sheet.dart';
 
-Future<void> phone(WidgetTester t) async {
+Future<void> phone(WidgetTester t, {double height = 530}) async {
   t.view.devicePixelRatio = 1;
   t.view.physicalSize = const Size(402, 874);
   t.view.padding = const FakeViewPadding(top: 54, bottom: 34);
@@ -26,7 +26,7 @@ Future<void> phone(WidgetTester t) async {
                 TextButton(
                   onPressed: () => showPanel<void>(
                     c,
-                    const SizedBox(height: 530, child: Text('Title')),
+                    SizedBox(height: height, child: const Text('Title')),
                   ),
                   child: const Text('Open'),
                 ),
@@ -67,6 +67,31 @@ void main() {
       expect(find.text('Second'), findsNothing);
     },
   );
+  testWidgets(
+    'A slow 14 percent pull on a tall sheet returns without leaving',
+    (t) async {
+      await phone(t, height: 748);
+      await t.tap(find.text('Open'));
+      await t.pumpAndSettle();
+      final handle = find.byType(SheetGrip);
+      final start = t.getTopLeft(handle) + const Offset(165, 27);
+      await t.timedDragFrom(
+        start,
+        const Offset(0, 122),
+        const Duration(milliseconds: 580),
+      );
+      await t.pumpAndSettle();
+      expect(handle, findsOneWidget);
+      await t.timedDragFrom(
+        start,
+        const Offset(0, 212),
+        const Duration(milliseconds: 580),
+      );
+      await t.pumpAndSettle();
+      expect(handle, findsNothing);
+    },
+  );
+
   testWidgets(
     'Slow pull on grip or title closes exactly one sheet, cancelled pull returns',
     (t) async {

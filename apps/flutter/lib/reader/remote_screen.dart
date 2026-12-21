@@ -7,11 +7,13 @@ import '../data/catalog.dart';
 import '../data/remote.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
+import 'artwork.dart';
 import 'ask.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'reading_page.dart';
+import 'study/phone_page.dart';
 
 void showRemote(
   BuildContext context,
@@ -134,174 +136,221 @@ class _RemoteScreen extends State<RemoteScreen> {
   Widget build(BuildContext context) {
     final state = now;
     final d = displayOf(context);
-    Widget control(String label, IconData icon, String name) => Semantics(
-      label: label,
-      button: true,
-      enabled: !busy && error == null,
-      child: IconButton.filledTonal(
-        icon: WpGlyph(icon),
-        iconSize: 32,
-        constraints: const BoxConstraints.tightFor(width: 64, height: 64),
-        onPressed: busy || error != null ? null : () => command(name),
-      ),
-    );
-    return Subpage(
-      state?.name ?? widget.name,
-      state == null
-          ? error == null
-                ? const Center(child: CircularProgressIndicator.adaptive())
-                : Notice(error!, retry: poll)
-          : Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 680),
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(22, 18, 22, 90),
-                  children: [
-                    text(error ?? state.label, 16, color: muted),
-                    if (state.reading) ...[
-                      gap(14),
-                      text(state.book.title, 32, book: true),
-                      if (state.chapter case final chapter?)
-                        text(chapter, 18, color: muted),
-                      if (state.passage case final passage?) ...[
-                        gap(18),
-                        Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                text(
-                                  context.words.tvRemoteOnTvNow,
-                                  13,
-                                  color: muted,
-                                ),
-                                gap(8),
-                                text(
-                                  passage,
-                                  20,
-                                  book: true,
-                                  lines: 8,
-                                  height: 1.5,
-                                ),
-                              ],
-                            ),
+    final immersive = d.readerChrome && state != null && state.reading;
+    Widget control(String label, IconData icon, String name) => immersive
+        ? GlassSurface(
+            child: IconButton(
+              tooltip: label,
+              icon: WpGlyph(icon),
+              iconSize: 32,
+              constraints: const BoxConstraints.tightFor(width: 64, height: 64),
+              onPressed: busy || error != null ? null : () => command(name),
+            ),
+          )
+        : Semantics(
+            label: label,
+            button: true,
+            enabled: !busy && error == null,
+            child: IconButton.filledTonal(
+              icon: WpGlyph(icon),
+              iconSize: 32,
+              constraints: const BoxConstraints.tightFor(width: 64, height: 64),
+              onPressed: busy || error != null ? null : () => command(name),
+            ),
+          );
+    final body = state == null
+        ? error == null
+              ? const Center(child: CircularProgressIndicator.adaptive())
+              : Notice(error!, retry: poll)
+        : Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(22, 18, 22, 90),
+                children: [
+                  if (immersive)
+                    Center(
+                      child: ExcludeSemantics(
+                        child: BookCover(widget.session, state.book, 96),
+                      ),
+                    ),
+                  if (immersive) gap(18),
+                  text(
+                    error ?? state.label,
+                    16,
+                    color: muted,
+                    align: immersive ? TextAlign.center : null,
+                  ),
+                  if (state.reading) ...[
+                    gap(14),
+                    text(
+                      state.book.title,
+                      32,
+                      book: true,
+                      align: immersive ? TextAlign.center : null,
+                    ),
+                    if (state.chapter case final chapter?)
+                      text(
+                        chapter,
+                        18,
+                        color: muted,
+                        align: immersive ? TextAlign.center : null,
+                      ),
+                    if (state.passage case final passage?) ...[
+                      gap(18),
+                      DecoratedBox(
+                        decoration: pane(
+                          fill: Tones.of(context).surface(context),
+                          radius: 22,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              text(
+                                context.words.tvRemoteOnTvNow,
+                                13,
+                                color: muted,
+                              ),
+                              gap(8),
+                              text(
+                                passage,
+                                20,
+                                book: true,
+                                lines: 8,
+                                height: 1.5,
+                              ),
+                            ],
                           ),
                         ),
-                      ],
-                      gap(16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: state.mode == 'pages'
-                            ? [
-                                control(
-                                  context.words.tvRemotePreviousPage,
-                                  Icons.chevron_left,
-                                  'previous',
-                                ),
-                                gap(28),
-                                control(
-                                  context.words.tvRemoteNextPage,
-                                  Icons.chevron_right,
-                                  'next',
-                                ),
-                              ]
-                            : [
-                                state.playing
-                                    ? control(
-                                        context.words.readerPlaybackPause,
-                                        Icons.pause,
-                                        'pause',
-                                      )
-                                    : control(
-                                        context.words.settingsPlay,
-                                        Icons.play_arrow,
-                                        'play',
-                                      ),
-                              ],
                       ),
-                      gap(20),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 8,
-                        children: [
-                          if (widget.session.reader.canAsk)
-                            action(
-                              context.words.tvRemoteAsk,
-                              Icons.auto_awesome_outlined,
-                              () => showPage<void>(
-                                context,
-                                Subpage(
-                                  context.words.appTabAsk,
-                                  AskPage(widget.session, book: state.book),
-                                ),
+                    ],
+                    gap(16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: state.mode == 'pages'
+                          ? [
+                              control(
+                                context.words.tvRemotePreviousPage,
+                                Icons.chevron_left,
+                                'previous',
+                              ),
+                              gap(28),
+                              control(
+                                context.words.tvRemoteNextPage,
+                                Icons.chevron_right,
+                                'next',
+                              ),
+                            ]
+                          : [
+                              state.playing
+                                  ? control(
+                                      context.words.readerPlaybackPause,
+                                      Icons.pause,
+                                      'pause',
+                                    )
+                                  : control(
+                                      context.words.settingsPlay,
+                                      Icons.play_arrow,
+                                      'play',
+                                    ),
+                            ],
+                    ),
+                    gap(20),
+                    Wrap(
+                      alignment: immersive
+                          ? WrapAlignment.center
+                          : WrapAlignment.start,
+                      spacing: 12,
+                      runSpacing: 8,
+                      children: [
+                        if (widget.session.reader.canAsk)
+                          action(
+                            context.words.tvRemoteAsk,
+                            Icons.auto_awesome_outlined,
+                            () => showPage<void>(
+                              context,
+                              Subpage(
+                                context.words.appTabAsk,
+                                AskPage(widget.session, book: state.book),
                               ),
                             ),
-                          TextButton.icon(
-                            onPressed: state.anchored && !busy
-                                ? () => setState(() {
-                                    writing = writing == null ? state : null;
-                                    note.clear();
-                                  })
-                                : null,
-                            icon: const WpGlyph(Icons.edit_note),
-                            label: Text(context.words.tvRemoteSaveNote),
                           ),
-                        ],
-                      ),
-                    ],
-                    if (writing case final anchor?) ...[
-                      gap(16),
-                      if (anchor.passage != state.passage)
-                        text(anchor.passage!, 16, book: true, lines: 4),
-                      gap(14),
-                      TextField(
-                        key: const ValueKey('remote-note'),
-                        controller: note,
-                        minLines: 3,
-                        maxLines: 4,
-                        autofocus: true,
-                        decoration: InputDecoration(
-                          labelText: context.words.tvRemoteNoteHint,
+                        TextButton.icon(
+                          onPressed: state.anchored && !busy
+                              ? () => setState(() {
+                                  writing = writing == null ? state : null;
+                                  note.clear();
+                                })
+                              : null,
+                          icon: const WpGlyph(Icons.edit_note),
+                          label: Text(context.words.tvRemoteSaveNote),
                         ),
-                        onChanged: (_) => setState(() {}),
-                      ),
-                      gap(12),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: FilledButton(
-                          onPressed: busy || note.text.trim().isEmpty
-                              ? null
-                              : save,
-                          child: Text(context.words.readerSaveNote),
-                        ),
-                      ),
-                      gap(8),
-                      text(context.words.tvRemoteNotePinned, 13, color: muted),
-                    ],
-                    if (state.reading) ...[
-                      gap(22),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: action(
-                          d.mobile
-                              ? context.words.tvRemoteReadOnPhone
-                              : d.name == 'web'
-                              ? context.words.tvRemoteReadOnDevice
-                              : context.words.tvRemoteReadOnTablet,
-                          Icons.menu_book_outlined,
-                          () => read(state.book),
-                          primary: true,
-                        ),
-                      ),
-                      gap(8),
-                      text(context.words.tvRemotePicksUp, 14, color: muted),
-                    ],
+                      ],
+                    ),
                   ],
-                ),
+                  if (writing case final anchor?) ...[
+                    gap(16),
+                    if (anchor.passage != state.passage)
+                      text(anchor.passage!, 16, book: true, lines: 4),
+                    gap(14),
+                    TextField(
+                      key: const ValueKey('remote-note'),
+                      controller: note,
+                      minLines: 3,
+                      maxLines: 4,
+                      autofocus: true,
+                      decoration: InputDecoration(
+                        labelText: context.words.tvRemoteNoteHint,
+                      ),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    gap(12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FilledButton(
+                        onPressed: busy || note.text.trim().isEmpty
+                            ? null
+                            : save,
+                        child: Text(context.words.readerSaveNote),
+                      ),
+                    ),
+                    gap(8),
+                    text(context.words.tvRemoteNotePinned, 13, color: muted),
+                  ],
+                  if (state.reading) ...[
+                    gap(22),
+                    Align(
+                      alignment: immersive
+                          ? Alignment.center
+                          : Alignment.centerLeft,
+                      child: action(
+                        d.mobile
+                            ? context.words.tvRemoteReadOnPhone
+                            : d.name == 'web'
+                            ? context.words.tvRemoteReadOnDevice
+                            : context.words.tvRemoteReadOnTablet,
+                        Icons.menu_book_outlined,
+                        () => read(state.book),
+                        primary: true,
+                      ),
+                    ),
+                    gap(8),
+                    text(
+                      context.words.tvRemotePicksUp,
+                      14,
+                      color: muted,
+                      align: immersive ? TextAlign.center : null,
+                    ),
+                  ],
+                ],
               ),
             ),
-    );
+          );
+    return immersive
+        ? studyPage(context, widget.session, state.book, state.name, body)
+        : Subpage(state?.name ?? widget.name, body);
   }
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -12,7 +13,10 @@ import 'plugin_registry.dart';
 
 const maxPluginBytes = 64 * 1024 * 1024;
 
+typedef PluginPicker = Future<Uint8List?> Function();
+
 Future<Uint8List?> pickPluginPackage() =>
+    (Zone.current[pickPluginPackage] as PluginPicker?)?.call() ??
     pickFile('.wasm,application/wasm', maxPluginBytes);
 
 bool javaArchive(Uint8List bytes) =>

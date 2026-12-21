@@ -111,7 +111,7 @@ const journeys = <String, List<(String, String, String)>>{
     ('Expand the player', 'Continue listening', '@speaking'),
     ('Cancel a short pull', '@cancelPull', '@speaking'),
     ('Pause', 'Pause', '@silent'),
-    ('Return to your shelf', '@back', 'Home'),
+    ('Return to your shelf', '@back', 'Home|Navigation'),
     ('Revisit your search', 'Search', 'The River Gate'),
   ],
   'Read a chapter': [
@@ -132,7 +132,7 @@ const journeys = <String, List<(String, String, String)>>{
     ('Reveal controls', '@center', 'Reading mode'),
     ('Choose a mode', 'Reading mode', 'Focus'),
     ('Switch to Focus', 'Focus', '@focus'),
-    ('Increase speed', '@speed', '@focus'),
+    ('Increase speed', 'Faster|@speed', '@focus'),
     ('Play', 'Play', '@playing'),
     ('Pause', '@center', '@paused'),
   ],

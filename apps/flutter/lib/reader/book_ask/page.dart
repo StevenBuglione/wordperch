@@ -292,6 +292,7 @@ class _BookAskPageState extends State<BookAskPage> {
                   child: portrait
                       ? PhoneComposer(
                           field: TextField(
+                            textAlignVertical: TextAlignVertical.center,
                             controller: field,
                             onSubmitted: ask,
                             textInputAction: TextInputAction.send,

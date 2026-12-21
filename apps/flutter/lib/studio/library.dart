@@ -169,6 +169,11 @@ class StudioLibrary {
     if (path == 'auth/methods') return jsonReply({'kavita': true});
     if (path.startsWith('admin/') || path.startsWith('metadata/')) {
       if (state != 'owner' || tv || _signedOut) return http.Response('{}', 403);
+      if (path == 'admin/plugins' && r.method == 'POST') {
+        return _owner.plugins.upload(r.bodyBytes)
+            ? jsonReply({})
+            : http.Response('{"code":"invalid_plugin"}', 422);
+      }
       final result = _owner.reply(
         r.method,
         path,

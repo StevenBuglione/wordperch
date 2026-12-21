@@ -1,4 +1,5 @@
 import '../data/api.dart';
+import 'sample_plugins.dart';
 
 Object ownerData(String name) => switch (name) {
   'admin/overview' => <String, dynamic>{
@@ -34,7 +35,7 @@ Object ownerData(String name) => switch (name) {
     'tomorrow': {'day': '2026-11-02'},
   },
   'admin/readers' => <String, dynamic>{
-    'readers': [
+    'readers': <Json>[
       {'id': 'user', 'name': 'A reader', 'active': true},
     ],
   },
@@ -71,16 +72,6 @@ Object ownerData(String name) => switch (name) {
     'readerOpenCode': {'on': false, 'fixed': true},
     'claudeOffered': true,
   },
-  'admin/plugins' => <String, dynamic>{
-    'plugins': <Json>[
-      {
-        'id': 'book',
-        'name': 'Catalog',
-        'status': 'AWAITING_APPROVAL',
-        'permissions': ['text:read'],
-      },
-    ],
-  },
   'admin/feedback' => <String, dynamic>{
     'items': <Json>[
       {
@@ -95,17 +86,52 @@ Object ownerData(String name) => switch (name) {
 };
 
 class SampleOwner {
+  final plugins = SamplePlugins();
+  final _keys = <Json>[];
   final _pages = <String, Object>{};
   Object _read(String path) => _pages.putIfAbsent(path, () => ownerData(path));
   Json _page(String path) => _read(path) as Json;
   int _number = 0;
+  int get _now => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   Object? reply(String method, String path, Object? input) {
+    if (path.startsWith('admin/plugins') ||
+        path.startsWith('admin/plugin-registries')) {
+      return plugins.reply(method, path, input);
+    }
+    if (path == 'admin/keys' && method == 'GET') return {'keys': _keys};
     if (method == 'GET') return _read(path);
     if (path == 'admin/sign-in/groups' && method == 'PUT' && input is List) {
       return _page('admin/sign-in')..['groups'] = input;
     }
     if (input is! Json) return null;
+    if (path == 'admin/reader-invitations' && method == 'POST') {
+      final id = 'sample-${++_number}';
+      (_page('admin/readers')['readers'] as List).cast<Json>().add({
+        'name': input['upstreamName'],
+        'id': id,
+        'active': true,
+      });
+      return {'code': 'STUDIO-INVITE-$_number', 'expiresAt': _now + 86400};
+    }
+    if (path == 'admin/keys' && method == 'POST') {
+      final days = input['expiresInDays'] as int?;
+      final key = <String, dynamic>{
+        'id': 'key-${++_number}',
+        'label': input['label'],
+        'hint': 'DEMO-$_number',
+        if (days != null && days > 0) 'expiresAt': _now + days * 86400,
+      };
+      _keys.add(key);
+      return {...key, 'secret': 'STUDIO ONLY · DEMO-$_number'};
+    }
+    if (path.startsWith('admin/keys/') && method == 'DELETE') {
+      final key = _keys
+          .where((k) => k['id'] == path.split('/').last)
+          .firstOrNull;
+      if (key == null || key['revokedAt'] != null) return null;
+      return key..['revokedAt'] = _now;
+    }
     if (path.startsWith('admin/libraries')) {
       return _libraries(method, path, input);
     }
@@ -126,7 +152,13 @@ class SampleOwner {
     if (path == 'admin/sign-in/password' && method == 'PUT') {
       return _page('admin/sign-in')..['passwordSignIn'] = input['on'];
     }
-    if (path == 'admin/readers/user/permissions' && method == 'PUT') {
+    if (path.startsWith('admin/readers/') &&
+        path.endsWith('/permissions') &&
+        (_page('admin/readers')['readers'] as List).cast<Json>().any(
+          (r) => r['id'] == path.split('/')[2],
+        )) {
+      if (method == 'DELETE') return _page(path)..remove('permissions');
+      if (method != 'PUT') return null;
       return _page(path)..['permissions'] = input;
     }
     if (path == 'admin/feedback/f' && method == 'PATCH' ||

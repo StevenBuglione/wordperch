@@ -80,7 +80,11 @@ class _PullState extends State<_HeaderPull> {
     if (from == null || from.pointer != e.pointer) return;
     start = null;
     final distance = e.position - from.position;
-    if (distance.dy < 72 || distance.dx.abs() > distance.dy * .75) return;
+    final height = context.size?.height ?? MediaQuery.sizeOf(context).height;
+    final threshold = (height * .17).clamp(72.0, 156.0);
+    if (distance.dy < threshold || distance.dx.abs() > distance.dy * .75) {
+      return;
+    }
     final route = ModalRoute.of(context);
     if (route is! ModalBottomSheetRoute) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
