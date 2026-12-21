@@ -62,3 +62,30 @@ async fn the_plan_waits_for_the_archive_and_checks_the_version() {
     );
     assert!(world.engine.volumes().is_empty(), "the scratch volumes are removed");
 }
+
+fn approved(program: &str, state: &std::path::Path) -> wordperch_agents::recipes::book::Recipes {
+    use wordperch_agents::recipes::{book, programs};
+    let recipes = book::Recipes::open(state, book::Trust::default());
+    let terms = programs::program(program).unwrap().terms;
+    recipes.approve(program, terms, std::time::SystemTime::now()).unwrap();
+    recipes
+}
+
+#[tokio::test]
+async fn an_approved_codex_is_downloaded_when_no_archive_is_set() {
+    let world = world().await;
+    let runtime = world.hosting.runtime.clone().unwrap();
+    let state = tempfile::tempdir().unwrap();
+    let hosting = wordperch_agents::host::Hosting {
+        prepare: Arc::clone(&world.hosting.prepare),
+        proxy: Arc::clone(&world.hosting.proxy),
+        recipes: Arc::new(approved("codex", state.path())),
+    };
+    let none: wordperch_agents::host::Env = Arc::new(|_| None);
+    let plan = codex::plan(&runtime, &none, &hosting).unwrap();
+    let wordperch_agents::images::ProgramSource::Supplied(supply) = &plan.source else {
+        panic!("{:?}", plan.source);
+    };
+    assert!(matches!(&supply.program, wordperch_agents::cache::Placed::Download(_)));
+    assert!(supply.libraries.is_empty(), "Codex is a static program");
+}

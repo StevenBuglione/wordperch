@@ -320,5 +320,6 @@ pub fn view(report: &RuntimeReport, parts: &ViewParts<'_>) -> t::AgentRuntimeSta
                 .map(|(label, state)| egress_view(label, state))
                 .collect()
         }),
+        recipes: None,
     }
 }

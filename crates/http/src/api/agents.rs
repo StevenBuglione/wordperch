@@ -6,10 +6,12 @@ use axum::response::Response;
 use serde_json::json;
 use wordperch_agents::host::{AgentHost, Env};
 use wordperch_agents::recipes::book::{Recipes, Trust};
+use wordperch_agents::recipes::programs::PROGRAMS;
 use wordperch_agents::service::Engines;
+use wordperch_contract::types as t;
 
 use super::Api;
-use super::account::{Call, Private, finish, ok, owner};
+use super::account::{Call, Private, Stop, finish, ok, owner, trusted, untrusted};
 use super::support::{error, private, private_json};
 use crate::Services;
 
@@ -27,17 +29,28 @@ pub(super) enum Route {
     Status,
     Update(String),
     Rollback(String),
+    Downloads(String),
+    UseRegistry,
+    ForgetRegistry,
 }
 
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     if *method == Method::GET && local == "admin/agent-runtime" {
         return Some(Route::Status);
     }
+    if local == "admin/agent-runtime/recipe-registry" {
+        return match *method {
+            Method::PUT => Some(Route::UseRegistry),
+            Method::DELETE => Some(Route::ForgetRegistry),
+            _ => None,
+        };
+    }
     let (program, action) = local.strip_prefix("admin/agent-runtime/")?.split_once('/')?;
     let program = super::segment(program)?;
     match (method, action) {
         (&Method::POST, "update") => Some(Route::Update(program)),
         (&Method::POST, "rollback") => Some(Route::Rollback(program)),
+        (&Method::PUT, "downloads") => Some(Route::Downloads(program)),
         _ => None,
     }
 }
@@ -94,7 +107,7 @@ pub(super) async fn serve<S: Services>(
     route: Route,
 ) -> Result<Response, axum::extract::Request> {
     let (parts, body) = request.into_parts();
-    let call = Call { parts, body };
+    let mut call = Call { parts, body };
     let result = async {
         let host = match api.agent_host.host(api).await {
             Some(host) => host,
@@ -105,10 +118,48 @@ pub(super) async fn serve<S: Services>(
             Route::Status => ok(&host.view().await),
             Route::Update(program) => update(&host, &program),
             Route::Rollback(program) => rollback(&host, &program).await,
+            Route::Downloads(program) => {
+                sent_from_here(api, &call)?;
+                if PROGRAMS.iter().all(|known| known.id != program) {
+                    return Ok(not_found());
+                }
+                let approval: t::AgentDownloadApproval = call.json(4096, "invalid_approval").await?;
+                recipes(host.approve_download(&program, &approval).await)
+            }
+            Route::UseRegistry => {
+                sent_from_here(api, &call)?;
+                let input: t::AgentRecipeRegistryInput = call.json(16_384, "invalid_registry").await?;
+                recipes(host.use_recipe_registry(&input.address, &input.public_keys).await)
+            }
+            Route::ForgetRegistry => {
+                sent_from_here(api, &call)?;
+                recipes(host.forget_recipe_registry().await)
+            }
         })
     }
     .await;
     Ok(finish(Private::After, result))
+}
+
+fn sent_from_here<S: Services>(api: &Arc<Api<S>>, call: &Call) -> Result<(), Stop> {
+    if trusted(api, &call.parts) {
+        Ok(())
+    } else {
+        Err(untrusted())
+    }
+}
+
+fn recipes(changed: Result<t::AgentRecipes, wordperch_agents::Refused>) -> Response {
+    match changed {
+        Ok(recipes) => ok(&recipes),
+        Err(refused) => private_json(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            &t::AgentRecipeProblem {
+                code: "recipe_setting_refused".to_owned(),
+                message: refused.0,
+            },
+        ),
+    }
 }
 
 fn unavailable() -> Arc<AgentHost> {

@@ -53,12 +53,18 @@ fn text(header: &[u8], offset: usize, length: usize) -> String {
     String::from_utf8_lossy(value).into_owned()
 }
 
-pub fn read(archive: &[u8], limit: usize) -> Result<Vec<TarFile>, Refused> {
-    let mut files = Vec::new();
-    let mut at = 0usize;
-    while let Some(header) = archive.get(at..).and_then(<[u8]>::first_chunk::<512>) {
+struct Header {
+    kind: u8,
+    name: String,
+    start: usize,
+    size: usize,
+}
+
+impl Header {
+    fn at(archive: &[u8], at: usize) -> Option<Result<Self, Refused>> {
+        let header = archive.get(at..)?.first_chunk::<512>()?;
         if header.iter().all(|b| *b == 0) {
-            break;
+            return None;
         }
         let prefix = if text(header, 257, 5) == "ustar" {
             text(header, 345, 155)
@@ -72,26 +78,69 @@ pub fn read(archive: &[u8], limit: usize) -> Result<Vec<TarFile>, Refused> {
             .join("/");
         let size = text(header, 124, 12);
         let size = size.trim();
-        let size = u64::from_str_radix(if size.is_empty() { "0" } else { size }, 8)
-            .map_err(|_| Refused::new("sandbox: a file read back was not a regular file"))?;
-        let start = at + 512;
-        let size = usize::try_from(size).unwrap_or(usize::MAX);
-        match header[156] {
-            b'0' | 0 => {
-                let too_large = || Refused::new("sandbox: a file read back was too large");
-                if size > limit {
-                    return Err(too_large());
-                }
-                let bytes = archive.get(start..start.saturating_add(size)).ok_or_else(too_large)?;
-                files.push(TarFile {
-                    path: name,
-                    bytes: bytes.to_vec(),
-                });
+        let Ok(size) = u64::from_str_radix(if size.is_empty() { "0" } else { size }, 8) else {
+            return Some(Err(Refused::new("sandbox: a file read back was not a regular file")));
+        };
+        Some(Ok(Self {
+            kind: header[156],
+            name,
+            start: at + 512,
+            size: usize::try_from(size).unwrap_or(usize::MAX),
+        }))
+    }
+
+    const fn regular(&self) -> bool {
+        matches!(self.kind, b'0' | 0)
+    }
+
+    fn bytes<'a>(&self, archive: &'a [u8]) -> Option<&'a [u8]> {
+        archive.get(self.start..self.start.saturating_add(self.size))
+    }
+
+    const fn next(&self) -> usize {
+        self.start.saturating_add(self.size.div_ceil(512).saturating_mul(512))
+    }
+}
+
+pub fn read(archive: &[u8], limit: usize) -> Result<Vec<TarFile>, Refused> {
+    let mut files = Vec::new();
+    let mut at = 0usize;
+    while let Some(header) = Header::at(archive, at) {
+        let header = header?;
+        if header.regular() {
+            let too_large = || Refused::new("sandbox: a file read back was too large");
+            if header.size > limit {
+                return Err(too_large());
             }
-            b'5' => {}
-            _ => return Err(Refused::new("sandbox: a file read back was not a regular file")),
+            files.push(TarFile {
+                bytes: header.bytes(archive).ok_or_else(too_large)?.to_vec(),
+                path: header.name.clone(),
+            });
+        } else if header.kind != b'5' {
+            return Err(Refused::new("sandbox: a file read back was not a regular file"));
         }
-        at = start.saturating_add(size.div_ceil(512).saturating_mul(512));
+        at = header.next();
+    }
+    Ok(files)
+}
+
+pub(crate) fn regular(archive: &[u8], wanted: impl Fn(&str) -> bool) -> Result<Vec<TarFile>, Refused> {
+    let mut files = Vec::new();
+    let mut at = 0usize;
+    let mut renamed = false;
+    while let Some(header) = Header::at(archive, at) {
+        let header = header?;
+        if header.regular() && !renamed && wanted(&header.name) {
+            files.push(TarFile {
+                bytes: header
+                    .bytes(archive)
+                    .ok_or_else(|| Refused::new("the archive ends inside a file"))?
+                    .to_vec(),
+                path: header.name.clone(),
+            });
+        }
+        renamed = matches!(header.kind, b'L' | b'K' | b'x');
+        at = header.next();
     }
     Ok(files)
 }

@@ -21,6 +21,8 @@ use crate::status::{HarnessesFn, Probe, ViewParts};
 use crate::supervisor::{Clock, EgressState, EgressSupervisor, ImageFn};
 use crate::updates::{HarnessPlan, ImageUpdates, PlansFn, RefreshFn, UpdateRecord};
 
+mod settings;
+
 pub const NO_ENGINE: &str = "AI programs run only in Podman on your server, and it isn't ready";
 pub const SIGN_IN_AGAIN: &str =
     "AI programs now run only in Podman. Readers who signed in to one before need to sign in again";
@@ -394,7 +396,9 @@ impl AgentHost {
             egress: if engine { self.egress.states().await } else { Vec::new() },
             runs: Some(&self.runs),
         };
-        crate::status::view(&report, &parts)
+        let mut view = crate::status::view(&report, &parts);
+        view.recipes = Some(self.recipes_view());
+        view
     }
 
     async fn must_sign_in_again(&self) -> bool {
@@ -503,6 +507,7 @@ fn managed(
         let recipes = Arc::clone(&refreshing);
         Box::pin(async move {
             recipes.refresh(&program, SystemTime::now()).await;
+            recipes.tidy().await;
         })
     });
     let plans_runtime = runtime.clone();

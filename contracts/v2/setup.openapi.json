@@ -6662,6 +6662,78 @@
         }
       }
     },
+    "/api/v2/admin/agent-runtime/recipe-registry": {
+      "put": {
+        "operationId": "adminSetAgentRecipeRegistry",
+        "description": "Chooses the registry that signed recipes for agent programs come from, with the cosign public keys to accept. Each program's recipe is at the address, a slash and the program's id. None is set by default.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentRecipeRegistryInput"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The recipes now in use. A new check has started, and its result shows in the status.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentRecipes"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {
+            "description": "Refused, with a reason the owner can act on",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentRecipeProblem"}}}
+          }
+        }
+      },
+      "delete": {
+        "operationId": "adminForgetAgentRecipeRegistry",
+        "description": "Forgets the registry, its keys and its recipes. The bundled recipes are used again.",
+        "responses": {
+          "200": {
+            "description": "The recipes now in use. A new check has started, and its result shows in the status.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentRecipes"}}}
+          },
+          "403": {"$ref": "#/components/responses/Error"},
+          "422": {
+            "description": "Refused, with a reason the owner can act on",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentRecipeProblem"}}}
+          }
+        }
+      }
+    },
+    "/api/v2/admin/agent-runtime/{program}/downloads": {
+      "parameters": [
+        {
+          "name": "program",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}
+        }
+      ],
+      "put": {
+        "operationId": "adminApproveAgentDownload",
+        "description": "Approves or stops downloading a program from its vendor's official address. Approving records the vendor's terms address and the time. Stopping deletes the downloaded files and keeps an image already built.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentDownloadApproval"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The recipes now in use. A new check has started, and its result shows in the status.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentRecipes"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {
+            "description": "Refused, with a reason the owner can act on",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentRecipeProblem"}}}
+          }
+        }
+      }
+    },
     "/api/v2/admin/readers": {
       "get": {
         "operationId": "adminReaders",
@@ -9104,6 +9176,19 @@
           "at": {"type": "integer", "format": "int64"}
         }
       },
+      "AgentDownloadApproval": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["approved", "terms"],
+        "properties": {
+          "approved": {"type": "boolean"},
+          "terms": {
+            "type": "string",
+            "description": "The terms address the owner was shown. It must be the program's current one to approve.",
+            "maxLength": 300
+          }
+        }
+      },
       "AgentImage": {
         "type": "object",
         "additionalProperties": false,
@@ -9122,6 +9207,116 @@
           "revision": {"type": ["string", "null"], "description": "The recipe revision"},
           "programSha256": {"type": ["string", "null"], "description": "The SHA-256 of the unmodified program"},
           "verified": {"type": "boolean"}
+        }
+      },
+      "AgentRecipe": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "version",
+          "revision",
+          "origin",
+          "reviewed",
+          "signedBy",
+          "vendor",
+          "terms",
+          "approved",
+          "approvedAt",
+          "sources",
+          "unavailable",
+          "checkedAt",
+          "problem"
+        ],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "version": {"type": "string"},
+          "revision": {"type": "integer", "description": "Counts up when a version's recipe changes"},
+          "origin": {"type": "string", "enum": ["bundled", "wordperch", "owner"]},
+          "reviewed": {
+            "type": "boolean",
+            "description": "Bundled with the server or signed by WordPerch. A recipe signed only by the owner's own key isn't reviewed."
+          },
+          "signedBy": {
+            "type": ["string", "null"],
+            "description": "The id of the key that signed it. Null for a bundled recipe."
+          },
+          "vendor": {"type": "string"},
+          "terms": {"type": "string", "description": "The vendor's terms, to read before approving its download"},
+          "approved": {
+            "type": "boolean",
+            "description": "The owner approved downloading this program from the addresses below. Off until then."
+          },
+          "approvedAt": {"type": ["integer", "null"], "format": "int64"},
+          "sources": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Every address this server downloads from once approved: the program, then the libraries it needs"
+          },
+          "unavailable": {
+            "type": ["string", "null"],
+            "description": "Why this version can't run on the server's processor, when it can't"
+          },
+          "checkedAt": {
+            "type": ["integer", "null"],
+            "description": "When the registry was last asked for this recipe",
+            "format": "int64"
+          },
+          "problem": {
+            "type": ["string", "null"],
+            "description": "Why the registry's recipe wasn't taken the last time. The last good recipe stays in use."
+          }
+        }
+      },
+      "AgentRecipeProblem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "message"],
+        "properties": {"code": {"type": "string"}, "message": {"type": "string"}}
+      },
+      "AgentRecipeRegistry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["address", "keyIds"],
+        "properties": {
+          "address": {"type": "string"},
+          "keyIds": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The ids of the public keys whose signatures are accepted"
+          }
+        }
+      },
+      "AgentRecipeRegistryInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["address", "publicKeys"],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "An OCI address without a program name, like ghcr.io/example/recipes",
+            "maxLength": 255
+          },
+          "publicKeys": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "One to five cosign public keys, P-256 in PEM",
+            "maxItems": 5
+          }
+        }
+      },
+      "AgentRecipes": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["registry", "programs"],
+        "properties": {
+          "registry": {
+            "oneOf": [{"$ref": "#/components/schemas/AgentRecipeRegistry"}, {"type": "null"}],
+            "description": "Null while only the recipes bundled with the server are used"
+          },
+          "programs": {"type": "array", "items": {"$ref": "#/components/schemas/AgentRecipe"}}
         }
       },
       "AgentRun": {
@@ -9167,6 +9362,10 @@
             "type": "array",
             "items": {"$ref": "#/components/schemas/EgressView"},
             "description": "Each agent program's egress proxy (#176). Empty without an engine."
+          },
+          "recipes": {
+            "$ref": "#/components/schemas/AgentRecipes",
+            "description": "Which version of each agent program this server uses, who signed that choice and where it downloads from (#307)"
           }
         }
       },

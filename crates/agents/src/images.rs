@@ -7,6 +7,7 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
+use crate::cache::Supply;
 use crate::recipes::ImageRecipe;
 use crate::recipes::book::SignedRecipe;
 use crate::runtime::{AgentRuntime, ImageBuild};
@@ -145,6 +146,7 @@ impl ImageLayout {
 pub enum ProgramSource {
     Local(PathBuf),
     Bytes(Vec<u8>),
+    Supplied(Supply),
     Refused(String),
 }
 
@@ -156,6 +158,7 @@ impl ProgramSource {
                 tokio::fs::read(real).await.map_err(|e| e.to_string())
             }
             Self::Bytes(bytes) => Ok(bytes.clone()),
+            Self::Supplied(supply) => supply.fetch().await,
             Self::Refused(reason) => Err(reason.clone()),
         }
     }

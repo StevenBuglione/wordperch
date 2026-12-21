@@ -1,5 +1,6 @@
 use workspace_hack as _;
 
+pub mod download;
 pub mod registry;
 pub mod signing;
 

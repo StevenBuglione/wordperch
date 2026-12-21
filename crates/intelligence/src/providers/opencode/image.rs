@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use wordperch_agents::host::{Env, lazy_image, waiting};
-use wordperch_agents::images::{ImageLayout, ProgramSource};
+use wordperch_agents::images::ImageLayout;
 use wordperch_agents::libraries::Libraries;
 use wordperch_agents::recipes::book::Recipes;
 use wordperch_agents::runtime::AgentRuntime;
@@ -122,31 +122,31 @@ pub async fn qualify(runtime: &AgentRuntime, expected: &str, image: &str) -> Vec
 pub fn plan(runtime: &AgentRuntime, env: &Env, recipes: &Recipes) -> Option<HarnessPlan> {
     let platform = runtime.platform().ok()?;
     let setting = |name: &str| env(name).map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
-    let placed = setting("WORDPERCH_OPENCODE_ARCHIVE").map(PathBuf::from);
-    let chosen = placed
-        .as_ref()
-        .and_then(|archive| recipes.matching("opencode", &platform, archive))
-        .or_else(|| recipes.chosen("opencode", &platform))?;
+    let archive = setting("WORDPERCH_OPENCODE_ARCHIVE").map(PathBuf::from);
+    let (chosen, placed) = recipes.choose("opencode", &platform, archive.as_deref())?;
     let version = chosen.document.version.clone();
-    let Some(recipe) = chosen.document.harness(&platform).and_then(|r| chosen.image(&r)) else {
+    let Some(recipe) = chosen.document.harness(&platform) else {
         return HarnessPlan::unavailable(&chosen.document, &platform);
     };
-    let Some(archive) = placed else {
-        return Some(HarnessPlan::waiting(recipe, &waiting("opencode", &version)));
+    let image = chosen.image(&recipe)?;
+    let Some(program) = placed else {
+        return Some(HarnessPlan::waiting(image, &waiting("opencode", &version)));
     };
-    let Some(glibc) = setting("WORDPERCH_OPENCODE_GLIBC").or_else(|| setting("WORDPERCH_CLAUDE_GLIBC")) else {
+    let glibc = setting("WORDPERCH_OPENCODE_GLIBC").or_else(|| setting("WORDPERCH_CLAUDE_GLIBC"));
+    let build = recipes.build(&chosen, recipe, &platform, program, glibc.map(PathBuf::from))?;
+    let Some(libraries) = build.libraries else {
         return Some(HarnessPlan::waiting(
-            recipe,
+            image,
             "Set WORDPERCH_OPENCODE_GLIBC to the C library OpenCode links",
         ));
     };
     let trust =
         setting("WORDPERCH_OPENCODE_TRUST_STORE").unwrap_or_else(|| "/etc/ssl/certs/ca-certificates.crt".into());
-    let (libraries, trust) = (Libraries::Folder(PathBuf::from(glibc)), PathBuf::from(trust));
+    let trust = PathBuf::from(trust);
     let checker = runtime.clone();
     Some(HarnessPlan {
-        recipe,
-        source: ProgramSource::Local(archive),
+        recipe: build.recipe,
+        source: build.source,
         layout: Arc::new(move |archive| layout(&libraries, &platform, &trust, unpack(archive)?)),
         smoke: Arc::new(move |image| {
             let (runtime, version) = (checker.clone(), version.clone());

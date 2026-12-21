@@ -154,6 +154,11 @@ health
               (method:POST) *
             rollback
               (method:POST) *
+            downloads
+              (method:PUT) *
+          recipe-registry
+            (method:PUT) *
+            (method:DELETE) *
         feedback
           (method:GET) *
           {id}

@@ -10,8 +10,10 @@ use wordperch_artifacts::signing::{self, Keys};
 
 use super::document::{Addresses, Document, Limits};
 use super::programs::{PROGRAMS, program};
+use super::supply::Approval;
 use super::{Declaration, HarnessRecipe, ImageRecipe, bundled};
 use crate::Refused;
+use crate::cache::ProgramCache;
 
 pub const WORDPERCH_VERSION: &str = include_str!("../../../../VERSION");
 pub const NOT_REVIEWED: &str =
@@ -141,6 +143,8 @@ struct State {
     #[serde(skip_serializing_if = "Option::is_none")]
     registry: Option<Source>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    approved: BTreeMap<String, Approval>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     programs: BTreeMap<String, Kept>,
 }
 
@@ -158,6 +162,7 @@ pub struct Recipes {
     pub(super) addresses: Addresses,
     pub(super) turn: tokio::sync::Mutex<()>,
     digests: crate::files::Digests,
+    cache: Option<Arc<ProgramCache>>,
 }
 
 pub(super) struct Fetched {
@@ -173,14 +178,14 @@ impl Recipes {
             tracing::warn!(%problem, "the recipe settings can't be read, so only the bundled recipes are used");
             State::default()
         });
-        Self::with(Some(file), read, trust)
+        Self::with(Some(file), Some(Arc::new(ProgramCache::new(state))), read, trust)
     }
 
     pub fn only_bundled() -> Self {
-        Self::with(None, State::default(), Trust::default())
+        Self::with(None, None, State::default(), Trust::default())
     }
 
-    fn with(file: Option<PathBuf>, state: State, trust: Trust) -> Self {
+    fn with(file: Option<PathBuf>, cache: Option<Arc<ProgramCache>>, state: State, trust: Trust) -> Self {
         Self {
             file,
             state: Mutex::new(state),
@@ -188,6 +193,7 @@ impl Recipes {
             addresses: Addresses::Official,
             turn: tokio::sync::Mutex::new(()),
             digests: crate::files::Digests::default(),
+            cache,
         }
     }
 
@@ -195,7 +201,38 @@ impl Recipes {
     #[must_use]
     pub fn allowing_loopback_for_tests(mut self) -> Self {
         self.addresses = Addresses::LoopbackForTests;
+        self.cache = self
+            .cache
+            .and_then(Arc::into_inner)
+            .map(|cache| Arc::new(cache.allowing_loopback_for_tests()));
         self
+    }
+
+    #[doc(hidden)]
+    #[must_use]
+    pub fn downloading_at_most_for_tests(mut self, bytes: u64) -> Self {
+        self.cache = self
+            .cache
+            .and_then(Arc::into_inner)
+            .map(|cache| Arc::new(cache.at_most(bytes)));
+        self
+    }
+
+    pub(super) const fn cache(&self) -> Option<&Arc<ProgramCache>> {
+        self.cache.as_ref()
+    }
+
+    pub(super) fn recorded_approval(&self, program: &str) -> Option<Approval> {
+        self.state().approved.get(program).cloned()
+    }
+
+    pub(super) fn record_approval(&self, program: &str, approval: Option<Approval>) -> Result<(), Refused> {
+        self.change(|state| {
+            match approval {
+                Some(approval) => state.approved.insert(program.to_owned(), approval),
+                None => state.approved.remove(program),
+            };
+        })
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -344,7 +381,7 @@ impl Recipes {
     pub fn matching(&self, program: &str, platform: &str, file: &Path) -> Option<Chosen> {
         let mut known = self.known(program);
         known.retain(|chosen| chosen.document.downloads.contains_key(platform));
-        if known.len() > 1 {
+        if known.len() > 1 || self.approval(program).is_some() {
             let digest = self.digest(file).ok()?;
             known.retain(|chosen| {
                 chosen

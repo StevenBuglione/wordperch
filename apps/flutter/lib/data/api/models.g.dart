@@ -810,6 +810,26 @@ final class AgentActivity {
   };
 }
 
+final class AgentDownloadApproval {
+  const AgentDownloadApproval({
+    required this.approved,
+    required this.terms,
+  });
+
+  factory AgentDownloadApproval.fromJson(Json json) => AgentDownloadApproval(
+    approved: switch (json['approved']) { final v? => v as bool, _ => throw const FormatException('approved') },
+    terms: switch (json['terms']) { final v? => v as String, _ => throw const FormatException('terms') },
+  );
+
+  final bool approved;
+  final String terms;
+
+  Json toJson() => {
+    'approved': approved,
+    'terms': terms,
+  };
+}
+
 final class AgentImage {
   const AgentImage({
     required this.digest,
@@ -839,6 +859,174 @@ final class AgentImage {
     'revision': revision == null ? null : revision!,
     'programSha256': programSha256 == null ? null : programSha256!,
     'verified': verified,
+  };
+}
+
+enum AgentRecipeOrigin {
+  bundled('bundled'),
+  wordperch('wordperch'),
+  owner('owner');
+
+  const AgentRecipeOrigin(this.wire);
+  final String wire;
+
+  static AgentRecipeOrigin fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown AgentRecipeOrigin: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class AgentRecipe {
+  const AgentRecipe({
+    required this.id,
+    required this.name_,
+    required this.version,
+    required this.revision,
+    required this.origin,
+    required this.reviewed,
+    required this.signedBy,
+    required this.vendor,
+    required this.terms,
+    required this.approved,
+    required this.approvedAt,
+    required this.sources,
+    required this.unavailable,
+    required this.checkedAt,
+    required this.problem,
+  });
+
+  factory AgentRecipe.fromJson(Json json) => AgentRecipe(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+    revision: switch (json['revision']) { final v? => (v as num).toInt(), _ => throw const FormatException('revision') },
+    origin: switch (json['origin']) { final v? => AgentRecipeOrigin.fromJson(v), _ => throw const FormatException('origin') },
+    reviewed: switch (json['reviewed']) { final v? => v as bool, _ => throw const FormatException('reviewed') },
+    signedBy: switch (json['signedBy']) { null => null, final v => v as String },
+    vendor: switch (json['vendor']) { final v? => v as String, _ => throw const FormatException('vendor') },
+    terms: switch (json['terms']) { final v? => v as String, _ => throw const FormatException('terms') },
+    approved: switch (json['approved']) { final v? => v as bool, _ => throw const FormatException('approved') },
+    approvedAt: switch (json['approvedAt']) { null => null, final v => (v as num).toInt() },
+    sources: switch (json['sources']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('sources') },
+    unavailable: switch (json['unavailable']) { null => null, final v => v as String },
+    checkedAt: switch (json['checkedAt']) { null => null, final v => (v as num).toInt() },
+    problem: switch (json['problem']) { null => null, final v => v as String },
+  );
+
+  final String id;
+  final String name_;
+  final String version;
+  final int revision;
+  final AgentRecipeOrigin origin;
+  final bool reviewed;
+  final String? signedBy;
+  final String vendor;
+  final String terms;
+  final bool approved;
+  final int? approvedAt;
+  final List<String> sources;
+  final String? unavailable;
+  final int? checkedAt;
+  final String? problem;
+
+  Json toJson() => {
+    'id': id,
+    'name': name_,
+    'version': version,
+    'revision': revision,
+    'origin': origin.toJson(),
+    'reviewed': reviewed,
+    'signedBy': signedBy == null ? null : signedBy!,
+    'vendor': vendor,
+    'terms': terms,
+    'approved': approved,
+    'approvedAt': approvedAt == null ? null : approvedAt!,
+    'sources': sources,
+    'unavailable': unavailable == null ? null : unavailable!,
+    'checkedAt': checkedAt == null ? null : checkedAt!,
+    'problem': problem == null ? null : problem!,
+  };
+}
+
+final class AgentRecipeProblem {
+  const AgentRecipeProblem({
+    required this.code,
+    required this.message,
+  });
+
+  factory AgentRecipeProblem.fromJson(Json json) => AgentRecipeProblem(
+    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
+    message: switch (json['message']) { final v? => v as String, _ => throw const FormatException('message') },
+  );
+
+  final String code;
+  final String message;
+
+  Json toJson() => {
+    'code': code,
+    'message': message,
+  };
+}
+
+final class AgentRecipeRegistry {
+  const AgentRecipeRegistry({
+    required this.address,
+    required this.keyIds,
+  });
+
+  factory AgentRecipeRegistry.fromJson(Json json) => AgentRecipeRegistry(
+    address: switch (json['address']) { final v? => v as String, _ => throw const FormatException('address') },
+    keyIds: switch (json['keyIds']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('keyIds') },
+  );
+
+  final String address;
+  final List<String> keyIds;
+
+  Json toJson() => {
+    'address': address,
+    'keyIds': keyIds,
+  };
+}
+
+final class AgentRecipeRegistryInput {
+  const AgentRecipeRegistryInput({
+    required this.address,
+    required this.publicKeys,
+  });
+
+  factory AgentRecipeRegistryInput.fromJson(Json json) => AgentRecipeRegistryInput(
+    address: switch (json['address']) { final v? => v as String, _ => throw const FormatException('address') },
+    publicKeys: switch (json['publicKeys']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('publicKeys') },
+  );
+
+  final String address;
+  final List<String> publicKeys;
+
+  Json toJson() => {
+    'address': address,
+    'publicKeys': publicKeys,
+  };
+}
+
+final class AgentRecipes {
+  const AgentRecipes({
+    required this.registry,
+    required this.programs,
+  });
+
+  factory AgentRecipes.fromJson(Json json) => AgentRecipes(
+    registry: switch (json['registry']) { null => null, final v => AgentRecipeRegistry.fromJson(v as Json) },
+    programs: switch (json['programs']) { final v? => [for (final e in v as List) AgentRecipe.fromJson(e as Json)], _ => throw const FormatException('programs') },
+  );
+
+  final AgentRecipeRegistry? registry;
+  final List<AgentRecipe> programs;
+
+  Json toJson() => {
+    'registry': registry == null ? null : registry!.toJson(),
+    'programs': [for (final e in programs) e.toJson()],
   };
 }
 
@@ -935,6 +1123,7 @@ final class AgentRuntimeStatus {
     required this.harnesses,
     this.updates,
     this.egress,
+    this.recipes,
   });
 
   factory AgentRuntimeStatus.fromJson(Json json) => AgentRuntimeStatus(
@@ -944,6 +1133,7 @@ final class AgentRuntimeStatus {
     harnesses: switch (json['harnesses']) { final v? => [for (final e in v as List) HarnessReadiness.fromJson(e as Json)], _ => throw const FormatException('harnesses') },
     updates: switch (json['updates']) { null => null, final v => AgentRuntimeStatusUpdates.fromJson(v) },
     egress: switch (json['egress']) { null => null, final v => [for (final e in v as List) EgressView.fromJson(e as Json)] },
+    recipes: switch (json['recipes']) { null => null, final v => AgentRecipes.fromJson(v as Json) },
   );
 
   final ContainerEngine? engine;
@@ -952,6 +1142,7 @@ final class AgentRuntimeStatus {
   final List<HarnessReadiness> harnesses;
   final AgentRuntimeStatusUpdates? updates;
   final List<EgressView>? egress;
+  final AgentRecipes? recipes;
 
   Json toJson() => {
     'engine': engine == null ? null : engine!.toJson(),
@@ -960,6 +1151,7 @@ final class AgentRuntimeStatus {
     'harnesses': [for (final e in harnesses) e.toJson()],
     if (updates != null) 'updates': updates!.toJson(),
     if (egress != null) 'egress': [for (final e in egress!) e.toJson()],
+    if (recipes != null) 'recipes': recipes!.toJson(),
   };
 }
 

@@ -107,6 +107,101 @@ pub struct AgentRuntimeStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub egress: Option<Vec<EgressView>>,
+    #[wire(
+        description = "Which version of each agent program this server uses, who signed that choice and where it downloads from (#307)"
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub recipes: Option<AgentRecipes>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentRecipes {
+    #[wire(description = "Null while only the recipes bundled with the server are used")]
+    pub registry: Option<AgentRecipeRegistry>,
+    pub programs: Vec<AgentRecipe>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentRecipeRegistry {
+    pub address: String,
+    #[wire(description = "The ids of the public keys whose signatures are accepted")]
+    pub key_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentRecipe {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    #[wire(description = "Counts up when a version's recipe changes")]
+    pub revision: u32,
+    pub origin: AgentRecipeOrigin,
+    #[wire(
+        description = "Bundled with the server or signed by WordPerch. A recipe signed only by the owner's own key isn't reviewed."
+    )]
+    pub reviewed: bool,
+    #[wire(description = "The id of the key that signed it. Null for a bundled recipe.")]
+    pub signed_by: Option<String>,
+    pub vendor: String,
+    #[wire(description = "The vendor's terms, to read before approving its download")]
+    pub terms: String,
+    #[wire(description = "The owner approved downloading this program from the addresses below. Off until then.")]
+    pub approved: bool,
+    #[wire(format = "int64")]
+    pub approved_at: Option<i64>,
+    #[wire(
+        description = "Every address this server downloads from once approved: the program, then the libraries it needs"
+    )]
+    pub sources: Vec<String>,
+    #[wire(description = "Why this version can't run on the server's processor, when it can't")]
+    pub unavailable: Option<String>,
+    #[wire(description = "When the registry was last asked for this recipe")]
+    #[wire(format = "int64")]
+    pub checked_at: Option<i64>,
+    #[wire(description = "Why the registry's recipe wasn't taken the last time. The last good recipe stays in use.")]
+    pub problem: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[wire(inline)]
+pub enum AgentRecipeOrigin {
+    #[serde(rename = "bundled")]
+    Bundled,
+    #[serde(rename = "wordperch")]
+    WordPerch,
+    #[serde(rename = "owner")]
+    Owner,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentRecipeRegistryInput {
+    #[wire(description = "An OCI address without a program name, like ghcr.io/example/recipes")]
+    #[wire(max_length = 255)]
+    pub address: String,
+    #[wire(description = "One to five cosign public keys, P-256 in PEM")]
+    #[wire(max_items = 5)]
+    pub public_keys: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentDownloadApproval {
+    pub approved: bool,
+    #[wire(description = "The terms address the owner was shown. It must be the program's current one to approve.")]
+    #[wire(max_length = 300)]
+    pub terms: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentRecipeProblem {
+    pub code: String,
+    pub message: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]

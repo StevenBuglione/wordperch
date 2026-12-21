@@ -6,7 +6,7 @@ use std::time::Duration;
 use sha2::Digest as _;
 use tokio::io::AsyncReadExt as _;
 use wordperch_agents::host::{Env, Hosting, ProxyFn, waiting};
-use wordperch_agents::images::{ImageLayout, LayoutFn, ProgramSource, SmokeFn};
+use wordperch_agents::images::{ImageLayout, LayoutFn, SmokeFn};
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_agents::tar::{self, TarEntry};
@@ -85,23 +85,25 @@ fn setting(env: &Env, name: &str) -> Option<String> {
 
 pub fn plan(runtime: &AgentRuntime, env: &Env, hosting: &Hosting) -> Option<HarnessPlan> {
     let platform = runtime.platform().ok()?;
-    let placed = setting(env, "WORDPERCH_CODEX_ARCHIVE").map(PathBuf::from);
-    let chosen = placed
-        .as_ref()
-        .and_then(|archive| hosting.recipes.matching("codex", &platform, archive))
-        .or_else(|| hosting.recipes.chosen("codex", &platform))?;
+    let recipes = &hosting.recipes;
+    let archive = setting(env, "WORDPERCH_CODEX_ARCHIVE").map(PathBuf::from);
+    let (chosen, placed) = recipes.choose("codex", &platform, archive.as_deref())?;
     let version = chosen.document.version.clone();
-    let Some(recipe) = chosen.document.harness(&platform).and_then(|r| chosen.image(&r)) else {
+    let Some(recipe) = chosen.document.harness(&platform) else {
         return HarnessPlan::unavailable(&chosen.document, &platform);
     };
-    let Some(archive) = placed else {
-        return Some(HarnessPlan::waiting(recipe, &waiting("codex", &version)));
+    let Some(program) = placed else {
+        return Some(HarnessPlan::waiting(
+            chosen.image(&recipe)?,
+            &waiting("codex", &version),
+        ));
     };
+    let build = recipes.build(&chosen, recipe, &platform, program, None)?;
     let trust =
         setting(env, "WORDPERCH_CODEX_TRUST_STORE").unwrap_or_else(|| "/etc/ssl/certs/ca-certificates.crt".to_owned());
     Some(HarnessPlan {
-        recipe,
-        source: ProgramSource::Local(archive),
+        recipe: build.recipe,
+        source: build.source,
         layout: archive_layout(PathBuf::from(trust)),
         smoke: qualification(
             runtime.clone(),

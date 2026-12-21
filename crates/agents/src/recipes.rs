@@ -10,6 +10,8 @@ pub mod book;
 pub mod document;
 pub mod fetch;
 pub mod programs;
+pub mod supply;
+mod view;
 
 use book::{Recipes, SignedRecipe};
 use document::{AMD64, Addresses, Document, Library};

@@ -2519,6 +2519,9 @@ name = "lzma-rust2"
 version = "0.26.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77b1ef24c57b441d91c7f70c72848ba55b1cf17838843d0a4ea75a9115284221"
+dependencies = [
+ "sha2 0.11.3",
+]
 
 [[package]]
 name = "mach2"
@@ -5594,6 +5597,7 @@ version = "0.0.0"
 dependencies = [
  "bollard",
  "bytes",
+ "flate2",
  "futures-util",
  "getrandom 0.4.4",
  "hmac",
@@ -5601,6 +5605,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "indexmap 2.15.0",
+ "lzma-rust2",
  "percent-encoding",
  "regex",
  "serde",
@@ -6336,6 +6341,7 @@ dependencies = [
  "bytes",
  "cipher",
  "const-oid",
+ "crc32fast",
  "crypto-common 0.1.7",
  "crypto-common 0.2.2",
  "ctutils",
@@ -6343,6 +6349,7 @@ dependencies = [
  "digest 0.11.3",
  "displaydoc",
  "fastrand",
+ "flate2",
  "form_urlencoded",
  "futures-channel",
  "futures-core",
@@ -6360,6 +6367,7 @@ dependencies = [
  "jiff 1.1.1",
  "libc",
  "linux-raw-sys",
+ "lzma-rust2",
  "memchr",
  "miniz_oxide 0.8.9",
  "num-traits",
@@ -6395,6 +6403,7 @@ dependencies = [
  "url",
  "zerocopy",
  "zeroize",
+ "zlib-rs",
 ]
 
 [[package]]

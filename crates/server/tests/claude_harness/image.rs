@@ -87,7 +87,7 @@ async fn the_image_plan_waits_refuses_and_qualifies() {
     };
     let waits = |p: &wordperch_agents::updates::HarnessPlan| match &p.source {
         ProgramSource::Refused(reason) => reason.clone(),
-        other @ (ProgramSource::Local(_) | ProgramSource::Bytes(_)) => panic!("{other:?}"),
+        other @ (ProgramSource::Local(_) | ProgramSource::Bytes(_) | ProgramSource::Supplied(_)) => panic!("{other:?}"),
     };
     assert_eq!(waits(&plan(&env(vec![]))), wordperch_agents::host::VENDOR_WAITING);
     let chosen = path.display().to_string();
@@ -135,4 +135,38 @@ async fn the_image_plan_waits_refuses_and_qualifies() {
         ]
     );
     assert!(world.engine.volumes().is_empty(), "the scratch volumes are removed");
+}
+
+fn approved(program: &str, state: &std::path::Path) -> wordperch_agents::recipes::book::Recipes {
+    use wordperch_agents::recipes::{book, programs};
+    let recipes = book::Recipes::open(state, book::Trust::default());
+    let terms = programs::program(program).unwrap().terms;
+    recipes.approve(program, terms, std::time::SystemTime::now()).unwrap();
+    recipes
+}
+
+#[tokio::test]
+async fn an_approved_claude_is_downloaded_with_its_libraries_when_no_file_is_set() {
+    let world = world().await;
+    let state = tempfile::tempdir().unwrap();
+    let hosting = wordperch_agents::host::Hosting {
+        prepare: Arc::clone(&world.hosting.prepare),
+        proxy: Arc::clone(&world.hosting.proxy),
+        recipes: Arc::new(approved("claude", state.path())),
+    };
+    let none: wordperch_agents::host::Env = Arc::new(|_| None);
+    let launcher: claude::LauncherFn = Arc::new(|| Ok(b"synthetic launcher".to_vec()));
+    let plan = claude::plan_with(&world.runtime, &none, &hosting, &BTreeMap::new(), launcher).unwrap();
+    let ProgramSource::Supplied(supply) = &plan.source else {
+        panic!("{:?}", plan.source);
+    };
+    let bundled = wordperch_agents::recipes::bundled("claude").unwrap();
+    let download = &bundled.downloads["linux/amd64"];
+    let wordperch_agents::cache::Placed::Download(program) = &supply.program else {
+        panic!("{:?}", supply.program);
+    };
+    assert_eq!((&program.source, &program.sha256), (&download.source, &download.sha256));
+    assert_eq!(supply.libraries.len(), download.libraries.len());
+    assert_eq!(plan.recipe.version, bundled.version);
+    assert!(!plan.unmanaged);
 }

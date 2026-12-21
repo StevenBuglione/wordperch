@@ -7,8 +7,9 @@ use std::time::Duration;
 
 use sha2::Digest as _;
 use tokio::io::AsyncReadExt as _;
+use wordperch_agents::cache::Placed;
 use wordperch_agents::host::{Env, Hosting, ProxyFn, VENDOR_WAITING};
-use wordperch_agents::images::{ImageLayout, LayoutFn, ProgramSource, SmokeFn};
+use wordperch_agents::images::{ImageLayout, LayoutFn, SmokeFn};
 use wordperch_agents::libraries::Libraries;
 use wordperch_agents::recipes::book::Recipes;
 use wordperch_agents::runtime::AgentRuntime;
@@ -31,6 +32,7 @@ pub fn anthropic_builds(recipes: &Recipes, platform: &str) -> BTreeMap<String, S
 }
 
 const LOADERS: [&str; 2] = ["/lib64/ld-linux-x86-64.so.2", "/lib/ld-linux-aarch64.so.1"];
+const NO_LIBRARIES: &str = "Set WORDPERCH_CLAUDE_GLIBC to the folder holding the C library Claude needs";
 const TRUST_STORE: &str = "/etc/ssl/certs/ca-certificates.crt";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,6 +80,28 @@ impl std::fmt::Debug for ClaudeInstall {
 }
 
 pub fn verify(candidate: &Path, published: &BTreeMap<String, String>) -> Result<ClaudeInstall, BinaryRefusal> {
+    verify_with(candidate, published, &digest)
+}
+
+fn digest(file: &Path) -> std::io::Result<String> {
+    let mut digest = sha2::Sha256::new();
+    let mut file = std::fs::File::open(file)?;
+    let mut buffer = vec![0u8; 1 << 20];
+    loop {
+        let count = file.read(&mut buffer)?;
+        if count == 0 {
+            break;
+        }
+        digest.update(buffer.get(..count).unwrap_or_default());
+    }
+    Ok(crate::providers::hex(&digest.finalize()))
+}
+
+fn verify_with(
+    candidate: &Path,
+    published: &BTreeMap<String, String>,
+    digest: &dyn Fn(&Path) -> std::io::Result<String>,
+) -> Result<ClaudeInstall, BinaryRefusal> {
     let real = std::fs::canonicalize(candidate).map_err(|_| BinaryRefusal::Missing)?;
     let meta = std::fs::symlink_metadata(&real).map_err(|_| BinaryRefusal::Missing)?;
     let mode = meta.permissions().mode();
@@ -87,17 +111,7 @@ pub fn verify(candidate: &Path, published: &BTreeMap<String, String>) -> Result<
     if mode & 0o022 != 0 {
         return Err(BinaryRefusal::SharedWrite);
     }
-    let mut digest = sha2::Sha256::new();
-    let mut file = std::fs::File::open(&real).map_err(|_| BinaryRefusal::NotAFile)?;
-    let mut buffer = vec![0u8; 1 << 20];
-    loop {
-        match file.read(&mut buffer) {
-            Ok(0) => break,
-            Ok(n) => digest.update(buffer.get(..n).unwrap_or(&buffer)),
-            Err(_) => return Err(BinaryRefusal::NotAFile),
-        }
-    }
-    let hex = crate::providers::hex(&digest.finalize());
+    let hex = digest(&real).map_err(|_| BinaryRefusal::NotAFile)?;
     let matching: Vec<&String> = published.iter().filter(|(_, v)| **v == hex).map(|(k, _)| k).collect();
     if let [version] = matching.as_slice() {
         return Ok(ClaudeInstall {
@@ -254,42 +268,52 @@ pub fn plan_with(
         return HarnessPlan::unavailable(&newest.document, &platform);
     };
     let waiting = |reason: &str| Some(HarnessPlan::waiting(declared.image_recipe().ok()?, reason));
-    let Some(chosen) = setting(env, "WORDPERCH_CLAUDE_PROGRAM") else {
-        return waiting(VENDOR_WAITING);
+    let own = setting(env, "WORDPERCH_CLAUDE_PROGRAM")
+        .map(|chosen| verify_with(Path::new(&chosen), published, &|file| recipes.digest(file)));
+    let file = own.as_ref().and_then(|own| own.as_ref().ok());
+    let (source, placed) = recipes.choose("claude", &platform, file.map(|file| file.binary.as_path()))?;
+    let install = match (placed, own) {
+        (Some(Placed::File(_)), Some(Ok(install))) => (install.clone(), Placed::File(install.binary)),
+        (Some(Placed::Download(pin)), _) => {
+            let install = ClaudeInstall {
+                binary: PathBuf::new(),
+                version: source.document.version.clone(),
+                sha256: pin.sha256.clone(),
+            };
+            (install, Placed::Download(pin))
+        }
+        (_, Some(Err(refused))) => {
+            let glibc = setting(env, "WORDPERCH_CLAUDE_GLIBC");
+            let refused = format!("The chosen Claude program is refused: {}", refused.reason());
+            return waiting(if glibc.is_some() { &refused } else { NO_LIBRARIES });
+        }
+        _ => return waiting(VENDOR_WAITING),
     };
-    let Some(glibc) = setting(env, "WORDPERCH_CLAUDE_GLIBC") else {
-        return waiting("Set WORDPERCH_CLAUDE_GLIBC to the folder holding the C library Claude needs");
-    };
-    let trust = setting(env, "WORDPERCH_CLAUDE_TRUST_STORE").unwrap_or_else(|| TRUST_STORE.to_owned());
-    let install = match verify(Path::new(&chosen), published) {
-        Ok(install) => install,
-        Err(refused) => return waiting(&format!("The chosen Claude program is refused: {}", refused.reason())),
-    };
-    let known = recipes.known("claude").into_iter().find(|known| {
-        let download = known.document.downloads.get(&platform);
-        download.is_some_and(|download| download.sha256 == install.sha256)
-    });
-    let source = known.unwrap_or(newest);
+    let (install, program) = install;
     let mut recipe = source.document.harness(&platform)?;
     recipe.version.clone_from(&install.version);
     recipe.sha256 = Some(install.sha256.clone());
-    "local".clone_into(&mut recipe.source);
+    if let Placed::File(_) = program {
+        "local".clone_into(&mut recipe.source);
+    }
+    let unmanaged = matches!(program, Placed::File(_));
+    let glibc = setting(env, "WORDPERCH_CLAUDE_GLIBC").map(PathBuf::from);
+    let trust = setting(env, "WORDPERCH_CLAUDE_TRUST_STORE").unwrap_or_else(|| TRUST_STORE.to_owned());
+    let build = recipes.build(&source, recipe, &platform, program, glibc)?;
+    let Some(libraries) = build.libraries else {
+        return waiting(NO_LIBRARIES);
+    };
     Some(HarnessPlan {
-        recipe: source.image(&recipe)?,
-        source: ProgramSource::Local(install.binary.clone()),
-        layout: layout(
-            Libraries::Folder(PathBuf::from(glibc)),
-            platform,
-            PathBuf::from(trust),
-            launcher,
-        ),
+        recipe: build.recipe,
+        source: build.source,
+        layout: layout(libraries, platform, PathBuf::from(trust), launcher),
         smoke: qualification(
             runtime.clone(),
             install,
             Arc::clone(&hosting.prepare),
             Arc::clone(&hosting.proxy),
         ),
-        unmanaged: true,
+        unmanaged,
     })
 }
 

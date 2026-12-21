@@ -1571,6 +1571,21 @@ final class ApiCalls {
     return api.call(Operation.adminRollBackAgentImage, path: {'program': program}, reader: reader);
   }
 
+  Future<AgentRecipes> adminSetAgentRecipeRegistry({required AgentRecipeRegistryInput body, String? reader}) async {
+    final reply = await api.call(Operation.adminSetAgentRecipeRegistry, body: body.toJson(), reader: reader);
+    return _decode(() => AgentRecipes.fromJson(_json(reply) as Json));
+  }
+
+  Future<AgentRecipes> adminForgetAgentRecipeRegistry({String? reader}) async {
+    final reply = await api.call(Operation.adminForgetAgentRecipeRegistry, reader: reader);
+    return _decode(() => AgentRecipes.fromJson(_json(reply) as Json));
+  }
+
+  Future<AgentRecipes> adminApproveAgentDownload({required String program, required AgentDownloadApproval body, String? reader}) async {
+    final reply = await api.call(Operation.adminApproveAgentDownload, path: {'program': program}, body: body.toJson(), reader: reader);
+    return _decode(() => AgentRecipes.fromJson(_json(reply) as Json));
+  }
+
   Future<AdminReaders> adminReaders({String? reader}) async {
     final reply = await api.call(Operation.adminReaders, reader: reader);
     return _decode(() => AdminReaders.fromJson(_json(reply) as Json));
@@ -2331,6 +2346,9 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.adminOverview, 200) => AdminOverview.fromJson(json as Json),
     (Operation.adminAgentRuntime, 200) => AgentRuntimeStatus.fromJson(json as Json),
     (Operation.adminRollBackAgentImage, 200) => json,
+    (Operation.adminSetAgentRecipeRegistry, 200) => AgentRecipes.fromJson(json as Json),
+    (Operation.adminForgetAgentRecipeRegistry, 200) => AgentRecipes.fromJson(json as Json),
+    (Operation.adminApproveAgentDownload, 200) => AgentRecipes.fromJson(json as Json),
     (Operation.adminReaders, 200) => AdminReaders.fromJson(json as Json),
     (Operation.adminIntelligenceUsage, 200) => [for (final e in json as List) ReaderUsage.fromJson(e as Json)],
     (Operation.adminReaderPermissions, 200) => ReaderPermissionsPage.fromJson(json as Json),

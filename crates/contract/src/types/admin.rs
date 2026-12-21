@@ -6,10 +6,12 @@ mod readers;
 mod server;
 
 pub use agents::{
-    AdminAiTasks, AgentImage, AgentRun, AgentRunKind, AgentRunOutcome, AgentRuntimeStatus, AgentRuntimeStatusUpdates,
-    ContainerEngine, ContainerEngineKind, EgressRefusalView, EgressView, EgressViewState, HarnessCheck,
-    HarnessCheckOutcome, HarnessReadiness, HarnessReadinessState, LocalProviderGrant, LocalProviderGrantUpdate,
-    ModelOption, ProviderId, UsageSpend, UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits,
+    AdminAiTasks, AgentDownloadApproval, AgentImage, AgentRecipe, AgentRecipeOrigin, AgentRecipeProblem,
+    AgentRecipeRegistry, AgentRecipeRegistryInput, AgentRecipes, AgentRun, AgentRunKind, AgentRunOutcome,
+    AgentRuntimeStatus, AgentRuntimeStatusUpdates, ContainerEngine, ContainerEngineKind, EgressRefusalView, EgressView,
+    EgressViewState, HarnessCheck, HarnessCheckOutcome, HarnessReadiness, HarnessReadinessState, LocalProviderGrant,
+    LocalProviderGrantUpdate, ModelOption, ProviderId, UsageSpend, UsageSummary, UsageSummaryCostsItem,
+    UsageSummaryLimits,
 };
 pub use home::{
     AdminHome, AdminHomeChange, AdminHomeDate, AdminHomeDateInput, AdminHomeEdition, AdminHomeEditionSource,

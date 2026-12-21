@@ -1,0 +1,153 @@
+use std::collections::BTreeSet;
+use std::io::BufWriter;
+use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use wordperch_artifacts::download::Downloader;
+
+use crate::files::{Digests, random_name};
+use crate::recipes::document::Addresses;
+
+const FOLDER: &str = "agent-programs";
+const LARGEST: u64 = 512 << 20;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pin {
+    pub source: String,
+    pub sha256: String,
+}
+
+#[derive(Debug)]
+pub struct ProgramCache {
+    folder: PathBuf,
+    addresses: Addresses,
+    largest: u64,
+    digests: Digests,
+    turn: tokio::sync::Mutex<()>,
+}
+
+#[derive(Debug, Clone)]
+pub enum Placed {
+    File(PathBuf),
+    Download(Pin),
+}
+
+#[derive(Debug, Clone)]
+pub struct Supply {
+    pub cache: Arc<ProgramCache>,
+    pub program: Placed,
+    pub libraries: Vec<Pin>,
+}
+
+impl Supply {
+    pub(crate) async fn fetch(&self) -> Result<Vec<u8>, String> {
+        for library in &self.libraries {
+            self.cache.get(library).await?;
+        }
+        match &self.program {
+            Placed::File(path) => {
+                let real = tokio::fs::canonicalize(path).await.map_err(|e| e.to_string())?;
+                tokio::fs::read(real).await.map_err(|e| e.to_string())
+            }
+            Placed::Download(pin) => {
+                let path = self.cache.get(pin).await?;
+                tokio::fs::read(path).await.map_err(|e| e.to_string())
+            }
+        }
+    }
+}
+
+impl ProgramCache {
+    pub(crate) fn new(state: &Path) -> Self {
+        Self {
+            folder: state.join(FOLDER),
+            addresses: Addresses::Official,
+            largest: LARGEST,
+            digests: Digests::default(),
+            turn: tokio::sync::Mutex::new(()),
+        }
+    }
+
+    pub(crate) fn allowing_loopback_for_tests(mut self) -> Self {
+        self.addresses = Addresses::LoopbackForTests;
+        self
+    }
+
+    pub(crate) fn at_most(mut self, largest: u64) -> Self {
+        self.largest = largest;
+        self
+    }
+
+    pub fn read(&self, sha256: &str) -> Result<Vec<u8>, String> {
+        let bytes = std::fs::read(self.folder.join(sha256)).map_err(|e| e.to_string())?;
+        if crate::sha256(&bytes) == sha256 {
+            Ok(bytes)
+        } else {
+            Err("A downloaded file changed on this server".to_owned())
+        }
+    }
+
+    pub async fn get(&self, pin: &Pin) -> Result<PathBuf, String> {
+        let _turn = self.turn.lock().await;
+        let path = self.folder.join(&pin.sha256);
+        if self.digests.of(&path).is_ok_and(|digest| digest == pin.sha256) {
+            return Ok(path);
+        }
+        self.prepare()?;
+        let partial = self.folder.join(random_name("partial-"));
+        let saved = self.save(pin, &partial).await;
+        let placed = saved.and_then(|()| std::fs::rename(&partial, &path).map_err(|e| e.to_string()));
+        if placed.is_err() {
+            drop(std::fs::remove_file(&partial));
+        }
+        placed.map(|()| path)
+    }
+
+    fn prepare(&self) -> Result<(), String> {
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&self.folder)
+            .map_err(|e| e.to_string())?;
+        let meta = std::fs::symlink_metadata(&self.folder).map_err(|e| e.to_string())?;
+        if meta.is_dir() {
+            Ok(())
+        } else {
+            Err("The folder for downloaded programs must be a real folder".to_owned())
+        }
+    }
+
+    async fn save(&self, pin: &Pin, partial: &Path) -> Result<(), String> {
+        let mut downloader = Downloader::new().map_err(|fault| fault.message())?;
+        if self.addresses == Addresses::LoopbackForTests {
+            downloader = downloader.allowing_loopback_http_for_tests();
+        }
+        let file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(partial)
+            .map_err(|e| e.to_string())?;
+        let mut out = BufWriter::with_capacity(1 << 20, file);
+        downloader
+            .fetch(&pin.source, &pin.sha256, self.largest, &mut out)
+            .await
+            .map_err(|fault| fault.message())?;
+        let file = out.into_inner().map_err(|e| e.to_string())?;
+        file.sync_all().map_err(|e| e.to_string())
+    }
+
+    pub(crate) async fn keep_only(&self, wanted: &BTreeSet<String>) {
+        let _turn = self.turn.lock().await;
+        let Ok(entries) = std::fs::read_dir(&self.folder) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let kept = entry.file_name().to_str().is_some_and(|name| wanted.contains(name));
+            if !kept {
+                drop(std::fs::remove_file(entry.path()));
+            }
+        }
+    }
+}

@@ -19,6 +19,8 @@ workspace = true
 # raw hyper so every body is exactly what the gate checked (#268).
 bollard = { version = "0.22", default-features = false, features = ["pipe"] }
 bytes = "1"
+# Debian packages (#307), where a dynamically linked program's C library comes from: pure Rust, already in use for 7z.
+flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs"] }
 futures-util = { version = "0.3", default-features = false }
 getrandom = "0.4"
 hmac = "0.13"
@@ -26,6 +28,7 @@ http-body-util = "0.1"
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 indexmap = { version = "2", features = ["serde"] }
+lzma-rust2 = { version = "0.26", default-features = false, features = ["std", "xz"] }
 percent-encoding = "2"
 regex = "1"
 serde.workspace = true
@@ -39,5 +42,6 @@ wordperch-contract = { path = "../contract" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+lzma-rust2 = { version = "0.26", default-features = false, features = ["encoder"] }
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

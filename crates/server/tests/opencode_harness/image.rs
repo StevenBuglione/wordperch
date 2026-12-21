@@ -86,3 +86,25 @@ async fn the_plan_waits_for_the_owners_archive_and_builds_the_image_from_it() {
     world.engine.script(&id(OPENCODE), Transcript::new(0).stdout("2.4.0\n"));
     assert_eq!((plan.smoke)(id(OPENCODE)).await, ["OpenCode reported another version"]);
 }
+
+fn approved(program: &str, state: &std::path::Path) -> wordperch_agents::recipes::book::Recipes {
+    use wordperch_agents::recipes::{book, programs};
+    let recipes = book::Recipes::open(state, book::Trust::default());
+    let terms = programs::program(program).unwrap().terms;
+    recipes.approve(program, terms, std::time::SystemTime::now()).unwrap();
+    recipes
+}
+
+#[tokio::test]
+async fn an_approved_opencode_is_downloaded_with_its_libraries() {
+    let world = world().await;
+    let runtime = world.hosting.runtime.clone().unwrap();
+    let state = tempfile::tempdir().unwrap();
+    let none: Env = Arc::new(|_| None);
+    let plan = opencode::plan(&runtime, &none, &approved("opencode", state.path())).unwrap();
+    let ProgramSource::Supplied(supply) = &plan.source else {
+        panic!("{:?}", plan.source);
+    };
+    assert!(matches!(&supply.program, wordperch_agents::cache::Placed::Download(_)));
+    assert_ne!(supply.libraries.len(), 0);
+}

@@ -1,6 +1,8 @@
 use std::path::PathBuf;
+use std::sync::Arc;
 
-use crate::recipes::document::loader;
+use crate::cache::ProgramCache;
+use crate::recipes::document::{Library, loader};
 use crate::tar::TarEntry;
 
 pub const LIBRARIES: [&str; 5] = ["libc.so.6", "libm.so.6", "libpthread.so.0", "libdl.so.2", "librt.so.1"];
@@ -9,6 +11,10 @@ const EXECUTABLE: u32 = 0o755;
 #[derive(Debug, Clone)]
 pub enum Libraries {
     Folder(PathBuf),
+    Packages {
+        cache: Arc<ProgramCache>,
+        packages: Vec<Library>,
+    },
 }
 
 impl Libraries {
@@ -23,7 +29,10 @@ impl Libraries {
     }
 
     fn files(&self, loader: &str) -> Result<Vec<(String, Vec<u8>)>, String> {
-        let Self::Folder(folder) = self;
+        let folder = match self {
+            Self::Folder(folder) => folder,
+            Self::Packages { cache, packages } => return packaged(cache, packages),
+        };
         [loader]
             .into_iter()
             .chain(LIBRARIES)
@@ -34,4 +43,12 @@ impl Libraries {
             })
             .collect()
     }
+}
+
+fn packaged(cache: &ProgramCache, packages: &[Library]) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let mut files = Vec::new();
+    for package in packages {
+        files.extend(crate::debian::files(&cache.read(&package.sha256)?, &package.files)?);
+    }
+    Ok(files)
 }
