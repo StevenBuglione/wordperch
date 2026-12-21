@@ -189,6 +189,11 @@ class AssistantTurn extends StatelessWidget {
               ),
               if (!tv && hasText) ...[
                 IconButton(
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size.square(44),
+                    visualDensity: VisualDensity.standard,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                   tooltip: context.words.aiCopyAnswer,
                   onPressed: () async {
                     try {
@@ -213,6 +218,11 @@ class AssistantTurn extends StatelessWidget {
                 ),
                 if (retry != null)
                   IconButton(
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size.square(44),
+                      visualDensity: VisualDensity.standard,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
                     tooltip: context.words.aiAskAgain,
                     onPressed: retry,
                     icon: WpGlyph(

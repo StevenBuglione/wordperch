@@ -109,6 +109,8 @@ class EntryHints extends StatelessWidget {
                 children: [
                   for (final option in choices)
                     ActionChip(
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
+                      visualDensity: VisualDensity.standard,
                       label: Text(option),
                       onPressed: onKeep == null ? null : () => insert(option),
                     ),

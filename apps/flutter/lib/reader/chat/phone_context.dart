@@ -78,6 +78,7 @@ class PhoneChatOptions extends StatelessWidget {
                 tooltip: action,
                 style: IconButton.styleFrom(
                   minimumSize: const Size.square(44),
+                  visualDensity: VisualDensity.standard,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 onPressed: chat.busy

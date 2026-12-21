@@ -13,7 +13,7 @@ import '../library_session.dart';
 import '../search/result_tiles.dart';
 import 'phone_sheet.dart';
 
-typedef ChatChoice = ({CatalogBook book, String? prompt});
+typedef ChatChoice = ({CatalogBook? book, String? prompt});
 
 Future<ChatChoice?> chooseChatBook(
   BuildContext context,
@@ -161,7 +161,21 @@ class _ChatBookPicker extends State<ChatBookPicker> {
       child: Column(
         children: [
           search,
-          gap(8),
+          if (widget.selected case final book?)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: action(
+                w.aiRemoveContext(book.title),
+                Icons.remove_circle_outline,
+                () => Navigator.pop<ChatChoice>(context, (
+                  book: null,
+                  prompt: null,
+                )),
+                flat: true,
+              ),
+            )
+          else
+            gap(8),
           Expanded(child: results(widget.scroll)),
         ],
       ),

@@ -49,10 +49,15 @@ class StudyNarration extends ChangeNotifier {
     notifyListeners();
   }
 
-  void cycle() {
+  void cycle() => setRate(
+    listenRates[(listenRates.indexOf(rate) + 1) % listenRates.length],
+  );
+
+  void setRate(double next) {
+    if (rate == next || !listenRates.contains(next)) return;
     final resume = playing;
     pause();
-    rate = listenRates[(listenRates.indexOf(rate) + 1) % listenRates.length];
+    rate = next;
     if (resume) {
       unawaited(toggle());
     } else {

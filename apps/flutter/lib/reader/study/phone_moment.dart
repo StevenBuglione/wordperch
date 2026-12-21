@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../domain/narration.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
+import '../../ui/glass_menu.dart';
+import '../../ui/menu_button.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'layout.dart';
 import 'narration.dart';
+
+String _label(double rate) => rate == 1 ? '1×' : '$rate×';
 
 class PhoneMoment extends StatefulWidget {
   const PhoneMoment(this.playback, this.playLabel, this.paragraph, {super.key});
@@ -78,6 +83,11 @@ class _PhoneMomentState extends State<PhoneMoment> {
         : travel.clamp(-110.0, 110.0) * (edge ? .14 : .58);
     Widget skip(String label, IconData icon, int target) => IconButton(
       tooltip: label,
+      style: IconButton.styleFrom(
+        minimumSize: const Size.square(44),
+        visualDensity: VisualDensity.standard,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
       onPressed: target >= 0 && target < count
           ? () => audio.move(target)
           : null,
@@ -179,11 +189,34 @@ class _PhoneMomentState extends State<PhoneMoment> {
             Expanded(
               child: Align(
                 alignment: AlignmentDirectional.centerEnd,
-                child: action(
-                  audio.rate == 1 ? '1×' : '${audio.rate}×',
-                  null,
-                  audio.cycle,
-                  flat: true,
+                child: GlassMenuButton<double>(
+                  label: w.studyChangeSpeed,
+                  origin: AlignmentDirectional.bottomEnd,
+                  width: 144,
+                  items: [
+                    for (final speed in listenRates)
+                      GlassMenuItem(
+                        speed,
+                        _label(speed),
+                        null,
+                        checked: speed == audio.rate,
+                      ),
+                  ],
+                  choose: audio.setRate,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: 44,
+                      minWidth: 44,
+                    ),
+                    child: Center(
+                      widthFactor: 1,
+                      child: text(
+                        _label(audio.rate),
+                        16,
+                        weight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),

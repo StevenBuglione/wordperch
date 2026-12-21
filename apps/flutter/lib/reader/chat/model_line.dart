@@ -147,6 +147,11 @@ class ModelRow extends StatelessWidget {
           children: [
             if (!tv && (m.enabled || starred))
               IconButton(
+                style: IconButton.styleFrom(
+                  minimumSize: const Size.square(44),
+                  visualDensity: VisualDensity.standard,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 tooltip: starred
                     ? 'Remove $label from favorites'
                     : 'Add $label to favorites',

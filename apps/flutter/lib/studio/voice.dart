@@ -2,10 +2,46 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
+
 import '../data/api.dart';
+import '../data/catalog.dart';
 import '../data/voice_wire.dart';
+import '../reader/artwork.dart';
+import '../reader/library_session.dart';
 import '../reader/voice/audio.dart';
 import '../reader/voice/conversation.dart';
+import '../reader/voice/panel.dart';
+import '../reader/voice/phone_talk.dart';
+import 'sample_chapter.dart';
+
+VoidCallback? sampleBookTalk(
+  BuildContext context,
+  LibrarySession session,
+  CatalogBook book,
+) {
+  if (book.id != 'test') return null;
+  return () async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final talk = sampleConversation('Studio · simulated audio');
+    try {
+      unawaited(talk.start((bookId: book.id, href: 'a', offset: 0)));
+      await showPhoneTalk(
+        context,
+        session,
+        book,
+        TalkPanel(
+          talk,
+          book.title,
+          jacket: BookCover(session, book, 50),
+          excerpt: riverLine,
+        ),
+      );
+    } finally {
+      talk.dispose();
+    }
+  };
+}
 
 Conversation sampleConversation(String account) => Conversation(
   () async => _Voice(),

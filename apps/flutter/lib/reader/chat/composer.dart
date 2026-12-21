@@ -29,13 +29,14 @@ class ChatComposer extends StatefulWidget {
     required this.models,
     required this.send,
     this.pick,
+    this.talk,
     this.modelInHeader = false,
     this.phoneAsk = false,
     super.key,
   });
   final AskController controller;
   final VoidCallback models, send;
-  final VoidCallback? pick;
+  final VoidCallback? pick, talk;
   final bool modelInHeader, phoneAsk;
   @override
   State<ChatComposer> createState() => _ChatComposerState();
@@ -262,10 +263,18 @@ class _ChatComposerState extends State<ChatComposer> {
             if ((widget.phoneAsk || tv) && !chat.responding)
               ValueListenableBuilder(
                 valueListenable: chat.draft,
-                builder: (_, value, _) =>
-                    value.text.trim().length < (tv ? 1 : 2) || chat.busy
+                builder: (_, value, _) => chat.busy
                     ? const SizedBox.shrink()
-                    : send,
+                    : value.text.trim().length >= (tv ? 1 : 2)
+                    ? send
+                    : phone && widget.talk != null && value.text.trim().isEmpty
+                    ? ComposerButton(
+                        context.words.readerTalk,
+                        Icons.graphic_eq,
+                        widget.talk!,
+                        primary: true,
+                      )
+                    : const SizedBox.shrink(),
               )
             else if (!tv || chat.responding)
               send,
@@ -386,6 +395,7 @@ class ChatModel extends StatelessWidget {
             foregroundColor: Tones.of(context).secondary,
             padding: const EdgeInsets.symmetric(horizontal: 5),
             minimumSize: const Size(44, 44),
+            visualDensity: VisualDensity.standard,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           )
         : null,

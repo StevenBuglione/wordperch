@@ -14,12 +14,14 @@ class ReaderWelcome extends StatelessWidget {
     this.session,
     this.pick,
     this.composer, {
+    this.suggest = true,
     super.key,
   });
   final AskController chat;
   final LibrarySession session;
   final VoidCallback pick;
   final Widget? composer;
+  final bool suggest;
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context), tv = d.couch;
@@ -27,7 +29,7 @@ class ReaderWelcome extends StatelessWidget {
     return FutureBuilder(
       future: session.home,
       builder: (context, snapshot) {
-        final book = chat.book ?? snapshot.data?.askBook;
+        final book = chat.book ?? (suggest ? snapshot.data?.askBook : null);
         final selected = chat.bookContext != null;
         final width =
             d.h *
@@ -105,10 +107,14 @@ class ReaderWelcome extends StatelessWidget {
                     attach,
                     flat: true,
                     tv: tv,
-                    caption: book.title,
+                    caption: d.mobile && !selected
+                        ? words.aiAskAboutBook(book.title)
+                        : book.title,
                     tint: muted,
                   )
-                else if (book == null && snapshot.data?.hasBooks == true)
+                else if (book == null &&
+                    suggest &&
+                    snapshot.data?.hasBooks == true)
                   text(
                     words.aiEmptyAnyNote,
                     tv ? 24 : 16,

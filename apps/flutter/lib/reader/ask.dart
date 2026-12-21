@@ -24,6 +24,7 @@ import 'i18n/language.dart';
 import 'intelligence/accounts.dart';
 import 'library_session.dart';
 import 'phone_chrome.dart';
+import 'voice/talk.dart';
 
 class AskPage extends StatefulWidget {
   const AskPage(
@@ -128,13 +129,25 @@ class AskPageState extends State<AskPage> {
         controller.remote,
         controller.selected?.id,
         loaded: controller.catalog,
+        accountList:
+            displayOf(context).touchTools && !widget.session.api.isDisplay
+            ? IntelligenceAccounts(
+                widget.session,
+                fromChat: true,
+                embedded: true,
+              )
+            : null,
         connect: widget.session.api.isDisplay
             ? null
             : () {
                 connect = true;
               },
       );
-      if (connect && mounted) {
+      if (connect && mounted && model == null) {
+        if (displayOf(context).touchTools) {
+          await controller.refreshModels();
+          return;
+        }
         final body = IntelligenceAccounts(widget.session, fromChat: true);
         final d = displayOf(context);
         if (d.mobile) {
@@ -288,6 +301,19 @@ class AskPageState extends State<AskPage> {
                 models: models,
                 send: send,
                 pick: freeContext ? pickBook : null,
+                talk:
+                    freeContext &&
+                        m.book != null &&
+                        m.includeBook &&
+                        portrait &&
+                        widget.session.reader.canAsk &&
+                        !widget.session.offline &&
+                        !widget.session.api.isDisplay
+                    ? context
+                          .dependOnInheritedWidgetOfExactType<VoiceScope>()
+                          ?.bookAction
+                          ?.call(context, widget.session, m.book!)
+                    : null,
                 modelInHeader: topModel,
               );
               final composer = topModel
@@ -425,6 +451,7 @@ class AskPageState extends State<AskPage> {
                                                     child: composer,
                                                   )
                                                 : null,
+                                            suggest: !widget.header,
                                           )
                                         : portrait &&
                                               (widget.origin != null ||

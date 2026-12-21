@@ -102,6 +102,8 @@ class Options extends StatelessWidget {
             )
           else
             ChoiceChip(
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              visualDensity: VisualDensity.standard,
               label: Text(
                 e.value,
                 semanticsLabel: semantics[e.key],

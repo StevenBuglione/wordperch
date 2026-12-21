@@ -73,7 +73,11 @@ Future<void> _start() async {
     runApp(
       ValueListenableBuilder(
         valueListenable: active,
-        child: VoiceScope(sampleConversation, child: child),
+        child: VoiceScope(
+          sampleConversation,
+          bookAction: query['state'] == 'restricted' ? null : sampleBookTalk,
+          child: child,
+        ),
         builder: (context, display, app) {
           final insets = display.couch && scene != 'components'
               ? EdgeInsets.zero

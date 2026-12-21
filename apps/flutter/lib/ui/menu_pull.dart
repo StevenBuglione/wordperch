@@ -4,8 +4,9 @@ import 'package:flutter/material.dart';
 import 'motion.dart';
 
 class MenuPull extends StatefulWidget {
-  const MenuPull({required this.child, super.key});
+  const MenuPull({required this.child, this.onDismiss, super.key});
   final Widget child;
+  final VoidCallback? onDismiss;
 
   @override
   State<MenuPull> createState() => _MenuPullState();
@@ -70,7 +71,11 @@ class _MenuPullState extends State<MenuPull> {
     final dismiss = drag > 52 || drag > 20 && drag / elapsed > .78;
     reset();
     if (dismiss && ModalRoute.isCurrentOf(context) == true) {
-      Navigator.of(context).pop();
+      if (widget.onDismiss case final dismiss?) {
+        dismiss();
+      } else {
+        Navigator.of(context).pop();
+      }
     }
   }
 
@@ -80,6 +85,7 @@ class _MenuPullState extends State<MenuPull> {
         ? 0.0
         : math.min(32.0, drag * .28);
     return Listener(
+      behavior: HitTestBehavior.opaque,
       onPointerDown: down,
       onPointerMove: move,
       onPointerCancel: (e) {

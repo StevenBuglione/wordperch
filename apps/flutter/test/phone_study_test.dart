@@ -123,6 +123,20 @@ void main() {
     await click(t, 'Recap');
     final play = button('Listen to recap');
     final start = t.getCenter(play);
+    await click(t, 'Change narration speed');
+    await click(t, '1.5×');
+    expect(find.text('1.5×'), findsOneWidget);
+    expect(t.getCenter(play), start);
+    await click(t, 'Sources only');
+    expect(
+      find.text(
+        'View passages and practice questions directly from your book.',
+      ),
+      findsOneWidget,
+    );
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(t.getCenter(play), start);
     expect(start.dx, closeTo(Display.phone.w / 2, .5));
     for (var at = 1; at <= 3; at++) {
       if (at > 1) {

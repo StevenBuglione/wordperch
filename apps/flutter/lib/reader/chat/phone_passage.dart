@@ -7,6 +7,7 @@ import '../../ui/reader_sheet.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../passage_lift.dart';
+import 'passage_deck.dart';
 
 enum PassageChoice { note, talk }
 
@@ -15,121 +16,141 @@ Future<PassageChoice?> showPhonePassage(
   required String label,
   required String quote,
   bool selected = false,
+  PassageDeckState<PassageChoice>? deck,
   bool canAnnotate = false,
   ValueChanged<double>? onNoteHeight,
   Future<VoidCallback?>? talk,
 }) {
   FocusManager.instance.primaryFocus?.unfocus();
   final tone = Tones.of(context);
+  final host =
+      deck ??
+      context.findAncestorStateOfType<PassageDeckState<PassageChoice>>();
+  final embedded = host != null;
+  Widget content(BuildContext c, void Function(PassageChoice?) finish) {
+    final w = c.words;
+    final title = selected ? w.aiSelectedPassage : w.tvReaderCited;
+    return SafeArea(
+      top: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 36,
+            height: 5,
+            margin: const EdgeInsets.only(top: 7, bottom: 4),
+            decoration: pane(fill: tone.ink.withValues(alpha: .28)),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              children: [
+                if (embedded)
+                  circle(
+                    w.appBack,
+                    Icons.arrow_back_ios_new,
+                    () => finish(null),
+                  )
+                else
+                  circle(w.commonClose, Icons.close, () => finish(null)),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: text(
+                      title,
+                      18,
+                      bold: true,
+                      tracking: -.3,
+                      lines: 2,
+                      align: TextAlign.center,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 44),
+              ],
+            ),
+          ),
+          Flexible(
+            fit: embedded ? FlexFit.tight : FlexFit.loose,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 26),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  text(quote, 23, book: true, height: 1.36),
+                  gap(20),
+                  Row(
+                    children: [
+                      WpGlyph(
+                        Icons.menu_book_outlined,
+                        size: 18,
+                        color: tone.secondary,
+                      ),
+                      gap(9),
+                      Expanded(child: text(label, 15, color: tone.secondary)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (canAnnotate)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
+              child: FutureBuilder<VoidCallback?>(
+                future: talk,
+                builder: (context, available) {
+                  final note = action(w.clientAddNote, Icons.edit_square, () {
+                    final sheet = c.findRenderObject();
+                    if (sheet is RenderBox && sheet.hasSize) {
+                      onNoteHeight?.call(
+                        embedded
+                            ? MediaQuery.sizeOf(c).height -
+                                  sheet.localToGlobal(Offset.zero).dy
+                            : sheet.size.height,
+                      );
+                    }
+                    finish(PassageChoice.note);
+                  }, primary: true);
+                  if (!available.hasData) {
+                    return SizedBox(width: double.infinity, child: note);
+                  }
+                  final speak = action(
+                    w.readerTalkPassage,
+                    Icons.graphic_eq,
+                    () => finish(PassageChoice.talk),
+                    caption: w.readerTalk,
+                  );
+                  if (MediaQuery.textScalerOf(context).scale(17) > 21) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 10,
+                      children: [note, speak],
+                    );
+                  }
+                  return Row(
+                    spacing: 12,
+                    children: [
+                      Expanded(child: note),
+                      Expanded(child: speak),
+                    ],
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  if (host != null) return host.present(content);
   return showReaderSheet<PassageChoice>(
     context: context,
     constraints: readingSheetConstraints(context),
     barrierColor: const Color(0x62000000),
-
     backgroundColor: tone.raised,
     rounded: true,
-    builder: (c) {
-      final w = c.words;
-      final title = selected ? w.aiSelectedPassage : w.tvReaderCited;
-      return SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 36,
-              height: 5,
-              margin: const EdgeInsets.only(top: 7, bottom: 4),
-              decoration: pane(fill: tone.ink.withValues(alpha: .28)),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(
-                children: [
-                  circle(w.commonClose, Icons.close, () => Navigator.pop(c)),
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: text(
-                        title,
-                        18,
-                        bold: true,
-                        tracking: -.3,
-                        lines: 2,
-                        align: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 44),
-                ],
-              ),
-            ),
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 26),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    text(quote, 23, book: true, height: 1.36),
-                    gap(20),
-                    Row(
-                      children: [
-                        WpGlyph(
-                          Icons.menu_book_outlined,
-                          size: 18,
-                          color: tone.secondary,
-                        ),
-                        gap(9),
-                        Expanded(child: text(label, 15, color: tone.secondary)),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (canAnnotate)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
-                child: FutureBuilder<VoidCallback?>(
-                  future: talk,
-                  builder: (context, available) {
-                    final note = action(w.clientAddNote, Icons.edit_square, () {
-                      final sheet = c.findRenderObject();
-                      if (sheet is RenderBox && sheet.hasSize) {
-                        onNoteHeight?.call(sheet.size.height);
-                      }
-                      Navigator.pop(c, PassageChoice.note);
-                    }, primary: true);
-                    if (!available.hasData) {
-                      return SizedBox(width: double.infinity, child: note);
-                    }
-                    final speak = action(
-                      w.readerTalkPassage,
-                      Icons.graphic_eq,
-                      () => Navigator.pop(c, PassageChoice.talk),
-                      caption: w.readerTalk,
-                    );
-                    if (MediaQuery.textScalerOf(context).scale(17) > 21) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 10,
-                        children: [note, speak],
-                      );
-                    }
-                    return Row(
-                      spacing: 12,
-                      children: [
-                        Expanded(child: note),
-                        Expanded(child: speak),
-                      ],
-                    );
-                  },
-                ),
-              ),
-          ],
-        ),
-      );
-    },
+    builder: (c) => content(c, (choice) => Navigator.pop(c, choice)),
   );
 }
 

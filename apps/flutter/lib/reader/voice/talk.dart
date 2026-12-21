@@ -16,10 +16,18 @@ import 'panel.dart';
 import 'phone_talk.dart';
 
 class VoiceScope extends InheritedWidget {
-  const VoiceScope(this.create, {super.key, required super.child});
+  const VoiceScope(
+    this.create, {
+    super.key,
+    required super.child,
+    this.bookAction,
+  });
+  final VoidCallback? Function(BuildContext, LibrarySession, CatalogBook)?
+  bookAction;
   final Conversation Function(String) create;
   @override
-  bool updateShouldNotify(VoiceScope old) => old.create != create;
+  bool updateShouldNotify(VoiceScope old) =>
+      old.create != create || old.bookAction != bookAction;
 }
 
 Future<String?> voiceAccount(LibrarySession session) async {

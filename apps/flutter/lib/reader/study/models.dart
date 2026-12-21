@@ -5,6 +5,7 @@ import '../../data/book_privacy.dart';
 import '../../data/reading_models.dart';
 import '../../data/study.dart';
 import '../../kit.dart';
+import '../../ui/glass_menu.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -175,6 +176,52 @@ class _StudyModelsState extends State<StudyModels> {
           resolved == 'source' &&
           available.isEmpty &&
           !state.tasks.containsKey(task);
+      if (displayOf(c).readerChrome &&
+          !private &&
+          available.isEmpty &&
+          resolved == 'source' &&
+          !state.tasks.containsKey(task)) {
+        final w = c.words;
+        return Builder(
+          builder: (anchor) => action(
+            w.settingsSourcesOnly,
+            null,
+            () async {
+              final configure = await showGlassPopover<bool>(
+                anchor,
+                dismiss: w.commonClose,
+                origin: AlignmentDirectional.topEnd,
+                width: 288,
+                builder: (panel) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      child: text(w.settingsSourcesOnlyNote, 16, height: 1.32),
+                    ),
+                    if (!display)
+                      GlassMenuChoices<bool>([
+                        null,
+                        GlassMenuItem(
+                          true,
+                          w.settingsIntelligenceSummary,
+                          Icons.settings_outlined,
+                        ),
+                      ]),
+                  ],
+                ),
+              );
+              if (configure == true && mounted) await settings();
+            },
+            flat: true,
+            arrow: true,
+          ),
+        );
+      }
       return Wrap(
         spacing: 12,
         runSpacing: 6,

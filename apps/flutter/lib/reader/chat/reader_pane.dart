@@ -18,6 +18,7 @@ import '../library_session.dart';
 import '../passage_lift.dart';
 import 'pane_motion.dart';
 import 'parked_question.dart';
+import 'passage_deck.dart';
 import 'phone_passage.dart';
 
 Future<void> askFromReading(
@@ -177,6 +178,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
     } on Object catch (_) {}
   }
 
+  final _deck = GlobalKey<PassageDeckState<PassageChoice>>();
   AnnotatePassage? _annotate;
   Future<VoidCallback?>? _talk;
   Future<void> source(ReadingQuestion question) async {
@@ -197,6 +199,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
                   ),
             quote: quote,
             selected: true,
+            deck: _deck.currentState,
             canAnnotate: action != null,
             onNoteHeight: d.mobile && !d.short ? (h) => sheetHeight = h : null,
             talk: talk,
@@ -263,6 +266,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
         displayOf(context).couch) {
       return;
     }
+    _deck.currentState?.back();
     if (_bar && question.quote == null && question.prompt == null) {
       restore();
       return;
@@ -291,6 +295,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
   }
 
   bool dismiss() {
+    if (_deck.currentState?.back() ?? false) return true;
     if (_question == null) return false;
     if (!_bar && _draft && (sheet || displayOf(context).readerChrome)) {
       minimize();
@@ -505,27 +510,30 @@ class ReaderAskHostState extends State<ReaderAskHost>
                   child: SafeArea(
                     top: !portrait && layout != _Layout.sheet,
                     bottom: !portrait || keyboard == 0,
-                    child: AskPage(
-                      widget.session,
-                      key: _key,
-                      resume: _resume,
-                      book: widget.book,
-                      origin: question,
-                      onDraftChanged: (v) => _draft = v,
-                      question: question.first,
-                      askNow: question.first != null,
-                      paneHeader: (title) => _PaneHeader(
-                        title,
-                        close: _full || anchored ? dismiss : close,
-                        annotate: anchored ? _annotate : null,
-                        motion: width < 840 || sliding ? _motion : null,
-                        height: height,
-                        resize: resize,
-                        source: question.quote == null
-                            ? null
-                            : () => source(question),
-                        expand: _full ? null : () => resize(true),
-                        minimize: minimize,
+                    child: PassageDeck<PassageChoice>(
+                      key: _deck,
+                      child: AskPage(
+                        widget.session,
+                        key: _key,
+                        resume: _resume,
+                        book: widget.book,
+                        origin: question,
+                        onDraftChanged: (v) => _draft = v,
+                        question: question.first,
+                        askNow: question.first != null,
+                        paneHeader: (title) => _PaneHeader(
+                          title,
+                          close: _full || anchored ? dismiss : close,
+                          annotate: anchored ? _annotate : null,
+                          motion: width < 840 || sliding ? _motion : null,
+                          height: height,
+                          resize: resize,
+                          source: question.quote == null
+                              ? null
+                              : () => source(question),
+                          expand: _full ? null : () => resize(true),
+                          minimize: minimize,
+                        ),
                       ),
                     ),
                   ),

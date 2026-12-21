@@ -32,11 +32,12 @@ class IntelligenceAccounts extends StatefulWidget {
   const IntelligenceAccounts(
     this.session, {
     this.fromChat = false,
+    this.embedded = false,
     this.link,
     super.key,
   });
   final LibrarySession session;
-  final bool fromChat;
+  final bool fromChat, embedded;
   final SignInLink? link;
   @override
   State<IntelligenceAccounts> createState() => _IntelligenceAccountsState();
@@ -189,6 +190,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
         ],
       );
     }, retry: reload);
+    if (chat && widget.embedded) return body;
     if (chat) {
       return Column(
         children: [

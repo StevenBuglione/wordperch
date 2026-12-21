@@ -14,6 +14,7 @@ import 'package:wordperch_playground/reader/ask_controller.dart';
 import 'package:wordperch_playground/reader/chat/chats.dart';
 import 'package:wordperch_playground/reader/chat/composer.dart';
 import 'package:wordperch_playground/reader/chat/parked_question.dart';
+import 'package:wordperch_playground/reader/chat/passage_deck.dart';
 import 'package:wordperch_playground/reader/chat/phone_passage.dart';
 import 'package:wordperch_playground/reader/chat/reader_pane.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
@@ -303,7 +304,15 @@ void main() {
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextField).last, question);
       await click(t, 'Selected passage');
-      final source = t.getTopLeft(find.byType(BottomSheet)).dy;
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(button('Selected passage'), findsNothing);
+      await click(t, 'Back');
+      expect(
+        t.widget<ChatComposer>(find.byType(ChatComposer)).controller.draft.text,
+        question,
+      );
+      await click(t, 'Selected passage');
+      final source = t.getTopLeft(find.byType(PassageDeck<PassageChoice>)).dy;
       expect(source, inExclusiveRange(100, 820));
       await t.tap(button('Add note').hitTestable());
       await t.pump();
@@ -368,7 +377,7 @@ void main() {
         expect(controller().origin?.quote, quote);
         await click(t, 'Selected passage');
         expect(button('Add note').hitTestable(), findsOneWidget);
-        await click(t, 'Close');
+        await click(t, 'Back');
         await t.tap(find.byTooltip('Minimize'));
         await t.pumpAndSettle();
       }

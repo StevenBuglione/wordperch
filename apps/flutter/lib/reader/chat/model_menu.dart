@@ -16,6 +16,7 @@ Future<Model?> openModels(
   ModelId? selected, {
   required void Function(ChatModels) loaded,
   VoidCallback? connect,
+  Widget? accountList,
 }) {
   final d = displayOf(context);
   ModelMenu body([ScrollController? scroll]) => ModelMenu(
@@ -23,6 +24,7 @@ Future<Model?> openModels(
     selected,
     loaded: loaded,
     connect: connect,
+    accountList: accountList,
     sheetScroll: scroll,
   );
   if (d.touchTools) {
@@ -48,6 +50,7 @@ class ModelMenu extends StatefulWidget {
     this.current, {
     required this.loaded,
     this.connect,
+    this.accountList,
     this.sheetScroll,
     super.key,
   });
@@ -56,6 +59,7 @@ class ModelMenu extends StatefulWidget {
   final ScrollController? sheetScroll;
   final ValueChanged<ChatModels> loaded;
   final VoidCallback? connect;
+  final Widget? accountList;
   @override
   State<ModelMenu> createState() => _ModelMenuState();
 }
@@ -124,6 +128,11 @@ class _ModelMenuState extends State<ModelMenu> {
                   ),
                 ),
                 IconButton(
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size.square(44),
+                    visualDensity: VisualDensity.standard,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                   tooltip: context.words.commonClose,
                   onPressed: () => Navigator.pop(context),
                   icon: const WpGlyph(Icons.close),
@@ -201,8 +210,13 @@ class _ModelMenuState extends State<ModelMenu> {
                           },
                         ),
                       ),
-                      if (compact)
+                      if (compact && widget.sheetScroll == null)
                         IconButton(
+                          style: IconButton.styleFrom(
+                            minimumSize: const Size.square(44),
+                            visualDensity: VisualDensity.standard,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
                           tooltip: context.words.commonClose,
                           onPressed: () => Navigator.pop(context),
                           icon: const WpGlyph(Icons.close),
@@ -295,7 +309,15 @@ class _ModelMenuState extends State<ModelMenu> {
               leading: const WpGlyph(Icons.add),
               title: Text(context.words.aiConnectTitle),
               onTap: () {
-                Navigator.pop(context);
+                if (widget.accountList case final accounts?) {
+                  showChatDetail(
+                    context,
+                    context.words.aiConnectTitle,
+                    accounts,
+                  );
+                } else {
+                  Navigator.pop(context);
+                }
                 widget.connect!();
               },
             ),
