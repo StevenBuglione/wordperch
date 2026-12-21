@@ -27,8 +27,8 @@ if [[ $kind == source ]]; then
 elif [[ $kind == plugins ]]; then
   files+=(VERSION plugins/Cargo.toml plugins/Cargo.lock plugins/wit plugins/sdk plugins/fixtures
     plugins/samples plugins/open-library/{Cargo.toml,plugin.json,src}
-    # The plugin kit, which `#plugin-kit-templates` scaffolds from, and the format its scaffolds must keep.
-    clippy.toml rustfmt.toml tools/plugin-kit/new tools/plugin-kit/templates)
+    # The lints and format that `#plugin-kit-templates` holds scaffolded plugins to.
+    clippy.toml rustfmt.toml)
   # Plugins tools/plugin-kit/new added to the guests' workspace: members that aren't globs or the fixed entries above.
   while read -r member; do
     [[ -z $member || $member == *'*'* || $member == open-library || $member == sdk/* ]] || files+=("plugins/$member")

@@ -1,0 +1,11 @@
+{
+  "id": "__name__",
+  "name": "__label__",
+  "version": "0.1.0",
+  "api": 2,
+  "apiMinor": 1,
+  "description": "Connects a library server that speaks the WordPerch Library Protocol. Each reader links their own account.",
+  "author": "",
+  "permissions": ["library:provide"],
+  "provides": [{ "contract": "library", "version": 1 }]
+}

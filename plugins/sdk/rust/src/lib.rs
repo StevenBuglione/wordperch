@@ -1,3 +1,5 @@
+#[cfg(not(target_arch = "wasm32"))]
+pub mod contract;
 mod contributions;
 mod imports;
 pub mod manifest;
@@ -21,7 +23,7 @@ pub mod test_host;
 pub mod bindings {
     wit_bindgen::generate!({
         world: "sdk",
-        path: "../../wit",
+        path: "wit",
         pub_export_macro: true,
         export_macro_name: "export_world",
         default_bindings_module: "wordperch_plugin::bindings",
@@ -75,6 +77,24 @@ macro_rules! export {
 
         #[cfg(not(target_arch = "wasm32"))]
         const _: fn() = || <__WordPerchExports as $crate::__private::Exports>::with(|_| ());
+    };
+}
+
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __contract_tests {
+    ($module:ident, $contract:literal, $host:ident, $checks:path; $($case:ident,)*) => {
+        mod $module {
+            use super::$host as host;
+            use $checks as checks;
+
+            $(
+                #[test]
+                fn $case() {
+                    $crate::contract::hold($contract, || checks::$case(host));
+                }
+            )*
+        }
     };
 }
 

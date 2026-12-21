@@ -1,0 +1,2 @@
+- [ ] The package builds and passes the server's rules (`wordperch-plugin test`).
+- [ ] `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` pass.

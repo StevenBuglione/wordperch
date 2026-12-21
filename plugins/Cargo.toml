@@ -3,12 +3,14 @@
 # server's workspace (which excludes this folder). wit-bindgen and wit-component are pinned here and upgraded only
 # together with wasmtime in crates/plugins.
 #
-# sdk/rust is the `wordperch-plugin` SDK every plugin builds on; sdk/cli is the `wordperch-plugin` command that packs,
-# checks and signs packages (native only). open-library is the plugin the server ships, and samples the plugin kit's
-# samples; their packages are built and checked with the fixtures'.
+# sdk/rust is the `wordperch-plugin` SDK plugins build on, and sdk/library the one for library plugins, whose components
+# have a world of their own. sdk/cli is the `wordperch-plugin` command that makes, tests, packs and checks plugins (native
+# only). A plugin made outside this repository copies its lints, release profile and dependency versions from this file.
+# open-library is the plugin the server ships, and samples the plugin kit's samples; their packages are built and checked
+# with the fixtures'.
 [workspace]
 resolver = "3"
-members = ["stump", "kavita", "fixtures/*", "open-library", "samples/*", "sdk/rust", "sdk/cli"]
+members = ["stump", "kavita", "fixtures/*", "open-library", "samples/*", "sdk/rust", "sdk/library", "sdk/cli"]
 
 [workspace.package]
 version = "0.0.0"
@@ -27,7 +29,7 @@ serde_json = { version = "1", default-features = false, features = ["std", "pres
 # SHA-256 only, in the native `wordperch-plugin` command.
 ring = { version = "0.17", default-features = false, features = ["alloc"] }
 base64 = { version = "0.22", default-features = false, features = ["std"] }
-wordperch-plugin = { path = "sdk/rust" }
+wordperch-plugin = { path = "sdk/rust", version = "0.0.0" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

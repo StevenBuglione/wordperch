@@ -1,0 +1,21 @@
+[package]
+name = "wordperch-plugin-library"
+description = "The SDK for WordPerch library plugins: the library contract as a trait, requests to the library service, a test host and contract tests."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# A crate of its own: a component carries the worlds of every crate it links, and a library plugin has a world of its own.
+[dependencies]
+wit-bindgen.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+base64.workspace = true
+
+# The manifest's rules and the contract tests' findings. Never linked into a component.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+wordperch-plugin.workspace = true
+
+[lints]
+workspace = true

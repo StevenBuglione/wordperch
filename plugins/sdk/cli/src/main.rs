@@ -7,19 +7,28 @@ use wordperch_plugin::manifest;
 use wordperch_plugin_cli::catalog::{Listed, document};
 use wordperch_plugin_cli::package::{encode, inspect, pack, sha256_hex};
 use wordperch_plugin_cli::report_text;
+use wordperch_plugin_cli::scaffold::{self, Order, Place};
+use wordperch_plugin_cli::trial::{self, Installed};
 
-const USAGE: &str = "usage: wordperch-plugin pack [--fixture] [--unchecked] <module.wasm> <plugin.json> <package.wasm>
+const USAGE: &str = "usage: wordperch-plugin new <kind> <name> [--label <name owners see>] [--into <folder>] [--sdk <folder or git address>]
+       wordperch-plugin test [--offline] [<plugin folder>]
+       wordperch-plugin pack [--fixture] [--unchecked] <module.wasm> <plugin.json> <package.wasm>
        wordperch-plugin check [--fixture] <plugin.json, plugin folder or package.wasm>...
        wordperch-plugin catalog <registry name> <catalog.json> <repository>@sha256:<digest>=<package.wasm>...";
 
 fn main() -> ExitCode {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
-    let flag = |args: &mut Vec<String>, name: &str| {
-        let found = args.iter().position(|a| a == name);
-        found.map(|at| args.remove(at)).is_some()
-    };
     let command = if args.is_empty() { String::new() } else { args.remove(0) };
     let outcome = match command.as_str() {
+        "new" => run_new(&mut args),
+        "test" => {
+            let offline = flag(&mut args, "--offline");
+            match args.as_slice() {
+                [] => Ok(run_test(Path::new("."), offline)),
+                [folder] if !folder.starts_with('-') => Ok(run_test(Path::new(folder), offline)),
+                _ => Err(Usage),
+            }
+        }
         "pack" => {
             let fixture = flag(&mut args, "--fixture");
             let unchecked = flag(&mut args, "--unchecked");
@@ -46,13 +55,98 @@ fn main() -> ExitCode {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(1),
         Err(Usage) => {
-            complain(format_args!("{USAGE}"));
+            complain(format_args!("{USAGE}{}", kinds_text()));
             ExitCode::from(2)
         }
     }
 }
 
 struct Usage;
+
+fn flag(args: &mut Vec<String>, name: &str) -> bool {
+    let found = args.iter().position(|a| a == name);
+    found.map(|at| args.remove(at)).is_some()
+}
+
+fn value(args: &mut Vec<String>, name: &str) -> Result<Option<String>, Usage> {
+    let Some(at) = args.iter().position(|a| a == name) else {
+        return Ok(None);
+    };
+    if at + 1 >= args.len() {
+        return Err(Usage);
+    }
+    args.remove(at);
+    Ok(Some(args.remove(at)))
+}
+
+fn kinds_text() -> String {
+    let kinds = scaffold::kinds().unwrap_or_default().into_iter();
+    let lines = kinds.map(|kind| format!("\n  {:<14} {}", kind.name, kind.about));
+    format!("\n\nThe kinds of plugin:{}", lines.collect::<String>())
+}
+
+fn run_new(args: &mut Vec<String>) -> Result<bool, Usage> {
+    let label = value(args, "--label")?;
+    let into = value(args, "--into")?;
+    let sdk = value(args, "--sdk")?;
+    let root = value(args, "--workspace")?;
+    let register = !flag(args, "--no-register");
+    let [kind, name] = args.as_slice() else {
+        return Err(Usage);
+    };
+    let place = match root {
+        Some(root) if sdk.is_none() => Place::Workspace {
+            root: root.into(),
+            into: into.unwrap_or_else(|| "plugins".to_owned()).into(),
+            register,
+        },
+        None if register => Place::Alone {
+            into: into.unwrap_or_default().into(),
+            sdk,
+        },
+        Some(_) | None => return Err(Usage),
+    };
+    let order = Order {
+        kind: kind.clone(),
+        name: name.clone(),
+        label,
+        place,
+    };
+    Ok(match scaffold::make(&order) {
+        Ok(made) => {
+            say(format_args!(
+                "Made the {kind} plugin '{name}' in {}.",
+                made.folder.display()
+            ));
+            say(format_args!("Next: {}.", made.next));
+            true
+        }
+        Err(problem) => {
+            complain(format_args!("wordperch-plugin new: {problem}"));
+            false
+        }
+    })
+}
+
+fn run_test(folder: &Path, offline: bool) -> bool {
+    let tried = trial::run(folder, &Installed { offline }, &mut |line| say(format_args!("{line}")));
+    match tried {
+        Ok(ready) => {
+            for advice in &ready.advice {
+                say(format_args!("advice: {advice}"));
+            }
+            say(format_args!(
+                "The plugin is ready to install: {}",
+                ready.package.display()
+            ));
+            true
+        }
+        Err(problems) => {
+            complain(format_args!("{}", trial::explained(&problems)));
+            false
+        }
+    }
+}
 
 fn say(line: std::fmt::Arguments<'_>) {
     drop(writeln!(io::stdout(), "{line}"));

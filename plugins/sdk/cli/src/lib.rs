@@ -1,5 +1,7 @@
 pub mod catalog;
 pub mod package;
+pub mod scaffold;
+pub mod trial;
 
 use wordperch_plugin::manifest::Report;
 

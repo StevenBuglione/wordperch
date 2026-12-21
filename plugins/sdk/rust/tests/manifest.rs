@@ -154,6 +154,7 @@ fn the_patterns_match_the_manifest_regular_expressions() {
     }
 }
 
+#[expect(clippy::unwrap_used, reason = "a broken sample fails the test")]
 fn aloud(change: impl FnOnce(&mut serde_json::Value)) -> Vec<String> {
     let sample = serde_json::from_str(include_str!("../../../samples/hello-voice/plugin.json"));
     let mut manifest: serde_json::Value = sample.unwrap_or_default();

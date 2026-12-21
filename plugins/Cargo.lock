@@ -597,9 +597,21 @@ name = "wordperch-plugin-cli"
 version = "0.0.0"
 dependencies = [
  "ring",
+ "serde",
  "serde_json",
  "wasmparser",
  "wit-component",
+ "wordperch-plugin",
+]
+
+[[package]]
+name = "wordperch-plugin-library"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "serde",
+ "serde_json",
+ "wit-bindgen",
  "wordperch-plugin",
 ]
 

@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 pub use http::{Recorded, Sent};
-pub use service::{ServiceAnswer, ServiceSent, ServiceSession};
+pub use service::{ServiceAnswer, ServiceFault, ServiceSent, ServiceSession};
 
 use crate::manifest::Manifest;
 use crate::{
@@ -162,6 +162,16 @@ impl<P: Plugin + Default> TestHost<P> {
     pub fn with_service_session(self, session: ServiceSession) -> Self {
         self.state.borrow_mut().service.sessions.push(session);
         self
+    }
+
+    #[must_use]
+    pub fn with_service_fault(self, fault: ServiceFault) -> Self {
+        self.state.borrow_mut().service.fault = Some(fault);
+        self
+    }
+
+    pub fn manifest(&self) -> Manifest {
+        self.state.borrow().manifest.clone()
     }
 
     pub fn service_sent(&self) -> Vec<ServiceSent> {

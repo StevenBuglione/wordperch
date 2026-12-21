@@ -1,135 +1,15 @@
-#!/usr/bin/env python3
-"""Scaffolds a WordPerch plugin from the kit's templates (#110, #269): a Rust crate on the wordperch-plugin SDK that
-builds into a WebAssembly component for plugin API 2.
-
-    tools/plugin-kit/new <kind> <name> [--into plugins] [--label "My Plugin"]
-
-<kind> is library, provider or assistant. <name> is the plugin's id and its crate's name: lowercase words joined by
-dashes, such as anki-export. The plugin lands in <into>/<name> and joins the plugins' Cargo workspace
-(plugins/Cargo.toml). As generated, its tests pass and its package passes `wordperch-plugin check`:
-
-    tools/dev/cargo test --manifest-path plugins/Cargo.toml --package <name>
-    plugins/fixtures/build                      # builds every package, this one included, into <into>/<name>/<name>.wasm
-    tools/plugin-kit/check <into>/<name> <into>/<name>/<name>.wasm
-
-Read the AGENTS.md in the new folder next. --no-register leaves plugins/Cargo.toml alone, for a scratch copy.
-"""
-import argparse
-import fnmatch
-import pathlib
-import re
-import shutil
-import sys
-
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-TEMPLATES = pathlib.Path(__file__).resolve().parent / "templates"
-KINDS = ("library", "provider", "assistant")
-NAME = re.compile(r"[a-z][a-z0-9-]{1,39}")
-# Crate names Cargo or the workspace already uses: a plugin named after one would not build.
-RESERVED = {"std", "core", "alloc", "test", "proc-macro", "build", "deps", "examples", "incremental"}
-TOKEN = re.compile(r"__[A-Za-z_]+__")
-MEMBERS = re.compile(r"^members = \[(?P<list>[^\]]*)\]$", re.MULTILINE)
-
-
-def fail(message):
-    print(f"plugin-kit new: {message}", file=sys.stderr)
-    sys.exit(2)
-
-
-def check_name(name):
-    if not NAME.fullmatch(name) or name.endswith("-") or "--" in name:
-        fail(f"'{name}' is not a plugin id: use 2 to 40 lowercase letters, digits and single dashes, starting with a letter")
-    if name in RESERVED or name.startswith("wordperch-"):
-        fail(f"'{name}' is a name Cargo or WordPerch's own crates use; choose another")
-
-
-def check_label(label):
-    if not 1 <= len(label) <= 40 or any(ord(c) < 32 for c in label) or any(c in label for c in '"\\`{}'):
-        fail("the label must be 1 to 40 characters, without quotes, backslashes, braces or control characters")
-
-
-def member_of(into, name):
-    """The crate's path in plugins/Cargo.toml's members, or exit if it would be outside the plugins workspace."""
-    if into.is_absolute() or ".." in into.parts:
-        fail("--into must be a folder inside the repository, such as plugins or plugins/samples")
-    if not into.parts or into.parts[0] != "plugins":
-        fail("plugins live under plugins/, in the plugins' own Cargo workspace, apart from the server's")
-    return "/".join(into.parts[1:] + (name,))
-
-
-def covers(pattern, member):
-    """Whether a members entry such as samples/* names the crate: Cargo's `*` stays within one folder."""
-    parts, wanted = pattern.split("/"), member.split("/")
-    return len(parts) == len(wanted) and all(fnmatch.fnmatchcase(m, p) for m, p in zip(wanted, parts))
-
-
-def register(root, member):
-    """Adds the crate to plugins/Cargo.toml's workspace members, unless a glob there already covers it."""
-    manifest = root / "plugins/Cargo.toml"
-    text = manifest.read_text()
-    found = MEMBERS.search(text)
-    if not found:
-        fail("plugins/Cargo.toml has no one-line `members = [...]` to add the plugin to")
-    members = re.findall(r'"([^"]+)"', found["list"])
-    if any(covers(pattern, member) for pattern in members):
-        return
-    members.append(member)
-    line = "members = [" + ", ".join(f'"{m}"' for m in members) + "]"
-    manifest.write_text(text[:found.start()] + line + text[found.end():])
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("kind", choices=KINDS)
-    parser.add_argument("name")
-    parser.add_argument("--into", default="plugins", help="folder under the repository root (default: plugins)")
-    parser.add_argument("--label", help="the name owners see (default: the id in title case)")
-    parser.add_argument("--root", default=str(ROOT), help=argparse.SUPPRESS)
-    parser.add_argument("--no-register", action="store_true", help="don't add the crate to plugins/Cargo.toml")
-    args = parser.parse_args()
-
-    check_name(args.name)
-    label = args.label or " ".join(word.capitalize() for word in args.name.split("-"))
-    check_label(label)
-    root = pathlib.Path(args.root).resolve()
-    into = pathlib.Path(args.into)
-    member = member_of(into, args.name)
-    target = root / into / args.name
-    if target.exists():
-        fail(f"{target.relative_to(root)} already exists; choose another name")
-
-    folder = "/".join(into.parts + (args.name,))
-    tokens = {
-        "__name__": args.name,
-        "__Name__": "".join(word.capitalize() for word in args.name.split("-")),
-        "__label__": label,
-        "__folder__": folder,
-    }
-
-    def fill(text):
-        for token, value in tokens.items():
-            text = text.replace(token, value)
-        return text
-
-    template = TEMPLATES / args.kind
-    for source in sorted(template.rglob("*")):
-        if source.is_dir():
-            continue
-        destination = target / fill(str(source.relative_to(template)))
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_text(fill(source.read_text()))
-    leftover = [str(p.relative_to(root)) for p in target.rglob("*") if p.is_file() and TOKEN.search(p.read_text())]
-    if leftover:
-        shutil.rmtree(target)
-        fail("a template token was left unfilled in " + ", ".join(leftover))
-
-    if not args.no_register:
-        register(root, member)
-
-    print(f"Scaffolded the {args.kind} plugin '{args.name}' in {folder}.")
-    print(f"Next: read {folder}/AGENTS.md, then run "
-          f"tools/dev/cargo test --manifest-path plugins/Cargo.toml --package {args.name}")
-
-
-if __name__ == "__main__":
-    main()
+#!/usr/bin/env bash
+# Scaffolds a WordPerch plugin into this repository's plugins/ workspace (#110, #269): `wordperch-plugin new`.
+#   tools/plugin-kit/new <kind> <name> [--into plugins/samples] [--label "My Plugin"] [--no-register]
+# Run it without arguments to list the kinds. The templates live in plugins/sdk/cli/templates, inside the command, which
+# also makes a plugin outside this repository: `wordperch-plugin new <kind> <name>`. --no-register leaves
+# plugins/Cargo.toml alone, for a scratch copy, and --workspace <folder> names another checkout.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# The gate's shell has its own cargo; anywhere else, tools/dev/cargo enters the pinned development shell.
+cargo="$root/tools/dev/cargo"
+[[ -n ${WORDPERCH_RUST_SHELL:-} ]] && cargo=cargo
+workspace=(--workspace "$root")
+for argument in "$@"; do [[ $argument == --workspace ]] && workspace=(); done
+exec "$cargo" run --quiet --manifest-path "$root/plugins/Cargo.toml" --package wordperch-plugin-cli --bin wordperch-plugin \
+  -- new "${workspace[@]}" "$@"

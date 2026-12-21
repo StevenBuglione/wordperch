@@ -88,11 +88,52 @@ pub enum ServiceSent {
     Closed,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ServiceFault {
+    Status {
+        status: u16,
+        retry_after: Option<u32>,
+        body: String,
+    },
+    Cut,
+    Unreachable,
+}
+
 #[derive(Debug, Default)]
 pub(super) struct Recordings {
     pub(super) answers: Vec<ServiceAnswer>,
     pub(super) sessions: Vec<ServiceSession>,
     pub(super) sent: Vec<ServiceSent>,
+    pub(super) fault: Option<ServiceFault>,
+}
+
+fn unreachable_service() -> ServiceError {
+    ServiceError::Failed("The service can't be reached.".to_owned())
+}
+
+fn ended_early() -> ServiceError {
+    ServiceError::Failed("The connection ended early.".to_owned())
+}
+
+fn faulty(fault: &ServiceFault) -> Option<Result<Incoming, ServiceError>> {
+    match fault {
+        ServiceFault::Cut => None,
+        ServiceFault::Unreachable => Some(Err(unreachable_service())),
+        ServiceFault::Status { status: 401 | 403, .. } => Some(Err(ServiceError::KeyRejected)),
+        ServiceFault::Status {
+            status,
+            retry_after,
+            body,
+        } => Some(Ok(Incoming {
+            answer: Answer {
+                status: *status,
+                content_type: Some("text/html".to_owned()),
+                retry_after: *retry_after,
+            },
+            parts: RefCell::new(VecDeque::from([body.clone().into_bytes()])),
+            ending: None,
+        })),
+    }
 }
 
 #[derive(Debug)]
@@ -103,7 +144,10 @@ pub(crate) struct Incoming {
 }
 
 #[derive(Debug)]
-pub(crate) struct Session(RefCell<VecDeque<Message>>);
+pub(crate) struct Session {
+    messages: RefCell<VecDeque<Message>>,
+    ending: Option<ServiceError>,
+}
 
 fn allowed(state: &State, path: &str) -> Result<(), ServiceError> {
     let manifest = state.manifest();
@@ -138,6 +182,9 @@ pub(crate) fn send(request: &Request) -> Result<Incoming, ServiceError> {
             content_type: request.content_type.clone(),
             body: request.body.clone(),
         });
+        if let Some(answer) = state.service.fault.as_ref().and_then(faulty) {
+            return answer;
+        }
         let recorded = state
             .service
             .answers
@@ -160,7 +207,10 @@ pub(crate) fn send(request: &Request) -> Result<Incoming, ServiceError> {
         Ok(Incoming {
             answer,
             parts: RefCell::new(parts),
-            ending: recorded.ending.clone(),
+            ending: match state.service.fault {
+                Some(ServiceFault::Cut) => Some(ended_early()),
+                _ => recorded.ending.clone(),
+            },
         })
     })
 }
@@ -169,13 +219,22 @@ pub(crate) fn connect(path: &str) -> Result<Session, ServiceError> {
     current(|state| {
         allowed(state, path)?;
         state.service.sent.push(ServiceSent::Connected(path.to_owned()));
+        match &state.service.fault {
+            None | Some(ServiceFault::Cut) => {}
+            Some(ServiceFault::Status { status: 401 | 403, .. }) => return Err(ServiceError::KeyRejected),
+            Some(ServiceFault::Status { .. } | ServiceFault::Unreachable) => return Err(unreachable_service()),
+        }
         let recorded = state
             .service
             .sessions
             .iter()
             .find(|one| one.path == path)
             .unwrap_or_else(|| fail(format!("no recorded service session for {path}")));
-        Ok(Session(RefCell::new(recorded.messages.iter().cloned().collect())))
+        let cut = state.service.fault == Some(ServiceFault::Cut);
+        Ok(Session {
+            messages: RefCell::new(recorded.messages.iter().cloned().collect()),
+            ending: cut.then(ended_early),
+        })
     })
 }
 
@@ -204,9 +263,12 @@ impl Session {
         Ok(())
     }
 
-    #[expect(clippy::unnecessary_wraps, reason = "the same shape as the component's session")]
     pub(crate) fn receive(&self, _timeout_ms: u32) -> Result<Option<Message>, ServiceError> {
-        Ok(self.0.borrow_mut().pop_front())
+        match (self.messages.borrow_mut().pop_front(), &self.ending) {
+            (Some(message), _) => Ok(Some(message)),
+            (None, Some(error)) => Err(error.clone()),
+            (None, None) => Ok(None),
+        }
     }
 }
 

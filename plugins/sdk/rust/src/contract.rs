@@ -1,0 +1,109 @@
+use std::any::Any;
+use std::fmt;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
+pub mod reading_aloud;
+pub mod reading_assistant;
+
+const OPENS: &str = "The ";
+const NAMES: &str = " contract: ";
+const ADVISES: &str = "What to change: ";
+
+pub type Checked = Result<(), Finding>;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Finding {
+    pub contract: String,
+    pub problem: String,
+    pub fix: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shipped {
+    pub contract: &'static str,
+    pub module: &'static str,
+    pub call: &'static str,
+}
+
+pub const SHIPPED: [Shipped; 3] = [
+    Shipped {
+        contract: crate::manifest::declared::LIBRARY,
+        module: "library_contract",
+        call: "wordperch_plugin_library::library_contract!(scenario);",
+    },
+    Shipped {
+        contract: crate::manifest::READING_ALOUD,
+        module: "reading_aloud_contract",
+        call: "wordperch_plugin::reading_aloud_contract!(host);",
+    },
+    Shipped {
+        contract: reading_assistant::NAME,
+        module: "reading_assistant_contract",
+        call: "wordperch_plugin::reading_assistant_contract!(host);",
+    },
+];
+
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+impl Finding {
+    pub fn new(contract: &str, problem: &str, fix: &str) -> Self {
+        Self {
+            contract: contract.to_owned(),
+            problem: one_line(problem),
+            fix: one_line(fix),
+        }
+    }
+
+    pub fn all_in(output: &str) -> Vec<Self> {
+        let lines: Vec<&str> = output.lines().collect();
+        lines
+            .windows(2)
+            .filter_map(|pair| {
+                let [first, second] = pair else { return None };
+                let (contract, problem) = first.strip_prefix(OPENS)?.split_once(NAMES)?;
+                let fix = second.strip_prefix(ADVISES)?;
+                Some(Self::new(contract, problem, fix))
+            })
+            .collect()
+    }
+}
+
+impl fmt::Display for Finding {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{OPENS}{}{NAMES}{}\n{ADVISES}{}",
+            self.contract, self.problem, self.fix
+        )
+    }
+}
+
+impl std::error::Error for Finding {}
+
+fn said(panic: &(dyn Any + Send)) -> String {
+    let text = panic
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .or_else(|| panic.downcast_ref::<&str>().copied());
+    text.unwrap_or("it gave no reason").to_owned()
+}
+
+pub fn run(contract: &str, check: impl FnOnce() -> Checked) -> Checked {
+    catch_unwind(AssertUnwindSafe(check)).unwrap_or_else(|panic| {
+        Err(Finding::new(
+            contract,
+            &format!("the plugin stopped in the middle of a call: {}", said(&*panic)),
+            "Return an error instead of stopping. If the message says nothing was recorded, record that answer in the \
+             test host.",
+        ))
+    })
+}
+
+#[doc(hidden)]
+pub fn hold(contract: &str, check: impl FnOnce() -> Checked) {
+    if let Err(finding) = run(contract, check) {
+        crate::test_host::fail(format!("\n{finding}\n"));
+    }
+}

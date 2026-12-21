@@ -1,0 +1,6 @@
+{
+  "title": "AI provider",
+  "about": "installs and starts; no server runs AI providers from plugins yet",
+  "sdk": "wordperch-plugin",
+  "dependencies": []
+}

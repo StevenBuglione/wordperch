@@ -85,7 +85,7 @@
       # Plugins that `tools/plugin-kit/new` added to the guests' workspace: the members of plugins/Cargo.toml that no glob
       # or fixed entry in `pluginSources` already covers, such as `anki-export`.
       scaffoldedPlugins = lib: builtins.filter
-        (member: !(lib.hasInfix "*" member) && !(builtins.elem member [ "open-library" "sdk/rust" "sdk/cli" ]))
+        (member: !(lib.hasInfix "*" member) && !(builtins.elem member [ "open-library" "sdk/rust" "sdk/library" "sdk/cli" ]))
         (builtins.fromTOML (builtins.readFile ./plugins/Cargo.toml)).workspace.members;
       # The guests' workspace as the Nix builds see it: sources, manifests and the lock, never a built package.
       pluginSources = lib: lib.fileset.difference
@@ -164,34 +164,73 @@
         meta.description = "WordPerch's plugin test fixtures as packages";
       };
 
-      # The plugin kit's templates, checked (#269): `tools/plugin-kit/new` scaffolds each kind into the guests' workspace
-      # in the sandbox, under a short name and a 40-character one. The scaffolds pass rustfmt, clippy and their own tests,
-      # build for wasm32-unknown-unknown with the fixtures' toolchain, pack, and pass `wordperch-plugin check`. `$out`
-      # holds the packages. Offline: plugins/Cargo.lock's crates and plain nixpkgs only. Built by
+      # The plugin kit, checked (#269, #309), with every kind of plugin in plugins/sdk/cli/templates. `$out/member` holds the
+      # packages of plugins scaffolded into the guests' workspace, under a short name and a 40-character one; they pass
+      # rustfmt, clippy, their tests and `wordperch-plugin check`. `$out/alone` holds the packages of plugins made as an
+      # outside author makes them: the SDK and the command come from the crates `cargo package` makes, unpacked away from
+      # the repository, and `wordperch-plugin test` does the rest. `$out/broken.txt` is what it says about a plugin that
+      # breaks its contract. Offline: plugins/Cargo.lock's crates and plain nixpkgs only. Built by
       # tests/integration/test_plugin_kit.py.
       pluginKitTemplates = pkgs: pkgs.stdenv.mkDerivation {
         pname = "wordperch-plugin-kit-templates";
         version = pkgs.lib.trim (builtins.readFile ./VERSION);
         src = pkgs.lib.fileset.toSource {
           root = ./.;
-          fileset = pkgs.lib.fileset.unions [
-            (pluginSources pkgs.lib) ./clippy.toml ./rustfmt.toml ./tools/plugin-kit/new ./tools/plugin-kit/templates
-          ];
+          fileset = pkgs.lib.fileset.unions [ (pluginSources pkgs.lib) ./clippy.toml ./rustfmt.toml ];
         };
         cargoRoot = "plugins";
         cargoDeps = pkgs.rustPlatform.importCargoLock { lockFile = ./plugins/Cargo.lock; };
         nativeBuildInputs = [
-          pkgs.rustPlatform.cargoSetupHook pkgs.rustc pkgs.cargo pkgs.rustfmt pkgs.clippy pkgs.python3
+          pkgs.rustPlatform.cargoSetupHook pkgs.rustc pkgs.cargo pkgs.rustfmt pkgs.clippy
         ];
         CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER = "${pkgs.lld}/bin/wasm-ld";
         buildPhase = ''
           runHook preBuild
+          mkdir -p "$out/member" "$out/alone"
+          repository=$PWD
+          kinds=$(cd plugins/sdk/cli/templates && for kind in */kind.json; do dirname "$kind"; done)
+
+          # An outside author's plugins. This comes first, while the workspace is as committed.
+          outside=$NIX_BUILD_TOP/outside
+          mkdir -p "$outside/sdk"
+          (cd plugins && cargo package --offline --registry crates-io --no-verify --exclude-lockfile --allow-dirty \
+            --target-dir "$outside/packaged" --package wordperch-plugin --package wordperch-plugin-library --package wordperch-plugin-cli)
+          for crate in "$outside"/packaged/package/*.crate; do tar -xzf "$crate" -C "$outside/sdk"; done
+          # The vendored crates stand in for crates.io there too.
+          config=$(find "$repository" "$NIX_BUILD_TOP" -maxdepth 3 -path '*/.cargo/config.toml' | head -n 1)
+          mkdir -p "$outside/.cargo" && cp "$config" "$outside/.cargo/config.toml"
+          ln -s "$NIX_BUILD_TOP/cargo-vendor-dir" "$outside/cargo-vendor-dir"
+          mv plugins "$NIX_BUILD_TOP/hidden-plugins"
+          cd "$outside/sdk"/wordperch-plugin-cli-*
+          cargo build --offline --target-dir "$outside/command" \
+            --config "patch.crates-io.wordperch-plugin.path=\"$(echo "$outside"/sdk/wordperch-plugin-[0-9]*)\""
+          command=$outside/command/debug/wordperch-plugin
+          cd "$outside"
+          for kind in $kinds; do
+            "$command" new "$kind" "alone-$kind" --sdk "$outside/sdk"
+            cd "alone-$kind"
+            "$command" test --offline
+            cargo fmt --check
+            cargo clippy --offline --all-targets -- -D warnings
+            cp "target/wordperch/alone-$kind.wasm" "$out/alone/"
+            cd ..
+          done
+          cd alone-reading-aloud
+          sed -i 's/speech::voices(.*)$/Ok(Vec::new())/' src/lib.rs
+          if "$command" test --offline 2>"$out/broken.txt"; then
+            echo "a plugin that breaks its contract passed" >&2
+            exit 1
+          fi
+          cd "$repository"
+          mv "$NIX_BUILD_TOP/hidden-plugins" plugins
+
+          # Plugins in the guests' own workspace.
           cd plugins
           cargo build --offline --locked --release --package wordperch-plugin-cli
           names=()
-          for kind in library provider assistant; do
+          for kind in $kinds; do
             for name in "kit-$kind" "''${kind:0:1}-abcdefghij-klmnopqrst-uvwxyzabcd-efghi"; do
-              python3 ../tools/plugin-kit/new "$kind" "$name" --root ..
+              target/release/wordperch-plugin new --workspace .. "$kind" "$name"
               names+=("$name")
             done
           done
@@ -200,18 +239,17 @@
           cargo fmt --check $packages
           cargo clippy --offline --no-deps --all-targets $packages -- -D warnings
           cargo test --offline $packages
-          mkdir -p "$out"
           for name in "''${names[@]}"; do
             cargo build --offline --release --target wasm32-unknown-unknown --package "$name"
             target/release/wordperch-plugin pack \
-              "target/wasm32-unknown-unknown/release/''${name//-/_}.wasm" "$name/plugin.json" "$out/$name.wasm"
-            target/release/wordperch-plugin check "$name" "$out/$name.wasm"
+              "target/wasm32-unknown-unknown/release/''${name//-/_}.wasm" "$name/plugin.json" "$out/member/$name.wasm"
+            target/release/wordperch-plugin check "$name" "$out/member/$name.wasm"
           done
           runHook postBuild
         '';
         installPhase = "runHook preInstall; runHook postInstall";
         doCheck = false; # The build is the check.
-        meta.description = "WordPerch's plugin kit templates, scaffolded, built and checked";
+        meta.description = "WordPerch's plugin kit, inside and outside the repository, built and checked";
       };
 
       server = pkgs:

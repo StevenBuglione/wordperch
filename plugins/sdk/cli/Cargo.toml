@@ -1,6 +1,6 @@
 [package]
 name = "wordperch-plugin-cli"
-description = "The wordperch-plugin command: packs and checks WordPerch plugin packages, and writes a registry's catalog."
+description = "The wordperch-plugin command: makes, tests, packs and checks WordPerch plugins, and writes a registry's catalog."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -14,6 +14,7 @@ path = "src/main.rs"
 wordperch-plugin.workspace = true
 wit-component.workspace = true
 wasmparser.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 ring.workspace = true
 

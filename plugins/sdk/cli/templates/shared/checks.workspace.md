@@ -1,0 +1,2 @@
+- [ ] The package builds and passes the server's rules (`plugins/fixtures/build`, `tools/plugin-kit/check`).
+- [ ] Format and clippy pass (the gate's `guests` step runs both on every plugin in the workspace).

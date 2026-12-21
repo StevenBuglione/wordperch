@@ -1,0 +1,8 @@
+{
+  "title": "reading assistant",
+  "about": "writes study questions and chapter summaries",
+  "sdk": "wordperch-plugin",
+  "dependencies": [
+    "serde_json"
+  ]
+}

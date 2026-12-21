@@ -1,6 +1,36 @@
 # [cfg (feature = "fixture")] pub use imports :: testing ;
 __private::pub use crate :: plugin :: Exports ;
+contract::# [derive (Clone , Copy , Debug , PartialEq , Eq)] pub struct Shipped { pub contract : & 'static str , pub module : & 'static str , pub call : & 'static str , }
+contract::# [derive (Clone , Debug , PartialEq , Eq)] pub struct Finding { pub contract : String , pub problem : String , pub fix : String , }
+contract::const SHIPPED: [Shipped ; 3]
+contract::fn hold (contract : & str , check : impl FnOnce () -> Checked)
+contract::fn run (contract : & str , check : impl FnOnce () -> Checked) -> Checked
+contract::impl Finding : fmt :: Display
+contract::impl Finding : std :: error :: Error
+contract::impl Finding::fn all_in (output : & str) -> Vec < Self >
+contract::impl Finding::fn fmt (& self , f : & mut fmt :: Formatter < '_ >) -> fmt :: Result
+contract::impl Finding::fn new (contract : & str , problem : & str , fix : & str) -> Self
+contract::pub type Checked = Result < () , Finding > ;
+contract::reading_aloud::const TEXT: & str
+contract::reading_aloud::fn a_passage_becomes_audio < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::reading_aloud::fn a_reading_cut_short_is_a_failure < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::reading_aloud::fn a_refusal_keeps_its_meaning < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::reading_aloud::fn every_speed_and_length_is_accepted < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::reading_aloud::fn only_audio_is_played < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::reading_aloud::fn the_manifest_declares_it < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::reading_aloud::fn the_passage_is_never_kept < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::reading_aloud::fn voices_can_be_chosen < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::reading_assistant::const NAME: & str
+contract::reading_assistant::const PASSAGE: & str
+contract::reading_assistant::fn an_offered_assistant_is_ready < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::reading_assistant::fn an_unknown_assistant_is_refused < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::reading_assistant::fn questions_quote_the_passage < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::reading_assistant::fn summaries_quote_the_passage < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::reading_assistant::fn the_passage_is_never_kept < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+macro __contract_tests
 macro export
+macro reading_aloud_contract
+macro reading_assistant_contract
 manifest::# [derive (Clone , Copy , Debug , Default , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "UPPERCASE")] pub enum SettingType { # [default] Text , Secret , Boolean , }
 manifest::# [derive (Clone , Debug , Default , PartialEq , Eq)] pub struct Report { pub problems : Vec < String > , pub advice : Vec < String > , }
 manifest::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (deny_unknown_fields)] pub struct SettingSpec { pub key : String , pub label : String , # [serde (default , rename = "type" , skip_serializing_if = "is_default")] pub kind : SettingType , # [serde (default , skip_serializing_if = "std::ops::Not::not")] pub required : bool , # [serde (default , skip_serializing_if = "String::is_empty")] pub help : String , }
@@ -93,6 +123,7 @@ test_host::impl < P : Plugin + Default >TestHost < P >::fn deliver (& self , hoo
 test_host::impl < P : Plugin + Default >TestHost < P >::fn handle (& self , request : Request) -> Result < Response , String >
 test_host::impl < P : Plugin + Default >TestHost < P >::fn logs (& self) -> Vec < Logged >
 test_host::impl < P : Plugin + Default >TestHost < P >::fn lookup (& self , source : & str , query : BookQuery) -> Result < Vec < MetadataCandidate > , String >
+test_host::impl < P : Plugin + Default >TestHost < P >::fn manifest (& self) -> Manifest
 test_host::impl < P : Plugin + Default >TestHost < P >::fn new (manifest : & str) -> Self
 test_host::impl < P : Plugin + Default >TestHost < P >::fn problems (& self , view : & str , node : & ViewNode) -> Vec < String >
 test_host::impl < P : Plugin + Default >TestHost < P >::fn record (& self , answer : Recorded)
@@ -113,6 +144,7 @@ test_host::impl < P : Plugin + Default >TestHost < P >::fn voices (& self) -> Re
 test_host::impl < P : Plugin + Default >TestHost < P >::fn with_answer (self , answer : Recorded) -> Self
 test_host::impl < P : Plugin + Default >TestHost < P >::fn with_book (self , book : BookFacts) -> Self
 test_host::impl < P : Plugin + Default >TestHost < P >::fn with_service_answer (self , answer : ServiceAnswer) -> Self
+test_host::impl < P : Plugin + Default >TestHost < P >::fn with_service_fault (self , fault : ServiceFault) -> Self
 test_host::impl < P : Plugin + Default >TestHost < P >::fn with_service_session (self , session : ServiceSession) -> Self
 test_host::impl < P : Plugin + Default >TestHost < P >::fn with_setting (self , key : & str , value : & str) -> Self
 test_host::impl < P : Plugin + Default >TestHost < P >::fn with_storage (self , key : & str , value : & str) -> Self
@@ -122,7 +154,7 @@ test_host::impl Restore : Drop
 test_host::impl Restore::fn drop (& mut self)
 test_host::pub struct TestHost < P > { state : Rc < RefCell < State > > , instances : RefCell < BTreeMap < String , Rc < Started < P > > > > , }
 test_host::pub use http :: { Recorded , Sent } ;
-test_host::pub use service :: { ServiceAnswer , ServiceSent , ServiceSession } ;
+test_host::pub use service :: { ServiceAnswer , ServiceFault , ServiceSent , ServiceSession } ;
 text::fn blank (text : & str) -> bool
 text::fn java_double (value : f64) -> String
 text::fn length (text : & str) -> usize

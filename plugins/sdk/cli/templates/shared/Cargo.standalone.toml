@@ -1,0 +1,23 @@
+[package]
+name = "__name__"
+description = "__label__, a WordPerch __title__ plugin."
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# A plugin is a WebAssembly component: the library builds for wasm32-unknown-unknown and `wordperch-plugin test`
+# makes it a package. Its tests run natively on the SDK's test host.
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+{{dependencies}}
+
+# A workspace of its own, wherever the folder is.
+[workspace]
+
+{{profile}}
+
+# The lints WordPerch's own plugins keep.
+{{lints}}
+{{patch}}

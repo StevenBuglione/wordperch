@@ -1,0 +1,9 @@
+{
+  "title": "library",
+  "about": "connects a library of books",
+  "sdk": "wordperch-plugin-library",
+  "dependencies": [
+    "serde",
+    "serde_json"
+  ]
+}

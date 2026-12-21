@@ -1,0 +1,9 @@
+{
+  "title": "reading-aloud",
+  "about": "reads books aloud with a speech service",
+  "sdk": "wordperch-plugin",
+  "dependencies": [
+    "serde",
+    "serde_json"
+  ]
+}
