@@ -24,7 +24,7 @@
 
 - **Its own service.** The server asks the user's systemd to listen on a private socket and to run `podman system service` when something connects. The unit is `wordperch-podman-<id>-<start>`. The ID comes from the state folder, so two installations never share one. Each start has its own name, because a helper left by a crash can keep the old unit's name in use. The socket is `$XDG_RUNTIME_DIR/wordperch-podman-<id>/podman.sock`, open only to the server's user. The owner doesn't turn on `podman.socket`.
 - **Why systemd starts it.** The packaged server runs with `NoNewPrivileges`, and rootless Podman needs the setuid `newuidmap` helper. Podman as a child of the server could fail after a restart. systemd starts it outside that limit, and the server keeps the limit.
-- **Starting and stopping.** It starts when needed, exits after 60 idle seconds and starts again on the next request. A running program keeps it up. The server stops it when it shuts down, and replaces one that a crash left behind.
+- **Starting and stopping.** It starts when needed, exits after 60 idle seconds and starts again on the next request. A running program keeps it up. The server stops it when it shuts down, even while Podman is still being opened, and replaces one that a crash left behind.
 - **Reading never waits.** The server opens the sandbox only after it is serving. If Podman is missing, old, broken or slow, only agent tasks are off.
 - **Same storage as before.** The service uses the server user's normal Podman storage, so sign-ins made with Podman before #307 stay. A separate store would have lost them for no gain, because the same user owns both.
 - **Which Podman.** The first `podman` on the server's `PATH`, or the absolute path in `WORDPERCH_PODMAN`. 4.9 is the oldest release that passed the live check and the one Ubuntu 24.04 ships. Older ones are refused.
@@ -41,7 +41,11 @@
 - on the filtered network, the program had no default route, and the proxy container was on both networks;
 - after the service stopped and started again, the reader's volume still held the same file, and the sweep removed what was left behind, including a proxy that had kept running.
 
-It also passed on 6.1.4 from a process with `NoNewPrivileges`, as the packaged server has. The installed household server wasn't changed or tested.
+An earlier run, before the filtered-network step was added, also passed on 6.1.4 from a process with `NoNewPrivileges`, as the packaged server has.
+
+A debug build of the server was also started on throwaway state folders with Podman 6.1.4, with a Podman that never answers and with one that fails. It answered requests in under a second each time, kept serving, and stopped its Podman service when it shut down. After the Podman that never answers, an empty runtime folder stayed until the next start.
+
+The installed household server wasn't changed or tested.
 
 ```sh
 python3 tests/integration/agent_engine.py --busybox <static busybox> <podman> [<podman> ...]

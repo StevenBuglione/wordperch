@@ -123,3 +123,27 @@ async fn the_server_starts_and_stops_its_own_podman_service() {
         "{said}"
     );
 }
+
+#[tokio::test]
+async fn a_podman_service_that_was_never_closed_is_still_stopped() {
+    let dir = tempfile::tempdir().unwrap();
+    let calls = dir.path().join("calls");
+    for name in ["podman", "systemctl", "systemd-run"] {
+        command(dir.path(), name, &format!("echo {name} \"$@\" >> {}", calls.display())).unwrap();
+    }
+    drop(Engines::system(&env(dir.path()), "home").await);
+    let unit = format!("wordperch-podman-{}", &wordperch_agents::sha256(b"home")[..12]);
+    let stop = format!("systemctl --user --quiet --no-block stop {unit}-*.socket {unit}-*.service");
+    let stopped = async {
+        while !std::fs::read_to_string(&calls)
+            .unwrap()
+            .lines()
+            .any(|line| line == stop)
+        {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(5), stopped)
+        .await
+        .unwrap();
+}
