@@ -10,6 +10,7 @@ import 'listening_controls.dart';
 import 'listening_dock.dart';
 import 'listening_layout.dart';
 import 'player_lift_layout.dart';
+import 'player_motion.dart';
 import 'portrait_dock.dart';
 
 class PlayerLift extends StatefulWidget {
@@ -45,17 +46,8 @@ class _PlayerLift extends State<PlayerLift>
     super.dispose();
   }
 
-  Rect window(double amount) {
-    final start = origin!;
-    final screen = MediaQuery.sizeOf(context);
-    final spread = Curves.easeOutCubic.transform((amount / 300).clamp(0, 1));
-    return Rect.fromLTRB(
-      start.left * (1 - spread),
-      start.top - amount,
-      start.right + (screen.width - start.right) * spread,
-      start.bottom + (screen.height - start.bottom) * spread,
-    );
-  }
+  Rect window(double amount) =>
+      DockOpening.lift(origin!, MediaQuery.sizeOf(context), amount);
 
   void begin(DragStartDetails details) {
     if (ModalRoute.isCurrentOf(context) != true) return;

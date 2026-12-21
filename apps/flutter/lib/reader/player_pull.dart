@@ -12,6 +12,7 @@ import '../ui/glass_flight.dart';
 import 'landscape_dock.dart';
 import 'player_motion.dart';
 import 'portrait_dock.dart';
+import 'reading_lift.dart';
 
 class ReaderRoute<T> extends MaterialPageRoute<T> {
   ReaderRoute({
@@ -22,7 +23,7 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
     this.mobile = false,
     this.portraitDock = false,
     this.dockBounds,
-    this.readingBounds,
+    this.reading,
     this.lifted,
     this.dockViewport,
     this.expanded,
@@ -39,7 +40,8 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
   bool canTransitionFrom(TransitionRoute<dynamic> previousRoute) =>
       !mobile && super.canTransitionFrom(previousRoute);
 
-  final Rect? dockBounds, lifted, readingBounds;
+  final Rect? dockBounds, lifted;
+  final ReadingLaunch? reading;
   bool get timedDock =>
       portraitDock && dockBounds != null && lifted == null && !reduced;
   bool get openingDock =>
@@ -113,7 +115,7 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
   @override
   Duration get transitionDuration => reduced
       ? Duration.zero
-      : timedDock
+      : timedDock || (reading != null && mobile)
       ? DockOpening.duration
       : listening
       ? const Duration(milliseconds: 380)
@@ -185,32 +187,11 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
   ) {
     if (reduced) return child;
     if (!listening && !_interactive) {
-      final origin = readingBounds;
-      if (origin != null &&
-          portraitDock &&
+      final launch = reading;
+      if (launch != null &&
+          mobile &&
           MediaQuery.sizeOf(context) == dockViewport) {
-        final t = DockOpening.sheet.transform(animation.value);
-        final rect = Rect.lerp(origin, Offset.zero & dockViewport!, t)!;
-        return ClipRRect(
-          clipper: PlayerBounds(rect, 24 * (1 - t)),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (t < 1) ColoredBox(color: Tones.of(context).raised),
-              Transform.translate(
-                offset: Offset(0, rect.top),
-                child: Opacity(
-                  opacity: const Interval(
-                    .1,
-                    .86,
-                    curve: Curves.easeOut,
-                  ).transform(t),
-                  child: child,
-                ),
-              ),
-            ],
-          ),
-        );
+        return ReadingSheet(launch, animation, child);
       }
       if (linkedPassage) {
         return CupertinoPageTransition(

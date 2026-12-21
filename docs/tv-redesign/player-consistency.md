@@ -65,6 +65,12 @@ The page observes the finger independently of scroll position. Layout changes, j
 
 Now Reading always shows an upward chevron. Tap anywhere on the book or swipe up to reopen the reader at the saved position. The mode label fades as the player narrows. The accessible label still includes the mode and position at larger text sizes. The listening player keeps Play or Pause visible and retracts Next sentence as space runs out. During the next-chapter countdown the same Pause symbol cancels the countdown in both the player and the guide.
 
+### Reopening Page or Focus
+
+The glass panel follows an upward drag using the same geometry as Listen. The opening animation starts at the panel's last position, including when the mini-player is folded between the tabs. The panel stays in place for the first frame while Flutter lays out the new route offstage. A cancelled drag settles back without opening the book. A downward swipe dismisses the shortcut.
+
+The book cover stays visible until the chapter is ready. The reader fades in over it and stays paused. If opening takes longer than 650 milliseconds, the loading view and Close control become available. Reduce Motion skips the lift and the animated handoff. The tests in `phone_reading_lift_test.dart` cover the release point, direction of travel and delayed loading.
+
 ## The remote
 
 | Key | Page | Focus | Listen |

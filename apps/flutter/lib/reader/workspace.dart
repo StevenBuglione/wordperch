@@ -39,6 +39,7 @@ import 'player_pull.dart';
 import 'primary_bar.dart';
 import 'reader_exit.dart';
 import 'reader_settings.dart';
+import 'reading_lift.dart';
 import 'reading_page.dart';
 import 'resume_strip.dart';
 import 'search/library_tab.dart';
@@ -516,7 +517,7 @@ class _Workspace extends State<Workspace> {
     return ResumeStrip(
       session,
       spot,
-      (rect) => read(spot.book, null, null, false, null, key, rect),
+      (launch) => read(spot.book, null, null, false, null, key, null, launch),
       () => session.rememberReading(null),
       ask:
           widget.reader.canAsk &&
@@ -595,6 +596,7 @@ class _Workspace extends State<Workspace> {
     String? person,
     GlobalKey? sourceDock,
     Rect? lifted,
+    ReadingLaunch? launch,
   ]) async {
     if (listening.saving) return;
     final parked = listening.item;
@@ -630,6 +632,7 @@ class _Workspace extends State<Workspace> {
     while (mounted && current != null) {
       lastBook = current;
       final reading = current;
+      final arrival = resume == null && current == book ? launch : null;
       final fromDetails = routes?.showingBook(reading.id) ?? false;
       var about = false, notebook = false;
       current = await Navigator.of(context).push(
@@ -644,9 +647,7 @@ class _Workspace extends State<Workspace> {
           dockBounds: resume != null ? dockBounds : null,
           dockViewport: dockViewport,
           lifted: resume != null ? lifted : null,
-          readingBounds: !listen && resume == null && current == book
-              ? lifted
-              : null,
+          reading: arrival,
           expanded: resume == null || departing == null
               ? null
               : () {
@@ -659,6 +660,7 @@ class _Workspace extends State<Workspace> {
             href,
             citation: citation,
             resume: resume,
+            arrival: arrival,
             minimize: (player) {
               setState(() => listening.park((book: reading, player: player)));
             },

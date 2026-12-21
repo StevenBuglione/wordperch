@@ -9,6 +9,7 @@ import 'i18n/language.dart';
 import 'library_session.dart';
 import 'navigation_ask.dart';
 import 'portrait_dock.dart';
+import 'reading_lift.dart';
 import 'reading_spot.dart';
 import 'shelf_player.dart';
 
@@ -25,7 +26,7 @@ class ResumeStrip extends ShelfPlayer {
 
   final LibrarySession session;
   final ReadingSpot spot;
-  final ValueChanged<Rect> open;
+  final ValueChanged<ReadingLaunch> open;
   final VoidCallback dismiss;
   final void Function(CatalogBook?, String?)? ask;
   final double collapse;
@@ -57,16 +58,20 @@ class ResumeStrip extends ShelfPlayer {
       else if (spot.percent > 0 || spot.chapter == null)
         '${spot.percent}%',
     ].join(' · ');
+    final cover = BookCover(session, book, ReadingLaunch.coverHeight);
     void expand() {
       final render = context.findRenderObject();
       if (render is RenderBox && render.hasSize) {
-        open(render.localToGlobal(Offset.zero) & render.size);
+        final dock = render.localToGlobal(Offset.zero) & render.size;
+        open(ReadingLaunch(dock, dock, cover, book.title));
       }
     }
 
     final extra = ask;
-    return _PillGesture(
-      open: expand,
+    return ReadingLift(
+      open: open,
+      cover: cover,
+      title: book.title,
       dismiss: dismiss,
       child: GlassSurface.dock(
         captioned: true,
@@ -86,7 +91,7 @@ class ResumeStrip extends ShelfPlayer {
                     child: Row(
                       spacing: 10,
                       children: [
-                        BookCover(session, book, 35),
+                        SizedBox(height: 35, child: FittedBox(child: cover)),
                         Expanded(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -176,46 +181,4 @@ class ResumeStrip extends ShelfPlayer {
       ),
     );
   }
-}
-
-class _PillGesture extends StatefulWidget {
-  const _PillGesture({
-    required this.child,
-    required this.open,
-    required this.dismiss,
-  });
-  final Widget child;
-  final VoidCallback open, dismiss;
-  @override
-  State<_PillGesture> createState() => _PillGestureState();
-}
-
-class _PillGestureState extends State<_PillGesture> {
-  double distance = 0;
-  void reset() => setState(() => distance = 0);
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    excludeFromSemantics: true,
-    onVerticalDragStart: (_) => reset(),
-    onVerticalDragUpdate: (e) => setState(() => distance += e.delta.dy),
-    onVerticalDragCancel: reset,
-    onVerticalDragEnd: (e) {
-      final movement = distance + (e.primaryVelocity ?? 0) * .06;
-      reset();
-      if (movement < -36) widget.open();
-      if (movement > 36) widget.dismiss();
-    },
-    child: AnimatedSlide(
-      offset: Offset(
-        0,
-        MediaQuery.disableAnimationsOf(context)
-            ? 0
-            : (distance / 96).clamp(-.8, .35),
-      ),
-      duration: distance == 0 ? motion(context, 190) : Duration.zero,
-      curve: Curves.easeOutCubic,
-      child: widget.child,
-    ),
-  );
 }

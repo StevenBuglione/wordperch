@@ -33,6 +33,7 @@ import 'printed_reader.dart';
 import 'reading_dock.dart';
 import 'reading_frame.dart';
 import 'reading_index.dart';
+import 'reading_lift.dart';
 import 'reading_session.dart';
 import 'reading_spot.dart';
 import 'reading_tools.dart';
@@ -75,6 +76,7 @@ class ReadingPage extends StatefulWidget {
     this.book,
     this.href, {
     this.resume,
+    this.arrival,
     this.minimize,
     this.onReturn,
     this.person,
@@ -85,6 +87,7 @@ class ReadingPage extends StatefulWidget {
     super.key,
   });
   final ListenController? resume;
+  final ReadingLaunch? arrival;
   final ValueChanged<ListenController>? minimize;
   final ValueChanged<ReadingSpot?>? onReturn;
   final VoidCallback? about, notebook;
@@ -161,7 +164,12 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       unawaited(widget.session.alerts.opened(widget.book.title));
     }
     returning = widget.resume;
-    opened = open();
+    final launch = widget.arrival;
+    opened = launch == null
+        ? open()
+        : open().whenComplete(() {
+            if (!launch.ready.isCompleted) launch.ready.complete();
+          });
   }
 
   Future<ReadingSession> open() async {

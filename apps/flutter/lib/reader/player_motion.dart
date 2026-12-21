@@ -7,6 +7,17 @@ abstract final class DockOpening {
   static const _controls = Interval(0, 395 / 422, curve: jacket);
   static const _grip = Interval(0, 405 / 422, curve: jacket);
 
+  static Rect lift(Rect start, Size screen, double travel) {
+    final amount = travel.clamp(0.0, start.top);
+    final spread = Curves.easeOutCubic.transform((amount / 300).clamp(0, 1));
+    return Rect.fromLTRB(
+      start.left * (1 - spread),
+      start.top - amount,
+      start.right + (screen.width - start.right) * spread,
+      start.bottom + (screen.height - start.bottom) * spread,
+    );
+  }
+
   static double sheetWidth(double time, double start, double viewport) {
     final scale = (start / viewport).clamp(0.0, 1.0);
     return scale + (1 - scale) * sheet.transform(time);
