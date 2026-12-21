@@ -1,0 +1,8 @@
+{
+  "id": "fixture.codex-voice",
+  "name": "Codex voice translator",
+  "version": "0.1.0",
+  "api": 2,
+  "description": "Test only, never installed: translates Codex App Server's live voice as a component of the harness-plugin world (plugins/wit/harness.wit). The server refuses it as a plugin.",
+  "permissions": []
+}

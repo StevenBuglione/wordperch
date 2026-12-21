@@ -1,0 +1,195 @@
+package wordperch:plugin@2.0.0;
+
+// Proposed (#310), test-only: how an agent harness plugin's translator talks to WordPerch. The server registers no
+// harness from a plugin yet, so this world may change. The decision and the measurements behind it are in
+// docs/v2.0/platform/harness-contract.md.
+//
+// A translator is a state machine with no imports: no network, files, clock, settings, log or randomness. WordPerch
+// starts the vendor's program from the plugin's recipe, gives each line it prints to `handle`, and does what the
+// returned list says, in order. One component instance serves one session and is dropped with it.
+
+interface harness {
+    /// The contract revision a translator is written for.
+    type revision = u32;
+
+    enum operation-kind { account, models, task, conversation }
+
+    /// What the program can do for WordPerch. The plugin's manifest declares the same, and the narrower of the two holds.
+    record support {
+        revision: revision,
+        operations: list<operation-kind>,
+        /// The task names it answers, such as `explain`.
+        tasks: list<string>,
+        /// Whether text arrives in pieces before the end.
+        streaming: bool,
+        reasoning: bool,
+        /// Whether a task may name a model.
+        chooses-model: bool,
+        images: bool,
+        /// How the program reaches WordPerch's tools, if it can.
+        tools: list<tool-route>,
+        /// The actions a conversation may propose.
+        actions: list<string>,
+    }
+
+    enum tool-route {
+        /// The program is an MCP client and connects to WordPerch's own server.
+        mcp,
+        /// The program asks for a call in its own protocol, and the translator passes it on.
+        relayed,
+    }
+
+    // ---- What WordPerch asks for ------------------------------------------------------------------------------
+
+    /// The recipe holds each operation's command line. The translator never sees or changes it.
+    variant operation {
+        /// Read whether the reader is signed in, and to which kind of account.
+        account,
+        /// List the reader's models. The text is the recipe's model file, if it names one.
+        models(option<string>),
+        task(task),
+        conversation(conversation),
+    }
+
+    /// One bounded request. Core chose and fenced the passages, wrote the prompt and will check the answer.
+    record task {
+        name: string,
+        instructions: string,
+        prompt: string,
+        images: list<image>,
+        /// The JSON Schema the answer must follow, or none for prose.
+        schema: option<string>,
+        model: option<string>,
+        tools: option<tools>,
+    }
+
+    record image { media-type: string, data: list<u8> }
+
+    /// WordPerch's tools, already limited to what this task allows.
+    record tools {
+        /// Names, descriptions and input schemas, for the `relayed` route.
+        offered: list<tool>,
+        /// The address of WordPerch's MCP server on the container's network, for the `mcp` route.
+        address: option<string>,
+        /// Written where the program wants the bearer token. WordPerch replaces it on the way to the program, so the
+        /// translator never holds the token.
+        token-placeholder: string,
+    }
+
+    record tool { name: string, description: string, input-schema: string }
+
+    /// A live conversation about one passage. Audio is 24 kHz, 16-bit, mono, little-endian PCM both ways.
+    record conversation {
+        instructions: string,
+        /// The approved passage and where it is from.
+        context: string,
+        language: string,
+        model: option<string>,
+        /// The actions offered in this session. Voice never implies one.
+        actions: list<string>,
+    }
+
+    // ---- What WordPerch tells a session ------------------------------------------------------------------------
+
+    variant input {
+        /// One line the program printed, without its line break. Standard error never arrives.
+        line(string),
+        /// The program ended, with its exit code if known.
+        exited(option<s32>),
+        /// The reader's microphone, inside a window they opened.
+        audio(list<u8>),
+        /// A line the reader typed.
+        text(string),
+        /// The reader stopped the answer they hear. Late words and audio of that answer must not be passed on.
+        interrupt,
+        /// The outcome of a relayed tool call.
+        tool-result(tool-result),
+        /// The reader cancelled the task or ended the conversation. Ask the program to stop, then report `ended`.
+        stop,
+    }
+
+    record tool-result { id: string, outcome: result<string, string> }
+
+    // ---- What a session returns ----------------------------------------------------------------------------------
+
+    variant output {
+        /// Text for the program's standard input, exactly as given, line breaks included.
+        write(string),
+        close-input,
+        /// The request was accepted or the conversation is open. Carries the model the program reports, if any.
+        started(option<string>),
+        /// The provider's own id for this request, for the receipt.
+        reference(string),
+        /// A piece of the answer. `last` marks the whole text.
+        answer(answer-piece),
+        reasoning(piece),
+        heard(heard-piece),
+        audio(answer-audio),
+        proposed(proposed-action),
+        tool-call(tool-call),
+        usage(usage),
+        account(account-state),
+        models(list<model>),
+        /// The last output of a session. WordPerch ignores anything after it.
+        ended(outcome),
+    }
+
+    record piece { text: string, last: bool }
+    /// Answers are numbered from 1. WordPerch drops an interrupted answer's words and audio by this number, whatever
+    /// the translator does.
+    record answer-piece { answer: u32, text: string, last: bool }
+    record answer-audio { answer: u32, pcm: list<u8> }
+    /// What the reader said, by turn. `last` carries the whole line.
+    record heard-piece { turn: u32, text: string, last: bool }
+    /// An action by name and the finished turn that asked for it. Never a place or text.
+    record proposed-action { action: string, turn: u32 }
+    record tool-call { id: string, name: string, arguments: string }
+
+    /// Unknown values stay empty. Core works out a cost from its own records, never from this.
+    record usage { model: option<string>, input-units: option<u64>, output-units: option<u64> }
+
+    enum account-state {
+        signed-out,
+        /// The kind of account the plugin's manifest names, such as the reader's own plan.
+        connected,
+        /// Signed in another way, which WordPerch refuses to use.
+        other-account,
+    }
+
+    record model { id: string, label: string, about: option<string>, reasoning: bool, images: bool }
+
+    variant outcome {
+        /// The whole answer for a task, and empty for a conversation, an account check or a model list.
+        finished(string),
+        failed(failure),
+    }
+
+    /// The categories WordPerch has words for. WordPerch adds the plugin's id; the translator never names one.
+    enum problem {
+        signed-out,
+        account,
+        cancelled,
+        unavailable,
+        failed,
+        unsupported,
+        credit,
+        quota,
+        /// Sent, but whether it ran or what it cost isn't known. Never retried.
+        outcome-unknown,
+        /// The program used, or asked for, something the task doesn't allow.
+        not-allowed,
+    }
+
+    /// `detail` is for the server's owner. It never quotes the reader, the book or the program's raw output.
+    record failure { problem: problem, detail: option<string> }
+
+    describe: func() -> support;
+    /// Called once per instance, after the program started.
+    open: func(operation: operation) -> list<output>;
+    /// Called for each input, in order, until `ended`.
+    handle: func(input: input) -> list<output>;
+}
+
+world harness-plugin {
+    export harness;
+}

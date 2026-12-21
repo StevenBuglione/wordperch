@@ -1,0 +1,17 @@
+[package]
+name = "wordperch-fixture-harness-lab"
+description = "Test only: a harness translator that traps, loops, grows or floods on request (#310)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+# Not on the SDK: its bindings are for the plugin world, and a component carries the worlds of every crate it links.
+[dependencies]
+wit-bindgen.workspace = true
+
+[lints]
+workspace = true

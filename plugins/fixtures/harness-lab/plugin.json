@@ -1,0 +1,8 @@
+{
+  "id": "fixture.harness-lab",
+  "name": "Harness lab",
+  "version": "0.1.0",
+  "api": 2,
+  "description": "Test only, never installed: a component of the harness-plugin world (plugins/wit/harness.wit) that misbehaves on request.",
+  "permissions": []
+}

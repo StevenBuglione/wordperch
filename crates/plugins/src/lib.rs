@@ -5,6 +5,7 @@ pub mod bindings;
 pub mod contributions;
 mod convert;
 pub mod engine;
+pub mod harness;
 pub mod hooks;
 pub mod host;
 pub mod http;
