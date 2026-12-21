@@ -11,6 +11,8 @@ use crate::tar;
 use crate::{Error, Refused};
 
 pub const VOLUME_KEY: &str = "agent-volume.key";
+pub const UNPACK: &str = "/bin/tar";
+const UNPACK_ARGUMENTS: [&str; 5] = ["-x", "-f", "-", "-C", PROFILE];
 
 pub fn volume_key(state: &Path) -> Result<Vec<u8>, Error> {
     use std::os::unix::fs::OpenOptionsExt as _;
@@ -125,8 +127,8 @@ impl AgentRuntime {
 
     async fn fill(&self, provider: &str, image: &str, volume: &str, archive: &[u8]) -> Result<(), Error> {
         use tokio::io::AsyncReadExt as _;
-        let mut run = Run::new(Role::Agent, image, &["-x", "-f", "-", "-C", PROFILE], provider);
-        run.entrypoint = Some(vec!["/bin/tar".into()]);
+        let mut run = Run::new(Role::Agent, image, &UNPACK_ARGUMENTS, provider);
+        run.entrypoint = Some(vec![UNPACK.to_owned()]);
         run.volume = Some(volume.to_owned());
         run.memory_mib = 128;
         run.processes = 16;

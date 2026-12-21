@@ -16,7 +16,7 @@ mod images;
 mod volumes;
 
 pub use images::ImageBuild;
-pub use volumes::{VOLUME_KEY, volume_key, volume_name};
+pub use volumes::{UNPACK, VOLUME_KEY, volume_key, volume_name};
 
 static CONTAINER: LazyLock<Option<Regex>> = LazyLock::new(|| pattern("^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$"));
 static PROVIDER: LazyLock<Option<Regex>> = LazyLock::new(|| pattern("^[a-z][a-z0-9]{0,23}$"));

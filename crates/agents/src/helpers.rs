@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use crate::Error;
-use crate::runtime::{AgentRuntime, ImageBuild};
+use crate::runtime::{AgentRuntime, ImageBuild, UNPACK};
 use crate::sandbox::{PREPARE_ENTRYPOINT, PROFILE};
 use crate::tar::TarEntry;
 
@@ -38,6 +38,7 @@ pub async fn build_prepare_image(runtime: &AgentRuntime, bytes: &[u8]) -> Result
     let files = [
         TarEntry::new("bin", None, 0x1ed)?,
         TarEntry::new("bin/sh", Some(bytes.to_vec()), 0x1ed)?,
+        TarEntry::new(UNPACK.trim_start_matches('/'), Some(bytes.to_vec()), 0x1ed)?,
         TarEntry::new(PROFILE.trim_start_matches('/'), None, 0x1ed)?,
     ];
     let tag = format!("localhost/wordperch-prepare:{}", &digest[..16]);

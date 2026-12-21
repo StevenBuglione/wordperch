@@ -361,7 +361,7 @@ async fn checks(
 ) -> Result<Vec<String>, String> {
     let volume = containers.volume(reader).await.map_err(|f| f.message().to_owned())?;
     let run = containers
-        .sandbox_run(&volume, &["--version".to_owned()], "0")
+        .sandbox_run(&volume, &["--version".to_owned()], &"0".repeat(32))
         .await
         .map_err(|f| f.message().to_owned())?;
     let process = runtime.start(&run).await.map_err(|e| e.message().to_owned())?;

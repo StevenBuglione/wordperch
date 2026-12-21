@@ -56,6 +56,14 @@ fn only_anthropics_unmodified_program_is_accepted() {
     );
 }
 
+fn assert_launchable(created: &[Value]) {
+    let version = created.iter().find(|run| run["Cmd"] == json!(["--version"])).unwrap();
+    let marker = format!("{}=", claude::NONCE);
+    let set = version["Env"].as_array().unwrap();
+    let nonce = set.iter().find_map(|set| set.as_str()?.strip_prefix(&marker)).unwrap();
+    assert!((32..=64).contains(&nonce.len()) && nonce.bytes().all(|b| b.is_ascii_hexdigit()));
+}
+
 #[tokio::test]
 async fn the_image_plan_waits_refuses_and_qualifies() {
     let world = world().await;
@@ -122,6 +130,7 @@ async fn the_image_plan_waits_refuses_and_qualifies() {
         .queue(&candidate, Transcript::new(0).stdout("2.1.337 (Claude Code)\n"));
     world.engine.queue(&candidate, Transcript::new(0).stdout(&signed_out));
     assert_eq!((ready.smoke)(candidate.clone()).await, Vec::<String>::new());
+    assert_launchable(&world.engine.created());
     let signed_in = json!({"loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty"}).to_string();
     world
         .engine
