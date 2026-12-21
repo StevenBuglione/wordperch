@@ -1,2 +1,0 @@
-"package": {"url": "vector-package.wasm", "sha256": "c2e83a7409e813d23c8b877e4accbf50b5f639af6afcd228be88e70f2226c02a", "size": 65},
-"signature": {"key": "21fe31dfa154a261", "ed25519": "/8mLcA3WXTU+bWyi1y2hTr3GEXeRehcmmX9/HUJEqd4w5ZlmCI1VCQ+TtmcnhMTGFXM0NMMhRsngZgcZ+clfAA=="}

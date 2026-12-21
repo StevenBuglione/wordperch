@@ -331,8 +331,8 @@
     <string name="admin_registries_intro">⟦Åđđ å ŕéĝîšţŕý ţö ƀŕöŵšé þļûĝîñš îţš þûƀļîšĥéŕš šîĝñéđ. ŴöŕđÞéŕçĥ îñšţåļļš öñļý þåçķåĝéš šîĝñéđ ƀý å ķéý ýöû åđđ ĥéŕé, åñđ çĥéçķš éåçĥ đöŵñļöåđ åĝåîñšţ îţš šîĝñåţûŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñîñé ţéñ é⟧</string>
     <string name="admin_registry_removed">⟦%1$s ŕéɱöʋéđ. Þļûĝîñš îñšţåļļéđ ƒŕöɱ îţ ķééþ ŕûññîñĝ. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
     <string name="admin_registry_name">⟦Ñåɱé, šûçĥ åš Çöɱɱûñîţý þļûĝîñš ŏñé ţŵŏ ţ⟧</string>
-    <string name="admin_registry_url">⟦Îñđéх åđđŕéšš, ĥţţþš://…/îñđéх.ĵšöñ ŏñé ţŵŏ ţĥ⟧</string>
-    <string name="admin_registry_key">⟦Þûƀļîšĥéŕ'š þûƀļîç ķéý (éđ25519, ƀåšé64) ŏñé ţŵŏ ţĥŕé⟧</string>
+    <string name="admin_registry_url">⟦Ŕéĝîšţŕý åđđŕéšš, šûçĥ åš ĝĥçŕ.îö/éхåɱþļé/þļûĝîñš ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
+    <string name="admin_registry_key">⟦Þûƀļîšĥéŕ'š çöšîĝñ þûƀļîç ķéý ŏñé ţŵŏ ţ⟧</string>
     <string name="admin_adding">⟦Åđđîñĝ… ŏñ⟧</string>
     <string name="admin_add_registry">⟦Åđđ ŕéĝîšţŕý ŏñé⟧</string>
     <string name="admin_registry_added">⟦Ŕéĝîšţŕý åđđéđ. Ɓŕöŵšé îţ ţö šéé ŵĥåţ îţ öƒƒéŕš. ŏñé ţŵŏ ţĥŕéé⟧</string>

@@ -7508,7 +7508,7 @@
       },
       "post": {
         "operationId": "pluginRegistryAdd",
-        "description": "Adds a registry: the HTTPS address of its static index and the ed25519 public keys whose signatures to accept for it.",
+        "description": "Adds a registry: the OCI address of its signed plugin catalog and the cosign public keys whose signatures to accept for it.",
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginRegistryInput"}}}
@@ -12013,7 +12013,7 @@
           },
           "signedBy": {
             "type": ["string", "null"],
-            "description": "The trusted key that signed the package's digest; null when none did"
+            "description": "The trusted key that signed the catalog listing this package"
           },
           "compatible": {"type": "boolean"},
           "installed": {"type": ["string", "null"], "description": "The installed version"},
@@ -12026,12 +12026,16 @@
         "required": ["label", "url", "publicKeys"],
         "properties": {
           "label": {"type": "string", "minLength": 1, "maxLength": 60},
-          "url": {"type": "string", "description": "The index, https only", "maxLength": 2000},
+          "url": {
+            "type": "string",
+            "description": "The OCI registry address of the plugin catalog, such as ghcr.io/example/plugins",
+            "maxLength": 2000
+          },
           "publicKeys": {
             "type": "array",
             "minItems": 1,
             "maxItems": 5,
-            "items": {"type": "string", "description": "A raw 32-byte ed25519 public key in base64"}
+            "items": {"type": "string", "description": "A cosign public key: P-256, in PEM"}
           }
         }
       },
@@ -12052,7 +12056,7 @@
         "type": "object",
         "required": ["id", "addedAt"],
         "properties": {
-          "id": {"type": "string", "description": "The first 16 hex characters of the key's SHA-256"},
+          "id": {"type": "string", "description": "The first 16 hex characters of the SHA-256 of the key's DER form"},
           "addedAt": {"type": "integer", "format": "int64"}
         }
       },

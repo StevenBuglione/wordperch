@@ -58,7 +58,7 @@ fn fresh() -> ((TempDir, Registry), Bench<Store>) {
             views: common::fixture("view-lab"),
         },
         registry: Published {
-            url: stand_in.index_url(),
+            url: stand_in.address(),
             key: stand_in.public_key(),
         },
     };

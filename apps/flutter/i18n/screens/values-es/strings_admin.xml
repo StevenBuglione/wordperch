@@ -346,8 +346,8 @@
     <string name="admin_registries_intro">Añade un registro para explorar los complementos que firmaron sus editores. WordPerch solo instala paquetes firmados con una clave que añadas aquí y comprueba cada descarga con su firma.</string>
     <string name="admin_registry_removed">%1$s eliminado. Los complementos instalados desde él siguen funcionando.</string>
     <string name="admin_registry_name">Nombre, por ejemplo Complementos de la comunidad</string>
-    <string name="admin_registry_url">Dirección del índice, https://…/index.json</string>
-    <string name="admin_registry_key">Clave pública del editor (ed25519, base64)</string>
+    <string name="admin_registry_url">Dirección del registro, como ghcr.io/example/plugins</string>
+    <string name="admin_registry_key">Clave pública de cosign del editor</string>
     <string name="admin_adding">Añadiendo…</string>
     <string name="admin_add_registry">Añadir registro</string>
     <string name="admin_registry_added">Registro añadido. Explóralo para ver lo que ofrece.</string>

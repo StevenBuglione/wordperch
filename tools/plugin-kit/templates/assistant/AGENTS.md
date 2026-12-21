@@ -111,19 +111,17 @@ The server holds every plugin to these, and a plugin that breaks one fails that 
 - **For your own server:** in WordPerch, open Admin → Plugins → Install a plugin and upload
   `__folder__/__name__.wasm`. The owner sees the plugin's permissions and approves them, and only then does it start.
   The server must run the WebAssembly plugin host: the Rust server does.
-- **Through a registry** ([#95](https://github.com/StevenBuglione/wordperch/issues/95)), the owner adds a registry's
-  index URL and trusts its publisher key. To publish, with `wordperch-plugin` run as
-  `tools/dev/cargo run -q --manifest-path plugins/Cargo.toml --bin wordperch-plugin --`:
-  1. Make a key once with `wordperch-plugin keygen publisher.key`. Keep `publisher.key` outside the repository; never
-     commit it.
-  2. Sign the package with `wordperch-plugin sign publisher.key __folder__/__name__.wasm`. It checks the package first,
-     then prints the entry's `package` (`url`, `sha256`, `size`) and `signature` (`key`, `ed25519`). The signature is
-     over `wordperch-plugin-package-v1:<sha256 in hex>`.
-  3. Add an entry to the index (`"format": "wordperch-registry-1"`) with the same `id`, `version` and `permissions` as
-     plugin.json, plus `name`, `description` and `publisher`, and `"pluginApi": {"min": "2.0"}`.
+- **Through a registry** ([#95](https://github.com/StevenBuglione/wordperch/issues/95)), the owner adds the address of a
+  signed catalog on an OCI registry and trusts its publisher's cosign key. To publish:
+  1. Make a key once with `cosign generate-key-pair`. Keep the private key outside the repository; never commit it.
+  2. Push the package with `wkg oci push` and sign its digest with `cosign sign`.
+  3. Write the catalog with `wordperch-plugin catalog`, run as
+     `tools/dev/cargo run -q --manifest-path plugins/Cargo.toml --bin wordperch-plugin --`. It checks each package first.
+     Set `author` in plugin.json: owners see it as the publisher.
+  4. Push the catalog with `oras push` and sign its digest too.
 
-  The server refuses a package whose hash, signature, id, version or permissions differ from the entry, and one that
-  needs a newer plugin API than it has. `docs/v2.0/platform/plugin-publishing.md` has the full format.
+  The server refuses a package whose digest, signature, id, version or permissions differ from the catalog, and one that
+  needs a newer plugin API than it has. `docs/v2.0/platform/plugin-publishing.md` has the exact commands.
 - **A plugin an agent builds is the owner's responsibility.** Say so in the description if you publish it.
 
 ## Checklist

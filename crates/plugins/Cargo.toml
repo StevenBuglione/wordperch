@@ -18,8 +18,13 @@ workspace = true
 # precompiled cache needs the unsafe Component::deserialize), `wat`, `pooling-allocator` or WASI: plugins import only
 # wordperch:plugin/* and are compiled when installed and at start.
 wasmtime = { version = "=51.0.2", default-features = false, features = ["async", "component-model", "cranelift", "runtime", "std"] }
-# Registries and package signatures (slice 3): ed25519 from ring, which rustls already brings (no OpenSSL or aws-lc).
+# Cosign bundles (#307) are read here, with P-256 from ring, which rustls already brings (no OpenSSL or aws-lc).
 base64 = "0.23"
+futures-util = { version = "0.3", default-features = false }
+http = "1"
+http-body-util = "0.1"
+# OCI registries (#307), over this crate's own reqwest client: no default TLS.
+oci-client = { version = "0.20", default-features = false, features = ["rustls-tls-no-provider"] }
 regex = "1"
 # Registries' fetches and plugins' outbound HTTPS (the `http` import), with rustls and ring.
 reqwest.workspace = true
@@ -31,6 +36,7 @@ serde_json = { workspace = true, features = ["raw_value"] }
 sha2 = "0.11"
 zeroize = "1"
 thiserror.workspace = true
+tower = { version = "0.5", default-features = false, features = ["util"] }
 tokio = { version = "1", features = ["rt", "sync", "time"] }
 tracing = "0.1"
 webpki-roots.workspace = true

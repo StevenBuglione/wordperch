@@ -1,38 +1,32 @@
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
 
 use wordperch_core::utf16;
 
-use super::wire::{ApiRange, RegistryEntry};
+use super::wire::{ApiRange, CatalogEntry};
 use super::{API, Installed, ListingFields, Origin};
-use crate::signing;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Check {
     pub action: &'static str,
-    pub signed_by: Option<String>,
     pub compatible: bool,
     pub code: Option<&'static str>,
     pub problem: Option<String>,
 }
 
 pub(super) struct Context<'a> {
-    pub keys: &'a BTreeMap<String, Vec<u8>>,
     pub installed: Option<&'a Installed>,
     pub origin: Option<&'a Origin>,
     pub registry: &'a str,
 }
 
 pub(super) fn assess(
-    entry: &RegistryEntry,
+    entry: &CatalogEntry,
     cx: &Context<'_>,
     problems: impl FnOnce(&ListingFields<'_>) -> Vec<String>,
 ) -> Check {
-    let signed_by = signed_by(entry, cx.keys);
     let compatible = compatible(&entry.plugin_api);
     let refuse = |code: &'static str, problem: String| Check {
         action: "unavailable",
-        signed_by: signed_by.clone(),
         compatible,
         code: Some(code),
         problem: Some(problem),
@@ -47,7 +41,7 @@ pub(super) fn assess(
     });
     if !fields.is_empty()
         || utf16::is_blank(&entry.publisher)
-        || !is_sha256(&entry.package.sha256)
+        || !is_digest(&entry.package.digest)
         || entry.package.size <= 0
     {
         let first = fields
@@ -55,18 +49,11 @@ pub(super) fn assess(
             .map_or("it needs a publisher, a digest and a size", String::as_str);
         return refuse("invalid_listing", format!("The listing is incomplete: {first}."));
     }
-    if signed_by.is_none() {
-        return refuse(
-            "package_unsigned",
-            "Not signed by a key you trust for this registry.".into(),
-        );
-    }
     if !compatible {
         return refuse("plugin_api_mismatch", mismatch(&entry.plugin_api));
     }
     let ok = |action: &'static str, code: Option<&'static str>| Check {
         action,
-        signed_by: signed_by.clone(),
         compatible: true,
         code,
         problem: None,
@@ -74,8 +61,8 @@ pub(super) fn assess(
     let Some(installed) = cx.installed else {
         return ok("install", None);
     };
-    match cx.origin {
-        Some(origin) if origin.registry == cx.registry => {}
+    let origin = match cx.origin {
+        Some(origin) if origin.registry == cx.registry => origin,
         Some(_) => return refuse("plugin_id_taken", "Installed from another registry.".into()),
         None => {
             return refuse(
@@ -83,7 +70,7 @@ pub(super) fn assess(
                 "A plugin you installed another way already uses this id.".into(),
             );
         }
-    }
+    };
     match compare_versions(&entry.version, &installed.version) {
         Ordering::Less => refuse(
             "plugin_downgrade",
@@ -91,10 +78,10 @@ pub(super) fn assess(
         ),
         Ordering::Greater => ok("update", None),
         Ordering::Equal
-            if installed
-                .sha256
+            if origin
+                .digest
                 .as_ref()
-                .is_some_and(|sha| !sha.eq_ignore_ascii_case(&entry.package.sha256)) =>
+                .is_some_and(|digest| *digest != entry.package.digest) =>
         {
             refuse(
                 "package_changed",
@@ -103,14 +90,6 @@ pub(super) fn assess(
         }
         Ordering::Equal => ok("installed", Some("plugin_installed")),
     }
-}
-
-fn signed_by(entry: &RegistryEntry, keys: &BTreeMap<String, Vec<u8>>) -> Option<String> {
-    let signature = entry.signature.as_ref()?;
-    let key = keys.get(&signature.key)?;
-    let bytes = signing::decode_base64(&signature.ed25519)?;
-    (is_sha256(&entry.package.sha256) && signing::verify(key, &entry.package.sha256, &bytes))
-        .then(|| signature.key.clone())
 }
 
 fn mismatch(range: &ApiRange) -> String {
@@ -124,8 +103,9 @@ fn mismatch(range: &ApiRange) -> String {
     )
 }
 
-pub(super) fn is_sha256(text: &str) -> bool {
-    text.len() == 64 && text.bytes().all(|b| b.is_ascii_hexdigit())
+fn is_digest(text: &str) -> bool {
+    text.strip_prefix("sha256:")
+        .is_some_and(|hex| hex.len() == 64 && hex.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
 }
 
 pub(super) fn compatible(range: &ApiRange) -> bool {

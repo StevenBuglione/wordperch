@@ -378,8 +378,8 @@
     <string name="admin_registries_intro">Add a registry to browse plugins its publishers signed. WordPerch installs only packages signed by a key you add here, and checks each download against its signature.</string>
     <string name="admin_registry_removed">%1$s removed. Plugins installed from it keep running.</string>
     <string name="admin_registry_name">Name, such as Community plugins</string>
-    <string name="admin_registry_url">Index address, https://…/index.json</string>
-    <string name="admin_registry_key">Publisher's public key (ed25519, base64)</string>
+    <string name="admin_registry_url">Registry address, such as ghcr.io/example/plugins</string>
+    <string name="admin_registry_key">Publisher's cosign public key</string>
     <string name="admin_adding">Adding…</string>
     <string name="admin_add_registry">Add registry</string>
     <string name="admin_registry_added">Registry added. Browse it to see what it offers.</string>

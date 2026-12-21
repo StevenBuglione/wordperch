@@ -1,18 +1,33 @@
-use ring::rand::SystemRandom;
-use ring::signature::{Ed25519KeyPair, KeyPair};
-use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-pub const DOMAIN: &str = "wordperch-plugin-package-v1:";
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use ring::rand::SystemRandom;
+use ring::signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair as _};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+
+const MANIFEST: &str = "application/vnd.oci.image.manifest.v1+json";
+const INDEX: &str = "application/vnd.oci.image.index.v1+json";
+const EMPTY: &str = "application/vnd.oci.empty.v1+json";
+const BUNDLE: &str = "application/vnd.dev.sigstore.bundle.v0.3+json";
+const CATALOG: &str = "application/vnd.wordperch.plugin.catalog.v1+json";
+const REPOSITORY: &str = "plugins";
+const TOKEN: &str = "stand-in-token";
+const P256: [u8; 26] = [
+    0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce,
+    0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00,
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Signing {
     Registry,
     Foreign,
     Flipped,
+    Another,
     Unsigned,
 }
 
@@ -22,6 +37,7 @@ pub enum Serving {
     Tampered,
     Redirect,
     Missing,
+    Mislabelled,
 }
 
 #[derive(Debug, Clone)]
@@ -59,53 +75,66 @@ impl Entry {
     pub fn sha256(&self) -> String {
         hex(&Sha256::digest(&self.bytes))
     }
+
+    fn manifest(&self) -> Vec<u8> {
+        let config = if self.serving == Serving::Mislabelled {
+            "application/vnd.oci.image.config.v1+json"
+        } else {
+            "application/vnd.wasm.config.v0+json"
+        };
+        manifest(config, "application/wasm", &self.bytes, None)
+    }
+
+    pub fn digest(&self) -> String {
+        digest(&self.manifest())
+    }
 }
 
 #[derive(Debug)]
 pub struct Registry {
     address: SocketAddr,
-    key: Arc<Ed25519KeyPair>,
+    key: EcdsaKeyPair,
     state: Arc<Mutex<State>>,
 }
 
 #[derive(Debug, Default)]
 struct State {
+    objects: HashMap<String, Answer>,
     entries: Vec<Entry>,
-    index: Option<Vec<u8>>,
+    catalog: Option<Vec<u8>>,
+    catalog_signing: Option<Signing>,
+    token: bool,
     requests: Vec<String>,
     stopped: bool,
 }
 
+type Answer = (u16, Vec<u8>, Vec<(&'static str, String)>);
+
 impl Registry {
     pub fn start(entries: Vec<Entry>) -> std::io::Result<Self> {
-        let rng = SystemRandom::new();
-        let pkcs8 = Ed25519KeyPair::generate_pkcs8(&rng).map_err(|_| std::io::Error::other("no ed25519 key"))?;
-        let key = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).map_err(|_| std::io::Error::other("no ed25519 key"))?;
+        let key = key_pair().ok_or_else(|| std::io::Error::other("no P-256 key"))?;
         let listener = TcpListener::bind("127.0.0.1:0")?;
         let address = listener.local_addr()?;
         let registry = Self {
             address,
-            key: Arc::new(key),
+            key,
             state: Arc::new(Mutex::new(State {
                 entries,
                 ..State::default()
             })),
         };
-        let (key, state) = (Arc::clone(&registry.key), Arc::clone(&registry.state));
-        std::thread::spawn(move || accept(&listener, address, &key, &state));
+        registry.publish();
+        let state = Arc::clone(&registry.state);
+        std::thread::spawn(move || accept(&listener, address, &state));
         Ok(registry)
     }
 
-    pub fn origin(&self) -> String {
-        format!("http://{}", self.address)
-    }
-
-    pub fn index_url(&self) -> String {
-        format!("{}/index.json", self.origin())
+    pub fn address(&self) -> String {
+        format!("{}/{REPOSITORY}", self.address)
     }
 
     pub fn public_key(&self) -> String {
-        base64(self.key.public_key().as_ref())
+        pem(self.key.public_key().as_ref())
     }
 
     pub fn key_id(&self) -> String {
@@ -114,27 +143,97 @@ impl Registry {
 
     pub fn set_entries(&self, entries: Vec<Entry>) {
         lock(&self.state).entries = entries;
+        self.publish();
     }
 
-    pub fn set_index(&self, raw: Option<Vec<u8>>) {
-        lock(&self.state).index = raw;
+    pub fn set_catalog(&self, raw: Option<Vec<u8>>) {
+        lock(&self.state).catalog = raw;
+        self.publish();
     }
 
-    pub fn index(&self) -> Value {
-        index(self.address, &self.key, &lock(&self.state).entries)
+    pub fn sign_catalog(&self, signing: Signing) {
+        lock(&self.state).catalog_signing = Some(signing);
+        self.publish();
+    }
+
+    pub fn require_token(&self) {
+        lock(&self.state).token = true;
     }
 
     pub fn requests(&self) -> Vec<String> {
         lock(&self.state).requests.clone()
     }
 
-    #[must_use]
-    pub fn signature(&self, sha256: &str) -> String {
-        base64(
-            self.key
-                .sign(format!("{DOMAIN}{}", sha256.to_lowercase()).as_bytes())
-                .as_ref(),
-        )
+    fn publish(&self) {
+        let mut state = lock(&self.state);
+        let mut objects = HashMap::new();
+        for (n, entry) in state.entries.iter().enumerate() {
+            self.push_package(&mut objects, &format!("{REPOSITORY}/{n}"), entry);
+        }
+        let catalog = state
+            .catalog
+            .clone()
+            .unwrap_or_else(|| catalog(&state.entries).to_string().into_bytes());
+        let manifest = manifest(EMPTY, CATALOG, &catalog, None);
+        push(&mut objects, REPOSITORY, &manifest, &catalog);
+        objects.insert(
+            format!("/v2/{REPOSITORY}/manifests/latest"),
+            found(MANIFEST, manifest.clone()),
+        );
+        let signing = state.catalog_signing.unwrap_or(Signing::Registry);
+        self.push_signature(&mut objects, REPOSITORY, &digest(&manifest), signing);
+        state.objects = objects;
+    }
+
+    fn push_package(&self, objects: &mut HashMap<String, Answer>, repository: &str, entry: &Entry) {
+        let manifest = entry.manifest();
+        push(objects, repository, &manifest, &entry.bytes);
+        let blob = format!("/v2/{repository}/blobs/{}", digest(&entry.bytes));
+        match entry.serving {
+            Serving::Exact | Serving::Mislabelled => {}
+            Serving::Tampered => {
+                let mut bytes = entry.bytes.clone();
+                if let Some(last) = bytes.last_mut() {
+                    *last ^= 0xff;
+                }
+                objects.insert(blob, found("application/octet-stream", bytes));
+            }
+            Serving::Redirect => {
+                let moved = format!("/moved/{repository}");
+                let location = format!("http://{}{moved}", self.address);
+                objects.insert(moved, found("application/octet-stream", entry.bytes.clone()));
+                objects.insert(blob, (307, Vec::new(), vec![("Location", location)]));
+            }
+            Serving::Missing => {
+                objects.remove(&blob);
+            }
+        }
+        self.push_signature(objects, repository, &digest(&manifest), entry.signing);
+    }
+
+    fn push_signature(&self, objects: &mut HashMap<String, Answer>, repository: &str, about: &str, signing: Signing) {
+        let subject = if signing == Signing::Another {
+            digest(b"another package")
+        } else {
+            about.to_owned()
+        };
+        let bundle = match signing {
+            Signing::Registry | Signing::Another => bundle(&self.key, &subject, false),
+            Signing::Flipped => bundle(&self.key, &subject, true),
+            Signing::Foreign => key_pair().and_then(|key| bundle(&key, &subject, false)),
+            Signing::Unsigned => None,
+        };
+        let Some(bundle) = bundle else { return };
+        let manifest = manifest(EMPTY, BUNDLE, &bundle, Some(about));
+        push(objects, repository, &manifest, &bundle);
+        let index = json!({"schemaVersion": 2, "mediaType": INDEX, "manifests": [{
+            "mediaType": MANIFEST, "size": manifest.len(), "digest": digest(&manifest), "artifactType": BUNDLE,
+        }]});
+        let tag = about.replace(':', "-");
+        objects.insert(
+            format!("/v2/{repository}/manifests/{tag}"),
+            found(INDEX, index.to_string().into_bytes()),
+        );
     }
 }
 
@@ -145,14 +244,101 @@ impl Drop for Registry {
     }
 }
 
-fn accept(listener: &TcpListener, address: SocketAddr, key: &Arc<Ed25519KeyPair>, state: &Arc<Mutex<State>>) {
+fn found(media: &str, body: Vec<u8>) -> Answer {
+    (200, body, vec![("Content-Type", media.to_owned())])
+}
+
+fn push(objects: &mut HashMap<String, Answer>, repository: &str, manifest: &[u8], layer: &[u8]) {
+    objects.insert(
+        format!("/v2/{repository}/manifests/{}", digest(manifest)),
+        found(MANIFEST, manifest.to_vec()),
+    );
+    objects.insert(
+        format!("/v2/{repository}/blobs/{}", digest(layer)),
+        found("application/octet-stream", layer.to_vec()),
+    );
+}
+
+fn manifest(config: &str, media: &str, layer: &[u8], subject: Option<&str>) -> Vec<u8> {
+    let mut manifest = json!({
+        "schemaVersion": 2,
+        "mediaType": MANIFEST,
+        "config": {"mediaType": config, "digest": digest(b"{}"), "size": 2},
+        "layers": [{"mediaType": media, "digest": digest(layer), "size": layer.len()}],
+    });
+    if let (Some(subject), Some(fields)) = (subject, manifest.as_object_mut()) {
+        fields.insert("artifactType".to_owned(), json!(BUNDLE));
+        fields.insert(
+            "subject".to_owned(),
+            json!({"mediaType": MANIFEST, "digest": subject, "size": 2}),
+        );
+    }
+    manifest.to_string().into_bytes()
+}
+
+fn catalog(entries: &[Entry]) -> Value {
+    let plugins: Vec<Value> = entries
+        .iter()
+        .enumerate()
+        .map(|(n, entry)| {
+            json!({
+                "id": entry.id, "name": entry.name, "version": entry.version, "description": entry.description,
+                "publisher": entry.publisher,
+                "pluginApi": match &entry.api.1 {
+                    Some(max) => json!({"min": entry.api.0, "max": max}),
+                    None => json!({"min": entry.api.0}),
+                },
+                "permissions": entry.permissions,
+                "package": {"repository": format!("{REPOSITORY}/{n}"), "digest": entry.digest(),
+                    "size": entry.size.or_else(|| u64::try_from(entry.bytes.len()).ok())},
+            })
+        })
+        .collect();
+    json!({"name": "Stand-in Registry", "plugins": plugins})
+}
+
+fn key_pair() -> Option<EcdsaKeyPair> {
+    let rng = SystemRandom::new();
+    let pkcs8 = EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &rng).ok()?;
+    EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8.as_ref(), &rng).ok()
+}
+
+fn bundle(key: &EcdsaKeyPair, subject: &str, flipped: bool) -> Option<Vec<u8>> {
+    let kind = "application/vnd.in-toto+json";
+    let payload = json!({
+        "_type": "https://in-toto.io/Statement/v1",
+        "subject": [{"digest": {"sha256": subject.strip_prefix("sha256:")?}}],
+        "predicateType": "https://sigstore.dev/cosign/sign/v1",
+        "predicate": {},
+    })
+    .to_string();
+    let message = format!("DSSEv1 {} {kind} {} {payload}", kind.len(), payload.len());
+    let mut signature = key
+        .sign(&SystemRandom::new(), message.as_bytes())
+        .ok()?
+        .as_ref()
+        .to_vec();
+    if let Some(last) = signature.last_mut().filter(|_| flipped) {
+        *last ^= 1;
+    }
+    let bundle = json!({
+        "mediaType": BUNDLE,
+        "verificationMaterial": {"publicKey": {"hint": ""}},
+        "dsseEnvelope": {
+            "payload": STANDARD.encode(payload), "payloadType": kind, "signatures": [{"sig": STANDARD.encode(signature)}],
+        },
+    });
+    Some(bundle.to_string().into_bytes())
+}
+
+fn accept(listener: &TcpListener, address: SocketAddr, state: &Arc<Mutex<State>>) {
     for stream in listener.incoming() {
         if lock(state).stopped {
             break;
         }
         let Ok(stream) = stream else { continue };
-        let (key, state) = (Arc::clone(key), Arc::clone(state));
-        std::thread::spawn(move || serve(stream, address, &key, &state));
+        let state = Arc::clone(state);
+        std::thread::spawn(move || serve(stream, address, &state));
     }
 }
 
@@ -160,52 +346,7 @@ fn lock(state: &Mutex<State>) -> MutexGuard<'_, State> {
     state.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-fn index(address: SocketAddr, key: &Ed25519KeyPair, entries: &[Entry]) -> Value {
-    let plugins: Vec<Value> = entries
-        .iter()
-        .enumerate()
-        .map(|(n, entry)| {
-            let sha256 = entry.sha256();
-            let message = format!("{DOMAIN}{sha256}");
-            let signature = match entry.signing {
-                Signing::Registry => Some((key_id(key.public_key().as_ref()), key.sign(message.as_bytes()).as_ref().to_vec())),
-                Signing::Flipped => {
-                    let mut bytes = key.sign(message.as_bytes()).as_ref().to_vec();
-                    if let Some(byte) = bytes.get_mut(10) {
-                        *byte ^= 1;
-                    }
-                    Some((key_id(key.public_key().as_ref()), bytes))
-                }
-                Signing::Foreign => foreign(&message),
-                Signing::Unsigned => None,
-            };
-            let mut plugin = json!({
-                "id": entry.id, "name": entry.name, "version": entry.version, "description": entry.description,
-                "publisher": entry.publisher,
-                "pluginApi": match &entry.api.1 { Some(max) => json!({"min": entry.api.0, "max": max}), None => json!({"min": entry.api.0}) },
-                "permissions": entry.permissions,
-                "package": {"url": format!("http://{address}/packages/{n}"), "sha256": sha256,
-                    "size": entry.size.or_else(|| u64::try_from(entry.bytes.len()).ok())},
-            });
-            if let (Some((key, bytes)), Some(fields)) = (signature, plugin.as_object_mut()) {
-                fields.insert("signature".to_owned(), json!({"key": key, "ed25519": base64(&bytes)}));
-            }
-            plugin
-        })
-        .collect();
-    json!({"format": "wordperch-registry-1", "name": "Stand-in Registry", "plugins": plugins})
-}
-
-fn foreign(message: &str) -> Option<(String, Vec<u8>)> {
-    let pkcs8 = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).ok()?;
-    let other = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).ok()?;
-    Some((
-        key_id(other.public_key().as_ref()),
-        other.sign(message.as_bytes()).as_ref().to_vec(),
-    ))
-}
-
-fn serve(stream: TcpStream, address: SocketAddr, key: &Ed25519KeyPair, state: &Mutex<State>) {
+fn serve(stream: TcpStream, address: SocketAddr, state: &Mutex<State>) {
     let mut reader = BufReader::new(match stream.try_clone() {
         Ok(stream) => stream,
         Err(_) => return,
@@ -214,8 +355,12 @@ fn serve(stream: TcpStream, address: SocketAddr, key: &Ed25519KeyPair, state: &M
     if reader.read_line(&mut line).is_err() {
         return;
     }
+    let mut signed_in = false;
     let mut header = String::new();
     while reader.read_line(&mut header).is_ok_and(|n| n > 2) {
+        signed_in |= header
+            .trim()
+            .eq_ignore_ascii_case(&format!("authorization: bearer {TOKEN}"));
         header.clear();
     }
     let mut parts = line.split_whitespace();
@@ -224,58 +369,40 @@ fn serve(stream: TcpStream, address: SocketAddr, key: &Ed25519KeyPair, state: &M
     let answer = {
         let mut state = lock(state);
         state.requests.push(format!("{method} {path}"));
-        answer(method, path, address, key, &state)
+        answer(method, path, address, signed_in, &state)
     };
     respond(stream, answer);
 }
 
-type Answer = (u16, Vec<u8>, Vec<(&'static str, String)>);
-
-fn answer(method: &str, path: &str, address: SocketAddr, key: &Ed25519KeyPair, state: &State) -> Answer {
-    let not_found = (404, b"{}".to_vec(), vec![("Content-Type", "application/json".into())]);
+fn answer(method: &str, path: &str, address: SocketAddr, signed_in: bool, state: &State) -> Answer {
     if method != "GET" {
         return (405, Vec::new(), Vec::new());
     }
-    if path == "/index.json" {
-        let body = state
-            .index
-            .clone()
-            .unwrap_or_else(|| index(address, key, &state.entries).to_string().into_bytes());
-        return (200, body, vec![("Content-Type", "application/json".into())]);
+    if path == "/token" {
+        let token = json!({"token": TOKEN}).to_string();
+        return found("application/json", token.into_bytes());
     }
-    let exact = path.strip_prefix("/exact/");
-    let Some(entry) = path
-        .strip_prefix("/packages/")
-        .or(exact)
-        .and_then(|n| n.parse::<usize>().ok())
-        .and_then(|n| state.entries.get(n).map(|entry| (n, entry)))
-    else {
-        return not_found;
-    };
-    let (n, entry) = entry;
-    let package = vec![("Content-Type", "application/wasm".into())];
-    match (exact.is_some(), entry.serving) {
-        (true, _) | (false, Serving::Exact) => (200, entry.bytes.clone(), package),
-        (false, Serving::Tampered) => {
-            let mut bytes = entry.bytes.clone();
-            if let Some(last) = bytes.last_mut() {
-                *last ^= 0xff;
-            }
-            (200, bytes, package)
-        }
-        (false, Serving::Redirect) => (
-            302,
-            Vec::new(),
-            vec![("Location", format!("http://{address}/exact/{n}"))],
-        ),
-        (false, Serving::Missing) => not_found,
+    if state.token && !signed_in && path.starts_with("/v2/") {
+        let challenge = format!("Bearer realm=\"http://{address}/token\",service=\"stand-in\"");
+        return (401, b"{}".to_vec(), vec![("WWW-Authenticate", challenge)]);
     }
+    if path == "/v2/" {
+        return found("application/json", b"{}".to_vec());
+    }
+    state.objects.get(path).cloned().unwrap_or_else(|| {
+        (
+            404,
+            b"{\"errors\":[]}".to_vec(),
+            vec![("Content-Type", "application/json".into())],
+        )
+    })
 }
 
 fn respond(mut stream: TcpStream, (status, body, headers): Answer) {
     let reason = match status {
         200 => "OK",
-        302 => "Found",
+        307 => "Temporary Redirect",
+        401 => "Unauthorized",
         404 => "Not Found",
         _ => "Method Not Allowed",
     };
@@ -296,42 +423,30 @@ fn respond(mut stream: TcpStream, (status, body, headers): Answer) {
     drop(stream.read(&mut [0; 1]));
 }
 
-pub fn key_id(raw: &[u8]) -> String {
-    hex(&Sha256::digest(raw))[..16].to_owned()
+fn pem(point: &[u8]) -> String {
+    let body = STANDARD.encode([&P256[..], point].concat());
+    let (first, second) = body.split_at(64);
+    format!("-----BEGIN PUBLIC KEY-----\n{first}\n{second}\n-----END PUBLIC KEY-----\n")
 }
 
-fn hex(bytes: &[u8]) -> String {
-    bytes
-        .iter()
-        .flat_map(|b| {
-            [
-                char::from_digit(u32::from(b >> 4), 16),
-                char::from_digit(u32::from(b & 15), 16),
-            ]
-        })
-        .flatten()
-        .collect()
+fn key_id(point: &[u8]) -> String {
+    hex(&Sha256::digest([&P256[..], point].concat()))[..16].to_owned()
+}
+
+fn digest(bytes: &[u8]) -> String {
+    format!("sha256:{}", hex(&Sha256::digest(bytes)))
 }
 
 pub(crate) fn base64(bytes: &[u8]) -> String {
-    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for chunk in bytes.chunks(3) {
-        let n = chunk
-            .iter()
-            .enumerate()
-            .fold(0u32, |n, (i, b)| n | u32::from(*b) << (16 - 8 * i));
-        for i in 0..4 {
-            if i > chunk.len() {
-                out.push('=');
-                continue;
-            }
-            if let Some(&symbol) = usize::try_from(n >> (18 - 6 * i) & 63).ok().and_then(|s| TABLE.get(s)) {
-                out.push(char::from(symbol));
-            }
-        }
-    }
-    out
+    STANDARD.encode(bytes)
+}
+
+fn hex(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+    bytes.iter().fold(String::with_capacity(64), |mut out, byte| {
+        let _ = write!(out, "{byte:02x}");
+        out
+    })
 }
 
 #[cfg(test)]
@@ -351,64 +466,29 @@ mod tests {
     }
 
     #[test]
-    fn it_lists_and_serves_signed_packages_and_each_fault() {
+    fn it_serves_packages_signatures_and_each_fault() {
         let mut tampered = Entry::new("fixture.tampered", "1.0.0", b"tampered".to_vec());
         tampered.serving = Serving::Tampered;
-        let mut unsigned = Entry::new("fixture.unsigned", "1.0.0", b"unsigned".to_vec());
-        unsigned.signing = Signing::Unsigned;
         let mut moved = Entry::new("fixture.moved", "1.0.0", b"moved".to_vec());
         moved.serving = Serving::Redirect;
-        let registry = Registry::start(vec![
-            Entry::new("fixture.good", "1.0.0", b"good".to_vec()),
-            tampered,
-            unsigned,
-            moved,
-        ])
-        .expect("start");
-        let index: Value = serde_json::from_slice(&get(&registry, "/index.json").1).expect("an index");
-        assert_eq!(index["format"], "wordperch-registry-1");
-        let good = &index["plugins"][0];
-        assert_eq!(good["signature"]["key"], registry.key_id());
-        assert_eq!(
-            good["signature"]["ed25519"],
-            registry.signature(&Entry::new("x", "1", b"good".to_vec()).sha256())
-        );
-        assert_eq!(good["package"]["size"], 4);
-        assert!(index["plugins"][2].get("signature").is_none());
-        assert_eq!(get(&registry, "/packages/0"), (200, b"good".to_vec()));
-        assert_ne!(get(&registry, "/packages/1").1, b"tampered");
-        assert_eq!(get(&registry, "/packages/3").0, 302);
-        assert_eq!(get(&registry, "/packages/9").0, 404);
-        registry.set_index(Some(b"not json".to_vec()));
-        assert_eq!(get(&registry, "/index.json").1, b"not json");
-        assert_eq!(registry.requests().len(), 6);
-        assert_eq!(registry.public_key().len(), 44);
-    }
-
-    #[test]
-    fn base64_and_key_ids_match_the_known_answers() {
-        assert_eq!(base64(b""), "");
-        assert_eq!(base64(b"f"), "Zg==");
-        assert_eq!(base64(b"fo"), "Zm8=");
-        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../tests/fixtures/crypto/plugin-signatures.json"
-        );
-        let vectors: Value = serde_json::from_str(&std::fs::read_to_string(path).expect("the vectors")).expect("JSON");
-        let seed = vectors["privateSeed"].as_str().expect("a seed");
-        let raw: Vec<u8> = (0..32)
-            .map(|i| u8::from_str_radix(&seed[2 * i..2 * i + 2], 16))
-            .collect::<Result<_, _>>()
-            .expect("hex");
-        let key = Ed25519KeyPair::from_seed_unchecked(&raw).expect("a key");
-        assert_eq!(base64(key.public_key().as_ref()), vectors["publicKey"]);
-        assert_eq!(key_id(key.public_key().as_ref()), vectors["keyId"]);
-        let message = vectors["message"].as_str().expect("a message");
-        assert_eq!(
-            base64(key.sign(message.as_bytes()).as_ref()),
-            vectors["cases"][0]["signature"],
-            "ed25519 is deterministic"
-        );
+        moved.signing = Signing::Unsigned;
+        let good = Entry::new("fixture.good", "1.0.0", b"good".to_vec());
+        let registry = Registry::start(vec![good.clone(), tampered, moved.clone()]).expect("start");
+        let blob = |n: usize, bytes: &[u8]| format!("/v2/plugins/{n}/blobs/{}", digest(bytes));
+        assert_eq!(get(&registry, &blob(0, b"good")), (200, b"good".to_vec()));
+        assert_ne!(get(&registry, &blob(1, b"tampered")).1, b"tampered");
+        assert_eq!(get(&registry, &blob(2, b"moved")).0, 307);
+        let signatures = |n: usize, entry: &Entry| {
+            let tag = entry.digest().replace(':', "-");
+            get(&registry, &format!("/v2/plugins/{n}/manifests/{tag}")).0
+        };
+        assert_eq!((signatures(0, &good), signatures(2, &moved)), (200, 404));
+        let latest: Value =
+            serde_json::from_slice(&get(&registry, "/v2/plugins/manifests/latest").1).expect("a manifest");
+        assert_eq!(latest["layers"][0]["mediaType"], CATALOG);
+        registry.require_token();
+        assert_eq!(get(&registry, "/v2/").0, 401);
+        assert!(registry.public_key().starts_with("-----BEGIN PUBLIC KEY-----\nMFkw"));
+        assert_eq!(registry.key_id().len(), 16);
     }
 }

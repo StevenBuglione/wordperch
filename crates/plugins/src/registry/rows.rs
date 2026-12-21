@@ -72,13 +72,15 @@ pub(super) fn remove_registry(db: &Connection, id: &str) -> rusqlite::Result<boo
 }
 
 pub(super) fn installs(db: &Connection) -> rusqlite::Result<BTreeMap<String, Origin>> {
-    let mut statement = db.prepare("SELECT plugin_id, registry_id, publisher FROM plugin_registry_install")?;
+    let mut statement =
+        db.prepare("SELECT plugin_id, registry_id, publisher, manifest_digest FROM plugin_registry_install")?;
     let rows = statement.query_map([], |r| {
         Ok((
             r.get(0)?,
             Origin {
                 registry: r.get(1)?,
                 publisher: r.get(2)?,
+                digest: r.get(3)?,
             },
         ))
     })?;
@@ -96,14 +98,16 @@ pub(super) struct Install<'a> {
     pub publisher: &'a str,
     pub permissions_json: &'a str,
     pub approved_at: i64,
+    pub manifest_digest: &'a str,
 }
 
 pub(super) fn upsert_install(db: &Connection, row: &Install<'_>) -> rusqlite::Result<()> {
     db.execute(
-        "INSERT INTO plugin_registry_install(plugin_id,registry_id,registry_url,version,sha256,key_id,publisher,permissions_json,approved_at)
-            VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(plugin_id) DO UPDATE SET registry_id=excluded.registry_id, registry_url=excluded.registry_url,
+        "INSERT INTO plugin_registry_install(plugin_id,registry_id,registry_url,version,sha256,key_id,publisher,permissions_json,approved_at,manifest_digest)
+            VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(plugin_id) DO UPDATE SET registry_id=excluded.registry_id, registry_url=excluded.registry_url,
             version=excluded.version, sha256=excluded.sha256, key_id=excluded.key_id, publisher=excluded.publisher,
-            permissions_json=excluded.permissions_json, approved_at=excluded.approved_at",
+            permissions_json=excluded.permissions_json, approved_at=excluded.approved_at,
+            manifest_digest=excluded.manifest_digest",
         params![
             row.plugin,
             row.registry,
@@ -113,7 +117,8 @@ pub(super) fn upsert_install(db: &Connection, row: &Install<'_>) -> rusqlite::Re
             row.key_id,
             row.publisher,
             row.permissions_json,
-            row.approved_at
+            row.approved_at,
+            row.manifest_digest
         ],
     )?;
     Ok(())

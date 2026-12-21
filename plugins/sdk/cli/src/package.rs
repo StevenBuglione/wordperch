@@ -1,3 +1,6 @@
+use std::fmt::Write as _;
+
+use ring::digest::{SHA256, digest};
 use wasmparser::{Chunk, Parser, Payload, Validator};
 use wordperch_plugin::manifest::{self, Manifest, Report};
 
@@ -29,6 +32,16 @@ pub const EXPORTS: [&str; 7] = [
 
 const MODULE: [u8; 8] = *b"\0asm\x01\0\0\0";
 const COMPONENT: [u8; 8] = *b"\0asm\x0d\0\x01\0";
+
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    digest(&SHA256, bytes)
+        .as_ref()
+        .iter()
+        .fold(String::with_capacity(64), |mut out, b| {
+            let _ = write!(out, "{b:02x}");
+            out
+        })
+}
 
 fn interface(name: &str) -> String {
     format!("{PACKAGE}/{name}@{VERSION}")

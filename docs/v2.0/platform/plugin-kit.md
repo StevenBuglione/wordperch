@@ -22,7 +22,7 @@ WebAssembly component for plugin API 2 ([Plugins become WebAssembly components](
 | Schema | `tools/plugin-kit/plugin.schema.json` | JSON Schema (2020-12) for `plugin.json`, plugin API 2: `api` is 2, `apiMinor` is optional (today's is 0), and `main` is gone. `crates/plugins/tests/kit_schema.rs` keeps its patterns, permissions, event kinds, setting types, required fields and API version equal to the host's manifest rules; `plugins/sdk/cli/tests/schema.rs` keeps its fields equal to the SDK's. |
 | View schema | `tools/plugin-kit/view.schema.json` | JSON Schema for a plugin view's tree ([Plugin UI as data](plugin-ui.md)). `crates/plugins/tests/kit_schema.rs` keeps its parts, fields and limits equal to `ViewNode`'s, and the SDK writes and checks trees as the server does. |
 | Samples | `plugins/samples/hello-{library,provider,assistant}` | Samples on the SDK, with the test-only contract components `hello-library-contract` and `hello-provider-contract`. |
-| Signing | `wordperch-plugin keygen` and `sign` | Make a registry key and sign a package, after checking it. See [Publishing a plugin](plugin-publishing.md). |
+| Publishing | `wordperch-plugin catalog` | Writes a registry's catalog from its packages, after checking them. Standard tools (`wkg`, `oras`, `cosign`) publish and sign. See [Publishing a plugin](plugin-publishing.md). |
 
 ## Kinds and where they run today
 
@@ -71,7 +71,7 @@ the plugin:
 ## Alternatives considered
 
 - **A `wordperch plugin new` subcommand.** Rejected again. The scaffold is a script beside the build that uses only
-  Python's standard library, which the hooks already need. `wordperch-plugin` packs, checks and signs, which need the
+  Python's standard library, which the hooks already need. `wordperch-plugin` packs, checks and writes catalogs, which need the
   WebAssembly encoder and ring; scaffolding needs neither.
 - **Templates equal to the samples byte for byte.** Rejected. The samples keep details a new plugin shouldn't copy,
   such as Java-style hash codes in storage keys. The templates are tested by building them instead: the test scaffolds each kind under a short and a

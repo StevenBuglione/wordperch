@@ -392,7 +392,9 @@ pub(crate) const FACTS: &[Fact] = &[
     Fact {
         name: "plugins from registries",
         since: 63,
-        sql: Sql::Same("SELECT * FROM plugin_registry_install ORDER BY 1"),
+        sql: Sql::Same(
+            "SELECT plugin_id, registry_id, registry_url, version, sha256, key_id, publisher, permissions_json, approved_at FROM plugin_registry_install ORDER BY 1",
+        ),
     },
     Fact {
         name: "readers' plugin choices",
@@ -557,5 +559,10 @@ pub(crate) const FACTS: &[Fact] = &[
         sql: Sql::Same(
             "SELECT c.id,c.saved_provider,a.reader_id,a.upstream_created FROM library_connection c LEFT JOIN library_member_account a ON a.connection_id=c.id ORDER BY 1,3",
         ),
+    },
+    Fact {
+        name: "plugin packages in OCI registries",
+        since: 89,
+        sql: Sql::Same("SELECT plugin_id, manifest_digest FROM plugin_registry_install ORDER BY 1"),
     },
 ];

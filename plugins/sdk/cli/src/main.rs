@@ -1,18 +1,16 @@
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io::{self, Write};
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 use std::process::ExitCode;
 
 use wordperch_plugin::manifest;
-use wordperch_plugin_cli::keys::SigningKey;
-use wordperch_plugin_cli::package::{encode, inspect, pack};
+use wordperch_plugin_cli::catalog::{Listed, document};
+use wordperch_plugin_cli::package::{encode, inspect, pack, sha256_hex};
 use wordperch_plugin_cli::report_text;
 
 const USAGE: &str = "usage: wordperch-plugin pack [--fixture] [--unchecked] <module.wasm> <plugin.json> <package.wasm>
        wordperch-plugin check [--fixture] <plugin.json, plugin folder or package.wasm>...
-       wordperch-plugin keygen <private-key-file>
-       wordperch-plugin sign [--any-file] <private-key-file> <package.wasm>";
+       wordperch-plugin catalog <registry name> <catalog.json> <repository>@sha256:<digest>=<package.wasm>...";
 
 fn main() -> ExitCode {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
@@ -38,17 +36,10 @@ fn main() -> ExitCode {
                 Ok(run_check(&args, fixture))
             }
         }
-        "keygen" => match args.as_slice() {
-            [file] => Ok(run_keygen(file)),
+        "catalog" => match args.as_slice() {
+            [name, out, packages @ ..] if !packages.is_empty() => Ok(run_catalog(name, out, packages)),
             _ => Err(Usage),
         },
-        "sign" => {
-            let any = flag(&mut args, "--any-file");
-            match args.as_slice() {
-                [key, package] => Ok(run_sign(key, package, any)),
-                _ => Err(Usage),
-            }
-        }
         _ => Err(Usage),
     };
     match outcome {
@@ -116,7 +107,7 @@ fn run_pack(module: &str, manifest: &str, out: &str, fixture: bool, unchecked: b
     say(format_args!(
         "packed {out}: {} bytes, sha256 {}",
         package.len(),
-        wordperch_plugin_cli::keys::sha256_hex(&package)
+        sha256_hex(&package)
     ));
     true
 }
@@ -145,60 +136,22 @@ fn run_check(targets: &[String], fixture: bool) -> bool {
     all_ok
 }
 
-fn run_keygen(file: &str) -> bool {
-    let key = match SigningKey::generate() {
-        Ok(key) => key,
-        Err(error) => {
-            complain(format_args!("{error}"));
+fn run_catalog(name: &str, out: &str, packages: &[String]) -> bool {
+    let mut entries = Vec::new();
+    for text in packages {
+        let read = Listed::read(text).and_then(|listed| Ok((read(&listed.file)?, listed)));
+        let Some((package, listed)) = or_refuse(text, read.map_err(|e| vec![e])) else {
             return false;
-        }
-    };
-    let written = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(file)
-        .and_then(|mut out| out.write_all(key.file_text().as_bytes()));
-    if let Err(error) = written {
-        let reason = if error.kind() == io::ErrorKind::AlreadyExists {
-            format!("{file} already exists; not overwriting a key.")
-        } else {
-            format!("{file}: {error}")
         };
-        complain(format_args!("{reason}"));
-        return false;
-    }
-    say(format_args!("Public key (add this in Admin): {}", key.public_base64()));
-    say(format_args!("Key id: {}", key.key_id()));
-    say(format_args!(
-        "Keep {file} private. Anyone with it can sign packages as you."
-    ));
-    true
-}
-
-fn run_sign(key_file: &str, package: &str, any_file: bool) -> bool {
-    let key = fs::read_to_string(key_file)
-        .map_err(|error| format!("{key_file}: {error}"))
-        .and_then(|text| SigningKey::read(&text, key_file));
-    let Some(key) = or_refuse(key_file, key.map_err(|e| vec![e])) else {
-        return false;
-    };
-    let Some(bytes) = or_refuse(package, read(package).map_err(|e| vec![e])) else {
-        return false;
-    };
-    if !any_file {
-        let report = inspect(&bytes, false).report;
-        if !report.ok() {
-            complain(format_args!("{}", report_text(package, &report)));
-            complain(format_args!(
-                "Not signed: the server would refuse this package. --any-file signs any file."
-            ));
+        let Some(entry) = or_refuse(&listed.file, listed.entry(&package)) else {
             return false;
-        }
+        };
+        entries.push(entry);
     }
-    let name = Path::new(package)
-        .file_name()
-        .map_or_else(|| package.into(), |n| n.to_string_lossy().into_owned());
-    say(format_args!("{}", key.sign(&bytes).index_lines(&name)));
+    if let Err(error) = fs::write(out, document(name, &entries)) {
+        complain(format_args!("{out}: {error}"));
+        return false;
+    }
+    say(format_args!("wrote {out}: {} packages", entries.len()));
     true
 }

@@ -514,10 +514,10 @@ class ReaderStrings {
   String get adminRegistryAdded => _language == 'es' ? "Registro añadido. Explóralo para ver lo que ofrece." : kDebugMode && _language == 'en-XA' ? "⟦Ŕéĝîšţŕý åđđéđ. Ɓŕöŵšé îţ ţö šéé ŵĥåţ îţ öƒƒéŕš. ŏñé ţŵŏ ţĥŕéé⟧" : "Registry added. Browse it to see what it offers.";
   String get adminRegistryEmpty => _language == 'es' ? "Este registro aún no incluye complementos." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ŕéĝîšţŕý ļîšţš ñö þļûĝîñš ýéţ. ŏñé ţŵŏ ţĥ⟧" : "This registry lists no plugins yet.";
   String adminRegistryInstalled(Object? v1, Object? v2) => _language == 'es' ? "$v1 $v2 está instalado y permitido. Los lectores pueden activarlo en Ajustes." : kDebugMode && _language == 'en-XA' ? "⟦$v1 $v2 îš îñšţåļļéđ åñđ åļļöŵéđ. Ŕéåđéŕš çåñ ţûŕñ îţ öñ îñ Šéţţîñĝš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "$v1 $v2 is installed and allowed. Readers can turn it on in Settings.";
-  String get adminRegistryKey => _language == 'es' ? "Clave pública del editor (ed25519, base64)" : kDebugMode && _language == 'en-XA' ? "⟦Þûƀļîšĥéŕ'š þûƀļîç ķéý (éđ25519, ƀåšé64) ŏñé ţŵŏ ţĥŕé⟧" : "Publisher's public key (ed25519, base64)";
+  String get adminRegistryKey => _language == 'es' ? "Clave pública de cosign del editor" : kDebugMode && _language == 'en-XA' ? "⟦Þûƀļîšĥéŕ'š çöšîĝñ þûƀļîç ķéý ŏñé ţŵŏ ţ⟧" : "Publisher's cosign public key";
   String get adminRegistryName => _language == 'es' ? "Nombre, por ejemplo Complementos de la comunidad" : kDebugMode && _language == 'en-XA' ? "⟦Ñåɱé, šûçĥ åš Çöɱɱûñîţý þļûĝîñš ŏñé ţŵŏ ţ⟧" : "Name, such as Community plugins";
   String adminRegistryRemoved(Object? v1) => _language == 'es' ? "$v1 eliminado. Los complementos instalados desde él siguen funcionando." : kDebugMode && _language == 'en-XA' ? "⟦$v1 ŕéɱöʋéđ. Þļûĝîñš îñšţåļļéđ ƒŕöɱ îţ ķééþ ŕûññîñĝ. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "$v1 removed. Plugins installed from it keep running.";
-  String get adminRegistryUrl => _language == 'es' ? "Dirección del índice, https://…/index.json" : kDebugMode && _language == 'en-XA' ? "⟦Îñđéх åđđŕéšš, ĥţţþš://…/îñđéх.ĵšöñ ŏñé ţŵŏ ţĥ⟧" : "Index address, https://…/index.json";
+  String get adminRegistryUrl => _language == 'es' ? "Dirección del registro, como ghcr.io/example/plugins" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéĝîšţŕý åđđŕéšš, šûçĥ åš ĝĥçŕ.îö/éхåɱþļé/þļûĝîñš ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Registry address, such as ghcr.io/example/plugins";
   String get adminRemoveDeleteData => _language == 'es' ? "Quitar y eliminar los datos" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé åñđ đéļéţé đåţå ŏñé ţŵŏ⟧" : "Remove and delete data";
   String get adminRemoveLibrary => _language == 'es' ? "Quitar biblioteca" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé ļîƀŕåŕý ŏñé⟧" : "Remove library";
   String adminRemoveNamed(Object? v1) => _language == 'es' ? "Quitar $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé $v1 ŏñ⟧" : "Remove $v1";
@@ -1154,7 +1154,7 @@ class ReaderStrings {
   String get clientPreparationScheduled => _language == 'es' ? "Preparación programada" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéþåŕåţîöñ šçĥéđûļéđ ŏñé ţŵ⟧" : "Preparation scheduled";
   String get clientPreparationStarted => _language == 'es' ? "Preparación iniciada" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéþåŕåţîöñ šţåŕţéđ ŏñé ţŵ⟧" : "Preparation started";
   String get clientPreviousSentence => _language == 'es' ? "Frase anterior" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéʋîöûš šéñţéñçé ŏñé ţ⟧" : "Previous sentence";
-  String get clientPublicSigningKey => _language == 'es' ? "Clave pública de firma" : kDebugMode && _language == 'en-XA' ? "⟦Þûƀļîç šîĝñîñĝ ķéý ŏñé ţ⟧" : "Public signing key";
+  String get clientPublicSigningKey => _language == 'es' ? "Clave pública de cosign" : kDebugMode && _language == 'en-XA' ? "⟦Çöšîĝñ þûƀļîç ķéý ŏñé ţ⟧" : "Cosign public key";
   String get clientReadFurtherOnAnotherDevice => _language == 'es' ? "¿Has leído más en otro dispositivo?" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ ƒûŕţĥéŕ öñ åñöţĥéŕ đéʋîçé? ŏñé ţŵŏ ţ⟧" : "Read further on another device?";
   String get clientReadNext => _language == 'es' ? "Leer después" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ ñéхţ ŏñé⟧" : "Read next";
   String get clientReadersLinkTheirOwnAccounts => _language == 'es' ? "Los lectores vinculan sus propias cuentas" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđéŕš ļîñķ ţĥéîŕ öŵñ åççöûñţš ŏñé ţŵŏ ţ⟧" : "Readers link their own accounts";
@@ -1165,7 +1165,7 @@ class ReaderStrings {
   String get clientReadingMode => _language == 'es' ? "Modo de lectura" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ ɱöđé ŏñé⟧" : "Reading mode";
   String get clientReadingPositionsAndNotesWillBeKept => _language == 'es' ? "Se conservarán las posiciones de lectura y las notas." : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ þöšîţîöñš åñđ ñöţéš ŵîļļ ƀé ķéþţ. ŏñé ţŵŏ ţĥŕé⟧" : "Reading positions and notes will be kept.";
   String get clientRecentRefusals => _language == 'es' ? "Rechazos recientes" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçéñţ ŕéƒûšåļš ŏñé⟧" : "Recent refusals";
-  String get clientRegistryURL => _language == 'es' ? "URL del registro" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéĝîšţŕý ÛŔĻ ŏñé⟧" : "Registry URL";
+  String get clientRegistryURL => _language == 'es' ? "Dirección del registro, como ghcr.io/example/plugins" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéĝîšţŕý åđđŕéšš, šûçĥ åš ĝĥçŕ.îö/éхåɱþļé/þļûĝîñš ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Registry address, such as ghcr.io/example/plugins";
   String get clientRemoveDownloadsFromThisDevice => _language == 'es' ? "¿Eliminar las descargas de este dispositivo?" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé đöŵñļöåđš ƒŕöɱ ţĥîš đéʋîçé? ŏñé ţŵŏ ţĥ⟧" : "Remove downloads from this device?";
   String get clientRemoveFinish => _language == 'es' ? "Eliminar fecha de finalización" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé ƒîñîšĥ ŏñé⟧" : "Remove finish";
   String get clientRemoveFinishConfirm => _language == 'es' ? "¿Eliminar la fecha de finalización?" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé ƒîñîšĥ? ŏñé⟧" : "Remove finish?";

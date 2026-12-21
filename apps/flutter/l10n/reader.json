@@ -860,8 +860,8 @@
     "es": "Frase anterior"
   },
   "clientPublicSigningKey": {
-    "en": "Public signing key",
-    "es": "Clave pública de firma"
+    "en": "Cosign public key",
+    "es": "Clave pública de cosign"
   },
   "clientReadFurtherOnAnotherDevice": {
     "en": "Read further on another device?",
@@ -904,8 +904,8 @@
     "es": "Rechazos recientes"
   },
   "clientRegistryURL": {
-    "en": "Registry URL",
-    "es": "URL del registro"
+    "en": "Registry address, such as ghcr.io/example/plugins",
+    "es": "Dirección del registro, como ghcr.io/example/plugins"
   },
   "clientRemoveDownloadsFromThisDevice": {
     "en": "Remove downloads from this device?",

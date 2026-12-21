@@ -6,7 +6,6 @@ mod install;
 use std::sync::{Arc, Mutex};
 
 use serde_json::json;
-use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 use wordperch_plugins::registry::wire::{InstallRequest, RegistryInput};
 use wordperch_plugins::registry::{Error, Failure, Host, Installed, ListingFields, PackageManifest, Registries};
@@ -91,7 +90,6 @@ impl FakeHost {
             description: String::new(),
             granted: permissions.clone(),
             active: true,
-            sha256: Some(wordperch_crypto::tokens::to_hex(&Sha256::digest(package))),
         };
         self.installs.lock().unwrap().push((installed.id.clone(), permissions));
         let mut plugins = self.plugins.lock().unwrap();
@@ -157,7 +155,7 @@ fn world(entries: Vec<Entry>) -> World {
     let id = registries
         .add(&RegistryInput {
             label: "Stand-in".into(),
-            url: stand_in.index_url(),
+            url: stand_in.address(),
             public_keys: vec![stand_in.public_key()],
         })
         .unwrap()
@@ -188,8 +186,9 @@ fn request(id: &str, version: &str, permissions: &[&str]) -> InstallRequest {
     }
 }
 
-const KEY: &str = "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=";
-const INDEX: &str = "https://registry.example.org/index.json";
+const KEY: &str = include_str!("../../../tests/fixtures/plugins/cosign/cosign.pub");
+const KEY_ID: &str = "45fd1a91b53601f6";
+const ADDRESS: &str = "ghcr.io/example/plugins";
 
 fn input(label: &str, url: &str, keys: &[&str]) -> RegistryInput {
     RegistryInput {
@@ -203,7 +202,7 @@ fn input(label: &str, url: &str, keys: &[&str]) -> RegistryInput {
 fn a_registry_is_checked_before_it_is_added() {
     let dir = tempfile::tempdir().unwrap();
     let registries = Registries::new(database(&dir)).unwrap().with_clock(|| NOW);
-    let (key, url) = (KEY, INDEX);
+    let (key, url) = (KEY, ADDRESS);
     let refusals = [
         (
             input("  ", url, &[key]),
@@ -221,14 +220,14 @@ fn a_registry_is_checked_before_it_is_added() {
             "Name the registry in 1 to 60 characters.",
         ),
         (
-            input("R", "http://127.0.0.1:9/index.json", &[key]),
+            input("R", "https://registry.example.org/index.json", &[key]),
             "invalid_registry",
-            "The index address must start with https://.",
+            "Enter the registry's address, such as ghcr.io/example/plugins.",
         ),
         (
-            input("R", "https://u:p@registry.example.org/", &[key]),
+            input("R", "example/plugins", &[key]),
             "invalid_registry",
-            "The index address must start with https://.",
+            "Enter the registry's address, such as ghcr.io/example/plugins.",
         ),
         (input("R", url, &[]), "invalid_registry", "Add one to five public keys."),
         (
@@ -239,7 +238,7 @@ fn a_registry_is_checked_before_it_is_added() {
         (
             input("R", url, &["AAAA"]),
             "invalid_registry_key",
-            "A public key is 32 bytes of ed25519, in base64.",
+            "Paste the publisher's cosign public key, a P-256 key in PEM.",
         ),
     ];
     for (input, code, detail) in refusals {
@@ -256,7 +255,7 @@ fn a_registry_is_checked_before_it_is_added() {
 fn registries_are_added_listed_and_removed() {
     let dir = tempfile::tempdir().unwrap();
     let registries = Registries::new(database(&dir)).unwrap().with_clock(|| NOW);
-    let (key, url) = (KEY, INDEX);
+    let (key, url) = (KEY, ADDRESS);
     let added = registries
         .add(&input(" Fixture Registry ", url, &[key, &format!(" {key}\n")]))
         .unwrap();
@@ -264,7 +263,7 @@ fn registries_are_added_listed_and_removed() {
     assert_eq!(added.id.len(), 12);
     assert_eq!(
         serde_json::to_value(&added.keys).unwrap(),
-        json!([{"id": "21fe31dfa154a261", "addedAt": NOW}])
+        json!([{"id": KEY_ID, "addedAt": NOW}])
     );
     let again = registries.add(&input("Again", url, &[key]));
     assert_eq!(
@@ -275,7 +274,7 @@ fn registries_are_added_listed_and_removed() {
     assert_eq!(
         list,
         format!(
-            r#"{{"registries":[{{"id":"{}","label":"Fixture Registry","url":"{url}","keys":[{{"id":"21fe31dfa154a261","addedAt":{NOW}}}],"addedAt":{NOW}}}],"defaultKeys":0}}"#,
+            r#"{{"registries":[{{"id":"{}","label":"Fixture Registry","url":"{url}","keys":[{{"id":"{KEY_ID}","addedAt":{NOW}}}],"addedAt":{NOW}}}],"defaultKeys":0}}"#,
             added.id
         )
     );
@@ -289,24 +288,11 @@ fn registries_are_added_listed_and_removed() {
 
 #[tokio::test]
 async fn a_listing_says_what_may_be_installed_and_why_not() {
-    let mut unsigned = entry("fixture.unsigned", "1.0.0", &[]);
-    unsigned.signing = Signing::Unsigned;
-    let mut foreign = entry("fixture.foreign", "1.0.0", &[]);
-    foreign.signing = Signing::Foreign;
-    let mut flipped = entry("fixture.flipped", "1.0.0", &[]);
-    flipped.signing = Signing::Flipped;
     let mut old = entry("fixture.old", "1.0.0", &[]);
     old.api = ("1.0".into(), Some("1.9".into()));
     let mut nameless = entry("Fixture.Bad", "1.0.0", &[]);
     nameless.publisher = " ".into();
-    let w = world(vec![
-        entry("fixture.greeter", "1.0.0", &["storage"]),
-        unsigned,
-        foreign,
-        flipped,
-        old,
-        nameless,
-    ]);
+    let w = world(vec![entry("fixture.greeter", "1.0.0", &["storage"]), old, nameless]);
     let listing = w.registries.listing(&w.id, &FakeHost::default()).await.unwrap();
     assert_eq!(listing.name.as_deref(), Some("Stand-in Registry"));
     let verdicts: Vec<_> = listing
@@ -322,14 +308,10 @@ async fn a_listing_says_what_may_be_installed_and_why_not() {
             )
         })
         .collect();
-    let unsigned = Some("Not signed by a key you trust for this registry.");
     assert_eq!(
         verdicts,
         [
             ("fixture.greeter", "install", true, true, None),
-            ("fixture.unsigned", "unavailable", false, true, unsigned),
-            ("fixture.foreign", "unavailable", false, true, unsigned),
-            ("fixture.flipped", "unavailable", false, true, unsigned),
             (
                 "fixture.old",
                 "unavailable",
@@ -358,31 +340,89 @@ async fn a_listing_says_what_may_be_installed_and_why_not() {
 }
 
 #[tokio::test]
-async fn an_unreadable_or_oversized_index_is_refused() {
+async fn an_unreadable_or_oversized_catalog_is_refused() {
     let w = world(Vec::new());
     let host = FakeHost::default();
-    let cases: [(Vec<u8>, &str); 3] = [
-        (b"not json".to_vec(), "The registry's index isn't readable."),
-        (br#"{"format":"wordperch-registry-2","plugins":[]}"#.to_vec(), "The registry's index is in a format this server doesn't know."),
+    let listed = json!({
+        "id": "a", "name": "a", "version": "1.0.0", "pluginApi": {"min": "2.0"},
+        "package": {"repository": "x", "digest": "0", "size": 1},
+    });
+    let cases = [
+        (b"not json".to_vec(), "The registry's catalog isn't readable."),
         (
-            json!({"format": "wordperch-registry-1", "plugins": vec![json!({"id":"a","name":"a","version":"1.0.0","pluginApi":{"min":"2.0"},"package":{"url":"x","sha256":"0","size":1}}); 501]})
-                .to_string()
-                .into_bytes(),
+            json!({"plugins": vec![listed; 501]}).to_string().into_bytes(),
             "The registry lists more than 500 packages.",
         ),
     ];
     for (raw, detail) in cases {
-        w.stand_in.set_index(Some(raw));
+        w.stand_in.set_catalog(Some(raw));
         assert_eq!(
             refused(w.registries.listing(&w.id, &host).await),
             ("invalid_registry_index", 502, detail.into())
         );
     }
-    w.stand_in.set_index(Some(vec![b' '; 1024 * 1024 + 1]));
+    w.stand_in.set_catalog(Some(vec![b' '; 1024 * 1024 + 1]));
     let too_large = (
         "registry_too_large",
         502,
         "The registry sent more than it listed.".into(),
     );
     assert_eq!(refused(w.registries.listing(&w.id, &host).await), too_large);
+}
+
+#[tokio::test]
+async fn a_catalog_needs_a_signature_from_a_trusted_key() {
+    let w = world(vec![entry("fixture.greeter", "1.0.0", &[])]);
+    let host = FakeHost::default();
+    for signing in [Signing::Unsigned, Signing::Foreign, Signing::Flipped, Signing::Another] {
+        w.stand_in.sign_catalog(signing);
+        let unsigned = (
+            "registry_unsigned",
+            422,
+            "The registry's catalog isn't signed by a key you trust for it.".to_owned(),
+        );
+        assert_eq!(
+            refused(w.registries.listing(&w.id, &host).await),
+            unsigned,
+            "{signing:?}"
+        );
+        let wanted = request("fixture.greeter", "1.0.0", &[]);
+        let install = w.registries.install(&w.id, &wanted, &host).await;
+        assert_eq!(refused(install), unsigned, "{signing:?}");
+    }
+    assert!(host.plugins().is_empty(), "nothing was installed");
+}
+
+#[tokio::test]
+async fn a_registry_that_hands_out_anonymous_tokens_is_read() {
+    let w = world(vec![entry("fixture.greeter", "1.0.0", &[])]);
+    w.stand_in.require_token();
+    let host = FakeHost::default();
+    let listing = w.registries.listing(&w.id, &host).await.unwrap();
+    assert_eq!(listing.plugins.len(), 1);
+    assert!(w.stand_in.requests().contains(&"GET /token".to_owned()));
+}
+
+#[tokio::test]
+async fn a_registry_added_before_oci_says_what_to_do() {
+    let w = world(Vec::new());
+    w.store
+        .write(|db| {
+            db.execute(
+                "UPDATE plugin_registry SET url='https://registry.example.org/index.json'",
+                [],
+            )
+            .map_err(wordperch_store::StoreError::from)
+        })
+        .unwrap();
+    assert_eq!(w.registries.registries().unwrap().registries.len(), 1, "still listed");
+    let old = w.registries.listing(&w.id, &FakeHost::default()).await;
+    assert_eq!(
+        refused(old),
+        (
+            "invalid_registry",
+            422,
+            "This registry's address isn't an OCI registry. Remove it and add its new address.".into()
+        )
+    );
 }

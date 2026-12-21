@@ -36,7 +36,7 @@ async fn a_registry_installs_through_the_host() {
         .allowing_loopback_http_for_tests();
     let input = RegistryInput {
         label: "Stand-in".into(),
-        url: stand_in.index_url(),
+        url: stand_in.address(),
         public_keys: vec![stand_in.public_key()],
     };
     let id = registries.add(&input).unwrap().id;

@@ -1,17 +1,16 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct RegistryIndex {
-    pub format: String,
+pub struct Catalog {
     #[serde(default)]
     pub name: Option<String>,
     #[serde(default)]
-    pub plugins: Vec<RegistryEntry>,
+    pub plugins: Vec<CatalogEntry>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct RegistryEntry {
+pub struct CatalogEntry {
     pub id: String,
     pub name: String,
     pub version: String,
@@ -22,10 +21,7 @@ pub struct RegistryEntry {
     pub plugin_api: ApiRange,
     #[serde(default)]
     pub permissions: Vec<String>,
-    #[serde(rename = "package")]
-    pub package: RegistryPackage,
-    #[serde(default)]
-    pub signature: Option<RegistrySignature>,
+    pub package: CatalogPackage,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -36,16 +32,10 @@ pub struct ApiRange {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct RegistryPackage {
-    pub url: String,
-    pub sha256: String,
+pub struct CatalogPackage {
+    pub repository: String,
+    pub digest: String,
     pub size: i64,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct RegistrySignature {
-    pub key: String,
-    pub ed25519: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

@@ -68,7 +68,7 @@ These are versioned with the plugin API, but the server builds their implementat
 | Surface | Version | May | May not | Tests |
 |---|---|---|---|---|
 | MCP for readers' agents (#109) | MCP 2025-11-25, 2025-06-18 and 2025-03-26 | 8 read tools over the reader's own library and notes. With the token's change switch, `create_note` and `add_bookmark`. | See books outside the reader's libraries or age limit, read past what the reader has read, take more than 2,000 characters a call or 12,000 a book a day, reach a book private from AI, or keep working after the owner turns AI off for the reader. | The conformance suite's MCP scenarios ([MCP](mcp.md#verification)) |
-| Plugin registry (#95) | `wordperch-registry-1` | List signed packages for the owner to install, within the API range the server supports. | Install a package whose signature, digest, manifest or API range doesn't match, or go back to an older version. | `tests/registry.rs` `a_listing_says_what_may_be_installed_and_why_not`, `a_package_that_differs_from_its_listing_is_never_installed` |
+| Plugin registry (#95, #307) | OCI, with the catalog `application/vnd.wordperch.plugin.catalog.v1+json` | List signed packages for the owner to install, within the API range the server supports. | Install a package whose signature, digest, manifest or API range doesn't match, or go back to an older version. | `tests/registry.rs` `a_listing_says_what_may_be_installed_and_why_not`, `a_package_that_differs_from_its_listing_is_never_installed` |
 
 ## Decisions
 

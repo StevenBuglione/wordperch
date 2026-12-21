@@ -151,7 +151,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "pluginRegistryAdd",
                 summary: None,
                 description: Some(
-                    "Adds a registry: the HTTPS address of its static index and the ed25519 public keys whose signatures to accept for it.",
+                    "Adds a registry: the OCI address of its signed plugin catalog and the cosign public keys whose signatures to accept for it.",
                 ),
                 public: false,
                 parameters: &[],

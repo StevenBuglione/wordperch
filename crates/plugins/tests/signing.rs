@@ -1,100 +1,94 @@
 #![expect(clippy::expect_used, reason = "tests fail by panicking")]
 
-use serde_json::Value;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use wordperch_plugins::signing;
+use wordperch_plugins::signing::{self, Keys};
 
-fn vectors() -> Value {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../tests/fixtures/crypto/plugin-signatures.json"
-    );
-    serde_json::from_str(&std::fs::read_to_string(path).expect("the vectors")).expect("JSON")
+const KEY: &str = include_str!("../../../tests/fixtures/plugins/cosign/cosign.pub");
+const OTHER: &str = include_str!("../../../tests/fixtures/plugins/cosign/other.pub");
+const BUNDLE: &str = include_str!("../../../tests/fixtures/plugins/cosign/bundle.json");
+const MANIFEST: &[u8] = include_bytes!("../../../tests/fixtures/plugins/cosign/manifest.json");
+
+fn keys(texts: &[&str]) -> Keys {
+    texts
+        .iter()
+        .map(|text| {
+            let key = signing::decode_key(text).expect("a key");
+            (signing::key_id(&key), key.to_vec())
+        })
+        .collect()
 }
 
-fn text<'a>(value: &'a Value, name: &str) -> &'a str {
-    value
-        .get(name)
-        .and_then(Value::as_str)
-        .ok_or(name)
-        .expect("a text field")
+fn digest() -> String {
+    format!("sha256:{}", wordperch_crypto::tokens::to_hex(&Sha256::digest(MANIFEST)))
 }
 
 #[test]
-fn every_case_is_decided_as_the_vectors_record() {
-    let vectors = vectors();
-    let cases = vectors["cases"].as_array().expect("cases");
-    assert_eq!(cases.len(), 11);
-    let mut stricter = Vec::new();
-    for case in cases {
-        let name = text(case, "name");
-        let key = signing::decode_base64(text(case, "publicKey")).expect("a key in base64");
-        let signature = signing::decode_base64(text(case, "signature")).expect("a signature in base64");
-        let accepts = signing::verify(&key, text(case, "sha256"), &signature);
-        assert_eq!(Some(accepts), case["rustAccepts"].as_bool(), "{name}");
-        let jdk = case["jdkAccepts"].as_bool().expect("jdkAccepts");
-        assert!(accepts <= jdk, "{name}: Rust may only be stricter than the JDK");
-        if accepts != jdk {
-            stricter.push(name);
+fn what_cosign_signed_verifies_with_its_public_key_alone() {
+    let signer = signing::signer(BUNDLE.as_bytes(), &digest(), &keys(&[OTHER, KEY]));
+    assert_eq!(signer.as_deref(), Some("45fd1a91b53601f6"));
+}
+
+#[test]
+fn another_key_or_package_is_refused() {
+    let refused = |digest: &str, keys: &Keys| signing::signer(BUNDLE.as_bytes(), digest, keys).is_none();
+    assert!(refused(&digest(), &keys(&[OTHER])), "another key");
+    assert!(refused(&digest(), &Keys::new()), "no keys");
+    assert!(
+        refused(&format!("sha256:{}", "0".repeat(64)), &keys(&[KEY])),
+        "another package"
+    );
+    let before = Keys::from([("0123456789abcdef".to_owned(), vec![7; 32])]);
+    assert!(refused(&digest(), &before), "a key from before OCI");
+}
+
+#[test]
+fn a_changed_bundle_is_refused() {
+    let whole: Value = serde_json::from_str(BUNDLE).expect("JSON");
+    let payload = whole["dsseEnvelope"]["payload"].as_str().expect("a payload");
+    let statement = String::from_utf8(STANDARD.decode(payload).expect("base64")).expect("text");
+    let zeros = "0".repeat(64);
+    let hex = digest().replace("sha256:", "");
+    let changes = [
+        ("payload", json!(STANDARD.encode(statement.replace(&hex, &zeros)))),
+        ("payloadType", json!("application/json")),
+        ("signatures", json!([])),
+        ("signatures", json!([{"sig": "AAAA"}])),
+    ];
+    for (field, value) in changes {
+        let mut bundle = whole.clone();
+        bundle["dsseEnvelope"][field] = value;
+        let bundle = bundle.to_string();
+        for digest in [digest(), format!("sha256:{zeros}")] {
+            assert!(
+                signing::signer(bundle.as_bytes(), &digest, &keys(&[KEY])).is_none(),
+                "{field}"
+            );
         }
     }
+    assert!(signing::signer(b"not json", &digest(), &keys(&[KEY])).is_none());
+}
+
+#[test]
+fn a_key_is_read_however_it_was_pasted() {
+    let whole = signing::decode_key(KEY);
+    assert!(whole.is_some());
+    assert_eq!(signing::decode_key(&KEY.replace('\n', " ")), whole, "on one line");
     assert_eq!(
-        stricter,
-        ["a 65-byte signature", "the identity as key, R = identity, S = 0"],
-        "only the cases M9 decided"
+        signing::decode_key(&KEY.replace('\n', "")),
+        whole,
+        "in a one-line field"
     );
-}
-
-#[test]
-fn the_message_key_id_and_digest_match_the_vectors() {
-    let vectors = vectors();
-    let package = signing::decode_base64(text(&vectors, "package")).expect("the package");
-    let sha256 = wordperch_crypto::tokens::to_hex(&Sha256::digest(&package));
-    assert_eq!(sha256, text(&vectors, "sha256"));
-    assert_eq!(signing::DOMAIN, text(&vectors, "domain"));
-    assert_eq!(signing::message(&sha256), text(&vectors, "message"));
-    assert_eq!(signing::message(&sha256.to_uppercase()), text(&vectors, "message"));
-    let key = signing::decode_key(text(&vectors, "publicKey")).expect("a key");
-    assert_eq!(signing::key_id(&key), text(&vectors, "keyId"));
-}
-
-#[test]
-fn every_small_order_key_is_refused_with_either_sign() {
-    let identity_r: Vec<u8> = [&[1u8][..], &[0; 63]].concat();
-    let sha256 = "c2e83a7409e813d23c8b877e4accbf50b5f639af6afcd228be88e70f2226c02a";
-    let mut small = vec![[0u8; 32]];
-    let mut one = [0u8; 32];
-    one[0] = 1;
-    small.push(one);
-    for first in [0xec, 0xed, 0xee] {
-        let mut key = [0xff; 32];
-        key[0] = first;
-        key[31] = 0x7f;
-        small.push(key);
+    let bare: String = KEY.lines().filter(|line| !line.starts_with('-')).collect();
+    assert_eq!(signing::decode_key(&bare), whole, "without its PEM lines");
+    for bad in [
+        "",
+        "AAAA",
+        "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+        "-----BEGIN ENCRYPTED SIGSTORE PRIVATE KEY-----\nAAAA\n-----END ENCRYPTED SIGSTORE PRIVATE KEY-----",
+    ] {
+        assert!(signing::decode_key(bad).is_none(), "{bad}");
     }
-    for key in small {
-        let mut negative = key;
-        negative[31] |= 0x80;
-        assert!(!signing::verify(&key, sha256, &identity_r), "{key:02x?}");
-        assert!(!signing::verify(&negative, sha256, &identity_r), "{negative:02x?}");
-    }
-}
-
-#[test]
-fn what_the_sign_command_prints_verifies_here() {
-    let vectors = vectors();
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../tests/fixtures/crypto/plugin-sign-output.txt"
-    );
-    let printed = std::fs::read_to_string(path).expect("plugin-sign-output.txt");
-    let entry: Value = serde_json::from_str(&format!("{{{printed}}}")).expect("index entry fields");
-    let package = signing::decode_base64(text(&vectors, "package")).expect("the package");
-    let sha256 = wordperch_crypto::tokens::to_hex(&Sha256::digest(&package));
-    assert_eq!(text(&entry["package"], "sha256"), sha256);
-    assert_eq!(entry["package"]["size"].as_u64(), u64::try_from(package.len()).ok());
-    let key = signing::decode_key(text(&vectors, "publicKey")).expect("a key");
-    assert_eq!(text(&entry["signature"], "key"), signing::key_id(&key));
-    let signature = signing::decode_base64(text(&entry["signature"], "ed25519")).expect("base64");
-    assert!(signing::verify(&key, text(&entry["package"], "sha256"), &signature));
 }

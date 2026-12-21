@@ -100,10 +100,9 @@ where
     let plain = held("registries", R::new(Arc::clone(&bench.store)))?;
     empty("list", &held("list", plain.registries())?.registries);
     let key = bench.registry.key.as_str();
-    assert_eq!(
-        refused("a plain address", plain.add(&input(bench, "Stand-in", &[key])))?,
-        ("invalid_registry", 422)
-    );
+    let mut http = input(bench, "Stand-in", &[key]);
+    http.url = format!("http://{}", http.url);
+    assert_eq!(refused("a plain address", plain.add(&http))?, ("invalid_registry", 422));
     let registries = reaching(Arc::clone(&bench.store));
     for (step, label, keys) in [
         ("a blank label", "  ", vec![key]),

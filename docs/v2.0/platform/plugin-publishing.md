@@ -1,23 +1,33 @@
 # Publishing a plugin
 
-This guide is for publishers who want server owners to install their WordPerch plugins from a registry ([#95](https://github.com/StevenBuglione/wordperch/issues/95)). A registry is a static JSON index and the plugin packages it lists, served over HTTPS. Each package is signed with your ed25519 key. Owners add your index address and public key in Admin → Plugins → Registries. WordPerch then installs only packages your key signed and that match their listing. The [decision record](plugin-registry.md) explains why it works this way.
+This guide is for publishers who want server owners to install their WordPerch plugins from a registry ([#95](https://github.com/StevenBuglione/wordperch/issues/95)). A registry is an ordinary OCI registry, such as GitHub's or GitLab's. It holds your packages and a catalog that lists them, and you sign both with cosign. Owners add your catalog's address and your public key in Admin → Plugins → Registries. WordPerch then installs only packages your key signed and that match their listing. The [decision record](plugin-registry.md) explains why it works this way.
 
 A package is one WebAssembly component for plugin API 2 ([#269](https://github.com/StevenBuglione/wordperch/issues/269)), written in Rust on the `wordperch-plugin` SDK. Start with the [plugin kit](plugin-kit.md): `tools/plugin-kit/new` makes a plugin that already builds and passes the checks below. Third-party plugins don't ship in WordPerch 1.0.
 
-The commands below use `wordperch-plugin`, the command in [`plugins/sdk/cli`](../../../plugins/sdk/cli). From a WordPerch checkout, run it as `tools/dev/cargo run -q --manifest-path plugins/Cargo.toml --bin wordperch-plugin -- <command>`, or install it with `cargo install --locked --path plugins/sdk/cli`.
+The commands below use `wordperch-plugin`, the command in [`plugins/sdk/cli`](../../../plugins/sdk/cli). From a WordPerch checkout, run it as `tools/dev/cargo run -q --manifest-path plugins/Cargo.toml --bin wordperch-plugin -- <command>`, or install it with `cargo install --locked --path plugins/sdk/cli`. You also need [cosign](https://github.com/sigstore/cosign) 3, [wkg](https://github.com/bytecodealliance/wasm-pkg-tools) and [oras](https://oras.land).
 
 ## 1. Make a signing key, once
 
 ```bash
-wordperch-plugin keygen publisher.key
+cosign generate-key-pair --output-key-prefix publisher
 ```
 
-It writes `publisher.key`, readable only by you, and never over an existing file. It prints two things:
+It asks for a password and writes two files:
 
-- your **public key**, 32 bytes in base64, which owners paste into Admin;
-- its **key id**, the first 16 hex characters of the SHA-256 of those 32 bytes.
+- `publisher.pub`, your **public key**, which owners paste into Admin;
+- `publisher.key`, your private key. Keep it offline and backed up. Anyone who has it and its password can sign packages as you. If you lose it, owners have to add a new key. There is no revocation list yet.
 
-Keep `publisher.key` offline and backed up. Anyone who has it can sign packages as you. If you lose it, owners have to add a new key, and a revocation list is still to come.
+Admin shows a **key id** for each trusted key: the first 16 hex characters of the SHA-256 of its DER form. This prints yours, so owners can compare them:
+
+```bash
+openssl pkey -pubin -in publisher.pub -outform DER | sha256sum | cut -c1-16
+```
+
+WordPerch accepts cosign's default keys, ECDSA P-256. It checks signatures against the owner's copy of your key alone and never contacts a transparency log. To sign without one, make this file once:
+
+```bash
+cosign signing-config create --out offline.json
+```
 
 ## 2. Build the package
 
@@ -60,32 +70,34 @@ Ask only for what the plugin needs. Owners see each permission in plain words:
 
 An update that asks for anything new needs the owner's approval again before it installs. Versions must go up: WordPerch refuses a lower version than the one installed. It also refuses a different package for a version it already has, so publish a fix as a new version.
 
-## 3. Sign it
+## 3. Publish and sign it
+
+Sign in to your registry with `docker login`, `podman login` or `oras login`. Then push the package, which prints its digest, and sign that digest:
 
 ```bash
-wordperch-plugin sign publisher.key word-lookup-2.0.0.wasm
+wkg oci push ghcr.io/example/plugins/word-lookup:2.0.0 word-lookup-2.0.0.wasm
 ```
 
-It checks the package as `check` does, refuses to sign one the server would refuse (`--any-file` signs any file), and prints the `package` and `signature` parts of the index entry. The signed message is the UTF-8 text `wordperch-plugin-package-v1:` followed by the package's SHA-256 in lowercase hex. You can sign with any ed25519 tool that signs that exact message. Sign the final bytes you upload: any change after signing, even rewriting the manifest section, makes WordPerch refuse the package.
+```bash
+cosign sign --yes --key publisher.key --signing-config offline.json ghcr.io/example/plugins/word-lookup@sha256:<digest>
+```
 
-### What WordPerch checks in a signature
+`wkg` writes the standard [Wasm OCI layout](https://tag-runtime.cncf.io/wgs/wasm/deliverables/wasm-oci-artifact/): a config of type `application/vnd.wasm.config.v0+json` and one `application/wasm` layer. WordPerch refuses any other layout. The digest covers the package and its manifest section, so any change needs a new push and a new signature.
 
-A signature is 64 bytes of ed25519 over that exact message, by a key the owner added for your registry, and nothing else verifies. No real key or signature falls in the refused cases below, so a package signed with any ed25519 tool is unaffected:
+Make the repository public. WordPerch reads registries without an account.
 
-| Case | WordPerch |
-| --- | --- |
-| A signature longer or shorter than 64 bytes | refused |
-| A public key of small order, such as the identity point or a key of order 2, with any signature | refused |
-| A signature whose S isn't reduced (S + L) | refused |
-| The digest written in capitals | accepted (the message uses the lowercase digest) |
+## 4. Publish the catalog
 
-`tests/fixtures/crypto/plugin-signatures.json` records each case with RFC 8032's published test key.
+The catalog is a small signed file that lists your packages. `wordperch-plugin catalog` reads each package, refuses one the server would refuse, and writes its entry. Give the repository without its host, because packages live on the catalog's own registry:
 
-## 4. Write the index
+```bash
+wordperch-plugin catalog "Example plugins" catalog.json example/plugins/word-lookup@sha256:<digest>=word-lookup-2.0.0.wasm
+```
+
+It writes:
 
 ```json
 {
-  "format": "wordperch-registry-1",
   "name": "Example plugins",
   "plugins": [
     {
@@ -96,24 +108,33 @@ A signature is 64 bytes of ed25519 over that exact message, by a key the owner a
       "publisher": "Example Press",
       "pluginApi": {"min": "2.0"},
       "permissions": ["text:read", "network:dictionary.example.test"],
-      "package": {"url": "packages/word-lookup-2.0.0.wasm", "sha256": "…", "size": 96210},
-      "signature": {"key": "2b617182f46d5ef4", "ed25519": "…"}
+      "package": {"repository": "example/plugins/word-lookup", "digest": "sha256:…", "size": 96210}
     }
   ]
 }
 ```
 
+Push it and sign the digest it prints:
+
+```bash
+oras push --artifact-type application/vnd.wordperch.plugin.catalog.v1+json ghcr.io/example/plugins:latest catalog.json:application/vnd.wordperch.plugin.catalog.v1+json
+```
+
+```bash
+cosign sign --yes --key publisher.key --signing-config offline.json ghcr.io/example/plugins@sha256:<digest>
+```
+
 - `id`, `version` and `permissions` must match the package's manifest exactly. Otherwise the install is refused (`package_mismatch`).
-- `pluginApi` is the range of WordPerch plugin API versions the package works with, as `major.minor`. `min`'s major must be the server's (2); leave `max` out to accept later minors. A server outside the range lists the package as unavailable. If your manifest sets `apiMinor`, make `min` that version, such as `"2.1"`, so older servers list the package as unavailable instead of refusing it at install. Entries for plugin API 1 are listed as unavailable: "…this server has 2.0."
-- `package.url` may be relative to the index. It must be HTTPS when absolute. `size` is the exact byte count, and a download larger than it is cut off and refused. WordPerch asks for it with `Accept: application/json, application/wasm`.
+- `publisher` is your manifest's `author`, which a listed plugin must have.
+- `pluginApi` is the range of WordPerch plugin API versions the package works with, as `major.minor`. A server outside the range lists the package as unavailable. The command takes `min` from your manifest. Add `max` by hand only if a later minor breaks the plugin.
 - List several versions of a plugin if you like. Owners see each one, with any new permissions marked.
-- Keep the index under 1 MB and 500 entries.
+- Keep the catalog under 1 MB and 500 entries.
 
-## 5. Serve it
+To release an update, push and sign the new package, write the catalog again with every version you still offer, then push and sign the catalog. Owners see the update the next time they browse.
 
-Put the index and packages on any HTTPS host that serves them directly. WordPerch doesn't follow redirects, so give owners the final address. A mirror is a copy at another address. Owners add it with the same public key, since trust comes from the signatures, not the host.
+A mirror is a copy on another registry, signatures included (`oras cp -r` copies them). Owners add it with the same public key, since trust comes from the signatures, not the host.
 
-Then give owners three things: your index address, your public key, and its key id, so they can compare it with what Admin shows.
+Then give owners three things: your catalog's address (`ghcr.io/example/plugins`), your public key, and its key id, so they can compare it with what Admin shows.
 
 ## Limits
 
@@ -134,6 +155,8 @@ Keep nothing you need in an instance's memory: it can be stopped between any two
 
 ## What owners and readers see
 
-The owner browses your registry in Admin → Plugins and sees each version's publisher, the key that signed it, whether it fits their server, and its permissions. **Allow and install** grants exactly those permissions. The plugin then shows up in each reader's Settings → Library and server → Plugins. It serves a reader only once they turn it on, including its views, endpoints, metadata suggestions and AI provider. Uninstalling keeps what it stored unless the owner deletes it.
+The owner browses your registry in Admin → Plugins and sees each version's publisher, the key that signed the catalog, whether it fits their server, and its permissions. **Allow and install** grants exactly those permissions. The plugin then shows up in each reader's Settings → Library and server → Plugins. It serves a reader only once they turn it on, including its views, endpoints, metadata suggestions and AI provider. Uninstalling keeps what it stored unless the owner deletes it.
+
+[`tests/integration/plugin_registry.py`](../../../tests/integration/plugin_registry.py) runs these steps with the real tools against a registry on your own machine, then installs and updates the result.
 
 An owner can also upload a package directly in Admin → Plugins → Install a plugin, unsigned, as the developer path. Java plugins are not supported. A `.jar` is refused there with a reason, and one left in the plugins folder is listed as failed: "Built for the Java plugin system. Install its WebAssembly version."

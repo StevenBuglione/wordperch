@@ -66,7 +66,7 @@ pub struct PluginRegistryEntry {
     pub permissions: Vec<String>,
     #[wire(description = "Asked for beyond what the installed version was granted")]
     pub new_permissions: Vec<String>,
-    #[wire(description = "The trusted key that signed the package's digest; null when none did")]
+    #[wire(description = "The trusted key that signed the catalog listing this package")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub signed_by: Option<String>,
@@ -99,11 +99,11 @@ pub enum PluginRegistryEntryAction {
 pub struct PluginRegistryInput {
     #[wire(min_length = 1, max_length = 60)]
     pub label: String,
-    #[wire(description = "The index, https only")]
+    #[wire(description = "The OCI registry address of the plugin catalog, such as ghcr.io/example/plugins")]
     #[wire(max_length = 2000)]
     pub url: String,
     #[wire(
-        schema = r#"{"type": "array", "minItems": 1, "maxItems": 5, "items": {"type": "string", "description": "A raw 32-byte ed25519 public key in base64"}}"#
+        schema = r#"{"type": "array", "minItems": 1, "maxItems": 5, "items": {"type": "string", "description": "A cosign public key: P-256, in PEM"}}"#
     )]
     pub public_keys: Vec<String>,
 }
@@ -120,7 +120,7 @@ pub struct PluginRegistryInstall {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct PluginRegistryKey {
-    #[wire(description = "The first 16 hex characters of the key's SHA-256")]
+    #[wire(description = "The first 16 hex characters of the SHA-256 of the key's DER form")]
     pub id: String,
     #[wire(format = "int64")]
     pub added_at: i64,

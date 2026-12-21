@@ -1,4 +1,4 @@
-pub mod keys;
+pub mod catalog;
 pub mod package;
 
 use wordperch_plugin::manifest::Report;

@@ -24,7 +24,7 @@ wasmparser = "=0.247.0"
 serde = { version = "1", default-features = false, features = ["std", "derive"] }
 # preserve_order: a JSON object keeps the order it was written in, as the server's does (a button's body, an answer).
 serde_json = { version = "1", default-features = false, features = ["std", "preserve_order"] }
-# Signing only, in the native `wordperch-plugin` command: the server verifies with the same ring.
+# SHA-256 only, in the native `wordperch-plugin` command.
 ring = { version = "0.17", default-features = false, features = ["alloc"] }
 base64 = { version = "0.22", default-features = false, features = ["std"] }
 wordperch-plugin = { path = "sdk/rust" }

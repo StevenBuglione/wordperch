@@ -34,7 +34,6 @@ impl registry::Host for Host {
                 name: info.name,
                 version: info.version,
                 description: info.description,
-                sha256: info.sha256,
             })
             .collect()
     }

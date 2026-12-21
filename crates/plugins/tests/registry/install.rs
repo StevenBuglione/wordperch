@@ -1,5 +1,5 @@
 use wordperch_plugins::registry::{Host, Installed};
-use wordperch_testkit::registry::{Entry, Serving};
+use wordperch_testkit::registry::{Entry, Serving, Signing};
 
 use super::{ANN, BOB, FakeHost, NOW, entry, package, refused, request, world};
 
@@ -29,29 +29,34 @@ async fn an_install_checks_everything_then_records_where_it_came_from() {
             ]
         )]
     );
-    let row: (String, String, String, String, String, String, String, i64) = w
+    let package = entry(
+        "fixture.greeter",
+        "1.0.0",
+        &["storage", "network:api.example.org", "library:read"],
+    );
+    let row: (String, String, String, String, String, String, String, i64, String) = w
         .store
         .read(|db| {
             db.query_row(
-                "SELECT registry_id, registry_url, version, sha256, key_id, publisher, permissions_json, approved_at FROM plugin_registry_install WHERE plugin_id='fixture.greeter'",
+                "SELECT registry_id, registry_url, version, sha256, key_id, publisher, permissions_json, approved_at, manifest_digest FROM plugin_registry_install WHERE plugin_id='fixture.greeter'",
                 [],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?)),
             )
             .map_err(wordperch_store::StoreError::from)
         })
         .unwrap();
-    let digest = installed.sha256.clone().unwrap();
     assert_eq!(
         row,
         (
             w.id.clone(),
-            w.stand_in.index_url(),
+            w.stand_in.address(),
             "1.0.0".into(),
-            digest,
+            package.sha256(),
             w.stand_in.key_id(),
             "Fixture Co".into(),
             r#"["library:read","network:api.example.org","storage"]"#.into(),
-            NOW
+            NOW,
+            package.digest()
         )
     );
     let again = w.registries.install(&w.id, &wanted, &host).await;
@@ -73,8 +78,8 @@ async fn an_install_checks_everything_then_records_where_it_came_from() {
 async fn a_package_that_differs_from_its_listing_is_never_installed() {
     let mut tampered = entry("fixture.tampered", "1.0.0", &[]);
     tampered.serving = Serving::Tampered;
-    let mut moved = entry("fixture.moved", "1.0.0", &[]);
-    moved.serving = Serving::Redirect;
+    let mut mislabelled = entry("fixture.mislabelled", "1.0.0", &[]);
+    mislabelled.serving = Serving::Mislabelled;
     let mut missing = entry("fixture.missing", "1.0.0", &[]);
     missing.serving = Serving::Missing;
     let mut short = entry("fixture.short", "1.0.0", &[]);
@@ -83,7 +88,7 @@ async fn a_package_that_differs_from_its_listing_is_never_installed() {
     let garbage = Entry::new("fixture.garbage", "1.0.0", b"\0asm not json".to_vec());
     let w = world(vec![
         tampered,
-        moved,
+        mislabelled,
         missing,
         short,
         liar,
@@ -101,8 +106,12 @@ async fn a_package_that_differs_from_its_listing_is_never_installed() {
             ),
         ),
         (
-            "fixture.moved",
-            ("registry_unreachable", 502, "The registry answered 302."),
+            "fixture.mislabelled",
+            (
+                "invalid_plugin",
+                422,
+                "The package isn't a WebAssembly component in the OCI format. Nothing was installed.",
+            ),
         ),
         (
             "fixture.missing",
@@ -145,10 +154,46 @@ async fn a_package_that_differs_from_its_listing_is_never_installed() {
         )
     );
     assert!(host.plugins().is_empty(), "nothing was installed");
-    assert!(
-        !w.stand_in.requests().iter().any(|r| r.contains("/exact/")),
-        "redirects are not followed"
-    );
+}
+
+#[tokio::test]
+async fn a_package_needs_its_own_signature_from_a_trusted_key() {
+    let host = FakeHost::default();
+    for signing in [Signing::Unsigned, Signing::Foreign, Signing::Flipped, Signing::Another] {
+        let mut package = entry("fixture.greeter", "1.0.0", &[]);
+        package.signing = signing;
+        let blob = package.sha256();
+        let w = world(vec![package]);
+        let result = w
+            .registries
+            .install(&w.id, &request("fixture.greeter", "1.0.0", &[]), &host)
+            .await;
+        assert_eq!(
+            refused(result),
+            (
+                "package_unsigned",
+                422,
+                "The package isn't signed by a key you trust for this registry. Nothing was installed.".into()
+            ),
+            "{signing:?}"
+        );
+        assert!(
+            !w.stand_in.requests().iter().any(|r| r.contains(&blob)),
+            "an unsigned package is never downloaded"
+        );
+    }
+    assert!(host.plugins().is_empty(), "nothing was installed");
+}
+
+#[tokio::test]
+async fn a_package_kept_in_another_store_installs() {
+    let mut moved = entry("fixture.moved", "1.0.0", &[]);
+    moved.serving = Serving::Redirect;
+    let w = world(vec![moved]);
+    let host = FakeHost::default();
+    let wanted = request("fixture.moved", "1.0.0", &[]);
+    let result = w.registries.install(&w.id, &wanted, &host).await;
+    assert_eq!(result.unwrap().version, "1.0.0");
 }
 
 #[tokio::test]
@@ -215,7 +260,6 @@ async fn readers_turn_registry_plugins_on_and_the_gate_follows() {
         description: String::new(),
         granted: Vec::new(),
         active: true,
-        sha256: None,
     };
     let w = world(vec![entry("fixture.greeter", "1.0.0", &["storage"])]);
     let host = FakeHost::with(direct);

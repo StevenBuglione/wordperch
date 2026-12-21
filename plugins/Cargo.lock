@@ -588,7 +588,6 @@ dependencies = [
 name = "wordperch-plugin-cli"
 version = "0.0.0"
 dependencies = [
- "base64",
  "ring",
  "serde_json",
  "wasmparser",

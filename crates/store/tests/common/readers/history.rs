@@ -388,4 +388,12 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             "INSERT INTO library_copy_edition VALUES('harbor','harbor-e')",
         ],
     ),
+    (
+        89,
+        &[
+            "INSERT INTO plugin_registry VALUES('reg-2', 'Stand-in OCI', 'registry.test/plugins', 1700001800)",
+            "INSERT INTO plugin_registry_key VALUES('reg-2', 'fedcba9876543210', zeroblob(65), 1700001800)",
+            "INSERT INTO plugin_registry_install VALUES('plugin.oci', 'reg-2', 'registry.test/plugins', '1.0.0', '0000000000000000000000000000000000000000000000000000000000000000', 'fedcba9876543210', 'Fixture Press', '[]', 1700001801, 'sha256:0000000000000000000000000000000000000000000000000000000000000000')",
+        ],
+    ),
 ];

@@ -1,31 +1,29 @@
 mod assess;
-mod fetch;
+mod oci;
 mod rows;
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ring::rand::{SecureRandom as _, SystemRandom};
-use sha2::{Digest as _, Sha256};
 use wordperch_core::utf16;
-use wordperch_crypto::tokens::{same, to_hex};
 use wordperch_store::{Connection, Store, StoreError};
 
 pub use assess::compare_versions;
 use assess::{Check, Context, assess};
-use fetch::Fetcher;
+pub use oci::CATALOG;
+use oci::Oci;
 use wire::{
-    InstallRequest, Listing, ListingEntry, ReaderPluginOut, ReaderPlugins, RegistryEntry, RegistryInput, RegistryList,
+    CatalogEntry, InstallRequest, Listing, ListingEntry, ReaderPluginOut, ReaderPlugins, RegistryInput, RegistryList,
     RegistryOut,
 };
 pub use wordperch_plugins_api::registry::{Failure, Gate, wire};
 
-use crate::signing;
+use crate::signing::{self, Keys};
 
-pub const FORMAT: &str = "wordperch-registry-1";
 pub const API: (u32, u32) = (2, 0);
 pub const MAX_PACKAGE: u64 = 64 * 1024 * 1024;
 pub const DEFAULT_REGISTRY_KEYS: &[&str] = &[];
@@ -58,7 +56,6 @@ pub struct Installed {
     pub description: String,
     pub granted: Vec<String>,
     pub active: bool,
-    pub sha256: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -98,6 +95,7 @@ pub trait Host: Sync {
 pub(crate) struct Origin {
     pub registry: String,
     pub publisher: String,
+    pub digest: Option<String>,
 }
 
 type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
@@ -105,14 +103,14 @@ type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
 #[derive(Clone)]
 pub struct Registries {
     store: Arc<Store>,
-    fetcher: Fetcher,
+    oci: Oci,
     now: Clock,
 }
 
 impl std::fmt::Debug for Registries {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Registries")
-            .field("fetcher", &self.fetcher)
+            .field("oci", &self.oci)
             .finish_non_exhaustive()
     }
 }
@@ -121,7 +119,7 @@ impl Registries {
     pub fn new(store: Arc<Store>) -> Result<Self, Failure> {
         Ok(Self {
             store,
-            fetcher: Fetcher::new()?,
+            oci: Oci::new()?,
             now: Arc::new(|| {
                 SystemTime::now()
                     .duration_since(UNIX_EPOCH)
@@ -139,7 +137,7 @@ impl Registries {
     #[doc(hidden)]
     #[must_use]
     pub fn allowing_loopback_http_for_tests(mut self) -> Self {
-        self.fetcher.loopback_http = true;
+        self.oci.loopback_http = true;
         self
     }
 
@@ -157,10 +155,10 @@ impl Registries {
             return Err(refuse("invalid_registry", "Name the registry in 1 to 60 characters."));
         }
         let url = utf16::trim(&input.url);
-        if utf16::utf16_len(url) > 2000 || !self.fetcher.allowed(url) {
+        if utf16::utf16_len(url) > 2000 || Oci::address(url).is_none() {
             return Err(refuse(
                 "invalid_registry",
-                "The index address must start with https://.",
+                "Enter the registry's address, such as ghcr.io/example/plugins.",
             ));
         }
         if input.public_keys.is_empty() || input.public_keys.len() > 5 {
@@ -171,7 +169,7 @@ impl Registries {
             let raw = signing::decode_key(text).ok_or_else(|| {
                 refuse(
                     "invalid_registry_key",
-                    "A public key is 32 bytes of ed25519, in base64.",
+                    "Paste the publisher's cosign public key, a P-256 key in PEM.",
                 )
             })?;
             let id = signing::key_id(&raw);
@@ -218,10 +216,11 @@ impl Registries {
                 move |db| registry_and_keys(db, &id)
             })
             .await?;
-        let index = self.fetcher.index(&registry.url).await?;
+        let opened = self.oci.catalog(&registry.url, &keys).await?;
         let installed: HashMap<String, Installed> = host.plugins().into_iter().map(|p| (p.id.clone(), p)).collect();
         let origins = self.blocking(|db| Ok(rows::installs(db)?)).await?;
-        let plugins = index
+        let plugins = opened
+            .catalog
             .plugins
             .iter()
             .map(|entry| {
@@ -229,18 +228,21 @@ impl Registries {
                 let check = assess(
                     entry,
                     &Context {
-                        keys: &keys,
                         installed: current,
                         origin: origins.get(&entry.id),
                         registry: &registry.id,
                     },
                     |fields| host.listing_problems(fields),
                 );
-                listing_entry(entry, current, check)
+                listing_entry(entry, current, check, &opened.signed_by)
             })
             .collect();
         Ok(Listing {
-            name: index.name.as_deref().map(|name| utf16::take(name, 80).into_owned()),
+            name: opened
+                .catalog
+                .name
+                .as_deref()
+                .map(|name| utf16::take(name, 80).into_owned()),
             registry,
             plugins,
         })
@@ -253,8 +255,9 @@ impl Registries {
                 move |db| registry_and_keys(db, &id)
             })
             .await?;
-        let index = self.fetcher.index(&registry.url).await?;
-        let entry = index
+        let opened = self.oci.catalog(&registry.url, &keys).await?;
+        let entry = opened
+            .catalog
             .plugins
             .iter()
             .find(|entry| entry.id == request.plugin && entry.version == request.version)
@@ -278,7 +281,6 @@ impl Registries {
         let check = assess(
             entry,
             &Context {
-                keys: &keys,
                 installed: current.as_ref(),
                 origin: origins.get(&entry.id),
                 registry: &registry.id,
@@ -288,9 +290,9 @@ impl Registries {
         if !matches!(check.action, "install" | "update") {
             return Err(refusal(&check).into());
         }
-        let (package, digest) = self.download(&registry, entry).await?;
+        let download = self.oci.package(&registry.url, entry, &keys).await?;
         let manifest = host
-            .manifest(&package)
+            .manifest(&download.package)
             .map_err(|detail| Failure::new("invalid_plugin", 422, &detail))?;
         if manifest.id != entry.id
             || manifest.version != entry.version
@@ -303,7 +305,7 @@ impl Registries {
             )
             .into());
         }
-        let info = host.install(package, manifest.permissions.clone()).await?;
+        let info = host.install(download.package, manifest.permissions.clone()).await?;
         let mut permissions = manifest.permissions;
         permissions.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
         let row = InstallRow {
@@ -311,30 +313,16 @@ impl Registries {
             registry: registry.id,
             registry_url: registry.url,
             version: entry.version.clone(),
-            sha256: digest,
-            key_id: check.signed_by.unwrap_or_default(),
+            sha256: download.sha256,
+            key_id: download.signed_by,
             publisher: utf16::take(&entry.publisher, 80).into_owned(),
             permissions_json: serde_json::to_string(&permissions).unwrap_or_else(|_| "[]".into()),
             approved_at: (self.now)(),
+            manifest_digest: entry.package.digest.clone(),
         };
         self.blocking_write(move |db| rows::upsert_install(db, &row.as_row()).map_err(Error::from))
             .await?;
         Ok(info)
-    }
-
-    async fn download(&self, registry: &RegistryOut, entry: &RegistryEntry) -> Result<(Vec<u8>, String), Failure> {
-        let url = fetch::resolve(&registry.url, &entry.package.url)?;
-        let limit = u64::try_from(entry.package.size).unwrap_or(0).min(MAX_PACKAGE);
-        let package = self.fetcher.fetch(&url, limit).await?;
-        let digest = to_hex(&Sha256::digest(&package));
-        if !same(digest.as_bytes(), entry.package.sha256.to_lowercase().as_bytes()) {
-            return Err(Failure::new(
-                "package_tampered",
-                422,
-                "The download doesn't match the digest the registry signed. Nothing was installed.",
-            ));
-        }
-        Ok((package, digest))
     }
 
     pub fn uninstalled(&self, plugin: &str, delete_data: bool) -> Result<(), Error> {
@@ -423,6 +411,7 @@ struct InstallRow {
     publisher: String,
     permissions_json: String,
     approved_at: i64,
+    manifest_digest: String,
 }
 
 impl InstallRow {
@@ -437,16 +426,17 @@ impl InstallRow {
             publisher: &self.publisher,
             permissions_json: &self.permissions_json,
             approved_at: self.approved_at,
+            manifest_digest: &self.manifest_digest,
         }
     }
 }
 
-fn registry_and_keys(db: &Connection, id: &str) -> Result<(RegistryOut, BTreeMap<String, Vec<u8>>), Error> {
+fn registry_and_keys(db: &Connection, id: &str) -> Result<(RegistryOut, Keys), Error> {
     let registry = rows::registries(db)?
         .into_iter()
         .find(|registry| registry.id == id)
         .ok_or_else(|| Failure::new("registry_not_found", 404, "That registry isn't added."))?;
-    let mut keys: BTreeMap<String, Vec<u8>> = DEFAULT_REGISTRY_KEYS
+    let mut keys: Keys = DEFAULT_REGISTRY_KEYS
         .iter()
         .filter_map(|text| signing::decode_key(text))
         .map(|raw| (signing::key_id(&raw), raw.to_vec()))
@@ -457,7 +447,7 @@ fn registry_and_keys(db: &Connection, id: &str) -> Result<(RegistryOut, BTreeMap
 
 fn refusal(check: &Check) -> Failure {
     let code = check.code.unwrap_or("plugin_installed");
-    let status = if matches!(code, "package_unsigned" | "plugin_api_mismatch" | "invalid_listing") {
+    let status = if matches!(code, "plugin_api_mismatch" | "invalid_listing") {
         422
     } else {
         409
@@ -469,7 +459,7 @@ fn refusal(check: &Check) -> Failure {
     )
 }
 
-fn listing_entry(entry: &RegistryEntry, installed: Option<&Installed>, check: Check) -> ListingEntry {
+fn listing_entry(entry: &CatalogEntry, installed: Option<&Installed>, check: Check, signed_by: &str) -> ListingEntry {
     let new_permissions = installed.map_or_else(Vec::new, |installed| {
         let granted = set(&installed.granted);
         entry
@@ -487,7 +477,7 @@ fn listing_entry(entry: &RegistryEntry, installed: Option<&Installed>, check: Ch
         publisher: utf16::take(&entry.publisher, 80).into_owned(),
         permissions: entry.permissions.clone(),
         new_permissions,
-        signed_by: check.signed_by,
+        signed_by: Some(signed_by.to_owned()),
         compatible: check.compatible,
         installed: installed.map(|installed| installed.version.clone()),
         action: check.action.to_owned(),

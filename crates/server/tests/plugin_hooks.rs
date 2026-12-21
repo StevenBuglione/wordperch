@@ -192,7 +192,7 @@ async fn hooks_follow_the_readers_choice_and_the_running_plugin() {
     assert_eq!(format!("{:?}", refused.unwrap_err()), "Failure(\"invalid_automation\")");
 
     db.execute(
-        "INSERT INTO plugin_registry_install VALUES(?, 'r1', 'https://registry.test/', '1.0.0', ?, 'k1', 'Tests', '[]', ?)",
+        "INSERT INTO plugin_registry_install(plugin_id, registry_id, registry_url, version, sha256, key_id, publisher, permissions_json, approved_at) VALUES(?, 'r1', 'https://registry.test/', '1.0.0', ?, 'k1', 'Tests', '[]', ?)",
         rusqlite::params![LAB, "0".repeat(64), NOW],
     )
     .unwrap();
