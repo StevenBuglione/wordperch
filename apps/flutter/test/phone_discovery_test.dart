@@ -5,7 +5,9 @@ import 'package:wordperch_playground/data/browse.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/book_scroll_edge.dart';
+import 'package:wordperch_playground/reader/cover_stage.dart';
 import 'package:wordperch_playground/reader/phone_collection.dart';
+import 'package:wordperch_playground/reader/phone_library_notice.dart';
 import 'package:wordperch_playground/reader/search/result_tiles.dart';
 import 'package:wordperch_playground/reader/search/results_model.dart';
 import 'package:wordperch_playground/studio/fixture.dart';
@@ -200,6 +202,61 @@ void main() {
         ),
         findsOneWidget,
       );
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('Home actions travel with the title even on a quick reversal', (
+    t,
+  ) async {
+    await openPhone(t);
+    final heading = find.byType(PhoneHomeTitle);
+    final account = button('Account');
+    final position = Scrollable.of(t.element(heading)).position;
+    final center = t.getCenter(account);
+    final relative = center - t.getCenter(heading);
+    for (final offset in [18.0, 39.0, 12.0, 0.0]) {
+      position.jumpTo(offset);
+      await t.pump();
+      expect(t.getCenter(account) - t.getCenter(heading), relative);
+    }
+    position.jumpTo(100);
+    await t.pump();
+    expect(account.hitTestable(), findsNothing);
+    position.jumpTo(0);
+    await t.pump();
+    expect(account.hitTestable(), findsOneWidget);
+    expect(t.getCenter(account), center);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'The compact heading follows the last line and clears both tools',
+    (t) async {
+      await openPhone(t);
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pumpAndSettle();
+      await click(t, 'Details');
+      final toolbar = find.byType(BookScrollEdge);
+      final edge = t.widget<BookScrollEdge>(toolbar);
+      final title = find.byType(PhoneCoverTitle).last;
+      final label = find.descendant(
+        of: toolbar,
+        matching: find.text('The River Gate'),
+      );
+      final opacity = find
+          .ancestor(of: label, matching: find.byType(Opacity))
+          .first;
+      final start = t.getBottomLeft(title).dy - edge.inset - kToolbarHeight;
+      for (final step in [0.0, 16.0, 32.0, 16.0, 0.0]) {
+        edge.scroll.jumpTo(start + step);
+        await t.pump();
+        expect(t.widget<Opacity>(opacity).opacity, closeTo(step / 32, .01));
+        final bounds = t.getRect(label);
+        expect(bounds.left, greaterThan(t.getRect(button('Back')).right + 8));
+        expect(bounds.right, lessThan(t.getRect(button('Details')).left - 8));
+      }
       await t.pumpWidget(const SizedBox.shrink());
     },
   );

@@ -19,7 +19,6 @@ class WorkspaceFrame extends StatefulWidget {
     required this.session,
     required this.safeBottom,
     required this.selected,
-    required this.scrolled,
     required this.homeScroll,
     required this.expandedNote,
     required this.nav,
@@ -39,7 +38,7 @@ class WorkspaceFrame extends StatefulWidget {
   final ScrollController homeScroll;
   final double safeBottom;
   final Destination selected;
-  final bool scrolled, expandedNote, searching, sidebar;
+  final bool expandedNote, searching, sidebar;
   final Widget nav, body, account, activity;
   final Widget? shortcut;
   final Widget Function(double)? player;
@@ -50,27 +49,16 @@ class WorkspaceFrame extends StatefulWidget {
 
 class _Frame extends State<WorkspaceFrame> {
   final dock = DockScroll();
-  bool hideAccount = false;
   @override
   void didUpdateWidget(WorkspaceFrame old) {
     super.didUpdateWidget(old);
     if (widget.player == null) dock.resetTravel();
     if (old.selected != widget.selected || old.searching != widget.searching) {
-      if (widget.selected == Destination.home) {
-        hideAccount =
-            widget.homeScroll.hasClients && widget.homeScroll.offset > 26;
-      }
       dock.restore();
     }
   }
 
   bool onScroll(ScrollUpdateNotification event) {
-    if (event.depth == 0 &&
-        event.metrics.axis == Axis.vertical &&
-        widget.selected == Destination.home) {
-      final hide = event.metrics.extentBefore > 26;
-      if (hide != hideAccount) setState(() => hideAccount = hide);
-    }
     if (dock.update(context, event, hasPlayer: widget.player != null)) {
       setState(() {});
     }
@@ -208,6 +196,7 @@ class _Frame extends State<WorkspaceFrame> {
                   onNotification: onScroll,
                   child: PhoneChrome(
                     button: d.mobile ? widget.account : null,
+                    homeActions: d.mobile ? actions : null,
                     clearance: underBar ? bottom + underlap : 0,
                     backgroundInsets: portrait && selected == Destination.ask
                         ? EdgeInsets.only(
@@ -233,22 +222,6 @@ class _Frame extends State<WorkspaceFrame> {
                 ),
               if (portrait && selected == Destination.home)
                 StatusEdge(widget.homeScroll),
-              if (d.mobile && selected == Destination.home)
-                Positioned(
-                  top: 8,
-                  right: 18,
-                  child: IgnorePointer(
-                    ignoring: widget.scrolled || hideAccount,
-                    child: ExcludeFocus(
-                      excluding: widget.scrolled || hideAccount,
-                      child: AnimatedOpacity(
-                        duration: motion(context, 140),
-                        opacity: widget.scrolled || hideAccount ? 0 : 1,
-                        child: actions,
-                      ),
-                    ),
-                  ),
-                ),
               if (visible && !keyboard && (d.mobile || playing != null))
                 Positioned(
                   key: const ValueKey('workspace-dock'),

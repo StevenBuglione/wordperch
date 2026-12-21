@@ -950,7 +950,6 @@ class _Workspace extends State<Workspace> {
       session: session,
       safeBottom: widget.safeBottom,
       selected: selected,
-      scrolled: scrolled,
       expandedNote: expandedNote,
       nav: nav,
       body: CollectionChrome(

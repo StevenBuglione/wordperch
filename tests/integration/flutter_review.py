@@ -39,11 +39,18 @@ async def open_screen(page, origin, display, scene, *, library=None):
     await page.wait_for_function("typeof wpStudio === 'function'")
     marker = {"pdf": "@print", "comic": "@print", "scan": "@print", "reader": "@page", "focus": "@focus", "listen": "@listen",
               "home": "Continue reading", "details": "Chapters", "notes": "@notebook"}.get(scene)
+    missing_jacket = library == "missing" and scene in ("home", "library", "details")
+    if missing_jacket and scene == "library":
+        marker = "Books"
     if marker:
         await page.wait_for_function(
             "async value => JSON.parse(await wpStudio('probe')).controls.includes(value)",
             arg=marker, timeout=12000, polling=125)
-    if (scene in ("home", "library", "details", "author", "series", "search", "bookAsk", "pdf", "comic", "scan", "listen")
+    # A missing jacket never sends the decoded-art signal. Wait for the
+    # corresponding usable screen instead, including on a direct Library visit.
+    if missing_jacket:
+        await page.wait_for_timeout(950)
+    elif (scene in ("home", "library", "details", "author", "series", "search", "bookAsk", "pdf", "comic", "scan", "listen")
             or display == "tv" and scene.startswith("listen")):
         await command(page, "settle")
         await page.wait_for_timeout(950)
@@ -63,7 +70,7 @@ async def open_screen(page, origin, display, scene, *, library=None):
 
 
 _PHONE_SURFACES = {
-    "home", "home-tabs", "listen-expand", "library", "search", "results", "details", "author", "series",
+    "home", "case-missing", "home-tabs", "listen-expand", "library", "search", "results", "details", "author", "series",
     "notes", "note", "ask", "listenXray", "pdf", "scan", "comic",
     "home-scroll", "home-minimize", "home-home", "details-chapterLight",
     "details-coverLight", "details-minimize", "ask-prompt",
@@ -917,6 +924,11 @@ async def variations(page, display, args, failures):
     }
     for name, params in cases.items():
         try:
+            if name == "missing" and display == "phone":
+                state = await open_screen(page, args.url, display, "home", library=name)
+                assert "@art" not in state["controls"], state
+                await capture(page, "phone-case-missing", args)
+                continue
             options = {"display": display, "scene": "home", **params}
             await page.goto(args.url + "flutter/index.html?" + urlencode(options))
             await page.wait_for_function("typeof wpStudio === 'function'")

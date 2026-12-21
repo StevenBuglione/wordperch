@@ -26,6 +26,7 @@ class BookHeading extends StatelessWidget {
     this.series,
     required this.tab,
     this.jacketKey,
+    this.titleKey,
     this.docked = false,
     super.key,
   });
@@ -33,7 +34,7 @@ class BookHeading extends StatelessWidget {
   final Details detail;
   final VoidCallback read, listen, more, showChapters;
   final int tab;
-  final Key? jacketKey;
+  final Key? jacketKey, titleKey;
   final bool docked;
   final ValueChanged<String>? writer;
   final VoidCallback? series;
@@ -63,6 +64,7 @@ class BookHeading extends StatelessWidget {
             Press(w.libraryBookChapters, showChapters, cover(54), radius: 4),
             Expanded(
               child: Semantics(
+                key: titleKey,
                 header: true,
                 child: text(
                   book.title,
@@ -111,6 +113,7 @@ class BookHeading extends StatelessWidget {
       children: [
         if (d.sidePanels) ?seriesLink,
         Semantics(
+          key: titleKey,
           header: true,
           child: d.readerChrome
               ? PhoneCoverTitle(book.title)

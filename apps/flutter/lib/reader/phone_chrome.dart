@@ -4,11 +4,12 @@ class PhoneChrome extends InheritedWidget {
   const PhoneChrome({
     required this.button,
     required this.clearance,
+    this.homeActions,
     this.backgroundInsets = EdgeInsets.zero,
     required super.child,
     super.key,
   });
-  final Widget? button;
+  final Widget? button, homeActions;
   final double clearance;
   final EdgeInsets backgroundInsets;
   static EdgeInsets backgroundOf(BuildContext context) =>
@@ -16,6 +17,9 @@ class PhoneChrome extends InheritedWidget {
           .dependOnInheritedWidgetOfExactType<PhoneChrome>()
           ?.backgroundInsets ??
       EdgeInsets.zero;
+
+  static Widget? homeActionsOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<PhoneChrome>()?.homeActions;
 
   static Widget? accountOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<PhoneChrome>()?.button;
@@ -26,6 +30,7 @@ class PhoneChrome extends InheritedWidget {
   @override
   bool updateShouldNotify(PhoneChrome oldWidget) =>
       oldWidget.button != button ||
+      oldWidget.homeActions != homeActions ||
       oldWidget.clearance != clearance ||
       oldWidget.backgroundInsets != backgroundInsets;
 }

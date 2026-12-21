@@ -61,7 +61,7 @@ class BookDetails extends StatefulWidget {
 class _BookDetails extends State<BookDetails> {
   int menuRevision = 0, tab = 0;
   final scroll = ScrollController();
-  final jacketKey = GlobalKey();
+  final jacketKey = GlobalKey(), titleKey = GlobalKey();
   late Future<Details> view = load();
   Future<Details> load() async =>
       Details.fromJson(await widget.session.catalog.details(widget.book.id));
@@ -262,20 +262,33 @@ class _BookDetails extends State<BookDetails> {
                   top: -MediaQuery.paddingOf(context).top,
                   left: 0,
                   right: 0,
-                  height: 102 + MediaQuery.paddingOf(context).top,
+                  height:
+                      BookScrollEdge.extent + MediaQuery.paddingOf(context).top,
                   child: BookScrollEdge(
                     scroll,
                     widget.book.title,
+                    titleKey: titleKey,
+                    shield: tab == 0,
+                    leading: BookRoute.tools(
+                      context,
+                      GlassSurface(
+                        overArtwork: true,
+                        child: circle(
+                          context.words.commonBack,
+                          Icons.arrow_back_ios_new,
+                          () => Navigator.pop(context),
+                          flat: true,
+                        ),
+                      ),
+                    ),
+                    trailing: tab == 0
+                        ? BookRoute.tools(
+                            context,
+                            PhoneBookTools(menu, () => select(2)),
+                          )
+                        : moreButton(),
                     inset: MediaQuery.paddingOf(context).top,
                   ),
-                ),
-              if (phone && !d.short && tab == 0)
-                const Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: kToolbarHeight,
-                  child: AbsorbPointer(),
                 ),
               if (topNavigation)
                 Positioned(
@@ -298,47 +311,25 @@ class _BookDetails extends State<BookDetails> {
                     ),
                   ),
                 ),
-              if (!d.couch)
+              if (!d.couch && (!phone || d.short)) ...[
                 Positioned(
                   left: 16,
                   top: d.browserTools ? (d.browserBarHeight - 44) / 2 : 6,
                   child: BookRoute.tools(
                     context,
-                    phone && !d.short
-                        ? GlassSurface(
-                            overArtwork: true,
-                            child: circle(
-                              context.words.commonBack,
-                              Icons.arrow_back_ios_new,
-                              () => Navigator.pop(context),
-                              flat: true,
-                            ),
-                          )
-                        : circle(
-                            context.words.commonBack,
-                            Icons.arrow_back_ios_new,
-                            () => Navigator.pop(context),
-                          ),
+                    circle(
+                      context.words.commonBack,
+                      Icons.arrow_back_ios_new,
+                      () => Navigator.pop(context),
+                    ),
                   ),
                 ),
-              if (!d.couch)
                 Positioned(
                   top: d.browserTools ? (d.browserBarHeight - 44) / 2 : 6,
                   right: 16,
-                  child: phone && !d.short && tab == 0
-                      ? BookRoute.tools(
-                          context,
-                          PhoneBookTools(menu, () => select(2)),
-                        )
-                      : GlassSurface(
-                          child: circle(
-                            context.words.clientBookActions,
-                            Icons.more_horiz,
-                            menu,
-                            flat: true,
-                          ),
-                        ),
+                  child: moreButton(),
                 ),
+              ],
               if (phoneBar)
                 Positioned(
                   left: d.short ? LandscapeDock.inset : PortraitDock.edge(d.w),
@@ -416,6 +407,15 @@ class _BookDetails extends State<BookDetails> {
     );
   }
 
+  Widget moreButton() => GlassSurface(
+    child: circle(
+      context.words.clientBookActions,
+      Icons.more_horiz,
+      menu,
+      flat: true,
+    ),
+  );
+
   Widget content(Details v, double clearance) {
     final d = displayOf(context);
     final double inset = d.mobile
@@ -459,6 +459,7 @@ class _BookDetails extends State<BookDetails> {
             v,
             tab: selected,
             jacketKey: jacketKey,
+            titleKey: d.mobile && !d.short ? titleKey : null,
             docked:
                 (d.panelLayout || d.mobile && clearance > 0) &&
                 widget.dock?.item.book.id == v.book.id,

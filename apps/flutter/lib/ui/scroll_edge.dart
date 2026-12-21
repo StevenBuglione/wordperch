@@ -11,10 +11,14 @@ class ScrollEdge extends StatelessWidget {
     required this.top,
     this.strength = 1,
     this.shade = .12,
+    this.blur,
+    this.topPlateau = .55,
   });
 
   final bool top;
   final double strength, shade;
+  final double? blur;
+  final double topPlateau;
 
   @override
   Widget build(BuildContext context) {
@@ -24,6 +28,7 @@ class ScrollEdge extends StatelessWidget {
         AccessScope.opaque(context) ||
         tone == Tones.contrast ||
         MediaQuery.highContrastOf(context);
+    final sigma = blur ?? (top ? 14.0 : 8.0);
     final from = top ? Alignment.topCenter : Alignment.bottomCenter;
     final to = top ? Alignment.bottomCenter : Alignment.topCenter;
 
@@ -39,7 +44,13 @@ class ScrollEdge extends StatelessWidget {
                   color.withValues(alpha: weight * opacity * strength),
               ],
               stops: top
-                  ? const [0, .55, .65, .86, 1]
+                  ? [
+                      0,
+                      topPlateau,
+                      topPlateau + (1 - topPlateau) * .22,
+                      topPlateau + (1 - topPlateau) * .69,
+                      1,
+                    ]
                   : const [0, .58, .78, .93, 1],
             ),
           ),
@@ -52,8 +63,8 @@ class ScrollEdge extends StatelessWidget {
             if (!solid)
               BackdropFilter(
                 filter: ui.ImageFilter.blur(
-                  sigmaX: top ? 14 : 8,
-                  sigmaY: top ? 14 : 8,
+                  sigmaX: sigma,
+                  sigmaY: sigma,
                   tileMode: TileMode.clamp,
                 ),
                 child: taper(Colors.white, 1, blend: BlendMode.dstIn),
@@ -78,11 +89,14 @@ class StatusEdge extends StatelessWidget {
       left: 0,
       right: 0,
       top: -inset,
-      height: inset + 34,
+      height: inset + 8,
       child: AnimatedBuilder(
         animation: scroll,
         builder: (_, _) => ScrollEdge(
           top: true,
+          blur: 6,
+          shade: .38,
+          topPlateau: .48,
           strength: scroll.positions.length == 1
               ? (scroll.offset / 52).clamp(0.0, 1.0)
               : 0,

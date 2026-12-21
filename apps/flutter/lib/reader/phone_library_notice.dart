@@ -17,13 +17,21 @@ class PhoneHomeTitle extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(
         d.short ? d.side.clamp(20, 58) : 20,
-        8,
-        120,
-        4,
+        d.short ? 0 : 6,
+        18,
+        d.short ? 0 : 3,
       ),
-      child: Semantics(
-        header: true,
-        child: PhoneTitle(context.words.appTabHome, landscape: d.short),
+      child: Row(
+        spacing: 8,
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: PhoneTitle(context.words.appTabHome, landscape: d.short),
+            ),
+          ),
+          ?PhoneChrome.homeActionsOf(context),
+        ],
       ),
     );
   }
