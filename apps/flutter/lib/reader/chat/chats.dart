@@ -7,6 +7,7 @@ import '../../data/conversations.dart';
 import '../../data/task_feed.dart';
 import '../../domain/chat_history.dart';
 import '../../kit.dart';
+import '../account_controls.dart' show confirmChange;
 import '../components.dart';
 import '../i18n/language.dart';
 import 'chat_row.dart';
@@ -124,11 +125,11 @@ class _ChatsState extends State<Chats> {
     if (mounted) await reload();
   }
 
-  Future<void> options(ChatSummary thread) async {
+  Future<void> options(BuildContext anchor, ChatSummary thread) async {
     if (writing || widget.remote.api.isDisplay || displayOf(context).couch) {
       return;
     }
-    final action = await chatOptions(context, thread);
+    final action = await chatOptions(anchor, thread);
     if (!mounted || action == null) return;
     cancel();
     writing = true;
@@ -137,7 +138,14 @@ class _ChatsState extends State<Chats> {
         case ThreadAction.pin:
           await widget.remote.change(thread.id, pinned: !thread.pinned);
         case ThreadAction.delete:
-          await widget.remote.remove(thread.id);
+          final w = context.words;
+          final confirmed = await confirmChange(
+            context,
+            w.aiDeleteChat,
+            thread.title,
+            w.adminDelete,
+          );
+          if (mounted && confirmed) await widget.remote.remove(thread.id);
       }
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
@@ -291,7 +299,7 @@ class _ChatsState extends State<Chats> {
               now,
               key: ValueKey(t.id),
               open: () => open(t.id),
-              menu: () => options(t),
+              menu: (anchor) => options(anchor, t),
             ),
         ],
       ]),

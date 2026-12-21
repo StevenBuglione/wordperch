@@ -223,6 +223,13 @@ void main() {
         button('More for The crossing'),
         d.couch ? findsNothing : findsOneWidget,
       );
+      if (d == Display.phone) {
+        await click(t, 'More for The crossing');
+        await click(t, 'Delete chat');
+        await t.tap(find.text('Cancel'));
+        await t.pumpAndSettle();
+        expect(writes, isEmpty);
+      }
       await click(t, 'The crossing, Ask, The Lantern');
       expect(find.text('On the river.'), findsOneWidget);
       final label = 'The Lantern · up to ${d.couch ? 'Ch.' : 'Chapter'} 4';

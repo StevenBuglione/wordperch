@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../domain/chat_history.dart';
 import '../../kit.dart';
+import '../../ui/glass_menu.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -19,7 +20,8 @@ class ChatRow extends StatelessWidget {
   final ChatSummary thread;
   final Json? task;
   final int now;
-  final VoidCallback open, menu;
+  final VoidCallback open;
+  final ValueChanged<BuildContext> menu;
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context), tv = d.couch;
@@ -96,11 +98,13 @@ class ChatRow extends StatelessWidget {
           ),
         ),
         if (!tv)
-          circle(
-            'More for ${thread.title}',
-            Icons.more_horiz,
-            menu,
-            flat: true,
+          Builder(
+            builder: (anchor) => circle(
+              'More for ${thread.title}',
+              Icons.more_horiz,
+              () => menu(anchor),
+              flat: true,
+            ),
           ),
       ],
     );
@@ -110,6 +114,28 @@ class ChatRow extends StatelessWidget {
 enum ThreadAction { pin, delete }
 
 Future<ThreadAction?> chatOptions(BuildContext context, ChatSummary t) {
+  if (displayOf(context).readerChrome) {
+    final w = context.words;
+    return showGlassMenu<ThreadAction>(
+      context,
+      dismiss: w.commonClose,
+      width: 238,
+      items: [
+        GlassMenuItem(
+          ThreadAction.pin,
+          t.pinned ? w.aiUnpin : w.aiPin,
+          t.pinned ? Icons.push_pin : Icons.push_pin_outlined,
+        ),
+        null,
+        GlassMenuItem(
+          ThreadAction.delete,
+          w.aiDeleteChat,
+          Icons.delete_outline,
+          destructive: true,
+        ),
+      ],
+    );
+  }
   return showPanel<ThreadAction>(
     context,
     Column(

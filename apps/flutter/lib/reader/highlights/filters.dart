@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
+import '../../ui/glass_menu.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -19,28 +20,44 @@ class HighlightFilters extends StatelessWidget {
     ValueChanged<String?> select,
   ) async {
     final tv = displayOf(context).couch;
-    final value = await showPanel<String>(
-      context,
-      Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          text(title, tv ? 32 : 22, bold: true),
-          gap(14),
-          for (final entry in items.entries)
-            ListTile(
-              autofocus: entry.key == (selected ?? ''),
-              title: Text(
-                entry.value,
-                style: TextStyle(fontSize: tv ? 25 : 16),
-              ),
-              trailing: entry.key == (selected ?? '')
-                  ? const WpGlyph(Icons.check)
-                  : null,
-              onTap: () => Navigator.pop(context, entry.key),
+    final value = displayOf(context).readerChrome && items.length <= 10
+        ? await showGlassMenu<String>(
+            context,
+            dismiss: context.words.commonClose,
+            origin: AlignmentDirectional.topCenter,
+            heading: title,
+            items: [
+              for (final entry in items.entries)
+                GlassMenuItem(
+                  entry.key,
+                  entry.value,
+                  null,
+                  checked: entry.key == (selected ?? ''),
+                ),
+            ],
+          )
+        : await showPanel<String>(
+            context,
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                text(title, tv ? 32 : 22, bold: true),
+                gap(14),
+                for (final entry in items.entries)
+                  ListTile(
+                    autofocus: entry.key == (selected ?? ''),
+                    title: Text(
+                      entry.value,
+                      style: TextStyle(fontSize: tv ? 25 : 16),
+                    ),
+                    trailing: entry.key == (selected ?? '')
+                        ? const WpGlyph(Icons.check)
+                        : null,
+                    onTap: () => Navigator.pop(context, entry.key),
+                  ),
+              ],
             ),
-        ],
-      ),
-    );
+          );
     if (context.mounted && value != null) {
       select(value.isEmpty ? null : value);
       index.reset();
@@ -50,35 +67,51 @@ class HighlightFilters extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch;
-    Widget pill(String label, bool chosen, VoidCallback open) => Padding(
-      padding: EdgeInsets.only(right: tv ? 14 : 8),
-      child: TextButton(
-        onPressed: open,
-        style: TextButton.styleFrom(
-          backgroundColor: chosen ? Colors.white : glass,
-          foregroundColor: chosen ? Colors.black : Colors.white,
-          padding: EdgeInsets.symmetric(
-            horizontal: tv ? 24 : 14,
-            vertical: tv ? 17 : 8,
+    Widget pill(String label, bool chosen, ValueChanged<BuildContext> open) =>
+        Padding(
+          padding: EdgeInsets.only(right: tv ? 14 : 8),
+          child: Builder(
+            builder: (anchor) {
+              final tone = Tones.of(anchor);
+              final content = Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: tv ? 24 : 14,
+                  vertical: tv ? 17 : 8,
+                ),
+                constraints: BoxConstraints(minHeight: tv ? 64 : 44),
+                decoration: chosen ? pane(fill: tone.ink) : null,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 5,
+                  children: [
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: tv ? 420 : 198),
+                      child: text(
+                        label,
+                        tv ? 25 : 15,
+                        color: chosen ? tone.canvas : tone.ink,
+                        lines: 1,
+                      ),
+                    ),
+                    WpGlyph(
+                      Icons.expand_more,
+                      size: tv ? 26 : 16,
+                      color: chosen ? tone.canvas : tone.secondary,
+                    ),
+                  ],
+                ),
+              );
+              return Semantics(
+                selected: chosen,
+                child: Press(
+                  label,
+                  () => open(anchor),
+                  chosen ? content : GlassSurface(child: content),
+                ),
+              );
+            },
           ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: tv ? 420 : 220),
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: tv ? 25 : 15),
-              ),
-            ),
-            const WpGlyph(Icons.expand_more),
-          ],
-        ),
-      ),
-    );
+        );
     final title =
         index.books.where((v) => v['id'] == index.book).firstOrNull?['title']
             as String?;
@@ -90,8 +123,8 @@ class HighlightFilters extends StatelessWidget {
             pill(
               title ?? 'All books',
               index.book != null,
-              () => options(
-                context,
+              (anchor) => options(
+                anchor,
                 'Book',
                 {
                   '': 'All books',
@@ -108,8 +141,8 @@ class HighlightFilters extends StatelessWidget {
                   ? context.words.notesHighlightsAllTags
                   : '#${index.tag}',
               index.tag != null,
-              () => options(
-                context,
+              (anchor) => options(
+                anchor,
                 'Tag',
                 {'': 'All tags', for (final tag in index.tags) tag: '#$tag'},
                 index.tag,
@@ -119,8 +152,8 @@ class HighlightFilters extends StatelessWidget {
           pill(
             index.period.label,
             index.period != HighlightWhen.any,
-            () => options(
-              context,
+            (anchor) => options(
+              anchor,
               'When',
               {for (final time in HighlightWhen.values) time.name: time.label},
               index.period.name,

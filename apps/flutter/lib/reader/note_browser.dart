@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/api.dart';
 import '../kit.dart';
+import '../ui/glass_menu.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -116,79 +117,135 @@ class NoteBrowser extends StatelessWidget {
 
   Future<void> filters(BuildContext context, bool books) async {
     unawaited(index.load(all: true));
-    await showPanel<void>(
-      context,
-      ListenableBuilder(
-        listenable: index,
-        builder: (c, _) {
-          final w = c.words;
-          void choose(NoteFilter value, String? source) {
-            index.narrow(value, source);
-            Navigator.pop(c);
-          }
+    final anchored = displayOf(context).readerChrome;
+    final choices = ListenableBuilder(
+      listenable: index,
+      builder: (c, _) {
+        final w = c.words;
+        void choose(NoteFilter value, String? source) {
+          index.narrow(value, source);
+          Navigator.pop(c);
+        }
 
-          final rows = index.base;
-          final kinds = {for (final e in rows) e.category.name};
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              text(books ? w.notesAllBooks : w.notesShow, 22, bold: true),
-              gap(12),
-              if (books) ...[
-                ListTile(
-                  title: Text(w.notesAllBooks),
-                  selected: index.source == null,
-                  onTap: () => choose(NoteFilter.all, null),
+        final rows = index.base;
+        final kinds = {for (final e in rows) e.category.name};
+        if (anchored) {
+          return GlassMenuChoices<VoidCallback>([
+            if (books) ...[
+              GlassMenuItem(
+                () => choose(NoteFilter.all, null),
+                w.notesAllBooks,
+                null,
+                checked: index.source == null,
+              ),
+              for (final book in index.sources)
+                GlassMenuItem(
+                  () => choose(NoteFilter.all, book.source),
+                  book.book,
+                  null,
+                  checked: index.source == book.source,
+                  detail: '${index.catalog.sources[book.source]!.length}',
                 ),
-                for (final book in index.sources)
-                  ListTile(
-                    title: Text(book.book),
-                    subtitle: Text(
-                      w.notesEntriesCount(
-                        index.catalog.sources[book.source]!.length,
-                        index.catalog.sources[book.source]!.length,
-                      ),
-                    ),
-                    selected: index.source == book.source,
-                    onTap: () => choose(NoteFilter.all, book.source),
-                  ),
-              ] else ...[
-                for (final item in NoteFilter.values)
-                  if (item == NoteFilter.all ||
-                      item == index.filter ||
-                      kinds.contains(item.name))
-                    ListTile(
-                      title: Text(filterLabel(w, item)),
-                      trailing: Text(
+            ] else ...[
+              for (final item in NoteFilter.values)
+                if (item == NoteFilter.all ||
+                    item == index.filter ||
+                    kinds.contains(item.name))
+                  GlassMenuItem(
+                    () => choose(item, index.source),
+                    filterLabel(w, item),
+                    null,
+                    checked: index.filter == item,
+                    detail:
                         '${item == NoteFilter.all ? rows.length : rows.where((n) => n.category.name == item.name).length}',
-                      ),
-                      selected: index.filter == item,
-                      onTap: () => choose(item, index.source),
-                    ),
-                if (index.catalog.tags.isNotEmpty) ...[
-                  gap(12),
-                  text(w.notesTagsEverywhere, 16, bold: true),
-                  gap(10),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      for (final name in index.catalog.tags)
-                        action('#$name', null, () {
-                          Navigator.pop(c);
-                          tag(name);
-                        }),
-                    ],
                   ),
-                ],
+              if (index.catalog.tags.isNotEmpty) ...[
+                null,
+                GlassMenuItem.submenu(w.notesTagsEverywhere, Icons.tag, [
+                  for (final name in index.catalog.tags)
+                    GlassMenuItem(
+                      () {
+                        Navigator.pop(c);
+                        tag(name);
+                      },
+                      '#$name',
+                      null,
+                    ),
+                ]),
               ],
-              if (index.loading) const LinearProgressIndicator(),
             ],
-          );
-        },
-      ),
+          ], choose: (run) => run());
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            text(books ? w.notesAllBooks : w.notesShow, 22, bold: true),
+            gap(12),
+            if (books) ...[
+              ListTile(
+                title: Text(w.notesAllBooks),
+                selected: index.source == null,
+                onTap: () => choose(NoteFilter.all, null),
+              ),
+              for (final book in index.sources)
+                ListTile(
+                  title: Text(book.book),
+                  subtitle: Text(
+                    w.notesEntriesCount(
+                      index.catalog.sources[book.source]!.length,
+                      index.catalog.sources[book.source]!.length,
+                    ),
+                  ),
+                  selected: index.source == book.source,
+                  onTap: () => choose(NoteFilter.all, book.source),
+                ),
+            ] else ...[
+              for (final item in NoteFilter.values)
+                if (item == NoteFilter.all ||
+                    item == index.filter ||
+                    kinds.contains(item.name))
+                  ListTile(
+                    title: Text(filterLabel(w, item)),
+                    trailing: Text(
+                      '${item == NoteFilter.all ? rows.length : rows.where((n) => n.category.name == item.name).length}',
+                    ),
+                    selected: index.filter == item,
+                    onTap: () => choose(item, index.source),
+                  ),
+              if (index.catalog.tags.isNotEmpty) ...[
+                gap(12),
+                text(w.notesTagsEverywhere, 16, bold: true),
+                gap(10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final name in index.catalog.tags)
+                      action('#$name', null, () {
+                        Navigator.pop(c);
+                        tag(name);
+                      }),
+                  ],
+                ),
+              ],
+            ],
+            if (index.loading) const LinearProgressIndicator(),
+          ],
+        );
+      },
     );
+    if (anchored) {
+      await showGlassPopover<void>(
+        context,
+        dismiss: context.words.commonClose,
+        origin: AlignmentDirectional.topCenter,
+        width: 288,
+        builder: (_) => choices,
+      );
+    } else {
+      await showPanel<void>(context, choices);
+    }
   }
 
   @override
@@ -199,21 +256,23 @@ class NoteBrowser extends StatelessWidget {
     final count = index.visible.length,
         multiple = index.catalog.sources.length > 1;
     Widget filter(String label, bool books, bool on) => Expanded(
-      child: Press(
-        label,
-        () => filters(context, books),
-        Container(
-          padding: EdgeInsets.symmetric(horizontal: tv ? 24 : 16),
-          alignment: Alignment.centerLeft,
-          constraints: BoxConstraints(minHeight: tv ? 68 : 46),
-          decoration: on
-              ? pane(fill: Tones.of(context).ink.withValues(alpha: .14))
-              : null,
-          child: Row(
-            children: [
-              Expanded(child: text(label, tv ? 24 : 15, lines: 1)),
-              WpGlyph(Icons.keyboard_arrow_down_rounded, size: tv ? 28 : 18),
-            ],
+      child: Builder(
+        builder: (anchor) => Press(
+          label,
+          () => filters(anchor, books),
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: tv ? 24 : 16),
+            alignment: Alignment.centerLeft,
+            constraints: BoxConstraints(minHeight: tv ? 68 : 46),
+            decoration: on
+                ? pane(fill: Tones.of(context).ink.withValues(alpha: .14))
+                : null,
+            child: Row(
+              children: [
+                Expanded(child: text(label, tv ? 24 : 15, lines: 1)),
+                WpGlyph(Icons.keyboard_arrow_down_rounded, size: tv ? 28 : 18),
+              ],
+            ),
           ),
         ),
       ),

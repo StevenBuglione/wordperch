@@ -314,6 +314,7 @@ void main() {
       await t.pumpAndSettle();
       expect(button('Select notes'), findsNothing);
       await click(t, tools);
+      await click(t, 'Display');
       await click(t, 'Compact');
       expect(
         t.getSize(find.byType(NoteCover).first).height,
@@ -335,6 +336,7 @@ void main() {
     await t.pump();
     await t.pump();
     expect(button('Select notes').hitTestable(), findsOneWidget);
+    await click(t, 'Display');
     await click(t, 'Compact');
     await t.pumpWidget(const SizedBox.shrink());
   });

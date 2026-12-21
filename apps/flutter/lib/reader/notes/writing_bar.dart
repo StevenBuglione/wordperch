@@ -42,7 +42,12 @@ class WritingBar extends StatelessWidget implements PreferredSizeWidget {
       items: [
         GlassMenuItem('History', w.clientVersionHistory, Icons.history),
         null,
-        GlassMenuItem('Delete', w.clientDeleteNote, Icons.delete_outline),
+        GlassMenuItem(
+          'Delete',
+          w.clientDeleteNote,
+          Icons.delete_outline,
+          destructive: true,
+        ),
       ],
     );
     if (key != null && anchor.mounted) option?.call(key);

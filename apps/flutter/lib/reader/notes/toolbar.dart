@@ -377,17 +377,7 @@ class _Options extends StatelessWidget {
     final prefs = StyleScope.of(context)?.settings.chrome;
     final compact = prefs?.enabled('compactNotes', fallback: false) == true;
     final connections = prefs?.enabled('connections') ?? true;
-    final options = <GlassMenuItem<String>?>[
-      if (select)
-        GlassMenuItem('select', w.notesSelect, Icons.check_circle_outline),
-      GlassMenuItem('review', w.clientReviewCards, Icons.style_outlined),
-      if (index.visible.isNotEmpty)
-        GlassMenuItem(
-          'practice',
-          w.notesPracticeAll,
-          Icons.auto_awesome_outlined,
-        ),
-      null,
+    final layout = <GlassMenuItem<String>?>[
       for (final order in NoteOrder.values)
         GlassMenuItem(
           order.name,
@@ -416,6 +406,22 @@ class _Options extends StatelessWidget {
         Icons.link,
         checked: connections,
       ),
+    ];
+    final options = <GlassMenuItem<String>?>[
+      if (select)
+        GlassMenuItem('select', w.notesSelect, Icons.check_circle_outline),
+      GlassMenuItem('review', w.clientReviewCards, Icons.style_outlined),
+      if (index.visible.isNotEmpty)
+        GlassMenuItem(
+          'practice',
+          w.notesPracticeAll,
+          Icons.auto_awesome_outlined,
+        ),
+      null,
+      if (displayOf(context).readerChrome)
+        GlassMenuItem.submenu(w.settingsDisplay, Icons.tune, layout)
+      else
+        ...layout,
       GlassMenuItem('reload', w.notesRefresh, Icons.refresh),
       if (!index.repository.api.isDisplay) ...[
         null,
