@@ -9,6 +9,8 @@ use wordperch_contract::types as t;
 use crate::Error;
 use crate::discovery::{self, EngineStatus};
 use crate::images::{FileLedger, ImageFacts, ProgramImages, RecipeImages};
+use crate::recipes::document::AMD64;
+use crate::recipes::programs::provider_of;
 use crate::recipes::{self, EgressPlans};
 use crate::runs::AgentRuns;
 use crate::runtime::{AgentRuntime, VOLUME_KEY, volume_key};
@@ -21,10 +23,6 @@ use crate::updates::{HarnessPlan, ImageUpdates, PlansFn, UpdateRecord};
 pub const NO_ENGINE: &str = "AI programs run only in Podman on your server, and it isn't ready";
 pub const SIGN_IN_AGAIN: &str =
     "AI programs now run only in Podman. Readers who signed in to one before need to sign in again";
-pub const CODEX_WAITING: &str =
-    "Place OpenAI's Codex 0.177.4 archive on your server and set WORDPERCH_CODEX_ARCHIVE to it";
-pub const OPENCODE_WAITING: &str =
-    "Place OpenCode's 2.5.1 archive on your server and set WORDPERCH_OPENCODE_ARCHIVE to it";
 pub const VENDOR_WAITING: &str = "Automatic downloads of this program aren't turned on yet";
 pub const NOT_PORTED: &str = "This server can't build this program's image yet";
 
@@ -61,21 +59,38 @@ pub fn schedule(value: Option<&str>) -> Result<&'static str, String> {
     }
 }
 
+pub fn waiting(program: &str, version: &str) -> String {
+    match program {
+        "codex" => {
+            format!("Place OpenAI's Codex {version} archive on your server and set WORDPERCH_CODEX_ARCHIVE to it")
+        }
+        "opencode" => {
+            format!("Place OpenCode's {version} archive on your server and set WORDPERCH_OPENCODE_ARCHIVE to it")
+        }
+        _ => VENDOR_WAITING.to_owned(),
+    }
+}
+
 pub fn waiting_plans(env: &Env, _hosting: &Hosting) -> Vec<HarnessPlan> {
     let set = |name: &str| env(name).is_some_and(|v| !v.trim().is_empty());
     let mut plans = Vec::new();
-    for (declaration, variable, unset) in [
-        (recipes::claude(), "WORDPERCH_CLAUDE_PROGRAM", VENDOR_WAITING),
-        (recipes::codex(), "WORDPERCH_CODEX_ARCHIVE", CODEX_WAITING),
-        (recipes::open_code(), "WORDPERCH_OPENCODE_ARCHIVE", OPENCODE_WAITING),
+    for (program, variable) in [
+        ("claude", "WORDPERCH_CLAUDE_PROGRAM"),
+        ("codex", "WORDPERCH_CODEX_ARCHIVE"),
+        ("opencode", "WORDPERCH_OPENCODE_ARCHIVE"),
     ] {
-        let Some(recipe) = declaration.recipe.and_then(|r| r.image_recipe().ok()) else {
+        let Some(document) = recipes::bundled(program) else {
             continue;
         };
-        plans.push(HarnessPlan::waiting(
-            recipe,
-            if set(variable) { NOT_PORTED } else { unset },
-        ));
+        let Some(recipe) = document.harness(AMD64).and_then(|r| r.image_recipe().ok()) else {
+            continue;
+        };
+        let reason = if set(variable) {
+            NOT_PORTED.to_owned()
+        } else {
+            waiting(program, &document.version)
+        };
+        plans.push(HarnessPlan::waiting(recipe, &reason));
     }
     plans
 }
@@ -434,7 +449,12 @@ fn managed(runtime: AgentRuntime, state: &Path, plans: ImagePlans, schedule: &'s
     let busy_runtime = runtime;
     let busy: crate::updates::BusyFn = Arc::new(move |program: String| {
         let runtime = busy_runtime.clone();
-        Box::pin(async move { runtime.count(&program, Role::Agent).await.map_or(true, |n| n > 0) })
+        Box::pin(async move {
+            runtime
+                .count(provider_of(&program), Role::Agent)
+                .await
+                .map_or(true, |n| n > 0)
+        })
     });
     let updates = Arc::new(ImageUpdates::new(Arc::clone(&images), plans, busy, clock));
     if schedule == "daily" {

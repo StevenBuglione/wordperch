@@ -24,7 +24,6 @@ pub const VERSION: &str = "2.5.1";
 pub const BINARY: &str = "/opt/opencode/opencode";
 pub const LABEL: &str = "dev.wordperch.opencode.sha256";
 const MAX_BINARY: usize = 512 << 20;
-const LIBRARIES: [&str; 5] = ["libc.so.6", "libm.so.6", "libpthread.so.0", "libdl.so.2", "librt.so.1"];
 pub const SECONDS: u64 = 180;
 
 pub mod relay {

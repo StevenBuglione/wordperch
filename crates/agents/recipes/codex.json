@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "program": "codex",
+  "version": "0.177.4",
+  "revision": 1,
+  "minimumWordperch": "0.1.0",
+  "downloads": {
+    "linux/amd64": {
+      "source": "https://github.com/openai/codex/releases/download/rust-v0.177.4/codex-x86_64-unknown-linux-musl.tar.gz",
+      "sha256": "ce7f935d57c42f85e579062da33705e99bd1f88dd174d2abd866db077e63d22c",
+      "libraries": []
+    },
+    "linux/arm64": {
+      "source": "https://github.com/openai/codex/releases/download/rust-v0.177.4/codex-aarch64-unknown-linux-musl.tar.gz",
+      "sha256": "191243322a421a9d6004051abae7258438566b726ac748d91a10c6aaf01bfeff",
+      "libraries": []
+    }
+  },
+  "unavailable": {},
+  "hosts": [
+    "openai.com",
+    "*.openai.com",
+    "chatgpt.com",
+    "*.chatgpt.com"
+  ],
+  "tools": [],
+  "signIn": "DEVICE_CODE",
+  "launch": "STREAM_JSON",
+  "limits": {
+    "memoryMiB": 1024,
+    "processes": 256
+  }
+}

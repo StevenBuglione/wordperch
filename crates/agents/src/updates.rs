@@ -5,6 +5,7 @@ use std::time::{Duration, SystemTime};
 use crate::Error;
 use crate::images::{ImageUpdate, LayoutFn, ProgramImages, ProgramSource, RecipeImages, SmokeFn};
 use crate::recipes::ImageRecipe;
+use crate::recipes::document::Document;
 use crate::supervisor::{BoxFuture, Clock};
 
 #[derive(Clone)]
@@ -23,6 +24,14 @@ impl std::fmt::Debug for HarnessPlan {
 }
 
 impl HarnessPlan {
+    pub fn unavailable(document: &Document, platform: &str) -> Option<Self> {
+        let recipe = document
+            .downloads
+            .keys()
+            .find_map(|offered| document.harness(offered)?.image_recipe().ok())?;
+        Some(Self::waiting(recipe, &document.missing(platform)))
+    }
+
     pub fn waiting(recipe: ImageRecipe, reason: &str) -> Self {
         let (layout, smoke) = (reason.to_owned(), reason.to_owned());
         Self {

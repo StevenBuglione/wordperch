@@ -73,6 +73,10 @@ impl AgentRuntime {
         }
     }
 
+    pub fn platform(&self) -> Result<String, Error> {
+        Ok(format!("linux/{}", self.ready()?.0.architecture))
+    }
+
     fn api(&self) -> Result<&Engine, Error> {
         Ok(self.ready()?.1)
     }

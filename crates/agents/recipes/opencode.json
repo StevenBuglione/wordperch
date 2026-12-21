@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "program": "opencode",
+  "version": "2.5.1",
+  "revision": 1,
+  "minimumWordperch": "0.1.0",
+  "downloads": {
+    "linux/amd64": {
+      "source": "https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-linux-x64.tar.gz",
+      "sha256": "44fb9fb3de611c98ea42a1f5b5fc016952044f69afafd392b86f867b64291def",
+      "libraries": [
+        {
+          "source": "https://snapshot.debian.org/archive/debian/20261215T000000Z/pool/main/g/glibc/libc6_2.41-12+deb13u5_amd64.deb",
+          "sha256": "b59b0625cd1a791375d40dab23a4d5d3d0641e3d0a773501becdc3725b7f99cf",
+          "files": [
+            "ld-linux-x86-64.so.2",
+            "libc.so.6",
+            "libm.so.6",
+            "libpthread.so.0",
+            "libdl.so.2",
+            "librt.so.1"
+          ]
+        }
+      ]
+    },
+    "linux/arm64": {
+      "source": "https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-linux-arm64.tar.gz",
+      "sha256": "6afc1b953127381518082622e338aec53d4f11f4840d99c3123e3b8845f23372",
+      "libraries": [
+        {
+          "source": "https://snapshot.debian.org/archive/debian/20261215T000000Z/pool/main/g/glibc/libc6_2.41-12+deb13u5_arm64.deb",
+          "sha256": "0966fc3da1a26cc57647c68b5736f791b6e7eb498173a7993f63b6c89b4ed4f5",
+          "files": [
+            "ld-linux-aarch64.so.1",
+            "libc.so.6",
+            "libm.so.6",
+            "libpthread.so.0",
+            "libdl.so.2",
+            "librt.so.1"
+          ]
+        }
+      ]
+    }
+  },
+  "unavailable": {},
+  "hosts": [
+    "openrouter.ai"
+  ],
+  "tools": [],
+  "signIn": "PASTE_CODE",
+  "launch": "ACP",
+  "limits": {
+    "memoryMiB": 1024,
+    "processes": 256
+  }
+}

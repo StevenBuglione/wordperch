@@ -5,15 +5,16 @@ use std::time::Duration;
 
 use sha2::Digest as _;
 use tokio::io::AsyncReadExt as _;
-use wordperch_agents::host::{CODEX_WAITING, Env, Hosting, ProxyFn};
+use wordperch_agents::host::{Env, Hosting, ProxyFn, waiting};
 use wordperch_agents::images::{ImageLayout, LayoutFn, ProgramSource, SmokeFn};
+use wordperch_agents::recipes;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_agents::tar::{self, TarEntry};
 use wordperch_agents::updates::HarnessPlan;
 
 use super::containers::{self, CodexContainers};
-use super::{BINARY, LABEL, SCHEMA, VERSION};
+use super::{BINARY, LABEL, SCHEMA};
 
 const MAX_BINARY: usize = 512 << 20;
 
@@ -84,9 +85,13 @@ fn setting(env: &Env, name: &str) -> Option<String> {
 }
 
 pub fn plan(runtime: &AgentRuntime, env: &Env, hosting: &Hosting) -> Option<HarnessPlan> {
-    let recipe = wordperch_agents::recipes::codex().recipe?.image_recipe().ok()?;
+    let platform = runtime.platform().ok()?;
+    let document = recipes::bundled("codex")?;
+    let Some(recipe) = document.harness(&platform).and_then(|r| r.image_recipe().ok()) else {
+        return HarnessPlan::unavailable(document, &platform);
+    };
     let Some(archive) = setting(env, "WORDPERCH_CODEX_ARCHIVE") else {
-        return Some(HarnessPlan::waiting(recipe, CODEX_WAITING));
+        return Some(HarnessPlan::waiting(recipe, &waiting("codex", &document.version)));
     };
     let trust =
         setting(env, "WORDPERCH_CODEX_TRUST_STORE").unwrap_or_else(|| "/etc/ssl/certs/ca-certificates.crt".to_owned());
@@ -96,6 +101,7 @@ pub fn plan(runtime: &AgentRuntime, env: &Env, hosting: &Hosting) -> Option<Harn
         layout: archive_layout(PathBuf::from(trust)),
         smoke: qualification(
             runtime.clone(),
+            document.version.clone(),
             Arc::clone(&hosting.prepare),
             Arc::clone(&hosting.proxy),
         ),
@@ -103,14 +109,15 @@ pub fn plan(runtime: &AgentRuntime, env: &Env, hosting: &Hosting) -> Option<Harn
     })
 }
 
-pub fn qualification(runtime: AgentRuntime, prepare: ImageFn, proxy: ProxyFn) -> SmokeFn {
+pub fn qualification(runtime: AgentRuntime, version: String, prepare: ImageFn, proxy: ProxyFn) -> SmokeFn {
     Arc::new(move |image: String| {
-        let (runtime, prepare, proxy) = (runtime.clone(), Arc::clone(&prepare), Arc::clone(&proxy));
-        Box::pin(async move { qualify(runtime, prepare, proxy, &image).await })
+        let (runtime, version) = (runtime.clone(), version.clone());
+        let (prepare, proxy) = (Arc::clone(&prepare), Arc::clone(&proxy));
+        Box::pin(async move { qualify(runtime, &version, prepare, proxy, &image).await })
     })
 }
 
-async fn qualify(runtime: AgentRuntime, prepare: ImageFn, proxy: ProxyFn, image: &str) -> Vec<String> {
+async fn qualify(runtime: AgentRuntime, expected: &str, prepare: ImageFn, proxy: ProxyFn, image: &str) -> Vec<String> {
     let did_not_start = |message: &str| vec![format!("Codex did not start: {message}")];
     let reader = match wordperch_store::uuid() {
         Ok(id) => format!("qualification-{id}"),
@@ -127,7 +134,7 @@ async fn qualify(runtime: AgentRuntime, prepare: ImageFn, proxy: ProxyFn, image:
     let checked = version(&runtime, &containers, &reader).await;
     drop(containers.remove_volume(&reader).await);
     match checked {
-        Ok(printed) if printed.contains(VERSION) => Vec::new(),
+        Ok(printed) if printed.contains(expected) => Vec::new(),
         Ok(_) => vec!["Codex reported another version".to_owned()],
         Err(message) => did_not_start(&message),
     }

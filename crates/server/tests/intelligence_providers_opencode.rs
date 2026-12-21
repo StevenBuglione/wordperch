@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use support::keys::Keys;
 use support::router::{self, MODEL, Router};
 use wordperch_agents::discovery::{EngineSocket, EngineStatus};
-use wordperch_agents::host::{Env, OPENCODE_WAITING};
+use wordperch_agents::host::{Env, waiting};
 use wordperch_agents::images::{ImageFacts, ProgramSource};
 use wordperch_agents::runs::AgentRuns;
 use wordperch_agents::runtime::AgentRuntime;

@@ -66,7 +66,10 @@ async fn the_image_plan_waits_refuses_and_qualifies() {
     let published = BTreeMap::from([(VERSION.to_owned(), sha.clone())]);
     let glibc = dir.path().join("glibc");
     std::fs::create_dir(&glibc).unwrap();
-    for name in ["ld-linux-x86-64.so.2"].iter().chain(claude::LIBRARIES.iter()) {
+    for name in ["ld-linux-x86-64.so.2"]
+        .iter()
+        .chain(wordperch_agents::libraries::LIBRARIES.iter())
+    {
         file(&glibc, name, b"synthetic library", 0o755);
     }
     let trust = file(dir.path(), "ca.pem", b"synthetic trust store", 0o644);

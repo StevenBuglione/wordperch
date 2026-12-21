@@ -1178,21 +1178,20 @@ print({str(store)!r})
         self.assertEqual(["AI providers stay off: there is no ai.json."], plan)
 
     def pin_claude(self, source, builds):
-        """A source tree whose anthropic_builds() accepts exactly [builds], version to digest."""
-        image = source / self.h["CLAUDE_BUILDS"]
-        image.parent.mkdir(parents=True, exist_ok=True)
-        entries = "".join(f'        ("{version}".to_owned(), "{digest}".to_owned()),\n' for version, digest in builds.items())
-        image.write_text("pub(crate) fn anthropic_builds() -> BTreeMap<String, String> {\n    BTreeMap::from([\n"
-                         + entries + "    ])\n}\n")
+        """A source tree whose bundled Claude recipe accepts [builds], one version to its digest, or nothing."""
+        for version, digest in builds.items():
+            self.pin_recipe(source, "claude", version, digest)
+        if not builds:
+            (source / self.h["RECIPES"] / "claude.json").unlink(missing_ok=True)
 
     def pin_recipe(self, source, program, version, digest):
-        """A source tree whose recipes.rs pins [program]'s release [version] at [digest], keeping its other recipes."""
+        """A source tree whose bundled recipe pins [program]'s release [version] at [digest], on every platform."""
         recipes = source / self.h["RECIPES"]
-        recipes.parent.mkdir(parents=True, exist_ok=True)
-        lines = [line for line in (recipes.read_text().splitlines() if recipes.exists() else [])
-                 if f'recipe("{program}"' not in line]
-        lines.append(f'        recipe("{program}", "{version}", "https://example.invalid/{program}.tar.gz", "{digest}"),')
-        recipes.write_text("\n".join(lines) + "\n")
+        recipes.mkdir(parents=True, exist_ok=True)
+        download = {"source": f"https://example.invalid/{program}.tar.gz", "sha256": digest, "libraries": []}
+        (recipes / f"{program}.json").write_text(json.dumps({
+            "format": 1, "program": program, "version": version,
+            "downloads": {"linux/amd64": download, "linux/arm64": download}}))
 
     def pin_codex(self, source, digest):
         """A source tree that pins [digest] as synthetic Codex 8.8.8."""

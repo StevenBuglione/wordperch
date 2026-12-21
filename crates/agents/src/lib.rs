@@ -4,6 +4,7 @@ pub mod engine;
 pub mod helpers;
 pub mod host;
 pub mod images;
+pub mod libraries;
 pub mod process;
 pub mod recipes;
 pub mod runs;

@@ -19,8 +19,8 @@ pub use containers::{
     sign_in_arguments, sign_out_arguments, status_arguments, writes,
 };
 pub use image::{
-    BinaryRefusal, ClaudeInstall, LIBRARIES, LauncherFn, anthropic_builds, bundled_launcher, interpreter, layout, plan,
-    plan_with, qualification, runtime_files, verify,
+    BinaryRefusal, ClaudeInstall, LauncherFn, anthropic_builds, bundled_launcher, interpreter, layout, plan, plan_with,
+    qualification, verify,
 };
 pub use session::{ClaudeSignIn, Transcript, account as status, exec, explain, sign_out};
 pub use stream::{

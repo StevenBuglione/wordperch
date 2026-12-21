@@ -4,7 +4,7 @@ use std::time::SystemTime;
 
 use serde_json::{Map, Value};
 use wordperch_agents::discovery::EngineStatus;
-use wordperch_agents::host::{self, CODEX_WAITING, Egress, Env, Hosting, Images, OPENCODE_WAITING, PlanSource};
+use wordperch_agents::host::{self, Egress, Env, Hosting, Images, PlanSource};
 use wordperch_agents::recipes::{self, EgressPlans};
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::service::{Engines, EnginesFn};
@@ -266,11 +266,16 @@ fn reason(id: &str, env: &Env) -> Option<String> {
             if let Err(reason) = RouterRoute::from_env(&|name| env(name)) {
                 return Some(reason);
             }
-            blank("WORDPERCH_OPENCODE_ARCHIVE").then(|| OPENCODE_WAITING.to_owned())
+            blank("WORDPERCH_OPENCODE_ARCHIVE").then(|| waiting("opencode"))
         }
-        "codex" => blank("WORDPERCH_CODEX_ARCHIVE").then(|| CODEX_WAITING.to_owned()),
+        "codex" => blank("WORDPERCH_CODEX_ARCHIVE").then(|| waiting("codex")),
         _ => None,
     }
+}
+
+fn waiting(program: &str) -> String {
+    let version = recipes::bundled(program).map_or("", |recipe| recipe.version.as_str());
+    host::waiting(program, version)
 }
 
 fn program(provider: &str) -> &str {

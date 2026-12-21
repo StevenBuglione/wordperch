@@ -1,12 +1,18 @@
 use std::sync::{Arc, LazyLock};
 
 use regex::Regex;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::egress::EgressPolicy;
 use crate::{Refused, matches, pattern};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub mod document;
+pub mod programs;
+
+use document::{AMD64, Addresses, Document, Library};
+use programs::{PROGRAMS, Program};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LaunchMode {
     #[serde(rename = "STREAM_JSON")]
     StreamJson,
@@ -14,7 +20,7 @@ pub enum LaunchMode {
     Acp,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SignInMethod {
     #[serde(rename = "PASTE_CODE")]
     PasteCode,
@@ -25,16 +31,6 @@ pub enum SignInMethod {
 #[expect(clippy::trivially_copy_pass_by_ref, reason = "serde passes a reference")]
 fn is_true(value: &bool) -> bool {
     *value
-}
-
-#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde passes a reference")]
-fn is_1024(value: &i64) -> bool {
-    *value == 1024
-}
-
-#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde passes a reference")]
-fn is_256(value: &i64) -> bool {
-    *value == 256
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -56,10 +52,8 @@ pub struct HarnessRecipe {
     pub sign_in: SignInMethod,
     #[serde(skip_serializing_if = "is_true")]
     pub unmodified: bool,
-    #[serde(rename = "memoryMiB", skip_serializing_if = "is_1024")]
-    pub memory_mib: i64,
-    #[serde(skip_serializing_if = "is_256")]
-    pub processes: i64,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub libraries: Vec<Library>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -110,98 +104,41 @@ pub struct Declaration {
     pub recipe: Option<HarnessRecipe>,
 }
 
-fn strings(values: &[&str]) -> Vec<String> {
-    values.iter().map(|v| (*v).to_owned()).collect()
+static BUNDLED: LazyLock<Vec<Document>> = LazyLock::new(|| {
+    [
+        ("claude", include_str!("../recipes/claude.json")),
+        ("codex", include_str!("../recipes/codex.json")),
+        ("opencode", include_str!("../recipes/opencode.json")),
+    ]
+    .into_iter()
+    .filter_map(|(program, text)| Document::parse(text.as_bytes(), program, Addresses::Official).ok())
+    .collect()
+});
+
+pub fn bundled(program: &str) -> Option<&'static Document> {
+    BUNDLED.iter().find(|d| d.program == program)
 }
 
-fn recipe(program: &str, version: &str, source: &str, sha256: &str, launch: LaunchMode) -> HarnessRecipe {
-    HarnessRecipe {
-        program: program.into(),
-        version: version.into(),
-        source: source.into(),
-        sha256: Some(sha256.into()),
-        signature: None,
-        base_image: None,
-        launch,
-        egress: Vec::new(),
-        tools: Vec::new(),
-        sign_in: SignInMethod::PasteCode,
-        unmodified: true,
-        memory_mib: 1024,
-        processes: 256,
-    }
-}
-
-pub fn claude() -> Declaration {
-    let mut recipe = recipe(
-        "claude",
-        "2.1.337",
-        "https://downloads.claude.ai/claude-code-releases/2.1.337/",
-        "e102f5752019657477a0f39f9c8eed2bab7bf99e6adbbe4be10f939a8990e282",
-        LaunchMode::StreamJson,
-    );
-    recipe.egress = strings(&[
-        "anthropic.com",
-        "*.anthropic.com",
-        "claude.ai",
-        "*.claude.ai",
-        "claude.com",
-        "*.claude.com",
-    ]);
+fn declaration(program: &Program) -> Declaration {
     Declaration {
-        id: "claude".into(),
-        label: "Claude".into(),
-        recipe: Some(recipe),
-    }
-}
-
-pub fn codex() -> Declaration {
-    let mut recipe = recipe(
-        "codex",
-        "0.177.4",
-        "https://github.com/openai/codex/releases/download/rust-v0.177.4/codex-x86_64-unknown-linux-musl.tar.gz",
-        "ce7f935d57c42f85e579062da33705e99bd1f88dd174d2abd866db077e63d22c",
-        LaunchMode::StreamJson,
-    );
-    recipe.egress = strings(&["openai.com", "*.openai.com", "chatgpt.com", "*.chatgpt.com"]);
-    recipe.sign_in = SignInMethod::DeviceCode;
-    Declaration {
-        id: "codex".into(),
-        label: "ChatGPT plan with Codex".into(),
-        recipe: Some(recipe),
-    }
-}
-
-pub fn open_code() -> Declaration {
-    let mut recipe = recipe(
-        "opencode",
-        "2.5.1",
-        "https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-linux-x64.tar.gz",
-        "44fb9fb3de611c98ea42a1f5b5fc016952044f69afafd392b86f867b64291def",
-        LaunchMode::Acp,
-    );
-    recipe.egress = strings(&["openrouter.ai"]);
-    Declaration {
-        id: "openrouter".into(),
-        label: "OpenRouter".into(),
-        recipe: Some(recipe),
+        id: program.provider.to_owned(),
+        label: program.label.to_owned(),
+        recipe: bundled(program.id).and_then(|d| d.harness(AMD64)),
     }
 }
 
 pub fn built_in() -> Vec<Declaration> {
-    vec![claude(), codex(), open_code()]
+    PROGRAMS.iter().map(declaration).collect()
 }
 
 pub fn harnesses() -> Vec<crate::status::Harness> {
-    let claude = claude();
-    claude
-        .recipe
-        .map(|r| crate::status::Harness::new(&r.program, &claude.label, &r.version))
+    bundled("claude")
+        .map(|d| crate::status::Harness::new(&d.program, "Claude", &d.version))
         .into_iter()
         .collect()
 }
 
-static HOOK_HOST: LazyLock<Option<Regex>> = LazyLock::new(|| {
+static HOST: LazyLock<Option<Regex>> = LazyLock::new(|| {
     pattern("^(\\*\\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\\.[a-z][a-z0-9-]*$")
 });
 
@@ -254,7 +191,7 @@ impl EgressPlans {
         let hooks = (self.hook_hosts)(provider)
             .into_iter()
             .map(|h| h.trim().to_lowercase())
-            .filter(|h| matches(&HOOK_HOST, h));
+            .filter(|h| matches(&HOST, h));
         let mut hosts: Vec<String> = Vec::new();
         for host in recipe.egress.into_iter().chain(hooks) {
             if !hosts.contains(&host) {

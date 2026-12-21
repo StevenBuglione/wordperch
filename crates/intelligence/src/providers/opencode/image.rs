@@ -3,15 +3,17 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use wordperch_agents::host::{Env, OPENCODE_WAITING, lazy_image};
+use wordperch_agents::host::{Env, lazy_image, waiting};
 use wordperch_agents::images::{ImageLayout, ProgramSource};
+use wordperch_agents::libraries::Libraries;
+use wordperch_agents::recipes;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::sandbox::{AGENT_USER, Role, Run};
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_agents::tar::{self, TarEntry};
 use wordperch_agents::updates::HarnessPlan;
 
-use super::{BINARY, LABEL, LIBRARIES, MAX_BINARY, PROVIDER, VERSION, relay};
+use super::{BINARY, LABEL, MAX_BINARY, PROVIDER, relay};
 
 pub fn unpack(archive: &[u8]) -> Result<Vec<u8>, String> {
     use std::io::Read as _;
@@ -36,7 +38,12 @@ fn file(path: &Path) -> Result<Vec<u8>, String> {
     std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-pub fn layout(glibc: &Path, trust_store: &Path, binary: Vec<u8>) -> Result<ImageLayout, String> {
+pub fn layout(
+    libraries: &Libraries,
+    platform: &str,
+    trust_store: &Path,
+    binary: Vec<u8>,
+) -> Result<ImageLayout, String> {
     let digest = wordperch_agents::sha256(&binary);
     let folders = [
         "lib",
@@ -56,18 +63,7 @@ pub fn layout(glibc: &Path, trust_store: &Path, binary: Vec<u8>) -> Result<Image
     for folder in folders {
         files.push(entry(folder, None, if folder == "tmp" { 0x3ff } else { 0x1ed })?);
     }
-    files.push(entry(
-        "lib64/ld-linux-x86-64.so.2",
-        Some(file(&glibc.join("ld-linux-x86-64.so.2"))?),
-        0x1ed,
-    )?);
-    for library in LIBRARIES {
-        files.push(entry(
-            &format!("lib/{library}"),
-            Some(file(&glibc.join(library))?),
-            0x1ed,
-        )?);
-    }
+    files.extend(libraries.entries(platform)?);
     files.push(entry(BINARY.trim_start_matches('/'), Some(binary), 0x1ed)?);
     files.push(entry(
         "etc/ssl/certs/ca-certificates.crt",
@@ -102,7 +98,7 @@ pub fn version_run(image: &str) -> Run {
     run
 }
 
-pub async fn qualify(runtime: &AgentRuntime, image: &str) -> Vec<String> {
+pub async fn qualify(runtime: &AgentRuntime, expected: &str, image: &str) -> Vec<String> {
     let process = match runtime.start(&version_run(image)).await {
         Ok(process) => process,
         Err(failure) => return vec![format!("OpenCode did not start: {}", failure.message())],
@@ -116,7 +112,7 @@ pub async fn qualify(runtime: &AgentRuntime, image: &str) -> Vec<String> {
     if process.wait_for(Duration::from_secs(60)).await.is_none() {
         process.destroy().await;
     }
-    if String::from_utf8_lossy(&version).contains(VERSION) {
+    if String::from_utf8_lossy(&version).contains(expected) {
         Vec::new()
     } else {
         vec!["OpenCode reported another version".to_owned()]
@@ -124,10 +120,14 @@ pub async fn qualify(runtime: &AgentRuntime, image: &str) -> Vec<String> {
 }
 
 pub fn plan(runtime: &AgentRuntime, env: &Env) -> Option<HarnessPlan> {
-    let recipe = wordperch_agents::recipes::open_code().recipe?.image_recipe().ok()?;
+    let platform = runtime.platform().ok()?;
+    let document = recipes::bundled("opencode")?;
+    let Some(recipe) = document.harness(&platform).and_then(|r| r.image_recipe().ok()) else {
+        return HarnessPlan::unavailable(document, &platform);
+    };
     let setting = |name: &str| env(name).map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
     let Some(archive) = setting("WORDPERCH_OPENCODE_ARCHIVE") else {
-        return Some(HarnessPlan::waiting(recipe, OPENCODE_WAITING));
+        return Some(HarnessPlan::waiting(recipe, &waiting("opencode", &document.version)));
     };
     let Some(glibc) = setting("WORDPERCH_OPENCODE_GLIBC").or_else(|| setting("WORDPERCH_CLAUDE_GLIBC")) else {
         return Some(HarnessPlan::waiting(
@@ -137,15 +137,16 @@ pub fn plan(runtime: &AgentRuntime, env: &Env) -> Option<HarnessPlan> {
     };
     let trust =
         setting("WORDPERCH_OPENCODE_TRUST_STORE").unwrap_or_else(|| "/etc/ssl/certs/ca-certificates.crt".into());
-    let (glibc, trust) = (PathBuf::from(glibc), PathBuf::from(trust));
+    let (libraries, trust) = (Libraries::Folder(PathBuf::from(glibc)), PathBuf::from(trust));
+    let version = document.version.clone();
     let checker = runtime.clone();
     Some(HarnessPlan {
         recipe,
         source: ProgramSource::Local(PathBuf::from(archive)),
-        layout: Arc::new(move |archive| layout(&glibc, &trust, unpack(archive)?)),
+        layout: Arc::new(move |archive| layout(&libraries, &platform, &trust, unpack(archive)?)),
         smoke: Arc::new(move |image| {
-            let runtime = checker.clone();
-            Box::pin(async move { qualify(&runtime, &image).await })
+            let (runtime, version) = (checker.clone(), version.clone());
+            Box::pin(async move { qualify(&runtime, &version, &image).await })
         }),
         unmanaged: false,
     })

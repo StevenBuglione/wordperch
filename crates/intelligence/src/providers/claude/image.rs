@@ -9,6 +9,8 @@ use sha2::Digest as _;
 use tokio::io::AsyncReadExt as _;
 use wordperch_agents::host::{Env, Hosting, ProxyFn, VENDOR_WAITING};
 use wordperch_agents::images::{ImageLayout, LayoutFn, ProgramSource, SmokeFn};
+use wordperch_agents::libraries::Libraries;
+use wordperch_agents::recipes;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_agents::tar::TarEntry;
@@ -17,14 +19,13 @@ use wordperch_agents::updates::HarnessPlan;
 use super::containers::{ClaudeContainers, Program};
 use super::{BINARY, ClaudeAccount, LABEL, LAUNCH, LAUNCH_LABEL, Times};
 
-pub fn anthropic_builds() -> BTreeMap<String, String> {
-    BTreeMap::from([(
-        "2.1.337".to_owned(),
-        "e102f5752019657477a0f39f9c8eed2bab7bf99e6adbbe4be10f939a8990e282".to_owned(),
-    )])
+pub fn anthropic_builds(platform: &str) -> BTreeMap<String, String> {
+    recipes::bundled("claude")
+        .and_then(|recipe| Some((recipe.version.clone(), recipe.downloads.get(platform)?.sha256.clone())))
+        .into_iter()
+        .collect()
 }
 
-pub const LIBRARIES: [&str; 5] = ["libc.so.6", "libm.so.6", "libpthread.so.0", "libdl.so.2", "librt.so.1"];
 const LOADERS: [&str; 2] = ["/lib64/ld-linux-x86-64.so.2", "/lib/ld-linux-aarch64.so.1"];
 const TRUST_STORE: &str = "/etc/ssl/certs/ca-certificates.crt";
 
@@ -153,7 +154,7 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
     std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-pub fn runtime_files(glibc: &Path, trust_store: &Path) -> Result<Vec<TarEntry>, String> {
+fn runtime_files(libraries: &Libraries, platform: &str, trust_store: &Path) -> Result<Vec<TarEntry>, String> {
     let folders = [
         "lib",
         "lib64",
@@ -173,18 +174,7 @@ pub fn runtime_files(glibc: &Path, trust_store: &Path) -> Result<Vec<TarEntry>, 
     for folder in folders {
         files.push(entry(folder, None, if folder == "tmp" { 0x3ff } else { 0x1ed })?);
     }
-    files.push(entry(
-        "lib64/ld-linux-x86-64.so.2",
-        Some(read(&glibc.join("ld-linux-x86-64.so.2"))?),
-        0x1ed,
-    )?);
-    for library in LIBRARIES {
-        files.push(entry(
-            &format!("lib/{library}"),
-            Some(read(&glibc.join(library))?),
-            0x1ed,
-        )?);
-    }
+    files.extend(libraries.entries(platform)?);
     files.push(entry(
         "etc/ssl/certs/ca-certificates.crt",
         Some(read(trust_store)?),
@@ -201,9 +191,9 @@ pub fn runtime_files(glibc: &Path, trust_store: &Path) -> Result<Vec<TarEntry>, 
 
 pub type LauncherFn = Arc<dyn Fn() -> Result<Vec<u8>, String> + Send + Sync>;
 
-pub fn layout(glibc: PathBuf, trust_store: PathBuf, launcher: LauncherFn) -> LayoutFn {
+pub fn layout(libraries: Libraries, platform: String, trust_store: PathBuf, launcher: LauncherFn) -> LayoutFn {
     Arc::new(move |binary: &[u8]| {
-        let mut files = runtime_files(&glibc, &trust_store)?;
+        let mut files = runtime_files(&libraries, &platform, &trust_store)?;
         files.push(entry(&BINARY[1..], Some(binary.to_vec()), 0x1ed)?);
         let launcher = launcher()?;
         let launcher_sha = wordperch_agents::sha256(&launcher);
@@ -241,7 +231,7 @@ pub fn plan(runtime: &AgentRuntime, env: &Env, hosting: &Hosting) -> Option<Harn
         runtime,
         env,
         hosting,
-        &anthropic_builds(),
+        &anthropic_builds(&runtime.platform().ok()?),
         bundled_launcher(runtime.clone()),
     )
 }
@@ -253,7 +243,11 @@ pub fn plan_with(
     published: &BTreeMap<String, String>,
     launcher: LauncherFn,
 ) -> Option<HarnessPlan> {
-    let declared = wordperch_agents::recipes::claude().recipe?;
+    let platform = runtime.platform().ok()?;
+    let document = recipes::bundled("claude")?;
+    let Some(declared) = document.harness(&platform) else {
+        return HarnessPlan::unavailable(document, &platform);
+    };
     let waiting = |reason: &str| Some(HarnessPlan::waiting(declared.image_recipe().ok()?, reason));
     let Some(chosen) = setting(env, "WORDPERCH_CLAUDE_PROGRAM") else {
         return waiting(VENDOR_WAITING);
@@ -273,7 +267,12 @@ pub fn plan_with(
     Some(HarnessPlan {
         recipe: recipe.image_recipe().ok()?,
         source: ProgramSource::Local(install.binary.clone()),
-        layout: layout(PathBuf::from(glibc), PathBuf::from(trust), launcher),
+        layout: layout(
+            Libraries::Folder(PathBuf::from(glibc)),
+            platform,
+            PathBuf::from(trust),
+            launcher,
+        ),
         smoke: qualification(
             runtime.clone(),
             install,

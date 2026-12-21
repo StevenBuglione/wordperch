@@ -11,6 +11,7 @@ from http.client import HTTPException, HTTPSConnection
 import json
 import os
 from pathlib import Path
+import platform
 import re
 import runpy
 import shlex
@@ -118,23 +119,24 @@ def ai_config():
 
 # Where the server pins the programs it accepts: Anthropic's qualified Claude builds, and each agent image's recipe
 # with the release archive's SHA-256.
-CLAUDE_BUILDS = "crates/intelligence/src/providers/claude/image.rs"
-RECIPES = "crates/agents/src/recipes.rs"
+RECIPES = "crates/agents/recipes"
 
 
 def published_claude(source):
-    """Anthropic's published Linux builds that this source accepts, by version (anthropic_builds)."""
-    path = source / CLAUDE_BUILDS
-    block = re.search(r"fn anthropic_builds\(\)[^{]*\{(.*?)\n\}", path.read_text(), re.S) if path.is_file() else None
-    return dict(re.findall(r'"(\d+\.\d+\.\d+)"\.to_owned\(\),\s*"([0-9a-f]{64})"', block.group(1))) if block else {}
+    """The Claude build this source's bundled recipe accepts on this computer, version to SHA-256."""
+    release = published_release(source, "claude")
+    return dict([release]) if release else {}
 
 
 def published_release(source, program):
-    """The release of [program] this source's image recipe pins: its version and the archive's SHA-256, or None."""
-    path = source / RECIPES
-    found = re.search(r'\brecipe\(\s*"' + re.escape(program) + r'",\s*"([^"]+)",\s*"[^"]*",\s*"([0-9a-f]{64})"',
-                      path.read_text()) if path.is_file() else None
-    return (found[1], found[2]) if found else None
+    """The release of [program] this source's bundled recipe pins for this computer: its version and SHA-256, or None."""
+    path = source / RECIPES / f"{program}.json"
+    machine = {"x86_64": "linux/amd64", "aarch64": "linux/arm64"}.get(platform.machine(), "")
+    try:
+        recipe = json.loads(path.read_text())
+        return recipe["version"], recipe["downloads"][machine]["sha256"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def published_codex(source):

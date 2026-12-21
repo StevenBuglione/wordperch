@@ -14,8 +14,10 @@ async fn the_plan_waits_for_the_owners_archive_and_builds_the_image_from_it() {
     let settings = |pairs: Vec<(&'static str, String)>| -> Env {
         Arc::new(move |name: &str| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| v.clone()))
     };
-    let waiting = opencode::plan(&runtime, &settings(vec![])).unwrap();
-    assert!(matches!(waiting.source, ProgramSource::Refused(ref why) if why == OPENCODE_WAITING));
+    let unplaced = opencode::plan(&runtime, &settings(vec![])).unwrap();
+    assert!(
+        matches!(unplaced.source, ProgramSource::Refused(ref why) if *why == waiting("opencode", opencode::VERSION))
+    );
     let archive_path = folder.join("opencode.tar.gz");
     let no_glibc = opencode::plan(
         &runtime,
