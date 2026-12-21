@@ -307,7 +307,9 @@ class CoverStage extends StatelessWidget {
             ? 20
             : !detail && d.landscapeTablet
             ? 50
-            : detail && d.mobile || enlarged
+            : detail && d.mobile
+            ? 6
+            : enlarged
             ? 13
             : 28,
       ),

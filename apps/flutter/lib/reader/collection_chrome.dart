@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/location.dart';
 import '../ui/adaptive.dart';
+import 'landscape_dock.dart';
 import 'portrait_dock.dart';
 
 class CollectionChrome extends InheritedWidget {
@@ -35,7 +36,33 @@ class CollectionChrome extends InheritedWidget {
       removedBook != oldWidget.removedBook;
 }
 
+class CollectionClearance extends StatelessWidget {
+  const CollectionClearance({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final display = displayOf(context);
+    if (!display.mobile ||
+        CollectionChrome.of(context) == null ||
+        MediaQuery.viewInsetsOf(context).bottom > 0) {
+      return const SizedBox.shrink();
+    }
+    return SizedBox(height: display.short ? 76 : PortraitDock.expanded + 24);
+  }
+}
+
 class CollectionDock extends StatelessWidget {
+  static Widget browse(
+    BuildContext context,
+    Widget child, {
+    WidgetBuilder? bar,
+  }) {
+    final dock = bar ?? CollectionChrome.of(context);
+    return dock == null || !displayOf(context).mobile
+        ? child
+        : CollectionDock(dock, child: child);
+  }
+
   const CollectionDock(this.bar, {required this.child, super.key});
   final WidgetBuilder bar;
   final Widget child;
@@ -44,11 +71,12 @@ class CollectionDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final display = displayOf(context);
     final visible =
-        display.mobile &&
-        !display.short &&
-        MediaQuery.viewInsetsOf(context).bottom == 0;
-    final inset = MediaQuery.paddingOf(context).bottom;
-    final edge = PortraitDock.edge(display.w);
+        display.mobile && MediaQuery.viewInsetsOf(context).bottom == 0;
+    final safe = MediaQuery.paddingOf(context);
+    final inset = safe.bottom;
+    final edge = display.short
+        ? LandscapeDock.inset
+        : PortraitDock.edge(display.w);
     return CollectionChrome(
       bar,
       jacketSource: display.mobile && !display.short
@@ -61,12 +89,18 @@ class CollectionDock extends StatelessWidget {
             child,
             if (visible)
               Positioned(
-                bottom: inset >= 18 ? inset : inset + 10,
-                left: edge,
-                right: edge,
+                bottom: display.short
+                    ? inset + LandscapeDock.bottom
+                    : inset >= 18
+                    ? inset
+                    : inset + 10,
+                left: safe.left + edge,
+                right: safe.right + edge,
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 440),
+                    constraints: BoxConstraints(
+                      maxWidth: display.short ? LandscapeDock.limit : 440,
+                    ),
                     child: Material(
                       type: MaterialType.transparency,
                       child: Builder(builder: bar),

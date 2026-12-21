@@ -20,6 +20,7 @@ import 'page_turn.dart';
 import 'page_type.dart';
 import 'passage_lift.dart';
 import 'passage_tools.dart';
+import 'player_pull.dart';
 import 'reading_session.dart';
 
 class PageBody extends StatefulWidget {
@@ -363,7 +364,7 @@ class _PageBody extends State<PageBody> {
               final tools = kIsWeb && !d.couch
                   ? actions(selected)
                   : const <PassageAction>[];
-              Widget render(int start, int end) => SizedBox(
+              Widget textSurface(int start, int end) => SizedBox(
                 width: double.infinity,
                 child: ClipRect(
                   child: ChapterSurface(
@@ -403,6 +404,10 @@ class _PageBody extends State<PageBody> {
                                     : const Color(0xff0055b6),
                               ),
                         key: ValueKey((r.href, from, to)),
+                        scrollPhysics:
+                            d.mobile && selection?.isCollapsed != false
+                            ? const NeverScrollableScrollPhysics()
+                            : null,
                         semanticsLabel: kIsWeb || visual.remapped
                             ? r.text.substring(from, to)
                             : null,
@@ -476,6 +481,15 @@ class _PageBody extends State<PageBody> {
                   ),
                 ),
               );
+              Widget render(int start, int end) {
+                final surface = textSurface(start, end);
+                if (!d.mobile) return surface;
+                return ReaderPullRegion(
+                  enabled: selection?.isCollapsed != false,
+                  child: surface,
+                );
+              }
+
               Widget spread() {
                 if (columns == 1) return render(page.start, page.end);
                 final cut = current.page(page.start).end;

@@ -6,6 +6,7 @@ import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/browse_layout.dart';
 import 'artwork.dart';
+import 'collection_chrome.dart';
 import 'components.dart';
 import 'cover_press.dart';
 import 'cover_stage.dart';
@@ -17,6 +18,25 @@ double libraryInset(BuildContext context) {
   final d = displayOf(context);
   return d.discoveryEdge;
 }
+
+Future<void> showBookGrid(BuildContext context, String title, CoverGrid grid) =>
+    showPage<void>(
+      context,
+      CollectionDock.browse(
+        context,
+        Subpage(
+          title,
+          CustomScrollView(
+            slivers: [
+              const SliverToBoxAdapter(child: SizedBox(height: 16)),
+              grid,
+              const SliverToBoxAdapter(child: CollectionClearance()),
+            ],
+          ),
+        ),
+      ),
+      allowSnapshotting: false,
+    );
 
 class CoverGrid extends StatelessWidget {
   const CoverGrid(this.session, this.books, this.open, {super.key});

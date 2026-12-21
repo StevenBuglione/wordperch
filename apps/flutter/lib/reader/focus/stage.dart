@@ -10,6 +10,7 @@ import '../../kit.dart';
 import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
+import '../player_pull.dart';
 import '../reading_session.dart';
 import 'mobile_word.dart';
 import 'pace_ruler.dart';
@@ -244,6 +245,12 @@ class _FocusStageState extends State<FocusStage> {
                     return word;
                   },
                 ),
+                if (d.mobile && !accessible)
+                  const Positioned.fill(
+                    left: 56,
+                    right: 60,
+                    child: ReaderPullRegion(),
+                  ),
                 if (hint != null && phone == null && r.playing)
                   Positioned(
                     top: 22,

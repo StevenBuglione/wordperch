@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransition;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
@@ -126,15 +127,13 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
       : super.reverseTransitionDuration;
 
   void beginPull() {
-    if (!isCurrent || controller == null) return;
-    if (controller!.isAnimating && (!_interactive || _commitFrom != null)) {
+    if (!isCurrent || controller == null || _commitFrom != null) return;
+    if (controller!.isAnimating && !_interactive) {
       return;
     }
     controller!.stop();
-    listening = true;
     dragging = true;
     _interactive = true;
-    _commitFrom = null;
   }
 
   double get displacement => dragging && !reduced ? 1 - controller!.value : 0;
@@ -147,12 +146,22 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
   void release(bool commit, VoidCallback minimize, {bool phone = false}) {
     if (!dragging) return;
     dragging = false;
-    if (!isCurrent) return;
-    if (commit) {
+    if (commit && isCurrent) {
       _commitFrom = 1 - controller!.value;
       if (!reduced && phone) controller!.reverseDuration = motion.dismissal;
       minimize();
-    } else if (!reduced) {
+    } else {
+      restorePull();
+    }
+  }
+
+  void restorePull() {
+    if (!_interactive || !isActive) return;
+    _commitFrom = null;
+    controller!.reverseDuration = reverseTransitionDuration;
+    if (reduced) {
+      _interactive = false;
+    } else {
       unawaited(
         controller!
             .animateTo(
@@ -175,7 +184,7 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
     Widget child,
   ) {
     if (reduced) return child;
-    if (!listening) {
+    if (!listening && !_interactive) {
       final origin = readingBounds;
       if (origin != null &&
           portraitDock &&
@@ -253,7 +262,9 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
         ? start
         : fallback;
     final from = _commitFrom ?? 0;
-    final follow = _interactive && _commitFrom == null;
+    final follow =
+        _interactive &&
+        (_commitFrom == null || animation.status != AnimationStatus.reverse);
     final phase = ((raw - from) / (1 - from)).clamp(0.0, 1.0);
     final hiding =
         phone &&
@@ -346,45 +357,140 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
 }
 
 class PlayerPull extends StatefulWidget {
-  const PlayerPull({required this.minimize, required this.child, super.key});
+  const PlayerPull({
+    required this.minimize,
+    required this.child,
+    this.allowed,
+    this.enabled = true,
+    super.key,
+  });
   final VoidCallback minimize;
+  final bool enabled;
+  final bool Function()? allowed;
   final Widget child;
+
   @override
   State<PlayerPull> createState() => _PlayerPull();
 }
 
 class _PlayerPull extends State<PlayerPull> {
+  ReaderRoute<Object?>? active;
+  final pointers = <int>{};
   double distance = 0;
+  double height = 0;
+  bool phone = false;
+
+  void start(DragStartDetails details) {
+    final route = ModalRoute.of(context);
+    if (!widget.enabled ||
+        pointers.length > 1 ||
+        route is! ReaderRoute<Object?> ||
+        widget.allowed?.call() == false) {
+      return;
+    }
+    route.beginPull();
+    if (!route.dragging) return;
+    active = route;
+    height = MediaQuery.sizeOf(context).height;
+    phone = displayOf(context).mobile;
+    distance = route.displacement * height;
+  }
+
+  void update(DragUpdateDetails event) {
+    final route = active;
+    if (route == null) return;
+    distance = (distance + event.delta.dy).clamp(0.0, height);
+    route.pull(distance / height);
+  }
+
+  void end(DragEndDetails event) {
+    final route = active;
+    active = null;
+    final speed = event.primaryVelocity ?? 0;
+    route?.release(
+      (speed > 720 || speed > -160 && distance > height * .21) &&
+          widget.allowed?.call() != false,
+      widget.minimize,
+      phone: phone,
+    );
+  }
+
+  void cancel() {
+    active?.release(false, widget.minimize);
+    active = null;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final route = ModalRoute.of(context);
-    if (route is! ReaderRoute<Object?>) return widget.child;
-    final height = MediaQuery.sizeOf(context).height;
-    final d = displayOf(context);
-    return GestureDetector(
+    if (ModalRoute.of(context) is! ReaderRoute<Object?>) return widget.child;
+    return Listener(
       behavior: HitTestBehavior.translucent,
-      onVerticalDragStart: (_) {
-        route.beginPull();
-        distance = route.displacement * height;
+      onPointerCancel: (e) {
+        pointers.remove(e.pointer);
+        cancel();
       },
-      onVerticalDragUpdate: (event) {
-        distance = (distance + event.delta.dy).clamp(0.0, height);
-        route.pull(distance / height);
+      onPointerDown: (e) {
+        pointers.add(e.pointer);
+        if (pointers.length > 1) cancel();
       },
-      onVerticalDragEnd: (event) {
-        final speed = event.primaryVelocity ?? 0;
-        route.release(
-          speed > 720 || speed > -160 && distance > height * .21,
-          widget.minimize,
-          phone: d.mobile,
-        );
-      },
-      onVerticalDragCancel: () => route.release(false, widget.minimize),
-      child: Listener(
+      onPointerUp: (e) => pointers.remove(e.pointer),
+      child: GestureDetector(
         behavior: HitTestBehavior.translucent,
-        onPointerCancel: (_) => route.release(false, widget.minimize),
+        excludeFromSemantics: true,
+        onVerticalDragStart: widget.enabled ? start : null,
+        onVerticalDragUpdate: widget.enabled ? update : null,
+        onVerticalDragEnd: widget.enabled ? end : null,
         child: widget.child,
       ),
     );
   }
+}
+
+class ReaderPullRegion extends StatelessWidget {
+  const ReaderPullRegion({this.enabled = true, this.child, super.key});
+  final bool enabled;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final pull = context.findAncestorStateOfType<_PlayerPull>();
+    if (pull == null) return child ?? const SizedBox.shrink();
+    final scroll = Scrollable.maybeOf(context, axis: Axis.vertical);
+    bool canStart() =>
+        enabled && (scroll == null || scroll.position.extentBefore <= .5);
+    return RawGestureDetector(
+      behavior: HitTestBehavior.translucent,
+      excludeFromSemantics: true,
+      gestures: {
+        _DownwardDrag: GestureRecognizerFactoryWithHandlers<_DownwardDrag>(
+          _DownwardDrag.new,
+          (gesture) {
+            gesture
+              ..allowed = canStart
+              ..dragStartBehavior = DragStartBehavior.down
+              ..onStart = pull.start
+              ..onUpdate = pull.update
+              ..onEnd = pull.end;
+          },
+        ),
+      },
+      child: child,
+    );
+  }
+}
+
+class _DownwardDrag extends VerticalDragGestureRecognizer {
+  late bool Function() allowed;
+
+  @override
+  bool isPointerAllowed(PointerEvent event) =>
+      allowed() && super.isPointerAllowed(event);
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+    PointerDeviceKind kind,
+    double? slop,
+  ) =>
+      globalDistanceMoved > 0 &&
+      super.hasSufficientGlobalDistanceToAccept(kind, slop);
 }

@@ -28,10 +28,7 @@ Future<void> showGroup(
 }) {
   final d = displayOf(context);
   final content = CollectionPage(session, open, type, id, sheet: d.sidePanels);
-  final dock = bar ?? CollectionChrome.of(context);
-  final page = dock == null || !d.mobile
-      ? content
-      : CollectionDock(dock, child: content);
+  final page = CollectionDock.browse(context, content, bar: bar);
   final location =
       restored ??
       ReaderLocation([
@@ -303,6 +300,7 @@ class _CollectionPage extends State<CollectionPage> {
                 child: SizedBox(
                   height: 56,
                   child: ListView.separated(
+                    key: const PageStorageKey('collection-series'),
                     scrollDirection: Axis.horizontal,
                     padding: EdgeInsets.symmetric(horizontal: d.inset),
                     itemCount: seriesIds.length,
@@ -404,8 +402,10 @@ class _CollectionPage extends State<CollectionPage> {
             CoverGrid(widget.session, visible, openBook),
           SliverToBoxAdapter(
             child: SizedBox(
-              height: portrait && CollectionChrome.of(context) != null
-                  ? 148
+              height: d.mobile && CollectionChrome.of(context) != null
+                  ? d.short
+                        ? 76
+                        : 148
                   : 40,
             ),
           ),

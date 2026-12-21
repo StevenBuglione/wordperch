@@ -27,7 +27,6 @@ import 'landscape_dock.dart';
 import 'library_session.dart';
 import 'nested_phone_bar.dart';
 import 'original_file.dart';
-import 'phone_bar.dart';
 import 'phone_book_panel.dart';
 import 'plugins/views.dart';
 import 'portrait_dock.dart';
@@ -107,7 +106,7 @@ class _BookDetails extends State<BookDetails> {
       } else if (writers.isEmpty) {
         await showPage<void>(
           target,
-          CollectionChrome.carry(
+          CollectionDock.browse(
             context,
             GroupIndex(widget.session, widget.open, GroupType.author),
           ),
@@ -345,17 +344,10 @@ class _BookDetails extends State<BookDetails> {
                   left: d.short ? LandscapeDock.inset : PortraitDock.edge(d.w),
                   right: d.short ? LandscapeDock.inset : PortraitDock.edge(d.w),
                   bottom: gapBelowBar,
-                  child: d.short
-                      ? LandscapeBar(
-                          Builder(builder: widget.navigation!),
-                          widget.dock,
-                        )
-                      : Builder(
-                          builder: (c) => NestedPhoneBar(
-                            widget.navigation!(c),
-                            widget.dock,
-                          ),
-                        ),
+                  child: Builder(
+                    builder: (c) =>
+                        NestedPhoneBar(widget.navigation!(c), widget.dock),
+                  ),
                 ),
             ],
           ),
@@ -438,6 +430,8 @@ class _BookDetails extends State<BookDetails> {
         ? d.discoveryEdge
         : 40;
     final session = widget.session;
+    final stackedDock =
+        d.mobile && !d.short && clearance > 0 && widget.dock != null;
     final series = booksIn(v.series, 'books');
     final id = v.series['id'];
     final showSeries = id == null
@@ -483,8 +477,8 @@ class _BookDetails extends State<BookDetails> {
             series: session.offline ? null : showSeries,
           ),
           if (d.mobile && !d.short && selected == 0)
-            BookSynopsis(v, () => select(2)),
-          gap(d.mobile && !d.short ? 8 : 6),
+            BookSynopsis(v, () => select(2), compact: stackedDock),
+          if (!stackedDock) gap(d.mobile && !d.short ? 8 : 6),
           if (selected != 0) ...[BookTabs(v, selected, select, inset), gap(16)],
           if (selected == 0)
             BookChapters(

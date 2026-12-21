@@ -9,16 +9,22 @@ import 'components.dart';
 import 'i18n/language.dart';
 
 class BookSynopsis extends StatelessWidget {
-  const BookSynopsis(this.detail, this.open, {super.key});
+  const BookSynopsis(
+    this.detail,
+    this.open, {
+    required this.compact,
+    super.key,
+  });
   final Details detail;
   final VoidCallback open;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final summary = (detail.about['summary'] as String?)?.trim();
     if (summary == null || summary.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+      padding: EdgeInsets.symmetric(horizontal: 20, vertical: compact ? 0 : 4),
       child: Press(
         '${context.words.readerAboutBook}, $summary',
         open,
@@ -30,7 +36,8 @@ class BookSynopsis extends StatelessWidget {
                 child: text(
                   summary,
                   16,
-                  lines: MediaQuery.textScalerOf(context).scale(16) > 18
+                  lines:
+                      compact || MediaQuery.textScalerOf(context).scale(16) > 18
                       ? 2
                       : 3,
                   height: 1.32,

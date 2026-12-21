@@ -152,20 +152,10 @@ class DiscoveryView extends StatelessWidget {
                           ? library
                           : (d.readerChrome && !d.short) &&
                                 row.builtIn == 'also'
-                          ? () => showPage<void>(
+                          ? () => showBookGrid(
                               context,
-                              Subpage(
-                                context.words.libraryContinueReadingHeading,
-                                CustomScrollView(
-                                  slivers: [
-                                    const SliverToBoxAdapter(
-                                      child: SizedBox(height: 16),
-                                    ),
-                                    CoverGrid(session, row.books, details),
-                                  ],
-                                ),
-                              ),
-                              allowSnapshotting: false,
+                              context.words.libraryContinueReadingHeading,
+                              CoverGrid(session, row.books, details),
                             )
                           : null,
                     ),
@@ -421,10 +411,18 @@ class _BookShelf extends State<BookShelf> {
       31,
     );
     final step = height + caption;
+    final position = PageStorageKey((
+      'book-shelf',
+      widget.key,
+      row.builtIn ?? row.title,
+      widget.seriesBook,
+      search,
+    ));
     final books = SizedBox(
       height: two ? step * 2 + 60 : step + 46,
       child: two
           ? GridView.builder(
+              key: position,
               controller: scroll,
               padding: pad,
               scrollDirection: Axis.horizontal,
@@ -438,6 +436,7 @@ class _BookShelf extends State<BookShelf> {
               itemBuilder: tile,
             )
           : ListView.separated(
+              key: position,
               padding: pad,
               controller: scroll,
               scrollDirection: Axis.horizontal,

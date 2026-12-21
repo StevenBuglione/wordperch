@@ -57,18 +57,10 @@ class AuthorShelves extends StatelessWidget {
               ? () => series(id)
               : group.value.length <= 3
               ? null
-              : () => showPage<void>(
+              : () => showBookGrid(
                   context,
-                  Subpage(
-                    title,
-                    CustomScrollView(
-                      slivers: [
-                        const SliverToBoxAdapter(child: SizedBox(height: 16)),
-                        CoverGrid(session, group.value, open),
-                      ],
-                    ),
-                  ),
-                  allowSnapshotting: false,
+                  title,
+                  CoverGrid(session, group.value, open),
                 ),
         );
       },

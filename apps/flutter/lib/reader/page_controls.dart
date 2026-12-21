@@ -389,9 +389,11 @@ class PageControls extends StatelessWidget {
                   behavior: HitTestBehavior.opaque,
                   excludeFromSemantics: true,
                   onTap: hide,
-                  onVerticalDragEnd: (v) {
-                    if ((v.primaryVelocity ?? 0) > 125) hide();
-                  },
+                  onVerticalDragEnd: d.mobile
+                      ? null
+                      : (v) {
+                          if ((v.primaryVelocity ?? 0) > 125) hide();
+                        },
                   child: onPaper
                       ? const SizedBox.expand()
                       : DecoratedBox(

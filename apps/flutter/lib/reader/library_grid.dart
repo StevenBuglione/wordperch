@@ -10,6 +10,7 @@ import '../kit.dart';
 import '../ui/navigation_mark.dart';
 import '../ui/scroll_edge.dart';
 import '../ui/wp_glyph.dart';
+import 'collection_chrome.dart';
 import 'collections/shelf_index.dart';
 import 'components.dart';
 import 'cover_grid.dart';
@@ -187,7 +188,7 @@ class _LibraryGrid extends State<LibraryGrid> {
 
   void group(GroupType t) => showPage<void>(
     context,
-    GroupIndex(widget.session, widget.open, t),
+    CollectionDock.browse(context, GroupIndex(widget.session, widget.open, t)),
     location: ReaderLocation([
       t == GroupType.author ? 'authors' : 'series',
     ], t == GroupType.author ? 'Authors' : 'Series'),

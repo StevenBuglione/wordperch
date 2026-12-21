@@ -287,6 +287,11 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  void restorePull() {
+    final route = ModalRoute.of(context);
+    if (route is ReaderRoute<Object?>) route.restorePull();
+  }
+
   Future<void> close({CatalogBook? next, VoidCallback? destination}) async {
     if (busy || transferred) return;
     final r = reader;
@@ -301,6 +306,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       var keepLocal = await r.save();
       if (!keepLocal) {
         if (!mounted) return;
+        restorePull();
         final decision = await showDialog<bool>(
           context: context,
           builder: (c) => AlertDialog(
@@ -342,6 +348,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       }
     } on Object catch (e) {
       if (!mounted) return;
+      restorePull();
       final leave = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
@@ -646,6 +653,16 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                     enabled: d.mobile && !d.short,
                     child: child,
                   );
+                  Widget pullToClose(Widget child) => PlayerPull(
+                    enabled: d.mobile,
+                    minimize: close,
+                    allowed: () =>
+                        !busy &&
+                        !transferred &&
+                        r.cancelSeek == null &&
+                        askHost.currentState?.hasQuestion != true,
+                    child: child,
+                  );
                   if (r.listening) {
                     return mode(
                       ListenView(
@@ -680,17 +697,19 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                   returning = null;
                   if (r.original) {
                     final underGlass = d.mobile && !d.short && d.w >= 350;
-                    return ColoredBox(
-                      color: d.mobile ? phoneCanvas : Colors.black,
-                      child: SafeArea(
-                        top: !underGlass,
-                        bottom: !underGlass,
-                        child: PrintedReader(
-                          r,
-                          widget.session,
-                          widget.book,
-                          places,
-                          close,
+                    return pullToClose(
+                      ColoredBox(
+                        color: d.mobile ? phoneCanvas : Colors.black,
+                        child: SafeArea(
+                          top: !underGlass,
+                          bottom: !underGlass,
+                          child: PrintedReader(
+                            r,
+                            widget.session,
+                            widget.book,
+                            places,
+                            close,
+                          ),
                         ),
                       ),
                     );
@@ -818,26 +837,28 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                     ],
                   );
                   return mode(
-                    ReadingFrame(
-                      r,
-                      widget.session,
-                      widget.book,
-                      close: close,
-                      find: find,
-                      controls: controls,
-                      dock: focusDock,
-                      remoteDock: d.couch && r.focus ? dock() : null,
-                      busy: busy,
-                      page: pageMode ? page() : null,
-                      escape: () {
-                        if (controls) {
-                          hide();
-                          return;
-                        }
-                        if (!(askHost.currentState?.dismiss() ?? false)) {
-                          unawaited(close());
-                        }
-                      },
+                    pullToClose(
+                      ReadingFrame(
+                        r,
+                        widget.session,
+                        widget.book,
+                        close: close,
+                        find: find,
+                        controls: controls,
+                        dock: focusDock,
+                        remoteDock: d.couch && r.focus ? dock() : null,
+                        busy: busy,
+                        page: pageMode ? page() : null,
+                        escape: () {
+                          if (controls) {
+                            hide();
+                            return;
+                          }
+                          if (!(askHost.currentState?.dismiss() ?? false)) {
+                            unawaited(close());
+                          }
+                        },
+                      ),
                     ),
                   );
                 },

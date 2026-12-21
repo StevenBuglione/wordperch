@@ -11,6 +11,7 @@ import '../domain/ai_account.dart';
 import 'accessibility.dart';
 import 'annotation_editor.dart';
 import 'chat/terms.dart';
+import 'collection_chrome.dart';
 import 'collection_page.dart';
 import 'collections/arrange.dart';
 import 'collections/shelf_page.dart';
@@ -142,12 +143,16 @@ class WorkspaceLinks {
                 route.parts.elementAtOrNull(3) ??
                 (id == 'list' ? 'Reading list' : 'Shelf');
             page(
-              ShelfPageView(
-                session,
-                open,
-                route.parts[2],
-                title,
-                list: id == 'list',
+              CollectionDock.browse(
+                context,
+                ShelfPageView(
+                  session,
+                  open,
+                  route.parts[2],
+                  title,
+                  list: id == 'list',
+                ),
+                bar: collectionBar,
               ),
               title,
             );

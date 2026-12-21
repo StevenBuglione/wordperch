@@ -8,6 +8,7 @@ import '../../data/discovery.dart';
 import '../../domain/shelf_draft.dart';
 import '../../kit.dart';
 import '../account_controls.dart';
+import '../collection_chrome.dart';
 import '../components.dart';
 import '../cover_grid.dart';
 import '../device_style.dart';
@@ -235,6 +236,7 @@ class _ShelfPageView extends State<ShelfPageView> {
               ),
             ),
           ),
+          const SliverToBoxAdapter(child: CollectionClearance()),
         ],
       ),
     );

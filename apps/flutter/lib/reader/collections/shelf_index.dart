@@ -8,6 +8,7 @@ import '../../data/discovery.dart';
 import '../../domain/shelf_draft.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
+import '../collection_chrome.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -27,7 +28,10 @@ void openShelf(
   unawaited(
     showPage<void>(
       context,
-      ShelfPageView(session, open, id, title, list: list),
+      CollectionDock.browse(
+        context,
+        ShelfPageView(session, open, id, title, list: list),
+      ),
       location: ReaderLocation([
         'shelf',
         list ? 'list' : 'shelf',

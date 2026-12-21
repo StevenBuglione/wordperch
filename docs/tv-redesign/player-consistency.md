@@ -49,6 +49,14 @@ One step leaves the reader from any mode, back to the book page or shelf it was 
 
 The bar is not a menu, so it doesn't take a Back first. An open Display or More menu, sheet or panel does, and the next Back leaves.
 
+### Phone gestures and the mini-player
+
+On a phone in either orientation, pull down through the middle of Focus or from the top of a Page to return to the screen you opened it from. In continuous reading, scroll back to the start before pulling on the text, or pull from the header without scrolling back. Horizontal page turns, active selections, zoomed pages and the Focus brightness and speed edges keep their own gestures. Finish the open Ask panel before pulling the reader down. Keep the gesture wrapper mounted across phone and tablet sizes so rotating or resizing preserves the same page underneath Ask.
+
+A short pull springs back. A committed pull follows the same pause and save path as Back. Reduce Motion keeps the gesture without moving the page under your finger. Listen can keep playing in the mini-player. Page and Focus leave a Now Reading shortcut when enabled.
+
+Browsing a collection, author, series or book keeps the phone tabs and current book together. A listening session takes precedence over Now Reading. Full-screen readers and editors, sheets and the onscreen keyboard can temporarily cover the bar. Each book shelf remembers its horizontal position independently of the page's vertical scroll.
+
 ## The remote
 
 | Key | Page | Focus | Listen |

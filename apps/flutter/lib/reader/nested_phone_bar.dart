@@ -30,7 +30,7 @@ class _NestedPhoneBarState extends State<NestedPhoneBar> {
   @override
   void didUpdateWidget(NestedPhoneBar old) {
     super.didUpdateWidget(old);
-    if (widget.player == null) dock.resetTravel();
+    if (widget.player == null) dock.restore();
     if (widget.tabs.selected != old.tabs.selected ||
         widget.tabs.searching != old.tabs.searching) {
       dock.restore();
@@ -57,7 +57,6 @@ class _NestedPhoneBarState extends State<NestedPhoneBar> {
   Widget build(BuildContext context) {
     final tabs = widget.tabs;
     final player = widget.player;
-    if (player == null) return tabs;
     return PhoneBar(
       nav: tabs,
       dest: tabs.selected ?? Destination.home,
@@ -66,7 +65,7 @@ class _NestedPhoneBarState extends State<NestedPhoneBar> {
       searching: tabs.searching,
       back: () => Navigator.maybePop(context),
       search: tabs.search!,
-      player: player.atCollapse,
+      player: player?.atCollapse,
     );
   }
 }

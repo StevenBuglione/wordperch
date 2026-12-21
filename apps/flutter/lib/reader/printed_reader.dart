@@ -12,6 +12,7 @@ import 'library_session.dart';
 import 'phone_print_frame.dart';
 import 'phone_print_strip.dart';
 import 'places.dart';
+import 'player_pull.dart';
 import 'print_controller.dart';
 import 'print_image.dart';
 import 'print_scroll.dart';
@@ -80,7 +81,13 @@ class _PrintedReader extends State<PrintedReader> {
     return d.readerChrome && d.w >= 350;
   }
 
-  Widget image(BuildContext c, int i) => PrintImage(
+  Widget image(BuildContext c, int i) {
+    final page = printImage(c, i);
+    if (!displayOf(c).mobile) return page;
+    return ReaderPullRegion(enabled: controller.zoom == 1, child: page);
+  }
+
+  Widget printImage(BuildContext c, int i) => PrintImage(
     widget.reader,
     i,
     controller.zoom,

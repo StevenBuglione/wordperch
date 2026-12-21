@@ -503,27 +503,16 @@ class _Workspace extends State<Workspace> {
         collapse: collapse,
       );
 
-  ShelfPlayer? shelfPlayer(
-    BuildContext c, {
-    GlobalKey? key,
-    bool root = false,
-    bool details = false,
-  }) {
+  ShelfPlayer? shelfPlayer(BuildContext c, {GlobalKey? key}) {
     final item = listening.visibleItem;
     if (item != null) return mini(item, key: key);
     final spot = session.readingSpot.value;
     final d = displayOf(c);
-    if (spot == null || !d.mobile || d.short || details) {
+    if (spot == null || !d.mobile) {
       return null;
     }
     final prefs = StyleScope.of(c)?.settings.chrome ?? Personalization.defaults;
     if (!prefs.enabled('resume')) return null;
-    if (root &&
-        (selected == Destination.ask ||
-            expandedEditor ||
-            selected == Destination.library && search.searching)) {
-      return null;
-    }
     return ResumeStrip(
       session,
       spot,
@@ -542,12 +531,16 @@ class _Workspace extends State<Workspace> {
   bool get expandedEditor =>
       selected == Destination.notebook && inspectingNote && !highlights;
 
-  Widget collectionBar(BuildContext context) => ListenableBuilder(
-    listenable: shelfChanges,
-    builder: (context, _) {
-      return NestedPhoneBar(nestedNavigation(context), shelfPlayer(context));
-    },
-  );
+  Widget collectionBar(BuildContext context) {
+    final localDock = GlobalKey();
+    return ListenableBuilder(
+      listenable: shelfChanges,
+      builder: (context, _) => NestedPhoneBar(
+        nestedNavigation(context),
+        shelfPlayer(context, key: localDock),
+      ),
+    );
+  }
 
   void open(CatalogBook book) {
     final size = displayOf(context);
@@ -565,7 +558,7 @@ class _Workspace extends State<Workspace> {
             open,
             read,
             listen: (book) => read(book, null, null, true, null, localDock),
-            dock: shelfPlayer(context, key: localDock, details: true),
+            dock: shelfPlayer(context, key: localDock),
             navigation: nestedNavigation,
           ),
         );
@@ -907,7 +900,7 @@ class _Workspace extends State<Workspace> {
         StyleScope.of(context)?.settings.chrome ?? Personalization.defaults;
     final chats = widget.reader.canAsk;
     final expandedNote = expandedEditor;
-    final player = shelfPlayer(context, key: dockKey, root: true);
+    final player = shelfPlayer(context, key: dockKey);
     final pinned =
         sidebar && d.split && !d.narrow && !d.portraitTablet && !d.couch;
     final nav = pinned && d.sidePanels

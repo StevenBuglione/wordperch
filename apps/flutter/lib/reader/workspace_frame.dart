@@ -51,7 +51,7 @@ class _Frame extends State<WorkspaceFrame> {
   @override
   void didUpdateWidget(WorkspaceFrame old) {
     super.didUpdateWidget(old);
-    if (widget.player == null) dock.resetTravel();
+    if (widget.player == null) dock.restore();
     if (old.selected != widget.selected || old.searching != widget.searching) {
       dock.restore();
     }

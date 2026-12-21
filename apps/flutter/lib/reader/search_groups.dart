@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/browse.dart';
 import '../ui/wp_glyph.dart';
+import 'collection_chrome.dart';
 import 'collection_page.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -106,9 +107,14 @@ class _GroupIndex extends State<GroupIndex> {
                   child: visible.isEmpty
                       ? Notice(context.words.clientNoMatches)
                       : ListView.builder(
-                          itemCount: visible.length,
-                          itemBuilder: (c, i) =>
-                              GroupRow(widget.session, widget.open, visible[i]),
+                          itemCount: visible.length + (widget.tab ? 0 : 1),
+                          itemBuilder: (c, i) => i == visible.length
+                              ? const CollectionClearance()
+                              : GroupRow(
+                                  widget.session,
+                                  widget.open,
+                                  visible[i],
+                                ),
                         ),
                 ),
               ],

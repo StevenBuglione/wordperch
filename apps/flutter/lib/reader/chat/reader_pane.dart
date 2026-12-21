@@ -120,6 +120,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
   }
 
   ReadingQuestion? _question;
+  bool get hasQuestion => _question != null;
   ReadingPassage? _passage;
   bool _draft = false;
   bool _bar = false, _full = false, _floating = false;

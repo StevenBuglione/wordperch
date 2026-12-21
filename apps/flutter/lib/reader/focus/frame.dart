@@ -383,7 +383,7 @@ class _FocusFrameState extends State<FocusFrame> {
                                 : compact || short
                                 ? 8
                                 : 20,
-                            child: dismissible(header),
+                            child: mobile ? header : dismissible(header),
                           ),
                           Positioned(
                             left: margin,
