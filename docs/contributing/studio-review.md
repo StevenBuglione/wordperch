@@ -2,6 +2,30 @@
 
 Review one preset at a time. Use the original Navigation and Study kit for composition. Use Apple Music, Books and TV recordings for gesture direction, interruption, layering and settling. Keep private art and clips on the review workstation. Studio uses the shared reader with synthetic books and disposable roles.
 
+## Interaction review for #294
+
+Use **iPhone · 402 × 874**, standard sample data, dark appearance and glass. Compare the paused states with the original kit, then use the Music, Books and TV recordings for how the control opens, changes direction and settles. Keep the clips, books and comparison images local. Once the phone paths pass, repeat on the other presets. Record design acceptance and physical testing separately.
+
+| Pass | How to reproduce | What to check |
+| --- | --- | --- |
+| 1. Studio data | Save a bookmark, change a preference and run a sample owner job. Reopen each surface and then reset Studio. | The shared reader displays the change. Reset discards it. Sample roles and fixture requests stay isolated. |
+| 2. Menu placement | Open Library filters and sort, hold a cover, then try More near both screen edges. Repeat with large text. | The menu opens from the initiating control, flips if space runs out and keeps short choices within the safe area. Scroll a long list to its last choice. |
+| 3. Dismissal | Open a nested choice. Use Back, tap outside, reverse a pull, then dismiss from the top of a list. Repeat with reduced motion, opaque controls and high contrast. | Back returns one level. An outside tap closes the menu without triggering the control behind it. A cancelled pull restores the same panel. |
+| 4. Reader | Switch from Page to Focus and Listen. Change pace before Play. In Listen open More, preview Voice, go back, set a timer and change speed. Open Page layout, change typeface, set custom spacing and return. Turn a comic page and reverse. | One mode selector, no automatic playback, steady progress track and matching chapter position. The preview stops when dismissed. Voice and timer use the same anchor. The comic stays visible through the turn. |
+| 5. Reading and study | Scroll Home down and up with a current book. Open Details, then author and series. Explain a passage, inspect the source, save a note and return. In Notebook open tools and Display. In Ask start a draft and change its context. | Confirm the book, tab position, draft, citation and saved text at each return. The passage panel must finish closing before the tour reports success. |
+| 6. Accounts | Switch between sample reader, restricted access and sample owner. Try an empty library, retry after an error, open Inbox and review an administration change. | Only the owner can reach administration. Check pending, confirmed, cancelled and failure outcomes. A shared screen must keep private content off the TV. |
+| 7. Other displays | Repeat each applicable journey on the eleven remaining presets. On TV move focus with directional keys, select a nested option and back out twice. On wide layouts try the keyboard and pointer as well as touch. | Record the opening frame, an interrupted transition and the final state. Count blocked routes as guard checks. Check the same source and reading position after rotation. |
+
+Use [GlassMenuButton](../../apps/flutter/lib/ui/menu_button.dart) for a short choice and [showGlassMenu](../../apps/flutter/lib/ui/glass_menu.dart) for a custom trigger. Pass the context of the button itself. The [placement delegate](../../apps/flutter/lib/ui/menu_placement.dart) uses the available bounds, writing direction and measured menu height. Use [showReaderSheet](../../apps/flutter/lib/ui/reader_sheet.dart) when the task needs more space, such as a chapter list or an editor. Keep feedback visible above the active controls.
+
+### Studio evidence
+
+The 402 × 874 review started with 68 scene entries, 521 first-level action captures including repeated controls, seven journeys, 13 variants and 408 sampled motion sequences. Follow-up captures cover menu placement, gestures, the comic turn, feedback, draft preservation and the sample owner. Desktop WebKit covered 13 targeted paths.
+
+The Chromium sweep used Flutter web with CanvasKit on all 12 presets. Of 816 scene entries, 19 on TV exercise the private-route fallback. The smaller phone and compact web initially returned too soon after saving a linked note. The walkthrough now waits for the passage panel to close and checks the reading position. Build `c314f89ea23e` passed 21 targeted scene checks per preset, **Read and listen** on all 12 and **From passage to note** on the 11 personal layouts. The full Flutter check passed 2,135 tests.
+
+The evidence spans several revisions. Review motion samples for direction and continuity. Browser capture intervals vary with load. The 360 × 800 preset uses the portrait phone kit for comparison. Device performance, hardware keyboards, system screen readers and owner approval remain separate checks.
+
 ## 402 × 874 phone surfaces and motion
 
 The [mobile review sequence](mobile-design-review.md) is the current plan for #288 and #289–#294. Keep the phone fixed until the owner has reviewed this pair of phases. Older display records below are history. They do not approve this build.

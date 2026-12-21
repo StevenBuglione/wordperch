@@ -365,7 +365,8 @@ class _SearchScope extends StatelessWidget {
       final tv = d.couch;
       return ChoiceChip(
         showCheckmark: false,
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+        visualDensity: VisualDensity.standard,
         label: Text(
           label,
           style: type(tv ? 22 : 15, bold: true, color: tone.ink),

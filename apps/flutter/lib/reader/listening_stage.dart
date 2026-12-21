@@ -2,14 +2,13 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
-import '../ui/glass_menu.dart';
 import 'artwork.dart';
 import 'chat/phone_passage.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
-import 'listen_options.dart';
+import 'listen_menu.dart';
 import 'listen_passage.dart';
 import 'listening_arrival.dart';
 import 'listening_controls.dart';
@@ -17,7 +16,6 @@ import 'listening_layout.dart';
 import 'mode_transition.dart';
 import 'player_pull.dart';
 import 'reading_dock.dart';
-import 'voice_choices.dart';
 import 'xray.dart';
 
 class ListeningStage extends StatefulWidget {
@@ -50,17 +48,15 @@ class _ListeningStage extends State<ListeningStage> {
     if (widget.index != null) widget.dock.contents();
     final w = context.words, p = widget.player, d = widget.dock;
     final display = displayOf(context);
-    final floating = display.mobile && !display.short;
-    Future<void>? closed;
+    final standaloneMode = display.mobile && !display.short;
     Future<void> explore() async {
       p.pause();
-      if (display.readerChrome) await closed;
       if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
       await openXray(context, widget.session, widget.book, p.r, listening: p);
     }
 
     final reading = <(String, IconData, VoidCallback)>[
-      if (d.chooseMode case final choose? when !floating)
+      if (d.chooseMode case final choose? when !standaloneMode)
         (w.clientReadingMode, Icons.chrome_reader_mode_outlined, choose),
       (
         readAlong ? w.settingsListen : w.clientReviewPassage,
@@ -76,99 +72,13 @@ class _ListeningStage extends State<ListeningStage> {
       if (d.ask case final ask?)
         (w.readerAsk, Icons.chat_bubble_outline_rounded, ask),
     ];
-    final voice = (
-      w.settingsSectionVoice,
-      Icons.record_voice_over_outlined,
-      () => listenVoices(context, p, widget.book.title),
+    await listenTools(
+      anchor,
+      p,
+      widget.book.title,
+      reading: reading,
+      close: widget.close,
     );
-    final close = (w.clientCloseBook, Icons.close, widget.close);
-    if (floating) {
-      bool previewing = false, resume = false;
-      void finishPreview() {
-        if (!previewing || !mounted) return;
-        previewing = false;
-        p.speaker.stop();
-        if (resume &&
-            !p.playing &&
-            WidgetsBinding.instance.lifecycleState ==
-                AppLifecycleState.resumed) {
-          p.toggle();
-        }
-      }
-
-      final selected = await showGlassMenu<VoidCallback>(
-        anchor,
-        origin: AlignmentDirectional.bottomEnd,
-        width: 252,
-        dismiss: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-        items: [
-          for (final (label, icon, run) in reading)
-            GlassMenuItem(run, label, icon),
-          null,
-          GlassMenuItem<VoidCallback>.submenu(
-            voice.$1,
-            voice.$2,
-            const [],
-            body: VoiceChoices(p, widget.book.title, inline: true),
-            onEnter: () {
-              previewing = true;
-              resume = p.playing;
-              p.pause();
-            },
-            onExit: finishPreview,
-          ),
-          sleepSubmenu(context, p),
-          null,
-          GlassMenuItem(close.$3, close.$1, close.$2),
-        ],
-      );
-      finishPreview();
-      if (mounted && anchor.mounted) selected?.call();
-      return;
-    }
-    final choices = <(String, IconData, VoidCallback)>[
-      ...reading,
-      voice,
-      (
-        w.readerListenSleepTimer,
-        Icons.bedtime_outlined,
-        () => listenSleep(context, p),
-      ),
-      close,
-    ];
-    final selected = await showPanel<VoidCallback>(
-      context,
-      Builder(
-        builder: (sheet) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (label, icon, run) in choices)
-              Press(
-                label,
-                () {
-                  closed = ModalRoute.of(sheet)?.completed;
-                  Navigator.pop(sheet, run);
-                },
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 15,
-                    horizontal: 8,
-                  ),
-                  child: Row(
-                    spacing: 16,
-                    children: [
-                      Icon(icon, color: Tones.of(sheet).ink),
-                      Expanded(child: text(label, 18)),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (mounted) selected?.call();
   }
 
   @override

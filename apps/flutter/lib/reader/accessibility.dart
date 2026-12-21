@@ -85,6 +85,8 @@ class AccessibilityPage extends StatelessWidget {
             children: [
               for (final entry in choices.entries)
                 ChoiceChip(
+                  materialTapTargetSize: MaterialTapTargetSize.padded,
+                  visualDensity: VisualDensity.standard,
                   label: Text(entry.value),
                   selected: entry.key == current,
                   onSelected: (_) => adjust(key, entry.key),

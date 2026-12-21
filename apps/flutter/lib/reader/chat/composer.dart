@@ -52,7 +52,7 @@ class _ChatComposerState extends State<ChatComposer> {
     }
   }
 
-  Widget field(bool tv, bool short) {
+  Widget field(bool tv, bool short, {required bool phone}) {
     final hint = chat.messages.isEmpty && chat.selection != null
         ? context.words.aiPlaceholderExplain
         : chatPrompt(chat);
@@ -155,7 +155,11 @@ class _ChatComposerState extends State<ChatComposer> {
                   : widget.phoneAsk && widget.pick == null
                   ? 12
                   : 4,
-              vertical: tv ? 14 : 8,
+              vertical: tv
+                  ? 14
+                  : phone
+                  ? 8
+                  : 11.5,
             ),
           ),
         ),
@@ -283,6 +287,7 @@ class _ChatComposerState extends State<ChatComposer> {
         );
         final editor = ConstrainedBox(
           constraints: BoxConstraints(
+            minHeight: 44,
             maxHeight:
                 (box.maxHeight -
                         (label == null
@@ -295,9 +300,9 @@ class _ChatComposerState extends State<ChatComposer> {
                             : inline
                             ? 10
                             : 44))
-                    .clamp(36.0, 156.0),
+                    .clamp(44.0, 156.0),
           ),
-          child: field(tv, cramped),
+          child: field(tv, cramped, phone: phone),
         );
         if (phone) {
           return PhoneComposer(field: editor, leading: pick, trailing: actions);

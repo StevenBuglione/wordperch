@@ -175,12 +175,14 @@ class MiniPlayer extends ShelfPlayer {
                   ),
                 ),
                 if (!d.mobile)
-                  action(
-                    '${p.rate.toStringAsFixed(1)}×',
-                    null,
-                    () => listenSpeed(context, p),
-                    flat: true,
-                    tv: tv,
+                  Builder(
+                    builder: (trigger) => action(
+                      '${p.rate.toStringAsFixed(1)}×',
+                      null,
+                      () => listenSpeed(trigger, p),
+                      flat: true,
+                      tv: tv,
+                    ),
                   )
                 else
                   PhoneTransport(

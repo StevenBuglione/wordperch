@@ -2,13 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../domain/narration.dart';
 import '../kit.dart';
+import '../ui/adaptive.dart';
 import '../ui/glass_menu.dart';
-import '../ui/wp_glyph.dart';
-import 'components.dart';
 import 'i18n/language.dart';
 import 'listen_controller.dart';
-import 'panel_row.dart';
-import 'voice_choices.dart';
 
 String sleepLabel(int v, [ReaderStrings w = const ReaderStrings('en')]) =>
     switch (v) {
@@ -24,51 +21,41 @@ Future<T?> _choice<T>(
   required List<T> items,
   required String Function(T) label,
   required T selected,
-  required AlignmentDirectional? origin,
+  required AlignmentDirectional origin,
   required double width,
 }) {
-  if (origin != null) {
-    return showGlassMenu<T>(
-      c,
-      dismiss: MaterialLocalizations.of(c).modalBarrierDismissLabel,
-      heading: title,
-      origin: origin,
-      width: width,
-      items: [
-        for (final value in items)
-          GlassMenuItem(value, label(value), null, checked: selected == value),
-      ],
-    );
-  }
-  return showPanel<T>(
+  return showGlassMenu<T>(
     c,
-    Builder(
-      builder: (ctx) => Column(
-        children: [
-          text(title, displayOf(ctx).couch ? 34 : 20, bold: true),
-          for (final value in items)
-            PanelRow(
-              ListTile(
-                title: Text(label(value)),
-                trailing: selected == value ? const WpGlyph(Icons.check) : null,
-                autofocus: selected == value,
-                onTap: () => Navigator.pop(ctx, value),
-              ),
-            ),
-        ],
-      ),
-    ),
+    dismiss: MaterialLocalizations.of(c).modalBarrierDismissLabel,
+    heading: title,
+    origin: origin,
+    width: width,
+    items: [
+      for (final value in items)
+        GlassMenuItem(value, label(value), null, checked: selected == value),
+    ],
   );
 }
 
-Future<void> listenSpeed(
-  BuildContext c,
-  ListenController player, {
-  bool anchored = false,
-}) async {
-  final width = MediaQuery.sizeOf(c).width - 60;
+GlassMenuItem<VoidCallback> speedSubmenu(
+  BuildContext context,
+  ListenController player,
+) => GlassMenuItem.submenu(context.words.readerListenSpeed, Icons.speed, [
+  for (final value in listenRates)
+    GlassMenuItem(
+      () => player.chooseRate(value),
+      _rateLabel(value),
+      null,
+      checked: player.rate == value,
+    ),
+]);
+
+Future<void> listenSpeed(BuildContext c, ListenController player) async {
+  final width = (MediaQuery.sizeOf(c).width - 60).clamp(0.0, 360.0);
   final strip =
-      anchored && width >= 294 && MediaQuery.textScalerOf(c).scale(17) <= 21;
+      !displayOf(c).couch &&
+      width >= 294 &&
+      MediaQuery.textScalerOf(c).scale(17) <= 21;
   final rate = strip
       ? await showGlassPopover<double>(
           c,
@@ -83,8 +70,8 @@ Future<void> listenSpeed(
           items: listenRates,
           label: _rateLabel,
           selected: player.rate,
-          origin: anchored ? AlignmentDirectional.bottomStart : null,
-          width: 210,
+          origin: AlignmentDirectional.bottomStart,
+          width: displayOf(c).couch ? 470 : 210,
         );
   if (rate != null && c.mounted && player.rate != rate) player.chooseRate(rate);
 }
@@ -171,33 +158,17 @@ GlassMenuItem<VoidCallback> sleepSubmenu(
 Future<void> listenSleep(
   BuildContext c,
   ListenController player, {
-  AlignmentDirectional? origin,
+  required AlignmentDirectional origin,
 }) async {
   final w = c.words;
   final timer = await _choice<int>(
     c,
     title: w.readerListenSleepTimer,
-    items: origin == null ? listenTimers : listenTimers.reversed.toList(),
+    items: listenTimers.reversed.toList(),
     label: (v) => sleepLabel(v, w),
     selected: player.sleep,
     origin: origin,
     width: 236,
   );
   if (timer != null && c.mounted) player.setTimer(timer);
-}
-
-Future<void> listenVoices(
-  BuildContext c,
-  ListenController player,
-  String title,
-) async {
-  final resume = player.playing;
-  player.pause();
-  await showPanel<void>(c, VoiceChoices(player, title));
-  if (!c.mounted) return;
-  player.speaker.stop();
-  if (resume &&
-      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
-    player.toggle();
-  }
 }

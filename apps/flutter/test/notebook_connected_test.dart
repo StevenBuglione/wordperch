@@ -13,6 +13,7 @@ import 'package:wordperch_playground/domain/study_entry.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/notebook_index.dart';
+import 'package:wordperch_playground/ui/glass_menu.dart';
 
 import 'library_test.dart' show click;
 import 'queue_fixture.dart';
@@ -251,6 +252,14 @@ void main() {
           }
           await t.tap(find.byTooltip('Notebook tools'));
           await t.pumpAndSettle();
+          expect(find.byType(GlassMenuReveal), findsOneWidget);
+          if (d.couch) {
+            await click(t, 'Display');
+            expect(button('Back').hitTestable(), findsOneWidget);
+            await t.binding.handlePopRoute();
+            await t.pumpAndSettle();
+            expect(find.byType(GlassMenuReveal), findsOneWidget);
+          }
           await t.tap(find.text('Review cards'));
           await t.pumpAndSettle();
           expect(button('Done'), findsOneWidget);

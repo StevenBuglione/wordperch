@@ -6,6 +6,8 @@ import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/page_display.dart';
 import 'package:wordperch_playground/reader/page_typography.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
+import 'package:wordperch_playground/reader/settings/phone_switch.dart';
+import 'package:wordperch_playground/ui/glass_menu.dart';
 import 'package:wordperch_playground/ui/reader_slider.dart';
 import 'package:wordperch_playground/ui/reading_tray.dart';
 
@@ -32,6 +34,33 @@ Future<ReadingSession> open(WidgetTester t, Display d) async {
 }
 
 void main() {
+  for (final d in [Display.pad, Display.tablet, Display.web, Display.compact]) {
+    testWidgets('${d.name} page spacing keeps the page behind a glass menu', (
+      t,
+    ) async {
+      final r = await open(t, d);
+      final offset = r.offset;
+      await click(t, 'Page layout');
+      expect(find.byType(PhoneSwitch), findsAtLeastNWidgets(2));
+      final oldCaps = r.look.dropCaps;
+      await t.tap(find.text('Drop caps'));
+      await t.pumpAndSettle();
+      expect(r.look.dropCaps, !oldCaps);
+      final row = find.byTooltip('Line spacing');
+      await t.ensureVisible(row);
+      await t.pumpAndSettle();
+      await t.tap(row);
+      await t.pumpAndSettle();
+      final menu = t.getRect(find.byType(GlassMenuReveal));
+      expect(menu.top, greaterThanOrEqualTo(d.top));
+      expect(menu.bottom, lessThanOrEqualTo(d.h - d.bottom));
+      await t.tap(button('Custom').hitTestable());
+      await t.pumpAndSettle();
+      expect(find.byType(PageTypography), findsOneWidget);
+      expect(r.offset, offset);
+      await t.pumpWidget(const SizedBox.shrink());
+    });
+  }
   for (final d in [Display.phone, Display.small, Display.landscape]) {
     testWidgets(
       '${d.name} preview changes stay on this page and survive dismissal',
@@ -74,22 +103,17 @@ void main() {
         expect(find.byType(PageTypography), findsOneWidget);
         await t.tap(find.byTooltip('Typeface'));
         await t.pumpAndSettle();
-        await t.tap(
-          d.short
-              ? find.widgetWithText(CheckedPopupMenuItem<String>, 'Inter')
-              : find.text('Inter'),
-        );
+        await t.ensureVisible(find.text('Inter'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Inter').hitTestable());
         await t.pumpAndSettle();
         expect(r.look.get('font'), 'inter');
         await t.ensureVisible(find.byTooltip('Line spacing'));
         await t.pumpAndSettle();
         await t.tap(find.byTooltip('Line spacing'));
         await t.pumpAndSettle();
-        await t.tap(
-          d.short
-              ? find.widgetWithText(CheckedPopupMenuItem<String>, 'Custom')
-              : button('Custom'),
-        );
+        expect(find.byType(GlassMenuReveal), findsOneWidget);
+        await t.tap(button('Custom').hitTestable());
         await t.pumpAndSettle();
         final slider = find.descendant(
           of: find.byType(PageTypography),

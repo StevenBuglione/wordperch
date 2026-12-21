@@ -145,10 +145,8 @@ class Options<T> extends StatelessWidget implements InlineChoice {
                       ? tones.ink.withValues(alpha: .17)
                       : Colors.transparent,
                   foregroundColor: tones.ink,
-                  minimumSize: Size(tv ? 100 : 64, tv ? 50 : 34),
-                  tapTargetSize: displayOf(context).mobile
-                      ? MaterialTapTargetSize.padded
-                      : MaterialTapTargetSize.shrinkWrap,
+                  minimumSize: Size(tv ? 100 : 64, tv ? 50 : 44),
+                  visualDensity: VisualDensity.standard,
                   padding: EdgeInsets.symmetric(horizontal: tv ? 22 : 14),
                   shape: const StadiumBorder(),
                 ),

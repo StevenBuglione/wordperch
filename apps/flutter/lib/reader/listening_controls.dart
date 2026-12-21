@@ -93,7 +93,7 @@ class ListeningControls extends StatelessWidget {
     final rate = '${p.rate.toStringAsFixed(1)}×';
     final mini = 1 - expanded;
     Widget surface(Widget child) =>
-        portrait ? GlassSurface(overArtwork: true, child: child) : child;
+        d.readerChrome ? GlassSurface(overArtwork: true, child: child) : child;
     final heading = Row(
       children: [
         if (mini > 0) SizedBox(width: 42 * mini),
@@ -275,7 +275,7 @@ class ListeningControls extends StatelessWidget {
                     Builder(
                       builder: (anchor) => Press(
                         rate,
-                        () => listenSpeed(anchor, p, anchored: portrait),
+                        () => listenSpeed(anchor, p),
                         Container(
                           constraints: BoxConstraints(
                             minWidth: 48,
@@ -339,7 +339,7 @@ class ListeningControls extends StatelessWidget {
                   ),
                 )
               else if (p.sleep != 0)
-                _sleep(p, null),
+                surface(_sleep(p, null)),
             ],
           ),
         ),
@@ -354,7 +354,7 @@ class ListeningControls extends StatelessWidget {
       () => listenSleep(
         row ?? anchor,
         p,
-        origin: row != null ? AlignmentDirectional.bottomCenter : null,
+        origin: AlignmentDirectional.bottomCenter,
       ),
       flat: true,
     ),

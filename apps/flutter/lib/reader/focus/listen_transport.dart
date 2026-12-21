@@ -9,7 +9,7 @@ import '../artwork.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../listen_controller.dart';
-import '../listen_options.dart';
+import '../listen_menu.dart';
 import '../listen_passage.dart';
 import 'menu.dart';
 
@@ -56,20 +56,11 @@ class ListenTransport {
   }
 
   Future<void> menu(BuildContext context, String title, bool more) async {
-    final w = context.words;
-    await focusMenu(
-      context,
-      player.r,
-      more: more,
-      tv: true,
-      actions: more
-          ? [
-              (w.readerListenVoice, () => listenVoices(context, player, title)),
-              (w.readerListenSpeed, () => listenSpeed(context, player)),
-              (w.readerListenSleepTimer, () => listenSleep(context, player)),
-            ]
-          : const [],
-    );
+    if (more) {
+      await listenTools(context, player, title);
+    } else {
+      await focusMenu(context, player.r, more: false, tv: true);
+    }
   }
 
   Widget stage(

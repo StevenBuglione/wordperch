@@ -418,10 +418,7 @@ class _Options extends StatelessWidget {
           Icons.auto_awesome_outlined,
         ),
       null,
-      if (displayOf(context).readerChrome)
-        GlassMenuItem.submenu(w.settingsDisplay, Icons.tune, layout)
-      else
-        ...layout,
+      GlassMenuItem.submenu(w.settingsDisplay, Icons.tune, layout),
       GlassMenuItem('reload', w.notesRefresh, Icons.refresh),
       if (!index.repository.api.isDisplay) ...[
         null,
@@ -434,39 +431,23 @@ class _Options extends StatelessWidget {
         GlassMenuItem('drafts', w.clientFromYourTV, Icons.tv),
       ],
     ];
-    if (displayOf(context).readerChrome) {
-      return Tooltip(
-        message: w.clientNotebookTools,
-        child: circle(w.clientNotebookTools, Icons.more_horiz, () async {
+    return Tooltip(
+      message: w.clientNotebookTools,
+      excludeFromSemantics: true,
+      child: circle(
+        w.clientNotebookTools,
+        Icons.more_horiz,
+        () async {
           final value = await showGlassMenu<String>(
             context,
             dismiss: w.commonClose,
+            width: tv ? 550 : 286,
             items: options,
           );
           if (context.mounted && value != null) tool(value);
-        }, flat: true),
-      );
-    }
-    return DecoratedBox(
-      decoration: pane(),
-      child: PopupMenuButton<String>(
-        tooltip: w.clientNotebookTools,
-        iconSize: tv ? 34 : 22,
-        onSelected: tool,
-        icon: const WpGlyph(Icons.more_horiz),
-        itemBuilder: (_) => [
-          for (final item in options)
-            if (item == null)
-              const PopupMenuDivider()
-            else if (item.checked != null)
-              CheckedPopupMenuItem(
-                checked: item.checked!,
-                value: item.value,
-                child: Text(item.label),
-              )
-            else
-              PopupMenuItem(value: item.value, child: Text(item.label)),
-        ],
+        },
+        size: tv ? 64 : 44,
+        flat: !tv,
       ),
     );
   }

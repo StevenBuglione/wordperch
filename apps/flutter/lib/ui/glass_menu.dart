@@ -101,12 +101,14 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>> {
             MaterialLocalizations.of(context).backButtonTooltip,
             back,
             ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
+              constraints: BoxConstraints(minHeight: tv ? 74 : 48),
               child: Row(
                 spacing: 10,
                 children: [
                   const WpGlyph(Icons.chevron_left, size: 21),
-                  Expanded(child: text(current.label, 17, bold: true)),
+                  Expanded(
+                    child: text(current.label, tv ? 26 : 17, bold: true),
+                  ),
                 ],
               ),
             ),
@@ -116,7 +118,12 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>> {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
             child: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: text(title, 14, weight: FontWeight.w600, color: muted),
+              child: text(
+                title,
+                tv ? 24 : 14,
+                weight: FontWeight.w600,
+                color: muted,
+              ),
             ),
           ),
         ?current?.body,

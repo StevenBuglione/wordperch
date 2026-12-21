@@ -15,6 +15,8 @@ import '../domain/study_forms.dart';
 import '../kit.dart';
 import '../ui/editor/manuscript.dart';
 import '../ui/editor/manuscript_view.dart';
+import '../ui/glass_menu.dart';
+import '../ui/menu_button.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -460,21 +462,28 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                         : manuscript.undo,
                     icon: const WpGlyph(Icons.undo),
                   ),
-                  if (widget.original != null)
-                    PopupMenuButton<String>(
-                      tooltip: context.words.notesNoteOptions,
-                      enabled: !saving,
-                      onSelected: option,
-                      itemBuilder: (_) => [
-                        PopupMenuItem(
-                          value: 'History',
-                          child: Text(context.words.clientVersionHistory),
+                  if (widget.original != null && !saving)
+                    GlassMenuButton<String>(
+                      label: context.words.notesNoteOptions,
+                      choose: option,
+                      width: 520,
+                      items: [
+                        GlassMenuItem(
+                          'History',
+                          context.words.clientVersionHistory,
+                          Icons.history,
                         ),
-                        PopupMenuItem(
-                          value: 'Delete',
-                          child: Text(context.words.clientDeleteNote),
+                        GlassMenuItem(
+                          'Delete',
+                          context.words.clientDeleteNote,
+                          Icons.delete_outline,
+                          destructive: true,
                         ),
                       ],
+                      child: const SizedBox.square(
+                        dimension: 56,
+                        child: Center(child: WpGlyph(Icons.more_horiz)),
+                      ),
                     ),
                   TextButton(
                     onPressed: saving ? null : save,

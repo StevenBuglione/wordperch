@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../data/access.dart';
 import '../data/setup.dart';
+import '../ui/glass_menu.dart';
+import '../ui/menu_button.dart';
 import '../ui/wp_glyph.dart';
 import 'admin/common.dart';
 import 'admin/feedback.dart';
@@ -250,38 +252,32 @@ class _OwnerPage extends State<OwnerPage> {
                                 child: narrow
                                     ? Align(
                                         alignment: Alignment.centerLeft,
-                                        child: Semantics(
-                                          container: true,
-                                          button: true,
-                                          child: PopupMenuButton<OwnerPlace>(
-                                            tooltip:
-                                                context.words.clientAdminPages,
-                                            initialValue: place,
-                                            onSelected: move,
-                                            itemBuilder: (_) => [
-                                              for (final p in OwnerPlace.values)
-                                                PopupMenuItem(
-                                                  value: p,
-                                                  child: Text(
-                                                    p.title(context.words),
-                                                  ),
+                                        child: GlassMenuButton<OwnerPlace>(
+                                          label: context.words.clientAdminPages,
+                                          origin: AlignmentDirectional.topStart,
+                                          width: 550,
+                                          choose: move,
+                                          items: [
+                                            for (final p in OwnerPlace.values)
+                                              GlassMenuItem(
+                                                p,
+                                                p.title(context.words),
+                                                null,
+                                                checked: p == place,
+                                              ),
+                                          ],
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Flexible(
+                                                child: text(
+                                                  place.title(context.words),
+                                                  22,
+                                                  bold: true,
                                                 ),
+                                              ),
+                                              const WpGlyph(Icons.expand_more),
                                             ],
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Flexible(
-                                                  child: text(
-                                                    place.title(context.words),
-                                                    22,
-                                                    bold: true,
-                                                  ),
-                                                ),
-                                                const WpGlyph(
-                                                  Icons.expand_more,
-                                                ),
-                                              ],
-                                            ),
                                           ),
                                         ),
                                       )

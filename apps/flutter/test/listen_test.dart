@@ -241,6 +241,14 @@ void main() {
       await press(right);
       await press(ok);
       expect(find.text('Sleep timer'), findsOneWidget);
+      await press(ok);
+      expect(button('Preview Device default'), findsOneWidget);
+      await back();
+      expect(button('Speed'), findsOneWidget);
+      await press(down);
+      await press(ok);
+      expect(find.text('1.5×'), findsOneWidget);
+      await back();
       await back();
       await press(right);
       await press(ok);
@@ -389,8 +397,17 @@ void main() {
       expect(events, ['speak']);
       await click(t, 'Pause');
       expect(events, ['speak', 'stop']);
+      final menu = find.byType(GlassMenuReveal);
       await click(t, 'More');
+      expect(menu, findsOneWidget);
+      final anchor = t.getRect(menu);
+      await click(t, 'Voice');
+      expect(button('Preview Device default').hitTestable(), findsOneWidget);
+      expect(t.getRect(menu).right, closeTo(anchor.right, 1));
+      await click(t, 'Back');
       await click(t, 'Sleep timer');
+      expect(menu, findsOneWidget);
+      expect(find.text('15 minutes').hitTestable(), findsOneWidget);
       await t.tap(find.text('15 minutes'));
       await t.pumpAndSettle();
       if (d.couch) {

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../kit.dart';
 import '../ui/reader_slider.dart';
-import '../ui/wp_glyph.dart';
 import 'display_options.dart';
 import 'hyphenation.dart';
 import 'i18n/language.dart';
@@ -26,19 +25,13 @@ class PageTypography extends StatelessWidget {
     final choices = spacingChoices(look, w);
     Widget toggle(String label, String key, bool value) {
       void set(bool v) => reader.adjust(key, v ? 'on' : 'off');
-      return fullSheet
-          ? PhoneToggle(label, value, set)
-          : SwitchListTile.adaptive(
-              title: text(label, 16),
-              value: value,
-              onChanged: set,
-            );
+      return PhoneToggle(label, value, set);
     }
 
     final typeRows = <Widget>[
       FutureBuilder(
         future: reader.fonts?.ensure(),
-        builder: (c, data) => _Choice(
+        builder: (c, data) => LayoutChoice(
           w.settingsTypeface,
           reader.fonts?.catalog?.current(stored) ?? stored,
           {
@@ -48,7 +41,6 @@ class PageTypography extends StatelessWidget {
               for (final name in data.data!.families.keys) 'font:$name': name,
           },
           (value) => reader.adjust('font', value),
-          phone: fullSheet,
           typeface: true,
         ),
       ),
@@ -61,14 +53,12 @@ class PageTypography extends StatelessWidget {
       for (final kind in Spacing.values)
         _spacing(context, kind, choices[kind.key]!),
     ];
-    Widget reset(String title, VoidCallback run) => fullSheet
-        ? PhoneRow(
-            title,
-            disclosure: false,
-            tint: Tones.of(context).accent,
-            onTap: run,
-          )
-        : TextButton(onPressed: run, child: Text(title));
+    Widget reset(String title, VoidCallback run) => PhoneRow(
+      title,
+      disclosure: false,
+      tint: Tones.of(context).accent,
+      onTap: run,
+    );
     final defaults = [
       reset(w.clientMakeDefault, () => reader.defaults(promote: true)),
       reset(w.clientUseDeviceDefaults, reader.defaults),
@@ -91,10 +81,9 @@ class PageTypography extends StatelessWidget {
       children: [
         _Preview(reader),
         gap(14),
-        _Group(typeRows),
-        gap(14),
-        _Group(spacingRows),
-        if (look.customized) ...[gap(14), _Group(defaults)],
+        PhoneGroup(typeRows, elevated: true),
+        PhoneGroup(spacingRows, elevated: true),
+        if (look.customized) PhoneGroup(defaults, elevated: true),
       ],
     );
   }
@@ -112,19 +101,18 @@ class PageTypography extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Choice(
+        LayoutChoice(
           label,
           chosen,
           {...options, 'custom': w.readerCustom},
           (key) => key == 'custom' ? set(value) : reader.adjust(kind.key, key),
-          phone: fullSheet,
           detail: chosen == 'custom' ? kind.format(w, value) : null,
         ),
         if (chosen == 'custom')
           Semantics(
             label: label,
             child: ReaderSlider(
-              activeColor: fullSheet ? Tones.of(context).ink : null,
+              activeColor: Tones.of(context).ink,
               divisions: ((kind.high - kind.low) / kind.step).round(),
               min: kind.low,
               max: kind.high,
@@ -232,95 +220,6 @@ class _Preview extends StatelessWidget {
               },
             )
           : passage(pinned ? null : 4),
-    );
-  }
-}
-
-class _Group extends StatelessWidget {
-  const _Group(this.children);
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: Tones.of(context).control,
-    borderRadius: BorderRadius.circular(19),
-    clipBehavior: Clip.antiAlias,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (index, row) in children.indexed) ...[
-          if (index != 0) const Divider(height: 1, thickness: .5, indent: 16),
-          row,
-        ],
-      ],
-    ),
-  );
-}
-
-class _Choice extends StatelessWidget {
-  const _Choice(
-    this.title,
-    this.value,
-    this.options,
-    this.select, {
-    this.detail,
-    this.typeface = false,
-    required this.phone,
-  });
-
-  final bool typeface, phone;
-  final String title, value;
-  final Map<String, String> options;
-  final ValueChanged<String> select;
-  final String? detail;
-
-  @override
-  Widget build(BuildContext context) {
-    if (phone) {
-      return LayoutChoice(
-        title,
-        value,
-        options,
-        select,
-        typeface: typeface,
-        detail: detail,
-      );
-    }
-    final tone = Tones.of(context);
-    return PopupMenuButton<String>(
-      tooltip: title,
-      initialValue: value,
-      onSelected: select,
-      color: tone.raised,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      itemBuilder: (c) => [
-        for (final entry in options.entries)
-          CheckedPopupMenuItem(
-            value: entry.key,
-            checked: entry.key == value,
-            child: text(entry.value, 16),
-          ),
-      ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-        child: Row(
-          children: [
-            Expanded(flex: 3, child: text(title, 16)),
-            gap(8),
-            Flexible(
-              flex: 2,
-              child: text(
-                detail ?? options[value] ?? options.values.first,
-                15,
-                color: muted,
-                align: TextAlign.end,
-              ),
-            ),
-            gap(4),
-            WpGlyph(Icons.unfold_more_rounded, size: 18, color: tone.secondary),
-          ],
-        ),
-      ),
     );
   }
 }

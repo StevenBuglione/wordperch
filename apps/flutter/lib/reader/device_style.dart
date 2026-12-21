@@ -134,6 +134,20 @@ ThemeData readerTheme(Tones tones, {bool phone = false}) {
             mainAxisMargin: 8,
           )
         : null,
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        visualDensity: VisualDensity.standard,
+        minimumSize: const Size(64, 44),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(
+        visualDensity: VisualDensity.standard,
+        minimumSize: const Size.square(44),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+    ),
     chipTheme: ChipThemeData(
       shape: const StadiumBorder(),
       side: BorderSide.none,

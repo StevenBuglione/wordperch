@@ -153,6 +153,8 @@ class SpacingOptions extends StatelessWidget {
                 'custom': w.readerCustom,
               }.entries)
                 ChoiceChip(
+                  materialTapTargetSize: MaterialTapTargetSize.padded,
+                  visualDensity: VisualDensity.standard,
                   label: Text(option.value),
                   selected: chosen == option.key,
                   onSelected: (_) => option.key == 'custom'

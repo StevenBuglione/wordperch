@@ -4,13 +4,10 @@ import '../kit.dart';
 import '../speech/speaker.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
-import 'i18n/language.dart';
 import 'listen_controller.dart';
-import 'panel_row.dart';
 
 class VoiceChoices extends StatefulWidget {
-  const VoiceChoices(this.player, this.title, {this.inline = false, super.key});
-  final bool inline;
+  const VoiceChoices(this.player, this.title, {super.key});
   final ListenController player;
   final String title;
   @override
@@ -60,74 +57,56 @@ class _VoicesState extends State<VoiceChoices> {
           });
         }
       },
+      size: displayOf(context).couch ? 70 : 44,
       flat: true,
     );
-    if (widget.inline) {
-      return Row(
-        children: [
-          Expanded(
-            child: Semantics(
-              checked: p.voice == id,
-              child: Press(
-                name,
-                select,
-                Container(
-                  constraints: const BoxConstraints(minHeight: 52),
-                  padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
-                  child: Row(
-                    spacing: 8,
-                    children: [
-                      SizedBox.square(
-                        dimension: 19,
-                        child: p.voice == id
-                            ? const WpGlyph(Icons.check, size: 19)
-                            : null,
+    final tv = displayOf(context).couch;
+    return Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            checked: p.voice == id,
+            child: Press(
+              name,
+              select,
+              Container(
+                constraints: BoxConstraints(minHeight: tv ? 74 : 52),
+                padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    SizedBox.square(
+                      dimension: 19,
+                      child: p.voice == id
+                          ? const WpGlyph(Icons.check, size: 19)
+                          : null,
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          text(name, tv ? 26 : 16),
+                          if (option != null)
+                            text(option.language, tv ? 22 : 14, color: muted),
+                        ],
                       ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            text(name, 16),
-                            if (option != null)
-                              text(option.language, 14, color: muted),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                radius: 14,
               ),
+              first: tv && option == null,
+              radius: 14,
             ),
           ),
-          preview,
-        ],
-      );
-    }
-    return PanelRow(
-      ListTile(
-        title: Text(name),
-        autofocus: displayOf(context).couch && p.voice == id,
-        selected: p.voice == id,
-        subtitle: option == null ? null : Text(option.language),
-        leading: p.voice == id
-            ? const WpGlyph(Icons.check)
-            : const SizedBox.square(dimension: 24),
-        trailing: preview,
-        onTap: select,
-      ),
+        ),
+        preview,
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      if (!widget.inline)
-        text(
-          context.words.settingsSectionVoice,
-          displayOf(context).couch ? 34 : 20,
-          bold: true,
-        ),
       if (message != null) text(message!, 16, color: muted),
       voice(null),
       Pending(

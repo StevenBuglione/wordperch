@@ -100,7 +100,7 @@ class SettingsMenu extends StatelessWidget {
                     ? 62
                     : tablet
                     ? 49
-                    : 42,
+                    : 44,
               ),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               child: Row(

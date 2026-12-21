@@ -577,6 +577,14 @@ class Driver {
         await _tap(action);
     }
     await Future<void>.delayed(const Duration(milliseconds: 520));
+    if (action == '@back' && expect == '@page') {
+      for (var i = 0; i < 45 && controls.containsKey('Selected passage'); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      if (controls.containsKey('Selected passage')) {
+        throw StateError('The passage panel did not close');
+      }
+    }
     if (expect == '@mini' || action == '@back') {
       for (var i = 0; i < 45 && controls.containsKey('@listen'); i++) {
         await Future<void>.delayed(const Duration(milliseconds: 50));
