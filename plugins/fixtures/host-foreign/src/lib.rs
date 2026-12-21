@@ -90,4 +90,9 @@ impl schedules::Guest for Foreign {
     }
 }
 
-bindings::export!(Foreign);
+#[expect(unsafe_code, reason = "wit-bindgen generates this code")]
+mod component {
+    use super::{Foreign, bindings};
+
+    bindings::export!(Foreign);
+}

@@ -1,5 +1,5 @@
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use quote::ToTokens;
 use syn::{ImplItem, Item, ItemImpl, ItemMod, TraitItem, Visibility};
@@ -108,27 +108,28 @@ fn surface(prefix: &str, items: &[Item], dir: &Path, out: &mut BTreeSet<String>)
 #[test]
 fn contract_crates_change_their_surface_only_on_purpose() {
     let workspace = Workspace::load().expect("cargo metadata");
+    let contracts: Vec<PathBuf> = workspace
+        .members()
+        .filter(|package| workspace.layer(&package.name).as_deref() == Some("api"))
+        .filter_map(|package| package.manifest_path.parent())
+        .map(|dir| dir.as_std_path().to_path_buf())
+        .chain([workspace.root.join("plugins/sdk/rust")])
+        .collect();
     let update = std::env::var_os("UPDATE_PUBLIC_API").is_some();
     let mut changed = Vec::new();
-    for package in workspace.members() {
-        if workspace.layer(&package.name).as_deref() != Some("api") {
-            continue;
-        }
-        let dir = package
-            .manifest_path
-            .parent()
-            .map_or_else(Default::default, |d| d.as_std_path().to_path_buf());
+    for dir in contracts {
         let lib = dir.join("src/lib.rs");
         let text = std::fs::read_to_string(&lib).unwrap_or_default();
         let parsed = syn::parse_file(&text).unwrap_or_else(|e| unreachable!("{}: {e}", lib.display()));
         let mut out = BTreeSet::new();
         surface("", &parsed.items, &dir.join("src"), &mut out);
+        assert!(!out.is_empty(), "{} has a public API", lib.display());
         let rendered: String = out.into_iter().map(|line| line + "\n").collect();
         let snapshot = dir.join("public-api.txt");
         if update {
             std::fs::write(&snapshot, &rendered).unwrap_or_else(|e| unreachable!("{e}"));
         } else if std::fs::read_to_string(&snapshot).unwrap_or_default() != rendered {
-            changed.push(package.name.to_string());
+            changed.push(dir.display().to_string());
         }
     }
     assert!(

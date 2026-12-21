@@ -147,4 +147,9 @@ impl schedules::Guest for Probe {
     }
 }
 
-bindings::export!(Probe);
+#[expect(unsafe_code, reason = "wit-bindgen generates this code")]
+mod component {
+    use super::{Probe, bindings};
+
+    bindings::export!(Probe);
+}

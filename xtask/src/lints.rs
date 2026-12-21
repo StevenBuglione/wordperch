@@ -7,11 +7,26 @@ use serde_json::Value;
 
 type Counts = BTreeMap<String, BTreeMap<String, u64>>;
 
+const RUNS: [(&str, &[&str]); 3] = [
+    ("Cargo.toml", &["--all-targets"]),
+    ("plugins/Cargo.toml", &["--all-targets"]),
+    (
+        "plugins/Cargo.toml",
+        &[
+            "--lib",
+            "--exclude",
+            "wordperch-plugin-cli",
+            "--target",
+            "wasm32-wasip2",
+        ],
+    ),
+];
+
 pub(crate) fn run() -> anyhow::Result<()> {
     let root = crate::contract::root();
     let mut counts = Counts::new();
-    for manifest in ["Cargo.toml", "plugins/Cargo.toml"] {
-        collect(&root, manifest, &mut counts)?;
+    for (manifest, targets) in RUNS {
+        collect(&root, manifest, targets, &mut counts)?;
     }
     let found: u64 = counts.values().flat_map(BTreeMap::values).sum();
     if found > 0 {
@@ -26,18 +41,18 @@ pub(crate) fn run() -> anyhow::Result<()> {
     Ok(())
 }
 
-fn collect(root: &std::path::Path, manifest: &str, counts: &mut Counts) -> anyhow::Result<()> {
+fn collect(root: &std::path::Path, manifest: &str, targets: &[&str], counts: &mut Counts) -> anyhow::Result<()> {
     let output = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
         .args([
             "clippy",
             "--workspace",
-            "--all-targets",
             "--locked",
             "--message-format",
             "json",
             "--manifest-path",
         ])
         .arg(root.join(manifest))
+        .args(targets)
         .stderr(Stdio::inherit())
         .output()
         .context("running cargo clippy")?;

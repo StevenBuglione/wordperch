@@ -120,4 +120,9 @@ impl Guest for Component {
     }
 }
 
-bindings::export!(Component);
+#[expect(unsafe_code, reason = "wit-bindgen generates this code")]
+mod component {
+    use super::{Component, bindings};
+
+    bindings::export!(Component);
+}

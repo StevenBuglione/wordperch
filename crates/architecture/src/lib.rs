@@ -22,9 +22,17 @@ pub struct Workspace {
 
 impl Workspace {
     pub fn load() -> Result<Self, cargo_metadata::Error> {
+        Self::at("Cargo.toml")
+    }
+
+    pub fn load_plugins() -> Result<Self, cargo_metadata::Error> {
+        Self::at("plugins/Cargo.toml")
+    }
+
+    fn at(manifest: &str) -> Result<Self, cargo_metadata::Error> {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let metadata = MetadataCommand::new()
-            .manifest_path(root.join("Cargo.toml"))
+            .manifest_path(root.join(manifest))
             .no_deps()
             .exec()?;
         Ok(Self { root, metadata })

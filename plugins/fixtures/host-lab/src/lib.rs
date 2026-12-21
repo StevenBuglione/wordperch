@@ -328,4 +328,9 @@ impl assistants::Guest for Lab {
     }
 }
 
-bindings::export!(Lab);
+#[expect(unsafe_code, reason = "wit-bindgen generates this code")]
+mod component {
+    use super::{Lab, bindings};
+
+    bindings::export!(Lab);
+}

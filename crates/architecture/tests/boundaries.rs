@@ -67,8 +67,10 @@ fn nothing_depends_on_the_composition_root() {
 #[test]
 fn banned_crates_are_not_dependencies() {
     let workspace = Workspace::load().expect("cargo metadata");
+    let plugins = Workspace::load_plugins().expect("cargo metadata");
     let mut found = Vec::new();
-    for package in workspace.members().filter(|p| p.name.as_str() != "workspace-hack") {
+    let members = workspace.members().chain(plugins.members());
+    for package in members.filter(|p| p.name.as_str() != "workspace-hack") {
         for dependency in &package.dependencies {
             if let Some((_, why)) = BANNED.iter().find(|(name, _)| *name == dependency.name) {
                 found.push(format!("{} uses {}: {why}", package.name, dependency.name));
@@ -124,8 +126,9 @@ fn no_crate_reaches_itself_even_through_dev_dependencies() {
 #[test]
 fn members_share_the_workspace_settings() {
     let workspace = Workspace::load().expect("cargo metadata");
+    let plugins = Workspace::load_plugins().expect("cargo metadata");
     let mut wrong = Vec::new();
-    for package in workspace.members() {
+    for package in workspace.members().chain(plugins.members()) {
         let manifest = std::fs::read_to_string(&package.manifest_path).unwrap_or_default();
         if package.name.as_str() != "workspace-hack" && !manifest.contains("[lints]\nworkspace = true") {
             wrong.push(format!("{}: [lints] workspace = true", package.name));

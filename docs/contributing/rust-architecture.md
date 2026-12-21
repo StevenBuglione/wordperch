@@ -43,7 +43,18 @@ Async trait methods return `impl Future<Output = ...> + Send`. `async-trait` is 
 - **Sources** (`tests/sources.rs`): no file over 600 lines; no `pub use` glob; no process launcher outside the content helper; no SQL in `http` except in its test modules, enforced by `crates/http/clippy.toml`.
 - **Lints** (`cargo xtask lints`): the workspace lint set, with `pedantic` and the restriction lints in `Cargo.toml`. A lint is silenced only by `#[expect(lint, reason = "...")]`, which fails once nothing needs it. `tests/sources.rs` refuses an inner `#![allow]`, which clippy's `allow_attributes` does not check, except `dead_code` in a test support module that several test files share.
 
-Every rule holds with no exceptions. Nothing in the Rust workspace is listed in a baseline or an allowlist: `cargo xtask lints` fails on any finding, and the size and glob checks fail on any file. Fix a finding, or silence a single one with `#[expect(lint, reason = "...")]` where the code is right and the lint can't tell. For example, a serde helper must take its field by reference, or a wait runs on a thread of its own. A lossy number conversion goes through `wordperch_core::numeric`, the one place an `as` cast is written.
+### Plugins and the SDK
+
+The plugins, their SDK and its command-line tool are a separate Cargo workspace, [`plugins/`](../../plugins), because they build for WebAssembly. They follow the server's rules, and the same gate steps check them:
+
+- **Lints:** `plugins/Cargo.toml` carries the server's lint tables line for line. The one difference is `unsafe_code`, which is `deny` instead of `forbid` because the generated component exports need it. `tests/plugins.rs` fails if anything else uses it. `cargo xtask lints` checks the whole workspace natively, then again for WebAssembly, so code only a guest compiles is linted too. The limits come from the root `clippy.toml` and `rustfmt.toml`. A plugin can't bring its own.
+- **Settings and dependencies** (`tests/boundaries.rs`): the same edition, `publish = false`, lint opt-in and banned crates. `cargo deny` runs on both workspaces.
+- **Sources:** the comment, file size, glob and lint-silencing rules cover every tracked Rust file.
+- **The SDK's surface** (`tests/public_api.rs`): `plugins/sdk/rust/public-api.txt` changes only on purpose, like a contract crate's.
+- **Isolation** (`tests/plugins.rs`): a plugin uses the SDK's imports for files, network and time, never the standard library's.
+- **New plugins:** each template in `tools/plugin-kit/templates` opts in to the workspace lints.
+
+Every rule holds with no exceptions. Nothing in either Rust workspace is listed in a baseline or an allowlist: `cargo xtask lints` fails on any finding, and the size and glob checks fail on any file. Fix a finding, or silence a single one with `#[expect(lint, reason = "...")]` where the code is right and the lint can't tell. For example, a serde helper must take its field by reference, or a wait runs on a thread of its own. A lossy number conversion goes through `wordperch_core::numeric`, the one place an `as` cast is written.
 
 ## Adding a domain
 
