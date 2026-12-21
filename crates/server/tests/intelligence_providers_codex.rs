@@ -17,10 +17,11 @@ use wordperch_server::Domains;
 use rusqlite::Connection;
 use serde_json::{Value, json};
 use sha2::Digest as _;
-use wordperch_agents::discovery::{self, EngineStatus};
+use wordperch_agents::discovery::{EngineSocket, EngineStatus};
 use wordperch_agents::images::ImageFacts;
 use wordperch_agents::runs::AgentRuns;
 use wordperch_agents::runtime::AgentRuntime;
+use wordperch_agents::service::Engines;
 use wordperch_agents::tar::{self, TarEntry};
 use wordperch_intelligence::providers::codex::{
     self, CodexProblem, CodexProvider, Times, Vault, account, answer, compact, device_prompt, explain_arguments,
@@ -32,7 +33,7 @@ use wordperch_intelligence::providers::{
     AccountProvider, AccountStatus, Disconnection, Draft, Failure, Identity, Problem, Surface, TaskRequest,
 };
 use wordperch_store::{DATABASE_FILE, Store, migrations};
-use wordperch_testkit::engine::{FakeEngine, Kind, Transcript};
+use wordperch_testkit::engine::{FakeEngine, Transcript};
 
 const PASSAGE: &str = "Elinor walked to the harbour at dawn because the letter asked her to come alone.";
 const AUTH_FILE: &str = "/profile/auth.json";
@@ -101,9 +102,8 @@ fn database(dir: &std::path::Path) -> Arc<Store> {
 
 async fn world() -> World {
     let dir = tempfile::tempdir().unwrap();
-    let engine = FakeEngine::start(Kind::Podman, dir.path()).unwrap();
-    let places: Vec<_> = discovery::candidates(Some(dir.path())).into_iter().take(2).collect();
-    let status = discovery::detect(&places, false, discovery::current_uid()).await;
+    let engine = FakeEngine::start(dir.path()).unwrap();
+    let status = Engines::at(vec![EngineSocket::private(engine.socket())]).detect().await;
     assert!(matches!(status, EngineStatus::Ready { .. }), "{status:?}");
     let runtime = AgentRuntime::new(status, &[7u8; 32]).unwrap();
     engine.image("wp/codex:test", json!({"dev.wordperch.harness": "codex"}));
@@ -428,7 +428,7 @@ async fn without_an_engine_every_step_is_refused_with_the_reason() {
     let provider = CodexProvider::new(hosting, world.vault.clone(), None, quick());
     let refused = provider.begin_sign_in("ann").await.err().unwrap();
     assert_eq!(refused.problem, Problem::Unavailable);
-    assert!(refused.detail.unwrap().starts_with("Codex runs only in a rootless"));
+    assert_eq!(refused.detail.as_deref(), Some(wordperch_agents::host::NO_ENGINE));
     let run = &world.runs.last("codex")[0];
     assert_eq!((run.kind.as_str(), run.outcome.as_str()), ("other", "refused"));
 }

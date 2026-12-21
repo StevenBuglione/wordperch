@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
@@ -11,13 +11,16 @@ use crate::discovery::{self, EngineStatus};
 use crate::images::{FileLedger, ImageFacts, ProgramImages, RecipeImages};
 use crate::recipes::{self, EgressPlans};
 use crate::runs::AgentRuns;
-use crate::runtime::{AgentRuntime, volume_key};
+use crate::runtime::{AgentRuntime, VOLUME_KEY, volume_key};
 use crate::sandbox::Role;
+use crate::service::Engines;
 use crate::status::{Probe, ViewParts};
 use crate::supervisor::{Clock, EgressState, EgressSupervisor, ImageFn};
 use crate::updates::{HarnessPlan, ImageUpdates, PlansFn, UpdateRecord};
 
-pub const NO_ENGINE: &str = "Claude runs only in a rootless Docker or Podman on your server, and none is ready";
+pub const NO_ENGINE: &str = "AI programs run only in Podman on your server, and it isn't ready";
+pub const SIGN_IN_AGAIN: &str =
+    "AI programs now run only in Podman. Readers who signed in to one before need to sign in again";
 pub const CODEX_WAITING: &str =
     "Place OpenAI's Codex 0.177.4 archive on your server and set WORDPERCH_CODEX_ARCHIVE to it";
 pub const OPENCODE_WAITING: &str =
@@ -257,6 +260,8 @@ pub struct AgentHost {
     pub runs: Arc<AgentRuns>,
     pub probe: Probe,
     pub prepare: ImageFn,
+    pub engines: Engines,
+    sign_ins: Option<SignIns>,
 }
 
 impl std::fmt::Debug for AgentHost {
@@ -273,42 +278,39 @@ fn random_key() -> Vec<u8> {
 
 impl AgentHost {
     pub async fn system(env: Env, state: &Path, plans: PlanSource) -> Result<Self, String> {
-        Self::open(env, state, plans, false).await
+        let engines = Engines::system(&env, &state.to_string_lossy()).await;
+        Self::on(engines, env, state, plans).await
     }
 
-    pub async fn system_swept(env: Env, state: &Path, plans: PlanSource) -> Result<Self, String> {
-        Self::open(env, state, plans, true).await
-    }
-
-    pub fn unavailable(env: Env, schedule: &'static str) -> Self {
+    pub fn unavailable(engines: Engines, schedule: &'static str) -> Self {
         Self {
             runtime: None,
             images: Images::None { schedule },
             egress: Egress::None,
             runs: Arc::new(AgentRuns::default()),
-            probe: Probe::new(env, recipes::harnesses()),
+            probe: Probe::new(engines.clone(), recipes::harnesses()),
             prepare: Arc::new(|| Box::pin(async { Err(Error::refused(NO_ENGINE)) })),
+            engines,
+            sign_ins: None,
         }
     }
 
-    async fn open(env: Env, state: &Path, plans: PlanSource, sweep: bool) -> Result<Self, String> {
+    pub async fn on(engines: Engines, env: Env, state: &Path, plans: PlanSource) -> Result<Self, String> {
         let open_web = recipes::open_web(env("WORDPERCH_AGENT_OPEN_WEB").as_deref())?;
         let schedule = schedule(env("WORDPERCH_AGENT_UPDATES").as_deref())?;
-        let places = discovery::standard(&*env);
-        let status = discovery::detect(&places, false, discovery::current_uid()).await;
+        let status = engines.detect().await;
         if !matches!(status, EngineStatus::Ready { .. }) {
-            return Ok(Self::unavailable(env, schedule));
+            return Ok(Self::unavailable(engines, schedule));
         }
-        let probe = Probe::new(Arc::clone(&env), recipes::harnesses());
+        let probe = Probe::new(engines.clone(), recipes::harnesses());
         let runs = Arc::new(AgentRuns::default());
         let clock: Clock = Arc::new(SystemTime::now);
+        let sign_ins = SignIns::open(state);
         let key = volume_key(state).map_err(|e| e.message().to_owned())?;
         let runtime = AgentRuntime::new(status.clone(), &key).map_err(|e| e.0)?;
-        if sweep {
-            match runtime.sweep().await {
-                Ok(removed) => tracing::info!(removed, "containers left by the last start were removed"),
-                Err(error) => tracing::warn!(error = error.message(), "the container sweep failed"),
-            }
+        match runtime.sweep().await {
+            Ok(removed) => tracing::info!(removed, "containers left by the last start were removed"),
+            Err(error) => tracing::warn!(error = error.message(), "the container sweep failed"),
         }
         let images_runtime = AgentRuntime::new(status.clone(), &random_key()).map_err(|e| e.0)?;
         let egress_runtime = AgentRuntime::new(status, &random_key()).map_err(|e| e.0)?;
@@ -337,11 +339,16 @@ impl AgentHost {
             runs,
             probe,
             prepare,
+            engines,
+            sign_ins: Some(sign_ins),
         })
     }
 
     pub async fn view(&self) -> t::AgentRuntimeStatus {
-        let report = self.probe.report().await;
+        let mut report = self.probe.report().await;
+        if report.engine.is_some() && self.must_sign_in_again().await {
+            report.warning = Some(SIGN_IN_AGAIN.to_owned());
+        }
         let engine = report.engine.is_some();
         let parts = ViewParts {
             schedule: self.images.schedule(),
@@ -355,6 +362,49 @@ impl AgentHost {
             runs: Some(&self.runs),
         };
         crate::status::view(&report, &parts)
+    }
+
+    async fn must_sign_in_again(&self) -> bool {
+        let (Some(sign_ins), Some(runtime)) = (&self.sign_ins, &self.runtime) else {
+            return false;
+        };
+        if sign_ins.kept() {
+            return false;
+        }
+        let found = runtime.has_volumes().await.unwrap_or(true);
+        if found {
+            sign_ins.keep();
+        }
+        !found
+    }
+
+    pub async fn close(&self) {
+        self.egress.close().await;
+        self.engines.stop().await;
+    }
+}
+
+struct SignIns(PathBuf);
+
+impl SignIns {
+    fn open(state: &Path) -> Self {
+        let first_start = std::fs::symlink_metadata(state.join(VOLUME_KEY)).is_err();
+        let sign_ins = Self(state.join("agent-sign-ins-in-podman"));
+        if first_start {
+            sign_ins.keep();
+        }
+        sign_ins
+    }
+
+    fn kept(&self) -> bool {
+        self.0.is_file()
+    }
+
+    fn keep(&self) {
+        if let Some(state) = self.0.parent() {
+            drop(std::fs::create_dir_all(state));
+        }
+        drop(std::fs::write(&self.0, []));
     }
 }
 

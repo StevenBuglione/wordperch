@@ -6,16 +6,46 @@
 
 | Part | Behaviour |
 | --- | --- |
-| Engine API client (`engine.rs`) | Speaks the Docker Engine API over the engine's Unix socket. Rootless and rootful Docker and Podman all serve it. WordPerch never runs the engine's command-line program and never pulls an image. |
-| Engine detection (`discovery.rs`) | Looks only at the standard places for the server's operating system. On Linux the order of preference is rootless Podman, rootless Docker, then rootful Podman and Docker. A rootless socket must belong to the server's user, and the engine must report that it runs rootless. Podman's compatible `/info` can omit that, so Podman's own API is asked. A rootful engine is refused unless the owner allows it, and then it always carries a warning that its socket is root-equivalent. macOS is described [below](#macos). With no engine, the status is "Needs Docker or Podman on your server". If an engine's socket is there but nothing answers, it is "Docker or Podman is installed but not running on your server. Start it, then check again". |
+| Engine API client (`engine.rs`) | Speaks Podman's Docker-compatible Engine API, and Podman's own API where that says more, over a Unix socket. It never pulls an image. |
+| Private Podman service (`service.rs`, [#307](https://github.com/StevenBuglione/wordperch/issues/307)) | On Linux, starts WordPerch's own Podman service and stops it with the server (see [The Podman service](#the-podman-service)). This is the only file in the agent runtime that may start a host program, and it starts only `systemd-run` and `systemctl`. |
+| Engine checks (`discovery.rs`) | Before use, the socket must belong to the server's user, the engine must be Podman 4.9 or newer, and Podman's own API must report that it runs rootless. Docker and a rootful Podman are refused. macOS is described [below](#macos). The owner sees why there is no sandbox: "Needs Podman on your server", "Podman 4.3.1 is too old. WordPerch needs 4.9 or newer", "Podman couldn't start. The server needs a systemd user session" or "Podman is installed but isn't answering on your server". |
 | Sandbox shape and gate (`sandbox.rs`) | Builds the create request for three roles: agent, volume preparation and egress proxy. The gate refuses any request that is missing or weakens a setting before the container exists. |
-| Read-back | After the engine creates the container, its inspection must show every setting. A failed check removes the container unstarted. Podman's compatible API lists dropped capabilities by name rather than `ALL`, so for Podman the runtime reads the bounding and effective capability sets from Podman's own API. |
+| Read-back | After the engine creates the container, its inspection must show every setting. A failed check removes the container unstarted. Podman's compatible API lists dropped capabilities by name rather than `ALL`, so the runtime reads the bounding and effective capability sets from Podman's own API. |
 | Runtime manager (`runtime.rs`) | Resolves local images, makes per-reader volumes, creates the internal and egress networks, and starts attached containers. It also sweeps leftover containers at startup. Nothing starts without an engine, and there is no host-process fallback. An attached container's input and output run at the same time over the engine socket, so a program that waits for its input before it prints anything, such as Claude's sign-in, still gets it (#175). |
 | Local images (`AgentRuntime::build_image`, `tar.rs`) | Builds an image `FROM scratch` through the engine's `/build`, from files WordPerch hands it in a tar archive, with `pull=0`. Nothing is pulled. The tag must be under `localhost/`. |
 | Volume import (`AgentRuntime::import_volume`) | Fills a new reader volume from a tar archive. Unpacking runs inside an agent container, as the agent's user, with no network. A failed import removes the volume. |
 | Egress proxy (`egress.rs`) | Starts the proxy as its own container and logs every request (see [Egress proxy](#egress-proxy)). |
-| Status (`status.rs`, [#178](https://github.com/StevenBuglione/wordperch/issues/178)) | Read-only. Reports the engine (kind, version, rootless), the rootful warning, and for each harness whether its recipe's version is installed. It only lists images that carry the `dev.wordperch.harness` label, and reads their `dev.wordperch.harness.version` label. It never creates, pulls or starts anything. The report names no socket path, image id or account. |
+| Status (`status.rs`, [#178](https://github.com/StevenBuglione/wordperch/issues/178)) | Read-only. Reports the engine (version, rootless), whether readers must sign in again after the move from Docker, and for each harness whether its recipe's version is installed. It only lists images that carry the `dev.wordperch.harness` label, and reads their `dev.wordperch.harness.version` label. It never creates, pulls or starts anything. The report names no socket path, image id or account. |
 | Process adapter (`process.rs`) | Presents a started container as a process: standard input in, the engine's multiplexed output split back into standard output and standard error, and the exit code. The container is removed when it stops. `destroy` kills and removes it. Output is held in bounded pipes, so a stalled reader holds the container back instead of filling the server's memory. |
+
+## The Podman service
+
+[#307](https://github.com/StevenBuglione/wordperch/issues/307) made Podman the only container engine for agent programs. It replaced the first design from [#154](https://github.com/StevenBuglione/wordperch/issues/154), which used whichever rootless Docker or Podman the owner already ran. The sandbox rules from #154 are unchanged. Docker can stay installed, and can still run the WordPerch server itself.
+
+- **Its own service.** The server asks the user's systemd to listen on a private socket and to run `podman system service` when something connects. The unit is `wordperch-podman-<id>-<start>`. The ID comes from the state folder, so two installations never share one. Each start has its own name, because a helper left by a crash can keep the old unit's name in use. The socket is `$XDG_RUNTIME_DIR/wordperch-podman-<id>/podman.sock`, open only to the server's user. The owner doesn't turn on `podman.socket`.
+- **Why systemd starts it.** The packaged server runs with `NoNewPrivileges`, and rootless Podman needs the setuid `newuidmap` helper. Podman as a child of the server could fail after a restart. systemd starts it outside that limit, and the server keeps the limit.
+- **Starting and stopping.** It starts when needed, exits after 60 idle seconds and starts again on the next request. A running program keeps it up. The server stops it when it shuts down, and replaces one that a crash left behind.
+- **Reading never waits.** The server opens the sandbox only after it is serving. If Podman is missing, old, broken or slow, only agent tasks are off.
+- **Same storage as before.** The service uses the server user's normal Podman storage, so sign-ins made with Podman before #307 stay. A separate store would have lost them for no gain, because the same user owns both.
+- **Which Podman.** The first `podman` on the server's `PATH`, or the absolute path in `WORDPERCH_PODMAN`. 4.9 is the oldest release that passed the live check and the one Ubuntu 24.04 ships. Older ones are refused.
+- **Sign-ins from Docker aren't moved.** Copying them would keep a second engine in the code to read secrets out of. Instead, the owner sees that readers must sign in again, and each reader sees that program as signed out. The old Docker volumes named `wp-agent-…` still hold those sign-ins. WordPerch doesn't touch them; the owner can remove them with `docker volume rm`.
+- **In a container.** A server that runs in a container has no systemd user session, so agent tasks stay off there. #307 tracks a companion container for that case.
+
+### Verified on Linux, December 21, 2026
+
+`agent_engine.py` ran on NixOS x86-64 with kernel 6.18 and cgroup v2, against real Podman 4.9.3, 5.0.3, 5.4.1 and 6.1.4 from nixpkgs. Each had an empty store of its own. Podman 4.8.3 was refused. The program was a static shell with synthetic files; no AI program or account was used. On each accepted release:
+
+- the image was built from scratch, with nothing pulled;
+- the program ran as `1000` with no capabilities, `NoNewPrivs` 1, `Seccomp` 2, a read-only root, no network, no engine socket and the asked memory and process limits;
+- a staged file and standard input arrived;
+- on the filtered network, the program had no default route, and the proxy container was on both networks;
+- after the service stopped and started again, the reader's volume still held the same file, and the sweep removed what was left behind, including a proxy that had kept running.
+
+It also passed on 6.1.4 from a process with `NoNewPrivileges`, as the packaged server has. The installed household server wasn't changed or tested.
+
+```sh
+python3 tests/integration/agent_engine.py --busybox <static busybox> <podman> [<podman> ...]
+```
 
 ## The sandbox
 
@@ -92,7 +122,7 @@ The server runs readers' Claude through its Claude provider ([#175](https://gith
 - **Volumes.** Each reader has one volume, named with a key kept in the state folder (`agent-volume.key`, owner-only) so a restart finds the same volumes. A new volume is prepared by the volume helper, `tools/dev/opencode/prepare`. It ships with the server beside the proxy and is built into a `FROM scratch` image at `/bin/sh`. It is not a shell: it runs only the sandbox's fixed ownership step and refuses anything else, so preparing a volume needs no downloaded image.
 - **Read-only sign-ins.** Only Claude's own sign-in and sign-out mount the reader's volume writable. Every other run (status, Explain) mounts it read-only. Claude starts through `/opt/claude/launch`, WordPerch's launcher (`tools/dev/opencode/claudelaunch`), which ships with the server and is added to Claude's image beside the unmodified program. The launcher copies the volume into the container's own temporary space and runs Claude on that copy, which goes away with the container. If Claude refreshed its sign-in, the launcher reports the new `.credentials.json` to the server once Claude has ended. It sends one line on standard error, marked with a nonce that only the server knows, and the server removes that line before anything reads Claude's output.
 - **Write-back.** The server accepts only that file, and only in the shape Claude keeps (`claudeAiOauth` with an access token, a refresh token and an expiry, and nothing else). The account recorded in the run's copy must be the account recorded in the volume. It then runs `launch store <sha256>` in a short container with the volume writable and no network. That step replaces the file atomically, under a lock, only if the volume still holds the file the run started from. When two runs refresh the same sign-in at once, one is saved and the other is dropped, so an older token never replaces a newer one. A refused or dropped file leaves the volume as it was. Nothing else in the copy is kept. The file is never logged, printed or recorded. Recent runs show only "Sign-in refresh · Saved" with its time, or why it wasn't saved. An image without the launcher can't keep sign-ins read-only, so it is refused until it is rebuilt.
-- **Volumes stay the server's.** Docker copies an image's folder, with its owner, into an empty volume mounted over it. That undid the volume helper's preparation for Claude's image, which has its own `/profile`. Every reader volume is now mounted with `NoCopy`, and the sandbox gate refuses a mount without it. It also checks after creation that a volume asked for read-only is read-only.
+- **Volumes stay the server's.** Docker, which ran agent programs until #307, copied an image's folder, with its owner, into an empty volume mounted over it. That undid the volume helper's preparation for Claude's image, which has its own `/profile`. Every reader volume is now mounted with `NoCopy`, and the sandbox gate refuses a mount without it. It also checks after creation that a volume asked for read-only is read-only.
 - **Refused, never moved.** Without a rootless engine, a verified image, the proxy or the volume helper, each request is refused with the reason, and the reader sees `claude_unavailable`. Nothing falls back to another program or to a host process.
 - **Turned on by the operator.** `WORDPERCH_AI_PROVIDERS=claude` lists Claude for readers' sign-in (#101) and their study choices (#191), as `account:claude` on Haiku with an `allowance` charge. The route is listed even when Claude can't run, and then refuses every request with the reason.
 - **Image source.** Until the vendor download is approved, Claude's image is built only from an installation the owner chose: `WORDPERCH_CLAUDE_PROGRAM` (one of Anthropic's published builds, unwrapped and unpatched), `WORDPERCH_CLAUDE_GLIBC` (the folder with the loader and C libraries) and, optionally, `WORDPERCH_CLAUDE_TRUST_STORE`. Nothing is downloaded. The plan is marked unmanaged, so the owner updates the program. The image is built and qualified on the next check, or when the owner selects **Update**.
@@ -122,6 +152,8 @@ The server runs readers' Claude through its Claude provider ([#175](https://gith
 - **Claude's source.** Downloading Anthropic's releases, and checking their signatures, wait for the owner's approval. Until then Claude's image comes only from the installation named by `WORDPERCH_CLAUDE_PROGRAM` (see *On the server*). Without it, each check fails with "Automatic downloads of this program aren't turned on yet". A refused installation fails with Claude's refusal, such as a wrapper script or a build that is not one of Anthropic's. Nothing is downloaded or built, and the working image, if any, stays.
 
 ## Verified on the workstation, December 14, 2026
+
+Docker was still an engine then. The [Podman service](#verified-on-linux-december-21-2026) section has the current checks.
 
 On December 14, 2026 the live checks ran on rootless Podman and rootless Docker, using the local `alpine:3.22` image and synthetic text. No image was downloaded. Inside the agent container, on both engines:
 
@@ -170,13 +202,13 @@ Claude then reported `SIGNED_OUT` in a new empty volume. One `--status` on rootl
 
 ## Owner status
 
-The server answers `GET /api/v2/admin/agent-runtime` for the owner only. It looks for an engine at the standard sockets, at most every 10 seconds. A rootful engine is reported with its warning; whether agents may use it stays the runtime's decision.
+The server answers `GET /api/v2/admin/agent-runtime` for the owner only. It asks the Podman service at most every 10 seconds.
 
 The owner's **AI and X-Ray** page in the browser starts with an **Agent programs** block:
-- **Containers:** "Podman (rootless)", "Docker (rootless)", "Docker (rootful)" (or Podman), "Docker Desktop (virtual machine)" or "Podman (virtual machine)" on macOS, or "Not available". An engine in the user's own virtual machine never shows the rootful warning.
-- **The rootful warning**, in plain words, when it applies.
-- **One row per harness:** Ready, Update available, Not installed, or Needs Docker or Podman.
-- **When no harness can run,** one sentence: tasks that use tools need Docker or Podman (or an installed program), and everything else still works.
+- **Containers:** Podman's version, with "Rootless" on Linux or "Virtual machine" on macOS, or why there is no sandbox.
+- **A move from Docker:** "AI programs now run only in Podman. Readers who signed in to one before need to sign in again", until someone signs in.
+- **One row per harness:** Ready, Update available, Not installed, or Needs Podman.
+- **When no harness can run,** one sentence: tasks that use tools need Podman (or an installed program), and everything else still works.
 
 With an engine, a **Network access** block follows, from the response's `egress` list:
 - **One row per provider's proxy:** "Running · 48 allowed, 3 refused", "Starts when first needed", "Restarting" or "Not running".
@@ -187,15 +219,17 @@ Readers and TVs do not see this block.
 
 ## macOS
 
-[#179](https://github.com/StevenBuglione/wordperch/issues/179). On macOS the engine runs its containers in a Linux virtual machine that belongs to the signed-in user. Detection marks such an engine `virtualMachine`. It may run as root inside its own machine (Docker Desktop does), and that is not root on the host. So it is accepted without the rootful consent and warning. The machine can reach only what the engine shares from the host, and that is the user's own files. Every container setting in the sandbox still applies inside the machine.
+[#179](https://github.com/StevenBuglione/wordperch/issues/179). On macOS Podman runs its containers in a Linux virtual machine that belongs to the signed-in user, who starts it with `podman machine start`. Detection marks it `virtualMachine`. It may run as root inside its own machine, and that is not root on the host, so it is accepted. WordPerch doesn't manage the machine yet (#307). The machine can reach only what the engine shares from the host, and that is the user's own files. Every container setting in the sandbox still applies inside the machine.
 
 | System | Places, in order of preference | Ownership |
 | --- | --- | --- |
-| macOS | Podman 5 machine at `$TMPDIR/podman/podman-machine-default-api.sock`, then Podman 4 machine under `~/.local/share/containers/podman/machine` (`podman.sock`, `applehv/podman.sock`, `qemu/podman.sock`), then Docker Desktop at `~/.docker/run/docker.sock` | The socket must belong to the server's user. The shared `/var/run/docker.sock` is only a link to some user's socket, so it is not a candidate. Without `/proc`, the user id is read from a new temporary file. |
+| macOS | Podman 5 machine at `$TMPDIR/podman/podman-machine-default-api.sock`, then Podman 4 machine under `~/.local/share/containers/podman/machine` (`podman.sock`, `applehv/podman.sock`, `qemu/podman.sock`) | The socket must belong to the server's user. Without `/proc`, the user id is read from a new temporary file. |
 
 The server runs on Linux and macOS. Windows engines, which listen on named pipes, aren't supported.
 
-### Verified on a Mac
+### Verified on a Mac, before Docker was removed
+
+These checks used Docker Desktop, which is no longer an engine. The Podman machine hasn't been checked on a Mac yet.
 
 On December 14, 2026, the checks ran on an M1 Mac mini with 16 GB, macOS 26.4 (25E246), with Docker Desktop 4.67.0.
 
@@ -236,13 +270,13 @@ No lab image was left behind.
 
 ## Verification
 
-The runtime's tests use a fake engine that replays recorded engine transcripts (`tests/fixtures`), on Podman's and Docker's API:
+The runtime's tests use a fake engine that replays recorded engine transcripts (`tests/fixtures`) on Podman's API:
 
 ```sh
-tools/dev/cargo nextest run -p wordperch-agents
+tools/dev/cargo nextest run -p wordperch-agents -p wordperch-testkit
 ```
 
-They cover the sandbox gate and read-back, reader volumes, image builds, the egress proxy and its supervision. The live engine checks recorded above have no runner in the current code yet. Before the next live run, add one that takes the engine sockets by name, so tests never find a real engine on their own.
+They cover the sandbox gate and read-back, reader volumes, image builds, the egress proxy and its supervision. [`tests/integration/agent_engine.py`](../../../tests/integration/agent_engine.py) runs the live checks on the Podman programs you name. Tests never find a real engine on their own.
 
 ## Next slices
 
@@ -250,5 +284,5 @@ They cover the sandbox gate and read-back, reader volumes, image builds, the egr
 2. Done: the egress proxy container ([#176](https://github.com/StevenBuglione/wordperch/issues/176)). It ships with the server (#154), and the server supervises one per provider and shows its state and refusals to the owner (see *Proxy supervision*). Turning its log into task receipts comes with #155.
 3. Done: recipe images with verification, update and rollback ([#177](https://github.com/StevenBuglione/wordperch/issues/177)). Images are checked against their build record before use, bases must be approved, and the owner sees each image and can roll back. The daily, idle-only schedule, the owner's manual update and the qualification hook are in the server (#154). Still to do: the vendor download source and signature checks (they need the owner's approval), and the Explain, canary and tool-refusal checks for the hook (they need a signed-in reader, #155).
 4. Done: the owner's status for the engine and each harness ([#178](https://github.com/StevenBuglione/wordperch/issues/178), see *Owner status*). Recipe images and Claude's lab image carry the two harness labels.
-5. Done on macOS: detection and the live checks with Docker Desktop (#179). Windows isn't supported.
+5. Podman only, with a private service on Linux: done (#307). Next there: signed recipes, a managed machine on macOS, and Windows.
 6. Move the OpenCode lab launcher onto the runtime.

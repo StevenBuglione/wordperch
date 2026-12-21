@@ -231,14 +231,14 @@
     <string name="admin_harness_ready">⟦Ŕéåđý ŏñ⟧</string>
     <string name="admin_harness_update_available">⟦Ûþđåţé åʋåîļåƀļé ŏñé ţ⟧</string>
     <string name="admin_harness_not_installed">⟦Ñöţ îñšţåļļéđ ŏñé⟧</string>
-    <string name="admin_harness_needs_engine">⟦Ñééđš Đöçķéŕ öŕ Þöđɱåñ ŏñé ţŵŏ⟧</string>
+    <string name="admin_harness_needs_engine">⟦Ñééđš Þöđɱåñ ŏñé⟧</string>
     <string name="admin_updates_manual">⟦Ŵĥéñ ýöû åšķ ŏñé⟧</string>
     <string name="admin_updates_daily">⟦Đåîļý, ŵĥîļé ñöţ îñ ûšé ŏñé ţŵŏ⟧</string>
     <string name="admin_harness_check_failed">⟦Ţĥé ļåšţ %1$s ûþđåţé đîđñ’ţ ĝö ţĥŕöûĝĥ, šö ţĥé çûŕŕéñţ ʋéŕšîöñ šţåýš îñ þļåçé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧</string>
     <string name="admin_harness_check_failed_reason">⟦Ţĥé ļåšţ %1$s ûþđåţé đîđñ’ţ ĝö ţĥŕöûĝĥ, šö ţĥé çûŕŕéñţ ʋéŕšîöñ šţåýš îñ þļåçé. %2$s. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
     <string name="admin_harness_check_waiting">⟦Å %1$s ûþđåţé îš ŵåîţîñĝ ûñţîļ ñö öñé îš ûšîñĝ îţ. ŏñé ţŵŏ ţĥŕéé⟧</string>
-    <string name="admin_containers_need_engine">⟦Ţåšķš ţĥåţ ûšé ţööļš ñééđ Đöçķéŕ öŕ Þöđɱåñ öñ ýöûŕ šéŕʋéŕ. Éʋéŕýţĥîñĝ éļšé šţîļļ ŵöŕķš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
-    <string name="admin_containers_need_engine_reason">⟦%1$s. Ţåšķš ţĥåţ ûšé ţööļš ñééđ Đöçķéŕ öŕ Þöđɱåñ öñ ýöûŕ šéŕʋéŕ. Éʋéŕýţĥîñĝ éļšé šţîļļ ŵöŕķš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧</string>
+    <string name="admin_containers_need_engine">⟦Ţåšķš ţĥåţ ûšé ţööļš ñééđ Þöđɱåñ öñ ýöûŕ šéŕʋéŕ. Éʋéŕýţĥîñĝ éļšé šţîļļ ŵöŕķš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
+    <string name="admin_containers_need_engine_reason">⟦%1$s. Ţåšķš ţĥåţ ûšé ţööļš ñééđ Þöđɱåñ öñ ýöûŕ šéŕʋéŕ. Éʋéŕýţĥîñĝ éļšé šţîļļ ŵöŕķš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
     <string name="admin_containers_no_program">⟦Ñö åĝéñţ þŕöĝŕåɱ îš îñšţåļļéđ ýéţ, šö ţåšķš ţĥåţ ûšé ţööļš çåñ’ţ ŕûñ. Éʋéŕýţĥîñĝ éļšé šţîļļ ŵöŕķš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх š⟧</string>
     <string name="admin_job_stopped">⟦Šţöþþéđ ŏñ⟧</string>
     <string name="admin_job_source_changed">⟦Ţĥé ƀööķ'š ƒîļé çĥåñĝéđ. Çĥööšé îţ åĝåîñ. ŏñé ţŵŏ ţĥŕé⟧</string>

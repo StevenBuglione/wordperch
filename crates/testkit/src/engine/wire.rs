@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use super::transcript::multiplex;
-use super::{Input, Kind, Request, State, Transcript, lock, routes};
+use super::{Input, Request, State, Transcript, lock, routes};
 
 pub(super) struct Reply {
     pub(super) status: u16,
@@ -50,11 +50,11 @@ pub(super) fn empty(status: u16) -> Reply {
     }
 }
 
-pub(super) fn serve(kind: Kind, stream: UnixStream, state: &Mutex<State>) -> std::io::Result<()> {
+pub(super) fn serve(engine: &str, stream: UnixStream, state: &Mutex<State>) -> std::io::Result<()> {
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut writer = stream;
     while let Some(request) = read_request(&mut reader)? {
-        let answer = routes::route(kind, &request, state);
+        let answer = routes::route(engine, &request, state);
         lock(state).requests.push(request);
         if let Some(attach) = answer.attach {
             return attached(&attach, answer.hold.is_some(), &mut reader, &mut writer, state);

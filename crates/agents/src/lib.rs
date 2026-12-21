@@ -9,6 +9,7 @@ pub mod recipes;
 pub mod runs;
 pub mod runtime;
 pub mod sandbox;
+pub mod service;
 pub mod status;
 pub mod supervisor;
 pub mod tar;

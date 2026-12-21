@@ -211,9 +211,7 @@ impl OpenCodeProvider {
             let runtime = self
                 .hosting
                 .runtime()
-                .map_err(|_| {
-                    wordperch_agents::Error::refused(wordperch_agents::host::NO_ENGINE.replace("Claude", "OpenCode"))
-                })?
+                .map_err(|_| wordperch_agents::Error::refused(wordperch_agents::host::NO_ENGINE))?
                 .clone();
             let image = self.hosting.verified(PROGRAM).await?.image;
             let relay = (self.relay)().await?;

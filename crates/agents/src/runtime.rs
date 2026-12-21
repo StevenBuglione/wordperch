@@ -5,7 +5,7 @@ use std::time::Duration;
 use regex::Regex;
 use serde_json::{Value, json};
 
-use crate::discovery::{EngineFacts, EngineKind, EngineStatus};
+use crate::discovery::{EngineFacts, EngineStatus};
 use crate::engine::{Engine, encode};
 use crate::process::ContainerProcess;
 use crate::sandbox::{self, LABEL, PREFIX, Role, Run};
@@ -68,7 +68,7 @@ impl AgentRuntime {
 
     pub fn ready(&self) -> Result<(&EngineFacts, &Engine), Error> {
         match &self.status {
-            EngineStatus::Ready { facts, engine, .. } => Ok((facts, engine)),
+            EngineStatus::Ready { facts, engine } => Ok((facts, engine)),
             EngineStatus::Unavailable(reason) => Err(Error::refused(reason.clone())),
         }
     }
@@ -77,16 +77,7 @@ impl AgentRuntime {
         Ok(self.ready()?.1)
     }
 
-    fn kind(&self) -> Result<EngineKind, Error> {
-        Ok(self.ready()?.0.kind)
-    }
-
     pub async fn stage(&self, container: &str, archive: Vec<u8>) -> Result<(), Error> {
-        if self.kind()? != EngineKind::Podman {
-            return Err(Error::refused(
-                "Staged files need Podman: Docker refuses copies into a read-only container",
-            ));
-        }
         if !matches(&CONTAINER, container) {
             return Err(Error::refused("sandbox: not a container id"));
         }
@@ -190,8 +181,7 @@ impl AgentRuntime {
 
     pub async fn create(&self, run: &Run) -> Result<String, Error> {
         check_provider(&run.provider)?;
-        let kind = self.kind()?;
-        let spec = sandbox::spec(run, kind);
+        let spec = sandbox::spec(run);
         sandbox::check(&spec, run.role)?;
         let name = format!("{PREFIX}{}-{}-{}", run.provider, run.role.name(), suffix());
         let api = self.api()?;
@@ -209,26 +199,21 @@ impl AgentRuntime {
             .and_then(Value::as_str)
             .map(str::to_owned)
             .ok_or_else(|| Error::engine("The engine created no container"))?;
-        if let Err(failure) = self.read_back(&id, &spec, kind).await {
+        if let Err(failure) = self.read_back(&id, &spec).await {
             self.discard(&id).await;
             return Err(failure);
         }
         Ok(id)
     }
 
-    async fn read_back(&self, id: &str, spec: &Value, kind: EngineKind) -> Result<(), Error> {
+    async fn read_back(&self, id: &str, spec: &Value) -> Result<(), Error> {
         let api = self.api()?;
-        let libpod = if kind == EngineKind::Podman {
-            let reply = api.raw("GET", &format!("/v4.0.0/libpod/containers/{id}/json")).await?;
-            if reply.status != 200 {
-                return Err(Error::refused("engine: Podman did not describe the container"));
-            }
-            Some(reply.json()?)
-        } else {
-            None
-        };
+        let own = api.raw("GET", &format!("/v4.0.0/libpod/containers/{id}/json")).await?;
+        if own.status != 200 {
+            return Err(Error::refused("engine: Podman did not describe the container"));
+        }
         let inspect = api.json("GET", &format!("/containers/{id}/json"), None).await?;
-        sandbox::verify(&inspect, spec, kind, libpod.as_ref())?;
+        sandbox::verify(&inspect, spec, &own.json()?)?;
         Ok(())
     }
 

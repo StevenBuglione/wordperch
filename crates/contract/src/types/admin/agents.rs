@@ -124,14 +124,15 @@ pub struct ContainerEngine {
     pub kind: ContainerEngineKind,
     pub version: String,
     pub rootless: bool,
-    #[wire(
-        description = "Docker Desktop or a Podman machine on macOS or Windows, running in the user's own virtual machine."
-    )]
+    #[wire(description = "A Podman machine on macOS, running in the user's own virtual machine.")]
     pub virtual_machine: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
-#[wire(inline)]
+#[wire(
+    inline,
+    description = "Always podman. The docker value stays for clients that already know it."
+)]
 pub enum ContainerEngineKind {
     #[serde(rename = "podman")]
     Podman,

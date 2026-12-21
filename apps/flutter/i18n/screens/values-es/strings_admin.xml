@@ -243,14 +243,14 @@
     <string name="admin_harness_ready">Listo</string>
     <string name="admin_harness_update_available">Actualización disponible</string>
     <string name="admin_harness_not_installed">No instalado</string>
-    <string name="admin_harness_needs_engine">Necesita Docker o Podman</string>
+    <string name="admin_harness_needs_engine">Necesita Podman</string>
     <string name="admin_updates_manual">Cuando lo pidas</string>
     <string name="admin_updates_daily">A diario, cuando no se usa</string>
     <string name="admin_harness_check_failed">La última actualización de %1$s no se completó, así que se mantiene la versión actual.</string>
     <string name="admin_harness_check_failed_reason">La última actualización de %1$s no se completó, así que se mantiene la versión actual. %2$s.</string>
     <string name="admin_harness_check_waiting">Una actualización de %1$s espera a que nadie lo esté usando.</string>
-    <string name="admin_containers_need_engine">Las tareas que usan herramientas necesitan Docker o Podman en tu servidor. Todo lo demás sigue funcionando.</string>
-    <string name="admin_containers_need_engine_reason">%1$s. Las tareas que usan herramientas necesitan Docker o Podman en tu servidor. Todo lo demás sigue funcionando.</string>
+    <string name="admin_containers_need_engine">Las tareas que usan herramientas necesitan Podman en tu servidor. Todo lo demás sigue funcionando.</string>
+    <string name="admin_containers_need_engine_reason">%1$s. Las tareas que usan herramientas necesitan Podman en tu servidor. Todo lo demás sigue funcionando.</string>
     <string name="admin_containers_no_program">Aún no hay ningún programa de agente instalado, así que las tareas que usan herramientas no pueden ejecutarse. Todo lo demás sigue funcionando.</string>
 
     <string name="admin_job_stopped">Detenida</string>

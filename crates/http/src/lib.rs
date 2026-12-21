@@ -44,7 +44,7 @@ pub struct Closer<S: Services>(Arc<api::Api<S>>);
 
 impl<S: Services> Closer<S> {
     pub async fn close(self) {
-        self.0.close_plugins().await;
+        tokio::join!(self.0.close_plugins(), self.0.close_agents());
     }
 }
 

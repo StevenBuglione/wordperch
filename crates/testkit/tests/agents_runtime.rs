@@ -6,15 +6,17 @@ use std::time::{Duration, SystemTime};
 
 use serde_json::{Value, json};
 use tokio::io::AsyncReadExt as _;
-use wordperch_agents::discovery::{self, EngineStatus};
+use wordperch_agents::discovery::{EngineSocket, EngineStatus};
 use wordperch_agents::egress::EgressPolicy;
+use wordperch_agents::host::{AgentHost, SIGN_IN_AGAIN};
 use wordperch_agents::images::{ImageLayout, ImageUpdate, MemoryLedger, ProgramSource, RecipeImages};
 use wordperch_agents::recipes::ImageRecipe;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::sandbox::{self, Network, Role, Run};
+use wordperch_agents::service::Engines;
 use wordperch_agents::supervisor::{EgressStatus, EgressSupervisor};
 use wordperch_agents::tar::TarEntry;
-use wordperch_testkit::engine::{FakeEngine, Kind, Transcript};
+use wordperch_testkit::engine::{FakeEngine, Transcript};
 
 fn fixture(path: &str) -> Value {
     let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixtures/");
@@ -25,73 +27,64 @@ fn image() -> String {
     format!("sha256:{}", "a1".repeat(32))
 }
 
-async fn on_fake(kind: Kind) -> (tempfile::TempDir, FakeEngine, AgentRuntime) {
+fn engines(socket: &std::path::Path) -> Engines {
+    Engines::at(vec![EngineSocket::private(socket)])
+}
+
+async fn on_fake() -> (tempfile::TempDir, FakeEngine, AgentRuntime) {
     let dir = tempfile::tempdir().unwrap();
-    let engine = FakeEngine::start(kind, dir.path()).unwrap();
-    let places = discovery::candidates(Some(dir.path()))
-        .into_iter()
-        .take(2)
-        .collect::<Vec<_>>();
-    let status = discovery::detect(&places, false, discovery::current_uid()).await;
+    let engine = FakeEngine::start(dir.path()).unwrap();
+    let status = engines(engine.socket()).detect().await;
     assert!(matches!(status, EngineStatus::Ready { .. }), "{status:?}");
     let runtime = AgentRuntime::new(status, &[7u8; 32]).unwrap();
     (dir, engine, runtime)
 }
 
-fn kinds() -> [(Kind, &'static str); 2] {
-    [(Kind::Podman, "podman"), (Kind::Docker, "docker")]
-}
-
-fn vector(name: &str, engine: &str) -> Value {
+fn vector(name: &str) -> Value {
     let vectors = fixture("intelligence/sandbox.json");
     vectors
         .get("specs")
         .and_then(Value::as_array)
         .unwrap()
         .iter()
-        .find(|s| s["name"] == name && s["engine"] == engine)
+        .find(|s| s["name"] == name)
         .unwrap()["spec"]
         .clone()
 }
 
 #[tokio::test]
 async fn an_agent_runs_from_its_transcript_and_is_removed() {
-    for (kind, name) in kinds() {
-        let (_dir, engine, runtime) = on_fake(kind).await;
-        let hello = Transcript::from_json(&fixture("intelligence/engine/hello.json")).unwrap();
-        engine.script(&image(), hello);
-        let process = runtime
-            .start(&Run::new(Role::Agent, &image(), &["claude", "-p"], "claude"))
-            .await
-            .unwrap();
-        let (mut out, mut err) = (process.stdout().unwrap(), process.stderr().unwrap());
-        process.close_input().await;
-        let (mut stdout, mut stderr) = (String::new(), String::new());
-        out.read_to_string(&mut stdout).await.unwrap();
-        err.read_to_string(&mut stderr).await.unwrap();
-        assert_eq!(process.wait().await, 3);
-        assert!(stdout.contains("Mara left the key by the river."), "{stdout}");
-        assert_eq!(stderr, "synthetic warning\n");
-        assert_eq!(
-            engine.created()[0].to_string(),
-            vector("agent, no network", name).to_string()
-        );
-        let lines: Vec<String> = engine
-            .requests()
-            .iter()
-            .map(wordperch_testkit::engine::Request::line)
-            .collect();
-        assert!(lines.contains(&"DELETE /containers/c1".to_owned()), "{lines:?}");
-        assert_eq!(
-            lines.iter().any(|l| l == "GET /v4.0.0/libpod/containers/c1/json"),
-            kind == Kind::Podman
-        );
-    }
+    let (_dir, engine, runtime) = on_fake().await;
+    let hello = Transcript::from_json(&fixture("intelligence/engine/hello.json")).unwrap();
+    engine.script(&image(), hello);
+    let process = runtime
+        .start(&Run::new(Role::Agent, &image(), &["claude", "-p"], "claude"))
+        .await
+        .unwrap();
+    let (mut out, mut err) = (process.stdout().unwrap(), process.stderr().unwrap());
+    process.close_input().await;
+    let (mut stdout, mut stderr) = (String::new(), String::new());
+    out.read_to_string(&mut stdout).await.unwrap();
+    err.read_to_string(&mut stderr).await.unwrap();
+    assert_eq!(process.wait().await, 3);
+    assert!(stdout.contains("Mara left the key by the river."), "{stdout}");
+    assert_eq!(stderr, "synthetic warning\n");
+    assert_eq!(engine.created()[0].to_string(), vector("agent, no network").to_string());
+    let lines: Vec<String> = engine
+        .requests()
+        .iter()
+        .map(wordperch_testkit::engine::Request::line)
+        .collect();
+    assert!(lines.contains(&"DELETE /containers/c1".to_owned()), "{lines:?}");
+    assert!(
+        lines.contains(&"GET /v4.0.0/libpod/containers/c1/json".to_owned()),
+        "{lines:?}"
+    );
 }
 
 #[tokio::test]
 async fn a_weakened_container_is_refused_before_it_exists() {
-    let (_dir, engine, runtime) = on_fake(Kind::Podman).await;
+    let (_dir, engine, runtime) = on_fake().await;
     let mut run = Run::new(Role::Agent, &image(), &["x"], "claude");
     run.user = "0:0".into();
     let refused = runtime.start(&run).await.unwrap_err();
@@ -107,28 +100,26 @@ async fn a_weakened_container_is_refused_before_it_exists() {
 
 #[tokio::test]
 async fn a_readers_volume_is_prepared_once_and_its_name_reveals_nothing() {
-    for (kind, name) in kinds() {
-        let (_dir, engine, runtime) = on_fake(kind).await;
-        let volume = runtime.volume("claude", "alice", &image()).await.unwrap();
-        assert!(volume.starts_with("wp-agent-claude-") && !volume.contains("alice"));
-        assert!(runtime.has_volume("claude", "alice").await.unwrap());
-        assert_eq!(runtime.volume("claude", "alice", &image()).await.unwrap(), volume);
-        let created = engine.created();
-        assert_eq!(created.len(), 1, "prepared once");
-        let mut expected = vector("prepare", name);
-        expected["HostConfig"]["Mounts"][0]["Source"] = json!(volume);
-        expected["HostConfig"]["Memory"] = json!(64 << 20);
-        expected["HostConfig"]["MemorySwap"] = json!(64 << 20);
-        expected["HostConfig"]["PidsLimit"] = json!(16);
-        assert_eq!(created[0], expected);
-        runtime.remove_volume("claude", "alice").await.unwrap();
-        assert!(!runtime.has_volume("claude", "alice").await.unwrap());
-    }
+    let (_dir, engine, runtime) = on_fake().await;
+    let volume = runtime.volume("claude", "alice", &image()).await.unwrap();
+    assert!(volume.starts_with("wp-agent-claude-") && !volume.contains("alice"));
+    assert!(runtime.has_volume("claude", "alice").await.unwrap());
+    assert_eq!(runtime.volume("claude", "alice", &image()).await.unwrap(), volume);
+    let created = engine.created();
+    assert_eq!(created.len(), 1, "prepared once");
+    let mut expected = vector("prepare");
+    expected["HostConfig"]["Mounts"][0]["Source"] = json!(volume);
+    expected["HostConfig"]["Memory"] = json!(64 << 20);
+    expected["HostConfig"]["MemorySwap"] = json!(64 << 20);
+    expected["HostConfig"]["PidsLimit"] = json!(16);
+    assert_eq!(created[0], expected);
+    runtime.remove_volume("claude", "alice").await.unwrap();
+    assert!(!runtime.has_volume("claude", "alice").await.unwrap());
 }
 
 #[tokio::test]
 async fn a_failed_preparation_removes_the_new_volume() {
-    let (_dir, engine, runtime) = on_fake(Kind::Docker).await;
+    let (_dir, engine, runtime) = on_fake().await;
     engine.script(&image(), Transcript::new(1));
     let failure = runtime.volume("claude", "bob", &image()).await.unwrap_err();
     assert_eq!(
@@ -139,12 +130,8 @@ async fn a_failed_preparation_removes_the_new_volume() {
 }
 
 #[tokio::test]
-async fn files_are_staged_only_on_podman() {
-    let (_dir, engine, runtime) = on_fake(Kind::Docker).await;
-    let refused = runtime.stage("c1", vec![0; 1024]).await.unwrap_err();
-    assert!(refused.message().starts_with("Staged files need Podman"));
-    drop(engine);
-    let (_dir, engine, runtime) = on_fake(Kind::Podman).await;
+async fn files_are_staged_into_a_running_container() {
+    let (_dir, engine, runtime) = on_fake().await;
     engine.script(&image(), Transcript::new(0).held());
     let process = runtime
         .start(&Run::new(Role::Agent, &image(), &["x"], "claude"))
@@ -167,7 +154,7 @@ fn recipe(bytes: &[u8], version: &str) -> ImageRecipe {
 
 #[tokio::test]
 async fn images_are_built_verified_updated_and_rolled_back() {
-    let (_dir, engine, runtime) = on_fake(Kind::Podman).await;
+    let (_dir, engine, runtime) = on_fake().await;
     let images = RecipeImages::new(
         runtime.clone(),
         Arc::new(MemoryLedger::default()),
@@ -244,7 +231,7 @@ async fn images_are_built_verified_updated_and_rolled_back() {
 
 #[tokio::test]
 async fn the_egress_proxy_joins_both_networks_and_its_log_is_counted() {
-    let (_dir, engine, runtime) = on_fake(Kind::Podman).await;
+    let (_dir, engine, runtime) = on_fake().await;
     let proxy = "localhost/wordperch-egress:0123456789abcdef";
     engine.image(proxy, json!({"dev.wordperch.agent": "image"}));
     let log = [
@@ -300,7 +287,7 @@ async fn the_egress_proxy_joins_both_networks_and_its_log_is_counted() {
 
 #[tokio::test]
 async fn networks_keep_their_isolation_and_the_count_reads_labels() {
-    let (_dir, engine, runtime) = on_fake(Kind::Docker).await;
+    let (_dir, engine, runtime) = on_fake().await;
     assert_eq!(runtime.internal_network("codex").await.unwrap(), "wp-agent-codex-int");
     assert_eq!(runtime.internal_network("codex").await.unwrap(), "wp-agent-codex-int");
     assert_eq!(runtime.egress_network("codex").await.unwrap(), "wp-agent-codex-out");
@@ -323,16 +310,9 @@ async fn networks_keep_their_isolation_and_the_count_reads_labels() {
 #[tokio::test]
 async fn the_host_on_a_rootless_engine_reports_it_and_queues_the_owners_update() {
     let dir = tempfile::tempdir().unwrap();
-    let _engine = FakeEngine::start(Kind::Podman, dir.path()).unwrap();
-    let run = dir.path().to_owned();
-    let env: wordperch_agents::host::Env =
-        Arc::new(move |name: &str| (name == "XDG_RUNTIME_DIR").then(|| run.display().to_string()));
-    let plans: wordperch_agents::host::PlanSource =
-        Arc::new(|_, env, hosting| wordperch_agents::host::waiting_plans(env, hosting));
+    let engine = FakeEngine::start(dir.path()).unwrap();
     let state = tempfile::tempdir().unwrap();
-    let host = wordperch_agents::host::AgentHost::system(env, state.path(), plans)
-        .await
-        .unwrap();
+    let host = open(engine.socket(), state.path()).await;
     assert!(state.path().join("agent-volume.key").is_file());
     let view = serde_json::to_value(host.view().await).unwrap();
     assert_eq!(view["engine"]["kind"], "podman");
@@ -372,9 +352,10 @@ async fn the_host_on_a_rootless_engine_reports_it_and_queues_the_owners_update()
     assert_eq!(host.images.rollback("nobody").await.unwrap(), None);
 }
 
-fn env_in(dir: &std::path::Path) -> wordperch_agents::host::Env {
-    let run = dir.to_owned();
-    Arc::new(move |name: &str| (name == "XDG_RUNTIME_DIR").then(|| run.display().to_string()))
+async fn open(socket: &std::path::Path, state: &std::path::Path) -> AgentHost {
+    AgentHost::on(engines(socket), Arc::new(|_| None), state, waiting())
+        .await
+        .unwrap()
 }
 
 fn waiting() -> wordperch_agents::host::PlanSource {
@@ -383,28 +364,46 @@ fn waiting() -> wordperch_agents::host::PlanSource {
 
 #[tokio::test]
 async fn the_front_doors_start_removes_what_the_last_start_left() {
-    for (kind, _) in kinds() {
-        let (dir, engine, runtime) = on_fake(kind).await;
-        engine.script(&image(), Transcript::new(0).held());
-        let left = runtime
-            .start(&Run::new(Role::Agent, &image(), &["x"], "claude"))
-            .await
-            .unwrap();
-        assert_eq!(engine.containers(), 1);
-        let state = tempfile::tempdir().unwrap();
-        let elsewhere = tempfile::tempdir().unwrap();
-        let asked = engine.requests().len();
-        let none = wordperch_agents::host::AgentHost::system_swept(env_in(elsewhere.path()), state.path(), waiting())
-            .await
-            .unwrap();
-        assert!(none.runtime.is_none());
-        assert_eq!(engine.requests().len(), asked, "an engine not found is never asked");
-        assert_eq!(engine.containers(), 1);
-        let host = wordperch_agents::host::AgentHost::system_swept(env_in(dir.path()), state.path(), waiting())
-            .await
-            .unwrap();
-        assert!(host.runtime.is_some());
-        assert_eq!(engine.containers(), 0, "{kind:?}");
-        drop(left);
-    }
+    let (_dir, engine, runtime) = on_fake().await;
+    engine.script(&image(), Transcript::new(0).held());
+    let left = runtime
+        .start(&Run::new(Role::Agent, &image(), &["x"], "claude"))
+        .await
+        .unwrap();
+    assert_eq!(engine.containers(), 1);
+    let state = tempfile::tempdir().unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let asked = engine.requests().len();
+    let none = open(&elsewhere.path().join("podman.sock"), state.path()).await;
+    assert!(none.runtime.is_none());
+    assert_eq!(engine.requests().len(), asked, "an engine not found is never asked");
+    assert_eq!(engine.containers(), 1);
+    let host = open(engine.socket(), state.path()).await;
+    assert!(host.runtime.is_some());
+    assert_eq!(engine.containers(), 0);
+    drop(left);
+}
+
+#[tokio::test]
+async fn an_owner_who_ran_ai_programs_in_docker_is_told_that_readers_sign_in_again() {
+    let (_dir, engine, runtime) = on_fake().await;
+    let warning = async |host: &AgentHost| host.view().await.warning;
+    let fresh = tempfile::tempdir().unwrap();
+    assert_eq!(warning(&open(engine.socket(), fresh.path()).await).await, None);
+    assert_eq!(warning(&open(engine.socket(), fresh.path()).await).await, None);
+
+    let moved = tempfile::tempdir().unwrap();
+    std::fs::write(moved.path().join("agent-volume.key"), [7u8; 32]).unwrap();
+    let host = open(engine.socket(), moved.path()).await;
+    assert_eq!(warning(&host).await.as_deref(), Some(SIGN_IN_AGAIN));
+    assert_eq!(
+        warning(&open(engine.socket(), moved.path()).await).await.as_deref(),
+        Some(SIGN_IN_AGAIN)
+    );
+
+    engine.script(&image(), Transcript::new(0));
+    runtime.volume("claude", "alice", &image()).await.unwrap();
+    assert_eq!(warning(&host).await, None, "someone signed in again");
+    runtime.remove_volume("claude", "alice").await.unwrap();
+    assert_eq!(warning(&open(engine.socket(), moved.path()).await).await, None);
 }

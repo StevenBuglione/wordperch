@@ -79,7 +79,7 @@ A recipe contains no code that runs in the server. It is a manifest and a Contai
 | --- | --- |
 | **Everything as Wasm**, as #87 first stated | Agent programs cannot run in Wasm at all, and #154 decided containers for them. Kavita and the AI providers stay compiled in until a plugin needs to supply one. Wasm stays the target for third-party code. |
 | **Native plugins in the server's process** | Nothing would stop native code from reading the database file, the encryption key or another reader's data. There is no in-process sandbox for it. |
-| **Every plugin in its own container or process** | Strong isolation, but a household without Docker or Podman would lose reading and HTTP Intelligence. #154 rules that out. It also adds a process per plugin for simple lookups such as Open Library. |
+| **Every plugin in its own container or process** | Strong isolation, but a household without Podman would lose reading and HTTP Intelligence. #154 rules that out, and [#307](https://github.com/StevenBuglione/wordperch/issues/307), which made Podman the only engine, keeps that rule. It also adds a process per plugin for simple lookups such as Open Library. |
 | **Plugins as remote web services only** | Fits libraries that speak a protocol (kept as the native protocol tier), but asks every household to run extra services and sends data off the server by default. |
 
 ## Crossing the boundary

@@ -109,18 +109,16 @@ pub struct Intelligence {
     pub comparisons: bool,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct Startup {
     pub ai_swept: bool,
-    agent_host: Option<Arc<wordperch_agents::host::AgentHost>>,
 }
 
 impl Startup {
-    pub async fn before_serving<S: Services>(config: &ApiConfig) -> Self {
+    pub fn before_serving<S: Services>(config: &ApiConfig) -> Self {
         library_start::before_serving::<S>(config);
         let ai_swept = ai::sweep_before_start::<S>(&config.state);
-        let agent_host = agents::before_serving::<S>(&config.state).await;
-        Self { ai_swept, agent_host }
+        Self { ai_swept }
     }
 }
 
@@ -190,7 +188,7 @@ impl<S: Services> Api<S> {
             prepare: prepare::State::new(config_assets),
             threads: OnceLock::new(),
             sweep_pending,
-            agent_host: agents::Agents::preset(startup.agent_host),
+            agent_host: agents::Agents::default(),
             ai_accounts: ai_accounts::Held::default(),
             open_router: ai::OpenRouterModels::default(),
             study: study_ops::State::default(),

@@ -468,10 +468,9 @@ def ai_preview(source, report):
                    "image before listing openrouter.")
         else:
             report(f"Would list {provider}.")
-    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", "/nonexistent"))
-    if any(p in ("claude", "codex", "openrouter") for p in plan["providers"]) and not any(
-            (runtime / s).is_socket() for s in ("podman/podman.sock", "docker.sock")):
-        report("AI would stay off: no rootless Docker or Podman socket on this host.")
+    if any(p in ("claude", "codex", "openrouter") for p in plan["providers"]) and not (
+            shutil.which("podman")):
+        report("AI would stay off: Podman isn't installed on this host.")
 
 
 def files(tree, skip=()):
@@ -759,7 +758,7 @@ def trial_agents_check(build, env, work):
     unshare = shutil.which("unshare")
     require(unshare, "The rehearsal runs the new server without network, which needs unshare (util-linux). "
                      "Install it, then rerun the update. Nothing was switched.")
-    # XDG_RUNTIME_DIR is the empty working folder: no rootless engine is found, so nothing is built or started.
+    # XDG_RUNTIME_DIR is the empty working folder: the private Podman service can't start there, so nothing is built or run.
     command = [unshare, "--user", "--map-root-user", "--net", "--", str(build / "server/bin/wordperch"), "agents", "check"]
     try:
         done = subprocess.run(command, env=dict(env, WORDPERCH_AI_PROVIDERS=",".join(AI_PROVIDERS), XDG_RUNTIME_DIR=work),

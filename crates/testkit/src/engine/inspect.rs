@@ -1,7 +1,5 @@
 use serde_json::{Value, json};
 
-use super::Kind;
-
 pub(super) fn decode(text: &str) -> String {
     let mut rest = text.as_bytes();
     let mut out = Vec::with_capacity(rest.len());
@@ -46,20 +44,9 @@ pub(super) fn tar(name: &str, contents: &[u8]) -> Vec<u8> {
     out
 }
 
-pub(super) fn version(kind: Kind) -> Value {
-    match kind {
-        Kind::Podman => json!({"Version": "5.4.0", "ApiVersion": "1.41", "Arch": "amd64", "Os": "linux",
-            "Components": [{"Name": "Podman Engine", "Version": "5.4.0"}]}),
-        Kind::Docker => json!({"Version": "28.0.0", "ApiVersion": "1.41", "Arch": "amd64", "Os": "linux",
-            "Components": [{"Name": "Engine", "Version": "28.0.0"}]}),
-    }
-}
-
-pub(super) fn security(kind: Kind) -> Value {
-    match kind {
-        Kind::Podman => json!(["name=seccomp,profile=default"]),
-        Kind::Docker => json!(["name=seccomp,profile=builtin", "name=rootless"]),
-    }
+pub(super) fn version(version: &str) -> Value {
+    json!({"Version": version, "ApiVersion": "1.41", "Arch": "amd64", "Os": "linux",
+        "Components": [{"Name": "Podman Engine", "Version": version}]})
 }
 
 pub(super) fn image_id(reference: &str) -> String {
@@ -89,16 +76,14 @@ pub(super) fn libpod_inspect(spec: &Value) -> Value {
     json!({"EffectiveCaps": caps, "BoundingCaps": caps})
 }
 
-pub(super) fn inspect(kind: Kind, spec: &Value, connected: Option<&Vec<String>>) -> Value {
+pub(super) fn inspect(spec: &Value, connected: Option<&Vec<String>>) -> Value {
     let mut host = spec.get("HostConfig").cloned().unwrap_or(Value::Null);
     let network = host
         .get("NetworkMode")
         .and_then(Value::as_str)
         .unwrap_or("none")
         .to_owned();
-    if kind == Kind::Podman {
-        podman_host(&mut host, &network);
-    }
+    podman_host(&mut host, &network);
     let mut attached: Vec<String> = if network == "none" { Vec::new() } else { vec![network] };
     attached.extend(connected.into_iter().flatten().cloned());
     attached.sort();

@@ -1145,14 +1145,14 @@ print({str(store)!r})
         opencode = self.root / "vendor/opencode.tar.gz"
         self.pin_opencode(self.root / "source", self.h["sha"](opencode))
         plan = []
-        with patch.dict(os.environ, XDG_RUNTIME_DIR=str(self.root)):
+        with patch.dict(os.environ, PATH=str(self.root)):
             self.h["ai_preview"](self.root / "source", plan.append)
             text = "\n".join(plan)
             self.assertIn("Would copy Claude 9.9.9 (sha256 " + digest[:12], text)
             self.assertIn("Would copy Codex 8.8.8 (sha256 " + self.h["sha"](archive)[:12], text)
             self.assertIn("Would copy OpenCode 7.7.7 (sha256 " + self.h["sha"](opencode)[:12], text)
             self.assertIn("before listing openrouter.", text)
-            self.assertIn("AI would stay off: no rootless Docker or Podman socket", text)
+            self.assertIn("AI would stay off: Podman isn't installed on this host", text)
             self.pin_claude(source, {})
             plan.clear()
             self.h["ai_preview"](self.root / "source", plan.append)
@@ -1329,7 +1329,7 @@ print({str(store)!r})
         program = self.ai_choice()
         answers = iter([
             {"ready": True, "claudeVersion": "9.9.9", "providers": {"claude": {"ready": True}, "openrouter": {"ready": True}}},
-            {"ready": False, "environment": "AI agents need a rootless Docker or Podman on this host, and none is ready",
+            {"ready": False, "environment": "Needs Podman on your server",
              "providers": {"claude": {"ready": False}, "openrouter": {"ready": False}}},
         ])
         checks, said = [], []
@@ -1357,7 +1357,7 @@ print({str(store)!r})
         self.assertNotIn("CLAUDE", agents)
         self.assertNotIn("OPENROUTER", agents)
         self.assertNotIn("OPENCODE", agents)
-        self.assertIn("AI stays off: AI agents need a rootless Docker", "\n".join(map(str, said)))
+        self.assertIn("AI stays off: Needs Podman on your server", "\n".join(map(str, said)))
         self.assertEqual([("201", ["claude", "openrouter"], ["WORDPERCH_CLAUDE_GLIBC", "WORDPERCH_CLAUDE_PROGRAM",
                           "WORDPERCH_OPENCODE_ARCHIVE", "WORDPERCH_OPENCODE_GLIBC", "WORDPERCH_OPENROUTER_CEILING_USD", "WORDPERCH_OPENROUTER_ENDPOINT", "WORDPERCH_OPENROUTER_MODEL"])],
                          checks[:1])

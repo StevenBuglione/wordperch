@@ -1,9 +1,11 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use serde_json::json;
 use wordperch_agents::host::{AgentHost, Env};
+use wordperch_agents::service::Engines;
 
 use super::Api;
 use super::account::{Call, Private, finish, ok, owner};
@@ -43,12 +45,18 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 pub(super) struct Agents(tokio::sync::OnceCell<Arc<AgentHost>>);
 
 impl Agents {
-    pub(super) fn preset(host: Option<Arc<AgentHost>>) -> Self {
-        Self(tokio::sync::OnceCell::new_with(host))
+    pub(super) async fn close(&self) {
+        if let Some(host) = self.0.get()
+            && tokio::time::timeout(Duration::from_secs(20), host.close())
+                .await
+                .is_err()
+        {
+            tracing::warn!("the AI sandbox took more than twenty seconds to stop");
+        }
     }
 
     pub(super) async fn host<S: Services>(&self, api: &Api<S>) -> Option<Arc<AgentHost>> {
-        let host = self.0.get_or_try_init(|| build::<S>(&api.config.state, false)).await;
+        let host = self.0.get_or_try_init(|| build::<S>(&api.config.state)).await;
         match host {
             Ok(host) => Some(Arc::clone(host)),
             Err(problem) => {
@@ -59,24 +67,14 @@ impl Agents {
     }
 }
 
-async fn build<S: Services>(state: &std::path::Path, sweep: bool) -> Result<Arc<AgentHost>, String> {
+async fn build<S: Services>(state: &std::path::Path) -> Result<Arc<AgentHost>, String> {
     let env: Env = Arc::new(|name: &str| std::env::var(name).ok());
-    let plans = S::agent_plans();
-    let host = if sweep {
-        AgentHost::system_swept(env, state, plans).await
-    } else {
-        AgentHost::system(env, state, plans).await
-    };
-    host.map(Arc::new)
+    AgentHost::system(env, state, S::agent_plans()).await.map(Arc::new)
 }
 
-pub(super) async fn before_serving<S: Services>(state: &std::path::Path) -> Option<Arc<AgentHost>> {
-    match build::<S>(state, true).await {
-        Ok(host) => Some(host),
-        Err(problem) => {
-            tracing::warn!(%problem, "the agent runtime's settings are refused");
-            None
-        }
+impl<S: Services> Api<S> {
+    pub(crate) async fn close_agents(&self) {
+        self.agent_host.close().await;
     }
 }
 
@@ -113,7 +111,8 @@ pub(super) async fn serve<S: Services>(
 fn unavailable() -> Arc<AgentHost> {
     let env: Env = Arc::new(|name: &str| std::env::var(name).ok());
     let schedule = wordperch_agents::host::schedule(env("WORDPERCH_AGENT_UPDATES").as_deref()).unwrap_or("daily");
-    Arc::new(AgentHost::unavailable(env, schedule))
+    let engines = Engines::unavailable(wordperch_agents::host::NO_ENGINE);
+    Arc::new(AgentHost::unavailable(engines, schedule))
 }
 
 fn not_found() -> Response {

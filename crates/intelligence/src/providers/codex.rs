@@ -225,11 +225,7 @@ impl CodexProvider {
 impl Inner {
     async fn pinned(&self) -> Result<CodexContainers, CodexFailure> {
         let found = async {
-            let runtime = self
-                .hosting
-                .runtime
-                .clone()
-                .ok_or_else(|| NO_ENGINE.replace("Claude", "Codex"))?;
+            let runtime = self.hosting.runtime.clone().ok_or(NO_ENGINE)?;
             let image = self
                 .hosting
                 .verified(PROVIDER)

@@ -84,6 +84,18 @@ impl AgentRuntime {
         prepared
     }
 
+    pub async fn has_volumes(&self) -> Result<bool, Error> {
+        let filter = encode(&format!("{{\"label\":[\"{LABEL}=volume\"]}}"));
+        let found = self
+            .api()?
+            .json("GET", &format!("/volumes?filters={filter}"), None)
+            .await?;
+        Ok(found
+            .get("Volumes")
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(|volumes| !volumes.is_empty()))
+    }
+
     pub async fn has_volume(&self, provider: &str, reader: &str) -> Result<bool, Error> {
         let name = self.volume_name(provider, reader)?;
         let reply = self

@@ -4,7 +4,6 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 
-use crate::discovery::EngineKind;
 use crate::{Refused, matches, pattern};
 
 pub const LABEL: &str = "dev.wordperch.agent";
@@ -147,14 +146,9 @@ impl Run {
     }
 }
 
-fn tmpfs(kind: EngineKind, size: &str, exec: bool) -> String {
-    let owner = if kind == EngineKind::Docker {
-        "uid=1000,gid=1000,mode=0700"
-    } else {
-        "mode=1777"
-    };
+fn tmpfs(size: &str, exec: bool) -> String {
     format!(
-        "rw,nosuid,nodev,{}size={size},{owner}",
+        "rw,nosuid,nodev,{}size={size},mode=1777",
         if exec { "" } else { "noexec," }
     )
 }
@@ -163,7 +157,7 @@ fn strings<S: AsRef<str>>(values: &[S]) -> Value {
     Value::Array(values.iter().map(|v| Value::String(v.as_ref().to_owned())).collect())
 }
 
-pub fn spec(run: &Run, kind: EngineKind) -> Value {
+pub fn spec(run: &Run) -> Value {
     let memory = run.memory_mib << 20;
     let network_mode = match &run.network {
         Network::None => "none".to_owned(),
@@ -210,11 +204,11 @@ pub fn spec(run: &Run, kind: EngineKind) -> Value {
         "Labels".into(),
         json!({ LABEL: run.role.name(), format!("{LABEL}.provider"): run.provider }),
     );
-    body.insert("HostConfig".into(), host_config(run, kind, &network_mode, memory));
+    body.insert("HostConfig".into(), host_config(run, &network_mode, memory));
     Value::Object(body)
 }
 
-fn host_config(run: &Run, kind: EngineKind, network_mode: &str, memory: i64) -> Value {
+fn host_config(run: &Run, network_mode: &str, memory: i64) -> Value {
     let mut host = Map::new();
     host.insert("NetworkMode".into(), json!(network_mode));
     host.insert("ReadonlyRootfs".into(), json!(true));
@@ -230,7 +224,7 @@ fn host_config(run: &Run, kind: EngineKind, network_mode: &str, memory: i64) -> 
     if run.role == Role::Agent {
         host.insert(
             "Tmpfs".into(),
-            json!({"/work": tmpfs(kind, "32m", false), "/tmp": tmpfs(kind, "256m", true)}),
+            json!({"/work": tmpfs("32m", false), "/tmp": tmpfs("256m", true)}),
         );
     }
     let mounts: Vec<Value> = run
@@ -459,7 +453,7 @@ fn caps(values: &[String]) -> Vec<String> {
         .collect()
 }
 
-pub fn verify(inspect: &Value, spec: &Value, kind: EngineKind, libpod: Option<&Value>) -> Result<(), Refused> {
+pub fn verify(inspect: &Value, spec: &Value, libpod: &Value) -> Result<(), Refused> {
     let host = inspect
         .get("HostConfig")
         .filter(|h| h.is_object())
@@ -480,18 +474,10 @@ pub fn verify(inspect: &Value, spec: &Value, kind: EngineKind, libpod: Option<&V
     let allowed = list(&wanted, "CapAdd");
     let within = |values: Vec<String>| values.iter().all(|c| allowed.contains(c));
     engine(within(caps(&list(host, "CapAdd"))), || "capabilities were added".into())?;
-    match kind {
-        EngineKind::Docker => engine(caps(&list(host, "CapDrop")).iter().any(|c| c == "ALL"), || {
-            "capabilities were not dropped".into()
-        })?,
-        EngineKind::Podman => {
-            let own = libpod.ok_or_else(|| Refused::new("engine: Podman's own inspection is missing"))?;
-            engine(
-                within(caps(&list(own, "BoundingCaps"))) && within(caps(&list(own, "EffectiveCaps"))),
-                || "capabilities were not dropped".into(),
-            )?;
-        }
-    }
+    engine(
+        within(caps(&list(libpod, "BoundingCaps"))) && within(caps(&list(libpod, "EffectiveCaps"))),
+        || "capabilities were not dropped".into(),
+    )?;
     engine(
         long(host.get("PidsLimit")).unwrap_or(0) > 0 && long(host.get("Memory")).unwrap_or(0) > 0,
         || "the process or memory limit was dropped".into(),

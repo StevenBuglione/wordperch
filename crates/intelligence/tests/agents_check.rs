@@ -5,14 +5,15 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use serde_json::json;
-use wordperch_agents::discovery;
+use wordperch_agents::discovery::{EngineSocket, NONE};
 use wordperch_agents::host::{Env, PlanSource, ProxyFn, lazy_image};
 use wordperch_agents::images::{ImageLayout, ProgramSource, SmokeFn};
 use wordperch_agents::recipes::ImageRecipe;
+use wordperch_agents::service::Engines;
 use wordperch_agents::tar::TarEntry;
 use wordperch_agents::updates::HarnessPlan;
-use wordperch_intelligence::providers::check::{Check, ImageMaker, NO_ENGINE};
-use wordperch_testkit::engine::{FakeEngine, Kind, Transcript};
+use wordperch_intelligence::providers::check::{Check, ImageMaker};
+use wordperch_testkit::engine::{FakeEngine, Transcript};
 
 const VERSION: &str = "1.2.3";
 const REVISION: &str = "0123456789ab";
@@ -127,9 +128,13 @@ fn behind_proxy(inner: SmokeFn, proxy: ProxyFn, provider: String) -> SmokeFn {
 }
 
 fn check(env: Env, dir: &Path, plans: PlanSource) -> Check {
+    let socket = dir.join("podman/podman.sock");
     Check {
         env,
-        places: discovery::candidates(Some(dir)).into_iter().take(2).collect(),
+        engines: Arc::new(move || {
+            let engines = Engines::at(vec![EngineSocket::private(&socket)]);
+            Box::pin(async move { engines })
+        }),
         plans,
         egress_image: proxy_image(),
         prepare_image: proxy_image(),
@@ -142,9 +147,9 @@ async fn run(check: &Check) -> (Result<String, String>, Vec<String>) {
     (answer, lines.into_inner().unwrap())
 }
 
-fn engine(kind: Kind) -> (tempfile::TempDir, FakeEngine) {
+fn engine() -> (tempfile::TempDir, FakeEngine) {
     let dir = tempfile::tempdir().unwrap();
-    let engine = FakeEngine::start(kind, dir.path()).unwrap();
+    let engine = FakeEngine::start(dir.path()).unwrap();
     let proxy = format!("localhost/wordperch-egress:{}", &wordperch_agents::sha256(PROXY)[..16]);
     engine.script(&image_id(&proxy), Transcript::new(0).held());
     (dir, engine)
@@ -152,7 +157,7 @@ fn engine(kind: Kind) -> (tempfile::TempDir, FakeEngine) {
 
 #[tokio::test]
 async fn without_an_agent_to_check_the_answers_are_the_recorded_lines_and_no_engine_is_asked() {
-    let (dir, engine) = engine(Kind::Podman);
+    let (dir, engine) = engine();
     let cases: [(&[(&str, &str)], &str); 7] = [
         (
             &[
@@ -218,15 +223,15 @@ async fn without_an_engine_every_agent_provider_stays_off_with_the_reason() {
     let archive = ("WORDPERCH_OPENCODE_ARCHIVE", "/nonexistent/opencode-linux-x64.tar.gz");
     let placed = router(&[("WORDPERCH_AI_PROVIDERS", "openrouter"), archive]);
     let (answer, log) = run(&check(owned(&placed), nothing.path(), plans(&[]))).await;
-    let expected = json!({"ready": false, "environment": NO_ENGINE,
-        "providers": {"openrouter": {"ready": false, "reason": NO_ENGINE}}});
+    let expected = json!({"ready": false, "environment": NONE,
+        "providers": {"openrouter": {"ready": false, "reason": NONE}}});
     assert_eq!(answer.unwrap(), expected.to_string());
-    assert_eq!(log, ["Looking for a rootless Docker or Podman"]);
+    assert_eq!(log, ["Starting a private Podman service"]);
     let both = router(&[("WORDPERCH_AI_PROVIDERS", "openrouter,claude,gemini"), archive]);
     let (answer, _) = run(&check(owned(&both), nothing.path(), plans(&[]))).await;
-    let expected = json!({"ready": false, "environment": NO_ENGINE, "providers": {
-        "openrouter": {"ready": false, "reason": NO_ENGINE},
-        "claude": {"ready": false, "reason": NO_ENGINE},
+    let expected = json!({"ready": false, "environment": NONE, "providers": {
+        "openrouter": {"ready": false, "reason": NONE},
+        "claude": {"ready": false, "reason": NONE},
         "gemini": {"ready": false, "reason": "This build of WordPerch doesn't offer gemini"}}});
     assert_eq!(answer.unwrap(), expected.to_string());
     let waiting = router(&[("WORDPERCH_AI_PROVIDERS", "openrouter")]);
@@ -263,64 +268,55 @@ async fn a_route_the_server_would_refuse_is_reported_here_instead() {
 
 #[tokio::test]
 async fn on_a_rootless_engine_each_image_is_built_qualified_and_verified() {
-    for (kind, name, version) in [(Kind::Podman, "podman", "5.4.0"), (Kind::Docker, "docker", "28.0.0")] {
-        let (dir, engine) = engine(kind);
-        let pairs = router(&[
-            ("WORDPERCH_AI_PROVIDERS", "claude,openrouter,gemini,openai"),
-            ("WORDPERCH_OPENCODE_ARCHIVE", "/synthetic/opencode.tar.gz"),
-        ]);
-        let source = plans(&[("claude", vec![]), ("codex", vec![]), ("opencode", vec![])]);
-        let (answer, log) = run(&check(owned(&pairs), dir.path(), source)).await;
-        let facts = |program: &str| {
-            let sha = wordperch_agents::sha256(format!("synthetic {program}").as_bytes());
-            (sha, image_id(&tag(program)))
-        };
-        let ((claude_sha, claude_image), (open_sha, open_image)) = (facts("claude"), facts("opencode"));
-        let expected = json!({"ready": true, "providers": {
-            "claude": {"ready": true}, "openrouter": {"ready": true},
-            "gemini": {"ready": false, "reason": "This build of WordPerch doesn't offer gemini"},
-            "openai": {"ready": false, "reason": "OpenAI API keys run only once their route qualifies (#170)."}},
-            "engine": format!("{name} {version}"), "proxy": "started",
-            "claudeVersion": VERSION, "claudeSha256": claude_sha, "claudeImage": claude_image,
-            "opencodeVersion": VERSION, "opencodeSha256": open_sha, "opencodeImage": open_image});
-        assert_eq!(answer.unwrap(), expected.to_string(), "{name}");
-        assert_eq!(
-            log,
-            [
-                "Looking for a rootless Docker or Podman",
-                "Starting the egress proxy",
-                "Building and qualifying the claude image",
-                "Building and qualifying the opencode image",
-            ]
-        );
-        let proxies: Vec<String> = engine
-            .created()
-            .iter()
-            .filter(|c| c["Labels"]["dev.wordperch.agent"] == "proxy")
-            .map(|c| {
-                c["Labels"]["dev.wordperch.agent.provider"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .to_owned()
-            })
-            .collect();
-        assert_eq!(
-            proxies,
-            ["claude", "openrouter"],
-            "{name}: one proxy per agent provider"
-        );
-        assert_eq!(engine.containers(), 0, "{name}: the proxies are removed at the end");
-        let builds = engine.requests().iter().filter(|r| r.line() == "POST /build").count();
-        assert_eq!(
-            builds, 3,
-            "{name}: the proxy and the two images, which stay on the engine"
-        );
-    }
+    let (dir, engine) = engine();
+    let pairs = router(&[
+        ("WORDPERCH_AI_PROVIDERS", "claude,openrouter,gemini,openai"),
+        ("WORDPERCH_OPENCODE_ARCHIVE", "/synthetic/opencode.tar.gz"),
+    ]);
+    let source = plans(&[("claude", vec![]), ("codex", vec![]), ("opencode", vec![])]);
+    let (answer, log) = run(&check(owned(&pairs), dir.path(), source)).await;
+    let facts = |program: &str| {
+        let sha = wordperch_agents::sha256(format!("synthetic {program}").as_bytes());
+        (sha, image_id(&tag(program)))
+    };
+    let ((claude_sha, claude_image), (open_sha, open_image)) = (facts("claude"), facts("opencode"));
+    let expected = json!({"ready": true, "providers": {
+        "claude": {"ready": true}, "openrouter": {"ready": true},
+        "gemini": {"ready": false, "reason": "This build of WordPerch doesn't offer gemini"},
+        "openai": {"ready": false, "reason": "OpenAI API keys run only once their route qualifies (#170)."}},
+        "engine": "podman 5.4.0", "proxy": "started",
+        "claudeVersion": VERSION, "claudeSha256": claude_sha, "claudeImage": claude_image,
+        "opencodeVersion": VERSION, "opencodeSha256": open_sha, "opencodeImage": open_image});
+    assert_eq!(answer.unwrap(), expected.to_string());
+    assert_eq!(
+        log,
+        [
+            "Starting a private Podman service",
+            "Starting the egress proxy",
+            "Building and qualifying the claude image",
+            "Building and qualifying the opencode image",
+        ]
+    );
+    let proxies: Vec<String> = engine
+        .created()
+        .iter()
+        .filter(|c| c["Labels"]["dev.wordperch.agent"] == "proxy")
+        .map(|c| {
+            c["Labels"]["dev.wordperch.agent.provider"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned()
+        })
+        .collect();
+    assert_eq!(proxies, ["claude", "openrouter"], "one proxy per agent provider");
+    assert_eq!(engine.containers(), 0, "the proxies are removed at the end");
+    let builds = engine.requests().iter().filter(|r| r.line() == "POST /build").count();
+    assert_eq!(builds, 3, "the proxy and the two images, which stay on the engine");
 }
 
 #[tokio::test]
 async fn an_image_that_fails_its_qualification_leaves_every_provider_off() {
-    let (dir, engine) = engine(Kind::Podman);
+    let (dir, engine) = engine();
     let pairs = [
         ("WORDPERCH_AI_PROVIDERS", "claude,codex"),
         ("WORDPERCH_CODEX_ARCHIVE", "/synthetic/codex.tar.gz"),
@@ -343,7 +339,7 @@ async fn an_image_that_fails_its_qualification_leaves_every_provider_off() {
 
 #[tokio::test]
 async fn a_program_without_a_recipe_is_named_and_the_others_still_run() {
-    let (dir, _engine) = engine(Kind::Podman);
+    let (dir, _engine) = engine();
     let pairs = router(&[
         ("WORDPERCH_AI_PROVIDERS", "openrouter,claude"),
         ("WORDPERCH_OPENCODE_ARCHIVE", "/synthetic/opencode.tar.gz"),
@@ -359,7 +355,7 @@ async fn a_program_without_a_recipe_is_named_and_the_others_still_run() {
 
 #[tokio::test]
 async fn a_proxy_that_cannot_start_leaves_every_provider_off() {
-    let (dir, engine) = engine(Kind::Podman);
+    let (dir, engine) = engine();
     let mut check = check(
         env(&[("WORDPERCH_AI_PROVIDERS", "claude")]),
         dir.path(),
@@ -385,7 +381,7 @@ async fn a_mistyped_open_web_choice_stops_the_check_once_an_engine_is_found() {
         ("WORDPERCH_AI_PROVIDERS", "claude"),
         ("WORDPERCH_AGENT_OPEN_WEB", "yes"),
     ];
-    let (dir, engine) = engine(Kind::Podman);
+    let (dir, engine) = engine();
     let (answer, _) = run(&check(env(&pairs), dir.path(), plans(&[("claude", vec![])]))).await;
     assert_eq!(
         answer.unwrap_err(),
@@ -396,7 +392,7 @@ async fn a_mistyped_open_web_choice_stops_the_check_once_an_engine_is_found() {
     let (answer, _) = run(&check(env(&pairs), nothing.path(), plans(&[("claude", vec![])]))).await;
     assert_eq!(
         answer.unwrap(),
-        json!({"ready": false, "environment": NO_ENGINE, "providers": {"claude": {"ready": false, "reason": NO_ENGINE}}})
+        json!({"ready": false, "environment": NONE, "providers": {"claude": {"ready": false, "reason": NONE}}})
             .to_string()
     );
 }

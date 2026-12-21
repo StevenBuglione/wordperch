@@ -2,21 +2,18 @@ use std::sync::Mutex;
 
 use serde_json::{Value, json};
 
-use super::inspect::{decode, image_id, inspect, libpod_inspect, security, tar, version};
+use super::inspect::{decode, image_id, inspect, libpod_inspect, tar, version};
 use super::wire::{Attach, Reply, empty, reply};
-use super::{Kind, Request, State, Transcript, lock};
+use super::{Request, State, Transcript, lock};
 
-pub(super) fn route(kind: Kind, request: &Request, state: &Mutex<State>) -> Reply {
+pub(super) fn route(engine: &str, request: &Request, state: &Mutex<State>) -> Reply {
     let path = request.target.split('?').next().unwrap_or("").to_owned();
     let segments: Vec<&str> = path.trim_start_matches('/').split('/').collect();
     let mut state = lock(state);
     match (request.method.as_str(), segments.as_slice()) {
         ("GET", ["_ping"]) => empty(200),
-        ("GET", ["version"]) => reply(200, version(kind)),
-        ("GET", ["info"]) => reply(200, json!({"SecurityOptions": security(kind)})),
-        ("GET", ["v4.0.0", "libpod", "info"]) if kind == Kind::Podman => {
-            reply(200, json!({"host": {"security": {"rootless": true}}}))
-        }
+        ("GET", ["version"]) => reply(200, version(engine)),
+        ("GET", ["v4.0.0", "libpod", "info"]) => reply(200, json!({"host": {"security": {"rootless": true}}})),
         ("GET", ["images", "json"]) => reply(
             200,
             Value::Array(
@@ -54,6 +51,10 @@ pub(super) fn route(kind: Kind, request: &Request, state: &Mutex<State>) -> Repl
             state.volumes.insert(name, volume.clone());
             reply(201, volume)
         }
+        ("GET", ["volumes"]) => reply(
+            200,
+            json!({"Volumes": state.volumes.values().collect::<Vec<_>>(), "Warnings": []}),
+        ),
         ("GET", ["volumes", name]) => found(state.volumes.get(*name).cloned()),
         ("DELETE", ["volumes", name]) => empty(if state.volumes.remove(*name).is_some() {
             204
@@ -70,11 +71,11 @@ pub(super) fn route(kind: Kind, request: &Request, state: &Mutex<State>) -> Repl
         }
         ("GET", ["networks", name]) => found(state.networks.get(*name).map(|i| json!({"Internal": i}))),
         ("POST", ["networks", name, "connect"]) => connect(&mut state, name, request),
-        _ => containers(kind, request, &segments, &mut state),
+        _ => containers(request, &segments, &mut state),
     }
 }
 
-fn containers(kind: Kind, request: &Request, segments: &[&str], state: &mut State) -> Reply {
+fn containers(request: &Request, segments: &[&str], state: &mut State) -> Reply {
     match (request.method.as_str(), segments) {
         ("POST", ["containers", "create"]) => create(state, request),
         ("GET", ["containers", "json"]) => reply(
@@ -88,12 +89,10 @@ fn containers(kind: Kind, request: &Request, segments: &[&str], state: &mut Stat
             ),
         ),
         ("GET", ["containers", id, "json"]) => match state.containers.get(*id) {
-            Some(spec) => reply(200, inspect(kind, spec, state.connected.get(*id))),
+            Some(spec) => reply(200, inspect(spec, state.connected.get(*id))),
             None => reply(404, json!({"message": "no such container"})),
         },
-        ("GET", ["v4.0.0", "libpod", "containers", id, "json"]) if kind == Kind::Podman => {
-            found(state.containers.get(*id).map(libpod_inspect))
-        }
+        ("GET", ["v4.0.0", "libpod", "containers", id, "json"]) => found(state.containers.get(*id).map(libpod_inspect)),
         ("POST", ["containers", id, "attach"]) => match state.containers.get(*id) {
             Some(spec) => attach(state, id, spec),
             None => reply(404, json!({"message": "no such container"})),
@@ -121,9 +120,6 @@ fn containers(kind: Kind, request: &Request, segments: &[&str], state: &mut Stat
         }
         ("POST", ["containers", id, "start" | "kill" | "stop"]) => {
             empty(if state.containers.contains_key(*id) { 204 } else { 404 })
-        }
-        ("PUT", ["containers", id, "archive"]) if kind == Kind::Docker && state.containers.contains_key(*id) => {
-            reply(400, json!({"message": "container rootfs is marked read-only"}))
         }
         ("PUT", ["containers", id, "archive"]) => empty(if state.containers.contains_key(*id) { 200 } else { 404 }),
         ("GET", ["containers", id, "archive"]) if state.containers.contains_key(*id) => archive(state, request),

@@ -19,11 +19,12 @@ use wordperch_server::Domains;
 use serde_json::{Value, json};
 use support::keys::Keys;
 use support::router::{self, MODEL, Router};
-use wordperch_agents::discovery::{self, EngineStatus};
+use wordperch_agents::discovery::{EngineSocket, EngineStatus};
 use wordperch_agents::host::{Env, OPENCODE_WAITING};
 use wordperch_agents::images::{ImageFacts, ProgramSource};
 use wordperch_agents::runs::AgentRuns;
 use wordperch_agents::runtime::AgentRuntime;
+use wordperch_agents::service::Engines;
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_agents::tar::{self, TarEntry};
 use wordperch_intelligence::providers::hosting::Hosting;
@@ -32,7 +33,7 @@ use wordperch_intelligence::providers::router::{
     ANY, Decimal, OpenRouter, ReaderKeys as _, Reconciliation, Retention, RouterRoute,
 };
 use wordperch_intelligence::providers::{AccountProvider, Draft, Problem, TaskRequest};
-use wordperch_testkit::engine::{FakeEngine, Input, Kind, Transcript};
+use wordperch_testkit::engine::{FakeEngine, Input, Transcript};
 
 const PASSAGE: &str = "Elinor walked to the harbour at dawn because the letter asked her to come alone.";
 const OPENCODE: &str = "wp/opencode:test";
@@ -58,9 +59,8 @@ struct World {
 
 async fn world() -> World {
     let dir = tempfile::tempdir().unwrap();
-    let engine = FakeEngine::start(Kind::Podman, dir.path()).unwrap();
-    let places: Vec<_> = discovery::candidates(Some(dir.path())).into_iter().take(2).collect();
-    let status = discovery::detect(&places, false, discovery::current_uid()).await;
+    let engine = FakeEngine::start(dir.path()).unwrap();
+    let status = Engines::at(vec![EngineSocket::private(engine.socket())]).detect().await;
     assert!(matches!(status, EngineStatus::Ready { .. }), "{status:?}");
     let runtime = AgentRuntime::new(status, &[7u8; 32]).unwrap();
     engine.image(OPENCODE, json!({"dev.wordperch.harness": "opencode"}));
@@ -363,7 +363,7 @@ async fn nothing_starts_without_a_key_or_an_engine() {
     world.hosting.runtime = None;
     let failure = world.provider().run(explain()).await.unwrap_err();
     assert_eq!(failure.problem, Problem::Unavailable);
-    assert!(failure.detail.unwrap().contains("OpenCode"));
+    assert_eq!(failure.detail.as_deref(), Some(wordperch_agents::host::NO_ENGINE));
     assert_eq!(world.outcomes(), ["refused"]);
 }
 

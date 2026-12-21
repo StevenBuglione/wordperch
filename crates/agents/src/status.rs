@@ -6,10 +6,11 @@ use regex::Regex;
 use serde_json::Value;
 use wordperch_contract::types as t;
 
-use crate::discovery::{self, EngineFacts, EngineKind, EngineStatus};
+use crate::discovery::{EngineFacts, EngineStatus};
 use crate::engine::encode;
 use crate::images::{ImageReport, PROGRAM_LABEL, ProgramImages, VERSION_LABEL};
 use crate::runs::AgentRuns;
+use crate::service::Engines;
 use crate::supervisor::{EgressState, EgressStatus};
 use crate::updates::{Outcome, UpdateRecord};
 use crate::{matches, pattern};
@@ -73,8 +74,8 @@ fn needing(harnesses: &[Harness], reason: &str) -> RuntimeReport {
 }
 
 pub async fn report(status: &EngineStatus, harnesses: &[Harness]) -> RuntimeReport {
-    let (facts, engine, warning) = match status {
-        EngineStatus::Ready { facts, engine, warning } => (facts, engine, warning),
+    let (facts, engine) = match status {
+        EngineStatus::Ready { facts, engine } => (facts, engine),
         EngineStatus::Unavailable(reason) => return needing(harnesses, reason),
     };
     let Ok(found) = installed(engine, harnesses).await else {
@@ -98,7 +99,7 @@ pub async fn report(status: &EngineStatus, harnesses: &[Harness]) -> RuntimeRepo
         .collect();
     RuntimeReport {
         engine: Some(facts.clone()),
-        warning: warning.clone(),
+        warning: None,
         unavailable: None,
         harnesses: statuses,
     }
@@ -143,7 +144,7 @@ async fn installed(
 }
 
 pub struct Probe {
-    env: crate::host::Env,
+    engines: Engines,
     harnesses: Vec<Harness>,
     cached: tokio::sync::Mutex<Option<(Instant, RuntimeReport)>>,
 }
@@ -155,9 +156,9 @@ impl std::fmt::Debug for Probe {
 }
 
 impl Probe {
-    pub fn new(env: crate::host::Env, harnesses: Vec<Harness>) -> Self {
+    pub fn new(engines: Engines, harnesses: Vec<Harness>) -> Self {
         Self {
-            env,
+            engines,
             harnesses,
             cached: tokio::sync::Mutex::new(None),
         }
@@ -170,8 +171,7 @@ impl Probe {
         {
             return report.clone();
         }
-        let places = discovery::standard(&*self.env);
-        let status = discovery::detect(&places, true, discovery::current_uid()).await;
+        let status = self.engines.detect().await;
         let fresh = report(&status, &self.harnesses).await;
         *cached = Some((Instant::now(), fresh.clone()));
         fresh
@@ -291,10 +291,7 @@ fn harness_view(status: &HarnessStatus, parts: &ViewParts<'_>) -> t::HarnessRead
 pub fn view(report: &RuntimeReport, parts: &ViewParts<'_>) -> t::AgentRuntimeStatus {
     t::AgentRuntimeStatus {
         engine: report.engine.as_ref().map(|e| t::ContainerEngine {
-            kind: match e.kind {
-                EngineKind::Podman => t::ContainerEngineKind::Podman,
-                EngineKind::Docker => t::ContainerEngineKind::Docker,
-            },
+            kind: t::ContainerEngineKind::Podman,
             version: e.version.clone(),
             rootless: e.rootless,
             virtual_machine: e.virtual_machine,

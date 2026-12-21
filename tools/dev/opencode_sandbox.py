@@ -2,15 +2,15 @@
 """Run OpenCode only inside a rootless container sandbox (#154, #157). Developer trial launcher.
 
 Every AI agent program runs in a sandbox, with no exceptions (AGENTS.md). This launcher has no
-host execution path for OpenCode: it talks to a rootless Docker or Podman engine through the
+host execution path for OpenCode: it talks to rootless Podman through the
 Engine API on the engine's Unix socket, checks every container spec against the sandbox rules
 before creating it, checks the created container again, and refuses to start otherwise.
 
-    nix shell nixpkgs#go -c python3 -I tools/dev/opencode_sandbox.py build --engine docker --release PATH
-    nix shell nixpkgs#go -c python3 -I tools/dev/opencode_sandbox.py build --engine docker --relay-only
-    python3 -I tools/dev/opencode_sandbox.py probe --engine podman
-    python3 -I tools/dev/opencode_sandbox.py trial --engine docker --step tools|mcp|idle|defaults|explain|cancel|routing|allowlist|pin
-    python3 -I tools/dev/opencode_sandbox.py cleanup --engine docker
+    nix shell nixpkgs#go -c python3 -I tools/dev/opencode_sandbox.py build --release PATH
+    nix shell nixpkgs#go -c python3 -I tools/dev/opencode_sandbox.py build --relay-only
+    python3 -I tools/dev/opencode_sandbox.py probe
+    python3 -I tools/dev/opencode_sandbox.py trial --step tools|mcp|idle|defaults|explain|cancel|routing|allowlist|pin
+    python3 -I tools/dev/opencode_sandbox.py cleanup
 
 Sandbox: uid 1000 with every capability dropped, read-only root filesystem, no-new-privileges,
 PID and memory limits, tmpfs /work and /tmp, an internal network and a CONNECT-only egress proxy
@@ -175,10 +175,9 @@ def engine_socket(name: str, runtime: str | None = None) -> Path:
     runtime = runtime or os.environ.get("XDG_RUNTIME_DIR", "")
     if not runtime:
         raise Refused("XDG_RUNTIME_DIR is unset; a rootless engine socket is required")
-    paths = {"docker": Path(runtime) / "docker.sock", "podman": Path(runtime) / "podman/podman.sock"}
-    if name not in paths:
-        raise Refused(f"unknown engine {name!r}; use docker or podman")
-    path = paths[name]
+    if name != "podman":
+        raise Refused(f"unknown engine {name!r}; agent programs run only in Podman")
+    path = Path(runtime) / "podman/podman.sock"
     try:
         info = path.lstat()
     except FileNotFoundError:
@@ -431,14 +430,12 @@ class Attached:
 # The sandbox rules. Every container this launcher creates passes check_spec first.
 
 
-def tmpfs_options(engine: str, size: str, exec_ok: bool) -> str:
-    """Docker can give the tmpfs to uid 1000. Podman's compatible API refuses uid= and gid=, so
-    there the mount is sticky and world-writable; only uid 1000 runs in the harness."""
-    owner = "uid=1000,gid=1000,mode=0700" if engine == "docker" else "mode=1777"
-    return f"rw,nosuid,nodev,{'' if exec_ok else 'noexec,'}size={size},{owner}"
+def tmpfs_options(size: str, exec_ok: bool) -> str:
+    """Podman's compatible API refuses uid= and gid=, so the mount is sticky and world-writable; only uid 1000 runs in the harness."""
+    return f"rw,nosuid,nodev,{'' if exec_ok else 'noexec,'}size={size},mode=1777"
 
 
-def harness_spec(*, network: str, profile: str | None, env: dict, cmd: list[str], engine: str = "docker") -> dict:
+def harness_spec(*, network: str, profile: str | None, env: dict, cmd: list[str]) -> dict:
     """OpenCode's container: uid 1000, no capabilities, and no key. The only possible mount is a
     profile volume for the deny-all steps that export a session afterwards."""
     mounts = [{"Type": "volume", "Source": profile, "Target": PROFILE}] if profile else []
@@ -464,8 +461,8 @@ def harness_spec(*, network: str, profile: str | None, env: dict, cmd: list[str]
             "MemorySwap": MEMORY,
             "NanoCpus": 2_000_000_000,
             "Tmpfs": {
-                "/work": tmpfs_options(engine, "32m", exec_ok=False),
-                "/tmp": tmpfs_options(engine, "256m", exec_ok=True),
+                "/work": tmpfs_options("32m", exec_ok=False),
+                "/tmp": tmpfs_options("256m", exec_ok=True),
             },
             "Mounts": mounts,
             "AutoRemove": False,
@@ -977,7 +974,7 @@ class Trial:
 
     def harness(self, cmd: list[str], env: dict, network: bool = True) -> str:
         spec = harness_spec(network=self.internal if network else "none", profile=self.profile,
-                            env=env, cmd=cmd, engine=self.engine.name)
+                            env=env, cmd=cmd)
         name = f"{self.name}-run-{secrets.token_hex(3)}"
         cid = self.engine.create(name, spec, "harness", self.id)
         if self.tools and network:
@@ -1241,7 +1238,7 @@ PROBE_PROXY_EXPECT = {
 }
 
 
-def judge_probe(facts: dict, networked: bool, engine: str = "docker") -> list[str]:
+def judge_probe(facts: dict, networked: bool) -> list[str]:
     expect = dict(PROBE_EXPECT, **(PROBE_PROXY_EXPECT if networked else {}))
     problems = [f"{k}: {facts.get(k)!r}, want {v!r}" for k, v in expect.items() if facts.get(k) != v]
     if facts.get("Seccomp") not in ("2",):
@@ -1253,10 +1250,9 @@ def judge_probe(facts: dict, networked: bool, engine: str = "docker") -> list[st
     mounts = facts.get("mounts", "").split()
     allowed_points = {"/", "/proc", "/dev", "/dev/pts", "/dev/mqueue", "/dev/shm", "/sys", "/sys/fs/cgroup",
                       "/work", "/tmp", "/profile", "/etc/hosts", "/etc/hostname", "/etc/resolv.conf",
-                      "/run/.containerenv", "/run/secrets", KEY_TARGET}
-    if engine == "podman":
-        # Podman mounts these tmpfs on every read-only container (its read-only-tmpfs default).
-        allowed_points |= {"/run", "/var/tmp"}
+                      "/run/.containerenv", "/run/secrets", KEY_TARGET,
+                      # Podman mounts these tmpfs on every read-only container (its read-only-tmpfs default).
+                      "/run", "/var/tmp"}
     for item in mounts:
         point = item.rsplit(":", 1)[0]
         if point not in allowed_points and not point.startswith(("/proc/", "/sys/", "/dev/")):
@@ -1272,7 +1268,7 @@ def step_probe(engine: Engine, args) -> dict:
                                        label=f"probe-{'net' if networked else 'none'}")
             facts = parse_probe(out.decode(errors="replace"))
             results["internal" if networked else "none"] = {
-                "exit": code, "facts": facts, "problems": judge_probe(facts, networked, engine.name),
+                "exit": code, "facts": facts, "problems": judge_probe(facts, networked),
                 "leaked": trial.leaked(out, err)}
         results["egress"] = trial.egress_log()
         keep(trial.out / "probe.json", json.dumps(results, indent=1).encode())
@@ -1295,7 +1291,7 @@ def main(argv=None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("check", "build", "probe", "opencode", "trial", "cleanup"):
         p = sub.add_parser(name)
-        p.add_argument("--engine", required=True, choices=["docker", "podman"])
+        p.add_argument("--engine", default="podman", choices=["podman"])
         if name == "build":
             p.add_argument("--release", type=Path, help=f"the downloaded {ARCHIVE}")
             p.add_argument("--relay-only", action="store_true", help="rebuild only the egress and relay image")

@@ -5,30 +5,13 @@ use serde_json::Value;
 
 use crate::engine::Engine;
 
-pub const ROOTFUL_WARNING: &str = "The container engine runs as root. Anyone who can use it controls this computer. \
-     Agent programs still run as an unprivileged user without capabilities, but prefer rootless Podman or Docker.";
-pub const NOT_RUNNING: &str =
-    "Docker or Podman is installed but not running on your server. Start it, then check again";
-pub const NONE: &str = "Needs Docker or Podman on your server";
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EngineKind {
-    Podman,
-    Docker,
-}
-
-impl EngineKind {
-    fn name(self) -> &'static str {
-        match self {
-            Self::Podman => "Podman",
-            Self::Docker => "Docker",
-        }
-    }
-}
+pub const NOT_RUNNING: &str = "Podman is installed but isn't answering on your server";
+pub const NONE: &str = crate::service::NONE;
+pub const NOT_ROOTLESS: &str = "Podman must run rootless, as the server's own user and never as root";
+pub const OLDEST: (u32, u32) = (4, 9);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EngineFacts {
-    pub kind: EngineKind,
     pub version: String,
     pub api_version: String,
     pub rootless: bool,
@@ -38,97 +21,51 @@ pub struct EngineFacts {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EngineSocket {
-    pub kind: EngineKind,
     pub path: PathBuf,
-    pub rootless: bool,
     pub virtual_machine: bool,
 }
 
 impl EngineSocket {
-    fn new(kind: EngineKind, path: PathBuf, rootless: bool, virtual_machine: bool) -> Self {
+    pub fn private(path: &Path) -> Self {
         Self {
-            kind,
+            path: path.to_owned(),
+            virtual_machine: false,
+        }
+    }
+
+    fn machine(path: PathBuf) -> Self {
+        Self {
             path,
-            rootless,
-            virtual_machine,
+            virtual_machine: true,
         }
     }
 }
 
 #[derive(Debug, Clone)]
-#[expect(clippy::large_enum_variant, reason = "made once per detection")]
 pub enum EngineStatus {
-    Ready {
-        facts: EngineFacts,
-        engine: Engine,
-        warning: Option<String>,
-    },
+    Ready { facts: EngineFacts, engine: Engine },
     Unavailable(String),
-}
-
-pub fn candidates(runtime_dir: Option<&Path>) -> Vec<EngineSocket> {
-    let mut list = Vec::new();
-    if let Some(dir) = runtime_dir.filter(|d| d.is_absolute()) {
-        list.push(EngineSocket::new(
-            EngineKind::Podman,
-            dir.join("podman/podman.sock"),
-            true,
-            false,
-        ));
-        list.push(EngineSocket::new(
-            EngineKind::Docker,
-            dir.join("docker.sock"),
-            true,
-            false,
-        ));
-    }
-    list.push(EngineSocket::new(
-        EngineKind::Podman,
-        "/run/podman/podman.sock".into(),
-        false,
-        false,
-    ));
-    list.push(EngineSocket::new(
-        EngineKind::Docker,
-        "/run/docker.sock".into(),
-        false,
-        false,
-    ));
-    list.push(EngineSocket::new(
-        EngineKind::Docker,
-        "/var/run/docker.sock".into(),
-        false,
-        false,
-    ));
-    list
 }
 
 pub fn mac_candidates(home: Option<&Path>, tmp_dir: Option<&Path>) -> Vec<EngineSocket> {
     let mut list = Vec::new();
-    let vm = |kind, path| EngineSocket::new(kind, path, false, true);
     if let Some(tmp) = tmp_dir.filter(|d| d.is_absolute()) {
-        list.push(vm(
-            EngineKind::Podman,
+        list.push(EngineSocket::machine(
             tmp.join("podman/podman-machine-default-api.sock"),
         ));
     }
     if let Some(home) = home.filter(|d| d.is_absolute()) {
         let machine = home.join(".local/share/containers/podman/machine");
-        list.push(vm(EngineKind::Podman, machine.join("podman.sock")));
-        list.push(vm(EngineKind::Podman, machine.join("applehv/podman.sock")));
-        list.push(vm(EngineKind::Podman, machine.join("qemu/podman.sock")));
-        list.push(vm(EngineKind::Docker, home.join(".docker/run/docker.sock")));
+        for socket in ["podman.sock", "applehv/podman.sock", "qemu/podman.sock"] {
+            list.push(EngineSocket::machine(machine.join(socket)));
+        }
     }
     list
 }
 
-pub fn standard(env: &dyn Fn(&str) -> Option<String>) -> Vec<EngineSocket> {
+pub fn mac_places(env: &dyn Fn(&str) -> Option<String>) -> Vec<EngineSocket> {
     let get = |name: &str| env(name).filter(|v| !v.trim().is_empty()).map(PathBuf::from);
-    if cfg!(target_os = "macos") {
-        mac_candidates(get("HOME").as_deref(), get("TMPDIR").as_deref())
-    } else {
-        candidates(get("XDG_RUNTIME_DIR").as_deref())
-    }
+    mac_candidates(get("HOME").as_deref(), get("TMPDIR").as_deref())
 }
 
 pub fn current_uid() -> Option<u32> {
@@ -150,53 +87,38 @@ fn owner(path: &Path) -> Option<u32> {
     std::fs::symlink_metadata(path).ok().map(|m| m.uid())
 }
 
-pub async fn detect(sockets: &[EngineSocket], allow_rootful: bool, uid: Option<u32>) -> EngineStatus {
-    let mut refused: Option<String> = None;
-    let mut silent = false;
+pub async fn detect(sockets: &[EngineSocket], uid: Option<u32>) -> EngineStatus {
+    let mut refused = None;
     for socket in sockets {
-        if !is_socket(&socket.path) {
-            continue;
-        }
-        if (socket.rootless || socket.virtual_machine) && (uid.is_none() || owner(&socket.path) != uid) {
+        if !is_socket(&socket.path) || uid.is_none() || owner(&socket.path) != uid {
             continue;
         }
         let engine = Engine::new(&socket.path);
-        let Some(mut facts) = describe(socket.kind, &engine).await else {
-            silent = true;
+        let Some(mut facts) = describe(&engine).await else {
+            refused.get_or_insert_with(|| NOT_RUNNING.to_owned());
             continue;
         };
-        if socket.virtual_machine {
-            facts.virtual_machine = true;
-            return EngineStatus::Ready {
-                facts,
-                engine,
-                warning: None,
-            };
-        }
-        if socket.rootless && !facts.rootless {
+        if !supported(&facts.version) {
+            let (major, minor) = OLDEST;
+            refused = Some(format!(
+                "Podman {} is too old. WordPerch needs {major}.{minor} or newer",
+                facts.version
+            ));
             continue;
         }
-        if !facts.rootless {
-            if !allow_rootful {
-                refused = Some(format!(
-                    "Only a rootful {} is available, and it is not allowed",
-                    facts.kind.name()
-                ));
-                continue;
-            }
-            return EngineStatus::Ready {
-                facts,
-                engine,
-                warning: Some(ROOTFUL_WARNING.to_owned()),
-            };
+        facts.virtual_machine = socket.virtual_machine;
+        if !facts.rootless && !facts.virtual_machine {
+            refused = Some(NOT_ROOTLESS.to_owned());
+            continue;
         }
-        return EngineStatus::Ready {
-            facts,
-            engine,
-            warning: None,
-        };
+        return EngineStatus::Ready { facts, engine };
     }
-    EngineStatus::Unavailable(refused.unwrap_or_else(|| if silent { NOT_RUNNING } else { NONE }.to_owned()))
+    EngineStatus::Unavailable(refused.unwrap_or_else(|| NONE.to_owned()))
+}
+
+pub fn supported(version: &str) -> bool {
+    let mut parts = version.split(['.', '-']).map(str::parse::<u32>);
+    matches!((parts.next(), parts.next()), (Some(Ok(major)), Some(Ok(minor))) if (major, minor) >= OLDEST)
 }
 
 fn text(object: &Value, key: &str) -> String {
@@ -208,38 +130,28 @@ fn text(object: &Value, key: &str) -> String {
     }
 }
 
-pub async fn describe(kind: EngineKind, engine: &Engine) -> Option<EngineFacts> {
+pub async fn describe(engine: &Engine) -> Option<EngineFacts> {
     let version = engine.json("GET", "/version", None).await.ok()?;
-    let version = version.is_object().then_some(version)?;
     let podman = version.get("Components").and_then(Value::as_array).is_some_and(|c| {
         c.iter()
             .filter_map(|c| c.get("Name").and_then(Value::as_str))
             .any(|n| n.to_lowercase().starts_with("podman"))
     });
-    let kind = if podman { EngineKind::Podman } else { kind };
-    let info = engine.json("GET", "/info", None).await.ok()?;
-    let info = info.is_object().then_some(info)?;
-    let options = info.get("SecurityOptions").and_then(Value::as_array);
-    let mut rootless = options.is_some_and(|o| {
-        o.iter().any(|o| {
-            o.as_str()
-                .map_or_else(|| o.to_string(), str::to_owned)
-                .contains("rootless")
-        })
-    });
-    if kind == EngineKind::Podman && !rootless {
-        rootless = match engine.raw("GET", "/v4.0.0/libpod/info").await.and_then(|r| r.json()) {
-            Ok(own) => own.pointer("/host/security/rootless") == Some(&Value::Bool(true)),
-            Err(_) => false,
-        };
+    if !podman {
+        return None;
     }
+    let own = engine
+        .raw("GET", "/v4.0.0/libpod/info")
+        .await
+        .and_then(|r| r.json())
+        .ok()?;
+    let rootless = own.pointer("/host/security/rootless") == Some(&Value::Bool(true));
     let architecture = match text(&version, "Arch").as_str() {
         "x86_64" => "amd64".to_owned(),
         "aarch64" => "arm64".to_owned(),
         other => other.to_owned(),
     };
     Some(EngineFacts {
-        kind,
         version: text(&version, "Version"),
         api_version: text(&version, "ApiVersion"),
         rootless,

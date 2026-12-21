@@ -20,15 +20,24 @@ pub(super) fn before_serving<S: Services>(config: &ApiConfig) {
     let Some((aead, connection)) = served::<S>(config, &store) else {
         return;
     };
+    move_keys::<S>(&store, &aead);
+    if let Some(connection) = connection {
+        fill_isbns::<S>(&store, &connection);
+    }
+}
+
+fn move_keys<S: Services>(store: &wordperch_store::Store, aead: &wordperch_crypto::tink::Aead) {
     let now = wordperch_store::now();
-    match store.write(|tx| S::AccountsKavita::move_keys_into_vault(tx, &aead, now)) {
+    match store.write(|tx| S::AccountsKavita::move_keys_into_vault(tx, aead, now)) {
         Ok(0) => {}
         Ok(moved) => tracing::info!(moved, "moved Kavita keys into readers' vaults"),
         Err(error) => tracing::warn!(%error, "Kavita keys could not be moved into readers' vaults"),
     }
-    let Some(connection) = connection else { return };
-    let filled = store
-        .write(|tx| S::LibraryCatalogSync::fill_isbn13(tx, &connection).map_err(wordperch_store::StoreError::from));
+}
+
+fn fill_isbns<S: Services>(store: &wordperch_store::Store, connection: &str) {
+    let filled =
+        store.write(|tx| S::LibraryCatalogSync::fill_isbn13(tx, connection).map_err(wordperch_store::StoreError::from));
     match filled {
         Ok(0) => {}
         Ok(filled) => tracing::info!(filled, "filled the ISBN-13 of catalogue entries"),

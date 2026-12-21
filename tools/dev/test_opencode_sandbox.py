@@ -211,23 +211,24 @@ class EngineAndKey(TestCase):
     def test_only_a_rootless_socket_owned_by_us(self):
         with tempfile.TemporaryDirectory() as runtime:
             with self.assertRaises(Refused):
-                lab["engine_socket"]("docker", runtime)
-            Path(runtime, "docker.sock").write_text("not a socket")
+                lab["engine_socket"]("podman", runtime)
+            Path(runtime, "podman").mkdir()
+            Path(runtime, "podman/podman.sock").write_text("not a socket")
+            with self.assertRaises(Refused):
+                lab["engine_socket"]("podman", runtime)
             with self.assertRaises(Refused):
                 lab["engine_socket"]("docker", runtime)
-            with self.assertRaises(Refused):
-                lab["engine_socket"]("lxc", runtime)
             with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": ""}), self.assertRaises(Refused):
-                lab["engine_socket"]("docker", "")
-            os.unlink(Path(runtime, "docker.sock"))
+                lab["engine_socket"]("podman", "")
+            os.unlink(Path(runtime, "podman/podman.sock"))
             server = socket.socket(socket.AF_UNIX)
-            server.bind(str(Path(runtime, "docker.sock")))
-            self.assertEqual(lab["engine_socket"]("docker", runtime), Path(runtime, "docker.sock"))
+            server.bind(str(Path(runtime, "podman/podman.sock")))
+            self.assertEqual(lab["engine_socket"]("podman", runtime), Path(runtime, "podman/podman.sock"))
             server.close()
 
     def test_a_rootful_engine_is_refused(self):
         engine = mock.Mock()
-        engine.name = "docker"
+        engine.name = "podman"
         engine.describe.return_value = {"rootless": False}
         with self.assertRaises(Refused):
             lab["Engine"].require_rootless(engine)
@@ -599,8 +600,7 @@ class TrialRules(TestCase):
         self.assertTrue(lab["judge_probe"](dict(facts, direct_ipv4="open"), False))
         self.assertTrue(lab["judge_probe"](dict(facts, engine_path="/var/run/docker.sock"), False))
         self.assertTrue(lab["judge_probe"](dict(facts, mounts=facts["mounts"] + " /home:ext4"), False))
-        self.assertTrue(lab["judge_probe"](dict(facts, mounts=facts["mounts"] + " /run:tmpfs"), False, "docker"))
-        self.assertEqual(lab["judge_probe"](dict(facts, mounts=facts["mounts"] + " /run:tmpfs"), False, "podman"), [])
+        self.assertEqual(lab["judge_probe"](dict(facts, mounts=facts["mounts"] + " /run:tmpfs"), False), [])
         self.assertTrue(lab["judge_probe"](facts, True))  # networked runs must show the proxy verdicts
 
     def test_explain_quotes_must_be_verbatim(self):

@@ -5,7 +5,7 @@ use std::time::{Duration, SystemTime};
 
 use serde_json::{Value, json};
 use wordperch_agents::Refused;
-use wordperch_agents::discovery::{self, EngineFacts, EngineKind};
+use wordperch_agents::discovery::{self, EngineFacts};
 use wordperch_agents::images::{FileLedger, ImageFacts, ImageLedger as _, ImageReport, LedgerEntry, ProgramImages};
 use wordperch_agents::recipes::{self, EgressPlans};
 use wordperch_agents::runs::{AgentRuns, CredentialsOutcome};
@@ -111,18 +111,16 @@ fn create_bodies_and_the_gate_match_the_vectors() {
     let specs = vectors["specs"].as_array().unwrap();
     let mut index = 0;
     for run in runs().unwrap() {
-        for kind in [EngineKind::Podman, EngineKind::Docker] {
-            let expected = &specs[index];
-            index += 1;
-            let spec = sandbox::spec(&run, kind);
-            assert_eq!(spec.to_string(), expected["spec"].to_string(), "{}", expected["name"]);
-            assert_eq!(
-                gate(&spec, expected["role"].as_str().unwrap()),
-                expected["gate"],
-                "{}",
-                expected["name"]
-            );
-        }
+        let expected = &specs[index];
+        index += 1;
+        let spec = sandbox::spec(&run);
+        assert_eq!(spec.to_string(), expected["spec"].to_string(), "{}", expected["name"]);
+        assert_eq!(
+            gate(&spec, expected["role"].as_str().unwrap()),
+            expected["gate"],
+            "{}",
+            expected["name"]
+        );
     }
     assert_eq!(index, specs.len());
     for weakened in vectors["weakened"].as_array().unwrap() {
@@ -204,9 +202,8 @@ fn status(harness: &Harness, installed: Option<&str>, state: HarnessState) -> Ha
     }
 }
 
-fn facts(kind: EngineKind, version: &str, rootless: bool, vm: bool) -> EngineFacts {
+fn facts(version: &str, rootless: bool, vm: bool) -> EngineFacts {
     EngineFacts {
-        kind,
         version: version.into(),
         api_version: "1.41".into(),
         rootless,
@@ -336,7 +333,7 @@ fn the_owners_view_matches_the_vectors() {
         (report(None, None, Some(discovery::NOT_RUNNING), needs), daily(&runs)),
         (
             report(
-                Some(facts(EngineKind::Podman, "5.4.0", true, false)),
+                Some(facts("5.4.0", true, false)),
                 None,
                 None,
                 vec![
@@ -348,8 +345,8 @@ fn the_owners_view_matches_the_vectors() {
         ),
         (
             report(
-                Some(facts(EngineKind::Docker, "28.0.0", false, true)),
-                Some(discovery::ROOTFUL_WARNING),
+                Some(facts("5.4.0", false, true)),
+                Some(wordperch_agents::host::SIGN_IN_AGAIN),
                 None,
                 vec![status(&claude, Some("2.1.300"), HarnessState::UpdateAvailable)],
             ),

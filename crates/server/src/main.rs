@@ -240,7 +240,7 @@ fn install_plugin(file: &std::path::Path, grants: &[String]) -> anyhow::Result<E
 }
 
 async fn serve(settings: Settings) -> anyhow::Result<()> {
-    let startup = wordperch_http::api::Startup::before_serving::<wordperch_server::Wired>(&settings.api).await;
+    let startup = wordperch_http::api::Startup::before_serving::<wordperch_server::Wired>(&settings.api);
     let listener = tokio::net::TcpListener::bind(settings.bind)
         .await
         .with_context(|| format!("could not listen on {}", settings.bind))?;

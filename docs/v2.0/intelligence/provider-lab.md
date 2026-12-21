@@ -298,7 +298,7 @@ Reproduce the offline parts with `nix shell nixpkgs#go -c python3 -I tools/dev/a
 **Cleanup.** The trial containers, networks and volumes were removed. The images stay on both engines: `localhost/wordperch-opencode-trial:2.5.1-r3`, `localhost/wordperch-egress:r5` and `localhost/wordperch-trial-tools:r3` (and the superseded `r1`, `r2`, `egress:r3` and `egress:r4` builds). Private transcripts, export files and proxy logs stay outside the repository in `${XDG_STATE_HOME}/wordperch/lab/opencode-trial/` (0700). They were scanned for key-shaped strings before they were written.
 
 Reproduce:
-1. `nix shell nixpkgs#go -c python3 -I tools/dev/opencode_sandbox.py build --engine docker|podman --release opencode-linux-x64.tar.gz`, or `build --relay-only` to rebuild only the egress and relay image
+1. `nix shell nixpkgs#go -c python3 -I tools/dev/opencode_sandbox.py build --release opencode-linux-x64.tar.gz`, or `build --relay-only` to rebuild only the egress and relay image
 2. `probe`
 3. `trial --step tools|mcp|defaults|idle|explain|cancel|routing|allowlist|symlink|pin`, adding `--upstream google-vertex` when the Meta endpoint is down
 4. `cleanup`

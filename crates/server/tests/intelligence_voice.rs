@@ -9,10 +9,11 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 use sha2::Digest as _;
 use tokio::sync::mpsc;
-use wordperch_agents::discovery::{self, EngineStatus};
+use wordperch_agents::discovery::{EngineSocket, EngineStatus};
 use wordperch_agents::images::ImageFacts;
 use wordperch_agents::runs::AgentRuns;
 use wordperch_agents::runtime::AgentRuntime;
+use wordperch_agents::service::Engines;
 use wordperch_intelligence::providers::codex::{self, CodexProvider, Times, Vault, compact};
 use wordperch_intelligence::providers::hosting::Hosting;
 use wordperch_intelligence::tasks::store::Tasks;
@@ -35,7 +36,7 @@ impl Wire for Socket {
     }
 }
 use wordperch_store::{DATABASE_FILE, Store, migrations};
-use wordperch_testkit::engine::{FakeEngine, Kind, Transcript};
+use wordperch_testkit::engine::{FakeEngine, Transcript};
 
 const PASSAGE: &str = "Jory keeps the key to the lighthouse, and nobody else knows where it hangs.";
 const THREAD: &str = "thread-voice";
@@ -96,9 +97,8 @@ fn database(dir: &std::path::Path) -> Arc<Store> {
 
 async fn world() -> World {
     let dir = tempfile::tempdir().unwrap();
-    let engine = FakeEngine::start(Kind::Podman, dir.path()).unwrap();
-    let places: Vec<_> = discovery::candidates(Some(dir.path())).into_iter().take(2).collect();
-    let status = discovery::detect(&places, false, discovery::current_uid()).await;
+    let engine = FakeEngine::start(dir.path()).unwrap();
+    let status = Engines::at(vec![EngineSocket::private(engine.socket())]).detect().await;
     assert!(matches!(status, EngineStatus::Ready { .. }), "{status:?}");
     let runtime = AgentRuntime::new(status, &[7u8; 32]).unwrap();
     engine.image("wp/codex:test", json!({"dev.wordperch.harness": "codex"}));

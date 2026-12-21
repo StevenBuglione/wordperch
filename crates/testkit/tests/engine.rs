@@ -2,7 +2,7 @@ use bollard::Docker;
 use bollard::container::LogOutput;
 use bollard::models::{ContainerCreateBody, HostConfig, VolumeCreateRequest};
 use futures_util::StreamExt;
-use wordperch_testkit::engine::{FakeEngine, Kind, Transcript};
+use wordperch_testkit::engine::{FakeEngine, Transcript};
 
 fn recorded() -> anyhow::Result<Transcript> {
     let path = concat!(
@@ -23,7 +23,7 @@ fn client(engine: &FakeEngine) -> anyhow::Result<Docker> {
 #[tokio::test]
 async fn a_container_replays_its_recorded_transcript_and_nothing_runs() {
     let dir = std::env::temp_dir().join("fake-engine-replay");
-    let engine = FakeEngine::start(Kind::Podman, &dir).unwrap();
+    let engine = FakeEngine::start(&dir).unwrap();
     engine.script("localhost/agent:1", recorded().unwrap());
     let docker = client(&engine).unwrap();
     let version = docker.version().await.unwrap();
@@ -79,13 +79,10 @@ async fn a_container_replays_its_recorded_transcript_and_nothing_runs() {
 }
 
 #[tokio::test]
-async fn docker_reports_rootless_and_unknown_calls_fail() {
-    let dir = std::env::temp_dir().join("fake-engine-docker");
-    let engine = FakeEngine::start(Kind::Docker, &dir).unwrap();
-    assert!(engine.socket().ends_with("docker.sock"));
+async fn unknown_calls_fail() {
+    let dir = std::env::temp_dir().join("fake-engine-unknown");
+    let engine = FakeEngine::start(&dir).unwrap();
     let docker = client(&engine).unwrap();
-    let info = docker.info().await.unwrap();
-    assert!(info.security_options.unwrap().iter().any(|o| o == "name=rootless"));
     assert!(docker.inspect_container("missing", None).await.is_err());
     assert!(
         docker

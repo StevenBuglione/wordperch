@@ -255,7 +255,7 @@
     <string name="admin_agent_programs">Agent programs</string>
     <string name="admin_containers">Containers</string>
     <string name="admin_updates">Updates</string>
-    <!-- %1$s is Docker, Docker Desktop or Podman. -->
+    <!-- %1$s is Podman. -->
     <string name="admin_engine_virtual_machine">%1$s (virtual machine)</string>
     <string name="admin_engine_rootless">%1$s (rootless)</string>
     <string name="admin_engine_rootful">%1$s (rootful)</string>
@@ -263,7 +263,7 @@
     <string name="admin_harness_ready">Ready</string>
     <string name="admin_harness_update_available">Update available</string>
     <string name="admin_harness_not_installed">Not installed</string>
-    <string name="admin_harness_needs_engine">Needs Docker or Podman</string>
+    <string name="admin_harness_needs_engine">Needs Podman</string>
     <string name="admin_updates_manual">When you ask</string>
     <string name="admin_updates_daily">Daily, while not in use</string>
     <!-- %1$s is an agent program, such as Claude. -->
@@ -271,9 +271,9 @@
     <!-- %2$s is why, in the server's words, without its closing full stop. -->
     <string name="admin_harness_check_failed_reason">The last %1$s update didn’t go through, so the current version stays in place. %2$s.</string>
     <string name="admin_harness_check_waiting">A %1$s update is waiting until no one is using it.</string>
-    <string name="admin_containers_need_engine">Tasks that use tools need Docker or Podman on your server. Everything else still works.</string>
+    <string name="admin_containers_need_engine">Tasks that use tools need Podman on your server. Everything else still works.</string>
     <!-- %1$s is why no container engine is available, in the server's words. -->
-    <string name="admin_containers_need_engine_reason">%1$s. Tasks that use tools need Docker or Podman on your server. Everything else still works.</string>
+    <string name="admin_containers_need_engine_reason">%1$s. Tasks that use tools need Podman on your server. Everything else still works.</string>
     <string name="admin_containers_no_program">No agent program is installed yet, so tasks that use tools can’t run. Everything else still works.</string>
 
     <!-- Jobs -->

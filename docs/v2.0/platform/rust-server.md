@@ -300,7 +300,7 @@ The storage and logic are in `crates/intelligence`, the pure rules in `wordperch
 - **Talk** (`api/voice/`). The voice socket `/api/v2/me/voice/live`, described by `voiceLive` in the contract's `x-wordperch-websockets`. A ping every 15 seconds (closed `1011` after 30 without a pong), messages of at most 64 KiB, the passage fence at the reader's confirmed reach, and Codex's App Server as one Codex step in a container. Listening windows of 30 seconds, 180 idle and 900 at most.
 - **MCP** (`crates/mcp`, [MCP](mcp.md)): `{base}/mcp` for a reader's agent tokens (`wpa_`). The spoiler fence quotes at most 2,000 characters a call and 12,000 a token, book and day.
 - **OpenUI** (`crates/openui`): a pure reader for the static fragment of openui-lang, which every answer layout and study page uses. Anything else (state, operators, actions, queries) is refused with `Unsupported`.
-- **The agent runtime** (`crates/agents`, [Agent runtime](agent-runtime.md)): rootless Podman or Docker, the sandbox spec and its gate, readers' volumes, recipe images with smoke tests and rollback, daily updates, the egress proxy (a Go helper) and the run log.
+- **The agent runtime** (`crates/agents`, [Agent runtime](agent-runtime.md)): a private rootless Podman service, the sandbox spec and its gate, readers' volumes, recipe images with smoke tests and rollback, daily updates, the egress proxy (a Go helper) and the run log.
 
 ### Retired features
 
@@ -390,7 +390,7 @@ The device-side desktop connector is retired ([#171](https://github.com/StevenBu
 
 - The Go helpers that run inside agent containers (egress proxy, launcher, relay, turn tools). Nix builds them (`.#wordperch-agent-helpers`) and they install beside the server.
 - SQLite FTS5 for search.
-- The Docker/Podman socket protocol for agent containers, through `bollard` for attaching to a container's streams.
+- Podman's Docker-compatible socket protocol for agent containers, through `bollard` for attaching to a container's streams.
 
 ### Libraries
 

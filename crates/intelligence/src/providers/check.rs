@@ -3,10 +3,11 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use serde_json::{Map, Value};
-use wordperch_agents::discovery::{self, EngineSocket, EngineStatus};
+use wordperch_agents::discovery::EngineStatus;
 use wordperch_agents::host::{self, CODEX_WAITING, Egress, Env, Hosting, Images, OPENCODE_WAITING, PlanSource};
 use wordperch_agents::recipes::{self, EgressPlans};
 use wordperch_agents::runtime::AgentRuntime;
+use wordperch_agents::service::{Engines, EnginesFn};
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_agents::updates::Outcome;
 use wordperch_core::utf16;
@@ -21,7 +22,7 @@ const ROUTE: [&str; 3] = [
     "WORDPERCH_OPENROUTER_ENDPOINT",
     "WORDPERCH_OPENROUTER_CEILING_USD",
 ];
-pub const NO_ENGINE: &str = "AI agents need a rootless Docker or Podman on this host, and none is ready";
+pub const NO_ENGINE: &str = "AI agents need Podman on this host, and it isn't ready";
 
 pub type ImageMaker = Arc<dyn Fn(&AgentRuntime) -> ImageFn + Send + Sync>;
 
@@ -30,7 +31,7 @@ type Results = Vec<(String, Option<String>)>;
 #[derive(Clone)]
 pub struct Check {
     pub env: Env,
-    pub places: Vec<EngineSocket>,
+    pub engines: EnginesFn,
     pub plans: PlanSource,
     pub egress_image: ImageMaker,
     pub prepare_image: ImageMaker,
@@ -46,7 +47,7 @@ impl Check {
     pub fn system() -> Self {
         let env: Env = Arc::new(|name: &str| std::env::var(name).ok());
         Self {
-            places: discovery::standard(&*env),
+            engines: private_engines(&env),
             env,
             plans: super::plans::source(),
             egress_image: Arc::new(host::bundled_egress_image),
@@ -102,13 +103,27 @@ impl Check {
         facts: &mut Map<String, Value>,
         log: &(dyn Fn(&str) + Sync),
     ) -> Result<Option<String>, String> {
-        log("Looking for a rootless Docker or Podman");
-        let status = discovery::detect(&self.places, false, discovery::current_uid()).await;
-        let EngineStatus::Ready { facts: engine, .. } = &status else {
-            return Ok(Some(NO_ENGINE.to_owned()));
+        log("Starting a private Podman service");
+        let engines = (self.engines)().await;
+        let checked = self.on_engine(&engines, agents, results, facts, log).await;
+        engines.stop().await;
+        checked
+    }
+
+    async fn on_engine(
+        &self,
+        engines: &Engines,
+        agents: &[String],
+        results: &mut Results,
+        facts: &mut Map<String, Value>,
+        log: &(dyn Fn(&str) + Sync),
+    ) -> Result<Option<String>, String> {
+        let status = engines.detect().await;
+        let engine = match &status {
+            EngineStatus::Ready { facts, .. } => facts,
+            EngineStatus::Unavailable(reason) => return Ok(Some(reason.clone())),
         };
-        let kind = format!("{:?}", engine.kind).to_lowercase();
-        facts.insert("engine".into(), Value::String(format!("{kind} {}", engine.version)));
+        facts.insert("engine".into(), Value::String(format!("podman {}", engine.version)));
         log("Starting the egress proxy");
         let open_web = recipes::open_web((self.env)("WORDPERCH_AGENT_OPEN_WEB").as_deref())?;
         let runtime = AgentRuntime::new(status.clone(), &random_key()).map_err(|e| e.0)?;
@@ -213,6 +228,14 @@ async fn images_checks(
         facts.insert(format!("{agent}Image"), Value::String(verified.image));
     }
     Ok(None)
+}
+
+fn private_engines(env: &Env) -> EnginesFn {
+    let env = Arc::clone(env);
+    Arc::new(move || {
+        let env = Arc::clone(&env);
+        Box::pin(async move { Engines::system(&env, &format!("check {}", std::process::id())).await })
+    })
 }
 
 fn listed(env: &Env) -> Vec<String> {

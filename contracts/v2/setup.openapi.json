@@ -10324,12 +10324,16 @@
         "additionalProperties": false,
         "required": ["kind", "version", "rootless", "virtualMachine"],
         "properties": {
-          "kind": {"type": "string", "enum": ["podman", "docker"]},
+          "kind": {
+            "type": "string",
+            "description": "Always podman. The docker value stays for clients that already know it.",
+            "enum": ["podman", "docker"]
+          },
           "version": {"type": "string"},
           "rootless": {"type": "boolean"},
           "virtualMachine": {
             "type": "boolean",
-            "description": "Docker Desktop or a Podman machine on macOS or Windows, running in the user's own virtual machine."
+            "description": "A Podman machine on macOS, running in the user's own virtual machine."
           }
         }
       },

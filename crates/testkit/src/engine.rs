@@ -11,12 +11,6 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 pub use transcript::{Program, Reaction, Transcript};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
-    Podman,
-    Docker,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
     pub method: String,
@@ -71,28 +65,23 @@ pub struct Input {
 
 #[derive(Debug)]
 pub struct FakeEngine {
-    kind: Kind,
     socket: PathBuf,
     state: Arc<Mutex<State>>,
 }
 
 impl FakeEngine {
-    pub fn start(kind: Kind, dir: &Path) -> std::io::Result<Self> {
-        let socket = match kind {
-            Kind::Podman => dir.join("podman/podman.sock"),
-            Kind::Docker => dir.join("docker.sock"),
-        };
-        std::fs::create_dir_all(socket.parent().unwrap_or(dir))?;
+    pub fn start(dir: &Path) -> std::io::Result<Self> {
+        Self::listen(dir.join("podman/podman.sock"), "5.4.0")
+    }
+
+    pub fn listen(socket: PathBuf, version: &'static str) -> std::io::Result<Self> {
+        std::fs::create_dir_all(socket.parent().unwrap_or(Path::new("/")))?;
         drop(std::fs::remove_file(&socket));
         let listener = UnixListener::bind(&socket)?;
         let state = Arc::new(Mutex::new(State::default()));
         let shared = Arc::clone(&state);
-        std::thread::spawn(move || accept(kind, &listener, &shared));
-        Ok(Self { kind, socket, state })
-    }
-
-    pub fn kind(&self) -> Kind {
-        self.kind
+        std::thread::spawn(move || accept(version, &listener, &shared));
+        Ok(Self { socket, state })
     }
 
     pub fn socket(&self) -> &Path {
@@ -173,11 +162,11 @@ impl Drop for FakeEngine {
     }
 }
 
-fn accept(kind: Kind, listener: &UnixListener, shared: &Arc<Mutex<State>>) {
+fn accept(version: &'static str, listener: &UnixListener, shared: &Arc<Mutex<State>>) {
     for stream in listener.incoming() {
         let Ok(stream) = stream else { break };
         let state = Arc::clone(shared);
-        std::thread::spawn(move || drop(wire::serve(kind, stream, &state)));
+        std::thread::spawn(move || drop(wire::serve(version, stream, &state)));
     }
 }
 
