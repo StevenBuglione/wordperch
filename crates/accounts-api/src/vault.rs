@@ -3,9 +3,9 @@ use wordperch_crypto::tink::Aead;
 use zeroize::Zeroizing;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Slot {
+pub struct CredentialSlot<'a> {
     pub kind: &'static str,
-    pub provider: &'static str,
+    pub provider: &'a str,
     pub method: &'static str,
     pub title: &'static str,
     pub reader_linked: bool,
@@ -13,7 +13,7 @@ pub struct Slot {
 
 #[derive(Debug, Clone, Copy)]
 pub struct Entry<'a> {
-    pub slot: Slot,
+    pub slot: CredentialSlot<'a>,
     pub secret: &'a str,
     pub label: Option<&'a str>,
 }
@@ -24,6 +24,7 @@ pub struct Swap<'a> {
     pub secret: &'a str,
 }
 
+pub type Slot = CredentialSlot<'static>;
 pub const KAVITA: Slot = Slot {
     kind: "library",
     provider: "kavita",

@@ -72,12 +72,15 @@ pub fn libraries(db: &Connection, served: bool) -> rusqlite::Result<AdminLibrari
     }
     for m in members(db)? {
         let native = matches!(m.provider.as_str(), "folder" | "managed");
-        let available = native
-            && db.query_row(
+        let available = if native {
+            db.query_row(
                 "SELECT EXISTS(SELECT 1 FROM folder_source WHERE connection_id=? AND failure IS NULL)",
                 [&m.connection],
                 |r| r.get::<_, bool>(0),
-            )?;
+            )?
+        } else {
+            m.reader_accounts
+        };
         let count = if native {
             Some(db.query_row(
                 "SELECT count(*) FROM folder_entry WHERE connection_id=? AND missing_since IS NULL",
@@ -101,32 +104,49 @@ pub fn libraries(db: &Connection, served: bool) -> rusqlite::Result<AdminLibrari
             } else {
                 "unavailable"
             },
-            accounts: false,
+            accounts: m.reader_accounts,
             reader_accounts: m.reader_accounts,
             linked_readers: m.linked_readers,
         });
     }
+    let mut priority = db.prepare("SELECT connection_id,rank FROM library_priority")?;
+    let ranks = priority
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?
+        .collect::<rusqlite::Result<std::collections::HashMap<_, _>>>()?;
+    libraries.sort_by_key(|l| ranks.get(&l.id).copied().unwrap_or(i64::MAX));
     Ok(AdminLibraries {
         libraries,
-        kinds: vec![
-            LibraryKind {
-                id: "managed",
-                name: "WordPerch",
-                location: "Folder name",
-                example: "Books",
-                credential: None,
-                accounts: false,
-            },
-            LibraryKind {
-                id: "folder",
-                name: "Read-only folder",
-                location: "Mounted folder name",
-                example: "Archive",
-                credential: None,
-                accounts: false,
-            },
-        ],
+        kinds: kinds(),
     })
+}
+
+fn kinds() -> Vec<LibraryKind> {
+    vec![
+        LibraryKind {
+            id: "kavita",
+            name: "Kavita",
+            location: "Server address",
+            example: "https://books.example.org",
+            credential: Some("Administrator API key"),
+            accounts: true,
+        },
+        LibraryKind {
+            id: "managed",
+            name: "WordPerch",
+            location: "Folder name",
+            example: "Books",
+            credential: None,
+            accounts: false,
+        },
+        LibraryKind {
+            id: "folder",
+            name: "Read-only folder",
+            location: "Mounted folder name",
+            example: "Archive",
+            credential: None,
+            accounts: false,
+        },
+    ]
 }
 
 pub fn names(db: &Connection) -> rusqlite::Result<Vec<(String, String)>> {
@@ -155,13 +175,30 @@ fn renumber(db: &Connection, ids: &[String]) -> rusqlite::Result<()> {
 }
 
 pub fn order(db: &Connection, ids: &[String], now: i64) -> Result<()> {
-    let current: Vec<String> = members(db)?.into_iter().map(|m| m.connection).collect();
+    let mut current: Vec<String> = members(db)?.into_iter().map(|m| m.connection).collect();
+    let primary = active_source(db)?.map(|row| row.0);
+    if let Some(first) = &primary
+        && ids.contains(first)
+    {
+        current.push(first.clone());
+    }
     let wanted: std::collections::HashSet<&String> = ids.iter().collect();
     let have: std::collections::HashSet<&String> = current.iter().collect();
     if ids.len() != current.len() || wanted != have {
         return Err(Error::Failure("library_order_changed"));
     }
-    renumber(db, ids)?;
+    db.execute("DELETE FROM library_priority", [])?;
+    let mut ordered = ids.to_vec();
+    if let Some(first) = &primary
+        && !ordered.contains(first)
+    {
+        ordered.insert(0, first.clone());
+    }
+    for (rank, id) in (0_i64..).zip(ordered.iter()) {
+        db.execute("INSERT INTO library_priority VALUES(?,?)", params![id, rank])?;
+    }
+    ordered.retain(|id| Some(id) != primary.as_ref());
+    renumber(db, &ordered)?;
     Ok(audit(db, "library-order-changed", now)?)
 }
 
@@ -182,15 +219,8 @@ pub fn change(db: &Connection, id: &str, enabled: Option<bool>, reader_accounts:
             .into_iter()
             .find(|m| m.connection == id)
             .ok_or(Error::Failure("library_not_found"))?;
-        if on {
+        if on != entry.reader_accounts {
             return Err(Error::Failure("invalid_library"));
-        }
-        if entry.reader_accounts {
-            db.execute(
-                "UPDATE library_member SET reader_accounts=0 WHERE connection_id=?",
-                [id],
-            )?;
-            audit(db, "library-reader-accounts-off", now)?;
         }
     }
     if let Some(on) = enabled {
@@ -201,8 +231,18 @@ pub fn change(db: &Connection, id: &str, enabled: Option<bool>, reader_accounts:
         if changed == 0 {
             return Err(Error::Failure("library_not_found"));
         }
+        if !on {
+            clear_access(db, id)?;
+        }
         audit(db, if on { "library-enabled" } else { "library-disabled" }, now)?;
     }
+    Ok(())
+}
+
+fn clear_access(db: &Connection, id: &str) -> rusqlite::Result<()> {
+    db.execute("DELETE FROM offline_access WHERE work_id IN (SELECT c.work_id FROM library_copy c
+        LEFT JOIN catalog_series s ON s.connection_id=c.connection_id AND s.upstream_id=c.upstream_series
+        WHERE c.connection_id=?1 OR (c.connection_id='native-folders' AND s.library_id=?1)) OR work_id IN (SELECT work_id FROM work_alias)",[id])?;
     Ok(())
 }
 
@@ -211,6 +251,8 @@ pub fn remove(db: &Connection, id: &str, now: i64) -> Result<()> {
     if db.execute("DELETE FROM library_member WHERE connection_id=?", [id])? == 0 {
         return Err(Error::Failure("library_not_found"));
     }
+    clear_access(db, id)?;
+    db.execute("DELETE FROM library_priority WHERE connection_id=?", [id])?;
     let ids: Vec<String> = members(db)?.into_iter().map(|m| m.connection).collect();
     renumber(db, &ids)?;
     Ok(audit(db, "library-removed", now)?)
@@ -222,6 +264,7 @@ pub fn unlink_account(db: &Connection, reader: &str, key: &str, now: i64) -> Res
         return Err(Error::Failure("library_not_found"));
     }
     let connection = format!("member-{key}");
+    db.execute("DELETE FROM offline_access WHERE principal_id=?", [reader])?;
     let row = db.execute(
         "DELETE FROM library_member_account WHERE reader_id=? AND connection_id=?",
         params![reader, connection],
@@ -270,8 +313,8 @@ pub fn register(db: &Connection, name: &str, location: &str, provider: &str, now
         [],
     )?;
     db.execute(
-        "INSERT INTO library_connection(id,base_url) VALUES(?,?)",
-        params![id, location],
+        "INSERT INTO library_connection(id,base_url,saved_provider) VALUES(?,?,?)",
+        params![id, location, provider],
     )?;
     db.execute(
         "INSERT INTO library_member(connection_id,key,name,provider,position,owner_link,added_at)
@@ -279,5 +322,44 @@ pub fn register(db: &Connection, name: &str, location: &str, provider: &str, now
         params![id, key, name, provider, now],
     )?;
     audit(db, "library-added", now)?;
+    Ok(id)
+}
+
+pub fn connect(
+    db: &Connection,
+    name: &str,
+    location: &str,
+    provider: &str,
+    installation: Option<&str>,
+    now: i64,
+) -> Result<String> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 80 || name.chars().any(char::is_control) {
+        return Err(Error::Failure("invalid_library"));
+    }
+    if active_source(db)?.is_some_and(|(_, url)| url == location) || members(db)?.iter().any(|m| m.location == location)
+    {
+        return Err(Error::Failure("invalid_library"));
+    }
+    let previous:Option<String>=db.query_row("SELECT id FROM library_connection WHERE generation IS NULL AND saved_provider=? AND base_url=? AND kavita_install_id=? AND id LIKE 'member-%' LIMIT 1",params![provider,location,installation],|r|r.get(0)).optional()?;
+    if let Some(id) = previous {
+        let key = id.strip_prefix("member-").ok_or(Error::Failure("invalid_library"))?;
+        db.execute(
+            "INSERT INTO library_member(connection_id,key,name,provider,position,reader_accounts,owner_link,added_at)
+        SELECT ?,?,?,?,coalesce(max(position),0)+1,1,X'',? FROM library_member",
+            params![id, key, name, provider, now],
+        )?;
+        audit(db, "library-restored", now)?;
+        return Ok(id);
+    }
+    let id = register(db, name, location, provider, now)?;
+    db.execute(
+        "UPDATE library_connection SET kavita_install_id=? WHERE id=?",
+        params![installation, id],
+    )?;
+    db.execute(
+        "UPDATE library_member SET reader_accounts=1 WHERE connection_id=?",
+        [&id],
+    )?;
     Ok(id)
 }

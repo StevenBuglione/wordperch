@@ -213,9 +213,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             method: Method::Post,
             id: "decideDifferentWorks",
             summary: None,
-            description: Some(
-                "Records that two works are different books, so they are never suggested or matched as one again.",
-            ),
+            description: Some("Groups two works when same is true. Otherwise records that they are different books."),
             public: false,
             parameters: &[],
             body: Some(Body {

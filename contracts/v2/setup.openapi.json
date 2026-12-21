@@ -7285,7 +7285,7 @@
     "/api/v2/admin/works/decisions": {
       "post": {
         "operationId": "decideDifferentWorks",
-        "description": "Records that two works are different books, so they are never suggested or matched as one again.",
+        "description": "Groups two works when same is true. Otherwise records that they are different books.",
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkPair"}}}
@@ -14050,6 +14050,10 @@
         "additionalProperties": false,
         "required": ["a", "b"],
         "properties": {
+          "same": {
+            "type": "boolean",
+            "description": "Group these works while keeping both originals. Omit to mark them as different."
+          },
           "a": {"type": "string", "minLength": 1, "maxLength": 128},
           "b": {"type": "string", "minLength": 1, "maxLength": 128}
         }

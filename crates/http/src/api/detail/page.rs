@@ -30,7 +30,7 @@ use super::super::account::Stop;
 use super::super::annotations::Borrowed;
 use super::super::book::{book_copy, closed};
 use super::super::browse::{ShelfBook, provider_json, shelf_book};
-use super::super::catalog::{Reader, with_upstream};
+use super::super::catalog::Reader;
 use super::super::prepare;
 use crate::Services;
 use notes::{note_card, study_notes};
@@ -154,9 +154,25 @@ pub(super) struct Facts {
 }
 
 pub(super) async fn facts<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str) -> Result<Option<Facts>, Stop> {
-    let (c, b) = (reader.connection.clone(), id.to_owned());
+    let upstream = super::super::catalog::combined(api, reader).await?;
+    let view = upstream.view();
+    let (authorized, b) = (view.clone(), id.to_owned());
     let listed = api
-        .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::book(db, &c, &b)?)))
+        .db(move |store| {
+            store.read(|db| {
+                Ok(S::LibraryCatalogQuery::view_books(
+                    &authorized,
+                    db,
+                    &Query {
+                        only: Some(vec![b]),
+                        limit: 1,
+                        ..Query::default()
+                    },
+                )?
+                .rows
+                .pop())
+            })
+        })
         .await?;
     let Some(book) = listed else {
         return Ok(None);
@@ -168,8 +184,7 @@ pub(super) async fn facts<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &
             shelf: Vec::new(),
         }));
     }
-    let upstream = with_upstream(api, reader).await?;
-    let view = upstream.view::<S>(&reader.connection);
+
     let (p, c, libraries, series) = (
         reader.grant.id.clone(),
         reader.connection.clone(),
@@ -271,7 +286,7 @@ async fn opened<S: Services>(
     };
     let own = closed(api, reader, loan.as_ref(), Ok(own)).await?;
     Ok(Opened {
-        label: own.label::<S>(),
+        label: own.label(),
         can_read: own.upstream.can_download,
         about: facts
             .map(|f| about_of_book(&f.book))

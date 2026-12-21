@@ -15093,19 +15093,23 @@ final class WorkMatches {
 
 final class WorkPair {
   const WorkPair({
+    this.same,
     required this.a,
     required this.b,
   });
 
   factory WorkPair.fromJson(Json json) => WorkPair(
+    same: switch (json['same']) { null => null, final v => v as bool },
     a: switch (json['a']) { final v? => v as String, _ => throw const FormatException('a') },
     b: switch (json['b']) { final v? => v as String, _ => throw const FormatException('b') },
   );
 
+  final bool? same;
   final String a;
   final String b;
 
   Json toJson() => {
+    if (same != null) 'same': same!,
     'a': a,
     'b': b,
   };

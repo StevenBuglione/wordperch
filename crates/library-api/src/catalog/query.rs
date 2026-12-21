@@ -4,6 +4,11 @@ use wordperch_library_provider_api::AgeLimit;
 
 #[derive(Debug, Clone)]
 pub struct View {
+    pub sources: Vec<Scope>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Scope {
     pub connection: String,
     pub sections: Vec<String>,
     pub age: Option<AgeLimit>,
@@ -118,6 +123,44 @@ pub struct SeriesTotal {
     pub upstream: String,
     pub total: Option<i32>,
     pub fresh: bool,
+}
+
+pub fn scoped(connection: &str, id: &str) -> String {
+    if let Some(key) = connection.strip_prefix("member-") {
+        format!("@{key}/{id}")
+    } else if connection == "native-folders" {
+        format!("@_/{id}")
+    } else if id.starts_with('@') {
+        format!("@/{id}")
+    } else {
+        id.to_owned()
+    }
+}
+
+pub fn section(connection: &str, id: &str) -> String {
+    if connection == "native-folders" {
+        id.to_owned()
+    } else {
+        scoped(connection, id)
+    }
+}
+
+pub fn resolve<'a>(connection: &str, id: &'a str) -> Option<(String, &'a str)> {
+    if let Some(rest) = id.strip_prefix('@') {
+        let (key, value) = rest.split_once('/')?;
+        if value.is_empty() {
+            return None;
+        }
+        match key {
+            "_" => return Some(("native-folders".to_owned(), value)),
+            "" => return Some((connection.to_owned(), value)),
+            k if k.len() <= 16 && k.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()) => {
+                return Some((format!("member-{k}"), value));
+            }
+            _ => return None,
+        }
+    }
+    Some((connection.to_owned(), id))
 }
 
 pub trait QueryCalls<D: Db> {

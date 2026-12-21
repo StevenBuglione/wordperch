@@ -3,6 +3,17 @@ use wordperch_store::Sqlite;
 
 impl wordperch_library_api::members::Members<Sqlite> for crate::Library {
     #[inline]
+    fn connect(
+        db: &Connection,
+        name: &str,
+        location: &str,
+        provider: &str,
+        installation: Option<&str>,
+        now: i64,
+    ) -> Result<String> {
+        super::connect(db, name, location, provider, installation, now)
+    }
+    #[inline]
     fn register(db: &Connection, name: &str, location: &str, provider: &str, now: i64) -> Result<String> {
         super::register(db, name, location, provider, now)
     }

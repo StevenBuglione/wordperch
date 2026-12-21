@@ -380,4 +380,12 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             "INSERT INTO folder_pending VALUES('shelf','Rain.epub','stamp',NULL)",
         ],
     ),
+    (
+        88,
+        &[
+            "UPDATE library_member_account SET upstream_created='creation' WHERE reader_id='alice' AND connection_id='shelf'",
+            "INSERT INTO library_priority VALUES('shelf',1)",
+            "INSERT INTO library_copy_edition VALUES('harbor','harbor-e')",
+        ],
+    ),
 ];

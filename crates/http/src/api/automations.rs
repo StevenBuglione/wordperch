@@ -511,7 +511,7 @@ async fn automation_book<S: Services>(api: &Arc<Api<S>>, principal: &str, book: 
         Err(other) => return Err(other),
     };
     let upstream = with_upstream(api, &reader).await?;
-    let view = upstream.view::<S>(&reader.connection);
+    let view = upstream.view();
     let (p, c, b) = (principal.to_owned(), reader.connection.clone(), book.to_owned());
     let (ready, listed) = api
         .db(move |store| {

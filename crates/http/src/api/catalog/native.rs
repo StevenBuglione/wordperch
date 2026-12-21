@@ -83,6 +83,8 @@ pub(super) async fn open<S: Services>(
         })
         .await?;
     Ok(Upstream {
+        source: reader.clone(),
+        others: Vec::new(),
         kavita: S::KavitaClient::from(snapshot),
         key: Zeroizing::new(String::new()),
         libraries: sections.into_iter().map(|s| (s.id, s.name)).collect(),

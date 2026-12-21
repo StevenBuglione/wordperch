@@ -16,6 +16,11 @@ pub fn confirm(db: &Connection, principal: &str, work: &str, title: &str, now: i
     Ok(())
 }
 
+pub fn forget_reader(db: &Connection, principal: &str) -> rusqlite::Result<()> {
+    db.execute("DELETE FROM offline_access WHERE principal_id=?", [principal])?;
+    Ok(())
+}
+
 pub fn revoke(db: &Connection, principal: &str, work: &str) -> rusqlite::Result<()> {
     db.execute(
         "DELETE FROM offline_access WHERE principal_id=? AND work_id=?",

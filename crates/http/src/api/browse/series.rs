@@ -275,7 +275,7 @@ pub(super) async fn series_total<S: Services>(
         .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::series_total(db, &c, &i, now)?)))
         .await?;
     let Some(known) = known else { return Ok(None) };
-    if known.fresh || known.connection != reader.connection {
+    if known.fresh || known.connection != upstream.source.connection {
         return Ok(known.total);
     }
     let read = tokio::time::timeout(

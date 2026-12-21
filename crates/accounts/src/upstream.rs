@@ -1,3 +1,4 @@
+pub(crate) mod members;
 mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
@@ -13,6 +14,9 @@ pub use wordperch_accounts_api::upstream::{KeyFailure, Linked};
 const USE_RESOLUTION: i64 = 300;
 
 pub fn scheduled(db: &Connection, reader: &str, connection: &str) -> Result<Linked> {
+    if connection.starts_with("member-") {
+        return members::scheduled(db, reader, connection)?.ok_or(Error::Failure("sign_in_required"));
+    }
     db.query_row(
         "SELECT r.id,r.upstream_id,r.name,r.key_ciphertext,r.upstream_created_utc,r.key_in_vault FROM library_reader r
          JOIN library_active_source a ON a.connection_id=r.connection_id
@@ -34,6 +38,9 @@ pub fn scheduled(db: &Connection, reader: &str, connection: &str) -> Result<Link
 }
 
 pub fn still_current(db: &Connection, linked: &Linked, connection: &str) -> Result<bool> {
+    if connection.starts_with("member-") {
+        return Ok(members::scheduled(db, &linked.id, connection)?.is_some_and(|l| l.fence == linked.fence));
+    }
     Ok(db
         .query_row(
             "SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
@@ -59,8 +66,11 @@ pub fn key(
             .map_err(|_| KeyFailure::Unexpected)?;
         return Ok(Zeroizing::new(String::from_utf8_lossy(&plain).into_owned()));
     }
-    let slot = vault::KAVITA;
+    let slot = members::slot(connection);
     let read = store.read(|db| -> Result<_> {
+        if connection.starts_with("member-") && !still_current(db, linked, connection)? {
+            return Ok(None);
+        }
         let Some(secret) = vault::peek(db, aead, &linked.id, slot, false, now)? else {
             return Ok(None);
         };

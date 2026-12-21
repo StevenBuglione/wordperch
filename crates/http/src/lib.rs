@@ -1,3 +1,4 @@
+#![recursion_limit = "256"]
 use workspace_hack as _;
 
 pub mod hosts;

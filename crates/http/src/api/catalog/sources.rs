@@ -1,0 +1,125 @@
+use super::{Api, Arc, Reader, Services, Stop, Upstream, native, query, with_upstream};
+use wordperch_accounts_api::{reader::Reader as _, upstream::Upstream as _};
+use wordperch_library_api::members::Members as _;
+use wordperch_library_provider_api::AgeLimit;
+use wordperch_store::now;
+
+impl<K> Upstream<K> {
+    pub(in crate::api) fn view(&self) -> query::View {
+        if !self.others.is_empty() {
+            return query::View {
+                sources: self.others.clone(),
+            };
+        }
+        let source = &self.source.connection;
+        let ids = self
+            .libraries
+            .iter()
+            .filter_map(|(id, _)| {
+                if source == "native-folders" && id.starts_with("member-") {
+                    return Some(id.clone());
+                }
+                let (c, raw) = query::resolve(source, id)?;
+                (c == *source && query::section(source, raw) == *id).then(|| raw.to_owned())
+            })
+            .collect();
+        let current = query::Scope {
+            connection: source.clone(),
+            sections: ids,
+            age: self.age,
+        };
+        query::View { sources: vec![current] }
+    }
+}
+
+pub(in crate::api) async fn available<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<Vec<Reader>, Stop> {
+    if reader.scheduled || reader.grant.key {
+        return Ok(vec![reader.clone()]);
+    }
+    let original = reader.clone();
+    Ok(api
+        .db(move |store| store.read(|db| linked_sources::<S>(db, &original)))
+        .await?)
+}
+
+fn linked_sources<S: Services>(db: &rusqlite::Connection, original: &Reader) -> wordperch_store::Result<Vec<Reader>> {
+    let grant = &original.grant;
+    S::AccountsReader::sources(db, grant, now())?
+        .into_iter()
+        .map(|connection| {
+            if connection == original.connection {
+                return Ok(original.clone());
+            }
+            let linked = if connection == wordperch_folders_api::NATIVE {
+                native::link(grant)
+            } else {
+                S::AccountsUpstream::scheduled(db, &grant.id, &connection)?
+            };
+            Ok(Reader {
+                linked,
+                connection,
+                ..original.clone()
+            })
+        })
+        .collect()
+}
+
+fn strictest(a: Option<AgeLimit>, b: Option<AgeLimit>) -> Option<AgeLimit> {
+    match (a.filter(|a| a.rating > 0), b.filter(|b| b.rating > 0)) {
+        (Some(a), Some(b)) => Some(AgeLimit {
+            rating: a.rating.min(b.rating),
+            include_unrated: a.include_unrated && b.include_unrated,
+        }),
+        (a, b) => a.or(b),
+    }
+}
+
+pub(in crate::api) async fn combined<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+) -> Result<Upstream<S::KavitaClient>, Stop> {
+    let sources = available(api, reader).await?;
+    if sources.len() == 1 && sources.first().is_some_and(|s| s.connection == reader.connection) {
+        return with_upstream(api, reader).await;
+    }
+    let mut pending = tokio::task::JoinSet::new();
+    for (index, source) in sources.into_iter().enumerate() {
+        let state = Arc::clone(api);
+        pending.spawn(async move { (index, with_upstream(&state, &source).await) });
+    }
+    let mut accessible = Vec::new();
+    let mut reason = super::super::served::unavailable();
+    while let Some(result) = pending.join_next().await {
+        let (index, access) = result.map_err(|_| super::super::served::unavailable())?;
+        match access {
+            Ok(upstream) => accessible.push((index, upstream)),
+            Err(stop @ Stop::Library(_)) => reason = stop,
+            Err(stop) => return Err(stop),
+        }
+    }
+    accessible.sort_by_key(|(index, _)| *index);
+    let mut usable = accessible.into_iter().map(|(_, access)| access);
+    let mut first = usable.next().ok_or(reason)?;
+    first.others = first.view().sources;
+    for access in usable {
+        first.others.extend(access.view().sources);
+        first.can_download |= access.can_download && !access.libraries.is_empty();
+        first.age = strictest(first.age, access.age);
+        first.libraries.extend(access.libraries);
+    }
+    for scope in &mut first.others {
+        scope.age = first.age;
+    }
+    let priorities = api
+        .db(|store| store.read(|db| Ok(S::LibraryMembers::names(db)?)))
+        .await?;
+    first.libraries.sort_by_key(|(id, _)| {
+        let owner = query::resolve(&first.source.connection, id);
+        let known = owner.as_ref().map(|(c, _)| c);
+        priorities
+            .iter()
+            .position(|(c, _)| c == id || Some(c) == known)
+            .unwrap_or(usize::MAX)
+    });
+    Ok(first)
+}

@@ -94,7 +94,11 @@ struct Shelf {
 async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, false).await?;
     let own = any_copy(api, &reader, &book).await?;
-    let (p, c, b) = (reader.grant.id.clone(), reader.connection.clone(), book.clone());
+    let (p, c, b) = (
+        reader.grant.id.clone(),
+        own.upstream.source.connection.clone(),
+        book.clone(),
+    );
     let (author, state) = api
         .db(move |store| {
             store.read(|db| {
@@ -104,7 +108,7 @@ async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> R
         })
         .await?;
     Ok(ok(&Shelf {
-        library: own.label::<S>(),
+        library: own.label(),
         id: book,
         title: own.title,
         author,

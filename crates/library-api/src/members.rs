@@ -32,6 +32,14 @@ pub struct LibraryKind {
     pub accounts: bool,
 }
 pub trait Members<D: Db> {
+    fn connect(
+        db: &D::Conn,
+        name: &str,
+        location: &str,
+        provider: &str,
+        installation: Option<&str>,
+        now: i64,
+    ) -> Result<String, D::Failure>;
     fn register(db: &D::Conn, name: &str, location: &str, provider: &str, now: i64) -> Result<String, D::Failure>;
     fn libraries(db: &D::Conn, served: bool) -> Result<AdminLibraries, D::Error>;
     fn names(db: &D::Conn) -> Result<Vec<(String, String)>, D::Error>;

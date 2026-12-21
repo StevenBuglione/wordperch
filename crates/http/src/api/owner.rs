@@ -121,6 +121,8 @@ async fn split<S: Services>(api: &Arc<Api<S>>, parts: &Parts, work: String, copy
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WorkPair {
+    #[serde(default)]
+    same: bool,
     a: String,
     b: String,
 }
@@ -133,8 +135,17 @@ async fn decide<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
         return Err(Stop::Fail(Error::Failure("invalid_decision")));
     }
     let now = wordperch_store::now();
-    api.db(move |store| store.write(|tx| S::LibraryWorks::decide_different(tx, &pair.a, &pair.b, now)))
-        .await?;
+    api.db(move |store| {
+        store.write(|tx| {
+            if pair.same {
+                S::LibraryWorks::confirm(tx, &pair.a, &pair.b, now)
+            } else {
+                S::LibraryWorks::decide_different(tx, &pair.a, &pair.b, now)
+            }
+        })
+    })
+    .await?;
+    api.home.catalog_changed();
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
@@ -142,6 +153,7 @@ async fn reverse<S: Services>(api: &Arc<Api<S>>, parts: &Parts, a: String, b: St
     source_owner(api, parts).await?;
     api.db(move |store| store.write(|tx| S::LibraryWorks::reverse(tx, &a, &b)))
         .await?;
+    api.home.catalog_changed();
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
@@ -170,8 +182,37 @@ struct NewLibrary {
 }
 
 async fn add_library<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
+    use wordperch_kavita_api::client::Client as _;
     source_owner(api, &call.parts).await?;
-    folders::add(api, call.json(8_192, "invalid_library").await?).await
+    let input: NewLibrary = call.json(8_192, "invalid_library").await?;
+    if input.provider != "kavita" {
+        return folders::add(api, input).await;
+    }
+    let invalid = || Stop::Fail(Error::Failure("invalid_library"));
+    let base = S::LibrarySource::origin(&input.location, api.config.identity.allow_http).ok_or_else(invalid)?;
+    let key = zeroize::Zeroizing::new(input.credential.ok_or_else(invalid)?);
+    if !input.reader_accounts || key.trim().is_empty() {
+        return Err(invalid());
+    }
+    let client = api.kavita(&base).ok_or_else(invalid)?;
+    let verified = client.installation(key.trim()).await.map_err(|f| Stop::Library(f.0))?;
+    if !verified.administrator {
+        return Err(invalid());
+    }
+    let mut result = change_members(api, move |tx, now| {
+        S::LibraryMembers::connect(
+            tx,
+            &input.name,
+            &base,
+            &input.provider,
+            verified.install_id.as_deref(),
+            now,
+        )?;
+        Ok(())
+    })
+    .await?;
+    *result.status_mut() = StatusCode::CREATED;
+    Ok(result)
 }
 
 #[derive(Deserialize)]

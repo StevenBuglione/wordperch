@@ -111,7 +111,7 @@ fn with_id(method: &Method, rest: &str, display: bool) -> Option<Route> {
     if let Some(id) = rest.strip_prefix("libraries/") {
         let id = super::segment(id)?;
         return match *method {
-            Method::PUT if reader => Some(Route::Libraries(library_routes::Route::Link)),
+            Method::PUT if reader => Some(Route::Libraries(library_routes::Route::Link(id))),
             Method::DELETE if reader => Some(Route::Libraries(library_routes::Route::Unlink(id))),
             _ => None,
         };

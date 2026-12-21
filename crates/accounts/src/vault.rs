@@ -7,7 +7,9 @@ use wordperch_crypto::vault::{self, DataKey};
 use zeroize::Zeroizing;
 
 use crate::{Error, Result};
-pub use wordperch_accounts_api::vault::{CODEX, Entry, KAVITA, OPENAI, OPENROUTER, SLOTS, Slot, Status, Swap};
+pub use wordperch_accounts_api::vault::{
+    CODEX, CredentialSlot, Entry, KAVITA, OPENAI, OPENROUTER, SLOTS, Slot, Status, Swap,
+};
 
 const MAX_SECRET: usize = 8192;
 
@@ -40,7 +42,7 @@ pub fn peek(
     db: &Connection,
     aead: &Aead,
     principal: &str,
-    slot: Slot,
+    slot: CredentialSlot<'_>,
     refused: bool,
     now: i64,
 ) -> Result<Option<Zeroizing<String>>> {
@@ -62,7 +64,11 @@ pub fn peek(
         .map(|plain| Zeroizing::new(String::from_utf8_lossy(&plain).into_owned())))
 }
 
-pub fn checked<'a>(slot: Slot, secret: &'a str, label: Option<&'a str>) -> Result<(&'a str, Option<&'a str>)> {
+pub fn checked<'a>(
+    slot: CredentialSlot<'_>,
+    secret: &'a str,
+    label: Option<&'a str>,
+) -> Result<(&'a str, Option<&'a str>)> {
     let value = if slot.method == "api_key" {
         utf16::trim(secret)
     } else {
@@ -79,7 +85,14 @@ pub fn checked<'a>(slot: Slot, secret: &'a str, label: Option<&'a str>) -> Resul
     Ok((value, name))
 }
 
-pub fn link(tx: &Transaction<'_>, aead: &Aead, principal: &str, slot: Slot, secret: &str, now: i64) -> Result<String> {
+pub fn link(
+    tx: &Transaction<'_>,
+    aead: &Aead,
+    principal: &str,
+    slot: CredentialSlot<'_>,
+    secret: &str,
+    now: i64,
+) -> Result<String> {
     link_labelled(
         tx,
         aead,
@@ -114,7 +127,7 @@ pub fn link_by_server(
     tx: &Transaction<'_>,
     aead: &Aead,
     principal: &str,
-    slot: Slot,
+    slot: CredentialSlot<'_>,
     secret: &str,
     now: i64,
 ) -> Result<String> {
@@ -130,7 +143,7 @@ pub fn replace_if(
     tx: &Transaction<'_>,
     aead: &Aead,
     principal: &str,
-    slot: Slot,
+    slot: CredentialSlot<'_>,
     Swap { expected, secret }: Swap<'_>,
     now: i64,
 ) -> Result<bool> {
@@ -186,7 +199,7 @@ fn link_as(
     Ok(handle)
 }
 
-fn handle_of(db: &Connection, principal: &str, slot: Slot) -> Result<Option<String>> {
+fn handle_of(db: &Connection, principal: &str, slot: CredentialSlot<'_>) -> Result<Option<String>> {
     Ok(db
         .query_row(
             "SELECT handle FROM reader_credential WHERE principal_id=? AND kind=? AND provider=?",
@@ -264,7 +277,7 @@ pub fn remove(tx: &Transaction<'_>, principal: &str, handle: &str, now: i64) -> 
     audit(tx, principal, handle, (&kind, &provider), ("removed", "reader"), now)
 }
 
-pub fn needs_relink(tx: &Transaction<'_>, principal: &str, slot: Slot, now: i64) -> Result<()> {
+pub fn needs_relink(tx: &Transaction<'_>, principal: &str, slot: CredentialSlot<'_>, now: i64) -> Result<()> {
     let handle: Option<String> = tx
         .query_row(
             "UPDATE reader_credential SET state='needs_relink',updated_at=? WHERE principal_id=? AND kind=? AND provider=? AND state='linked'
@@ -292,7 +305,7 @@ pub fn opened(
     db: &Connection,
     aead: &Aead,
     principal: &str,
-    slot: Slot,
+    slot: CredentialSlot<'_>,
     now: i64,
 ) -> Result<Option<(Zeroizing<String>, bool)>> {
     let last_used: Option<Option<i64>> = db
@@ -308,7 +321,7 @@ pub fn opened(
     Ok(secret.map(|s| (s, last_used.is_none_or(|at| now - at >= USE_RESOLUTION))))
 }
 
-pub fn mark_used(tx: &Transaction<'_>, principal: &str, slot: Slot, now: i64) -> Result<()> {
+pub fn mark_used(tx: &Transaction<'_>, principal: &str, slot: CredentialSlot<'_>, now: i64) -> Result<()> {
     tx.execute(
         "UPDATE reader_credential SET last_used_at=? WHERE principal_id=? AND kind=? AND provider=?",
         params![now, principal, slot.kind, slot.provider],

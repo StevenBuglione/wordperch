@@ -3,6 +3,10 @@ use wordperch_store::Sqlite;
 
 impl wordperch_library_api::copies::Copies<Sqlite> for crate::Library {
     #[inline]
+    fn candidates(db: &Connection, work: &str, principal: &str, edition: Option<&str>) -> rusqlite::Result<Vec<Copy>> {
+        super::candidates(db, work, principal, edition)
+    }
+    #[inline]
     fn of(db: &Connection, connection: &str, work: &str) -> rusqlite::Result<Option<Copy>> {
         super::of(db, connection, work)
     }

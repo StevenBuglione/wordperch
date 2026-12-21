@@ -110,8 +110,8 @@ pub fn summaries(db: &Connection, principal: &str, books: &[String]) -> rusqlite
             FROM reading_edition e
             LEFT JOIN edition_metadata m ON m.edition_id = e.id
             LEFT JOIN reading_checkpoint c ON c.edition_id = e.id AND c.principal_id = ?
-            WHERE e.series_id = ?
-            ORDER BY {FOREIGN_PAGES}, (c.revision IS NOT NULL) DESC, e.rowid DESC
+            WHERE (e.series_id = ?2 OR e.series_id IN (SELECT alias FROM work_alias WHERE work_id=?2))
+            ORDER BY {FOREIGN_PAGES}, (c.revision IS NOT NULL) DESC,c.saved_at DESC,e.rowid DESC
             LIMIT 1
         "
                 ),

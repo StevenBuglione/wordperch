@@ -3,6 +3,22 @@ use wordperch_store::Sqlite;
 
 impl wordperch_library_api::works::Works<Sqlite> for crate::Library {
     #[inline]
+    fn confirm(db: &Connection, a: &str, b: &str, now: i64) -> Result<()> {
+        super::group::confirm(db, a, b, now)
+    }
+    #[inline]
+    fn identify(db: &Connection, copy: &str, digest: &str, now: i64) -> Result<String> {
+        super::group::identify(db, copy, digest, now)
+    }
+    #[inline]
+    fn bind(db: &Connection, copy: &str, edition: &str) -> rusqlite::Result<()> {
+        super::group::bind(db, copy, edition)
+    }
+    #[inline]
+    fn canonical(db: &Connection, work: &str) -> rusqlite::Result<String> {
+        super::canonical(db, work)
+    }
+    #[inline]
     fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<Matches> {
         super::matches(db, names)
     }

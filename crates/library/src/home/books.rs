@@ -7,6 +7,7 @@ use wordperch_core::reading::kavita::KavitaProgress;
 
 use crate::catalog::query::{self, View};
 use crate::catalog::text;
+use wordperch_library_api::catalog::query::{resolve, scoped, section};
 pub use wordperch_library_api::home::books::{Book, Series};
 
 fn labels(raw: Option<&str>) -> Vec<String> {
@@ -40,7 +41,7 @@ pub fn every_book(db: &Connection) -> rusqlite::Result<Vec<Book>> {
         writers
             .entry(key)
             .or_default()
-            .push((query::qualify(&r.get::<_, String>(3)?), r.get(4)?));
+            .push((scoped(&r.get::<_, String>(0)?, &r.get::<_, String>(3)?), r.get(4)?));
     }
     let mut statement = db.prepare(
         "
@@ -56,13 +57,13 @@ pub fn every_book(db: &Connection) -> rusqlite::Result<Vec<Book>> {
         Ok(Book {
             id: r.get(0)?,
             title: r.get(1)?,
-            upstream_series: query::qualify(&series),
+            upstream_series: scoped(&from, &series),
             number: r.get(4)?,
             position: int(r, 5)?,
             genres: labels(r.get::<_, Option<String>>(6)?.as_deref()),
             word_count: int(r, 8)?,
             series_books: int(r, 13)?,
-            library_id: query::qualify(&r.get::<_, String>(14)?),
+            library_id: section(&from, &r.get::<_, String>(14)?),
             writers: writers
                 .get(&format!("{from}\u{1f}{series}\u{1f}{chapter}"))
                 .cloned()
@@ -127,27 +128,35 @@ pub fn newest_series(
         return Ok(Vec::new());
     }
     let filter = only.map_or_else(String::new, |o| {
-        format!("AND s.upstream_id IN ({})", vec!["?"; o.len()].join(","))
+        format!(
+            "AND (s.connection_id,s.upstream_id) IN (VALUES {})",
+            vec!["(?,?)"; o.len()].join(",")
+        )
     });
     let sql = format!(
         "
-                SELECT s.upstream_id, s.library_id, s.name, s.author FROM catalog_series s
-                WHERE s.connection_id=? {filter}
+                SELECT s.upstream_id, s.library_id, s.name, s.author,s.connection_id FROM catalog_series s
+                WHERE 1=1 {filter}
                 AND EXISTS (SELECT 1 FROM catalog_book b WHERE b.connection_id=s.connection_id AND b.upstream_series=s.upstream_id
                     AND {})
                 ORDER BY s.added_at DESC, length(s.upstream_id) DESC, s.upstream_id DESC LIMIT ?
             ",
         query::view_visible(view)
     );
-    let mut args: Vec<rusqlite::types::Value> = vec![view.connection.clone().into()];
-    args.extend(only.unwrap_or_default().iter().map(|id| id.clone().into()));
+    let mut args: Vec<rusqlite::types::Value> = Vec::new();
+    let current = view.sources.first().map_or("", |s| s.connection.as_str());
+    for id in only.unwrap_or_default() {
+        let (connection, raw) = resolve(current, id).unwrap_or_default();
+        args.push(connection.into());
+        args.push(raw.to_owned().into());
+    }
     args.push(limit.into());
     let mut statement = db.prepare(&sql)?;
     let rows = statement.query_map(rusqlite::params_from_iter(args), |r| {
         Ok((
             Series {
-                id: r.get(0)?,
-                library_id: query::qualify(&r.get::<_, String>(1)?),
+                id: scoped(&r.get::<_, String>(4)?, &r.get::<_, String>(0)?),
+                library_id: section(&r.get::<_, String>(4)?, &r.get::<_, String>(1)?),
                 name: r.get(2)?,
             },
             r.get(3)?,

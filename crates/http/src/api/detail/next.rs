@@ -172,7 +172,7 @@ async fn comic<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str, hide: 
         return Ok(NONE);
     };
     let upstream = with_upstream(api, reader).await?;
-    let view = upstream.view::<S>(&reader.connection);
+    let view = upstream.view();
     let (p, c, b) = (reader.grant.id.clone(), reader.connection.clone(), id.to_owned());
     let libraries = upstream.libraries.clone();
     Ok(api

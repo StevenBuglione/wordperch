@@ -31,9 +31,9 @@ pub fn for_digest(db: &Connection, digest: &[u8], connection: &str, now: i64) ->
     let Ok(digest) = <[u8; 32]>::try_from(digest) else {
         return Err(Error::Failure("sign_in_required"));
     };
-    if connection == NATIVE {
+    if connection == NATIVE || connection.starts_with("member-") {
         let grant = crate::local::by_digest(db, digest, now)?.ok_or(Error::Failure("sign_in_required"))?;
-        if !native_current(db, &grant, now)? {
+        if !still_current(db, &grant, connection, now)? {
             return Err(Error::Failure("sign_in_required"));
         }
         return Ok(grant);
@@ -127,7 +127,11 @@ pub(crate) fn native_access(db: &Connection, principal: &str) -> Result<bool> {
 }
 
 fn native_current(db: &Connection, g: &Grant, now: i64) -> Result<bool> {
-    if g.key || !native_access(db, &g.id)? {
+    Ok(personal(db, g, now)? && native_access(db, &g.id)?)
+}
+
+fn personal(db: &Connection, g: &Grant, now: i64) -> Result<bool> {
+    if g.key || !crate::local::enrolled(db, &g.id)? {
         return Ok(false);
     }
     let live = if g.display {
@@ -151,16 +155,33 @@ fn paired(db: &Connection, token: Option<&str>, now: i64) -> Result<Grant> {
         .optional()?.ok_or(Error::Failure("sign_in_required"))
 }
 
-pub fn source_for(db: &Connection, grant: &Grant, now: i64) -> Result<Option<String>> {
+pub fn sources(db: &Connection, grant: &Grant, now: i64) -> Result<Vec<String>> {
+    let mut result = Vec::new();
     if let Some(connection) = active_connection(db)?
         && still_current(db, grant, &connection, now)?
     {
-        return Ok(Some(connection));
+        result.push(connection);
     }
-    Ok(native_current(db, grant, now)?.then(|| NATIVE.to_owned()))
+    if personal(db, grant, now)? {
+        if native_access(db, &grant.id)? {
+            result.push(NATIVE.to_owned());
+        }
+        result.extend(crate::upstream::members::linked_sources(db, &grant.id, now)?);
+    }
+    Ok(result)
+}
+
+pub fn source_for(db: &Connection, grant: &Grant, now: i64) -> Result<Option<String>> {
+    Ok(sources(db, grant, now)?.into_iter().next())
 }
 
 pub fn still_current(db: &Connection, grant: &Grant, connection: &str, now: i64) -> Result<bool> {
+    if connection.starts_with("member-") {
+        return Ok(personal(db, grant, now)?
+            && crate::upstream::members::linked_sources(db, &grant.id, now)?
+                .iter()
+                .any(|s| s == connection));
+    }
     if connection == NATIVE {
         return native_current(db, grant, now);
     }

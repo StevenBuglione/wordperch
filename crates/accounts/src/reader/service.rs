@@ -23,6 +23,10 @@ impl wordperch_accounts_api::reader::Reader<Sqlite> for crate::Accounts {
     }
 
     #[inline]
+    fn sources(db: &Connection, grant: &Grant, now: i64) -> Result<Vec<String>> {
+        super::sources(db, grant, now)
+    }
+    #[inline]
     fn source_for(db: &Connection, grant: &Grant, now: i64) -> Result<Option<String>> {
         super::source_for(db, grant, now)
     }

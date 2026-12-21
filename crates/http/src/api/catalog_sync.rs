@@ -1,7 +1,8 @@
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
-use wordperch_accounts_api::reader::Reader as _;
+use wordperch_library_api::offline::Offline as _;
+
 use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_library_api::catalog::sync::Sync as _;
 use wordperch_library_api::source::SourceCalls as _;
@@ -63,9 +64,7 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
         api.queue.started().await;
         loop {
             tokio::time::sleep(POLL).await;
-            if !api.serves_library().await {
-                continue;
-            }
+
             if let Err(error) = round(&api, &running).await {
                 tracing::warn!(%error, "The catalogue sync runner could not start work");
             }
@@ -74,9 +73,6 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
 }
 
 async fn round<S: Services>(api: &Arc<Api<S>>, running: &Arc<Mutex<HashSet<String>>>) -> wordperch_store::Result<()> {
-    let Some(connection) = api.db(|store| store.read(S::AccountsReader::active_connection)).await? else {
-        return Ok(());
-    };
     let share = Share { kind: KIND, prefix: "" };
     loop {
         if lock(running).len() >= LANES {
@@ -93,7 +89,11 @@ async fn round<S: Services>(api: &Arc<Api<S>>, running: &Arc<Mutex<HashSet<Strin
             .await?;
         let Some(run) = claimed else { return Ok(()) };
         lock(running).insert(run.id.clone());
-        let (api, running, connection) = (Arc::clone(api), Arc::clone(running), connection.clone());
+        let connection = run
+            .subject
+            .rsplit_once('/')
+            .map_or_else(String::new, |(id, _)| id.to_owned());
+        let (api, running) = (Arc::clone(api), Arc::clone(running));
         tokio::spawn(async move {
             launch(&api, &connection, &run).await;
             lock(&running).remove(&run.id);
@@ -246,13 +246,25 @@ pub(super) async fn with_upstream<S: Services>(
         Ok(Some((libraries, restricted))) => Ok(Some((kavita, key, libraries, restricted))),
         Ok(None) => Ok(None),
         Err(Reach::Library(KEY_REJECTED)) => {
-            let l = linked.clone();
-            api.db(move |store| store.write(|tx| S::AccountsUpstream::key_rejected(tx, &l, now())))
-                .await?;
+            reject_link(api, connection.to_owned(), linked).await?;
             Err(Reach::Library(KEY_REJECTED))
         }
         Err(other) => Err(other),
     }
+}
+
+async fn reject_link<S: Services>(api: &Arc<Api<S>>, source: String, link: Linked) -> wordperch_store::Result<()> {
+    api.db(move |store| {
+        store.write(|tx| {
+            S::LibraryOffline::forget_reader(tx, &link.id)?;
+            if source.starts_with("member-") {
+                S::AccountsUpstream::reject_member(tx, &source, &link, now())
+            } else {
+                S::AccountsUpstream::key_rejected(tx, &link, now())
+            }
+        })
+    })
+    .await
 }
 
 async fn reach<S: Services>(
@@ -271,7 +283,7 @@ async fn reach<S: Services>(
         return Err(Reach::Reader);
     }
     let (c, l, created) = (connection.to_owned(), linked.clone(), account.created_at.clone());
-    if linked.created.is_none() {
+    if linked.created.is_none() && !connection.starts_with("member-") {
         api.db(move |store| store.write(|tx| S::AccountsUpstream::keep_created(tx, &l, &c, &created)))
             .await?;
     }
@@ -281,8 +293,9 @@ async fn reach<S: Services>(
         .into_iter()
         .map(|s| s.id)
         .collect();
+    let source = connection.to_owned();
     let allowed = api
-        .db(move |store| store.read(|db| S::AccountsUpstream::allowed_sections(db, &p, &sections)))
+        .db(move |store| store.read(|db| S::AccountsUpstream::scoped_sections(db, &p, &source, &sections)))
         .await?;
     let restricted = account.age_limit.is_some_and(|a| a.rating > 0);
     Ok((!allowed.is_empty()).then_some((allowed, restricted)))

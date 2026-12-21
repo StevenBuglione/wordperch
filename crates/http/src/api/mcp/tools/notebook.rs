@@ -18,7 +18,7 @@ use wordperch_store::Error;
 use super::super::super::Api;
 use super::super::super::account::Stop;
 use super::super::super::book::with_book;
-use super::super::super::catalog::{Reader, scheduled, with_upstream};
+use super::super::super::catalog::{Reader, combined, scheduled};
 use super::{Fail, failure};
 use crate::Services;
 
@@ -47,8 +47,8 @@ pub(super) async fn visible<S: Services>(
     if ids.is_empty() {
         return Ok(HashSet::new());
     }
-    let upstream = with_upstream(api, reader).await?;
-    let view = upstream.view::<S>(&reader.connection);
+    let upstream = combined(api, reader).await?;
+    let view = upstream.view();
     let (p, c, asked) = (reader.grant.id.clone(), reader.connection.clone(), ids.clone());
     let decided: Vec<Option<bool>> = api
         .db(move |store| store.read(|db| decided::<S>(db, &view, &p, &c, &asked)))

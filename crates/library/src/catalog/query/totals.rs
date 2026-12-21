@@ -1,6 +1,6 @@
 use rusqlite::Connection;
 
-use super::{SeriesTotal, parse};
+use super::{SeriesTotal, resolve};
 
 const SERIES_TOTAL_SECONDS: i64 = 7 * 24 * 60 * 60;
 
@@ -13,7 +13,9 @@ fn long_id(id: &str) -> Option<i64> {
 
 pub fn series_total(db: &Connection, connection: &str, id: &str, now: i64) -> rusqlite::Result<Option<SeriesTotal>> {
     use rusqlite::OptionalExtension as _;
-    let Some(series) = parse(id) else { return Ok(None) };
+    let Some((connection, series)) = resolve(connection, id) else {
+        return Ok(None);
+    };
     let Some(upstream) = long_id(series) else {
         return Ok(None);
     };
@@ -22,7 +24,7 @@ pub fn series_total(db: &Connection, connection: &str, id: &str, now: i64) -> ru
         rusqlite::params![now - SERIES_TOTAL_SECONDS, connection, upstream],
         |r| {
             Ok(SeriesTotal {
-                connection: connection.to_owned(),
+                connection: connection.clone(),
                 upstream: series.to_owned(),
                 total: r.get(0)?,
                 fresh: r.get::<_, Option<i64>>(1)? == Some(1),

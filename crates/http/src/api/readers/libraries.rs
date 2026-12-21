@@ -5,7 +5,7 @@ use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::{Linked, Upstream as _};
 use wordperch_folders_api::Folders as _;
 use wordperch_kavita_api::client::Client as _;
-use wordperch_library_api::catalog::query::QueryCalls as _;
+use wordperch_library_api::source::SourceCalls as _;
 use wordperch_store::now;
 
 pub(super) async fn available<S: Services>(api: &Arc<Api<S>>, id: &str) -> Result<Option<Vec<Library>>, Stop> {
@@ -20,7 +20,22 @@ pub(super) async fn available<S: Services>(api: &Arc<Api<S>>, id: &str) -> Resul
             })
         })
         .await?;
-    let mut available = kavita_libraries(api, id).await?;
+    let mut available = kavita_libraries(api, id, None).await?;
+    let principal = id.to_owned();
+    let memberships = api
+        .db(move |store| store.read(|db| S::AccountsUpstream::members(db, &principal)))
+        .await?;
+    for link in memberships.into_iter().filter(|m| m.state == "linked") {
+        let source = format!("member-{}", link.id);
+        if let Some(libraries) = kavita_libraries(api, id, Some(source)).await? {
+            available
+                .get_or_insert_with(Vec::new)
+                .extend(libraries.into_iter().map(|mut l| {
+                    l.name = format!("{} · {}", link.name, l.name);
+                    l
+                }));
+        }
+    }
     if !native.is_empty() {
         available
             .get_or_insert_with(Vec::new)
@@ -31,8 +46,12 @@ pub(super) async fn available<S: Services>(api: &Arc<Api<S>>, id: &str) -> Resul
     }
     Ok(available)
 }
-async fn kavita_libraries<S: Services>(api: &Arc<Api<S>>, id: &str) -> Result<Option<Vec<Library>>, Stop> {
-    if !api.serves_library().await {
+async fn kavita_libraries<S: Services>(
+    api: &Arc<Api<S>>,
+    id: &str,
+    source: Option<String>,
+) -> Result<Option<Vec<Library>>, Stop> {
+    if source.is_none() && !api.serves_library().await {
         return Ok(None);
     }
     let Some(aead) = api.aead() else { return Ok(None) };
@@ -41,7 +60,7 @@ async fn kavita_libraries<S: Services>(api: &Arc<Api<S>>, id: &str) -> Result<Op
         .db(move |store| {
             store.read(
                 |db| -> wordperch_store::Result<Option<(String, Linked, Option<String>)>> {
-                    let Some(connection) = S::AccountsReader::active_connection(db)? else {
+                    let Some(connection) = source.or(S::AccountsReader::active_connection(db)?) else {
                         return Ok(None);
                     };
                     let linked = match S::AccountsUpstream::scheduled(db, &p, &connection) {
@@ -49,7 +68,11 @@ async fn kavita_libraries<S: Services>(api: &Arc<Api<S>>, id: &str) -> Result<Op
                         Err(Error::Failure(_)) => return Ok(None),
                         Err(e) => return Err(e),
                     };
-                    let base = S::AccountsOwnerReaders::active_source(db)?.map(|(_, base)| base);
+                    let base = if connection.starts_with("member-") {
+                        S::LibrarySource::base_url(db, &connection)?
+                    } else {
+                        S::AccountsOwnerReaders::active_source(db)?.map(|(_, base)| base)
+                    };
                     Ok(Some((connection, linked, base)))
                 },
             )
@@ -61,6 +84,7 @@ async fn kavita_libraries<S: Services>(api: &Arc<Api<S>>, id: &str) -> Result<Op
     let Some(kavita) = base.and_then(|b| api.kavita(&b)) else {
         return Ok(None);
     };
+    let scope = connection.clone();
     let upstream_id = linked.upstream_id.clone();
     let key = api
         .db(move |store| Ok(S::AccountsUpstream::key(store, &aead, &linked, &connection, now())))
@@ -81,7 +105,7 @@ async fn kavita_libraries<S: Services>(api: &Arc<Api<S>>, id: &str) -> Result<Op
     let mut libraries: Vec<(String, Library)> = sections
         .into_iter()
         .map(|s| {
-            let id = permissions::provider_id(&S::LibraryCatalogQuery::qualify(&s.id));
+            let id = permissions::provider_id(&wordperch_library_api::catalog::query::section(&scope, &s.id));
             (s.name.to_lowercase(), Library { id, name: s.name })
         })
         .collect();

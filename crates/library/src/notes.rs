@@ -45,8 +45,10 @@ pub fn one(db: &Connection, principal: &str, id: &str) -> rusqlite::Result<Optio
 }
 
 pub fn for_book(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Vec<Note>> {
+    let canonical = crate::works::canonical(db, book)?;
+    let book = canonical.as_str();
     db.prepare(&format!(
-        "SELECT {COLUMNS} FROM reader_note WHERE principal_id=? AND book_id=? ORDER BY href, start_offset"
+        "SELECT {COLUMNS} FROM reader_note WHERE principal_id=? AND (book_id=?2 OR book_id IN (SELECT alias FROM work_alias WHERE work_id=?2)) ORDER BY href, start_offset"
     ))?
     .query_map([principal, book], |r| read(r).map(|(note, _)| note))?
     .collect()

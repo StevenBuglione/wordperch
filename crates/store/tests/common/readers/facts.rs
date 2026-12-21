@@ -541,4 +541,21 @@ pub(crate) const FACTS: &[Fact] = &[
         since: 87,
         sql: Sql::Same("SELECT * FROM folder_pending ORDER BY connection_id,path"),
     },
+    Fact {
+        name: "edition bindings",
+        since: 88,
+        sql: Sql::Same("SELECT * FROM library_copy_edition ORDER BY copy_id,edition_id"),
+    },
+    Fact {
+        name: "source order",
+        since: 88,
+        sql: Sql::Same("SELECT * FROM library_priority ORDER BY connection_id"),
+    },
+    Fact {
+        name: "source binding",
+        since: 88,
+        sql: Sql::Same(
+            "SELECT c.id,c.saved_provider,a.reader_id,a.upstream_created FROM library_connection c LEFT JOIN library_member_account a ON a.connection_id=c.id ORDER BY 1,3",
+        ),
+    },
 ];

@@ -163,7 +163,7 @@ pub(super) async fn reading_list<S: Services>(
         reader.grant.id.clone(),
         reader.connection.clone(),
         view.libraries.clone(),
-        upstream.view::<S>(&reader.connection),
+        upstream.view(),
     );
     let books = api
         .db(move |store| store.read(|db| list_books::<S>(db, &p, &c, &items, &libraries, &shown)))
@@ -241,7 +241,7 @@ pub(super) async fn my_shelves<S: Services>(api: &Arc<Api<S>>, parts: &Parts, di
     })
     .await?;
     let reader = reader(api, token, display).await?;
-    let upstream = with_upstream(api, &reader).await?;
+    let upstream = super::catalog::combined(api, &reader).await?;
     let mut libraries = upstream.libraries.clone();
     libraries.sort_by(|a, b| utf16::compare(&a.1.to_lowercase(), &b.1.to_lowercase()));
     Ok(ok(&ReaderShelves {

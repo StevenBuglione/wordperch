@@ -205,9 +205,11 @@ fn a_search_finds_writers_by_their_own_names_and_offers_a_spelling() {
         })
         .unwrap();
     let view = View {
-        connection: "c1".into(),
-        sections: vec!["1".into()],
-        age: None,
+        sources: vec![wordperch_library_api::catalog::query::Scope {
+            connection: "c1".into(),
+            sections: vec!["1".into()],
+            age: None,
+        }],
     };
     store
         .read(|db| -> wordperch_store::Result<()> {

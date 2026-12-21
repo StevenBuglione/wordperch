@@ -110,8 +110,8 @@ pub fn summaries(db: &Connection, principal: &str, books: &[String]) -> rusqlite
             FROM reading_edition e
             LEFT JOIN edition_metadata m ON m.edition_id = e.id
             LEFT JOIN reading_checkpoint c ON c.edition_id = e.id AND c.principal_id = ?
-            WHERE e.series_id = ?
-            ORDER BY (e.text_version = 'wp-pdf-text-1'), (c.revision IS NOT NULL) DESC, e.rowid DESC
+            WHERE (e.series_id = ?2 OR e.series_id IN (SELECT alias FROM work_alias WHERE work_id=?2))
+            ORDER BY (e.text_version = 'wp-pdf-text-1'), (c.revision IS NOT NULL) DESC,c.saved_at DESC,e.rowid DESC
             LIMIT 1
         ",
                 params![principal, book],
@@ -189,7 +189,7 @@ pub fn reading_states_ordered(
     let started: Vec<String> = db
         .prepare(
             "
-            SELECT DISTINCT e.series_id FROM reading_checkpoint c JOIN reading_edition e ON e.id = c.edition_id WHERE c.principal_id = ?
+            SELECT DISTINCT COALESCE(a.work_id,e.series_id) FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id LEFT JOIN work_alias a ON a.alias=e.series_id WHERE c.principal_id=?
         ",
         )?
         .query_map([principal], |r| r.get(0))?

@@ -272,7 +272,7 @@ async fn reach<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Reach,
         Err(Stop::Fail(Error::Failure(_)) | Stop::Library(_)) => return Ok(Reach::Skip),
         Err(other) => return Err(other),
     };
-    let view = upstream.view::<S>(&reader.connection);
+    let view = upstream.view();
     let Reader {
         linked,
         connection,

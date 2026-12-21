@@ -1,4 +1,6 @@
+mod group;
 mod service;
+pub(crate) use group::canonical;
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
@@ -30,7 +32,7 @@ fn rows(db: &Connection) -> rusqlite::Result<Vec<Row>> {
             .push(r.get(3)?);
     }
     let mut query = db.prepare(
-        "SELECT book_id, title, isbn, connection_id, upstream_series, upstream_chapter FROM catalog_book ORDER BY rowid",
+        "SELECT c.work_id, b.title, b.isbn, b.connection_id, b.upstream_series,b.upstream_chapter FROM catalog_book b JOIN library_copy c ON c.id=b.copy_id ORDER BY b.rowid",
     )?;
     let rows = query.query_map([], |r| {
         let key: (String, String, String) = (r.get(3)?, r.get(4)?, r.get(5)?);
@@ -156,7 +158,7 @@ fn auto_links(
     joined_to: &dyn Fn(&str, &str) -> String,
 ) -> rusqlite::Result<Vec<AutoLink>> {
     let mut query = db.prepare(
-        "SELECT c.work_id, c.id, c.connection_id, c.link, c.linked_at, b.title FROM library_copy c
+        "SELECT b.book_id, c.id, c.connection_id, c.link, c.linked_at, b.title FROM library_copy c
          JOIN catalog_book b ON b.copy_id=c.id WHERE c.link IN ('identifier', 'hash') ORDER BY c.linked_at DESC",
     )?;
     let rows = query.query_map([], |r| {
@@ -177,7 +179,7 @@ fn auto_links(
 pub fn split(db: &Connection, work: &str, copy: &str, now: i64) -> Result<String> {
     let link: Option<String> = db
         .query_row(
-            "SELECT link FROM library_copy WHERE id=? AND work_id=?",
+            "SELECT link FROM library_copy c JOIN catalog_book b ON b.copy_id=c.id WHERE c.id=? AND b.book_id=?",
             params![copy, work],
             |r| r.get(0),
         )
@@ -186,7 +188,10 @@ pub fn split(db: &Connection, work: &str, copy: &str, now: i64) -> Result<String
     if link != "identifier" && link != "hash" {
         return Err(Error::Failure("copy_not_linked"));
     }
-    db.execute("INSERT INTO library_series(id) VALUES(?)", [copy])?;
+    if link == "hash" {
+        group::undo(db, work, copy)?;
+    }
+    db.execute("INSERT OR IGNORE INTO library_series(id) VALUES(?)", [copy])?;
     db.execute(
         "UPDATE library_copy SET work_id=?, link='origin', linked_at=? WHERE id=?",
         params![copy, now, copy],
@@ -223,11 +228,13 @@ pub fn decide_different(db: &Connection, a: &str, b: &str, now: i64) -> Result<(
     if known != 2 {
         return Err(Error::Failure("book_not_found"));
     }
+    group::undo(db, a, b)?;
     Ok(decide(db, a, b, "different", now)?)
 }
 
 pub fn reverse(db: &Connection, a: &str, b: &str) -> Result<()> {
     let (low, high) = ordered(a, b);
+    group::undo(db, a, b)?;
     let removed = db.execute(
         "DELETE FROM work_link_decision WHERE work_a=? AND work_b=?",
         params![low, high],

@@ -14,6 +14,7 @@ pub struct Candidate {
 
 pub trait Offline<D: Db> {
     fn confirm(db: &D::Conn, principal: &str, work: &str, title: &str, now: i64) -> Result<(), D::Error>;
+    fn forget_reader(db: &D::Conn, principal: &str) -> Result<(), D::Error>;
     fn revoke(db: &D::Conn, principal: &str, work: &str) -> Result<(), D::Error>;
     fn title(db: &D::Conn, principal: &str, work: &str, now: i64) -> Result<Option<String>, D::Error>;
     fn books(db: &D::Conn, principal: &str, now: i64) -> Result<Vec<(String, String)>, D::Error>;

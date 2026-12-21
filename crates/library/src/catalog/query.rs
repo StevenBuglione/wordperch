@@ -17,13 +17,10 @@ pub use rules::rule_condition;
 pub use terms::{fts_query, search_terms, surname_key};
 pub use totals::{keep_series_total, series_total};
 pub use wordperch_library_api::catalog::query::{Author, Book, Condition, Key, Page, Query, Series, SeriesTotal, View};
+use wordperch_library_api::catalog::query::{Scope, resolve, scoped, section};
 
 pub fn qualify(id: &str) -> String {
-    if id.starts_with('@') {
-        format!("@/{id}")
-    } else {
-        id.to_owned()
-    }
+    scoped("", id)
 }
 
 pub fn parse(id: &str) -> Option<&str> {
@@ -34,6 +31,14 @@ pub fn parse(id: &str) -> Option<&str> {
 }
 
 pub fn view_visible(this: &View) -> String {
+    if this.sources.is_empty() {
+        return "0".to_owned();
+    }
+    let clauses = this.sources.iter().map(scope_visible).collect::<Vec<_>>();
+    format!("({})", clauses.join(" OR "))
+}
+
+fn scope_visible(this: &Scope) -> String {
     let libraries = if this.sections.is_empty() {
         "0".to_owned()
     } else {
@@ -103,13 +108,14 @@ fn strings(raw: Option<String>) -> Vec<String> {
 }
 
 fn read_book(r: &Row<'_>, age: usize) -> rusqlite::Result<Book> {
+    let connection: String = r.get(19)?;
     let writers: Option<String> = r.get(18)?;
     let writers = writers.map_or_else(Vec::new, |w| {
         w.split('\u{1e}')
             .filter_map(|pair| {
                 let mut parts = pair.split('\u{1f}');
                 match (parts.next(), parts.next(), parts.next()) {
-                    (Some(person), Some(name), None) => Some((qualify(person), name.to_owned())),
+                    (Some(person), Some(name), None) => Some((scoped(&connection, person), name.to_owned())),
                     _ => None,
                 }
             })
@@ -120,7 +126,7 @@ fn read_book(r: &Row<'_>, age: usize) -> rusqlite::Result<Book> {
     Ok(Book {
         id: r.get(0)?,
         title: r.get(1)?,
-        upstream_series: qualify(&r.get::<_, String>(2)?),
+        upstream_series: scoped(&connection, &r.get::<_, String>(2)?),
         upstream_chapter: r.get(3)?,
         number: r.get(4)?,
         position: r.get(5)?,
@@ -133,7 +139,7 @@ fn read_book(r: &Row<'_>, age: usize) -> rusqlite::Result<Book> {
         pages: r.get::<_, Option<i32>>(12)?.unwrap_or(0),
         series_name: if count > 1 { Some(r.get(15)?) } else { None },
         series_books: count,
-        library_id: qualify(&r.get::<_, String>(17)?),
+        library_id: section(&connection, &r.get::<_, String>(17)?),
         writers,
         age_rating: r.get(age)?,
     })
@@ -315,11 +321,37 @@ fn view_condition(this: &View, query: &Query) -> Option<Sql> {
             [Key::Text(matched)],
         );
     }
+    if query.series.is_none()
+        && query.author.is_none()
+        && query.rules.is_none()
+        && query.text.as_deref().is_none_or(str::is_empty)
+    {
+        sql.text(&preferred(this));
+    } else {
+        let inner = std::mem::take(&mut sql.text);
+        sql.text = format!(
+            "b.rowid IN (SELECT rowid FROM (SELECT b.rowid AS rowid, row_number() OVER (PARTITION BY b.book_id ORDER BY {PREFERENCE}) AS rank {JOINED} WHERE {inner}) WHERE rank=1)"
+        );
+    }
     Some(sql)
 }
 
+const PREFERENCE: &str = "COALESCE((SELECT p.rank FROM library_priority p WHERE p.connection_id=CASE WHEN b.connection_id='native-folders' THEN s.library_id ELSE b.connection_id END),(SELECT m.position FROM library_member m WHERE m.connection_id=CASE WHEN b.connection_id='native-folders' THEN s.library_id ELSE b.connection_id END),0), b.copy_id";
+
+fn preferred(this: &View) -> String {
+    let visible = view_visible(this);
+    format!(
+        " AND (NOT EXISTS (SELECT 1 FROM catalog_book other WHERE other.book_id=b.book_id AND other.copy_id<>b.copy_id) OR b.rowid IN (SELECT rowid FROM (SELECT b.rowid AS rowid, row_number() OVER (PARTITION BY b.book_id ORDER BY {PREFERENCE}) AS rank {JOINED} WHERE {visible}) WHERE rank=1))"
+    )
+}
+
 fn view_parsed(this: &View, id: &str) -> (String, String) {
-    parse(id).map_or_else(Default::default, |own| (this.connection.clone(), own.to_owned()))
+    let primary = this
+        .sources
+        .iter()
+        .find(|s| !s.connection.starts_with("member-") && s.connection != "native-folders")
+        .map_or("", |s| s.connection.as_str());
+    resolve(primary, id).map_or_else(Default::default, |(source, local)| (source, local.to_owned()))
 }
 
 pub fn view_books(this: &View, db: &Connection, query: &Query) -> rusqlite::Result<Page> {
@@ -466,11 +498,11 @@ pub fn view_series(this: &View, db: &Connection, matched: Option<&str>) -> rusql
             FROM catalog_series s JOIN catalog_book b ON b.connection_id=s.connection_id AND b.upstream_series=s.upstream_id
             WHERE s.book_count > 1 AND {}
             {filter}
-            GROUP BY s.connection_id, s.upstream_id ORDER BY s.sort_name, s.connection_id={} DESC" , view_visible(this) , sql_list (std :: slice :: from_ref (& this . connection))) ;
+            GROUP BY s.connection_id, s.upstream_id ORDER BY s.sort_name, s.connection_id" , view_visible(this)) ;
     let mut statement = db.prepare(&sql)?;
     let read = |r: &Row<'_>| {
         Ok(Series {
-            id: qualify(&r.get::<_, String>(0)?),
+            id: scoped(&r.get::<_, String>(8)?, &r.get::<_, String>(0)?),
             name: r.get(1)?,
             books: r.get(2)?,
             author: r.get(7)?,
@@ -519,7 +551,7 @@ pub(super) fn view_authors_of(
         .prepare(&sql)?
         .query_map(rusqlite::params_from_iter(args), |r| {
             Ok(Author {
-                id: qualify(&r.get::<_, String>(0)?),
+                id: scoped(&r.get::<_, String>(5)?, &r.get::<_, String>(0)?),
                 name: r.get(1)?,
                 books: r.get(2)?,
                 series: r.get(3)?,
@@ -532,9 +564,14 @@ pub(super) fn view_authors_of(
 }
 
 pub fn view_allows(this: &View, book: &Book) -> bool {
-    if !this.sections.iter().any(|s| qualify(s) == book.library_id) {
+    let Some(this) = this.sources.iter().find(|source| {
+        source
+            .sections
+            .iter()
+            .any(|id| section(&source.connection, id) == book.library_id)
+    }) else {
         return false;
-    }
+    };
     match this.age.filter(|a| a.rating > 0) {
         None => true,
         Some(age) if book.age_rating <= 0 => age.include_unrated,

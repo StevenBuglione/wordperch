@@ -26,6 +26,7 @@ pub(super) const WHOLE_SERIES: &str = "0";
 const REMEMBER_SECONDS: i64 = 600;
 
 pub(super) struct Opened {
+    pub(super) connection: String,
     pub(super) title: String,
     pub(super) live: Option<ProgressLocator>,
 }
@@ -49,12 +50,13 @@ pub(super) async fn checked_edition<S: Services>(
         .db(move |store| store.read(|db| S::ReadingPosition::book_of(db, &e)))
         .await?
         .ok_or_else(|| refused("book_not_found"))?;
-    match readable_book(api, reader, &book, live).await {
+    match readable_book(api, reader, &book, live, edition).await {
         Err(Stop::Library(code)) if offline::DOWN.contains(&code) => {
             let title = offline_title(api, reader, &book).await?;
             Ok(Opened {
                 title: title.ok_or(Stop::Library(code))?,
                 live: None,
+                connection: reader.connection.clone(),
             })
         }
         other => other,
@@ -116,12 +118,21 @@ pub(super) async fn book_copy<S: Services>(
     reader: &Reader,
     book: &str,
 ) -> Result<(Own<S::KavitaClient>, Lent), Stop> {
+    selected_copy(api, reader, book, None).await
+}
+
+async fn selected_copy<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+    edition: Option<&str>,
+) -> Result<(Own<S::KavitaClient>, Lent), Stop> {
     let (p, b) = (reader.grant.id.clone(), book.to_owned());
     let loan = api
         .db(move |store| store.write(|tx| S::LibraryLoans::open(tx, &p, &b, now())))
         .await?;
     match loan {
-        None => Ok((own_copy(api, reader, book, false).await?.0, None)),
+        None => Ok((permitted_copy(api, reader, book, false, edition).await?.0, None)),
         Some(loan) => {
             let (own, _, lender) = lent_copy(api, reader, &loan).await?;
             Ok((own, Some((loan, lender))))
@@ -169,8 +180,9 @@ async fn readable_book<S: Services>(
     reader: &Reader,
     book: &str,
     live: bool,
+    edition: &str,
 ) -> Result<Opened, Stop> {
-    let opened = read_book(api, reader, book, live).await;
+    let opened = read_book(api, reader, book, live, edition).await;
     if let Err(Stop::Fail(Error::Failure(code))) = &opened
         && offline::REFUSALS.contains(code)
     {
@@ -179,24 +191,35 @@ async fn readable_book<S: Services>(
     opened
 }
 
-async fn read_book<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str, live: bool) -> Result<Opened, Stop> {
-    let (Own { upstream, title, .. }, loan) = book_copy(api, reader, book).await?;
+async fn read_book<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+    live: bool,
+    edition: &str,
+) -> Result<Opened, Stop> {
+    let (Own { upstream, title, .. }, loan) = selected_copy(api, reader, book, Some(edition)).await?;
     let action = async {
         if !upstream.can_download {
             return Err(refused("download_denied"));
         }
         remember(api, &reader.grant.id, book, &title).await?;
         Ok(if live {
-            live_place(api, &upstream, &reader.connection, book).await
+            live_place(api, &upstream, &upstream.source.connection, book).await
         } else {
             None
         })
     };
     let live = closed(api, reader, loan.as_ref(), action.await).await?;
-    Ok(Opened { title, live })
+    Ok(Opened {
+        title,
+        live,
+        connection: upstream.source.connection,
+    })
 }
 
 pub(super) struct Own<K> {
+    pub(super) copy: String,
     pub(super) upstream: Upstream<K>,
     pub(super) series: Series,
     pub(super) chapter: String,
@@ -204,8 +227,9 @@ pub(super) struct Own<K> {
 }
 
 impl<K> Own<K> {
-    pub(super) fn label<S: Services>(&self) -> String {
-        let section = S::LibraryCatalogQuery::qualify(&self.series.library_id);
+    pub(super) fn label(&self) -> String {
+        let section =
+            wordperch_library_api::catalog::query::section(&self.upstream.source.connection, &self.series.library_id);
         self.upstream
             .libraries
             .iter()
@@ -235,10 +259,11 @@ pub(super) async fn book_cover<S: Services>(
         Ok(cover) => Ok(cover),
         Err(Failure("upstream_not_found")) => Err(hidden()),
         Err(Failure(code)) => {
-            let account = loan.as_ref().map_or(reader, |(_, lender)| lender);
+            let account = &upstream.source;
             Err(library_failed(api, account, code).await)
         }
     };
+    current(api, &upstream.source).await?;
     closed(api, reader, loan.as_ref(), cover).await
 }
 
@@ -248,22 +273,47 @@ pub(super) async fn own_copy<S: Services>(
     book: &str,
     order: bool,
 ) -> Result<(Own<S::KavitaClient>, Order), Stop> {
-    let (b, c) = (book.to_owned(), reader.connection.clone());
-    let found = api
-        .db(move |store| {
-            store.read(|db| {
-                let Some(copy) = S::LibraryCopies::of(db, &c, &b)? else {
-                    return Ok(None);
-                };
-                let listed = match S::LibraryCatalogQuery::book_by_copy(db, &b, &copy.id)? {
-                    Some(listed) => Some(listed),
-                    None => S::LibraryCatalogQuery::book(db, &c, &b)?,
-                };
-                Ok(Some((copy, listed)))
-            })
-        })
+    permitted_copy(api, reader, book, order, None).await
+}
+
+async fn permitted_copy<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+    order: bool,
+    edition: Option<&str>,
+) -> Result<(Own<S::KavitaClient>, Order), Stop> {
+    let edition = edition.map(str::to_owned);
+    let sources = super::catalog::available(api, reader).await?;
+    let (id, principal) = (book.to_owned(), reader.grant.id.clone());
+    let candidates = api
+        .db(move |store| store.read(|db| Ok(S::LibraryCopies::candidates(db, &id, &principal, edition.as_deref())?)))
         .await?;
-    let (copy, listed) = found.ok_or_else(hidden)?;
+    let mut failure = None;
+    for copy in candidates {
+        let Some(source) = sources.iter().find(|r| r.connection == copy.connection) else {
+            continue;
+        };
+        match from_source(api, source, copy, order).await {
+            Ok(opened) => return Ok(opened),
+            Err(Stop::Fail(Error::Failure("book_not_found"))) => {}
+            Err(stop @ Stop::Library(_)) => failure = Some(stop),
+            Err(other) => return Err(other),
+        }
+    }
+    Err(failure.unwrap_or_else(hidden))
+}
+
+async fn from_source<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    copy: wordperch_library_api::copies::Copy,
+    order: bool,
+) -> Result<(Own<S::KavitaClient>, Order), Stop> {
+    let (work, id) = (copy.work.clone(), copy.id.clone());
+    let listed = api
+        .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::book_by_copy(db, &work, &id)?)))
+        .await?;
     let series = copy.series.clone();
     let reached = with_upstream_and(api, reader, |kavita, key| async move {
         if order {
@@ -279,19 +329,21 @@ pub(super) async fn own_copy<S: Services>(
         other => other?,
     };
     let detail = series_of(detail)?;
-    let section = S::LibraryCatalogQuery::qualify(&detail.library_id);
+    let section = wordperch_library_api::catalog::query::section(&reader.connection, &detail.library_id);
     if !upstream.libraries.iter().any(|(id, _)| *id == section) {
         return Err(hidden());
     }
     if listed
         .as_ref()
-        .is_some_and(|l| !S::LibraryCatalogQuery::view_allows(&upstream.view::<S>(&reader.connection), l))
+        .is_some_and(|l| !S::LibraryCatalogQuery::view_allows(&upstream.view(), l))
     {
         return Err(hidden());
     }
+    current(api, reader).await?;
     let title = listed.map_or_else(|| detail.name.clone(), |l| l.title);
     Ok((
         Own {
+            copy: copy.id,
             upstream,
             series: detail,
             chapter: copy.chapter,

@@ -28,7 +28,7 @@ use wordperch_store::{Error, now};
 
 use super::super::Api;
 use super::super::account::{Stop, early, ok, token};
-use super::super::catalog::{Reader, reader, with_upstream};
+use super::super::catalog::{Reader, combined, reader};
 use super::super::support::{error, query as param};
 use super::{State, live};
 use crate::Services;
@@ -109,13 +109,20 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
     let (wpm, offset) = (int(parts, "wpm"), int(parts, "utcOffset"));
     let reader = reader(api, token, display).await?;
     let searching = !query.is_empty();
-    let is_ready = ready(api, &reader).await?;
-    let snapshot = !searching && is_ready;
-    let upstream = with_upstream(api, &reader).await;
+    let upstream = combined(api, &reader).await;
+    let multiple = upstream
+        .as_ref()
+        .is_ok_and(|u| !u.others.is_empty() || u.source.connection != reader.connection);
+    let is_ready = multiple || ready(api, &reader).await?;
+    let snapshot = is_ready
+        && (!searching
+            || multiple
+            || reader.connection.starts_with("member-")
+            || reader.connection == wordperch_folders_api::NATIVE);
     let listed = match upstream {
         Ok(upstream) if snapshot => {
-            let view = upstream.view::<S>(&reader.connection);
-            newest(api, &reader, &view, &upstream.libraries)
+            let view = upstream.view();
+            newest(api, &reader, &view, &upstream.libraries, &query)
                 .await
                 .map(|rows| (upstream, rows))
         }
@@ -132,7 +139,7 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
         Err(stop) => return Err(stop),
     };
     let mut ask = Ask {
-        view: upstream.view::<S>(&reader.connection),
+        view: upstream.view(),
         libraries: upstream.libraries,
         age: upstream.age,
         can_read: upstream.can_download,
@@ -166,21 +173,58 @@ async fn ready<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<bool, 
         .await?)
 }
 
+type SeriesRows = (Vec<Series>, HashMap<String, Option<String>>);
+
+fn matching<S: Services>(db: &Connection, view: &View, text: String) -> wordperch_store::Result<SeriesRows> {
+    let filter = wordperch_library_api::catalog::query::Query {
+        text: Some(text),
+        limit: 48,
+        ..Default::default()
+    };
+    let books = S::LibraryCatalogQuery::view_books(view, db, &filter)?;
+    let mut rows = Vec::new();
+    let mut authors = HashMap::new();
+    for book in books.rows {
+        let author = book.author().map(str::to_owned);
+        if authors.insert(book.upstream_series.clone(), author).is_none() {
+            rows.push(Series {
+                id: book.upstream_series,
+                library_id: book.library_id,
+                name: book.series_name.unwrap_or(book.title),
+            });
+        }
+    }
+    Ok((rows, authors))
+}
+
 async fn newest<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     view: &View,
     libraries: &[(String, String)],
-) -> Result<(Vec<Series>, HashMap<String, Option<String>>), Stop> {
+    query: &str,
+) -> Result<SeriesRows, Stop> {
     if libraries.is_empty() {
         return Ok((Vec::new(), HashMap::new()));
     }
-    let (p, c, view) = (reader.grant.id.clone(), reader.connection.clone(), view.clone());
+    let (p, view) = (reader.grant.id.clone(), view.clone());
+    let query = query.to_owned();
     let ids: Vec<String> = libraries.iter().map(|(id, _)| id.clone()).collect();
     Ok(api
         .db(move |store| {
             store.read(|db| {
-                let in_progress = S::LibraryHomeBooks::in_progress(db, &p, &c)?;
+                if !query.is_empty() {
+                    return matching::<S>(db, &view, query);
+                }
+                let mut in_progress = Vec::new();
+                for scope in &view.sources {
+                    let source = &scope.connection;
+                    in_progress.extend(
+                        S::LibraryHomeBooks::in_progress(db, &p, source)?
+                            .into_iter()
+                            .map(|id| wordperch_library_api::catalog::query::scoped(source, &id)),
+                    );
+                }
                 let recent = S::LibraryHomeBooks::newest_series(db, &view, 48, None)?;
                 let missing: Vec<String> = in_progress
                     .into_iter()

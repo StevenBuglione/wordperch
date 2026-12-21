@@ -297,6 +297,12 @@ pub enum WorkMatchesSuggestionsItemReason {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct WorkPair {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Group these works while keeping both originals. Omit to mark them as different."
+    )]
+    pub same: Option<bool>,
     #[wire(min_length = 1, max_length = 128)]
     pub a: String,
     #[wire(min_length = 1, max_length = 128)]

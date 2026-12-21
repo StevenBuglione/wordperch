@@ -143,7 +143,7 @@ pub(crate) const BUILT: &[Allowed] = &[
     ),
     allow(
         "crates/library/src/copies.rs",
-        "join",
+        "unclaimed",
         "each table and column that holds a work, read from pragma_table_info",
     ),
     allow(

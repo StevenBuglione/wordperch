@@ -14,14 +14,18 @@ pub(super) fn unavailable() -> Stop {
 
 impl<S: Services> Api<S> {
     pub(super) async fn serves_books(&self) -> bool {
-        use wordperch_folders_api::Folders as _;
+        use wordperch_library_api::members::Members as _;
         if self.serves_library().await {
             return true;
         }
         let Ok(store) = self.store() else { return false };
-        tokio::task::spawn_blocking(move || store.read(S::Folders::sections).is_ok_and(|list| !list.is_empty()))
-            .await
-            .unwrap_or(false)
+        tokio::task::spawn_blocking(move || {
+            store
+                .read(|db| Ok::<_, Error>(S::LibraryMembers::libraries(db, false)?))
+                .is_ok_and(|list| list.libraries.iter().any(|l| !l.first && l.state != "disabled"))
+        })
+        .await
+        .unwrap_or(false)
     }
 
     pub(crate) async fn serves_library(&self) -> bool {

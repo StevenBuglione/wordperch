@@ -83,6 +83,7 @@
     {"installed_rank": 81, "version": "84", "description": "ai task stopped by", "type": "SQL", "script": "V84__ai_task_stopped_by.sql", "checksum": -902306155, "success": true},
     {"installed_rank": 82, "version": "85", "description": "independent readers", "type": "SQL", "script": "V85__independent_readers.sql", "checksum": -1150612521, "success": true},
     {"installed_rank": 83, "version": "86", "description": "reader passkeys", "type": "SQL", "script": "V86__reader_passkeys.sql", "checksum": 1557861714, "success": true},
-    {"installed_rank": 84, "version": "87", "description": "folder libraries", "type": "SQL", "script": "V87__folder_libraries.sql", "checksum": 978950961, "success": true}
+    {"installed_rank": 84, "version": "87", "description": "folder libraries", "type": "SQL", "script": "V87__folder_libraries.sql", "checksum": 978950961, "success": true},
+    {"installed_rank": 85, "version": "88", "description": "library access", "type": "SQL", "script": "V88__library_access.sql", "checksum": 375309504, "success": true}
   ]
 }

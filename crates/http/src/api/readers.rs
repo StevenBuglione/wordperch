@@ -6,6 +6,7 @@ use wordperch_accounts_api::owner_readers::OwnerReaders as _;
 use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_intelligence_api::usage::UsageCalls as _;
+use wordperch_library_api::offline::Offline as _;
 use wordperch_plugins_api::host::Host as _;
 use wordperch_reading_api::remote::Remote as _;
 
@@ -245,6 +246,7 @@ async fn change_permissions<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id:
     api.db(move |store| {
         store.write(|tx| {
             known::<S>(tx, &reader)?;
+            S::LibraryOffline::forget_reader(tx, &reader)?;
             S::AccountsPermissions::write(tx, &reader, &chosen, now(), "owner")
         })
     })
@@ -265,6 +267,7 @@ async fn group_permissions<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: St
                 monthly_requests: current.monthly_requests,
                 ..Stored::default()
             };
+            S::LibraryOffline::forget_reader(tx, &reader)?;
             S::AccountsPermissions::write(tx, &reader, &kept, now, "groups")?;
             S::AccountsIdentity::apply_groups(tx, &reader, &S::AccountsOwnerReaders::last_groups(tx, &reader)?, now)
         })

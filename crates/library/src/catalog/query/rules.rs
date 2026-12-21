@@ -1,17 +1,18 @@
 use wordperch_core::numeric::{Approx, Saturate};
 use wordperch_core::utf16;
 
-use super::{Condition, Key, marks, parse};
+use super::{Condition, Key, marks, resolve};
 use crate::catalog::sync::sql_list;
 
-fn any_of(ids: &[&str], connection: &str, args: &mut Vec<Key>, each: &str) -> String {
+fn any_of(ids: &[String], connection: &str, args: &mut Vec<Key>, each: &str) -> String {
+    let ids = ids.iter().filter_map(|id| resolve(connection, id)).collect::<Vec<_>>();
     if ids.is_empty() {
         return "0".into();
     }
     let all: Vec<&str> = ids
         .iter()
-        .map(|id| {
-            args.push(Key::Text(connection.to_owned()));
+        .map(|(source, id)| {
+            args.push(Key::Text(source.clone()));
             args.push(Key::Text((*id).to_owned()));
             each
         })
@@ -55,15 +56,26 @@ fn ratings(wanted: &[String], reader: &str, args: &mut Vec<Key>) -> String {
 }
 
 fn libraries(wanted: &[String], connection: &str) -> String {
-    let sections: Vec<String> = wanted.iter().filter_map(|l| parse(l).map(str::to_owned)).collect();
-    if sections.is_empty() {
-        "0".into()
+    let filters = wanted
+        .iter()
+        .filter_map(|id| {
+            let (source, section) = resolve(connection, id)?;
+            let source = if id.starts_with("member-") {
+                "native-folders".to_owned()
+            } else {
+                source
+            };
+            Some(format!(
+                "(b.connection_id={} AND s.library_id={})",
+                sql_list(&[source]),
+                sql_list(&[section.to_owned()])
+            ))
+        })
+        .collect::<Vec<_>>();
+    if filters.is_empty() {
+        "0".to_owned()
     } else {
-        format!(
-            "((b.connection_id={} AND s.library_id IN ({})))",
-            sql_list(&[connection.to_owned()]),
-            sql_list(&sections)
-        )
+        format!("({})", filters.join(" OR "))
     }
 }
 
@@ -93,13 +105,13 @@ pub fn rule_condition(
     let mut parts: Vec<String> = Vec::new();
     let mut args: Vec<Key> = Vec::new();
     if !rules.authors.is_empty() {
-        let people: Vec<&str> = rules.authors.iter().filter_map(|a| parse(a)).collect();
-        parts.push(any_of(&people, connection, &mut args, "(b.connection_id=? AND EXISTS (SELECT 1 FROM catalog_writer w WHERE w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter AND w.person_id=?))"));
+        let people = &rules.authors;
+        parts.push(any_of(people, connection, &mut args, "(b.connection_id=? AND EXISTS (SELECT 1 FROM catalog_writer w WHERE w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter AND w.person_id=?))"));
     }
     if !rules.series.is_empty() {
-        let series: Vec<&str> = rules.series.iter().filter_map(|a| parse(a)).collect();
+        let series = &rules.series;
         parts.push(any_of(
-            &series,
+            series,
             connection,
             &mut args,
             "(b.connection_id=? AND b.upstream_series=?)",

@@ -27,7 +27,7 @@ use wordperch_store::{Error, now};
 
 use super::Api;
 use super::account::{Stop, early, ok, token};
-use super::catalog::{Reader, Upstream, reader, with_upstream};
+use super::catalog::{Reader, Upstream, combined, reader};
 use super::support::{error, query as param};
 use crate::Services;
 pub(super) use authors::{AuthorRow, app_author, author_detail, author_list, authors};
@@ -226,9 +226,10 @@ pub(super) async fn view<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
 ) -> Result<(Upstream<S::KavitaClient>, View, bool), Stop> {
-    let upstream = with_upstream(api, reader).await?;
-    let view = upstream.view::<S>(&reader.connection);
-    let is_ready = ready(api, reader).await?;
+    let upstream = combined(api, reader).await?;
+    let view = upstream.view();
+    let is_ready =
+        !upstream.others.is_empty() || upstream.source.connection != reader.connection || ready(api, reader).await?;
     Ok((upstream, view, is_ready))
 }
 

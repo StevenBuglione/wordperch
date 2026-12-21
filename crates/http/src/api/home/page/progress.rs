@@ -52,20 +52,29 @@ fn listed<S: Services>(
     let (connection, libraries) = (&ask.reader.connection, ask.library_ids());
     let mut paired: Vec<(String, &Series)> = Vec::new();
     for row in &ask.rows {
-        let first = match S::LibraryCopies::first_of(tx, connection, &row.id)? {
-            Some(copy) => copy.work,
-            None => S::LibraryCopies::find_or_create(tx, connection, &row.id, "0", now(), || Ok(None))?.work,
+        let id = if ask.source.ready() {
+            row.id.clone()
+        } else {
+            wordperch_library_api::catalog::query::scoped(connection, &row.id)
         };
-        let all: Vec<String> = by_series
-            .get(S::LibraryCatalogQuery::qualify(&row.id).as_str())
-            .map_or_else(Vec::new, |list| {
-                list.iter()
-                    .filter(|b| b.allowed(&libraries, ask.age))
-                    .take(60)
-                    .map(|b| b.id.clone())
-                    .collect()
-            });
-        let ids = if all.len() > 1 { all } else { vec![first] };
+        let all: Vec<String> = by_series.get(id.as_str()).map_or_else(Vec::new, |list| {
+            list.iter()
+                .filter(|b| b.allowed(&libraries, ask.age))
+                .take(60)
+                .map(|b| b.id.clone())
+                .collect()
+        });
+        let ids = if !all.is_empty() {
+            all
+        } else if ask.source.ready() {
+            continue;
+        } else {
+            let first = match S::LibraryCopies::first_of(tx, connection, &row.id)? {
+                Some(copy) => copy.work,
+                None => S::LibraryCopies::find_or_create(tx, connection, &row.id, "0", now(), || Ok(None))?.work,
+            };
+            vec![first]
+        };
         for id in ids {
             if paired.iter().all(|(known, _)| *known != id) {
                 paired.push((id, row));
@@ -76,7 +85,7 @@ fn listed<S: Services>(
     let summaries = S::LibraryHomeCinema::summaries(tx, &ask.reader.grant.id, &ids)?;
     let mut list = Vec::with_capacity(paired.len());
     for (id, row) in &paired {
-        let known = match by_id.get(id.as_str()) {
+        let known = match by_id.get(id.as_str()).filter(|b| b.allowed(&libraries, ask.age)) {
             Some(b) => Some(b.title.clone()),
             None if !ask.source.ready() => S::LibraryCatalogQuery::book(tx, connection, id)?.map(|b| b.title),
             None => None,
@@ -102,7 +111,11 @@ pub(super) fn in_progress<S: Services>(
     let (list, summaries) = listed::<S>(tx, ask, every)?;
     let principal = &ask.reader.grant.id;
     let ordered = if ask.source == Source::Catalogue {
-        S::LibraryHomeBooks::kavita_progress(tx, principal, &ask.reader.connection)?
+        let mut all = Vec::new();
+        for scope in &ask.view.sources {
+            all.extend(S::LibraryHomeBooks::kavita_progress(tx, principal, &scope.connection)?);
+        }
+        all
     } else {
         Vec::new()
     };

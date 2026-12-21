@@ -116,12 +116,54 @@ struct Series<'a> {
     now: i64,
 }
 
+fn native_ids(
+    db: &Connection,
+    series: &Series<'_>,
+    chapters: &[String],
+    isbns: &HashMap<String, Option<String>>,
+) -> Result<Vec<(String, Copy)>> {
+    let source = series.connection;
+    let id = &series.id;
+    let previous = copies::at(db, source, id, WHOLE_SERIES)?;
+    if let (Some(copy), [only]) = (previous, chapters) {
+        copies::move_to(db, &copy.id, only)?;
+    }
+    let mut rows = Vec::with_capacity(chapters.len());
+    for chapter in chapters {
+        let moved: Option<String> = db
+            .query_row(
+                "SELECT id FROM library_copy WHERE connection_id=? AND upstream_chapter=? AND upstream_series<>?",
+                params![source, chapter, id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if let Some(copy) = moved {
+            db.execute("DELETE FROM catalog_book WHERE copy_id=?", [&copy])?;
+            db.execute(
+                "UPDATE library_copy SET upstream_series=? WHERE id=?",
+                params![id, copy],
+            )?;
+        }
+        let copy = copies::find_or_create(db, source, id, chapter, series.now, || {
+            match isbns.get(chapter).and_then(Option::as_deref) {
+                Some(isbn) => identified_work(db, source, isbn),
+                None => Ok(None),
+            }
+        })?;
+        rows.push((chapter.clone(), copy));
+    }
+    Ok(rows)
+}
+
 fn book_ids(
     db: &Connection,
     series: &Series<'_>,
     chapters: &[String],
     isbns: &HashMap<String, Option<String>>,
 ) -> Result<Vec<(String, Copy)>> {
+    if series.connection == "native-folders" {
+        return native_ids(db, series, chapters, isbns);
+    }
     let (connection, id, now) = (series.connection, series.id.as_str(), series.now);
     let identified = |book: &str| -> rusqlite::Result<Option<String>> {
         match isbns.get(book).and_then(Option::as_deref) {
@@ -274,7 +316,7 @@ fn insert_books(
             &series.connection,
             &series.id,
             &key,
-            &copy.work,
+            &crate::works::canonical(db, &copy.work)?,
             &count(index),
             &book.number,
             &title,

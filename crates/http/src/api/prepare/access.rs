@@ -15,6 +15,7 @@ use crate::api::book::{Order, Own, forget, own_copy, refused, remember};
 use crate::api::catalog::{Reader, Upstream, current, library_failed, scheduled, with_upstream};
 
 pub(in crate::api) struct Readable<K> {
+    pub(in crate::api) copy: String,
     pub(in crate::api) upstream: Upstream<K>,
     pub(in crate::api) series: String,
     pub(in crate::api) chapter: String,
@@ -38,8 +39,8 @@ impl<K: wordperch_kavita_api::client::Client> Readable<K> {
         answer.map_err(|Failure(code)| code)
     }
 
-    pub(in crate::api) fn account<'a>(&'a self, reader: &'a Reader) -> &'a Reader {
-        self.loan.as_ref().map_or(reader, |(_, lender)| lender)
+    pub(in crate::api) fn account<'a>(&'a self, _reader: &'a Reader) -> &'a Reader {
+        &self.upstream.source
     }
 }
 
@@ -86,6 +87,7 @@ pub(in crate::api) async fn open<S: Services>(
 
 fn readable<K>(own: Own<K>, order: Order, mine: bool, loan: Option<(Loan, Reader)>) -> Readable<K> {
     Readable {
+        copy: own.copy,
         upstream: own.upstream,
         series: own.series.id,
         chapter: own.chapter,
@@ -117,12 +119,14 @@ pub(in crate::api) async fn lent_copy<S: Services>(
         .await?;
     if let Some(listed) = &listed {
         let view = query::View {
-            connection: reader.connection.clone(),
-            sections: S::LibraryCatalogQuery::parse(&listed.library_id)
-                .map(str::to_owned)
-                .into_iter()
-                .collect(),
-            age,
+            sources: vec![query::Scope {
+                connection: reader.connection.clone(),
+                sections: vec![
+                    query::resolve(&reader.connection, &listed.library_id)
+                        .map_or(String::new(), |(_, id)| id.to_owned()),
+                ],
+                age,
+            }],
         };
         if !S::LibraryCatalogQuery::view_allows(&view, listed) {
             return Err(refused("book_not_found"));
@@ -192,6 +196,7 @@ pub(in crate::api) async fn close<S: Services, T>(
                 if let Some((_, lender)) = &readable.loan {
                     current(api, lender).await?;
                 }
+                current(api, &readable.upstream.source).await?;
                 current(api, reader).await?;
                 Ok(value)
             }

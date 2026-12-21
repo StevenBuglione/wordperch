@@ -25,9 +25,11 @@ const SYNCED: &str = "1";
 
 fn view(section: &str, age: Option<AgeLimit>) -> View {
     View {
-        connection: SOURCE.to_owned(),
-        sections: strings(&[section]),
-        age,
+        sources: vec![crate::catalog::query::Scope {
+            connection: SOURCE.to_owned(),
+            sections: strings(&[section]),
+            age,
+        }],
     }
 }
 

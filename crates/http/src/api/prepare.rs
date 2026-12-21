@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 use wordperch_accounts_api::{reader::Reader as _, upstream::Upstream as _};
 use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::offline::Offline as _;
+use wordperch_library_api::works::Works as _;
 use wordperch_reading_api::prepared::Prepared as _;
 
 use rusqlite::Connection;
@@ -139,7 +140,7 @@ pub(in crate::api) async fn prepare<S: Services>(
     book: &str,
     next: bool,
 ) -> Result<ReadingCopy, Stop> {
-    let staged = match stage(api, reader, book).await {
+    let (staged, selected, source) = match stage(api, reader, book).await {
         Err(Stop::Library(code)) if offline::DOWN.contains(&code) => {
             return offline_copy(api, reader, book).await?.ok_or(Stop::Library(code));
         }
@@ -156,6 +157,8 @@ pub(in crate::api) async fn prepare<S: Services>(
     } = staged;
     let fresh = existing.is_none();
     let input = StoreInput {
+        selected,
+        source,
         digest,
         title,
         read,
@@ -193,6 +196,8 @@ fn format_reusable(version: &str) -> bool {
 }
 
 struct StoreInput {
+    selected: String,
+    source: Reader,
     digest: String,
     title: String,
     read: Option<format::Read>,
@@ -200,10 +205,11 @@ struct StoreInput {
     existing: Option<String>,
 }
 
-async fn stage<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Result<Staged, Stop> {
+async fn stage<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Result<(Staged, String, Reader), Stop> {
     let mut readable = access::open(api, reader, book).await?;
     let result = fetch(api, reader, book, &mut readable).await;
-    access::close(api, reader, book, &readable, result).await
+    let staged = access::close(api, reader, book, &readable, result).await?;
+    Ok((staged, readable.copy, readable.upstream.source))
 }
 
 async fn revision<S: Services>(
@@ -214,10 +220,11 @@ async fn revision<S: Services>(
     if !readable.own {
         return Ok(None);
     }
-    let (c, s) = (reader.connection.clone(), readable.series.clone());
-    Ok(api
+    let (c, s) = (readable.upstream.source.connection.clone(), readable.series.clone());
+    let changed = api
         .db(move |store| store.read(|db| Ok(S::LibraryCatalogStates::series_changed_at(db, &c, &s)?)))
-        .await?)
+        .await?;
+    Ok(changed.map(|at| format!("{}/{}/{}", reader.grant.id, readable.copy, at)))
 }
 
 async fn fetch<S: Services>(
@@ -458,7 +465,11 @@ pub(in crate::api) fn still<S: Services>(db: &Connection, reader: &Reader) -> wo
     if reader.scheduled {
         S::AccountsUpstream::still_current(db, &reader.linked, &reader.connection)
     } else {
-        S::AccountsReader::still_current(db, &reader.grant, &reader.connection, now())
+        Ok(
+            S::AccountsReader::still_current(db, &reader.grant, &reader.connection, now())?
+                && (!reader.connection.starts_with("member-")
+                    || S::AccountsUpstream::still_current(db, &reader.linked, &reader.connection)?),
+        )
     }
 }
 
@@ -471,13 +482,15 @@ async fn store<S: Services>(
     let id = wordperch_store::uuid()?;
     let (reader, book) = (reader.clone(), book.to_owned());
     let dirs = api.prepare.dirs.clone();
-    Ok(api
+    let (prepared, changed) = api
         .db(move |store| {
             store.write(|tx| {
-                if !still::<S>(tx, &reader)? {
+                if !still::<S>(tx, &reader)? || !still::<S>(tx, &input.source)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
                 let now = now();
+                let original = S::LibraryWorks::canonical(tx, &book)?;
+                let book = S::LibraryWorks::identify(tx, &input.selected, &input.digest, now)?;
                 if input.existing.is_some() {
                     let bytes = std::fs::metadata(dirs.original::<S>(&input.digest))
                         .map_or(0, |m| i64::try_from(m.len()).unwrap_or(i64::MAX));
@@ -499,23 +512,31 @@ async fn store<S: Services>(
                     )?,
                     (None, None) => return Err(Error::Internal("nothing to store")),
                 };
+                S::LibraryWorks::bind(tx, &input.selected, &edition)?;
                 S::ReadingPrepared::carry_over(tx, &reader.grant.id, &book, &edition, now)?;
                 let carried = S::ReadingPrepared::carry_places(tx, &reader.grant.id, &book, &edition)?;
                 let layout = match &input.read {
                     Some(read) => read.layout.as_ref().map(|(_, name)| (*name).to_owned()),
                     None => None,
                 };
-                Ok(ReadingCopy {
-                    edition_id: edition,
-                    title: input.title.clone(),
-                    source_sha256: input.digest.clone(),
-                    text_version: input.text_version.clone(),
-                    layout,
-                    place_notice: carried.lost_place.then(|| "another_edition".to_owned()),
-                })
+                Ok((
+                    ReadingCopy {
+                        edition_id: edition,
+                        title: input.title.clone(),
+                        source_sha256: input.digest.clone(),
+                        text_version: input.text_version.clone(),
+                        layout,
+                        place_notice: carried.lost_place.then(|| "another_edition".to_owned()),
+                    },
+                    original != book,
+                ))
             })
         })
-        .await?)
+        .await?;
+    if changed {
+        api.home.catalog_changed();
+    }
+    Ok(prepared)
 }
 
 pub(in crate::api) fn start<S: Services>(api: &Arc<Api<S>>) {

@@ -1,0 +1,118 @@
+use super::{Connection, Error, Result, params};
+use rusqlite::OptionalExtension as _;
+
+pub(crate) fn canonical(db: &Connection, work: &str) -> rusqlite::Result<String> {
+    Ok(db
+        .query_row("SELECT work_id FROM work_alias WHERE alias=?", [work], |r| r.get(0))
+        .optional()?
+        .unwrap_or_else(|| work.to_owned()))
+}
+
+fn connected(db: &Connection, a: &str, b: &str) -> rusqlite::Result<bool> {
+    db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM work_alias WHERE alias IN (?1,?2) OR work_id=?1)",
+        params![a, b],
+        |r| r.get(0),
+    )
+}
+
+pub(super) fn confirm(db: &Connection, a: &str, b: &str, now: i64) -> Result<()> {
+    let works = db
+        .prepare("SELECT id FROM library_series WHERE id IN (?,?) ORDER BY rowid")?
+        .query_map(params![a, b], |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let [first, later] = works.as_slice() else {
+        return Err(Error::Failure("book_not_found"));
+    };
+    if connected(db, later, first)? {
+        return Err(Error::Failure("invalid_decision"));
+    }
+    let valid = db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM library_copy a CROSS JOIN library_copy b
+        LEFT JOIN catalog_series sa ON sa.connection_id=a.connection_id AND sa.upstream_id=a.upstream_series
+        LEFT JOIN catalog_series sb ON sb.connection_id=b.connection_id AND sb.upstream_id=b.upstream_series
+        WHERE a.work_id=? AND b.work_id=? AND (a.connection_id<>b.connection_id
+        OR (a.connection_id='native-folders' AND sa.library_id<>sb.library_id)))",
+        params![first, later],
+        |r| r.get::<_, bool>(0),
+    )?;
+    if !valid {
+        return Err(Error::Failure("invalid_decision"));
+    }
+    combine(db, later, first)?;
+    Ok(super::decide(db, a, b, "same", now)?)
+}
+
+fn combine(db: &Connection, later: &str, first: &str) -> rusqlite::Result<()> {
+    db.execute(
+        "INSERT INTO work_alias(alias,work_id) VALUES(?,?)",
+        params![later, first],
+    )?;
+    db.execute(
+        "UPDATE catalog_book SET book_id=? WHERE book_id=?",
+        params![first, later],
+    )?;
+    Ok(())
+}
+
+pub(super) fn undo(db: &Connection, a: &str, b: &str) -> rusqlite::Result<()> {
+    let alias: Option<String> = db
+        .query_row(
+            "DELETE FROM work_alias WHERE (alias=?1 AND work_id=?2) OR (alias=?2 AND work_id=?1) RETURNING alias",
+            params![a, b],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if let Some(alias) = alias {
+        db.execute(
+            "UPDATE catalog_book SET book_id=?1 WHERE copy_id IN (SELECT id FROM library_copy WHERE work_id=?1)",
+            [alias],
+        )?;
+    }
+    Ok(())
+}
+
+pub(super) fn identify(db: &Connection, copy: &str, digest: &str, now: i64) -> Result<String> {
+    let (work, source): (String, String) = db.query_row(
+        "SELECT work_id,connection_id FROM library_copy WHERE id=?",
+        [copy],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    let target = canonical(db, &work)?;
+    if work != target || work != copy {
+        return Ok(target);
+    }
+    let matched = db
+        .prepare(
+            "SELECT DISTINCT COALESCE(a.work_id,e.series_id) FROM reading_edition e
+        LEFT JOIN work_alias a ON a.alias=e.series_id WHERE e.source_sha256=? LIMIT 2",
+        )?
+        .query_map([digest], |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let [first] = matched.as_slice() else { return Ok(work) };
+    if *first == work || connected(db, &work, first)? {
+        return Ok(work);
+    }
+    let same_source = db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM library_copy WHERE work_id=? AND connection_id=?)",
+        params![first, source],
+        |r| r.get::<_, bool>(0),
+    )?;
+    if same_source || !crate::copies::unclaimed(db, &work, copy)? {
+        return Ok(work);
+    }
+    combine(db, &work, first)?;
+    db.execute(
+        "UPDATE library_copy SET link='hash',linked_at=? WHERE id=?",
+        params![now, copy],
+    )?;
+    Ok(first.clone())
+}
+
+pub(super) fn bind(db: &Connection, copy: &str, edition: &str) -> rusqlite::Result<()> {
+    db.execute(
+        "INSERT INTO library_copy_edition(copy_id,edition_id) VALUES(?,?) ON CONFLICT(copy_id,edition_id) DO NOTHING",
+        params![copy, edition],
+    )?;
+    Ok(())
+}

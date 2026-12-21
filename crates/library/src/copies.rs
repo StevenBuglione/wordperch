@@ -19,6 +19,21 @@ fn one(db: &Connection, sql: &str, args: &[&str]) -> rusqlite::Result<Option<Cop
     .optional()
 }
 
+pub fn candidates(db: &Connection, work: &str, principal: &str, edition: Option<&str>) -> rusqlite::Result<Vec<Copy>> {
+    db.prepare("SELECT c.id,c.work_id,c.upstream_series,c.upstream_chapter,c.connection_id
+        FROM library_copy c LEFT JOIN catalog_book b ON b.copy_id=c.id
+        LEFT JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
+        LEFT JOIN library_member m ON m.connection_id=CASE WHEN c.connection_id='native-folders' THEN s.library_id ELSE c.connection_id END
+        LEFT JOIN library_priority p ON p.connection_id=COALESCE(m.connection_id,c.connection_id)
+        LEFT JOIN library_copy_edition ce ON ce.copy_id=c.id
+        LEFT JOIN reading_checkpoint cp ON cp.edition_id=ce.edition_id AND cp.principal_id=?2
+        WHERE (c.work_id=?1 OR c.work_id IN (SELECT alias FROM work_alias WHERE work_id=?1)) AND c.missing_since IS NULL
+        AND (?3 IS NULL OR ce.edition_id=?3 OR
+        (c.work_id=(SELECT series_id FROM reading_edition WHERE id=?3) AND NOT EXISTS(SELECT 1 FROM library_copy_edition WHERE edition_id=?3)))
+        GROUP BY c.id ORDER BY MAX(cp.saved_at) DESC, COALESCE(p.rank,m.position,0),c.linked_at,c.id")?
+        .query_map(params![crate::works::canonical(db,work)?,principal,edition],|r|Ok(Copy{id:r.get(0)?,work:r.get(1)?,series:r.get(2)?,chapter:r.get(3)?,connection:r.get(4)?}))?.collect()
+}
+
 pub fn of(db: &Connection, connection: &str, work: &str) -> rusqlite::Result<Option<Copy>> {
     one(
         db,
@@ -100,6 +115,18 @@ pub fn find_or_create(
 }
 
 pub fn join(db: &Connection, copy: &Copy, joined: &str, now: i64) -> rusqlite::Result<bool> {
+    if !unclaimed(db, &copy.work, &copy.id)? {
+        return Ok(false);
+    }
+    db.execute(
+        "UPDATE library_copy SET work_id=?, link='identifier', linked_at=? WHERE id=?",
+        params![joined, now, copy.id],
+    )?;
+    db.execute("DELETE FROM library_series WHERE id=?", [&copy.work])?;
+    Ok(true)
+}
+
+pub(crate) fn unclaimed(db: &Connection, work: &str, id: &str) -> rusqlite::Result<bool> {
     let own = ["library_copy", "library_series", "catalog_book"];
     let names = ["book_id", "work_id", "series_id", "work_a", "work_b", "alias"];
     let tables: Vec<String> = db
@@ -120,28 +147,23 @@ pub fn join(db: &Connection, copy: &Copy, joined: &str, now: i64) -> rusqlite::R
             let used = if table == "library_copy" {
                 db.query_row(
                     &format!("SELECT 1 FROM \"{quoted}\" WHERE {column}=? AND id<>? LIMIT 1"),
-                    params![copy.work, copy.id],
+                    params![work, id],
                     |_| Ok(()),
                 )
             } else {
                 db.query_row(
                     &format!("SELECT 1 FROM \"{quoted}\" WHERE {column}=? LIMIT 1"),
-                    [&copy.work],
+                    [work],
                     |_| Ok(()),
                 )
             }
             .optional()?
             .is_some();
-            if used && table != "catalog_book" {
+            if used && !matches!(table.as_str(), "catalog_book" | "offline_access") {
                 return Ok(false);
             }
         }
     }
-    db.execute(
-        "UPDATE library_copy SET work_id=?, link='identifier', linked_at=? WHERE id=?",
-        params![joined, now, copy.id],
-    )?;
-    db.execute("DELETE FROM library_series WHERE id=?", [&copy.work])?;
     Ok(true)
 }
 

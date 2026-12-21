@@ -185,7 +185,7 @@ pub(super) async fn signed_in<S: Services>(
 async fn progress<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, false, false).await?;
     let opened = checked_edition(api, &reader, &edition, true).await?;
-    let connection = reader.connection.clone();
+    let connection = opened.connection;
     let place = in_edition(api, &reader, move |db, user, _| {
         S::ReadingPosition::opening(db, user, &edition, &connection, opened.live.as_ref())
     })

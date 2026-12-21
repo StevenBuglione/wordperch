@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use rusqlite::Connection;
 
-use super::{BOOK_COLUMNS, Book, JOINED, marks, qualify, read_book};
+use super::{BOOK_COLUMNS, Book, JOINED, marks, read_book, scoped};
 
 pub fn series_of(db: &Connection, connection: &str, books: &[String]) -> rusqlite::Result<Vec<(String, String)>> {
     if books.is_empty() {
@@ -18,7 +18,7 @@ pub fn series_of(db: &Connection, connection: &str, books: &[String]) -> rusqlit
     let mut statement = db.prepare(&sql)?;
     let mut rows = statement.query(rusqlite::params_from_iter(args))?;
     while let Some(r) = rows.next()? {
-        let (book, series): (String, String) = (r.get(0)?, qualify(&r.get::<_, String>(1)?));
+        let (book, series): (String, String) = (r.get(0)?, scoped(&r.get::<_, String>(2)?, &r.get::<_, String>(1)?));
         if let Some(entry) = at.get(&book).and_then(|&i| out.get_mut(i)) {
             entry.1 = series;
         } else {
@@ -43,7 +43,9 @@ pub fn writers_of(db: &Connection, books: &[String]) -> rusqlite::Result<HashMap
     let mut statement = db.prepare(&sql)?;
     let mut rows = statement.query(rusqlite::params_from_iter(books))?;
     while let Some(r) = rows.next()? {
-        out.entry(r.get(0)?).or_default().push(qualify(&r.get::<_, String>(1)?));
+        out.entry(r.get(0)?)
+            .or_default()
+            .push(scoped(&r.get::<_, String>(2)?, &r.get::<_, String>(1)?));
     }
     Ok(out)
 }
@@ -52,7 +54,7 @@ pub fn book(db: &Connection, connection: &str, id: &str) -> rusqlite::Result<Opt
     use rusqlite::OptionalExtension as _;
     db.query_row(
         &format!(
-            "SELECT {BOOK_COLUMNS}, b.age_rating {JOINED} WHERE b.book_id=? ORDER BY b.connection_id=? DESC LIMIT 1"
+            "SELECT {BOOK_COLUMNS}, b.age_rating {JOINED} WHERE b.book_id=? AND b.connection_id=? ORDER BY b.copy_id LIMIT 1"
         ),
         [id, connection],
         |r| read_book(r, 21),
@@ -64,7 +66,7 @@ pub fn book_by_copy(db: &Connection, id: &str, copy: &str) -> rusqlite::Result<O
     use rusqlite::OptionalExtension as _;
     db.query_row(
         &format!("SELECT {BOOK_COLUMNS}, b.age_rating {JOINED} WHERE b.book_id=? AND b.copy_id=?"),
-        [id, copy],
+        [&crate::works::canonical(db, id)?, copy],
         |r| read_book(r, 21),
     )
     .optional()

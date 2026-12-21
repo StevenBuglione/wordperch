@@ -32,8 +32,7 @@ pub(super) fn every<S: Services>(state: &State, db: &Connection, keeps: bool) ->
 }
 
 fn book_set(state: &State, every: &[Book], ask: &Ask, version: u64) -> Arc<BookSet> {
-    let mut libraries = ask.library_ids();
-    libraries.sort();
+    let libraries = ask.library_ids();
     let key = (libraries, age_key(ask.age));
     if ask.keeps
         && let Some((at, kept)) = lock(&state.sets).get(&key)
@@ -41,9 +40,8 @@ fn book_set(state: &State, every: &[Book], ask: &Ask, version: u64) -> Arc<BookS
     {
         return Arc::clone(kept);
     }
-    let active = &ask.reader.connection;
     let mut all: Vec<&Book> = every.iter().filter(|b| b.allowed(&key.0, ask.age)).collect();
-    all.sort_by_key(|b| b.connection != *active);
+    all.sort_by_key(|b| key.0.iter().position(|id| *id == b.library_id));
     let mut seen = HashSet::new();
     all.retain(|b| seen.insert(b.id.as_str()));
     let books = all
@@ -158,8 +156,7 @@ pub(super) fn rows<S: Services>(
         .and_then(|v| v.as_str())
         != Some("hide");
     let version = state.version.load(Ordering::Acquire);
-    let mut libraries = ask.library_ids();
-    libraries.sort();
+    let libraries = ask.library_ids();
     let inputs = Inputs {
         catalog: version,
         libraries,

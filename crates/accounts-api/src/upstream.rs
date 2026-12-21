@@ -18,7 +18,40 @@ pub enum KeyFailure {
     Unexpected,
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Member {
+    pub id: String,
+    pub name: String,
+    pub state: String,
+    pub account: Option<String>,
+    pub linked_at: Option<i64>,
+    pub credential: &'static str,
+}
+pub struct Binding<'a> {
+    pub source: &'a str,
+    pub upstream: &'a str,
+    pub name: &'a str,
+    pub created: &'a str,
+    pub secret: &'a str,
+    pub label: Option<&'a str>,
+}
+impl std::fmt::Debug for Binding<'_> {
+    fn fmt(&self, fmt: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        fmt.debug_struct("Binding").finish_non_exhaustive()
+    }
+}
+
 pub trait Upstream<D: Db> {
+    fn members(db: &D::Conn, principal: &str) -> Result<Vec<Member>, D::Failure>;
+    fn bind(tx: &D::Tx<'_>, aead: &Aead, principal: &str, link: Binding<'_>, now: i64) -> Result<(), D::Failure>;
+    fn reject_member(tx: &D::Tx<'_>, connection: &str, linked: &Linked, now: i64) -> Result<(), D::Failure>;
+    fn scoped_sections(
+        db: &D::Conn,
+        principal: &str,
+        connection: &str,
+        sections: &[String],
+    ) -> Result<Vec<String>, D::Failure>;
     fn scheduled(db: &D::Conn, reader: &str, connection: &str) -> Result<Linked, D::Failure>;
     fn still_current(db: &D::Conn, linked: &Linked, connection: &str) -> Result<bool, D::Failure>;
     fn key(

@@ -8,6 +8,11 @@ impl wordperch_library_api::offline::Offline<Sqlite> for crate::Library {
     }
 
     #[inline]
+    fn forget_reader(db: &Connection, principal: &str) -> rusqlite::Result<()> {
+        super::forget_reader(db, principal)
+    }
+
+    #[inline]
     fn revoke(db: &Connection, principal: &str, work: &str) -> rusqlite::Result<()> {
         super::revoke(db, principal, work)
     }

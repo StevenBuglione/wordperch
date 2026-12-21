@@ -1,4 +1,7 @@
+use wordperch_library_api::offline::Offline as _;
 pub(super) mod native;
+mod sources;
+pub(super) use sources::{available, combined};
 use std::collections::HashSet;
 use std::sync::Arc;
 use wordperch_accounts_api::display::Display as _;
@@ -157,6 +160,8 @@ pub(super) async fn reader<S: Services>(
                     S::AccountsReader::source_for(db, &grant, now)?.ok_or(Error::Failure("sign_in_required"))?;
                 let linked = if connection == wordperch_folders_api::NATIVE {
                     native::link(&grant)
+                } else if connection.starts_with("member-") {
+                    S::AccountsUpstream::scheduled(db, &grant.id, &connection)?
                 } else {
                     S::AccountsUpstream::of_grant(db, &grant)?
                 };
@@ -182,25 +187,13 @@ pub(super) async fn reader<S: Services>(
 mod scheduled;
 pub(super) use scheduled::scheduled;
 pub(super) struct Upstream<K> {
+    pub(super) source: Reader,
+    pub(super) others: Vec<query::Scope>,
     pub(super) kavita: K,
     pub(super) key: Zeroizing<String>,
     pub(super) libraries: Vec<(String, String)>,
     pub(super) can_download: bool,
     pub(super) age: Option<AgeLimit>,
-}
-
-impl<K> Upstream<K> {
-    pub(super) fn view<S: Services>(&self, connection: &str) -> query::View {
-        query::View {
-            connection: connection.to_owned(),
-            sections: self
-                .libraries
-                .iter()
-                .filter_map(|(id, _)| S::LibraryCatalogQuery::parse(id).map(str::to_owned))
-                .collect(),
-            age: self.age,
-        }
-    }
 }
 
 pub(super) async fn with_upstream<S: Services>(
@@ -248,6 +241,8 @@ where
                 refresh(api, &reader.connection, &reader.grant.id).await?;
             }
             let upstream = Upstream {
+                source: reader.clone(),
+                others: Vec::new(),
                 kavita,
                 key,
                 libraries,
@@ -269,6 +264,21 @@ pub(super) fn format_checked<S: Services>(api: &Api<S>, connection: &str, princi
 }
 
 pub(super) async fn library_failed<S: Services>(api: &Arc<Api<S>>, reader: &Reader, code: &'static str) -> Stop {
+    if code == KEY_REJECTED && reader.connection.starts_with("member-") {
+        let (link, source) = (reader.linked.clone(), reader.connection.clone());
+        if let Err(e) = api
+            .db(move |store| {
+                store.write(|tx| {
+                    S::LibraryOffline::forget_reader(tx, &link.id)?;
+                    S::AccountsUpstream::reject_member(tx, &source, &link, now())
+                })
+            })
+            .await
+        {
+            return e.into();
+        }
+        return Stop::Library(code);
+    }
     if code == KEY_REJECTED {
         let l = reader.linked.clone();
         if let Err(stop) = api
@@ -296,7 +306,7 @@ async fn reach<S: Services>(
     if linked.created.as_ref().is_some_and(|c| *c != account.created_at) {
         return Err(Stop::Fail(Error::Failure("upstream_identity_changed")));
     }
-    if linked.created.is_none() {
+    if linked.created.is_none() && !reader.connection.starts_with("member-") {
         let (g, l, c, created) = (
             reader.grant.clone(),
             linked.clone(),
@@ -320,10 +330,11 @@ async fn reach<S: Services>(
         .iter()
         .filter_map(|(id, _)| S::LibraryCatalogQuery::parse(id).map(str::to_owned))
         .collect();
+    let source = reader.connection.clone();
     let (allowed, download) = api
         .db(move |store| {
             store.read(|db| {
-                let allowed = S::AccountsUpstream::allowed_sections(db, &p, &raw)?;
+                let allowed = S::AccountsUpstream::scoped_sections(db, &p, &source, &raw)?;
                 let download = S::AccountsPermissions::read(db, &p)?.download;
                 Ok((allowed, download))
             })
@@ -332,6 +343,11 @@ async fn reach<S: Services>(
     listed.retain(|(id, _)| S::LibraryCatalogQuery::parse(id).is_some_and(|raw| allowed.iter().any(|a| a == raw)));
     if let Some(chosen) = &reader.key_libraries {
         listed.retain(|(id, _)| chosen.contains(id));
+    }
+    for (id, _) in &mut listed {
+        if let Some(raw) = S::LibraryCatalogQuery::parse(id) {
+            *id = query::section(&reader.connection, raw);
+        }
     }
     Ok((listed, account.can_download && download, account.age_limit))
 }
@@ -410,7 +426,8 @@ pub(super) async fn current<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> 
                 if scheduled {
                     S::AccountsUpstream::still_current(db, &l, &c)
                 } else {
-                    S::AccountsReader::still_current(db, &g, &c, now())
+                    Ok(S::AccountsReader::still_current(db, &g, &c, now())?
+                        && (!c.starts_with("member-") || S::AccountsUpstream::still_current(db, &l, &c)?))
                 }
             })
         })
@@ -433,7 +450,7 @@ struct Capabilities {
 async fn capabilities<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let token = early(token(api, parts, false).await)?;
     let reader = reader(api, token, false).await?;
-    let upstream = with_upstream(api, &reader).await?;
+    let upstream = combined(api, &reader).await?;
     let available = !upstream.libraries.is_empty();
     let reading = available && upstream.can_download;
     current(api, &reader).await?;
@@ -487,8 +504,8 @@ struct Drafts {
 async fn note_drafts<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let token = early(token(api, parts, false).await)?;
     let reader = reader(api, token, false).await?;
-    let upstream = with_upstream(api, &reader).await?;
-    let view = upstream.view::<S>(&reader.connection);
+    let upstream = combined(api, &reader).await?;
+    let view = upstream.view();
     let (g, c) = (reader.grant, reader.connection);
     let drafts = api
         .db(move |store| {
@@ -518,8 +535,8 @@ async fn note_suggestions<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resu
     let book =
         super::support::query(&parts.uri, "book").filter(|b| (1..=64).contains(&wordperch_core::utf16::utf16_len(b)));
     let reader = reader(api, token, false).await?;
-    let upstream = with_upstream(api, &reader).await?;
-    let view = upstream.view::<S>(&reader.connection);
+    let upstream = combined(api, &reader).await?;
+    let view = upstream.view();
     let (g, c) = (reader.grant, reader.connection);
     let shown = api
         .db(move |store| {
@@ -546,8 +563,8 @@ async fn note_suggestions<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resu
 async fn inbox<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let token = token(api, parts, display).await?;
     let reader = reader(api, token, display).await?;
-    let upstream = with_upstream(api, &reader).await?;
-    let view = upstream.view::<S>(&reader.connection);
+    let upstream = combined(api, &reader).await?;
+    let view = upstream.view();
     let (g, c) = (reader.grant, reader.connection);
     let inbox = api
         .db(move |store| {
