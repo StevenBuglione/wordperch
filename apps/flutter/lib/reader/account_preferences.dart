@@ -68,31 +68,31 @@ class SyncedPreferences extends StatelessWidget {
         Widget setting(String key, String title, Values choices) {
           final current = values[key];
           final phone = displayOf(context).mobile;
-          Future<void> choose() async {
-            final next = phone
-                ? await pickPreference(context, title, choices, current)
-                : await showPanel<String>(
-                    context,
-                    Builder(
-                      builder: (c) => Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          text(title, 22, bold: true),
-                          gap(10),
-                          for (final entry in choices.entries)
-                            ListTile(
-                              title: Text(entry.value),
-                              autofocus: current == entry.key,
-                              selected: current == entry.key,
-                              trailing: current == entry.key
-                                  ? const WpGlyph(Icons.check)
-                                  : null,
-                              onTap: () => Navigator.pop(c, entry.key),
-                            ),
-                        ],
-                      ),
+          Future<void> choose([String? picked]) async {
+            final next =
+                picked ??
+                await showPanel<String>(
+                  context,
+                  Builder(
+                    builder: (c) => Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        text(title, 22, bold: true),
+                        gap(10),
+                        for (final entry in choices.entries)
+                          ListTile(
+                            title: Text(entry.value),
+                            autofocus: current == entry.key,
+                            selected: current == entry.key,
+                            trailing: current == entry.key
+                                ? const WpGlyph(Icons.check)
+                                : null,
+                            onTap: () => Navigator.pop(c, entry.key),
+                          ),
+                      ],
                     ),
-                  );
+                  ),
+                );
             if (!context.mounted || next == null || next == current) return;
             if (key == 'ask.keepDays' &&
                 next != '0' &&
@@ -112,7 +112,13 @@ class SyncedPreferences extends StatelessWidget {
 
           final label = choices[current] ?? 'Default';
           if (phone) {
-            final row = PhoneRow(title, value: label, onTap: choose);
+            final row = PhoneChoice(
+              title,
+              choices,
+              current,
+              choose,
+              fallback: label,
+            );
             return voice == null ? row : PhoneGroup([row]);
           }
           return ListTile(

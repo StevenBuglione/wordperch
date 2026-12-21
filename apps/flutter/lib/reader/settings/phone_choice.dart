@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
+import '../../ui/glass_menu.dart';
+import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
 import 'heading.dart';
 import 'phone_rows.dart';
 import 'route.dart';
@@ -12,18 +15,29 @@ class PhoneChoice<T> extends StatelessWidget {
     this.current,
     this.change, {
     this.help,
+    this.preview = false,
     this.fallback,
     super.key,
   });
   final String label;
+  final bool preview;
   final Map<T, String> values;
   final T? current;
   final ValueChanged<T> change;
   final String? help, fallback;
+  bool get local => !preview && values.isNotEmpty && values.length <= 8;
   @override
   Widget build(BuildContext context) => PhoneRow(
     label,
     value: values[current] ?? fallback,
+    disclosure: !local,
+    trailing: local
+        ? WpGlyph(
+            Icons.unfold_more,
+            size: 18,
+            color: Tones.of(context).secondary,
+          )
+        : null,
     onTap: () async {
       final next = await pickPreference(
         context,
@@ -31,6 +45,7 @@ class PhoneChoice<T> extends StatelessWidget {
         values,
         current,
         help: help,
+        local: local,
       );
       if (context.mounted && next != null && next != current) change(next);
     },
@@ -43,7 +58,36 @@ Future<T?> pickPreference<T>(
   Map<T, String> values,
   T? current, {
   String? help,
+  bool local = false,
 }) {
+  if (local) {
+    return showGlassPopover<T>(
+      context,
+      width: 286,
+      origin: AlignmentDirectional.topEnd,
+      dismiss: context.words.commonClose,
+      builder: (c) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GlassMenuChoices<T>([
+            for (final choice in values.entries)
+              GlassMenuItem(
+                choice.key,
+                choice.value,
+                null,
+                checked: current == choice.key,
+              ),
+          ], heading: title),
+          if (help != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+              child: text(help, 14, color: Tones.of(c).secondary, height: 1.28),
+            ),
+        ],
+      ),
+    );
+  }
   Widget buildPage(BuildContext c) => PhoneSettingsPage(title, [
     PhoneGroup([
       for (final entry in values.entries)

@@ -69,6 +69,7 @@ class AccessibilityPage extends StatelessWidget {
           choices,
           current,
           (v) => adjust(key, v),
+          preview: key == 'textScale',
           fallback: current.startsWith('font:')
               ? current.substring(5)
               : w.readerCustom,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import '../settings/phone_choice.dart';
 import 'common.dart';
 
 const accessRights = {
@@ -153,22 +154,41 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
             onChanged: (v) => put(permission.key, v),
           ),
         section(context.words.adminPermissionsLimits),
-        for (final option in limitOptions.entries) ...[
-          Text(
-            option.key == 'dailyRequests'
-                ? context.words.adminPermissionsEachDay
-                : context.words.adminPermissionsEachMonth,
-          ),
-          actions([
-            for (final n in <int?>{...option.value, rights[option.key] as int?})
-              ChoiceChip(
-                selected: rights[option.key] == n,
-                onSelected: (_) => put(option.key, n),
-                label: Text(n?.toString() ?? 'No limit'),
-              ),
-          ]),
-          gap(14),
-        ],
+        for (final option in limitOptions.entries)
+          if (displayOf(context).readerChrome)
+            PhoneChoice<String>(
+              option.key == 'dailyRequests'
+                  ? context.words.adminPermissionsEachDay
+                  : context.words.adminPermissionsEachMonth,
+              {
+                for (final n in <int?>{
+                  ...option.value,
+                  rights[option.key] as int?,
+                })
+                  n?.toString() ?? 'none': n?.toString() ?? 'No limit',
+              },
+              rights[option.key]?.toString() ?? 'none',
+              (v) => put(option.key, v == 'none' ? null : int.parse(v)),
+            )
+          else ...[
+            Text(
+              option.key == 'dailyRequests'
+                  ? context.words.adminPermissionsEachDay
+                  : context.words.adminPermissionsEachMonth,
+            ),
+            actions([
+              for (final n in <int?>{
+                ...option.value,
+                rights[option.key] as int?,
+              })
+                ChoiceChip(
+                  selected: rights[option.key] == n,
+                  onSelected: (_) => put(option.key, n),
+                  label: Text(n?.toString() ?? 'No limit'),
+                ),
+            ]),
+            gap(14),
+          ],
         if (usage != null) ...[
           Text(
             '${usage["day"] ?? 0} requests in 24 hours · ${usageLabel(usage)}',

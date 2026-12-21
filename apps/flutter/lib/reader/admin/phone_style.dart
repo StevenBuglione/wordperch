@@ -21,6 +21,13 @@ class PhoneOwnerStyle extends StatelessWidget {
     final body = type(18, color: colors.ink, optical: true, tracking: -.3);
     return Theme(
       data: theme.copyWith(
+        visualDensity: VisualDensity.standard,
+        iconButtonTheme: IconButtonThemeData(
+          style: IconButton.styleFrom(
+            minimumSize: const Size.square(44),
+            visualDensity: VisualDensity.standard,
+          ),
+        ),
         textTheme: theme.textTheme.copyWith(bodyMedium: body, bodyLarge: body),
         textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
