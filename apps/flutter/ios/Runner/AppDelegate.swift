@@ -35,6 +35,7 @@ import UIKit
 
   private var voice: VoiceBridge?
   private var speech: SpeechBridge?
+  private var audio: AudioBridge?
 
   override func application(
     _ application: UIApplication,
@@ -69,6 +70,7 @@ import UIKit
     alerts = AlertBridge(engineBridge.applicationRegistrar.messenger())
     voice = VoiceBridge(engineBridge.applicationRegistrar.messenger())
     speech = SpeechBridge(engineBridge.applicationRegistrar.messenger())
+    audio = AudioBridge(engineBridge.applicationRegistrar.messenger())
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let channel = FlutterMethodChannel(
       name: "wordperch/installation",

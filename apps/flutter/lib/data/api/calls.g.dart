@@ -1001,6 +1001,20 @@ final class ApiCalls {
     return _decode(() => StudyOperation.fromJson(_json(reply) as Json));
   }
 
+  Future<SpeechSpeakers> displaySpeech({String? reader}) async {
+    final reply = await api.call(Operation.displaySpeech, reader: reader);
+    return _decode(() => SpeechSpeakers.fromJson(_json(reply) as Json));
+  }
+
+  Future<SpeechVoices> displaySpeechVoices({required String speaker, String? reader}) async {
+    final reply = await api.call(Operation.displaySpeechVoices, path: {'speaker': speaker}, reader: reader);
+    return _decode(() => SpeechVoices.fromJson(_json(reply) as Json));
+  }
+
+  Future<Reply> displayReadSpeech({required String speaker, required SpeechPassage body, String? reader}) async {
+    return api.call(Operation.displayReadSpeech, path: {'speaker': speaker}, body: body.toJson(), reader: reader);
+  }
+
   Future<HighlightPage> displayHighlights({String? q, String? book, String? tag, int? from, int? to, String? cursor, String? reader}) async {
     final reply = await api.call(Operation.displayHighlights, query: {'q': ?q, 'book': ?book, 'tag': ?tag, 'from': ?from?.toString(), 'to': ?to?.toString(), 'cursor': ?cursor}, reader: reader);
     return _decode(() => HighlightPage.fromJson(_json(reply) as Json));
@@ -1870,6 +1884,39 @@ final class ApiCalls {
     return api.call(Operation.showcaseCover, path: {'slot': slot}, reader: reader);
   }
 
+  Future<SpeechService> getAdminSpeech({String? reader}) async {
+    final reply = await api.call(Operation.getAdminSpeech, reader: reader);
+    return _decode(() => SpeechService.fromJson(_json(reply) as Json));
+  }
+
+  Future<SpeechService> setAdminSpeech({required SpeechServiceChange body, String? reader}) async {
+    final reply = await api.call(Operation.setAdminSpeech, body: body.toJson(), reader: reader);
+    return _decode(() => SpeechService.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> deleteAdminSpeech({String? reader}) async {
+    await api.call(Operation.deleteAdminSpeech, reader: reader);
+  }
+
+  Future<SpeechSpeakers> getMeSpeech({String? reader}) async {
+    final reply = await api.call(Operation.getMeSpeech, reader: reader);
+    return _decode(() => SpeechSpeakers.fromJson(_json(reply) as Json));
+  }
+
+  Future<SpeechSpeakers> setMeSpeechSpeaker({required String speaker, required SpeechConsent body, String? reader}) async {
+    final reply = await api.call(Operation.setMeSpeechSpeaker, path: {'speaker': speaker}, body: body.toJson(), reader: reader);
+    return _decode(() => SpeechSpeakers.fromJson(_json(reply) as Json));
+  }
+
+  Future<SpeechVoices> getMeSpeechVoices({required String speaker, String? reader}) async {
+    final reply = await api.call(Operation.getMeSpeechVoices, path: {'speaker': speaker}, reader: reader);
+    return _decode(() => SpeechVoices.fromJson(_json(reply) as Json));
+  }
+
+  Future<Reply> readMeSpeech({required String speaker, required SpeechPassage body, String? reader}) async {
+    return api.call(Operation.readMeSpeech, path: {'speaker': speaker}, body: body.toJson(), reader: reader);
+  }
+
   Future<ServerRelease> release({String? reader}) async {
     final reply = await api.call(Operation.release, reader: reader);
     return _decode(() => ServerRelease.fromJson(_json(reply) as Json));
@@ -2185,6 +2232,8 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.displayStudyRestore, 200) => StudyPage.fromJson(json as Json),
     (Operation.displayStudyStatus, 200) => StudyOperation.fromJson(json as Json),
     (Operation.displayStudyCancel, 200) => StudyOperation.fromJson(json as Json),
+    (Operation.displaySpeech, 200) => SpeechSpeakers.fromJson(json as Json),
+    (Operation.displaySpeechVoices, 200) => SpeechVoices.fromJson(json as Json),
     (Operation.displayHighlights, 200) => HighlightPage.fromJson(json as Json),
     (Operation.displayGradeCard, 200) => CardReview.fromJson(json as Json),
     (Operation.displayNotebook, 200) => NotebookPage.fromJson(json as Json),
@@ -2339,6 +2388,11 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.readerSeries, 200) => SeriesGroups.fromJson(json as Json),
     (Operation.readerSeriesDetail, 200) => SeriesDetail.fromJson(json as Json),
     (Operation.showcase, 200) => Showcase.fromJson(json as Json),
+    (Operation.getAdminSpeech, 200) => SpeechService.fromJson(json as Json),
+    (Operation.setAdminSpeech, 200) => SpeechService.fromJson(json as Json),
+    (Operation.getMeSpeech, 200) => SpeechSpeakers.fromJson(json as Json),
+    (Operation.setMeSpeechSpeaker, 200) => SpeechSpeakers.fromJson(json as Json),
+    (Operation.getMeSpeechVoices, 200) => SpeechVoices.fromJson(json as Json),
     (Operation.release, 200) => ServerRelease.fromJson(json as Json),
     (Operation.readerJobs, 200) => ServerJobs.fromJson(json as Json),
     (Operation.readerSearch, 200) => SearchResults.fromJson(json as Json),

@@ -12,3 +12,21 @@ wasmtime::component::bindgen!({
     },
     exports: { default: async },
 });
+
+pub mod aloud {
+    wasmtime::component::bindgen!({
+        world: "reading-aloud-host",
+        path: "../../plugins/wit",
+        imports: {
+            "wordperch:plugin/service.[method]incoming.answer": trappable,
+            "wordperch:plugin/service.[drop]incoming": trappable,
+            "wordperch:plugin/service.[drop]session": trappable,
+            default: async | trappable,
+        },
+        exports: { default: async },
+        with: {
+            "wordperch:plugin/service.incoming": wordperch_net::service::Incoming,
+            "wordperch:plugin/service.session": wordperch_net::service::Session,
+        },
+    });
+}

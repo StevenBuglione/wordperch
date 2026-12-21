@@ -540,6 +540,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-fixture-service-lab"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "wordperch-plugin",
+]
+
+[[package]]
 name = "wordperch-fixture-view-lab"
 version = "0.0.0"
 dependencies = [
@@ -632,6 +640,15 @@ version = "0.0.0"
 dependencies = [
  "serde_json",
  "wit-bindgen",
+]
+
+[[package]]
+name = "wordperch-sample-hello-voice"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "wordperch-plugin",
 ]
 
 [[package]]

@@ -1,16 +1,19 @@
 mod http;
 pub(crate) mod imports;
+pub(crate) mod service;
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
 pub use http::{Recorded, Sent};
+pub use service::{ServiceAnswer, ServiceSent, ServiceSession};
 
 use crate::manifest::Manifest;
 use crate::{
-    BookFacts, BookQuery, Caller, Contributions, HookFailure, MetadataCandidate, Method, Passage, Plugin, Question,
-    ReaderEvent, Request, Response, Summary, ViewAction, ViewNode, ViewRequest, contribution_problems, match_path,
+    Audio, BookFacts, BookQuery, Caller, Contributions, HookFailure, MetadataCandidate, Method, Passage, Plugin,
+    Question, ReaderEvent, Request, Response, SpeechFailure, SpeechRequest, Summary, ViewAction, ViewNode, ViewRequest,
+    Voice, contribution_problems, match_path,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,6 +40,7 @@ pub(crate) struct State {
     pub(crate) sent: Vec<Sent>,
     pub(crate) logs: Vec<Logged>,
     pub(crate) sleeps: Vec<u32>,
+    service: service::Recordings,
 }
 
 impl State {
@@ -63,6 +67,12 @@ pub(crate) fn current<R>(use_state: impl FnOnce(&mut State) -> R) -> R {
     });
     let mut state = state.borrow_mut();
     use_state(&mut state)
+}
+
+pub(crate) fn if_current(use_state: impl FnOnce(&mut State)) {
+    if let Some(state) = CURRENT.with(|current| current.borrow().clone()) {
+        use_state(&mut state.borrow_mut());
+    }
 }
 
 struct Started<P> {
@@ -110,6 +120,7 @@ impl<P: Plugin + Default> TestHost<P> {
             sent: Vec::new(),
             logs: Vec::new(),
             sleeps: Vec::new(),
+            service: service::Recordings::default(),
         };
         Self {
             state: Rc::new(RefCell::new(state)),
@@ -139,6 +150,22 @@ impl<P: Plugin + Default> TestHost<P> {
     pub fn with_answer(self, answer: Recorded) -> Self {
         self.record(answer);
         self
+    }
+
+    #[must_use]
+    pub fn with_service_answer(self, answer: ServiceAnswer) -> Self {
+        self.state.borrow_mut().service.answers.push(answer);
+        self
+    }
+
+    #[must_use]
+    pub fn with_service_session(self, session: ServiceSession) -> Self {
+        self.state.borrow_mut().service.sessions.push(session);
+        self
+    }
+
+    pub fn service_sent(&self) -> Vec<ServiceSent> {
+        self.state.borrow().service.sent.clone()
     }
 
     pub fn record(&self, answer: Recorded) {
@@ -291,6 +318,21 @@ impl<P: Plugin + Default> TestHost<P> {
 
     pub fn lookup(&self, source: &str, query: BookQuery) -> Result<Vec<MetadataCandidate>, String> {
         self.on(None, |plugin, _| plugin.lookup(source, query))
+    }
+
+    pub fn voices(&self) -> Result<Vec<Voice>, SpeechFailure> {
+        self.on(None, |plugin, _| plugin.voices())
+    }
+
+    pub fn speak(&self, request: SpeechRequest) -> Result<(Audio, Vec<Vec<u8>>), SpeechFailure> {
+        self.on(None, |plugin, _| {
+            let mut reading = plugin.speak(request)?;
+            let mut parts = Vec::new();
+            while let Some(part) = reading.next()? {
+                parts.push(part);
+            }
+            Ok((reading.audio(), parts))
+        })
     }
 
     pub fn tick(&self, schedule: &str) -> Result<(), String> {

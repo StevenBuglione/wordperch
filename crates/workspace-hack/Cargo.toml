@@ -71,6 +71,7 @@ subtle = { version = "2", features = ["const-generics"] }
 syn-f595c2ba2a3f28df = { package = "syn", version = "2", features = ["extra-traits", "full", "visit"] }
 sync_wrapper = { version = "1", default-features = false, features = ["futures"] }
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-tungstenite = { version = "0.29" }
 tokio-util = { version = "0.7", features = ["codec", "io"] }
 tracing = { version = "0.1" }
 typenum = { version = "1", default-features = false, features = ["const-generics"] }
@@ -133,6 +134,7 @@ syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", features = ["extra-trai
 syn-f595c2ba2a3f28df = { package = "syn", version = "2", features = ["extra-traits", "full", "visit"] }
 sync_wrapper = { version = "1", default-features = false, features = ["futures"] }
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-tungstenite = { version = "0.29" }
 tokio-util = { version = "0.7", features = ["codec", "io"] }
 tracing = { version = "0.1" }
 typenum = { version = "1", default-features = false, features = ["const-generics"] }
@@ -142,7 +144,6 @@ zerocopy = { version = "0.8", default-features = false, features = ["derive", "s
 zeroize = { version = "1", features = ["serde"] }
 
 [target.x86_64-unknown-linux-gnu.dependencies]
-futures-task = { version = "0.3", default-features = false, features = ["std"] }
 hyper-util = { version = "0.1", default-features = false, features = ["client-proxy"] }
 libc = { version = "0.2" }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "ioctl", "no_std", "prctl"] }
@@ -151,7 +152,6 @@ rustls-webpki = { version = "0.103", default-features = false, features = ["ring
 tower = { version = "0.5", default-features = false, features = ["make", "retry", "timeout"] }
 
 [target.x86_64-unknown-linux-gnu.build-dependencies]
-futures-task = { version = "0.3", default-features = false, features = ["std"] }
 hyper-util = { version = "0.1", default-features = false, features = ["client-proxy"] }
 libc = { version = "0.2" }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "ioctl", "no_std", "prctl"] }
@@ -160,7 +160,6 @@ rustls-webpki = { version = "0.103", default-features = false, features = ["ring
 tower = { version = "0.5", default-features = false, features = ["make", "retry", "timeout"] }
 
 [target.aarch64-unknown-linux-gnu.dependencies]
-futures-task = { version = "0.3", default-features = false, features = ["std"] }
 hyper-util = { version = "0.1", default-features = false, features = ["client-proxy"] }
 libc = { version = "0.2" }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "ioctl", "no_std", "prctl"] }
@@ -169,7 +168,6 @@ rustls-webpki = { version = "0.103", default-features = false, features = ["ring
 tower = { version = "0.5", default-features = false, features = ["make", "retry", "timeout"] }
 
 [target.aarch64-unknown-linux-gnu.build-dependencies]
-futures-task = { version = "0.3", default-features = false, features = ["std"] }
 hyper-util = { version = "0.1", default-features = false, features = ["client-proxy"] }
 libc = { version = "0.2" }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "ioctl", "no_std", "prctl"] }

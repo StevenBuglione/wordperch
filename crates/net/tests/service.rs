@@ -1,4 +1,4 @@
-#![expect(clippy::expect_used, clippy::panic, reason = "tests fail by panicking")]
+#![expect(clippy::expect_used, reason = "tests fail by panicking")]
 
 use std::time::Duration;
 
@@ -205,16 +205,13 @@ async fn a_live_connection_sends_receives_waits_and_ends() {
     let served = tokio::spawn(async move {
         let (stream, _) = listener.accept().await.expect("a connection");
         let mut socket = tokio_tungstenite::accept_async(stream).await.expect("a handshake");
-        while let Some(Ok(frame)) = socket.next().await {
-            if frame.is_close() {
-                return;
-            }
-            if frame == Frame::text("bye") {
-                socket.close(None).await.expect("closed");
-                return;
-            }
+        let bye = Frame::text("bye");
+        while let Some(Ok(frame)) = socket.next().await
+            && frame != bye
+        {
             socket.send(frame).await.expect("echoed");
         }
+        socket.close(None).await.expect("closed");
     });
     let mut session = entered(&address).connect("v1/live").await.expect("connected");
     let soon = Duration::from_secs(5);

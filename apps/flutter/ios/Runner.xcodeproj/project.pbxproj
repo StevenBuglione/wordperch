@@ -12,6 +12,7 @@
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		AC38CB1320A3CE154C8A11CF /* SpeechBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC38CB1320A3CE154C8A11CE /* SpeechBridge.swift */; };
+		AC38CB1320A3CE154C8A12CF /* AudioBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC38CB1320A3CE154C8A12CE /* AudioBridge.swift */; };
 		C4F802BA71C0FC240E7D500F /* AccountPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4F802BA71C0FC240E7D500E /* AccountPreview.swift */; };
 		C4F802BA71C0FC240E7D501F /* PlanAuthorization.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4F802BA71C0FC240E7D501E /* PlanAuthorization.swift */; };
 		C4F802BA71C0FC240E7D502F /* PlanBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4F802BA71C0FC240E7D502E /* PlanBrowser.swift */; };
@@ -62,6 +63,7 @@
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
 		74858FAE1ED2DC5600515810 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		AC38CB1320A3CE154C8A11CE /* SpeechBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SpeechBridge.swift; sourceTree = "<group>"; };
+		AC38CB1320A3CE154C8A12CE /* AudioBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AudioBridge.swift; sourceTree = "<group>"; };
 		C4F802BA71C0FC240E7D500E /* AccountPreview.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AccountPreview.swift; sourceTree = "<group>"; };
 		C4F802BA71C0FC240E7D501E /* PlanAuthorization.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PlanAuthorization.swift; sourceTree = WORDPERCH_ACCOUNTS; };
 		C4F802BA71C0FC240E7D502E /* PlanBrowser.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PlanBrowser.swift; sourceTree = WORDPERCH_ACCOUNTS; };
@@ -147,6 +149,7 @@
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				AC38CB1320A3CE154C8A11CE /* SpeechBridge.swift */,
+				AC38CB1320A3CE154C8A12CE /* AudioBridge.swift */,
 				C4F802BA71C0FC240E7D500E /* AccountPreview.swift */,
 				C4F802BA71C0FC240E7D501E /* PlanAuthorization.swift */,
 				C4F802BA71C0FC240E7D502E /* PlanBrowser.swift */,
@@ -319,6 +322,7 @@
 			files = (
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				AC38CB1320A3CE154C8A11CF /* SpeechBridge.swift in Sources */,
+				AC38CB1320A3CE154C8A12CF /* AudioBridge.swift in Sources */,
 				C4F802BA71C0FC240E7D500F /* AccountPreview.swift in Sources */,
 				C4F802BA71C0FC240E7D501F /* PlanAuthorization.swift in Sources */,
 				C4F802BA71C0FC240E7D502F /* PlanBrowser.swift in Sources */,

@@ -3,6 +3,9 @@
   "name": "Stump",
   "version": "1.0.0",
   "api": 2,
+  "apiMinor": 1,
   "description": "Read a Stump 0.1.16 library with a personal API key.",
-  "permissions": ["library:provide"]
+  "permissions": ["library:provide"],
+  "provides": [{ "contract": "library", "version": 1 }],
+  "reads": ["api/graphql", "api/v2/version"]
 }

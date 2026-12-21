@@ -488,3 +488,44 @@ pub struct TextBlock {
     pub descriptor: BlockDescriptor,
     pub text: String,
 }
+
+pub(super) fn register(registry: &mut crate::wire::Registry) {
+    registry.include::<BlockDescriptor>();
+    registry.include::<ChapterCompleteInput>();
+    registry.include::<ChapterMarkup>();
+    registry.include::<Checkpoint>();
+    registry.include::<CheckpointRecoveryCode>();
+    registry.include::<CheckpointRecoveryInput>();
+    registry.include::<CheckpointRecoveryPreview>();
+    registry.include::<CheckpointRequest>();
+    registry.include::<CompletedChapter>();
+    registry.include::<CompletedChapters>();
+    registry.include::<DisplayCommand>();
+    registry.include::<DisplayReadingInput>();
+    registry.include::<DisplayRevision>();
+    registry.include::<EnrichmentEditRequest>();
+    registry.include::<EnrichmentField>();
+    registry.include::<EnrichmentProjection>();
+    registry.include::<ExportLink>();
+    registry.include::<PdfLayout>();
+    registry.include::<PdfPage>();
+    registry.include::<PdfWord>();
+    registry.include::<PdfWords>();
+    registry.include::<PublicationMetadata>();
+    registry.include::<PublicationMetadataExport>();
+    registry.include::<ReadingAck>();
+    registry.include::<ReadingBatch>();
+    registry.include::<ReadingEvidence>();
+    registry.include::<ReadingManifest>();
+    registry.include::<ReadingMark>();
+    registry.include::<ReadingWriter>();
+    registry.include::<ReadingWriterInput>();
+    registry.include::<StaleCheckpoint>();
+    registry.include::<StudyJobStatus>();
+    registry.include::<StudyNote>();
+    registry.include::<StudyNoteChange>();
+    registry.include::<StudyNoteInput>();
+    registry.include::<StudyNoteRevision>();
+    registry.include::<StudyPrompt>();
+    registry.include::<TextBlock>();
+}

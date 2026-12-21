@@ -233,6 +233,8 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type McpTools: wordperch_mcp_api::tools::Tools<wordperch_store::Sqlite>;
     type PluginHost: wordperch_plugins_api::host::Host<wordperch_store::Sqlite> + wordperch_notify_api::hooks::Hooks;
     type PluginRegistries: wordperch_plugins_api::registry::Registries<wordperch_store::Sqlite, Host = Self::PluginHost>;
+    type SpeechChoices: wordperch_speech_api::Choices<wordperch_store::Sqlite>;
+    type SpeechConnect: wordperch_speech_api::Connect;
     type Ai: wordperch_intelligence_api::Hosts<wordperch_store::Sqlite>;
     type AiAgentTokens: wordperch_intelligence_api::agent_tokens::AgentTokensCalls<wordperch_store::Sqlite, Self::Ai>;
     type AiAsking: wordperch_intelligence_api::assistant::asking::AskingCalls<wordperch_store::Sqlite, Self::Ai>;
@@ -369,6 +371,8 @@ impl Services for Tested {
     type McpTools = wordperch_mcp::Mcp;
     type PluginHost = wordperch_plugins::Host;
     type PluginRegistries = wordperch_plugins::registry::Registries;
+    type SpeechChoices = wordperch_speech::Speech;
+    type SpeechConnect = wordperch_speech::Speech;
     type Ai = wordperch_intelligence::Intelligence;
     type AiAgentTokens = wordperch_intelligence::Intelligence;
     type AiAsking = wordperch_intelligence::Intelligence;

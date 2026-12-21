@@ -45,6 +45,7 @@ mod retired;
 mod script_keys;
 mod search;
 mod settings;
+mod speech;
 mod stored;
 mod study;
 mod studying;
@@ -293,6 +294,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(push::scenarios());
     all.extend(plugins::scenarios());
     all.extend(plugin_access::scenarios());
+    all.extend(speech::scenarios());
     all.extend(automations::scenarios());
     all.extend([detail::lent_scenario(), detail::late_scenario()]);
     all.extend(script_keys::scenarios());

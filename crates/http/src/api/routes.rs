@@ -4,7 +4,7 @@ use super::table::{intelligence, pages, segment};
 use super::{
     Api, account, agents, ai, ai_accounts, ai_settings, annotations, ask, assistant, automations, books, catalog,
     covers, detail, home, jobs, library_setup, limit, mcp, metadata, opds, owner, plugins, push, readers, reading,
-    reading_apps, study, study_ops, voice,
+    reading_apps, speech, study, study_ops, voice,
 };
 use crate::Services;
 
@@ -97,6 +97,7 @@ pub(super) enum Linked {
     Automations(automations::Route),
     Plugins(plugins::Route),
     Agents(agents::Route),
+    Speech(speech::Route),
 }
 
 #[derive(Debug, Clone)]
@@ -363,6 +364,9 @@ fn served(method: &Method, local: &str) -> Option<Route> {
     }
     if let Some(route) = pages(method, local) {
         return Some(route);
+    }
+    if let Some(route) = speech::route(method, local) {
+        return Some(Route::Linked(Linked::Speech(route)));
     }
     if local.starts_with("me/reading-apps") {
         return reading_apps::route(method, local).map(|route| Route::Library(Library::ReadingApps(route)));

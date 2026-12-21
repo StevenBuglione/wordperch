@@ -3,8 +3,15 @@ use serde_json::{Map, Value};
 
 use crate::text::{blank, length};
 
+pub mod declared;
+
+pub use declared::{
+    CONTRACTS, DataUse, Declared, KeyHeader, KeyUse, Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn,
+    VOICE_AGENT,
+};
+
 pub const API_MAJOR: i32 = 2;
-pub const API_MINOR: i32 = 0;
+pub const API_MINOR: i32 = 1;
 
 pub const STORAGE: &str = "storage";
 pub const LIBRARY_READ: &str = "library:read";
@@ -20,7 +27,7 @@ pub const EVENT_KINDS: [&str; 6] = [
     "book.added",
 ];
 
-pub const FIELDS: [&str; 9] = [
+pub const FIELDS: [&str; 13] = [
     "id",
     "name",
     "version",
@@ -30,6 +37,10 @@ pub const FIELDS: [&str; 9] = [
     "author",
     "permissions",
     "settings",
+    "provides",
+    "service",
+    "data",
+    "reads",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,6 +60,14 @@ pub struct Manifest {
     pub permissions: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub settings: Vec<SettingSpec>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub provides: Vec<Provided>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service: Option<ServiceSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data: Option<DataUse>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reads: Vec<String>,
 }
 
 fn is_default<T: Default + PartialEq>(value: &T) -> bool {
@@ -128,6 +147,15 @@ impl Manifest {
         if repeats(self.settings.iter().map(|s| s.key.as_str())) {
             problems.push("setting keys repeat".into());
         }
+        let declared = Declared {
+            api_minor: self.api_minor,
+            permissions: &self.permissions,
+            provides: &self.provides,
+            service: self.service.as_ref(),
+            data: self.data.as_ref(),
+            reads: &self.reads,
+        };
+        problems.extend(declared.problems());
         problems
     }
 
@@ -240,7 +268,16 @@ fn repeats<'a>(values: impl Iterator<Item = &'a str>) -> bool {
 }
 
 pub fn known_permission(permission: &str) -> bool {
-    if [STORAGE, LIBRARY_READ, TEXT_READ, "library:provide", "library:write"].contains(&permission) {
+    if [
+        STORAGE,
+        LIBRARY_READ,
+        TEXT_READ,
+        "library:provide",
+        "library:write",
+        SERVICE,
+    ]
+    .contains(&permission)
+    {
         return true;
     }
     if let Some(kind) = permission.strip_prefix(EVENTS_PREFIX) {

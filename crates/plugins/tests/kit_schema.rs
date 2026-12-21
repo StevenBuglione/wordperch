@@ -70,9 +70,13 @@ fn the_api_and_the_fields_are_the_hosts() {
 
     let required = texts(&schema["required"]);
     let full = json!({
-        "id": "anki-export", "name": "Anki export", "version": "1.0.0", "api": 2, "apiMinor": 0,
+        "id": "anki-export", "name": "Anki export", "version": "1.0.0", "api": 2, "apiMinor": 1,
         "description": "Sends your highlights to Anki.", "author": "A reader",
-        "permissions": ["network:anki.example", "events:highlight.created"],
+        "permissions": ["network:anki.example", "events:highlight.created", "network:service"],
+        "provides": [],
+        "service": {"label": "Anki", "help": "Its address.", "key": "OPTIONAL", "keyHeader": "BEARER", "paths": ["v1/"]},
+        "data": {"sends": "Highlights", "to": "Anki", "kept": "Nothing", "paidBy": "NOBODY", "signIn": "OWNER_KEY"},
+        "reads": [],
         "settings": [{"key": "deck", "label": "Deck", "type": "TEXT", "required": true, "help": "The deck's name."}]
     });
     let fields: Vec<&str> = full

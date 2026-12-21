@@ -13,6 +13,10 @@ health
         status
           (method:GET) *
       admin
+        speech
+          (method:GET) *
+          (method:PUT) *
+          (method:DELETE) *
         library
           (method:POST) *
           replacement
@@ -198,6 +202,14 @@ health
         methods
           (method:GET) *
       me
+        speech
+          (method:GET) *
+          {speaker}
+            (method:PUT) *
+            voices
+              (method:GET) *
+            readings
+              (method:POST) *
         (method:GET) *
         sign-in
           (method:GET) *
@@ -490,6 +502,13 @@ health
         intelligence
           (method:GET) *
         me
+          speech
+            (method:GET) *
+            {speaker}
+              voices
+                (method:GET) *
+              readings
+                (method:POST) *
           ai
             tasks
               (method:GET) *

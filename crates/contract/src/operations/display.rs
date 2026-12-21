@@ -8,6 +8,7 @@ pub(super) mod pages;
 pub(super) mod progress;
 pub(super) mod recaps;
 pub(super) mod session;
+pub(super) mod speech;
 pub(super) mod study;
 pub(super) mod xray;
 

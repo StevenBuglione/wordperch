@@ -1,5 +1,6 @@
 use super::{State, fail};
 use crate::manifest::NETWORK_PREFIX;
+use crate::manifest::declared::network_host;
 use crate::text::length;
 use crate::{HttpError, HttpResult};
 
@@ -84,7 +85,7 @@ pub(super) fn send(
         .manifest()
         .permissions
         .iter()
-        .filter_map(|p| p.strip_prefix(NETWORK_PREFIX))
+        .filter_map(|p| network_host(p))
         .map(str::to_owned)
         .collect();
     if grants.is_empty() {

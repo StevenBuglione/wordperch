@@ -9333,6 +9333,78 @@ final class PersonResult {
   };
 }
 
+final class PluginContract {
+  const PluginContract({
+    required this.contract,
+    required this.version,
+  });
+
+  factory PluginContract.fromJson(Json json) => PluginContract(
+    contract: switch (json['contract']) { final v? => v as String, _ => throw const FormatException('contract') },
+    version: switch (json['version']) { final v? => (v as num).toInt(), _ => throw const FormatException('version') },
+  );
+
+  final String contract;
+  final int version;
+
+  Json toJson() => {
+    'contract': contract,
+    'version': version,
+  };
+}
+
+final class PluginData {
+  const PluginData({
+    required this.sends,
+    required this.to,
+    required this.kept,
+    required this.paidBy,
+    required this.signIn,
+  });
+
+  factory PluginData.fromJson(Json json) => PluginData(
+    sends: switch (json['sends']) { final v? => v as String, _ => throw const FormatException('sends') },
+    to: switch (json['to']) { final v? => v as String, _ => throw const FormatException('to') },
+    kept: switch (json['kept']) { final v? => v as String, _ => throw const FormatException('kept') },
+    paidBy: switch (json['paidBy']) { final v? => PluginPayer.fromJson(v), _ => throw const FormatException('paidBy') },
+    signIn: switch (json['signIn']) { final v? => PluginSignIn.fromJson(v), _ => throw const FormatException('signIn') },
+  );
+
+  final String sends;
+  final String to;
+  final String kept;
+  final PluginPayer paidBy;
+  final PluginSignIn signIn;
+
+  Json toJson() => {
+    'sends': sends,
+    'to': to,
+    'kept': kept,
+    'paidBy': paidBy.toJson(),
+    'signIn': signIn.toJson(),
+  };
+}
+
+final class PluginDeclaration {
+  const PluginDeclaration({
+    required this.provides,
+    this.data,
+  });
+
+  factory PluginDeclaration.fromJson(Json json) => PluginDeclaration(
+    provides: switch (json['provides']) { final v? => [for (final e in v as List) PluginContract.fromJson(e as Json)], _ => throw const FormatException('provides') },
+    data: switch (json['data']) { null => null, final v => PluginData.fromJson(v as Json) },
+  );
+
+  final List<PluginContract> provides;
+  final PluginData? data;
+
+  Json toJson() => {
+    'provides': [for (final e in provides) e.toJson()],
+    if (data != null) 'data': data!.toJson(),
+  };
+}
+
 final class PluginDeveloper {
   const PluginDeveloper({
     required this.on,
@@ -9384,6 +9456,7 @@ final class PluginInfo {
     this.granted,
     this.settings,
     this.reviewed,
+    this.declares,
   });
 
   factory PluginInfo.fromJson(Json json) => PluginInfo(
@@ -9400,6 +9473,7 @@ final class PluginInfo {
     granted: switch (json['granted']) { null => null, final v => [for (final e in v as List) e as String] },
     settings: switch (json['settings']) { null => null, final v => [for (final e in v as List) SettingInfo.fromJson(e as Json)] },
     reviewed: switch (json['reviewed']) { null => null, final v => v as bool },
+    declares: switch (json['declares']) { null => null, final v => PluginDeclaration.fromJson(v as Json) },
   );
 
   final String id;
@@ -9415,6 +9489,7 @@ final class PluginInfo {
   final List<String>? granted;
   final List<SettingInfo>? settings;
   final bool? reviewed;
+  final PluginDeclaration? declares;
 
   Json toJson() => {
     'id': id,
@@ -9430,6 +9505,7 @@ final class PluginInfo {
     if (granted != null) 'granted': granted!,
     if (settings != null) 'settings': [for (final e in settings!) e.toJson()],
     if (reviewed != null) 'reviewed': reviewed!,
+    if (declares != null) 'declares': declares!.toJson(),
   };
 }
 
@@ -9455,6 +9531,22 @@ final class PluginList {
     'retainedAfterUnload': retainedAfterUnload,
     if (developer != null) 'developer': developer!.toJson(),
   };
+}
+
+enum PluginPayer {
+  nobody('NOBODY'),
+  owner('OWNER'),
+  reader('READER');
+
+  const PluginPayer(this.wire);
+  final String wire;
+
+  static PluginPayer fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown PluginPayer: $value'),
+  );
+
+  String toJson() => wire;
 }
 
 final class PluginProblem {
@@ -9696,6 +9788,22 @@ final class PluginRegistryListing {
     if (name_ != null) 'name': name_!,
     'plugins': [for (final e in plugins) e.toJson()],
   };
+}
+
+enum PluginSignIn {
+  none('NONE'),
+  ownerKey('OWNER_KEY'),
+  reader('READER');
+
+  const PluginSignIn(this.wire);
+  final String wire;
+
+  static PluginSignIn fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown PluginSignIn: $value'),
+  );
+
+  String toJson() => wire;
 }
 
 enum PluginStatus {
@@ -13413,6 +13521,218 @@ final class SourceReplacementResult {
 
   Json toJson() => {
     'generation': generation,
+  };
+}
+
+final class SpeechConsent {
+  const SpeechConsent({
+    required this.allowed,
+    required this.destination,
+  });
+
+  factory SpeechConsent.fromJson(Json json) => SpeechConsent(
+    allowed: switch (json['allowed']) { final v? => v as bool, _ => throw const FormatException('allowed') },
+    destination: switch (json['destination']) { final v? => v as String, _ => throw const FormatException('destination') },
+  );
+
+  final bool allowed;
+  final String destination;
+
+  Json toJson() => {
+    'allowed': allowed,
+    'destination': destination,
+  };
+}
+
+final class SpeechPassage {
+  const SpeechPassage({
+    required this.edition,
+    required this.href,
+    required this.start,
+    required this.end,
+    required this.voice,
+    required this.speedPercent,
+  });
+
+  factory SpeechPassage.fromJson(Json json) => SpeechPassage(
+    edition: switch (json['edition']) { final v? => v as String, _ => throw const FormatException('edition') },
+    href: switch (json['href']) { final v? => v as String, _ => throw const FormatException('href') },
+    start: switch (json['start']) { final v? => (v as num).toInt(), _ => throw const FormatException('start') },
+    end: switch (json['end']) { final v? => (v as num).toInt(), _ => throw const FormatException('end') },
+    voice: switch (json['voice']) { final v? => v as String, _ => throw const FormatException('voice') },
+    speedPercent: switch (json['speedPercent']) { final v? => (v as num).toInt(), _ => throw const FormatException('speedPercent') },
+  );
+
+  final String edition;
+  final String href;
+  final int start;
+  final int end;
+  final String voice;
+  final int speedPercent;
+
+  Json toJson() => {
+    'edition': edition,
+    'href': href,
+    'start': start,
+    'end': end,
+    'voice': voice,
+    'speedPercent': speedPercent,
+  };
+}
+
+final class SpeechService {
+  const SpeechService({
+    required this.address,
+    required this.hasKey,
+    required this.hasCertificate,
+    required this.model,
+    required this.voices,
+  });
+
+  factory SpeechService.fromJson(Json json) => SpeechService(
+    address: switch (json['address']) { final v? => v as String, _ => throw const FormatException('address') },
+    hasKey: switch (json['hasKey']) { final v? => v as bool, _ => throw const FormatException('hasKey') },
+    hasCertificate: switch (json['hasCertificate']) { final v? => v as bool, _ => throw const FormatException('hasCertificate') },
+    model: switch (json['model']) { final v? => v as String, _ => throw const FormatException('model') },
+    voices: switch (json['voices']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('voices') },
+  );
+
+  final String address;
+  final bool hasKey;
+  final bool hasCertificate;
+  final String model;
+  final List<String> voices;
+
+  Json toJson() => {
+    'address': address,
+    'hasKey': hasKey,
+    'hasCertificate': hasCertificate,
+    'model': model,
+    'voices': voices,
+  };
+}
+
+final class SpeechServiceChange {
+  const SpeechServiceChange({
+    required this.address,
+    this.key,
+    this.certificate,
+    this.model,
+    this.voices,
+  });
+
+  factory SpeechServiceChange.fromJson(Json json) => SpeechServiceChange(
+    address: switch (json['address']) { final v? => v as String, _ => throw const FormatException('address') },
+    key: switch (json['key']) { null => null, final v => v as String },
+    certificate: switch (json['certificate']) { null => null, final v => v as String },
+    model: switch (json['model']) { null => null, final v => v as String },
+    voices: switch (json['voices']) { null => null, final v => [for (final e in v as List) e as String] },
+  );
+
+  final String address;
+  final String? key;
+  final String? certificate;
+  final String? model;
+  final List<String>? voices;
+
+  Json toJson() => {
+    'address': address,
+    if (key != null) 'key': key!,
+    if (certificate != null) 'certificate': certificate!,
+    if (model != null) 'model': model!,
+    if (voices != null) 'voices': voices!,
+  };
+}
+
+final class SpeechSpeaker {
+  const SpeechSpeaker({
+    required this.id,
+    required this.name_,
+    required this.destination,
+    this.kept,
+    required this.paidBy,
+    required this.allowed,
+  });
+
+  factory SpeechSpeaker.fromJson(Json json) => SpeechSpeaker(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    destination: switch (json['destination']) { final v? => v as String, _ => throw const FormatException('destination') },
+    kept: switch (json['kept']) { null => null, final v => v as String },
+    paidBy: switch (json['paidBy']) { final v? => PluginPayer.fromJson(v), _ => throw const FormatException('paidBy') },
+    allowed: switch (json['allowed']) { final v? => v as bool, _ => throw const FormatException('allowed') },
+  );
+
+  final String id;
+  final String name_;
+  final String destination;
+  final String? kept;
+  final PluginPayer paidBy;
+  final bool allowed;
+
+  Json toJson() => {
+    'id': id,
+    'name': name_,
+    'destination': destination,
+    if (kept != null) 'kept': kept!,
+    'paidBy': paidBy.toJson(),
+    'allowed': allowed,
+  };
+}
+
+final class SpeechSpeakers {
+  const SpeechSpeakers({
+    required this.speakers,
+  });
+
+  factory SpeechSpeakers.fromJson(Json json) => SpeechSpeakers(
+    speakers: switch (json['speakers']) { final v? => [for (final e in v as List) SpeechSpeaker.fromJson(e as Json)], _ => throw const FormatException('speakers') },
+  );
+
+  final List<SpeechSpeaker> speakers;
+
+  Json toJson() => {
+    'speakers': [for (final e in speakers) e.toJson()],
+  };
+}
+
+final class SpeechVoice {
+  const SpeechVoice({
+    required this.id,
+    required this.name_,
+    this.language,
+  });
+
+  factory SpeechVoice.fromJson(Json json) => SpeechVoice(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    language: switch (json['language']) { null => null, final v => v as String },
+  );
+
+  final String id;
+  final String name_;
+  final String? language;
+
+  Json toJson() => {
+    'id': id,
+    'name': name_,
+    if (language != null) 'language': language!,
+  };
+}
+
+final class SpeechVoices {
+  const SpeechVoices({
+    required this.voices,
+  });
+
+  factory SpeechVoices.fromJson(Json json) => SpeechVoices(
+    voices: switch (json['voices']) { final v? => [for (final e in v as List) SpeechVoice.fromJson(e as Json)], _ => throw const FormatException('voices') },
+  );
+
+  final List<SpeechVoice> voices;
+
+  Json toJson() => {
+    'voices': [for (final e in voices) e.toJson()],
   };
 }
 

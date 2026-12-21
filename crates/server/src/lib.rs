@@ -93,6 +93,8 @@ impl wordperch_http::Services for Wired {
     type McpTools = wordperch_mcp::Mcp;
     type PluginHost = wordperch_plugins::Host;
     type PluginRegistries = wordperch_plugins::registry::Registries;
+    type SpeechChoices = wordperch_speech::Speech;
+    type SpeechConnect = wordperch_speech::Speech;
     type Ai = wordperch_intelligence::Intelligence;
     type AiAgentTokens = wordperch_intelligence::Intelligence;
     type AiAsking = wordperch_intelligence::Intelligence;

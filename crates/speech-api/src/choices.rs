@@ -1,0 +1,49 @@
+use std::sync::Arc;
+
+use wordperch_core::db::Db;
+
+use crate::Speaker;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Service {
+    pub address: String,
+    #[serde(default)]
+    pub certificate: Option<String>,
+    #[serde(default)]
+    pub model: String,
+    #[serde(default)]
+    pub voices: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Saved {
+    pub service: Service,
+    pub sealed_key: Option<Vec<u8>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeyChange<'a> {
+    Keep,
+    Set(&'a [u8]),
+    Remove,
+}
+
+pub trait Choices<D: Db> {
+    fn service(db: &D::Conn) -> Result<Option<Saved>, D::Failure>;
+    fn save(db: &D::Conn, service: &Service, key: KeyChange<'_>, now: i64) -> Result<(), D::Failure>;
+    fn forget(db: &D::Conn) -> Result<(), D::Failure>;
+    fn allowed(db: &D::Conn, principal: &str, speaker: &str, destination: &str) -> Result<bool, D::Failure>;
+    fn allow(db: &D::Conn, principal: &str, speaker: &str, destination: &str, now: i64) -> Result<(), D::Failure>;
+    fn withdraw(db: &D::Conn, principal: &str, speaker: &str) -> Result<(), D::Failure>;
+}
+
+#[derive(Debug, Clone)]
+pub struct Connected {
+    pub destination: String,
+    pub speaker: Arc<dyn Speaker>,
+}
+
+pub trait Connect {
+    fn connect(service: &Service, key: Option<&str>) -> Result<Connected, String>;
+}

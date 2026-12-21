@@ -3,6 +3,9 @@
     "name": "Kavita",
     "version": "1.0.0",
     "api": 2,
+    "apiMinor": 1,
     "description": "Connect a Kavita 0.9.1.4 library with reader-scoped access.",
-    "permissions": ["library:provide", "library:write"]
+    "permissions": ["library:provide", "library:write"],
+    "provides": [{ "contract": "library", "version": 1 }],
+    "reads": ["api/Series/v2", "api/ReadingList/lists"]
 }

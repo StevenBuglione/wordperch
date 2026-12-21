@@ -230,6 +230,8 @@
               ./plugins/wit
               ./plugins/kavita/wordperch-kavita.wasm
               ./plugins/fixtures/SHA256SUMS
+              # The host and the SDK read one definition of what a plugin declares.
+              ./plugins/sdk/rust/src/manifest/declared.rs
               ./VERSION
               (pkgs.lib.fileset.maybeMissing ./CHANGELOG.md)
             ];

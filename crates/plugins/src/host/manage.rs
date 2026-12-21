@@ -136,7 +136,16 @@ impl Host {
     pub async fn configure(&self, id: &str, values: &[(String, String)]) -> Result<PluginInfo, HostError> {
         let _changing = self.0.changes.lock().await;
         let (_, package) = self.valid(id).ok_or(HostError::NotFound)?;
+        let store = &self.0.services.store;
+        let mut record = state::record(store, id)?.unwrap_or_else(|| Record::new(id));
+        let service = match &package.manifest.service {
+            Some(spec) => crate::service::check(spec, Some(&record), values).map_err(HostError::Invalid)?,
+            None => Vec::new(),
+        };
         for (key, value) in values {
+            if service.iter().any(|(reserved, _)| reserved == key) {
+                continue;
+            }
             let spec = package
                 .manifest
                 .setting(key)
@@ -150,8 +159,6 @@ impl Host {
                 return Err(HostError::Invalid(format!("'{key}' is true or false.")));
             }
         }
-        let store = &self.0.services.store;
-        let mut record = state::record(store, id)?.unwrap_or_else(|| Record::new(id));
         for (key, value) in values {
             match record.settings.iter_mut().find(|(saved, _)| saved == key) {
                 Some((_, saved)) => saved.clone_from(value),
@@ -161,6 +168,12 @@ impl Host {
         record.settings.retain(|(_, value)| !value.is_empty());
         state::save(store, &record)?;
         lock(&self.0.shared).failures.remove(id);
+        if !service.is_empty() {
+            let current = lock(&self.0.shared).loaded.remove(id);
+            if let Some(current) = current {
+                self.unload(&current).await;
+            }
+        }
         self.settled(id).await
     }
 

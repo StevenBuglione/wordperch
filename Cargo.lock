@@ -5806,6 +5806,8 @@ dependencies = [
  "wordperch-plugins-api",
  "wordperch-reading",
  "wordperch-reading-api",
+ "wordperch-speech",
+ "wordperch-speech-api",
  "wordperch-store",
  "wordperch-study",
  "wordperch-study-api",
@@ -6083,6 +6085,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
+ "tokio-tungstenite",
  "tower",
  "tracing",
  "wasmtime",
@@ -6091,8 +6094,10 @@ dependencies = [
  "wordperch-core",
  "wordperch-crypto",
  "wordperch-library-provider-api",
+ "wordperch-net",
  "wordperch-notify-api",
  "wordperch-plugins-api",
+ "wordperch-speech-api",
  "wordperch-store",
  "wordperch-testkit",
  "workspace-hack",
@@ -6109,6 +6114,7 @@ dependencies = [
  "wordperch-contract",
  "wordperch-core",
  "wordperch-library-provider-api",
+ "wordperch-speech-api",
  "workspace-hack",
 ]
 
@@ -6186,11 +6192,37 @@ dependencies = [
  "wordperch-notify",
  "wordperch-plugins",
  "wordperch-reading",
+ "wordperch-speech",
  "wordperch-store",
  "wordperch-study",
  "wordperch-testkit",
  "workspace-hack",
  "zeroize",
+]
+
+[[package]]
+name = "wordperch-speech"
+version = "0.0.0"
+dependencies = [
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "wordperch-net",
+ "wordperch-speech-api",
+ "wordperch-store",
+ "wordperch-testkit",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-speech-api"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "thiserror 2.0.21",
+ "wordperch-core",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -6261,6 +6293,7 @@ dependencies = [
  "wordperch-intelligence-api",
  "wordperch-library-provider-api",
  "wordperch-net",
+ "wordperch-speech-api",
 ]
 
 [[package]]
@@ -6295,7 +6328,6 @@ dependencies = [
  "futures-channel",
  "futures-core",
  "futures-sink",
- "futures-task",
  "futures-util",
  "getrandom 0.4.4",
  "half",
@@ -6335,6 +6367,7 @@ dependencies = [
  "syn 3.0.10",
  "sync_wrapper",
  "tokio",
+ "tokio-tungstenite",
  "tokio-util",
  "tower",
  "tracing",

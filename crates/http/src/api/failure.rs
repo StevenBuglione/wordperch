@@ -100,6 +100,7 @@ fn missing(code: &str) -> Option<u16> {
         | "agent_token_not_found"
         | "api_key_not_found"
         | "loan_not_found"
+        | "speaker_not_found"
         | "ai_provider_not_found"
         | "claude_handoff_invalid"
         | "claude_sign_in_invalid"
@@ -177,6 +178,7 @@ fn conflicts(code: &str) -> Option<u16> {
         | "shelf_full"
         | "automation_target_unavailable"
         | "loan_exists"
+        | "speech_destination_changed"
         | "loan_renewed"
         | "borrower_has_book" => 409,
         _ => return None,
@@ -246,6 +248,7 @@ fn refused_input(code: &str) -> Option<u16> {
         | "invalid_push_device"
         | "invalid_push_endpoint"
         | "invalid_question"
+        | "invalid_speech_request"
         | "invalid_anchor" => 422,
         _ => return None,
     })

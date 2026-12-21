@@ -574,4 +574,9 @@ pub(crate) const FACTS: &[Fact] = &[
             "SELECT id, reviewed_sha256, (SELECT value FROM server_setting WHERE name='plugins.developer') FROM plugin_installation ORDER BY 1",
         ),
     },
+    Fact {
+        name: "where a reader lets book text be read aloud",
+        since: 91,
+        sql: Sql::Same("SELECT * FROM speech_consent ORDER BY principal_id, speaker"),
+    },
 ];

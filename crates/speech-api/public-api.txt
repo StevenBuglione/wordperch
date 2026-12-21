@@ -1,0 +1,26 @@
+contract::# [derive (Clone)] pub struct Bench { pub service : Arc < dyn Service > , pub speaker : Arc < dyn Speaker > , }
+contract::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Reply { Audio , Cut , Page , Refuses { status : u16 , code : & 'static str } , }
+contract::async fn a_failure_never_repeats_the_key_or_the_text (bench : Bench)
+contract::async fn a_reading_that_is_cut_off_is_not_complete (bench : Bench)
+contract::async fn audio_arrives_before_the_service_has_finished (bench : Bench)
+contract::async fn dropping_a_reading_stops_the_request (bench : Bench)
+contract::async fn every_refusal_keeps_its_meaning (bench : Bench)
+contract::async fn text_beyond_the_limit_is_never_sent (bench : Bench)
+contract::async fn voices_are_listed (bench : Bench)
+contract::const FIRST: & [u8]
+contract::const KEY: & str
+contract::const LAST: & [u8]
+contract::const TEXT: & str
+contract::const VOICE: & str
+contract::impl Bench : std :: fmt :: Debug
+contract::impl Bench::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+contract::pub use choices :: { a_changed_destination_needs_a_new_yes , the_service_keeps_its_key_until_it_is_replaced } ;
+contract::trait Service
+contract::trait Service::fn abandoned (& self) -> bool
+contract::trait Service::fn asked (& self) -> Vec < String >
+contract::trait Service::fn finishes (& self)
+contract::trait Service::fn replies (& self , reply : Reply)
+macro speech_choices_contract
+macro speech_contract
+pub use choices :: { Choices , Connect , Connected , KeyChange , Saved , Service } ;
+pub use speaker :: { Audio , Failure , MOST_TEXT , Pending , Reading , Request , Speaker , Voice } ;

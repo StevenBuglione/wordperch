@@ -1,0 +1,207 @@
+use serde::{Deserialize, Serialize};
+
+pub const SERVICE: &str = "network:service";
+pub const SINCE_MINOR: i32 = 1;
+
+pub const LIBRARY: &str = "library";
+pub const AGENT_HARNESS: &str = "agent-harness";
+pub const READING_ALOUD: &str = "reading-aloud";
+pub const VOICE_AGENT: &str = "voice-agent";
+pub const CONTRACTS: [(&str, u32); 4] = [(LIBRARY, 1), (AGENT_HARNESS, 1), (READING_ALOUD, 1), (VOICE_AGENT, 1)];
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Provided {
+    pub contract: String,
+    pub version: u32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum KeyUse {
+    #[default]
+    Optional,
+    Required,
+    None,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum KeyHeader {
+    #[default]
+    Bearer,
+    ApiKey,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ServiceSpec {
+    pub label: String,
+    #[serde(default)]
+    pub help: String,
+    #[serde(default)]
+    pub key: KeyUse,
+    #[serde(default)]
+    pub key_header: KeyHeader,
+    pub paths: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum Payer {
+    Nobody,
+    Owner,
+    Reader,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum SignIn {
+    None,
+    OwnerKey,
+    Reader,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DataUse {
+    pub sends: String,
+    pub to: String,
+    pub kept: String,
+    pub paid_by: Payer,
+    pub sign_in: SignIn,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Declared<'a> {
+    pub api_minor: i32,
+    pub permissions: &'a [String],
+    pub provides: &'a [Provided],
+    pub service: Option<&'a ServiceSpec>,
+    pub data: Option<&'a DataUse>,
+    pub reads: &'a [String],
+}
+
+pub fn network_host(permission: &str) -> Option<&str> {
+    permission.strip_prefix("network:").filter(|_| permission != SERVICE)
+}
+
+fn sized(text: &str, most: usize) -> bool {
+    !text.trim().is_empty() && text.chars().count() <= most
+}
+
+pub fn path(text: &str) -> bool {
+    text.len() <= 200
+        && text.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'~' | b'/' | b'-'))
+        && !text.split('/').any(|part| matches!(part, "." | ".."))
+}
+
+impl ServiceSpec {
+    pub fn allows(&self, asked: &str) -> bool {
+        let route = asked.split('?').next().unwrap_or_default();
+        self.paths.iter().any(|allowed| {
+            if allowed.ends_with('/') {
+                route.starts_with(allowed.as_str())
+            } else {
+                route == allowed
+            }
+        })
+    }
+
+    fn problems(&self, out: &mut Vec<String>) {
+        if !sized(&self.label, 60) {
+            out.push("service.label must be 1 to 60 characters, such as Speech service".into());
+        }
+        if self.help.chars().count() > 400 {
+            out.push("service.help is limited to 400 characters".into());
+        }
+        if self.paths.is_empty() || self.paths.len() > 20 {
+            out.push("service.paths must list 1 to 20 paths the plugin calls, such as v1/audio/speech".into());
+        }
+        for wrong in self.paths.iter().filter(|text| !path(text)) {
+            out.push(format!(
+                "service path '{wrong}' is invalid; write it without a leading slash, such as v1/audio/"
+            ));
+        }
+    }
+}
+
+impl DataUse {
+    fn problems(&self, out: &mut Vec<String>) {
+        for (field, text, example) in [
+            ("sends", &self.sends, "The text of the page being read"),
+            ("to", &self.to, "The speech service the owner chose"),
+            ("kept", &self.kept, "Not kept by the plugin"),
+        ] {
+            if !sized(text, 200) {
+                out.push(format!("data.{field} must be 1 to 200 characters, such as {example}"));
+            }
+        }
+    }
+}
+
+impl Declared<'_> {
+    pub fn problems(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        let used = !self.provides.is_empty() || self.service.is_some() || self.data.is_some() || !self.reads.is_empty();
+        if used && self.api_minor < SINCE_MINOR {
+            out.push("provides, service, data and reads need \"apiMinor\": 1".into());
+        }
+        self.provided(&mut out);
+        let asks = self.permissions.iter().any(|permission| permission == SERVICE);
+        match (self.service, asks) {
+            (Some(service), true) => service.problems(&mut out),
+            (Some(_), false) => out.push(format!("service needs the '{SERVICE}' permission")),
+            (None, true) => out.push(format!("'{SERVICE}' needs a service section that names the service")),
+            (None, false) => {}
+        }
+        match self.data {
+            Some(data) => data.problems(&mut out),
+            None if self.service.is_some() || self.provides.iter().any(|p| p.contract != LIBRARY) => {
+                out.push("data must say what the plugin sends, where, what is kept and who pays".into());
+            }
+            None => {}
+        }
+        if !self.reads.is_empty() && !self.permissions.iter().any(|p| p == "library:provide") {
+            out.push("reads is only for library plugins".into());
+        }
+        for wrong in self.reads.iter().filter(|text| !path(text)) {
+            out.push(format!("reads path '{wrong}' is invalid"));
+        }
+        out
+    }
+
+    fn provided(&self, out: &mut Vec<String>) {
+        for (index, one) in self.provides.iter().enumerate() {
+            match CONTRACTS.iter().find(|(name, _)| *name == one.contract) {
+                None => {
+                    let known = CONTRACTS.map(|(name, _)| name).join(", ");
+                    out.push(format!(
+                        "unknown contract '{}'; the contracts are {known}",
+                        one.contract
+                    ));
+                }
+                Some((_, newest)) if !(1..=*newest).contains(&one.version) => out.push(format!(
+                    "'{}' version {} isn't known; this WordPerch has version {newest}",
+                    one.contract, one.version
+                )),
+                Some(_) => {}
+            }
+            if self
+                .provides
+                .iter()
+                .take(index)
+                .any(|other| other.contract == one.contract)
+            {
+                out.push(format!("'{}' is listed twice in provides", one.contract));
+            }
+        }
+        let provides = |contract: &str| self.provides.iter().any(|one| one.contract == contract);
+        if provides(READING_ALOUD) && !self.permissions.iter().any(|p| p == "text:read") {
+            out.push("reading-aloud needs the 'text:read' permission".into());
+        }
+    }
+}

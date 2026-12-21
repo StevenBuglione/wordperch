@@ -3,7 +3,7 @@ use std::sync::Arc;
 use wordperch_contract::types::{PluginInfo, PluginStatus};
 
 use super::{Host, HostError};
-use crate::manifest::{API_MAJOR, API_MINOR, Manifest};
+use crate::manifest::{API_MAJOR, API_MINOR, Manifest, SERVICE};
 use crate::package::{self, InvalidPlugin};
 use crate::registry::{self, Failure, Installed, ListingFields, PackageManifest};
 
@@ -47,8 +47,17 @@ impl registry::Host for Host {
             api_minor: API_MINOR,
             description: listing.description.to_owned(),
             author: listing.publisher.to_owned(),
-            permissions: listing.permissions.to_vec(),
+            permissions: listing
+                .permissions
+                .iter()
+                .filter(|asked| *asked != SERVICE)
+                .cloned()
+                .collect(),
             settings: Vec::new(),
+            provides: Vec::new(),
+            service: None,
+            data: None,
+            reads: Vec::new(),
             main: None,
         }
         .problems()

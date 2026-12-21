@@ -86,6 +86,7 @@
     {"installed_rank": 84, "version": "87", "description": "folder libraries", "type": "SQL", "script": "V87__folder_libraries.sql", "checksum": 978950961, "success": true},
     {"installed_rank": 85, "version": "88", "description": "library access", "type": "SQL", "script": "V88__library_access.sql", "checksum": 375309504, "success": true},
     {"installed_rank": 86, "version": "89", "description": "plugin oci registries", "type": "SQL", "script": "V89__plugin_oci_registries.sql", "checksum": -1700778472, "success": true},
-    {"installed_rank": 87, "version": "90", "description": "plugin review", "type": "SQL", "script": "V90__plugin_review.sql", "checksum": -681515683, "success": true}
+    {"installed_rank": 87, "version": "90", "description": "plugin review", "type": "SQL", "script": "V90__plugin_review.sql", "checksum": -681515683, "success": true},
+    {"installed_rank": 88, "version": "91", "description": "reading aloud", "type": "SQL", "script": "V91__reading_aloud.sql", "checksum": -904368668, "success": true}
   ]
 }

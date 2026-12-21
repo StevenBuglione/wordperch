@@ -1,0 +1,27 @@
+{
+  "id": "hello-voice",
+  "name": "Hello Voice",
+  "version": "1.0.0",
+  "api": 2,
+  "apiMinor": 1,
+  "description": "Reads aloud with a speech service you run or have an account with. It works with services that offer the common v1/audio/speech API.",
+  "permissions": ["text:read", "network:service"],
+  "provides": [{ "contract": "reading-aloud", "version": 1 }],
+  "service": {
+    "label": "Speech service",
+    "help": "The address of the service, such as https://speech.example.com. Leave out v1.",
+    "key": "OPTIONAL",
+    "paths": ["v1/audio/speech", "v1/audio/voices"]
+  },
+  "data": {
+    "sends": "The text being read aloud",
+    "to": "The speech service the owner entered",
+    "kept": "Nothing. The speech service has its own rules",
+    "paidBy": "OWNER",
+    "signIn": "OWNER_KEY"
+  },
+  "settings": [
+    { "key": "model", "label": "Model", "help": "The service's name for the model. Leave it empty for tts-1." },
+    { "key": "voices", "label": "Voices", "help": "Names separated by commas, for a service that can't list its voices." }
+  ]
+}

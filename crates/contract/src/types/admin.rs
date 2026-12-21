@@ -23,9 +23,9 @@ pub use libraries::{
     WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
 };
 pub use plugins::{
-    PluginDeveloper, PluginDeveloperChange, PluginInfo, PluginList, PluginProblem, PluginRegistry, PluginRegistryEntry,
-    PluginRegistryEntryAction, PluginRegistryInput, PluginRegistryInstall, PluginRegistryKey, PluginRegistryList,
-    PluginRegistryListing, PluginStatus,
+    PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange, PluginInfo, PluginList,
+    PluginPayer, PluginProblem, PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput,
+    PluginRegistryInstall, PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginSignIn, PluginStatus,
 };
 pub use readers::{
     AdminCredential, AdminCredentialKind, AdminCredentialState, AdminDevice, AdminReader, AdminReaders, ApiKey,

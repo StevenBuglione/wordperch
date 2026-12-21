@@ -8,9 +8,40 @@ String describe(String value) => switch (value) {
   'library:read' => 'Read the library catalog',
   'storage' => 'Keep its own data on this server',
   'text:read' => 'Read book text',
+  'network:service' => 'Connect to the address you enter',
   _ when value.startsWith('network:') => 'Connect to ${value.substring(8)}',
   _ => value,
 };
+Widget declaration(BuildContext context, Json entry) {
+  final declares = entry['declares'] as Json?;
+  if (declares == null) return const SizedBox.shrink();
+  final w = context.words;
+  final provides = [
+    for (final part in items(declares, 'provides')) part['contract'],
+  ];
+  final data = declares['data'] as Json?;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      if (provides.isNotEmpty) Text(w.adminPluginProvides(provides.join(', '))),
+      if (data != null) ...[
+        Text(w.adminPluginSends(data['sends'] as String)),
+        Text(w.adminPluginTo(data['to'] as String)),
+        Text(w.adminPluginKept(data['kept'] as String)),
+        Text(switch (data['paidBy']) {
+          'OWNER' => w.adminPluginPaidOwner,
+          'READER' => w.adminPluginPaidReader,
+          _ => w.adminPluginPaidNobody,
+        }),
+        if (data['signIn'] == 'OWNER_KEY') Text(w.adminPluginSignInOwner),
+        if (data['signIn'] == 'READER') Text(w.adminPluginSignInReader),
+        Text(w.adminPluginOwnWords, style: const TextStyle(color: muted)),
+      ],
+      gap(8),
+    ],
+  );
+}
+
 Widget permissions(BuildContext context, Json entry) {
   final grants = (entry['permissions'] as List? ?? []).cast<String>();
   final added = entry['newPermissions'] as List? ?? [];

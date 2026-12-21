@@ -4165,6 +4165,60 @@
         }
       }
     },
+    "/api/v2/display/me/speech": {
+      "get": {
+        "operationId": "displaySpeech",
+        "responses": {
+          "200": {
+            "description": "The speakers this reader may use",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpeechSpeakers"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/speech/{speaker}/voices": {
+      "parameters": [{"name": "speaker", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
+      "get": {
+        "operationId": "displaySpeechVoices",
+        "responses": {
+          "200": {
+            "description": "Its voices",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpeechVoices"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/speech/{speaker}/readings": {
+      "parameters": [{"name": "speaker", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
+      "post": {
+        "operationId": "displayReadSpeech",
+        "description": "Reads one passage aloud on a paired display, after its reader agreed on another device.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpeechPassage"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The audio, sent as it is made",
+            "content": {"audio/*": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "402": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/highlights": {
       "get": {
         "operationId": "displayHighlights",
@@ -7863,6 +7917,125 @@
           "404": {"$ref": "#/components/responses/Error"}
         },
         "x-wordperch-display": "same"
+      }
+    },
+    "/api/v2/admin/speech": {
+      "get": {
+        "operationId": "getAdminSpeech",
+        "responses": {
+          "200": {
+            "description": "The connected speech service",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpeechService"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "put": {
+        "operationId": "setAdminSpeech",
+        "description": "Connects a speech service the owner runs or pays for. The server asks it for its voices first and saves nothing if that fails.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpeechServiceChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The connected speech service",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpeechService"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "deleteAdminSpeech",
+        "responses": {
+          "204": {"description": "Done"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/speech": {
+      "get": {
+        "operationId": "getMeSpeech",
+        "responses": {
+          "200": {
+            "description": "The speakers this reader may use",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpeechSpeakers"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displaySpeech"
+      }
+    },
+    "/api/v2/me/speech/{speaker}": {
+      "parameters": [{"name": "speaker", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
+      "put": {
+        "operationId": "setMeSpeechSpeaker",
+        "description": "Agrees to send book text to the speaker, or takes that back.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpeechConsent"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The speakers this reader may use",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpeechSpeakers"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/speech/{speaker}/voices": {
+      "parameters": [{"name": "speaker", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
+      "get": {
+        "operationId": "getMeSpeechVoices",
+        "responses": {
+          "200": {
+            "description": "Its voices",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpeechVoices"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displaySpeechVoices"
+      }
+    },
+    "/api/v2/me/speech/{speaker}/readings": {
+      "parameters": [{"name": "speaker", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
+      "post": {
+        "operationId": "readMeSpeech",
+        "description": "Reads one passage of an open book aloud. The server takes the passage from its own copy of the book, so only the book's text is ever sent. Refused for a book kept private from AI, and until the reader has agreed to the speaker's destination. Closing the connection stops the reading.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpeechPassage"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The audio, sent as it is made",
+            "content": {"audio/*": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "402": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayReadSpeech"
       }
     },
     "/api/v2/release": {
@@ -11968,6 +12141,37 @@
           "firstChapter": {"type": "integer"}
         }
       },
+      "PluginContract": {
+        "type": "object",
+        "required": ["contract", "version"],
+        "properties": {
+          "contract": {"type": "string", "description": "Such as library, agent-harness, reading-aloud or voice-agent"},
+          "version": {"type": "integer"}
+        }
+      },
+      "PluginData": {
+        "type": "object",
+        "required": ["sends", "to", "kept", "paidBy", "signIn"],
+        "properties": {
+          "sends": {"type": "string", "description": "What leaves the server, in the plugin's words"},
+          "to": {"type": "string", "description": "Who receives it"},
+          "kept": {"type": "string", "description": "What is kept, and where"},
+          "paidBy": {"$ref": "#/components/schemas/PluginPayer"},
+          "signIn": {"$ref": "#/components/schemas/PluginSignIn"}
+        }
+      },
+      "PluginDeclaration": {
+        "type": "object",
+        "required": ["provides"],
+        "properties": {
+          "provides": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/PluginContract"},
+            "description": "The WordPerch contracts it implements"
+          },
+          "data": {"$ref": "#/components/schemas/PluginData"}
+        }
+      },
       "PluginDeveloper": {
         "type": "object",
         "required": ["on", "kept"],
@@ -12004,6 +12208,10 @@
           "reviewed": {
             "type": "boolean",
             "description": "Whether WordPerch shipped or signed this build. Any other runs only while developer plugins are on."
+          },
+          "declares": {
+            "$ref": "#/components/schemas/PluginDeclaration",
+            "description": "What the plugin says it does. Shown to the owner before approval; older plugins say nothing."
           }
         }
       },
@@ -12016,6 +12224,7 @@
           "developer": {"$ref": "#/components/schemas/PluginDeveloper"}
         }
       },
+      "PluginPayer": {"type": "string", "enum": ["NOBODY", "OWNER", "READER"]},
       "PluginProblem": {
         "type": "object",
         "required": ["code", "detail"],
@@ -12123,6 +12332,7 @@
           "plugins": {"type": "array", "items": {"$ref": "#/components/schemas/PluginRegistryEntry"}}
         }
       },
+      "PluginSignIn": {"type": "string", "enum": ["NONE", "OWNER_KEY", "READER"]},
       "PluginStatus": {
         "type": "string",
         "enum": ["ACTIVE", "AWAITING_APPROVAL", "NEEDS_SETTINGS", "DISABLED", "FAILED", "INVALID"]
@@ -13415,6 +13625,103 @@
         "type": "object",
         "required": ["generation"],
         "properties": {"generation": {"type": "integer", "minimum": 1}}
+      },
+      "SpeechConsent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["allowed", "destination"],
+        "properties": {
+          "allowed": {"type": "boolean"},
+          "destination": {
+            "type": "string",
+            "description": "The destination the reader was shown. Refused if it has changed since."
+          }
+        }
+      },
+      "SpeechPassage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["edition", "href", "start", "end", "voice", "speedPercent"],
+        "properties": {
+          "edition": {"type": "string"},
+          "href": {"type": "string"},
+          "start": {
+            "type": "integer",
+            "description": "Where the passage starts in the section's text, in UTF-16 code units"
+          },
+          "end": {"type": "integer", "description": "Where it ends; at most 4000 characters later"},
+          "voice": {"type": "string"},
+          "speedPercent": {"type": "integer", "description": "100 is the voice's own speed; 50 to 200"}
+        }
+      },
+      "SpeechService": {
+        "type": "object",
+        "required": ["address", "hasKey", "hasCertificate", "model", "voices"],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "Such as http://192.0.2.10:8880; empty when no service is connected"
+          },
+          "hasKey": {"type": "boolean", "description": "Whether a key is saved. The key itself is never returned."},
+          "hasCertificate": {
+            "type": "boolean",
+            "description": "Whether a certificate authority is saved for this address"
+          },
+          "model": {"type": "string"},
+          "voices": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Voice names to offer when the service can't list its own"
+          }
+        }
+      },
+      "SpeechServiceChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["address"],
+        "properties": {
+          "address": {"type": "string"},
+          "key": {
+            "type": "string",
+            "description": "Left out keeps the saved key, and an empty one removes it. A new address needs the key again."
+          },
+          "certificate": {
+            "type": "string",
+            "description": "A PEM certificate authority for this address only. Left out keeps the saved one, and an empty one removes it."
+          },
+          "model": {"type": "string"},
+          "voices": {"type": "array", "items": {"type": "string"}}
+        }
+      },
+      "SpeechSpeaker": {
+        "type": "object",
+        "required": ["id", "name", "destination", "paidBy", "allowed"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "destination": {"type": "string", "description": "The host names the text goes to, separated by commas"},
+          "kept": {
+            "type": "string",
+            "description": "What the speaker says happens to the text; absent when it says nothing"
+          },
+          "paidBy": {"$ref": "#/components/schemas/PluginPayer"},
+          "allowed": {"type": "boolean", "description": "Whether this reader agreed to send text to this destination"}
+        }
+      },
+      "SpeechSpeakers": {
+        "type": "object",
+        "required": ["speakers"],
+        "properties": {"speakers": {"type": "array", "items": {"$ref": "#/components/schemas/SpeechSpeaker"}}}
+      },
+      "SpeechVoice": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "language": {"type": "string"}}
+      },
+      "SpeechVoices": {
+        "type": "object",
+        "required": ["voices"],
+        "properties": {"voices": {"type": "array", "items": {"$ref": "#/components/schemas/SpeechVoice"}}}
       },
       "SpendBounds": {
         "type": "object",

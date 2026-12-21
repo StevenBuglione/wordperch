@@ -46,11 +46,16 @@ wordperch-core = { path = "../core" }
 # The test-only library-plugin world behind the library contract (#269; nothing serves it until #209).
 wordperch-library-provider-api = { path = "../library-provider-api" }
 wordperch-notify-api = { path = "../notify-api" }
+wordperch-net = { path = "../net" }
+wordperch-speech-api = { path = "../speech-api" }
 wordperch-plugins-api = { path = "../plugins-api" }
 wordperch-store = { path = "../store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+tokio-tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }
+wordperch-speech-api = { path = "../speech-api", features = ["contract"] }
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "test-util"] }
 wordperch-plugins-api = { path = "../plugins-api", features = ["contract"] }

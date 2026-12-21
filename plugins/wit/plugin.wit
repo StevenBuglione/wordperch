@@ -1,4 +1,4 @@
-// WordPerch plugin API 2.0 (#269): the contract between the server's plugin host (crates/plugins, wasmtime)
+// WordPerch plugin API 2.1 (#269, #309): the contract between the server's plugin host (crates/plugins, wasmtime)
 // and a plugin, a WebAssembly component built for wasm32-unknown-unknown with the wordperch-plugin SDK. This folder is
 // the source of truth: the host's and the SDK's bindings are generated from it, and nothing else defines the ABI.
 //
@@ -10,6 +10,8 @@
 // - An import whose permission the owner did not grant is linked to a stub that traps, so the component still starts.
 // - Each (plugin, caller) pair gets its own instance: a reader (a display acts as its reader), the owner, or the plugin
 //   itself for calls with no caller (schedules, metadata lookups, hooks).
+// - A minor only adds. The package keeps its name, so a plugin built for 2.0 loads unchanged, and a contract added later
+//   (`service`, `speech`) is optional: the host uses it when the manifest declares it.
 // - Text that is JSON on the wire (endpoint bodies, view trees) stays JSON here. Everything else is typed.
 package wordperch:plugin@2.0.0;
 
@@ -93,6 +95,59 @@ interface http {
 
     get: func(url: string, headers: pairs) -> result<http-result, http-error>;
     post: func(url: string, body: string, content-type: string, headers: pairs) -> result<http-result, http-error>;
+}
+
+/// The one service whose address the owner entered in Admin, on the internet or the home network. Needs
+/// `network:service`. The host adds the owner's key and makes the connection: a plugin never sees either. Paths are
+/// relative to the owner's address. No redirects, no other host or port.
+interface service {
+    record request {
+        method: string,
+        /// Relative to the owner's address, such as `v1/audio/speech`. No leading slash, no `..`.
+        path: string,
+        /// The type of `body`, such as `application/json`.
+        content-type: option<string>,
+        /// At most 1 MiB.
+        body: list<u8>,
+    }
+
+    variant service-error {
+        /// The host's rules refused it before it was sent.
+        refused(string),
+        /// The service refused the owner's key.
+        key-rejected,
+        /// The connection failed or ended early.
+        failed(string),
+        timeout,
+    }
+
+    record answer {
+        status: u16,
+        content-type: option<string>,
+        /// Seconds, when the service said when to try again.
+        retry-after: option<u32>,
+    }
+
+    /// An answer read in parts. Dropping it closes the connection.
+    resource incoming {
+        answer: func() -> answer;
+        /// The next part, at most 64 KiB, or none at the end. At most 64 MiB in all.
+        read: func() -> result<option<list<u8>>, service-error>;
+    }
+
+    variant message { text(string), binary(list<u8>) }
+
+    /// A live connection (WebSocket) to the service. Dropping it closes the connection.
+    resource session {
+        /// Sends one message, at most 1 MiB.
+        send: func(message: message) -> result<_, service-error>;
+        /// The next message, or none once the service has closed the connection. `timeout` when nothing came in time;
+        /// the session stays open.
+        receive: func(timeout-ms: u32) -> result<option<message>, service-error>;
+    }
+
+    send: func(request: request) -> result<incoming, service-error>;
+    connect: func(path: string) -> result<session, service-error>;
 }
 
 /// Books in the server's library, as far as `library:read` allows.
@@ -239,6 +294,46 @@ interface schedules {
     tick: func(name: string) -> result<_, string>;
 }
 
+/// Reading aloud, version 1: turns text the reader can already see into audio. WordPerch chooses the text, asks for consent
+/// and plays the audio. Needs `text:read`.
+interface speech {
+    record voice { id: string, name: string, language: option<string> }
+
+    enum audio { mp3, wav, ogg, aac, flac }
+
+    record request {
+        /// At most 4000 characters.
+        text: string,
+        voice: string,
+        language: option<string>,
+        /// 100 is the voice's own speed. From 50 to 200.
+        speed-percent: u32,
+    }
+
+    variant speech-failure {
+        key-rejected,
+        unknown-voice,
+        /// The service won't read this text.
+        text-refused,
+        /// Try again after this many seconds, when the service said.
+        busy(option<u32>),
+        out-of-credit,
+        unavailable,
+        /// Anything else, for the owner's log. Never the reader's text.
+        failed(string),
+    }
+
+    /// One passage being read. Dropping it stops the request.
+    resource reading {
+        audio: func() -> audio;
+        /// The next part of the audio, or none at the end.
+        next: func() -> result<option<list<u8>>, speech-failure>;
+    }
+
+    voices: func() -> result<list<voice>, speech-failure>;
+    speak: func(request: request) -> result<reading, speech-failure>;
+}
+
 /// A WordPerch plugin. Every export is required; the SDK supplies empty ones for what a plugin doesn't contribute.
 world wordperch-plugin {
     import log;
@@ -258,8 +353,27 @@ world wordperch-plugin {
     export schedules;
 }
 
-/// The server's own test fixtures: a plugin that may also import `testing`.
+/// A plugin that reads aloud. The host looks for `speech` only when the manifest provides `reading-aloud`.
+world reading-aloud-plugin {
+    include wordperch-plugin;
+    import service;
+    export speech;
+}
+
+/// What the host adds for a plugin that provides `reading-aloud`, next to `wordperch-plugin`.
+world reading-aloud-host {
+    import service;
+    export speech;
+}
+
+/// A plugin with `testing`, for the server's own fixtures.
 world fixture {
     include wordperch-plugin;
+    import testing;
+}
+
+/// Everything the SDK binds. The host never uses it.
+world sdk {
+    include reading-aloud-plugin;
     import testing;
 }

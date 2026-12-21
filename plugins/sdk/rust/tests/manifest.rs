@@ -41,7 +41,7 @@ fn every_rule_has_its_words() {
             "id must be lowercase words separated by dots or dashes",
             "name must be 1 to 60 characters",
             "version must be semantic, such as 1.2.0",
-            "built for plugin API 2.3; this server provides 2.0",
+            "built for plugin API 2.3; this server provides 2.1",
             "description is limited to 400 characters",
             "unknown permission 'network:localhost'",
             "unknown permission 'events:book.read'",
@@ -68,7 +68,7 @@ fn the_kit_refuses_unknown_missing_and_mistyped_fields() {
     assert_eq!(
         check(unknown).1.problems,
         [
-            "unknown fields 'color', 'icon'; the fields are id, name, version, api, apiMinor, description, author, permissions, settings"
+            "unknown fields 'color', 'icon'; the fields are id, name, version, api, apiMinor, description, author, permissions, settings, provides, service, data, reads"
         ]
     );
     assert_eq!(
@@ -152,4 +152,50 @@ fn the_patterns_match_the_manifest_regular_expressions() {
     ] {
         assert_eq!(manifest::setting_key(key), ok, "key {key}");
     }
+}
+
+fn aloud(change: impl FnOnce(&mut serde_json::Value)) -> Vec<String> {
+    let sample = serde_json::from_str(include_str!("../../../samples/hello-voice/plugin.json"));
+    let mut manifest: serde_json::Value = sample.unwrap_or_default();
+    change(&mut manifest);
+    problems(&manifest.to_string())
+}
+
+#[test]
+fn a_plugin_says_which_contract_service_and_data_it_uses() {
+    use serde_json::json;
+    assert_eq!(aloud(|_| {}), Vec::<String>::new());
+    assert_eq!(
+        aloud(|m| m["provides"] = json!([{"contract": "reading-aloud", "version": 9}])),
+        ["'reading-aloud' version 9 isn't known; this WordPerch has version 1"]
+    );
+    assert_eq!(
+        aloud(|m| m["provides"] = json!([{"contract": "singing", "version": 1}])),
+        ["unknown contract 'singing'; the contracts are library, agent-harness, reading-aloud, voice-agent"]
+    );
+    assert_eq!(
+        aloud(|m| m["permissions"] = json!(["network:service"])),
+        ["reading-aloud needs the 'text:read' permission"]
+    );
+    assert_eq!(
+        aloud(|m| m["permissions"] = json!(["text:read"])),
+        ["service needs the 'network:service' permission"]
+    );
+    assert_eq!(
+        aloud(|m| m["service"]["paths"] = json!(["/v1/audio", "v1/../admin", "v1/audio/"])),
+        [
+            "service path '/v1/audio' is invalid; write it without a leading slash, such as v1/audio/",
+            "service path 'v1/../admin' is invalid; write it without a leading slash, such as v1/audio/",
+        ]
+    );
+    assert_eq!(
+        aloud(|m| {
+            m.as_object_mut().unwrap().remove("data");
+        }),
+        ["data must say what the plugin sends, where, what is kept and who pays"]
+    );
+    assert_eq!(
+        aloud(|m| m["apiMinor"] = json!(0)),
+        ["provides, service, data and reads need \"apiMinor\": 1"]
+    );
 }

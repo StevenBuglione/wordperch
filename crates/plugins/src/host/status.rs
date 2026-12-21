@@ -1,13 +1,16 @@
 use std::collections::HashMap;
 
 use wordperch_contract::types::{
-    PluginInfo, PluginStatus, SettingInfo, SettingSpec as WireSpec, SettingType as WireType,
+    PluginContract, PluginData, PluginDeclaration, PluginInfo, PluginPayer, PluginSignIn, PluginStatus, SettingInfo,
+    SettingSpec as WireSpec, SettingType as WireType,
 };
 
 use super::Entry;
-use crate::manifest::{Manifest, SettingType};
+use crate::manifest::declared::{Payer, SINCE_MINOR, SignIn};
+use crate::manifest::{KeyUse, Manifest, SettingSpec, SettingType};
 use crate::package::Package;
 use crate::reviewed::{DEVELOPER_OFF, shipped};
+use crate::service::{ADDRESS, CERTIFICATE, KEY};
 use crate::state::Record;
 
 pub(super) fn file_of(entry: &Entry) -> &str {
@@ -44,18 +47,90 @@ pub(super) fn blocker(package: &Package, record: Option<&Record>, developer: boo
     None
 }
 
+fn service_settings(manifest: &Manifest) -> Vec<SettingSpec> {
+    let Some(service) = &manifest.service else {
+        return Vec::new();
+    };
+    let field = |key: &str, label: String, kind, required, help: &str| SettingSpec {
+        key: key.to_owned(),
+        label,
+        kind,
+        required,
+        help: help.to_owned(),
+    };
+    let label = &service.label;
+    let mut fields = vec![field(
+        ADDRESS,
+        format!("{label} address"),
+        SettingType::Text,
+        true,
+        &service.help,
+    )];
+    if service.key != KeyUse::None {
+        let required = service.key == KeyUse::Required;
+        fields.push(field(
+            KEY,
+            format!("{label} key"),
+            SettingType::Secret,
+            required,
+            "WordPerch keeps it and adds it to each request. The plugin never sees it.",
+        ));
+    }
+    fields.push(field(
+        CERTIFICATE,
+        format!("{label} certificate"),
+        SettingType::Text,
+        false,
+        "Only for a server with its own certificate authority. Paste the PEM file.",
+    ));
+    fields
+}
+
 pub(super) fn missing_settings(manifest: &Manifest, record: Option<&Record>) -> Vec<String> {
-    manifest
+    let empty = |key: &str| record.and_then(|record| record.setting(key)).is_none_or(str::is_empty);
+    let service = service_settings(manifest);
+    let service = service
+        .iter()
+        .filter(|spec| spec.required && empty(&spec.key))
+        .map(|spec| spec.label.clone());
+    let own = manifest
         .settings
         .iter()
-        .filter(|spec| {
-            spec.required
-                && record
-                    .and_then(|record| record.setting(&spec.key))
-                    .is_none_or(str::is_empty)
-        })
-        .map(|spec| spec.key.clone())
-        .collect()
+        .filter(|spec| spec.required && empty(&spec.key))
+        .map(|spec| spec.key.clone());
+    service.chain(own).collect()
+}
+
+pub(super) fn data(manifest: &Manifest) -> Option<PluginData> {
+    manifest.data.as_ref().map(|data| PluginData {
+        sends: data.sends.clone(),
+        to: data.to.clone(),
+        kept: data.kept.clone(),
+        paid_by: match data.paid_by {
+            Payer::Nobody => PluginPayer::Nobody,
+            Payer::Owner => PluginPayer::Owner,
+            Payer::Reader => PluginPayer::Reader,
+        },
+        sign_in: match data.sign_in {
+            SignIn::None => PluginSignIn::None,
+            SignIn::OwnerKey => PluginSignIn::OwnerKey,
+            SignIn::Reader => PluginSignIn::Reader,
+        },
+    })
+}
+
+fn declares(manifest: &Manifest) -> Option<PluginDeclaration> {
+    (manifest.api_minor >= SINCE_MINOR).then(|| PluginDeclaration {
+        provides: manifest
+            .provides
+            .iter()
+            .map(|one| PluginContract {
+                contract: one.contract.clone(),
+                version: one.version,
+            })
+            .collect(),
+        data: data(manifest),
+    })
 }
 
 pub(super) fn unreadable(id: &str, file: &str, status: PluginStatus, problem: &str) -> PluginInfo {
@@ -73,6 +148,7 @@ pub(super) fn unreadable(id: &str, file: &str, status: PluginStatus, problem: &s
         granted: Some(Vec::new()),
         settings: Some(Vec::new()),
         reviewed: None,
+        declares: None,
     }
 }
 
@@ -108,9 +184,9 @@ pub(super) fn info(
     let problem = refused
         .or(failure)
         .or_else(|| (!missing.is_empty()).then(|| format!("Set {} first.", missing.join(", "))));
-    let settings = manifest
-        .settings
+    let settings = service_settings(manifest)
         .iter()
+        .chain(&manifest.settings)
         .map(|spec| {
             let value = record.and_then(|record| record.setting(&spec.key));
             SettingInfo {
@@ -144,5 +220,6 @@ pub(super) fn info(
         granted: Some(record.map_or_else(Vec::new, |record| record.granted.iter().cloned().collect())),
         settings: Some(settings),
         reviewed: Some(reviewed),
+        declares: declares(manifest),
     }
 }

@@ -45,6 +45,21 @@ class ListenView extends StatefulWidget {
 
 class _ListenView extends State<ListenView> with WidgetsBindingObserver {
   late final player = widget.resume ?? ListenController(widget.reader);
+  Object? announced;
+  void announce() {
+    final failure = player.serverFailure;
+    if (failure == announced) return;
+    announced = failure;
+    if (failure == null || !mounted) return;
+    final w = context.words;
+    toast(context, switch (failure.code) {
+      'book_private' => w.listenFallbackPrivate,
+      'speech_consent_required' => w.listenFallbackConsent,
+      'speech_out_of_credit' => w.listenFallbackCredit,
+      _ => w.listenFallbackOther,
+    });
+  }
+
   void minimize() {
     widget.minimize?.call(player);
   }
@@ -53,6 +68,7 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    player.addListener(announce);
     widget.reader.narrating = () => player.playing;
     widget.reader.setNarration = (play) {
       if (play != player.playing) player.toggle();
@@ -70,6 +86,7 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    player.removeListener(announce);
 
     widget.reader.narrating = null;
     widget.reader.setNarration = null;

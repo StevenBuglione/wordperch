@@ -87,21 +87,20 @@ impl Session {
     }
 
     pub async fn receive(&mut self, within: Duration) -> Result<Option<Message>, ServiceError> {
-        let next = async {
-            loop {
-                match self.socket.next().await {
-                    Some(Ok(tungstenite::Message::Text(text))) => {
-                        return Ok(Some(Message::Text(text.as_str().to_owned())));
-                    }
-                    Some(Ok(tungstenite::Message::Binary(bytes))) => return Ok(Some(Message::Binary(bytes.into()))),
-                    Some(Ok(
-                        tungstenite::Message::Ping(_) | tungstenite::Message::Pong(_) | tungstenite::Message::Frame(_),
-                    )) => {}
-                    Some(Ok(tungstenite::Message::Close(_))) | None => return Ok(None),
-                    Some(Err(_)) => return Err(ended()),
-                }
+        timeout(within, self.message())
+            .await
+            .unwrap_or(Err(ServiceError::Timeout))
+    }
+
+    async fn message(&mut self) -> Result<Option<Message>, ServiceError> {
+        while let Some(frame) = self.socket.next().await {
+            match frame.map_err(|_| ended())? {
+                tungstenite::Message::Text(text) => return Ok(Some(Message::Text(text.as_str().to_owned()))),
+                tungstenite::Message::Binary(bytes) => return Ok(Some(Message::Binary(bytes.into()))),
+                tungstenite::Message::Close(_) => break,
+                tungstenite::Message::Ping(_) | tungstenite::Message::Pong(_) | tungstenite::Message::Frame(_) => {}
             }
-        };
-        timeout(within, next).await.unwrap_or(Err(ServiceError::Timeout))
+        }
+        Ok(None)
     }
 }

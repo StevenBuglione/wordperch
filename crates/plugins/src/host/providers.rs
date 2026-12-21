@@ -24,10 +24,6 @@ impl Host {
     pub async fn open_provider(&self, id: &str, base: &str, ca: Option<&Path>) -> Option<WasmLibraryProvider> {
         let package = self.approved_provider(id)?;
         let digest = package.sha256;
-        let queries: &[&str] = match digest.as_str() {
-            "c6d750aadf2c550db58e05f1978640e6b376c3500f8addf0e0d68ec277d448b5" => &["api/graphql", "api/v2/version"],
-            _ => &[],
-        };
         let weak = Arc::downgrade(&self.0);
         let name = id.to_owned();
         let approved = Arc::new(move || {
@@ -36,7 +32,7 @@ impl Host {
                 .is_some_and(|active| active.sha256 == digest)
         });
         let writable = package.manifest.permissions.iter().any(|p| p == MODIFY);
-        let remote = Remote::new(base, ca, writable, approved)?.with_queries(queries);
+        let remote = Remote::new(base, ca, writable, approved)?.with_queries(package.manifest.reads);
         WasmLibraryProvider::connect(self.0.engine.clone(), package.component, remote).await
     }
 }
@@ -57,18 +53,14 @@ impl Host {
             .await
             .ok()?;
         let writable = package.manifest.permissions.iter().any(|p| p == MODIFY);
-        let remote = Remote::new(base, ca, writable, Arc::new(|| true))?
-            .with_queries(&["api/Series/v2", "api/ReadingList/lists"]);
+        let remote = Remote::new(base, ca, writable, Arc::new(|| true))?.with_queries(package.manifest.reads.clone());
         WasmLibraryProvider::connect(self.0.engine.clone(), package.component.clone(), remote).await
     }
 }
 
 fn bundled(engine: &wasmtime::Engine) -> Result<Package, ()> {
     let package = crate::package::read(engine, BUNDLED, false).map_err(|_| ())?;
-    if package.manifest.id != "wordperch-kavita"
-        || !package.provider()
-        || package.sha256 != "a3e7035c91ef19532a90606944a0f102b432e6b1e3a1d2411b6549ed3e95cd0b"
-    {
+    if package.manifest.id != "wordperch-kavita" || !package.provider() || !crate::reviewed::shipped(&package.sha256) {
         return Err(());
     }
     Ok(package)

@@ -1,7 +1,7 @@
 use crate::bindings::exports::wordperch::plugin as exports;
 use crate::{
-    BookQuery, Contributions, HookFailure, MetadataCandidate, Passage, Question, ReaderEvent, Request, Response,
-    Summary, ViewAction, ViewNode, ViewRequest,
+    BookQuery, Contributions, HookFailure, MetadataCandidate, Passage, Question, ReaderEvent, Reading, Request,
+    Response, SpeechFailure, SpeechRequest, Summary, ViewAction, ViewNode, ViewRequest, Voice,
 };
 
 pub trait Plugin {
@@ -54,6 +54,15 @@ pub trait Plugin {
     fn chapter_summary(&self, assistant: &str, passage: Passage, language: &str) -> Result<Summary, String> {
         drop((passage, language));
         Err(format!("no assistant {assistant}"))
+    }
+
+    fn voices(&self) -> Result<Vec<Voice>, SpeechFailure> {
+        Err(SpeechFailure::Unavailable)
+    }
+
+    fn speak(&self, request: SpeechRequest) -> Result<Box<dyn Reading>, SpeechFailure> {
+        drop(request);
+        Err(SpeechFailure::Unavailable)
     }
 
     fn tick(&self, schedule: &str) -> Result<(), String> {

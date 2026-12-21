@@ -11,9 +11,11 @@ use wordperch_store::StoreError;
 
 use crate::bindings::{WordperchPlugin, WordperchPluginPre};
 use crate::imports::{Env, Services, State};
+use crate::manifest::{READING_ALOUD, network_host};
 use crate::package::{self, InvalidPlugin, Package};
 use crate::reviewed::{self, Developer};
-use crate::running::{Limits, Running, Start};
+use crate::running::{Limits, ReadsAloud, Running, Start};
+use crate::service::Access;
 use crate::state::{self, Record};
 use files::{Kind, files, kind, modified};
 use status::{blocker, file_of, info, unreadable};
@@ -125,6 +127,12 @@ impl std::fmt::Debug for Host {
     }
 }
 
+fn destination(service: Option<&Access>, record: &Record) -> String {
+    let mut hosts: Vec<String> = service.map(Access::host).into_iter().collect();
+    hosts.extend(record.granted.iter().filter_map(|p| network_host(p)).map(str::to_owned));
+    hosts.join(", ")
+}
+
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -132,6 +140,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 fn linker(engine: &Engine, test_imports: bool) -> wasmtime::Result<Linker<State>> {
     let mut linker = Linker::new(engine);
     WordperchPlugin::add_to_linker::<_, HasSelf<State>>(&mut linker, |state| state)?;
+    crate::bindings::aloud::wordperch::plugin::service::add_to_linker::<_, HasSelf<State>>(&mut linker, |state| state)?;
     if test_imports {
         linker
             .instance(package::TESTING)?
@@ -310,18 +319,29 @@ impl Host {
 
     async fn load(&self, file: &str, package: &Package, record: Record) {
         let manifest = &package.manifest;
-        let started = match self
+        let service = manifest
+            .service
+            .as_ref()
+            .map(|spec| Access::new(spec, &record))
+            .transpose();
+        let prepared = self
             .0
             .linker
             .instantiate_pre(&package.component)
             .and_then(WordperchPluginPre::new)
-        {
-            Ok(pre) => {
+            .map_err(|error| format!("{error:#}").lines().next().unwrap_or("").to_owned());
+        let started = match prepared.and_then(|pre| Ok((pre, service?))) {
+            Ok((pre, service)) => {
+                let aloud = manifest.provides(READING_ALOUD).then(|| ReadsAloud {
+                    destination: destination(service.as_ref(), &record),
+                    data: status::data(manifest),
+                });
                 let env = Arc::new(Env {
                     id: manifest.id.clone(),
                     granted: record.granted,
                     services: self.0.services.clone(),
                     loopback_http: self.0.options.loopback_http,
+                    service,
                 });
                 Running::start(Start {
                     env,
@@ -332,10 +352,11 @@ impl Host {
                     pre,
                     engine: self.0.engine.clone(),
                     limits: self.0.options.limits,
+                    aloud,
                 })
                 .await
             }
-            Err(error) => Err(format!("{error:#}").lines().next().unwrap_or("").to_owned()),
+            Err(reason) => Err(reason),
         };
         let log = &self.0.services.log;
         match started {

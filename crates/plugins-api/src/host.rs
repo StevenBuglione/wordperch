@@ -2,8 +2,9 @@ use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use wordperch_contract::types::{PluginDeveloper, PluginInfo};
+use wordperch_contract::types::{PluginData, PluginDeveloper, PluginInfo};
 use wordperch_core::db::Db;
+use wordperch_speech_api::Speaker;
 
 use crate::library::Library;
 use crate::running::Running;
@@ -30,6 +31,15 @@ pub enum HostError<F> {
 pub struct Inspected {
     pub id: String,
     pub sha256: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct PluginSpeaker {
+    pub id: String,
+    pub name: String,
+    pub destination: String,
+    pub data: Option<PluginData>,
+    pub speaker: Arc<dyn Speaker>,
 }
 
 pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
@@ -93,4 +103,6 @@ pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
     fn running(&self) -> Vec<Arc<Self::Running>>;
 
     fn plugin(&self, id: &str) -> Option<Arc<Self::Running>>;
+
+    fn speakers(&self) -> Vec<PluginSpeaker>;
 }

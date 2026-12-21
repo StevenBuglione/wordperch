@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/server_speech.dart';
+import '../domain/server_voice.dart';
 import '../kit.dart';
 import '../speech/speaker.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 import 'listen_controller.dart';
 
 class VoiceChoices extends StatefulWidget {
@@ -19,11 +22,88 @@ class _VoicesState extends State<VoiceChoices> {
   int example = 0;
   String? speaking;
   String? message;
+  late Future<List<ServerSpeaker>> speakers = widget.player.speech.speakers();
+  final served =
+      <String, Future<List<({String id, String name, String? language})>>>{};
+
+  Future<void> agree(ServerSpeaker speaker, {required bool allowed}) async {
+    final p = widget.player;
+    if (!allowed && p.serverVoice?.speaker == speaker.id) p.chooseVoice(null);
+    try {
+      final now = await p.speech.agree(speaker, allowed: allowed);
+      if (!mounted) return;
+      setState(() {
+        speakers = Future.value(now);
+        message = null;
+      });
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() {
+        message = humanError(e);
+        speakers = p.speech.speakers();
+      });
+    }
+  }
+
+  Widget server(ServerSpeaker speaker) {
+    final w = context.words;
+    final p = widget.player;
+    final tv = displayOf(context).couch;
+    Widget note(String line) => text(line, tv ? 22 : 14, color: muted);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 12, 4, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 4,
+        children: [
+          text(speaker.name, tv ? 26 : 16, bold: true),
+          note(w.listenServerSends(speaker.destination)),
+          if (!speaker.allowed) ...[
+            if (speaker.kept case final kept?) note(w.listenServerKept(kept)),
+            if (speaker.paidBy == 'OWNER') note(w.listenServerPaidOwner),
+            if (speaker.paidBy == 'READER') note(w.listenServerPaidReader),
+            note(w.listenServerPrivate),
+            if (p.speech.canAgree)
+              TextButton(
+                onPressed: () => agree(speaker, allowed: true),
+                child: Text(w.listenServerAllow),
+              )
+            else
+              note(w.listenServerElsewhere),
+          ] else ...[
+            Pending(
+              served.putIfAbsent(speaker.id, () => p.speech.voices(speaker.id)),
+              (items) => Column(
+                children: [
+                  if (items.isEmpty) note(w.listenServerNoVoices),
+                  for (final v in items)
+                    voice((
+                      id: ServerVoice(speaker.id, v.id).stored,
+                      name: v.name,
+                      language: v.language ?? '',
+                    )),
+                ],
+              ),
+              failure: (_) => note(w.listenServerNoVoices),
+            ),
+            if (p.speech.canAgree)
+              TextButton(
+                onPressed: () => agree(speaker, allowed: false),
+                child: Text(w.listenServerStop),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget voice(SpeechVoice? option) {
+    final w = context.words;
     final id = option?.id;
     final p = widget.player;
-    final name = option?.name ?? 'Device default';
-    final active = speaking == name;
+    final name = option?.name ?? w.listenVoicesDefault;
+    final key = id ?? '';
+    final active = speaking == key;
     void select() {
       example++;
       p.chooseVoice(id);
@@ -31,29 +111,36 @@ class _VoicesState extends State<VoiceChoices> {
     }
 
     final preview = circle(
-      active ? 'Stop preview $name' : 'Preview $name',
+      active ? w.listenVoicesStop(name) : w.listenVoicesPreview(name),
       active ? Icons.stop_rounded : Icons.volume_up_outlined,
       () async {
         final turn = ++example;
         if (active) {
-          p.speaker.stop();
+          p.silence();
           setState(() => speaking = null);
           return;
         }
         setState(() {
           message = null;
-          speaking = name;
+          speaking = key;
         });
-        final ok = await p.speaker.speak(
-          'You’re listening to ${widget.title}.',
-          p.rate,
-          id,
-          (_, _) {},
-        );
+        bool ok = false;
+        try {
+          final chosen = ServerVoice.parse(id);
+          p.silence();
+          ok = chosen != null
+              ? await p.sample(chosen)
+              : await p.speaker.speak(
+                  w.listenVoicesSample(widget.title),
+                  p.rate,
+                  id,
+                  (_, _) {},
+                );
+        } on Object catch (_) {}
         if (mounted && turn == example) {
           setState(() {
             speaking = null;
-            message = ok ? null : 'Couldn’t play this voice.';
+            message = ok ? null : w.listenVoicesFailed;
           });
         }
       },
@@ -86,7 +173,7 @@ class _VoicesState extends State<VoiceChoices> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           text(name, tv ? 26 : 16),
-                          if (option != null)
+                          if (option != null && option.language.isNotEmpty)
                             text(option.language, tv ? 22 : 14, color: muted),
                         ],
                       ),
@@ -108,6 +195,25 @@ class _VoicesState extends State<VoiceChoices> {
   Widget build(BuildContext context) => Column(
     children: [
       if (message != null) text(message!, 16, color: muted),
+      FutureBuilder(
+        future: speakers,
+        builder: (_, found) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final speaker in found.data ?? const <ServerSpeaker>[])
+              server(speaker),
+            if (found.data?.isNotEmpty == true)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 12, 4, 4),
+                child: text(
+                  context.words.listenVoicesDevice,
+                  displayOf(context).couch ? 26 : 16,
+                  bold: true,
+                ),
+              ),
+          ],
+        ),
+      ),
       voice(null),
       Pending(
         all,

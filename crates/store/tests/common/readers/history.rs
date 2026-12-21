@@ -402,4 +402,8 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             "INSERT INTO plugin_installation VALUES('plugin.reviewed',1,'[]','{}',1700001900,'1111111111111111111111111111111111111111111111111111111111111111')",
         ],
     ),
+    (
+        91,
+        &["INSERT INTO speech_consent VALUES('alice','server','voices.test:8880',1700002000)"],
+    ),
 ];

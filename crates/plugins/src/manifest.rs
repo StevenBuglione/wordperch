@@ -3,8 +3,16 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde::Deserialize;
 
+#[path = "../../../plugins/sdk/rust/src/manifest/declared.rs"]
+pub mod declared;
+
+pub use declared::{
+    CONTRACTS, DataUse, Declared, KeyHeader, KeyUse, Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn,
+    network_host,
+};
+
 pub const API_MAJOR: i32 = 2;
-pub const API_MINOR: i32 = 0;
+pub const API_MINOR: i32 = 1;
 
 pub const ID_PATTERN: &str = r"[a-z][a-z0-9-]{1,39}(\.[a-z][a-z0-9-]{0,39}){0,4}";
 pub const VERSION_PATTERN: &str = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?";
@@ -18,7 +26,7 @@ pub const NETWORK_PREFIX: &str = "network:";
 pub const EVENTS_PREFIX: &str = "events:";
 pub const PROVIDE: &str = "library:provide";
 pub const MODIFY: &str = "library:write";
-pub const KNOWN: &[&str] = &[STORAGE, LIBRARY_READ, TEXT_READ, PROVIDE, MODIFY];
+pub const KNOWN: &[&str] = &[STORAGE, LIBRARY_READ, TEXT_READ, PROVIDE, MODIFY, SERVICE];
 
 pub const EVENT_KINDS: &[&str] = &[
     "book.finished",
@@ -59,6 +67,14 @@ pub struct Manifest {
     pub permissions: Vec<String>,
     #[serde(default)]
     pub settings: Vec<SettingSpec>,
+    #[serde(default)]
+    pub provides: Vec<Provided>,
+    #[serde(default)]
+    pub service: Option<ServiceSpec>,
+    #[serde(default)]
+    pub data: Option<DataUse>,
+    #[serde(default)]
+    pub reads: Vec<String>,
     #[serde(default)]
     pub main: Option<serde_json::Value>,
 }
@@ -146,7 +162,23 @@ impl Manifest {
         if !distinct(self.settings.iter().map(|setting| &setting.key)) {
             out.push("setting keys repeat".to_owned());
         }
+        out.extend(self.declared().problems());
         out
+    }
+
+    fn declared(&self) -> Declared<'_> {
+        Declared {
+            api_minor: self.api_minor,
+            permissions: &self.permissions,
+            provides: &self.provides,
+            service: self.service.as_ref(),
+            data: self.data.as_ref(),
+            reads: &self.reads,
+        }
+    }
+
+    pub fn provides(&self, contract: &str) -> bool {
+        self.provides.iter().any(|one| one.contract == contract)
     }
 
     pub fn setting(&self, key: &str) -> Option<&SettingSpec> {
@@ -202,8 +234,8 @@ mod tests {
                 "setting keys repeat",
             ]
         );
-        let minor = manifest(r#"{"id":"ab","name":"n","version":"1.0.0","api":2,"apiMinor":1}"#);
-        assert_eq!(minor.problems(), ["built for plugin API 2.1; this server provides 2.0"]);
+        let minor = manifest(r#"{"id":"ab","name":"n","version":"1.0.0","api":2,"apiMinor":2}"#);
+        assert_eq!(minor.problems(), ["built for plugin API 2.2; this server provides 2.1"]);
     }
 
     #[test]

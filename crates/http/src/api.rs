@@ -57,6 +57,7 @@ mod sessions;
 mod setup;
 mod shared;
 mod sign_in;
+mod speech;
 mod study;
 mod study_ops;
 pub(crate) mod support;
@@ -153,6 +154,7 @@ pub struct Api<S: Services> {
     open_router: ai::OpenRouterModels<S>,
     study: study_ops::State<S>,
     plugins: plugins::Held<S>,
+    speech: speech::Held,
     queue: jobs::Queue,
     home: home::State,
     started: std::time::Instant,
@@ -179,6 +181,7 @@ impl<S: Services> Api<S> {
             agents: limit::Bucket::new(300, 60),
             turns: wordperch_mcp_api::turn::TurnTokens::default(),
             identity: sign_in::Identity::default(),
+            speech: speech::Held::default(),
             exports: export::Tickets::default(),
             library_setup: tokio::sync::Mutex::new(()),
             folders: catalog::native::Cache::default(),

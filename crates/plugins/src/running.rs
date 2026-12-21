@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 use tokio::task::JoinHandle;
+use wasmtime::component::ResourceTable;
 use wasmtime::{Engine, Store, StoreLimitsBuilder, Trap, UpdateDeadline};
 
 use crate::bindings::exports::wordperch::plugin::hooks::{HookFailure, ReaderEvent};
@@ -12,10 +13,16 @@ use crate::bindings::exports::wordperch::plugin::{assistants, endpoints, views};
 use crate::bindings::wordperch::plugin::types;
 use crate::bindings::{WordperchPlugin, WordperchPluginPre};
 use crate::imports::{Caller, Env, State};
+use wordperch_contract::types::PluginData;
 pub use wordperch_plugins_api::running::{CALL_TIMEOUT, CallError, LOOKUP_TIMEOUT, RENDER_TIMEOUT};
 use wordperch_plugins_api::types::Contributions;
 
+mod aloud;
+
+pub use aloud::Aloud;
+
 const STOP_TIMEOUT: Duration = Duration::from_secs(1);
+const READINGS: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
@@ -62,6 +69,8 @@ pub struct Running {
     closing: AtomicBool,
     stopping: tokio::sync::watch::Sender<bool>,
     schedules: Mutex<Vec<JoinHandle<()>>>,
+    aloud: Option<ReadsAloud>,
+    readings: Arc<tokio::sync::Semaphore>,
 }
 
 impl std::fmt::Debug for Running {
@@ -85,6 +94,12 @@ fn classify(error: &wasmtime::Error) -> CallError {
     }
 }
 
+#[derive(Debug, Clone)]
+pub(crate) struct ReadsAloud {
+    pub(crate) destination: String,
+    pub(crate) data: Option<PluginData>,
+}
+
 pub(crate) struct Start {
     pub(crate) env: Arc<Env>,
     pub(crate) name: String,
@@ -94,6 +109,7 @@ pub(crate) struct Start {
     pub(crate) pre: WordperchPluginPre<State>,
     pub(crate) engine: Engine,
     pub(crate) limits: Limits,
+    pub(crate) aloud: Option<ReadsAloud>,
 }
 
 impl Running {
@@ -107,6 +123,7 @@ impl Running {
             pre,
             engine,
             limits,
+            aloud,
         } = start;
         let mut live = new_live(&engine, &pre, &env, &Caller::Plugin, limits).await?;
         arm(&mut live.store, CALL_TIMEOUT, limits.fuel);
@@ -135,6 +152,8 @@ impl Running {
             closing: AtomicBool::new(false),
             stopping: tokio::sync::watch::Sender::new(false),
             schedules: Mutex::new(Vec::new()),
+            aloud,
+            readings: Arc::new(tokio::sync::Semaphore::new(READINGS)),
         });
         let cell = Arc::new(tokio::sync::Mutex::new(Some(live)));
         lock(&running.pool).insert(
@@ -493,13 +512,7 @@ fn arm(store: &mut Store<State>, limit: Duration, fuel: u64) {
     store.set_epoch_deadline(1);
 }
 
-async fn new_live(
-    engine: &Engine,
-    pre: &WordperchPluginPre<State>,
-    env: &Arc<Env>,
-    caller: &Caller,
-    limits: Limits,
-) -> Result<Live, String> {
+fn new_store(engine: &Engine, env: &Arc<Env>, caller: &Caller, limits: Limits) -> Store<State> {
     let state = State {
         env: Arc::clone(env),
         caller: caller.clone(),
@@ -511,6 +524,8 @@ async fn new_live(
             .instances(32)
             .build(),
         deadline: Instant::now() + CALL_TIMEOUT,
+        table: ResourceTable::new(),
+        open: 0,
     };
     let mut store = Store::new(engine, state);
     store.limiter(|state| &mut state.limits);
@@ -522,6 +537,17 @@ async fn new_live(
         })
     });
     arm(&mut store, CALL_TIMEOUT, limits.fuel);
+    store
+}
+
+async fn new_live(
+    engine: &Engine,
+    pre: &WordperchPluginPre<State>,
+    env: &Arc<Env>,
+    caller: &Caller,
+    limits: Limits,
+) -> Result<Live, String> {
+    let mut store = new_store(engine, env, caller, limits);
     let plugin = tokio::time::timeout(CALL_TIMEOUT, pre.instantiate_async(&mut store))
         .await
         .map_err(|_| describe(&CallError::Timeout))?

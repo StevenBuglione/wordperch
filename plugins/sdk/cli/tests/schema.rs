@@ -31,9 +31,9 @@ fn the_fields_are_the_sdks() {
         .iter()
         .map(|field| field.as_str().expect("text"))
         .collect();
-    let full = json!({"id": "anki-export", "name": "Anki export", "version": "1.0.0", "api": 2, "apiMinor": 0,
+    let full = json!({"id": "anki-export", "name": "Anki export", "version": "1.0.0", "api": 2, "apiMinor": 1,
         "description": "Sends your highlights to Anki.", "author": "A reader", "permissions": ["storage"],
-        "settings": [{"key": "deck", "label": "Deck"}]});
+        "settings": [{"key": "deck", "label": "Deck"}], "provides": [], "service": null, "data": null, "reads": []});
     assert_eq!(manifest::check(&full.to_string()).1.problems, Vec::<String>::new());
     for field in FIELDS {
         let mut without = full.clone();

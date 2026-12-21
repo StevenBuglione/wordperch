@@ -37,7 +37,7 @@
       "type": "integer",
       "minimum": 0,
       "default": 0,
-      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 0."
+      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 1."
     },
     "description": {
       "type": "string",
@@ -73,6 +73,10 @@
           {
             "const": "library:write",
             "description": "Send explicit reading-list and progress edits to the configured library."
+          },
+          {
+            "const": "network:service",
+            "description": "One service whose address and key the owner enters, on the internet or the home network. `service` names it."
           },
           {
             "type": "string",
@@ -129,6 +133,136 @@
             "type": "string"
           }
         }
+      }
+    },
+    "provides": {
+      "type": "array",
+      "description": "The WordPerch contracts the plugin meets. The app offers only what is listed here.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract",
+          "version"
+        ],
+        "properties": {
+          "contract": {
+            "enum": [
+              "library",
+              "agent-harness",
+              "reading-aloud",
+              "voice-agent"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The contract's version. It fixes the calls and the failure codes. Each is at 1 today."
+          }
+        }
+      }
+    },
+    "service": {
+      "type": "object",
+      "description": "The service the owner connects. WordPerch asks for its address, key and certificate, keeps them, and makes every request; the plugin never sees them.",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "paths"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "What owners see, such as Speech service."
+        },
+        "help": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "key": {
+          "enum": [
+            "OPTIONAL",
+            "REQUIRED",
+            "NONE"
+          ],
+          "default": "OPTIONAL"
+        },
+        "keyHeader": {
+          "enum": [
+            "BEARER",
+            "API_KEY"
+          ],
+          "default": "BEARER",
+          "description": "How the key is sent: Authorization: Bearer, or X-Api-Key."
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._~/-]*$"
+          },
+          "description": "Every path the plugin calls, relative to the owner's address. One ending in / allows everything below it."
+        }
+      }
+    },
+    "data": {
+      "type": "object",
+      "description": "What owners read before approving. Required with a service or any contract but library.",
+      "additionalProperties": false,
+      "required": [
+        "sends",
+        "to",
+        "kept",
+        "paidBy",
+        "signIn"
+      ],
+      "properties": {
+        "sends": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "What leaves the server, such as: The text of the page being read."
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Who receives it."
+        },
+        "kept": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "What the plugin or the service keeps, and for how long."
+        },
+        "paidBy": {
+          "enum": [
+            "NOBODY",
+            "OWNER",
+            "READER"
+          ]
+        },
+        "signIn": {
+          "enum": [
+            "NONE",
+            "OWNER_KEY",
+            "READER"
+          ]
+        }
+      }
+    },
+    "reads": {
+      "type": "array",
+      "description": "For library plugins: paths where a POST only reads, such as a GraphQL endpoint.",
+      "items": {
+        "type": "string",
+        "maxLength": 200,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._~/-]*$"
       }
     }
   }

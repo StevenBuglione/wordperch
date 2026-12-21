@@ -104,6 +104,20 @@ async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins<S>, String> {
     })
 }
 
+pub(super) async fn speakers<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &str,
+) -> Result<Vec<wordperch_plugins_api::host::PluginSpeaker>, Stop> {
+    let Some(plugins) = api.running_plugins().await else {
+        return Ok(Vec::new());
+    };
+    let (registries, reader) = (plugins.registries.clone(), reader.to_owned());
+    let gate = blocking(move || registries.gate(false, Some(&reader))).await?;
+    let mut speakers = plugins.host.speakers();
+    speakers.retain(|speaker| gate.serves(&speaker.id));
+    Ok(speakers)
+}
+
 pub async fn install_stopped<S: Services>(
     config: &super::ApiConfig,
     bytes: Vec<u8>,

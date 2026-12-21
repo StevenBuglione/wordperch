@@ -74,3 +74,10 @@ pub struct NotebookPage {
     #[wire(optional)]
     pub forms: Option<BTreeMap<String, Vec<String>>>,
 }
+
+pub(super) fn register(registry: &mut crate::wire::Registry) {
+    registry.include::<CardGrade>();
+    registry.include::<CardReview>();
+    registry.include::<DisplayCinemaNote>();
+    registry.include::<NotebookPage>();
+}

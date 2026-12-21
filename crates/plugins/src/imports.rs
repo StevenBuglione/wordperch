@@ -4,11 +4,14 @@ use std::sync::Arc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use wasmtime::StoreLimits;
+use wasmtime::component::ResourceTable;
 use wordperch_store::Store;
 
 use crate::bindings::wordperch::plugin::{clock, http, library, log, reader_storage, settings, storage, types};
 use crate::http::{Failure, Method, PluginHttp};
+use crate::manifest::declared::network_host;
 use crate::manifest::{LIBRARY_READ, NETWORK_PREFIX, STORAGE, length};
+use crate::service::{Access, RESERVED};
 use crate::state;
 
 pub use wordperch_plugins_api::library::{BookFacts, Caller, Library};
@@ -65,6 +68,7 @@ pub(crate) struct Env {
     pub(crate) granted: BTreeSet<String>,
     pub(crate) services: Services,
     pub(crate) loopback_http: bool,
+    pub(crate) service: Option<Access>,
 }
 
 pub(crate) struct State {
@@ -72,6 +76,8 @@ pub(crate) struct State {
     pub(crate) caller: Caller,
     pub(crate) limits: StoreLimits,
     pub(crate) deadline: Instant,
+    pub(crate) table: ResourceTable,
+    pub(crate) open: usize,
 }
 
 fn trap(message: impl Into<String>) -> wasmtime::Error {
@@ -83,7 +89,7 @@ fn denied(permission: &str) -> wasmtime::Error {
 }
 
 impl State {
-    fn require(&self, permission: &str) -> wasmtime::Result<()> {
+    pub(crate) fn require(&self, permission: &str) -> wasmtime::Result<()> {
         if self.env.granted.contains(permission) {
             Ok(())
         } else {
@@ -146,6 +152,9 @@ impl clock::Host for State {
 
 impl settings::Host for State {
     fn get(&mut self, key: String) -> wasmtime::Result<Option<String>> {
+        if key.starts_with(RESERVED) {
+            return Ok(None);
+        }
         let record = state::record(self.store(), &self.env.id).map_err(failed)?;
         Ok(record.and_then(|record| record.setting(&key).map(str::to_owned)))
     }
@@ -245,7 +254,7 @@ impl State {
             .env
             .granted
             .iter()
-            .any(|permission| permission.starts_with(NETWORK_PREFIX))
+            .any(|permission| network_host(permission).is_some())
         {
             return Err(denied(&format!("{NETWORK_PREFIX}*")));
         }

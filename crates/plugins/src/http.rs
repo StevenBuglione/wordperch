@@ -5,6 +5,7 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
+use crate::manifest::declared::network_host;
 use crate::manifest::{NETWORK_PREFIX, length};
 
 pub const MAX_SENT: usize = 1024 * 1024;
@@ -91,13 +92,10 @@ pub fn allow(
         return Err(refused("Addresses may not carry credentials."));
     }
     let allowed = granted.into_iter().any(|permission| {
-        permission
-            .as_ref()
-            .strip_prefix(NETWORK_PREFIX)
-            .is_some_and(|pattern| match pattern.strip_prefix('*') {
-                Some(suffix) => host.ends_with(suffix),
-                None => host == pattern,
-            })
+        network_host(permission.as_ref()).is_some_and(|pattern| match pattern.strip_prefix('*') {
+            Some(suffix) => host.ends_with(suffix),
+            None => host == pattern,
+        })
     });
     if !allowed {
         return Err(Refused(format!("The owner has not granted '{NETWORK_PREFIX}{host}'.")));

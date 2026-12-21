@@ -34,6 +34,59 @@ pub struct PluginInfo {
         description = "Whether WordPerch shipped or signed this build. Any other runs only while developer plugins are on."
     )]
     pub reviewed: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "What the plugin says it does. Shown to the owner before approval; older plugins say nothing."
+    )]
+    pub declares: Option<PluginDeclaration>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginDeclaration {
+    #[wire(description = "The WordPerch contracts it implements")]
+    pub provides: Vec<PluginContract>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub data: Option<PluginData>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginContract {
+    #[wire(description = "Such as library, agent-harness, reading-aloud or voice-agent")]
+    pub contract: String,
+    pub version: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginData {
+    #[wire(description = "What leaves the server, in the plugin's words")]
+    pub sends: String,
+    #[wire(description = "Who receives it")]
+    pub to: String,
+    #[wire(description = "What is kept, and where")]
+    pub kept: String,
+    pub paid_by: PluginPayer,
+    pub sign_in: PluginSignIn,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum PluginPayer {
+    Nobody,
+    Owner,
+    Reader,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum PluginSignIn {
+    None,
+    OwnerKey,
+    Reader,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

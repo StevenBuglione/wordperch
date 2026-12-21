@@ -19,7 +19,7 @@ pub(crate) struct Remote {
     client: Client,
     base: Url,
     writable: bool,
-    queries: &'static [&'static str],
+    queries: Arc<[String]>,
     approved: Arc<dyn Fn() -> bool + Send + Sync>,
 }
 
@@ -101,12 +101,12 @@ impl Remote {
             client,
             base,
             writable,
-            queries: &[],
+            queries: Arc::default(),
             approved,
         })
     }
-    pub(crate) const fn with_queries(mut self, queries: &'static [&'static str]) -> Self {
-        self.queries = queries;
+    pub(crate) fn with_queries(mut self, queries: Vec<String>) -> Self {
+        self.queries = queries.into();
         self
     }
     pub(super) fn request(&self, key: &str, action: Permit<'_>) -> Result<Request, Failure> {
@@ -206,7 +206,7 @@ impl Request {
                     .path
                     .split('?')
                     .next()
-                    .is_some_and(|p| self.remote.queries.contains(&p)) =>
+                    .is_some_and(|p| self.remote.queries.iter().any(|q| q == p)) =>
             {
                 Method::POST
             }

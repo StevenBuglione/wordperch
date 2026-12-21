@@ -9,7 +9,7 @@ pub const MAX_PACKAGE: usize = 64 * 1024 * 1024;
 pub const MAX_MANIFEST: usize = 64 * 1024;
 pub const PACKAGE: &str = "wordperch:plugin";
 pub const VERSION: &str = "2.0.0";
-pub const IMPORTS: [&str; 8] = [
+pub const IMPORTS: [&str; 9] = [
     "types",
     "log",
     "clock",
@@ -18,6 +18,7 @@ pub const IMPORTS: [&str; 8] = [
     "reader-storage",
     "http",
     "library",
+    "service",
 ];
 pub const FIXTURE_IMPORT: &str = "testing";
 pub const EXPORTS: [&str; 7] = [
@@ -218,9 +219,10 @@ fn permission_advice(manifest: &Manifest, imports: &[String]) -> Vec<String> {
             manifest
                 .permissions
                 .iter()
-                .any(|p| p.starts_with(manifest::NETWORK_PREFIX)),
+                .any(|p| manifest::declared::network_host(p).is_some()),
             "network:<host>",
         ),
+        ("service", manifest.asks(manifest::SERVICE), manifest::SERVICE),
     ];
     needs
         .iter()

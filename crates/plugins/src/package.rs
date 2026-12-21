@@ -3,7 +3,7 @@ use wasmtime::Engine;
 use wasmtime::component::Component;
 
 use crate::engine;
-use crate::manifest::Manifest;
+use crate::manifest::{Manifest, READING_ALOUD};
 
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
 pub const MAX_MANIFEST: usize = 64 * 1024;
@@ -21,6 +21,7 @@ pub const IMPORTS: &[&str] = &[
     "reader-storage",
     "http",
     "library",
+    "service",
 ];
 pub const EXPORTS: &[&str] = &[
     "plugin",
@@ -31,6 +32,7 @@ pub const EXPORTS: &[&str] = &[
     "assistants",
     "schedules",
 ];
+const SPEECH: &str = "speech";
 pub const TESTING: &str = "wordperch:plugin/testing@2.0.0";
 
 pub use wordperch_plugins_api::host::InvalidPlugin;
@@ -126,6 +128,7 @@ pub fn read(engine: &Engine, bytes: &[u8], testing: bool) -> Result<Package, Inv
             return Err(invalid("Library writes need a provider."));
         }
         check_interfaces(engine, &component, testing)?;
+        check_provided(engine, &component, &manifest)?;
     }
     Ok(Package {
         manifest,
@@ -154,6 +157,26 @@ fn check_interfaces(engine: &Engine, component: &Component, testing: bool) -> Re
         if !exports.contains(&name.as_str()) {
             return Err(invalid(format!("The plugin does not export {name}.")));
         }
+    }
+    Ok(())
+}
+
+fn check_provided(engine: &Engine, component: &Component, manifest: &Manifest) -> Result<(), InvalidPlugin> {
+    for one in &manifest.provides {
+        if one.contract != READING_ALOUD {
+            return Err(invalid(format!(
+                "This server can't use '{}' from this kind of plugin yet.",
+                one.contract
+            )));
+        }
+    }
+    let speech = format!("wordperch:plugin/{SPEECH}{VERSION}");
+    let ty = component.component_type();
+    let exported = ty.exports(engine).any(|(name, _)| name == speech);
+    if manifest.provides(READING_ALOUD) && !exported {
+        return Err(invalid(format!(
+            "The manifest provides '{READING_ALOUD}', but the plugin does not export {speech}."
+        )));
     }
     Ok(())
 }

@@ -26,6 +26,7 @@ mod search;
 mod series;
 mod setup;
 mod showcase;
+mod speech;
 mod voice;
 
 pub use admin::{
@@ -39,16 +40,16 @@ pub use admin::{
     HarnessCheckOutcome, HarnessReadiness, HarnessReadinessState, IdentitySetup, IdentitySetupChange,
     InviteReaderRequest, LibraryChange, LibraryConfiguration, LibraryConfigured, LibraryKind, LibraryOrder,
     LocalProviderGrant, LocalProviderGrantUpdate, MatchBook, ModelOption, NewLibrary, PasswordSignInChange,
-    PluginDeveloper, PluginDeveloperChange, PluginInfo, PluginList, PluginProblem, PluginRegistry, PluginRegistryEntry,
-    PluginRegistryEntryAction, PluginRegistryInput, PluginRegistryInstall, PluginRegistryKey, PluginRegistryList,
-    PluginRegistryListing, PluginStatus, ProviderId, ReaderInvitation, ReaderPermissions, ReaderPermissionsPage,
-    ReaderPermissionsPageLibrariesItem, ReaderSignInEmail, ReaderUsage, ServerHealth, ServerJob, ServerJobActionsItem,
-    ServerJobState, ServerJobs, ServerSettings, ServerSettingsReaderOpenCode, SettingInfo, SettingSpec, SettingType,
-    SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep, SourceReplacementInput,
-    SourceReplacementPreview, SourceReplacementPreviewArchived, SourceReplacementResult, UsageSpend, UsageSummary,
-    UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches, WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision,
-    WorkMatchesLinksItem, WorkMatchesLinksItemLink, WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason,
-    WorkPair, WorkSplit,
+    PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange, PluginInfo, PluginList,
+    PluginPayer, PluginProblem, PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput,
+    PluginRegistryInstall, PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginSignIn, PluginStatus,
+    ProviderId, ReaderInvitation, ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem,
+    ReaderSignInEmail, ReaderUsage, ServerHealth, ServerJob, ServerJobActionsItem, ServerJobState, ServerJobs,
+    ServerSettings, ServerSettingsReaderOpenCode, SettingInfo, SettingSpec, SettingType, SettingsChange, SetupChange,
+    SetupFound, SetupProgress, SetupStep, SourceReplacementInput, SourceReplacementPreview,
+    SourceReplacementPreviewArchived, SourceReplacementResult, UsageSpend, UsageSummary, UsageSummaryCostsItem,
+    UsageSummaryLimits, WorkMatches, WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem,
+    WorkMatchesLinksItemLink, WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
 };
 pub use assistant::{
     AssistantActionReceipt, AssistantCandidateOption, AssistantCitation, AssistantTurnRequest, AssistantTurnResponse,
@@ -145,6 +146,10 @@ pub use search::{PersonResult, PersonResultKind, SearchResults};
 pub use series::{SeriesDetail, SeriesGroup, SeriesGroupStatus, SeriesGroups};
 pub use setup::{ClaimRequest, SetupStatus, SetupStatusState};
 pub use showcase::Showcase;
+pub use speech::{
+    SpeechConsent, SpeechPassage, SpeechService, SpeechServiceChange, SpeechSpeaker, SpeechSpeakers, SpeechVoice,
+    SpeechVoices,
+};
 pub use voice::{
     VoiceAnswer, VoiceCancel, VoiceChooseReplies, VoiceClientMessage, VoiceConnected, VoiceDenied, VoiceDropped,
     VoiceEnd, VoiceEnded, VoiceHeard, VoiceListen, VoiceOpen, VoiceReplies, VoiceServerMessage, VoiceText,
@@ -156,7 +161,11 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     register_di_to_lo(registry);
     register_ma_to_pu(registry);
     register_re_to_sa(registry);
-    register_se_to_vo(registry);
+    register_se_to_sp(registry);
+    editions::register(registry);
+    notebook::register(registry);
+    speech::register(registry);
+    register_sr_to_vo(registry);
     register_wo_to_xr(registry);
 }
 
@@ -267,7 +276,6 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
     registry.include::<AutomationResult>();
     registry.include::<AutomationTarget>();
     registry.include::<AutomationTestResult>();
-    registry.include::<BlockDescriptor>();
     registry.include::<BookAbout>();
     registry.include::<BookDetail>();
     registry.include::<BookEnrichment>();
@@ -278,22 +286,11 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
     registry.include::<BookPrivacy>();
     registry.include::<BookSeries>();
     registry.include::<BorrowedLoan>();
-    registry.include::<CardGrade>();
-    registry.include::<CardReview>();
     registry.include::<CatalogProgress>();
     registry.include::<CatchUp>();
     registry.include::<Challenge>();
-    registry.include::<ChapterCompleteInput>();
     registry.include::<ChapterDebrief>();
-    registry.include::<ChapterMarkup>();
-    registry.include::<Checkpoint>();
-    registry.include::<CheckpointRecoveryCode>();
-    registry.include::<CheckpointRecoveryInput>();
-    registry.include::<CheckpointRecoveryPreview>();
-    registry.include::<CheckpointRequest>();
     registry.include::<ClaimRequest>();
-    registry.include::<CompletedChapter>();
-    registry.include::<CompletedChapters>();
     registry.include::<ConsentChange>();
     registry.include::<ConsentTerms>();
     registry.include::<ContainerEngine>();
@@ -313,9 +310,7 @@ fn register_di_to_lo(registry: &mut crate::wire::Registry) {
     registry.include::<DisplayApproval>();
     registry.include::<DisplayBookOpen>();
     registry.include::<DisplayCandidate>();
-    registry.include::<DisplayCinemaNote>();
     registry.include::<DisplayCode>();
-    registry.include::<DisplayCommand>();
     registry.include::<DisplayDevice>();
     registry.include::<DisplayDevices>();
     registry.include::<DisplayExchange>();
@@ -323,19 +318,13 @@ fn register_di_to_lo(registry: &mut crate::wire::Registry) {
     registry.include::<DisplayNowReply>();
     registry.include::<DisplayProgressSave>();
     registry.include::<DisplayReading>();
-    registry.include::<DisplayReadingInput>();
     registry.include::<DisplayRequest>();
-    registry.include::<DisplayRevision>();
     registry.include::<DisplaySaveReply>();
     registry.include::<DisplaySectionContent>();
     registry.include::<DisplaySectionInfo>();
     registry.include::<EgressRefusalView>();
     registry.include::<EgressView>();
-    registry.include::<EnrichmentEditRequest>();
-    registry.include::<EnrichmentField>();
-    registry.include::<EnrichmentProjection>();
     registry.include::<Error>();
-    registry.include::<ExportLink>();
     registry.include::<ExportOptions>();
     registry.include::<Features>();
     registry.include::<FeedbackChange>();
@@ -409,20 +398,20 @@ fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<NoteSpot>();
     registry.include::<NoteSuggestion>();
     registry.include::<NoteSuggestions>();
-    registry.include::<NotebookPage>();
     registry.include::<OidcMethod>();
     registry.include::<Owner>();
     registry.include::<Passage>();
     registry.include::<PasswordSignInChange>();
-    registry.include::<PdfLayout>();
-    registry.include::<PdfPage>();
-    registry.include::<PdfWord>();
-    registry.include::<PdfWords>();
     registry.include::<PersonResult>();
     registry.include::<PluginInfo>();
     registry.include::<PluginList>();
     registry.include::<PluginDeveloper>();
+    registry.include::<PluginContract>();
+    registry.include::<PluginData>();
+    registry.include::<PluginDeclaration>();
     registry.include::<PluginDeveloperChange>();
+    registry.include::<PluginPayer>();
+    registry.include::<PluginSignIn>();
     registry.include::<PluginProblem>();
     registry.include::<PluginRegistry>();
     registry.include::<PluginRegistryEntry>();
@@ -437,8 +426,6 @@ fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<PreparedStudy>();
     registry.include::<ProviderDescriptor>();
     registry.include::<ProviderId>();
-    registry.include::<PublicationMetadata>();
-    registry.include::<PublicationMetadataExport>();
     registry.include::<PushConfig>();
     registry.include::<PushDeviceInput>();
     registry.include::<PushMessage>();
@@ -471,28 +458,21 @@ fn register_re_to_sa(registry: &mut crate::wire::Registry) {
     registry.include::<ReaderSignIn>();
     registry.include::<ReaderSignInEmail>();
     registry.include::<ReaderUsage>();
-    registry.include::<ReadingAck>();
     registry.include::<ReadingAppCreated>();
     registry.include::<ReadingAppDownload>();
     registry.include::<ReadingAppInput>();
     registry.include::<ReadingAppList>();
     registry.include::<ReadingAppPassword>();
-    registry.include::<ReadingBatch>();
     registry.include::<ReadingCopy>();
     registry.include::<ReadingDay>();
-    registry.include::<ReadingEvidence>();
     registry.include::<ReadingGoals>();
     registry.include::<ReadingListAdd>();
     registry.include::<ReadingListDetail>();
     registry.include::<ReadingListSummary>();
     registry.include::<ReadingLists>();
-    registry.include::<ReadingManifest>();
-    registry.include::<ReadingMark>();
     registry.include::<ReadingReach>();
     registry.include::<ReadingStats>();
     registry.include::<ReadingStreak>();
-    registry.include::<ReadingWriter>();
-    registry.include::<ReadingWriterInput>();
     registry.include::<RecapBoundary>();
     registry.include::<RecapScopes>();
     registry.include::<ReceiptResolution>();
@@ -502,7 +482,7 @@ fn register_re_to_sa(registry: &mut crate::wire::Registry) {
     registry.include::<SavedParagraph>();
 }
 
-fn register_se_to_vo(registry: &mut crate::wire::Registry) {
+fn register_se_to_sp(registry: &mut crate::wire::Registry) {
     registry.include::<SearchResults>();
     registry.include::<SectionInfo>();
     registry.include::<SeriesDetail>();
@@ -549,18 +529,14 @@ fn register_se_to_vo(registry: &mut crate::wire::Registry) {
     registry.include::<SourceReplacementResult>();
     registry.include::<SpendBounds>();
     registry.include::<SpendConsent>();
-    registry.include::<StaleCheckpoint>();
+}
+
+fn register_sr_to_vo(registry: &mut crate::wire::Registry) {
     registry.include::<StatsPeriod>();
     registry.include::<StudyBlock>();
     registry.include::<StudyCost>();
-    registry.include::<StudyJobStatus>();
-    registry.include::<StudyNote>();
-    registry.include::<StudyNoteChange>();
-    registry.include::<StudyNoteInput>();
-    registry.include::<StudyNoteRevision>();
     registry.include::<StudyOperation>();
     registry.include::<StudyPage>();
-    registry.include::<StudyPrompt>();
     registry.include::<StudyRecord>();
     registry.include::<StudyRequest>();
     registry.include::<StudyRun>();
@@ -570,7 +546,6 @@ fn register_se_to_vo(registry: &mut crate::wire::Registry) {
     registry.include::<SuggestionFields>();
     registry.include::<Suggestions>();
     registry.include::<SuggestionsAccepted>();
-    registry.include::<TextBlock>();
     registry.include::<TrialChoice>();
     registry.include::<UpNextOrder>();
     registry.include::<UpdateMetadataScheduleRequest>();

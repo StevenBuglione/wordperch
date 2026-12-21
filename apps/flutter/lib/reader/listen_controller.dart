@@ -2,18 +2,26 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../data/api.dart' show ApiFailure;
+import '../data/server_speech.dart';
 import '../domain/narration.dart';
+import '../domain/server_voice.dart';
 import '../domain/text_anchor.dart';
+import '../speech/audio.dart';
+import '../speech/native_audio.dart'
+    if (dart.library.js_interop) '../speech/web_audio.dart';
 import '../speech/native_speaker.dart'
     if (dart.library.js_interop) '../speech/web_speaker.dart';
 import '../speech/speaker.dart';
 import 'chat/parked_question.dart';
 import 'components.dart';
+import 'passage_player.dart';
 import 'reading_session.dart';
 
 class ListenController extends ChangeNotifier {
-  ListenController(this.r, {Speaker? engine})
+  ListenController(this.r, {Speaker? engine, AudioOutput? output})
     : speaker = engine ?? makeSpeaker(),
+      _output = output,
       track = NarrationTrack(r.text) {
     preview();
     r.stopVoice = pause;
@@ -35,6 +43,12 @@ class ListenController extends ChangeNotifier {
   }
 
   final Speaker speaker;
+  final AudioOutput? _output;
+  late final speech = ServerSpeech(r.editions.api);
+  PassagePlayer? _passages;
+  PassagePlayer get passages =>
+      _passages ??= PassagePlayer(speech, _output ?? makeAudioOutput());
+  ApiFailure? serverFailure;
   NarrationTrack track;
   ReadRange? highlight;
   Timer? _timer, _countdown;
@@ -44,6 +58,7 @@ class ListenController extends ChangeNotifier {
   bool get canPause => playing || remaining > 0;
   double get rate => listenRates.contains(r.look.rate) ? r.look.rate! : 1;
   String? get voice => r.look.voice;
+  ServerVoice? get serverVoice => ServerVoice.parse(voice);
   double get position => track.fraction(r.offset);
 
   double get seekStep {
@@ -78,9 +93,14 @@ class ListenController extends ChangeNotifier {
 
   bool current(int turn) => !_closed && turn == _turn;
 
+  void silence() {
+    speaker.stop();
+    _passages?.stop();
+  }
+
   void pause() {
     _turn++;
-    speaker.stop();
+    silence();
     playing = false;
     remaining = 0;
     _countdown?.cancel();
@@ -96,6 +116,8 @@ class ListenController extends ChangeNotifier {
       r.seek(0);
       preview();
     }
+    serverFailure = null;
+    if (serverVoice != null) passages.output.prepare();
     unawaited(_play());
   }
 
@@ -112,7 +134,8 @@ class ListenController extends ChangeNotifier {
   }
 
   void chooseVoice(String? id) {
-    speaker.stop();
+    silence();
+    serverFailure = null;
     r.look.setVoice(id);
     _notify();
   }
@@ -152,6 +175,58 @@ class ListenController extends ChangeNotifier {
     }
   }
 
+  Passage _passage(ServerVoice voice, int start, int end) => (
+    edition: r.edition.id,
+    href: r.href,
+    start: start,
+    end: end,
+    speaker: voice.speaker,
+    voice: voice.voice,
+    speed: (rate * 100).round(),
+  );
+
+  Future<bool> sample(ServerVoice voice) {
+    if (track.sentences.isEmpty) return Future.value(false);
+    final last = track.sentences.length - 1;
+    final sentence = track.sentences[track.sentence(r.offset).clamp(0, last)];
+    passages.output.prepare();
+    return passages.speak(
+      _passage(voice, sentence.start, sentence.end),
+      r.text.substring(sentence.start, sentence.end),
+      (_, _) {},
+    );
+  }
+
+  Future<bool> _say(
+    String phrase,
+    int start,
+    int sentence,
+    int turn,
+    Boundary onWord,
+  ) async {
+    final chosen = serverVoice;
+    if (chosen == null) return speaker.speak(phrase, rate, voice, onWord);
+    if (serverFailure == null) {
+      try {
+        return await passages.speak(
+          _passage(chosen, start, start + phrase.length),
+          phrase,
+          onWord,
+          ahead: [
+            for (final next in track.sentences.skip(sentence + 1).take(2))
+              _passage(chosen, next.start, next.end),
+          ],
+        );
+      } on ApiFailure catch (failure) {
+        if (!current(turn)) return false;
+        _passages?.stop();
+        serverFailure = failure;
+        _notify();
+      }
+    }
+    return speaker.speak(phrase, rate, null, onWord);
+  }
+
   Future<void> _play() async {
     if (playing || track.sentences.isEmpty || _closed) return;
     final turn = ++_turn;
@@ -167,7 +242,7 @@ class ListenController extends ChangeNotifier {
         final base = r.offset.clamp(range.start, range.end);
         final phrase = source.substring(base, range.end);
         if (phrase.isEmpty) continue;
-        final ok = await speaker.speak(phrase, rate, voice, (start, end) {
+        final ok = await _say(phrase, base, i, turn, (start, end) {
           if (!current(turn) ||
               href != r.href ||
               end <= start ||
@@ -263,6 +338,7 @@ class ListenController extends ChangeNotifier {
     pause();
     _timer?.cancel();
     speaker.dispose();
+    _passages?.dispose();
     super.dispose();
   }
 }

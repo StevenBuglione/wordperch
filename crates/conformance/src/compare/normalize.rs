@@ -165,6 +165,13 @@ pub fn mask_secret(key: Option<&str>, text: &str) -> Option<String> {
         {
             Some("<app login>".into())
         }
+        Some("destination")
+            if text
+                .strip_prefix("127.0.0.1:")
+                .is_some_and(|port| port.len() == 5 && port.bytes().all(|b| b.is_ascii_digit())) =>
+        {
+            Some("127.0.0.1:<test port>".into())
+        }
         _ if is_token(text) => Some("<token>".into()),
         _ => None,
     }

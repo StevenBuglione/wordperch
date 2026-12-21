@@ -18,7 +18,7 @@ Future<void> listenTools(
   void finishPreview() {
     if (!previewing || !anchor.mounted) return;
     previewing = false;
-    p.speaker.stop();
+    p.silence();
     if (resume &&
         !p.playing &&
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {

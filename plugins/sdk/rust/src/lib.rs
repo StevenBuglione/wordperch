@@ -3,7 +3,9 @@ mod imports;
 pub mod manifest;
 mod plugin;
 mod router;
+pub mod service;
 pub mod sha256;
+mod speech;
 pub mod text;
 mod view;
 
@@ -18,7 +20,7 @@ pub mod test_host;
 )]
 pub mod bindings {
     wit_bindgen::generate!({
-        world: "fixture",
+        world: "sdk",
         path: "../../wit",
         pub_export_macro: true,
         export_macro_name: "export_world",
@@ -33,6 +35,7 @@ pub use imports::testing;
 pub use imports::{clock, http, library, log, reader_storage, settings, storage};
 pub use plugin::Plugin;
 pub use router::{Handler, Router, match_path};
+pub use speech::{Audio, MOST_TEXT, Reading, SpeechFailure, SpeechRequest, Voice};
 pub use text::java_double;
 pub use view::{ButtonStyle, ChoiceOption, TextStyle, ViewNode, limits as view_limits};
 

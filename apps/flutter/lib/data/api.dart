@@ -32,8 +32,9 @@ abstract interface class SessionCookies {
 }
 
 class Reply {
-  const Reply(this.status, this.bytes);
+  const Reply(this.status, this.bytes, {this.type});
   final int status;
+  final String? type;
   final Uint8List bytes;
   List<Json> get objects {
     try {
@@ -257,7 +258,11 @@ class Api {
         }
       }
       check();
-      final reply = Reply(response.statusCode, out.takeBytes());
+      final reply = Reply(
+        response.statusCode,
+        out.takeBytes(),
+        type: response.headers['content-type'],
+      );
       if (reply.status >= 200 && reply.status < 300 ||
           allow.contains(reply.status)) {
         return reply;

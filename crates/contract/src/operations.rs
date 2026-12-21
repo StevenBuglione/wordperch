@@ -32,6 +32,7 @@ mod search;
 mod series;
 mod setup;
 mod showcase;
+mod speech;
 
 #[must_use]
 pub fn paths() -> Vec<&'static PathItem> {
@@ -62,6 +63,7 @@ pub fn paths() -> Vec<&'static PathItem> {
         display::browse::PATHS,
         display::bookmarks::PATHS,
         display::recaps::PATHS,
+        display::speech::PATHS,
         display::study::PATHS,
         display::ai::PATHS,
         display::me::PATHS,
@@ -86,6 +88,7 @@ pub fn paths() -> Vec<&'static PathItem> {
         authors::PATHS,
         series::PATHS,
         showcase::PATHS,
+        speech::PATHS,
         release::PATHS,
         jobs::PATHS,
         search::PATHS,

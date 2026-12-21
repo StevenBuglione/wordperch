@@ -1838,5 +1838,217 @@
   "accessLibraryError": {
     "en": "Couldn’t check your libraries. Try again.",
     "es": "No se pudieron comprobar tus bibliotecas. Inténtalo de nuevo."
+  },
+  "listenVoicesDevice": {
+    "en": "On this device",
+    "es": "En este dispositivo"
+  },
+  "listenVoicesDefault": {
+    "en": "Device default",
+    "es": "Predeterminada del dispositivo"
+  },
+  "listenVoicesPreview": {
+    "en": "Preview %1$s",
+    "es": "Escuchar %1$s"
+  },
+  "listenVoicesStop": {
+    "en": "Stop preview %1$s",
+    "es": "Detener %1$s"
+  },
+  "listenVoicesFailed": {
+    "en": "Couldn’t play this voice.",
+    "es": "No se pudo reproducir esta voz."
+  },
+  "listenVoicesSample": {
+    "en": "You’re listening to %1$s.",
+    "es": "Estás escuchando %1$s."
+  },
+  "listenServerSends": {
+    "en": "The passages you listen to go to %1$s.",
+    "es": "Los pasajes que escuches se envían a %1$s."
+  },
+  "listenServerKept": {
+    "en": "What happens to them: %1$s",
+    "es": "Qué ocurre con ellos: %1$s"
+  },
+  "listenServerPaidOwner": {
+    "en": "Your server’s owner covers any cost.",
+    "es": "El propietario del servidor asume cualquier coste."
+  },
+  "listenServerPaidReader": {
+    "en": "You pay for what you listen to.",
+    "es": "Pagas por lo que escuches."
+  },
+  "listenServerPrivate": {
+    "en": "Private books are never sent.",
+    "es": "Los libros privados nunca se envían."
+  },
+  "listenServerAllow": {
+    "en": "Allow these voices",
+    "es": "Permitir estas voces"
+  },
+  "listenServerStop": {
+    "en": "Stop sending text",
+    "es": "Dejar de enviar texto"
+  },
+  "listenServerElsewhere": {
+    "en": "Allow these voices in WordPerch on your phone or in a browser first.",
+    "es": "Permite primero estas voces en WordPerch desde tu teléfono o un navegador."
+  },
+  "listenServerNoVoices": {
+    "en": "No voices to choose from right now.",
+    "es": "Ahora mismo no hay voces para elegir."
+  },
+  "listenFallbackPrivate": {
+    "en": "This book is private, so your device is reading it.",
+    "es": "Este libro es privado, así que lo lee tu dispositivo."
+  },
+  "listenFallbackConsent": {
+    "en": "Allow this voice again in Voice. Your device is reading for now.",
+    "es": "Permite de nuevo esta voz en Voz. Por ahora lee tu dispositivo."
+  },
+  "listenFallbackCredit": {
+    "en": "The voice service is out of credit. Your device is reading for now.",
+    "es": "El servicio de voz no tiene saldo. Por ahora lee tu dispositivo."
+  },
+  "listenFallbackOther": {
+    "en": "The server’s voice isn’t available. Your device is reading for now.",
+    "es": "La voz del servidor no está disponible. Por ahora lee tu dispositivo."
+  },
+  "adminSpeechTitle": {
+    "en": "Reading aloud",
+    "es": "Lectura en voz alta"
+  },
+  "adminSpeechHelp": {
+    "en": "Connect a speech service on your network or online that offers the OpenAI speech API. Each reader agrees before any text is sent, and private books are never sent.",
+    "es": "Conecta un servicio de voz de tu red o de internet que ofrezca la API de voz de OpenAI. Cada lector da su permiso antes de enviar texto y los libros privados nunca se envían."
+  },
+  "adminSpeechNone": {
+    "en": "No speech service is connected. Readers use their device’s voices.",
+    "es": "No hay ningún servicio de voz conectado. Los lectores usan las voces de su dispositivo."
+  },
+  "adminSpeechConnect": {
+    "en": "Connect a speech service",
+    "es": "Conectar un servicio de voz"
+  },
+  "adminSpeechChange": {
+    "en": "Change",
+    "es": "Cambiar"
+  },
+  "adminSpeechAddress": {
+    "en": "Address",
+    "es": "Dirección"
+  },
+  "adminSpeechAddressHint": {
+    "en": "Such as http://192.0.2.10:8880. Use https:// for an address on the internet.",
+    "es": "Por ejemplo, http://192.0.2.10:8880. Usa https:// para una dirección de internet."
+  },
+  "adminSpeechKey": {
+    "en": "Key",
+    "es": "Clave"
+  },
+  "adminSpeechKeyHint": {
+    "en": "Leave blank if the service doesn’t need one.",
+    "es": "Déjala en blanco si el servicio no la necesita."
+  },
+  "adminSpeechKeySaved": {
+    "en": "Saved. Leave blank to keep it. A new address needs it again.",
+    "es": "Guardada. Déjala en blanco para conservarla. Una dirección nueva la necesita otra vez."
+  },
+  "adminSpeechModel": {
+    "en": "Model",
+    "es": "Modelo"
+  },
+  "adminSpeechModelHint": {
+    "en": "Leave blank for the service’s default.",
+    "es": "Déjalo en blanco para usar el predeterminado."
+  },
+  "adminSpeechVoices": {
+    "en": "Voices",
+    "es": "Voces"
+  },
+  "adminSpeechVoicesHint": {
+    "en": "Only needed if the service can’t list its own. Separate names with commas.",
+    "es": "Solo hace falta si el servicio no puede enumerarlas. Separa los nombres con comas."
+  },
+  "adminSpeechCertificate": {
+    "en": "Certificate authority",
+    "es": "Autoridad de certificación"
+  },
+  "adminSpeechCertificateHint": {
+    "en": "Only for a home service with its own certificate. Paste the PEM text.",
+    "es": "Solo para un servicio doméstico con certificado propio. Pega el texto PEM."
+  },
+  "adminSpeechCertificateSaved": {
+    "en": "Saved. Leave blank to keep it.",
+    "es": "Guardada. Déjala en blanco para conservarla."
+  },
+  "adminSpeechRemove": {
+    "en": "Disconnect the speech service?",
+    "es": "¿Desconectar el servicio de voz?"
+  },
+  "adminSpeechRemoveHelp": {
+    "en": "Its address and key are deleted. Readers go back to their device’s voices.",
+    "es": "Se eliminan su dirección y su clave. Los lectores vuelven a las voces de su dispositivo."
+  },
+  "adminSpeechRefused": {
+    "en": "That address can’t be used. Check it, and use https:// for an address on the internet.",
+    "es": "No se puede usar esa dirección. Compruébala y usa https:// para una dirección de internet."
+  },
+  "adminSpeechKeyRejected": {
+    "en": "The service rejected this key.",
+    "es": "El servicio rechazó esta clave."
+  },
+  "adminSpeechKeyNeeded": {
+    "en": "Enter the key again for the new address.",
+    "es": "Introduce otra vez la clave para la nueva dirección."
+  },
+  "adminSpeechVoicesNeeded": {
+    "en": "The service didn’t list any voices. Enter their names.",
+    "es": "El servicio no enumeró ninguna voz. Introduce sus nombres."
+  },
+  "adminSpeechUnavailable": {
+    "en": "The service didn’t answer. Check that it’s running and that this server can reach it.",
+    "es": "El servicio no respondió. Comprueba que esté en marcha y que este servidor pueda acceder a él."
+  },
+  "adminPluginProvides": {
+    "en": "Provides: %1$s",
+    "es": "Ofrece: %1$s"
+  },
+  "adminPluginSends": {
+    "en": "Sends: %1$s",
+    "es": "Envía: %1$s"
+  },
+  "adminPluginTo": {
+    "en": "To: %1$s",
+    "es": "A: %1$s"
+  },
+  "adminPluginKept": {
+    "en": "Kept: %1$s",
+    "es": "Se conserva: %1$s"
+  },
+  "adminPluginPaidNobody": {
+    "en": "No cost",
+    "es": "Sin coste"
+  },
+  "adminPluginPaidOwner": {
+    "en": "You pay for its use",
+    "es": "Tú pagas su uso"
+  },
+  "adminPluginPaidReader": {
+    "en": "Each reader pays for their own use",
+    "es": "Cada lector paga su uso"
+  },
+  "adminPluginSignInOwner": {
+    "en": "Uses a key you enter",
+    "es": "Usa una clave que introduces tú"
+  },
+  "adminPluginSignInReader": {
+    "en": "Each reader signs in",
+    "es": "Cada lector inicia sesión"
+  },
+  "adminPluginOwnWords": {
+    "en": "In the plugin’s own words. WordPerch hasn’t checked them.",
+    "es": "En palabras del complemento. WordPerch no las ha comprobado."
   }
 }
