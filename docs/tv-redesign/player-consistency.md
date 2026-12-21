@@ -57,6 +57,14 @@ A short pull springs back. A committed pull follows the same pause and save path
 
 Browsing a collection, author, series or book keeps the phone tabs and current book together. A listening session takes precedence over Now Reading. Full-screen readers and editors, sheets and the onscreen keyboard can temporarily cover the bar. Each book shelf remembers its horizontal position independently of the page's vertical scroll.
 
+### Scrolling with a player on the phone
+
+Swipe up on the page by 48 logical pixels to bring the player between Navigation and Search. Swipe down to restore the tabs, or tap Navigation. A reversal of 16 points during the same drag restores the tabs. These distances apply on every phone page that shows the player, including two-book series and authors whose books already fit. The phone in landscape brings its side-by-side player to the centre on the same gesture.
+
+The page observes the finger independently of scroll position. Layout changes, jumps to a saved position and elastic rebound do not count as input. A horizontal shelf swipe, a second touch or gestures on the player itself do not fold the bar. Reduce Motion changes layout immediately. With accessible navigation enabled the tabs stay expanded.
+
+Now Reading uses the same mode icon as Resume, at both widths. The label fades as the player narrows. The listening player keeps Play or Pause visible and retracts Next sentence as space runs out. During the next-chapter countdown the same Pause symbol cancels the countdown in both the player and the guide.
+
 ## The remote
 
 | Key | Page | Focus | Listen |

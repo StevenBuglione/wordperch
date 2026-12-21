@@ -63,7 +63,7 @@ class ListeningControls extends StatelessWidget {
         ? PhoneTransport(
             label,
             play
-                ? p.playing
+                ? p.canPause
                       ? TransportMark.pause
                       : TransportMark.play
                 : icon == Icons.fast_rewind_rounded
@@ -147,8 +147,8 @@ class ListeningControls extends StatelessWidget {
             child: Row(
               children: [
                 PhoneTransport(
-                  p.playing ? w.readerPlaybackPause : w.settingsPlay,
-                  p.playing ? TransportMark.pause : TransportMark.play,
+                  p.canPause ? w.readerPlaybackPause : w.settingsPlay,
+                  p.canPause ? TransportMark.pause : TransportMark.play,
                   p.toggle,
                   mini: true,
                 ),
@@ -232,8 +232,8 @@ class ListeningControls extends StatelessWidget {
                     ),
                   ),
                   key(
-                    p.playing ? w.readerPlaybackPause : w.settingsPlay,
-                    p.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                    p.canPause ? w.readerPlaybackPause : w.settingsPlay,
+                    p.canPause ? Icons.pause_rounded : Icons.play_arrow_rounded,
                     p.toggle,
                     play: true,
                   ),

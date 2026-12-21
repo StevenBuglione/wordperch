@@ -103,6 +103,13 @@ void main() {
       final last = find
           .descendant(of: details, matching: find.text('Chapter 1'))
           .last;
+      final nav = find.descendant(of: details, matching: button('Navigation'));
+      if (d.short) {
+        expect(nav.hitTestable(), findsOneWidget);
+        expect(t.getBottomLeft(last).dy, lessThan(t.getTopLeft(nav).dy));
+        await click(t, 'Navigation');
+        expect(button('Library').hitTestable(), findsOneWidget);
+      }
       expect(t.getBottomLeft(last).dy, lessThan(t.getTopLeft(tabs).dy));
       await t.pumpWidget(const SizedBox.shrink());
     });

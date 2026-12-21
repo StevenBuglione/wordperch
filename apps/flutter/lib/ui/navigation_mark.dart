@@ -32,6 +32,12 @@ class NavigationMark extends StatelessWidget {
       ..addRRect(
         RRect.fromLTRBR(8.5, 16.7, 15.5, 19, const Radius.circular(1.15)),
       ),
+    Icons.center_focus_strong: decodeVector([
+      'M8 2a1.2 1.2 0 0 1 0 2.4H6q-1.6 0-1.6 1.6v2A1.2 1.2 0 0 1 2 8V6Q2 2 6 2Z',
+      'M16 2a1.2 1.2 0 0 0 0 2.4h2q1.6 0 1.6 1.6v2A1.2 1.2 0 0 0 22 8V6q0-4-4-4Z',
+      'M8 22a1.2 1.2 0 0 0 0-2.4H6q-1.6 0-1.6-1.6v-2A1.2 1.2 0 0 0 2 16v2q0 4 4 4Z',
+      'M16 22a1.2 1.2 0 0 1 0-2.4h2q1.6 0 1.6-1.6v-2A1.2 1.2 0 0 1 22 16v2q0 4-4 4Z',
+    ])..addOval(const Rect.fromLTWH(8, 8, 8, 8)),
     Icons.menu_book_rounded: decodeVector([
       'M1 4.4Q1 3.6 1.8 3.3C5.4 2 8.4 2.5 11.25 4.35V21C8.1 19.1 5.15 18.7 2.1 19.75Q1 20.1 1 18.95Z',
       'M23 4.4Q23 3.6 22.2 3.3C18.6 2 15.6 2.5 12.75 4.35V21C15.9 19.1 18.85 18.7 21.9 19.75Q23 20.1 23 18.95Z',

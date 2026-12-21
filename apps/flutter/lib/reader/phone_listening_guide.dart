@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/glass_menu.dart';
+import '../ui/phone_transport.dart';
 import 'artwork.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
@@ -335,28 +336,32 @@ class _GuideTransport extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         spacing: tight ? 0 : 20,
                         children: [
-                          circle(
+                          PhoneTransport(
                             w.clientPreviousSentence,
-                            Icons.skip_previous_outlined,
+                            TransportMark.previous,
                             () => player.skip(-1),
-                            flat: true,
+                            mini: true,
+                            size: 28,
                           ),
-                          circle(
-                            player.playing
-                                ? w.readerPlaybackPause
-                                : w.settingsPlay,
-                            player.playing
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
-                            player.toggle,
-                            primary: true,
-                            size: 56,
+                          GlassSurface.dock(
+                            child: PhoneTransport(
+                              player.canPause
+                                  ? w.readerPlaybackPause
+                                  : w.settingsPlay,
+                              player.canPause
+                                  ? TransportMark.pause
+                                  : TransportMark.play,
+                              player.toggle,
+                              mini: true,
+                              size: 30,
+                            ),
                           ),
-                          circle(
+                          PhoneTransport(
                             w.clientNextSentence,
-                            Icons.skip_next_outlined,
+                            TransportMark.next,
                             () => player.skip(1),
-                            flat: true,
+                            mini: true,
+                            size: 28,
                           ),
                         ],
                       ),

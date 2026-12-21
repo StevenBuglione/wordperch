@@ -93,10 +93,10 @@ class ListeningGuide extends StatelessWidget {
                             flat: true,
                           ),
                           circle(
-                            player.playing
+                            player.canPause
                                 ? words.readerPlaybackPause
                                 : words.settingsPlay,
-                            player.playing
+                            player.canPause
                                 ? Icons.pause_rounded
                                 : Icons.play_arrow_rounded,
                             player.toggle,

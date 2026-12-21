@@ -58,7 +58,7 @@ class MiniPlayer extends ShelfPlayer {
       child: ListenableBuilder(
         listenable: p,
         builder: (context, _) {
-          final running = p.playing || p.remaining > 0;
+          final running = p.canPause;
           return Padding(
             padding: EdgeInsets.symmetric(horizontal: tv ? 12 : 5),
             child: Row(

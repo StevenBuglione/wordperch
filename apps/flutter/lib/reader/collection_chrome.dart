@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/location.dart';
 import '../ui/adaptive.dart';
+import 'dock_scroll.dart';
 import 'landscape_dock.dart';
 import 'portrait_dock.dart';
 
@@ -82,11 +83,11 @@ class CollectionDock extends StatelessWidget {
       jacketSource: display.mobile && !display.short
           ? ModalRoute.settingsOf(context)?.arguments
           : null,
-      child: ScrollNotificationObserver(
+      child: DockScroll(
         child: Stack(
           fit: StackFit.expand,
           children: [
-            child,
+            DockScroll.content(child),
             if (visible)
               Positioned(
                 bottom: display.short

@@ -41,6 +41,7 @@ class ListenController extends ChangeNotifier {
   int _turn = 0, sleep = 0, remaining = 0;
   bool _closed = false, playing = false, ended = false;
   String? error;
+  bool get canPause => playing || remaining > 0;
   double get rate => listenRates.contains(r.look.rate) ? r.look.rate! : 1;
   String? get voice => r.look.voice;
   double get position => track.fraction(r.offset);
@@ -87,7 +88,7 @@ class ListenController extends ChangeNotifier {
   }
 
   void toggle() {
-    if (playing || remaining > 0) {
+    if (canPause) {
       pause();
       return;
     }

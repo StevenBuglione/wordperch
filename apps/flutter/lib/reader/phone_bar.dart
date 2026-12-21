@@ -1,10 +1,69 @@
 import 'package:material_ui/material_ui.dart';
+
+import '../kit.dart';
 import '../ui/adaptive.dart';
+import '../ui/navigation_mark.dart';
 import '../ui/phone_tab_fold.dart';
 import 'destinations.dart';
+import 'dock_scroll.dart';
 import 'i18n/language.dart';
 import 'landscape_dock.dart';
 import 'portrait_dock.dart';
+
+class ScrollingPhoneBar extends StatefulWidget {
+  const ScrollingPhoneBar({
+    super.key,
+    required this.nav,
+    required this.dest,
+    required this.searching,
+    required this.search,
+    required this.back,
+    this.player,
+  });
+
+  final Widget nav;
+  final Destination dest;
+  final bool searching;
+  final VoidCallback search, back;
+  final Widget Function(double)? player;
+
+  @override
+  State<ScrollingPhoneBar> createState() => _ScrollingPhoneBar();
+}
+
+class _ScrollingPhoneBar extends State<ScrollingPhoneBar> {
+  @override
+  void didUpdateWidget(ScrollingPhoneBar old) {
+    super.didUpdateWidget(old);
+    if (widget.dest != old.dest ||
+        widget.searching != old.searching ||
+        (widget.player == null) != (old.player == null)) {
+      DockScroll.of(context).reset();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scroll = DockScroll.of(context);
+    return ValueListenableBuilder(
+      valueListenable: scroll.compact,
+      child: widget.nav,
+      builder: (context, compact, nav) => PhoneBar(
+        nav: nav!,
+        dest: widget.dest,
+        compact:
+            compact &&
+            widget.player != null &&
+            !MediaQuery.accessibleNavigationOf(context),
+        restore: scroll.reset,
+        searching: widget.searching,
+        search: widget.search,
+        back: widget.back,
+        player: widget.player,
+      ),
+    );
+  }
+}
 
 class PhoneBar extends StatelessWidget {
   const PhoneBar({
@@ -25,15 +84,10 @@ class PhoneBar extends StatelessWidget {
   final VoidCallback restore, search, back;
   @override
   Widget build(BuildContext context) {
-    final d = displayOf(context);
-    final mini = player;
-    if (d.short) {
-      return LandscapeBar(nav, mini?.call(0));
-    }
     final w = context.words;
     return _ListeningBar(
       compact: compact,
-      player: mini,
+      player: player,
       nav: nav,
       start: searching
           ? (
@@ -123,6 +177,16 @@ class _ListeningBarState extends State<_ListeningBar>
         final player = widget.player;
         final t = player == null ? 0.0 : _position.value;
         final shrink = PortraitDock.narrow.transform(t);
+        if (displayOf(context).short) {
+          return _LandscapeBar(
+            nav: nav!,
+            mini: player?.call(shrink),
+            start: widget.start,
+            end: widget.end,
+            progress: shrink,
+            span: LandscapeDock.width(bounds.maxWidth),
+          );
+        }
         final drop = PortraitDock.descend.transform(t);
         final inset = PortraitDock.playerInset(bounds.maxWidth) * shrink;
         return SizedBox(
@@ -160,14 +224,24 @@ class _ListeningBarState extends State<_ListeningBar>
   );
 }
 
-class LandscapeBar extends StatelessWidget {
-  const LandscapeBar(this.nav, this.mini, {super.key});
+class _LandscapeBar extends StatelessWidget {
+  const _LandscapeBar({
+    required this.nav,
+    required this.mini,
+    required this.start,
+    required this.end,
+    required this.progress,
+    required this.span,
+  });
   final Widget nav;
   final Widget? mini;
+  final DockButton start, end;
+  final double progress, span;
+
   @override
   Widget build(BuildContext context) {
-    final mini = this.mini;
-    if (mini == null) {
+    final player = mini;
+    if (player == null) {
       return Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 614),
@@ -175,22 +249,77 @@ class LandscapeBar extends StatelessWidget {
         ),
       );
     }
-    return LayoutBuilder(
-      builder: (context, box) {
-        final width = LandscapeDock.width(box.maxWidth);
-        final dock = LandscapeDock.player(width);
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          spacing: LandscapeDock.gap,
-          children: [
-            SizedBox(
-              width: (width - dock - LandscapeDock.gap).clamp(0.0, width),
-              child: nav,
+    final dock = LandscapeDock.player(span);
+    final space = span - dock;
+    final margin = space * progress / 2;
+    final fade = const Interval(.36, .86).transform(progress);
+    final exit = const Interval(0, .46).transform(progress);
+    Widget action(DockButton button) => IgnorePointer(
+      ignoring: fade < .5,
+      child: Opacity(
+        opacity: fade,
+        child: GlassSurface.dock(
+          child: Press(
+            button.title,
+            button.open,
+            SizedBox.square(
+              dimension: PortraitDock.height,
+              child: Center(
+                child: NavigationMark(
+                  button.icon,
+                  button.selected
+                      ? GlassSurface.selection(context)
+                      : Tones.of(context).ink,
+                  25,
+                ),
+              ),
             ),
-            SizedBox(width: dock, child: mini),
+          ),
+        ),
+      ),
+    );
+    return Center(
+      child: SizedBox(
+        width: span,
+        height: 52,
+        child: Stack(
+          alignment: AlignmentDirectional.centerStart,
+          children: [
+            if (exit < 1)
+              PositionedDirectional(
+                start: 0,
+                width: space - LandscapeDock.gap,
+                child: IgnorePointer(
+                  ignoring: exit > .5,
+                  child: Opacity(
+                    opacity: 1 - exit,
+                    child: Transform.scale(
+                      scale: 1 - exit * .5,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: nav,
+                    ),
+                  ),
+                ),
+              ),
+            if (fade > 0) ...[
+              PositionedDirectional(
+                start: space - margin - LandscapeDock.gap - PortraitDock.height,
+                child: action(start),
+              ),
+              PositionedDirectional(
+                end: margin - LandscapeDock.gap - PortraitDock.height,
+                child: action(end),
+              ),
+            ],
+            PositionedDirectional(
+              key: const ValueKey('landscape-player'),
+              end: margin,
+              width: dock,
+              child: player,
+            ),
           ],
-        );
-      },
+        ),
+      ),
     );
   }
 }

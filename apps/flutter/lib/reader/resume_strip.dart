@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
-import '../ui/wp_glyph.dart';
+import '../ui/navigation_mark.dart';
 import 'artwork.dart';
 import 'book_labels.dart';
 import 'i18n/language.dart';
@@ -117,22 +117,44 @@ class ResumeStrip extends ShelfPlayer {
                             ],
                           ),
                         ),
-                        if (collapse == 0 &&
-                            MediaQuery.textScalerOf(context).scale(1) < 1.35)
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 64),
-                            child: text(
-                              mode,
-                              14,
-                              lines: 1,
-                              weight: FontWeight.w600,
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (collapse < 1 &&
+                                MediaQuery.textScalerOf(context).scale(1) <
+                                    1.35)
+                              ClipRect(
+                                child: Align(
+                                  alignment: AlignmentDirectional.centerEnd,
+                                  widthFactor: 1 - collapse,
+                                  child: Opacity(
+                                    opacity: (1 - 2 * collapse).clamp(0, 1),
+                                    child: Padding(
+                                      padding: const EdgeInsetsDirectional.only(
+                                        end: 8,
+                                      ),
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 64,
+                                        ),
+                                        child: text(
+                                          mode,
+                                          14,
+                                          lines: 1,
+                                          weight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            NavigationMark(
+                              readingAction(w, spot.way, true).$2,
+                              Tones.of(context).ink,
+                              20,
                             ),
-                          ),
-                        if (collapse > 0 ||
-                            MediaQuery.textScalerOf(context).scale(1) >= 1.35)
-                          WpGlyph(readingAction(w, spot.way, true).$2, size: 18)
-                        else
-                          const WpGlyph(Icons.keyboard_arrow_up, size: 21),
+                          ],
+                        ),
                       ],
                     ),
                   ),

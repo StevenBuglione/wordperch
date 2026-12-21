@@ -14,7 +14,7 @@ import 'phone_bar.dart';
 import 'phone_chrome.dart';
 import 'portrait_dock.dart';
 
-class WorkspaceFrame extends StatefulWidget {
+class WorkspaceFrame extends StatelessWidget {
   const WorkspaceFrame({
     super.key,
     required this.session,
@@ -43,35 +43,12 @@ class WorkspaceFrame extends StatefulWidget {
   final Widget Function(double)? player;
   final VoidCallback search, back, leaveSearch, toggleSidebar;
   @override
-  State<WorkspaceFrame> createState() => _Frame();
-}
-
-class _Frame extends State<WorkspaceFrame> {
-  final dock = DockScroll();
-  @override
-  void didUpdateWidget(WorkspaceFrame old) {
-    super.didUpdateWidget(old);
-    if (widget.player == null) dock.restore();
-    if (old.selected != widget.selected || old.searching != widget.searching) {
-      dock.restore();
-    }
-  }
-
-  bool onScroll(ScrollUpdateNotification event) {
-    if (dock.update(context, event, hasPlayer: widget.player != null)) {
-      setState(() {});
-    }
-    return false;
-  }
-
-  @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
-    final selected = widget.selected;
     final tv = d.couch;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final visible = !widget.expandedNote && !(keyboard && d.mobile);
-    final playing = widget.player;
+    final visible = !expandedNote && !(keyboard && d.mobile);
+    final playing = player;
     final inset = d.short
         ? LandscapeDock.bottom
         : d.mobile
@@ -86,7 +63,7 @@ class _Frame extends State<WorkspaceFrame> {
         selected == Destination.home || selected == Destination.library;
     final underBar =
         d.mobile && visible && (browse || selected == Destination.notebook);
-    final underlap = underBar ? widget.safeBottom : 0.0;
+    final underlap = underBar ? safeBottom : 0.0;
     final bottom = keyboard || !visible
         ? 0.0
         : d.mobile
@@ -107,20 +84,17 @@ class _Frame extends State<WorkspaceFrame> {
     final actions = Row(
       mainAxisSize: MainAxisSize.min,
       spacing: tv ? 16 : 8,
-      children: [widget.activity, widget.account],
+      children: [activity, account],
     );
     final toggle = circle(
       context.words.settingsNavigation,
       Icons.view_sidebar_outlined,
-      widget.toggleSidebar,
+      toggleSidebar,
       flat: true,
     );
     final column = Column(
       children: [
-        if (visible &&
-            d.sidePanels &&
-            widget.sidebar &&
-            selected == Destination.home)
+        if (visible && d.sidePanels && sidebar && selected == Destination.home)
           SizedBox(
             height: 56,
             child: Padding(
@@ -135,12 +109,12 @@ class _Frame extends State<WorkspaceFrame> {
                       tracking: -.8,
                     ),
                   ),
-                  widget.activity,
+                  activity,
                 ],
               ),
             ),
           ),
-        if (!d.mobile && visible && !widget.sidebar)
+        if (!d.mobile && visible && !sidebar)
           SizedBox(
             height: tv
                 ? 80
@@ -160,7 +134,7 @@ class _Frame extends State<WorkspaceFrame> {
               child: d.narrow
                   ? NavigationToolbar(
                       middleSpacing: 8,
-                      middle: widget.nav,
+                      middle: nav,
                       trailing: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 144),
                         child: FittedBox(fit: BoxFit.scaleDown, child: actions),
@@ -169,7 +143,7 @@ class _Frame extends State<WorkspaceFrame> {
                   : Row(
                       children: [
                         SizedBox(width: tv ? 172 : 102),
-                        Expanded(child: Align(child: widget.nav)),
+                        Expanded(child: Align(child: nav)),
                         SizedBox(
                           width: tv ? 172 : 102,
                           child: Align(
@@ -191,19 +165,18 @@ class _Frame extends State<WorkspaceFrame> {
             children: [
               Positioned.fill(
                 bottom: !tv && (browse || underBar) ? -underlap : bottom,
-                child: NotificationListener<ScrollUpdateNotification>(
-                  onNotification: onScroll,
-                  child: PhoneChrome(
-                    button: d.mobile ? widget.account : null,
+                child: DockScroll.content(
+                  PhoneChrome(
+                    button: d.mobile ? account : null,
                     homeActions: d.mobile ? actions : null,
                     clearance: underBar ? bottom + underlap : 0,
                     backgroundInsets: portrait && selected == Destination.ask
                         ? EdgeInsets.only(
                             top: statusHeight,
-                            bottom: bottom + widget.safeBottom,
+                            bottom: bottom + safeBottom,
                           )
                         : EdgeInsets.zero,
-                    child: widget.body,
+                    child: body,
                   ),
                 ),
               ),
@@ -220,7 +193,7 @@ class _Frame extends State<WorkspaceFrame> {
                   ),
                 ),
               if (portrait && selected == Destination.home)
-                StatusEdge(widget.homeScroll),
+                StatusEdge(homeScroll),
               if (visible && !keyboard && (d.mobile || playing != null))
                 Positioned(
                   key: const ValueKey('workspace-dock'),
@@ -239,14 +212,12 @@ class _Frame extends State<WorkspaceFrame> {
                             : 690,
                       ),
                       child: d.mobile
-                          ? PhoneBar(
-                              nav: widget.nav,
+                          ? ScrollingPhoneBar(
+                              nav: nav,
                               dest: selected,
-                              compact: dock.compact && browse,
-                              restore: () => setState(dock.restore),
-                              searching: widget.searching,
-                              search: widget.search,
-                              back: widget.leaveSearch,
+                              searching: searching,
+                              search: search,
+                              back: leaveSearch,
                               player: playing,
                             )
                           : playing!(0),
@@ -259,13 +230,13 @@ class _Frame extends State<WorkspaceFrame> {
       ],
     );
     return PopScope(
-      canPop: selected == Destination.home && !widget.sidebar,
+      canPop: selected == Destination.home && !sidebar,
       onPopInvokedWithResult: (popped, _) {
         if (!popped) {
-          if (widget.sidebar) {
-            widget.toggleSidebar();
+          if (sidebar) {
+            toggleSidebar();
           } else {
-            widget.back();
+            back();
           }
         }
       },
@@ -279,11 +250,7 @@ class _Frame extends State<WorkspaceFrame> {
             top: -68,
             bottom: tv ? -68 : -50,
             child: IgnorePointer(
-              child: _WorkspaceLight(
-                widget.session,
-                selected,
-                widget.homeScroll,
-              ),
+              child: _WorkspaceLight(session, selected, homeScroll),
             ),
           ),
           Row(
@@ -302,9 +269,9 @@ class _Frame extends State<WorkspaceFrame> {
                       child: child,
                     ),
                   ),
-                  child: widget.sidebar && visible ? widget.nav : null,
+                  child: sidebar && visible ? nav : null,
                 )
-              else if (widget.sidebar && visible)
+              else if (sidebar && visible)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 14, 8, 14),
                   child: SizedBox(
@@ -320,9 +287,7 @@ class _Frame extends State<WorkspaceFrame> {
                               child: toggle,
                             ),
                             gap(18),
-                            Expanded(
-                              child: SingleChildScrollView(child: widget.nav),
-                            ),
+                            Expanded(child: SingleChildScrollView(child: nav)),
                             actions,
                           ],
                         ),
@@ -330,7 +295,7 @@ class _Frame extends State<WorkspaceFrame> {
                     ),
                   ),
                 ),
-              Expanded(child: column),
+              Expanded(child: DockScroll(child: column)),
             ],
           ),
         ],

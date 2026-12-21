@@ -20,6 +20,7 @@ import 'collection_page.dart';
 import 'components.dart';
 import 'cover_stage.dart';
 import 'desktop_escape.dart';
+import 'dock_scroll.dart';
 import 'download_controls.dart';
 import 'finished_book.dart';
 import 'i18n/language.dart';
@@ -206,150 +207,159 @@ class _BookDetails extends State<BookDetails> {
         detailsScroll: phone && !d.short ? scroll : null,
         SafeArea(
           bottom: !phoneBar,
-          child: Stack(
-            fit: StackFit.expand,
-            clipBehavior: Clip.none,
-            children: [
-              Padding(
-                padding: EdgeInsets.only(
-                  bottom: topNavigation && widget.dock != null
-                      ? d.couch
-                            ? 110
-                            : 84
-                      : 0,
-                ),
-                child: _BookArrival(
-                  child: Pending(
-                    view,
-                    (v) => phone
-                        ? DockContent(
-                            clearance: clearance,
-                            child: content(v, clearance),
-                          )
-                        : content(v, clearance),
-                    waiting:
-                        phone &&
-                            (!d.short ||
-                                widget.session.lastCover(widget.book.id) !=
-                                    null)
-                        ? SingleChildScrollView(
-                            physics: const NeverScrollableScrollPhysics(),
-                            child: CoverStage(
-                              detail: true,
-                              art: linkedJacket(
-                                context,
-                                BookCover(
-                                  widget.session,
-                                  widget.book,
-                                  d.coverHeight(context, detail: true),
-                                  lifted: true,
-                                ),
-                                key: jacketKey,
-                              ),
-                              introduction: !d.short
-                                  ? PhoneCoverTitle(widget.book.title)
-                                  : text(
-                                      widget.book.title,
-                                      d.displayTitle,
-                                      weight: FontWeight.w700,
-                                      tracking: -.85,
-                                      lines: 2,
-                                      align: TextAlign.center,
-                                    ),
-                              actions: const Center(
-                                child: CircularProgressIndicator.adaptive(),
-                              ),
-                            ),
-                          )
-                        : null,
-                    retry: refresh,
+          child: DockScroll(
+            child: Stack(
+              fit: StackFit.expand,
+              clipBehavior: Clip.none,
+              children: [
+                Padding(
+                  padding: EdgeInsets.only(
+                    bottom: topNavigation && widget.dock != null
+                        ? d.couch
+                              ? 110
+                              : 84
+                        : 0,
                   ),
-                ),
-              ),
-              if (phone && !d.short)
-                Positioned(
-                  top: -MediaQuery.paddingOf(context).top,
-                  left: 0,
-                  right: 0,
-                  height:
-                      BookScrollEdge.extent + MediaQuery.paddingOf(context).top,
-                  child: BookScrollEdge(
-                    scroll,
-                    widget.book.title,
-                    titleKey: titleKey,
-                    shield: tab == 0,
-                    leading: BookRoute.tools(
-                      context,
-                      GlassSurface(
-                        overArtwork: true,
-                        child: circle(
-                          context.words.commonBack,
-                          Icons.arrow_back_ios_new,
-                          () => Navigator.pop(context),
-                          flat: true,
-                        ),
+                  child: DockScroll.content(
+                    _BookArrival(
+                      child: Pending(
+                        view,
+                        (v) => phone
+                            ? DockContent(
+                                clearance: clearance,
+                                child: content(v, clearance),
+                              )
+                            : content(v, clearance),
+                        waiting:
+                            phone &&
+                                (!d.short ||
+                                    widget.session.lastCover(widget.book.id) !=
+                                        null)
+                            ? SingleChildScrollView(
+                                physics: const NeverScrollableScrollPhysics(),
+                                child: CoverStage(
+                                  detail: true,
+                                  art: linkedJacket(
+                                    context,
+                                    BookCover(
+                                      widget.session,
+                                      widget.book,
+                                      d.coverHeight(context, detail: true),
+                                      lifted: true,
+                                    ),
+                                    key: jacketKey,
+                                  ),
+                                  introduction: !d.short
+                                      ? PhoneCoverTitle(widget.book.title)
+                                      : text(
+                                          widget.book.title,
+                                          d.displayTitle,
+                                          weight: FontWeight.w700,
+                                          tracking: -.85,
+                                          lines: 2,
+                                          align: TextAlign.center,
+                                        ),
+                                  actions: const Center(
+                                    child: CircularProgressIndicator.adaptive(),
+                                  ),
+                                ),
+                              )
+                            : null,
+                        retry: refresh,
                       ),
                     ),
-                    trailing: tab == 0
-                        ? BookRoute.tools(
-                            context,
-                            PhoneBookTools(menu, () => select(2)),
-                          )
-                        : moreButton(),
-                    inset: MediaQuery.paddingOf(context).top,
                   ),
                 ),
-              if (topNavigation)
-                Positioned(
-                  top: d.browserTools ? (d.browserBarHeight - 52) / 2 : 4,
-                  left: 72,
-                  right: 72,
-                  child: Center(child: Builder(builder: widget.navigation!)),
-                ),
-              if (topNavigation &&
-                  widget.dock != null &&
-                  MediaQuery.viewInsetsOf(context).bottom == 0)
-                Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: 10,
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 690),
-                      child: widget.dock,
+                if (phone && !d.short)
+                  Positioned(
+                    top: -MediaQuery.paddingOf(context).top,
+                    left: 0,
+                    right: 0,
+                    height:
+                        BookScrollEdge.extent +
+                        MediaQuery.paddingOf(context).top,
+                    child: BookScrollEdge(
+                      scroll,
+                      widget.book.title,
+                      titleKey: titleKey,
+                      shield: tab == 0,
+                      leading: BookRoute.tools(
+                        context,
+                        GlassSurface(
+                          overArtwork: true,
+                          child: circle(
+                            context.words.commonBack,
+                            Icons.arrow_back_ios_new,
+                            () => Navigator.pop(context),
+                            flat: true,
+                          ),
+                        ),
+                      ),
+                      trailing: tab == 0
+                          ? BookRoute.tools(
+                              context,
+                              PhoneBookTools(menu, () => select(2)),
+                            )
+                          : moreButton(),
+                      inset: MediaQuery.paddingOf(context).top,
                     ),
                   ),
-                ),
-              if (!d.couch && (!phone || d.short)) ...[
-                Positioned(
-                  left: 16,
-                  top: d.browserTools ? (d.browserBarHeight - 44) / 2 : 6,
-                  child: BookRoute.tools(
-                    context,
-                    circle(
-                      context.words.commonBack,
-                      Icons.arrow_back_ios_new,
-                      () => Navigator.pop(context),
+                if (topNavigation)
+                  Positioned(
+                    top: d.browserTools ? (d.browserBarHeight - 52) / 2 : 4,
+                    left: 72,
+                    right: 72,
+                    child: Center(child: Builder(builder: widget.navigation!)),
+                  ),
+                if (topNavigation &&
+                    widget.dock != null &&
+                    MediaQuery.viewInsetsOf(context).bottom == 0)
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: 10,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 690),
+                        child: widget.dock,
+                      ),
                     ),
                   ),
-                ),
-                Positioned(
-                  top: d.browserTools ? (d.browserBarHeight - 44) / 2 : 6,
-                  right: 16,
-                  child: moreButton(),
-                ),
+                if (!d.couch && (!phone || d.short)) ...[
+                  Positioned(
+                    left: 16,
+                    top: d.browserTools ? (d.browserBarHeight - 44) / 2 : 6,
+                    child: BookRoute.tools(
+                      context,
+                      circle(
+                        context.words.commonBack,
+                        Icons.arrow_back_ios_new,
+                        () => Navigator.pop(context),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: d.browserTools ? (d.browserBarHeight - 44) / 2 : 6,
+                    right: 16,
+                    child: moreButton(),
+                  ),
+                ],
+                if (phoneBar)
+                  Positioned(
+                    left: d.short
+                        ? LandscapeDock.inset
+                        : PortraitDock.edge(d.w),
+                    right: d.short
+                        ? LandscapeDock.inset
+                        : PortraitDock.edge(d.w),
+                    bottom: gapBelowBar,
+                    child: Builder(
+                      builder: (c) =>
+                          NestedPhoneBar(widget.navigation!(c), widget.dock),
+                    ),
+                  ),
               ],
-              if (phoneBar)
-                Positioned(
-                  left: d.short ? LandscapeDock.inset : PortraitDock.edge(d.w),
-                  right: d.short ? LandscapeDock.inset : PortraitDock.edge(d.w),
-                  bottom: gapBelowBar,
-                  child: Builder(
-                    builder: (c) =>
-                        NestedPhoneBar(widget.navigation!(c), widget.dock),
-                  ),
-                ),
-            ],
+            ),
           ),
         ),
       ),
