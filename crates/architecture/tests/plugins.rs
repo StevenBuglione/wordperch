@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use wordperch_architecture::{Workspace, tracked_rust_files};
@@ -166,5 +167,39 @@ fn plugins_reach_outside_only_through_the_sdk() {
     assert!(
         offenders.is_empty(),
         "a plugin has no files, network or processes of its own: use the SDK's imports: {offenders:#?}"
+    );
+}
+
+fn plugin_files(source: &str) -> impl Iterator<Item = String> {
+    source
+        .split('"')
+        .filter_map(|literal| literal.split_once("../plugins/"))
+        .filter(|(before, _)| before.trim_start_matches(['.', '/']).is_empty())
+        .map(|(_, file)| format!("plugins/{file}"))
+}
+
+#[test]
+fn the_release_build_copies_every_plugin_file_the_server_includes() {
+    let root = Workspace::load().expect("cargo metadata").root;
+    let read = |file: &str| std::fs::read_to_string(root.join(file)).expect("a build file");
+    let (flake, copied) = (read("flake.nix"), read("tools/dev/rust-flake"));
+    let server = copied.split("$kind == plugins").next().expect("the server's files");
+    let (_, sources) = flake.split_once("server = pkgs:").expect("the server's derivation");
+    let (sources, _) = sources.split_once("common = {").expect("the server's sources");
+    let included: BTreeSet<String> = tracked_rust_files(&root)
+        .iter()
+        .map(|path| path.to_string_lossy().into_owned())
+        .filter(|path| path.contains("crates/") && !path.contains("/tests/") && !path.contains("crates/architecture"))
+        .flat_map(|path| {
+            plugin_files(&std::fs::read_to_string(root.join(path)).expect("a source file")).collect::<Vec<_>>()
+        })
+        .collect();
+    let missing: Vec<&String> = included
+        .iter()
+        .filter(|file| !sources.contains(&format!("./{file}\n")) || !server.contains(file.as_str()))
+        .collect();
+    assert!(
+        !included.is_empty() && missing.is_empty(),
+        "add {missing:?} to the server's sources in flake.nix and tools/dev/rust-flake; found {included:?}"
     );
 }
