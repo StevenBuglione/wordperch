@@ -192,18 +192,21 @@ class _FolderBooksState extends State<FolderBooks> {
           if (results.isEmpty)
             Text(_books!.isEmpty ? 'No books indexed yet.' : 'No matches.'),
           for (final book in results.take(_shown))
-            ListTile(
-              title: Text(book.metadata.title),
-              subtitle: Text(
-                book.metadata.authors.isEmpty
-                    ? book.path
-                    : book.metadata.authors.join(', '),
-              ),
-              onTap: () => _edit(book),
-              trailing: IconButton(
-                tooltip: 'Restore file metadata',
-                onPressed: () => _edit(book, reset: true),
-                icon: const WpGlyph(Icons.restore),
+            Semantics(
+              container: true,
+              child: ListTile(
+                title: Text(book.metadata.title),
+                subtitle: Text(
+                  book.metadata.authors.isEmpty
+                      ? book.path
+                      : book.metadata.authors.join(', '),
+                ),
+                onTap: () => _edit(book),
+                trailing: IconButton(
+                  tooltip: 'Restore file metadata',
+                  onPressed: () => _edit(book, reset: true),
+                  icon: const WpGlyph(Icons.restore),
+                ),
               ),
             ),
           if (results.length > _shown)
