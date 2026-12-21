@@ -45,6 +45,7 @@ pub(super) fn operation(operation: api::Operation) -> wit::Operation {
                 .collect(),
             schema: task.schema,
             model: task.model,
+            program_version: task.program_version,
             tools: task
                 .tools
                 .into_iter()
@@ -105,6 +106,7 @@ fn model(model: wit::Model) -> api::Model {
         id: model.id,
         label: model.label,
         about: model.about,
+        context: model.context,
         reasoning: model.reasoning,
         images: model.images,
     }

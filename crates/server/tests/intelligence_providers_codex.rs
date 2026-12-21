@@ -24,8 +24,7 @@ use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::service::Engines;
 use wordperch_agents::tar::{self, TarEntry};
 use wordperch_intelligence::providers::codex::{
-    self, CodexProblem, CodexProvider, Times, Vault, account, answer, compact, device_prompt, explain_arguments,
-    models, refusal, setting_off,
+    self, CodexProvider, Times, Vault, account, compact, device_prompt, passage_answer, refusal, setting_off,
 };
 use wordperch_intelligence::providers::hosting::Hosting;
 use wordperch_intelligence::providers::readers::ReaderProviders;
@@ -276,53 +275,15 @@ fn sign_in_files_are_checked_and_compacted() {
 }
 
 #[test]
-fn the_event_stream_gives_one_grounded_answer() {
-    let read = answer(&events(&grounded()), PASSAGE).unwrap();
-    assert_eq!(read.answer.evidence, "walked to the harbour at dawn");
-    assert_eq!(read.thread.as_deref(), Some("th_5eedc000-1"));
-    assert_eq!((read.input_tokens, read.output_tokens), (Some(120), Some(30)));
-    let failed = |stream: &str| answer(stream, PASSAGE).unwrap_err().problem;
-    let tool = json!({"type": "item.started", "item": {"type": "command_execution", "command": "ls"}}).to_string();
-    assert_eq!(failed(&tool), CodexProblem::Tool);
-    let refused = json!({"type": "turn.failed", "error": {"message": "401 Unauthorized: refresh token expired"}});
-    assert_eq!(failed(&refused.to_string()), CodexProblem::SignedOut);
-    let limit = json!({"type": "error", "message": "You've hit your usage limit"});
-    assert_eq!(failed(&limit.to_string()), CodexProblem::Account);
-    assert_eq!(failed("not json"), CodexProblem::Failed);
-    assert_eq!(failed(r#"{"type": "session.created"}"#), CodexProblem::Failed);
+fn an_answer_must_quote_the_passage() {
+    let read = passage_answer(&grounded(), PASSAGE).unwrap();
+    assert_eq!(read.evidence, "walked to the harbour at dawn");
     let quoted = json!({"meaning": "Elinor goes to the harbour early, as the letter told her.", "evidence": "rode to the harbour"});
-    assert_eq!(failed(&events(&quoted.to_string())), CodexProblem::Evidence);
-    let unfinished = events(&grounded()).lines().take(4).collect::<Vec<_>>().join("\n");
-    assert_eq!(failed(&unfinished), CodexProblem::Failed);
-}
-
-#[test]
-fn the_model_list_keeps_codexs_own_order() {
-    let cache = json!({"fetched_at": "2026-01-01T00:00:00Z", "models": [
-        {"slug": "gpt-late", "display_name": "Late", "visibility": "list", "priority": 9},
-        {"slug": "gpt-hidden", "visibility": "hide", "priority": 0},
-        {"slug": "gpt-first", "display_name": "First", "description": "Fast", "visibility": "list", "priority": 1,
-         "context_window": 272_000, "supported_reasoning_levels": [{"effort": "low"}], "input_modalities": ["text", "image"]},
-        {"slug": "gpt-late", "display_name": "Again", "visibility": "list", "priority": 10},
-        {"slug": "bad slug", "visibility": "list"}
-    ]});
-    let listed = models(cache.to_string().as_bytes());
-    let slugs: Vec<&str> = listed.iter().map(|m| m.slug.as_str()).collect();
-    assert_eq!(slugs, ["gpt-first", "gpt-late"]);
-    assert!(listed[0].reasoning && listed[0].vision);
-    assert_eq!(listed[0].context, Some(272_000));
-    assert_eq!(listed[1].label, "Late");
-    assert_eq!(models(b"not json").len(), 0);
+    assert_eq!(passage_answer(&quoted.to_string(), PASSAGE), None);
 }
 
 #[test]
 fn the_process_boundary_is_fixed() {
-    let arguments = explain_arguments(Some("gpt-first")).unwrap();
-    assert_eq!(arguments.first().map(String::as_str), Some("exec"));
-    assert_eq!(arguments.last().map(String::as_str), Some("-"));
-    assert!(arguments.windows(2).any(|w| w == ["-m", "gpt-first"]));
-    assert!(arguments.contains(&"features.shell_tool=false".to_owned()));
-    assert!(explain_arguments(Some("--yolo")).is_err());
     assert_eq!(
         codex::schema(),
         r#"{"type":"object","properties":{"meaning":{"type":"string"},"evidence":{"type":"string"}},"required":["meaning","evidence"],"additionalProperties":false}"#

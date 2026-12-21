@@ -3,18 +3,19 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 use tokio::sync::{mpsc, watch};
+use wordperch_harness_api::{Outcome, Output};
 use wordperch_store::Error;
 
 use super::{MODEL, SIGNED_OUT, parse, string};
 use crate::gate::{self, Record, Usage};
-use crate::providers::codex::realtime::{Event, EventFn, MAX_TEXT};
-use crate::providers::codex::{CodexProblem, VoiceSession};
+use crate::providers::codex::VoiceSession;
 use crate::providers::{Failure, Problem};
 use crate::tasks::model::{Sent, Status, StepKind, TaskKind, TaskProvider};
 use crate::tasks::store::{Handle, Start};
 pub use wordperch_intelligence_api::voice::session::{INTERNAL, NORMAL, POLICY};
 pub use wordperch_intelligence_api::voice::session::{Incoming, Limits, Outgoing, Wire};
 
+const MAX_TEXT: usize = 2_000;
 const DROPPED: &str = "ChatGPT's voice stopped. Tap Reconnect to try again.";
 const NOT_STARTED: &str = "ChatGPT's voice can't start on this server right now. Try again later.";
 const LIMIT: &str = "You've reached your AI limit for now.";
@@ -39,16 +40,9 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
         return;
     };
     let started = Instant::now();
-    let (sender, mut events) = mpsc::channel(512);
-    let events_fn: EventFn = Arc::new(move |event| {
-        drop(sender.try_send(event));
-    });
-    let session = match talk
-        .provider
-        .voice(&talk.reader, &talk.title, &talk.passage, events_fn)
-        .await
-    {
-        Ok(session) => session,
+    let opened = talk.provider.voice(&talk.reader, &talk.title, &talk.passage).await;
+    let (session, mut events) = match opened {
+        Ok(opened) => opened,
         Err(failure) => return refused(&talk, socket, &receipt, &failure).await,
     };
     let Some(handle) = start_task(&talk) else {
@@ -60,12 +54,18 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
         task: Arc::clone(&handle),
         listening_until: 0,
         muted: false,
+        newest: 0,
+        stopped: 0,
         spoken: talk.spoken,
         limits: talk.limits,
+        signed_out: false,
     };
     socket.text(&json!({"type": "connected"})).await;
     handle.step(StepKind::Listening, "Listening", None);
     let ending = live.run(&session, socket, &mut events).await;
+    if live.signed_out {
+        talk.provider.signed_out(&talk.reader).await;
+    }
     session.close().await;
     settle(&talk, &receipt);
     match ending {
@@ -172,13 +172,16 @@ struct Live {
     task: Arc<Handle>,
     listening_until: i64,
     muted: bool,
+    newest: u32,
+    stopped: u32,
     spoken: bool,
     limits: Limits,
+    signed_out: bool,
 }
 
 enum Next {
     Frame(Option<Incoming>),
-    Event(Event),
+    Told(Option<Output>),
     Stopped,
     Waited,
 }
@@ -188,7 +191,7 @@ impl Live {
         &mut self,
         session: &VoiceSession,
         socket: &mut impl Wire,
-        events: &mut mpsc::Receiver<Event>,
+        events: &mut mpsc::Receiver<Output>,
     ) -> &'static str {
         let mut stop = self.task.stop_signal();
         let mut idle_until = now() + self.limits.idle;
@@ -203,19 +206,20 @@ impl Live {
             let next = tokio::select! {
                 biased;
                 frame = socket.recv() => Next::Frame(frame),
-                Some(event) = events.recv() => Next::Event(event),
+                output = events.recv() => Next::Told(output),
                 () = stopped(&mut stop) => Next::Stopped,
                 () = tokio::time::sleep(Duration::from_secs(wait.max(1).unsigned_abs())) => Next::Waited,
             };
             let ending = match next {
                 Next::Frame(None) => Some("closed"),
                 Next::Frame(Some(Incoming::Binary(pcm))) if self.listening_until > 0 => {
-                    let _ = session.audio(&pcm).await;
+                    session.audio(pcm).await;
                     None
                 }
                 Next::Frame(Some(Incoming::Binary(_))) => None,
                 Next::Frame(Some(Incoming::Text(text))) => self.message(session, &text, &mut idle_until).await,
-                Next::Event(event) => self.forward(socket, event).await,
+                Next::Told(Some(output)) => self.forward(socket, output).await,
+                Next::Told(None) => dropped(socket, "codex_voice_dropped", DROPPED).await,
                 Next::Stopped => Some("stopped"),
                 Next::Waited => self.waited(socket, idle_until, end_at).await,
             };
@@ -255,12 +259,15 @@ impl Live {
                     self.muted = false;
                     self.listening_until = 0;
                     *idle_until = now() + self.limits.idle;
-                    session.text(&wordperch_core::utf16::take(question, MAX_TEXT)).await;
+                    let question = wordperch_core::utf16::take(question, MAX_TEXT);
+                    session.text(question.into_owned()).await;
                 }
             }
             Some("cancel") => {
                 self.listening_until = 0;
                 self.muted = true;
+                self.stopped = self.newest;
+                session.interrupt().await;
             }
             Some("replies") => self.spoken = string(&message, "mode").as_deref() != Some("text"),
             Some("end") => return Some("ended"),
@@ -269,9 +276,17 @@ impl Live {
         None
     }
 
-    async fn forward(&mut self, socket: &impl Wire, event: Event) -> Option<&'static str> {
-        match event {
-            Event::Heard { text, last } => {
+    fn wanted(&mut self, answer: u32) -> bool {
+        self.newest = self.newest.max(answer);
+        if self.muted {
+            self.stopped = self.newest;
+        }
+        answer > self.stopped
+    }
+
+    async fn forward(&mut self, socket: &impl Wire, output: Output) -> Option<&'static str> {
+        match output {
+            Output::Heard { text, last, .. } => {
                 self.task.step(StepKind::Listening, "Listening", None);
                 if last {
                     self.listening_until = 0;
@@ -280,41 +295,44 @@ impl Live {
                     .text(&json!({"type": "heard", "text": text, "final": last}))
                     .await;
             }
-            Event::Answer { text, last } => {
-                if !self.muted {
+            Output::Answer { answer, text, last } => {
+                if self.wanted(answer) {
                     self.task.step(StepKind::Speaking, "Answering", None);
                     socket
                         .text(&json!({"type": "answer", "text": text, "final": last}))
                         .await;
                 }
             }
-            Event::Audio(pcm) => {
-                if self.spoken && !self.muted {
+            Output::Audio { answer, pcm } => {
+                if self.wanted(answer) && self.spoken {
                     socket.send(Outgoing::Binary(pcm)).await;
                 }
             }
-            Event::Failed(problem, _) => {
-                let signed_out = problem == CodexProblem::SignedOut;
-                let (code, words) = if signed_out {
-                    ("signed_out", SIGNED_OUT)
-                } else {
-                    ("codex_voice_dropped", DROPPED)
-                };
-                socket
-                    .text(&json!({"type": "dropped", "code": code, "reason": words}))
-                    .await;
-                return Some("dropped");
+            Output::Ended(Outcome::Failed(failure)) if failure.problem == wordperch_harness_api::Problem::SignedOut => {
+                self.signed_out = true;
+                return dropped(socket, "signed_out", SIGNED_OUT).await;
             }
-            Event::Closed(_) => {
-                socket
-                    .text(&json!({"type": "dropped", "code": "codex_voice_dropped", "reason": DROPPED}))
-                    .await;
-                return Some("dropped");
-            }
-            Event::Started => {}
+            Output::Ended(_) => return dropped(socket, "codex_voice_dropped", DROPPED).await,
+            Output::Write(_)
+            | Output::CloseInput
+            | Output::Started(_)
+            | Output::Reference(_)
+            | Output::Reasoning { .. }
+            | Output::Proposed { .. }
+            | Output::ToolCall { .. }
+            | Output::Usage(_)
+            | Output::Account(_)
+            | Output::Models(_) => {}
         }
         None
     }
+}
+
+async fn dropped(socket: &impl Wire, code: &str, words: &str) -> Option<&'static str> {
+    socket
+        .text(&json!({"type": "dropped", "code": code, "reason": words}))
+        .await;
+    Some("dropped")
 }
 
 async fn stopped(stop: &mut watch::Receiver<bool>) {

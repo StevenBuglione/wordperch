@@ -16,7 +16,12 @@ fn fixture(path: &str) -> Vec<u8> {
 }
 
 fn translator(name: &str) -> Translator {
-    Translator::new(&fixture(&format!("fixtures/{name}/{name}.wasm")), Bounds::default()).unwrap()
+    let path = if name == "harness-lab" {
+        "fixtures/harness-lab/harness-lab.wasm".to_owned()
+    } else {
+        format!("harnesses/{name}/wordperch-{name}.wasm")
+    };
+    Translator::new(&fixture(&path), Bounds::default()).unwrap()
 }
 
 fn talk() -> Operation {
@@ -79,9 +84,9 @@ async fn opened(translator: &Translator) -> Session {
 
 #[tokio::test]
 async fn one_instance_holds_a_conversation_and_late_sound_is_dropped() {
-    let translator = translator("codex-voice");
+    let translator = translator("codex");
     let support = translator.support().await.unwrap();
-    assert_eq!(support.operations, [OperationKind::Conversation]);
+    assert!(support.operations.contains(&OperationKind::Conversation));
     let mut session = opened(&translator).await;
     let sent = session.feed(Input::Audio(vec![1, 0])).await.unwrap();
     assert!(matches!(sent.as_slice(), [Output::Write(line)] if line.contains("appendAudio")));
@@ -112,7 +117,7 @@ async fn the_host_drops_a_stopped_answer_whatever_the_translator_does() {
 
 #[tokio::test]
 async fn a_program_failure_ends_the_session_in_wordperchs_words() {
-    let mut session = opened(&translator("codex-voice")).await;
+    let mut session = opened(&translator("codex")).await;
     let ended = session
         .feed(notice("error", json!({"message": "401 for ada@example.org"})))
         .await
@@ -192,7 +197,7 @@ fn a_component_that_imports_anything_is_not_a_translator() {
 
 #[tokio::test]
 async fn the_samples_keep_the_harness_contract() {
-    for name in ["codex-voice", "harness-lab"] {
+    for name in ["opencode", "codex", "harness-lab"] {
         let harness = translator(name);
         contract::it_describes_what_it_can_do(&harness).await;
         contract::it_refuses_an_operation_it_does_not_support(&harness).await;

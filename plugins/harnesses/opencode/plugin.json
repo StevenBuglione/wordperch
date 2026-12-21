@@ -17,31 +17,34 @@
   },
   "harness": {
     "program": "opencode",
-    "protocol": {
-      "kind": "LINES",
-      "lines": [
-        {
-          "jsonrpc": "2.0",
-          "id": "$id",
-          "method": "initialize",
-          "params": {
-            "protocolVersion": 1,
-            "clientCapabilities": { "fs": { "readTextFile": false, "writeTextFile": false }, "terminal": false },
-            "clientInfo": { "name": "wordperch", "version": "1" }
-          }
-        },
-        { "jsonrpc": "2.0", "id": "$id", "method": "session/new", "params": { "cwd": "/work", "mcpServers": [] } },
-        {
-          "jsonrpc": "2.0",
-          "id": "$id",
-          "method": "session/prompt",
-          "params": { "sessionId": "$text", "prompt": [{ "type": "text", "text": "$text" }] }
-        },
-        { "jsonrpc": "2.0", "method": "session/cancel", "params": { "sessionId": "$text" } },
-        { "jsonrpc": "2.0", "id": "$id", "result": { "outcome": { "outcome": "selected", "optionId": "$refusal" } } },
-        { "jsonrpc": "2.0", "id": "$id", "result": { "outcome": { "outcome": "cancelled" } } },
-        { "jsonrpc": "2.0", "id": "$id", "error": { "code": -32601, "message": "refused by WordPerch" } }
-      ]
+    "task": {
+      "arguments": ["acp"],
+      "protocol": {
+        "kind": "LINES",
+        "lines": [
+          {
+            "jsonrpc": "2.0",
+            "id": "$id",
+            "method": "initialize",
+            "params": {
+              "protocolVersion": 1,
+              "clientCapabilities": { "fs": { "readTextFile": false, "writeTextFile": false }, "terminal": false },
+              "clientInfo": { "name": "wordperch", "version": "1" }
+            }
+          },
+          { "jsonrpc": "2.0", "id": "$id", "method": "session/new", "params": { "cwd": "/work", "mcpServers": [] } },
+          {
+            "jsonrpc": "2.0",
+            "id": "$id",
+            "method": "session/prompt",
+            "params": { "sessionId": "$text", "prompt": [{ "type": "text", "text": "$text" }] }
+          },
+          { "jsonrpc": "2.0", "method": "session/cancel", "params": { "sessionId": "$text" } },
+          { "jsonrpc": "2.0", "id": "$id", "result": { "outcome": { "outcome": "selected", "optionId": "$refusal" } } },
+          { "jsonrpc": "2.0", "id": "$id", "result": { "outcome": { "outcome": "cancelled" } } },
+          { "jsonrpc": "2.0", "id": "$id", "error": { "code": -32601, "message": "refused by WordPerch" } }
+        ]
+      }
     }
   }
 }

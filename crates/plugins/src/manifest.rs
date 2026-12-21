@@ -5,13 +5,11 @@ use serde::Deserialize;
 
 #[path = "../../../plugins/sdk/rust/src/manifest/declared.rs"]
 pub mod declared;
-#[path = "../../../plugins/sdk/rust/src/manifest/harness.rs"]
-mod harness;
-mod protocol {
-    pub(super) use wordperch_harness_api::Protocol;
+mod harness {
+    pub(super) use wordperch_harness_api::HarnessSpec;
 }
 
-pub use harness::HarnessSpec;
+pub use wordperch_harness_api::HarnessSpec;
 
 pub use declared::{
     AGENT_HARNESS, CONTRACTS, DataUse, Declared, KeyHeader, KeyUse, Payer, Provided, READING_ALOUD, SERVICE,

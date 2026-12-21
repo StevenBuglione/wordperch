@@ -207,7 +207,7 @@ fn a_harness_names_its_program_and_messages_and_asks_for_nothing_else() {
             "apiMinor": 1, "description": "Runs a program.", "provides": [{"contract": "agent-harness", "version": 1}],
             "data": {"sends": "The passage", "to": "The program's service", "kept": "Not kept", "paidBy": "READER",
                 "signIn": "READER"},
-            "harness": {"program": "assistant", "protocol": {"kind": "PROMPT"}}});
+            "harness": {"program": "assistant", "task": {"arguments": ["run"], "protocol": {"kind": "PROMPT"}}}});
         change(&mut json);
         problems(&json.to_string())
     };
@@ -221,7 +221,7 @@ fn a_harness_names_its_program_and_messages_and_asks_for_nothing_else() {
         ["agent-harness needs a harness section that names its program and messages"]
     );
     assert_eq!(
-        manifest(|m| m["harness"]["protocol"] = serde_json::json!({"kind": "LINES", "lines": [{"id": "$all"}]})),
-        ["harness.protocol.lines[0] has an unknown placeholder '$all'; use $text, $number, $id or $refusal"]
+        manifest(|m| m["harness"]["task"]["protocol"] = serde_json::json!({"kind": "LINES", "lines": [{"id": "$all"}]})),
+        ["harness.task.protocol.lines[0] has an unknown placeholder '$all'; use $text, $number, $id or $refusal"]
     );
 }

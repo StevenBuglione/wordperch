@@ -1,35 +1,60 @@
 use std::sync::Arc;
 
 use tokio::sync::OnceCell;
-use wordperch_harness_api::{Fault, Harnesses, Loaded, Pending};
+use wordperch_harness_api::{Fault, Harness as _, HarnessSpec, Harnesses, Loaded, OperationKind, Pending};
 
 use super::{Bounds, Translator};
+use crate::manifest::Manifest;
 use crate::package;
 
-const PACKAGES: [(&str, &[u8]); 1] = [(
-    "opencode",
-    include_bytes!("../../../../plugins/harnesses/opencode/wordperch-opencode.wasm"),
-)];
+const PACKAGES: [(&str, &[u8]); 2] = [
+    (
+        "opencode",
+        include_bytes!("../../../../plugins/harnesses/opencode/wordperch-opencode.wasm"),
+    ),
+    (
+        "codex",
+        include_bytes!("../../../../plugins/harnesses/codex/wordperch-codex.wasm"),
+    ),
+];
 
 #[derive(Debug, Default)]
 pub struct Shipped {
     loaded: [OnceCell<Arc<Loaded>>; PACKAGES.len()],
 }
 
-fn load(program: &str, bytes: &[u8]) -> Option<Loaded> {
+fn load(program: &str, bytes: &[u8]) -> Option<(Manifest, HarnessSpec, Translator)> {
     let engine = crate::engine::engine().ok()?;
     let package = package::read(&engine, bytes, false).ok()?;
-    let spec = package.manifest.harness.filter(|spec| spec.program == program)?;
+    let mut manifest = package.manifest;
+    let spec = manifest.harness.take().filter(|spec| spec.program == program)?;
     if !crate::reviewed::shipped(&package.sha256) {
         return None;
     }
     let translator = Translator::of(engine, &package.component, Bounds::default()).ok()?;
-    Some(Loaded {
-        id: package.manifest.id,
-        name: package.manifest.name,
-        protocol: spec.protocol,
+    Some((manifest, spec, translator))
+}
+
+async fn loaded(program: &'static str, bytes: &'static [u8]) -> Result<Arc<Loaded>, Fault> {
+    let loading = tokio::task::spawn_blocking(move || load(program, bytes));
+    let (manifest, spec, translator) = loading.await.ok().flatten().ok_or(Fault::Unloaded)?;
+    let support = translator.support().await?;
+    let launched = support.operations.iter().all(|operation| match operation {
+        OperationKind::Task => spec.task.is_some(),
+        OperationKind::Conversation => spec.conversation.is_some(),
+        OperationKind::Account => spec.account.is_some(),
+        OperationKind::Models => true,
+    });
+    if !launched {
+        return Err(Fault::Unloaded);
+    }
+    Ok(Arc::new(Loaded {
+        id: manifest.id,
+        name: manifest.name,
+        spec,
+        support,
         harness: Arc::new(translator),
-    })
+    }))
 }
 
 impl Harnesses for Shipped {
@@ -41,11 +66,7 @@ impl Harnesses for Shipped {
                 .zip(PACKAGES)
                 .find(|(_, (name, _))| *name == program)
                 .ok_or(Fault::Unloaded)?;
-            let loaded = cell.get_or_try_init(|| async move {
-                let loading = tokio::task::spawn_blocking(move || load(name, bytes));
-                loading.await.ok().flatten().map(Arc::new).ok_or(Fault::Unloaded)
-            });
-            loaded.await.map(Arc::clone)
+            cell.get_or_try_init(|| loaded(name, bytes)).await.map(Arc::clone)
         })
     }
 }

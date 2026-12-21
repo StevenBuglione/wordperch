@@ -3,16 +3,16 @@
 use serde_json::{Value, json};
 use wordperch_harness::acp::Acp;
 use wordperch_harness::bench::Bench;
-use wordperch_harness::{Input, Operation, Output, Problem, Protocol, Task};
+use wordperch_harness::{HarnessSpec, Input, Operation, Output, Problem, Task};
 
 const PROMPT: &str = "Explain why Mara left the key.";
 const MODEL: &str = "wordperch/synthetic/small";
 
-fn protocol() -> Protocol {
+fn spec() -> HarnessSpec {
     let manifest: Value = serde_json::from_str(include_str!("../../../harnesses/opencode/plugin.json")).unwrap();
-    let protocol: Protocol = serde_json::from_value(manifest["harness"]["protocol"].clone()).unwrap();
-    assert_eq!(protocol.problems(), Vec::<String>::new());
-    protocol
+    let spec: HarnessSpec = serde_json::from_value(manifest["harness"].clone()).unwrap();
+    assert_eq!(spec.problems(), Vec::<String>::new());
+    spec
 }
 
 fn asked(model: Option<&str>) -> Bench<Acp> {
@@ -23,9 +23,10 @@ fn asked(model: Option<&str>) -> Bench<Acp> {
         images: Vec::new(),
         schema: None,
         model: model.map(str::to_owned),
+        program_version: "2.5.1".into(),
         tools: Vec::new(),
     };
-    Bench::open(protocol(), Operation::Task(task))
+    Bench::open(&spec(), Operation::Task(task))
 }
 
 fn session(models: &[&str]) -> Value {

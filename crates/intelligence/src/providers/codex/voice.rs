@@ -1,14 +1,20 @@
-use std::sync::Arc;
 use std::time::Duration;
 
-use super::realtime::{self, Event, EventFn, Realtime};
-use super::{CodexProblem, CodexProvider, Step, Vault, failure};
-use crate::providers::Failure;
+use tokio::sync::mpsc;
+use wordperch_harness_api::{Conversation, Input, Output};
+
+use super::{CodexProvider, Step, arguments, failure, told};
+use crate::harness::Talk;
+use crate::providers::{Failure, Problem};
 
 const REPLY: Duration = Duration::from_secs(30);
 
+pub const PROMPT: &str = "You are WordPerch's reading companion, talking with the reader about the passage they chose. \
+Answer from that passage only, briefly and in the reader's language. If the passage doesn't say, say so. Never take \
+actions, hand off, or claim to have done anything. No greeting or follow-up question unless asked.";
+
 pub struct VoiceSession {
-    realtime: Realtime,
+    talk: Talk,
     step: Step,
 }
 
@@ -19,22 +25,26 @@ impl std::fmt::Debug for VoiceSession {
 }
 
 impl VoiceSession {
-    pub async fn audio(&self, pcm: &[u8]) -> bool {
-        self.realtime.audio(pcm).await
+    pub async fn audio(&self, pcm: Vec<u8>) {
+        self.talk.say(Input::Audio(pcm)).await;
     }
 
-    pub async fn text(&self, question: &str) {
-        self.realtime.text(question).await;
+    pub async fn text(&self, question: String) {
+        self.talk.say(Input::Text(question)).await;
+    }
+
+    pub async fn interrupt(&self) {
+        self.talk.say(Input::Interrupt).await;
     }
 
     pub async fn close(self) {
-        self.realtime.stop().await;
+        self.talk.close().await;
         finish(self.step).await;
     }
 }
 
 async fn finish(step: Step) {
-    if let Some(process) = step.process() {
+    if let Some(process) = &step.process {
         process.close_input().await;
     }
     step.close(false).await;
@@ -46,9 +56,8 @@ impl CodexProvider {
         reader: &str,
         title: &str,
         passage: &str,
-        events: EventFn,
-    ) -> Result<VoiceSession, Failure> {
-        self.voice_within(reader, title, passage, events, REPLY).await
+    ) -> Result<(VoiceSession, mpsc::Receiver<Output>), Failure> {
+        self.voice_within(reader, title, passage, REPLY).await
     }
 
     pub async fn voice_within(
@@ -56,37 +65,32 @@ impl CodexProvider {
         reader: &str,
         title: &str,
         passage: &str,
-        events: EventFn,
         reply: Duration,
-    ) -> Result<VoiceSession, Failure> {
-        let step = self.step(reader, &realtime::arguments()).await?;
-        let Some(process) = step.process().cloned() else {
+    ) -> Result<(VoiceSession, mpsc::Receiver<Output>), Failure> {
+        let harness = self.0.harness().await.map_err(|refused| failure(&refused))?;
+        let arguments = arguments(harness.spec.conversation.as_ref(), None).map_err(|refused| failure(&refused))?;
+        let step = self.step(reader, &arguments).await?;
+        let Some(program) = step.running() else {
             finish(step).await;
-            return Err(Failure::with(
-                crate::providers::Problem::Failed,
-                "App Server did not start",
-            ));
+            return Err(Failure::with(Problem::Failed, "Codex did not start"));
         };
-        let vault = self.0.vault.clone();
-        let who = reader.to_owned();
-        let watched: EventFn = Arc::new(move |event: Event| {
-            if matches!(event, Event::Failed(CodexProblem::SignedOut, _)) {
-                relink(vault.clone(), who.clone());
-            }
-            events(event);
-        });
-        let realtime = Realtime::new(process, watched, reply);
-        match realtime.open(title, passage).await {
-            Ok(()) => Ok(VoiceSession { realtime, step }),
-            Err(problem) => {
-                step.refused(&problem).await;
+        let talk = Conversation {
+            instructions: PROMPT.to_owned(),
+            context: format!("The reader is reading {title}. The passage on their screen:\n\n{passage}"),
+            ..Conversation::default()
+        };
+        match Talk::open(&harness, program, talk, reply).await {
+            Ok((talk, told)) => Ok((VoiceSession { talk, step }, told)),
+            Err(refused) => {
+                let refused = told(&refused);
+                step.refused(&refused).await;
                 finish(step).await;
-                Err(failure(&problem))
+                Err(failure(&refused))
             }
         }
     }
-}
 
-fn relink(vault: Vault, who: String) {
-    tokio::spawn(async move { vault.needs_relink(&who).await });
+    pub async fn signed_out(&self, reader: &str) {
+        self.0.vault.needs_relink(reader).await;
+    }
 }

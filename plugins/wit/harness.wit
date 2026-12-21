@@ -52,6 +52,8 @@ interface harness {
         /// The JSON Schema the answer must follow, or none for prose.
         schema: option<string>,
         model: option<string>,
+        /// The program version WordPerch installed, which the program must report if it reports one.
+        program-version: string,
         /// The WordPerch tools this task allows. WordPerch refuses any other.
         tools: list<tool>,
     }
@@ -139,7 +141,15 @@ interface harness {
         other-account,
     }
 
-    record model { id: string, label: string, about: option<string>, reasoning: bool, images: bool }
+    record model {
+        id: string,
+        label: string,
+        about: option<string>,
+        /// How many tokens it reads at once, if known.
+        context: option<u32>,
+        reasoning: bool,
+        images: bool,
+    }
 
     variant outcome {
         /// The whole answer for a task, and empty for a conversation, an account check or a model list.

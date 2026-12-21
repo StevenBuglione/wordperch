@@ -488,15 +488,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "wordperch-fixture-codex-voice"
-version = "0.0.0"
-dependencies = [
- "base64",
- "serde_json",
- "wit-bindgen",
-]
-
-[[package]]
 name = "wordperch-fixture-greeter-v1"
 version = "0.0.0"
 dependencies = [
@@ -578,6 +569,15 @@ dependencies = [
  "serde",
  "serde_json",
  "wit-bindgen",
+]
+
+[[package]]
+name = "wordperch-harness-codex"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "serde_json",
+ "wordperch-harness",
 ]
 
 [[package]]

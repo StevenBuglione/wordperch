@@ -3,7 +3,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use crate::Protocol;
+use crate::HarnessSpec;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OperationKind {
@@ -51,6 +51,7 @@ pub struct Task {
     pub images: Vec<Image>,
     pub schema: Option<String>,
     pub model: Option<String>,
+    pub program_version: String,
     pub tools: Vec<Tool>,
 }
 
@@ -115,6 +116,7 @@ pub struct Model {
     pub id: String,
     pub label: String,
     pub about: Option<String>,
+    pub context: Option<u32>,
     pub reasoning: bool,
     pub images: bool,
 }
@@ -225,7 +227,8 @@ pub trait Harness: Send + Sync + Debug {
 pub struct Loaded {
     pub id: String,
     pub name: String,
-    pub protocol: Protocol,
+    pub spec: HarnessSpec,
+    pub support: Support,
     pub harness: Arc<dyn Harness>,
 }
 

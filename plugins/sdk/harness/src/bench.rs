@@ -1,6 +1,8 @@
 use serde_json::Value;
 
-use crate::{Failure, Guard, Input, Operation, Outcome, Output, Protocol, Support, Translator, translator};
+use crate::{
+    Failure, Guard, HarnessSpec, Input, Operation, Outcome, Output, Protocol, Support, Translator, translator,
+};
 
 #[derive(Debug)]
 pub struct Bench<T> {
@@ -12,12 +14,14 @@ pub struct Bench<T> {
 }
 
 impl<T: Translator> Bench<T> {
-    pub fn open(protocol: Protocol, operation: Operation) -> Self {
-        let prompt = if let Operation::Task(task) = &operation {
-            task.prompt.clone()
-        } else {
-            String::new()
+    pub fn open(spec: &HarnessSpec, operation: Operation) -> Self {
+        let (launch, prompt) = match &operation {
+            Operation::Task(task) => (&spec.task, task.prompt.clone()),
+            Operation::Conversation(_) => (&spec.conversation, String::new()),
+            Operation::Account | Operation::Models(_) => (&spec.account, String::new()),
         };
+        let nothing = Protocol::Lines { lines: Vec::new() };
+        let protocol = launch.as_ref().map_or(nothing, |launch| launch.protocol.clone());
         let mut bench = Self {
             session: None,
             guard: Guard::new(protocol, prompt),

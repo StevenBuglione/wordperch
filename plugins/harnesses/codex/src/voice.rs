@@ -5,7 +5,9 @@ use base64::engine::general_purpose::STANDARD;
 use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
 use serde_json::{Map, Value, json};
 
-use super::refusal;
+use wordperch_harness::{AnswerAudio, AnswerPiece, HeardPiece, Outcome, Output, Problem, ProposedAction};
+
+use crate::refusal;
 
 const PREFIX: &str = "thread/realtime/";
 const RATE: i64 = 24_000;
@@ -19,26 +21,6 @@ const LENIENT: GeneralPurpose = GeneralPurpose::new(
         .with_decode_padding_mode(DecodePaddingMode::Indifferent)
         .with_decode_allow_trailing_bits(true),
 );
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Problem {
-    SignedOut,
-    Account,
-    Unavailable,
-    Failed,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Reply {
-    Write(String),
-    Started,
-    Heard { turn: u32, text: String, last: bool },
-    Answer { answer: u32, text: String, last: bool },
-    Audio { answer: u32, pcm: Vec<u8> },
-    Proposed { action: String, turn: u32 },
-    Finished,
-    Failed(Problem, &'static str),
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Waiting {
@@ -131,7 +113,7 @@ impl Turns {
 }
 
 #[derive(Debug)]
-pub(crate) struct Translator {
+pub(crate) struct Voice {
     instructions: String,
     context: String,
     actions: Vec<String>,
@@ -145,8 +127,8 @@ pub(crate) struct Translator {
     ended: bool,
 }
 
-impl Translator {
-    pub(crate) fn open(instructions: String, context: String, actions: Vec<String>) -> (Self, Vec<Reply>) {
+impl Voice {
+    pub(crate) fn open(instructions: String, context: String, actions: Vec<String>) -> (Self, Vec<Output>) {
         let mut translator = Self {
             instructions,
             context,
@@ -166,7 +148,7 @@ impl Translator {
         (translator, vec![first])
     }
 
-    pub(crate) fn line(&mut self, line: &str) -> Vec<Reply> {
+    pub(crate) fn line(&mut self, line: &str) -> Vec<Output> {
         if self.ended {
             return Vec::new();
         }
@@ -185,7 +167,7 @@ impl Translator {
         }
     }
 
-    pub(crate) fn audio(&mut self, pcm: &[u8]) -> Vec<Reply> {
+    pub(crate) fn audio(&mut self, pcm: &[u8]) -> Vec<Output> {
         if self.ended || !(2..=MAX_CHUNK).contains(&pcm.len()) || !pcm.len().is_multiple_of(2) {
             return Vec::new();
         }
@@ -196,7 +178,7 @@ impl Translator {
         vec![self.call(Waiting::Notice, "thread/realtime/appendAudio", &params)]
     }
 
-    pub(crate) fn text(&mut self, question: &str) -> Vec<Reply> {
+    pub(crate) fn text(&mut self, question: &str) -> Vec<Output> {
         if self.ended {
             return Vec::new();
         }
@@ -210,36 +192,36 @@ impl Translator {
         self.answers.interrupt();
     }
 
-    pub(crate) fn stop(&mut self) -> Vec<Reply> {
+    pub(crate) fn stop(&mut self) -> Vec<Output> {
         if self.ended || self.stopping {
             return Vec::new();
         }
         self.stopping = true;
         let Some(thread) = &self.thread else {
-            return self.end(Reply::Finished);
+            return self.end(Output::Ended(Outcome::Finished(String::new())));
         };
         let params = json!({"threadId": thread});
         vec![self.call(Waiting::Stop, "thread/realtime/stop", &params)]
     }
 
-    pub(crate) fn exited(&mut self) -> Vec<Reply> {
-        self.closed("App Server exited")
+    pub(crate) fn exited(&mut self) -> Vec<Output> {
+        self.closed("stopped")
     }
 
-    fn call(&mut self, waiting: Waiting, method: &str, params: &Value) -> Reply {
+    fn call(&mut self, waiting: Waiting, method: &str, params: &Value) -> Output {
         self.ids += 1;
         self.pending.insert(self.ids, waiting);
         let mut line = json!({"id": self.ids, "method": method, "params": params}).to_string();
         line.push('\n');
-        Reply::Write(line)
+        Output::Write(line)
     }
 
-    fn answered(&mut self, id: i64, packet: &Map<String, Value>) -> Vec<Reply> {
+    fn answered(&mut self, id: i64, packet: &Map<String, Value>) -> Vec<Output> {
         let Some(waiting) = self.pending.remove(&id) else {
             return Vec::new();
         };
         if waiting == Waiting::Stop {
-            return self.end(Reply::Finished);
+            return self.end(Output::Ended(Outcome::Finished(String::new())));
         }
         if let Some(error) = packet.get("error").and_then(Value::as_object) {
             let message = primitive(error.get("message")).unwrap_or_default();
@@ -251,7 +233,7 @@ impl Translator {
                 let mut initialized = json!({"method": "initialized"}).to_string();
                 initialized.push('\n');
                 let account = self.call(Waiting::Account, "account/read", &json!({"refreshToken": false}));
-                vec![Reply::Write(initialized), account]
+                vec![Output::Write(initialized), account]
             }
             Waiting::Account => self.account(result),
             Waiting::Thread => self.thread(result),
@@ -263,10 +245,10 @@ impl Translator {
         }
     }
 
-    fn account(&mut self, result: Option<&Map<String, Value>>) -> Vec<Reply> {
+    fn account(&mut self, result: Option<&Map<String, Value>>) -> Vec<Output> {
         let account = result.and_then(|r| r.get("account")).and_then(Value::as_object);
         match account.map(|a| primitive(a.get("type"))) {
-            None => self.failed((Problem::SignedOut, "Codex has no sign-in")),
+            None => self.failed((Problem::SignedOut, "has no sign-in")),
             Some(Some(kind)) if kind == "chatgpt" => {
                 let params = json!({"ephemeral": true, "cwd": "/work", "approvalPolicy": "never",
                     "sandbox": "read-only", "allowProviderModelFallback": false, "dynamicTools": [],
@@ -274,18 +256,18 @@ impl Translator {
                     "baseInstructions": "No tools. No file access. Talk only about the passage the reader chose."});
                 vec![self.call(Waiting::Thread, "thread/start", &params)]
             }
-            Some(_) => self.failed((Problem::Account, "Not a ChatGPT sign-in")),
+            Some(_) => self.failed((Problem::Account, "isn't signed in with ChatGPT")),
         }
     }
 
-    fn thread(&mut self, result: Option<&Map<String, Value>>) -> Vec<Reply> {
+    fn thread(&mut self, result: Option<&Map<String, Value>>) -> Vec<Output> {
         let id = result
             .and_then(|r| r.get("thread"))
             .and_then(Value::as_object)
             .and_then(|t| primitive(t.get("id")))
             .filter(|id| (1..=128).contains(&id.encode_utf16().count()));
         let Some(id) = id else {
-            return self.failed((Problem::Failed, "App Server returned no thread"));
+            return self.failed((Problem::Failed, "opened no conversation"));
         };
         let params = json!({"threadId": id, "version": "v3", "outputModality": "audio",
             "includeStartupContext": false, "clientManagedHandoffs": true, "delegationAckFiller": false,
@@ -295,15 +277,15 @@ impl Translator {
         vec![self.call(Waiting::Start, "thread/realtime/start", &params)]
     }
 
-    fn opened(&mut self) -> Vec<Reply> {
+    fn opened(&mut self) -> Vec<Output> {
         if self.opening.done || !(self.opening.accepted && self.opening.announced) {
             return Vec::new();
         }
         self.opening.done = true;
-        vec![Reply::Started]
+        vec![Output::Started(None)]
     }
 
-    fn notified(&mut self, method: &str, params: &mut Map<String, Value>) -> Vec<Reply> {
+    fn notified(&mut self, method: &str, params: &mut Map<String, Value>) -> Vec<Output> {
         if let Some(thread) = primitive(params.get("threadId"))
             && self.thread.as_deref() != Some(thread.as_str())
         {
@@ -322,12 +304,12 @@ impl Translator {
                 let message = primitive(params.get("message")).unwrap_or_default();
                 self.failed(refusal::classify(&message))
             }
-            Some("closed") => self.closed("App Server closed the voice"),
+            Some("closed") => self.closed("closed the voice"),
             _ => Vec::new(),
         }
     }
 
-    fn transcript(&mut self, params: &Map<String, Value>, key: &str, last: bool) -> Vec<Reply> {
+    fn transcript(&mut self, params: &Map<String, Value>, key: &str, last: bool) -> Vec<Output> {
         let Some(text) = primitive(params.get(key)) else {
             return Vec::new();
         };
@@ -335,12 +317,12 @@ impl Translator {
             Some("user") => {
                 let turn = self.turns.heard(last);
                 self.answers.asked |= last;
-                vec![Reply::Heard { turn, text, last }]
+                vec![Output::Heard(HeardPiece { turn, text, last })]
             }
             Some("assistant") => {
                 let answer = self.answers.unnamed();
                 answer
-                    .map(|answer| Reply::Answer { answer, text, last })
+                    .map(|answer| Output::Answer(AnswerPiece { answer, text, last }))
                     .into_iter()
                     .collect()
             }
@@ -348,7 +330,7 @@ impl Translator {
         }
     }
 
-    fn sound(&mut self, params: &mut Map<String, Value>) -> Option<Reply> {
+    fn sound(&mut self, params: &mut Map<String, Value>) -> Option<Output> {
         let audio = params.get_mut("audio")?.as_object_mut()?;
         let int = |name: &str| primitive(audio.get(name)).and_then(|v| v.parse::<i64>().ok());
         if int("sampleRate") != Some(RATE) || int("numChannels") != Some(1) {
@@ -359,10 +341,10 @@ impl Translator {
             None => self.answers.unnamed(),
         }?;
         let pcm = LENIENT.decode(audio.get("data")?.as_str()?).ok()?;
-        (!pcm.is_empty() && pcm.len() <= MAX_AUDIO).then_some(Reply::Audio { answer, pcm })
+        (!pcm.is_empty() && pcm.len() <= MAX_AUDIO).then_some(Output::Audio(AnswerAudio { answer, pcm }))
     }
 
-    fn proposal(&mut self, params: &Map<String, Value>) -> Option<Reply> {
+    fn proposal(&mut self, params: &Map<String, Value>) -> Option<Output> {
         let item = params.get("item")?.as_object()?;
         if item.get("type")?.as_str()? != "handoff_request" {
             return None;
@@ -370,22 +352,22 @@ impl Translator {
         let asked = item.get("input_transcript")?.as_str()?.trim();
         let action = self.actions.iter().find(|action| *action == asked)?.clone();
         let turn = self.turns.finished.take()?;
-        Some(Reply::Proposed { action, turn })
+        Some(Output::Proposed(ProposedAction { action, turn }))
     }
 
-    fn closed(&mut self, reason: &'static str) -> Vec<Reply> {
+    fn closed(&mut self, reason: &'static str) -> Vec<Output> {
         if self.stopping {
-            self.end(Reply::Finished)
+            self.end(Output::Ended(Outcome::Finished(String::new())))
         } else {
             self.failed((Problem::Unavailable, reason))
         }
     }
 
-    fn failed(&mut self, (problem, detail): (Problem, &'static str)) -> Vec<Reply> {
-        self.end(Reply::Failed(problem, detail))
+    fn failed(&mut self, (problem, detail): (Problem, &'static str)) -> Vec<Output> {
+        self.end(Output::Ended(Outcome::Failed(problem.because(detail))))
     }
 
-    fn end(&mut self, reply: Reply) -> Vec<Reply> {
+    fn end(&mut self, reply: Output) -> Vec<Output> {
         if self.ended {
             return Vec::new();
         }
@@ -412,3 +394,6 @@ fn take(text: &str, units: usize) -> &str {
     });
     end.and_then(|end| text.get(..end)).unwrap_or(text)
 }
+
+#[cfg(test)]
+mod tests;

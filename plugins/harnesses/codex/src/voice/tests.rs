@@ -1,19 +1,23 @@
 use serde_json::{Value, json};
 
-use super::translator::{Problem, Reply, Translator};
+use wordperch_harness::{AnswerAudio, AnswerPiece, Outcome, Output, Problem, ProposedAction};
 
-fn wrote(replies: &[Reply]) -> Vec<Value> {
+use super::Voice;
+
+fn wrote(replies: &[Output]) -> Vec<Value> {
     replies
         .iter()
         .map(|reply| {
-            let Reply::Write(line) = reply else { panic!("{reply:?}") };
+            let Output::Write(line) = reply else {
+                panic!("{reply:?}")
+            };
             assert_eq!(line.matches('\n').count(), 1, "one line each");
             serde_json::from_str(line).unwrap()
         })
         .collect()
 }
 
-fn method(replies: &[Reply]) -> Vec<String> {
+fn method(replies: &[Output]) -> Vec<String> {
     wrote(replies)
         .iter()
         .map(|line| line["method"].as_str().unwrap().to_owned())
@@ -36,13 +40,13 @@ fn said(role: &str, text: &str) -> String {
     notice("transcript/done", json!({"role": role, "text": text}))
 }
 
-fn first() -> Translator {
-    let (translator, replies) = Translator::open("Prompt".into(), "Passage".into(), vec!["bookmark".into()]);
+fn first() -> Voice {
+    let (translator, replies) = Voice::open("Prompt".into(), "Passage".into(), vec!["bookmark".into()]);
     assert_eq!(method(&replies), ["initialize"]);
     translator
 }
 
-fn opened() -> Translator {
+fn opened() -> Voice {
     let mut translator = first();
     let next = translator.line(r#"{"id":1,"result":{}}"#);
     assert_eq!(method(&next), ["initialized", "account/read"]);
@@ -54,14 +58,14 @@ fn opened() -> Translator {
     assert_eq!(start["params"]["prompt"], "Prompt");
     assert_eq!(start["params"]["initialItems"][0]["text"], "Passage");
     assert_eq!(translator.line(&notice("started", json!({}))), []);
-    assert_eq!(translator.line(r#"{"id":4,"result":{}}"#), [Reply::Started]);
+    assert_eq!(translator.line(r#"{"id":4,"result":{}}"#), [Output::Started(None)]);
     translator
 }
 
-fn heard_audio(replies: &[Reply]) -> Option<u32> {
+fn heard_audio(replies: &[Output]) -> Option<u32> {
     match replies {
         [] => None,
-        [Reply::Audio { answer, pcm }] => {
+        [Output::Audio(AnswerAudio { answer, pcm })] => {
             assert_eq!(pcm, &[1, 0, 2, 0]);
             Some(*answer)
         }
@@ -79,11 +83,11 @@ fn a_session_opens_and_carries_words_and_sound_both_ways() {
     assert_eq!(wrote(&talk.text("Who is Mara?"))[0]["params"]["text"], "Who is Mara?");
     assert_eq!(
         talk.line(&said("assistant", "She keeps the key.")),
-        [Reply::Answer {
+        [Output::Answer(AnswerPiece {
             answer: 1,
             text: "She keeps the key.".into(),
             last: true
-        }]
+        })]
     );
     assert_eq!(
         heard_audio(&talk.line(&sound(Some("a")))),
@@ -147,10 +151,10 @@ fn an_action_is_proposed_once_by_exact_name_after_a_finished_turn() {
     assert_eq!(talk.line(&ask("delete everything")), []);
     assert_eq!(
         talk.line(&ask("bookmark")),
-        [Reply::Proposed {
+        [Output::Proposed(ProposedAction {
             action: "bookmark".into(),
             turn: 1
-        }]
+        })]
     );
     assert_eq!(talk.line(&ask("bookmark")), []);
 }
@@ -164,11 +168,11 @@ fn refusals_become_wordperchs_categories_without_the_programs_words() {
     ] {
         let mut talk = opened();
         let replies = talk.line(&notice("error", json!({"message": message})));
-        let [Reply::Failed(kind, detail)] = replies.as_slice() else {
+        let [Output::Ended(Outcome::Failed(failure))] = replies.as_slice() else {
             panic!("{replies:?}")
         };
-        assert_eq!(*kind, problem, "{message}");
-        assert!(!detail.contains("ada@example.org"));
+        assert_eq!(failure.problem, problem, "{message}");
+        assert!(!format!("{failure:?}").contains("ada@example.org"));
         assert_eq!(talk.line(&sound(None)), [], "nothing follows the end");
     }
 }
@@ -182,7 +186,7 @@ fn accounts_other_than_a_chatgpt_sign_in_are_refused() {
         let mut talk = first();
         talk.line(r#"{"id":1,"result":{}}"#);
         let replies = talk.line(&json!({"id": 2, "result": {"account": account}}).to_string());
-        assert!(matches!(replies.as_slice(), [Reply::Failed(kind, _)] if *kind == problem));
+        assert!(matches!(replies.as_slice(), [Output::Ended(Outcome::Failed(failure))] if failure.problem == problem));
     }
 }
 
@@ -191,10 +195,16 @@ fn ending_and_exiting_are_told_apart() {
     let mut talk = opened();
     assert_eq!(method(&talk.stop()), ["thread/realtime/stop"]);
     assert_eq!(talk.stop(), []);
-    assert_eq!(talk.line(&notice("closed", json!({}))), [Reply::Finished]);
+    assert_eq!(
+        talk.line(&notice("closed", json!({}))),
+        [Output::Ended(Outcome::Finished(String::new()))]
+    );
     assert_eq!(talk.exited(), []);
     let replies = opened().exited();
-    assert_eq!(replies, [Reply::Failed(Problem::Unavailable, "App Server exited")]);
+    assert_eq!(
+        replies,
+        [Output::Ended(Outcome::Failed(Problem::Unavailable.because("stopped")))]
+    );
 }
 
 #[test]

@@ -278,9 +278,13 @@ impl wordperch_harness_api::Session for Session {
 fn size(output: &Output) -> usize {
     size_of::<Output>()
         + match output {
-            Output::Write(text) | Output::Reference(text) | Output::Ended(Outcome::Finished(text)) => text.len(),
             Output::Started(model) => model.as_ref().map_or(0, String::len),
-            Output::Answer { text, .. } | Output::Reasoning { text, .. } | Output::Heard { text, .. } => text.len(),
+            Output::Write(text)
+            | Output::Reference(text)
+            | Output::Ended(Outcome::Finished(text))
+            | Output::Answer { text, .. }
+            | Output::Reasoning { text, .. }
+            | Output::Heard { text, .. } => text.len(),
             Output::Audio { pcm, .. } => pcm.len(),
             Output::Proposed { action, .. } => action.len(),
             Output::ToolCall { id, name, arguments } => id.len() + name.len() + arguments.len(),

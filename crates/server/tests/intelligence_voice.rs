@@ -352,7 +352,7 @@ async fn a_spoken_question_is_heard_answered_and_ends_with_a_receipt() {
     assert_eq!(start["threadId"], THREAD);
     assert_eq!(start["outputModality"], "audio");
     assert_eq!(start["clientManagedHandoffs"], true);
-    assert_eq!(start["prompt"], codex::realtime::PROMPT);
+    assert_eq!(start["prompt"], codex::PROMPT);
     let context = format!("The reader is reading The Lighthouse. The passage on their screen:\n\n{PASSAGE}");
     assert_eq!(start["initialItems"], json!([{"role": "developer", "text": context}]));
     let audio = &sent[5]["params"]["audio"];
@@ -365,8 +365,9 @@ async fn a_spoken_question_is_heard_answered_and_ends_with_a_receipt() {
         (Some(24_000), Some(1), Some(960))
     );
     assert_eq!(audio["data"], base64(&[0; 1_920]));
-    let app_server = json!(codex::realtime::arguments());
-    assert!(world.engine.created().iter().any(|c| c["Cmd"] == app_server));
+    let manifest: Value = serde_json::from_str(include_str!("../../../plugins/harnesses/codex/plugin.json")).unwrap();
+    let app_server = &manifest["harness"]["conversation"]["arguments"];
+    assert!(world.engine.created().iter().any(|c| c["Cmd"] == *app_server));
 
     let receipt = world.operation();
     assert_eq!(

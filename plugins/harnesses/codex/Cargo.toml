@@ -1,0 +1,18 @@
+[package]
+name = "wordperch-harness-codex"
+description = "Codex as a WordPerch harness: one-off answers through codex exec and live voice through its App Server."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+base64.workspace = true
+serde_json.workspace = true
+wordperch-harness.workspace = true
+
+[lints]
+workspace = true

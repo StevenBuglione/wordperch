@@ -2,6 +2,8 @@ pub mod acp;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod bench;
 #[cfg(not(target_arch = "wasm32"))]
+mod harness;
+#[cfg(not(target_arch = "wasm32"))]
 mod protocol;
 mod translator;
 
@@ -26,6 +28,8 @@ pub use bindings::exports::wordperch::plugin::harness::{
     AccountState, AnswerAudio, AnswerPiece, Conversation, Failure, HeardPiece, Image, Input, Model, Operation,
     OperationKind, Outcome, Output, Piece, Problem, ProposedAction, Support, Task, Tool, ToolCall, ToolResult, Usage,
 };
+#[cfg(not(target_arch = "wasm32"))]
+pub use harness::{Argument, HarnessSpec, Launch, Values};
 #[cfg(not(target_arch = "wasm32"))]
 pub use protocol::{Guard, Protocol};
 pub use translator::{REVISION, Replies, Translator};

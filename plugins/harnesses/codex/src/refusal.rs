@@ -1,4 +1,4 @@
-use super::translator::Problem;
+use wordperch_harness::Problem;
 
 const SIGNED_OUT: [&str; 17] = [
     "unauthorized",
@@ -34,11 +34,11 @@ pub(crate) fn classify(message: &str) -> (Problem, &'static str) {
     let message = message.to_lowercase();
     let says = |phrases: &[&str]| phrases.iter().any(|phrase| message.contains(phrase));
     if number(&message, "401") || says(&SIGNED_OUT) {
-        (Problem::SignedOut, "Codex reported the sign-in was refused")
+        (Problem::SignedOut, "reported the sign-in was refused")
     } else if number(&message, "429") || says(&ACCOUNT) {
-        (Problem::Account, "Codex reported a plan limit")
+        (Problem::Account, "reported a plan limit")
     } else {
-        (Problem::Failed, "Codex reported a failure")
+        (Problem::Failed, "reported a failure")
     }
 }
 

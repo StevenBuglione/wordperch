@@ -12,7 +12,7 @@ pub use declared::{
     VOICE_AGENT,
 };
 
-pub use harness::HarnessSpec;
+pub use harness::{Argument, HarnessSpec, Launch, Values};
 pub use protocol::{Guard, Protocol};
 
 pub const API_MAJOR: i32 = 2;

@@ -9,7 +9,7 @@ use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::sandbox::{Network, Role, Run};
 use wordperch_agents::tar::{self, TarEntry};
 
-use super::{AUTH, BINARY, CodexFailure, CodexProblem, MAX_AUTH, MAX_MODELS, MODELS, PROVIDER, SCHEMA, stream};
+use super::{AUTH, BINARY, CodexFailure, CodexProblem, MAX_AUTH, MAX_MODELS, MODELS, PROVIDER, stream};
 use crate::providers::pattern::Pattern;
 
 fn pattern(text: &str) -> Pattern {
@@ -17,7 +17,6 @@ fn pattern(text: &str) -> Pattern {
 }
 
 static IMAGE_ID: LazyLock<Pattern> = LazyLock::new(|| pattern("^sha256:[0-9a-f]{64}$"));
-static MODEL: LazyLock<Pattern> = LazyLock::new(|| pattern("^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$"));
 
 pub fn environment() -> BTreeMap<String, String> {
     [
@@ -41,33 +40,6 @@ pub fn login_arguments() -> Vec<String> {
         .chain(STORE)
         .map(str::to_owned)
         .collect()
-}
-
-pub fn explain_arguments(model: Option<&str>) -> Result<Vec<String>, CodexFailure> {
-    let mut arguments: Vec<&str> = vec![
-        "exec",
-        "--json",
-        "--ephemeral",
-        "--skip-git-repo-check",
-        "--sandbox",
-        "read-only",
-        "--ignore-user-config",
-        "--ignore-rules",
-        "--output-schema",
-        SCHEMA,
-        "-C",
-        "/work",
-    ];
-    arguments.extend(STORE);
-    arguments.extend(["-c", "web_search=\"disabled\"", "-c", "features.shell_tool=false"]);
-    if let Some(model) = model {
-        if !MODEL.is_match(model) {
-            return Err(CodexFailure::new(CodexProblem::Sandbox, "model id"));
-        }
-        arguments.extend(["-m", model]);
-    }
-    arguments.push("-");
-    Ok(arguments.into_iter().map(str::to_owned).collect())
 }
 
 pub fn prompt(passage: &str) -> String {

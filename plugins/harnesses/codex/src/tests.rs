@@ -1,0 +1,68 @@
+#![expect(clippy::unwrap_used, reason = "tests stop at the first failure")]
+
+use serde_json::{Value, json};
+use wordperch_harness::bench::Bench;
+use wordperch_harness::{Conversation, HarnessSpec, Input, Operation, Output};
+
+use crate::Codex;
+
+pub(crate) fn spec() -> HarnessSpec {
+    let manifest: Value = serde_json::from_str(include_str!("../plugin.json")).unwrap();
+    let spec: HarnessSpec = serde_json::from_value(manifest["harness"].clone()).unwrap();
+    assert_eq!(spec.problems(), Vec::<String>::new());
+    spec
+}
+
+#[test]
+fn everything_live_voice_sends_is_in_the_manifest() {
+    let talk = Conversation {
+        instructions: "Answer from the passage.".into(),
+        context: "Jory keeps the key.".into(),
+        language: "en".into(),
+        model: None,
+        actions: Vec::new(),
+    };
+    let mut bench = Bench::<Codex>::open(&spec(), Operation::Conversation(talk));
+    for (id, result) in [
+        (1, json!({})),
+        (2, json!({"account": {"type": "chatgpt"}})),
+        (3, json!({"thread": {"id": "t1"}})),
+        (4, json!({})),
+    ] {
+        bench.line(&json!({"id": id, "result": result}));
+    }
+    bench.line(&json!({"method": "thread/realtime/started", "params": {"threadId": "t1"}}));
+    assert_eq!(bench.outputs, [Output::Started(None)]);
+    bench.handle(Input::Audio(vec![1, 0]));
+    bench.handle(Input::Text("Who keeps it?".into()));
+    bench.handle(Input::Stop);
+    assert_eq!(bench.refused, Vec::<String>::new());
+    let last: Vec<&str> = bench.methods().into_iter().rev().take(3).collect();
+    assert_eq!(
+        last,
+        [
+            "thread/realtime/stop",
+            "thread/realtime/appendText",
+            "thread/realtime/appendAudio"
+        ]
+    );
+}
+
+#[test]
+fn the_command_line_offers_no_tools() {
+    let values = wordperch_harness::Values {
+        model: Some("gpt-first"),
+        ..wordperch_harness::Values::default()
+    };
+    let arguments = spec().task.unwrap().arguments(values).unwrap();
+    assert_eq!(arguments.first().map(String::as_str), Some("exec"));
+    assert_eq!(arguments.last().map(String::as_str), Some("-"));
+    assert!(arguments.windows(2).any(|pair| pair == ["-m", "gpt-first"]));
+    assert!(arguments.contains(&"features.shell_tool=false".to_owned()));
+    let voice = spec()
+        .conversation
+        .unwrap()
+        .arguments(wordperch_harness::Values::default())
+        .unwrap();
+    assert_eq!(voice.last().map(String::as_str), Some("stdio://"));
+}

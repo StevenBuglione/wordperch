@@ -1,0 +1,166 @@
+{
+  "id": "wordperch-codex",
+  "name": "Codex",
+  "version": "1.0.0",
+  "api": 2,
+  "apiMinor": 1,
+  "description": "Runs AI tasks and live voice through the official Codex program in WordPerch's sandbox, with your own ChatGPT sign-in.",
+  "author": "WordPerch",
+  "permissions": [],
+  "provides": [
+    {
+      "contract": "agent-harness",
+      "version": 1
+    }
+  ],
+  "data": {
+    "sends": "The passages you choose, your question and, in live voice, what you say",
+    "to": "OpenAI",
+    "kept": "Your ChatGPT data settings apply",
+    "paidBy": "READER",
+    "signIn": "READER"
+  },
+  "harness": {
+    "program": "codex",
+    "task": {
+      "arguments": [
+        "exec",
+        "--json",
+        "--ephemeral",
+        "--skip-git-repo-check",
+        "--sandbox",
+        "read-only",
+        "--ignore-user-config",
+        "--ignore-rules",
+        "--output-schema",
+        "/opt/codex/explain.schema.json",
+        "-C",
+        "/work",
+        "-c",
+        "cli_auth_credentials_store=\"file\"",
+        "-c",
+        "web_search=\"disabled\"",
+        "-c",
+        "features.shell_tool=false",
+        [
+          "-m",
+          "$model"
+        ],
+        "-"
+      ],
+      "protocol": {
+        "kind": "PROMPT"
+      }
+    },
+    "conversation": {
+      "arguments": [
+        "-c",
+        "cli_auth_credentials_store=\"file\"",
+        "-c",
+        "web_search=\"disabled\"",
+        "-c",
+        "features.shell_tool=false",
+        "app-server",
+        "--listen",
+        "stdio://"
+      ],
+      "protocol": {
+        "kind": "LINES",
+        "lines": [
+          {
+            "id": "$id",
+            "method": "initialize",
+            "params": {
+              "clientInfo": {
+                "name": "wordperch",
+                "title": "WordPerch",
+                "version": "2"
+              },
+              "capabilities": {
+                "experimentalApi": true
+              }
+            }
+          },
+          {
+            "method": "initialized"
+          },
+          {
+            "id": "$id",
+            "method": "account/read",
+            "params": {
+              "refreshToken": false
+            }
+          },
+          {
+            "id": "$id",
+            "method": "thread/start",
+            "params": {
+              "ephemeral": true,
+              "cwd": "/work",
+              "approvalPolicy": "never",
+              "sandbox": "read-only",
+              "allowProviderModelFallback": false,
+              "dynamicTools": [],
+              "useSearchMcp": false,
+              "baseInstructions": "No tools. No file access. Talk only about the passage the reader chose."
+            }
+          },
+          {
+            "id": "$id",
+            "method": "thread/realtime/start",
+            "params": {
+              "threadId": "$text",
+              "version": "v3",
+              "outputModality": "audio",
+              "includeStartupContext": false,
+              "clientManagedHandoffs": true,
+              "delegationAckFiller": false,
+              "flushTranscriptTailOnSessionEnd": false,
+              "backendReasoningStatus": false,
+              "prompt": "$text",
+              "initialItems": [
+                {
+                  "role": "developer",
+                  "text": "$text"
+                }
+              ],
+              "transport": {
+                "type": "websocket"
+              }
+            }
+          },
+          {
+            "id": "$id",
+            "method": "thread/realtime/appendAudio",
+            "params": {
+              "threadId": "$text",
+              "audio": {
+                "data": "$text",
+                "sampleRate": 24000,
+                "numChannels": 1,
+                "samplesPerChannel": "$number",
+                "itemId": null
+              }
+            }
+          },
+          {
+            "id": "$id",
+            "method": "thread/realtime/appendText",
+            "params": {
+              "threadId": "$text",
+              "text": "$text",
+              "role": "user"
+            }
+          },
+          {
+            "id": "$id",
+            "method": "thread/realtime/stop",
+            "params": {
+              "threadId": "$text"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

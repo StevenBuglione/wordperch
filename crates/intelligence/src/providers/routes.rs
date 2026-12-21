@@ -243,10 +243,10 @@ pub fn codex_models(provider: &CodexProvider, reader: &str) -> Vec<Model> {
         Some(CODEX_DEFAULT_ABOUT),
     ))
     .chain(listed.into_iter().map(|m| Model {
-        context: m.context,
+        context: m.context.and_then(|size| i32::try_from(size).ok()),
         reasoning: m.reasoning,
-        vision: m.vision,
-        ..model(&m.slug, &m.label, m.description.as_deref())
+        vision: m.images,
+        ..model(&m.id, &m.label, m.about.as_deref())
     }))
     .collect()
 }
@@ -256,7 +256,7 @@ pub fn codex(entry: Entry, provider: &CodexProvider) -> AccountRoute {
     AccountRoute {
         explains_only: true,
         chooses_model: true,
-        accepts: Arc::new(move |reader, model| picks.choices(reader).iter().any(|m| m.slug == model)),
+        accepts: Arc::new(move |reader, model| picks.choices(reader).iter().any(|m| m.id == model)),
         models: Arc::new(move |reader| codex_models(&menu, reader)),
         ..route(entry, provider.route_model().to_owned(), "allowance")
     }

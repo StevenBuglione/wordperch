@@ -1,21 +1,23 @@
+mod answer;
+mod talk;
+
 use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::sync::mpsc;
-use tokio::time::Instant;
 use wordperch_agents::process::ContainerProcess;
 use wordperch_harness_api::{
-    Failure, Fault, Guard, Input, Loaded, Operation, Outcome, Output, Problem, Session, Task, Usage,
+    Failure, Fault, Guard, Input, Launch, Loaded, Model, Operation, OperationKind, Outcome, Output, Problem, Session,
 };
 use zeroize::Zeroizing;
 
 use crate::providers::lines::{Lines, Stop};
+pub use answer::{Answer, Listener, Quiet, answer};
+pub use talk::Talk;
 
 pub const MOST_LINE: usize = 1 << 20;
-pub const MOST_OUTPUT: usize = 4 << 20;
 const WAITING: usize = 64;
 const EXIT: Duration = Duration::from_secs(5);
-const LOOK: Duration = Duration::from_millis(200);
 const SHORTEST_SECRET: usize = 12;
 
 #[derive(Debug)]
@@ -81,9 +83,13 @@ impl Running {
         program: Program,
         operation: Operation,
     ) -> Result<(Self, Vec<Output>), Failure> {
-        let prompt = match &operation {
-            Operation::Task(task) => task.prompt.clone(),
-            Operation::Account | Operation::Models(_) | Operation::Conversation(_) => String::new(),
+        let (launch, prompt) = match &operation {
+            Operation::Task(task) => (&loaded.spec.task, task.prompt.clone()),
+            Operation::Conversation(_) => (&loaded.spec.conversation, String::new()),
+            Operation::Account | Operation::Models(_) => (&loaded.spec.account, String::new()),
+        };
+        let Some(Launch { protocol, .. }) = launch else {
+            return Err(Failure::new(Problem::Unsupported, "has no command for this"));
         };
         drop(program.process.stderr());
         let (send, lines) = mpsc::channel(WAITING);
@@ -92,12 +98,16 @@ impl Running {
         let mut running = Self {
             program,
             session,
-            guard: Guard::new(loaded.protocol.clone(), prompt),
+            guard: Guard::new(protocol.clone(), prompt),
             lines,
             ended: false,
         };
         let outputs = running.carry_out(outputs).await;
         Ok((running, outputs))
+    }
+
+    pub const fn ended(&self) -> bool {
+        self.ended
     }
 
     pub async fn heard(&mut self) -> Result<Input, Failure> {
@@ -184,80 +194,19 @@ fn shows(line: &str, secret: &str) -> bool {
     secret.len() >= SHORTEST_SECRET && line.contains(secret)
 }
 
-pub trait Listener: Send + Sync {
-    fn answer(&self, _text: &str) {}
-    fn reasoning(&self, _text: &str, _last: bool) {}
-    fn reference(&self, _id: &str) {}
-    fn stopped(&self) -> bool {
-        false
+pub async fn models(loaded: &Loaded, kept: String) -> Vec<Model> {
+    if !loaded.support.operations.contains(&OperationKind::Models) {
+        return Vec::new();
     }
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Answer {
-    pub text: String,
-    pub usage: Usage,
-}
-
-pub async fn answer(
-    loaded: &Loaded,
-    program: Program,
-    task: Task,
-    limit: Duration,
-    listener: &dyn Listener,
-) -> Result<Answer, Failure> {
-    let until = Instant::now() + limit;
-    let (mut running, mut outputs) = Running::start(loaded, program, Operation::Task(task)).await?;
-    let mut usage = Usage::default();
-    let mut size = 0usize;
-    loop {
-        for output in outputs {
-            match output {
-                Output::Ended(Outcome::Finished(text)) => return Ok(Answer { text, usage }),
-                Output::Ended(Outcome::Failed(failure)) => return Err(failure),
-                Output::Answer { text, .. } => listener.answer(&text),
-                Output::Reasoning { text, last } => listener.reasoning(&text, last),
-                Output::Reference(id) => listener.reference(&id),
-                Output::Usage(counted) => usage = counted,
-                Output::ToolCall { .. } => {
-                    return Err(Failure::new(
-                        Problem::NotAllowed,
-                        "asked for a tool this task doesn't allow",
-                    ));
-                }
-                Output::Write(_)
-                | Output::CloseInput
-                | Output::Started(_)
-                | Output::Heard { .. }
-                | Output::Audio { .. }
-                | Output::Proposed { .. }
-                | Output::Account(_)
-                | Output::Models(_) => {}
-            }
+    let Ok((_, outputs)) = loaded.harness.open(Operation::Models(Some(kept))).await else {
+        return Vec::new();
+    };
+    let listed = outputs.into_iter().find_map(|output| {
+        if let Output::Models(models) = output {
+            Some(models)
+        } else {
+            None
         }
-        let input = next(&mut running, until, listener).await?;
-        if let Input::Line(line) = &input {
-            size = size.saturating_add(line.len());
-            if size > MOST_OUTPUT {
-                return Err(Failure::new(Problem::Failed, "wrote too much"));
-            }
-        }
-        outputs = running.feed(input).await;
-    }
-}
-
-async fn next(running: &mut Running, until: Instant, listener: &dyn Listener) -> Result<Input, Failure> {
-    loop {
-        if listener.stopped() {
-            running.feed(Input::Stop).await;
-            return Err(Failure::new(Problem::Cancelled, "was stopped"));
-        }
-        if Instant::now() >= until {
-            return Err(Failure::new(Problem::OutcomeUnknown, "did not answer in time"));
-        }
-        let look = until.min(Instant::now() + LOOK);
-        if let Ok(heard) = tokio::time::timeout_at(look, running.heard()).await {
-            return heard;
-        }
-    }
+    });
+    listed.unwrap_or_default()
 }

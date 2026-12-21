@@ -6,44 +6,43 @@ use tokio::sync::OwnedMutexGuard;
 use wordperch_agents::host::NO_ENGINE;
 use wordperch_agents::process::ContainerProcess;
 use wordperch_agents::runs::CredentialsOutcome;
+use wordperch_harness_api::{Launch, Loaded, Model, Task, Values};
 use zeroize::Zeroizing;
 
 use super::hosting::Hosting;
-use super::lines::{self};
 use super::task::{Draft, TaskRequest, TaskResult};
 use super::{
     AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Failure, Problem, SignIn,
 };
 use crate::gate::Usage;
+use crate::harness::{self, Program, Quiet};
 
 mod containers;
 mod image;
-pub mod realtime;
 mod sign_in;
 mod stream;
 mod vault;
 mod voice;
 
-pub use containers::{CodexContainers, environment, explain_arguments, login_arguments, prompt, schema};
+pub use containers::{CodexContainers, environment, login_arguments, prompt, schema};
 pub use image::{archive_layout, layout, plan, qualification, unpack};
 pub use stream::{
-    Answer, CodexAnswer, CodexModel, DevicePrompt, INSTRUCTIONS, account, answer, classify, compact, models,
-    passage_answer, prompt as device_prompt, refusal, setting_off, valid_passage,
+    Answer, DevicePrompt, INSTRUCTIONS, account, compact, passage_answer, prompt as device_prompt, refusal, secrets,
+    setting_off, valid_passage,
 };
 pub use vault::{AeadFn, Vault};
-pub use voice::VoiceSession;
+pub use voice::{PROMPT, VoiceSession};
 pub use wordperch_intelligence_api::providers::codex::Times;
 
 pub const PROVIDER: &str = "codex";
 pub const VERSION: &str = "0.177.4";
 pub const BINARY: &str = "/opt/codex/codex";
-pub const SCHEMA: &str = "/opt/codex/explain.schema.json";
+const SCHEMA: &str = "/opt/codex/explain.schema.json";
 pub const LABEL: &str = "dev.wordperch.codex.sha256";
 pub const AUTH: &str = "auth.json";
 pub const MAX_AUTH: usize = 8192;
 pub const MODELS: &str = "models_cache.json";
 pub const MAX_MODELS: usize = 1 << 20;
-const MAX_OUTPUT: usize = 1 << 20;
 pub const DEFAULT_MODEL: &str = "Codex";
 pub const SETTING_OFF: &str = "Device code sign-in is off for this ChatGPT account. Turn on device code login in \
 ChatGPT's security settings, or for a workspace account ask its admin to allow it in the workspace's permissions, \
@@ -160,7 +159,7 @@ struct Inner {
     times: Times,
     declaration: Declaration,
     steps: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
-    listed: Mutex<HashMap<String, Vec<CodexModel>>>,
+    listed: Mutex<HashMap<String, Vec<Model>>>,
 }
 
 #[derive(Clone)]
@@ -189,7 +188,7 @@ impl CodexProvider {
         self.0.model.as_deref().unwrap_or(DEFAULT_MODEL)
     }
 
-    pub fn choices(&self, reader: &str) -> Vec<CodexModel> {
+    pub fn choices(&self, reader: &str) -> Vec<Model> {
         lock(&self.0.listed).get(reader).cloned().unwrap_or_default()
     }
 
@@ -197,11 +196,11 @@ impl CodexProvider {
         let route = self.route_model();
         let own = (route.to_owned(), wordperch_core::utf16::take(route, 60).into_owned());
         std::iter::once(own)
-            .chain(self.choices(reader).into_iter().map(|m| (m.slug, m.label)))
+            .chain(self.choices(reader).into_iter().map(|m| (m.id, m.label)))
             .collect()
     }
 
-    pub async fn step(&self, reader: &str, arguments: &[String]) -> Result<Step, Failure> {
+    async fn step(&self, reader: &str, arguments: &[String]) -> Result<Step, Failure> {
         let stored = self
             .0
             .vault
@@ -223,6 +222,11 @@ impl CodexProvider {
 }
 
 impl Inner {
+    async fn harness(&self) -> Result<Arc<Loaded>, CodexFailure> {
+        let found = self.hosting.harness(PROVIDER).await;
+        found.map_err(|refused| CodexFailure::new(CodexProblem::Sandbox, refused.message()))
+    }
+
     async fn pinned(&self) -> Result<CodexContainers, CodexFailure> {
         let found = async {
             let runtime = self.hosting.runtime.clone().ok_or(NO_ENGINE)?;
@@ -253,8 +257,11 @@ impl Inner {
     }
 
     async fn remember(&self, containers: &CodexContainers, reader: &str) {
-        if let Ok(Some(bytes)) = containers.read_models(reader).await {
-            let listed = models(&bytes);
+        let Ok(Some(bytes)) = containers.read_models(reader).await else {
+            return;
+        };
+        if let Ok(harness) = self.harness().await {
+            let listed = harness::models(&harness, String::from_utf8_lossy(&bytes).into_owned()).await;
             if !listed.is_empty() {
                 lock(&self.listed).insert(reader.to_owned(), listed);
             }
@@ -325,18 +332,25 @@ impl Step {
         }
     }
 
-    pub fn process(&self) -> Option<&Arc<ContainerProcess>> {
-        self.process.as_ref()
+    fn running(&self) -> Option<Program> {
+        self.process.as_ref().map(|process| self.program(Arc::clone(process)))
     }
 
-    async fn launch(&mut self, arguments: &[String]) -> Result<Arc<ContainerProcess>, CodexFailure> {
+    fn program(&self, process: Arc<ContainerProcess>) -> Program {
+        Program {
+            process,
+            secrets: secrets(&self.stored),
+        }
+    }
+
+    async fn launch(&mut self, arguments: &[String]) -> Result<Program, CodexFailure> {
         let volume = self
             .containers
             .volume_with(&self.reader, self.stored.as_bytes())
             .await?;
         let process = Arc::new(self.containers.start(&volume, arguments).await?);
         self.process = Some(Arc::clone(&process));
-        Ok(process)
+        Ok(self.program(process))
     }
 
     pub async fn refused(&self, problem: &CodexFailure) {
@@ -360,33 +374,66 @@ impl Step {
     }
 }
 
+fn arguments(launch: Option<&Launch>, model: Option<&str>) -> Result<Vec<String>, CodexFailure> {
+    let values = Values {
+        model,
+        ..Values::default()
+    };
+    let filled = launch.and_then(|launch| launch.arguments(values));
+    filled.ok_or_else(|| CodexFailure::new(CodexProblem::Sandbox, "Codex can't be started with this model"))
+}
+
+fn units(counted: Option<u64>) -> Option<i64> {
+    counted.and_then(|counted| i64::try_from(counted).ok())
+}
+
+fn told(failure: &wordperch_harness_api::Failure) -> CodexFailure {
+    use wordperch_harness_api::Problem;
+    let problem = match failure.problem {
+        Problem::SignedOut => CodexProblem::SignedOut,
+        Problem::Account | Problem::Credit | Problem::Quota => CodexProblem::Account,
+        Problem::Cancelled => CodexProblem::Cancelled,
+        Problem::OutcomeUnknown => CodexProblem::Timeout,
+        Problem::NotAllowed => CodexProblem::Tool,
+        Problem::Unavailable | Problem::Failed | Problem::Unsupported => CodexProblem::Failed,
+    };
+    let detail = failure.detail.as_deref().unwrap_or("did not answer");
+    CodexFailure::new(problem, format!("Codex {detail}"))
+}
+
 async fn explain(
     step: &mut Step,
+    harness: &Loaded,
     arguments: &[String],
     passage: &str,
     limit: Duration,
-) -> Result<String, CodexFailure> {
+) -> Result<(Answer, harness::Answer), CodexFailure> {
     let late = || {
+        let seconds = limit.as_secs();
         CodexFailure::new(
             CodexProblem::Timeout,
-            format!("Codex did not answer within {} seconds", limit.as_secs()),
+            format!("Codex did not answer within {seconds} seconds"),
         )
     };
     let body = async {
-        let process = step.launch(arguments).await?;
-        let stdout = process.stdout();
-        if let Some(stderr) = process.stderr() {
-            tokio::spawn(lines::all(stderr, 0));
-        }
-        drop(process.write(prompt(passage).as_bytes()).await);
-        process.close_input().await;
-        let printed = match stdout {
-            Some(stdout) => lines::all(stdout, MAX_OUTPUT).await,
-            None => Vec::new(),
+        let program = step.launch(arguments).await?;
+        let task = Task {
+            name: "explain".into(),
+            instructions: INSTRUCTIONS.into(),
+            prompt: prompt(passage),
+            schema: Some(schema()),
+            program_version: VERSION.into(),
+            ..Task::default()
         };
-        Ok(String::from_utf8_lossy(&printed).into_owned())
+        let answered = harness::answer(harness, program, task, limit, &Quiet).await;
+        answered.map_err(|failure| told(&failure))
     };
-    tokio::time::timeout(limit, body).await.unwrap_or_else(|_| Err(late()))
+    let answered = tokio::time::timeout(limit, body)
+        .await
+        .unwrap_or_else(|_| Err(late()))?;
+    let grounded = passage_answer(&answered.text, passage)
+        .ok_or_else(|| CodexFailure::new(CodexProblem::Evidence, "the answer was not grounded in the passage"))?;
+    Ok((grounded, answered))
 }
 
 impl Inner {
@@ -394,7 +441,7 @@ impl Inner {
         let reader = request.reader.clone();
         let picked = request.model.clone().filter(|m| *m != route);
         let listed = lock(&self.listed).get(&reader).cloned().unwrap_or_default();
-        if picked.as_ref().is_some_and(|p| !listed.iter().any(|m| m.slug == *p)) {
+        if picked.as_ref().is_some_and(|p| !listed.iter().any(|m| m.id == *p)) {
             return Err(Failure::new(Problem::Unsupported));
         }
         let model = picked.or_else(|| self.model.clone());
@@ -404,7 +451,8 @@ impl Inner {
         let [passage] = request.passages.as_slice() else {
             return Err(Failure::new(Problem::Unsupported));
         };
-        let arguments = explain_arguments(model.as_deref()).map_err(|f| failure(&f))?;
+        let harness = self.harness().await.map_err(|f| failure(&f))?;
+        let arguments = arguments(harness.spec.task.as_ref(), model.as_deref()).map_err(|f| failure(&f))?;
         let stored = self
             .vault
             .reveal(&reader)
@@ -416,19 +464,19 @@ impl Inner {
         let (_stop, stopped) = tokio::sync::oneshot::channel::<()>();
         let passage = passage.clone();
         let limit = self.times.run;
-        let ran = tokio::spawn(async move { stepped(step, arguments, passage, limit, stopped).await }).await;
+        let ran = tokio::spawn(async move { stepped(step, harness, arguments, passage, limit, stopped).await }).await;
         let answer = ran.unwrap_or_else(|_| Err(CodexFailure::new(CodexProblem::Failed, "the step ended")));
-        let answer = answer.map_err(|f| failure(&f))?;
+        let (answer, told) = answer.map_err(|f| failure(&f))?;
         Ok(TaskResult {
             draft: Draft::Explanation {
-                meaning: answer.answer.meaning,
-                evidence: answer.answer.evidence,
+                meaning: answer.meaning,
+                evidence: answer.evidence,
             },
             usage: Usage {
                 model,
-                input_units: answer.input_tokens,
-                output_units: answer.output_tokens,
-                reference: answer.thread,
+                input_units: units(told.usage.input_units),
+                output_units: units(told.usage.output_units),
+                reference: told.reference,
                 ..Usage::default()
             },
         })
@@ -437,23 +485,23 @@ impl Inner {
 
 async fn stepped(
     mut step: Step,
+    harness: Arc<Loaded>,
     arguments: Vec<String>,
     passage: String,
     limit: Duration,
     stopped: tokio::sync::oneshot::Receiver<()>,
-) -> Result<CodexAnswer, CodexFailure> {
-    let output = tokio::select! {
-        output = explain(&mut step, &arguments, &passage, limit) => output,
+) -> Result<(Answer, harness::Answer), CodexFailure> {
+    let answer = tokio::select! {
+        answer = explain(&mut step, &harness, &arguments, &passage, limit) => answer,
         _ = stopped => Err(CodexFailure::new(CodexProblem::Cancelled, "stopped")),
     };
     let ended = matches!(
-        &output,
+        &answer,
         Err(CodexFailure {
             problem: CodexProblem::Cancelled | CodexProblem::Timeout,
             ..
         })
     );
-    let answer = output.and_then(|printed| answer(&printed, &passage));
     if let Err(problem) = &answer {
         step.refused(problem).await;
     }
