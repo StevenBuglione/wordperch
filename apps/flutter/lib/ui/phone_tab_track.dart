@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -6,6 +8,7 @@ import 'glass_surface.dart';
 import 'motion.dart';
 import 'phone_tab_glass.dart';
 import 'phone_tab_ink.dart';
+import 'tab_refraction.dart';
 
 class PhoneTabTrack extends StatefulWidget {
   const PhoneTabTrack({
@@ -23,6 +26,8 @@ class PhoneTabTrack extends StatefulWidget {
   final double gutter, unit, height;
   final Widget Function(PhoneTabLens?) row;
 
+  static const rise = 6.0;
+
   @override
   State<PhoneTabTrack> createState() => _Track();
 }
@@ -32,6 +37,17 @@ class _Track extends State<PhoneTabTrack> with SingleTickerProviderStateMixin {
   late double _from = widget.index.toDouble();
   double _startLift = 0;
   int? _pointer;
+  ui.FragmentProgram? _program;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(
+      TabRefraction.ready.then((program) {
+        if (mounted) _program = program;
+      }),
+    );
+  }
 
   double get _target => widget.drag ?? widget.index.toDouble();
   double get _position => _travel.isCompleted
@@ -118,13 +134,14 @@ class _Track extends State<PhoneTabTrack> with SingleTickerProviderStateMixin {
           _position,
           unit,
           width,
-          height + 16 * lift,
+          height + 2 * PhoneTabTrack.rise * lift,
           lift,
+          _program,
         );
         final extent = Size(width, lens.height);
         Widget position(Widget child) => PositionedDirectional(
           start: center - width / 2,
-          top: -8 * lift,
+          top: -PhoneTabTrack.rise * lift,
           width: width,
           height: lens.height,
           child: IgnorePointer(child: child),
@@ -169,7 +186,9 @@ class PhoneTabLens {
     this.width,
     this.height,
     this.lift,
+    this.program,
   );
+  final ui.FragmentProgram? program;
   final double position, unit, width, height, lift;
 
   Widget face(BuildContext context, int index, Widget Function(bool) label) {
@@ -178,7 +197,10 @@ class PhoneTabLens {
     final dx = Directionality.of(context) == TextDirection.rtl
         ? -distance
         : distance;
-    final center = Offset(unit / 2 + dx, (height - 16 * lift) / 2);
+    final center = Offset(
+      unit / 2 + dx,
+      height / 2 - PhoneTabTrack.rise * lift,
+    );
     final outline = RRect.fromRectAndRadius(
       Rect.fromCenter(center: center, width: width, height: height),
       Radius.circular(height / 2),
@@ -195,6 +217,7 @@ class PhoneTabLens {
             alignment: Alignment(.85 * dx / unit, 0),
             scale: scale,
             child: PhoneTabInk(
+              program: program,
               glass: Size(width / scale, height / scale),
               shift: dx * (.425 + .575 / scale),
               lift: lift,

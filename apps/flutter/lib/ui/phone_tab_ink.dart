@@ -5,8 +5,11 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import 'tab_refraction.dart';
+
 class PhoneTabInk extends SingleChildRenderObjectWidget {
   const PhoneTabInk({
+    this.program,
     required this.glass,
     required this.shift,
     required this.lift,
@@ -14,6 +17,7 @@ class PhoneTabInk extends SingleChildRenderObjectWidget {
     super.key,
   });
 
+  final ui.FragmentProgram? program;
   final Size glass;
   final double shift, lift;
 
@@ -22,11 +26,17 @@ class PhoneTabInk extends SingleChildRenderObjectWidget {
 
   @override
   RenderProxyBox createRenderObject(BuildContext context) =>
-      _BentInk(glass, shift, lift, _ratio(context));
+      _BentInk(glass, shift, lift, _ratio(context), program);
 
   @override
   void updateRenderObject(BuildContext context, RenderProxyBox renderObject) =>
-      (renderObject as _BentInk).update(glass, shift, lift, _ratio(context));
+      (renderObject as _BentInk).update(
+        glass,
+        shift,
+        lift,
+        _ratio(context),
+        program,
+      );
 }
 
 class _InkContext extends PaintingContext {
@@ -38,15 +48,24 @@ class _InkContext extends PaintingContext {
 }
 
 class _BentInk extends RenderProxyBox {
-  _BentInk(this.glass, this.shift, this.lift, this.ratio);
+  _BentInk(this.glass, this.shift, this.lift, this.ratio, this.program);
 
   Size glass;
   double shift, lift, ratio;
+  ui.FragmentProgram? program;
+  TabRefraction? _refraction;
   ui.Image? _ink;
   ui.ImageShader? _texture;
 
-  void update(Size next, double dx, double height, double density) {
-    if (ratio != density) _clear();
+  void update(
+    Size next,
+    double dx,
+    double height,
+    double density,
+    ui.FragmentProgram? effect,
+  ) {
+    if (ratio != density || program != effect) _clear();
+    program = effect;
     glass = next;
     shift = dx;
     lift = height;
@@ -55,6 +74,8 @@ class _BentInk extends RenderProxyBox {
   }
 
   void _clear() {
+    _refraction?.dispose();
+    _refraction = null;
     _texture?.dispose();
     _texture = null;
     _ink?.dispose();
@@ -79,7 +100,7 @@ class _BentInk extends RenderProxyBox {
     _clear();
   }
 
-  ui.ImageShader _capture(RenderBox box) {
+  void _capture(RenderBox box) {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)..scale(ratio);
     final context = _InkContext(canvas, size);
@@ -91,7 +112,12 @@ class _BentInk extends RenderProxyBox {
         (size.height * ratio).ceil(),
       );
       _ink = ink;
-      return ui.ImageShader(
+      final effect = program;
+      if (effect != null) {
+        _refraction = TabRefraction(effect, ink, ratio);
+        return;
+      }
+      _texture = ui.ImageShader(
         ink,
         TileMode.decal,
         TileMode.decal,
@@ -111,14 +137,19 @@ class _BentInk extends RenderProxyBox {
       super.paint(context, offset);
       return;
     }
-    final texture = _texture ??= _capture(box);
-    final mesh = _warp(size, glass, shift, lift, ratio);
+    if (_ink == null) _capture(box);
     final canvas = context.canvas;
     canvas.save();
     canvas.translate(offset.dx, offset.dy);
-    canvas.drawVertices(mesh, BlendMode.src, Paint()..shader = texture);
+    final refraction = _refraction;
+    if (refraction != null) {
+      refraction.paint(canvas, size, glass, shift, lift);
+    } else {
+      final mesh = _warp(size, glass, shift, lift, ratio);
+      canvas.drawVertices(mesh, BlendMode.src, Paint()..shader = _texture);
+      mesh.dispose();
+    }
     canvas.restore();
-    mesh.dispose();
   }
 }
 

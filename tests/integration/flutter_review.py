@@ -293,7 +293,15 @@ async def phone_tab_motion(page, args):
         name = "phone-home-tabs-frame" + step
         await capture(page, name, args)
         with Image.open(args.output / (name + ".png")) as frame:
-            return frame.convert("RGB").crop((12, 768, 390, 850))
+            rgb = frame.convert("RGB")
+            if step in ("Across", "Reverse"):
+                centers = (63, 132) if step == "Across" else (132, 201)
+                for x in centers:
+                    for y, end, minimum in ((789, 816, 90), (816, 832, 12)):
+                        patch = rgb.crop((x - 25, y, x + 25, end))
+                        ink = sum(n for n, (r, g, b) in patch.getcolors(1500) if r < 84 and g > 115 and b > 208)
+                        assert ink >= minimum, f"Tab ink disappeared at {step}, {x}, {y}"
+            return rgb.crop((12, 768, 390, 850))
 
     def changes(a, b):
         delta = ImageChops.difference(a, b).convert("L").histogram()
@@ -1171,8 +1179,11 @@ async def phone_opening_review(browser, url):
         evidence = {
             "model": model, "builds": {"phone": "sample"},
             "times": {key: [{"virtualMs": ms} for ms in times]},
+            "guides": {"iPhone-tabsHold": ["flutter/assets/assets/river-gate.jpg", "Apple Music · iPhone"]},
             "images": {name + ".png": "flutter/assets/assets/river-gate.jpg" for name in (
                 "Review/" + key, "Review/phone-expand25",
+                "Review/phone-home-tabs-frameHold", "Review/phone-home-tabs-frameAcross",
+                "Before/phone-home-tabs-frameAcross", "Review/phone-home-tabs-frameRestored",
                 *(f"Review/{key}-frame{i}" for i in range(4)),
                 *(f"Kit/phone-expand{phase}" for phase in (25, 50, 75, 100)),
             )},
@@ -1190,6 +1201,15 @@ async def phone_opening_review(browser, url):
         await page.select_option("#item", "expand25")
         await expect(page.locator("#status")).to_contain_text("finger travel")
         await expect(timeline).to_be_hidden()
+        await page.select_option("#item", "home-tabs")
+        await expect(timeline).to_have_attribute("max", "2")
+        await expect(page.locator("#left")).to_contain_text("No reference")
+        await timeline.press("Home")
+        await expect(page.locator("#left")).to_contain_text("Apple Music")
+        await expect(page.locator("#right")).to_contain_text("Hold Home")
+        await timeline.press("ArrowRight")
+        await expect(page.locator("#left")).to_contain_text("Earlier Studio")
+        await expect(page.locator("#right")).to_contain_text("Cross to Library")
         assert not errors, errors
     finally:
         await page.close()
@@ -1423,10 +1443,13 @@ async def run(args):
                 app = await context.request.get(args.url + "flutter/main.dart.js", max_redirects=0)
                 assert app.ok, "Missing Studio application"
                 fingerprint = hashlib.sha256(await app.body()).hexdigest()
+                shader = await context.request.get(args.url + "flutter/assets/shaders/tab_ink.frag", max_redirects=0)
+                assert shader.ok and await shader.body(), "Missing tab shader"
+                ink = hashlib.sha256(await shader.body()).hexdigest()[:12]
                 for device in devices:
                     assert device in model["displays"]
                     record = args.output / f"{device}-build.txt"
-                    stamp = f"{args.engine} · CanvasKit · simulated · {fingerprint}\n"
+                    stamp = f"{args.engine} · CanvasKit · simulated · ink {ink} · {fingerprint}\n"
                     temporary = record.with_suffix(f".{os.getpid()}.tmp")
                     temporary.write_text(stamp)
                     try:

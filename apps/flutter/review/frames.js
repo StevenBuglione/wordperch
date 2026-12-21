@@ -25,6 +25,7 @@
         add(flow,(i+1)+' · '+label,flow.replaceAll(' ','-')+'-'+i,flow,i);
       });
     }
+    if(device.value==='phone')add('Browse','Slide between tabs','home-tabs');
     if(device.value==='phone' && model.catalogueReview)add('Browse','Explore a large catalogue','catalogueTrip');
     if(device.value==='phone' && model.chapterJourney)add('Reading','Study one chapter','chapterTrip');
     if(!tv){
@@ -66,6 +67,7 @@
     const lookup=(group,name)=>images[group+'/'+id+'-'+name+'.png'];
     const tablet=model.reviewLayouts?.[id];
     const opening=id==='phone' && scene==='listen-expand';
+    const sliding=id==='phone' && scene==='home-tabs';
     const match=opening?'expand100':scene==='catalogueTrip'?'author':scene==='chapterTrip'?'home':pairing.match(scene,id,flow,index,null,tablet);
     const exact=match && lookup('Kit',match);
     const before=lookup('Before',scene);
@@ -187,12 +189,27 @@
       if(src)frames.push([src,label,
         photo?[photo,'Kit guide · '+pairing.names[phase]+' · independent timing']:null]);
     }
-    frames.push([lookup('Review',scene),guarded?'Restricted path':title]);
+    if(sliding){
+      const poses={Rest:'At rest',Hold:'Hold Home',Across:'Cross to Library',Library:'Library',
+        Ask:'Ask',Notebook:'Notebook',Search:'Search',Reverse:'Reverse',Home:'Return to Home',Restored:'Release or cancel'};
+      for(const [pose,label] of Object.entries(poses)){
+        const name=scene+'-frame'+pose;
+        const sample=lookup('Review',name);
+        if(!sample||!sameBuild(name))continue;
+        const apple=bundle?.guides?.['iPhone-tabs'+pose];
+        const earlier=lookup('Before',name);
+        const pair=apple?[apple[0],apple[1]+' · same gesture position']:
+          earlier?[earlier,'Earlier Studio · '+label]:[null,'No reference for '+label];
+        frames.push([sample,label,pair]);
+      }
+    }
+    if(!sliding||!frames.length)frames.push([lookup('Review',scene),guarded?'Restricted path':title]);
     time.max=frames.length-1;
     time.value=time.max;
     time.hidden=$('play').hidden=frames.length<2;
     const ready=frames.at(-1)[0];
     $('status').textContent=!ready?'Capture unavailable · '+key:guarded?'Check that no private editor or administration is visible.':
+      sliding?'Compare the moving edge of the selection. The references have independent timing.':
       opening?'Tap samples use elapsed time. The kit has its own timing.':
       id==='phone' && /^expand(25|50|75)$/.test(scene)?'Lift measures finger travel. Choose Tap to expand to compare timed frames.':
       frames.length>1?'Sampled frames only. Replay speed is illustrative.':

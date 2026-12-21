@@ -18,13 +18,64 @@ class PhoneTabGlass extends StatelessWidget {
     return RepaintBoundary(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(size.height / 2),
-        child: BackdropFilter(
-          filter: _magnify(size, .26 * lift),
-          child: surface,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            BackdropFilter(filter: _magnify(size, lift), child: surface),
+            if (lift > .25)
+              ClipPath(
+                clipper: _Crests(lift),
+                child: BackdropFilter(
+                  filter: _refract(size, lift),
+                  child: const ColoredBox(color: Color(0x53020a16)),
+                ),
+              ),
+          ],
         ),
       ),
     );
   }
+}
+
+const _crest = Interval(.25, 1, curve: Curves.easeOut);
+
+class _Crests extends CustomClipper<Path> {
+  const _Crests(this.lift);
+  final double lift;
+
+  @override
+  Path getClip(Size size) {
+    final factor = _crest.transform(lift);
+    final depth = size.height * .056;
+    final path = Path();
+    for (final y in [depth * .80, size.height - depth * .80]) {
+      path.addOval(
+        Rect.fromCenter(
+          center: Offset(size.width / 2, y),
+          width: size.width * .43 * factor,
+          height: depth * factor,
+        ),
+      );
+    }
+    return path;
+  }
+
+  @override
+  bool shouldReclip(_Crests old) => old.lift != lift;
+}
+
+ui.ImageFilter _refract(Size size, double lift) {
+  final center = size.center(Offset.zero);
+  final amount = .29 * _crest.transform(lift);
+  final matrix = Matrix4.translationValues(
+    center.dx * amount,
+    center.dy * amount,
+    0,
+  )..scaleByDouble(1 - amount, 1 - amount, 1, 1);
+  return ui.ImageFilter.matrix(
+    matrix.storage,
+    filterQuality: FilterQuality.low,
+  );
 }
 
 class _LensLight extends CustomPainter {
@@ -44,10 +95,10 @@ class _LensLight extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          tone(0x6b12141b, 0x29ffffff),
-          tone(0x87131418, 0x0c030c12),
-          tone(0xa00b0f13, 0x39061220),
-          tone(0x7e111721, 0x21ffffff),
+          tone(0x6b12141b, 0x17ffffff),
+          tone(0x87131418, 0x03030c12),
+          tone(0xa00b0f13, 0x10061220),
+          tone(0x7e111721, 0x14ffffff),
         ],
         stops: const [0, .13, .87, 1],
       ).createShader(rect);
@@ -58,16 +109,43 @@ class _LensLight extends CustomPainter {
   bool shouldRepaint(_LensLight old) => lift != old.lift;
 }
 
-ui.ImageFilter _magnify(Size size, double gain) {
+ui.ImageFilter _magnify(Size size, double lift) {
+  final gain = .26 * lift;
   final center = size.center(Offset.zero);
   final matrix = Matrix4.translationValues(
     -center.dx * gain,
     -center.dy * gain,
     0,
   )..scaleByDouble(1 + gain, 1 + gain, 1, 1);
-  return ui.ImageFilter.matrix(
-    matrix.storage,
-    filterQuality: FilterQuality.low,
+  final boost = 1 + .30 * lift;
+  final gray = .053 * lift;
+  return ui.ImageFilter.compose(
+    inner: ui.ImageFilter.matrix(
+      matrix.storage,
+      filterQuality: FilterQuality.low,
+    ),
+    outer: ColorFilter.matrix([
+      boost - gray,
+      -gray,
+      -gray,
+      0,
+      0,
+      -gray,
+      boost - gray,
+      -gray,
+      0,
+      0,
+      -gray,
+      -gray,
+      boost - gray,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+    ]),
   );
 }
 
@@ -102,36 +180,36 @@ class _LensEdge extends CustomPainter {
         rect.topCenter,
         rect.bottomCenter,
         [
-          Colors.white.withValues(alpha: .60 * lift),
+          Colors.white.withValues(alpha: .31 * lift),
           Colors.black.withValues(alpha: .28 * lift),
           Colors.black.withValues(alpha: .31 * lift),
-          Colors.white.withValues(alpha: .54 * lift),
+          Colors.white.withValues(alpha: .26 * lift),
         ],
         const [0, .10, .88, 1],
       );
     canvas.drawRRect(edge.deflate(.5), light);
-    final sheen = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.6
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2)
-      ..shader = ui.Gradient.sweep(
-        rect.center,
+    if (lift <= .25) return;
+    final cap = size.width * .34 * _crest.transform(lift);
+    final depth = size.height * .088;
+    for (final y in [depth * .51, size.height - depth * .51]) {
+      final transform = Matrix4.translationValues(rect.center.dx, y, 0)
+        ..scaleByDouble(cap, depth, 1, 1);
+      final band = ui.Gradient.radial(
+        Offset.zero,
+        1,
         [
-          Colors.transparent,
-          const Color(0xffb6faff).withValues(alpha: .15 * lift),
-          const Color(0xffe0a1ff).withValues(alpha: .26 * lift),
-          Colors.transparent,
-          const Color(0xff77e8ff).withValues(alpha: .27 * lift),
-          Colors.transparent,
-          const Color(0xffa3cbff).withValues(alpha: .21 * lift),
-          const Color(0xff9bffca).withValues(alpha: .20 * lift),
-          Colors.transparent,
-          const Color(0xffffdca5).withValues(alpha: .21 * lift),
+          const Color(0xff04090f).withValues(alpha: .21 * lift),
+          const Color(0xff071425).withValues(alpha: .17 * lift),
+          const Color(0xff66c1ff).withValues(alpha: .18 * lift),
+          const Color(0xffb0ffd3).withValues(alpha: .22 * lift),
           Colors.transparent,
         ],
-        const [0, .11, .185, .25, .34, .49, .64, .71, .76, .82, 1],
+        const [0, .46, .59, .69, 1],
+        TileMode.clamp,
+        transform.storage,
       );
-    canvas.drawRRect(edge.deflate(2.3), sheen);
+      canvas.drawRRect(edge, Paint()..shader = band);
+    }
   }
 
   @override

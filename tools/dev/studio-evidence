@@ -119,7 +119,9 @@ def main():
         if not match or path.is_symlink() or not path.is_file():
             continue
         app, source, scene = match.groups()
-        if scene in model["scenes"] or scene in ("displayLayout", "displayFonts", "displaySpacing", "indexMarks", "noteTools", "bookInformation", "bookNotes", "albumTracks", "listenSpeed"):
+        tab_step = app == "Music" and source == "iPhone" and re.fullmatch(
+            r"tabs(Rest|Hold|Across|Library|Ask|Notebook|Search|Reverse|Home|Restored)", scene)
+        if tab_step or scene in model["scenes"] or scene in ("displayLayout", "displayFonts", "displaySpacing", "indexMarks", "noteTools", "bookInformation", "bookNotes", "albumTracks", "listenSpeed"):
             guides[source + "-" + scene] = [path.relative_to(root).as_posix(), "Apple " + app + " · " + source]
     payload = json.dumps({
         "guides": guides,

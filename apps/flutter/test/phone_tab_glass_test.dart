@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/ui/phone_glass.dart';
 import 'package:wordperch_playground/ui/phone_tab_glass.dart';
 import 'package:wordperch_playground/ui/phone_tab_ink.dart';
+import 'package:wordperch_playground/ui/tab_refraction.dart';
 
 Future<ByteData> _pixels(WidgetTester t, GlobalKey key) async {
   final surface =
@@ -20,7 +22,88 @@ Future<ByteData> _pixels(WidgetTester t, GlobalKey key) async {
   }))!;
 }
 
+Future<ByteData> _strokes(
+  WidgetTester t,
+  double shift, [
+  ui.FragmentProgram? program,
+]) async {
+  t.view.devicePixelRatio = 1;
+  t.view.physicalSize = const Size(402, 874);
+  addTearDown(t.view.reset);
+  final key = GlobalKey();
+  const glass = Size(98, 70);
+
+  await t.pumpWidget(
+    RepaintBoundary(
+      key: key,
+      child: MediaQuery(
+        data: const MediaQueryData(size: Size(402, 874)),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: ColoredBox(
+            color: Colors.black,
+            child: Stack(
+              children: [
+                Positioned(
+                  left: 166,
+                  top: 782,
+                  width: 70,
+                  height: 54,
+                  child: PhoneTabInk(
+                    program: program,
+                    glass: glass,
+                    shift: shift,
+                    lift: 1,
+                    child: Stack(
+                      children: [
+                        for (final dx in [-19.0, 0.0, 19.0])
+                          Positioned(
+                            left: 35 + dx - 1,
+                            top: 0,
+                            width: 3,
+                            height: 54,
+                            child: const ColoredBox(color: Colors.white),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  return _pixels(t, key);
+}
+
 void main() {
+  testWidgets(
+    'A raised tab splits color at the rim and keeps the inner strokes neutral',
+    (t) async {
+      final program = await t.runAsync(() => TabRefraction.ready);
+      expect(program, isNotNull);
+      for (final shift in [-24.0, 0.0, 24.0]) {
+        final pixels = await _strokes(t, shift, program);
+        int channel(int dx, int channel) =>
+            pixels.getUint8((809 * 402 + 201 + dx) * 4 + channel);
+        int split(int dx) => channel(dx, 1) - channel(dx, 2);
+        expect(channel(0, 1), 255);
+        expect(split(0), 0);
+        for (final side in [-1, 1]) {
+          final colors = [for (var x = 16; x <= 26; x++) split(x * side)];
+          if (side * shift < 0) {
+            expect(colors, contains(greaterThan(42)));
+            expect(colors, contains(lessThan(-42)));
+          } else {
+            expect(colors, everyElement(0));
+          }
+        }
+      }
+    },
+  );
+
   testWidgets('Dock dims bright covers but keeps fine detail in the backdrop', (
     t,
   ) async {
@@ -78,6 +161,61 @@ void main() {
     expect(red(90), lessThan(119));
     expect(red(275), inExclusiveRange(0, red(90) - 40));
     expect(red(183) - red(181), greaterThan(12));
+  });
+
+  testWidgets('The raised rim samples the artwork beyond both long edges', (
+    t,
+  ) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(402, 874);
+    addTearDown(t.view.reset);
+    final key = GlobalKey();
+    const size = Size(98, 66);
+    for (final lift in [0.0, 1.0]) {
+      await t.pumpWidget(
+        RepaintBoundary(
+          key: key,
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: ColoredBox(
+              color: Colors.black,
+              child: Stack(
+                children: [
+                  for (final top in [752.0, 844.0])
+                    Positioned(
+                      left: 120,
+                      width: 160,
+                      height: 22,
+                      top: top,
+                      child: ColoredBox(
+                        color: top < 800
+                            ? const Color(0xffff0000)
+                            : const Color(0xff0000ff),
+                      ),
+                    ),
+                  Positioned(
+                    left: 152,
+                    top: 776,
+                    width: size.width,
+                    height: size.height,
+                    child: PhoneTabGlass(size: size, lift: lift),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      final pixels = await _pixels(t, key);
+      int tint(int y) {
+        final offset = (402 * y + 201) * 4;
+        return pixels.getUint8(offset) - pixels.getUint8(offset + 2);
+      }
+
+      expect(tint(809).abs(), lessThan(10));
+      expect(tint(779), lift == 0 ? lessThan(10) : greaterThan(60));
+      expect(tint(838), lift == 0 ? greaterThan(-10) : lessThan(-60));
+    }
   });
 
   testWidgets('A raised tab magnifies only the artwork inside its own bounds', (
@@ -142,54 +280,8 @@ void main() {
   testWidgets(
     'A moving tab bends ink continuously at either edge and leaves the center sharp',
     (t) async {
-      t.view.devicePixelRatio = 1;
-      t.view.physicalSize = const Size(402, 874);
-      addTearDown(t.view.reset);
-      final key = GlobalKey();
-      const glass = Size(98, 70);
       for (final shift in [-24.0, 0.0, 24.0]) {
-        await t.pumpWidget(
-          RepaintBoundary(
-            key: key,
-            child: MediaQuery(
-              data: const MediaQueryData(size: Size(402, 874)),
-              child: Directionality(
-                textDirection: TextDirection.ltr,
-                child: ColoredBox(
-                  color: Colors.black,
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        left: 166,
-                        top: 782,
-                        width: 70,
-                        height: 54,
-                        child: PhoneTabInk(
-                          glass: glass,
-                          shift: shift,
-                          lift: 1,
-                          child: Stack(
-                            children: [
-                              for (final dx in [-19.0, 0.0, 19.0])
-                                Positioned(
-                                  left: 35 + dx - 1,
-                                  top: 0,
-                                  width: 3,
-                                  height: 54,
-                                  child: const ColoredBox(color: Colors.white),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-        final bytes = await _pixels(t, key);
+        final bytes = await _strokes(t, shift);
         int red(int dx, [int dy = 0]) =>
             bytes.getUint8(((809 + dy) * 402 + 201 + dx) * 4);
         expect(red(0), 255);
