@@ -375,9 +375,12 @@ def routed_kavita(original, enabled, tls=None):
             pass
 
         def forward(self):
+            if not target_port:
+                self.send_error(503)
+                return
             body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
             forwarded = {name: value for name, value in self.headers.items()
-                         if name.lower() in ("x-api-key", "content-type", "accept")}
+                         if name.lower() in ("x-api-key", "content-type", "accept", "authorization")}
             upstream = HTTPConnection("127.0.0.1", target_port, timeout=10)
             try:
                 upstream.request(self.command, self.path, body=body or None, headers=forwarded)

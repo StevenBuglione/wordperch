@@ -558,6 +558,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-library-stump"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "serde_json",
+ "wit-bindgen",
+]
+
+[[package]]
 name = "wordperch-open-library"
 version = "0.0.0"
 dependencies = [

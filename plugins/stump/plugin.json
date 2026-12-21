@@ -1,0 +1,8 @@
+{
+  "id": "wordperch-stump",
+  "name": "Stump",
+  "version": "1.0.0",
+  "api": 2,
+  "description": "Read a Stump 0.1.16 library with a personal API key.",
+  "permissions": ["library:provide"]
+}

@@ -17,8 +17,9 @@ from intelligence_demo import fixture_server, stop, wait_for_server
 
 
 @contextmanager
-def standalone():
+def standalone(*, page_size=30):
     with fixture_server() as (_, _, server, _, env, wp):
+        env["WORDPERCH_CATALOG_PAGE_SIZE"] = str(page_size)
         env.pop("WORDPERCH_KAVITA_URL")
         env.pop("WORDPERCH_ALLOW_READER_ADMISSION")
         def admin(action):

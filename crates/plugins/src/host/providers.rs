@@ -19,6 +19,10 @@ impl Host {
     pub async fn open_provider(&self, id: &str, base: &str, ca: Option<&Path>) -> Option<WasmLibraryProvider> {
         let package = self.approved_provider(id)?;
         let digest = package.sha256;
+        let queries: &[&str] = match digest.as_str() {
+            "c6d750aadf2c550db58e05f1978640e6b376c3500f8addf0e0d68ec277d448b5" => &["api/graphql", "api/v2/version"],
+            _ => &[],
+        };
         let weak = Arc::downgrade(&self.0);
         let name = id.to_owned();
         let approved = Arc::new(move || {
@@ -27,7 +31,7 @@ impl Host {
                 .is_some_and(|active| active.sha256 == digest)
         });
         let writable = package.manifest.permissions.iter().any(|p| p == MODIFY);
-        let remote = Remote::new(base, ca, writable, approved)?;
+        let remote = Remote::new(base, ca, writable, approved)?.with_queries(queries);
         WasmLibraryProvider::connect(self.0.engine.clone(), package.component, remote).await
     }
 }

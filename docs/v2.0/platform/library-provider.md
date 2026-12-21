@@ -1,6 +1,7 @@
 # Library provider contract
 
 For current Kavita operation, verification and rollback see the [bundled adapter](kavita-component.md).
+For the optional Stump provider, see [Connect Stump](stump-component.md).
 
 [Core boundary](core-boundary.md) · [Native protocol](library-protocol.md) · [Server map](../../contributing/rust.md#server-map)
 
