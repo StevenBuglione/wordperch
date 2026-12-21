@@ -46,7 +46,7 @@ def assets(root):
             paths.update(f"canvaskit/{engine}.{ext}" for ext in ("js", "wasm"))
     # Only generated application chunks may join the offline shell.
     for path in root.iterdir():
-        if re.fullmatch(r"main[.]dart[.]js_[0-9]+[.]part[.]js|module[0-9]+[.]wasm", path.name):
+        if re.fullmatch(r"main[.]dart[.]js_[0-9]+[.]part[.]js|(?:main[.]dart_)?module[0-9]+[.]wasm", path.name):
             paths.add(path.name)
     for name in paths:
         path = root / name

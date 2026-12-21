@@ -1648,11 +1648,12 @@ print({str(store)!r})
             with self.assertRaisesRegex(RuntimeError, "Served bytes differ"):
                 self.h["ready"]()
 
-    def flutter_candidate(self, *, mixed=False, name="flutter"):
+    def flutter_candidate(self, *, mixed=False, name="flutter", extra=()):
         web = self.root / name
         web.mkdir()
         tool = runpy.run_path(str(ROOT / "apps/flutter/tool/offline_shell.py"))
-        for name in tool["REQUIRED"] | {"sw.js", "assets/fonts/inter.ttf", "canvaskit/chromium/canvaskit.wasm"}:
+        fixtures = {"sw.js", "assets/fonts/inter.ttf", "canvaskit/chromium/canvaskit.wasm"}
+        for name in tool["REQUIRED"] | fixtures | set(extra):
             source = ROOT / "apps/flutter/web_reader" / name
             if name.startswith("brand/") or name == "manifest.webmanifest":
                 source = ROOT / "design/brand/web" / name
@@ -1664,6 +1665,26 @@ print({str(store)!r})
                 html.write(b'<meta name="wordperch-flutter-voice-lab" content="1">')
         tool["seal"](web)
         return web
+
+    def test_offline_shell_pins_and_compresses_deferred_flutter_chunks(self):
+        import gzip
+        chunks = ("main.dart_module1.wasm", "module2.wasm", "main.dart.js_1.part.js")
+        ignored = ("main.dart_moduleX.wasm", "book.wasm")
+        web = self.flutter_candidate(extra=(
+            *chunks, *ignored, "main.dart.wasm", "main.dart.mjs",
+            "canvaskit/skwasm.wasm", "canvaskit/skwasm.js",
+            "canvaskit/skwasm_heavy.wasm", "canvaskit/skwasm_heavy.js",
+        ))
+        verify = runpy.run_path(str(ROOT / "apps/flutter/tool/offline_shell.py"))["verify"]
+        paths = verify(web)
+        for name in chunks:
+            self.assertIn(name, paths)
+            self.assertEqual(gzip.decompress((web / (name + ".gz")).read_bytes()), (web / name).read_bytes())
+        for name in ignored:
+            self.assertNotIn(name, paths)
+        (web / chunks[0]).write_bytes(b"stale")
+        with self.assertRaisesRegex(ValueError, "do not match"):
+            verify(web)
 
     def test_cannot_seal_a_reader_with_the_lab_marker(self):
         with self.assertRaisesRegex(ValueError, "Unexpected Flutter reader host"):

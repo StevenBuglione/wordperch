@@ -44,6 +44,7 @@ try { compatible = sessionStorage.getItem('wordperch.compatible') === '1'; } cat
 const config = {
   canvasKitBaseUrl: 'canvaskit/',
   canvasKitForceCpuOnly: webKit,
+  forceSingleThreadedSkwasm: webKit,
   wasmAllowList: { webkit: webKit && webKitWasm() },
 };
 if (compatible) config.renderer = 'canvaskit';

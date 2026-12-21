@@ -84,6 +84,7 @@ def web(engines):
                     route.abort()
 
             def accessible():
+                p.locator("#opening").wait_for(state="detached")
                 p.locator("flt-semantics-placeholder").first.evaluate("(node) => node.click()")
 
             def button(name):
