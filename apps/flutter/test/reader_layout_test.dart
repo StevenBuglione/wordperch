@@ -60,6 +60,37 @@ void main() {
       },
     );
   }
+  test(
+    'Incremental preparation preserves deep chapter lines and page boundaries',
+    () {
+      final source = List.generate(
+        440,
+        (i) => 'Line $i of a long chapter',
+      ).join('\n');
+      final offset = source.indexOf('Line 390');
+      PageLayout layout() => PageLayout(
+        source,
+        const TextStyle(fontSize: 16, height: 1.25),
+        TextScaler.noScaling,
+        const Size(320, 280),
+      );
+      final direct = layout();
+      for (final continuous in [true, false]) {
+        final prepared = layout();
+        var steps = 0;
+        while (!prepared.prepareStep(offset, continuous: continuous)) {
+          expect(++steps, lessThan(440));
+        }
+        expect(steps, greaterThan(1));
+        expect(prepared.page(offset), direct.page(offset));
+        expect(
+          prepared.geometry.position(offset),
+          direct.geometry.position(offset),
+        );
+        expect(prepared.prepareStep(offset, continuous: continuous), isTrue);
+      }
+    },
+  );
   testWidgets('passage arrival includes context without simulating a scroll', (
     t,
   ) async {

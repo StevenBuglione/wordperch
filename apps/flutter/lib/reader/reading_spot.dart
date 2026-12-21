@@ -1,5 +1,6 @@
 import '../data/catalog.dart';
 import '../data/reading_settings.dart';
+import 'page_layout.dart';
 import 'reading_session.dart';
 import 'ready_chapter.dart';
 
@@ -46,6 +47,7 @@ class ReadingSpot {
               sections: r.sections,
               markup: r.markup,
               family: r.pageFamily,
+              pages: PageLayoutCache(r.pages.current),
             )
           : null,
     );

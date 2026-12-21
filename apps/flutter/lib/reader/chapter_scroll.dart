@@ -1,104 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/text_anchor.dart';
 import 'page_layout.dart';
 import 'passage_lift.dart';
-
-class _ChapterGeometry {
-  _ChapterGeometry(this.layout);
-  final PageLayout layout;
-  final _parts = <_Part>[];
-  final _lines = <PageLine>[];
-  bool get complete =>
-      _parts.isNotEmpty && _parts.last.end == layout.source.length;
-  double get bottom => _parts.lastOrNull?.bottom ?? 0;
-  void _extend() {
-    final start = _parts.lastOrNull?.end ?? 0;
-    final page = layout.page(start);
-    final base = bottom;
-    final height = layout.measureLines(start, page.end, _lines.add, base: base);
-    _parts.add(_Part(start, page.end, base, math.max(1.0, height)));
-  }
-
-  _Part? _part(int index) {
-    if (index < 0) return null;
-    while (_parts.length <= index && !complete) {
-      _extend();
-    }
-    return index < _parts.length ? _parts[index] : null;
-  }
-
-  int indexAt(int offset) {
-    while (!complete && (_parts.isEmpty || _parts.last.end <= offset)) {
-      _extend();
-    }
-    return _parts
-        .lastIndexWhere((v) => v.start <= offset)
-        .clamp(0, _parts.length - 1);
-  }
-
-  PageLine? lineAt(int offset) {
-    if (!complete && (_parts.isEmpty || _parts.last.end <= offset)) {
-      indexAt(offset);
-    }
-    final index = _floor((v) => v.at <= offset) - 1;
-    return index < 0 ? null : _lines[index];
-  }
-
-  double position(int offset) {
-    final block = _part(indexAt(offset))!;
-    if (offset == block.start) return block.top;
-    return lineAt(offset)?.top ?? block.top;
-  }
-
-  double passagePosition(int offset) {
-    final line = position(offset);
-    final space = layout.size.height * .2;
-    if (line <= space) return 0;
-    final index = _floor((v) => v.top < line - space);
-    return index < _lines.length && _lines[index].top < line
-        ? _lines[index].top
-        : line - space;
-  }
-
-  int _floor(bool Function(PageLine) below) {
-    int left = 0, right = _lines.length;
-    while (left < right) {
-      final i = (left + right) ~/ 2;
-      if (below(_lines[i])) {
-        left = i + 1;
-      } else {
-        right = i;
-      }
-    }
-    return left;
-  }
-
-  ReadRange visible(double start, double height) {
-    final end = start + height;
-    while (!complete && bottom <= end) {
-      _extend();
-    }
-    final first = _floor((v) => v.top <= start + .5) - 1;
-    final after = _floor((v) => v.top < end - .5);
-    return (
-      start: first < 0 ? 0 : _lines[first].at,
-      end: after < _lines.length
-          ? _lines[after].at
-          : _parts.lastOrNull?.end ?? 0,
-    );
-  }
-}
-
-class _Part {
-  const _Part(this.start, this.end, this.top, this.height);
-  final int start, end;
-  final double top, height;
-  double get bottom => top + height;
-}
 
 class ChapterScroll extends StatefulWidget {
   const ChapterScroll(
@@ -130,9 +35,9 @@ class ChapterScroll extends StatefulWidget {
 
 class _ChapterScroll extends State<ChapterScroll> {
   final center = GlobalKey();
-  late final geometry = _ChapterGeometry(widget.layout);
+  late final geometry = widget.layout.geometry;
   late final origin = geometry.indexAt(widget.location);
-  late final base = geometry._part(origin)!.top;
+  late final base = geometry.part(origin)!.top;
   late final scroll = ScrollController(
     initialScrollOffset:
         (widget.showContext
@@ -226,7 +131,7 @@ class _ChapterScroll extends State<ChapterScroll> {
   }
 
   Widget? tile(int i) {
-    final part = geometry._part(i);
+    final part = geometry.part(i);
     if (part == null) return null;
     return SizedBox(
       height: part.height,

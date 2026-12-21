@@ -10,7 +10,13 @@ import 'paragraph_run.dart';
 
 typedef PageLine = ({int at, double top, double bottom});
 
+class PageLayoutCache {
+  PageLayoutCache([this.current]);
+  PageLayout? current;
+}
+
 class PageLayout {
+  late final geometry = ChapterGeometry._(this);
   PageLayout(
     this.source,
     this.style,
@@ -89,6 +95,22 @@ class PageLayout {
   final TextScaler scaler;
   final Size size;
   final List<int> _breaks = [0];
+
+  bool prepareStep(int offset, {required bool continuous}) {
+    if (continuous) {
+      if (geometry.complete) return true;
+      if (geometry._parts.isNotEmpty &&
+          geometry._parts.last.end > offset &&
+          geometry.bottom >= geometry.position(offset) + size.height * 1.5) {
+        return true;
+      }
+      geometry._extend();
+    } else {
+      if (_breaks.last > offset || _breaks.last == source.length) return true;
+      _breaks.add(_next(_breaks.last));
+    }
+    return false;
+  }
 
   int _next(int start) {
     final limit = math.min(source.length, start + 8192);
@@ -222,4 +244,97 @@ class PageLayout {
       previous: _breaks[math.max(0, i - columns)],
     );
   }
+}
+
+class ChapterGeometry {
+  ChapterGeometry._(this.layout);
+  final PageLayout layout;
+  final _parts = <ChapterPart>[];
+  final _lines = <PageLine>[];
+  bool get complete =>
+      _parts.isNotEmpty && _parts.last.end == layout.source.length;
+  double get bottom => _parts.lastOrNull?.bottom ?? 0;
+  void _extend() {
+    final start = _parts.lastOrNull?.end ?? 0;
+    final page = layout.page(start);
+    final base = bottom;
+    final height = layout.measureLines(start, page.end, _lines.add, base: base);
+    _parts.add(ChapterPart(start, page.end, base, math.max(1.0, height)));
+  }
+
+  ChapterPart? part(int index) {
+    if (index < 0) return null;
+    while (_parts.length <= index && !complete) {
+      _extend();
+    }
+    return index < _parts.length ? _parts[index] : null;
+  }
+
+  int indexAt(int offset) {
+    while (!complete && (_parts.isEmpty || _parts.last.end <= offset)) {
+      _extend();
+    }
+    return _parts
+        .lastIndexWhere((v) => v.start <= offset)
+        .clamp(0, _parts.length - 1);
+  }
+
+  PageLine? lineAt(int offset) {
+    if (!complete && (_parts.isEmpty || _parts.last.end <= offset)) {
+      indexAt(offset);
+    }
+    final index = _floor((v) => v.at <= offset) - 1;
+    return index < 0 ? null : _lines[index];
+  }
+
+  double position(int offset) {
+    final block = part(indexAt(offset))!;
+    if (offset == block.start) return block.top;
+    return lineAt(offset)?.top ?? block.top;
+  }
+
+  double passagePosition(int offset) {
+    final line = position(offset);
+    final space = layout.size.height * .2;
+    if (line <= space) return 0;
+    final index = _floor((v) => v.top < line - space);
+    return index < _lines.length && _lines[index].top < line
+        ? _lines[index].top
+        : line - space;
+  }
+
+  int _floor(bool Function(PageLine) below) {
+    int left = 0, right = _lines.length;
+    while (left < right) {
+      final i = (left + right) ~/ 2;
+      if (below(_lines[i])) {
+        left = i + 1;
+      } else {
+        right = i;
+      }
+    }
+    return left;
+  }
+
+  ReadRange visible(double start, double height) {
+    final end = start + height;
+    while (!complete && bottom <= end) {
+      _extend();
+    }
+    final first = _floor((v) => v.top <= start + .5) - 1;
+    final after = _floor((v) => v.top < end - .5);
+    return (
+      start: first < 0 ? 0 : _lines[first].at,
+      end: after < _lines.length
+          ? _lines[after].at
+          : _parts.lastOrNull?.end ?? 0,
+    );
+  }
+}
+
+class ChapterPart {
+  const ChapterPart(this.start, this.end, this.top, this.height);
+  final int start, end;
+  final double top, height;
+  double get bottom => top + height;
 }

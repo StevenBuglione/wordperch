@@ -14,10 +14,10 @@ import 'components.dart';
 import 'display_options.dart';
 import 'hyphenation.dart';
 import 'i18n/language.dart';
+import 'page_format.dart';
 import 'page_heading.dart';
 import 'page_layout.dart';
 import 'page_turn.dart';
-import 'page_type.dart';
 import 'passage_lift.dart';
 import 'passage_tools.dart';
 import 'player_pull.dart';
@@ -147,43 +147,14 @@ class _PageBody extends State<PageBody> {
             window.level,
             window.height - pageHeadingHeight(context),
           );
-    final paragraphGap =
-        look.paragraphGap ??
-        (d.couch
-            ? .8
-            : d.mobile
-            ? .9
-            : .82);
-    final continuous = d.couch || !look.paged;
-    final columns = !d.couch && look.paged && d.w >= 980 && look.columns == 2
-        ? 2
-        : 1;
-    final tabletSpread =
-        columns == 2 && d.sidePanels && look.get('margins') == null;
-    const columnWidth = 525.0, outerMargin = 98.0;
-    final measure = tabletSpread ? columnWidth : look.measure(d.mobile);
-    final gutter = tabletSpread
-        ? (d.w - 2 * (measure + outerMargin)).clamp(64.0, 120.0)
-        : 64.0;
-    final inset = d.couch
-        ? 0.0
-        : d.narrow && look.get('margins') == null
-        ? d.inset
-        : look.pageMargin(d.mobile).clamp(8.0, d.w * .22);
-    final style = pageTextStyle(context, r);
-    final title = d.readerChrome
-        ? chapterTitleStyle(style, tablet: d.panelLayout)
-        : null;
-    final scaler = MediaQuery.textScalerOf(context);
+    final format = PageFormat(context, r);
+    final continuous = format.continuous, columns = format.columns;
+    final gutter = format.gutter;
     return Center(
       child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: d.couch
-              ? look.tvMeasure
-              : measure * columns + (columns - 1) * gutter + 2 * inset,
-        ),
+        constraints: BoxConstraints(maxWidth: format.maxWidth),
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: inset),
+          padding: EdgeInsets.symmetric(horizontal: format.inset),
           child: LayoutBuilder(
             builder: (c, b) {
               if (b.maxHeight < 50 || b.maxWidth < 30) {
@@ -193,45 +164,17 @@ class _PageBody extends State<PageBody> {
                 (b.maxWidth - (columns - 1) * gutter) / columns,
                 b.maxHeight,
               );
-              final old = layout;
-              old?.refreshHighlights(r.markup);
-              final auto = androidHyphenation && look.hyphens;
-              if (old == null ||
-                  old.autoHyphens != auto ||
-                  old.style != style ||
-                  old.titleStyle != title ||
-                  old.scaler != scaler ||
-                  old.size != size ||
-                  old.markup != r.markup ||
-                  old.dropCaps != look.dropCaps ||
-                  old.justify != look.justify ||
-                  old.gap != paragraphGap ||
-                  old.indent != look.indent ||
-                  old.source != r.text) {
+              final current = format.resolve(
+                size,
+                breaks: selection?.isCollapsed == false ? null : _pendingBreaks,
+              );
+              if (layout != current) {
+                layout = current;
                 _pendingBreaks = null;
-                layout = null;
+                if (current.autoHyphens && current.hyphens.isEmpty) {
+                  unawaited(_hyphenate(current));
+                }
               }
-              if (layout == null ||
-                  _pendingBreaks != null && selection?.isCollapsed != false) {
-                final initial = layout == null;
-                layout = PageLayout(
-                  r.text,
-                  style,
-                  scaler,
-                  size,
-                  markup: r.markup,
-                  titleStyle: title,
-                  dropCaps: look.dropCaps,
-                  justify: look.justify,
-                  gap: paragraphGap,
-                  indent: look.indent,
-                  autoHyphens: auto,
-                  hyphens: _pendingBreaks ?? const [],
-                );
-                _pendingBreaks = null;
-                if (initial && auto) unawaited(_hyphenate(layout!));
-              }
-              final current = layout!;
               final page = current.page(r.offset, columns: columns);
               final selectionBase = continuous ? 0 : page.start;
               final selectionEnd = continuous ? r.text.length : page.end;
@@ -414,7 +357,7 @@ class _PageBody extends State<PageBody> {
                         semanticsLabel: kIsWeb || visual.remapped
                             ? r.text.substring(from, to)
                             : null,
-                        style: style,
+                        style: current.style,
                         textAlign: look.justify
                             ? TextAlign.justify
                             : TextAlign.start,

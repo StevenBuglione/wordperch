@@ -1,16 +1,20 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/reading_settings.dart';
 import '../kit.dart';
-import 'device_style.dart';
 import 'display_options.dart';
 import 'focus/canvas.dart';
 import 'focus/frame.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'page_body.dart';
+import 'page_format.dart';
 import 'page_heading.dart';
 import 'page_icons.dart';
+import 'quiet_page.dart';
 import 'reading_dock.dart';
 import 'reading_session.dart';
 import 'reading_spot.dart';
@@ -20,6 +24,59 @@ class ReadingStill extends StatefulWidget {
   final LibrarySession session;
   final ReadingSpot spot;
   final VoidCallback? close;
+
+  static void preparePage(
+    BuildContext context,
+    LibrarySession session,
+    ReadingSpot spot,
+  ) {
+    final chapter = spot.ready;
+    if (spot.way != ReadingWay.page ||
+        chapter == null ||
+        chapter.pages.current != null ||
+        chapter.source.isEmpty) {
+      return;
+    }
+    final viewport = MediaQuery.of(Navigator.of(context).context);
+    final height =
+        viewport.size.height -
+        viewport.padding.vertical -
+        pageHeadingHeight(context) -
+        pageBottomInset(context);
+    final r = ReadingSession.still(session.api, session.reader.id, chapter);
+    try {
+      final format = PageFormat(context, r);
+      final width =
+          math.min(
+            format.maxWidth,
+            viewport.size.width - viewport.padding.horizontal,
+          ) -
+          2 * format.inset;
+      if (height < 50 || width < 30 || format.columns != 1) return;
+      final page = format.resolve(Size(width, height));
+      final continuous = format.continuous;
+      Future<void> prepare() async {
+        final binding = WidgetsBinding.instance;
+        await binding.endOfFrame;
+        while (context.mounted &&
+            session.readingSpot.value == spot &&
+            chapter.pages.current == page) {
+          if (binding.transientCallbackCount > 0) {
+            await binding.endOfFrame;
+          } else {
+            if (page.prepareStep(chapter.offset, continuous: continuous)) {
+              return;
+            }
+            await Future<void>.delayed(Duration.zero);
+          }
+        }
+      }
+
+      unawaited(prepare());
+    } finally {
+      r.dispose();
+    }
+  }
 
   @override
   State<ReadingStill> createState() => _ReadingStill();
@@ -47,43 +104,24 @@ class _ReadingStill extends State<ReadingStill> {
     final close = widget.close;
     final focus = spot.way == ReadingWay.focus;
     final top = pageHeadingHeight(context);
-    final progress =
-        StyleScope.of(
-          context,
-        )?.settings.chrome.enabled('playerProgress', fallback: false) ??
-        false;
     final page = r == null
         ? OpeningPage(spot.book.title, resuming: true, chapter: spot.chapter)
         : ColoredBox(
             color: PageTone.of(r).palette(context).background,
             child: SafeArea(
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: top,
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: centerPageHeading(context) ? 118 : 64,
-                      ),
-                      child: PageHeading(
-                        session,
-                        spot.book,
-                        r,
-                        quiet: true,
-                        centered: centerPageHeading(context),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: PageBody(
-                      r,
-                      (_) {},
-                      still: true,
-                      end: const SizedBox.shrink(),
-                    ),
-                  ),
-                  SizedBox(height: progress ? 68 : 45),
-                ],
+              child: QuietPage(
+                session,
+                spot.book,
+                r,
+                back: () {},
+                display: () {},
+                switchModes: () {},
+                child: PageBody(
+                  r,
+                  (_) {},
+                  still: true,
+                  end: const SizedBox.shrink(),
+                ),
               ),
             ),
           );
@@ -126,9 +164,9 @@ class _ReadingStill extends State<ReadingStill> {
         if (close != null)
           Positioned(
             top: focus ? 16 : (top - 44) / 2,
-            left: 12,
+            left: focus || centerPageHeading(context) ? 12 : 10,
             child: SafeArea(
-              child: focus && r != null
+              child: r != null
                   ? Press(
                       context.words.clientCloseBook,
                       close,
@@ -139,9 +177,7 @@ class _ReadingStill extends State<ReadingStill> {
                         context.words.clientCloseBook,
                         PageIcon.chevronLeft,
                         close,
-                        tint: r == null
-                            ? Tones.of(context).ink
-                            : PageTone.of(r).palette(context).ink,
+                        tint: Tones.of(context).ink,
                       ),
                     ),
             ),

@@ -45,6 +45,7 @@ class ResumeStrip extends ShelfPlayer {
 
   @override
   Widget build(BuildContext context) {
+    ReadingStill.preparePage(context, session, spot);
     final w = context.words;
     final book = spot.book;
     final mode = switch (spot.way) {

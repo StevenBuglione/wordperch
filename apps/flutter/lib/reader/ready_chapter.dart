@@ -5,9 +5,10 @@ import '../data/offline/downloads.dart';
 import '../data/reading_settings.dart';
 import '../domain/text_anchor.dart';
 import 'chapter_style.dart';
+import 'page_layout.dart';
 
 class ReadyChapter {
-  const ReadyChapter({
+  ReadyChapter({
     required this.bookId,
     required this.edition,
     required this.href,
@@ -17,7 +18,10 @@ class ReadyChapter {
     required this.sections,
     this.markup,
     this.family,
-  });
+    PageLayoutCache? pages,
+  }) : pages = pages ?? PageLayoutCache();
+
+  final PageLayoutCache pages;
 
   final String bookId, href, source;
   final int offset;

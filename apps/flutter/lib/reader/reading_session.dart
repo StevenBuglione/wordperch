@@ -24,6 +24,7 @@ import '../domain/text_anchor.dart';
 import '../ui/reader_preferences.dart';
 import 'chapter_style.dart';
 import 'focus/playback.dart';
+import 'page_layout.dart';
 import 'ready_chapter.dart';
 
 class ReadingSession extends ChangeNotifier {
@@ -44,6 +45,7 @@ class ReadingSession extends ChangeNotifier {
     r.text = chapter.source;
     r.sections = chapter.sections;
     r.pageFamily = chapter.family;
+    r.pages = chapter.pages;
     r.markup = chapter.markup;
     r.focus = chapter.look.way == ReadingWay.focus;
     r.playback.mobilePace = true;
@@ -189,6 +191,7 @@ class ReadingSession extends ChangeNotifier {
   final ReadingSettings look;
   ReaderFonts? fonts;
   String? pageFamily;
+  PageLayoutCache pages = PageLayoutCache();
   int _fontEpoch = 0;
   void connectFonts(ReaderFonts value) {
     fonts = value;
@@ -423,6 +426,7 @@ class ReadingSession extends ChangeNotifier {
         r.section = section;
         r._setText(ready.source, offset);
         r.markup = ready.markup;
+        r.pages = PageLayoutCache(ready.pages.current);
         if (r.sections.isEmpty) r.sections = ready.sections;
       } else {
         await r.load(section, offset);
@@ -481,6 +485,7 @@ class ReadingSession extends ChangeNotifier {
   }
 
   void _setText(String source, int at) {
+    pages = PageLayoutCache();
     text = source;
     markup = null;
     _decorations = [];

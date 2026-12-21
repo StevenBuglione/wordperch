@@ -17,6 +17,7 @@ import 'page_timeline.dart';
 import 'page_turn.dart';
 import 'page_underlay.dart';
 import 'places.dart';
+import 'quiet_page.dart';
 import 'reading_dock.dart';
 import 'reading_session.dart';
 import 'reading_tools.dart';
@@ -113,86 +114,20 @@ class PageControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context), words = context.words;
     final settings = StyleScope.of(context)?.settings.chrome;
-    final progress =
-        settings?.enabled('playerProgress', fallback: false) ?? false;
+    final progress = showPageProgress(context);
     final ink = pageInk(r);
     void open(VoidCallback run) {
       hide();
       run();
     }
 
-    Widget display({required bool quiet}) => pageButton(
+    Widget display() => pageButton(
       words.settingsDisplay,
       PageIcon.type,
       () => open(() => ReadingTools(session, book, r).display(context)),
-
-      tint: quiet ? ink : Colors.white,
     );
     final question = PhoneQuestionSlot.of(context);
     final anchored = centerPageHeading(context);
-    final titleGap = anchored && !d.short && question == null ? 62.0 : 10.0;
-    Widget quietButton(Widget child) => d.mobile && !d.short
-        ? ToneScope(
-            pageControlsTone(
-              context,
-              PageTone.of(r).palette(context).background,
-            ),
-            child: GlassSurface(child: child),
-          )
-        : child;
-    Widget quietBar() => Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: anchored
-            ? 12
-            : d.mobile
-            ? 10
-            : 32,
-      ),
-      child: Row(
-        children: [
-          quietButton(
-            pageButton(
-              words.clientCloseBook,
-              PageIcon.chevronLeft,
-              back,
-              tint: ink,
-            ),
-          ),
-          SizedBox(width: titleGap),
-          Expanded(
-            child:
-                question ??
-                PageHeading(
-                  session,
-                  book,
-                  r,
-                  quiet: true,
-                  about: about,
-                  centered: anchored,
-                ),
-          ),
-          if (!d.mobile) ...[
-            pageButton(
-              words.clientFindInBook,
-              PageIcon.search,
-              find,
-
-              tint: ink,
-            ),
-            pageButton(
-              words.readerContents,
-              PageIcon.list,
-              contents,
-
-              tint: ink,
-            ),
-            BookmarkButton(places, r, quiet: true),
-          ],
-          if (anchored || question != null) SizedBox(width: titleGap),
-          quietButton(display(quiet: true)),
-        ],
-      ),
-    );
     final short = d.h < 510, compact = d.w < 660;
     final slim =
         short ||
@@ -237,7 +172,6 @@ class PageControls extends StatelessWidget {
       ),
     );
     final top = pageHeadingHeight(context);
-    final side = d.mobile ? 24.0 : 32.0;
     final (fadeDepth, solidDepth) = switch (d) {
       _ when d.narrow => (278, 172),
       _ when d.compactTablet => (230, 120),
@@ -245,11 +179,7 @@ class PageControls extends StatelessWidget {
     };
     final fade = (1 - fadeDepth / d.h).clamp(.36, .67);
     final solid = (1 - solidDepth / d.h).clamp(.60, .83);
-    final timelineWidth = d.narrow
-        ? 400.0
-        : d.panelLayout
-        ? 560.0
-        : double.infinity;
+    final timelineWidth = pageTimelineWidth(context);
     final panel = Padding(
       padding: EdgeInsets.fromLTRB(
         dockInset,
@@ -287,7 +217,7 @@ class PageControls extends StatelessWidget {
                       Expanded(
                         child: PageHeading(session, book, r, quiet: false),
                       ),
-                      display(quiet: false),
+                      display(),
                     ],
                   ),
                 ConstrainedBox(
@@ -322,62 +252,48 @@ class PageControls extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        ExcludeFocus(
-          excluding: expanded,
-          child: ExcludeSemantics(
-            excluding: expanded,
-            child: Padding(
-              padding: EdgeInsets.only(top: top, bottom: progress ? 68 : 45),
-              child: GestureDetector(
-                excludeFromSemantics: true,
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (e) {
-                  final x = e.globalPosition.dx / d.w;
-                  if (r.look.paged && (x < .22 || x > .78)) {
-                    r.turnPage?.call(x > .78);
-                  } else {
-                    reveal();
-                  }
-                },
-                child: child,
+        QuietPage(
+          session,
+          book,
+          r,
+          expanded: expanded,
+          back: back,
+          about: about,
+          display: () =>
+              open(() => ReadingTools(session, book, r).display(context)),
+          switchModes: switchModes,
+          extra: [
+            if (!d.mobile) ...[
+              pageButton(
+                words.clientFindInBook,
+                PageIcon.search,
+                find,
+                tint: ink,
               ),
-            ),
+              pageButton(
+                words.readerContents,
+                PageIcon.list,
+                contents,
+                tint: ink,
+              ),
+              BookmarkButton(places, r, quiet: true),
+            ],
+          ],
+          child: GestureDetector(
+            excludeFromSemantics: true,
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (e) {
+              final x = e.globalPosition.dx / d.w;
+              if (r.look.paged && (x < .22 || x > .78)) {
+                r.turnPage?.call(x > .78);
+              } else {
+                reveal();
+              }
+            },
+            child: child,
           ),
         ),
-        if (!expanded) ...[
-          Align(
-            alignment: Alignment.topCenter,
-            child: SizedBox(height: top, child: quietBar()),
-          ),
-          if (portrait && !r.look.paged)
-            Positioned(
-              bottom: progress ? 67 : 44,
-              left: 0,
-              right: 0,
-              height: 30,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [paper.withValues(alpha: 0), paper],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: side),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: timelineWidth),
-                child: PageTimeline(r, showLabel: progress, open: switchModes),
-              ),
-            ),
-          ),
-        ] else
+        if (expanded)
           _RevealControls(
             tones: onPaper
                 ? pageControlsTone(context, paper)
