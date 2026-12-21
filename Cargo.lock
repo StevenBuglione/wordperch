@@ -6096,6 +6096,7 @@ name = "wordperch-plugins"
 version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
+ "futures-util",
  "regex",
  "reqwest",
  "ring",
@@ -6108,7 +6109,6 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-tungstenite",
- "tower",
  "tracing",
  "wasmtime",
  "webpki-roots",

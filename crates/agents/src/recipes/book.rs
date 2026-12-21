@@ -17,7 +17,7 @@ use crate::cache::ProgramCache;
 
 pub const WORDPERCH_VERSION: &str = include_str!("../../../../VERSION");
 pub const NOT_REVIEWED: &str =
-    "The recipe is signed by a key you added, and this server doesn't allow anything WordPerch hasn't reviewed";
+    "WordPerch hasn't reviewed this recipe. Turn on developer plugins in Admin, Plugins to use it";
 const FILE: &str = "agent-recipes.json";
 const MAX_KEYS: usize = 5;
 

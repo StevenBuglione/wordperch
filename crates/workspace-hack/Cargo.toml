@@ -27,12 +27,14 @@ block-buffer = { version = "0.12", default-features = false, features = ["zeroiz
 bytes = { version = "1" }
 cipher = { version = "0.5", default-features = false, features = ["alloc", "block-padding", "stream-wrapper"] }
 const-oid = { version = "0.10", default-features = false, features = ["db"] }
+crc32fast = { version = "1" }
 crypto-common-6f8ce4dd05d13bba = { package = "crypto-common", version = "0.2", default-features = false, features = ["getrandom"] }
 crypto-common-c65f7effa3be6d31 = { package = "crypto-common", version = "0.1", default-features = false, features = ["std"] }
 ctutils = { version = "0.4", default-features = false, features = ["subtle"] }
 digest-93f6ce9d446188ac = { package = "digest", version = "0.10", features = ["mac", "std"] }
 digest-a6292c17cd707f01 = { package = "digest", version = "0.11", features = ["alloc", "mac", "oid", "zeroize"] }
 fastrand = { version = "2" }
+flate2 = { version = "1", features = ["zlib-rs"] }
 form_urlencoded = { version = "1" }
 futures-channel = { version = "0.3", features = ["sink"] }
 futures-core = { version = "0.3" }
@@ -47,6 +49,8 @@ hyper = { version = "1", features = ["client", "http1", "http2", "server"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "http1", "server", "service"] }
 indexmap = { version = "2", features = ["serde"] }
 inout = { version = "0.2", default-features = false, features = ["block-padding"] }
+jiff = { version = "1", default-features = false, features = ["serde", "tz-system", "tzdb-zoneinfo"] }
+lzma-rust2 = { version = "0.26", default-features = false, features = ["encoder", "optimization", "std", "xz"] }
 memchr = { version = "2" }
 miniz_oxide = { version = "0.8", features = ["simd"] }
 num-traits = { version = "0.2", features = ["i128"] }
@@ -57,7 +61,7 @@ quote = { version = "1" }
 rand = { version = "0.10" }
 regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa", "perf", "std", "unicode"] }
 regex-syntax = { version = "0.8" }
-reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls-no-provider"] }
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "query", "rustls-no-provider", "stream"] }
 rusqlite = { version = "0.44", features = ["backup", "bundled", "functions"] }
 rustix = { version = "1", features = ["fs", "process"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }
@@ -69,16 +73,17 @@ slab = { version = "0.4" }
 smallvec = { version = "1", default-features = false, features = ["const_new"] }
 subtle = { version = "2", features = ["const-generics"] }
 syn-f595c2ba2a3f28df = { package = "syn", version = "2", features = ["extra-traits", "full", "visit"] }
-sync_wrapper = { version = "1", default-features = false, features = ["futures"] }
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-tungstenite = { version = "0.29" }
 tokio-util = { version = "0.7", features = ["codec", "io"] }
-tracing = { version = "0.1" }
+tower = { version = "0.5", default-features = false, features = ["make", "util"] }
+tracing = { version = "0.1", features = ["log"] }
 typenum = { version = "1", default-features = false, features = ["const-generics"] }
 unicode-normalization = { version = "0.1" }
 url = { version = "2", features = ["serde"] }
 zerocopy = { version = "0.8", default-features = false, features = ["derive", "simd"] }
 zeroize = { version = "1", features = ["serde"] }
+zlib-rs = { version = "0.6", default-features = false, features = ["std"] }
 
 [build-dependencies]
 aead = { version = "0.6", default-features = false, features = ["alloc", "getrandom"] }
@@ -88,6 +93,7 @@ block-buffer = { version = "0.12", default-features = false, features = ["zeroiz
 bytes = { version = "1" }
 cipher = { version = "0.5", default-features = false, features = ["alloc", "block-padding", "stream-wrapper"] }
 const-oid = { version = "0.10", default-features = false, features = ["db"] }
+crc32fast = { version = "1" }
 crypto-common-6f8ce4dd05d13bba = { package = "crypto-common", version = "0.2", default-features = false, features = ["getrandom"] }
 crypto-common-c65f7effa3be6d31 = { package = "crypto-common", version = "0.1", default-features = false, features = ["std"] }
 ctutils = { version = "0.4", default-features = false, features = ["subtle"] }
@@ -95,6 +101,7 @@ digest-93f6ce9d446188ac = { package = "digest", version = "0.10", features = ["m
 digest-a6292c17cd707f01 = { package = "digest", version = "0.11", features = ["alloc", "mac", "oid", "zeroize"] }
 displaydoc = { version = "0.2" }
 fastrand = { version = "2" }
+flate2 = { version = "1", features = ["zlib-rs"] }
 form_urlencoded = { version = "1" }
 futures-channel = { version = "0.3", features = ["sink"] }
 futures-core = { version = "0.3" }
@@ -109,6 +116,8 @@ hyper = { version = "1", features = ["client", "http1", "http2", "server"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "http1", "server", "service"] }
 indexmap = { version = "2", features = ["serde"] }
 inout = { version = "0.2", default-features = false, features = ["block-padding"] }
+jiff = { version = "1", default-features = false, features = ["serde", "tz-system", "tzdb-zoneinfo"] }
+lzma-rust2 = { version = "0.26", default-features = false, features = ["encoder", "optimization", "std", "xz"] }
 memchr = { version = "2" }
 miniz_oxide = { version = "0.8", features = ["simd"] }
 num-traits = { version = "0.2", features = ["i128"] }
@@ -119,7 +128,7 @@ quote = { version = "1" }
 rand = { version = "0.10" }
 regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa", "perf", "std", "unicode"] }
 regex-syntax = { version = "0.8" }
-reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls-no-provider"] }
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "query", "rustls-no-provider", "stream"] }
 rusqlite = { version = "0.44", features = ["backup", "bundled", "functions"] }
 rustix = { version = "1", features = ["fs", "process"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }
@@ -132,16 +141,17 @@ smallvec = { version = "1", default-features = false, features = ["const_new"] }
 subtle = { version = "2", features = ["const-generics"] }
 syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", features = ["extra-traits", "fold", "full", "visit", "visit-mut"] }
 syn-f595c2ba2a3f28df = { package = "syn", version = "2", features = ["extra-traits", "full", "visit"] }
-sync_wrapper = { version = "1", default-features = false, features = ["futures"] }
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-tungstenite = { version = "0.29" }
 tokio-util = { version = "0.7", features = ["codec", "io"] }
-tracing = { version = "0.1" }
+tower = { version = "0.5", default-features = false, features = ["make", "util"] }
+tracing = { version = "0.1", features = ["log"] }
 typenum = { version = "1", default-features = false, features = ["const-generics"] }
 unicode-normalization = { version = "0.1" }
 url = { version = "2", features = ["serde"] }
 zerocopy = { version = "0.8", default-features = false, features = ["derive", "simd"] }
 zeroize = { version = "1", features = ["serde"] }
+zlib-rs = { version = "0.6", default-features = false, features = ["std"] }
 
 [target.x86_64-unknown-linux-gnu.dependencies]
 hyper-util = { version = "0.1", default-features = false, features = ["client-proxy"] }
@@ -149,7 +159,7 @@ libc = { version = "0.2" }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "ioctl", "no_std", "prctl"] }
 rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
 rustls-webpki = { version = "0.103", default-features = false, features = ["ring", "std"] }
-tower = { version = "0.5", default-features = false, features = ["make", "retry", "timeout"] }
+tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
 
 [target.x86_64-unknown-linux-gnu.build-dependencies]
 hyper-util = { version = "0.1", default-features = false, features = ["client-proxy"] }
@@ -157,7 +167,7 @@ libc = { version = "0.2" }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "ioctl", "no_std", "prctl"] }
 rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
 rustls-webpki = { version = "0.103", default-features = false, features = ["ring", "std"] }
-tower = { version = "0.5", default-features = false, features = ["make", "retry", "timeout"] }
+tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
 
 [target.aarch64-unknown-linux-gnu.dependencies]
 hyper-util = { version = "0.1", default-features = false, features = ["client-proxy"] }
@@ -165,7 +175,7 @@ libc = { version = "0.2" }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "ioctl", "no_std", "prctl"] }
 rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
 rustls-webpki = { version = "0.103", default-features = false, features = ["ring", "std"] }
-tower = { version = "0.5", default-features = false, features = ["make", "retry", "timeout"] }
+tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
 
 [target.aarch64-unknown-linux-gnu.build-dependencies]
 hyper-util = { version = "0.1", default-features = false, features = ["client-proxy"] }
@@ -173,7 +183,7 @@ libc = { version = "0.2" }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "ioctl", "no_std", "prctl"] }
 rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
 rustls-webpki = { version = "0.103", default-features = false, features = ["ring", "std"] }
-tower = { version = "0.5", default-features = false, features = ["make", "retry", "timeout"] }
+tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
 
 ### END HAKARI SECTION
 

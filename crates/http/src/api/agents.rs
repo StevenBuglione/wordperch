@@ -9,6 +9,7 @@ use wordperch_agents::recipes::book::{Recipes, Trust};
 use wordperch_agents::recipes::programs::PROGRAMS;
 use wordperch_agents::service::Engines;
 use wordperch_contract::types as t;
+use wordperch_plugins_api::host::Host as _;
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, owner, trusted, untrusted};
@@ -69,8 +70,8 @@ impl Agents {
         }
     }
 
-    pub(super) async fn host<S: Services>(&self, api: &Api<S>) -> Option<Arc<AgentHost>> {
-        let host = self.0.get_or_try_init(|| build::<S>(&api.config.state)).await;
+    pub(super) async fn host<S: Services>(&self, api: &Arc<Api<S>>) -> Option<Arc<AgentHost>> {
+        let host = self.0.get_or_try_init(|| build(api)).await;
         match host {
             Ok(host) => Some(Arc::clone(host)),
             Err(problem) => {
@@ -81,9 +82,15 @@ impl Agents {
     }
 }
 
-async fn build<S: Services>(state: &std::path::Path) -> Result<Arc<AgentHost>, String> {
+async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Arc<AgentHost>, String> {
     let env: Env = Arc::new(|name: &str| std::env::var(name).ok());
-    AgentHost::system(env, state, S::agent_plans(), Trust::default())
+    let plugins = api.plugin_host().await;
+    let developer = move || {
+        let setting = plugins.as_ref().and_then(|host| host.developer().ok());
+        setting.is_some_and(|setting| setting.on)
+    };
+    let trust = Trust::allowing(Arc::new(developer));
+    AgentHost::system(env, &api.config.state, S::agent_plans(), trust)
         .await
         .map(Arc::new)
 }

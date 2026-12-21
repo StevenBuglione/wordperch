@@ -9,7 +9,7 @@
 | Decision | Until then |
 | --- | --- |
 | Which registry holds WordPerch's recipes, and who keeps the signing key. Reviewed keys go in `WORDPERCH_KEYS` ([`signing.rs`](../../../crates/artifacts/src/signing.rs)), which is empty | Only bundled recipes and registries an owner adds |
-| Whether this server accepts a recipe WordPerch hasn't reviewed. A key the owner added counts as not reviewed | Refused: "this server doesn't allow anything WordPerch hasn't reviewed" |
+| Whether this server accepts a recipe WordPerch hasn't reviewed. A key the owner added counts as not reviewed | Refused until the owner turns on [developer plugins](wasm-runtime.md#developer-plugins) in Admin, Plugins |
 | Each vendor's download, after reading its terms | Nothing is downloaded. The owner supplies the file |
 | Debian's snapshot archive as the source of the C library | Same approval: the package is fetched only with an approved program |
 | Whether to run the nightly check, and where | Nothing is installed or scheduled |
@@ -43,11 +43,11 @@ A recipe is refused, and the last good one kept, when it is:
 - larger than 64 KB, in a newer format, or for a newer WordPerch;
 - older than one already accepted, or changed without a new revision;
 - asking for more than the program's ceiling;
-- signed only by an owner's key while the server allows only reviewed recipes.
+- signed only by an owner's key while developer plugins are off.
 
 The newer of the bundled and the fetched recipe is used. An update waits until no container of that program runs, and the new image must pass its smoke check before it replaces the working one. After the owner rolls back, that recipe isn't tried again until a newer one arrives.
 
-Each recipe's origin is `bundled`, a WordPerch key or an owner's key. `Trust` takes the server's answer on unreviewed recipes as an input, which is "no" until [#309](https://github.com/StevenBuglione/wordperch/issues/309)'s setting is connected.
+Each recipe's origin is `bundled`, a WordPerch key or an owner's key. `Trust` reads the developer setting from [#309](https://github.com/StevenBuglione/wordperch/issues/309) each time a recipe is chosen or an image starts, so turning it off stops unreviewed recipes at once. If the setting can't be read, it counts as off.
 
 **Limits of this design.** A registry can serve an old signed recipe to a server that has never seen a newer one. The server can't detect that, because a signature proves who signed and not when. It never goes back below the bundled recipe.
 
