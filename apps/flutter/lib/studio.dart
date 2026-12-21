@@ -51,6 +51,7 @@ Future<void> _start() async {
     final library = StudioLibrary(
       query['state'] ?? 'standard',
       signedOut: scene == 'signin',
+      paired: scene == 'devices' && query['state'] != 'empty',
       layout: switch (scene) {
         'pdf' || 'comic' => scene,
         'scan' => 'pdf-scan',

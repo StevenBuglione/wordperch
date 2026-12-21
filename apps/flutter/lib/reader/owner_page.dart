@@ -51,11 +51,16 @@ class _OwnerPage extends State<OwnerPage> {
   }
 
   int revision = 0;
-  void move(OwnerPlace next) => setState(() {
-    place = next;
-    revision++;
-    ReaderNavigation.of(context)?.current(next.location(context.words));
-  });
+  final edits = GroupEdits();
+  void move(OwnerPlace next) async {
+    if (place == OwnerPlace.identity && !await edits.canLeave()) return;
+    if (!mounted) return;
+    setState(() {
+      place = next;
+      revision++;
+      ReaderNavigation.of(context)?.current(next.location(context.words));
+    });
+  }
 
   Future<void> openPhone(OwnerPlace next) async {
     final w = context.words;
@@ -135,7 +140,7 @@ class _OwnerPage extends State<OwnerPage> {
       ),
       OwnerPlace.libraries => OwnerLibraries(api),
       OwnerPlace.readers => OwnerReaders(api),
-      OwnerPlace.identity => OwnerIdentity(api),
+      OwnerPlace.identity => OwnerIdentity(api, edits: edits),
       OwnerPlace.home => OwnerHome(api),
       OwnerPlace.intelligence => OwnerIntelligence(api),
       OwnerPlace.plugins => OwnerPlugins(api),
@@ -151,10 +156,16 @@ class _OwnerPage extends State<OwnerPage> {
     if (displayOf(context).readerChrome) {
       final w = context.words;
       final home = place == OwnerPlace.overview;
-      void reload() => setState(() {
-        check = widget.access.owner();
-        revision++;
-      });
+      void reload() async {
+        if (place == OwnerPlace.identity && !await edits.canLeave()) return;
+        if (mounted) {
+          setState(() {
+            check = widget.access.owner();
+            revision++;
+          });
+        }
+      }
+
       return PhoneOwnerStyle(
         child: PhoneSettingsPage(
           home

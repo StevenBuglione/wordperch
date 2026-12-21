@@ -9,6 +9,7 @@ import 'book_lists.dart';
 import 'catalogue.dart';
 import 'conversations.dart';
 import 'covers.dart';
+import 'display_link.dart';
 import 'fixture.dart';
 import 'notebook.dart';
 import 'owner.dart';
@@ -25,8 +26,14 @@ http.Response jsonReply(Object data, [int status = 200]) => http.Response.bytes(
 );
 
 class StudioLibrary {
-  StudioLibrary(this.state, {this.layout, bool signedOut = false})
-    : _signedOut = signedOut;
+  StudioLibrary(
+    this.state, {
+    this.layout,
+    bool signedOut = false,
+    bool paired = false,
+  }) : _signedOut = signedOut,
+       _display = SampleDisplay(paired);
+  final SampleDisplay _display;
   final String? layout;
   final printed = PrintedSamples();
   final String state;
@@ -168,6 +175,17 @@ class StudioLibrary {
         r.body.isEmpty ? <String, dynamic>{} : jsonDecode(r.body),
       );
       return result == null ? http.Response('{}', 405) : jsonReply(result);
+    }
+    if (!tv &&
+        !_signedOut &&
+        (path.startsWith('devices') || path.startsWith('pairings/'))) {
+      final result = _display.reply(
+        r.method,
+        path,
+        r.body.isEmpty ? <String, dynamic>{} : jsonDecode(r.body) as Json,
+      );
+      if (result == null) return http.Response('{}', 404);
+      return result == true ? http.Response('', 204) : jsonReply(result);
     }
     if (path == 'me/inbox/seen' && !tv && !_signedOut && r.method == 'POST') {
       _inboxRead = true;

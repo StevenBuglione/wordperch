@@ -6,6 +6,7 @@ import '../i18n/language.dart';
 import 'common.dart';
 import 'disclosures.dart';
 import 'metadata.dart';
+import 'provider_review.dart';
 import 'runtime.dart';
 
 class OwnerIntelligence extends StatelessWidget {
@@ -42,15 +43,15 @@ class OwnerIntelligence extends StatelessWidget {
                   : (on) async {
                       if (on &&
                           key == 'claudeReaders' &&
-                          !await confirm(
+                          !await reviewProvider(
                             c,
                             label,
-                            terms.join('\n\n'),
+                            terms,
                             claudeConfirm,
                           )) {
                         return;
                       }
-                      update({key: on});
+                      if (c.mounted) update({key: on});
                     },
             ),
             for (final t in terms)

@@ -92,6 +92,12 @@ const accessReview = [
     'text:Check your details and try again.',
   ),
   (
+    'options',
+    'Show other ways to sign in',
+    'text:More sign-in options',
+    'text:Use a Kavita API key',
+  ),
+  (
     'key',
     'Switch to an API key',
     'text:Use a Kavita API key',

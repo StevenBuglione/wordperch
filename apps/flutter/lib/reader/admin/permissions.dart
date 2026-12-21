@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import '../settings/heading.dart';
 import '../settings/phone_choice.dart';
 import 'common.dart';
 
@@ -87,16 +88,26 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Row(
-        children: [
-          Expanded(child: text(context.words.adminPermissions, 22, bold: true)),
-          IconButton(
-            tooltip: context.words.commonClose,
-            onPressed: saving ? null : () => Navigator.pop(context),
-            icon: const WpGlyph(Icons.close),
-          ),
-        ],
-      ),
+      if (displayOf(context).readerChrome)
+        SettingsHeading(
+          context.words.adminPermissions,
+          leading: circle(context.words.commonClose, Icons.close_rounded, () {
+            if (!saving) Navigator.pop(context);
+          }),
+        )
+      else
+        Row(
+          children: [
+            Expanded(
+              child: text(context.words.adminPermissions, 22, bold: true),
+            ),
+            IconButton(
+              tooltip: context.words.commonClose,
+              onPressed: saving ? null : () => Navigator.pop(context),
+              icon: const WpGlyph(Icons.close),
+            ),
+          ],
+        ),
       Text(widget.name),
       Pending(
         pending,
@@ -165,7 +176,8 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
                   ...option.value,
                   rights[option.key] as int?,
                 })
-                  n?.toString() ?? 'none': n?.toString() ?? 'No limit',
+                  n?.toString() ?? 'none':
+                      n?.toString() ?? context.words.clientUntilRemoved,
               },
               rights[option.key]?.toString() ?? 'none',
               (v) => put(option.key, v == 'none' ? null : int.parse(v)),
@@ -201,8 +213,13 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
         ],
         if (!validLimits(rights))
           Text(context.words.clientTheDailyLimitCannotExceedTheMonthly),
-        actions([
-          FilledButton(
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              visualDensity: VisualDensity.standard,
+              minimumSize: const Size(44, 50),
+            ),
             onPressed: dirty && !saving && validLimits(rights)
                 ? () => save(
                     Operation.changeAdminReaderPermissions,
@@ -212,7 +229,7 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
                 : null,
             child: Text(context.words.clientSavePermissions),
           ),
-        ]),
+        ),
         section(context.words.adminColumnSignIn),
         if (value['setBy'] == 'groups')
           Text('Managed by groups · ${listText(value['groups'])}'),

@@ -27,10 +27,16 @@ class _OwnerHomeState extends State<OwnerHome> {
   Future<void> addDate(OwnerSectionState page) async {
     final values = await ownerForm(context, context.words.adminAddDate, [
       OwnerField('title', context.words.adminName, hint: '2 to 40 characters'),
-      OwnerField('starts', context.words.clientFrom, hint: 'YYYY-MM-DD'),
+      OwnerField(
+        'starts',
+        context.words.clientFrom,
+        date: true,
+        hint: 'YYYY-MM-DD',
+      ),
       OwnerField(
         'ends',
         context.words.clientTo,
+        date: true,
         optional: true,
         hint: 'Leave blank for a single day.',
       ),
@@ -50,7 +56,8 @@ class _OwnerHomeState extends State<OwnerHome> {
         name.length > 40 ||
         words.isEmpty ||
         !date.hasMatch(from) ||
-        !date.hasMatch(to)) {
+        !date.hasMatch(to) ||
+        to.compareTo(from) < 0) {
       toast(context, context.words.clientCheckTheNameDatesAndTags);
       return;
     }

@@ -1,3 +1,5 @@
+import 'package:flutter/cupertino.dart'
+    show CupertinoDatePicker, CupertinoDatePickerMode;
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
@@ -13,13 +15,14 @@ class OwnerField {
     this.label, {
     this.value = '',
     this.secret = false,
+    this.date = false,
     this.optional = false,
     this.multiline = false,
     this.hint,
   });
   final String key, label, value;
   final String? hint;
-  final bool secret, optional, multiline;
+  final bool secret, optional, multiline, date;
 }
 
 Future<Map<String, String>?> ownerForm(
@@ -33,6 +36,17 @@ Future<Map<String, String>?> ownerForm(
   final save = ok ?? context.words.commonSave;
   final cancel = context.words.commonCancel;
   final phone = displayOf(context).readerChrome;
+  String? expanded;
+  void assign(OwnerField field, DateTime date) {
+    final day = date.toIso8601String().split('T').first;
+    values[field.key] = day;
+    if (field.key == 'starts' &&
+        values['ends']?.isNotEmpty == true &&
+        values['ends']!.compareTo(day) < 0) {
+      values['ends'] = day;
+    }
+  }
+
   Widget form(BuildContext context) => StatefulBuilder(
     builder: (c, rebuild) {
       final ready = fields.every(
@@ -40,38 +54,87 @@ Future<Map<String, String>?> ownerForm(
       );
       final controls = [
         for (final f in fields)
-          Padding(
-            padding: phone
-                ? const EdgeInsets.symmetric(vertical: 10, horizontal: 18)
-                : const EdgeInsets.only(top: 16),
-            child: TextFormField(
-              key: ValueKey(f.key),
-              initialValue: f.value,
-              obscureText: f.secret,
-              autocorrect: false,
-              enableSuggestions: !f.secret,
-              maxLines: f.multiline ? 5 : 1,
-              textInputAction: f.multiline
-                  ? TextInputAction.newline
-                  : f == fields.last
-                  ? TextInputAction.done
-                  : TextInputAction.next,
-              decoration: InputDecoration(
-                labelText: f.label,
-                helperText: f.hint,
-                helperMaxLines: 4,
-                border: phone ? InputBorder.none : null,
-                filled: phone ? false : null,
-                contentPadding: phone ? EdgeInsets.zero : null,
+          if (phone && f.date)
+            Column(
+              children: [
+                PhoneRow(
+                  f.label,
+                  value: values[f.key]!.isEmpty ? '—' : values[f.key]!,
+                  disclosure: false,
+                  trailing: Icon(
+                    expanded == f.key ? Icons.expand_less : Icons.expand_more,
+                  ),
+                  onTap: () {
+                    FocusScope.of(c).unfocus();
+                    rebuild(() {
+                      expanded = expanded == f.key ? null : f.key;
+                      if (expanded == f.key && values[f.key]!.isEmpty) {
+                        assign(
+                          f,
+                          DateTime.tryParse(values['starts'] ?? '') ??
+                              DateTime.now(),
+                        );
+                      }
+                    });
+                  },
+                ),
+                if (expanded == f.key) ...[
+                  SizedBox(
+                    height: 184,
+                    child: CupertinoDatePicker(
+                      mode: CupertinoDatePickerMode.date,
+                      initialDateTime: DateTime.parse(values[f.key]!),
+                      minimumDate: f.optional
+                          ? DateTime.tryParse(values['starts'] ?? '')
+                          : null,
+                      onDateTimeChanged: (v) => rebuild(() => assign(f, v)),
+                    ),
+                  ),
+                  if (f.optional)
+                    TextButton(
+                      onPressed: () => rebuild(() {
+                        values[f.key] = '';
+                        expanded = null;
+                      }),
+                      child: Text(c.words.adminClear),
+                    ),
+                ],
+              ],
+            )
+          else
+            Padding(
+              padding: phone
+                  ? const EdgeInsets.symmetric(vertical: 10, horizontal: 18)
+                  : const EdgeInsets.only(top: 16),
+              child: TextFormField(
+                key: ValueKey(f.key),
+                initialValue: f.value,
+                obscureText: f.secret,
+                autocorrect: false,
+                enableSuggestions: !f.secret,
+                maxLines: f.multiline ? 5 : 1,
+                textInputAction: f.multiline
+                    ? TextInputAction.newline
+                    : f == fields.last
+                    ? TextInputAction.done
+                    : TextInputAction.next,
+                decoration: InputDecoration(
+                  labelText: f.label,
+                  helperText: f.hint,
+                  helperMaxLines: 4,
+                  border: phone ? InputBorder.none : null,
+                  filled: phone ? false : null,
+                  contentPadding: phone ? EdgeInsets.zero : null,
+                ),
+                onChanged: (v) => rebuild(() => values[f.key] = v.trim()),
               ),
-              onChanged: (v) => rebuild(() => values[f.key] = v.trim()),
             ),
-          ),
       ];
       final action = FilledButton(
         style: phone
             ? FilledButton.styleFrom(
                 minimumSize: const Size(44, 50),
+                visualDensity: VisualDensity.standard,
                 textStyle: type(18, bold: true, optical: true),
               )
             : null,
@@ -106,6 +169,7 @@ Future<Map<String, String>?> ownerForm(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const SheetGrip(),
                 SettingsHeading(
                   title,
                   leading: circle(

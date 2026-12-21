@@ -115,7 +115,7 @@ void main() {
       await t.pumpWidget(ReaderApplication(api));
       await t.pumpAndSettle();
       final fields = find.byType(TextField);
-      final alternate = find.widgetWithText(TextButton, 'Use a Kavita API key');
+      final alternate = find.widgetWithText(TextButton, 'More sign-in options');
       final host = find.text('example.test');
       await t.enterText(fields.first, 'Sample');
       await t.enterText(fields.last, 'invalid');
@@ -140,6 +140,8 @@ void main() {
       expect(t.widget<TextField>(fields.first).controller!.text, 'Sample');
       expect(button('Sign in'), findsOneWidget);
       await t.tap(alternate);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Use a Kavita API key'));
       await t.pumpAndSettle();
       expect(t.getTopLeft(host), server);
       expect(fields, findsOneWidget);
@@ -171,6 +173,10 @@ void main() {
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField).last, 'discard password');
     final original = t.element(find.text('example.test'));
+    await t.ensureVisible(find.text('More sign-in options'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('More sign-in options'));
+    await t.pumpAndSettle();
     final owner = find.widgetWithText(TextButton, 'Owner sign-in');
     await t.ensureVisible(owner);
     await t.pumpAndSettle();
@@ -215,6 +221,7 @@ void main() {
         await t.pumpAndSettle();
       }
 
+      await tap('More sign-in options');
       await tap('Use a Kavita API key');
       final fields = find.byType(TextField);
       await t.enterText(fields.first, 'sample');

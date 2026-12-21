@@ -6,8 +6,10 @@ import 'package:wordperch_playground/data/bookmarks.dart';
 import 'package:wordperch_playground/data/browse.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/model_usage.dart';
+import 'package:wordperch_playground/data/pairing.dart';
 import 'package:wordperch_playground/data/print_pages.dart';
 import 'package:wordperch_playground/data/progress.dart';
+import 'package:wordperch_playground/data/remote.dart';
 import 'package:wordperch_playground/data/shelf_repository.dart';
 import 'package:wordperch_playground/domain/print_layout.dart';
 import 'package:wordperch_playground/reader/book_ask/round.dart';
@@ -47,6 +49,30 @@ void main() {
         sampleChapter('The crossing', sampleBooks.first.line).length,
       );
       expect(reach.done, isFalse);
+    },
+  );
+
+  test(
+    'Studio TV requires review, stays in the sample and can disconnect',
+    () async {
+      final api = open();
+      final link = Pairing(api);
+      final remote = RemoteControl(api);
+      expect(await link.devices(), isEmpty);
+      await expectLater(
+        link.approve('sample-tv', 'DEMO0001'),
+        throwsA(isA<ApiFailure>()),
+      );
+      await expectLater(link.review('0000'), throwsA(isA<ApiFailure>()));
+      final offer = await link.review('demo-0001');
+      final id = offer['id'] as String;
+      await link.approve(id, 'demo-0001');
+      expect((await link.devices()).single['name'], 'Studio TV');
+      await remote.command(id, 'play');
+      expect((await remote.now(id)).playing, isTrue);
+      expect(await Pairing(open()).devices(), isEmpty);
+      await link.revoke(id);
+      expect(await link.devices(), isEmpty);
     },
   );
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../ui/glass_menu.dart';
 import '../i18n/language.dart';
 import 'common.dart';
 
@@ -67,33 +68,78 @@ class OwnerFeedback extends StatelessWidget {
                   Text(item['reply'] as String),
                 ],
                 gap(10),
-                actions([
-                  TextButton(
-                    onPressed: () => reply(c, page, item),
-                    child: Text(
-                      item['reply'] == null
-                          ? context.words.adminReply
-                          : context.words.adminReplyAgain,
-                    ),
-                  ),
-                  for (final mark in {
-                    if (item['state'] == 'new') 'read': 'Mark as read',
-                    if (item['state'] == 'done')
-                      'new': 'Reopen'
-                    else
-                      'done': 'Mark as done',
-                  }.entries)
-                    TextButton(
-                      onPressed: () => page.send(
-                        Operation.adminMarkFeedback,
-                        id: item['id'] as String?,
-                        body: {'state': mark.key},
-                      ),
-                      child: Text(mark.value),
-                    ),
-                ]),
+                _FeedbackActions(item, page, () => reply(c, page, item)),
               ]),
           ],
         );
       });
+}
+
+class _FeedbackActions extends StatelessWidget {
+  const _FeedbackActions(this.item, this.page, this.reply);
+  final Json item;
+  final OwnerSectionState page;
+  final VoidCallback reply;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    final options = {
+      if (item['state'] == 'new') 'read': w.adminFeedbackMarkRead,
+      if (item['state'] == 'done')
+        'new': w.adminFeedbackReopen
+      else
+        'done': w.adminFeedbackMarkDone,
+    };
+    Future<void> mark(String state) async {
+      await page.send(
+        Operation.adminMarkFeedback,
+        id: item['id'] as String?,
+        body: {'state': state},
+      );
+    }
+
+    final label = item['reply'] == null ? w.adminReply : w.adminReplyAgain;
+    if (!displayOf(context).readerChrome) {
+      return actions([
+        TextButton(onPressed: reply, child: Text(label)),
+        for (final option in options.entries)
+          TextButton(
+            onPressed: () => mark(option.key),
+            child: Text(option.value),
+          ),
+      ]);
+    }
+    return Row(
+      children: [
+        Flexible(
+          child: FilledButton(onPressed: reply, child: Text(label)),
+        ),
+        const Spacer(),
+        Builder(
+          builder: (anchor) =>
+              circle(w.adminColumnStatus, Icons.more_horiz, () async {
+                final result = await showGlassMenu<String>(
+                  anchor,
+                  dismiss: w.commonClose,
+                  width: 248,
+                  items: [
+                    for (final option in options.entries)
+                      GlassMenuItem(
+                        option.key,
+                        option.value,
+                        option.key == 'new'
+                            ? Icons.undo
+                            : option.key == 'read'
+                            ? Icons.drafts_outlined
+                            : Icons.check_circle_outline,
+                      ),
+                  ],
+                );
+                if (result != null && anchor.mounted) await mark(result);
+              }),
+        ),
+      ],
+    );
+  }
 }

@@ -6,6 +6,7 @@ import '../data/api.dart';
 import '../data/pairing.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
+import 'admin/decision.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
@@ -54,26 +55,12 @@ class _DevicesPage extends State<DevicesPage> {
       final target = device ?? await service.review(code);
       if (!mounted) return;
       final label = device == null ? 'Approve' : 'Disconnect';
-      final accepted = await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: Text('$label ${target["name"]}?'),
-          content: Text(
+      final accepted = await ownerDecision(context, '$label ${target["name"]}?',
+
             device == null
                 ? context.words.clientThisTVWillBeAbleToShow
                 : context.words.clientThisTVWillNeedANewCode,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c, false),
-              child: Text(context.words.commonCancel),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(c, true),
-              child: Text(label),
-            ),
-          ],
-        ),
+          label, destructive:device!=null,
       );
       if (accepted != true || !mounted) return;
       final id = target['id'] as String;
@@ -135,6 +122,7 @@ class _DevicesPage extends State<DevicesPage> {
                     d['name'] as String,
                   ),
             trailing: TextButton(
+              style:TextButton.styleFrom(visualDensity:VisualDensity.standard, minimumSize:const Size(44,44)),
               onPressed: busy ? null : () => approve(d),
               child: Text(context.words.settingsDisconnect),
             ),

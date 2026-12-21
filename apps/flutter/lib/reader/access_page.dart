@@ -43,7 +43,7 @@ class _AccessPage extends State<AccessPage> {
   final label = TextEditingController(),
       secret = TextEditingController(),
       invitation = TextEditingController();
-  bool busy = false, invite = false;
+  bool busy = false, invite = false, options = false;
   @override
   void initState() {
     super.initState();
@@ -332,47 +332,56 @@ class _AccessPage extends State<AccessPage> {
               ),
             ),
           ],
-          if (entry.kavita || invite)
+          if (phone && !options && !invite && form == AccessForm.password)
             TextButton(
               style: secondary,
-              onPressed: busy
-                  ? null
-                  : () =>
-                        choose(withKey ? AccessForm.password : AccessForm.key),
-              child: Text(
-                withKey
-                    ? context.words.clientUseAPassword
-                    : context.words.clientUseAKavitaAPIKey,
-                textAlign: TextAlign.center,
-              ),
-            ),
-          TextButton(
-            style: secondary,
-            onPressed: busy ? null : toggleInvitation,
-            child: Text(
-              invite
-                  ? context.words.accessRemoveInvite
-                  : context.words.clientIHaveAnInvitation,
-              textAlign: TextAlign.center,
-            ),
-          ),
-          if (widget.access.browser)
-            TextButton(
-              style: phone
-                  ? secondary?.copyWith(
-                      foregroundColor: WidgetStatePropertyAll(
-                        Tones.of(context).secondary,
+              onPressed: busy ? null : () => setState(() => options = true),
+              child: Text(context.words.clientMoreSignInOptions),
+            )
+          else ...[
+            if (entry.kavita || invite)
+              TextButton(
+                style: secondary,
+                onPressed: busy
+                    ? null
+                    : () => choose(
+                        withKey ? AccessForm.password : AccessForm.key,
                       ),
-                    )
-                  : secondary,
-              onPressed: busy ? null : openOwner,
+                child: Text(
+                  withKey
+                      ? context.words.clientUseAPassword
+                      : context.words.clientUseAKavitaAPIKey,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            TextButton(
+              style: secondary,
+              onPressed: busy ? null : toggleInvitation,
               child: Text(
-                entry.admin
-                    ? context.words.clientAdministration
-                    : context.words.setupOwnerSignInLabel,
+                invite
+                    ? context.words.accessRemoveInvite
+                    : context.words.clientIHaveAnInvitation,
                 textAlign: TextAlign.center,
               ),
             ),
+            if (widget.access.browser)
+              TextButton(
+                style: phone
+                    ? secondary?.copyWith(
+                        foregroundColor: WidgetStatePropertyAll(
+                          Tones.of(context).secondary,
+                        ),
+                      )
+                    : secondary,
+                onPressed: busy ? null : openOwner,
+                child: Text(
+                  entry.admin
+                      ? context.words.clientAdministration
+                      : context.words.setupOwnerSignInLabel,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+          ],
         ],
       ],
     );

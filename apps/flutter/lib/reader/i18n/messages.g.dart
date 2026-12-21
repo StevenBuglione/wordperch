@@ -1084,6 +1084,7 @@ class ReaderStrings {
   String get clientMessageNotice => _language == 'es' ? "Tu administrador verá tu nombre y tu mensaje. No incluyas contraseñas ni claves." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ åđɱîñîšţŕåţöŕ ŵîļļ šéé ýöûŕ ñåɱé åñđ ɱéššåĝé. Ļéåʋé öûţ þåššŵöŕđš åñđ ķéýš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "Your administrator will see your name and message. Leave out passwords and keys.";
   String get clientMonth => _language == 'es' ? "Mes" : kDebugMode && _language == 'en-XA' ? "⟦Ṁöñţĥ ŏñ⟧" : "Month";
   String get clientMoreBooks => _language == 'es' ? "Más libros" : kDebugMode && _language == 'en-XA' ? "⟦Ṁöŕé ƀööķš ŏñé⟧" : "More books";
+  String get clientMoreSignInOptions => _language == 'es' ? "Más opciones de inicio de sesión" : kDebugMode && _language == 'en-XA' ? "⟦Ṁöŕé šîĝñ-îñ öþţîöñš ŏñé ţŵ⟧" : "More sign-in options";
   String get clientNeverAPaidModelWhateverCreditYour => _language == 'es' ? "Nunca se usará un modelo de pago, sea cual sea el saldo de tu clave. Los modelos gratuitos pueden conservar y usar lo que envíes." : kDebugMode && _language == 'en-XA' ? "⟦Ñéʋéŕ å þåîđ ɱöđéļ, ŵĥåţéʋéŕ çŕéđîţ ýöûŕ ķéý ĥåš. Ƒŕéé ɱöđéļš ɱåý ķééþ åñđ ûšé ŵĥåţ ýöû šéñđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "Never a paid model, whatever credit your key has. Free models may keep and use what you send.";
   String get clientNewAdministratorKey => _language == 'es' ? "Nueva clave de administrador" : kDebugMode && _language == 'en-XA' ? "⟦Ñéŵ åđɱîñîšţŕåţöŕ ķéý ŏñé ţŵ⟧" : "New administrator key";
   String get clientNextSentence => _language == 'es' ? "Frase siguiente" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ šéñţéñçé ŏñé⟧" : "Next sentence";
@@ -1129,6 +1130,8 @@ class ReaderStrings {
   String get clientPageLayout => _language == 'es' ? "Diseño de página" : kDebugMode && _language == 'en-XA' ? "⟦Þåĝé ļåýöûţ ŏñé⟧" : "Page layout";
   String get clientPartOfThisChapterHasnTBeen => _language == 'es' ? "Queda una parte del capítulo sin leer. El capítulo seguirá incompleto." : kDebugMode && _language == 'en-XA' ? "⟦Þåŕţ öƒ ţĥîš çĥåþţéŕ ĥåšñ’ţ ƀééñ ŕéåđ. Îţ šţåýš îñçöɱþļéţé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Part of this chapter hasn’t been read. It stays incomplete.";
   String get clientPassageSentToNotebook => _language == 'es' ? "Pasaje enviado al cuaderno." : kDebugMode && _language == 'en-XA' ? "⟦Þåššåĝé šéñţ ţö Ñöţéƀööķ. ŏñé ţŵŏ⟧" : "Passage sent to Notebook.";
+  String get clientPendingGroups => _language == 'es' ? "Guarda los grupos para aplicar estos cambios." : kDebugMode && _language == 'en-XA' ? "⟦Šåʋé ĝŕöûþš ţö åþþļý ţĥéšé çĥåñĝéš. ŏñé ţŵŏ ţĥ⟧" : "Save groups to apply these changes.";
+  String get clientPendingRemoval => _language == 'es' ? "Eliminación pendiente" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋåļ þéñđîñĝ ŏñé⟧" : "Removal pending";
   String get clientPersonalCredits => _language == 'es' ? "Créditos personales" : kDebugMode && _language == 'en-XA' ? "⟦Þéŕšöñåļ çŕéđîţš ŏñé ţ⟧" : "Personal credits";
   String get clientPluginPackagesCanBeUpTo64MB => _language == 'es' ? "Los paquetes de complementos pueden ocupar hasta 64 MB." : kDebugMode && _language == 'en-XA' ? "⟦Þļûĝîñ þåçķåĝéš çåñ ƀé ûþ ţö 64 ṀƁ. ŏñé ţŵŏ ţĥ⟧" : "Plugin packages can be up to 64 MB.";
   String get clientPluginRegistries => _language == 'es' ? "Registros de complementos" : kDebugMode && _language == 'en-XA' ? "⟦Þļûĝîñ ŕéĝîšţŕîéš ŏñé ţ⟧" : "Plugin registries";
@@ -1167,6 +1170,7 @@ class ReaderStrings {
   String get clientReviewDevice => _language == 'es' ? "Revisar dispositivo" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéʋîéŵ đéʋîçé ŏñé⟧" : "Review device";
   String get clientReviewPassage => _language == 'es' ? "Revisar pasaje" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéʋîéŵ þåššåĝé ŏñé⟧" : "Review passage";
   String get clientReviewPassages => _language == 'es' ? "Revisar pasajes" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéʋîéŵ þåššåĝéš ŏñé⟧" : "Review passages";
+  String get clientReviewTerms => _language == 'es' ? "Revisar condiciones" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéʋîéŵ ţéŕɱš ŏñé⟧" : "Review terms";
   String get clientSaveGoals => _language == 'es' ? "Guardar objetivos" : kDebugMode && _language == 'en-XA' ? "⟦Šåʋé ĝöåļš ŏñé⟧" : "Save goals";
   String get clientSavePermissions => _language == 'es' ? "Guardar permisos" : kDebugMode && _language == 'en-XA' ? "⟦Šåʋé þéŕɱîššîöñš ŏñé ţ⟧" : "Save permissions";
   String get clientSaveThisNoteBeforeOpeningItsHistory => _language == 'es' ? "Guarda la nota antes de abrir su historial." : kDebugMode && _language == 'en-XA' ? "⟦Šåʋé ţĥîš ñöţé ƀéƒöŕé öþéñîñĝ îţš ĥîšţöŕý. ŏñé ţŵŏ ţĥŕéé⟧" : "Save this note before opening its history.";
@@ -1236,6 +1240,7 @@ class ReaderStrings {
   String get clientUnavailableOnThisDevice => _language == 'es' ? "No disponible en este dispositivo." : kDebugMode && _language == 'en-XA' ? "⟦Ûñåʋåîļåƀļé öñ ţĥîš đéʋîçé. ŏñé ţŵŏ⟧" : "Unavailable on this device.";
   String get clientUnavailableOnThisServer => _language == 'es' ? "No disponible en este servidor." : kDebugMode && _language == 'en-XA' ? "⟦Ûñåʋåîļåƀļé öñ ţĥîš šéŕʋéŕ. ŏñé ţŵŏ⟧" : "Unavailable on this server.";
   String get clientUnsentFeedback => _language == 'es' ? "Tu mensaje no se ha enviado." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ɱéššåĝé ĥåšñ’ţ ƀééñ šéñţ. ŏñé ţŵŏ ţ⟧" : "Your message hasn’t been sent.";
+  String get clientUntilRemoved => _language == 'es' ? "Sin límite" : kDebugMode && _language == 'en-XA' ? "⟦Ñö ļîɱîţ ŏñ⟧" : "No limit";
   String get clientUnzipItIntoYourVaultEachBook => _language == 'es' ? "Descomprime el archivo en tu bóveda. Cada libro tendrá una carpeta de notas y una página con la lista de notas." : kDebugMode && _language == 'en-XA' ? "⟦Ûñžîþ îţ îñţö ýöûŕ ʋåûļţ. Éåçĥ ƀööķ ĝéţš å ƒöļđéŕ öƒ ñöţéš åñđ å þåĝé ļîšţîñĝ ţĥéɱ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧" : "Unzip it into your vault. Each book gets a folder of notes and a page listing them.";
   String get clientUpdateBooks => _language == 'es' ? "Libros nuevos" : kDebugMode && _language == 'en-XA' ? "⟦Ñéŵ ƀööķš ŏñé⟧" : "New books";
   String get clientUpdateXray => _language == 'es' ? "Guías de X-Ray" : kDebugMode && _language == 'en-XA' ? "⟦Х-Ŕåý ĝûîđéš ŏñé⟧" : "X-Ray guides";
