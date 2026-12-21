@@ -53,7 +53,7 @@ else
         exit 1
     fi
     sources() {
-        git archive "$revision" -- apps/flutter/{pubspec.yaml,pubspec.lock,assets,ios,lib} \
+        git archive "$revision" -- apps/flutter/{pubspec.yaml,pubspec.lock,assets,shaders,ios,lib} \
             ':(exclude)apps/flutter/assets/*.jpg' VERSION tools/dev/flutter-stage.sh tools/release/{ios-archive,flutter-archive}
     }
     if [[ $# == 3 ]]; then

@@ -20,7 +20,7 @@ number=${WORDPERCH_BUILD_NUMBER:-0}
 mkdir -p build
 stage=$(mktemp -d "$PWD/build/client.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
-cp -R lib pubspec.yaml pubspec.lock assets "$stage"
+cp -R lib pubspec.yaml pubspec.lock assets shaders "$stage"
 cp -R web_reader "$stage/web"
 cp -R ../../design/brand/web/{brand,manifest.webmanifest} "$stage/web/"
 rm -f "$stage"/assets/*.jpg
@@ -38,7 +38,7 @@ rm -rf "$stage"/lib/{studio,studio.dart,experiments,main.dart}
   fi
   flutter build web --release --no-pub --no-web-resources-cdn "${options[@]}" --target="lib/$entry.dart" \
     --dart-define="WORDPERCH_VERSION=$version" --dart-define="WORDPERCH_BUILD=$number"
-  for file in index.html main.dart.js flutter_bootstrap.js canvaskit/canvaskit.wasm assets/AssetManifest.bin.json; do
+  for file in index.html main.dart.js flutter_bootstrap.js canvaskit/canvaskit.wasm assets/AssetManifest.bin.json assets/shaders/tab_ink.frag; do
     test -s "build/web/$file"
   done
   grep -Fq "wordperch-flutter-$output" build/web/index.html

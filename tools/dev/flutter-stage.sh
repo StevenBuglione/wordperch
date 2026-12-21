@@ -6,7 +6,7 @@ if ! command -v flutter >/dev/null; then
 fi
 stage="$(mktemp -d "$PWD/build/host.XXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT
-cp -R lib pubspec.yaml pubspec.lock assets "$stage/"
+cp -R lib pubspec.yaml pubspec.lock assets shaders "$stage/"
 rm -f "$stage"/assets/*.jpg
 rm -rf "$stage"/lib/{studio,studio.dart,experiments,main.dart}
 rsync -a --exclude=.gradle --exclude=.cxx --exclude=local.properties \
