@@ -102,6 +102,8 @@ void main() {
     Future<void> show({required bool web}) async {
       await t.pumpWidget(
         MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: const [Locale('en'), Locale('es')],
           localizationsDelegates: const [
             ReaderStringsDelegate(),
             ...GlobalMaterialLocalizations.delegates,
