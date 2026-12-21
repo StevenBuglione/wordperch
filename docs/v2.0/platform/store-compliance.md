@@ -16,8 +16,8 @@ pass.
 | iPhone and iPad | App Store | `apps/flutter` with the iOS host in `apps/flutter/ios` |
 
 The web reader (`apps/flutter/web_reader`, served by the reader's server at `/reader/`) is not a store build. Server
-setup happens there. Admin, where plugin installation, registries and developer mode live, is shown only to the
-server's owner.
+setup happens there. Admin, where plugin installation, registries and the developer plugins setting live, is shown only
+to the server's owner.
 
 ## The rules
 
@@ -48,8 +48,9 @@ server's owner.
   description, permissions and an on or off switch; a plugin's name on its cards.
 - **May not:** a catalog of plugins that aren't installed, an install or update button, prices, ratings,
   recommendations, links to a registry or a plugin's sales page, or any web view of plugin content.
-- **Developer plugins:** a plugin the owner uploaded directly serves every reader. Its contributions show under its
-  name, like any other. It does not appear in the reader's Plugins list, which holds registry plugins only.
+- **Developer plugins:** a plugin the owner uploaded directly serves every reader, once the owner allows plugins
+  WordPerch hasn't reviewed. Its contributions show under its name, like any other. It does not appear in the reader's
+  Plugins list, which holds registry plugins only.
 
 ## Alternatives considered
 
@@ -88,4 +89,4 @@ it ships, and the release review checks them again:
 
 - Store listing text and screenshots: they follow these rules when the store builds are submitted.
 - The Wasm host (#94) changes nothing here: it runs on the server.
-- Listing developer-mode plugins in a reader's Plugins page with a label of their own.
+- Listing plugins the owner uploaded in a reader's Plugins page with a label of their own.

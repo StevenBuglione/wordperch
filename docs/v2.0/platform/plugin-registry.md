@@ -4,7 +4,7 @@ Decision record for [#95](https://github.com/StevenBuglione/wordperch/issues/95)
 
 [#307](https://github.com/StevenBuglione/wordperch/issues/307) replaced this record's first format, a JSON index over HTTPS (`wordperch-registry-1`) with ed25519 signatures of WordPerch's own, with an ordinary OCI registry and cosign signatures. The approval flow, permission checks, per-reader switches, downgrade refusal, size limits and direct upload are unchanged. The old format is gone: a registry added before this stays listed, and browsing it asks the owner to remove it and add its new address. Plugins already installed keep running. To move one to the new address, uninstall it, which keeps its data, and install it again from there.
 
-Third-party plugins still don't ship in 1.0 ([#88](https://github.com/StevenBuglione/wordperch/issues/88)). This record covers the trust chain and the approval flow of the WebAssembly plugin host. A package is one WebAssembly component (`.wasm`). An entry's plugin API range must start at 2; entries for 1.x are listed as unavailable ("…this server has 2.0.").
+WordPerch 1.0 ships no third-party plugins ([#88](https://github.com/StevenBuglione/wordperch/issues/88)). An owner who turns on [developer plugins](wasm-runtime.md#developer-plugins) can install them from a registry they trust. This record covers the trust chain and the approval flow of the WebAssembly plugin host. A package is one WebAssembly component (`.wasm`). An entry's plugin API range must start at 2; entries for 1.x are listed as unavailable ("…this server has 2.0.").
 
 ## Decision
 
@@ -53,7 +53,7 @@ Third-party plugins still don't ship in 1.0 ([#88](https://github.com/StevenBugl
 ## Dependencies
 
 - Builds on the [plugin host](../../../crates/plugins) and its permission approval (migration V30).
-- Third-party plugins stay out of 1.0 (#88).
+- 1.0 ships no third-party plugins (#88). Running one needs the owner's [developer plugins](wasm-runtime.md#developer-plugins) setting (#309).
 
 ## Storage
 

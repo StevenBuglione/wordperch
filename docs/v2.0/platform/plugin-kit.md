@@ -1,7 +1,8 @@
 # Plugin developer kit
 
 **Decision record for [#110](https://github.com/StevenBuglione/wordperch/issues/110). December 14, 2026. Updated for
-WebAssembly and plugin API 2 ([#269](https://github.com/StevenBuglione/wordperch/issues/269)), December 18, 2026.**
+WebAssembly and plugin API 2 ([#269](https://github.com/StevenBuglione/wordperch/issues/269)), December 18, 2026, and for
+authors without a WordPerch checkout ([#309](https://github.com/StevenBuglione/wordperch/issues/309)), December 21, 2026.**
 
 The goal: a reader asks their coding agent to "make a WordPerch plugin that sends my highlights to Anki", and gets a
 plugin that installs on their server and works. The kit is written for that agent. It reads files, runs commands and
@@ -14,23 +15,34 @@ WebAssembly component for plugin API 2 ([Plugins become WebAssembly components](
 
 | Piece | Where | What it does |
 |---|---|---|
-| Scaffold | `tools/plugin-kit/new <kind> <name> [--into plugins/…] [--label …]` | Copies a template into `plugins/<name>`, fills in the names and adds the crate to the plugins' Cargo workspace (`plugins/Cargo.toml`). It refuses an existing folder, an invalid id, a name Cargo or WordPerch's own crates use, a label that would break the code, and a folder outside `plugins/`. |
-| Templates | `tools/plugin-kit/templates/{library,provider,assistant}` | One crate per kind on the SDK: `Cargo.toml`, `plugin.json` (API 2), the plugin, its tests on the SDK's test host, and an `AGENTS.md`. Each passes rustfmt, clippy, its tests and `wordperch-plugin check` as generated, under any valid name. |
+| Scaffold | `wordperch-plugin new <kind> <name> [--into …] [--label …] [--sdk …]` | Makes a plugin in a folder anywhere, as a crate of its own with the plugins' lints, format and release profile. It refuses an existing folder, an invalid id, a name Cargo or WordPerch's own crates use, and a label that would break the code. `tools/plugin-kit/new` runs it for a checkout: the plugin lands in `plugins/<name>` and joins the plugins' Cargo workspace. |
+| One command to test | `wordperch-plugin test` | Run in the plugin's folder. Checks `plugin.json`, runs the tests, builds the package and checks it. Each failure is a sentence that says what is wrong and one that says what to change. |
+| Contract tests | `reading_aloud_contract!`, `reading_assistant_contract!`, `library_contract!` in the SDK | The rules a plugin must keep, run on the answers its author recorded. `wordperch-plugin test` refuses a plugin that provides reading aloud or a library and doesn't run them. |
+| SDK | `plugins/sdk/rust` (`wordperch-plugin`), `plugins/sdk/library` (`wordperch-plugin-library`) | Typed host calls, a test host that answers as the server does, and the contract tests. A library plugin has a crate of its own because its component exports a different world. |
+| Templates | `plugins/sdk/cli/templates` | One folder per kind, built into the command, and the parts they share. Each passes rustfmt, clippy, its tests and the package check as generated, under any valid name. |
 | Guides | `AGENTS.md` in each template, copied into each plugin | For coding agents, followed end to end. Each says what the kind can do today, how to test, build, pack and check, what is forbidden, the limits the server enforces, how to sign and install, and the checklist, naming each test. |
-| Build | `plugins/fixtures/build` (`nix build .#plugin-fixtures`) | Builds every package under `plugins/`, the scaffolded ones included, with pinned nixpkgs' rustc and LLD in the Nix sandbox, offline, from `plugins/Cargo.lock`, and packs each with `wordperch-plugin pack`. A scaffolded plugin's package lands at `<folder>/<plugin id>.wasm` with its digest in `plugins/fixtures/SHA256SUMS`. The development toolchain has no Wasm target, so this is the one way to build a package. |
+| Build | `plugins/fixtures/build` (`nix build .#plugin-fixtures`) | Builds every package under `plugins/`, the scaffolded ones included, with pinned nixpkgs' rustc and LLD in the Nix sandbox, offline, from `plugins/Cargo.lock`, and packs each with `wordperch-plugin pack`. A scaffolded plugin's package lands at `<folder>/<plugin id>.wasm` with its digest in `plugins/fixtures/SHA256SUMS`. The development toolchain has no Wasm target, so this is the one way to build a package in this repository. |
 | Validator | `tools/plugin-kit/check <plugin folder, plugin.json or package>…` | Runs `wordperch-plugin check` (`plugins/sdk/cli`). On a manifest: the server's rules (`Manifest::problems`) plus the kit's, which refuse unknown fields and name a `main` class plainly. On a package: everything the host refuses before running it (not a component, no manifest section or two, imports outside `wordperch:plugin/*`, a missing export). It names each problem in plain words and exits 1 on any. Advice, such as a missing author or a wildcard host, is printed but doesn't fail. |
-| Schema | `tools/plugin-kit/plugin.schema.json` | JSON Schema (2020-12) for `plugin.json`, plugin API 2: `api` is 2, `apiMinor` is optional (today's is 0), and `main` is gone. `crates/plugins/tests/kit_schema.rs` keeps its patterns, permissions, event kinds, setting types, required fields and API version equal to the host's manifest rules; `plugins/sdk/cli/tests/schema.rs` keeps its fields equal to the SDK's. |
+| Schema | `tools/plugin-kit/plugin.schema.json` | JSON Schema (2020-12) for `plugin.json`, plugin API 2: `api` is 2, `apiMinor` is optional (today's is 1), and `main` is gone. `crates/plugins/tests/kit_schema.rs` keeps its patterns, permissions, event kinds, setting types, required fields and API version equal to the host's manifest rules; `plugins/sdk/cli/tests/schema.rs` keeps its fields equal to the SDK's. |
 | View schema | `tools/plugin-kit/view.schema.json` | JSON Schema for a plugin view's tree ([Plugin UI as data](plugin-ui.md)). `crates/plugins/tests/kit_schema.rs` keeps its parts, fields and limits equal to `ViewNode`'s, and the SDK writes and checks trees as the server does. |
-| Samples | `plugins/samples/hello-{library,provider,assistant}` | Samples on the SDK, with the test-only contract components `hello-library-contract` and `hello-provider-contract`. |
+| Samples | `plugins/samples/hello-{library,provider,assistant,voice}` | Samples on the SDK, with the test-only contract components `hello-library-contract` and `hello-provider-contract`. |
 | Publishing | `wordperch-plugin catalog` | Writes a registry's catalog from its packages, after checking them. Standard tools (`wkg`, `oras`, `cosign`) publish and sign. See [Publishing a plugin](plugin-publishing.md). |
 
 ## Kinds and where they run today
 
 | Kind | What the template does | Runs on today's server |
 |---|---|---|
+| `library` | Speaks the [WordPerch Library Protocol](library-protocol.md), with a pretend server for its tests. | **Yes.** After approval, the owner adds a library with its address and each reader links an account. |
+| `reading-aloud` | Reads aloud with a speech service that offers `v1/audio/speech`. | **Yes.** The owner enters the service's address and key. |
 | `assistant` | A reading assistant (`Contributions::reading_assistant`) on a `Model`, with a stand-in model, every quote checked against the passage, and a Settings page whose choices are each reader's own (`reader_storage`). | **Yes.** After the owner approves `text:read` and `storage`, it appears among the reading providers and its page in Settings → Plugins. |
-| `library` | Starts and logs that it is installed. | **Installs and starts.** Setup opens no library from a plugin until [#209](https://github.com/StevenBuglione/wordperch/issues/209). The provider is a component of the test-only `library-plugin` world; `hello-library-contract` is the one to copy, and the library contract kit runs it. |
-| `provider` | Starts and logs that it is installed. | **Installs and starts.** No AI provider registers from a plugin until [#191](https://github.com/StevenBuglione/wordperch/issues/191). The provider is a component of the test-only `provider-plugin` world; `hello-provider-contract` is the one to copy, and the provider contract kit runs it. |
+| `provider` | Starts and logs that it is installed. | **Installs and starts, nothing more.** No AI provider registers from a plugin until [#191](https://github.com/StevenBuglione/wordperch/issues/191). `hello-provider-contract` implements the test-only `provider-plugin` world. |
+
+Agent harnesses ([#310](https://github.com/StevenBuglione/wordperch/issues/310)) and voice agents
+([#311](https://github.com/StevenBuglione/wordperch/issues/311)) get templates when their contracts settle. A new kind is
+one new folder in `plugins/sdk/cli/templates`.
+
+A plugin WordPerch hasn't reviewed runs only once the owner turns on
+[developer plugins](wasm-runtime.md#developer-plugins).
 
 Each guide says this plainly, so an agent doesn't promise more than the server does. A package runs where the
 WebAssembly plugin host does: on the Rust server.
@@ -41,12 +53,12 @@ WebAssembly plugin host does: on the Rust server.
 passes the harness on its first or second try. The kit makes that measurable:
 - A scaffold passes as generated, so the agent starts from green.
 - Every rule fails a named test, and the guide's checklist lists those names.
-- `tools/plugin-kit/check` gives each manifest and package problem in a sentence.
+- `wordperch-plugin test` gives each problem in a sentence, with what to change.
 
-The trial itself is a later step, with a sandboxed agent, synthetic data and the three kinds as targets.
+The trial itself is a later step, with a sandboxed agent, synthetic data and the kinds as targets.
 
-**Which reference plugins ship?** One per kind: a library, an AI provider and a reading assistant. Plugin API 2 also
-has endpoints, views, hooks, metadata sources and schedules. Open Library (`plugins/open-library`) shows a metadata
+**Which reference plugins ship?** One per kind: a library, reading aloud, an AI provider and a reading assistant.
+Plugin API 2 also has endpoints, views, hooks, metadata sources and schedules. Open Library (`plugins/open-library`) shows a metadata
 source and a view, and the test fixtures in `plugins/fixtures` show endpoints, hooks and schedules. Those kinds get
 templates when an agent needs one.
 
@@ -70,17 +82,17 @@ the plugin:
 
 ## Alternatives considered
 
-- **A `wordperch plugin new` subcommand.** Rejected again. The scaffold is a script beside the build that uses only
-  Python's standard library, which the hooks already need. `wordperch-plugin` packs, checks and writes catalogs, which need the
-  WebAssembly encoder and ring; scaffolding needs neither.
+- **A scaffold script in this repository only.** Reversed by #309. An outside author has no checkout, so the templates
+  moved into the `wordperch-plugin` command, and the script now runs it.
+- **One SDK crate with a feature for library plugins.** Rejected. Cargo joins the features of every crate it builds
+  together, so one library plugin in a workspace would change the world every other plugin exports.
 - **Templates equal to the samples byte for byte.** Rejected. The samples keep details a new plugin shouldn't copy,
-  such as Java-style hash codes in storage keys. The templates are tested by building them instead: the test scaffolds each kind under a short and a
-  40-character name and builds, packs and checks the result.
-- **Templates that include the library or provider component.** Rejected. A component carries the worlds of every
-  crate it links, so the provider can't share a crate with the SDK plugin. The guides point to the contract samples
-  until the server loads those kinds (#209, #191).
-- **Building packages with `cargo build --target wasm32-unknown-unknown` directly.** Rejected. The development and
-  gate toolchains have no Wasm target, and a Nix build is reproducible, offline and the same one the fixtures use.
+  such as Java-style hash codes in storage keys. The templates are tested by building
+  them instead: the test scaffolds each kind under a short and a 40-character name and builds, packs and checks the
+  result.
+- **Building this repository's packages with `cargo build --target wasm32-unknown-unknown`.** Rejected. The development
+  and gate toolchains have no Wasm target, and a Nix build is reproducible and offline. Outside authors do build that
+  way, with rustup's toolchain.
 
 ## Verification
 
@@ -91,19 +103,21 @@ tools/dev/cargo nextest run --package wordperch-plugins --test kit_schema
 tools/plugin-kit/check plugins/samples/hello-assistant plugins/samples/hello-assistant/hello-assistant.wasm
 ```
 
-- `tests/integration/test_plugin_kit.py` scaffolds each kind and checks that every token is filled, that the crate
-  joins the workspace once, and that the kit refuses names, labels and folders that would break the build. Its build
-  test runs `nix build .#plugin-kit-templates`: in the Nix sandbox, offline, each template is scaffolded under a short
-  and a 40-character name; the six crates pass rustfmt, clippy with `-D warnings` and their own tests; each builds for
-  `wasm32-unknown-unknown` with the fixtures' toolchain (nixpkgs rustc 1.99, LLD 21), packs and passes `wordperch-plugin
-  check` as a folder and as a package.
+- `plugins/sdk/cli/tests` checks what `new` writes and refuses, and what `test` says about each kind of failure.
+  `plugins/sdk/rust/tests/contract.rs` and `plugins/sdk/library/tests/contract.rs` break a plugin in every way the contract
+  tests look for and check each explanation.
+- `tests/integration/test_plugin_kit.py` runs `nix build .#plugin-kit-templates`, offline in the Nix sandbox. It makes every
+  kind twice in the guests' workspace, under a short and a 40-character name. It also works as an outside author: it
+  packages the SDK and the command with `cargo package`, moves the repository away, makes every kind from those crates,
+  and runs `wordperch-plugin test` on each. Last, it breaks one plugin and checks the explanation.
 - `kit_schema.rs` and `plugins/sdk/cli/tests/schema.rs` keep the schema equal to the host's rules and the SDK's fields.
 
 Everything runs locally on synthetic data: no registry, account, network or model.
 
 ## Not in this deliverable
 
-- Loading library and AI-provider plugins ([#209](https://github.com/StevenBuglione/wordperch/issues/209),
-  [#191](https://github.com/StevenBuglione/wordperch/issues/191)).
+- Publishing the SDK and the command on crates.io. They are packaged and tested, but the owner chooses the version and
+  publishes. Until then authors use `--sdk`.
+- Loading AI-provider plugins ([#191](https://github.com/StevenBuglione/wordperch/issues/191)).
 - Templates for endpoints, hooks, metadata sources and schedules.
 - The timed agent trial described under "How do we measure success?".

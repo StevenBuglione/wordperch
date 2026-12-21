@@ -52,7 +52,7 @@ The plugins, their SDK and its command-line tool are a separate Cargo workspace,
 - **Sources:** the comment, file size, glob and lint-silencing rules cover every tracked Rust file.
 - **The SDK's surface** (`tests/public_api.rs`): `plugins/sdk/rust/public-api.txt` changes only on purpose, like a contract crate's.
 - **Isolation** (`tests/plugins.rs`): a plugin uses the SDK's imports for files, network and time, never the standard library's.
-- **New plugins:** each template in `tools/plugin-kit/templates` opts in to the workspace lints.
+- **New plugins:** the Cargo.toml `tools/plugin-kit/new` writes opts in to the workspace lints. One made elsewhere gets a copy of them.
 
 Every rule holds with no exceptions. Nothing in either Rust workspace is listed in a baseline or an allowlist: `cargo xtask lints` fails on any finding, and the size and glob checks fail on any file. Fix a finding, or silence a single one with `#[expect(lint, reason = "...")]` where the code is right and the lint can't tell. For example, a serde helper must take its field by reference, or a wait runs on a thread of its own. A lossy number conversion goes through `wordperch_core::numeric`, the one place an `as` cast is written.
 

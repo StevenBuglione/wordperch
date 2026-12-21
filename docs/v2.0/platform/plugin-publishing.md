@@ -2,7 +2,7 @@
 
 This guide is for publishers who want server owners to install their WordPerch plugins from a registry ([#95](https://github.com/StevenBuglione/wordperch/issues/95)). A registry is an ordinary OCI registry, such as GitHub's or GitLab's. It holds your packages and a catalog that lists them, and you sign both with cosign. Owners add your catalog's address and your public key in Admin → Plugins → Registries. WordPerch then installs only packages your key signed and that match their listing. The [decision record](plugin-registry.md) explains why it works this way.
 
-A package is one WebAssembly component for plugin API 2 ([#269](https://github.com/StevenBuglione/wordperch/issues/269)), written in Rust on the `wordperch-plugin` SDK. Start with the [plugin kit](plugin-kit.md): `tools/plugin-kit/new` makes a plugin that already builds and passes the checks below. Third-party plugins don't ship in WordPerch 1.0.
+A package is one WebAssembly component for plugin API 2 ([#269](https://github.com/StevenBuglione/wordperch/issues/269)), written in Rust on the `wordperch-plugin` SDK. Start with the [plugin kit](plugin-kit.md): `wordperch-plugin new` makes a plugin that already builds and passes the checks below. WordPerch doesn't review plugins from other registries, so an owner must turn on [developer plugins](wasm-runtime.md#developer-plugins) to run yours.
 
 The commands below use `wordperch-plugin`, the command in [`plugins/sdk/cli`](../../../plugins/sdk/cli). From a WordPerch checkout, run it as `tools/dev/cargo run -q --manifest-path plugins/Cargo.toml --bin wordperch-plugin -- <command>`, or install it with `cargo install --locked --path plugins/sdk/cli`. You also need [cosign](https://github.com/sigstore/cosign) 3, [wkg](https://github.com/bytecodealliance/wasm-pkg-tools) and [oras](https://oras.land).
 
@@ -45,10 +45,10 @@ A package is a WebAssembly component of the `wordperch-plugin` world in [`plugin
 }
 ```
 
-[`tools/plugin-kit/plugin.schema.json`](../../../tools/plugin-kit/plugin.schema.json) describes every field. `api` is 2; `apiMinor` names a newer minor if the plugin needs one (today's is 0); a manifest that names a `main` class is refused.
+[`tools/plugin-kit/plugin.schema.json`](../../../tools/plugin-kit/plugin.schema.json) describes every field. `api` is 2; `apiMinor` names a newer minor if the plugin needs one (today's is 1, which `provides`, `service`, `data` and `reads` need); a manifest that names a `main` class is refused.
 
 - **In a WordPerch checkout**, a plugin made with the kit is built by `plugins/fixtures/build`. Nix builds every package under `plugins/` for `wasm32-unknown-unknown` with pinned nixpkgs' rustc and LLD, offline, and packs it. Yours lands at `plugins/<name>/<plugin id>.wasm`.
-- **Anywhere else**, build your crate's library for `wasm32-unknown-unknown` (`crate-type = ["cdylib"]`, `cargo build --release --target wasm32-unknown-unknown`) on the SDK, then pack the module with `wordperch-plugin pack target/wasm32-unknown-unknown/release/word_lookup.wasm plugin.json word-lookup-2.0.0.wasm`. Packing makes the module a component with the same encoder the SDK's bindings come from, and refuses anything the server would refuse.
+- **Anywhere else**, run `wordperch-plugin test` in the plugin's folder. It tests, builds, packs and checks, and leaves the package at `target/wordperch/<plugin id>.wasm`. To do it by hand, build your crate's library for `wasm32-unknown-unknown` (`crate-type = ["cdylib"]`, `cargo build --release --target wasm32-unknown-unknown`) on the SDK, then pack the module with `wordperch-plugin pack target/wasm32-unknown-unknown/release/word_lookup.wasm plugin.json word-lookup-2.0.0.wasm`. Packing makes the module a component with the same encoder the SDK's bindings come from, and refuses anything the server would refuse.
 
 Then check it as the server will: `wordperch-plugin check word-lookup-2.0.0.wasm` (`tools/plugin-kit/check` in a checkout). The server refuses, with `invalid_plugin` and a reason:
 

@@ -2,7 +2,7 @@
 
 [Provider contract](library-provider.md) · [Core boundary](core-boundary.md) · [OpenAPI document](../../../contracts/library/v1.openapi.json)
 
-This protocol lets a library server connect to WordPerch with no adapter. It is the HTTP form of the library provider contract, `LibraryProvider` in [`wordperch_library_provider_api::provider`](../../../crates/library-provider-api/src/provider.rs): one operation per method, the same capabilities and the same failure codes. [`contracts/library/v1.openapi.json`](../../../contracts/library/v1.openapi.json) is the normative description. The server has no client for the protocol yet: today it reads Kavita only.
+This protocol lets a library server connect to WordPerch with no adapter. It is the HTTP form of the library provider contract, `LibraryProvider` in [`wordperch_library_provider_api::provider`](../../../crates/library-provider-api/src/provider.rs): one operation per method, the same capabilities and the same failure codes. [`contracts/library/v1.openapi.json`](../../../contracts/library/v1.openapi.json) is the normative description. The server itself has no client for the protocol. A library plugin made with `wordperch-plugin new library` speaks it for the operations every library needs ([plugin kit](plugin-kit.md)).
 
 This page explains the rules the schema cannot express. Where they differ, the OpenAPI document wins for shapes and this page wins for behaviour.
 

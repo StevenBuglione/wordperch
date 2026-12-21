@@ -86,7 +86,7 @@ What this decided:
 | Core's catalog mirror | Stored provider IDs in integer columns until V55. Since #90's [work and copy migration](library-identity.md#the-migration) the columns are text and core's types carry IDs as strings, so a library's IDs may be any text. `wordperch_library::catalog::text` refuses only empty IDs, IDs with control characters and IDs longer than 256 characters (`MAX_UPSTREAM_ID`). Kavita's revision is the later of its two change timestamps, which is what the mirror stored before the contract, so no series is read again after an upgrade. |
 | Kavita's place (`wordperch_core::reading::kavita`) | **Decided: stays in core.** It turns a library position into a WordPerch place. That depends on core's anchors and fixture parity, so the conversion happens on core's side of the contract. |
 | Plugin boundary | Plugins build against the SDK and WIT in `plugins/`, never against a server crate. |
-| Native protocol client | Not built yet. The [WordPerch Library Protocol](library-protocol.md) is specified, and setup can't connect a protocol library: adding one is part of #90's connection model. |
+| Native protocol client | Not built yet. The [WordPerch Library Protocol](library-protocol.md) is specified. The server can't connect one by itself; a library plugin made with `wordperch-plugin new library` can ([plugin kit](plugin-kit.md)). |
 
 ## Verification
 

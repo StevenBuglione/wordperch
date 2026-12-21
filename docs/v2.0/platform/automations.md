@@ -160,6 +160,6 @@ Readwise and real accounts are never contacted.
 
 - Scheduled triggers.
 - Two-way sync.
-- A plugin kit template for hooks (`tools/plugin-kit/new hook`).
+- A plugin kit template for hooks (`wordperch-plugin new hook`).
 - Exporting automations in the reader's archive.
 - An owner view of automations' totals.
