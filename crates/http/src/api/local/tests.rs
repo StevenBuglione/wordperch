@@ -1,8 +1,3 @@
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the fixture seeds a claimed installation directly"
-)]
-
 use std::sync::Arc;
 
 use axum::body::{Body, to_bytes};
