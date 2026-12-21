@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/widgets.dart';
 
 import '../ui/adaptive.dart';
@@ -18,7 +19,6 @@ class DockScroll {
   }) {
     if (event.depth != 0 ||
         event.metrics.axis != Axis.vertical ||
-        event.dragDetails == null ||
         event.metrics.outOfRange ||
         !displayOf(context).mobile ||
         MediaQuery.accessibleNavigationOf(context) ||
@@ -28,6 +28,15 @@ class DockScroll {
     if (!hasPlayer) {
       restore();
       return false;
+    }
+    if (event.dragDetails == null) {
+      final origin = event.context;
+      if (origin == null) return false;
+      final scrollable = Scrollable.maybeOf(origin);
+      if (scrollable == null ||
+          scrollable.position.userScrollDirection == ScrollDirection.idle) {
+        return false;
+      }
     }
     final delta = event.scrollDelta ?? 0;
     _travel = (_travel.sign == delta.sign ? _travel : 0) + delta;

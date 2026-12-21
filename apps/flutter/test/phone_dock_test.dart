@@ -1,9 +1,11 @@
+import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/kit.dart';
 import 'package:wordperch_playground/reader/destinations.dart';
 import 'package:wordperch_playground/reader/mini_player.dart';
 import 'package:wordperch_playground/reader/phone_bar.dart';
+import 'package:wordperch_playground/reader/resume_strip.dart';
 import 'package:wordperch_playground/ui/navigation_mark.dart';
 import 'package:wordperch_playground/ui/phone_tab_glass.dart';
 
@@ -63,6 +65,81 @@ void main() {
         );
       }
     }
+  });
+
+  Future<void> wheel(WidgetTester t, double pixels) async {
+    await t.sendEventToBinding(
+      PointerScrollEvent(
+        position: const Offset(155, 460),
+        scrollDelta: Offset(0, pixels),
+      ),
+    );
+    await t.pump();
+  }
+
+  testWidgets(
+    'Wheel input folds Now Reading in place and reverses mid-flight',
+    (t) async {
+      await openPhone(t);
+      final pill = find.byType(ResumeStrip);
+      final origin = t.getRect(pill);
+      double progress() => t.widget<ResumeStrip>(pill).collapse;
+      final shelf = find.byKey(const PageStorageKey('discovery'));
+      final view = find
+          .descendant(of: shelf, matching: find.byType(Scrollable))
+          .first;
+      final position = t.state<ScrollableState>(view).position;
+      position.jumpTo(130);
+      await t.pumpAndSettle();
+      expect(progress(), 0);
+      position.jumpTo(0);
+      await t.pumpAndSettle();
+      await wheel(t, 12);
+      await t.pumpAndSettle();
+      expect(progress(), 0);
+      await wheel(t, 160);
+      await t.pump(const Duration(milliseconds: 150));
+      expect(progress(), inExclusiveRange(0, 1));
+      expect(t.getRect(pill).width, lessThan(origin.width));
+      expect(t.getRect(pill).top, greaterThan(origin.top));
+      await wheel(t, -50);
+      await t.pumpAndSettle();
+      expect(t.getRect(pill), origin);
+      await wheel(t, 130);
+      await t.pumpAndSettle();
+      expect(progress(), 1);
+      expect(t.getCenter(pill).dx, closeTo(201, 1));
+      expect(
+        t.getCenter(pill).dy,
+        closeTo(t.getCenter(button('Search')).dy, 1),
+      );
+      expect(button('Navigation').hitTestable(), findsOneWidget);
+      await wheel(t, -140);
+      await t.pumpAndSettle();
+      expect(t.getRect(pill), origin);
+      expect(button('Home').hitTestable(), findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('Wheel scrolling on Details moves the same listening session', (
+    t,
+  ) async {
+    await openPhone(t);
+    await click(t, 'Details');
+    await click(t, 'Listen');
+    await click(t, 'Minimize');
+    MiniPlayer player() => t.widget<MiniPlayer>(find.byType(MiniPlayer));
+    final session = player().item.player;
+    await wheel(t, 155);
+    await t.pumpAndSettle();
+    expect(player().compact, isTrue);
+    expect(player().item.player, same(session));
+    await wheel(t, -120);
+    await t.pumpAndSettle();
+    expect(player().compact, isFalse);
+    expect(player().item.player, same(session));
+    await t.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('Details folds on drag and restores the same session in place', (

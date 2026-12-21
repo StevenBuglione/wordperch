@@ -350,6 +350,18 @@ async def phone_tab_motion(page, args):
     assert "Continue reading" in (await command(page, "probe"))["controls"]
 
 
+async def phone_dock_scroll(page, args):
+    await page.mouse.move(182, 459)
+    for label, amount, expected in (("fold", 243, "Navigation"), ("restore", -243, "Home")):
+        await page.mouse.wheel(0, amount)
+        await page.wait_for_function("""async expected => {
+            const {controls} = JSON.parse(await wpStudio("probe"));
+            return controls.includes("@nowReading") && controls.includes(expected);
+        }""", arg=expected, timeout=3500)
+        await page.wait_for_timeout(380)
+        await capture(page, "phone-home-wheel-" + label, args)
+
+
 async def phone_journey(page, display, args, steps):
     previous = 0
     for step, _, _ in steps:
@@ -1069,6 +1081,7 @@ async def display_check(browser, model, display, args, limit):
                     if scene == "home" and args.motion and reader_tours:
                         if display == "phone":
                             await phone_tab_motion(page, args)
+                            await phone_dock_scroll(page, args)
                         await phone_journey(page, display, args, model["phoneJourney"])
                         if display == "phone":
                             await chapter_journey(page, args, model["chapterJourney"])
