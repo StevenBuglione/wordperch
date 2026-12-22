@@ -237,7 +237,10 @@ impl RecipeImages {
     }
 
     pub async fn lost(&self, program: &str) -> bool {
-        self.ledger.get(program).is_some() && self.current(program).await.is_none()
+        let Some(entry) = self.ledger.get(program) else {
+            return false;
+        };
+        matches!(self.runtime.image(&entry.current).await, Err(Error::Refused(_)))
     }
 
     #[must_use]

@@ -76,6 +76,28 @@ fn env(dir: &Path) -> Env {
     Arc::new(move |name| matches!(name, "PATH" | "XDG_RUNTIME_DIR").then(|| dir.clone()))
 }
 
+fn listens(calls: &Path) -> std::io::Result<Vec<PathBuf>> {
+    Ok(std::fs::read_to_string(calls)?
+        .split_whitespace()
+        .filter_map(|word| word.strip_prefix("--socket-property=ListenStream="))
+        .map(PathBuf::from)
+        .collect())
+}
+
+#[tokio::test]
+async fn a_service_still_stopping_cannot_take_the_next_ones_socket() {
+    let dir = tempfile::tempdir().unwrap();
+    let calls = dir.path().join("calls");
+    for name in ["podman", "systemctl", "systemd-run"] {
+        command(dir.path(), name, &format!("echo {name} \"$@\" >> {}", calls.display())).unwrap();
+    }
+    let _first = Engines::system(&env(dir.path()), "home").await;
+    let _second = Engines::system(&env(dir.path()), "home").await;
+    let sockets = listens(&calls).unwrap();
+    assert_eq!(sockets.len(), 2);
+    assert_ne!(sockets[0], sockets[1]);
+}
+
 #[tokio::test]
 async fn the_server_starts_and_stops_its_own_podman_service() {
     let dir = tempfile::tempdir().unwrap();
@@ -100,8 +122,9 @@ async fn the_server_starts_and_stops_its_own_podman_service() {
     command(dir.path(), "systemd-run", &note("systemd-run")).unwrap();
     std::fs::remove_file(&calls).unwrap();
     let unit = format!("wordperch-podman-{}", &wordperch_agents::sha256(b"home")[..12]);
-    let socket = dir.path().join(&unit).join("podman.sock");
     let engines = Engines::system(&env(dir.path()), "home").await;
+    let socket = listens(&calls).unwrap().pop().unwrap();
+    assert_eq!(socket.parent(), Some(dir.path().join(&unit).as_path()));
     let engine = FakeEngine::listen(socket.clone(), "5.4.0").unwrap();
     assert!(matches!(engines.detect().await, EngineStatus::Ready { .. }));
     assert_eq!(engine.socket(), socket);

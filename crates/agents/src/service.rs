@@ -133,10 +133,11 @@ impl Service {
         let systemd_run = program(env, "systemd-run").ok_or(NO_SESSION)?;
         let digest = crate::sha256(identity.as_bytes());
         let unit = format!("wordperch-podman-{}", digest.get(..12).unwrap_or_default());
-        let mut start = [0u8; 4];
+        let mut start = [0u8; 3];
         let _ = getrandom::fill(&mut start);
+        let start = crate::hex(&start);
         let service = Self {
-            socket: runtime.join(&unit).join("podman.sock"),
+            socket: runtime.join(&unit).join(format!("{start}.sock")),
             unit,
             runtime,
             systemctl,
@@ -144,7 +145,7 @@ impl Service {
         };
         service.stop().await;
         service.running.store(true, Ordering::Relaxed);
-        let unit = format!("--unit={}-{}", service.unit, crate::hex(&start));
+        let unit = format!("--unit={}-{start}", service.unit);
         let listen = format!("--socket-property=ListenStream={}", service.socket.display());
         let podman = podman.to_string_lossy();
         let arguments = [
