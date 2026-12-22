@@ -84,12 +84,16 @@ opt-level = 3
 
 # What ships: stable LLVM only, built by `nix build .#wordperch-server`.
 [profile.release]
-opt-level = 3
-lto = "fat"
-codegen-units = 1
-debug = "line-tables-only"
+opt-level = 2
+lto = false
+codegen-units = 64
+debug = 0
 panic = "unwind"
 incremental = false
+
+[profile.release.package.wordperch-server]
+opt-level = 1
+codegen-units = 256
 
 # The binaries the gate's conformance comparison runs (`tools/dev/rust-gate conformance`): release code without the
 # shipping link (fat LTO, one codegen unit), which only the shipped binary needs. `nix build` still builds and checks

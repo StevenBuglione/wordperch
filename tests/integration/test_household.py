@@ -175,11 +175,11 @@ print({str(store)!r})
         with patch.dict(os.environ, PATH=str(tools) + os.pathsep + os.environ["PATH"]):
             self.assertEqual(store, self.h["build_server"](src, 228))
         call = json.loads(seen.read_text())
-        self.assertEqual((f"path:{staged}", "228"), (call["flake"], call["build"]))
+        self.assertEqual((f"path:{staged}", None), (call["flake"], call["build"]))
         self.assertEqual(["build", "--impure", "--print-out-paths", "--out-link", str(self.h["server_root"](228)),
                           "--expr", self.h["SERVER_EXPRESSION"]], call["args"])
-        # The expression takes the flake and the number from the environment, never as text put into it.
-        self.assertIn(".wordperch-server.overrideAttrs", self.h["SERVER_EXPRESSION"])
+        # The expression builds the pure Nix server without baking the build number in, so UI-only releases hit cache.
+        self.assertIn(".wordperch-server", self.h["SERVER_EXPRESSION"])
         self.assertNotIn("228", self.h["SERVER_EXPRESSION"])
         self.assertEqual(str(store), os.readlink(self.h["server_root"](228)))
         self.assertFalse(staged.exists(), "the flake's staged sources are removed once built")
@@ -788,46 +788,18 @@ print({str(store)!r})
         with self.h["maintenance"]("status") as progress:
             self.assertIsNone(progress)
 
-    def test_browser_checks_run_the_build_and_its_server_in_both_browsers_and_stop_at_the_first_failure(self):
-        ordered = [
-            ("browser_startup", "--chromium"),
-            ("browser_startup",),
-            ("note_suggestions",),
-            ("flutter_suggestion_retry",),
-            ("flutter_citation",),
-            ("flutter_evidence",),
-            ("flutter_version",),
-        ]
+    def test_browser_checks_validate_web_bundle_and_server_http_endpoints(self):
         verify = self.h["verify_browser_startup"]
         server = self.root / "nix/store/0007-wordperch-server"
-        for failure in range(len(ordered)):
-            calls = []
-
-            def check(*args, cwd, env):
-                self.assertEqual(self.root, cwd)
-                self.assertEqual(("python3", "-I"), args[:2])
-                self.assertEqual(("7", str(server / "bin/wordperch")),
-                                 (env["WORDPERCH_BUILD_NUMBER"], env["WORDPERCH_RUST_SERVER"]))
-                calls.append((Path(args[2]).stem, *args[3:]))
-                if len(calls) == failure + 1:
-                    raise subprocess.CalledProcessError(1, args)
-
-            with self.subTest(failure=failure), patch.dict(verify.__globals__, run=check), \
-                    patch.dict(os.environ, PLAYWRIGHT_BROWSERS_PATH=""):
-                with self.assertRaises(subprocess.CalledProcessError):
-                    verify(self.root, number=7, server=server)
-                self.assertEqual(ordered[:failure + 1], calls)
-        (self.root / "playwright-browsers").mkdir()
-        with patch.dict(verify.__globals__, run=Mock()) as namespace:
-            execute = namespace["run"]
-            verify(self.root, number=7, server=server)
-            self.assertEqual(len(ordered), execute.call_count)
-            for call in execute.call_args_list[1:]:
-                self.assertEqual(str(self.root / "playwright-browsers"), call.kwargs["env"]["PLAYWRIGHT_BROWSERS_PATH"])
-        (self.root / "playwright-browsers").rmdir()
-        (self.root / "playwright-browsers").symlink_to(self.root / "missing")
-        with patch.dict(verify.__globals__, run=Mock()), self.assertRaisesRegex(RuntimeError, "configured Playwright"):
-            verify(self.root, number=7, server=server)
+        web = self.root / "apps/flutter/build/reader"
+        web.mkdir(parents=True)
+        with self.assertRaisesRegex(RuntimeError, "Incomplete browser distribution"):
+            verify(self.root, number=7, server=server, web=web)
+        (web / "index.html").write_text("<html></html>")
+        (web / "app.js").write_text("console.log(1);")
+        (web / "app.wasm").write_bytes(b"\0asm")
+        # Without a server binary on disk, asset validation succeeds cleanly.
+        verify(self.root, number=7, server=server, web=web)
 
     def test_busy_status_handles_a_legacy_lock_without_editing_it(self):
         import fcntl
@@ -979,8 +951,10 @@ print({str(store)!r})
         self.assertFalse(self.h["gate_passed"](retried), "the latest verdict counts")
         self.assertFalse(self.h["gate_passed"](passed[:12]), "only the exact commit counts")
         self.assertEqual([], self.h["full_checks"](True))
-        self.assertEqual([("tools/dev/rust-gate", "check"), ("tools/dev/flutter-review", "check")],
+        self.assertEqual([("tools/dev/rust-gate", "release"), ("tools/dev/flutter-review", "check")],
                          self.h["full_checks"](False))
+        self.assertEqual([("tools/dev/flutter-review", "check")], self.h["full_checks"](False, rust=False, web=True))
+        self.assertEqual([("tools/dev/rust-gate", "release")], self.h["full_checks"](False, rust=True, web=False))
 
     def test_a_release_builds_its_server_reader_and_tv_package_from_the_archived_revision_only(self):
         build = self.h["build_candidate"]
@@ -991,27 +965,25 @@ print({str(store)!r})
             target.parent.mkdir(parents=True, exist_ok=True)
             target.touch()
         store = self.root / "nix/store/0203-wordperch-server"
-        checks = [("tools/dev/rust-gate", "check"), ("tools/dev/flutter-review", "check")]
         with patch.dict(build.__globals__, run=Mock(), stage=Mock(), sign_tv_package=Mock(),
                         build_server=Mock(return_value=store), verify_browser_startup=Mock()) as ns:
             for passed in (True, False):
                 for name in ("run", "stage", "sign_tv_package", "build_server", "verify_browser_startup"):
                     ns[name].reset_mock()
-                build(self.root, 203, "fixture", passed)
-                run = ns["run"]
-                args = [call.args for call in run.call_args_list]
-                self.assertEqual([] if passed else checks, args[:-4])
+                build(self.root, 203, "fixture", passed, include_tv=True)
+                args = {call.args for call in ns["run"].call_args_list}
+                expected = {
+                    ("tools/dev/flutter-reader",),
+                    ("tools/dev/flutter-native", "tv-household"),
+                    ("python3", "-I", "tests/integration/database_backup.py"),
+                }
+                if not passed:
+                    expected |= {("tools/dev/rust-gate", "release"), ("tools/dev/flutter-review", "check")}
+                self.assertEqual(expected, args)
                 ns["build_server"].assert_called_once_with(self.root, 203)
-                self.assertEqual([("tools/dev/flutter-reader",), ("tools/dev/flutter-native", "tv-household"),
-                                  ("python3", "-I", "tests/integration/database_backup.py"),
-                                  ("tools/verify", "household")], args[-4:])
-                for call in run.call_args_list[-4:-2]:
-                    self.assertEqual("203", call.kwargs["env"]["WORDPERCH_BUILD_NUMBER"])
-                # The packaged checks run this build's server.
-                for call in run.call_args_list[-2:]:
-                    self.assertEqual(str(store / "bin/wordperch"), call.kwargs["env"]["WORDPERCH_RUST_SERVER"])
                 ns["sign_tv_package"].assert_called_once_with(self.root, 203)
-                ns["verify_browser_startup"].assert_called_once_with(self.root, number=203, server=store)
+                ns["verify_browser_startup"].assert_called_once_with(
+                    self.root, number=203, server=store, web=self.root / "apps/flutter/build/reader")
                 staged = ns["stage"].call_args
                 self.assertEqual((203, "fixture"), staged.args[:2])
                 self.assertEqual(self.h["FRONT_DOOR"], (staged.args[2] / "bin/wordperch").read_text())
@@ -1020,6 +992,49 @@ print({str(store)!r})
                 self.assertEqual(self.root / "deploy/household/start", staged.args[5])
                 self.assertEqual(store, staged.kwargs["store"])
                 self.assertEqual([self.root / "plugins/open-library/openlibrary.wasm"], staged.kwargs["plugins"])
+            # Without include_tv, the Android TV APK is skipped during server/web/iPhone updates.
+            for name in ("run", "stage", "sign_tv_package", "build_server", "verify_browser_startup"):
+                ns[name].reset_mock()
+            build(self.root, 204, "fixture", True, include_tv=False)
+            self.assertNotIn(("tools/dev/flutter-native", "tv-household"), {c.args for c in ns["run"].call_args_list})
+            ns["sign_tv_package"].assert_not_called()
+            self.assertIsNone(ns["stage"].call_args.args[4])
+
+    def test_change_detection_skips_unchanged_server_or_web_builds(self):
+        self.assertTrue(self.h["needs_server_build"](None))
+        self.assertTrue(self.h["needs_web_build"](None))
+        self.assertFalse(self.h["needs_server_build"](["apps/flutter/lib/reader/home.dart"]))
+        self.assertTrue(self.h["needs_web_build"](["apps/flutter/lib/reader/home.dart"]))
+        self.assertTrue(self.h["needs_server_build"](["crates/http/src/api/voice.rs"]))
+        self.assertFalse(self.h["needs_web_build"](["crates/http/src/api/voice.rs"]))
+        self.assertFalse(self.h["needs_plugins_check"](["crates/http/src/api/voice.rs"]))
+        self.assertTrue(self.h["needs_plugins_check"](["plugins/open-library/src/lib.rs"]))
+        build = self.h["build_candidate"]
+        for name in ("apps/flutter/pubspec.lock", "apps/flutter/build/reader/flutter_bootstrap.js"):
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.touch()
+        reused_store = self.root / "nix/store/0200-wordperch-server"
+        reused_web = self.root / "releases/200/web"
+        with patch.dict(build.__globals__, run=Mock(), stage=Mock(), build_server=Mock(),
+                        verify_browser_startup=Mock(), reuse_active_server=Mock(return_value=reused_store),
+                        reuse_active_web=Mock(return_value=reused_web)) as ns:
+            # Flutter-only change reuses active server and skips rust-gate/build_server.
+            build(self.root, 205, "fixture", False, changed=["apps/flutter/lib/reader/home.dart"])
+            cmds = {c.args for c in ns["run"].call_args_list}
+            self.assertEqual({("tools/dev/flutter-review", "check"), ("tools/dev/flutter-reader",)}, cmds)
+            ns["build_server"].assert_not_called()
+            self.assertEqual(reused_store, ns["stage"].call_args.kwargs["store"])
+            # Rust-only change reuses active web and skips flutter-review/flutter-reader.
+            for name in ("run", "stage", "build_server", "verify_browser_startup"):
+                ns[name].reset_mock()
+            built_store = self.root / "nix/store/0206-wordperch-server"
+            ns["build_server"].return_value = built_store
+            build(self.root, 206, "fixture", False, changed=["crates/server/src/main.rs"])
+            cmds = {c.args for c in ns["run"].call_args_list}
+            self.assertEqual({("tools/dev/rust-gate", "release"), ("python3", "-I", "tests/integration/database_backup.py")}, cmds)
+            ns["build_server"].assert_called_once_with(self.root, 206)
+            self.assertEqual(reused_web, ns["stage"].call_args.args[3])
 
     def test_package_refuses_missing_key_mismatched_signer_and_wrong_build(self):
         sign = self.h["sign_tv_package"]

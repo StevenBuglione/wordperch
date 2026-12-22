@@ -244,9 +244,13 @@ async fn serve(settings: Settings) -> anyhow::Result<()> {
     let listener = tokio::net::TcpListener::bind(settings.bind)
         .await
         .with_context(|| format!("could not listen on {}", settings.bind))?;
+    let build = std::env::var("WORDPERCH_BUILD")
+        .ok()
+        .and_then(|value| value.parse::<u32>().ok())
+        .unwrap_or(release::BUILD);
     let release = Release {
         version: VERSION.trim().to_owned(),
-        build: release::BUILD,
+        build,
         changelog: release::CHANGELOG.map(str::to_owned),
     };
     let (app, closer) = wordperch_http::serving::<wordperch_server::Wired>(FrontDoor {

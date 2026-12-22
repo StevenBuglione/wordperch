@@ -12,7 +12,7 @@ fi
 prepare() {
   cd "$app"
   mkdir -p build
-  flutter pub get --enforce-lockfile
+  flutter pub get --enforce-lockfile --offline || flutter pub get --enforce-lockfile
 }
 assemble() {
   cd "$app"

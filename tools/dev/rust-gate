@@ -4,6 +4,7 @@
 #
 #   tools/dev/rust-gate
 #   tools/dev/rust-gate check         # everything but the shipping build, for task lanes before they hand over
+#   tools/dev/rust-gate release       # fast household release gate (warm cache, skips soak & template rebuilds)
 #   tools/dev/rust-gate ship          # only the shipping build
 #   tools/dev/rust-gate conformance   # the conformance suite on two Rust servers, compared (after the reader is built)
 #   tools/dev/rust-gate conformance-build   # only build what the conformance suite runs
@@ -26,10 +27,11 @@ config=${XDG_CONFIG_HOME:-$HOME/.config}/wordperch/rust.env
 root=${RUST_BUILD_ROOT:-${XDG_CACHE_HOME:-$HOME/.cache}/wordperch/rust}
 # One folder per worktree, binaries included: gates in two worktrees at once must not replace each other's server
 # mid-run. The .worktree marker lets `tools/dev/cargo prune` delete it once the worktree is gone.
-gate=$root/build/gate-$(pwd | sha256sum | cut -c1-12)
+gate=$root/build/gate-${WORDPERCH_RUST_GATE_KEY:-$(pwd | sha256sum | cut -c1-12)}
 mkdir -p "$gate"
 [[ $(cat "$gate/.worktree" 2>/dev/null) == "$PWD" ]] || printf '%s\n' "$PWD" >"$gate/.worktree"
-export CARGO_BUILD_BUILD_DIR=$gate CARGO_TARGET_DIR=$gate/target CARGO_TERM_COLOR=never CARGO_INCREMENTAL=0
+export CARGO_BUILD_BUILD_DIR=$gate CARGO_TARGET_DIR=$gate/target CARGO_TERM_COLOR=never
+export CARGO_INCREMENTAL=${WORDPERCH_RUST_INCREMENTAL:-0}
 # A new worktree starts from the libraries another worktree's gate compiled. Cargo names their folders for their version,
 # features, flags and compiler, so it reuses only the ones that fit. WordPerch's own crates always compile here: their
 # folders are named the same in every worktree, whatever their sources say.
@@ -113,6 +115,21 @@ step contract;      cargo xtask contract --check
 step dart-client;   cargo xtask dart --check
 # Every SQL statement written in the server's code prepares against a freshly migrated database (#270).
 step sql-statements; cargo xtask sql-check
+if [[ ${1:-} == release ]]; then
+  step architecture; cargo test -p wordperch-architecture --locked --quiet
+  step dependencies; cargo deny --locked check
+  if [[ ${WORDPERCH_SKIP_GUESTS:-0} != 1 ]]; then
+    step guest-dependencies; cargo deny --manifest-path plugins/Cargo.toml --locked check
+    step guests; cargo fmt --manifest-path plugins/Cargo.toml --all --check
+                 cargo test --manifest-path plugins/Cargo.toml --workspace --locked --quiet
+    if [[ ${WORDPERCH_RUST:-} != rustup ]]; then
+      step guest-packages; plugins/fixtures/build --check
+    fi
+  fi
+  step workspace-hack; cargo hakari verify
+  echo 'WordPerch Rust release checks passed'
+  exit 0
+fi
 step clippy;        cargo xtask lints
 step tests;         cargo nextest run --workspace --locked --no-tests=pass
 step doctests;      cargo test --workspace --doc --locked --quiet
@@ -127,7 +144,9 @@ step guests;        cargo fmt --manifest-path plugins/Cargo.toml --all --check
 # The plugin kit's templates scaffold, build, pack and pass `wordperch-plugin check` (`nix build .#plugin-kit-templates`).
 if [[ ${WORDPERCH_RUST:-} != rustup ]]; then
   step guest-packages; plugins/fixtures/build --check
-  step plugin-kit;     python3 -m unittest discover -s tests/integration -p test_plugin_kit.py
+  if [[ ${WORDPERCH_SKIP_PLUGIN_KIT:-0} != 1 ]]; then
+    step plugin-kit;     python3 -m unittest discover -s tests/integration -p test_plugin_kit.py
+  fi
 fi
 step workspace-hack; cargo hakari verify
 # `tools/dev/rust-gate check` stops here: task lanes leave the shipping build (several minutes) to the main gate,

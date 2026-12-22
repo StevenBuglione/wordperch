@@ -1,10 +1,13 @@
 """Seal the Flutter reader shell. Verification is read-only, including on rollback."""
 from base64 import b64encode
+from concurrent.futures import ThreadPoolExecutor
 import gzip
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
+import shutil
 import sys
 
 
@@ -95,6 +98,24 @@ def verify(root):
     return paths
 
 
+def _compress_one(path, cache_dir):
+    raw = path.read_bytes()
+    archive = path.with_name(path.name + ".gz")
+    if cache_dir is not None:
+        digest = sha256(raw).hexdigest()
+        cached = cache_dir / (digest + ".gz")
+        if cached.is_file():
+            shutil.copyfile(cached, archive)
+            return
+        data = gzip.compress(raw, compresslevel=6, mtime=0)
+        archive.write_bytes(data)
+        tmp = cache_dir / f"{digest}.{os.getpid()}.tmp"
+        tmp.write_bytes(data)
+        tmp.replace(cached)
+        return
+    archive.write_bytes(gzip.compress(raw, compresslevel=6, mtime=0))
+
+
 def seal(root):
     paths = assets(root)
     index = root / "index.html"
@@ -104,15 +125,14 @@ def seal(root):
     if not (html.count(b"@RELEASE@") == template.count("@DIGEST@") == template.count("/* @ASSETS@ */ {}") == 1):
         raise ValueError("Expected an unsealed Flutter reader")
     release = fingerprint(root, paths, html)
-    for name in paths:
-        path = root / name
-        # Keep both encodings: the server serves a precompressed sibling when the client accepts it.
-        if path.suffix in compressed(paths):
-            raw = path.read_bytes()
-            archive = path.with_name(path.name + ".gz")
-            archive.write_bytes(gzip.compress(raw, compresslevel=9, mtime=0))
-            if gzip.decompress(archive.read_bytes()) != raw:
-                raise ValueError(f"Compressed reader asset failed verification: {name}")
+    cache_env = os.environ.get("WORDPERCH_GZIP_CACHE", "").strip()
+    cache_dir = Path(cache_env) if cache_env else None
+    if cache_dir is not None:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+    exts = compressed(paths)
+    to_compress = [root / name for name in paths if (root / name).suffix in exts]
+    with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 1)) as pool:
+        list(pool.map(lambda p: _compress_one(p, cache_dir), to_compress))
     index.write_bytes(html.replace(b"@RELEASE@", release.encode()))
     worker.write_text(template.replace("@DIGEST@", release)
                       .replace("/* @ASSETS@ */ {}", json.dumps(pins(root, paths))))

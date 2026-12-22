@@ -350,7 +350,9 @@
             pname = "wordperch-server";
             version = pkgs.lib.trim (builtins.readFile ./VERSION);
             strictDeps = true;
-            nativeBuildInputs = [ pkgs.pkg-config ];
+            cargoExtraArgs = "--locked --package wordperch-server --package wordperch-content-helper";
+            nativeBuildInputs = [ pkgs.pkg-config pkgs.lld ];
+            RUSTFLAGS = "-C link-arg=-fuse-ld=lld";
             WORDPERCH_PDFIUM_LIBRARY = pdfiumLibrary pkgs;
           };
           cargoArtifacts = craneLib.buildDepsOnly common;
@@ -358,7 +360,6 @@
         craneLib.buildPackage (common // {
           inherit cargoArtifacts;
           # The content helper ships beside `wordperch`, which starts it for each native book-format job.
-          cargoExtraArgs = "--locked --package wordperch-server --package wordperch-content-helper";
           nativeBuildInputs = common.nativeBuildInputs ++ [ pkgs.makeBinaryWrapper ];
           doCheck = false; # The gate runs the tests with cargo-nextest in the ci shell.
           # The agent runtime's helpers beside the server, where it and a Preview build find them.

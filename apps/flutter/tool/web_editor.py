@@ -14,6 +14,11 @@ def prepare(stage):
         raise ValueError("Expected the locked AppFlowy checkout")
     source = Path(unquote(uri.path))
     target = stage / ".dart_tool/web_appflowy_editor"
+    target_uri = target.resolve().as_uri() + "/"
+    if editor["rootUri"] == target_uri and (target / "lib/src/editor/util/platform_extension.dart").is_file():
+        return
+    if target.exists():
+        shutil.rmtree(target)
     # Keep Pub's shared git checkout and the phone/TV builds untouched.
     shutil.copytree(source / "lib", target / "lib")
     shutil.copy2(source / "pubspec.yaml", target)

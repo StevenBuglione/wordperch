@@ -28,8 +28,14 @@ signing=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
 if [[ $3 != --unsigned ]]; then
   signing=(DEVELOPMENT_TEAM="$3" CODE_SIGN_STYLE=Automatic)
 fi
+derived="$stage/DerivedData"
+if [[ -n ${WORDPERCH_IOS_DERIVED_DATA:-} ]]; then
+  derived="$WORDPERCH_IOS_DERIVED_DATA"
+elif [[ $out == "$HOME/WordPerchReleases/"* ]]; then
+  derived="$HOME/WordPerchReleases/DerivedData"
+fi
 xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Release \
-  -destination 'generic/platform=iOS' -archivePath "$archive" -derivedDataPath "$stage/DerivedData" \
+  -destination 'generic/platform=iOS' -archivePath "$archive" -derivedDataPath "$derived" \
   WORDPERCH_APP_NAME=WordPerch "${signing[@]}" archive
 app="$archive/Products/Applications/WordPerch.app"
 for binary in WordPerch Frameworks/App.framework/App Frameworks/Flutter.framework/Flutter; do
