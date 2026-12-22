@@ -16,7 +16,6 @@ import '../domain/study_shortcuts.dart';
 import '../kit.dart';
 import 'activity_page.dart';
 import 'ask.dart';
-import 'book_ask/page.dart';
 import 'book_route.dart';
 import 'chat/ask_workspace.dart';
 import 'collection_chrome.dart';
@@ -317,13 +316,7 @@ class _Workspace extends State<Workspace> {
     }
     tab(Destination.home);
     final draft = link.parts.length > 2 ? link.parts.skip(2).join(':') : null;
-    unawaited(
-      showPage<void>(
-        context,
-        BookAskPage(session, book, draft),
-        location: link.public,
-      ),
-    );
+    unawaited(openChat(null, book: book, question: draft));
   }
 
   Future<void> openChat(

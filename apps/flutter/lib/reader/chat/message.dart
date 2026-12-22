@@ -9,6 +9,7 @@ import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../notes/writing.dart';
+import 'answer_text.dart';
 import 'phone_passage.dart';
 
 class ReaderTurn extends StatelessWidget {
@@ -114,14 +115,13 @@ class AssistantTurn extends StatelessWidget {
       children: [
         if (steps != null) StepsLine(steps, done: true),
         if (hasText)
-          text(
+          AnswerText(
             content,
             tv
                 ? 32
                 : d.panelLayout
                 ? 19
                 : 17,
-            height: 1.45,
           ),
         if (error != null)
           Semantics(
