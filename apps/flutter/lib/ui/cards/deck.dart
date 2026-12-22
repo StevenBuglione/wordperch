@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -52,7 +53,7 @@ class _DeckState extends State<Deck> with TickerProviderStateMixin {
   void turn() {
     if (leaving) return;
     Haptics.press();
-    unawaited((flip.value > .5 ? flip.reverse() : flip.forward()));
+    unawaited(flip.value > .5 ? flip.reverse() : flip.forward());
   }
 
   Future<void> away(bool knew, [double speed = 0]) async {
@@ -69,8 +70,10 @@ class _DeckState extends State<Deck> with TickerProviderStateMixin {
 
   void release(DragEndDetails d) {
     final speed = d.velocity.pixelsPerSecond.dx;
-    if (fly.value.abs() > 110 || speed.abs() > 800) {
-      unawaited(away(fly.value + speed * .1 > 0, speed));
+    final far = fly.value.abs() > 110;
+    final flung = speed.abs() > 800 && speed * fly.value > 0;
+    if (far || flung) {
+      unawaited(away(fly.value > 0, speed));
       return;
     }
     fly.animateWith(
@@ -188,6 +191,7 @@ class _DeckState extends State<Deck> with TickerProviderStateMixin {
     if (top) {
       body = GestureDetector(
         onTap: turn,
+        dragStartBehavior: DragStartBehavior.down,
         onHorizontalDragUpdate: (d) => fly.value += d.delta.dx,
         onHorizontalDragEnd: release,
         child: Transform.translate(
