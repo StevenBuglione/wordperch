@@ -370,13 +370,9 @@ impl Step {
     }
 }
 
-fn arguments(launch: Option<&Launch>, model: Option<&str>) -> Result<Vec<String>, CodexFailure> {
-    let values = Values {
-        model,
-        ..Values::default()
-    };
+fn arguments(launch: Option<&Launch>, values: Values<'_>) -> Result<Vec<String>, CodexFailure> {
     let filled = launch.and_then(|launch| launch.arguments(values));
-    filled.ok_or_else(|| CodexFailure::new(CodexProblem::Sandbox, "Codex can't be started with this model"))
+    filled.ok_or_else(|| CodexFailure::new(CodexProblem::Sandbox, "Codex can't be started with this choice"))
 }
 
 fn units(counted: Option<u64>) -> Option<i64> {
@@ -448,7 +444,11 @@ impl Inner {
             return Err(Failure::new(Problem::Unsupported));
         };
         let harness = self.harness().await.map_err(|f| failure(&f))?;
-        let arguments = arguments(harness.spec.task.as_ref(), model.as_deref()).map_err(|f| failure(&f))?;
+        let values = Values {
+            model: model.as_deref(),
+            ..Values::default()
+        };
+        let arguments = arguments(harness.spec.task.as_ref(), values).map_err(|f| failure(&f))?;
         let stored = self
             .vault
             .reveal(&reader)

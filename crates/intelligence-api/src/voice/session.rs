@@ -58,6 +58,20 @@ pub struct Talk<D: Db, I: Hosts<D>> {
     pub limits: Limits,
 }
 
+pub struct Sample<D: Db, I: Hosts<D>> {
+    pub tasks: std::sync::Arc<I::Tasks>,
+    pub agent: std::sync::Arc<dyn VoiceAgent>,
+    pub reader: String,
+    pub voice: Option<String>,
+    pub language: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Unheard {
+    Limit(&'static str),
+    Failed(Failure),
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Trial {
     pub answer: String,
@@ -74,9 +88,22 @@ impl<D: Db, I: Hosts<D>> std::fmt::Debug for Talk<D, I> {
     }
 }
 
+impl<D: Db, I: Hosts<D>> std::fmt::Debug for Sample<D, I> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Sample")
+            .field("agent", &self.agent)
+            .field("voice", &self.voice)
+            .finish_non_exhaustive()
+    }
+}
+
 pub trait SessionCalls<D: Db, I: Hosts<D>> {
     fn deny(socket: &impl Wire, code: &str, words: &str) -> impl Future<Output = ()> + Send;
     fn talk<C: Config<D>>(talk: Talk<D, I>, socket: &mut impl Wire) -> impl Future<Output = ()> + Send;
+    fn sample<C: Config<D>>(
+        sample: Sample<D, I>,
+        tell: impl FnOnce(Result<Vec<u8>, Unheard>) + Send,
+    ) -> impl Future<Output = ()> + Send;
     fn trial(agent: &dyn VoiceAgent, ask: bool) -> impl Future<Output = Result<Trial, Failure>> + Send;
 }
 

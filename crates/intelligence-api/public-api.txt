@@ -188,7 +188,7 @@ providers::accounts::trait Accounts< D : Db , I : Hosts < D > >
 providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn entries (& self) -> Result < Vec < Entry < D , I > > , D :: Failure >
 providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn get (& self , id : & str) -> Result < Entry < D , I > , D :: Failure >
 providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn routes (& self) -> Result < Vec < Arc < I :: AccountRoute > > , D :: Failure >
-providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn voices (& self) -> Vec < Arc < dyn VoiceAgent > >
+providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn voices (& self) -> impl Future < Output = Vec < Arc < dyn VoiceAgent > > > + Send
 providers::codes::fn code (provider : & str , suffix : & str) -> & 'static str
 providers::codes::fn neutral (code : & str) -> Option < & 'static str >
 providers::codes::fn suffix (code : & str) -> Option < & 'static str >
@@ -677,17 +677,22 @@ voice::fn string (object : & Map < String , Value > , name : & str) -> Option < 
 voice::session::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Limits { pub max : i64 , pub idle : i64 , pub listen : i64 , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Incoming { Text (String) , Binary (Vec < u8 >) , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Outgoing { Text (String) , Binary (Vec < u8 >) , Close (u16 , String) , }
+voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Unheard { Limit (& 'static str) , Failed (Failure) , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Trial { pub answer : String , pub spoken : bool , pub millis : u64 , }
 voice::session::const INTERNAL: u16
 voice::session::const NORMAL: u16
 voice::session::const POLICY: u16
+voice::session::impl < D : Db , I : Hosts < D > >Sample < D , I > : std :: fmt :: Debug
+voice::session::impl < D : Db , I : Hosts < D > >Sample < D , I >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 voice::session::impl < D : Db , I : Hosts < D > >Talk < D , I > : std :: fmt :: Debug
 voice::session::impl < D : Db , I : Hosts < D > >Talk < D , I >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 voice::session::impl Limits : Default
 voice::session::impl Limits::fn default () -> Self
+voice::session::pub struct Sample < D : Db , I : Hosts < D > > { pub tasks : std :: sync :: Arc < I :: Tasks > , pub agent : std :: sync :: Arc < dyn VoiceAgent > , pub reader : String , pub voice : Option < String > , pub language : String , }
 voice::session::pub struct Talk < D : Db , I : Hosts < D > > { pub tasks : std :: sync :: Arc < I :: Tasks > , pub agent : std :: sync :: Arc < dyn VoiceAgent > , pub reader : String , pub book : String , pub title : String , pub passage : String , pub spoken : bool , pub language : String , pub voice : Option < String > , pub actions : Vec < String > , pub numbered : bool , pub limits : Limits , }
 voice::session::trait SessionCalls< D : Db , I : Hosts < D > >
 voice::session::trait SessionCalls< D : Db , I : Hosts < D > >::fn deny (socket : & impl Wire , code : & str , words : & str) -> impl Future < Output = () > + Send
+voice::session::trait SessionCalls< D : Db , I : Hosts < D > >::fn sample < C : Config < D > > (sample : Sample < D , I > , tell : impl FnOnce (Result < Vec < u8 > , Unheard >) + Send ,) -> impl Future < Output = () > + Send
 voice::session::trait SessionCalls< D : Db , I : Hosts < D > >::fn talk < C : Config < D > > (talk : Talk < D , I > , socket : & mut impl Wire) -> impl Future < Output = () > + Send
 voice::session::trait SessionCalls< D : Db , I : Hosts < D > >::fn trial (agent : & dyn VoiceAgent , ask : bool) -> impl Future < Output = Result < Trial , Failure > > + Send
 voice::session::trait Wire

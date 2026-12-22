@@ -22,7 +22,7 @@ fn stop(code: &'static str) -> Stop {
     Stop::Reply(error(StatusCode::UNPROCESSABLE_ENTITY, code))
 }
 
-fn refused(failure: &Failure) -> Stop {
+pub(super) fn refused(failure: &Failure) -> Stop {
     let (status, code) = match failure.problem {
         Problem::Account | Problem::SignedOut => (StatusCode::BAD_GATEWAY, "voice_key_rejected"),
         Problem::Unavailable | Problem::OutcomeUnknown => (StatusCode::SERVICE_UNAVAILABLE, "voice_unavailable"),

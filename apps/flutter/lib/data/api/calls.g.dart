@@ -1966,6 +1966,10 @@ final class ApiCalls {
     return _decode(() => VoiceAgents.fromJson(_json(reply) as Json));
   }
 
+  Future<Reply> sampleMeVoiceAgent({required String agent, required VoiceSampleRequest body, String? reader}) async {
+    return api.call(Operation.sampleMeVoiceAgent, path: {'agent': agent}, body: body.toJson(), reader: reader);
+  }
+
   Future<ServerRelease> release({String? reader}) async {
     final reply = await api.call(Operation.release, reader: reader);
     return _decode(() => ServerRelease.fromJson(_json(reply) as Json));

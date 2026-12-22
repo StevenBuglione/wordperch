@@ -323,6 +323,7 @@ fn unavailable(code: &str) -> Option<u16> {
         | "api_key_limit"
         | "loan_limit"
         | "passage_allowance_used"
+        | "voice_sample_busy"
         | "openrouter_free_busy" => 429,
         "installation_key_required"
         | "invalid_kavita_ca"

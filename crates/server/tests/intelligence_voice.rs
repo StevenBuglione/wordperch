@@ -13,6 +13,8 @@ mod app_server;
 mod delay;
 #[path = "../../../plugins/samples/hello-talk/src/service.rs"]
 mod hello_talk;
+#[path = "intelligence_voice/samples.rs"]
+mod samples;
 #[path = "intelligence_voice/sessions.rs"]
 mod sessions;
 #[path = "intelligence_voice/world.rs"]
@@ -34,7 +36,7 @@ async fn a_spoken_question_is_heard_answered_and_ends_with_a_receipt() {
     let world = world().await;
     world.link().await;
     world.engine.queue(&world.image, conversation());
-    let mut device = world.talk("ann", Limits::default());
+    let mut device = world.talk("ann", Limits::default()).await;
     assert_eq!(device.json().await, json!({"type": "connected"}));
     device.say(json!({"type": "listen"})).await;
     device.to.send(Incoming::Binary(vec![0; 1_920])).await.unwrap();
@@ -83,8 +85,9 @@ async fn a_spoken_question_is_heard_answered_and_ends_with_a_receipt() {
     );
     assert_eq!(audio["data"], base64(&[0; 1_920]));
     let manifest: Value = serde_json::from_str(include_str!("../../../plugins/harnesses/codex/plugin.json")).unwrap();
-    let app_server = &manifest["harness"]["conversation"]["arguments"];
-    assert!(world.engine.created().iter().any(|c| c["Cmd"] == *app_server));
+    let arguments = manifest["harness"]["conversation"]["arguments"].as_array().unwrap();
+    let app_server: Vec<&Value> = arguments.iter().filter(|argument| argument.is_string()).collect();
+    assert!(world.engine.created().iter().any(|c| c["Cmd"] == json!(app_server)));
 
     let receipt = world.operation();
     assert_eq!(
@@ -123,7 +126,7 @@ async fn speech_outside_a_window_and_muted_answers_are_dropped() {
         .input()
         .stdout(&reply(6, &json!({})));
     world.engine.queue(&world.image, transcript);
-    let mut device = world.talk("ann", Limits::default());
+    let mut device = world.talk("ann", Limits::default()).await;
     assert_eq!(device.json().await, json!({"type": "connected"}));
     device.to.send(Incoming::Binary(vec![0; 1_920])).await.unwrap();
     device.say(json!({"type": "cancel"})).await;
@@ -166,7 +169,7 @@ async fn a_revoked_sign_in_drops_the_session_and_asks_to_sign_in_again() {
         &json!({"threadId": THREAD, "message": "unexpected status 401 Unauthorized: Your refresh token was revoked."}),
     ));
     world.engine.queue(&world.image, transcript);
-    let mut device = world.talk("ann", Limits::default());
+    let mut device = world.talk("ann", Limits::default()).await;
     assert_eq!(device.json().await, json!({"type": "connected"}));
     assert_eq!(
         device.json().await,
@@ -194,7 +197,7 @@ async fn stop_in_activity_ends_the_session() {
     world
         .engine
         .queue(&world.image, opened("chatgpt").input().stdout(&reply(5, &json!({}))));
-    let mut device = world.talk("ann", Limits::default());
+    let mut device = world.talk("ann", Limits::default()).await;
     assert_eq!(device.json().await, json!({"type": "connected"}));
     let running = world.tasks.list("ann").unwrap().running;
     assert_eq!(running.len(), 1);
@@ -217,7 +220,7 @@ async fn a_window_closes_unheard_and_a_quiet_session_ends() {
         idle: 3,
         listen: 1,
     };
-    let mut device = world.talk("ann", limits);
+    let mut device = world.talk("ann", limits).await;
     assert_eq!(device.json().await, json!({"type": "connected"}));
     device.say(json!({"type": "listen"})).await;
     assert_eq!(device.json().await, json!({"type": "heard", "text": "", "final": true}));
@@ -227,7 +230,7 @@ async fn a_window_closes_unheard_and_a_quiet_session_ends() {
 #[tokio::test]
 async fn a_signed_out_or_other_account_is_refused_before_anything_is_sent() {
     let world = world().await;
-    let mut device = world.talk("ann", Limits::default());
+    let mut device = world.talk("ann", Limits::default()).await;
     assert_eq!(
         device.json().await,
         json!({"type": "denied", "code": "signed_out", "reason": codex::SIGNED_OUT})
@@ -239,7 +242,7 @@ async fn a_signed_out_or_other_account_is_refused_before_anything_is_sent() {
     world.link().await;
     world.engine.queue(&world.image, opened("apiKey"));
     run(&world.store, "DELETE FROM ai_operation");
-    let mut device = world.talk("ann", Limits::default());
+    let mut device = world.talk("ann", Limits::default()).await;
     assert_eq!(device.json().await["code"], "signed_out");
     assert_eq!(world.operation().2, "refused");
 }

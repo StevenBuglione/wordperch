@@ -404,6 +404,7 @@ enum Operation {
   testAdminVoice('POST', '/api/v2/admin/voice/test'),
   getMeVoiceAgents('GET', '/api/v2/me/voice/agents'),
   setMeVoiceAgent('PUT', '/api/v2/me/voice/agents/{agent}'),
+  sampleMeVoiceAgent('POST', '/api/v2/me/voice/agents/{agent}/sample'),
   release('GET', '/api/v2/release'),
   readerJobs('GET', '/api/v2/jobs'),
   readerSearch('GET', '/api/v2/search'),

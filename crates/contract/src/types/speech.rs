@@ -87,6 +87,9 @@ pub struct SpeechVoice {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub language: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, description = "What the voice sounds like, in a few words")]
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]

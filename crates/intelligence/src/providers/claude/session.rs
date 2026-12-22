@@ -88,6 +88,7 @@ pub async fn explain(
         model: Some(model.alias()),
         instructions: Some(INSTRUCTIONS),
         schema: Some(&schema),
+        voice: None,
     };
     let arguments = arguments(program.harness.spec.task.as_ref(), values)?;
     let task = Task {

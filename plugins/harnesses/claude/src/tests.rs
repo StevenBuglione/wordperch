@@ -154,6 +154,7 @@ fn the_command_line_offers_no_tools() {
         model: Some("sonnet"),
         instructions: Some("Explain it."),
         schema: Some("{}"),
+        voice: None,
     };
     let arguments = spec().task.unwrap().arguments(values).unwrap();
     assert_eq!(arguments.first().map(String::as_str), Some("--print"));

@@ -230,6 +230,7 @@ async fn voices<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, sp
             id: voice.id,
             name: voice.name,
             language: voice.language,
+            description: None,
         })
         .collect();
     Ok(ok(&SpeechVoices { voices }))

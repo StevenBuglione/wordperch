@@ -17,6 +17,28 @@ pub struct VoiceName {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
+impl VoiceName {
+    fn known(&self) -> bool {
+        named(&self.id)
+            && named(&self.name)
+            && self.language.as_deref().is_none_or(|tag| word(tag, 35))
+            && self.description.as_deref().is_none_or(named)
+    }
+}
+
+pub(super) fn voices(at: &str, voices: &[VoiceName]) -> Option<String> {
+    let ids: BTreeSet<&str> = voices.iter().map(|voice| voice.id.as_str()).collect();
+    let fits = voices.len() <= MOST_VOICES && ids.len() == voices.len() && voices.iter().all(VoiceName::known);
+    (!fits).then(|| {
+        format!(
+            "{at} may list {MOST_VOICES} voices, each with its own id, a name, and if known a language tag and a \
+             description of 1 to 100 characters"
+        )
+    })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -114,11 +136,7 @@ impl VoiceSpec {
         if self.languages.len() > MOST_LANGUAGES || self.languages.iter().any(|tag| !word(tag, 35)) {
             out.push("voice.languages must be language tags, such as en or pt-BR".into());
         }
-        if self.voices.len() > MOST_VOICES || self.voices.iter().any(|voice| !named(&voice.id) || !named(&voice.name)) {
-            out.push(format!(
-                "voice.voices may name {MOST_VOICES} voices of 1 to 100 characters"
-            ));
-        }
+        out.extend(voices("voice.voices", &self.voices));
         self.offered(&mut out);
         for unknown in self.actions.iter().filter(|action| !ACTIONS.contains(&action.as_str())) {
             out.push(format!(
@@ -224,6 +242,7 @@ mod tests {
                 id: String::new(),
                 name: "Alto".into(),
                 language: None,
+                description: None,
             }],
             actions: vec!["erase".into()],
             protocol: Protocol::Prompt,
@@ -235,7 +254,8 @@ mod tests {
                 "voice.protocol must list the messages the agent sends",
                 "voice.modelQuery must be a short name, such as model",
                 "voice.languages must be language tags, such as en or pt-BR",
-                "voice.voices may name 200 voices of 1 to 100 characters",
+                "voice.voices may list 200 voices, each with its own id, a name, and if known a language tag and a \
+                 description of 1 to 100 characters",
                 "voice.actions has an unknown action 'erase'; the actions are bookmark",
             ]
         );

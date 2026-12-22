@@ -16,6 +16,7 @@ const LIVE: &str = "/api/v2/me/voice/live";
 const AGENTS: &str = "/api/v2/me/voice/agents";
 const AGENT: &str = "/api/v2/me/voice/agents/server";
 const SERVICE: &str = "/api/v2/admin/voice";
+const SAMPLE: &str = "/api/v2/me/voice/agents/server/sample";
 const FIRST: &str = "/api/v2/admin/voice/first";
 const TEST: &str = "/api/v2/admin/voice/test";
 const NONE: &str = "No voice is set up on this server. The owner can add one in Admin, AI and X-Ray.";
@@ -356,6 +357,10 @@ fn agreed(booth: &Booth<'_>) -> anyhow::Result<()> {
         *voice = json!("nobody");
     }
     refused(&booth.change(&odd)?, 422, "invalid_voice_request")?;
+    let early = booth
+        .client
+        .post(booth.cx.reader(), SAMPLE, &json!({"voice": "bass"}))?;
+    refused(&early, 403, "voice_consent_required")?;
     let now = booth.change(&agree)?.expect(200)?;
     let now = now.json()?;
     ensure!(
@@ -366,6 +371,37 @@ fn agreed(booth: &Booth<'_>) -> anyhow::Result<()> {
         booth.server.asked().len() == before,
         "something was sent before the reader agreed"
     );
+    sampled(booth)
+}
+
+fn sampled(booth: &Booth<'_>) -> anyhow::Result<()> {
+    let hear = |voice: &str| {
+        let asked = json!({"voice": voice, "language": "en"});
+        booth.client.post(booth.cx.reader(), SAMPLE, &asked)
+    };
+    let before = booth.server.asked().len();
+    let bass = hear("bass")?.expect(200)?;
+    ensure!(bass.raw.is_some_and(|(length, _)| length > 0), "a silent sample");
+    ensure!(
+        bass.header_values("content-type") == ["audio/pcm"],
+        "{:?}",
+        bass.headers
+    );
+    ensure!(booth.server.asked().len() == before + 1, "the voice wasn't asked");
+    ensure!(hear("bass")?.expect(200)?.raw == bass.raw, "a kept sample changed");
+    ensure!(
+        booth.server.asked().len() == before + 1,
+        "a kept sample was asked for again"
+    );
+    refused(&hear("nobody")?, 422, "invalid_voice_request")?;
+    hear("alto")?.expect(200)?;
+    let sent = booth.server.heard();
+    let session = sent
+        .iter()
+        .rev()
+        .find(|message| *message.at("type") == "session.update");
+    let session = session.context("no session was asked for")?.to_string();
+    ensure!(session.contains("alto"), "{session}");
     Ok(())
 }
 

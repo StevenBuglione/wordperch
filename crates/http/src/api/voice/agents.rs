@@ -12,6 +12,7 @@ use wordperch_store::{Error, now};
 use wordperch_voice_api::{Choices as _, Chosen, Connect as _, Obstacle, Payer, Refusal, Saved, VoiceAgent};
 
 use super::READER_COOKIE;
+use super::sample::Samples;
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Stop, ok, trusted, untrusted};
@@ -23,7 +24,10 @@ pub(super) const SERVER: &str = "server";
 const TALK: &str = "voice.talk";
 
 #[derive(Debug, Default)]
-pub(in crate::api) struct Held(Mutex<Option<(Saved, Agent)>>);
+pub(in crate::api) struct Held {
+    server: Mutex<Option<(Saved, Agent)>>,
+    pub(super) samples: Samples,
+}
 
 #[derive(Debug, Clone)]
 pub(super) struct Found {
@@ -104,6 +108,7 @@ fn told(found: &Found, voice: Option<String>) -> VoiceAgentInfo {
         id: voice.id.clone(),
         name: voice.name.clone(),
         language: voice.language.clone(),
+        description: voice.description.clone(),
     });
     VoiceAgentInfo {
         id: about.id.clone(),
@@ -128,6 +133,7 @@ fn told(found: &Found, voice: Option<String>) -> VoiceAgentInfo {
         languages: abilities.languages.clone(),
         voice: voice.filter(|id| abilities.voices.iter().any(|voice| voice.id == *id)),
         voices: voices.collect(),
+        samples: abilities.typed,
         typed: abilities.typed,
         interrupts: abilities.interrupts,
         actions: abilities.actions.clone(),
@@ -157,7 +163,7 @@ pub(super) async fn server<S: Services>(api: &Arc<Api<S>>) -> Result<Option<Agen
     let Some(format) = crate::api::plugins::voice_format(api).await else {
         return Ok(None);
     };
-    let mut held = api.voice.0.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut held = api.voice.server.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some((_, agent)) = held.as_ref().filter(|(known, _)| *known == saved) {
         return Ok(Some(Arc::clone(agent)));
     }
@@ -174,7 +180,7 @@ pub(super) async fn server<S: Services>(api: &Arc<Api<S>>) -> Result<Option<Agen
 }
 
 pub(super) async fn everyone<S: Services>(api: &Arc<Api<S>>, reader: Option<&str>) -> Result<Vec<Agent>, Stop> {
-    let mut agents = crate::api::ai_accounts::accounts(api).await?.voices();
+    let mut agents = crate::api::ai_accounts::accounts(api).await?.voices().await;
     agents.extend(server(api).await?);
     for plugin in crate::api::plugins::voices(api, reader).await? {
         if agents.iter().all(|agent| agent.about().id != plugin.id) && plugin.id != SERVER {

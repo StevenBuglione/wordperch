@@ -153,8 +153,8 @@ pub use speech::{
     SpeechVoices,
 };
 pub use voice::agents::{
-    VoiceAgentChange, VoiceAgentInfo, VoiceAgentName, VoiceAgents, VoiceFirstAgent, VoiceProblem, VoiceService,
-    VoiceServiceChange, VoiceTest,
+    VoiceAgentChange, VoiceAgentInfo, VoiceAgentName, VoiceAgents, VoiceFirstAgent, VoiceProblem, VoiceSampleRequest,
+    VoiceService, VoiceServiceChange, VoiceTest,
 };
 pub use voice::{
     VoiceAction, VoiceAnswer, VoiceCancel, VoiceChooseReplies, VoiceClientMessage, VoiceConnected, VoiceDenied,

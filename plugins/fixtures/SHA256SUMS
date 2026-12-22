@@ -1,9 +1,9 @@
-7a20a300d4326f68531221340cb6346d2bb96ff3ebd098147d8da862598119a3  boundary-lab/boundary-lab.wasm
+d08d1fb0411bc3bc8251e074cb43b7a0cf296d148083eb9c3632f64370007286  boundary-lab/boundary-lab.wasm
 02aa4690ad56689e28f2b3a187f3843a1876cd77de4efd11db70871193edb91c  broken/broken.wasm
 0003bca8a8fc4c443d26ed378f11289e9ba3344767e55cca685d6b8080a3d481  greeter-v1/greeter-v1.wasm
 fe4ad1bb12cd4df13a3f941622bca0b8f7be72aa213920bd5d6d595181588ca8  greeter-v2/greeter-v2.wasm
 21779b68962375c8454a9950280468f5dde762edfa8e3f93cfb426f39c702b27  harness-lab/harness-lab.wasm
-508246d57acb7aa3fc3bdb33755d68b752cfd30921383207752e84224e72ee77  hook-recorder/hook-recorder.wasm
+4bbc4f62f1d62fd9a181981b579723acd9be74775a82382d6bd77ce35515268e  hook-recorder/hook-recorder.wasm
 6a6c25fe07387b54454eb84d1b57d7f75f36f58a686a29aa34766c2bbd272143  host-foreign/host-foreign.wasm
 4667f90dac65616d1a27aacfd4353bd9920896efd9d06a5498a075775f287945  host-lab/host-lab.wasm
 831373c65639d787fe6d6dfc44093ee46feae2f0a5466efc288c17123de31476  minimal/minimal.wasm
@@ -22,6 +22,6 @@ cc4d1bb395179119e28b9f2d0fc019cc22c2ffe25035122befbe699b08f8df7f  ../samples/hel
 733ba5a7e7c3c4770b15d3f865616f8eb2b2a6d10bb7a31f345b28ef4d91dcf6  ../stump/wordperch-stump.wasm
 4fec7656eaf3a07721008a94786d8b2e084710defcf575f9ae6ebfb812bcbd97  ../kavita/wordperch-kavita.wasm
 7b312bba746803f6af076a1cfe11d6f2f882fccc270f2dd170224175bb267038  ../harnesses/opencode/wordperch-opencode.wasm
-b86390233ea5a164425c08d457993324a74a97d0ee30e5ed76cd6157fc7c8ca4  ../harnesses/codex/wordperch-codex.wasm
+4e1e3a0c523a407f43b60425a23ee68204fcb736ee93d27e5a7867b8484fcfad  ../harnesses/codex/wordperch-codex.wasm
 141193f93d32b0dd08948204a55edc83804f292fa0684c7ab2a181a3868a1eaa  ../harnesses/claude/wordperch-claude.wasm
 5b16067775817b4cd06d097887cef08a7dc78d83c7dcdb30fab97e3d0a1ee1f6  ../voice-agents/realtime/wordperch-realtime.wasm

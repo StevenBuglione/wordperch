@@ -375,7 +375,7 @@
             "arguments": {
               "type": "array",
               "maxItems": 80,
-              "description": "The command line. $model, $instructions and $schema are filled in. A list of its own is left out when its value isn't known.",
+              "description": "The command line. $voice is filled in with the picked voice, anywhere in an argument. A list of its own is left out when its value isn't known.",
               "items": {
                 "anyOf": [
                   {
@@ -836,6 +836,41 @@
               }
             }
           }
+        },
+        "voices": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "language": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "What the voice sounds like, in a few words."
+              }
+            }
+          },
+          "description": "Voices the reader can pick for a conversation. The picked id replaces $voice."
         }
       }
     },
@@ -922,6 +957,12 @@
               },
               "language": {
                 "type": "string"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "What the voice sounds like, in a few words."
               }
             }
           }

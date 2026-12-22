@@ -313,6 +313,8 @@ health
             (method:GET) *
             {agent}
               (method:PUT) *
+              sample
+                (method:POST) *
           live
             (method:GET)
               (header:Connection = Upgrade)

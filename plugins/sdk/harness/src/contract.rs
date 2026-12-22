@@ -93,6 +93,7 @@ fn arguments(spec: &HarnessSpec, operation: &Operation) -> Result<Vec<String>, F
                 model: None,
                 instructions: Some(&task.instructions),
                 schema: task.schema.as_deref(),
+                voice: None,
             };
             (OperationKind::Task, values)
         }

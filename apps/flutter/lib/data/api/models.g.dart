@@ -13946,22 +13946,26 @@ final class SpeechVoice {
     required this.id,
     required this.name_,
     this.language,
+    this.description,
   });
 
   factory SpeechVoice.fromJson(Json json) => SpeechVoice(
     id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
     name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
     language: switch (json['language']) { null => null, final v => v as String },
+    description: switch (json['description']) { null => null, final v => v as String },
   );
 
   final String id;
   final String name_;
   final String? language;
+  final String? description;
 
   Json toJson() => {
     'id': id,
     'name': name_,
     if (language != null) 'language': language!,
+    if (description != null) 'description': description!,
   };
 }
 
@@ -15080,6 +15084,7 @@ final class VoiceAgentInfo {
     required this.languages,
     required this.voices,
     this.voice,
+    this.samples,
     required this.typed,
     required this.interrupts,
     required this.actions,
@@ -15099,6 +15104,7 @@ final class VoiceAgentInfo {
     languages: switch (json['languages']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('languages') },
     voices: switch (json['voices']) { final v? => [for (final e in v as List) SpeechVoice.fromJson(e as Json)], _ => throw const FormatException('voices') },
     voice: switch (json['voice']) { null => null, final v => v as String },
+    samples: switch (json['samples']) { null => null, final v => v as bool },
     typed: switch (json['typed']) { final v? => v as bool, _ => throw const FormatException('typed') },
     interrupts: switch (json['interrupts']) { final v? => v as bool, _ => throw const FormatException('interrupts') },
     actions: switch (json['actions']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('actions') },
@@ -15117,6 +15123,7 @@ final class VoiceAgentInfo {
   final List<String> languages;
   final List<SpeechVoice> voices;
   final String? voice;
+  final bool? samples;
   final bool typed;
   final bool interrupts;
   final List<String> actions;
@@ -15135,6 +15142,7 @@ final class VoiceAgentInfo {
     'languages': languages,
     'voices': [for (final e in voices) e.toJson()],
     if (voice != null) 'voice': voice!,
+    if (samples != null) 'samples': samples!,
     'typed': typed,
     'interrupts': interrupts,
     'actions': actions,
@@ -15564,6 +15572,26 @@ enum VoiceReplies {
   );
 
   String toJson() => wire;
+}
+
+final class VoiceSampleRequest {
+  const VoiceSampleRequest({
+    this.voice,
+    this.language,
+  });
+
+  factory VoiceSampleRequest.fromJson(Json json) => VoiceSampleRequest(
+    voice: switch (json['voice']) { null => null, final v => v as String },
+    language: switch (json['language']) { null => null, final v => v as String },
+  );
+
+  final String? voice;
+  final String? language;
+
+  Json toJson() => {
+    if (voice != null) 'voice': voice!,
+    if (language != null) 'language': language!,
+  };
 }
 
 sealed class VoiceServerMessage {

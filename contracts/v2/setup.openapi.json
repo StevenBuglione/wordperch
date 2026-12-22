@@ -8223,6 +8223,32 @@
         }
       }
     },
+    "/api/v2/me/voice/agents/{agent}/sample": {
+      "parameters": [{"name": "agent", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
+      "post": {
+        "operationId": "sampleMeVoiceAgent",
+        "description": "Lets the reader hear one of the agent's voices say a set sentence. Nothing from the library is sent. The reader must have agreed to the agent's destination. The server keeps the sample in memory, so hearing it again asks nobody. The reply is 24 kHz 16-bit mono little-endian PCM, as in a talk.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceSampleRequest"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The sample",
+            "content": {"audio/pcm": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/release": {
       "get": {
         "operationId": "release",
@@ -14060,7 +14086,12 @@
       "SpeechVoice": {
         "type": "object",
         "required": ["id", "name"],
-        "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "language": {"type": "string"}}
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "language": {"type": "string"},
+          "description": {"type": "string", "description": "What the voice sounds like, in a few words"}
+        }
       },
       "SpeechVoices": {
         "type": "object",
@@ -14506,6 +14537,10 @@
           },
           "voices": {"type": "array", "items": {"$ref": "#/components/schemas/SpeechVoice"}},
           "voice": {"type": "string", "description": "The voice this reader picked"},
+          "samples": {
+            "type": "boolean",
+            "description": "Whether the reader can hear a sample of each voice before picking one"
+          },
           "typed": {"type": "boolean", "description": "Whether it answers typed questions"},
           "interrupts": {
             "type": "boolean",
@@ -14734,6 +14769,17 @@
         "type": "string",
         "description": "How the voice answers: aloud as well as in words, or in words only.",
         "enum": ["spoken", "text"]
+      },
+      "VoiceSampleRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "voice": {
+            "type": "string",
+            "description": "One of the agent's voices. Left out for the voice it uses by itself."
+          },
+          "language": {"type": "string", "description": "The language to hear it in, as a language tag such as en-GB"}
+        }
       },
       "VoiceServerMessage": {
         "description": "What the server sends on the voice socket, told apart by type.",

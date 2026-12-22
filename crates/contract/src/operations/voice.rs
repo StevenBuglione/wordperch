@@ -180,4 +180,52 @@ pub(super) const PATHS: &[PathItem] = &[
             display: Display::No,
         }],
     },
+    PathItem {
+        path: "/api/v2/me/voice/agents/{agent}/sample",
+        parameters: &[Parameter {
+            name: "agent",
+            location: Location::Path,
+            required: Some(true),
+            description: None,
+            deprecated: false,
+            schema: Schema::Json(r#"{"type": "string", "maxLength": 64}"#),
+        }],
+        operations: &[Operation {
+            method: Method::Post,
+            id: "sampleMeVoiceAgent",
+            summary: None,
+            description: Some(
+                "Lets the reader hear one of the agent's voices say a set sentence. Nothing from the library is sent. The reader must have agreed to the agent's destination. The server keeps the sample in memory, so hearing it again asks nobody. The reply is 24 kHz 16-bit mono little-endian PCM, as in a talk.",
+            ),
+            public: false,
+            parameters: &[],
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::VoiceSampleRequest>(),
+                }],
+            }),
+            responses: &[
+                reply(
+                    "200",
+                    "The sample",
+                    &[Media {
+                        media_type: "audio/pcm",
+                        schema: Schema::Json(r#"{"type": "string", "format": "binary"}"#),
+                    }],
+                ),
+                error("400"),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("409"),
+                error("422"),
+                error("429"),
+                error("502"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
 ];

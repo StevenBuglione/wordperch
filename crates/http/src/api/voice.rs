@@ -1,5 +1,6 @@
 mod agents;
 mod owner;
+mod sample;
 mod socket;
 
 use crate::hosts::Talk;
@@ -43,6 +44,7 @@ pub(super) enum Route {
     Live,
     Agents,
     Change(String),
+    Sample(String),
     Service,
     Connect,
     Disconnect,
@@ -60,6 +62,10 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::DELETE, "admin/voice") => Some(Route::Disconnect),
         (&Method::PUT, "admin/voice/first") => Some(Route::First),
         (&Method::POST, "admin/voice/test") => Some(Route::Test),
+        (&Method::POST, _) => {
+            let agent = local.strip_prefix("me/voice/agents/")?.strip_suffix("/sample")?;
+            super::segment(agent).map(Route::Sample)
+        }
         (&Method::PUT, _) => super::segment(local.strip_prefix("me/voice/agents/")?).map(Route::Change),
         _ => None,
     }
@@ -73,6 +79,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Availability => availability(api, &call.parts).await,
         Route::Agents => agents::agents(api, &call.parts).await,
         Route::Change(agent) => agents::change(api, &mut call, agent).await,
+        Route::Sample(agent) => sample::sample(api, &mut call, agent).await,
         Route::Service => owner::service(api, &call.parts).await,
         Route::Connect => owner::connect(api, &mut call).await,
         Route::Disconnect => owner::disconnect(api, &call.parts).await,

@@ -44,7 +44,7 @@ A `voice-agent` plugin's manifest has a `voice` part:
 | `agents` | The agents the provider offers, when there is more than one. Each has an `id`, sent in `modelQuery`, and a `name`. Each reader picks their own. |
 | `modelQuery` | The query field that carries the picked agent's `id`, or the owner's `model` setting when no agents are listed |
 | `languages` | Language tags. Leave it out if the agent takes any language. |
-| `voices` | Voices the reader can pick |
+| `voices` | Voices the reader can pick, up to 200. Each has an `id`, a `name` and, if known, a `language` and a short `description`. |
 | `typed` | Whether it takes typed questions |
 | `interrupts` | Whether the service is told when the reader stops an answer |
 | `actions` | Actions it may propose. Today there is one: `bookmark`. |
@@ -52,6 +52,10 @@ A `voice-agent` plugin's manifest has a `voice` part:
 
 The app shows only what the agent declares. Without `typed` there is no text field, and without voices there is no voice
 list. Stop is always there, because WordPerch silences an answer itself.
+
+An agent program that also talks, such as Codex, lists its voices in the `voices` field of its `harness` part. The picked
+voice's `id` takes the place of `$voice` in the `conversation` arguments. An argument group with `$voice` is left out when
+the reader keeps the agent's own voice, and a voice the manifest doesn't list never reaches the command line.
 
 [`plugins/samples/hello-talk`](../../../plugins/samples/hello-talk) is a complete sample. It uses only the SDK, speaks a
 small format of its own and offers two agents.
@@ -86,6 +90,18 @@ Readers set Talk up in **Settings › Voice and Ask**, and can change it under *
 
 - **Talk about your book** turns Talk on or off. When it is off, the server refuses every talk, from any device.
 - **Voice agent** lists the agents by provider. An agent that needs an AI account offers to connect it there.
+
+Readers swipe through an agent's voices, hear each one and then choose it. The choice is saved on the server for each
+agent, so it applies on every device.
+
+`POST /api/v2/me/voice/agents/{agent}/sample` returns a short sentence in the asked voice and language, as 24 kHz PCM. An
+agent that takes typed questions offers samples. The server opens a talk with no book, asks for one fixed sentence and
+closes it. A sample:
+
+- needs the same agreement as a talk, because the agent is told to speak, and is refused while Talk is off;
+- respects the reader's AI limits, and one reader can ask for one new sample at a time;
+- is kept in memory only, up to 24 MB in all, so hearing a voice again costs nothing until the server restarts;
+- has no receipt. Receipts belong to a book, and a sample sends no book, passage or recording.
 
 Until a reader picks an agent they get the owner's choice, or the first one that is ready.
 

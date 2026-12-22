@@ -67,6 +67,8 @@ fn a_harness_section_has_the_fields_the_sdk_reads() {
     let given = &mut manifest["harness"];
     given["conversation"] = given["task"].clone();
     given["account"] = given["task"].clone();
+    given["conversation"]["arguments"] = json!(["talk", ["--voice", "$voice"]]);
+    given["voices"] = json!([{"id": "calm", "name": "Calm", "description": "Steady and warm"}]);
     let supply = &mut given["supply"];
     supply["versionArguments"] = json!(["version"]);
     supply["archiveMember"] = json!("agent");

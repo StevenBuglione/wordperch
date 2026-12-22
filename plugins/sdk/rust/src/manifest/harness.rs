@@ -2,10 +2,12 @@ use serde::{Deserialize, Serialize};
 
 use super::protocol::Protocol;
 use super::supply::Supply;
+use super::voice::{VoiceName, voices};
 
 const MODEL: &str = "$model";
 const INSTRUCTIONS: &str = "$instructions";
 const SCHEMA: &str = "$schema";
+const VOICE: &str = "$voice";
 const MOST_ARGUMENTS: usize = 80;
 const LONGEST_ARGUMENT: usize = 4096;
 
@@ -19,6 +21,8 @@ pub struct HarnessSpec {
     pub conversation: Option<Launch>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub account: Option<Launch>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub voices: Vec<VoiceName>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub supply: Option<Supply>,
 }
@@ -42,6 +46,7 @@ pub struct Values<'a> {
     pub model: Option<&'a str>,
     pub instructions: Option<&'a str>,
     pub schema: Option<&'a str>,
+    pub voice: Option<&'a str>,
 }
 
 fn named(name: &str) -> bool {
@@ -60,12 +65,20 @@ fn model(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b':' | b'/' | b'-'))
 }
 
+fn speaker(id: &str) -> bool {
+    model(id) && id.bytes().all(|b| !matches!(b, b':' | b'/'))
+}
+
 impl Values<'_> {
     fn fill(&self, argument: &str) -> Option<String> {
         match argument {
             MODEL => self.model.filter(|id| model(id)).map(str::to_owned),
             INSTRUCTIONS => self.instructions.map(str::to_owned),
             SCHEMA => self.schema.map(str::to_owned),
+            spoken if spoken.contains(VOICE) => {
+                let voice = self.voice.filter(|id| speaker(id))?;
+                Some(spoken.replace(VOICE, voice))
+            }
             fixed => Some(fixed.to_owned()),
         }
     }
@@ -73,7 +86,7 @@ impl Values<'_> {
 
 impl Launch {
     pub fn arguments(&self, values: Values<'_>) -> Option<Vec<String>> {
-        if values.model.is_some_and(|id| !model(id)) {
+        if values.model.is_some_and(|id| !model(id)) || values.voice.is_some_and(|id| !speaker(id)) {
             return None;
         }
         let mut out = Vec::new();
@@ -110,9 +123,9 @@ impl Launch {
             ));
         }
         for wrong in texts {
-            if wrong.starts_with('$') && ![MODEL, INSTRUCTIONS, SCHEMA].contains(&wrong.as_str()) {
+            if wrong.starts_with('$') && ![MODEL, INSTRUCTIONS, SCHEMA, VOICE].contains(&wrong.as_str()) {
                 out.push(format!(
-                    "harness.{name}.arguments has an unknown placeholder '{wrong}'; use {MODEL}, {INSTRUCTIONS} or {SCHEMA}"
+                    "harness.{name}.arguments has an unknown placeholder '{wrong}'; use {MODEL}, {INSTRUCTIONS}, {SCHEMA} or {VOICE}"
                 ));
             }
         }
@@ -121,6 +134,24 @@ impl Launch {
 }
 
 impl HarnessSpec {
+    fn speaks(&self, out: &mut Vec<String>) {
+        out.extend(voices("harness.voices", &self.voices));
+        if self.voices.iter().any(|voice| !speaker(&voice.id)) {
+            out.push("harness.voices ids may use only letters, digits, '.', '_' and '-'".into());
+        }
+        let takes = |launch: &Launch| {
+            launch.arguments.iter().any(|argument| match argument {
+                Argument::Always(_) => false,
+                Argument::WhenKnown(group) => group.iter().any(|text| text.contains(VOICE)),
+            })
+        };
+        if !self.voices.is_empty() && !self.conversation.as_ref().is_some_and(takes) {
+            out.push(format!(
+                "harness.voices needs {VOICE} in a list of its own in harness.conversation.arguments"
+            ));
+        }
+    }
+
     pub fn problems(&self) -> Vec<String> {
         let mut out = Vec::new();
         if !named(&self.program) {
@@ -136,6 +167,7 @@ impl HarnessSpec {
         ] {
             out.extend(launch.iter().flat_map(|launch| launch.problems(name)));
         }
+        self.speaks(&mut out);
         if let Some(supply) = &self.supply {
             out.extend(supply.problems(self.account.is_some()));
             if self.task.is_none() {
@@ -191,10 +223,58 @@ mod tests {
             let values = Values {
                 model: Some(bad),
                 instructions: Some("x"),
-                schema: None,
+                ..Values::default()
             };
             assert_eq!(launch().arguments(values), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn the_picked_voice_reaches_the_command_line() {
+        let voice = |id: &str| VoiceName {
+            id: id.into(),
+            name: "Calm".into(),
+            language: None,
+            description: Some("Steady and warm".into()),
+        };
+        let mut talk = launch();
+        talk.arguments = vec![
+            Argument::Always("talk".into()),
+            Argument::WhenKnown(vec!["-c".into(), "voice=\"$voice\"".into()]),
+        ];
+        let filled = |id| {
+            talk.arguments(Values {
+                voice: id,
+                ..Values::default()
+            })
+        };
+        assert_eq!(filled(None), Some(vec!["talk".into()]));
+        assert_eq!(
+            filled(Some("calm")),
+            Some(vec!["talk".into(), "-c".into(), "voice=\"calm\"".into()])
+        );
+        for bad in ["a\" b", "", "--yolo", "a/b"] {
+            assert_eq!(filled(Some(bad)), None, "{bad}");
+        }
+        let mut spec = HarnessSpec {
+            program: "assistant".into(),
+            task: None,
+            conversation: Some(talk.clone()),
+            account: None,
+            voices: vec![voice("calm"), voice("bright")],
+            supply: None,
+        };
+        assert_eq!(spec.problems(), Vec::<String>::new());
+        spec.voices.push(voice("calm"));
+        assert_eq!(spec.problems().len(), 1);
+        spec.voices = vec![voice("a b")];
+        assert_eq!(spec.problems().len(), 1);
+        spec.voices = vec![voice("calm")];
+        spec.conversation = Some(launch());
+        assert_eq!(
+            spec.problems(),
+            ["harness.voices needs $voice in a list of its own in harness.conversation.arguments"]
+        );
     }
 
     #[test]
@@ -204,6 +284,7 @@ mod tests {
             task: Some(launch()),
             conversation: None,
             account: None,
+            voices: Vec::new(),
             supply: None,
         };
         assert_eq!(spec.problems(), Vec::<String>::new());
@@ -214,7 +295,7 @@ mod tests {
         spec.task = Some(wrong);
         assert_eq!(
             spec.problems(),
-            ["harness.task.arguments has an unknown placeholder '$key'; use $model, $instructions or $schema"]
+            ["harness.task.arguments has an unknown placeholder '$key'; use $model, $instructions, $schema or $voice"]
         );
     }
 }

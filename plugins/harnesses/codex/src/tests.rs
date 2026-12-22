@@ -58,12 +58,26 @@ fn the_command_line_offers_no_tools() {
     assert_eq!(arguments.last().map(String::as_str), Some("-"));
     assert!(arguments.windows(2).any(|pair| pair == ["-m", "gpt-first"]));
     assert!(arguments.contains(&"features.shell_tool=false".to_owned()));
-    let voice = spec()
-        .conversation
-        .unwrap()
-        .arguments(wordperch_harness::Values::default())
-        .unwrap();
-    assert_eq!(voice.last().map(String::as_str), Some("stdio://"));
+    let talk = |voice| {
+        let values = wordperch_harness::Values {
+            voice,
+            ..wordperch_harness::Values::default()
+        };
+        spec().conversation.unwrap().arguments(values).unwrap()
+    };
+    let own = talk(None);
+    assert_eq!(own.last().map(String::as_str), Some("stdio://"));
+    assert!(own.iter().all(|argument| !argument.contains("realtime.voice")));
+    let voices = spec().voices;
+    assert_eq!(voices.len(), 26);
+    for voice in &voices {
+        let wanted = format!("realtime.voice=\"{}\"", voice.id);
+        assert!(
+            talk(Some(&voice.id))
+                .windows(2)
+                .any(|pair| pair == ["-c", wanted.as_str()])
+        );
+    }
 }
 
 mod live_voice {

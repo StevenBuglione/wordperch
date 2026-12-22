@@ -5,9 +5,11 @@ use crate::{assistant, usage};
 
 pub mod choices;
 pub mod remote;
+mod sample;
 pub mod session;
 mod trial;
 
+pub use sample::{Sample, sample};
 pub use session::{Incoming, Outgoing, Talk, Wire, deny, talk};
 pub use trial::trial;
 pub use wordperch_intelligence_api::voice::parse;

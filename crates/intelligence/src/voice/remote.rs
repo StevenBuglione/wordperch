@@ -144,6 +144,7 @@ impl Connect for Intelligence {
                 id: id.clone(),
                 name: id.clone(),
                 language: None,
+                description: None,
             };
             abilities.voices = chosen.voices.iter().map(named).collect();
         }

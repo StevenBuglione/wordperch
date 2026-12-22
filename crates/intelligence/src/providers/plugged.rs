@@ -245,6 +245,7 @@ impl Inner {
             model: None,
             instructions: Some(&instructions),
             schema: schema.as_deref(),
+            voice: None,
         };
         let launch = sandbox.loaded.spec.task.as_ref();
         let arguments = launch.and_then(|launch| launch.arguments(values));

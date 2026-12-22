@@ -1,6 +1,7 @@
+use crate::voice::Sample;
 use crate::voice::session::Talk;
 use wordperch_harness_api::Failure;
-use wordperch_intelligence_api::voice::session::{Trial, Wire};
+use wordperch_intelligence_api::voice::session::{Trial, Unheard, Wire};
 use wordperch_voice_api::VoiceAgent;
 
 impl wordperch_intelligence_api::voice::session::SessionCalls<wordperch_store::Sqlite, crate::Intelligence>
@@ -16,6 +17,13 @@ impl wordperch_intelligence_api::voice::session::SessionCalls<wordperch_store::S
         socket: &mut impl Wire,
     ) -> impl Future<Output = ()> + Send {
         crate::voice::session::talk::<C>(talk, socket)
+    }
+    #[inline]
+    fn sample<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
+        sample: Sample,
+        tell: impl FnOnce(Result<Vec<u8>, Unheard>) + Send,
+    ) -> impl Future<Output = ()> + Send {
+        crate::voice::sample::<C>(sample, tell)
     }
     #[inline]
     fn trial(agent: &dyn VoiceAgent, ask: bool) -> impl Future<Output = Result<Trial, Failure>> + Send {

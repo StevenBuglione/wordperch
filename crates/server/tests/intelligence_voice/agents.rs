@@ -33,11 +33,13 @@ impl Program for Pretend {
         }
         let mut server = self.server.lock().unwrap();
         let text = String::from_utf8_lossy(bytes);
+        let stops = text.contains("thread/realtime/stop");
         let messages = text.lines().map(|line| serde_json::from_str(line).unwrap_or_default());
         let answers: Vec<Value> = messages.flat_map(|message: Value| server.hears(&message)).collect();
-        answers
+        let said = answers
             .iter()
-            .fold(Reaction::default(), |out, answer| out.stdout(&format!("{answer}\n")))
+            .fold(Reaction::default(), |out, answer| out.stdout(&format!("{answer}\n")));
+        if stops { said.dies(0) } else { said }
     }
 }
 
@@ -96,7 +98,7 @@ mod codex_talk {
 
     async fn agent() -> Calls {
         let (world, gone) = linked().await;
-        let agent = Arc::new(world.provider.voice());
+        let agent = Arc::new(world.provider.voice().await);
         Calls {
             agent,
             reader: "ann",

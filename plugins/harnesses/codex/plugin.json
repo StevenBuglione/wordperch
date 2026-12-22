@@ -60,6 +60,10 @@
         "web_search=\"disabled\"",
         "-c",
         "features.shell_tool=false",
+        [
+          "-c",
+          "realtime.voice=\"$voice\""
+        ],
         "app-server",
         "--listen",
         "stdio://"
@@ -161,6 +165,121 @@
           }
         ]
       }
-    }
+    },
+    "voices": [
+      {
+        "id": "juniper",
+        "name": "Juniper",
+        "description": "Open and cheerful"
+      },
+      {
+        "id": "maple",
+        "name": "Maple",
+        "description": "Cheerful and frank"
+      },
+      {
+        "id": "spruce",
+        "name": "Spruce",
+        "description": "Steady and reassuring"
+      },
+      {
+        "id": "ember",
+        "name": "Ember",
+        "description": "Confident and hopeful"
+      },
+      {
+        "id": "vale",
+        "name": "Vale",
+        "description": "Bright and curious"
+      },
+      {
+        "id": "breeze",
+        "name": "Breeze",
+        "description": "Lively and sincere"
+      },
+      {
+        "id": "arbor",
+        "name": "Arbor",
+        "description": "Easygoing and adaptable"
+      },
+      {
+        "id": "sol",
+        "name": "Sol",
+        "description": "Relaxed and worldly"
+      },
+      {
+        "id": "cove",
+        "name": "Cove",
+        "description": "Calm and direct"
+      },
+      {
+        "id": "marin",
+        "name": "Marin"
+      },
+      {
+        "id": "aube",
+        "name": "Aube"
+      },
+      {
+        "id": "bubbie",
+        "name": "Bubbie"
+      },
+      {
+        "id": "haetsal",
+        "name": "Haetsal"
+      },
+      {
+        "id": "hanul",
+        "name": "Hanul"
+      },
+      {
+        "id": "himari",
+        "name": "Himari"
+      },
+      {
+        "id": "leher",
+        "name": "Leher"
+      },
+      {
+        "id": "miko",
+        "name": "Miko"
+      },
+      {
+        "id": "neer",
+        "name": "Neer"
+      },
+      {
+        "id": "porto",
+        "name": "Porto"
+      },
+      {
+        "id": "rindo",
+        "name": "Rindo"
+      },
+      {
+        "id": "rio",
+        "name": "Rio"
+      },
+      {
+        "id": "rivage",
+        "name": "Rivage"
+      },
+      {
+        "id": "selva",
+        "name": "Selva"
+      },
+      {
+        "id": "sonna",
+        "name": "Sonna"
+      },
+      {
+        "id": "tinta",
+        "name": "Tinta"
+      },
+      {
+        "id": "viola",
+        "name": "Viola"
+      }
+    ]
   }
 }

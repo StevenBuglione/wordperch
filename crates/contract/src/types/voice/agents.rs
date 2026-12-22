@@ -76,6 +76,12 @@ pub struct VoiceAgentInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, description = "The voice this reader picked")]
     pub voice: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[wire(
+        optional,
+        description = "Whether the reader can hear a sample of each voice before picking one"
+    )]
+    pub samples: bool,
     #[wire(description = "Whether it answers typed questions")]
     pub typed: bool,
     #[wire(description = "Whether it can be told to stop an answer. WordPerch stops playback either way.")]
@@ -97,6 +103,23 @@ pub struct VoiceAgentChange {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, description = "One of the agent's voices, with `chosen`")]
     pub voice: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct VoiceSampleRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "One of the agent's voices. Left out for the voice it uses by itself."
+    )]
+    pub voice: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "The language to hear it in, as a language tag such as en-GB"
+    )]
+    pub language: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
@@ -186,6 +209,7 @@ pub(in crate::types) fn register(registry: &mut crate::wire::Registry) {
     registry.include::<VoiceAgents>();
     registry.include::<VoiceFirstAgent>();
     registry.include::<VoiceProblem>();
+    registry.include::<VoiceSampleRequest>();
     registry.include::<VoiceService>();
     registry.include::<VoiceServiceChange>();
     registry.include::<VoiceTest>();

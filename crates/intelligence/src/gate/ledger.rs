@@ -26,6 +26,14 @@ pub(super) fn stopped_by<C: crate::Config>(db: &Connection, reader: &str, now: i
     })
 }
 
+pub fn within_limits<C: crate::Config>(db: &Connection, reader: &str, now: i64) -> Result<()> {
+    match stopped_by::<C>(db, reader, now)? {
+        None => Ok(()),
+        Some("daily") => Err(Error::Failure("intelligence_limit_daily")),
+        Some(_) => Err(Error::Failure("intelligence_limit_monthly")),
+    }
+}
+
 pub fn spent(db: &Connection, reader: &str, provider: &str, since: i64) -> Result<i64> {
     Ok(db.query_row(
         "SELECT COALESCE(SUM(CASE
@@ -155,12 +163,7 @@ pub fn record<C: crate::Config>(db: &Connection, r: &Record<'_>, now: i64) -> Re
     if !CHARGES.contains(&r.charge) {
         return Err(Error::Internal("Failed requirement."));
     }
-    if let Some(limit) = stopped_by::<C>(db, r.reader, now)? {
-        return Err(Error::Failure(match limit {
-            "daily" => "intelligence_limit_daily",
-            _ => "intelligence_limit_monthly",
-        }));
-    }
+    within_limits::<C>(db, r.reader, now)?;
     let free = if r.free_terms {
         Some(preferences::read(db, r.reader)?.settings).filter(|s| s.open_router_free_only)
     } else {

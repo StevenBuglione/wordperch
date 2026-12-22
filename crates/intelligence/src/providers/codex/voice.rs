@@ -2,7 +2,7 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 use rusqlite::Connection;
-use wordperch_harness_api::{self as harness, Conversation, Input, Outcome, Output};
+use wordperch_harness_api::{self as harness, Conversation, Input, Outcome, Output, Values};
 use wordperch_voice_api::{Abilities, About, Codes, Obstacle, Opened, Payer, Pending, Refusal, Talking, VoiceAgent};
 
 use super::{CodexProvider, PROVIDER, Step, arguments, failure, told};
@@ -37,14 +37,10 @@ static ABOUT: LazyLock<About> = LazyLock::new(|| About {
     },
 });
 
-static ABILITIES: LazyLock<Abilities> = LazyLock::new(|| Abilities {
-    typed: true,
-    ..Abilities::default()
-});
-
 #[derive(Debug, Clone)]
 pub struct CodexVoice {
     provider: CodexProvider,
+    abilities: Abilities,
     reply: Duration,
 }
 
@@ -98,9 +94,15 @@ pub fn refusal(db: &Connection, reader: &str) -> wordperch_store::Result<Option<
 }
 
 impl CodexProvider {
-    pub fn voice(&self) -> CodexVoice {
+    pub async fn voice(&self) -> CodexVoice {
+        let voices = self.0.harness().await.map(|harness| harness.spec.voices.clone());
         CodexVoice {
             provider: self.clone(),
+            abilities: Abilities {
+                typed: true,
+                voices: voices.unwrap_or_default(),
+                ..Abilities::default()
+            },
             reply: REPLY,
         }
     }
@@ -116,7 +118,13 @@ impl CodexVoice {
     async fn begin(&self, reader: &str, talk: Conversation) -> Result<Live, Failure> {
         let inner = &self.provider.0;
         let harness = inner.harness().await.map_err(|refused| failure(&refused))?;
-        let arguments = arguments(harness.spec.conversation.as_ref(), None).map_err(|refused| failure(&refused))?;
+        let picked = talk.voice.as_deref();
+        let voice = picked.filter(|id| harness.spec.voices.iter().any(|voice| voice.id == *id));
+        let values = Values {
+            voice,
+            ..Values::default()
+        };
+        let arguments = arguments(harness.spec.conversation.as_ref(), values).map_err(|refused| failure(&refused))?;
         let step = self.provider.step(reader, &arguments).await?;
         let Some(program) = step.running() else {
             finish(step).await;
@@ -165,7 +173,7 @@ impl VoiceAgent for CodexVoice {
     }
 
     fn abilities(&self) -> &Abilities {
-        &ABILITIES
+        &self.abilities
     }
 
     fn refusal<'a>(&'a self, reader: &'a str) -> Pending<'a, Option<Refusal>> {

@@ -5,7 +5,7 @@ use wordperch_core::db::Db;
 use wordperch_voice_api::VoiceAgent;
 
 pub trait Accounts<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
-    fn voices(&self) -> Vec<Arc<dyn VoiceAgent>>;
+    fn voices(&self) -> impl Future<Output = Vec<Arc<dyn VoiceAgent>>> + Send;
     fn entries(&self) -> Result<Vec<Entry<D, I>>, D::Failure>;
     fn routes(&self) -> Result<Vec<Arc<I::AccountRoute>>, D::Failure>;
     fn get(&self, id: &str) -> Result<Entry<D, I>, D::Failure>;

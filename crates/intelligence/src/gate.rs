@@ -15,7 +15,7 @@ pub mod scripted;
 
 pub use ledger::{
     Record, check, consent_required, expire_receipts, failed_state, kind, privacy, quote, record, reference, refuse,
-    report, reserve, settle, spent, title, withdraw,
+    report, reserve, settle, spent, title, withdraw, within_limits,
 };
 pub use wordperch_intelligence_api::gate::run_refusal;
 pub use wordperch_intelligence_api::gate::{Account, Library, Outcome, Receipt, Usage};
