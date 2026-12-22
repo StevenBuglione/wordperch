@@ -144,6 +144,48 @@ fn deleting_a_profile_takes_every_personal_row() {
         .unwrap();
 }
 
+const GO_WITH_THEIR_PARENT: [&str; 4] = [
+    "ai_card_action",
+    "ai_card_review",
+    "display_now",
+    "display_remote_command",
+];
+
+const STAY_WITH_THE_ACCOUNT: [&str; 6] = [
+    "credential_audit",
+    "reader_account",
+    "reader_feedback",
+    "reader_passkey",
+    "reader_permission",
+    "reader_sign_in_email",
+];
+
+#[test]
+fn deleting_a_profile_reaches_every_personal_table() {
+    let (_dir, store) = store();
+    store
+        .write(|db| {
+            db.execute_batch("PRAGMA defer_foreign_keys=ON")?;
+            let tables: Vec<String> = db
+                .prepare(
+                    "SELECT m.name FROM sqlite_schema m JOIN pragma_table_info(m.name) c ON c.name='principal_id'
+                     WHERE m.type='table' ORDER BY m.name",
+                )?
+                .query_map([], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            let source = include_str!("../../reading/src/forget.rs");
+            let missed: Vec<&String> = tables
+                .iter()
+                .filter(|table| !GO_WITH_THEIR_PARENT.contains(&table.as_str()))
+                .filter(|table| !STAY_WITH_THE_ACCOUNT.contains(&table.as_str()))
+                .filter(|table| !source.contains(&format!("\"{table}\"")))
+                .collect();
+            assert_eq!(missed, Vec::<&String>::new());
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+}
+
 #[test]
 fn an_archive_puts_back_what_fits_here() {
     let (_dir, store) = store();

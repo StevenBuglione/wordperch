@@ -175,7 +175,7 @@ pub fn forget_book<L: wordperch_reading_api::library::Library<wordperch_store::S
     Ok(())
 }
 
-const PERSONAL: [&str; 71] = [
+const PERSONAL: [&str; 72] = [
     "metadata_schedule",
     "metadata_batch",
     "metadata_unbound_import",
@@ -212,6 +212,7 @@ const PERSONAL: [&str; 71] = [
     "ai_preference",
     "offline_access",
     "reader_spend_consent",
+    "speech_consent",
     "ask_history",
     "reader_preference",
     "reader_book_mark",
