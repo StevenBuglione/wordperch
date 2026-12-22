@@ -113,12 +113,14 @@ fn refused_runs(cx: &Context<'_>) -> anyhow::Result<()> {
         "intelligence_account_required",
     )?;
     let word = format!("/api/v2/books/{}/word", cx.book);
-    unreachable(&cx.client.post(
-        cx.reader(),
-        &word,
-        &json!({"word": "Mara", "choice": ACCOUNT, "define": true, "operationId": operation(5)}),
-    )?)
-    .context("a word")?;
+    cx.client
+        .post(
+            cx.reader(),
+            &word,
+            &json!({"word": "Mara", "choice": ACCOUNT, "define": true, "operationId": operation(5)}),
+        )?
+        .expect(200)
+        .context("a word")?;
     conversation(cx)?;
     disconnect(cx)
 }
@@ -133,12 +135,14 @@ fn explain(cx: &Context<'_>, ask: &str) -> anyhow::Result<()> {
             &json!({"id": id, "href": href, "start": 0, "end": 24, "quote": "Mara", "body": "Who is she?"}),
         )?
         .expect(201)?;
-    unreachable(&cx.client.post(
-        cx.reader(),
-        ask,
-        &json!({"question": "What does this mean?", "noteId": id, "choice": ACCOUNT, "operationId": operation(10)}),
-    )?)
-    .context("a passage")?;
+    cx.client
+        .post(
+            cx.reader(),
+            ask,
+            &json!({"question": "What does this mean?", "noteId": id, "choice": ACCOUNT, "operationId": operation(10)}),
+        )?
+        .expect(200)
+        .context("a passage")?;
     cx.client
         .delete(cx.reader(), &format!("/api/v2/notes/{id}"))?
         .expect(204)?;
