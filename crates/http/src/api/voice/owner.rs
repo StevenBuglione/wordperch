@@ -47,6 +47,7 @@ async fn shown<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
         id: agent.about().id.clone(),
         name: agent.about().name.clone(),
         destination: agent.about().destination.clone(),
+        provider: agent.about().supplier.clone(),
     };
     Ok(ok(&VoiceService {
         address: service.address,

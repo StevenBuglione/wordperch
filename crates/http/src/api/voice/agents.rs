@@ -7,6 +7,7 @@ use wordperch_contract::types::{
     PluginPayer, SpeechVoice, VoiceAgentChange, VoiceAgentInfo, VoiceAgents, VoiceProblem,
 };
 use wordperch_intelligence_api::providers::accounts::Accounts as _;
+use wordperch_reading_api::account::Account as _;
 use wordperch_store::{Error, now};
 use wordperch_voice_api::{Choices as _, Chosen, Connect as _, Obstacle, Payer, Refusal, Saved, VoiceAgent};
 
@@ -19,6 +20,7 @@ use crate::api::support::{cookie, error};
 type Agent = Arc<dyn VoiceAgent>;
 
 pub(super) const SERVER: &str = "server";
+const TALK: &str = "voice.talk";
 
 #[derive(Debug, Default)]
 pub(in crate::api) struct Held(Mutex<Option<(Saved, Agent)>>);
@@ -41,6 +43,7 @@ pub(super) struct Listed {
     found: Vec<Found>,
     chosen: Option<Chosen>,
     first: Option<String>,
+    off: bool,
 }
 
 impl Found {
@@ -66,6 +69,10 @@ impl Listed {
             .or_else(|| self.found.first())
     }
 
+    pub(super) const fn off(&self) -> bool {
+        self.off
+    }
+
     pub(super) fn pick(&self, asked: Option<&str>) -> Option<Picked> {
         let found = match asked {
             Some(id) => self.found.iter().find(|found| found.is(id)),
@@ -85,6 +92,7 @@ impl Listed {
     fn shown(&self) -> VoiceAgents {
         VoiceAgents {
             chosen: self.picked().map(|found| found.agent.about().id.clone()),
+            off: self.off,
             agents: self.found.iter().map(|found| told(found, self.voice(found))).collect(),
         }
     }
@@ -101,6 +109,8 @@ fn told(found: &Found, voice: Option<String>) -> VoiceAgentInfo {
         id: about.id.clone(),
         name: about.name.clone(),
         destination: about.destination.clone(),
+        provider: about.supplier.clone(),
+        account: about.connects.clone(),
         kept: about.kept.clone(),
         paid_by: match about.payer {
             Payer::Nobody => PluginPayer::Nobody,
@@ -182,14 +192,21 @@ pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Resu
         .map(|about| (about.id.clone(), about.destination.clone(), about.asks))
         .collect();
     let who = reader.to_owned();
-    let (agreed, chosen, first) = api
+    let (agreed, chosen, first, off) = api
         .db(move |store| {
             store.read(|db| {
                 let agreed = asked
                     .iter()
                     .map(|(id, to, asks)| Ok(!asks || S::VoiceChoices::allowed(db, &who, id, to)?))
                     .collect::<wordperch_store::Result<Vec<bool>>>()?;
-                Ok((agreed, S::VoiceChoices::chosen(db, &who)?, S::VoiceChoices::first(db)?))
+                let settings = S::ReadingAccount::preferences(db, &who)?;
+                let off = settings.values.get(TALK).is_some_and(|value| value == "off");
+                Ok((
+                    agreed,
+                    S::VoiceChoices::chosen(db, &who)?,
+                    S::VoiceChoices::first(db)?,
+                    off,
+                ))
             })
         })
         .await?;
@@ -204,7 +221,12 @@ pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Resu
     if found.iter().any(|one| !one.withheld()) {
         found.retain(|one| !one.withheld() || chosen.as_ref().is_some_and(|chosen| one.is(&chosen.agent)));
     }
-    Ok(Listed { found, chosen, first })
+    Ok(Listed {
+        found,
+        chosen,
+        first,
+        off,
+    })
 }
 
 pub(super) async fn agents<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {

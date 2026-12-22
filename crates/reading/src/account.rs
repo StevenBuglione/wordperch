@@ -23,6 +23,7 @@ pub const DEFAULTS: &[(&str, &str, &[&str])] = &[
     ("ask.keepDays", "90", &["7", "30", "90", "365", "0"]),
     ("ui.language", "device", LANGUAGES),
     ("library.missingVolumes", "show", &["show", "hide"]),
+    ("voice.talk", "on", &["on", "off"]),
 ];
 
 pub fn preferences(db: &Connection, principal: &str) -> rusqlite::Result<Preferences> {

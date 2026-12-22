@@ -665,6 +665,7 @@ voice::const MAX_HREF: usize
 voice::const MAX_OFFSET: i32
 voice::const NONE: & str
 voice::const NO_SUCH_AGENT: & str
+voice::const OFF: & str
 voice::const SIGN_IN: & str
 voice::fn agree (name : & str , destination : & str) -> String
 voice::fn int_or_null (content : & str) -> Option < i32 >

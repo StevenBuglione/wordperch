@@ -40,7 +40,9 @@ A `voice-agent` plugin's manifest has a `voice` part:
 | Field | Meaning |
 | --- | --- |
 | `path` | The path added to the owner's address, such as `realtime` |
-| `modelQuery` | The query field that carries the owner's model, if any |
+| `provider` | Who provides the voice, such as the company's name. Agents from one provider are listed together. |
+| `agents` | The agents the provider offers, when there is more than one. Each has an `id`, sent in `modelQuery`, and a `name`. Each reader picks their own. |
+| `modelQuery` | The query field that carries the picked agent's `id`, or the owner's `model` setting when no agents are listed |
 | `languages` | Language tags. Leave it out if the agent takes any language. |
 | `voices` | Voices the reader can pick |
 | `typed` | Whether it takes typed questions |
@@ -51,8 +53,8 @@ A `voice-agent` plugin's manifest has a `voice` part:
 The app shows only what the agent declares. Without `typed` there is no text field, and without voices there is no voice
 list. Stop is always there, because WordPerch silences an answer itself.
 
-[`plugins/samples/hello-talk`](../../../plugins/samples/hello-talk) is a complete sample. It uses only the SDK and
-speaks a small format of its own.
+[`plugins/samples/hello-talk`](../../../plugins/samples/hello-talk) is a complete sample. It uses only the SDK, speaks a
+small format of its own and offers two agents.
 
 ## What WordPerch keeps
 
@@ -80,8 +82,12 @@ they must agree first. The agreement covers one destination: a new address asks 
 **Voice options**. Codex needs no second question, because the reader signed in to that account themselves. The screen
 still names it and says where the audio goes.
 
-When more than one agent is ready, the reader picks under **Voice options**. Until then they get the owner's choice, or
-the first one that is ready.
+Readers set Talk up in **Settings › Voice and Ask**, and can change it under **Voice options** during a talk:
+
+- **Talk about your book** turns Talk on or off. When it is off, the server refuses every talk, from any device.
+- **Voice agent** lists the agents by provider. An agent that needs an AI account offers to connect it there.
+
+Until a reader picks an agent they get the owner's choice, or the first one that is ready.
 
 ## Stopping an answer
 

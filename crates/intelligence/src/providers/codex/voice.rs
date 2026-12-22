@@ -22,6 +22,8 @@ static ABOUT: LazyLock<About> = LazyLock::new(|| About {
     label: "ChatGPT voice".to_owned(),
     monogram: "CG".to_owned(),
     destination: "OpenAI".to_owned(),
+    supplier: Some("OpenAI".to_owned()),
+    connects: Some(PROVIDER.to_owned()),
     kept: Some("OpenAI follows your ChatGPT account's data settings".to_owned()),
     payer: Payer::Reader,
     asks: false,

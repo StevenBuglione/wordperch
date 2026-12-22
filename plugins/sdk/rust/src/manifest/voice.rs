@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 use super::protocol::Protocol;
@@ -6,6 +8,7 @@ pub const ACTIONS: [&str; 1] = ["bookmark"];
 pub const MODEL_SETTING: &str = "model";
 const MOST_VOICES: usize = 200;
 const MOST_LANGUAGES: usize = 200;
+const MOST_AGENTS: usize = 20;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -17,9 +20,20 @@ pub struct VoiceName {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AgentName {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct VoiceSpec {
     pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub agents: Vec<AgentName>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_query: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -42,6 +56,11 @@ fn word(text: &str, most: usize) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
 }
 
+fn model(text: &str) -> bool {
+    let plain = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.');
+    (1..=80).contains(&text.len()) && text.bytes().all(plain)
+}
+
 fn named(text: &str) -> bool {
     !text.trim().is_empty() && text.chars().count() <= 100 && !text.chars().any(char::is_control)
 }
@@ -58,6 +77,25 @@ impl VoiceSpec {
     pub fn speaks(&self, language: &str) -> bool {
         let base = |tag: &str| tag.split(['-', '_']).next().unwrap_or_default().to_ascii_lowercase();
         self.languages.is_empty() || self.languages.iter().any(|known| base(known) == base(language))
+    }
+
+    fn offered(&self, out: &mut Vec<String>) {
+        if self.provider.as_deref().is_some_and(|name| !named(name)) {
+            out.push("voice.provider must be 1 to 100 characters, such as the company's name".into());
+        }
+        if self.agents.is_empty() {
+            return;
+        }
+        if self.model_query.is_none() {
+            out.push("voice.agents needs voice.modelQuery, which carries the chosen agent's id".into());
+        }
+        let known = |agent: &AgentName| model(&agent.id) && named(&agent.name);
+        let ids: BTreeSet<&str> = self.agents.iter().map(|agent| agent.id.as_str()).collect();
+        if self.agents.len() > MOST_AGENTS || ids.len() < self.agents.len() || !self.agents.iter().all(known) {
+            out.push(format!(
+                "voice.agents may name {MOST_AGENTS} agents, each with its own id and a name"
+            ));
+        }
     }
 
     pub fn problems(&self) -> Vec<String> {
@@ -81,6 +119,7 @@ impl VoiceSpec {
                 "voice.voices may name {MOST_VOICES} voices of 1 to 100 characters"
             ));
         }
+        self.offered(&mut out);
         for unknown in self.actions.iter().filter(|action| !ACTIONS.contains(&action.as_str())) {
             out.push(format!(
                 "voice.actions has an unknown action '{unknown}'; the actions are {}",
@@ -111,6 +150,8 @@ mod tests {
     fn spec() -> VoiceSpec {
         VoiceSpec {
             path: "v1/realtime".into(),
+            provider: None,
+            agents: Vec::new(),
             model_query: Some("model".into()),
             languages: vec!["en".into(), "pt-BR".into()],
             voices: Vec::new(),
@@ -142,6 +183,35 @@ mod tests {
             ..spec()
         };
         assert!(any.speaks("fr"));
+    }
+
+    #[test]
+    fn a_provider_offers_several_agents_through_the_model_query() {
+        let agent = |id: &str| AgentName {
+            id: id.into(),
+            name: "Guide".into(),
+        };
+        let several = VoiceSpec {
+            provider: Some("Harbor".into()),
+            agents: vec![agent("guide-1.5"), agent("tutor")],
+            ..spec()
+        };
+        assert_eq!(several.problems(), Vec::<String>::new());
+        assert_eq!(several.asked(Some("guide-1.5")), "v1/realtime?model=guide-1.5");
+        let wrong = VoiceSpec {
+            provider: Some(" ".into()),
+            agents: vec![agent("tutor"), agent("tutor")],
+            model_query: None,
+            ..spec()
+        };
+        assert_eq!(
+            wrong.problems(),
+            [
+                "voice.provider must be 1 to 100 characters, such as the company's name",
+                "voice.agents needs voice.modelQuery, which carries the chosen agent's id",
+                "voice.agents may name 20 agents, each with its own id and a name",
+            ]
+        );
     }
 
     #[test]

@@ -12,6 +12,12 @@ pub struct VoiceAgents {
         description = "The agent Talk uses for this reader: their own choice, or the server's. Absent when there is none."
     )]
     pub chosen: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[wire(
+        optional,
+        description = "The reader turned Talk off with the voice.talk setting. The agents are still listed so it can be set up."
+    )]
+    pub off: bool,
     pub agents: Vec<VoiceAgentInfo>,
 }
 
@@ -33,6 +39,18 @@ pub struct VoiceAgentInfo {
     pub name: String,
     #[wire(description = "Where the reader's voice and the passage go")]
     pub destination: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Who provides the agent. One provider may offer several. Absent for a service the owner connected and for a plugin that names none."
+    )]
+    pub provider: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "The AI account it uses. A signed_out agent works once the reader connects this account."
+    )]
+    pub account: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(
         optional,
@@ -108,6 +126,9 @@ pub struct VoiceAgentName {
     pub id: String,
     pub name: String,
     pub destination: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, description = "Who provides the agent")]
+    pub provider: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]

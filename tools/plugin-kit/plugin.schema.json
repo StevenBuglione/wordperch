@@ -854,10 +854,41 @@
           "pattern": "^[A-Za-z0-9][A-Za-z0-9._~/-]*$",
           "description": "The WebSocket path below the owner's address. It must be in service.paths."
         },
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Who provides the voice, such as the company's name. Agents from one provider are listed together."
+        },
+        "agents": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9._-]{1,80}$",
+                "description": "The value sent in modelQuery."
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            }
+          },
+          "description": "The agents this provider offers, when there is more than one. Each reader picks their own. It needs modelQuery and replaces the model setting."
+        },
         "modelQuery": {
           "type": "string",
           "pattern": "^[A-Za-z0-9_-]{1,40}$",
-          "description": "The query parameter that carries the owner's model. It needs a TEXT setting named model."
+          "description": "The query parameter that carries the model: the reader's agent when agents are listed, or a TEXT setting named model that the owner fills in."
         },
         "languages": {
           "type": "array",

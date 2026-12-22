@@ -17,7 +17,7 @@ pub use declared::{
 pub use harness::{Argument, HarnessSpec, Launch, Values};
 pub use protocol::{Guard, Protocol};
 pub use supply::{LibrarySource, ProgramSignIn, Source, Supply, SupplyLimits};
-pub use voice::{ACTIONS, MODEL_SETTING, VoiceName, VoiceSpec};
+pub use voice::{ACTIONS, AgentName, MODEL_SETTING, VoiceName, VoiceSpec};
 
 pub const API_MAJOR: i32 = 2;
 pub const API_MINOR: i32 = 1;

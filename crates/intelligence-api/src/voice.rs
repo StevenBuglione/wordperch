@@ -105,7 +105,7 @@ pub fn int_or_null(content: &str) -> Option<i32> {
     content.parse::<i64>().ok().and_then(|n| i32::try_from(n).ok())
 }
 
-const MAX_NAME: usize = 100;
+const MAX_NAME: usize = 200;
 const MAX_ACTIONS: usize = 10;
 
 pub const MAX_HREF: usize = 512;
@@ -123,6 +123,7 @@ pub trait VoiceCalls<D: Db, I: Hosts<D>> {
 }
 
 pub const NONE: &str = "No voice is set up on this server. The owner can add one in Admin, AI and X-Ray.";
+pub const OFF: &str = "You turned Talk off. Turn it on in Settings, Voice and Ask.";
 pub const SIGN_IN: &str = "Sign in to WordPerch, then try Talk again.";
 pub const NO_SUCH_AGENT: &str = "That voice isn't available any more. Choose another one.";
 

@@ -128,7 +128,7 @@ pub(super) async fn voices<S: Services>(
     let (registries, reader) = (plugins.registries.clone(), reader.map(str::to_owned));
     let gate = blocking(move || registries.gate(reader.is_none(), reader.as_deref())).await?;
     let mut voices = plugins.host.voices();
-    voices.retain(|voice| gate.serves(&voice.id));
+    voices.retain(|voice| gate.serves(&voice.plugin));
     Ok(voices)
 }
 

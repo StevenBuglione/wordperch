@@ -15070,6 +15070,8 @@ final class VoiceAgentInfo {
     required this.id,
     required this.name_,
     required this.destination,
+    this.provider,
+    this.account,
     this.kept,
     required this.paidBy,
     this.problem,
@@ -15087,6 +15089,8 @@ final class VoiceAgentInfo {
     id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
     name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
     destination: switch (json['destination']) { final v? => v as String, _ => throw const FormatException('destination') },
+    provider: switch (json['provider']) { null => null, final v => v as String },
+    account: switch (json['account']) { null => null, final v => v as String },
     kept: switch (json['kept']) { null => null, final v => v as String },
     paidBy: switch (json['paidBy']) { final v? => PluginPayer.fromJson(v), _ => throw const FormatException('paidBy') },
     problem: switch (json['problem']) { null => null, final v => VoiceProblem.fromJson(v) },
@@ -15103,6 +15107,8 @@ final class VoiceAgentInfo {
   final String id;
   final String name_;
   final String destination;
+  final String? provider;
+  final String? account;
   final String? kept;
   final PluginPayer paidBy;
   final VoiceProblem? problem;
@@ -15119,6 +15125,8 @@ final class VoiceAgentInfo {
     'id': id,
     'name': name_,
     'destination': destination,
+    if (provider != null) 'provider': provider!,
+    if (account != null) 'account': account!,
     if (kept != null) 'kept': kept!,
     'paidBy': paidBy.toJson(),
     if (problem != null) 'problem': problem!.toJson(),
@@ -15138,41 +15146,49 @@ final class VoiceAgentName {
     required this.id,
     required this.name_,
     required this.destination,
+    this.provider,
   });
 
   factory VoiceAgentName.fromJson(Json json) => VoiceAgentName(
     id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
     name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
     destination: switch (json['destination']) { final v? => v as String, _ => throw const FormatException('destination') },
+    provider: switch (json['provider']) { null => null, final v => v as String },
   );
 
   final String id;
   final String name_;
   final String destination;
+  final String? provider;
 
   Json toJson() => {
     'id': id,
     'name': name_,
     'destination': destination,
+    if (provider != null) 'provider': provider!,
   };
 }
 
 final class VoiceAgents {
   const VoiceAgents({
     this.chosen,
+    this.off,
     required this.agents,
   });
 
   factory VoiceAgents.fromJson(Json json) => VoiceAgents(
     chosen: switch (json['chosen']) { null => null, final v => v as String },
+    off: switch (json['off']) { null => null, final v => v as bool },
     agents: switch (json['agents']) { final v? => [for (final e in v as List) VoiceAgentInfo.fromJson(e as Json)], _ => throw const FormatException('agents') },
   );
 
   final String? chosen;
+  final bool? off;
   final List<VoiceAgentInfo> agents;
 
   Json toJson() => {
     if (chosen != null) 'chosen': chosen!,
+    if (off != null) 'off': off!,
     'agents': [for (final e in agents) e.toJson()],
   };
 }
@@ -15211,7 +15227,8 @@ enum VoiceAvailabilityCode {
   codexVoiceUnavailable('codex_voice_unavailable'),
   voiceUnavailable('voice_unavailable'),
   voiceConsentRequired('voice_consent_required'),
-  signedOut('signed_out');
+  signedOut('signed_out'),
+  voiceOff('voice_off');
 
   const VoiceAvailabilityCode(this.wire);
   final String wire;

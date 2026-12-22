@@ -95,8 +95,10 @@ fn refusal(found: &Found) -> Option<(&'static str, String)> {
 
 async fn availability<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let reader = agents::reader(api, parts).await?;
-    let picked = agents::listed(api, &reader).await?.pick(None);
+    let listed = agents::listed(api, &reader).await?;
+    let picked = listed.pick(None);
     let refusal = match &picked {
+        Some(_) if listed.off() => Some(("voice_off", voice::OFF.to_owned())),
         None => Some(("codex_voice_unavailable", voice::NONE.to_owned())),
         Some(picked) => refusal(&picked.found),
     };
@@ -222,7 +224,12 @@ async fn chosen<S: Services>(api: &Arc<Api<S>>, reader: &str, asked: Option<&str
         S::AiVoiceSession::deny(socket, code, words).await;
         return None;
     };
-    if let Some((code, words)) = refusal(&picked.found) {
+    let refused = if listed.off() {
+        Some(("voice_off", voice::OFF.to_owned()))
+    } else {
+        refusal(&picked.found)
+    };
+    if let Some((code, words)) = refused {
         S::AiVoiceSession::deny(socket, code, &words).await;
         return None;
     }

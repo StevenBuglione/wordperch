@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use tokio::sync::watch;
-use wordperch_harness_api::{Failure, Problem};
+use wordperch_harness_api::{Failure, Harness, Problem};
 use wordperch_net::service::Session;
 use wordperch_plugins_api::host::{Dial, Line, Payer, Plugged, VoiceFormat, VoicePending};
 
@@ -15,7 +15,7 @@ use crate::state::Record;
 type Approved = Arc<dyn Fn() -> bool + Send + Sync>;
 
 struct Dialled {
-    access: Access,
+    access: Arc<Access>,
     path: String,
     approved: Approved,
     changes: watch::Receiver<u64>,
@@ -103,33 +103,45 @@ impl Host {
         })
     }
 
-    fn voice(&self, id: &str) -> Option<Plugged> {
+    fn offered(&self, id: &str) -> Option<Vec<Plugged>> {
         let (package, spec, record) = self.approved_voice(id)?;
         let manifest = &package.manifest;
-        let access = Access::new(manifest.service.as_ref()?, &record).ok()?;
-        let translator = Translator::of(self.0.engine.clone(), &package.component, Bounds::default()).ok()?;
+        let access = Arc::new(Access::new(manifest.service.as_ref()?, &record).ok()?);
+        let harness: Arc<dyn Harness> =
+            Arc::new(Translator::of(self.0.engine.clone(), &package.component, Bounds::default()).ok()?);
         let data = status::data(manifest);
-        Some(Plugged {
-            id: manifest.id.clone(),
-            name: manifest.name.clone(),
+        let plugged = |id: String, name: &str, model: Option<&str>| Plugged {
+            id,
+            plugin: manifest.id.clone(),
+            supplier: spec.provider.clone(),
+            name: name.to_owned(),
             destination: destination(Some(&access), &record),
-            kept: data.map(|data| data.kept),
+            kept: data.as_ref().map(|data| data.kept.clone()),
             payer: match manifest.data.as_ref().map(|data| data.paid_by) {
                 Some(Pays::Owner) => Payer::Owner,
                 Some(Pays::Reader) => Payer::Reader,
                 Some(Pays::Nobody) | None => Payer::Nobody,
             },
             dial: Arc::new(Dialled {
-                path: spec.asked(record.setting(MODEL_SETTING)),
+                path: spec.asked(model),
                 approved: self.approval(&package, &record),
                 changes: self.changes(),
-                access,
+                access: Arc::clone(&access),
             }),
             format: VoiceFormat {
-                harness: Arc::new(translator),
-                spec,
+                harness: Arc::clone(&harness),
+                spec: spec.clone(),
             },
-        })
+        };
+        if spec.agents.is_empty() {
+            let model = record.setting(MODEL_SETTING);
+            return Some(vec![plugged(manifest.id.clone(), &manifest.name, model)]);
+        }
+        let several = spec.agents.iter().map(|agent| {
+            let id = format!("{}:{}", manifest.id, agent.id);
+            plugged(id, &agent.name, Some(&agent.id))
+        });
+        Some(several.collect())
     }
 
     pub fn voices(&self) -> Vec<Plugged> {
@@ -141,6 +153,6 @@ impl Host {
                 Entry::Valid { .. } | Entry::Invalid { .. } | Entry::Java { .. } => None,
             })
             .collect();
-        ids.iter().filter_map(|id| self.voice(id)).collect()
+        ids.iter().filter_map(|id| self.offered(id)).flatten().collect()
     }
 }

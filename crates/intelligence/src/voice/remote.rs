@@ -117,6 +117,8 @@ fn about(id: &str, name: String, destination: String, kept: Option<String>, paye
         monogram: MONOGRAM.to_owned(),
         route: destination.clone(),
         destination,
+        supplier: None,
+        connects: None,
         kept,
         payer,
         asks: true,
@@ -159,8 +161,12 @@ impl Connect for Intelligence {
     }
 
     fn plugged(plugin: Plugged) -> Arc<dyn VoiceAgent> {
+        let told = about(&plugin.id, plugin.name, plugin.destination, plugin.kept, plugin.payer);
         Arc::new(Remote {
-            about: about(&plugin.id, plugin.name, plugin.destination, plugin.kept, plugin.payer),
+            about: About {
+                supplier: plugin.supplier,
+                ..told
+            },
             abilities: Abilities::from(&plugin.format.spec),
             format: plugin.format,
             dial: plugin.dial,

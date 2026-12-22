@@ -36,6 +36,8 @@ pub struct About {
     pub label: String,
     pub monogram: String,
     pub destination: String,
+    pub supplier: Option<String>,
+    pub connects: Option<String>,
     pub kept: Option<String>,
     pub payer: Payer,
     pub asks: bool,

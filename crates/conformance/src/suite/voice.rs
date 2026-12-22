@@ -19,6 +19,8 @@ const SERVICE: &str = "/api/v2/admin/voice";
 const FIRST: &str = "/api/v2/admin/voice/first";
 const TEST: &str = "/api/v2/admin/voice/test";
 const NONE: &str = "No voice is set up on this server. The owner can add one in Admin, AI and X-Ray.";
+const PREFERENCES: &str = "/api/v2/me/preferences";
+const OFF: &str = "You turned Talk off. Turn it on in Settings, Voice and Ask.";
 const SIGN_IN: &str = "Sign in to WordPerch, then try Talk again.";
 
 pub(super) fn scenarios() -> Vec<Scenario> {
@@ -259,9 +261,32 @@ fn talking(cx: &Context<'_>) -> anyhow::Result<()> {
     connected(&booth)?;
     agreed(&booth)?;
     answered(&booth)?;
+    switched(&booth)?;
     withheld(&booth)?;
     booth.client.delete(As::Cookie(&booth.owner), SERVICE)?.expect(204)?;
     denied(&booth.say(&booth.open, 4)?, "codex_voice_unavailable", NONE)
+}
+
+fn switched(booth: &Booth<'_>) -> anyhow::Result<()> {
+    let reader = booth.cx.reader();
+    let turn = |to: &str| {
+        let values = json!({"values": {"voice.talk": to}});
+        booth.client.put(reader, PREFERENCES, &values)?.expect(200)
+    };
+    turn("off")?;
+    let listed = booth.client.get(reader, AGENTS)?.expect(200)?;
+    let listed = listed.json()?;
+    ensure!(
+        listed.at("off") == true && listed.at("agents").at(0).at("id") == "server",
+        "{listed}"
+    );
+    let old = booth.client.get(reader, AVAILABILITY)?.expect(200)?;
+    ensure!(old.json()?.at("code") == "voice_off", "{:?}", old.body);
+    denied(&booth.say(&booth.open, 4)?, "voice_off", OFF)?;
+    turn("on")?;
+    let listed = booth.client.get(reader, AGENTS)?.expect(200)?;
+    ensure!(listed.json()?.get("off").is_none(), "{}", listed.json()?);
+    Ok(())
 }
 
 fn connected(booth: &Booth<'_>) -> anyhow::Result<()> {

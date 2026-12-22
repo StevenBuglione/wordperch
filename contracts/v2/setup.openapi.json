@@ -13067,7 +13067,7 @@
           "values": {
             "type": "object",
             "additionalProperties": {"type": "string"},
-            "description": "Every setting the server keeps for the reader, defaults filled in. notify.newBooks, notify.xray and notify.admin are every, phone, inbox or off; notify.quiet is off, 21-7, 22-7 or 23-8; notify.whileReading is hold or alert; notify.reminder is off or 19:00 to 22:00 on the hour; ask.keepDays is 7, 30, 90, 365 or 0; library.missingVolumes is show or hide (#136); ui.language is device, en, es or en-XA (the pseudo-locale)."
+            "description": "Every setting the server keeps for the reader, defaults filled in. notify.newBooks, notify.xray and notify.admin are every, phone, inbox or off; notify.quiet is off, 21-7, 22-7 or 23-8; notify.whileReading is hold or alert; notify.reminder is off or 19:00 to 22:00 on the hour; ask.keepDays is 7, 30, 90, 365 or 0; library.missingVolumes is show or hide (#136); voice.talk is on or off; ui.language is device, en, es or en-XA (the pseudo-locale)."
           }
         }
       },
@@ -14480,6 +14480,14 @@
           "id": {"type": "string"},
           "name": {"type": "string"},
           "destination": {"type": "string", "description": "Where the reader's voice and the passage go"},
+          "provider": {
+            "type": "string",
+            "description": "Who provides the agent. One provider may offer several. Absent for a service the owner connected and for a plugin that names none."
+          },
+          "account": {
+            "type": "string",
+            "description": "The AI account it uses. A signed_out agent works once the reader connects this account."
+          },
           "kept": {
             "type": "string",
             "description": "What the agent says happens to the voice and the passage; absent when it says nothing"
@@ -14513,7 +14521,12 @@
       "VoiceAgentName": {
         "type": "object",
         "required": ["id", "name", "destination"],
-        "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "destination": {"type": "string"}}
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "destination": {"type": "string"},
+          "provider": {"type": "string", "description": "Who provides the agent"}
+        }
       },
       "VoiceAgents": {
         "type": "object",
@@ -14522,6 +14535,10 @@
           "chosen": {
             "type": "string",
             "description": "The agent Talk uses for this reader: their own choice, or the server's. Absent when there is none."
+          },
+          "off": {
+            "type": "boolean",
+            "description": "The reader turned Talk off with the voice.talk setting. The agents are still listed so it can be set up."
           },
           "agents": {"type": "array", "items": {"$ref": "#/components/schemas/VoiceAgentInfo"}}
         }
@@ -14557,6 +14574,7 @@
               "voice_unavailable",
               "voice_consent_required",
               "signed_out",
+              "voice_off",
               null
             ]
           }

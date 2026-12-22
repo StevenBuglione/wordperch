@@ -253,7 +253,22 @@ fn a_voice_plugin_names_its_path_and_messages_and_asks_for_nothing_else() {
     );
     assert_eq!(
         manifest(|m| m["settings"] = json!([{"key": "secret", "label": "Secret"}])),
-        ["a voice plugin's only setting is 'model', used with voice.modelQuery"]
+        ["a voice plugin's only setting is 'model', used with voice.modelQuery and without voice.agents"]
+    );
+    let several = json!([{"id": "guide", "name": "Guide"}, {"id": "tutor", "name": "Tutor"}]);
+    let mut offers = json!({"id": "home.voice", "name": "Home voice", "version": "1.0.0", "api": 2, "apiMinor": 1,
+        "description": "Talks through your server.", "permissions": ["network:service", "text:read"],
+        "provides": [{"contract": "voice-agent", "version": 1}],
+        "service": {"label": "Voice service", "paths": ["talk"]},
+        "data": {"sends": "Your voice and the passage", "to": "Your server", "kept": "Not kept",
+            "paidBy": "NOBODY", "signIn": "NONE"},
+        "voice": {"path": "talk", "provider": "Harbor", "agents": several, "modelQuery": "agent",
+            "protocol": {"kind": "LINES", "lines": [{"say": "$text"}]}}});
+    assert_eq!(problems(&offers.to_string()), Vec::<String>::new());
+    offers["settings"] = json!([{"key": "model", "label": "Model"}]);
+    assert_eq!(
+        problems(&offers.to_string()),
+        ["a voice plugin's only setting is 'model', used with voice.modelQuery and without voice.agents"]
     );
     assert_eq!(
         manifest(|m| m["voice"] = serde_json::Value::Null),

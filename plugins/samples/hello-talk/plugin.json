@@ -33,6 +33,18 @@
   },
   "voice": {
     "path": "talk",
+    "provider": "Hello",
+    "agents": [
+      {
+        "id": "guide",
+        "name": "Hello Guide"
+      },
+      {
+        "id": "tutor",
+        "name": "Hello Tutor"
+      }
+    ],
+    "modelQuery": "agent",
     "languages": [
       "en"
     ],

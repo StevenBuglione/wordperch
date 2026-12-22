@@ -215,6 +215,33 @@ async fn a_trial_asks_a_made_up_question() {
 }
 
 #[tokio::test]
+async fn one_provider_offers_several_agents_and_each_talk_reaches_the_one_picked() {
+    let world = world().await;
+    let make = || {
+        let service: Box<dyn wordperch_voice_api::checks::Service + Send> = Box::new(TalkServer::default());
+        service
+    };
+    let server = VoiceServer::start("/talk", None, Arc::new(make)).await.unwrap();
+    let host = host(&world.store, world.folder());
+    install(&host, &server).await;
+    let agents: Vec<_> = host.voices().into_iter().map(Intelligence::plugged).collect();
+    let told: Vec<_> = agents
+        .iter()
+        .map(|agent| (agent.about().name.as_str(), agent.about().supplier.as_deref()))
+        .collect();
+    assert_eq!(told, [("Hello Guide", Some("Hello")), ("Hello Tutor", Some("Hello"))]);
+    for agent in agents {
+        let mut device = world.talk_with(Arc::clone(&agent), "ann", Limits::default(), true);
+        assert_eq!(device.json().await["type"], "connected");
+    }
+    let asked = server.asked();
+    assert!(
+        asked[0].starts_with("/talk?agent=guide") && asked[1].starts_with("/talk?agent=tutor"),
+        "{asked:?}"
+    );
+}
+
+#[tokio::test]
 async fn turning_a_plugin_off_ends_its_talk() {
     let world = world().await;
     let make = || {
@@ -237,7 +264,8 @@ async fn turning_a_plugin_off_ends_its_talk() {
     );
 
     host.set_enabled(crate::agents::SAMPLE, true).await.unwrap();
-    assert_eq!(host.voices().len(), 1);
+    let ids: Vec<String> = host.voices().into_iter().map(|voice| voice.id).collect();
+    assert_eq!(ids, ["hello-talk:guide", "hello-talk:tutor"]);
     wordperch_plugins::reviewed::set_developer(&world.store, false).unwrap();
     assert!(
         host.voices().is_empty(),

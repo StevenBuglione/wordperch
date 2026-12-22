@@ -208,10 +208,10 @@ impl Declared<'_> {
         if self.service.is_some_and(|service| !service.allows(&voice.path)) || !path(&voice.path) {
             out.push(format!("voice.path '{}' must be one of service.paths", voice.path));
         }
-        let takes = voice.model_query.is_some();
+        let takes = voice.model_query.is_some() && voice.agents.is_empty();
         if self.settings.iter().any(|key| !takes || *key != MODEL_SETTING) {
             out.push(format!(
-                "a voice plugin's only setting is '{MODEL_SETTING}', used with voice.modelQuery"
+                "a voice plugin's only setting is '{MODEL_SETTING}', used with voice.modelQuery and without voice.agents"
             ));
         }
         out.extend(voice.problems());

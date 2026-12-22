@@ -138,7 +138,7 @@ pub struct ReaderPlugins {
 #[serde(rename_all = "camelCase")]
 pub struct ReaderPreferences {
     #[wire(
-        description = "Every setting the server keeps for the reader, defaults filled in. notify.newBooks, notify.xray and notify.admin are every, phone, inbox or off; notify.quiet is off, 21-7, 22-7 or 23-8; notify.whileReading is hold or alert; notify.reminder is off or 19:00 to 22:00 on the hour; ask.keepDays is 7, 30, 90, 365 or 0; library.missingVolumes is show or hide (#136); ui.language is device, en, es or en-XA (the pseudo-locale)."
+        description = "Every setting the server keeps for the reader, defaults filled in. notify.newBooks, notify.xray and notify.admin are every, phone, inbox or off; notify.quiet is off, 21-7, 22-7 or 23-8; notify.whileReading is hold or alert; notify.reminder is off or 19:00 to 22:00 on the hour; ask.keepDays is 7, 30, 90, 365 or 0; library.missingVolumes is show or hide (#136); voice.talk is on or off; ui.language is device, en, es or en-XA (the pseudo-locale)."
     )]
     pub values: BTreeMap<String, String>,
 }
@@ -163,7 +163,7 @@ pub struct VoiceAvailability {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(
         optional,
-        schema = r#"{"type": ["string", "null"], "enum": ["codex_operator_only", "codex_voice_off", "codex_voice_unavailable", "voice_unavailable", "voice_consent_required", "signed_out", null]}"#
+        schema = r#"{"type": ["string", "null"], "enum": ["codex_operator_only", "codex_voice_off", "codex_voice_unavailable", "voice_unavailable", "voice_consent_required", "signed_out", "voice_off", null]}"#
     )]
     pub code: Option<serde_json::Value>,
 }

@@ -22,6 +22,8 @@ pub struct VoiceFormat {
 #[derive(Debug, Clone)]
 pub struct Plugged {
     pub id: String,
+    pub plugin: String,
+    pub supplier: Option<String>,
     pub name: String,
     pub destination: String,
     pub kept: Option<String>,
