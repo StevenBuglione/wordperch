@@ -38,12 +38,11 @@ impl Cache {
             .map(PathBuf::from)
             .or_else(|| std::env::home_dir().map(|home| home.join(".cache")))
             .context("no home folder for the board's cache")?;
-        Self::at(base.join("wordperch/board"))
+        Ok(Self::at(base.join("wordperch/board")))
     }
 
-    pub(crate) fn at(folder: PathBuf) -> anyhow::Result<Self> {
-        std::fs::create_dir_all(&folder).with_context(|| format!("creating {}", folder.display()))?;
-        Ok(Self { folder })
+    pub(crate) const fn at(folder: PathBuf) -> Self {
+        Self { folder }
     }
 
     fn file(&self) -> PathBuf {
@@ -78,9 +77,7 @@ impl Cache {
                     cards,
                     unreachable: None,
                 };
-                let partial = self.folder.join(format!("open.{}.json", std::process::id()));
-                std::fs::write(&partial, serde_json::to_vec(&snapshot)?)?;
-                std::fs::rename(&partial, self.file())?;
+                drop(self.keep(&snapshot));
                 Ok(snapshot)
             }
             Err(problem) => match kept {
@@ -93,11 +90,20 @@ impl Cache {
         }
     }
 
+    fn keep(&self, snapshot: &Snapshot) -> anyhow::Result<()> {
+        std::fs::create_dir_all(&self.folder)?;
+        let partial = self.folder.join(format!("open.{}.json", std::process::id()));
+        std::fs::write(&partial, serde_json::to_vec(snapshot)?)?;
+        std::fs::rename(&partial, self.file())?;
+        Ok(())
+    }
+
     pub(crate) fn forget(&self) {
         drop(std::fs::remove_file(self.file()));
     }
 
     pub(crate) fn lock(&self) -> anyhow::Result<File> {
+        std::fs::create_dir_all(&self.folder).with_context(|| format!("creating {}", self.folder.display()))?;
         let file = File::create(self.folder.join("write.lock"))?;
         file.lock().context("waiting for another board command")?;
         Ok(file)

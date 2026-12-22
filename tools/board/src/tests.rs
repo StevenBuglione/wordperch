@@ -133,7 +133,7 @@ impl Lab {
 
     fn run(&self, arguments: &[&str]) -> anyhow::Result<String> {
         let cli = Cli::try_parse_from([&["board"], arguments].concat())?;
-        run(&self.github, &Cache::at(self.cache.clone())?, &cli)
+        run(&self.github, &Cache::at(self.cache.clone()), &cli)
     }
 
     fn refused(&self, arguments: &[&str]) -> String {
@@ -215,6 +215,14 @@ fn reading_uses_one_download_and_says_when_it_is_old() {
     lab.github.down = true;
     assert!(lab.run(&["list", "--fresh"]).is_err());
     assert!(lab.run(&["list"]).unwrap().contains("#6"));
+}
+
+#[test]
+fn reading_works_where_nothing_can_be_saved() {
+    let mut lab = Lab::new("sealed", vec![issue(5, &json!({}))]);
+    lab.cache = PathBuf::from("/dev/null/board");
+    assert!(lab.run(&["next"]).unwrap().contains("#5"));
+    assert!(lab.refused(&["claim", "5"]).contains("creating"));
 }
 
 #[test]
