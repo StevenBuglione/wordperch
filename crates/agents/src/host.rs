@@ -21,6 +21,7 @@ use crate::status::{HarnessesFn, Probe, ViewParts};
 use crate::supervisor::{Clock, EgressState, EgressSupervisor, ImageFn};
 use crate::updates::{HarnessPlan, ImageUpdates, PlansFn, RefreshFn, UpdateRecord};
 
+mod installing;
 mod settings;
 
 pub const NO_ENGINE: &str = "AI programs run only in Podman on your server, and it isn't ready";
@@ -170,7 +171,9 @@ impl Images {
                 if !updates.programs().iter().any(|p| p == program) {
                     return false;
                 }
-                drop(requests.send(program.to_owned()));
+                if updates.installs().queue(program) {
+                    drop(requests.send(program.to_owned()));
+                }
                 true
             }
         }
@@ -380,7 +383,8 @@ impl AgentHost {
     }
 
     pub async fn view(&self) -> t::AgentRuntimeStatus {
-        let mut report = self.probe.report().await;
+        let installing = self.images.installing();
+        let mut report = self.probe.report(self.images.finished()).await;
         if report.engine.is_some() && self.must_sign_in_again().await {
             report.warning = Some(SIGN_IN_AGAIN.to_owned());
         }
@@ -395,6 +399,7 @@ impl AgentHost {
             },
             egress: if engine { self.egress.states().await } else { Vec::new() },
             runs: Some(&self.runs),
+            installing,
         };
         let mut view = crate::status::view(&report, &parts);
         view.recipes = Some(self.recipes_view());
@@ -532,7 +537,7 @@ fn managed(
     tokio::spawn(async move {
         while let Some(program) = queue.recv().await {
             let Some(updates) = worker.upgrade() else { return };
-            drop(updates.check_now(&program).await);
+            updates.check_queued(&program).await;
         }
     });
     Images::Managed {

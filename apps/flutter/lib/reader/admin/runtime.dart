@@ -1,13 +1,77 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import '../settings/phone_rows.dart';
 import 'agent_downloads.dart';
+import 'agent_program.dart';
+import 'agent_programs.dart';
 import 'card.dart';
 import 'common.dart';
 
 class ContainerStatus extends StatelessWidget {
   const ContainerStatus(this.api, {super.key});
   final Api api;
+
+  @override
+  Widget build(BuildContext context) => OwnerSection(
+    api,
+    Operation.adminAgentRuntime,
+    (c, data, page) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [AgentPrograms(data, page), SandboxActivity(data, page)],
+    ),
+    poll: const Duration(seconds: 1),
+    pollWhile: installingAny,
+    idle: const Duration(seconds: 20),
+  );
+}
+
+class SandboxActivity extends StatefulWidget {
+  const SandboxActivity(this.data, this.page, {super.key});
+  final Json data;
+  final OwnerSectionState page;
+
+  @override
+  State<SandboxActivity> createState() => _SandboxActivityState();
+}
+
+class _SandboxActivityState extends State<SandboxActivity> {
+  bool shown = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    void toggle() => setState(() => shown = !shown);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          expanded: shown,
+          child: PhoneGroup([
+            PhoneRow(
+              w.adminProgramActivity,
+              disclosure: false,
+              onTap: toggle,
+              trailing: WpGlyph(
+                shown ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                size: 22,
+                color: Tones.of(context).secondary,
+              ),
+            ),
+          ]),
+        ),
+        if (shown) _SandboxDetails(widget.data, widget.page),
+      ],
+    );
+  }
+}
+
+class _SandboxDetails extends StatelessWidget {
+  const _SandboxDetails(this.data, this.page);
+  final Json data;
+  final OwnerSectionState page;
+
   String imageLabel(Json image) {
     final hash = (image['digest'] as String).replaceFirst('sha256:', '');
     return [
@@ -19,11 +83,10 @@ class ContainerStatus extends StatelessWidget {
   }
 
   @override
-  Widget build(
-    BuildContext context,
-  ) => OwnerSection(api, Operation.adminAgentRuntime, (c, data, page) {
+  Widget build(BuildContext context) {
     final engine = data['engine'] as Json?;
     final all = items(data, 'harnesses');
+    final recipes = data['recipes'] as Json?;
     final runs = [
       for (final h in all)
         for (final j in items(h, 'runs')) {...j, 'program': h['label']},
@@ -40,51 +103,22 @@ class ContainerStatus extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (engine != null || data['unavailable'] != null || all.isNotEmpty)
-          section(
-            context.words.adminAgentPrograms,
-            engine == null
-                ? data['unavailable'] as String?
-                : [
-                    engine['kind'],
-                    engine['version'],
-                    if (engine['rootless'] == true) 'Rootless',
-                    if (engine['virtualMachine'] == true) 'Virtual machine',
-                    'Updates · ${data['updates']}',
-                  ].join(' · '),
-          ),
-        if (data['warning'] case final String warning) Text(warning),
-        for (final h in all)
+        if (engine != null)
           panel([
-            text(h['label'] as String, 17, bold: true),
-            Text([h['state'], h['installed'] ?? h['version']].join(' · ')),
-            if (h['lastCheck'] case final Json check)
-              Text(
-                [
-                  dateAt(context, check['at'] as int?),
-                  check['outcome'],
-                  ...check['reasons'] as List? ?? <String>[],
-                ].nonNulls.join(' · '),
-              ),
-            if (h['image'] case final Json image)
-              SelectableText(imageLabel(image)),
-            if (h['previous'] case final Json previous) ...[
-              SelectableText('Previous · ${imageLabel(previous)}'),
-              actions([
-                TextButton(
-                  onPressed: previous['verified'] == true
-                      ? () => page.send(
-                          Operation.adminRollBackAgentImage,
-                          path: {'program': h['id'] as String},
-                        )
-                      : null,
-                  child: Text(context.words.adminRollBack),
-                ),
-              ]),
-            ],
+            Text(
+              [
+                engine['kind'],
+                engine['version'],
+                if (engine['rootless'] == true) 'Rootless',
+                if (engine['virtualMachine'] == true) 'Virtual machine',
+              ].join(' · '),
+            ),
+            for (final h in all)
+              for (final image in [h['image'], h['previous']])
+                if (image case final Json image)
+                  SelectableText('${h['label']} · ${imageLabel(image)}'),
           ]),
-        if (data['recipes'] case final Json recipes)
-          AgentDownloads(recipes, page),
+        if (recipes != null) AgentRegistry(recipes['registry'] as Json?, page),
         if (runs.isNotEmpty) section(context.words.adminColumnRecentRuns),
         for (final run in runs.take(6))
           panel([
@@ -126,5 +160,5 @@ class ContainerStatus extends StatelessWidget {
           ),
       ],
     );
-  });
+  }
 }

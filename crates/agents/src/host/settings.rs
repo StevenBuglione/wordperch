@@ -39,10 +39,13 @@ impl AgentHost {
     ) -> Result<t::AgentRecipes, Refused> {
         if approval.approved {
             self.recipes.approve(program, &approval.terms, SystemTime::now())?;
+            self.images.request(program);
         } else {
             self.recipes.withdraw(program)?;
+            self.images.withdraw(program);
         }
-        Ok(self.recipes_changed().await)
+        self.recipes.tidy().await;
+        Ok(self.recipes_view())
     }
 
     async fn recipes_changed(&self) -> t::AgentRecipes {

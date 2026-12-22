@@ -3,7 +3,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../i18n/language.dart';
 import 'common.dart';
-import 'provider_review.dart';
 
 final _pem = RegExp(
   r'-----BEGIN PUBLIC KEY-----[\s\S]*?-----END PUBLIC KEY-----',
@@ -13,34 +12,35 @@ List<String> publicKeys(String pasted) => [
   for (final key in _pem.allMatches(pasted)) '${key[0]!}\n',
 ];
 
+Future<void> openTerms(BuildContext context, String address) async {
+  final opened = await launchUrl(
+    Uri.parse(address),
+    mode: LaunchMode.externalApplication,
+  );
+  if (!opened && context.mounted) toast(context, address);
+}
+
 class ProgramTerms extends StatelessWidget {
   const ProgramTerms(this.address, {super.key});
   final String address;
 
   @override
   Widget build(BuildContext context) => TextButton(
-    onPressed: () async {
-      final opened = await launchUrl(
-        Uri.parse(address),
-        mode: LaunchMode.externalApplication,
-      );
-      if (!opened && context.mounted) toast(context, address);
-    },
+    onPressed: () => openTerms(context, address),
     child: Text(context.words.adminAgentReadTerms),
   );
 }
 
-class AgentDownloads extends StatelessWidget {
-  const AgentDownloads(this.recipes, this.page, {super.key});
-  final Json recipes;
+class AgentRegistry extends StatelessWidget {
+  const AgentRegistry(this.registry, this.page, {super.key});
+  final Json? registry;
   final OwnerSectionState page;
 
-  Future<void> send(Operation operation, {Json? body, String? program}) async {
+  Future<void> send(Operation operation, {Json? body}) async {
     String? refusal;
     await page.change(() async {
       final reply = await page.api.call(
         operation,
-        path: {'program': ?program},
         body: body,
         allow: const {422},
       );
@@ -51,39 +51,13 @@ class AgentDownloads extends StatelessWidget {
     }
   }
 
-  Future<void> decide(BuildContext context, Json program) async {
-    final w = context.words;
-    final name = program['name'] as String;
-    final vendor = program['vendor'] as String;
-    final approved = program['approved'] == true;
-    final sure = approved
-        ? await confirm(
-            context,
-            w.adminAgentStopTitle(name),
-            w.adminAgentStopHelp,
-            w.adminAgentStop,
-            destructive: true,
-          )
-        : await reviewProvider(context, w.adminAgentAllowTitle(name), [
-            w.adminAgentAllowTerms(vendor, program['terms'] as String),
-            if (program['reviewed'] != true) w.adminAgentNotReviewed(vendor),
-            w.adminAgentAllowSources(listText(program['sources'])),
-          ], w.adminAgentAllowConfirm);
-    if (!sure || !page.mounted) return;
-    await send(
-      Operation.adminApproveAgentDownload,
-      program: program['id'] as String,
-      body: {'approved': !approved, 'terms': program['terms']},
-    );
-  }
-
   Future<void> choose(BuildContext context) async {
     final w = context.words;
     final entered = await ownerForm(context, w.adminAgentRegistryChoose, [
       OwnerField(
         'address',
         w.adminSpeechAddress,
-        value: (recipes['registry'] as Json?)?['address'] as String? ?? '',
+        value: registry?['address'] as String? ?? '',
         hint: w.adminAgentRegistryAddressHint,
       ),
       OwnerField(
@@ -105,56 +79,32 @@ class AgentDownloads extends StatelessWidget {
     );
   }
 
-  Widget program(BuildContext context, Json one) {
+  Future<void> forget(BuildContext context) async {
     final w = context.words;
-    final approved = one['approved'] == true;
-    return panel([
-      text('${one['name']} · ${one['version']}', 17, bold: true),
-      Text(switch (one['origin']) {
-        'bundled' => w.adminAgentBundled,
-        'wordperch' => w.adminAgentSigned,
-        'owner' => w.adminAgentOwnKey,
-        _ => w.adminAgentFromPlugin,
-      }),
-      if (one['reviewed'] != true)
-        Text(w.adminAgentNotReviewed(one['vendor'] as String)),
-      if (one['unavailable'] case final String why) Text(why),
-      if (one['problem'] case final String why) Text(why),
-      Text(
-        approved
-            ? w.adminAgentAllowed(dateAt(context, one['approvedAt'] as int?))
-            : w.adminAgentWaiting,
-      ),
-      actions([
-        TextButton(
-          style: approved ? destructiveStyle(context) : null,
-          onPressed: one['unavailable'] != null && !approved
-              ? null
-              : () => decide(context, one),
-          child: Text(approved ? w.adminAgentStop : w.adminAgentAllow),
-        ),
-        ProgramTerms(one['terms'] as String),
-      ]),
-    ]);
+    if (await confirm(
+      context,
+      w.adminAgentRegistryForget,
+      w.adminAgentRegistryForgetHelp,
+      w.commonRemove,
+      destructive: true,
+    )) {
+      await send(Operation.adminForgetAgentRecipeRegistry);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    final registry = recipes['registry'] as Json?;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        section(w.adminAgentDownloads, w.adminAgentDownloadsHelp),
-        for (final one in items(recipes, 'programs')) program(context, one),
         section(w.adminAgentRegistry, w.adminAgentRegistryHelp),
         panel([
-          if (registry == null)
-            Text(w.adminAgentRegistryNone)
-          else ...[
+          if (registry case final registry?) ...[
             SelectableText(registry['address'] as String),
             SelectableText(listText(registry['keyIds'])),
-          ],
+          ] else
+            Text(w.adminAgentRegistryNone),
           actions([
             TextButton(
               onPressed: () => choose(context),
@@ -167,17 +117,7 @@ class AgentDownloads extends StatelessWidget {
             if (registry != null)
               TextButton(
                 style: destructiveStyle(context),
-                onPressed: () async {
-                  if (await confirm(
-                    context,
-                    w.adminAgentRegistryForget,
-                    w.adminAgentRegistryForgetHelp,
-                    w.commonRemove,
-                    destructive: true,
-                  )) {
-                    await send(Operation.adminForgetAgentRecipeRegistry);
-                  }
-                },
+                onPressed: () => forget(context),
                 child: Text(w.commonRemove),
               ),
           ]),

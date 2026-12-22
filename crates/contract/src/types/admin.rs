@@ -9,9 +9,9 @@ pub use agents::{
     AdminAiTasks, AgentDownloadApproval, AgentImage, AgentRecipe, AgentRecipeOrigin, AgentRecipeProblem,
     AgentRecipeRegistry, AgentRecipeRegistryInput, AgentRecipes, AgentRun, AgentRunKind, AgentRunOutcome,
     AgentRuntimeStatus, AgentRuntimeStatusUpdates, ContainerEngine, ContainerEngineKind, EgressRefusalView, EgressView,
-    EgressViewState, HarnessCheck, HarnessCheckOutcome, HarnessReadiness, HarnessReadinessState, LocalProviderGrant,
-    LocalProviderGrantUpdate, ModelOption, ProviderId, UsageSpend, UsageSummary, UsageSummaryCostsItem,
-    UsageSummaryLimits,
+    EgressViewState, HarnessCheck, HarnessCheckOutcome, HarnessInstall, HarnessInstallPhase, HarnessReadiness,
+    HarnessReadinessState, LocalProviderGrant, LocalProviderGrantUpdate, ModelOption, ProviderId, UsageSpend,
+    UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits,
 };
 pub use home::{
     AdminHome, AdminHomeChange, AdminHomeDate, AdminHomeDateInput, AdminHomeEdition, AdminHomeEditionSource,

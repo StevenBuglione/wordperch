@@ -345,6 +345,37 @@ pub struct HarnessReadiness {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub runs: Option<Vec<AgentRun>>,
+    #[wire(description = "Present while the server installs or updates it")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub installing: Option<HarnessInstall>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(description = "How far an install has come. The byte counts are there only while it downloads.")]
+pub struct HarnessInstall {
+    pub phase: HarnessInstallPhase,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, format = "int64")]
+    pub received: Option<i64>,
+    #[wire(description = "Left out until the server that sends it says how large it is")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, format = "int64")]
+    pub total: Option<i64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[wire(inline)]
+pub enum HarnessInstallPhase {
+    #[serde(rename = "waiting")]
+    Waiting,
+    #[serde(rename = "downloading")]
+    Downloading,
+    #[serde(rename = "building")]
+    Building,
+    #[serde(rename = "checking")]
+    Checking,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]

@@ -11514,6 +11514,21 @@
           }
         }
       },
+      "HarnessInstall": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "How far an install has come. The byte counts are there only while it downloads.",
+        "required": ["phase"],
+        "properties": {
+          "phase": {"type": "string", "enum": ["waiting", "downloading", "building", "checking"]},
+          "received": {"type": "integer", "format": "int64"},
+          "total": {
+            "type": "integer",
+            "description": "Left out until the server that sends it says how large it is",
+            "format": "int64"
+          }
+        }
+      },
       "HarnessReadiness": {
         "type": "object",
         "additionalProperties": false,
@@ -11537,6 +11552,10 @@
             "type": "array",
             "items": {"$ref": "#/components/schemas/AgentRun"},
             "description": "Its last runs, newest first (#175)"
+          },
+          "installing": {
+            "$ref": "#/components/schemas/HarnessInstall",
+            "description": "Present while the server installs or updates it"
           }
         }
       },

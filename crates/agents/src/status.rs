@@ -9,6 +9,7 @@ use wordperch_contract::types as t;
 use crate::discovery::{EngineFacts, EngineStatus};
 use crate::engine::encode;
 use crate::images::{ImageReport, PROGRAM_LABEL, ProgramImages, VERSION_LABEL};
+use crate::progress::{self, Phase};
 use crate::recipes::document::AMD64;
 use crate::runs::AgentRuns;
 use crate::service::Engines;
@@ -149,7 +150,7 @@ pub type HarnessesFn = Arc<dyn Fn(&str) -> Vec<Harness> + Send + Sync>;
 pub struct Probe {
     engines: Engines,
     harnesses: HarnessesFn,
-    cached: tokio::sync::Mutex<Option<(Instant, RuntimeReport)>>,
+    cached: tokio::sync::Mutex<Option<(Instant, u64, RuntimeReport)>>,
 }
 
 impl std::fmt::Debug for Probe {
@@ -167,9 +168,10 @@ impl Probe {
         }
     }
 
-    pub async fn report(&self) -> RuntimeReport {
+    pub async fn report(&self, finished: u64) -> RuntimeReport {
         let mut cached = self.cached.lock().await;
-        if let Some((at, report)) = cached.as_ref()
+        if let Some((at, seen, report)) = cached.as_ref()
+            && *seen == finished
             && at.elapsed() < Duration::from_secs(10)
         {
             return report.clone();
@@ -180,7 +182,7 @@ impl Probe {
             EngineStatus::Unavailable(_) => AMD64.to_owned(),
         };
         let fresh = report(&status, &(self.harnesses)(&platform)).await;
-        *cached = Some((Instant::now(), fresh.clone()));
+        *cached = Some((Instant::now(), finished, fresh.clone()));
         fresh
     }
 }
@@ -261,6 +263,7 @@ pub struct ViewParts<'a> {
     pub built: BTreeMap<String, ProgramImages>,
     pub egress: Vec<(String, EgressState)>,
     pub runs: Option<&'a AgentRuns>,
+    pub installing: BTreeMap<String, Phase>,
 }
 
 fn harness_view(status: &HarnessStatus, parts: &ViewParts<'_>) -> t::HarnessReadiness {
@@ -292,6 +295,7 @@ fn harness_view(status: &HarnessStatus, parts: &ViewParts<'_>) -> t::HarnessRead
                 })
                 .collect(),
         ),
+        installing: parts.installing.get(program).copied().map(progress::view),
     }
 }
 

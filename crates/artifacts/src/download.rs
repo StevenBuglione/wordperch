@@ -29,6 +29,8 @@ impl Fault {
     }
 }
 
+pub type Received<'a> = &'a (dyn Fn(u64, Option<u64>) + Sync);
+
 #[derive(Debug, Clone)]
 pub struct Downloader {
     client: reqwest::Client,
@@ -70,6 +72,7 @@ impl Downloader {
         sha256: &str,
         limit: u64,
         out: &mut (dyn Write + Send),
+        received: Received<'_>,
     ) -> Result<(), Fault> {
         let url = Url::parse(source)
             .ok()
@@ -85,18 +88,20 @@ impl Downloader {
         if response.status() != reqwest::StatusCode::OK {
             return Err(Fault::Answered(response.status().as_u16()));
         }
-        if response.content_length().is_some_and(|length| length > limit) {
+        let total = response.content_length();
+        if total.is_some_and(|length| length > limit) {
             return Err(Fault::TooLarge);
         }
         let mut digest = sha2::Sha256::new();
-        let mut received = 0u64;
+        let mut count = 0u64;
         while let Some(chunk) = response.chunk().await.map_err(|_| Fault::NoAnswer)? {
-            received = received.saturating_add(u64::try_from(chunk.len()).unwrap_or(u64::MAX));
-            if received > limit {
+            count = count.saturating_add(u64::try_from(chunk.len()).unwrap_or(u64::MAX));
+            if count > limit {
                 return Err(Fault::TooLarge);
             }
             digest.update(&chunk);
             out.write_all(&chunk).map_err(|e| Fault::Disk(e.to_string()))?;
+            received(count, total);
         }
         if wordperch_crypto::tokens::to_hex(&digest.finalize()) == sha256 {
             Ok(())

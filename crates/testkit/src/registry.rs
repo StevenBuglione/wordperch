@@ -113,6 +113,7 @@ struct State {
     entries: Vec<Entry>,
     artifacts: Vec<Artifact>,
     files: HashMap<String, Vec<u8>>,
+    held: HashMap<String, usize>,
     catalog: Option<Vec<u8>>,
     catalog_signing: Option<Signing>,
     token: bool,
@@ -153,6 +154,14 @@ impl Registry {
     pub fn set_file(&self, path: &str, bytes: &[u8]) {
         lock(&self.state).files.insert(path.to_owned(), bytes.to_vec());
         self.publish();
+    }
+
+    pub fn hold_file(&self, path: &str, after: usize) {
+        lock(&self.state).held.insert(path.to_owned(), after);
+    }
+
+    pub fn release_file(&self, path: &str) {
+        lock(&self.state).held.remove(path);
     }
 
     pub fn address(&self) -> String {
@@ -422,7 +431,10 @@ fn serve(stream: TcpStream, address: SocketAddr, state: &Mutex<State>) {
         state.requests.push(format!("{method} {path}"));
         answer(method, path, address, signed_in, &state)
     };
-    respond(stream, answer);
+    respond(stream, answer, || {
+        let state = lock(state);
+        state.held.get(path).copied().filter(|_| !state.stopped)
+    });
 }
 
 fn answer(method: &str, path: &str, address: SocketAddr, signed_in: bool, state: &State) -> Answer {
@@ -449,7 +461,8 @@ fn answer(method: &str, path: &str, address: SocketAddr, signed_in: bool, state:
     })
 }
 
-fn respond(mut stream: TcpStream, (status, body, headers): Answer) {
+#[expect(clippy::disallowed_methods, reason = "each answer is written on a thread of its own")]
+fn respond(mut stream: TcpStream, (status, body, headers): Answer, stop_after: impl Fn() -> Option<usize>) {
     let reason = match status {
         200 => "OK",
         307 => "Temporary Redirect",
@@ -468,7 +481,13 @@ fn respond(mut stream: TcpStream, (status, body, headers): Answer) {
         head.push_str("\r\n");
     }
     head.push_str("\r\n");
-    drop(stream.write_all(head.as_bytes()).and_then(|()| stream.write_all(&body)));
+    drop(stream.write_all(head.as_bytes()));
+    let (first, rest) = body.split_at(stop_after().unwrap_or(0).min(body.len()));
+    drop(stream.write_all(first));
+    while stop_after().is_some() {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    drop(stream.write_all(rest));
     drop(stream.flush());
     drop(stream.shutdown(std::net::Shutdown::Write));
     drop(stream.read(&mut [0; 1]));

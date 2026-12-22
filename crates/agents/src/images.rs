@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::cache::Supply;
+use crate::progress::{Cancelled, Install, Phase};
 use crate::recipes::ImageRecipe;
 use crate::recipes::book::SignedRecipe;
 use crate::runtime::{AgentRuntime, ImageBuild};
@@ -151,14 +152,14 @@ pub enum ProgramSource {
 }
 
 impl ProgramSource {
-    async fn fetch(&self) -> Result<Vec<u8>, String> {
+    async fn fetch(&self, install: &Install) -> Result<Vec<u8>, String> {
         match self {
             Self::Local(path) => {
                 let real = tokio::fs::canonicalize(path).await.map_err(|e| e.to_string())?;
                 tokio::fs::read(real).await.map_err(|e| e.to_string())
             }
             Self::Bytes(bytes) => Ok(bytes.clone()),
-            Self::Supplied(supply) => supply.fetch().await,
+            Self::Supplied(supply) => supply.fetch(install).await,
             Self::Refused(reason) => Err(reason.clone()),
         }
     }
@@ -173,6 +174,7 @@ pub enum ImageUpdate {
     Updated { image: String, previous: Option<String> },
     Unchanged { image: String },
     Failed { reasons: Vec<String>, kept: Option<String> },
+    Cancelled,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -292,6 +294,17 @@ impl RecipeImages {
         layout: &LayoutFn,
         smoke: &SmokeFn,
     ) -> ImageUpdate {
+        self.install(recipe, source, layout, smoke, &Install::unwatched()).await
+    }
+
+    pub async fn install(
+        &self,
+        recipe: &ImageRecipe,
+        source: &ProgramSource,
+        layout: &LayoutFn,
+        smoke: &SmokeFn,
+        install: &Install,
+    ) -> ImageUpdate {
         let entry = self.ledger.get(&recipe.program);
         let working = match &entry {
             Some(e)
@@ -315,50 +328,37 @@ impl RecipeImages {
         {
             return failed("The recipe's base image is not on the approved list".into());
         }
-        let program = match source.fetch().await {
-            Ok(bytes) => bytes,
-            Err(e) => return failed(format!("The program could not be fetched: {}", short(&e))),
+        let program = match install.unless_cancelled(source.fetch(install)).await {
+            Ok(Ok(bytes)) => bytes,
+            Ok(Err(e)) => return failed(format!("The program could not be fetched: {}", short(&e))),
+            Err(Cancelled) => return ImageUpdate::Cancelled,
         };
-        if crate::sha256(&program) != recipe.sha256 {
-            return failed("The program does not match the recipe's SHA-256".into());
-        }
-        let plan = match layout(&program) {
-            Ok(plan) => plan,
-            Err(e) => return failed(format!("The image could not be built: {}", short(&e))),
-        };
-        let mut labels = plan.labels.clone();
-        labels.insert(PROGRAM_LABEL.into(), recipe.program.clone());
-        labels.insert(VERSION_LABEL.into(), recipe.version.clone());
-        labels.insert(REVISION_LABEL.into(), recipe.revision.clone());
-        labels.insert(SHA256_LABEL.into(), recipe.sha256.clone());
-        let from = recipe.base_image.clone().unwrap_or_else(|| "scratch".into());
-        let built = self
-            .runtime
-            .build_image(ImageBuild {
-                tag: &recipe.tag(),
-                files: &plan.files,
-                user: &plan.user,
-                entrypoint: &plan.entrypoint,
-                labels: &labels,
-                from: &from,
-            })
-            .await;
-        let candidate = match built {
+        install.reach(Phase::Building);
+        let candidate = match self.build(recipe, &program, layout).await {
             Ok(image) => image,
-            Err(e) => return failed(format!("The image could not be built: {}", short(e.message()))),
+            Err(reason) => return failed(reason),
         };
         if Some(&candidate) == working.as_ref() {
             self.follow(recipe, entry);
             return ImageUpdate::Unchanged { image: candidate };
         }
-        let problems = smoke(candidate.clone()).await;
-        if !problems.is_empty() {
+        install.reach(Phase::Checking);
+        let problems = if install.cancelled() {
+            Vec::new()
+        } else {
+            smoke(candidate.clone()).await
+        };
+        if install.cancelled() || !problems.is_empty() {
             if entry.as_ref().and_then(|e| e.previous.as_ref()) != Some(&candidate) {
                 self.discard(&candidate).await;
             }
-            return ImageUpdate::Failed {
-                reasons: problems,
-                kept: working,
+            return if install.cancelled() {
+                ImageUpdate::Cancelled
+            } else {
+                ImageUpdate::Failed {
+                    reasons: problems,
+                    kept: working,
+                }
             };
         }
         self.record(recipe, &candidate, working.as_ref(), entry.as_ref())
@@ -367,6 +367,31 @@ impl RecipeImages {
                 reasons: vec![reason],
                 kept: working.clone(),
             })
+    }
+
+    async fn build(&self, recipe: &ImageRecipe, program: &[u8], layout: &LayoutFn) -> Result<String, String> {
+        if crate::sha256(program) != recipe.sha256 {
+            return Err("The program does not match the recipe's SHA-256".into());
+        }
+        let unbuilt = |e: &str| format!("The image could not be built: {}", short(e));
+        let plan = layout(program).map_err(|e| unbuilt(&e))?;
+        let mut labels = plan.labels.clone();
+        labels.insert(PROGRAM_LABEL.into(), recipe.program.clone());
+        labels.insert(VERSION_LABEL.into(), recipe.version.clone());
+        labels.insert(REVISION_LABEL.into(), recipe.revision.clone());
+        labels.insert(SHA256_LABEL.into(), recipe.sha256.clone());
+        let from = recipe.base_image.clone().unwrap_or_else(|| "scratch".into());
+        self.runtime
+            .build_image(ImageBuild {
+                tag: &recipe.tag(),
+                files: &plan.files,
+                user: &plan.user,
+                entrypoint: &plan.entrypoint,
+                labels: &labels,
+                from: &from,
+            })
+            .await
+            .map_err(|e| unbuilt(e.message()))
     }
 
     fn follow(&self, recipe: &ImageRecipe, entry: Option<LedgerEntry>) {

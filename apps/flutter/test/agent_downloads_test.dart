@@ -12,31 +12,31 @@ import 'package:wordperch_playground/reader/i18n/language.dart';
 
 const _terms = 'https://example.com/terms';
 
-Json _program({bool approved = false, bool reviewed = false}) => {
+Json _program() => {
   'id': 'hello-agent',
   'name': 'Hello Agent',
   'version': '0.1.0',
   'revision': 1,
-  'origin': reviewed ? 'bundled' : 'plugin',
-  'reviewed': reviewed,
+  'origin': 'bundled',
+  'reviewed': true,
   'signedBy': null,
   'vendor': 'Example',
   'terms': _terms,
-  'approved': approved,
-  'approvedAt': approved ? 1766000000 : null,
+  'approved': false,
+  'approvedAt': null,
   'sources': ['https://example.com/hello-agent'],
   'unavailable': null,
   'checkedAt': null,
   'problem': null,
 };
 
-Json _status(Json program, {Json? registry}) => {
+Json _status(Json program) => {
   'engine': null,
   'warning': null,
   'unavailable': 'No container engine',
   'harnesses': <Json>[],
   'recipes': {
-    'registry': registry,
+    'registry': null,
     'programs': [program],
   },
 };
@@ -60,44 +60,6 @@ http.Response _json(Object value, [int status = 200]) => http.Response(
 void main() {
   const w = ReaderStrings('en');
 
-  testWidgets('a download starts only after the owner reads the terms', (
-    t,
-  ) async {
-    final sent = <(String, Json)>[];
-    var approved = false;
-    final api = Api(
-      Uri.parse('https://example.test'),
-      client: MockClient((request) async {
-        if (request.method == 'PUT') {
-          final body = jsonDecode(request.body) as Json;
-          sent.add((request.url.path, body));
-          approved = body['approved'] == true;
-        }
-        return _json(_status(_program(approved: approved)));
-      }),
-    );
-    await t.pumpWidget(_app(ContainerStatus(api)));
-    await t.pumpAndSettle();
-    expect(find.text(w.adminAgentWaiting), findsOneWidget);
-    expect(find.text(w.adminAgentNotReviewed('Example')), findsOneWidget);
-
-    await t.tap(find.text(w.adminAgentAllow));
-    await t.pumpAndSettle();
-    expect(find.textContaining(_terms), findsOneWidget);
-    expect(sent, isEmpty);
-    await t.tap(find.text(w.commonCancel));
-    await t.pumpAndSettle();
-    expect(sent, isEmpty);
-
-    await t.tap(find.text(w.adminAgentAllow));
-    await t.pumpAndSettle();
-    await t.tap(find.text(w.adminAgentAllowConfirm));
-    await t.pumpAndSettle();
-    expect(sent.single.$1, endsWith('/agent-runtime/hello-agent/downloads'));
-    expect(sent.single.$2, {'approved': true, 'terms': _terms});
-    expect(find.text(w.adminAgentStop), findsOneWidget);
-  });
-
   testWidgets('a refused registry says why', (t) async {
     final sent = <Json>[];
     final api = Api(
@@ -110,12 +72,13 @@ void main() {
             'message': 'Those keys sign for WordPerch only.',
           }, 422);
         }
-        return _json(_status(_program(reviewed: true)));
+        return _json(_status(_program()));
       }),
     );
     await t.pumpWidget(_app(ContainerStatus(api)));
     await t.pumpAndSettle();
-    expect(find.text(w.adminAgentNotReviewed('Example')), findsNothing);
+    await t.tap(find.text(w.adminProgramActivity));
+    await t.pumpAndSettle();
     await t.ensureVisible(find.text(w.adminAgentRegistryChoose));
     await t.tap(find.text(w.adminAgentRegistryChoose));
     await t.pumpAndSettle();
