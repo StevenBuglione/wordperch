@@ -89,10 +89,6 @@ fn refused_runs(cx: &Context<'_>) -> anyhow::Result<()> {
             3,
             json!({"question": "Who is with Mara in chapter 1?", "choice": ACCOUNT}),
         ),
-        (
-            4,
-            json!({"question": "Who is Mara?", "choice": ACCOUNT, "model": "synthetic/other"}),
-        ),
     ] {
         let mut body = body;
         body.put("operationId", json!(operation(n)))?;
@@ -103,6 +99,9 @@ fn refused_runs(cx: &Context<'_>) -> anyhow::Result<()> {
         &ask,
         &json!({"question": "Who is Mara?", "choice": ACCOUNT, "model": "not a model"}),
     )?;
+    let paid =
+        json!({"question": "Who is Mara?", "choice": ACCOUNT, "model": "synthetic/other", "operationId": operation(4)});
+    refused(&cx.client.post(cx.reader(), &ask, &paid)?, 409, "intelligence_conflict").context("a paid model")?;
     explain(cx, &ask)?;
     refused(
         &cx.client.post(
