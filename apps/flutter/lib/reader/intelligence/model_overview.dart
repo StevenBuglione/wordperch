@@ -52,7 +52,7 @@ class ModelOverview extends StatelessWidget {
   Widget build(BuildContext context) {
     final auto = state.defaultModel == 'auto',
         source = state.defaultModel == 'source';
-    final model = state.find(auto ? state.autoId : state.defaultModel);
+    final model = state.effective;
     final available = model?.asDefault == true;
     final canChoose =
         !shared && (state.models.any((m) => m.asDefault) || !auto && !source);
@@ -62,6 +62,7 @@ class ModelOverview extends StatelessWidget {
         : available
         ? model!.label
         : 'Model unavailable';
+    final place = model?.server == true ? 'On this server' : model?.service;
     final detail = source
         ? 'Read directly from the book'
         : empty
@@ -69,8 +70,8 @@ class ModelOverview extends StatelessWidget {
         : !available
         ? 'Sources are still available'
         : auto
-        ? 'Automatic · On this server'
-        : 'On this server';
+        ? 'Automatic · $place'
+        : place!;
     final missing = state.favorites.where((id) => state.find(id) == null);
     final ranked = state.ranked.where(
       (m) => m.usable || state.favorites.contains(m.id),

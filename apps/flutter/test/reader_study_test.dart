@@ -10,6 +10,7 @@ import 'package:wordperch_playground/data/api/models.g.dart' show ModelOption;
 import 'package:wordperch_playground/data/api/models.g.dart' as wire;
 import 'package:wordperch_playground/data/study.dart';
 import 'package:wordperch_playground/data/study_frames.dart';
+import 'package:wordperch_playground/domain/ai_problems.dart';
 import 'package:wordperch_playground/domain/reading_models.dart';
 
 const source = {
@@ -326,6 +327,74 @@ void main() {
       }
     },
   );
+  test('a connected account runs a study without another approval', () async {
+    final calls = <String>[];
+    final study = fixture((r) async {
+      calls.add(routeName(r));
+      if (routeName(r) == 'prepare') {
+        return reply({
+          ...paid,
+          'operationId': body(r)['operationId'],
+          'compareTo': null,
+          'confirmation': null,
+        });
+      }
+      return reply(answer);
+    });
+    final page = await study.start().read(input);
+    expect(page.generated, true);
+    expect(calls, ['prepare', 'run']);
+  });
+  test('an account plan is refused when it asks for confirmation', () async {
+    final calls = <String>[];
+    final study = fixture((r) async {
+      calls.add(routeName(r));
+      if (routeName(r) == 'cancel') return reply({});
+      return reply({
+        ...paid,
+        'operationId': body(r)['operationId'],
+        'compareTo': null,
+      });
+    });
+    await expectLater(
+      study.start().read(input),
+      throwsA(failure('intelligence_confirmation_required')),
+    );
+    expect(calls, isNot(contains('run')));
+  });
+  test('a plan can be the default and answers every reading task', () {
+    for (final (destination, billing) in [
+      ('anthropic', 'claude-plan'),
+      ('openai', 'chatgpt-plan'),
+    ]) {
+      final state = ModelSettings({
+        'revision': 1,
+        'settings': {'defaultModel': 'source'},
+        'models': [
+          {
+            'id': 'account:plan',
+            'label': 'Opus 5.5',
+            'service': 'Plan',
+            'destination': destination,
+            'billing': billing,
+            'status': 'ready',
+            'tasks': readingTasks.keys.toList(),
+          },
+        ],
+      });
+      expect(state.models.single.asDefault, true);
+      expect(state.defaultModel, 'auto');
+      expect(state.effective?.label, 'Opus 5.5');
+      expect(state.choices(null), ['auto', 'account:plan']);
+      expect(state.choices('quiz'), contains('source'));
+    }
+  });
+  test('provider failures have clear words', () {
+    expect(aiProblem('claude_failed'), startsWith('Claude couldn’t finish'));
+    expect(aiProblem('codex_signed_out'), startsWith('ChatGPT is signed out'));
+    expect(aiProblem('claude_account'), contains('limit'));
+    expect(aiProblem('book_not_found'), isNull);
+  });
   test(
     'only old prepare routes permit a legacy request and never for resume or restore',
     () async {

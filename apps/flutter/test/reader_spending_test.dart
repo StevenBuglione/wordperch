@@ -137,10 +137,11 @@ void main() {
     );
   });
   test(
-    'defaults remain local and task overrides respect grants and ordering',
+    'a connected account is the default and task overrides respect grants',
     () {
       final s = ModelSettings(sample());
-      expect(s.choices(null), ['source', 'auto', 'local:b', 'local:a']);
+      expect(s.choices(null), ['auto', 'account:one', 'account:two']);
+      expect(s.autoId, 'account:one');
       expect(s.choices('explain'), [
         'inherit',
         'source',
@@ -150,12 +151,14 @@ void main() {
         'account:one',
         'account:two',
       ]);
-      expect(s.choices('word'), isNot(contains('account:one')));
+      expect(s.choices('word'), contains('account:one'));
+      expect(s.choices('word'), isNot(contains('account:fake')));
       expect(s.choose('ask', 'inherit'), {'tasks': <String, String>{}});
       expect(s.useAll('account:one'), {
-        'tasks': {'ask': 'source', 'explain': 'account:one'},
+        'tasks': {for (final task in readingTasks.keys) task: 'account:one'},
       });
-      expect(() => s.choose(null, 'account:one'), throwsA(isA<ApiFailure>()));
+      expect(s.choose(null, 'account:one'), {'defaultModel': 'account:one'});
+      expect(() => s.choose(null, 'source'), throwsA(isA<ApiFailure>()));
       expect(() => s.useAll('account:fake'), throwsA(isA<ApiFailure>()));
       expect(
         () => s.choose('ask', 'local:offline'),

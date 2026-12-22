@@ -172,6 +172,7 @@ class StudyPage {
       session != null &&
       session!.trim().isNotEmpty &&
       questions.length > results.length;
+  bool get failed => mode == 'error' && message != null;
   bool get generated => blocks.any((b) => b['ai'] == true);
 }
 

@@ -87,7 +87,9 @@ class _StudyModelsState extends State<StudyModels> {
               final all = scope == 'default';
               final choices = compare
                   ? alternatives
-                  : available.where((m) => !all || m.asDefault);
+                  : available.where(
+                      (m) => !all || state.choices(null).contains(m.id),
+                    );
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -134,11 +136,12 @@ class _StudyModelsState extends State<StudyModels> {
                       onTap: () => Navigator.pop(ctx, model.id),
                     ),
                   if (!compare) ...[
-                    ListTile(
-                      title: Text(context.words.settingsSourcesOnly),
-                      selected: resolved == 'source',
-                      onTap: () => Navigator.pop(ctx, 'source'),
-                    ),
+                    if (!all || !state.connected)
+                      ListTile(
+                        title: Text(context.words.settingsSourcesOnly),
+                        selected: resolved == 'source',
+                        onTap: () => Navigator.pop(ctx, 'source'),
+                      ),
                     if (configure)
                       ListTile(
                         title: Text(context.words.settingsIntelligenceSummary),

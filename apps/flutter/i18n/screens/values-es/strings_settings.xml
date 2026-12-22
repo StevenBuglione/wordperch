@@ -401,7 +401,7 @@
     <string name="settings_reset_models">Restablecer las elecciones de modelo</string>
     <string name="settings_saving">Guardando</string>
     <string name="settings_reset_models_title">¿Restablecer las elecciones de modelo?</string>
-    <string name="settings_reset_models_body">Usa solo fuentes en todas las funciones y borra tus favoritos. Las cuentas conectadas y el trabajo guardado se mantienen.</string>
+    <string name="settings_reset_models_body">Usa tu cuenta de IA conectada en todas las funciones y borra tus favoritos. Las cuentas conectadas y el trabajo guardado se mantienen.</string>
     <string name="settings_activity_unavailable">Actividad no disponible</string>
     <string name="settings_still_unconfirmed">Sigue sin confirmar. Consulta con %1$s antes de volver a intentarlo.</string>
     <string name="settings_receipt_unreachable">No se pudo conectar con tu servidor. No se envió nada a ningún modelo.</string>

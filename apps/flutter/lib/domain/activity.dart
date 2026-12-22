@@ -1,3 +1,4 @@
+import 'ai_problems.dart';
 import 'task_state.dart';
 import 'wire_values.dart';
 
@@ -129,7 +130,8 @@ class ActivityJob {
             ? 'Stopped when your server restarted'
             : 'Stopped by ${row['stoppedBy'] == 'owner' ? 'your server’s owner' : 'you'} · $elapsed',
       'refused' => refusal.explanation,
-      _ => failure(problem ?? ''),
+      _ =>
+        (row['error'] as Map?)?['message'] as String? ?? failure(problem ?? ''),
     };
   }
 
@@ -143,7 +145,7 @@ class ActivityJob {
     if (code.contains('timeout') || code.contains('timed_out')) {
       return 'The model didn’t answer in time';
     }
-    return 'Didn’t finish';
+    return aiProblem(code) ?? 'Didn’t finish';
   }
 
   Refusal get refusal {
@@ -229,7 +231,11 @@ class ActivityJob {
       'chapter_not_read' ||
       'reading_place_required' => line('Read a little of this book first'),
       null => line('Not sent'),
-      _ => line('Your server didn’t allow this. Nothing was sent'),
+      final String code => line(
+        (row['refusal'] as Map?)?['message'] as String? ??
+            aiProblem(code) ??
+            'Your server didn’t allow this. Nothing was sent',
+      ),
     };
   }
 }

@@ -334,13 +334,13 @@
     <string name="reader_word_lookup_failed">⟦Çöûļđñ'ţ ļööķ ţĥîš ûþ. %1$s ŏñé ţŵŏ⟧</string>
     <string name="reader_word_looking_up">⟦Ļööķîñĝ ûþ %1$s ŏñé⟧</string>
     <string name="reader_word_server_dictionary">⟦Šéŕʋéŕ đîçţîöñåŕý ŏñé ţ⟧</string>
-    <string name="reader_word_defined_by_ai">⟦Đéƒîñéđ ƀý ýöûŕ šéŕʋéŕ’š ÅÎ ŏñé ţŵŏ⟧</string>
+    <string name="reader_word_defined_by_ai">⟦Đéƒîñéđ ƀý ÅÎ ŏñé⟧</string>
     <string name="reader_word_no_definition">⟦Ñö đéƒîñîţîöñ ƒöŕ ţĥîš ŵöŕđ. ŏñé ţŵŏ⟧</string>
     <string name="reader_word_translate_into">⟦Ţŕåñšļåţé îñţö %1$s ŏñé⟧</string>
     <string name="reader_word_choose_language">⟦Çĥööšé å ļåñĝûåĝé ŏñé ţ⟧</string>
     <string name="reader_word_pick_language">⟦Þîçķ å ļåñĝûåĝé. Ţĥîš đéʋîçé ŕéɱéɱƀéŕš îţ. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="reader_word_translating">⟦Ţŕåñšļåţîñĝ ŏñé⟧</string>
-    <string name="reader_word_translated_by_ai">⟦Ţŕåñšļåţéđ ƀý ýöûŕ šéŕʋéŕ’š ÅÎ ŏñé ţŵŏ ţ⟧</string>
+    <string name="reader_word_translated_by_ai">⟦Ţŕåñšļåţéđ ƀý ÅÎ ŏñé ţ⟧</string>
     <string name="reader_word_not_translated">⟦Ţĥîš ŵöŕđ çöûļđñ'ţ ƀé ţŕåñšļåţéđ. ŏñé ţŵŏ ţĥ⟧</string>
     <string name="reader_word_find_language">⟦Ƒîñđ å ļåñĝûåĝé ŏñé⟧</string>
     <string name="reader_word_no_language">⟦Ñö ɱåţçĥîñĝ ļåñĝûåĝé ŏñé ţŵ⟧</string>

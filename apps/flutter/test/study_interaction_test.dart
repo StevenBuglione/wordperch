@@ -156,6 +156,64 @@ void main() {
       ));
     },
   );
+  testWidgets('a failed study shows the server’s words and asks again', (
+    t,
+  ) async {
+    final preparations = <Json>[];
+    final hold = Completer<void>();
+    final repo = fixture((r) async {
+      switch (routeName(r)) {
+        case 'prepare':
+          preparations.add(body(r));
+          return reply({
+            ...route,
+            'operationId': preparations.last['operationId'],
+          });
+        case 'run':
+          if (preparations.length > 1) await hold.future;
+          return reply({
+            'mode': 'error',
+            'message': 'Claude is signed out. Sign in again.',
+          });
+        default:
+          return reply({});
+      }
+    });
+    final session = LibrarySession(
+      Access(repo.api, browser: false),
+      ReaderIdentity.fromJson({
+        'id': 'user',
+        'role': 'reader',
+        'name': 'Reader',
+      }),
+    );
+    addTearDown(session.dispose);
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StudySurface(session, 'book', 'The Lamp', const {
+            'mode': 'explain',
+            'noteId': 'abc',
+          }, onClose: () {}),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Claude is signed out. Sign in again.'), findsOneWidget);
+    expect(button('Use passages'), findsOneWidget);
+    await t.tap(button('Try again'));
+    await t.pump();
+    await t.pump();
+    expect(preparations.length, 2);
+    await t.tap(button('Stop'));
+    await t.pump();
+    hold.complete();
+    await t.pumpAndSettle();
+    expect(find.text('Stopped. Nothing more will be sent.'), findsOneWidget);
+    expect(preparations.length, 2);
+    expect(preparations.last.containsKey('choice'), isFalse);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
   for (final display in Display.values) {
     testWidgets('Evidence names and restored selection ${display.name}', (
       t,

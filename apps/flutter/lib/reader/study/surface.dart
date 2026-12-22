@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../data/catalog.dart';
 import '../../data/study.dart';
+import '../../domain/ai_problems.dart';
 import '../../domain/reader_citation.dart';
 import '../../kit.dart';
 import '../components.dart';
@@ -217,6 +218,16 @@ class _StudySurfaceState extends State<StudySurface> {
     }
   }
 
+  void stop() {
+    unawaited(active?.cancel());
+    setState(() {
+      active = null;
+      result = null;
+      plan = null;
+      error = aiProblem('ai_task_stopped');
+    });
+  }
+
   void finish() {
     final prior = parent;
     if (prior != null) {
@@ -224,7 +235,7 @@ class _StudySurfaceState extends State<StudySurface> {
         change(prior.input, restore: prior.plan, position: prior.place),
       );
     } else if (widget.initial['mode'] != 'quiz') {
-      unawaited(change({...widget.initial, 'choice': 'source'}));
+      unawaited(change(widget.initial));
     } else {
       widget.onClose();
     }
@@ -303,7 +314,8 @@ class _StudySurfaceState extends State<StudySurface> {
         intro: widget.recapIntro,
       );
     }
-    if (error != null || page?.message != null) {
+    final failed = error != null || page?.failed == true;
+    if (failed || page?.message != null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -330,7 +342,7 @@ class _StudySurfaceState extends State<StudySurface> {
                 ),
               if (returning == null &&
                   request['resumeOnly'] != true &&
-                  error != null) ...[
+                  failed) ...[
                 action(
                   context.words.commonTryAgain,
                   Icons.refresh,
@@ -392,7 +404,7 @@ class _StudySurfaceState extends State<StudySurface> {
               Icons.stop,
               returning != null || request['choice'] == 'source'
                   ? widget.onClose
-                  : source,
+                  : stop,
               tv: tv,
             ),
         ],

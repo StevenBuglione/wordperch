@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../data/study.dart';
+import '../../domain/ai_problems.dart';
 import '../../domain/reading_models.dart';
 import '../../domain/spending.dart';
 import '../../kit.dart';
@@ -78,14 +79,22 @@ class _ComparisonState extends State<Comparison> {
           other = result;
         });
       }
+    } on StudyFailed catch (e) {
+      if (mounted) {
+        setState(
+          () => problem = '${e.message} Your original is still here.',
+        );
+      }
     } on Object catch (e) {
       if (mounted) {
+        final known = e is ApiFailure ? aiProblem(e.code) : null;
         setState(
           () => problem = switch (e is ApiFailure ? e.code : '') {
             'intelligence_confirmation_required' =>
               'Not compared. Your original is still here.',
             'intelligence_limit_spend' =>
               'Comparing would pass your spending limit. Your original is still here.',
+            _ when known != null => '$known Your original is still here.',
             _ =>
               'Couldn’t verify a second answer. Your original is still here.',
           },

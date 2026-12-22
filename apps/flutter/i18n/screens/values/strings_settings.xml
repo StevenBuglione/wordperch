@@ -401,7 +401,7 @@
     <string name="settings_reset_models">Reset model choices</string>
     <string name="settings_saving">Saving</string>
     <string name="settings_reset_models_title">Reset model choices?</string>
-    <string name="settings_reset_models_body">Use sources only for every feature and clear your favorites. Connected accounts and saved work stay in place.</string>
+    <string name="settings_reset_models_body">Use your connected AI account for every feature and clear your favorites. Connected accounts and saved work stay in place.</string>
     <string name="settings_activity_unavailable">Activity unavailable</string>
     <string name="settings_still_unconfirmed">Still unconfirmed. Check with %1$s before trying again.</string>
     <string name="settings_receipt_unreachable">Couldn’t reach your server. Nothing was sent to a model.</string>

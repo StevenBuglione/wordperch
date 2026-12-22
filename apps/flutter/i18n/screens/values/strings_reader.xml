@@ -346,13 +346,13 @@
     <string name="reader_word_lookup_failed">Couldn't look this up. %1$s</string>
     <string name="reader_word_looking_up">Looking up %1$s</string>
     <string name="reader_word_server_dictionary">Server dictionary</string>
-    <string name="reader_word_defined_by_ai">Defined by your server’s AI</string>
+    <string name="reader_word_defined_by_ai">Defined by AI</string>
     <string name="reader_word_no_definition">No definition for this word.</string>
     <string name="reader_word_translate_into">Translate into %1$s</string>
     <string name="reader_word_choose_language">Choose a language</string>
     <string name="reader_word_pick_language">Pick a language. This device remembers it.</string>
     <string name="reader_word_translating">Translating</string>
-    <string name="reader_word_translated_by_ai">Translated by your server’s AI</string>
+    <string name="reader_word_translated_by_ai">Translated by AI</string>
     <string name="reader_word_not_translated">This word couldn't be translated.</string>
     <string name="reader_word_find_language">Find a language</string>
     <string name="reader_word_no_language">No matching language</string>

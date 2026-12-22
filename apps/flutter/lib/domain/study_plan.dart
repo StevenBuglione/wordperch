@@ -108,8 +108,21 @@ class StudyPlan {
         _matchesPreview(request);
   }
 
+  bool _account(Json request) =>
+      personal &&
+      _same(request) &&
+      _matchesPreview(request) &&
+      _confirmation == null &&
+      request['resumeOnly'] != true &&
+      {null, 'auto', modelId}.contains(request['choice']) &&
+      !{'source', 'local'}.contains(destination) &&
+      recipient.trim().isNotEmpty &&
+      model?.trim().isNotEmpty == true;
+
   bool automatic(Json request) =>
-      request['compareTo'] == null && compares == null && _local(request);
+      request['compareTo'] == null &&
+      compares == null &&
+      (_local(request) || _account(request));
   bool comparison(
     Json request,
     StudyPlan original,

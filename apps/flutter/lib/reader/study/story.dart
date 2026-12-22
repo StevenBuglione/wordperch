@@ -307,7 +307,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
         final models = StudyModels(
           widget.study,
           page.mode,
-          request['choice'] as String?,
+          page.generated ? request['choice'] as String? : 'source',
           (id) => change({...request, 'choice': id}),
           key: const ValueKey('model'),
           original: page.generated ? plan : null,

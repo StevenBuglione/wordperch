@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
 import '../data/offline/storage.dart';
+import '../domain/ai_problems.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/glass_notice.dart';
@@ -20,6 +21,7 @@ String humanError(Object e) {
     return 'Couldn’t save this change. Check device storage and try again.';
   }
   if (e is ApiFailure) {
+    if (aiProblem(e.code) case final String problem) return problem;
     if (e.code == 'reading_app_limit') {
       return 'You have 20 reading apps. Revoke one you no longer use first.';
     }

@@ -1,0 +1,68 @@
+const _names = {
+  'claude': ('Claude', 'Your Claude plan'),
+  'codex': ('ChatGPT', 'Your ChatGPT plan'),
+  'openrouter': ('OpenRouter', 'Your OpenRouter account'),
+  'provider': ('Your AI account', 'Your AI account'),
+};
+
+String? aiProblem(String code) {
+  final known = switch (code) {
+    'ai_task_stopped' => 'Stopped. Nothing more will be sent.',
+    'ai_model_required' =>
+      'Connect an AI account in Settings, under Intelligence, to use this.',
+    'ai_answer_empty' =>
+      'The model didn’t answer this time. Try again or pick another model.',
+    'ai_answer_unusable' => 'The model answered, but WordPerch couldn’t match it to your book, so it isn’t shown. Try again or pick another model.',
+    'intelligence_book_private' ||
+    'ai_book_private' ||
+    'book_private_from_ai' =>
+      'This book is kept private from AI. Nothing was sent.',
+    'intelligence_account_required' || 'provider_not_found' => 'The AI account chosen for this isn’t available any more. Choose another in Settings, under Intelligence.',
+    'intelligence_limit_daily' =>
+      'You’ve reached today’s AI limit. Nothing was sent.',
+    'intelligence_limit_monthly' =>
+      'You’ve reached this month’s AI limit. Nothing was sent.',
+    'intelligence_limit_spend' =>
+      'You’ve reached your AI spending limit. Nothing was sent.',
+    'provider_grant_required' =>
+      'Your AI settings changed while this was being answered. Try again.',
+    'provider_task_unsupported' =>
+      'This model can’t do that in WordPerch. Choose another model.',
+    'remote_provider_consent_required' => 'Allow your AI key in Settings, under Intelligence, before WordPerch sends it any text.',
+    'openrouter_free_consent_required' =>
+      'Accept the free-models notice in Settings, under Intelligence, first.',
+    'openrouter_spend_limits_required' => 'Set a spending limit for your OpenRouter key in Settings, under Intelligence, first.',
+    'openrouter_free_busy' ||
+    'local_provider_busy' => 'The model is busy. Try again in a moment.',
+    'openrouter_credit' =>
+      'Your OpenRouter key’s credit is used up. Raise it at openrouter.ai.',
+    'openrouter_quota' => 'This could cost more than your limit for one request. Raise it in Settings, under Intelligence.',
+    'local_provider_unavailable' =>
+      'The model didn’t answer. Try again in a moment.',
+    _ => null,
+  };
+  if (known != null) return known;
+  final split = code.indexOf('_');
+  final named = split < 0 ? null : _names[code.substring(0, split)];
+  if (named == null) return null;
+  final (name, plan) = named;
+  return switch (code.substring(split + 1)) {
+    'signed_out' =>
+      '$name is signed out. Sign in again in Settings, under Intelligence.',
+    'account' || 'quota' || 'credit' =>
+      '$plan won’t answer right now. You may have reached its limit. Check your plan, or try again later.',
+    'unavailable' =>
+      '$name didn’t answer. Your server may still be setting it up or updating it. Try again in a few minutes.',
+    'failed' =>
+      '$name couldn’t finish this answer. Try again, or choose another model.',
+    'outcome_unknown' =>
+      '$name stopped partway. Check your plan’s usage before trying again.',
+    'busy' =>
+      '$name is still working on your last request. Try again in a moment.',
+    'unsupported' => '$name can’t do this in WordPerch. Choose another model.',
+    'cancelled' => 'Stopped. Nothing more will be sent.',
+    'operator_only' =>
+      'Only your server’s owner can use $name here. Choose another model.',
+    _ => null,
+  };
+}

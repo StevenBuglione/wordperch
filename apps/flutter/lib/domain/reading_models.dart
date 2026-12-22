@@ -15,6 +15,11 @@ final freeModelId = RegExp(
 
 const sharedProgram = 'program-shared';
 const programPayers = {'program-account', sharedProgram};
+const _accountPayers = {
+  ('openrouter', 'personal-credits'),
+  ('openai', 'chatgpt-plan'),
+  ('anthropic', 'claude-plan'),
+};
 
 class ReadingModel {
   ReadingModel(wire.ModelOption v)
@@ -39,15 +44,13 @@ class ReadingModel {
       return false;
     }
     if (server) return true;
-    if (!id.startsWith('account:') || id.length <= 8) return false;
-    return programPayers.contains(billing) ||
-        destination == 'openrouter' && billing == 'personal-credits' ||
-        destination == 'openai' &&
-            billing == 'chatgpt-plan' &&
-            task == 'explain';
+    return account &&
+        (programPayers.contains(billing) ||
+            _accountPayers.contains((destination, billing)));
   }
 
-  bool get asDefault => server && readingTasks.keys.every(supports);
+  bool get account => id.startsWith('account:') && id.length > 8;
+  bool get asDefault => readingTasks.keys.every(supports);
   bool get usable => readingTasks.keys.any(supports);
 }
 
@@ -73,12 +76,31 @@ class ModelSettings {
   bool get freeOnly => settings.openRouterFreeOnly;
   String? get freeModel => settings.openRouterFreeModel;
   bool get accepted => settings.openRouterFreeAcceptedAt != null;
-  String get defaultModel => settings.defaultModel ?? 'auto';
-  String? get autoId => automatic ?? models.firstOrNull?.id;
+  bool get connected => models.any((m) => m.account && m.ready);
+  String get defaultModel {
+    final stored = settings.defaultModel ?? 'auto';
+    final option = find(stored);
+    return connected && !(option?.account == true && option!.ready)
+        ? 'auto'
+        : stored;
+  }
+
+  String? get autoId {
+    final ready = models.where((m) => m.ready).toList();
+    final accounts = ready.where((m) => m.account).toList();
+    return automatic ??
+        (accounts.where((m) => m.asDefault).firstOrNull ??
+                accounts.firstOrNull ??
+                ready.firstOrNull)
+            ?.id;
+  }
+
   bool get rankFavorites => settings.rankFavorites;
   List<String> get favorites => settings.favorites ?? const [];
   Map<String, String> get tasks => settings.tasks ?? const {};
   ReadingModel? find(String? id) => models.where((m) => m.id == id).firstOrNull;
+  ReadingModel? get effective =>
+      find(defaultModel == 'auto' ? autoId : defaultModel);
   String label(String id) => switch (id) {
     'auto' => 'Automatic',
     'source' => 'Sources only',
@@ -92,11 +114,13 @@ class ModelSettings {
   ];
   List<String> choices(String? task) {
     final eligible = ranked.where(
-      (m) => task == null ? m.asDefault : m.supports(task),
+      (m) => task == null
+          ? m.asDefault && (m.account || !connected)
+          : m.supports(task),
     );
     return [
       if (task != null) 'inherit',
-      'source',
+      if (task != null || !connected) 'source',
       if (eligible.any((m) => m.id == autoId)) 'auto',
       for (final m in eligible) m.id,
     ];

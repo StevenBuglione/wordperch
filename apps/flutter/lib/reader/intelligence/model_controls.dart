@@ -224,12 +224,14 @@ class _ModelControlsState extends State<ModelControls> {
                   readingTasks[key]!,
                   value: state.tasks.containsKey(key)
                       ? state.label(state.tasks[key]!)
-                      : context.words.settingsNotSet,
+                      : context.words.optionsScopeDefault,
                 ),
             ],
             title: context.words.settingsFeatures,
             note: option.ready
-                ? 'Each feature uses ${account.label} only when you choose it here or under By feature.'
+                ? state.effective?.id == option.id
+                      ? 'Every feature uses ${account.label} unless you choose another model under By feature.'
+                      : 'Features use your default model unless you choose another under By feature.'
                 : context.words.settingsFeaturesNoteAdd,
           ),
           SettingsList([

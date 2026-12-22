@@ -123,6 +123,11 @@ void _checkComparison(StudyPage original, StudyPage page) {
   }
 }
 
+class StudyFailed implements Exception {
+  const StudyFailed(this.message);
+  final String message;
+}
+
 class StudyRun {
   StudyRun._(this._study);
   final Study _study;
@@ -189,6 +194,7 @@ class StudyRun {
           p.comparison(next, original, first, selected) &&
           (!p.paid || await confirm(p)),
     );
+    if (page.failed) throw StudyFailed(page.message!);
     _checkComparison(first, page);
     return page;
   }
