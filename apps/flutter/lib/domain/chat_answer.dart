@@ -96,7 +96,9 @@ String? stepsLine(Json task, int now) {
   if (status != 'done') return null;
   final summary =
       task['summary'] ??
-      steps.where((s) => s['endedAt'] != null).lastOrNull?['label'];
+      steps
+          .where((s) => s['endedAt'] != null && s['label'] != 'Writing')
+          .lastOrNull?['label'];
   if (summary == null) return null;
   return '$summary · ${elapsedTime((task['finishedAt'] as int? ?? now) - start)}';
 }

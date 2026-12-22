@@ -108,6 +108,14 @@ void main() {
       2000,
     );
     expect(stepsLine(t, 7000), 'Writing · 0:06');
+    final wrote = {
+      ...t,
+      'status': 'done',
+      'steps': [
+        {'label': 'Writing', 'at': 2000, 'endedAt': 7000},
+      ],
+    };
+    expect(stepsLine(wrote, 7000), isNull);
     Json call(String tool, String result, [String state = 'done']) => {
       'type': 'tool_call',
       'tool': tool,
