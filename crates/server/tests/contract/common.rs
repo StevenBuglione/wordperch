@@ -3,7 +3,7 @@
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use wordperch_agents::discovery::{EngineSocket, EngineStatus};
 use wordperch_agents::images::ImageFacts;
 use wordperch_agents::runs::AgentRuns;
@@ -11,7 +11,7 @@ use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::service::Engines;
 use wordperch_intelligence::providers::hosting::Hosting;
 use wordperch_testkit::engine::FakeEngine;
-use wordperch_testkit::provider::{Disclosure, HarnessRecipe, LaunchMode, SignInMethod};
+use wordperch_testkit::provider::{Disclosure, HarnessRecipe, LaunchMode, SignInMethod, TaskCapability};
 
 pub(crate) const PASSAGE: &str = "Elinor walked to the harbour at dawn because the letter asked her to come alone.";
 pub(crate) const EVIDENCE: &str = "walked to the harbour at dawn";
@@ -124,4 +124,49 @@ pub(crate) fn disclosure(cost: &str, data_handling: &str, licensing: &str, sign_
 
 pub(crate) fn hosts(list: &[&str]) -> Vec<String> {
     list.iter().map(|h| (*h).to_owned()).collect()
+}
+
+pub(crate) fn fill(name: &str, schema: &Value, evidence: &str, subject: &str) -> Value {
+    if let Some(first) = schema["enum"].as_array().and_then(|e| e.first()) {
+        return first.clone();
+    }
+    match schema["type"].as_str() {
+        Some("object") => {
+            let properties = schema["properties"].as_object().cloned().unwrap_or_default();
+            let filled: Map<String, Value> = properties
+                .iter()
+                .map(|(key, field)| (key.clone(), fill(key, field, evidence, subject)))
+                .collect();
+            Value::Object(filled)
+        }
+        Some("array") => json!([fill(name, &schema["items"], evidence, subject)]),
+        _ => json!(match name {
+            "evidence" | "quote" => evidence,
+            "name" => subject,
+            "prompt" => "Where does Elinor go at dawn?",
+            "label" => "At the harbour",
+            "partOfSpeech" => "verb",
+            "translation" | "sentence" | "subtitle" => "",
+            "facts" => "She goes at dawn.",
+            "followUps" => "Why alone?",
+            _ => MEANING,
+        }),
+    }
+}
+
+pub(crate) fn written_tasks() -> Vec<TaskCapability> {
+    ["explain", "ask", "quiz", "recap", "xray", "word"]
+        .into_iter()
+        .map(|task| TaskCapability {
+            prose: task == "ask",
+            ..TaskCapability::text(task)
+        })
+        .collect()
+}
+
+pub(crate) fn uploaded(archive: &[u8], name: &str) -> Option<String> {
+    let at = archive.windows(name.len()).position(|w| w == name.as_bytes())?;
+    let digits = String::from_utf8_lossy(archive.get(at + 124..at + 135)?).into_owned();
+    let size = usize::from_str_radix(digits.trim_matches(['\0', ' ']), 8).ok()?;
+    String::from_utf8(archive.get(at + 512..at + 512 + size)?.to_vec()).ok()
 }

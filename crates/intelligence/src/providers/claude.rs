@@ -1,11 +1,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use super::codex::valid_passage;
+use super::formats::{RouterFormat, written_tasks};
 use super::hosting::Hosting;
 use super::task::{Draft, TaskRequest, TaskResult};
-use super::{
-    AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Failure, Problem, SignIn,
-};
+use super::{AccountProvider, AccountStatus, BoxFuture, Declaration, Disconnection, Failure, Problem, SignIn};
 use crate::gate::Usage;
 use wordperch_harness_api::AccountState;
 
@@ -21,7 +21,7 @@ pub use image::{
     BinaryRefusal, ClaudeInstall, LauncherFn, anthropic_builds, bundled_launcher, interpreter, layout, plan, plan_with,
     qualification, verify,
 };
-pub use session::{ClaudeSignIn, Transcript, account as status, explain, sign_out};
+pub use session::{Asked, ClaudeSignIn, Transcript, account as status, answer, explain, sign_out};
 pub use stream::{
     CREDENTIALS_LIMIT, CredentialsReport, clean_code, describe_code, expected, redact, valid_authorize_url, valid_code,
 };
@@ -141,7 +141,7 @@ pub struct Times {
     pub sign_out: Duration,
     pub address: Duration,
     pub submit: Duration,
-    pub explain: Duration,
+    pub answer: Duration,
 }
 
 impl Default for Times {
@@ -151,7 +151,7 @@ impl Default for Times {
             sign_out: Duration::from_secs(30),
             address: Duration::from_secs(20),
             submit: Duration::from_secs(60),
-            explain: Duration::from_secs(90),
+            answer: Duration::from_secs(180),
         }
     }
 }
@@ -162,13 +162,11 @@ pub fn declaration() -> Declaration {
         label: "Claude".into(),
         recipient: "anthropic".into(),
         payer: "claude-plan".into(),
-        tasks: vec![Capability {
-            task: "explain",
-            prose: false,
-        }],
+        tasks: written_tasks(),
         cost: "Counts against the reader's own Claude plan limits. WordPerch charges nothing.".into(),
         data_handling:
-            "Only the approved passage goes to Anthropic, under the reader's own Claude plan terms and settings.".into(),
+            "Your question and the passages it needs go to Anthropic, under your own Claude plan terms and settings."
+                .into(),
         monogram: Some("CL".into()),
         via: None,
     }
@@ -295,16 +293,16 @@ impl Inner {
             Some(alias) => ClaudeModel::of(alias).ok_or(Failure::new(Problem::Unsupported))?,
             None => ClaudeModel::Haiku,
         };
-        if request.task != "explain" || request.study.is_some() {
-            return Err(Failure::new(Problem::Unsupported));
-        }
-        let [passage] = request.passages.as_slice() else {
-            return Err(Failure::new(Problem::Unsupported));
-        };
+        let format = RouterFormat::of(&request).ok_or(Failure::new(Problem::Unsupported))?;
         let program = self
             .session(&request.reader, false)
             .await?
             .ok_or(Failure::new(Problem::SignedOut))?;
+        let plain = request.task == "explain" && request.study.is_none();
+        let passage = match request.passages.as_slice() {
+            [passage] if plain && valid_passage(passage) => passage,
+            _ => return self.write(&program, model, &request, &format).await,
+        };
         let answer = explain(&program, &self.times, model, passage)
             .await
             .map_err(|f| failure(&f, Problem::Failed))?;
@@ -314,6 +312,57 @@ impl Inner {
                 evidence: answer.evidence,
             },
             usage: Usage::default(),
+        })
+    }
+}
+
+fn worded(text: &str) -> Option<String> {
+    let reply: serde_json::Value = serde_json::from_str(text).ok()?;
+    Some(reply.get("answer")?.as_str()?.to_owned())
+}
+
+fn prose_schema() -> String {
+    serde_json::json!({
+        "type": "object",
+        "properties": {"answer": {"type": "string"}},
+        "required": ["answer"],
+        "additionalProperties": false,
+    })
+    .to_string()
+}
+
+impl Inner {
+    async fn write(
+        &self,
+        program: &Program,
+        model: ClaudeModel,
+        request: &TaskRequest,
+        format: &RouterFormat,
+    ) -> Result<TaskResult, Failure> {
+        let asked = Asked {
+            name: request.task.clone(),
+            instructions: format.instructions(request),
+            prompt: format.prompt(request),
+            schema: format.schema.as_ref().map_or_else(prose_schema, ToString::to_string),
+        };
+        let answered = answer(program, &self.times, model, asked)
+            .await
+            .map_err(|f| failure(&f, Problem::Failed))?;
+        let text = if format.prose() {
+            worded(&answered.text)
+        } else {
+            Some(answered.text)
+        };
+        let draft = text.and_then(|text| format.draft(&text, ""));
+        let units = |count: Option<u64>| count.and_then(|count| i64::try_from(count).ok());
+        Ok(TaskResult {
+            draft: draft.ok_or_else(|| Failure::with(Problem::Failed, "the answer has another shape"))?,
+            usage: Usage {
+                input_units: units(answered.usage.input_units),
+                output_units: units(answered.usage.output_units),
+                model: answered.usage.model,
+                ..Usage::default()
+            },
         })
     }
 }

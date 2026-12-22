@@ -72,7 +72,7 @@ impl<S: Services> Calls<S> {
         crate::hosts::Runner::<'a, S> {
             gated,
             reader: &self.reader.grant.id,
-            book: &self.book,
+            book: Some(&self.book),
         }
     }
 }

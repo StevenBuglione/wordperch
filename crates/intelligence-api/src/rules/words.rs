@@ -348,9 +348,10 @@ fn confirmed_sentence(scope: &Scope, edition: Option<&str>, input: &WordInput, w
 
 const MISSING_CONTEXT: &str = "This word isn’t in the synced passage yet. Reopen it after your reading position syncs.";
 
-const RETHROWN: [&str; 5] = [
+const RETHROWN: [&str; 6] = [
     "intelligence_conflict",
     "provider_grant_required",
+    "provider_task_unsupported",
     "sign_in_required",
     "invalid_question",
     "ai_task_stopped",

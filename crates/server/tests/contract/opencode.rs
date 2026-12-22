@@ -3,7 +3,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 use regex::Regex;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use wordperch_intelligence::providers::opencode::OpenCodeProvider;
 use wordperch_intelligence::providers::router::{Decimal, OpenRouter, Reconciliation, Retention, RouterRoute};
 use wordperch_testkit::engine::{Program, Reaction, Transcript};
@@ -13,7 +13,7 @@ use wordperch_testkit::provider::{
     Provider, SignInMethod, Steer, Subject, TaskCapability,
 };
 
-use super::common::{self, Bench, EVIDENCE, MEANING, PASSAGE, UNGROUNDED, command, lock};
+use super::common::{self, Bench, EVIDENCE, MEANING, PASSAGE, UNGROUNDED, command, fill, lock};
 use crate::support::keys::Keys;
 use crate::support::router::{self, MODEL, Router};
 
@@ -152,34 +152,6 @@ impl StandIn {
             .captures(prompt)
             .map_or("", |c| c.get(1).map_or("", |m| m.as_str()));
         fill("", schema, evidence, subject.trim()).to_string()
-    }
-}
-
-fn fill(name: &str, schema: &Value, evidence: &str, subject: &str) -> Value {
-    if let Some(first) = schema["enum"].as_array().and_then(|e| e.first()) {
-        return first.clone();
-    }
-    match schema["type"].as_str() {
-        Some("object") => {
-            let properties = schema["properties"].as_object().cloned().unwrap_or_default();
-            let filled: Map<String, Value> = properties
-                .iter()
-                .map(|(key, field)| (key.clone(), fill(key, field, evidence, subject)))
-                .collect();
-            Value::Object(filled)
-        }
-        Some("array") => json!([fill(name, &schema["items"], evidence, subject)]),
-        _ => json!(match name {
-            "evidence" | "quote" => evidence,
-            "name" => subject,
-            "prompt" => "Where does Elinor go at dawn?",
-            "label" => "At the harbour",
-            "partOfSpeech" => "verb",
-            "translation" | "sentence" | "subtitle" => "",
-            "facts" => "She goes at dawn.",
-            "followUps" => "Why alone?",
-            _ => MEANING,
-        }),
     }
 }
 

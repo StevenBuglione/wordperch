@@ -3,7 +3,7 @@ use crate::*;
 fn call(route: &str, charge: &str, free_terms: bool) -> Call {
     Call {
         reader: "ann".into(),
-        book: "b1".into(),
+        book: Some("b1".into()),
         task: "ask".into(),
         choice: Choice {
             route: Route {

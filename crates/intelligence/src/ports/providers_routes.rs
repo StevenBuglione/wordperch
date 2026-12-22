@@ -43,6 +43,10 @@ impl wordperch_intelligence_api::providers::routes::AccountRoute<wordperch_store
         AccountRoute::tasks(self)
     }
     #[inline]
+    fn learn_models(&self) -> impl Future<Output = ()> + Send {
+        AccountRoute::learn_models(self)
+    }
+    #[inline]
     fn models(&self, reader: &str) -> Vec<Model> {
         AccountRoute::models(self, reader)
     }

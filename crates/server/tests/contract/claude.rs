@@ -9,10 +9,10 @@ use wordperch_testkit::engine::{Program, Reaction, Transcript};
 use wordperch_testkit::provider::adapter::Adapter;
 use wordperch_testkit::provider::{
     AccountModel, Branding, Declaration, Destination, Execution, LaunchMode, ModelDiscovery, ModelSource, Provider,
-    SignInMethod, Steer, Subject, TaskCapability,
+    SignInMethod, Steer, Subject,
 };
 
-use super::common::{self, Bench, EVIDENCE, MEANING, PASSAGE, UNGROUNDED, command, lock, volume};
+use super::common::{self, Bench, EVIDENCE, MEANING, PASSAGE, UNGROUNDED, command, fill, lock, volume};
 
 const VERSION: &str = "2.1.337";
 const URL: &str = "https://claude.ai/oauth/authorize?code=true&client_id=5eedc000-client&state=s";
@@ -50,10 +50,10 @@ fn declaration() -> Declaration {
         recipient: "anthropic".into(),
         payer: "claude-plan".into(),
         account: AccountModel::ReaderSignIn,
-        tasks: vec![TaskCapability::text("explain")],
+        tasks: common::written_tasks(),
         disclosure: common::disclosure(
             "Counts against the reader's own Claude plan limits. WordPerch charges nothing.",
-            "Only the approved passage goes to Anthropic, under the reader's own Claude plan terms and settings.",
+            "Your question and the passages it needs go to Anthropic, under your own Claude plan terms and settings.",
             "Runs the reader's or operator's own installation of Anthropic's Claude program. WordPerch does not redistribute it.",
             "Claude's own sign-in on claude.ai. WordPerch passes Claude's one-time code to Claude once and never keeps it.",
         ),
@@ -81,8 +81,7 @@ struct StandIn {
     unground: AtomicBool,
 }
 
-fn events(model: &str, evidence: &str) -> String {
-    let output = json!({"meaning": MEANING, "evidence": evidence});
+fn events(model: &str, output: &Value) -> String {
     let lines = [
         json!({"type": "system", "subtype": "init", "session_id": "s-5eedc000", "model": model,
             "claude_code_version": VERSION, "tools": ["StructuredOutput"], "slash_commands": [], "skills": [],
@@ -99,19 +98,29 @@ fn events(model: &str, evidence: &str) -> String {
     })
 }
 
+fn answered(schema: &Value, evidence: &str) -> Value {
+    if schema.pointer("/properties/answer").is_some() {
+        return json!({"answer": format!("{MEANING} [1]")});
+    }
+    fill("", schema, evidence, "Elinor")
+}
+
 impl StandIn {
     fn explain(&self, arguments: &[String]) -> Transcript {
         if self.stall.swap(false, Ordering::SeqCst) {
             return Transcript::new(0).input().held();
         }
         self.explained.fetch_add(1, Ordering::SeqCst);
-        let alias = arguments
-            .windows(2)
-            .find_map(|w| match w {
-                [flag, alias] if flag == "--model" => Some(alias.as_str()),
+        let given = |wanted: &str| {
+            arguments.windows(2).find_map(|w| match w {
+                [flag, value] if flag == wanted => Some(value.as_str()),
                 _ => None,
             })
-            .unwrap_or("haiku");
+        };
+        let alias = given("--model").unwrap_or("haiku");
+        let schema: Value = given("--json-schema")
+            .and_then(|schema| serde_json::from_str(schema).ok())
+            .unwrap_or_default();
         let evidence = if self.unground.swap(false, Ordering::SeqCst) {
             UNGROUNDED
         } else {
@@ -119,7 +128,7 @@ impl StandIn {
         };
         Transcript::new(0)
             .input()
-            .stdout(&events(&format!("claude-{alias}-4-5"), evidence))
+            .stdout(&events(&format!("claude-{alias}-4-5"), &answered(&schema, evidence)))
     }
 }
 
@@ -182,7 +191,7 @@ pub(crate) async fn open() -> Arc<dyn Subject> {
         sign_out: Duration::from_secs(5),
         address: Duration::from_secs(5),
         submit: Duration::from_secs(5),
-        explain: Duration::from_secs(10),
+        answer: Duration::from_secs(10),
     };
     let provider = ClaudeProvider::new(engine.hosting(&image, "claude", VERSION, &program), times);
     let provider = Adapter::new(

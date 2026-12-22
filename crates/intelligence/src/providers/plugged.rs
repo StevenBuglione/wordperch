@@ -3,12 +3,10 @@ use std::time::Duration;
 
 use wordperch_harness_api::{AccountState, Problem as Told, ProgramSignIn, Supplied, Task, Values};
 
-use super::formats::RouterFormat;
+use super::formats::{RouterFormat, written_tasks};
 use super::hosting::Hosting;
 use super::task::{TaskRequest, TaskResult};
-use super::{
-    AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Failure, Problem, SignIn,
-};
+use super::{AccountProvider, AccountStatus, BoxFuture, Declaration, Disconnection, Failure, Problem, SignIn};
 use crate::gate::Usage;
 use crate::harness::{self, Listener};
 
@@ -22,7 +20,6 @@ pub use supply::{recipe, supplied};
 
 use sandbox::Sandbox;
 
-const TASKS: [&str; 6] = ["explain", "ask", "quiz", "recap", "xray", "word"];
 pub const READER_PAYS: &str = "program-account";
 pub const OWNER_PAYS: &str = "program-shared";
 
@@ -70,18 +67,15 @@ pub fn declaration(supplied: &Supplied) -> Declaration {
     if !supplied.reviewed {
         handling.push_str(" WordPerch hasn't reviewed this program.");
     }
-    let offered = TASKS.into_iter().filter(|task| supply.tasks.iter().any(|t| t == task));
+    let offered = written_tasks()
+        .into_iter()
+        .filter(|offered| supply.tasks.iter().any(|task| task == offered.task));
     Declaration {
         id: supplied.id.clone().into(),
         label: supply.name.clone().into(),
         recipient: supplied.recipient.clone().into(),
         payer: if supplied.reader_pays { READER_PAYS } else { OWNER_PAYS }.into(),
-        tasks: offered
-            .map(|task| Capability {
-                task,
-                prose: task == "ask",
-            })
-            .collect(),
+        tasks: offered.collect(),
         cost: cost.into(),
         data_handling: handling.into(),
         monogram: None,
@@ -135,7 +129,7 @@ fn told(name: &str, failure: &wordperch_harness_api::Failure) -> Failure {
     )
 }
 
-fn unfenced(text: &str) -> &str {
+pub(super) fn unfenced(text: &str) -> &str {
     let text = text.trim();
     let inner = text
         .strip_prefix("```json")

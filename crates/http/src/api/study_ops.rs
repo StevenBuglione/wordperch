@@ -248,7 +248,7 @@ fn still_saveable<S: Services>(
 ) -> wordperch_store::Result<()> {
     plan::require_current::<S>(tx, reader, at)?;
     if let Some(account) = &ticket.account() {
-        S::AiLedger::check(tx, &reader.grant.id, book, &account.choice)?;
+        S::AiLedger::check(tx, &reader.grant.id, Some(book), &account.choice)?;
     }
     let edition = S::LibraryNotes::edition_for(tx, &reader.grant.id, book)?;
     if edition.as_deref() != Some(ticket.edition()) {

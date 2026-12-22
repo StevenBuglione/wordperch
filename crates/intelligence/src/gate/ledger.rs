@@ -126,7 +126,10 @@ pub fn quote(
     })
 }
 
-pub fn privacy(db: &Connection, reader: &str, book: &str) -> Result<(i64, bool)> {
+pub fn privacy(db: &Connection, reader: &str, book: Option<&str>) -> Result<(i64, bool)> {
+    let Some(book) = book else {
+        return Ok((0, false));
+    };
     Ok(db
         .query_row(
             "SELECT revision,private FROM ai_book_policy WHERE principal_id=? AND book_id=?",
@@ -137,7 +140,7 @@ pub fn privacy(db: &Connection, reader: &str, book: &str) -> Result<(i64, bool)>
         .unwrap_or((0, false)))
 }
 
-pub fn check(db: &Connection, reader: &str, book: &str, choice: &Choice) -> Result<()> {
+pub fn check(db: &Connection, reader: &str, book: Option<&str>, choice: &Choice) -> Result<()> {
     let (revision, private) = privacy(db, reader, book)?;
     if preferences::read(db, reader)?.revision != choice.preferences || revision != choice.book || private {
         return Err(Error::Failure("provider_grant_required"));
@@ -148,7 +151,7 @@ pub fn check(db: &Connection, reader: &str, book: &str, choice: &Choice) -> Resu
 #[derive(Debug, Clone)]
 pub struct Record<'a> {
     pub reader: &'a str,
-    pub book: &'a str,
+    pub book: Option<&'a str>,
     pub task: &'a str,
     pub model: &'a str,
     pub id: &'a str,
@@ -300,6 +303,7 @@ pub fn failed_state(reason: &str, stopped: bool) -> &'static str {
         | "metadata_job_fenced"
         | "study_schedule_grant_required"
         | "provider_grant_required"
+        | "provider_task_unsupported"
         | "curator_grant_required" => "cancelled",
         _ => "failed",
     }

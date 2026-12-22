@@ -66,7 +66,15 @@ pub(in crate::api) async fn word<S: Services>(
         return Err(refused("invalid_word"));
     }
     let (_, edition, scope) = scope_of(api, reader, book).await?;
-    let choice = choose(api, reader, book, "word", input.choice.clone(), input.model.as_deref()).await?;
+    let choice = choose(
+        api,
+        reader,
+        Some(book),
+        "word",
+        input.choice.clone(),
+        input.model.as_deref(),
+    )
+    .await?;
     let (key, define) = (input.operation_id.clone(), input.define);
     let asked = WordInput {
         word: input.word,

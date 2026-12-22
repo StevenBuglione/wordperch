@@ -353,9 +353,46 @@ async fn explain_runs_once_and_keeps_the_models_codex_listed() {
         .cloned()
         .unwrap();
     assert!(ran["Cmd"].to_string().contains("\"-m\",\"gpt-first\""), "{last}");
-    let mut study = explain("ann");
-    study.task = "quiz".into();
-    assert_eq!(provider.run(study).await.unwrap_err().problem, Problem::Unsupported);
+    let mut unknown = explain("ann");
+    unknown.task = "translate".into();
+    assert_eq!(provider.run(unknown).await.unwrap_err().problem, Problem::Unsupported);
+    eventually(|| world.engine.volumes().is_empty()).await;
+}
+
+#[tokio::test]
+async fn the_programs_own_models_are_listed_before_anyone_runs_it() {
+    let world = world().await;
+    world.link(&auth("acct-1", 1)).await;
+    let provider = world.provider(quick());
+    assert_eq!(
+        provider.models("ann").len(),
+        1,
+        "only the program's own choice is known"
+    );
+    let bundled = json!({"models": [
+        {"slug": "gpt-main", "display_name": "GPT Main", "visibility": "list"},
+        {"slug": "gpt-hidden", "display_name": "Hidden", "visibility": "hide"},
+    ]});
+    world
+        .engine
+        .queue(&world.image, Transcript::new(0).stdout(&bundled.to_string()));
+    provider.learn_models().await;
+    let listed = [("Codex".into(), "Codex".into()), ("gpt-main".into(), "GPT Main".into())];
+    assert_eq!(provider.models("ann"), listed);
+    let ran = world.engine.created().last().cloned().unwrap();
+    assert_eq!(ran["Cmd"], json!(["debug", "models", "--bundled"]));
+    let asked = world.engine.created().len();
+    provider.learn_models().await;
+    assert_eq!(world.engine.created().len(), asked, "one image is asked once");
+    world
+        .engine
+        .queue(&world.image, Transcript::new(0).stdout(&events(&grounded())));
+    let mut picked = explain("ann");
+    picked.model = Some("gpt-main".into());
+    assert_eq!(
+        provider.run(picked).await.unwrap().usage.model.as_deref(),
+        Some("gpt-main")
+    );
     eventually(|| world.engine.volumes().is_empty()).await;
 }
 

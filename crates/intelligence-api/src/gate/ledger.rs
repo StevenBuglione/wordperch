@@ -5,11 +5,11 @@ use crate::tasks::model::TaskKind;
 use wordperch_core::db::Db;
 
 pub trait LedgerCalls<D: Db, I: Hosts<D>> {
-    fn check(db: &D::Conn, reader: &str, book: &str, choice: &crate::gate::Choice) -> Result<(), D::Failure>;
+    fn check(db: &D::Conn, reader: &str, book: Option<&str>, choice: &crate::gate::Choice) -> Result<(), D::Failure>;
     fn consent_required(provider: &str) -> bool;
     fn expire_receipts(db: &D::Conn, now: i64) -> Result<(), D::Failure>;
     fn kind(task: &str, compares: bool) -> TaskKind;
-    fn privacy(db: &D::Conn, reader: &str, book: &str) -> Result<(i64, bool), D::Failure>;
+    fn privacy(db: &D::Conn, reader: &str, book: Option<&str>) -> Result<(i64, bool), D::Failure>;
     fn quote(
         db: &D::Conn,
         reader: &str,

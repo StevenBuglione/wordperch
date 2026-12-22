@@ -36,7 +36,7 @@ impl<S: Services> Check<S> {
         let id = &self.reader.grant.id;
         super::current::<S>(db, &self.reader, &self.book, &self.edition)?;
         if let Some(choice) = &self.choice {
-            S::AiLedger::check(db, id, &self.book, choice)?;
+            S::AiLedger::check(db, id, Some(&self.book), choice)?;
         }
         let reading = S::AiScope::read_scope::<Ports<S>>(db, id, &self.edition, &self.book)?;
         if reading.up_to != self.up_to || study_sources(&reading, &self.input.sources()) != self.sources {

@@ -113,7 +113,7 @@ async fn receipt<C: crate::Config>(talk: &Talk, socket: &impl Wire) -> Option<St
     let about = talk.agent.about();
     let record = Record {
         reader: &talk.reader,
-        book: &talk.book,
+        book: Some(&talk.book),
         task: "voice",
         model: &about.label,
         id: &id,

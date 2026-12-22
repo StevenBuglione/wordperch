@@ -7,7 +7,13 @@ use axum::http::request::Parts;
 use axum::response::{IntoResponse as _, Response};
 use wordperch_core::utf16;
 use wordperch_intelligence_api::assistant::answers;
-use wordperch_intelligence_api::tasks::model::{Message, Part, Role};
+use wordperch_intelligence_api::assistant::models::Chat;
+use wordperch_intelligence_api::preferences::PreferencesCalls as _;
+use wordperch_intelligence_api::providers::AccountStatus;
+use wordperch_intelligence_api::providers::readers::ReaderProviders as _;
+use wordperch_intelligence_api::providers::routes::AccountRoute as _;
+use wordperch_intelligence_api::providers::task::Turn;
+use wordperch_intelligence_api::tasks::model::{Message, ModelChoice, Part, Role};
 use wordperch_store::Error;
 
 use super::super::Api;
@@ -17,6 +23,10 @@ use super::super::support::private;
 use super::{account_ids, accounts, again, early_reader, on_threads, reader_id, reply, trust};
 use crate::Services;
 use crate::hosts::{Answerer, SharedAccounts};
+
+const MOST_TURNS: usize = 12;
+const LONGEST_TURN: usize = 2000;
+const REMEMBERED: usize = 12_000;
 
 pub(super) async fn threads_route<S: Services>(
     api: &Arc<Api<S>>,
@@ -155,8 +165,34 @@ pub(super) async fn send_route<S: Services>(
     let answerer = answers(Arc::clone(api), token, display);
     let ids = account_ids(api, &reader).await?;
     let shared: SharedAccounts<S> = Arc::new(accounts::<S>(reader.clone(), ids));
-    let sent = on_threads(api, move |t| t.send(&reader, &id, &input, &shared, answerer)).await?;
+    let post = |input: Outgoing| {
+        let (reader, id, shared, answerer) = (reader.clone(), id.clone(), Arc::clone(&shared), Arc::clone(&answerer));
+        on_threads(api, move |t| t.send(&reader, &id, &input, &shared, answerer))
+    };
+    let sent = match post(input.clone()).await {
+        Err(Stop::Fail(Error::Failure("ai_model_required"))) => {
+            let choice = connected(api, &reader).await?;
+            post(Outgoing { choice, ..input }).await?
+        }
+        first => first?,
+    };
     Ok(reply(&sent))
+}
+
+async fn connected<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Result<Option<ModelChoice>, Stop> {
+    let user = reader.to_owned();
+    let settings = api
+        .db(move |store| store.read(|db| S::AiPreferences::read(db, &user)))
+        .await?
+        .settings;
+    let mut routes = super::super::running::routes_for(api, reader).await?;
+    routes.sort_by_key(|route| route.choice_id() != settings.default_model);
+    for route in routes {
+        if matches!(route.connections().status(reader).await, Ok(AccountStatus::Connected)) {
+            return Ok(Some(ModelChoice::account(route.choice_id())));
+        }
+    }
+    Ok(None)
 }
 
 fn answers<S: Services>(api: Arc<Api<S>>, token: Option<String>, display: bool) -> Answerer {
@@ -174,24 +210,71 @@ fn failed(stop: Stop) -> Error {
     }
 }
 
+fn text_of(message: &Message) -> String {
+    message
+        .parts
+        .iter()
+        .find_map(|p| {
+            if let Part::Text { text } = p {
+                Some(text.clone())
+            } else {
+                None
+            }
+        })
+        .unwrap_or_default()
+}
+
+fn quote_of(message: &Message) -> Option<&str> {
+    message
+        .context
+        .iter()
+        .find_map(|c| c.quote.as_deref().filter(|q| !utf16::is_blank(q)))
+}
+
+fn recent(messages: &[Message]) -> Vec<Turn> {
+    let mut room = REMEMBERED;
+    let mut turns: Vec<Turn> = messages
+        .iter()
+        .rev()
+        .map(|message| Turn {
+            by_reader: message.role == Role::Reader,
+            text: utf16::take(&text_of(message), LONGEST_TURN).into_owned(),
+        })
+        .filter(|turn| !utf16::is_blank(&turn.text))
+        .take(MOST_TURNS)
+        .take_while(|turn| {
+            let left = room.checked_sub(utf16::utf16_len(&turn.text));
+            room = left.unwrap_or(0);
+            left.is_some()
+        })
+        .collect();
+    turns.reverse();
+    turns
+}
+
+async fn open_answer<S: Services>(
+    api: &Arc<Api<S>>,
+    token: Option<String>,
+    display: bool,
+    question: Question,
+) -> Result<wordperch_intelligence_api::threads::Answer, Stop> {
+    let reader = super::super::catalog::reader(api, token, display).await?;
+    let chat = Chat {
+        question: answers::explained(&text_of(&question.message), quote_of(&question.message)),
+        earlier: recent(&question.earlier),
+    };
+    let written = Box::pin(super::super::ask::talk(api, &reader, chat, &question)).await?;
+    Ok(answers::chat_parts(written.text))
+}
+
 async fn thread_answer<S: Services>(
     api: &Arc<Api<S>>,
     token: Option<String>,
     display: bool,
     question: Question,
 ) -> Result<wordperch_intelligence_api::threads::Answer, Stop> {
-    let book = question.thread.book.clone().ok_or(Error::Failure("book_not_found"))?;
-    let text_of = |m: &Message| {
-        m.parts
-            .iter()
-            .find_map(|p| {
-                if let Part::Text { text } = p {
-                    Some(text.clone())
-                } else {
-                    None
-                }
-            })
-            .unwrap_or_default()
+    let Some(book) = question.thread.book.clone() else {
+        return open_answer(api, token, display, question).await;
     };
     let text = text_of(&question.message);
     let choice = Some(question.choice.account.clone());
@@ -203,13 +286,8 @@ async fn thread_answer<S: Services>(
                 .rev()
                 .find(|m| m.role == Role::Reader)
                 .map(text_of);
-            let quote = question
-                .message
-                .context
-                .iter()
-                .find_map(|c| c.quote.as_deref().filter(|q| !utf16::is_blank(q)));
             let input = super::super::ask::AskInput {
-                question: answers::explained(&text, quote),
+                question: answers::explained(&text, quote_of(&question.message)),
                 previous: previous.map(|p| utf16::take(&p, 300).into_owned()),
                 note_id: None,
                 choice,

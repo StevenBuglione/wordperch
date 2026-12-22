@@ -134,7 +134,7 @@ fn quick() -> Times {
         sign_out: Duration::from_secs(5),
         address: Duration::from_secs(5),
         submit: Duration::from_secs(5),
-        explain: Duration::from_secs(5),
+        answer: Duration::from_secs(5),
     }
 }
 
@@ -250,8 +250,8 @@ async fn explain_returns_a_grounded_answer_from_the_readers_plan() {
     let mut picked = TaskRequest::new("ann", "explain", vec![PASSAGE.to_owned()]);
     picked.model = Some("gpt-4".to_owned());
     assert_eq!(provider.run(picked).await.unwrap_err().problem, Problem::Unsupported);
-    let ask = TaskRequest::new("ann", "ask", vec![PASSAGE.to_owned()]);
-    assert_eq!(provider.run(ask).await.unwrap_err().problem, Problem::Unsupported);
+    let unknown = TaskRequest::new("ann", "translate", vec![PASSAGE.to_owned()]);
+    assert_eq!(provider.run(unknown).await.unwrap_err().problem, Problem::Unsupported);
     let bob = TaskRequest::new("bob", "explain", vec![PASSAGE.to_owned()]);
     assert_eq!(provider.run(bob).await.unwrap_err().problem, Problem::SignedOut);
     world.status(true, "console");
@@ -269,7 +269,7 @@ async fn explain_returns_a_grounded_answer_from_the_readers_plan() {
         .unwrap_err();
     assert_eq!(failed.problem, Problem::Failed);
     let kinds: Vec<String> = world.ledger().into_iter().map(|(k, _, _)| k).collect();
-    assert!(kinds.contains(&"explain".to_owned()) && kinds.contains(&"status".to_owned()));
+    assert!(kinds.contains(&"answer".to_owned()) && kinds.contains(&"status".to_owned()));
 }
 
 #[tokio::test]
@@ -322,7 +322,7 @@ async fn without_an_engine_every_step_is_refused_and_recorded() {
 }
 
 #[tokio::test]
-async fn a_study_explain_runs_through_the_gate_on_the_explain_only_route() {
+async fn a_study_explain_runs_through_the_gate_on_claudes_route() {
     use wordperch_intelligence::gate::{self, Gated};
     use wordperch_intelligence::providers::routes;
     use wordperch_intelligence::providers::task::StudyItem;

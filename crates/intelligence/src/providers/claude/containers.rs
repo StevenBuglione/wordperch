@@ -68,7 +68,7 @@ pub fn sign_out_arguments() -> Vec<String> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
     Status,
-    Explain,
+    Answer,
     SignIn,
     SignOut,
     Version,
@@ -78,7 +78,7 @@ impl Step {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Status => "status",
-            Self::Explain => "explain",
+            Self::Answer => "answer",
             Self::SignIn => "sign_in",
             Self::SignOut => "sign_out",
             Self::Version => "other",

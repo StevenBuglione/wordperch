@@ -50,7 +50,7 @@ pub struct Ticket {
 #[derive(Debug, Clone)]
 pub struct Call {
     pub reader: String,
-    pub book: String,
+    pub book: Option<String>,
     pub task: String,
     pub choice: Choice,
     pub operation: Option<String>,

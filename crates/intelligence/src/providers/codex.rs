@@ -6,19 +6,19 @@ use tokio::sync::OwnedMutexGuard;
 use wordperch_agents::host::NO_ENGINE;
 use wordperch_agents::process::ContainerProcess;
 use wordperch_agents::runs::CredentialsOutcome;
-use wordperch_harness_api::{Launch, Loaded, Model, Task, Values};
+use wordperch_harness_api::{Loaded, Model};
 use zeroize::Zeroizing;
 
+use super::formats::written_tasks;
 use super::hosting::Hosting;
-use super::task::{Draft, TaskRequest, TaskResult};
-use super::{
-    AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Failure, Problem, SignIn,
-};
-use crate::gate::Usage;
-use crate::harness::{self, Program, Quiet};
+use super::task::{TaskRequest, TaskResult};
+use super::{AccountProvider, AccountStatus, BoxFuture, Declaration, Disconnection, Failure, Problem, SignIn};
+use crate::harness::{self, Program};
 
+mod catalog;
 mod containers;
 mod image;
+mod run;
 mod sign_in;
 mod stream;
 mod vault;
@@ -36,12 +36,12 @@ pub use wordperch_intelligence_api::providers::codex::Times;
 
 pub const PROVIDER: &str = "codex";
 pub const BINARY: &str = "/opt/codex/codex";
-const SCHEMA: &str = "/opt/codex/explain.schema.json";
 pub const LABEL: &str = "dev.wordperch.codex.sha256";
 pub const AUTH: &str = "auth.json";
 pub const MAX_AUTH: usize = 8192;
 pub const MODELS: &str = "models_cache.json";
-pub const MAX_MODELS: usize = 1 << 20;
+pub const MAX_MODELS: usize = 4 << 20;
+pub const SCHEMA: &str = "answer.schema.json";
 pub const DEFAULT_MODEL: &str = "Codex";
 pub const SETTING_OFF: &str = "Device code sign-in is off for this ChatGPT account. Turn on device code login in \
 ChatGPT's security settings, or for a workspace account ask its admin to allow it in the workspace's permissions, \
@@ -136,12 +136,11 @@ pub fn declaration() -> Declaration {
         label: "ChatGPT plan with Codex".into(),
         recipient: "openai".into(),
         payer: "chatgpt-plan".into(),
-        tasks: vec![Capability {
-            task: "explain",
-            prose: false,
-        }],
+        tasks: written_tasks(),
         cost: "Uses your own ChatGPT plan's Codex allowance. WordPerch and your household pay nothing.".into(),
-        data_handling: "The passage goes to OpenAI through Codex under your ChatGPT account's data settings.".into(),
+        data_handling: "Your question and the passages it needs go to OpenAI through Codex, under your ChatGPT \
+            account's data settings."
+            .into(),
         monogram: Some("CG".into()),
         via: None,
     }
@@ -159,6 +158,7 @@ struct Inner {
     declaration: Declaration,
     steps: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     listed: Mutex<HashMap<String, Vec<Model>>>,
+    bundled: catalog::Bundled,
 }
 
 #[derive(Clone)]
@@ -180,6 +180,7 @@ impl CodexProvider {
             declaration: declaration(),
             steps: Mutex::default(),
             listed: Mutex::default(),
+            bundled: catalog::Bundled::default(),
         }))
     }
 
@@ -188,7 +189,11 @@ impl CodexProvider {
     }
 
     pub fn choices(&self, reader: &str) -> Vec<Model> {
-        lock(&self.0.listed).get(reader).cloned().unwrap_or_default()
+        self.0.choices(reader)
+    }
+
+    pub async fn learn_models(&self) {
+        self.0.learn().await;
     }
 
     pub fn models(&self, reader: &str) -> Vec<(String, String)> {
@@ -302,6 +307,7 @@ pub struct Step {
     stored: Zeroizing<String>,
     guard: Option<OwnedMutexGuard<()>>,
     process: Option<Arc<ContainerProcess>>,
+    schema: Option<String>,
 }
 
 impl std::fmt::Debug for Step {
@@ -325,6 +331,7 @@ impl Step {
             stored,
             guard: Some(guard),
             process: None,
+            schema: None,
         }
     }
 
@@ -342,7 +349,7 @@ impl Step {
     async fn launch(&mut self, arguments: &[String]) -> Result<Program, CodexFailure> {
         let volume = self
             .containers
-            .volume_with(&self.reader, self.stored.as_bytes())
+            .volume_with(&self.reader, self.stored.as_bytes(), self.schema.as_deref())
             .await?;
         let process = Arc::new(self.containers.start(&volume, arguments).await?);
         self.process = Some(Arc::clone(&process));
@@ -368,141 +375,6 @@ impl Step {
         drop(self.containers.remove_volume(&self.reader).await);
         self.guard.take();
     }
-}
-
-fn arguments(launch: Option<&Launch>, values: Values<'_>) -> Result<Vec<String>, CodexFailure> {
-    let filled = launch.and_then(|launch| launch.arguments(values));
-    filled.ok_or_else(|| CodexFailure::new(CodexProblem::Sandbox, "Codex can't be started with this choice"))
-}
-
-fn units(counted: Option<u64>) -> Option<i64> {
-    counted.and_then(|counted| i64::try_from(counted).ok())
-}
-
-fn told(failure: &wordperch_harness_api::Failure) -> CodexFailure {
-    use wordperch_harness_api::Problem;
-    let problem = match failure.problem {
-        Problem::SignedOut => CodexProblem::SignedOut,
-        Problem::Account | Problem::Credit | Problem::Quota => CodexProblem::Account,
-        Problem::Cancelled => CodexProblem::Cancelled,
-        Problem::OutcomeUnknown => CodexProblem::Timeout,
-        Problem::NotAllowed => CodexProblem::Tool,
-        Problem::Unavailable | Problem::Failed | Problem::Unsupported => CodexProblem::Failed,
-    };
-    let detail = failure.detail.as_deref().unwrap_or("did not answer");
-    CodexFailure::new(problem, format!("Codex {detail}"))
-}
-
-async fn explain(
-    step: &mut Step,
-    harness: &Loaded,
-    arguments: &[String],
-    passage: &str,
-    limit: Duration,
-) -> Result<(Answer, harness::Answer), CodexFailure> {
-    let late = || {
-        let seconds = limit.as_secs();
-        CodexFailure::new(
-            CodexProblem::Timeout,
-            format!("Codex did not answer within {seconds} seconds"),
-        )
-    };
-    let body = async {
-        let program = step.launch(arguments).await?;
-        let task = Task {
-            name: "explain".into(),
-            instructions: INSTRUCTIONS.into(),
-            prompt: prompt(passage),
-            schema: Some(schema()),
-            program_version: step.containers.version.clone(),
-            ..Task::default()
-        };
-        let answered = harness::answer(harness, program, task, limit, &Quiet).await;
-        answered.map_err(|failure| told(&failure))
-    };
-    let answered = tokio::time::timeout(limit, body)
-        .await
-        .unwrap_or_else(|_| Err(late()))?;
-    let grounded = passage_answer(&answered.text, passage)
-        .ok_or_else(|| CodexFailure::new(CodexProblem::Evidence, "the answer was not grounded in the passage"))?;
-    Ok((grounded, answered))
-}
-
-impl Inner {
-    async fn run(self: Arc<Self>, request: TaskRequest, route: String) -> Result<TaskResult, Failure> {
-        let reader = request.reader.clone();
-        let picked = request.model.clone().filter(|m| *m != route);
-        let listed = lock(&self.listed).get(&reader).cloned().unwrap_or_default();
-        if picked.as_ref().is_some_and(|p| !listed.iter().any(|m| m.id == *p)) {
-            return Err(Failure::new(Problem::Unsupported));
-        }
-        let model = picked.or_else(|| self.model.clone());
-        if request.task != "explain" || request.study.is_some() {
-            return Err(Failure::new(Problem::Unsupported));
-        }
-        let [passage] = request.passages.as_slice() else {
-            return Err(Failure::new(Problem::Unsupported));
-        };
-        let harness = self.harness().await.map_err(|f| failure(&f))?;
-        let values = Values {
-            model: model.as_deref(),
-            ..Values::default()
-        };
-        let arguments = arguments(harness.spec.task.as_ref(), values).map_err(|f| failure(&f))?;
-        let stored = self
-            .vault
-            .reveal(&reader)
-            .await
-            .map_err(|reason| Failure::with(Problem::SignedOut, reason))?;
-        let containers = self.pinned().await.map_err(|f| failure(&f))?;
-        let guard = self.claim(&reader)?;
-        let step = Step::new(Arc::clone(&self), containers, &reader, stored, guard);
-        let (_stop, stopped) = tokio::sync::oneshot::channel::<()>();
-        let passage = passage.clone();
-        let limit = self.times.run;
-        let ran = tokio::spawn(async move { stepped(step, harness, arguments, passage, limit, stopped).await }).await;
-        let answer = ran.unwrap_or_else(|_| Err(CodexFailure::new(CodexProblem::Failed, "the step ended")));
-        let (answer, told) = answer.map_err(|f| failure(&f))?;
-        Ok(TaskResult {
-            draft: Draft::Explanation {
-                meaning: answer.meaning,
-                evidence: answer.evidence,
-            },
-            usage: Usage {
-                model,
-                input_units: units(told.usage.input_units),
-                output_units: units(told.usage.output_units),
-                reference: told.reference,
-                ..Usage::default()
-            },
-        })
-    }
-}
-
-async fn stepped(
-    mut step: Step,
-    harness: Arc<Loaded>,
-    arguments: Vec<String>,
-    passage: String,
-    limit: Duration,
-    stopped: tokio::sync::oneshot::Receiver<()>,
-) -> Result<(Answer, harness::Answer), CodexFailure> {
-    let answer = tokio::select! {
-        answer = explain(&mut step, &harness, &arguments, &passage, limit) => answer,
-        _ = stopped => Err(CodexFailure::new(CodexProblem::Cancelled, "stopped")),
-    };
-    let ended = matches!(
-        &answer,
-        Err(CodexFailure {
-            problem: CodexProblem::Cancelled | CodexProblem::Timeout,
-            ..
-        })
-    );
-    if let Err(problem) = &answer {
-        step.refused(problem).await;
-    }
-    step.close(ended).await;
-    answer
 }
 
 impl AccountProvider for CodexProvider {

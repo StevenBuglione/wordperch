@@ -14,7 +14,7 @@
     }
   ],
   "data": {
-    "sends": "The passages you choose",
+    "sends": "Your question and the passages it needs",
     "to": "Anthropic",
     "kept": "Your Claude plan's terms and privacy settings apply",
     "paidBy": "READER",

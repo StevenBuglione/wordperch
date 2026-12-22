@@ -5,7 +5,8 @@ use rusqlite::Connection;
 use wordperch_harness_api::{self as harness, Conversation, Input, Outcome, Output, Values};
 use wordperch_voice_api::{Abilities, About, Codes, Obstacle, Opened, Payer, Pending, Refusal, Talking, VoiceAgent};
 
-use super::{CodexProvider, PROVIDER, Step, arguments, failure, told};
+use super::run::{arguments, told};
+use super::{CodexProvider, PROVIDER, Step, failure};
 use crate::harness::Talk;
 use crate::providers::accounts::CODEX_NOT_FOR_YOU;
 use crate::providers::{AccountProvider as _, AccountStatus, Failure, Problem};

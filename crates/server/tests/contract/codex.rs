@@ -1,19 +1,21 @@
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rusqlite::Connection;
 use serde_json::{Value, json};
 use wordperch_intelligence::providers::codex::{CodexProvider, Times, Vault};
 use wordperch_store::{DATABASE_FILE, Store, migrations};
-use wordperch_testkit::engine::{Program, Transcript};
+use wordperch_testkit::engine::{Program, Reaction, Transcript};
 use wordperch_testkit::provider::adapter::Adapter;
 use wordperch_testkit::provider::{
     AccountModel, Branding, Declaration, Destination, Execution, LaunchMode, ModelDiscovery, ModelInfo, ModelSource,
-    Provider, SignInMethod, Steer, Subject, TaskCapability,
+    Provider, SignInMethod, Steer, Subject,
 };
 
-use super::common::{self, Bench, EVIDENCE, MEANING, PASSAGE, UNGROUNDED, command};
+use super::common::{self, Bench, EVIDENCE, MEANING, PASSAGE, UNGROUNDED, command, fill, lock};
+
+const PREPARE: &str = "wp/prepare:test";
 
 fn declaration() -> Declaration {
     let mut recipe = common::recipe(
@@ -33,10 +35,10 @@ fn declaration() -> Declaration {
         recipient: "openai".into(),
         payer: "chatgpt-plan".into(),
         account: AccountModel::ReaderSignIn,
-        tasks: vec![TaskCapability::text("explain")],
+        tasks: common::written_tasks(),
         disclosure: common::disclosure(
             "Uses your own ChatGPT plan's Codex allowance. WordPerch and your household pay nothing.",
-            "The passage goes to OpenAI through Codex under your ChatGPT account's data settings.",
+            "Your question and the passages it needs go to OpenAI through Codex, under your ChatGPT account's data settings.",
             "OpenAI's Terms of Use apply to your ChatGPT account. Codex runs unmodified.",
             "Open OpenAI's page on your phone or computer and type the code shown. Your sign-in is kept only in your vault on this server.",
         ),
@@ -74,6 +76,7 @@ struct StandIn {
     unground: AtomicBool,
     deny: AtomicBool,
     revoked: AtomicBool,
+    schema: Mutex<Option<Value>>,
 }
 
 fn line(value: &Value) -> String {
@@ -90,7 +93,7 @@ impl StandIn {
             .ends_after(Duration::from_millis(400))
     }
 
-    fn exec(&self) -> Transcript {
+    fn exec(&self, arguments: &[String]) -> Transcript {
         let start = json!({"type": "thread.started", "thread_id": "th_5eedc000-1"});
         if self.revoked.load(Ordering::SeqCst) {
             let failed = json!({"type": "turn.failed", "error": {"message": "401 Unauthorized"}});
@@ -105,7 +108,12 @@ impl StandIn {
         } else {
             EVIDENCE
         };
-        let message = json!({"meaning": MEANING, "evidence": evidence}).to_string();
+        let schema = lock(&self.schema).clone().unwrap_or_default();
+        let message = if arguments.iter().any(|a| a == "--output-schema") {
+            fill("", &schema, evidence, "Elinor").to_string()
+        } else {
+            format!("{MEANING} [1]")
+        };
         let events = [
             start,
             json!({"type": "turn.started"}),
@@ -122,10 +130,23 @@ impl Program for StandIn {
     fn start(&self, spec: &Value) -> Option<Transcript> {
         match command(spec).first().map(String::as_str) {
             Some("login") => Some(self.login()),
-            Some("exec") => Some(self.exec()),
+            Some("exec") => Some(self.exec(&command(spec))),
+            _ if filling(spec) => Some(Transcript::new(0).input()),
             _ => None,
         }
     }
+
+    fn read(&self, spec: &Value, archive: &[u8]) -> Reaction {
+        if filling(spec) {
+            let schema = common::uploaded(archive, "answer.schema.json");
+            *lock(&self.schema) = schema.and_then(|schema| serde_json::from_str(&schema).ok());
+        }
+        Reaction::default()
+    }
+}
+
+fn filling(spec: &Value) -> bool {
+    spec["Image"].as_str() == Some(common::id(PREPARE).as_str())
 }
 
 fn database(dir: &std::path::Path) -> Arc<Store> {
@@ -179,7 +200,9 @@ pub(crate) async fn open() -> Arc<dyn Subject> {
         .image("wp/codex:test", json!({"dev.wordperch.harness": "codex"}));
     let image = common::id("wp/codex:test");
     let stand_in = Arc::new(StandIn::default());
-    engine.engine.program(&image, Arc::<StandIn>::clone(&stand_in));
+    for image in [image.clone(), common::id(PREPARE)] {
+        engine.engine.program(&image, Arc::<StandIn>::clone(&stand_in));
+    }
     engine.engine.file("/profile/auth.json", &auth());
     let dir = tempfile::tempdir().unwrap();
     let vault = vault(dir.path());

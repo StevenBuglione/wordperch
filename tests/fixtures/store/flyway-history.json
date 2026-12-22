@@ -88,6 +88,7 @@
     {"installed_rank": 86, "version": "89", "description": "plugin oci registries", "type": "SQL", "script": "V89__plugin_oci_registries.sql", "checksum": -1700778472, "success": true},
     {"installed_rank": 87, "version": "90", "description": "plugin review", "type": "SQL", "script": "V90__plugin_review.sql", "checksum": -681515683, "success": true},
     {"installed_rank": 88, "version": "91", "description": "reading aloud", "type": "SQL", "script": "V91__reading_aloud.sql", "checksum": -904368668, "success": true},
-    {"installed_rank": 89, "version": "93", "description": "voice agents", "type": "SQL", "script": "V93__voice_agents.sql", "checksum": -1278207273, "success": true}
+    {"installed_rank": 89, "version": "93", "description": "voice agents", "type": "SQL", "script": "V93__voice_agents.sql", "checksum": -1278207273, "success": true},
+    {"installed_rank": 90, "version": "94", "description": "conversations without a book", "type": "SQL", "script": "V94__conversations_without_a_book.sql", "checksum": 333038288, "success": true}
   ]
 }

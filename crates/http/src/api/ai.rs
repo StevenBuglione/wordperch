@@ -339,6 +339,7 @@ async fn models_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bo
     .await;
     let options: Vec<_> = routes.iter().zip(states).map(|(r, state)| r.option(state)).collect();
     let choosing: Vec<_> = routes.iter().filter(|r| r.chooses_model()).collect();
+    futures_util::future::join_all(choosing.iter().map(|r| r.learn_models())).await;
     let choosers: Vec<String> = choosing
         .iter()
         .filter(|r| r.id() == "openrouter")

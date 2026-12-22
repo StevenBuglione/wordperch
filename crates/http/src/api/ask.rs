@@ -1,3 +1,4 @@
+mod open;
 mod person;
 mod word;
 
@@ -29,6 +30,7 @@ use super::catalog::{Reader, reader};
 use super::edition::permitted;
 use super::running::{self, Calls};
 use crate::{Ports, Services};
+pub(super) use open::talk;
 use person::{describe_route, person_route};
 use word::word_route;
 pub(super) use word::{dictionary, word};
@@ -104,6 +106,9 @@ pub(super) struct WordRequest {
     #[serde(default)]
     pub model: Option<String>,
 }
+
+const LONGEST_QUESTION: usize = 300;
+const LONGEST_MESSAGE: usize = 2400;
 
 const fn yes() -> bool {
     true
@@ -199,17 +204,20 @@ async fn scope_of<S: Services>(
 async fn choose<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
-    book: &str,
+    book: Option<&str>,
     task: &'static str,
     requested: Option<String>,
     picked: Option<&str>,
 ) -> Result<Option<Choice<S>>, Stop> {
     let routes = running::routes(api).await?;
-    let b = book.to_owned();
+    let b = book.map(str::to_owned);
     let choice = read_current(api, reader, move |db, user| {
-        S::AiModels::resolve(db, user, &b, task, requested.as_deref(), &routes)
+        S::AiModels::resolve(db, user, b.as_deref(), task, requested.as_deref(), &routes)
     })
     .await?;
+    if let (Some(choice), Some(_)) = (&choice, picked) {
+        choice.route().learn_models().await;
+    }
     Ok(choice.map(|c| c.picking(&reader.grant.id, picked)))
 }
 
@@ -221,7 +229,7 @@ async fn checked<S: Services>(api: &Arc<Api<S>>, calls: &Calls<S>, choice: Optio
         choice.cloned(),
     );
     read_current(api, &calls.reader, move |db, user| {
-        S::AiModels::recheck(db, user, &book, choice.as_ref())?;
+        S::AiModels::recheck(db, user, Some(&book), choice.as_ref())?;
         S::AiAsking::check_scope::<Ports<S>>(db, user, &book, &edition, &scope, None)
     })
     .await
@@ -291,6 +299,35 @@ async fn conversation<S: Services>(
     Ok(answer)
 }
 
+fn asked(input: &AskInput, in_chat: bool) -> Result<(String, Option<String>), Stop> {
+    let plain = |text: &str| {
+        let text = utf16::trim(text);
+        if in_chat {
+            text.replace('\n', " ")
+        } else {
+            text.to_owned()
+        }
+    };
+    let longest = if in_chat { LONGEST_MESSAGE } else { LONGEST_QUESTION };
+    let question = plain(&input.question);
+    let mut previous = input.previous.as_deref().map(plain).filter(|p| !p.is_empty());
+    if in_chat {
+        previous = previous.map(|p| utf16::take(&p, LONGEST_QUESTION).into_owned());
+    }
+    let control = |text: &str| text.chars().any(utf16::is_iso_control);
+    let noted = input.note_id.as_deref().map(utf16::utf16_len);
+    if noted.is_some_and(|n| !(1..=256).contains(&n))
+        || !(2..=longest).contains(&utf16::utf16_len(&question))
+        || control(&question)
+        || previous
+            .as_deref()
+            .is_some_and(|p| utf16::utf16_len(p) > LONGEST_QUESTION || control(p))
+    {
+        return Err(refused("invalid_question"));
+    }
+    Ok((question, previous))
+}
+
 pub(super) async fn ask<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
@@ -298,26 +335,7 @@ pub(super) async fn ask<S: Services>(
     input: AskInput,
     link: Option<&Link>,
 ) -> Result<AskAnswer, Stop> {
-    let question = utf16::trim(&input.question).to_owned();
-    let previous = input
-        .previous
-        .as_deref()
-        .map(utf16::trim)
-        .filter(|p| !p.is_empty())
-        .map(str::to_owned);
-    let control = |text: &str| text.chars().any(utf16::is_iso_control);
-    if input
-        .note_id
-        .as_deref()
-        .is_some_and(|n| !(1..=256).contains(&utf16::utf16_len(n)))
-        || !(2..=300).contains(&utf16::utf16_len(&question))
-        || control(&question)
-        || previous
-            .as_deref()
-            .is_some_and(|p| utf16::utf16_len(p) > 300 || control(p))
-    {
-        return Err(refused("invalid_question"));
-    }
+    let (question, previous) = asked(&input, link.is_some())?;
     let (title, edition, scope) = scope_of(api, reader, book).await?;
     let parts = if input.note_id.is_none() {
         asking::built_parts(&question, &scope)
@@ -326,7 +344,15 @@ pub(super) async fn ask<S: Services>(
     };
     let task = if input.note_id.is_some() { "explain" } else { "ask" };
     let choice = if parts.is_empty() {
-        choose(api, reader, book, task, input.choice.clone(), input.model.as_deref()).await?
+        choose(
+            api,
+            reader,
+            Some(book),
+            task,
+            input.choice.clone(),
+            input.model.as_deref(),
+        )
+        .await?
     } else {
         None
     };
@@ -367,7 +393,7 @@ pub(super) async fn ask<S: Services>(
     let (up_to, edition) = (answer.up_to, calls.edition.clone());
     let scope = Arc::clone(&calls.scope);
     write_current(api, reader, move |tx, user, now| {
-        S::AiModels::recheck(tx, user, &b, choice.as_ref())?;
+        S::AiModels::recheck(tx, user, Some(&b), choice.as_ref())?;
         S::AiAsking::check_scope::<Ports<S>>(tx, user, &b, &edition, &scope, note.as_deref())?;
         S::AiAsking::record_ask::<Ports<S>>(tx, user, &b, &question, up_to, now)
     })

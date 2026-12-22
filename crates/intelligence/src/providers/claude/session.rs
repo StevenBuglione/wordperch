@@ -72,37 +72,59 @@ pub async fn sign_out(program: &Program, times: &Times) -> Result<AccountState, 
     account(program, times).await
 }
 
+#[derive(Debug, Clone)]
+pub struct Asked {
+    pub name: String,
+    pub instructions: String,
+    pub prompt: String,
+    pub schema: String,
+}
+
+pub async fn answer(
+    program: &Program,
+    times: &Times,
+    model: ClaudeModel,
+    asked: Asked,
+) -> Result<harness::Answer, ClaudeFailure> {
+    match account(program, times).await? {
+        AccountState::Connected => {}
+        AccountState::SignedOut => return Err(ClaudeFailure::new(ClaudeProblem::SignedOut)),
+        AccountState::OtherAccount => return Err(ClaudeFailure::new(ClaudeProblem::Account)),
+    }
+    let values = Values {
+        model: Some(model.alias()),
+        instructions: Some(&asked.instructions),
+        schema: Some(&asked.schema),
+        voice: None,
+    };
+    let arguments = arguments(program.harness.spec.task.as_ref(), values)?;
+    let task = Task {
+        name: asked.name,
+        instructions: asked.instructions,
+        prompt: asked.prompt,
+        schema: Some(asked.schema),
+        model: Some(model.alias().into()),
+        program_version: program.version.clone(),
+        ..Task::default()
+    };
+    let run = program.start(Step::Answer, &arguments).await?;
+    let answered = harness::answer(&program.harness, driven(&run), task, times.answer, &Quiet).await;
+    finish(&run, times.answer, answered).await
+}
+
 pub async fn explain(
     program: &Program,
     times: &Times,
     model: ClaudeModel,
     passage: &str,
 ) -> Result<Answer, ClaudeFailure> {
-    match account(program, times).await? {
-        AccountState::Connected => {}
-        AccountState::SignedOut => return Err(ClaudeFailure::new(ClaudeProblem::SignedOut)),
-        AccountState::OtherAccount => return Err(ClaudeFailure::new(ClaudeProblem::Account)),
-    }
-    let schema = schema();
-    let values = Values {
-        model: Some(model.alias()),
-        instructions: Some(INSTRUCTIONS),
-        schema: Some(&schema),
-        voice: None,
-    };
-    let arguments = arguments(program.harness.spec.task.as_ref(), values)?;
-    let task = Task {
+    let asked = Asked {
         name: "explain".into(),
         instructions: INSTRUCTIONS.into(),
         prompt: passage.into(),
-        schema: Some(schema.clone()),
-        model: Some(model.alias().into()),
-        program_version: program.version.clone(),
-        ..Task::default()
+        schema: schema(),
     };
-    let run = program.start(Step::Explain, &arguments).await?;
-    let answered = harness::answer(&program.harness, driven(&run), task, times.explain, &Quiet).await;
-    let answered = finish(&run, times.explain, answered).await?;
+    let answered = answer(program, times, model, asked).await?;
     passage_answer(&answered.text, passage).ok_or_else(|| ClaudeFailure::new(ClaudeProblem::Evidence))
 }
 

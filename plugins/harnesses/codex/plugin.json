@@ -32,8 +32,10 @@
         "read-only",
         "--ignore-user-config",
         "--ignore-rules",
-        "--output-schema",
-        "/opt/codex/explain.schema.json",
+        [
+          "--output-schema",
+          "$schema"
+        ],
         "-C",
         "/work",
         "-c",

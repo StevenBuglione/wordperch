@@ -16,7 +16,7 @@ impl Default for Times {
         Self {
             prompt: Duration::from_secs(30),
             sign_in: Duration::from_mins(15),
-            run: Duration::from_secs(120),
+            run: Duration::from_secs(240),
             disconnect: Duration::from_secs(30),
         }
     }

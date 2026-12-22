@@ -169,7 +169,7 @@ pub(super) async fn written<S: Services>(
     );
     let call = wordperch_intelligence_api::gate::Call {
         reader: reader.clone(),
-        book: check.book.clone(),
+        book: Some(check.book.clone()),
         task: work.input.mode.clone(),
         choice: choice.gate().clone(),
         operation: work.input.operation_id.clone(),

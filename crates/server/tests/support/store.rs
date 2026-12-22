@@ -79,7 +79,7 @@ pub(crate) fn call(
 ) -> wordperch_intelligence::gate::Call {
     wordperch_intelligence::gate::Call {
         reader: "ann".into(),
-        book: "b1".into(),
+        book: Some("b1".into()),
         task: task.into(),
         choice: wordperch_intelligence::gate::Choice {
             route: route.gate(&route.model),

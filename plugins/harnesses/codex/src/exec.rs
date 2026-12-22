@@ -117,7 +117,7 @@ impl Exec {
                 }
                 Ok(())
             }
-            Some("reasoning") => Ok(()),
+            Some("reasoning" | "todo_list") => Ok(()),
             _ => Err((Problem::NotAllowed, "used something other than a reply")),
         }
     }

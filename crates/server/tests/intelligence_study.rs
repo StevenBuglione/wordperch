@@ -213,7 +213,7 @@ impl Library<wordperch_store::Sqlite> for Open {
 fn call() -> Call {
     Call {
         reader: "ann".into(),
-        book: "b1".into(),
+        book: Some("b1".into()),
         task: "recap".into(),
         choice: Choice {
             route: Route {

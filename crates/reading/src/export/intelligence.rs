@@ -95,14 +95,18 @@ fn intelligence<L: wordperch_reading_api::library::Library<wordperch_store::Sqli
     let mut rows = statement.query(rusqlite::params![principal, now - 30 * 86_400])?;
     let mut requests = Vec::new();
     while let Some(r) = rows.next()? {
-        let book: String = r.get(0)?;
-        if !wanted(&book) {
+        let book: Option<String> = r.get(0)?;
+        if book.as_deref().is_some_and(|book| !wanted(book)) {
             continue;
         }
-        requests.push(json!({
-            "book": names.title::<L>(&book)?, "task": r.get::<_, String>(1)?, "model": r.get::<_, Option<String>>(2)?,
+        let mut request = json!({
+            "task": r.get::<_, String>(1)?, "model": r.get::<_, Option<String>>(2)?,
             "destination": r.get::<_, String>(3)?, "state": r.get::<_, String>(4)?, "startedAt": r.get::<_, i64>(5)?,
-        }));
+        });
+        if let (Some(book), Some(fields)) = (book, request.as_object_mut()) {
+            fields.insert("book".into(), json!(names.title::<L>(&book)?));
+        }
+        requests.push(request);
     }
     if !requests.is_empty() {
         out.insert("requests".into(), Value::Array(requests));

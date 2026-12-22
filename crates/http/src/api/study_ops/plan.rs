@@ -315,9 +315,9 @@ fn original_holds<S: Services>(
 ) -> Result<()> {
     original.ensure_live(now())?;
     if let Some(account) = &original.account() {
-        S::AiLedger::check(db, reader, book, &account.choice)?;
+        S::AiLedger::check(db, reader, Some(book), &account.choice)?;
     }
-    if !chosen || S::AiLedger::privacy(db, reader, book)?.1 {
+    if !chosen || S::AiLedger::privacy(db, reader, Some(book))?.1 {
         return Err(Error::Failure(STALE));
     }
     Ok(())
@@ -343,7 +343,7 @@ async fn compared<S: Services>(
         && let Some(route) = &route
     {
         let private = api
-            .db(move |store| store.read(|db| Ok(S::AiLedger::privacy(db, &r, &b)?.1)))
+            .db(move |store| store.read(|db| Ok(S::AiLedger::privacy(db, &r, Some(&b))?.1)))
             .await?;
         let others = running::routes_for(api, &reader.grant.id).await?;
         planned.comparison_allowed = !private

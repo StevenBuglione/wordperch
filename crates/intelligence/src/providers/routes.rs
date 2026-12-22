@@ -16,6 +16,7 @@ use crate::threads::ACCOUNT_PREFIX;
 
 pub type AcceptsFn = Arc<dyn Fn(&str, &str) -> bool + Send + Sync>;
 pub type ModelsFn = Arc<dyn Fn(&str) -> Vec<Model> + Send + Sync>;
+pub type LearnFn = Arc<dyn Fn() -> BoxFuture<'static, ()> + Send + Sync>;
 
 const UNAVAILABLE: &str = "local_provider_unavailable";
 pub const CODEX_DEFAULT_LABEL: &str = "Codex's choice";
@@ -29,11 +30,12 @@ pub struct AccountRoute {
     pub entry: Entry,
     pub model: String,
     pub charge: &'static str,
-    pub explains_only: bool,
+    pub explains_plainly: bool,
     pub free_terms: bool,
     pub chooses_model: bool,
     accepts: AcceptsFn,
     models: ModelsFn,
+    learn: LearnFn,
 }
 
 impl std::fmt::Debug for AccountRoute {
@@ -69,6 +71,10 @@ impl AccountRoute {
 
     pub fn models(&self, reader: &str) -> Vec<Model> {
         (self.models)(reader)
+    }
+
+    pub async fn learn_models(&self) {
+        (self.learn)().await;
     }
 
     pub fn free(&self) -> bool {
@@ -133,13 +139,14 @@ impl AccountRoute {
         receipt: &dyn Receipt<wordperch_store::Sqlite, crate::Intelligence>,
     ) -> Result<TaskResult> {
         let connections = self.connections();
-        let explaining = self.explains_only && request.task == "explain";
-        let Some(study) = request.study.as_ref().filter(|_| explaining) else {
+        let plain = self.explains_plainly
+            && request.task == "explain"
+            && !request.passages.is_empty()
+            && request.study.as_ref().is_some_and(|study| {
+                study.mode == "explain" && study.lens.as_deref().unwrap_or("meaning") == "meaning"
+            });
+        if !plain {
             return connections.run(reader, request, receipt).await;
-        };
-        let lens = study.lens.as_deref().unwrap_or("meaning");
-        if study.mode != "explain" || lens != "meaning" || request.passages.is_empty() {
-            return Err(Error::Failure(UNAVAILABLE));
         }
         let single = TaskRequest {
             model: request.model.clone(),
@@ -186,11 +193,12 @@ fn route(entry: Entry, model: String, charge: &'static str) -> AccountRoute {
         entry,
         model,
         charge,
-        explains_only: false,
+        explains_plainly: false,
         free_terms: false,
         chooses_model: false,
         accepts: Arc::new(|_, _| false),
         models: Arc::new(|_| Vec::new()),
+        learn: Arc::new(|| Box::pin(async {})),
     }
 }
 
@@ -224,7 +232,7 @@ pub fn claude_models() -> Vec<Model> {
 
 pub fn claude(entry: Entry) -> AccountRoute {
     AccountRoute {
-        explains_only: true,
+        explains_plainly: true,
         chooses_model: true,
         accepts: Arc::new(|_, model| ClaudeModel::of(model).is_some()),
         models: Arc::new(|_| claude_models()),
@@ -252,12 +260,16 @@ pub fn codex_models(provider: &CodexProvider, reader: &str) -> Vec<Model> {
 }
 
 pub fn codex(entry: Entry, provider: &CodexProvider) -> AccountRoute {
-    let (picks, menu) = (provider.clone(), provider.clone());
+    let (picks, menu, learning) = (provider.clone(), provider.clone(), provider.clone());
     AccountRoute {
-        explains_only: true,
+        explains_plainly: true,
         chooses_model: true,
         accepts: Arc::new(move |reader, model| picks.choices(reader).iter().any(|m| m.id == model)),
         models: Arc::new(move |reader| codex_models(&menu, reader)),
+        learn: Arc::new(move || {
+            let provider = learning.clone();
+            Box::pin(async move { provider.learn_models().await })
+        }),
         ..route(entry, provider.route_model().to_owned(), "allowance")
     }
 }

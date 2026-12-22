@@ -8,7 +8,7 @@ impl wordperch_intelligence_api::gate::ledger::LedgerCalls<wordperch_store::Sqli
     for crate::Intelligence
 {
     #[inline]
-    fn check(db: &Connection, reader: &str, book: &str, choice: &Choice) -> Result<()> {
+    fn check(db: &Connection, reader: &str, book: Option<&str>, choice: &Choice) -> Result<()> {
         crate::gate::check(db, reader, book, choice)
     }
     #[inline]
@@ -24,7 +24,7 @@ impl wordperch_intelligence_api::gate::ledger::LedgerCalls<wordperch_store::Sqli
         crate::gate::kind(task, compares)
     }
     #[inline]
-    fn privacy(db: &Connection, reader: &str, book: &str) -> Result<(i64, bool)> {
+    fn privacy(db: &Connection, reader: &str, book: Option<&str>) -> Result<(i64, bool)> {
         crate::gate::privacy(db, reader, book)
     }
     #[inline]

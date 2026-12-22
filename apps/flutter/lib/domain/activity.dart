@@ -196,9 +196,15 @@ class ActivityJob {
         'Choose another AI account for this in $settings',
         JobFix.settings,
       ),
-      'provider_grant_required' || 'provider_not_found' => line(
-        'Choose a model you’re allowed to use in $settings',
+      'provider_grant_required' => line(
+        'Your AI settings changed while this was being answered. Send it again',
+      ),
+      'provider_not_found' => line(
+        'That AI account isn’t connected any more. Connect it in $settings',
         JobFix.settings,
+      ),
+      'provider_task_unsupported' => line(
+        'This model can’t do that in WordPerch. Choose another model',
       ),
       'intelligence_confirmation_required' => line(
         'Confirm what this costs, then ask again',

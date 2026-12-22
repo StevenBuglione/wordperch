@@ -149,6 +149,25 @@ fn citation(label: String, at: Cited<'_>, n: Option<i32>) -> Part {
     }
 }
 
+fn opening(prose: &str) -> Option<String> {
+    utf16::lines(prose)
+        .into_iter()
+        .map(|l| {
+            let bare = unmarked(l).replace("**", "");
+            utf16::trim(&bare).trim_start_matches(['#', '-', '*', ' ']).to_owned()
+        })
+        .find(|l| !l.is_empty())
+        .map(|l| utf16::take(&l, 160).into_owned())
+}
+
+pub fn chat_parts(text: String) -> Answer {
+    Answer {
+        line: opening(&text),
+        parts: vec![Part::Text { text }],
+        scope: None,
+    }
+}
+
 pub fn ask_parts(answer: &AskAnswer) -> Answer {
     let scope = Some(Scope {
         up_to_chapter: answer.up_to,
@@ -169,14 +188,7 @@ pub fn ask_parts(answer: &AskAnswer) -> Answer {
                 n,
             ));
         }
-        let line = utf16::lines(prose)
-            .into_iter()
-            .map(|l| {
-                let bare = unmarked(l).replace("**", "");
-                utf16::trim(&bare).trim_start_matches(['#', '-', '*', ' ']).to_owned()
-            })
-            .find(|l| !l.is_empty())
-            .map(|l| utf16::take(&l, 160).into_owned());
+        let line = opening(prose);
         return Answer { parts, scope, line };
     }
     let bare = |s: &str| utf16::trim(utf16::trim(s).strip_suffix('?').unwrap_or(utf16::trim(s))).to_owned();

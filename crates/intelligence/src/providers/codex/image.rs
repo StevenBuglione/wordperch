@@ -12,8 +12,8 @@ use wordperch_agents::supervisor::ImageFn;
 use wordperch_agents::tar::{self, TarEntry};
 use wordperch_agents::updates::HarnessPlan;
 
-use super::containers::{self, CodexContainers};
-use super::{BINARY, LABEL, SCHEMA};
+use super::containers::CodexContainers;
+use super::{BINARY, LABEL};
 
 const MAX_BINARY: usize = 512 << 20;
 
@@ -62,7 +62,6 @@ pub fn layout(trust_store: &std::path::Path, binary: Vec<u8>) -> Result<ImageLay
         files.push(entry(folder, None, if folder == "tmp" { 0x3ff } else { 0x1ed })?);
     }
     files.push(entry(&BINARY[1..], Some(binary), 0x1ed)?);
-    files.push(entry(&SCHEMA[1..], Some(containers::schema().into_bytes()), 0x1a4)?);
     files.push(entry("etc/ssl/certs/ca-certificates.crt", Some(trust), 0x1a4)?);
     files.push(entry(
         "etc/passwd",
@@ -133,11 +132,11 @@ async fn qualify(runtime: AgentRuntime, expected: &str, prepare: ImageFn, proxy:
         Ok(image) => image,
         Err(failure) => return did_not_start(failure.message()),
     };
-    let containers = match CodexContainers::new(runtime.clone(), image, &prepare_image, proxy) {
+    let containers = match CodexContainers::new(runtime, image, &prepare_image, proxy) {
         Ok(containers) => containers,
         Err(failure) => return did_not_start(&failure.to_string()),
     };
-    let checked = version(&runtime, &containers, &reader).await;
+    let checked = printed(&containers, &reader, &["--version"], 4096).await;
     drop(containers.remove_volume(&reader).await);
     match checked {
         Ok(printed) if printed.contains(expected) => Vec::new(),
@@ -146,17 +145,28 @@ async fn qualify(runtime: AgentRuntime, expected: &str, prepare: ImageFn, proxy:
     }
 }
 
-async fn version(runtime: &AgentRuntime, containers: &CodexContainers, reader: &str) -> Result<String, String> {
+pub(super) async fn printed(
+    containers: &CodexContainers,
+    reader: &str,
+    arguments: &[&str],
+    most: usize,
+) -> Result<String, String> {
+    let arguments: Vec<String> = arguments.iter().map(|argument| (*argument).to_owned()).collect();
     let volume = containers.fresh_volume(reader).await.map_err(|f| f.to_string())?;
     let run = containers
-        .sandbox_run(&volume, &["--version".to_owned()])
+        .sandbox_run(&volume, &arguments)
         .await
         .map_err(|f| f.to_string())?;
-    let process = runtime.start(&run).await.map_err(|e| e.message().to_owned())?;
+    let process = containers
+        .runtime()
+        .start(&run)
+        .await
+        .map_err(|e| e.message().to_owned())?;
     process.close_input().await;
     let mut printed = Vec::new();
     if let Some(stdout) = process.stdout() {
-        drop(stdout.take(4096).read_to_end(&mut printed).await);
+        let most = u64::try_from(most).unwrap_or(u64::MAX);
+        drop(stdout.take(most).read_to_end(&mut printed).await);
     }
     if process.wait_for(Duration::from_secs(60)).await.is_none() {
         process.destroy().await;

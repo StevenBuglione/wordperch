@@ -10,6 +10,8 @@ use wordperch_store::{Error, Result};
 use crate::gate::{self, Gated};
 use crate::preferences;
 use crate::providers::routes::AccountRoute;
+use wordperch_intelligence_api::assistant::models::Chat;
+
 use crate::providers::task::{AnswerForm, Draft, TaskRequest, TaskResult};
 use crate::tasks::model::TaskProvider;
 use crate::threads::ACCOUNT_PREFIX;
@@ -81,7 +83,7 @@ impl Choice {
 pub fn resolve(
     db: &Connection,
     reader: &str,
-    book: &str,
+    book: Option<&str>,
     task: &str,
     requested: Option<&str>,
     routes: &[Arc<AccountRoute>],
@@ -101,7 +103,7 @@ pub fn resolve(
             .find(|r| r.choice_id() == id)
             .ok_or(Error::Failure("intelligence_account_required"))?;
         if !route.tasks().iter().any(|t| t == task) {
-            return Err(Error::Failure("provider_grant_required"));
+            return Err(Error::Failure("provider_task_unsupported"));
         }
         let (revision, private) = gate::privacy(db, reader, book)?;
         if private {
@@ -125,7 +127,7 @@ pub fn resolve(
     Ok(None)
 }
 
-pub fn recheck(db: &Connection, reader: &str, book: &str, choice: Option<&Choice>) -> Result<()> {
+pub fn recheck(db: &Connection, reader: &str, book: Option<&str>, choice: Option<&Choice>) -> Result<()> {
     match choice {
         Some(choice) => gate::check(db, reader, book, &choice.gate),
         None => Ok(()),
@@ -136,7 +138,7 @@ pub fn recheck(db: &Connection, reader: &str, book: &str, choice: Option<&Choice
 pub struct Runner<'a> {
     pub gated: Gated<'a>,
     pub reader: &'a str,
-    pub book: &'a str,
+    pub book: Option<&'a str>,
 }
 
 #[derive(Clone, Copy)]
@@ -162,7 +164,7 @@ impl Runner<'_> {
         request.model.clone_from(&choice.requested);
         let call = gate::Call {
             reader: self.reader.to_owned(),
-            book: self.book.to_owned(),
+            book: self.book.map(str::to_owned),
             task: task.to_owned(),
             choice: choice.gate.clone(),
             operation: operation.map(str::to_owned),
@@ -261,19 +263,34 @@ impl Runner<'_> {
             prose: true,
             ..TaskRequest::new(self.reader, "ask", brief.excerpts.clone())
         };
-        let ran = self
-            .run::<C>(
-                Job {
-                    choice,
-                    task: "ask",
-                    operation,
-                },
-                brief.question.clone(),
-                request,
-                true,
-            )
-            .await;
-        match ran {
+        self.written::<C>(choice, brief.question.clone(), request, operation)
+            .await
+    }
+
+    pub async fn chat<C: crate::Config>(&self, choice: &Choice, chat: Chat, operation: Option<&str>) -> Result<Prose> {
+        let title = wordperch_core::utf16::take(&chat.question, 300).into_owned();
+        let request = TaskRequest {
+            question: Some(chat.question),
+            earlier: chat.earlier,
+            prose: true,
+            ..TaskRequest::new(self.reader, "ask", Vec::new())
+        };
+        self.written::<C>(choice, title, request, operation).await
+    }
+
+    async fn written<C: crate::Config>(
+        &self,
+        choice: &Choice,
+        title: String,
+        request: TaskRequest,
+        operation: Option<&str>,
+    ) -> Result<Prose> {
+        let job = Job {
+            choice,
+            task: "ask",
+            operation,
+        };
+        match self.run::<C>(job, title, request, true).await {
             Ok(TaskResult {
                 draft: Draft::Prose { text, reasoning },
                 ..

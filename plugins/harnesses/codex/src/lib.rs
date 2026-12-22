@@ -26,7 +26,7 @@ impl Translator for Codex {
         Support {
             revision: wordperch_harness::REVISION,
             operations: vec![OperationKind::Task, OperationKind::Conversation, OperationKind::Models],
-            tasks: vec!["explain".into()],
+            tasks: ["explain", "ask", "quiz", "recap", "xray", "word"].map(Into::into).into(),
             streaming: true,
             reasoning: false,
             chooses_model: true,

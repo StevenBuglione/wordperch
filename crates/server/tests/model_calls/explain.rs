@@ -30,7 +30,7 @@ fn study(lens: Option<&str>, passages: &[&str]) -> TaskRequest {
 }
 
 #[tokio::test]
-async fn an_explain_only_route_answers_a_plain_explain_as_one_item() {
+async fn a_plan_route_answers_a_plain_explain_as_one_item() {
     let (_dir, store) = store();
     let tasks = Tasks::new(store);
     let handle = tasks
@@ -40,7 +40,10 @@ async fn an_explain_only_route_answers_a_plain_explain_as_one_item() {
     let (scripted, entry) = account("claude", vec![capability("explain", false)]);
     let route = routes::claude(entry);
     assert!(
-        route.explains_only && route.chooses_model && route.accepts("ann", "sonnet") && !route.accepts("ann", "gpt-4")
+        route.explains_plainly
+            && route.chooses_model
+            && route.accepts("ann", "sonnet")
+            && !route.accepts("ann", "gpt-4")
     );
     assert_eq!(route.models("ann")[0].id, "haiku");
     let earlier = "The sky was clear at noon.";
@@ -64,16 +67,12 @@ async fn an_explain_only_route_answers_a_plain_explain_as_one_item() {
         [format!("{earlier}\n\n{PASSAGE}")],
         "one explanation of every passage"
     );
-    for refused in [study(Some("plot"), &[PASSAGE]), study(None, &[])] {
-        assert_eq!(
-            code(route.run("ann", refused, &receipt).await),
-            "local_provider_unavailable"
-        );
-    }
+    drop(route.run("ann", study(Some("plot"), &[PASSAGE]), &receipt).await);
+    let seen = scripted.seen.lock().unwrap().clone();
     assert_eq!(
-        scripted.seen.lock().unwrap().len(),
-        1,
-        "a set it doesn't make is never asked for"
+        (seen.len(), seen[1].passages.as_slice()),
+        (2, &[PASSAGE.to_owned()][..]),
+        "any other set goes to the program as it was asked"
     );
     let plain = route
         .run(

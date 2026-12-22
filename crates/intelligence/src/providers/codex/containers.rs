@@ -9,7 +9,7 @@ use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::sandbox::{Network, Role, Run};
 use wordperch_agents::tar::{self, TarEntry};
 
-use super::{AUTH, BINARY, CodexFailure, CodexProblem, MAX_AUTH, MAX_MODELS, MODELS, PROVIDER, stream};
+use super::{AUTH, BINARY, CodexFailure, CodexProblem, MAX_AUTH, MAX_MODELS, MODELS, PROVIDER, SCHEMA, stream};
 use crate::providers::pattern::Pattern;
 
 fn pattern(text: &str) -> Pattern {
@@ -116,11 +116,14 @@ impl CodexContainers {
             .map_err(CodexFailure::from)
     }
 
-    pub async fn volume_with(&self, reader: &str, auth: &[u8]) -> Result<String, CodexFailure> {
+    pub async fn volume_with(&self, reader: &str, auth: &[u8], schema: Option<&str>) -> Result<String, CodexFailure> {
         self.clear(reader).await.map_err(CodexFailure::from)?;
-        let entry = TarEntry::new(AUTH, Some(auth.to_vec()), 0x180)
+        let files = std::iter::once((AUTH, auth)).chain(schema.map(|schema| (SCHEMA, schema.as_bytes())));
+        let entries: Vec<TarEntry> = files
+            .map(|(name, bytes)| TarEntry::new(name, Some(bytes.to_vec()), 0x180))
+            .collect::<Result<_, _>>()
             .map_err(|e| CodexFailure::new(CodexProblem::Sandbox, e.0))?;
-        let archive = zeroize::Zeroizing::new(tar::write(&[entry]));
+        let archive = zeroize::Zeroizing::new(tar::write(&entries));
         self.runtime
             .import_volume(PROVIDER, reader, &self.prepare_image, &archive)
             .await

@@ -143,6 +143,36 @@ fn conversation(cx: &Context<'_>) -> anyhow::Result<()> {
     super::ask::answered(cx, cx.reader(), &id, 2)?;
     cx.client.get(cx.reader(), &format!("{THREADS}/{id}"))?.expect(200)?;
     cx.client.delete(cx.reader(), &format!("{THREADS}/{id}"))?.expect(204)?;
+    without_a_book(cx)
+}
+
+fn without_a_book(cx: &Context<'_>) -> anyhow::Result<()> {
+    let thread = cx
+        .client
+        .post(cx.reader(), THREADS, &json!({"mode": "ask"}))?
+        .expect(200)?;
+    let id = text(thread.json()?, "id")?;
+    let sent = cx
+        .client
+        .post(
+            cx.reader(),
+            &format!("{THREADS}/{id}/messages"),
+            &json!({"text": "What should I read next?\nSomething short.", "operationId": operation(13)}),
+        )?
+        .expect(200)?;
+    ensure!(
+        sent.json()?.at("thread").to_string().contains(ACCOUNT),
+        "the connected account answers by default: {:?}",
+        sent.body
+    );
+    super::ask::answered(cx, cx.reader(), &id, 2)?;
+    let page = cx.client.get(cx.reader(), &format!("{THREADS}/{id}"))?.expect(200)?;
+    ensure!(
+        !page.json()?.to_string().contains("book_not_found"),
+        "a chat needs no book: {:?}",
+        page.body
+    );
+    cx.client.delete(cx.reader(), &format!("{THREADS}/{id}"))?.expect(204)?;
     Ok(())
 }
 

@@ -210,7 +210,7 @@ class _StudySurfaceState extends State<StudySurface> {
                 'study_unchecked' =>
                   'This answer didn’t pass WordPerch’s checks, so it isn’t shown.',
                 'provider_grant_required' =>
-                  'You no longer have access to this model. You can still review the original passages.',
+                  'Your AI settings changed. You can still review the original passages, or start again.',
                 _ => humanError(e),
               };
       });

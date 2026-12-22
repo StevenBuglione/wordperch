@@ -36,6 +36,7 @@ fn refusals(code: &str) -> Option<u16> {
         | "kavita_admin_required"
         | "study_prompt_consent_required"
         | "provider_grant_required"
+        | "provider_task_unsupported"
         | "study_schedule_grant_required"
         | "remote_provider_consent_required"
         | "curator_grant_required"

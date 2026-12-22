@@ -19,6 +19,12 @@ pub struct StudySpec {
     pub focus: Vec<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Turn {
+    pub by_reader: bool,
+    pub text: String,
+}
+
 #[derive(Clone)]
 pub struct TaskRequest {
     pub reader: String,
@@ -29,6 +35,7 @@ pub struct TaskRequest {
     pub locator: Option<String>,
     pub question: Option<String>,
     pub previous: Option<String>,
+    pub earlier: Vec<Turn>,
     pub subject: Option<String>,
     pub word: Option<String>,
     pub translate_to: Option<String>,
@@ -58,6 +65,7 @@ impl TaskRequest {
             locator: None,
             question: None,
             previous: None,
+            earlier: Vec::new(),
             subject: None,
             word: None,
             translate_to: None,
@@ -218,6 +226,17 @@ pub fn check(request: &TaskRequest, draft: Draft) -> Result<Draft, Failure> {
 }
 
 fn prose(count: usize, text: &str, reasoning: &str) -> Result<Draft, Failure> {
+    if count == 0 {
+        let text = utf16::trim(text);
+        return if utf16::is_blank(text) {
+            Err(ungrounded())
+        } else {
+            Ok(Draft::Prose {
+                text: text.to_owned(),
+                reasoning: utf16::trim(reasoning).to_owned(),
+            })
+        };
+    }
     let named = |m: &str| m.parse::<usize>().is_ok_and(|n| (1..=count).contains(&n));
     let markers: Vec<&str> = MARKER
         .iter()

@@ -138,7 +138,7 @@ pub(super) async fn chosen<S: Services>(
         .db(move |store| {
             store.read(|db| {
                 require_current::<S>(db, &r, now())?;
-                S::AiModels::resolve(db, &r.grant.id, &b, &mode, requested.as_deref(), &routes)
+                S::AiModels::resolve(db, &r.grant.id, Some(&b), &mode, requested.as_deref(), &routes)
             })
         })
         .await?)

@@ -27,7 +27,7 @@ fn the_image_holds_the_unmodified_program() {
     assert_eq!(layout.entrypoint, [codex::BINARY]);
     assert_eq!(layout.labels[codex::LABEL], hex(&sha2::Sha256::digest(program)));
     let paths: Vec<&str> = layout.files.iter().map(|f| f.path.as_str()).collect();
-    assert!(paths.contains(&"opt/codex/codex") && paths.contains(&"opt/codex/explain.schema.json"));
+    assert!(paths.contains(&"opt/codex/codex"));
 }
 
 #[tokio::test]

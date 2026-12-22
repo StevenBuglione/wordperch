@@ -18,7 +18,7 @@ pub const RETRYABLE: [&str; 9] = [
 
 pub const BUSY: [&str; 2] = ["local_provider_busy", "openrouter_free_busy"];
 
-const REFUSALS: [&str; 14] = [
+const REFUSALS: [&str; 15] = [
     "intelligence_limit_daily",
     "intelligence_limit_monthly",
     "intelligence_limit_spend",
@@ -28,6 +28,7 @@ const REFUSALS: [&str; 14] = [
     "intelligence_comparison_used",
     "intelligence_comparison_limit",
     "provider_grant_required",
+    "provider_task_unsupported",
     "remote_provider_consent_required",
     "study_prompt_consent_required",
     "local_provider_busy",
@@ -133,9 +134,11 @@ pub fn words(code: &str) -> &'static str {
         "invalid_question" => "Ask in a few words, up to 300 characters.",
         "invalid_word" => "Pick one word or a short phrase.",
         "book_not_found" => "That book isn't in your library any more.",
-        "provider_grant_required" | "provider_not_found" => {
-            "Choose a model you've allowed in Settings, under Intelligence. Nothing was sent."
+        "provider_task_unsupported" => {
+            "This model can't do that in WordPerch. Choose another model for this chat. Nothing was sent."
         }
+        "provider_grant_required" => "Your AI settings changed while this was being answered. Send it again.",
+        "provider_not_found" => "That AI account isn't connected any more. Choose another model. Nothing was sent.",
         "ai_model_required" => "Connect an AI account in Settings, under Intelligence, to ask. Nothing was sent.",
         "voice_dropped" | "codex_voice_dropped" => "The voice session dropped. Start it again.",
         "server_restarted" => "The server restarted before the answer was written. Try again.",

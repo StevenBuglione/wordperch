@@ -11,6 +11,7 @@ agent_tokens::trait AgentTokensCalls< D : Db , I : Hosts < D > >::fn list (db : 
 agent_tokens::trait AgentTokensCalls< D : Db , I : Hosts < D > >::fn revoke (db : & D :: Conn , principal : & str , id : & str , now : i64) -> Result < () , D :: Failure >
 assistant::answers::fn ask_card (answer : & AskAnswer) -> Value
 assistant::answers::fn ask_parts (answer : & AskAnswer) -> Answer
+assistant::answers::fn chat_parts (text : String) -> Answer
 assistant::answers::fn explained (text : & str , quote : Option < & str >) -> String
 assistant::answers::fn word_card (word : & WordLookup) -> Value
 assistant::answers::fn word_parts (word : & WordLookup) -> Answer
@@ -20,12 +21,13 @@ assistant::asking::trait AskingCalls< D : Db , I : Hosts < D > >::fn record_ask 
 assistant::history::trait HistoryCalls< D : Db , I : Hosts < D > >
 assistant::history::trait HistoryCalls< D : Db , I : Hosts < D > >::fn clear_history (db : & D :: Conn , principal : & str) -> Result < () , D :: Failure >
 assistant::history::trait HistoryCalls< D : Db , I : Hosts < D > >::fn forget_operations (db : & D :: Conn , principal : & str , operations : & [String]) -> Result < () , D :: Failure >
+assistant::models::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Chat { pub question : String , pub earlier : Vec < crate :: providers :: task :: Turn > , }
 assistant::models::impl < D : Db , I : Hosts < D > >Runner < '_ , D , I > : Clone
 assistant::models::impl < D : Db , I : Hosts < D > >Runner < '_ , D , I > : Copy
 assistant::models::impl < D : Db , I : Hosts < D > >Runner < '_ , D , I > : std :: fmt :: Debug
 assistant::models::impl < D : Db , I : Hosts < D > >Runner < '_ , D , I >::fn clone (& self) -> Self
 assistant::models::impl < D : Db , I : Hosts < D > >Runner < '_ , D , I >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
-assistant::models::pub struct Runner < 'a , D : Db , I : Hosts < D > > { pub gated : crate :: gate :: Gated < 'a , D , I > , pub reader : & 'a str , pub book : & 'a str , }
+assistant::models::pub struct Runner < 'a , D : Db , I : Hosts < D > > { pub gated : crate :: gate :: Gated < 'a , D , I > , pub reader : & 'a str , pub book : Option < & 'a str > , }
 assistant::models::trait Choice< D : Db , I : Hosts < D > >
 assistant::models::trait Choice< D : Db , I : Hosts < D > >::fn gate (& self) -> & crate :: gate :: Choice
 assistant::models::trait Choice< D : Db , I : Hosts < D > >::fn model (& self) -> & str
@@ -38,9 +40,10 @@ assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > >
 assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > >::fn finish (pending : Pending , drafted : Result < AskDraft , D :: Failure > , strict : bool) -> Result < AskAnswer , D :: Failure >
 assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > >::fn looked_up (phase : impl FnOnce (Result < WordDraft , String >) -> Result < () , String > , reply : Result < WordDraft , D :: Failure > ,) -> Result < () , D :: Failure >
 assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > >::fn prose (pending : Pending , written : Result < Prose , D :: Failure >) -> Result < AskAnswer , D :: Failure >
-assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > >::fn recheck (db : & D :: Conn , reader : & str , book : & str , choice : Option < & I :: Choice >) -> Result < () , D :: Failure >
-assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > >::fn resolve (db : & D :: Conn , reader : & str , book : & str , task : & str , requested : Option < & str > , routes : & [Arc < I :: AccountRoute >] ,) -> Result < Option < I :: Choice > , D :: Failure >
+assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > >::fn recheck (db : & D :: Conn , reader : & str , book : Option < & str > , choice : Option < & I :: Choice >) -> Result < () , D :: Failure >
+assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > >::fn resolve (db : & D :: Conn , reader : & str , book : Option < & str > , task : & str , requested : Option < & str > , routes : & [Arc < I :: AccountRoute >] ,) -> Result < Option < I :: Choice > , D :: Failure >
 assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > >::fn run_answer < C : crate :: config :: Config < D > > (runner : & Runner < '_ , D , I > , choice : & I :: Choice , task : & str , brief : & crate :: rules :: ask :: Brief , subject : Option < & str > , operation : Option < & str > ,) -> impl Future < Output = Result < AskDraft , D :: Failure > > + Send
+assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > >::fn run_chat < C : crate :: config :: Config < D > > (runner : & Runner < '_ , D , I > , choice : & I :: Choice , chat : Chat , operation : Option < & str > ,) -> impl Future < Output = Result < Prose , D :: Failure > > + Send
 assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > >::fn run_prose < C : crate :: config :: Config < D > > (runner : & Runner < '_ , D , I > , choice : & I :: Choice , brief : & crate :: rules :: ask :: Brief , operation : Option < & str > ,) -> impl Future < Output = Result < Prose , D :: Failure > > + Send
 assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > >::fn run_word < C : crate :: config :: Config < D > > (runner : & Runner < '_ , D , I > , choice : & I :: Choice , word : & str , sentence : & str , language : Option < & str > , operation : Option < & str > ,) -> impl Future < Output = Result < WordDraft , D :: Failure > > + Send
 assistant::offer::# [derive (Debug , Clone , Copy)] pub struct Bound < 'a > { pub session : & 'a str , pub book : & 'a str , pub name : & 'a str , pub edition : & 'a str , pub href : & 'a str , pub end : i32 , pub profile : & 'a str , pub preferences : i64 , pub privacy : i64 , }
@@ -117,7 +120,7 @@ gate::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Usage { p
 gate::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Outcome { Finished (Usage) , Rejected (Usage) , Reconciled (Usage) , Refused , Unsent , Unknown , }
 gate::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Choice { pub route : Route , pub model : String , pub preferences : i64 , pub book : i64 , pub task : String , }
 gate::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Route { pub id : String , pub charge : String , pub paid : bool , pub free_terms : bool , pub provider : TaskProvider , pub recipient : String , }
-gate::# [derive (Debug , Clone)] pub struct Call { pub reader : String , pub book : String , pub task : String , pub choice : Choice , pub operation : Option < String > , pub title : Option < String > , pub compares : Option < (String , Ticket) > , pub study : Option < Arc < dyn Dispatch > > , }
+gate::# [derive (Debug , Clone)] pub struct Call { pub reader : String , pub book : Option < String > , pub task : String , pub choice : Choice , pub operation : Option < String > , pub title : Option < String > , pub compares : Option < (String , Ticket) > , pub study : Option < Arc < dyn Dispatch > > , }
 gate::const DAY: i64
 gate::const MONTH: i64
 gate::fn dispatching < T : Dispatch + 'static > (ticket : Option < Arc < T > >) -> Option < Arc < dyn Dispatch > >
@@ -128,11 +131,11 @@ gate::impl < D : Db , I : Hosts < D > >Gated < '_ , D , I > : std :: fmt :: Debu
 gate::impl < D : Db , I : Hosts < D > >Gated < '_ , D , I >::fn clone (& self) -> Self
 gate::impl < D : Db , I : Hosts < D > >Gated < '_ , D , I >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 gate::ledger::trait LedgerCalls< D : Db , I : Hosts < D > >
-gate::ledger::trait LedgerCalls< D : Db , I : Hosts < D > >::fn check (db : & D :: Conn , reader : & str , book : & str , choice : & crate :: gate :: Choice) -> Result < () , D :: Failure >
+gate::ledger::trait LedgerCalls< D : Db , I : Hosts < D > >::fn check (db : & D :: Conn , reader : & str , book : Option < & str > , choice : & crate :: gate :: Choice) -> Result < () , D :: Failure >
 gate::ledger::trait LedgerCalls< D : Db , I : Hosts < D > >::fn consent_required (provider : & str) -> bool
 gate::ledger::trait LedgerCalls< D : Db , I : Hosts < D > >::fn expire_receipts (db : & D :: Conn , now : i64) -> Result < () , D :: Failure >
 gate::ledger::trait LedgerCalls< D : Db , I : Hosts < D > >::fn kind (task : & str , compares : bool) -> TaskKind
-gate::ledger::trait LedgerCalls< D : Db , I : Hosts < D > >::fn privacy (db : & D :: Conn , reader : & str , book : & str) -> Result < (i64 , bool) , D :: Failure >
+gate::ledger::trait LedgerCalls< D : Db , I : Hosts < D > >::fn privacy (db : & D :: Conn , reader : & str , book : Option < & str >) -> Result < (i64 , bool) , D :: Failure >
 gate::ledger::trait LedgerCalls< D : Db , I : Hosts < D > >::fn quote (db : & D :: Conn , reader : & str , provider : & str , task : & str , since : i64 , compares : & str ,) -> Result < StudyCost , D :: Failure >
 gate::ledger::trait LedgerCalls< D : Db , I : Hosts < D > >::fn report (db : & D :: Conn , reader : & str , id : & str , end : Option < (& str , i64) > , usage : & Usage ,) -> Result < bool , D :: Failure >
 gate::ledger::trait LedgerCalls< D : Db , I : Hosts < D > >::fn settle (db : & D :: Conn , reader : & str , id : & str , state : & str , now : i64) -> Result < bool , D :: Failure >
@@ -239,18 +242,20 @@ providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn entry (& s
 providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn free (& self) -> bool
 providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn gate (& self , model : & str) -> gate :: Route
 providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn id (& self) -> & str
+providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn learn_models (& self) -> impl Future < Output = () > + Send
 providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn models (& self , reader : & str) -> Vec < Model >
 providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn option (& self , state : & str) -> ModelOption
 providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn provider (& self , model : & str) -> TaskProvider
 providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn run (& self , reader : & str , request : TaskRequest , receipt : & dyn Receipt < D , I > ,) -> impl Future < Output = Result < TaskResult , D :: Failure > > + Send
 providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn tasks (& self) -> Vec < String >
-providers::task::# [derive (Clone)] pub struct TaskRequest { pub reader : String , pub task : String , pub passages : Vec < String > , pub language : String , pub model : Option < String > , pub locator : Option < String > , pub question : Option < String > , pub previous : Option < String > , pub subject : Option < String > , pub word : Option < String > , pub translate_to : Option < String > , pub study : Option < StudySpec > , pub max_cost : Option < i64 > , pub prose : bool , pub on_reference : TextFn , pub on_text : TextFn , pub on_reasoning : ReasoningFn , pub progress : Option < ProgressFn > , }
+providers::task::# [derive (Clone)] pub struct TaskRequest { pub reader : String , pub task : String , pub passages : Vec < String > , pub language : String , pub model : Option < String > , pub locator : Option < String > , pub question : Option < String > , pub previous : Option < String > , pub earlier : Vec < Turn > , pub subject : Option < String > , pub word : Option < String > , pub translate_to : Option < String > , pub study : Option < StudySpec > , pub max_cost : Option < i64 > , pub prose : bool , pub on_reference : TextFn , pub on_text : TextFn , pub on_reasoning : ReasoningFn , pub progress : Option < ProgressFn > , }
 providers::task::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum AnswerForm { SummarySources , TrailSummary , Recall , Compare , TrailPractice , SourcesPractice , }
 providers::task::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Draft { Explanation { meaning : String , evidence : String , } , Question { question : String , quote : String , } , Summary { summary : String , quote : String , } , Answer { title : String , subtitle : String , facts : Vec < String > , because : String , citations : Vec < Citation > , follow_ups : Vec < String > , form : Option < AnswerForm > , } , Entity { name : String , role : String , description : String , facts : Vec < String > , citations : Vec < Citation > , } , Definition { part_of_speech : String , definition : String , translation : String , sentence : String , } , StudySet (Vec < StudyItem >) , Prose { text : String , reasoning : String , } , }
 providers::task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Citation { pub passage : i64 , pub label : String , }
 providers::task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct StudyItem { pub passage : i64 , pub kind : String , pub point : String , pub prompt : String , pub quote : String , }
 providers::task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct StudySpec { pub mode : String , pub count : i32 , pub lens : Option < String > , pub depth : Option < String > , pub focus : Vec < String > , }
 providers::task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct TaskResult { pub draft : Draft , pub usage : Usage , }
+providers::task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Turn { pub by_reader : bool , pub text : String , }
 providers::task::fn check (request : & TaskRequest , draft : Draft) -> Result < Draft , Failure >
 providers::task::impl TaskRequest : std :: fmt :: Debug
 providers::task::impl TaskRequest::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result

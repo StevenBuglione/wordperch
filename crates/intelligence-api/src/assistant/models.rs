@@ -19,6 +19,12 @@ pub trait Choice<D: Db, I: Hosts<D>>: Clone + Send + Sync + Sized + std::fmt::De
     fn profile(&self) -> String;
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Chat {
+    pub question: String,
+    pub earlier: Vec<crate::providers::task::Turn>,
+}
+
 pub trait ModelsCalls<D: Db, I: Hosts<D>> {
     fn run_answer<C: crate::config::Config<D>>(
         runner: &Runner<'_, D, I>,
@@ -32,6 +38,12 @@ pub trait ModelsCalls<D: Db, I: Hosts<D>> {
         runner: &Runner<'_, D, I>,
         choice: &I::Choice,
         brief: &crate::rules::ask::Brief,
+        operation: Option<&str>,
+    ) -> impl Future<Output = Result<Prose, D::Failure>> + Send;
+    fn run_chat<C: crate::config::Config<D>>(
+        runner: &Runner<'_, D, I>,
+        choice: &I::Choice,
+        chat: Chat,
         operation: Option<&str>,
     ) -> impl Future<Output = Result<Prose, D::Failure>> + Send;
     fn run_word<C: crate::config::Config<D>>(
@@ -48,11 +60,11 @@ pub trait ModelsCalls<D: Db, I: Hosts<D>> {
         reply: Result<WordDraft, D::Failure>,
     ) -> Result<(), D::Failure>;
     fn prose(pending: Pending, written: Result<Prose, D::Failure>) -> Result<AskAnswer, D::Failure>;
-    fn recheck(db: &D::Conn, reader: &str, book: &str, choice: Option<&I::Choice>) -> Result<(), D::Failure>;
+    fn recheck(db: &D::Conn, reader: &str, book: Option<&str>, choice: Option<&I::Choice>) -> Result<(), D::Failure>;
     fn resolve(
         db: &D::Conn,
         reader: &str,
-        book: &str,
+        book: Option<&str>,
         task: &str,
         requested: Option<&str>,
         routes: &[Arc<I::AccountRoute>],
@@ -62,7 +74,7 @@ pub trait ModelsCalls<D: Db, I: Hosts<D>> {
 pub struct Runner<'a, D: Db, I: Hosts<D>> {
     pub gated: crate::gate::Gated<'a, D, I>,
     pub reader: &'a str,
-    pub book: &'a str,
+    pub book: Option<&'a str>,
 }
 
 impl<D: Db, I: Hosts<D>> Clone for Runner<'_, D, I> {

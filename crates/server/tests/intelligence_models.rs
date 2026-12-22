@@ -232,7 +232,7 @@ fn an_account_is_resolved_from_the_readers_choice() {
     let (_, route) = open_router();
     let routes = vec![Arc::clone(&route)];
     let resolve = |requested: Option<&str>, task: &str| {
-        store.read(|db| models::resolve(db, "ann", "b1", task, requested, &routes))
+        store.read(|db| models::resolve(db, "ann", Some("b1"), task, requested, &routes))
     };
     assert!(resolve(Some("source"), "ask").unwrap().is_none());
     assert!(resolve(None, "ask").unwrap().is_none(), "auto runs no model here");
@@ -242,7 +242,7 @@ fn an_account_is_resolved_from_the_readers_choice() {
     );
     assert_eq!(
         code(resolve(Some("account:openrouter"), "quiz")),
-        "provider_grant_required"
+        "provider_task_unsupported"
     );
     assert_eq!(code(resolve(Some("ollama:local"), "ask")), "provider_grant_required");
     assert_eq!(code(resolve(Some("account:openrouter"), "talk")), "invalid_question");
@@ -291,7 +291,16 @@ fn an_account_is_resolved_from_the_readers_choice() {
 
 fn resolved(store: &Store, route: &Arc<AccountRoute>, task: &str) -> models::Choice {
     store
-        .read(|db| models::resolve(db, "ann", "b1", task, Some("account:openrouter"), &[Arc::clone(route)]))
+        .read(|db| {
+            models::resolve(
+                db,
+                "ann",
+                Some("b1"),
+                task,
+                Some("account:openrouter"),
+                &[Arc::clone(route)],
+            )
+        })
         .unwrap()
         .unwrap()
 }
@@ -313,7 +322,7 @@ async fn ask_and_word_run_as_one_task_each_through_the_gate() {
     let runner = Runner {
         gated,
         reader: "ann",
-        book: "b1",
+        book: Some("b1"),
     };
     let asked = pending("Where did Mara row?");
     let draft = runner
@@ -388,7 +397,7 @@ async fn a_conversations_prose_streams_onto_its_task() {
     let tasks = Tasks::new(Arc::clone(&store));
     let (scripted, route) = open_router();
     let choice = store
-        .read(|db| models::resolve(db, "ann", "b1", "ask", Some("account:openrouter"), &[route]))
+        .read(|db| models::resolve(db, "ann", Some("b1"), "ask", Some("account:openrouter"), &[route]))
         .unwrap()
         .unwrap();
     let mut stream = tasks.subscribe("ann").unwrap();
@@ -410,7 +419,7 @@ async fn a_conversations_prose_streams_onto_its_task() {
             let runner = Runner {
                 gated,
                 reader: "ann",
-                book: "b1",
+                book: Some("b1"),
             };
             models::prose(asked, runner.prose::<Domains>(&choice, &brief, Some(OP)).await)
         })
@@ -431,12 +440,60 @@ async fn a_conversations_prose_streams_onto_its_task() {
 }
 
 #[tokio::test]
+async fn a_chat_without_a_book_is_answered_and_its_receipt_names_none() {
+    use wordperch_intelligence_api::assistant::models::Chat;
+    use wordperch_intelligence_api::providers::task::Turn;
+
+    let (_dir, store) = store();
+    accepted(&store);
+    let tasks = Tasks::new(Arc::clone(&store));
+    let (scripted, route) = open_router();
+    let choice = store
+        .read(|db| models::resolve(db, "ann", None, "ask", Some("account:openrouter"), &[route]))
+        .unwrap()
+        .unwrap();
+    let gated = Gated {
+        tasks: &tasks,
+        current: None,
+        link: None,
+        library: &Open,
+        runs: true,
+    };
+    let runner = Runner {
+        gated,
+        reader: "ann",
+        book: None,
+    };
+    let chat = Chat {
+        question: "What should I read next?".into(),
+        earlier: vec![Turn {
+            by_reader: true,
+            text: "Hello".into(),
+        }],
+    };
+    let written = runner.chat::<Domains>(&choice, chat, Some(OP)).await.unwrap();
+    assert_ne!(written.text, "");
+    let seen = scripted.seen.lock().unwrap().clone();
+    assert!(seen[0].prose && seen[0].passages.is_empty());
+    let book: Option<String> = store
+        .read(|db| {
+            db.query_row("SELECT book_id FROM ai_operation WHERE id=?", [OP], |r| r.get(0))
+                .map_err(Error::from)
+        })
+        .unwrap();
+    assert_eq!(book, None);
+    store
+        .read(|db| models::recheck(db, "ann", None, Some(&choice)))
+        .unwrap();
+}
+
+#[tokio::test]
 async fn the_free_terms_and_a_stopped_server_refuse_before_anything_is_sent() {
     let (_dir, store) = store();
     let tasks = Tasks::new(Arc::clone(&store));
     let (scripted, route) = open_router();
     let choice = store
-        .read(|db| models::resolve(db, "ann", "b1", "ask", Some("account:openrouter"), &[route]))
+        .read(|db| models::resolve(db, "ann", Some("b1"), "ask", Some("account:openrouter"), &[route]))
         .unwrap()
         .unwrap();
     let brief = pending("Where did Mara row?").brief;
@@ -450,7 +507,7 @@ async fn the_free_terms_and_a_stopped_server_refuse_before_anything_is_sent() {
     let off = Runner {
         gated,
         reader: "ann",
-        book: "b1",
+        book: Some("b1"),
     };
     assert_eq!(
         code(off.answer::<Domains>(&choice, "ask", &brief, None, Some(OP)).await),
@@ -460,7 +517,7 @@ async fn the_free_terms_and_a_stopped_server_refuse_before_anything_is_sent() {
     let runner = Runner {
         gated: Gated { runs: true, ..gated },
         reader: "ann",
-        book: "b1",
+        book: Some("b1"),
     };
     let refused = runner.answer::<Domains>(&choice, "ask", &brief, None, Some(OP)).await;
     assert_eq!(code(refused), "openrouter_free_consent_required");

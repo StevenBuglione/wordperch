@@ -70,13 +70,15 @@ impl<C: crate::Config> Gate<'_, C> {
 
     async fn authorize(&self) -> Result<()> {
         let call = self.call;
-        let title = self.library.book_title(&call.reader, &call.book).await?;
-        if self.handle.task().book.as_deref() == Some(call.book.as_str()) {
-            self.handle.book_title(&title);
+        if let Some(book) = &call.book {
+            let title = self.library.book_title(&call.reader, book).await?;
+            if self.handle.task().book.as_ref() == Some(book) {
+                self.handle.book_title(&title);
+            }
         }
         let route = &call.choice.route;
         let ceiling = self.tasks.store().write(|tx| {
-            check(tx, &call.reader, &call.book, &call.choice)?;
+            check(tx, &call.reader, call.book.as_deref(), &call.choice)?;
             self.library.evidence(tx)?;
             if let Some((_, ticket)) = &call.compares
                 && route.paid
@@ -86,7 +88,7 @@ impl<C: crate::Config> Gate<'_, C> {
             }
             let receipt = Record {
                 reader: &call.reader,
-                book: &call.book,
+                book: call.book.as_deref(),
                 task: &call.task,
                 model: &call.choice.model,
                 id: &self.operation,
@@ -108,14 +110,14 @@ impl<C: crate::Config> Gate<'_, C> {
             destination: crate::catalog::destination(&route.recipient),
         };
         self.handle.sent(sent);
-        let passages = if self.request.passages == 1 {
-            "1 passage".to_owned()
-        } else {
-            format!("{} passages", self.request.passages)
+        let passages = match self.request.passages {
+            0 => "your message".to_owned(),
+            1 => "1 passage".to_owned(),
+            many => format!("{many} passages"),
         };
         let label = format!("Sent {passages} to {}", call.choice.model);
-        self.handle
-            .running(StepKind::Sending, &label, Some(self.request.passages));
+        let counted = Some(self.request.passages).filter(|count| *count > 0);
+        self.handle.running(StepKind::Sending, &label, counted);
         self.handle.running(StepKind::Writing, "Writing", None);
         Ok(())
     }
@@ -313,7 +315,7 @@ async fn run_with<C: crate::Config, T: Send>(
         call.title.clone().unwrap_or_else(|| title(kind).to_owned()),
     );
     start.origin = if background { Origin::Background } else { Origin::Reader };
-    start.book = Some(call.book.clone());
+    start.book.clone_from(&call.book);
     start.provider = Some(call.choice.route.provider.clone());
     let id = operation.clone();
     let result = tasks
@@ -356,7 +358,7 @@ async fn dispatch<C: crate::Config, T>(
         Ok(reply) => tasks
             .store()
             .read(|db| {
-                check(db, &call.reader, &call.book, &call.choice)?;
+                check(db, &call.reader, call.book.as_deref(), &call.choice)?;
                 library.evidence(db)
             })
             .map(|()| reply),
