@@ -137,7 +137,7 @@ fn ran(cx: &Context<'_>, who: As<'_>, base: &str, prepared: &Value) -> anyhow::R
 fn tickets(cx: &Context<'_>) -> anyhow::Result<()> {
     let base = format!("/api/v2/books/{}/intelligence", cx.book);
     let operations = "/api/v2/intelligence/operations";
-    cx.pace("display-pairing", 12)?;
+    cx.pace("display-pairing", 180)?;
     let recap = json!({"mode": "recap", "operationId": seeded(1)});
     let first = prepared(cx, cx.reader(), &base, &recap)?;
     prepared(cx, cx.reader(), &base, &recap)?;
