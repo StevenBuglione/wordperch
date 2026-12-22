@@ -2239,25 +2239,121 @@
     "en": "In the plugin’s own words. WordPerch hasn’t checked them.",
     "es": "En palabras del complemento. WordPerch no las ha comprobado."
   },
-  "adminAgentDownloads": {
-    "en": "AI program downloads",
-    "es": "Descargas de programas de IA"
+  "adminPrograms": {
+    "en": "AI programs",
+    "es": "Programas de IA"
   },
-  "adminAgentDownloadsHelp": {
-    "en": "WordPerch doesn’t include these programs. Each one comes from its own vendor once you accept that vendor’s terms.",
-    "es": "WordPerch no incluye estos programas. Cada uno viene de su propio proveedor cuando aceptas sus condiciones."
+  "adminProgramsHelp": {
+    "en": "Your server downloads each program from its own maker and runs it in a sandbox.",
+    "es": "Tu servidor descarga cada programa de su propio creador y lo ejecuta en un entorno aislado."
+  },
+  "adminProgramClaudeUse": {
+    "en": "For people with a Claude plan",
+    "es": "Para quien tiene un plan de Claude"
+  },
+  "adminProgramCodexUse": {
+    "en": "For your ChatGPT plan",
+    "es": "Para tu plan de ChatGPT"
+  },
+  "adminProgramOpenUse": {
+    "en": "For OpenRouter models",
+    "es": "Para modelos de OpenRouter"
+  },
+  "adminProgramInstall": {
+    "en": "Install",
+    "es": "Instalar"
+  },
+  "adminProgramInstalled": {
+    "en": "Installed",
+    "es": "Instalado"
+  },
+  "adminProgramMissing": {
+    "en": "Not installed",
+    "es": "No instalado"
+  },
+  "adminProgramWaiting": {
+    "en": "Waiting to start",
+    "es": "Esperando para empezar"
+  },
+  "adminProgramDownloading": {
+    "en": "Downloading",
+    "es": "Descargando"
+  },
+  "adminProgramOf": {
+    "en": "%1$s of %2$s",
+    "es": "%1$s de %2$s"
+  },
+  "adminProgramBuilding": {
+    "en": "Building",
+    "es": "Preparando"
+  },
+  "adminProgramChecking": {
+    "en": "Checking it works",
+    "es": "Comprobando que funciona"
+  },
+  "adminProgramAvailable": {
+    "en": "Update available",
+    "es": "Actualización disponible"
+  },
+  "adminProgramNeedsPodman": {
+    "en": "Needs Podman",
+    "es": "Necesita Podman"
+  },
+  "adminProgramFailed": {
+    "en": "Couldn’t install",
+    "es": "No se pudo instalar"
+  },
+  "adminProgramUpdateFailed": {
+    "en": "Couldn’t update",
+    "es": "No se pudo actualizar"
+  },
+  "adminProgramIdle": {
+    "en": "Updates once nobody is using it",
+    "es": "Se actualizará cuando nadie lo use"
+  },
+  "adminProgramNewest": {
+    "en": "Newest version",
+    "es": "Versión más reciente"
+  },
+  "adminProgramChecked": {
+    "en": "Last checked",
+    "es": "Última comprobación"
+  },
+  "adminProgramKeeps": {
+    "en": "Your server keeps it up to date until you turn that off.",
+    "es": "Tu servidor lo mantiene actualizado hasta que lo desactives."
+  },
+  "adminProgramOff": {
+    "en": "Off",
+    "es": "Desactivadas"
+  },
+  "adminProgramTurnOff": {
+    "en": "Turn off updates",
+    "es": "Desactivar actualizaciones"
+  },
+  "adminProgramTurnOffTitle": {
+    "en": "Turn off updates for %1$s?",
+    "es": "¿Desactivar las actualizaciones de %1$s?"
+  },
+  "adminProgramTurnOffHelp": {
+    "en": "It stays installed and keeps working. The downloaded files are deleted, and you accept the terms again to update it.",
+    "es": "Sigue instalado y funcionando. Se eliminan los archivos descargados y tendrás que aceptar las condiciones otra vez para actualizarlo."
+  },
+  "adminProgramBack": {
+    "en": "Go back to %1$s",
+    "es": "Volver a %1$s"
+  },
+  "adminProgramActivity": {
+    "en": "Sandbox details and activity",
+    "es": "Detalles y actividad del entorno aislado"
   },
   "adminAgentReadTerms": {
     "en": "Read the terms",
     "es": "Leer las condiciones"
   },
-  "adminAgentAllow": {
-    "en": "Allow download",
-    "es": "Permitir la descarga"
-  },
   "adminAgentAllowTitle": {
-    "en": "Download %1$s?",
-    "es": "¿Descargar %1$s?"
+    "en": "Install %1$s?",
+    "es": "¿Instalar %1$s?"
   },
   "adminAgentAllowTerms": {
     "en": "Read %1$s’s terms first: %2$s",
@@ -2268,28 +2364,8 @@
     "es": "Tu servidor lo descargará de: %1$s"
   },
   "adminAgentAllowConfirm": {
-    "en": "I’ve read the terms. Allow download",
-    "es": "He leído las condiciones. Permitir la descarga"
-  },
-  "adminAgentAllowed": {
-    "en": "Download allowed · %1$s",
-    "es": "Descarga permitida · %1$s"
-  },
-  "adminAgentWaiting": {
-    "en": "Not allowed yet. Nothing is downloaded until you allow it.",
-    "es": "Aún no se permite. No se descarga nada hasta que lo permitas."
-  },
-  "adminAgentStop": {
-    "en": "Stop downloading",
-    "es": "Dejar de descargar"
-  },
-  "adminAgentStopTitle": {
-    "en": "Stop downloading %1$s?",
-    "es": "¿Dejar de descargar %1$s?"
-  },
-  "adminAgentStopHelp": {
-    "en": "The downloaded files are deleted. A version already set up keeps working.",
-    "es": "Se eliminan los archivos descargados. Una versión ya instalada sigue funcionando."
+    "en": "I’ve read the terms. Install",
+    "es": "He leído las condiciones. Instalar"
   },
   "adminAgentNotReviewed": {
     "en": "WordPerch hasn’t reviewed this program. You’re responsible for following %1$s’s terms.",

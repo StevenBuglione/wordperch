@@ -81,7 +81,7 @@ No ARM image has been built or run.
 - `PUT` and `DELETE /api/v2/admin/agent-runtime/recipe-registry`
 - `PUT /api/v2/admin/agent-runtime/{program}/downloads`, which needs the exact terms address being approved
 
-Script keys can't call these. There is no screen for them yet.
+Script keys can't call these. **AI and X-Ray** has them: **Install** on each program approves its download, and **Sandbox details and activity** holds the registry.
 
 ## Qualifying a new version
 

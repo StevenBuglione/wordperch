@@ -19,6 +19,7 @@ class OwnerIntelligence extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      ContainerStatus(api),
       OwnerSection(api, Operation.adminSettings, (c, value, page) {
         final operator = value['codexOperator'] == true;
         void update(Json input) =>
@@ -72,7 +73,6 @@ class OwnerIntelligence extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (open != null) _OpenModels(open, update),
-            ContainerStatus(api),
             section(context.words.adminClaudeReaders),
             gate(
               'Allow readers to connect their own Claude plan',

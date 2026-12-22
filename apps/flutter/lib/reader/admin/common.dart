@@ -173,12 +173,13 @@ class OwnerSection extends StatefulWidget {
     super.key,
     this.poll,
     this.pollWhile,
+    this.idle,
   });
   final Api api;
   final Operation operation;
   final Widget Function(BuildContext c, Json data, OwnerSectionState page)
   builder;
-  final Duration? poll;
+  final Duration? poll, idle;
   final bool Function(Json data)? pollWhile;
   @override
   State<OwnerSection> createState() => OwnerSectionState();
@@ -223,13 +224,14 @@ class OwnerSectionState extends State<OwnerSection> {
         });
       }
     }
-    if (mounted &&
-        turn == _request &&
-        widget.poll != null &&
+    if (!mounted || turn != _request) return;
+    final wait =
         failure == null &&
-        (widget.pollWhile?.call(data!) ?? true)) {
-      _timer = Timer(widget.poll!, reload);
-    }
+            data != null &&
+            (widget.pollWhile?.call(data!) ?? true)
+        ? widget.poll
+        : widget.idle;
+    if (wait != null) _timer = Timer(wait, reload);
   }
 
   Future<bool> change(Future<void> Function() work) async {
