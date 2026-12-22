@@ -149,10 +149,13 @@ class AccountBadge extends StatelessWidget {
         : d.tabletTools
         ? 48.0
         : 44.0;
-    return Press(
-      context.words.settingsAccount,
-      open,
-      AccountPortrait(name, size),
+    return Semantics(
+      container: true,
+      child: Press(
+        context.words.settingsAccount,
+        open,
+        AccountPortrait(name, size),
+      ),
     );
   }
 }
