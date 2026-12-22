@@ -14,6 +14,7 @@ import '../speech_prompt.dart';
 import 'heading.dart';
 import 'options.dart';
 import 'phone_rows.dart';
+import 'talk.dart';
 
 class VoiceSettings extends StatefulWidget {
   const VoiceSettings(this.session, {required this.asks, super.key});
@@ -68,6 +69,10 @@ class _VoiceSettingsState extends State<VoiceSettings> {
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (widget.asks &&
+            !widget.session.api.isDisplay &&
+            !displayOf(context).couch)
+          TalkSettings(widget.session),
         OptionGroup(
           title: w.settingsListen,
           note: widget.asks ? w.settingsListenNoteAsk : w.settingsListenNote,

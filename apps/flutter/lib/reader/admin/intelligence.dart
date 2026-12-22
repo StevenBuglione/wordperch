@@ -87,6 +87,7 @@ class OwnerIntelligence extends StatelessWidget {
               value['codexOffered'] == true,
               codexTerms,
             ),
+            section(context.words.adminVoiceAgents),
             gate(
               'Allow the operator’s ChatGPT voice through Codex',
               'codexVoice',
@@ -96,8 +97,8 @@ class OwnerIntelligence extends StatelessWidget {
           ],
         );
       }),
-      SpeechServicePanel(api),
       VoiceServicePanel(api),
+      SpeechServicePanel(api),
       MetadataJobs(api),
     ],
   );

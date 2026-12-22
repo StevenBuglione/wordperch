@@ -7,7 +7,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
-import 'package:wordperch_playground/data/api/models.g.dart';
 import 'package:wordperch_playground/data/voice_agents.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/admin/voice_service.dart';

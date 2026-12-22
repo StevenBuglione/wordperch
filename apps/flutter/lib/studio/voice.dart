@@ -45,19 +45,24 @@ VoidCallback? sampleBookTalk(
 }
 
 Conversation sampleConversation(VoiceAgentInfo agent) =>
-    Conversation(() async => _Voice(), _SilentAudio(), agent, simulated: true);
+    Conversation(() async => _Voice(), SampleAudio(), agent, simulated: true);
 
-class _SilentAudio implements VoiceAudio {
+class SampleAudio implements VoiceAudio {
+  Timer? _playing;
   @override
   Future<bool> hear(void Function(Uint8List) chunk) async => true;
   @override
   void stopHearing() {}
   @override
-  void play(Uint8List pcm, void Function() drained) => drained();
+  void play(Uint8List pcm, void Function() drained) {
+    _playing?.cancel();
+    _playing = Timer(Duration(milliseconds: pcm.length ~/ 48), drained);
+  }
+
   @override
-  void silence() {}
+  void silence() => _playing?.cancel();
   @override
-  void release() {}
+  void release() => _playing?.cancel();
 }
 
 class _Voice implements VoiceWire {

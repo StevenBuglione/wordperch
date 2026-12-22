@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+
 import 'api.dart';
 import 'api/models.g.dart';
+import 'reader_account.dart';
 
 export 'api/models.g.dart'
-    show PluginPayer, VoiceAgentInfo, VoiceAgents, VoiceProblem;
+    show PluginPayer, SpeechVoice, VoiceAgentInfo, VoiceAgents, VoiceProblem;
 
 VoiceAgentInfo voiceNamed(
   String name, {
@@ -22,7 +25,22 @@ VoiceAgentInfo voiceNamed(
   actions: const [],
 );
 
+extension Connectable on VoiceAgentInfo {
+  bool get connectable => problem == VoiceProblem.signedOut && account != null;
+}
+
 extension UsableVoices on VoiceAgents {
+  bool get offered =>
+      off != true && agents.any((a) => a.problem == null || a.connectable);
+
+  Map<String?, List<VoiceAgentInfo>> get byProvider {
+    final groups = <String?, List<VoiceAgentInfo>>{};
+    for (final agent in agents) {
+      (groups[agent.provider] ??= []).add(agent);
+    }
+    return groups;
+  }
+
   List<VoiceAgentInfo> get ready => [
     for (final agent in agents)
       if (agent.problem == null) agent,
@@ -39,7 +57,9 @@ extension UsableVoices on VoiceAgents {
   bool get choice {
     final agent = current;
     return agent != null &&
-        (ready.length > 1 || agent.voices.isNotEmpty || agent.allowed != null);
+        (agents.where((a) => a.problem == null || a.connectable).length > 1 ||
+            agent.voices.isNotEmpty ||
+            agent.allowed != null);
   }
 }
 
@@ -48,6 +68,7 @@ class VoiceDesk {
   final Api api;
   final String reader;
   VoiceAgents offer;
+  bool switches = true;
 
   static Future<VoiceDesk?> open(Api api, String reader) async {
     final desk = VoiceDesk(api, reader, const VoiceAgents(agents: []));
@@ -56,17 +77,25 @@ class VoiceDesk {
     } on Object catch (_) {
       return null;
     }
-    return desk.offer.current == null ? null : desk;
+    return desk.offer.offered ? desk : null;
+  }
+
+  Future<VoiceAgents> turn({required bool on}) async {
+    await ReaderAccount(api).change('voice.talk', on ? 'on' : 'off');
+    return refresh();
   }
 
   Future<VoiceAgents> refresh() async {
     try {
-      return offer = VoiceAgents.fromJson(
+      offer = VoiceAgents.fromJson(
         await api.get(Operation.getMeVoiceAgents, reader: reader),
       );
+      switches = true;
+      return offer;
     } on ApiFailure catch (e) {
       if (e.status != 404) rethrow;
     }
+    switches = false;
     final older = await api.get(Operation.getVoiceAvailability, reader: reader);
     final name = older['account'];
     return offer = VoiceAgents(
@@ -74,6 +103,22 @@ class VoiceDesk {
         if (older['available'] == true && name is String) voiceNamed(name),
       ],
     );
+  }
+
+  Future<Uint8List> sample(
+    VoiceAgentInfo agent,
+    String? voice,
+    String language,
+  ) async {
+    final reply = await api.call(
+      Operation.sampleMeVoiceAgent,
+      path: {'agent': agent.id},
+      reader: reader,
+      body: VoiceSampleRequest(voice: voice, language: language).toJson(),
+      requestTimeout: const Duration(seconds: 60),
+      limit: 2 * 1024 * 1024,
+    );
+    return reply.bytes;
   }
 
   Future<VoiceAgents> change(

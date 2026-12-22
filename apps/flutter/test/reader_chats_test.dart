@@ -131,9 +131,7 @@ void main() {
         await click(t, 'Choose a book');
         await click(t, 'The Lantern');
         final label = 'The Lantern · up to ${d.couch ? 'Ch.' : 'Chapter'} 1';
-        final scope = find.text(
-          d.mobile && !d.short ? 'Up to Chapter 1' : label,
-        );
+        final scope = find.text(d.mobile ? 'Up to Chapter 1' : label);
         expect(scope, findsOneWidget);
         await click(t, 'Chats');
         await click(t, 'Close');
@@ -233,7 +231,7 @@ void main() {
       await click(t, 'The crossing, Ask, The Lantern');
       expect(find.text('On the river.'), findsOneWidget);
       final label = 'The Lantern · up to ${d.couch ? 'Ch.' : 'Chapter'} 4';
-      final scope = find.text(d.mobile && !d.short ? 'Up to Chapter 4' : label);
+      final scope = find.text(d.mobile ? 'Up to Chapter 4' : label);
       expect(scope, findsOneWidget);
       expect(writes, isEmpty);
       if (d.couch) {

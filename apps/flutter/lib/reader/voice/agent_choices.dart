@@ -1,0 +1,344 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../approval/provider_mark.dart';
+import '../../data/ai_accounts.dart';
+import '../../data/voice_agents.dart';
+import '../../kit.dart';
+import '../../ui/haptics.dart';
+import '../../ui/wp_glyph.dart';
+import '../components.dart';
+import '../i18n/language.dart';
+import '../intelligence/sign_in.dart';
+import '../library_session.dart';
+import '../settings/options.dart';
+import '../settings/phone_rows.dart';
+import 'sampler.dart';
+import 'scope.dart';
+import 'voice_picker.dart';
+
+Future<bool> chooseAgent(
+  BuildContext context,
+  LibrarySession session,
+  VoiceDesk desk,
+) async =>
+    await showPanel<bool>(
+      context,
+      AgentChoices(session, desk, talking: true),
+    ) ??
+    false;
+
+class AgentChoices extends StatefulWidget {
+  const AgentChoices(
+    this.session,
+    this.desk, {
+    this.talking = false,
+    this.voices = false,
+    this.changed,
+    super.key,
+  });
+  final LibrarySession session;
+  final VoiceDesk desk;
+  final bool talking, voices;
+  final VoidCallback? changed;
+  @override
+  State<AgentChoices> createState() => _AgentsState();
+}
+
+class _AgentsState extends State<AgentChoices> {
+  late Future<VoiceAgents> found = widget.desk.refresh();
+  final picked = <String, String?>{};
+  String? shown, message;
+  bool busy = false;
+  late final sampler = VoiceSampler(widget.desk, () => voiceAudio(context));
+
+  @override
+  void dispose() {
+    sampler.dispose();
+    super.dispose();
+  }
+
+  Future<void> attempt(Future<VoiceAgents?> Function() work) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      message = null;
+    });
+    try {
+      final now = await work();
+      if (!mounted) return;
+      if (now != null) setState(() => found = Future.value(now));
+      widget.changed?.call();
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() {
+        message = humanError(e);
+        found = widget.desk.refresh();
+      });
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> use(VoiceAgentInfo agent, {bool talk = false}) =>
+      attempt(() async {
+        if (talk) sampler.stop();
+        final now = await widget.desk.change(
+          agent,
+          allowed: true,
+          voice: voiceOf(agent),
+        );
+        Haptics.select();
+        shown = agent.id;
+        if (talk && mounted) {
+          Navigator.pop(context, true);
+          return null;
+        }
+        return now;
+      });
+
+  Future<void> connect(VoiceAgentInfo agent) => attempt(() async {
+    final reader = widget.session.reader;
+    final remote = AiAccounts(widget.session.api, reader.id);
+    final account = (await remote.list()).find(agent.account ?? '');
+    if (!mounted) return null;
+    if (account == null || !account.canStart) {
+      message = context.words.talkAccountMissing;
+      return null;
+    }
+    if (!await connectAccount(context, remote, account, reader.name)) {
+      return null;
+    }
+    final now = await widget.desk.refresh();
+    for (final ready in now.ready) {
+      if (ready.id != agent.id) continue;
+      shown = ready.id;
+      if (ready.allowed != false) {
+        return widget.desk.change(ready, allowed: true, voice: ready.voice);
+      }
+    }
+    return now;
+  });
+
+  String? voiceOf(VoiceAgentInfo agent) =>
+      picked.containsKey(agent.id) ? picked[agent.id] : agent.voice;
+
+  VoidCallback? tap(VoiceAgentInfo agent) {
+    if (agent.connectable) return () => connect(agent);
+    if (agent.problem != null) return null;
+    return () {
+      sampler.stop();
+      if (agent.allowed == false) {
+        setState(() => shown = agent.id);
+      } else {
+        unawaited(use(agent));
+      }
+    };
+  }
+
+  Widget group(List<Widget> rows, {String? title, String? note}) =>
+      displayOf(context).mobile
+      ? PhoneGroup(rows, title: title, footer: note, elevated: widget.talking)
+      : OptionGroup(rows, title: title, note: note);
+
+  Widget line(VoiceAgentInfo agent, {required bool chosen}) {
+    final w = context.words;
+    return PhoneRow(
+      agent.name_,
+      subtitle: agent.connectable
+          ? w.talkNeedsAccount(agent.provider ?? agent.name_)
+          : agent.problem != null
+          ? agent.reason ?? w.studyVoiceAccountDenied(agent.name_)
+          : agent.allowed == false
+          ? w.talkNeedsConsent(agent.destination)
+          : null,
+      leading: AgentTile(agent),
+      disclosure: false,
+      selected: chosen,
+      trailing: agent.connectable
+          ? text(
+              w.optionsAiConnectButton,
+              PhoneType.row,
+              color: Tones.of(context).accent,
+            )
+          : PhoneCheck(chosen),
+      onTap: tap(agent),
+    );
+  }
+
+  Widget voices(VoiceAgentInfo agent) {
+    final asks = agent.allowed == false;
+    return VoicePicker(
+      agent,
+      asks ? voiceOf(agent) : agent.voice,
+      key: ValueKey(agent.id),
+      primary: !widget.talking,
+      sampler: agent.samples == true && !asks ? sampler : null,
+      browse: (id) => picked[agent.id] = id,
+      use: asks ? null : () => use(agent),
+    );
+  }
+
+  List<Widget> details(VoiceAgentInfo agent) {
+    final w = context.words;
+    final asks = agent.allowed == false;
+    final sounds = agent.voices.isNotEmpty && agent.samples == true;
+    final notes = [
+      if (sounds && asks) w.voicePickFirst(agent.name_),
+      if (sounds && !asks) w.voicePickSwipe,
+      if (sounds && !asks && agent.paidBy == PluginPayer.reader)
+        w.voicePickPlan,
+      w.voiceGoes(agent.destination),
+      if (agent.kept case final kept?) w.voiceKept(kept),
+      if (agent.paidBy == PluginPayer.owner) w.listenServerPaidOwner,
+      if (agent.paidBy == PluginPayer.reader && asks) w.voicePaidReader,
+      w.voiceNeverKept,
+      if (agent.actions.contains('bookmark')) w.voiceBookmarks,
+    ];
+    return [
+      if (agent.voices.isNotEmpty) voices(agent),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 6,
+          children: [
+            for (final note in notes)
+              text(note, PhoneType.note, color: muted, height: 1.3),
+          ],
+        ),
+      ),
+      if (asks || widget.talking) ...[
+        gap(20),
+        action(
+          !asks
+              ? w.voiceUse(agent.name_)
+              : widget.talking
+              ? w.voiceAllow
+              : w.talkAllow,
+          Icons.graphic_eq,
+          () => use(agent, talk: widget.talking),
+          primary: true,
+        ),
+        if (asks && sounds && widget.talking)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: TextButton(
+              onPressed: () => use(agent),
+              child: Text(w.voicePickAllowOnly),
+            ),
+          ),
+      ],
+      if (agent.allowed == true && !widget.voices) ...[
+        gap(widget.talking ? 8 : 24),
+        group([
+          PhoneRow(
+            w.voiceStopSending(agent.destination),
+            disclosure: false,
+            tint: Theme.of(context).colorScheme.error,
+            onTap: () =>
+                attempt(() => widget.desk.change(agent, allowed: false)),
+          ),
+        ]),
+      ],
+    ];
+  }
+
+  Widget offered(VoiceAgents offer) {
+    final w = context.words;
+    final current = offer.current;
+    VoiceAgentInfo? open = current;
+    for (final agent in offer.ready) {
+      if (agent.id == shown) open = agent;
+    }
+    final single = widget.talking && offer.agents.length == 1;
+    final agents = widget.voices
+        ? <String?, List<VoiceAgentInfo>>{}
+        : offer.byProvider;
+    return AbsorbPointer(
+      absorbing: busy,
+      child: AnimatedOpacity(
+        opacity: busy ? .6 : 1,
+        duration: motion(context, 160),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (single && open != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: text(open.name_, 18, bold: true),
+              )
+            else
+              for (final MapEntry(key: provider, value: agents)
+                  in agents.entries)
+                group([
+                  for (final agent in agents)
+                    line(agent, chosen: agent.id == (open?.id ?? current?.id)),
+                ], title: provider ?? w.talkThisServer),
+            if (open != null) ...details(open),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (widget.talking) ...[
+        Semantics(
+          header: true,
+          child: text(
+            context.words.voiceOptions,
+            23,
+            tracking: -.6,
+            bold: true,
+          ),
+        ),
+        gap(16),
+      ],
+      if (message case final words?)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Semantics(liveRegion: true, child: text(words, 15)),
+        ),
+      Pending(
+        found,
+        offered,
+        retry: () => setState(() => found = widget.desk.refresh()),
+      ),
+    ],
+  );
+}
+
+class AgentTile extends StatelessWidget {
+  const AgentTile(this.agent, {super.key});
+  final VoiceAgentInfo agent;
+  @override
+  Widget build(BuildContext context) {
+    final tone = Tones.of(context);
+    final mark = ProviderMark.of(agent.account);
+    return ExcludeSemantics(
+      child: Container(
+        width: 30,
+        height: 30,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: tone == Tones.paper
+              ? const Color(0xfff1f1f4)
+              : const Color(0xff3a3a3d),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: mark == null
+            ? WpGlyph(Icons.graphic_eq, size: 18, color: tone.ink)
+            : DefaultTextStyle.merge(
+                style: TextStyle(color: tone.ink),
+                child: mark.glyph(18, tinted: true),
+              ),
+      ),
+    );
+  }
+}

@@ -11,26 +11,13 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../place_store.dart';
 import '../reading_session.dart';
-import 'agents.dart';
+import 'agent_choices.dart';
 import 'conversation.dart';
-import 'native_audio.dart' if (dart.library.js_interop) 'browser_audio.dart';
 import 'panel.dart';
 import 'phone_talk.dart';
+import 'scope.dart';
 
-class VoiceScope extends InheritedWidget {
-  const VoiceScope(
-    this.create, {
-    super.key,
-    required super.child,
-    this.bookAction,
-  });
-  final VoidCallback? Function(BuildContext, LibrarySession, CatalogBook)?
-  bookAction;
-  final Conversation Function(VoiceAgentInfo) create;
-  @override
-  bool updateShouldNotify(VoiceScope old) =>
-      old.create != create || old.bookAction != bookAction;
-}
+export 'scope.dart' show VoiceScope;
 
 Future<VoiceDesk?> voiceDesk(LibrarySession session) async {
   if (session.offline || session.api.isDisplay || !session.reader.canAsk) {
@@ -84,9 +71,10 @@ Future<void> talkHere(
           ),
     actions: {'bookmark': () => places.keep(href, offset, words)},
   );
-  var asks = desk.offer.current?.allowed == false;
+  final first = desk.offer.current;
+  var asks = first == null || first.allowed == false;
   while (true) {
-    if (asks && !await chooseAgent(context, desk)) return;
+    if (asks && !await chooseAgent(context, session, desk)) return;
     final agent = desk.offer.current;
     if (agent == null || !context.mounted) return;
     if (!await talk.hold(context, agent) || !context.mounted) return;
@@ -118,7 +106,7 @@ class _Talk {
         factory?.create(agent) ??
         Conversation(
           session.api.openReaderVoice,
-          DeviceAudio(),
+          voiceAudio(context),
           agent,
           language: Localizations.localeOf(context).toLanguageTag(),
           actions: actions,

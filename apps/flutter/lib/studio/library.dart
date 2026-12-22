@@ -18,6 +18,7 @@ import 'reading_actions.dart';
 import 'sample_accounts.dart';
 import 'sample_books.dart';
 import 'sample_chapter.dart';
+import 'sample_talk.dart';
 import 'study.dart';
 
 http.Response jsonReply(Object data, [int status = 200]) => http.Response.bytes(
@@ -56,6 +57,7 @@ class StudioLibrary {
       : {'minutesPerDay': 15, 'booksPerYear': 12, 'revision': 1};
 
   final _places = <String, Json>{};
+  final _talk = SampleTalk();
   late final _organize = SampleBookLists(books, _places);
   var _failed = false;
   late String _libraryLink = state == 'reconnect'
@@ -355,6 +357,13 @@ class StudioLibrary {
     }
     if (path.startsWith('me/ai/') && path.contains('/sign-in') && !tv) {
       return sampleSignIn(r.method, path);
+    }
+    if (path == 'me/preferences' && r.method == 'PUT') {
+      final values = (jsonDecode(r.body) as Json)['values'] as Json;
+      _talk.off = (values['voice.talk'] ?? _talk.switched) == 'off';
+    }
+    if (path.startsWith('me/voice/agents') && !tv) {
+      return _talk.reply(path, r.method, r.body, state);
     }
     if (path == 'me/voice') {
       return jsonReply({
