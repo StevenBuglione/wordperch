@@ -41,7 +41,7 @@ async fn a_sample_is_spoken_in_the_asked_voice_without_a_book() {
 #[tokio::test]
 async fn codex_starts_with_the_picked_voice() {
     let (world, _gone) = linked().await;
-    let agent: Arc<dyn VoiceAgent> = Arc::new(world.provider.voice().await);
+    let agent: Arc<dyn VoiceAgent> = Arc::new(world.provider.voice().await.in_band());
     let voices = &agent.abilities().voices;
     assert!(voices.len() > 20 && voices.iter().any(|voice| voice.description.is_some()));
     for (voice, wanted) in [(Some("cove"), true), (None, false), (Some("nobody"), false)] {

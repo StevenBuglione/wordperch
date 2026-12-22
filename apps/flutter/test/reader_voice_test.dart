@@ -179,6 +179,32 @@ void main() {
     expect(talk.lines, isEmpty);
     expect(audio.releases, 1);
   });
+  testWidgets('audio survives jitter before transcript and tail after final', (
+    t,
+  ) async {
+    await ready(t);
+    talk.type('Who?');
+    final chunk = Uint8List.fromList([1, 2, 3, 4]);
+    wire().incoming.add(chunk);
+    await t.pump();
+    expect(talk.phase, TalkPhase.answering);
+    audio.drains.last();
+    expect(talk.playing, isFalse);
+    expect(talk.phase, TalkPhase.answering);
+    wire().incoming.add(chunk);
+    wire().emit('answer', text: 'Jory.', done: true);
+    await t.pump();
+    expect(audio.samples.length, 2);
+    expect(talk.lines.last.text, 'Jory.');
+    audio.drains.last();
+    expect(talk.phase, TalkPhase.ready);
+    wire().incoming.add(chunk);
+    await t.pump();
+    expect(audio.samples.length, 3);
+    expect(talk.phase, TalkPhase.answering);
+    audio.drains.last();
+    expect(talk.phase, TalkPhase.ready);
+  });
   testWidgets(
     'no audio or input after timeout, cancellation, backgrounding or end',
     (t) async {

@@ -19,6 +19,7 @@ fn everything_live_voice_sends_is_in_the_manifest() {
         language: "en".into(),
         model: None,
         voice: None,
+        offer: None,
         actions: Vec::new(),
     };
     let mut bench = Bench::<Codex>::open(&spec(), Operation::Conversation(talk));
@@ -45,6 +46,28 @@ fn everything_live_voice_sends_is_in_the_manifest() {
             "thread/realtime/appendAudio"
         ]
     );
+    let webrtc = Conversation {
+        instructions: "Answer from the passage.".into(),
+        context: "Jory keeps the key.".into(),
+        language: "en".into(),
+        model: None,
+        voice: None,
+        offer: Some("v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n".into()),
+        actions: Vec::new(),
+    };
+    let mut bench = Bench::<Codex>::open(&spec(), Operation::Conversation(webrtc));
+    for (id, result) in [
+        (1, json!({})),
+        (2, json!({"account": {"type": "chatgpt"}})),
+        (3, json!({"thread": {"id": "t1"}})),
+        (4, json!({})),
+    ] {
+        bench.line(&json!({"id": id, "result": result}));
+    }
+    let answer = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
+    bench.line(&json!({"method": "thread/realtime/sdp", "params": {"threadId": "t1", "sdp": answer}}));
+    assert_eq!(bench.outputs, [Output::Started(Some(answer.into()))]);
+    assert_eq!(bench.refused, Vec::<String>::new());
 }
 
 #[test]

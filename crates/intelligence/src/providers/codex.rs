@@ -23,6 +23,7 @@ mod sign_in;
 mod stream;
 mod vault;
 mod voice;
+mod webrtc;
 
 pub use containers::{CodexContainers, environment, login_arguments, prompt, schema};
 pub use image::{archive_layout, layout, plan, qualification, unpack};

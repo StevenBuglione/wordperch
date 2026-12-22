@@ -47,6 +47,7 @@ fn conversation(talk: &Talk, offered: Vec<String>) -> Conversation {
             .voice
             .clone()
             .filter(|id| voices.iter().any(|voice| voice.id == *id)),
+        offer: None,
         actions: offered,
     }
 }

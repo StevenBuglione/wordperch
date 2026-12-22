@@ -174,6 +174,7 @@ impl<T: Translator, S: Service, F: Fn(Operation) -> Rehearsal<T, S>> Agent for R
             language: "en".to_owned(),
             model: None,
             voice: None,
+            offer: None,
             actions: offered.to_vec(),
         }));
         assert!(talk.started(), "the conversation starts");

@@ -23,6 +23,7 @@ pub struct Talk {
     stopping: usize,
     running: JoinHandle<()>,
     patience: Duration,
+    reply: Option<String>,
 }
 
 impl std::fmt::Debug for Talk {
@@ -59,7 +60,7 @@ impl Talk {
 
     async fn began(beginning: impl Future<Output = Began>, patience: Duration) -> Result<Self, Failure> {
         let late = || Failure::new(Problem::OutcomeUnknown, "did not start the conversation in time");
-        let running = tokio::time::timeout(patience, async { opened(beginning.await?).await })
+        let (running, reply) = tokio::time::timeout(patience, async { opened(beginning.await?).await })
             .await
             .unwrap_or_else(|_| Err(late()))?;
         let (say, said) = mpsc::channel(WORDS);
@@ -71,7 +72,12 @@ impl Talk {
             stopping: 0,
             running,
             patience,
+            reply,
         })
+    }
+
+    pub fn reply(&self) -> Option<&str> {
+        self.reply.as_deref()
     }
 
     pub async fn say(&mut self, input: Input) {
@@ -103,11 +109,11 @@ const fn answers(output: &Output) -> bool {
     matches!(output, Output::Answer { .. } | Output::Audio { .. })
 }
 
-async fn opened((mut running, mut outputs): (Running, Vec<Output>)) -> Result<Running, Failure> {
+async fn opened((mut running, mut outputs): (Running, Vec<Output>)) -> Result<(Running, Option<String>), Failure> {
     loop {
         for output in outputs {
             match output {
-                Output::Started(_) => return Ok(running),
+                Output::Started(reply) => return Ok((running, reply)),
                 Output::Ended(Outcome::Failed(failure)) => return Err(failure),
                 Output::Ended(Outcome::Finished(_)) => {
                     return Err(Failure::new(Problem::Failed, "ended before the conversation"));

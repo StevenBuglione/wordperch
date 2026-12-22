@@ -31,6 +31,7 @@ fn talk() -> Operation {
         language: "en".into(),
         model: None,
         voice: None,
+        offer: None,
         actions: vec!["bookmark".into()],
     })
 }

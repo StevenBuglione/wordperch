@@ -156,7 +156,7 @@ async fn program(named: bool) -> (Duration, usize, usize) {
     let world = world().await;
     world.link().await;
     world.engine.program(&world.image, Arc::new(Talker { named }));
-    let agent = Arc::new(world.provider.voice().await);
+    let agent = Arc::new(world.provider.voice().await.in_band());
     interruption(&world, agent).await
 }
 

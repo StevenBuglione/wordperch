@@ -20,6 +20,7 @@ fn stopping_an_answer_tells_the_server_and_drops_what_was_on_its_way() {
         language: "en".into(),
         model: None,
         voice: Some("bass".into()),
+        offer: None,
         actions: Vec::new(),
     });
     let mut bench = Bench::<HelloTalk>::with(spec().protocol, String::new(), talk);

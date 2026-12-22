@@ -41,7 +41,7 @@ impl Translator for Codex {
         match operation {
             Operation::Task(task) => Ok(Self::Exec(Box::new(Exec::open(task, replies)))),
             Operation::Conversation(talk) => {
-                let (voice, first) = Voice::open(talk.instructions, talk.context, talk.actions);
+                let (voice, first) = Voice::open(talk.instructions, talk.context, talk.actions, talk.offer);
                 for output in first {
                     replies.push(output);
                 }

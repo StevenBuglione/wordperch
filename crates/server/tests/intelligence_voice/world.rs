@@ -236,7 +236,7 @@ impl World {
     }
 
     pub(crate) async fn talk(&self, reader: &str, limits: Limits) -> Device {
-        self.talk_with(Arc::new(self.provider.voice().await), reader, limits, false)
+        self.talk_with(Arc::new(self.provider.voice().await.in_band()), reader, limits, false)
     }
 
     pub(crate) fn talk_with(&self, agent: Arc<dyn VoiceAgent>, reader: &str, limits: Limits, numbered: bool) -> Device {

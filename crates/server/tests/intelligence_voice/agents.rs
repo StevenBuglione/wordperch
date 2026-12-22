@@ -98,7 +98,7 @@ mod codex_talk {
 
     async fn agent() -> Calls {
         let (world, gone) = linked().await;
-        let agent = Arc::new(world.provider.voice().await);
+        let agent = Arc::new(world.provider.voice().await.in_band());
         Calls {
             agent,
             reader: "ann",

@@ -68,22 +68,30 @@ globalThis.wordperchVoice = function () {
   }
 
   function play(pcm, drained) {
-    if (disposed || !speaker || speaker.state !== 'running') return drained();
-    const buffer = speaker.createBuffer(1, pcm.byteLength / 2, 24000);
-    const output = buffer.getChannelData(0);
-    const view = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength);
-    for (let i = 0; i < output.length; i++) output[i] = view.getInt16(i * 2, true) / 32768;
-    const src = speaker.createBufferSource();
-    src.buffer = buffer;
-    src.connect(speaker.destination);
-    src.onended = () => {
-      if (playing.delete(src)) drained();
-      src.disconnect();
+    if (disposed || !speaker || speaker.state === 'closed') return drained();
+    const schedule = () => {
+      if (disposed || !speaker || speaker.state !== 'running') return drained();
+      const buffer = speaker.createBuffer(1, pcm.byteLength / 2, 24000);
+      const output = buffer.getChannelData(0);
+      const view = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+      for (let i = 0; i < output.length; i++) output[i] = view.getInt16(i * 2, true) / 32768;
+      const src = speaker.createBufferSource();
+      src.buffer = buffer;
+      src.connect(speaker.destination);
+      src.onended = () => {
+        if (playing.delete(src)) drained();
+        src.disconnect();
+      };
+      playing.add(src);
+      next = Math.max(next, speaker.currentTime);
+      src.start(next);
+      next += buffer.duration;
     };
-    playing.add(src);
-    next = Math.max(next, speaker.currentTime);
-    src.start(next);
-    next += buffer.duration;
+    if (speaker.state === 'running') {
+      schedule();
+    } else {
+      speaker.resume().then(schedule, drained);
+    }
   }
 
   function silence() {

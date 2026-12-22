@@ -36,6 +36,7 @@ enum Waiting {
 struct Opening {
     accepted: bool,
     announced: bool,
+    answer: Option<String>,
     done: bool,
 }
 
@@ -137,6 +138,7 @@ pub(crate) struct Voice {
     instructions: String,
     context: String,
     actions: Vec<String>,
+    offer: Option<String>,
     ids: i64,
     pending: BTreeMap<i64, Waiting>,
     thread: Option<String>,
@@ -148,11 +150,17 @@ pub(crate) struct Voice {
 }
 
 impl Voice {
-    pub(crate) fn open(instructions: String, context: String, actions: Vec<String>) -> (Self, Vec<Output>) {
+    pub(crate) fn open(
+        instructions: String,
+        context: String,
+        actions: Vec<String>,
+        offer: Option<String>,
+    ) -> (Self, Vec<Output>) {
         let mut translator = Self {
             instructions,
             context,
             actions,
+            offer,
             ids: 0,
             pending: BTreeMap::new(),
             thread: None,
@@ -289,20 +297,40 @@ impl Voice {
         let Some(id) = id else {
             return self.failed((Problem::Failed, "opened no conversation"));
         };
+        let transport = match &self.offer {
+            Some(sdp) => json!({"type": "webrtc", "sdp": sdp}),
+            None => json!({"type": "websocket"}),
+        };
         let params = json!({"threadId": id, "version": "v3", "outputModality": "audio",
             "includeStartupContext": false, "clientManagedHandoffs": true, "delegationAckFiller": false,
             "flushTranscriptTailOnSessionEnd": false, "backendReasoningStatus": false, "prompt": self.instructions,
-            "initialItems": [{"role": "developer", "text": self.context}], "transport": {"type": "websocket"}});
+            "initialItems": [{"role": "developer", "text": self.context}], "transport": transport});
         self.thread = Some(id);
         vec![self.call(Waiting::Start, "thread/realtime/start", &params)]
     }
 
     fn opened(&mut self) -> Vec<Output> {
-        if self.opening.done || !(self.opening.accepted && self.opening.announced) {
+        let ready = if self.offer.is_some() {
+            self.opening.accepted && self.opening.answer.is_some()
+        } else {
+            self.opening.accepted && self.opening.announced
+        };
+        if self.opening.done || !ready {
             return Vec::new();
         }
         self.opening.done = true;
-        vec![Output::Started(None)]
+        vec![Output::Started(self.opening.answer.take())]
+    }
+
+    fn sdp(&mut self, params: &Map<String, Value>) -> Vec<Output> {
+        let Some(sdp) = primitive(params.get("sdp")) else {
+            return Vec::new();
+        };
+        if sdp.len() >= 65_536 || !sdp.contains("m=audio ") || sdp.contains("m=video ") {
+            return self.failed((Problem::Failed, "returned an unexpected voice session"));
+        }
+        self.opening.answer = Some(sdp);
+        self.opened()
     }
 
     fn notified(&mut self, method: &str, params: &mut Map<String, Value>) -> Vec<Output> {
@@ -316,6 +344,7 @@ impl Voice {
                 self.opening.announced = true;
                 self.opened()
             }
+            Some("sdp") => self.sdp(params),
             Some("transcript/delta") => self.transcript(params, "delta", false),
             Some("transcript/done") => self.transcript(params, "text", true),
             Some("outputAudio/delta") => self.sound(params).into_iter().collect(),

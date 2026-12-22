@@ -68,6 +68,7 @@ pub struct Conversation {
     pub language: String,
     pub model: Option<String>,
     pub voice: Option<String>,
+    pub offer: Option<String>,
     pub actions: Vec<String>,
 }
 

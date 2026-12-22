@@ -145,6 +145,31 @@
           },
           {
             "id": "$id",
+            "method": "thread/realtime/start",
+            "params": {
+              "threadId": "$text",
+              "version": "v3",
+              "outputModality": "audio",
+              "includeStartupContext": false,
+              "clientManagedHandoffs": true,
+              "delegationAckFiller": false,
+              "flushTranscriptTailOnSessionEnd": false,
+              "backendReasoningStatus": false,
+              "prompt": "$text",
+              "initialItems": [
+                {
+                  "role": "developer",
+                  "text": "$text"
+                }
+              ],
+              "transport": {
+                "type": "webrtc",
+                "sdp": "$text"
+              }
+            }
+          },
+          {
+            "id": "$id",
             "method": "thread/realtime/appendAudio",
             "params": {
               "threadId": "$text",

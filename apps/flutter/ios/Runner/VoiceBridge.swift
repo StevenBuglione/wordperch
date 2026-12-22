@@ -56,8 +56,13 @@ final class VoiceBridge {
   }
 
   private func capture(_ id: Int) throws -> Bool {
+    silence()
     let session = AVAudioSession.sharedInstance()
-    try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetooth])
+    try session.setCategory(
+      .playAndRecord,
+      mode: .voiceChat,
+      options: [.defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP]
+    )
     try session.setActive(true)
     activeSession = true
     let engine = AVAudioEngine()
@@ -107,7 +112,8 @@ final class VoiceBridge {
           let frames = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: count),
           let floats = frames.floatChannelData?[0] else { drained(id); return }
     do {
-      if output == nil {
+      if output == nil || output?.isRunning == false {
+        silence()
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playback, mode: .spokenAudio)
         try session.setActive(true)
@@ -121,9 +127,11 @@ final class VoiceBridge {
         player = speaker
       }
       frames.frameLength = count
-      for i in 0..<Int(count) {
-        let sample = UInt16(pcm[i * 2]) | (UInt16(pcm[i * 2 + 1]) << 8)
-        floats[i] = Float(Int16(bitPattern: sample)) / 32768
+      pcm.withUnsafeBytes { raw in
+        for i in 0..<Int(count) {
+          let sample = Int16(littleEndian: raw.loadUnaligned(fromByteOffset: i * 2, as: Int16.self))
+          floats[i] = Float(sample) / 32768
+        }
       }
       guard let player, output?.isRunning == true else { drained(id); return }
       player.scheduleBuffer(frames, completionCallbackType: .dataPlayedBack) { [weak self] _ in
@@ -135,7 +143,7 @@ final class VoiceBridge {
 
   private func drained(_ id: Int) {
     guard id == currentBuffer else { return }
-    silence()
+    currentBuffer = nil
     events.invokeMethod("drained", arguments: ["id": id])
   }
 

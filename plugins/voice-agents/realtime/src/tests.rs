@@ -26,6 +26,7 @@ fn conversation(voice: Option<&str>) -> Operation {
         language: "en".into(),
         model: None,
         voice: voice.map(str::to_owned),
+        offer: None,
         actions: Vec::new(),
     })
 }

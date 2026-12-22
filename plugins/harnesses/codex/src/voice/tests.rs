@@ -41,7 +41,7 @@ fn said(role: &str, text: &str) -> String {
 }
 
 fn first() -> Voice {
-    let (translator, replies) = Voice::open("Prompt".into(), "Passage".into(), vec!["bookmark".into()]);
+    let (translator, replies) = Voice::open("Prompt".into(), "Passage".into(), vec!["bookmark".into()], None);
     assert_eq!(method(&replies), ["initialize"]);
     translator
 }
@@ -232,4 +232,24 @@ fn noise_and_other_threads_are_ignored() {
     ] {
         assert_eq!(talk.line(line), [], "{line}");
     }
+}
+
+#[test]
+fn a_webrtc_offer_waits_for_the_remote_sdp_answer() {
+    let offer = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
+    let answer = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
+    let (mut talk, _) = Voice::open("Prompt".into(), "Passage".into(), Vec::new(), Some(offer.into()));
+    talk.line(r#"{"id":1,"result":{}}"#);
+    talk.line(r#"{"id":2,"result":{"account":{"type":"chatgpt"}}}"#);
+    let started = wrote(&talk.line(r#"{"id":3,"result":{"thread":{"id":"t1"}}}"#));
+    assert_eq!(
+        started[0]["params"]["transport"],
+        json!({"type": "webrtc", "sdp": offer})
+    );
+    assert_eq!(talk.line(r#"{"id":4,"result":{}}"#), []);
+    assert_eq!(talk.line(&notice("started", json!({}))), []);
+    assert_eq!(
+        talk.line(&notice("sdp", json!({"sdp": answer}))),
+        [Output::Started(Some(answer.into()))]
+    );
 }
