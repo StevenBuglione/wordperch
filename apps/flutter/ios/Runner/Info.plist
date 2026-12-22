@@ -4,6 +4,7 @@
 <dict>
 	<key>UIBackgroundModes</key>
 	<array>
+		<string>audio</string>
 		<string>fetch</string>
 		<string>remote-notification</string>
 	</array>
@@ -11,6 +12,8 @@
 	<array>
 		<string>com.wordperch.app.inbox</string>
 	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>WordPerch connects to your own server when it’s on your home network.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>WordPerch listens only after you tap Speak, to pass your question about the passage to your server. Nothing is recorded.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

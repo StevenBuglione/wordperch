@@ -8,6 +8,7 @@ import '../data/access.dart';
 import '../data/api.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
+import '../data/system_shelf.dart';
 import '../domain/ai_account.dart';
 import '../domain/personalization.dart';
 import '../domain/reader_citation.dart';
@@ -272,6 +273,17 @@ class _Workspace extends State<Workspace> {
     tab(Destination.home);
   }
 
+  Future<void> openShelved(String id) async {
+    try {
+      final book = id.isEmpty
+          ? (await session.home).askBook
+          : await session.catalog.book(id);
+      if (mounted && book != null) await read(book);
+    } on Object catch (e) {
+      if (mounted) toast(context, humanError(e));
+    }
+  }
+
   void selectLink(ReaderLocation link) {
     switch (link.key) {
       case 'authors':
@@ -381,6 +393,9 @@ class _Workspace extends State<Workspace> {
         });
         unawaited(takeInbox());
       }
+      if (!session.api.isDisplay) {
+        unawaited(const SystemShelf().listen(openShelved));
+      }
       final prefs = StyleScope.of(context)?.settings.chrome;
       if (widget.initial.key == 'home' &&
           prefs != null &&
@@ -435,6 +450,7 @@ class _Workspace extends State<Workspace> {
   Destination selected = Destination.home;
   @override
   void dispose() {
+    if (!session.api.isDisplay) const SystemShelf().stop();
     homeScroll.dispose();
     resume.dispose();
     homeTab.dispose();

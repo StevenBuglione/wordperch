@@ -23,6 +23,7 @@ import '../data/reader_account.dart';
 import '../data/reader_fonts.dart';
 import '../data/reading_settings.dart';
 import '../data/shelf_repository.dart';
+import '../data/system_shelf.dart';
 import '../data/task_feed.dart';
 import '../data/wordperch_accounts.dart';
 import 'focus/profile.dart';
@@ -126,6 +127,27 @@ class LibrarySession extends ChangeNotifier {
     readingSpot.value = spot;
   }
 
+  Future<void> _shelve(Discovery home) async {
+    if (!SystemShelf.supported || api.isDisplay) return;
+    final shelf = <String, CatalogBook>{
+      if (home.canRead)
+        for (final book in [?home.featured, ...home.reading.take(11)])
+          book.id: book,
+    };
+    final books = await Future.wait([
+      for (final book in shelf.values)
+        cover(book.id).then<ShelvedBook>(
+          (art) => (
+            id: book.id,
+            title: book.title,
+            author: book.author,
+            cover: art?.bytes,
+          ),
+        ),
+    ]);
+    if (!_disposed) await const SystemShelf().show(books);
+  }
+
   Future<Discovery>? _home;
   List<String> _readingOrder = const [];
   List<String> get readingOrder => _readingOrder;
@@ -134,6 +156,7 @@ class LibrarySession extends ChangeNotifier {
     late final Future<Discovery> request;
     request = Discovery.load(api).then((result) {
       if (request == _home && !_disposed) {
+        unawaited(_shelve(result));
         if (!result.canRead) {
           readingSpot.value = null;
         } else if (!hasOpenedBook) {

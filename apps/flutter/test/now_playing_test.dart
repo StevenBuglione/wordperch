@@ -1,0 +1,123 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/data/catalog.dart';
+import 'package:wordperch_playground/reader/listen_controller.dart';
+import 'package:wordperch_playground/reader/listening_dock.dart';
+import 'package:wordperch_playground/reader/now_playing.dart';
+import 'package:wordperch_playground/reader/reading_session.dart';
+import 'package:wordperch_playground/speech/speaker.dart';
+import 'package:wordperch_playground/studio/fixture.dart';
+
+class _Voice implements Speaker {
+  final phrases = <String>[];
+  @override
+  Future<bool> speak(
+    String text,
+    double rate,
+    String? voice,
+    Boundary word, {
+    bool deviceOnly = false,
+  }) {
+    phrases.add(text);
+    return Future<bool>.delayed(const Duration(minutes: 5), () => true);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+final _book = CatalogBook.fromJson({
+  'id': 'test',
+  'title': 'The River Gate',
+  'library': 'Home',
+});
+
+void main() {
+  testWidgets('Listening continues outside the app and follows its controls', (
+    t,
+  ) async {
+    final sent = <MethodCall>[];
+    final messenger = t.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(NowPlaying.channel, (call) async {
+      sent.add(call);
+      return null;
+    });
+    Future<void> press(String name, [Object? value]) async {
+      await messenger.handlePlatformMessage(
+        NowPlaying.channel.name,
+        NowPlaying.channel.codec.encodeMethodCall(MethodCall(name, value)),
+        (_) {},
+      );
+      await t.pump();
+    }
+
+    final source = await ReadingSession.open(fixture(), 'u', 'test', null);
+    final voice = _Voice();
+    final player = ListenController(source, engine: voice);
+    player.showOutside(
+      () => NowPlaying(
+        player,
+        _book,
+        (section) => 'Chapter ${section + 1}',
+        () async => Uint8List.fromList([1, 2, 3]),
+      ),
+    );
+    await t.pump();
+    expect(sent, isEmpty);
+
+    player.toggle();
+    await t.pump();
+    Map<Object?, Object?> shown() => sent.last.arguments as Map;
+    expect(shown()['playing'], isTrue);
+    expect(shown()['title'], 'Chapter ${source.section + 1}');
+    expect(
+      sent.where((c) => (c.arguments as Map).containsKey('artwork')).length,
+      1,
+    );
+
+    final dock = ListeningDock()..park((book: _book, player: player));
+    dock.didChangeAppLifecycleState(AppLifecycleState.paused);
+    expect(player.playing, isTrue);
+
+    await press('pause');
+    expect(player.playing, isFalse);
+    expect(shown()['playing'], isFalse);
+    await press('resume');
+    expect(player.playing, isFalse);
+
+    await press('play');
+    expect(player.playing, isTrue);
+    await press('interrupted');
+    expect(player.playing, isFalse);
+    await press('resume');
+    expect(player.playing, isTrue);
+
+    final before = player.position;
+    await press('skip', 15.0);
+    expect(player.position, greaterThan(before));
+    expect(player.playing, isTrue);
+    await press('seek', 0.0);
+    expect(player.position, 0);
+
+    dock.dispose();
+    await t.pump();
+    expect(sent.last.method, 'clear');
+    messenger.setMockMethodCallHandler(NowPlaying.channel, null);
+    await t.pump(const Duration(minutes: 6));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('Other devices still pause when the app leaves the screen', (
+    t,
+  ) async {
+    final source = await ReadingSession.open(fixture(), 'u', 'test', null);
+    final player = ListenController(source, engine: _Voice());
+    player.showOutside(() => throw StateError('unsupported'));
+    player.toggle();
+    final dock = ListeningDock()..park((book: _book, player: player));
+    dock.didChangeAppLifecycleState(AppLifecycleState.paused);
+    expect(player.playing, isFalse);
+    dock.dispose();
+    await t.pump(const Duration(minutes: 6));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+}

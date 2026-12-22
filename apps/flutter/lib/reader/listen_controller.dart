@@ -15,6 +15,7 @@ import '../speech/native_speaker.dart'
 import '../speech/speaker.dart';
 import 'chat/parked_question.dart';
 import 'components.dart';
+import 'now_playing.dart';
 import 'passage_player.dart';
 import 'reading_session.dart';
 
@@ -56,6 +57,12 @@ class ListenController extends ChangeNotifier {
   bool _closed = false, playing = false, ended = false;
   String? error;
   bool get canPause => playing || remaining > 0;
+  bool get keepsPlaying => canPause && _surface != null;
+  NowPlaying? _surface;
+
+  void showOutside(NowPlaying Function() surface) =>
+      _surface ??= NowPlaying.supported ? surface() : null;
+
   double get rate => listenRates.contains(r.look.rate) ? r.look.rate! : 1;
   String? get voice => r.look.voice;
   ServerVoice? get serverVoice => ServerVoice.parse(voice);
@@ -336,6 +343,7 @@ class ListenController extends ChangeNotifier {
     r.removeListener(_followReader);
     r.stopVoice = null;
     pause();
+    _surface?.dispose();
     _timer?.cancel();
     speaker.dispose();
     _passages?.dispose();

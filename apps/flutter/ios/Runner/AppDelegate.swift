@@ -36,6 +36,8 @@ import UIKit
   private var voice: VoiceBridge?
   private var speech: SpeechBridge?
   private var audio: AudioBridge?
+  private var playback: PlaybackBridge?
+  private var shelf: LibraryShelf?
 
   override func application(
     _ application: UIApplication,
@@ -71,6 +73,8 @@ import UIKit
     voice = VoiceBridge(engineBridge.applicationRegistrar.messenger())
     speech = SpeechBridge(engineBridge.applicationRegistrar.messenger())
     audio = AudioBridge(engineBridge.applicationRegistrar.messenger())
+    playback = PlaybackBridge(engineBridge.applicationRegistrar.messenger())
+    shelf = LibraryShelf(engineBridge.applicationRegistrar.messenger())
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let channel = FlutterMethodChannel(
       name: "wordperch/installation",

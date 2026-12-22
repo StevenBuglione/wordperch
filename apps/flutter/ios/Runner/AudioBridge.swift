@@ -39,12 +39,13 @@ final class AudioBridge: NSObject, AVAudioPlayerDelegate {
 
   private func start(_ audio: Data) -> Bool {
     let session = AVAudioSession.sharedInstance()
-    try? session.setCategory(.playback)
+    try? session.setCategory(.playback, mode: .spokenAudio)
     try? session.setActive(true)
     guard let next = try? AVAudioPlayer(data: audio) else { return false }
     next.delegate = self
     player = next
     guard next.play() else { return false }
+    PlaybackGap.shared.close()
     ticks = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
       guard let self, let player = self.player, player.duration > 0 else { return }
       self.events.invokeMethod(
@@ -72,6 +73,7 @@ final class AudioBridge: NSObject, AVAudioPlayerDelegate {
   private func finish(_ finished: AVAudioPlayer, _ ok: Bool) {
     guard finished === player else { return }
     let id = turn
+    if ok { PlaybackGap.shared.open() }
     stop()
     events.invokeMethod("done", arguments: ["turn": id, "ok": ok] as [String: Any])
   }

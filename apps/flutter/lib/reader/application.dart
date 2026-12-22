@@ -10,6 +10,7 @@ import '../data/access.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/reader_account.dart';
+import '../data/system_shelf.dart';
 import '../domain/ai_account.dart';
 import '../kit.dart';
 import 'access_page.dart';
@@ -109,6 +110,7 @@ class _ReaderApplication extends State<ReaderApplication> {
       if (offline == null) rethrow;
       return (reader: null, entrance: null, offline: offline);
     }
+    if (identity == null) unawaited(const SystemShelf().clear());
     return (
       reader: identity,
       offline: null,
@@ -201,99 +203,106 @@ class _ReaderApplication extends State<ReaderApplication> {
     );
   }
 
-  Widget _screen(double safeBottom, EdgeInsets? phoneInsets) => Scaffold(
-    body: SafeArea(
-      minimum: EdgeInsets.only(bottom: safeBottom),
-      child: Pending(
-        start,
-        (s) => Builder(
-          builder: (context) {
-            if (s.offline case final saved?) {
-              return OfflineHome(widget.api.server, saved, reset);
-            }
-            if (widget.browser && !widget.api.isDisplay) {
-              final route = generation == 0
-                  ? widget.startPath
-                  : const <String>[];
-              final ownerPath = route.firstOrNull == 'admin';
-              final setup =
-                  route.firstOrNull == 'setup' ||
-                  [
-                    AccessForm.claim,
-                    AccessForm.recover,
-                    AccessForm.connect,
-                  ].contains(s.entrance?.form);
-              if (setup ||
-                  (ownerPath &&
-                      s.reader == null &&
-                      s.entrance?.admin != true)) {
-                routes.root(ReaderLocation.setup);
-                return SetupPage(
-                  access,
-                  reading: s.reader != null,
-                  done: reset,
-                  openAdmin: () => showPage<void>(
+  Widget _screen(double safeBottom, EdgeInsets? phoneInsets) {
+    final phoneOwner =
+        phoneInsets != null && widget.startPath.firstOrNull == 'admin';
+    return Scaffold(
+      body: SafeArea(
+        bottom: !phoneOwner,
+        minimum: EdgeInsets.only(bottom: phoneOwner ? 0 : safeBottom),
+        child: Pending(
+          start,
+          (s) => Builder(
+            builder: (context) {
+              if (s.offline case final saved?) {
+                return OfflineHome(widget.api.server, saved, reset);
+              }
+              if (widget.browser && !widget.api.isDisplay) {
+                final route = generation == 0
+                    ? widget.startPath
+                    : const <String>[];
+                final ownerPath = route.firstOrNull == 'admin';
+                final setup =
+                    route.firstOrNull == 'setup' ||
+                    [
+                      AccessForm.claim,
+                      AccessForm.recover,
+                      AccessForm.connect,
+                    ].contains(s.entrance?.form);
+                if (setup ||
+                    (ownerPath &&
+                        s.reader == null &&
+                        s.entrance?.admin != true)) {
+                  routes.root(ReaderLocation.setup);
+                  return SetupPage(
+                    access,
+                    reading: s.reader != null,
+                    done: reset,
+                    openAdmin: () => showPage<void>(
+                      context,
+                      OwnerPage(access, reader: s.reader != null),
+                      location: ReaderLocation.admin,
+                    ),
+                  );
+                }
+                if (ownerPath) {
+                  routes.root(ReaderLocation(route, 'Administration'));
+                  return OwnerPage(
+                    access,
+                    reader: s.reader != null,
+                    initial: route.elementAtOrNull(1),
+                  );
+                }
+              }
+              if (s.reader case final reader?) {
+                if (!reader.libraryAvailable && !widget.api.isDisplay) {
+                  entered = true;
+                  widget.api.onUnauthorized = reset;
+                  return EmptyLibrary(access, reader);
+                }
+                final style = StyleScope.of(context);
+                if (!widget.api.isDisplay &&
+                    style != null &&
+                    !style.settings.welcomed) {
+                  return Welcome(reader.name);
+                }
+                entered = true;
+                widget.api.onUnauthorized = reset;
+                return MediaQuery(
+                  data: MediaQuery.of(
                     context,
-                    OwnerPage(access, reader: s.reader != null),
-                    location: ReaderLocation.admin,
+                  ).copyWith(viewInsets: phoneInsets),
+                  child: Workspace(
+                    access,
+                    reader,
+                    reset,
+                    safeBottom: safeBottom,
+                    initial: link,
+                    takeHandoff: widget.browser ? widget.takeHandoff : null,
+                    takePair: widget.browser ? widget.takePair : null,
                   ),
                 );
               }
-              if (ownerPath) {
-                routes.root(ReaderLocation(route, 'Administration'));
-                return OwnerPage(
-                  access,
-                  reader: s.reader != null,
-                  initial: route.elementAtOrNull(1),
-                );
+              if (widget.api.isDisplay) {
+                return PairScreen(widget.api, reset, widget.changeServer);
               }
-            }
-            if (s.reader case final reader?) {
-              if (!reader.libraryAvailable && !widget.api.isDisplay) {
-                entered = true;
-                widget.api.onUnauthorized = reset;
-                return EmptyLibrary(access, reader);
-              }
-              final style = StyleScope.of(context);
-              if (!widget.api.isDisplay &&
-                  style != null &&
-                  !style.settings.welcomed) {
-                return Welcome(reader.name);
-              }
-              entered = true;
-              widget.api.onUnauthorized = reset;
-              return MediaQuery(
-                data: MediaQuery.of(context).copyWith(viewInsets: phoneInsets),
-                child: Workspace(
-                  access,
-                  reader,
-                  reset,
-                  safeBottom: safeBottom,
-                  initial: link,
-                  takeHandoff: widget.browser ? widget.takeHandoff : null,
-                  takePair: widget.browser ? widget.takePair : null,
-                ),
+              routes.root(
+                link.key == 'home' ? ReaderLocation.signIn : link.public,
               );
-            }
-            if (widget.api.isDisplay) {
-              return PairScreen(widget.api, reset, widget.changeServer);
-            }
-            routes.root(
-              link.key == 'home' ? ReaderLocation.signIn : link.public,
-            );
-            return AccessPage(
-              access,
-              s.entrance!,
-              reset,
-              invitation: generation == 0 ? widget.invitation : null,
-              navigate: widget.navigate,
-              changeServer: widget.changeServer,
-            );
-          },
+              return AccessPage(
+                access,
+                s.entrance!,
+                reset,
+                invitation: generation == 0 ? widget.invitation : null,
+                navigate: widget.navigate,
+                changeServer: widget.changeServer,
+              );
+            },
+          ),
+          retry: reset,
+          alternative: widget.changeServer,
         ),
-        retry: reset,
-        alternative: widget.changeServer,
       ),
-    ),
-  );
+    );
+  }
 }

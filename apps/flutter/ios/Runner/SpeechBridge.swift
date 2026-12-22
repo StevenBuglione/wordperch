@@ -37,7 +37,7 @@ final class SpeechBridge: NSObject, AVSpeechSynthesizerDelegate {
           return
         }
         let audio = AVAudioSession.sharedInstance()
-        try? audio.setCategory(.playback)
+        try? audio.setCategory(.playback, mode: .spokenAudio)
         try? audio.setActive(true)
         let phrase = AVSpeechUtterance(string: text)
         phrase.voice = selected
@@ -45,6 +45,7 @@ final class SpeechBridge: NSObject, AVSpeechSynthesizerDelegate {
         self.active = phrase
         self.turn = id
         self.synth.speak(phrase)
+        PlaybackGap.shared.close()
         reply(nil)
       case "stop":
         self.stop()
@@ -83,6 +84,7 @@ final class SpeechBridge: NSObject, AVSpeechSynthesizerDelegate {
   private func finish(_ utterance: AVSpeechUtterance, _ ok: Bool) {
     guard active === utterance else { return }
     active = nil
+    if ok { PlaybackGap.shared.open() }
     events.invokeMethod("done", arguments: ["turn": turn, "ok": ok] as [String: Any])
   }
 }

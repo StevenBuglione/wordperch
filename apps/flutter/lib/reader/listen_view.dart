@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,6 +13,7 @@ import 'listen_controller.dart';
 import 'listen_tv.dart';
 import 'listening_layout.dart';
 import 'listening_stage.dart';
+import 'now_playing.dart';
 import 'player_pull.dart';
 import 'reading_dock.dart';
 import 'reading_session.dart';
@@ -76,10 +79,28 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final words = context.words;
+    player.showOutside(
+      () => NowPlaying(
+        player,
+        widget.book,
+        (section) => words.libraryChapter(section + 1),
+        () async => (await widget.session.cover(widget.book.id))?.bytes,
+      ),
+    );
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
-      player.pause();
+      if (player.keepsPlaying) {
+        unawaited(player.r.save().catchError((Object _) => false));
+      } else {
+        player.pause();
+      }
     }
   }
 

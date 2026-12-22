@@ -45,7 +45,7 @@ class ListeningDock extends ChangeNotifier with WidgetsBindingObserver {
     if (player == null || state == AppLifecycleState.resumed) return;
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
-      player.pause();
+      if (!player.keepsPlaying) player.pause();
     }
     if (!_saving) unawaited(player.r.save().catchError((Object _) => false));
   }
