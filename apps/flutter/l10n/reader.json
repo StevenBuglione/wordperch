@@ -2446,5 +2446,57 @@
   "voicePickAllowOnly": {
     "en": "Allow and hear the voices",
     "es": "Permitir y escuchar las voces"
+  },
+  "ownerCodeAbout": {
+    "en": "Administration is for the server’s owner. Run a command on the computer that runs your server, then enter the one-time code it prints.",
+    "es": "La administración es para el propietario del servidor. Ejecuta un comando en el equipo donde está tu servidor y escribe el código de un solo uso que aparece."
+  },
+  "ownerCodeGet": {
+    "en": "Get a code",
+    "es": "Obtener un código"
+  },
+  "ownerCodeDocker": {
+    "en": "With Docker",
+    "es": "Con Docker"
+  },
+  "ownerCodeFolder": {
+    "en": "Or in the server’s folder",
+    "es": "O en la carpeta del servidor"
+  },
+  "ownerCodeCopy": {
+    "en": "Copy command",
+    "es": "Copiar comando"
+  },
+  "ownerCodeWrong": {
+    "en": "That code is wrong or has expired. Run the command again for a new one.",
+    "es": "Ese código no es correcto o ha caducado. Vuelve a ejecutar el comando para obtener otro."
+  },
+  "ownerCodeNone": {
+    "en": "Your server isn’t waiting for a code. Run the command to get a new one.",
+    "es": "Tu servidor no espera ningún código. Ejecuta el comando para obtener uno nuevo."
+  },
+  "ownerCodeLimit": {
+    "en": "Too many wrong tries. Run the command again for a new code.",
+    "es": "Demasiados intentos fallidos. Vuelve a ejecutar el comando para obtener otro código."
+  },
+  "ownerCodeShape": {
+    "en": "That isn’t a whole server code. Copy all 43 characters and try again.",
+    "es": "El código no está completo. Copia los 43 caracteres e inténtalo de nuevo."
+  },
+  "ownerRememberPhone": {
+    "en": "Keep me signed in on this iPhone",
+    "es": "Mantener la sesión en este iPhone"
+  },
+  "ownerRemember": {
+    "en": "Keep me signed in on this device",
+    "es": "Mantener la sesión en este dispositivo"
+  },
+  "ownerRememberNote": {
+    "en": "Lasts 30 days, or 8 hours when off. Signing in here ends the owner’s other sessions.",
+    "es": "Dura 30 días, u 8 horas si está desactivado. Al iniciar sesión aquí se cierran las demás sesiones del propietario."
+  },
+  "ownerCodeHint": {
+    "en": "Enter code",
+    "es": "Escribe el código"
   }
 }

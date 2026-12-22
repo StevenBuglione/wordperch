@@ -6,8 +6,7 @@ use axum::extract::Request;
 use axum::http::{StatusCode, header};
 use axum::response::Response;
 use serde::Deserialize;
-use wordperch_accounts_api::owner;
-use wordperch_accounts_api::owner::Claim;
+use wordperch_accounts_api::owner::{Claim, Stay};
 use wordperch_core::utf16;
 
 use super::Api;
@@ -32,6 +31,8 @@ pub(super) async fn status<S: Services>(api: &Arc<Api<S>>) -> Result<Response, R
 struct ClaimRequest {
     code: String,
     name: String,
+    #[serde(default)]
+    remember: Option<bool>,
 }
 
 pub(super) async fn claim<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
@@ -61,8 +62,13 @@ pub(super) async fn claim<S: Services>(api: &Arc<Api<S>>, request: Request) -> R
         return error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_claim_request");
     }
     let code = parsed.code;
+    let stay = if parsed.remember.unwrap_or_default() {
+        Stay::Remembered
+    } else {
+        Stay::Brief
+    };
     let result = api
-        .db(move |store| store.write(|tx| S::AccountsOwner::claim(tx, &code, &name, wordperch_store::now())))
+        .db(move |store| store.write(|tx| S::AccountsOwner::claim(tx, &code, &name, stay, wordperch_store::now())))
         .await;
     match result {
         Ok(Claim::Success(session)) => {
@@ -70,7 +76,7 @@ pub(super) async fn claim<S: Services>(api: &Arc<Api<S>>, request: Request) -> R
             let cookie = Cookie {
                 name: "wordperch-owner",
                 value: &session,
-                max_age: owner::SESSION_SECONDS,
+                max_age: stay.seconds(),
                 expires_epoch: false,
                 path: api.cookie_path(),
                 secure: origin.starts_with("https:"),

@@ -48,6 +48,7 @@ class StudioLibrary {
   final _owner = SampleOwner();
   final study = SampleStudy();
   bool _signedOut;
+  late bool _administers = state == 'owner';
   int _pairing = 0;
   bool _inboxRead = false;
   Json _preferences = {'defaultModel': 'source'};
@@ -222,6 +223,14 @@ class StudioLibrary {
     if (path == 'auth/kavita' || path == 'me' && _signedOut) {
       return http.Response('{}', 401);
     }
+    if (path == 'setup/claim' && !tv) {
+      final code = (jsonDecode(r.body) as Json)['code'] as String;
+      if (code.startsWith('wrong')) {
+        return http.Response('{"code":"claim_invalid_or_expired"}', 401);
+      }
+      _administers = true;
+      return http.Response('{"state":"owner_ready"}', 201);
+    }
     if (path == 'setup/status') return jsonReply({'state': 'owner_ready'});
     if (path == 'capabilities') {
       return jsonReply({
@@ -237,7 +246,9 @@ class StudioLibrary {
       });
     }
     if (path.startsWith('admin/') || path.startsWith('metadata/')) {
-      if (state != 'owner' || tv || _signedOut) return http.Response('{}', 403);
+      if (!_administers || tv || _signedOut) {
+        return http.Response('{"code":"owner_required"}', 403);
+      }
       if (path == 'admin/plugins' && r.method == 'POST') {
         return _owner.plugins.upload(r.bodyBytes)
             ? jsonReply({})

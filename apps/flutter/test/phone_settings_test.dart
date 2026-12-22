@@ -8,6 +8,23 @@ import 'reader_settings_test.dart' show back, settings, tap;
 import 'review_test.dart' show button;
 
 void main() {
+  testWidgets('Every phone reader can reach the owner sign-in', (t) async {
+    await settings(t, Display.phone);
+    await tap(t, 'Administration');
+    expect(find.text('Sign in as owner'), findsOneWidget);
+  });
+  testWidgets('A signed-in owner manages the server from the phone app', (
+    t,
+  ) async {
+    await settings(t, Display.phone, owner: true, browser: false);
+    await tap(t, 'Administration');
+    expect(find.text('System health'), findsOneWidget);
+  });
+  testWidgets('A TV never offers administration', (t) async {
+    await settings(t, Display.tv);
+    expect(find.text('Administration'), findsNothing);
+  });
+
   testWidgets('Settings returns to the owner row after edge swipes', (t) async {
     await settings(t, Display.phone, owner: true);
     await tap(t, 'Administration');

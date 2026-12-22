@@ -54,6 +54,7 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     )?;
     for bad in [
         json!({"code": "short", "name": "Synthetic"}),
+        json!({"code": "short", "name": "Synthetic", "remember": true}),
         json!({"code": WRONG, "name": " "}),
         json!({"code": WRONG, "name": "x".repeat(81)}),
         json!({"code": WRONG, "name": "Line\nbreak"}),
@@ -86,7 +87,7 @@ fn recover(cx: &Context<'_>) -> anyhow::Result<()> {
             Method::POST,
             As::Nobody,
             CLAIM,
-            Payload::Json(&json!({"code": code, "name": "Recovered"})),
+            Payload::Json(&json!({"code": code, "name": "Recovered", "remember": true})),
             &[],
         )?
         .expect(201)?;
@@ -96,6 +97,13 @@ fn recover(cx: &Context<'_>) -> anyhow::Result<()> {
         claimed.json()?
     );
     let owner = cookie(&claimed, "wordperch-owner")?;
+    ensure!(
+        claimed
+            .header_values("set-cookie")
+            .iter()
+            .any(|c| c.starts_with("wordperch-owner=") && c.contains("Max-Age=2592000")),
+        "a remembered owner session lasts thirty days"
+    );
     refused(
         &cx.client.get(As::Cookie(&previous), "/api/v2/me")?,
         401,

@@ -208,7 +208,7 @@ class LibrarySession extends ChangeNotifier {
   }
 
   late final localAccounts = WordPerchAccounts(api).supported();
-  late Future<bool> admin = access.owner().then((v) => v != null);
+  Future<bool> get admin => access.administers;
   bool _disposed = false;
   final _ways = <String, Future<ReadingWay>>{};
   ({String book, ReadingWay way})? _returning;

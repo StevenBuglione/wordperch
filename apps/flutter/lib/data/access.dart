@@ -31,10 +31,37 @@ class Access {
     );
   }
 
+  bool get holdsOwner => !api.isDisplay;
+  Future<bool>? _administers;
+  Future<bool> get administers =>
+      _administers ??= owner().then((overview) => overview != null);
+
   Future<Json?> owner() async {
-    if (!browser || api.isDisplay) return null;
+    if (!holdsOwner) return null;
     final response = await api.call(Operation.adminOverview, allow: {401, 403});
-    return response.status == 200 ? response.object : null;
+    final overview = response.status == 200 ? response.object : null;
+    _administers = Future.value(overview != null);
+    return overview;
+  }
+
+  Future<OwnerEntry> recover(String code, {bool remember = false}) async {
+    if (!holdsOwner) throw const ApiFailure(403, 'reader_required');
+    final reply = await api.call(
+      Operation.claimInstallation,
+      body: ClaimRequest(
+        code: code,
+        name_: 'Owner',
+        remember: remember ? true : null,
+      ).toJson(),
+      allow: {400, 401, 409, 422, 429},
+    );
+    return switch (reply.status) {
+      401 => OwnerEntry.refused,
+      409 => OwnerEntry.unissued,
+      429 => OwnerEntry.limited,
+      400 || 422 => OwnerEntry.malformed,
+      _ => OwnerEntry.entered,
+    };
   }
 
   Future<void> claim(String name, String code) async {
@@ -80,6 +107,13 @@ class Access {
   Uri get provider =>
       api.address(Operation.startOidcSignIn, query: {'intent': 'sign-in'});
 }
+
+enum OwnerEntry { entered, refused, unissued, limited, malformed }
+
+final _serverCode = RegExp(r'(?<![\w-])[\w-]{43}(?![\w-])');
+String? serverCode(String entry) =>
+    _serverCode.firstMatch(entry)?.group(0) ??
+    _serverCode.firstMatch(entry.replaceAll(RegExp(r'\s+'), ''))?.group(0);
 
 enum AccessForm {
   claim,

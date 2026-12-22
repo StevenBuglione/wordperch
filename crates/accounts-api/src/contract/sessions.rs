@@ -8,7 +8,7 @@ use crate::Common;
 use crate::invitations::Invitations;
 use crate::keys::{Input, Keys};
 use crate::oidc_sign_in::OidcSignIn;
-use crate::owner::{Claim, Owner, SESSION_SECONDS};
+use crate::owner::{Claim, Owner, SESSION_SECONDS, Stay};
 use crate::reader::Reader;
 
 fn reader_key(libraries: Option<&[&str]>) -> Input {
@@ -273,7 +273,10 @@ where
         "owner_required",
     )?;
     assert_eq!(
-        held("claim", <A as Owner<D>>::claim(tx, &"c".repeat(43), "Other", NOW))?,
+        held(
+            "claim",
+            <A as Owner<D>>::claim(tx, &"c".repeat(43), "Other", Stay::Brief, NOW)
+        )?,
         Claim::Unavailable
     );
     let session = some(

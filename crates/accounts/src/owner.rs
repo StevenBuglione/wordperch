@@ -5,7 +5,7 @@ use wordperch_crypto::tokens::verifier;
 use wordperch_store::CachedReads as _;
 
 use crate::{Result, secret_token, token_shaped};
-pub use wordperch_accounts_api::owner::{Claim, SESSION_SECONDS};
+pub use wordperch_accounts_api::owner::{Claim, REMEMBERED_SESSION_SECONDS, SESSION_SECONDS, Stay};
 
 pub fn name(db: &Connection) -> Result<Option<String>> {
     Ok(db.query_row_cached("SELECT owner FROM installation WHERE singleton=1", [], |row| row.get(0))?)
@@ -47,7 +47,7 @@ pub fn issue(db: &Transaction<'_>, recovery: bool, now: i64) -> Result<String> {
     Ok(token)
 }
 
-pub fn claim(db: &Transaction<'_>, token: &str, name: &str, now: i64) -> Result<Claim> {
+pub fn claim(db: &Transaction<'_>, token: &str, name: &str, stay: Stay, now: i64) -> Result<Claim> {
     let claimed = self::name(db)?.is_some();
     let challenge = db
         .query_row_cached(
@@ -96,7 +96,7 @@ pub fn claim(db: &Transaction<'_>, token: &str, name: &str, now: i64) -> Result<
     let session = secret_token()?;
     db.execute(
         "INSERT INTO admin_session VALUES(?, ?)",
-        params![verifier(&session).as_slice(), now + SESSION_SECONDS],
+        params![verifier(&session).as_slice(), now + stay.seconds()],
     )?;
     audit(
         db,
