@@ -379,7 +379,7 @@ async fn a_study_explain_runs_through_the_gate_on_claudes_route() {
             provider.account.as_deref(),
             provider.model.as_deref()
         ),
-        ("Claude", "CL", Some("your plan"), Some("haiku"))
+        ("Claude", "CL", Some("your plan"), Some("Haiku"))
     );
     let explain = world.engine.inputs().last().cloned().unwrap();
     assert_eq!(

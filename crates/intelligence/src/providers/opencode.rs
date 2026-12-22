@@ -466,7 +466,7 @@ mod tests {
             ])
         );
         assert_eq!(settings["providers"]["wordperch"]["settings"]["apiKey"], PLACEHOLDER);
-        assert_eq!(settings["policies"].as_array().unwrap().len(), 11);
+        assert_eq!(settings["policies"].as_array().unwrap().len(), 27);
         assert_eq!(config(" meta/muse", "http://10.89.0.2:8080/api/v1"), Err("model"));
         assert_eq!(
             config("meta/muse", "http://relay:8080/api/v1"),
