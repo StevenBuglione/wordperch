@@ -177,6 +177,14 @@ class _EntranceState extends State<Entrance>
     vsync: this,
     duration: Duration(milliseconds: 620 + widget.delay),
   );
+  late final eased = CurvedAnimation(
+    parent: arrive,
+    curve: Interval(
+      widget.delay / (620 + widget.delay),
+      1,
+      curve: const Cubic(.16, 1, .3, 1),
+    ),
+  );
   bool started = false;
 
   @override
@@ -193,17 +201,13 @@ class _EntranceState extends State<Entrance>
 
   @override
   void dispose() {
+    eased.dispose();
     arrive.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final start = widget.delay / (620 + widget.delay);
-    final eased = CurvedAnimation(
-      parent: arrive,
-      curve: Interval(start, 1, curve: const Cubic(.16, 1, .3, 1)),
-    );
     return AnimatedBuilder(
       animation: eased,
       child: widget.child,
@@ -297,35 +301,14 @@ class _AmbientState extends State<Ambient> with SingleTickerProviderStateMixin {
   );
 }
 
-const _hues = <Color>[
-  Color(0xff5e7ce2),
-  Color(0xffd66ba0),
-  Color(0xffe0a458),
-  Color(0xff4fb286),
-  Color(0xff9b72cf),
-  Color(0xff3aa6b9),
-  Color(0xffc96f4a),
-  Color(0xff8a9a5b),
-];
-
-const _known = [
-  'jonathan',
-  'mina',
-  'arthur',
-  'renfield',
-  'lucy',
-  'seward',
-  'quincey',
-  'helsing',
-];
-
 Color hueFor(String id) {
-  final name = id.toLowerCase().split(' ').last;
-  final known = _known.indexOf(name);
-  return _hues[(known >= 0
-          ? known
-          : name.codeUnits.fold(7, (a, b) => (a * 31 + b) & 0xffff)) %
-      _hues.length];
+  final name = id.toLowerCase().trim().split(' ').last;
+  var mix = 2166136261;
+  for (final unit in name.codeUnits) {
+    mix = ((mix ^ unit) * 403) & 0x7fffffff;
+  }
+  mix = (mix ^ (mix >> 13)) & 0xffff;
+  return HSLColor.fromAHSL(1, mix % 360, .5, .6).toColor();
 }
 
 class Medallion extends StatelessWidget {

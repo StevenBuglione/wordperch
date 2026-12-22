@@ -58,6 +58,12 @@ class MockAgent extends ChangeNotifier {
   void Function(String name, Map<String, Object?> context)? onAction;
   void Function(String scene)? onOpen;
   bool _gone = false;
+  bool get gone => _gone;
+
+  Future<bool> wait(int ms) async {
+    await Future<void>.delayed(Duration(milliseconds: ms));
+    return !_gone;
+  }
 
   void _note(bool outgoing, String kind, String detail) {
     wire.add(WireNote(outgoing, kind, detail));

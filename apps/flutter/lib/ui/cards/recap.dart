@@ -13,7 +13,7 @@ class Recap extends StatefulWidget {
     required this.page,
     required this.turn,
     required this.done,
-    this.closing = 'Pick up at Chapter 13',
+    this.closing = 'Keep reading',
     super.key,
   });
   final List<Fields> pages;
@@ -91,7 +91,17 @@ class _RecapState extends State<Recap> with SingleTickerProviderStateMixin {
             child: AnimatedBuilder(
               key: ValueKey(widget.page),
               animation: clock,
-              child: Vignette(page.text('scene')),
+              child: LayoutBuilder(
+                builder: (context, box) => Align(
+                  alignment: Alignment.topCenter,
+                  child: SizedBox(
+                    height: box.maxHeight > box.maxWidth
+                        ? box.maxHeight * .76
+                        : box.maxHeight,
+                    child: Vignette(page['scene']),
+                  ),
+                ),
+              ),
               builder: (context, child) => Transform.scale(
                 scale:
                     1.02 +
@@ -111,10 +121,10 @@ class _RecapState extends State<Recap> with SingleTickerProviderStateMixin {
                   Color(0x99000000),
                   Color(0x00000000),
                   Color(0x00000000),
-                  Color(0xd9000000),
-                  Color(0xf5000000),
+                  Color(0xff0b0a0c),
+                  Color(0xff0b0a0c),
                 ],
-                stops: [0, .18, .46, .76, 1],
+                stops: [0, .18, .5, .735, 1],
               ),
             ),
           ),

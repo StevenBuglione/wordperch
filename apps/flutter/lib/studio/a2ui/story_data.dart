@@ -5,7 +5,21 @@ const homeTiles = [
     'id': 'recap',
     'title': 'Previously on Dracula',
     'detail': 'Thirteen chapters in under a minute',
-    'art': 'castle',
+    'scene': {
+      'place': 'castle',
+      'hour': 'night',
+      'weather': 'clear',
+      'mood': 'eerie',
+      'things': [
+        {
+          'id': 'coach',
+          'kind': 'carriage',
+          'at': 30,
+          'depth': 'far',
+          'color': 'black',
+        },
+      ],
+    },
     'wide': true,
   },
   {
@@ -19,6 +33,7 @@ const homeTiles = [
     'title': 'Mina Murray',
     'detail': 'How she’s changed',
     'art': 'person',
+    'letter': 'M',
   },
   {'id': 'quiz', 'title': 'Quiz me', 'detail': 'Four questions', 'art': 'quiz'},
   {
@@ -44,6 +59,11 @@ const homeTiles = [
     'title': 'What’s next',
     'detail': 'Mix a mood, get a book',
     'art': 'covers',
+    'covers': [
+      'assets/welcome/moby-dick.jpg',
+      'assets/welcome/the-time-machine.jpg',
+      'assets/welcome/the-picture-of-dorian-gray.jpg',
+    ],
   },
   {
     'id': 'chat',
@@ -67,7 +87,7 @@ const recapPages = [
     'text': 'The Demeter runs aground at Whitby in a storm. Its captain is dead at the wheel. A huge dog leaps ashore and disappears.',
   },
   {
-    'scene': 'cliff',
+    'scene': 'shore',
     'chapters': 'Chapter 8',
     'title': 'Something on the cliff',
     'text': 'Mina follows Lucy, sleepwalking, to the old churchyard. For a moment she sees something long and dark bending over her.',

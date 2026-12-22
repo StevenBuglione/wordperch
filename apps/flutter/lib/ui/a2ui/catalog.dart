@@ -10,7 +10,12 @@ import '../cards/scrubber.dart';
 import '../cards/shell.dart';
 import '../cards/tide.dart';
 import '../typography.dart';
+import 'catalog_mind.dart';
 import 'catalog_pages.dart';
+import 'catalog_read.dart';
+import 'catalog_shared.dart';
+import 'catalog_touch.dart';
+import 'catalog_world.dart';
 import 'story_card.dart';
 
 export 'story_card.dart' show storyCatalogId;
@@ -20,6 +25,11 @@ final storyCatalog = CatalogImplementation(
   protocolVersion: A2uiProtocolVersion.v1_0,
   components: [
     ...pageCards,
+    ...sharedCards,
+    ...readCards,
+    ...touchCards,
+    ...worldCards,
+    ...mindCards,
     storyCard(
       'Page',
       (p, children) => StoryPage(
@@ -96,8 +106,9 @@ final storyCatalog = CatalogImplementation(
         title: p.string('title') ?? 'Where the story is',
         stops: [for (final f in p.rows('stops')) Stop(f)],
         chapter: p.whole('chapter', 1),
+        linked: p.boolean('linked') ?? true,
       ),
-      values: ['title', 'stops', 'chapter'],
+      values: ['title', 'stops', 'chapter', 'linked'],
     ),
     storyCard(
       'Tide',

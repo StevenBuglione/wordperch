@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../motion.dart';
 import '../typography.dart';
+import 'jacket.dart';
 import 'shell.dart';
 
 class StoryPage extends StatelessWidget {
@@ -27,7 +28,7 @@ class StoryPage extends StatelessWidget {
             16,
             safe.top + 58,
             16,
-            safe.bottom + (dock.isEmpty ? 24 : 120),
+            safe.bottom + (dock.isEmpty ? 24 : 136),
           ),
           children: [
             for (final child in children)
@@ -136,7 +137,20 @@ class BookSky extends StatelessWidget {
               ),
               child: Ambient(
                 seconds: 28,
-                child: Image.asset(cover, fit: BoxFit.cover),
+                child: Jacket.painted(cover)
+                    ? DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Jacket.read(cover).$3,
+                              Jacket.read(cover).$4,
+                            ],
+                          ),
+                        ),
+                      )
+                    : Image.asset(cover, fit: BoxFit.cover),
                 builder: (context, turn, child) => Transform.scale(
                   scale: 1.35 + .1 * wave(turn),
                   child: Transform.rotate(
@@ -188,22 +202,7 @@ class BookHeader extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     spacing: 16,
     children: [
-      DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(7),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x90000000),
-              blurRadius: 24,
-              offset: Offset(0, 12),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(7),
-          child: Image.asset(cover, width: 74, height: 111, fit: BoxFit.cover),
-        ),
-      ),
+      Jacket(cover),
       Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -8,6 +8,7 @@ import '../motion.dart';
 import '../typography.dart';
 import 'models.dart';
 import 'shell.dart';
+import 'world_outline.dart';
 
 const _coast = <List<(double, double)>>[
   [
@@ -157,17 +158,19 @@ class Journey extends StatefulWidget {
     required this.stops,
     required this.chapter,
     this.title = 'Where the story is',
+    this.linked = true,
     super.key,
   });
   final List<Stop> stops;
   final int chapter;
   final String title;
+  final bool linked;
   @override
   State<Journey> createState() => _JourneyState();
 }
 
 class _JourneyState extends State<Journey> {
-  bool whole = false;
+  late bool whole = !widget.linked;
 
   @override
   Widget build(BuildContext context) {
@@ -187,7 +190,13 @@ class _JourneyState extends State<Journey> {
           },
           child: Padding(
             padding: const EdgeInsets.only(left: 12, bottom: 12),
-            child: Pill(whole ? 'Follow' : 'Whole trip'),
+            child: Pill(
+              whole
+                  ? 'Zoom in'
+                  : widget.linked
+                  ? 'Whole trip'
+                  : 'Whole map',
+            ),
           ),
         ),
       ),
@@ -234,6 +243,7 @@ class _JourneyState extends State<Journey> {
                     zoom,
                     BookTint.of(context),
                     latest?.name,
+                    widget.linked,
                   ),
                 ),
               ),
@@ -246,34 +256,66 @@ class _JourneyState extends State<Journey> {
 }
 
 class _Atlas extends CustomPainter {
-  _Atlas(this.stops, this.travel, this.turn, this.zoom, this.tint, this.latest);
+  _Atlas(
+    this.stops,
+    this.travel,
+    this.turn,
+    this.zoom,
+    this.tint,
+    this.latest,
+    this.linked,
+  );
+  final bool linked;
   final List<Stop> stops;
   final double travel, turn, zoom;
   final BookTint tint;
   final String? latest;
 
   static List<Offset>? _dots;
-  static Size? _sized;
+  static String? _drawn;
 
-  static Offset place(double lon, double lat, Size size) {
-    double merc(double v) =>
-        math.log(math.tan(math.pi / 4 + v * math.pi / 360));
-    const west = -12.0, east = 33.5;
-    final scale = size.width / (east - west);
-    final north = merc(59.4) * 180 / math.pi;
+  static double _merc(double v) =>
+      math.log(math.tan(math.pi / 4 + v.clamp(-80, 80) * math.pi / 360)) *
+      180 /
+      math.pi;
+
+  late final _frame = _fit();
+
+  Rect _fit() {
+    var box = Rect.fromCircle(
+      center: Offset(stops.first.lon, -_merc(stops.first.lat)),
+      radius: 0,
+    );
+    for (final s in stops) {
+      box = box.expandToInclude(
+        Rect.fromCircle(center: Offset(s.lon, -_merc(s.lat)), radius: 0),
+      );
+    }
+    return box;
+  }
+
+  Offset place(double lon, double lat, Size size) {
+    final wide = math.max(
+      math.max(_frame.width, _frame.height * size.width / size.height) * 1.5,
+      7,
+    );
+    final scale = size.width / wide;
     return Offset(
-      (lon - west) * scale,
-      (north - merc(lat) * 180 / math.pi) * scale,
+      size.width / 2 + (lon - _frame.center.dx) * scale,
+      size.height / 2 + (-_merc(lat) - _frame.center.dy) * scale,
     );
   }
 
-  static List<Offset> dots(Size size) {
-    if (_sized == size && _dots != null) return _dots!;
+  List<Offset> dots(Size size) {
+    final name = '$size $_frame';
+    if (_drawn == name && _dots != null) return _dots!;
     final land = Path();
-    for (final shore in _coast) {
-      land.addPolygon([
-        for (final (lon, lat) in shore) place(lon, lat, size),
-      ], true);
+    for (final shore in [..._coast, ...worldOutline]) {
+      final part = Path()
+        ..addPolygon([
+          for (final (lon, lat) in shore) place(lon, lat, size),
+        ], true);
+      land.addPath(part, Offset.zero);
     }
     const step = 3.9;
     final found = <Offset>[];
@@ -284,7 +326,7 @@ class _Atlas extends CustomPainter {
       }
       row++;
     }
-    _sized = size;
+    _drawn = name;
     return _dots = found;
   }
 
@@ -318,8 +360,8 @@ class _Atlas extends CustomPainter {
     final points = [for (final p in flat) p * zoom + shift];
     final whole = travel.floor();
     final part = travel - whole;
-    var head = points.first;
-    for (var i = 0; i < points.length - 1 && i <= whole; i++) {
+    var head = linked ? points.first : here * zoom + shift;
+    for (var i = 0; linked && i < points.length - 1 && i <= whole; i++) {
       final portion = i < whole ? 1.0 : part;
       if (portion <= 0) break;
       final a = points[i], b = points[i + 1];

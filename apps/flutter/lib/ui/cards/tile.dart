@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../haptics.dart';
 import '../motion.dart';
 import '../typography.dart';
+import 'jacket.dart';
 import 'models.dart';
 import 'shell.dart';
 import 'vignette.dart';
@@ -71,7 +72,9 @@ class _TileState extends State<_Tile> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                wide ? Vignette(tile.text('art')) : _Art(tile.text('art')),
+                wide || tile['scene'] != null
+                    ? Vignette(tile['scene'])
+                    : _Art(tile),
                 if (wide)
                   const DecoratedBox(
                     decoration: BoxDecoration(
@@ -123,8 +126,8 @@ class _TileState extends State<_Tile> {
 }
 
 class _Art extends StatelessWidget {
-  const _Art(this.kind);
-  final String kind;
+  const _Art(this.tile);
+  final Fields tile;
 
   static const _washes = {
     'web': [Color(0xff43306e), Color(0xff17112b)],
@@ -138,7 +141,9 @@ class _Art extends StatelessWidget {
   };
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
+  Widget build(BuildContext context) => _wash(tile.text('art'));
+
+  Widget _wash(String kind) => DecoratedBox(
     decoration: BoxDecoration(
       gradient: LinearGradient(
         begin: Alignment.topLeft,
@@ -152,11 +157,12 @@ class _Art extends StatelessWidget {
         height: 132,
         width: double.infinity,
         child: kind == 'covers'
-            ? const _Fan()
+            ? _Fan(tile.words('covers'))
             : Ambient(
                 seconds: 10,
-                builder: (context, turn, _) =>
-                    CustomPaint(painter: _ArtPainter(kind, turn)),
+                builder: (context, turn, _) => CustomPaint(
+                  painter: _ArtPainter(kind, turn, tile.text('letter', '?')),
+                ),
               ),
       ),
     ),
@@ -164,38 +170,26 @@ class _Art extends StatelessWidget {
 }
 
 class _Fan extends StatelessWidget {
-  const _Fan();
+  const _Fan(this.covers);
+  final List<String> covers;
   @override
   Widget build(BuildContext context) => Stack(
     alignment: Alignment.center,
     children: [
-      for (final (cover, turn, x, y) in const [
-        ('moby-dick', -.22, -38.0, 12.0),
-        ('the-time-machine', .22, 38.0, 12.0),
-        ('the-picture-of-dorian-gray', 0.0, 0.0, 2.0),
+      for (final (cover, turn, x, y) in [
+        for (final (i, cover) in covers.take(3).indexed)
+          (
+            cover,
+            const [-.22, .22, .0][i],
+            const [-38.0, 38.0, .0][i],
+            const [12.0, 12.0, 2.0][i],
+          ),
       ])
         Transform.translate(
           offset: Offset(x, y),
           child: Transform.rotate(
             angle: turn,
-            child: Container(
-              width: 66,
-              height: 99,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6),
-                image: DecorationImage(
-                  image: AssetImage('assets/welcome/$cover.jpg'),
-                  fit: BoxFit.cover,
-                ),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x80000000),
-                    blurRadius: 14,
-                    offset: Offset(0, 6),
-                  ),
-                ],
-              ),
-            ),
+            child: Jacket(cover, width: 66, radius: 6),
           ),
         ),
     ],
@@ -203,8 +197,8 @@ class _Fan extends StatelessWidget {
 }
 
 class _ArtPainter extends CustomPainter {
-  _ArtPainter(this.kind, this.turn);
-  final String kind;
+  _ArtPainter(this.kind, this.turn, this.letter);
+  final String kind, letter;
   final double turn;
 
   @override
@@ -326,7 +320,7 @@ class _ArtPainter extends CustomPainter {
               colors: [Color(0xffffc4dc), Color(0xffb04a7e)],
             ).createShader(Rect.fromCircle(center: c, radius: 30)),
         );
-        _glyph(canvas, 'M', c, 32, Colors.white);
+        _glyph(canvas, letter, c, 32, Colors.white);
       case 'nights':
         for (var i = 0; i < 21; i++) {
           final at = c + Offset((i % 7 - 3) * 18.0, (i ~/ 7 - 1) * 21.0);

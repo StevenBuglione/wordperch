@@ -13,6 +13,8 @@ import '../../ui/typography.dart';
 import '../../ui/wp_glyph.dart';
 import 'agent.dart';
 import 'chat_page.dart';
+import 'directory.dart';
+import 'registry.dart';
 import 'scenes.dart';
 
 class StoryShowcase extends StatelessWidget {
@@ -51,24 +53,23 @@ class _Stage extends StatefulWidget {
 }
 
 class _StageState extends State<_Stage> {
-  String scene = Uri.base.queryParameters['scene'] ?? 'home';
+  String scene = Uri.base.queryParameters['scene'] ?? 'all';
   int run = 0;
   late MockAgent agent = start();
 
   MockAgent start() {
-    if (!Scenes.titles.containsKey(scene)) scene = 'home';
+    if (!studioScenes.containsKey(scene)) scene = 'all';
     final next = MockAgent();
     next.onOpen = open;
-    if (scene != 'chat') {
-      unawaited(Future<void>.microtask(() => Scenes.play(next, scene)));
-    }
+    final play = scene == 'chat' ? null : studioScenes[scene]?.play;
+    if (play != null) unawaited(Future<void>.microtask(() => play(next)));
     return next;
   }
 
   void open(String name) => setState(() {
     final old = agent;
     unawaited(Future<void>.delayed(const Duration(seconds: 1), old.dispose));
-    scene = Scenes.titles.containsKey(name) ? name : 'home';
+    scene = studioScenes.containsKey(name) ? name : 'all';
     agent = start();
     run++;
   });
@@ -90,8 +91,15 @@ class _StageState extends State<_Stage> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          scene == 'chat' ? ChatPage(agent) : SurfaceView(agent, Scenes.page),
-          if (scene != 'home') _Back(() => open('home'), scene == 'recap'),
+          switch (scene) {
+            'all' => Directory(open),
+            'chat' => ChatPage(agent),
+            _ => TintScope(
+              BookTint.named(studioScenes[scene]?.tint),
+              child: SurfaceView(agent, Scenes.page),
+            ),
+          },
+          if (scene != 'all') _Back(() => open('all'), scene == 'recap'),
         ],
       ),
     ),
@@ -122,30 +130,41 @@ class _StageState extends State<_Stage> {
   );
 
   Widget menu() => ListView(
-    padding: const EdgeInsets.fromLTRB(26, 40, 10, 20),
+    padding: const EdgeInsets.fromLTRB(22, 40, 10, 40),
     children: [
-      text('A2UI in WordPerch', 22, weight: FontWeight.w700, tracking: -.5),
-      const SizedBox(height: 18),
-      for (final MapEntry(key: id, value: (name, about))
-          in Scenes.titles.entries)
-        InkWell(
-          onTap: () => open(id),
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            decoration: BoxDecoration(
-              color: id == scene ? const Color(0x1fffffff) : null,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                text(name, 16, weight: FontWeight.w600),
-                text(about, 13, color: cardQuiet),
-              ],
-            ),
+      Padding(
+        padding: const EdgeInsets.only(left: 12),
+        child: text(
+          'A2UI in WordPerch',
+          22,
+          weight: FontWeight.w700,
+          tracking: -.5,
+        ),
+      ),
+      for (final group in sceneGroups) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 24, 0, 6),
+          child: text(
+            group.name,
+            14,
+            weight: FontWeight.w600,
+            color: cardQuiet,
           ),
         ),
+        for (final item in group.scenes)
+          InkWell(
+            onTap: () => open(item.id),
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: item.id == scene ? const Color(0x24ffffff) : null,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: text(item.title, 15.5, weight: FontWeight.w500),
+            ),
+          ),
+      ],
     ],
   );
 }
