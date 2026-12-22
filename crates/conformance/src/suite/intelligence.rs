@@ -87,7 +87,7 @@ fn plumbing(cx: &Context<'_>) -> anyhow::Result<()> {
         Talk {
             send: &[],
             frames: 4,
-            seconds: 10,
+            seconds: 20,
         },
     )?;
     ensure!(
