@@ -102,7 +102,9 @@ fn shelf_and_font_ids_are_identifiers() {
         ("127.0.0.1:36035", "127.0.0.1:<test port>"),
         ("speech.example.org:36035", "speech.example.org:36035"),
     ] {
-        assert_eq!(norm(&json!({"destination": seen})), json!({"destination": kept}));
+        for key in ["destination", "label", "model"] {
+            assert_eq!(norm(&json!({key: seen})), json!({key: kept}));
+        }
     }
     assert_eq!(
         norm(&json!({"name": "ask.keepDays", "value": "90"})),

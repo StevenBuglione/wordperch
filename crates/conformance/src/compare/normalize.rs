@@ -165,7 +165,7 @@ pub fn mask_secret(key: Option<&str>, text: &str) -> Option<String> {
         {
             Some("<app login>".into())
         }
-        Some("destination")
+        Some("destination" | "label" | "model")
             if text
                 .strip_prefix("127.0.0.1:")
                 .is_some_and(|port| port.len() == 5 && port.bytes().all(|b| b.is_ascii_digit())) =>
