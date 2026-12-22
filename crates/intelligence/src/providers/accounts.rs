@@ -142,7 +142,7 @@ pub fn claude(wiring: &Wiring) -> Entry {
 
 fn claude_entry(wiring: &Wiring) -> (Entry, ClaudeProvider) {
     let provider = ClaudeProvider::new(wiring.hosting.clone(), super::claude::Times::default());
-    let connections = ReaderProviders::new(Arc::new(provider.clone()));
+    let connections = ReaderProviders::new(Arc::new(provider.clone())).remembering(&wiring.store);
     (
         entry("claude", "Claude", "claude.ai", connections, "paste_code"),
         provider,
@@ -165,7 +165,9 @@ fn codex_entry(wiring: &Wiring) -> (Entry, CodexProvider) {
             .is_some_and(|o| o == reader)
     });
     let check = Arc::clone(&operator);
-    let connections = ReaderProviders::new(Arc::new(provider.clone())).operator(operator);
+    let connections = ReaderProviders::new(Arc::new(provider.clone()))
+        .operator(operator)
+        .remembering(&wiring.store);
     let entry = Entry {
         slot: Some(vault::CODEX),
         not_for: Arc::new(move |reader: &str| (!check(reader)).then_some(CODEX_NOT_FOR_YOU)),
@@ -216,7 +218,7 @@ fn plugged(wiring: &Wiring, supplied: &Arc<Supplied>) -> Entry {
             supplied.id.clone(),
             supply.name.clone(),
             domain.unwrap_or_default().to_owned(),
-            ReaderProviders::new(Arc::new(provider)),
+            ReaderProviders::new(Arc::new(provider)).remembering(&wiring.store),
             method,
         )
     }
@@ -274,6 +276,7 @@ pub fn readers_open_code(wiring: &Wiring, named: Option<&RouterRoute>) -> Entry 
         }
     });
     let connections = ReaderProviders::new(Arc::new(provider))
+        .remembering(&wiring.store)
         .precheck(precheck)
         .explain(explain);
     Entry {

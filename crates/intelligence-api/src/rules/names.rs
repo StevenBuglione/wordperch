@@ -199,8 +199,17 @@ const SMALL: &[&str] = &["of", "de", "van", "von", "al", "the"];
 
 const OPENERS: &[char] = &['.', '!', '?', '"', '“', '”', '\'', '‘', '’', ':', '—'];
 
+const CONTRACTED: &[&str] = &["ll", "ve", "re", "m", "t"];
+
+fn split_mark(word: &str) -> Option<(&str, &str)> {
+    word.rsplit_once(['\'', '’'])
+}
+
 fn not_name(word: &str) -> bool {
     NOT_NAMES.contains(&word)
+        || split_mark(word).is_some_and(|(base, end)| {
+            CONTRACTED.contains(&end) || matches!(end, "s" | "d") && NOT_NAMES.contains(&base)
+        })
 }
 
 fn tail(cp: u32) -> bool {
@@ -498,5 +507,15 @@ mod tests {
         assert_eq!(lower_words(&units("don't mara- x")), ["don't", "mara"]);
         assert_eq!(word_before(&units("went to")).as_deref(), Some("to"));
         assert_eq!(word_before(&units("went 2")), None);
+    }
+
+    #[test]
+    fn contractions_are_not_people() {
+        for word in ["I’m", "I'll", "You’ve", "Don’t", "It’s", "He’d"] {
+            assert!(not_name(word), "{word}");
+        }
+        for name in ["Jessica", "Paul’s", "O’neil", "Muad’dib"] {
+            assert!(!not_name(name), "{name}");
+        }
     }
 }

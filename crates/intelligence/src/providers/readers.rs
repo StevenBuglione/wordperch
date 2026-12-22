@@ -2,12 +2,13 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use wordperch_store::{Error, Result};
+use wordperch_store::{Error, Result, Store};
 
 use super::task::{self, TaskRequest, TaskResult};
 use super::turn_taking::{Running, TurnTaking};
 use super::{AccountProvider, AccountStatus, Declaration, Disconnection, Failure, Problem, SignIn, Surface};
 use crate::gate::{Outcome, Receipt, Usage};
+use crate::settings;
 pub use wordperch_intelligence_api::providers::readers::Pending;
 pub use wordperch_intelligence_api::providers::readers::QrReference;
 
@@ -42,6 +43,7 @@ pub struct ReaderProviders {
     handoffs: Mutex<HashMap<String, Handoff>>,
     turns: TurnTaking,
     refused: Mutex<HashSet<String>>,
+    store: Option<Arc<Store>>,
 }
 
 impl std::fmt::Debug for ReaderProviders {
@@ -66,7 +68,16 @@ impl ReaderProviders {
             handoffs: Mutex::default(),
             turns: TurnTaking::default(),
             refused: Mutex::default(),
+            store: None,
         }
+    }
+
+    #[must_use]
+    pub fn remembering(mut self, store: &Arc<Store>) -> Self {
+        let known = store.read(|db| settings::refused(db, self.id())).unwrap_or_default();
+        self.refused = Mutex::new(known.into_iter().collect());
+        self.store = Some(Arc::clone(store));
+        self
     }
 
     #[must_use]
@@ -189,7 +200,22 @@ impl ReaderProviders {
     }
 
     fn accepted(&self, reader: &str) {
-        lock(&self.refused).remove(reader);
+        if lock(&self.refused).remove(reader) {
+            self.remember(reader, false);
+        }
+    }
+
+    fn refused(&self, reader: &str) {
+        if lock(&self.refused).insert(reader.to_owned()) {
+            self.remember(reader, true);
+        }
+    }
+
+    fn remember(&self, reader: &str, refused: bool) {
+        let Some(store) = &self.store else { return };
+        if let Err(problem) = store.write(|db| settings::set_refused(db, self.id(), reader, refused)) {
+            tracing::warn!(provider = self.id(), %problem, "whether a sign-in still works could not be saved");
+        }
     }
 
     pub fn handoff(&self, reader: &str, _surface: Surface) -> Result<QrReference> {
@@ -433,7 +459,7 @@ impl ReaderProviders {
             Ok(result) => result,
             Err(failure) => {
                 if failure.problem == Problem::SignedOut {
-                    lock(&self.refused).insert(reader.to_owned());
+                    self.refused(reader);
                 }
                 if failure.problem.refusal() {
                     settling.settle(Outcome::Refused);

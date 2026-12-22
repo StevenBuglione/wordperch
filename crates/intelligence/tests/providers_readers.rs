@@ -399,6 +399,21 @@ async fn an_account_the_provider_refused_asks_to_be_connected_again() {
 }
 
 #[tokio::test]
+async fn a_refused_sign_in_is_still_known_after_a_restart() {
+    let (_dir, store) = store();
+    let (_folder, handle) = handle();
+    let started = |act| scripted(act, None).1.remembering(&store);
+    let before = started(Act::Fail(Problem::SignedOut));
+    code(before.run("ann", request("explain"), &Recorded::new(handle)).await);
+    let after = started(Act::Fail(Problem::Failed));
+    assert_eq!(after.status("ann").await.unwrap(), AccountStatus::SignedOut);
+    assert_eq!(after.status("bob").await.unwrap(), AccountStatus::Connected);
+    after.disconnect("ann").await.unwrap();
+    let again = started(Act::Fail(Problem::Failed));
+    assert_eq!(again.status("ann").await.unwrap(), AccountStatus::Connected);
+}
+
+#[tokio::test]
 async fn sign_ins_belong_to_one_reader_and_expire() {
     let clock = Arc::new(AtomicI64::new(1_000));
     let time = Arc::clone(&clock);

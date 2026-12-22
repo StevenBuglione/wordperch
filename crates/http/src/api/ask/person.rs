@@ -37,7 +37,12 @@ async fn person<S: Services>(
     let (_, edition, scope) = scope_of(api, &reader, book).await?;
     let person = xray::xray_person(&scope, &clean);
     let choice = if person.total > 0 {
-        choose(api, &reader, Some(book), "xray", None, None).await?
+        let found = choose(api, &reader, Some(book), "xray", None, None).await;
+        if describe.is_none() {
+            found.ok().flatten()
+        } else {
+            found?
+        }
     } else {
         None
     };
