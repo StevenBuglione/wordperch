@@ -113,7 +113,7 @@ fn contract_crates_change_their_surface_only_on_purpose() {
         .filter(|package| workspace.layer(&package.name).as_deref() == Some("api"))
         .filter_map(|package| package.manifest_path.parent())
         .map(|dir| dir.as_std_path().to_path_buf())
-        .chain([workspace.root.join("plugins/sdk/rust")])
+        .chain(["plugins/sdk/rust", "plugins/sdk/library"].map(|dir| workspace.root.join(dir)))
         .collect();
     let update = std::env::var_os("UPDATE_PUBLIC_API").is_some();
     let mut changed = Vec::new();

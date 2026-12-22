@@ -1,0 +1,40 @@
+# [cfg (not (target_arch = "wasm32"))] pub use wordperch_plugin :: manifest ;
+__private::pub use crate :: library :: { Exports , checked } ;
+contract::# [derive (Debug)] pub struct Scenario < L > { pub host : LibraryHost < L > , pub owner : & 'static str , pub reader : & 'static str , pub series : & 'static str , pub book : & 'static str , pub search : & 'static str , pub hidden_series : & 'static str , pub hidden_book : & 'static str , }
+contract::const UNKNOWN_KEY: & str
+contract::fn hold < L : Library + Default > (scenario : fn () -> Scenario < L > , check : impl FnOnce (& Scenario < L >) -> Checked)
+contract::fn run < L : Library + Default > (scenario : fn () -> Scenario < L > , check : impl FnOnce (& Scenario < L >) -> Checked ,) -> Checked
+contract::pub use browsing :: { an_unknown_key_is_rejected , books_are_listed_in_reading_order , each_key_is_its_own_account , only_an_administrator_learns_which_library_this_is , series_can_be_searched_and_narrowed , the_catalog_lists_every_series_once , the_manifest_declares_it , what_a_reader_cannot_see_is_not_found , } ;
+contract::pub use reading :: { a_book_arrives_whole , a_book_that_cannot_be_sent_says_why , a_library_that_is_down_is_unavailable , a_saved_place_names_its_book , an_answer_it_cannot_read_is_a_failure , covers_are_images , optional_parts_match_what_is_offered , } ;
+contract::pub use wordperch_plugin :: contract :: { Checked , Finding } ;
+macro export
+macro library_contract
+pub use bindings :: wordperch :: plugin :: library_types :: { AgeLimit , BookListing , BookRef , Capability , CatalogPage , Change , ChangePage , ContentReceipt , CoverImage , LibraryCollection , LibraryInstallation , LibrarySection , LinkedAccount , ListItem , Person , ProgressLocator , ReadingList , SeriesDescription , SeriesFilter , SeriesListing , SeriesPage , SeriesRef , } ;
+pub use failure :: Failure ;
+pub use library :: { Library , Page } ;
+service::# [derive (Clone , Debug)] pub struct Request { path : String , bearer : bool , }
+service::fn at (path : impl Into < String >) -> Request
+service::fn encode (text : & str) -> String
+service::impl Request::fn bearer (mut self) -> Self
+service::impl Request::fn delete < T : DeserializeOwned > (self) -> Result < T , Failure >
+service::impl Request::fn download (self , book : & str , limit : i64) -> Result < ContentReceipt , Failure >
+service::impl Request::fn get < T : DeserializeOwned > (self) -> Result < T , Failure >
+service::impl Request::fn image (self) -> Result < CoverImage , Failure >
+service::impl Request::fn post < T : DeserializeOwned > (self , body : & impl Serialize) -> Result < T , Failure >
+service::impl Request::fn put < T : DeserializeOwned > (self , body : & impl Serialize) -> Result < T , Failure >
+service::impl Request::fn query < T : DeserializeOwned > (self , body : & impl Serialize) -> Result < T , Failure >
+test_host::# [derive (Clone , Copy , Debug , PartialEq , Eq)] pub enum Fault { Answers (u16) , RefusesDownloads (u16) , Nonsense , }
+test_host::impl < L : Library + Default >LibraryHost < L >::fn asked (& self) -> Vec < Asked >
+test_host::impl < L : Library + Default >LibraryHost < L >::fn change < R > (& self , key : & str , body : impl FnOnce (& L) -> R) -> R
+test_host::impl < L : Library + Default >LibraryHost < L >::fn content (& self , key : & str , book : & str , limit : i64) -> Result < (ContentReceipt , Vec < u8 >) , Failure >
+test_host::impl < L : Library + Default >LibraryHost < L >::fn manifest (& self) -> & Manifest
+test_host::impl < L : Library + Default >LibraryHost < L >::fn new (plugin_json : & str , service : impl Fn (& Asked) -> Reply + 'static) -> Self
+test_host::impl < L : Library + Default >LibraryHost < L >::fn read < R > (& self , key : & str , body : impl FnOnce (& L) -> R) -> R
+test_host::impl < L : Library + Default >LibraryHost < L >::fn refused (& self) -> Vec < String >
+test_host::impl < L : Library + Default >LibraryHost < L >::fn set_fault (& self , fault : Option < Fault >)
+test_host::impl < L >LibraryHost < L > : std :: fmt :: Debug
+test_host::impl < L >LibraryHost < L >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+test_host::impl Restore : Drop
+test_host::impl Restore::fn drop (& mut self)
+test_host::pub struct LibraryHost < L > { state : Rc < State > , library : PhantomData < fn () -> L > , }
+test_host::pub use wire :: { Asked , Reply } ;
