@@ -23,7 +23,7 @@ A recipe is one JSON file of at most 64 KB. The bundled ones are in [`crates/age
 | `format` | `1`. Any other number is refused with "Update WordPerch to use it". |
 | `program`, `version`, `revision` | `claude`, `codex` or `opencode`, the vendor's version, and a number that goes up when the recipe changes but the program doesn't. |
 | `minimumWordperch` | The oldest WordPerch that can use it. |
-| `downloads` | For `linux/amd64` and `linux/arm64`: the vendor's address, the SHA-256, and any library packages with their address, SHA-256 and the exact files to take. |
+| `downloads` | For `linux/amd64` and `linux/arm64`: the vendor's address, the SHA-256, and any library packages with their address, SHA-256 and the exact files to take. `companions` lists any other program the vendor publishes for the same release, with its name, address and SHA-256. |
 | `unavailable` | Why a platform has no download. A recipe must offer each platform or say why not. |
 | `hosts`, `tools`, `signIn`, `launch`, `limits` | The hosts the program may reach, the tools it is given, how readers sign in, how it is started, and its memory and process limits. |
 
@@ -56,6 +56,8 @@ Each recipe's origin is `bundled`, a WordPerch key or an owner's key. `Trust` re
 With a vendor approved, the server fetches the program from the recipe's address over HTTPS, stops at 512 MiB, checks the SHA-256 and builds the image `FROM scratch` on this server. Redirects must stay on HTTPS. The checksum is read again before every build, and every start checks the image against its build record. An owner-supplied file always comes first. WordPerch never republishes a vendor's file.
 
 An approval records the vendor's terms address and the time. If a new WordPerch points to other terms, the approval no longer counts and the owner is asked again. Withdrawing one stops new downloads and leaves the working image.
+
+**Codex's companion.** Current ChatGPT models call tools through `codex-code-mode-host`, a second program OpenAI publishes with each Codex release. Without it Codex still answers, but it can't call any WordPerch tool. The recipe names it as a companion, so it is downloaded under the same approval, checked against its own SHA-256 and placed beside Codex at `/opt/codex/codex-code-mode-host`. A program may only name the companions WordPerch knows for it, from its own vendor's address.
 
 **The C library.** Codex's build is static and needs none. Claude and OpenCode are linked to glibc, and until now the owner named a folder that held it (`WORDPERCH_CLAUDE_GLIBC`, `WORDPERCH_OPENCODE_GLIBC`). A recipe now names Debian's own `libc6` package on `snapshot.debian.org`, by dated address and SHA-256, and WordPerch takes only the listed files from it. The dated address never changes, Debian signs the index that lists the checksum, and no package manager or base image is involved. The owner's folder still works and comes first.
 

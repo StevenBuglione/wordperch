@@ -52,6 +52,16 @@ pub struct Download {
     pub source: String,
     pub sha256: String,
     pub libraries: Vec<Library>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub companions: Vec<Companion>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Companion {
+    pub name: String,
+    pub source: String,
+    pub sha256: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -228,6 +238,7 @@ impl Document {
             sign_in: self.sign_in,
             unmodified: true,
             libraries: Vec::new(),
+            companions: Vec::new(),
         })
     }
 
@@ -256,11 +267,29 @@ impl Download {
                 known.vendor
             )));
         }
-        let checksums = self.libraries.iter().map(|l| &l.sha256).chain([&self.sha256]);
+        self.check_companions(known, addresses)?;
+        let companions = self.companions.iter().map(|c| &c.sha256);
+        let checksums = self.libraries.iter().map(|l| &l.sha256).chain(companions);
+        let checksums = checksums.chain([&self.sha256]);
         if !checksums.into_iter().all(|sum| matches(&SHA256, sum)) {
             return Err(Refused::new("The recipe has a checksum that isn't a SHA-256"));
         }
         self.check_libraries(known, platform, addresses)
+    }
+
+    fn check_companions(&self, known: &Program, addresses: Addresses) -> Result<(), Refused> {
+        let names: Vec<&String> = self.companions.iter().map(|companion| &companion.name).collect();
+        let allowed = self.companions.iter().all(|companion| {
+            known.companions.iter().any(|name| *name == companion.name)
+                && official(&companion.source, &known.sources, addresses)
+        });
+        if allowed && distinct(&names) {
+            return Ok(());
+        }
+        Err(Refused::new(format!(
+            "The recipe adds a companion program {} doesn't use",
+            known.name
+        )))
     }
 
     fn check_libraries(&self, known: &Program, platform: &str, addresses: Addresses) -> Result<(), Refused> {

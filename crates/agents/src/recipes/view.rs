@@ -51,7 +51,9 @@ impl Recipes {
             approved_at: approval.map(|approval| approval.at),
             sources: download.map_or_default(|download| {
                 let libraries = download.libraries.iter().map(|library| library.source.clone());
-                std::iter::once(download.source.clone()).chain(libraries).collect()
+                let companions = download.companions.iter().map(|companion| companion.source.clone());
+                let extras = companions.chain(libraries);
+                std::iter::once(download.source.clone()).chain(extras).collect()
             }),
             unavailable: download.is_none().then(|| chosen.document.missing(platform)),
             checked_at: last.at,

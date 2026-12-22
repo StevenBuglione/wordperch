@@ -11,7 +11,7 @@ use super::{HarnessRecipe, ImageRecipe};
 use crate::Refused;
 use crate::cache::{Pin, Placed, Supply};
 use crate::images::ProgramSource;
-use crate::libraries::Libraries;
+use crate::libraries::{Companions, Libraries};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Approval {
@@ -24,6 +24,7 @@ pub struct Build {
     pub recipe: ImageRecipe,
     pub source: ProgramSource,
     pub libraries: Option<Libraries>,
+    pub companions: Option<Companions>,
 }
 
 fn pin(source: &str, sha256: &str) -> Pin {
@@ -92,22 +93,24 @@ impl Recipes {
         program: Placed,
         libraries: Option<PathBuf>,
     ) -> Option<Build> {
-        let packages = match (&libraries, self.cache(), self.approval(&chosen.document.program)) {
-            (None, Some(_), Some(_)) => chosen
-                .document
-                .downloads
-                .get(platform)
-                .map_or_default(|download| download.libraries.clone()),
-            _ => Vec::new(),
-        };
-        let pins = packages.iter().map(|l| pin(&l.source, &l.sha256)).collect();
+        let supplied = self.cache().is_some() && self.approval(&chosen.document.program).is_some();
+        let download = chosen.document.downloads.get(platform).filter(|_| supplied);
+        let companions = download.map_or_default(|download| download.companions.clone());
+        let packages = download
+            .filter(|_| libraries.is_none())
+            .map_or_default(|download| download.libraries.clone());
+        let pins = packages.iter().map(|l| pin(&l.source, &l.sha256));
+        let pins = pins
+            .chain(companions.iter().map(|c| pin(&c.source, &c.sha256)))
+            .collect();
         recipe.libraries.clone_from(&packages);
+        recipe.companions.clone_from(&companions);
         let source = match (program, self.cache()) {
-            (Placed::File(file), _) if packages.is_empty() => ProgramSource::Local(file),
+            (Placed::File(file), _) if packages.is_empty() && companions.is_empty() => ProgramSource::Local(file),
             (program, Some(cache)) => ProgramSource::Supplied(Supply {
                 cache: Arc::clone(cache),
                 program,
-                libraries: pins,
+                extras: pins,
             }),
             (_, None) => return None,
         };
@@ -115,10 +118,15 @@ impl Recipes {
             let cache = Arc::clone(self.cache()?);
             (!packages.is_empty()).then_some(Libraries::Packages { cache, packages })
         });
+        let companions = self.cache().filter(|_| !companions.is_empty()).map(|cache| Companions {
+            cache: Arc::clone(cache),
+            programs: companions,
+        });
         Some(Build {
             recipe: chosen.image(&recipe)?,
             source,
             libraries,
+            companions,
         })
     }
 
@@ -138,7 +146,8 @@ impl Recipes {
             .and_then(|chosen| chosen.document.downloads.get(platform).cloned())
             .map_or_default(|download| {
                 let libraries = download.libraries.into_iter().map(|library| library.sha256);
-                libraries.chain([download.sha256]).collect()
+                let companions = download.companions.into_iter().map(|companion| companion.sha256);
+                libraries.chain(companions).chain([download.sha256]).collect()
             })
     }
 }

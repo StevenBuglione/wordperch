@@ -58,6 +58,7 @@ impl Supplied {
             memory_mib: described.limits.memory_mib,
             processes: described.limits.processes,
             needs_libraries: true,
+            companions: Vec::new().into(),
         };
         let unavailable = PLATFORMS
             .into_iter()

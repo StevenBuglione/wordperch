@@ -195,7 +195,7 @@ async fn an_approved_claude_is_downloaded_with_its_libraries_when_no_file_is_set
         panic!("{:?}", supply.program);
     };
     assert_eq!((&program.source, &program.sha256), (&download.source, &download.sha256));
-    assert_eq!(supply.libraries.len(), download.libraries.len());
+    assert_eq!(supply.extras.len(), download.libraries.len());
     assert_eq!(plan.recipe.version, bundled.version);
     assert!(!plan.unmanaged);
 }

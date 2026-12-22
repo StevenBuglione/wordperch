@@ -106,5 +106,5 @@ async fn an_approved_opencode_is_downloaded_with_its_libraries() {
         panic!("{:?}", plan.source);
     };
     assert!(matches!(&supply.program, wordperch_agents::cache::Placed::Download(_)));
-    assert_ne!(supply.libraries.len(), 0);
+    assert_ne!(supply.extras.len(), 0);
 }

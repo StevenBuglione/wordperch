@@ -10,7 +10,9 @@ use serde_json::json;
 use wordperch_agents::cache::Placed;
 use wordperch_agents::discovery::EngineSocket;
 use wordperch_agents::host::{AgentHost, PlanSource};
-use wordperch_agents::images::{ImageLayout, ImageUpdate, LayoutFn, MemoryLedger, RecipeImages, SmokeFn};
+use wordperch_agents::images::{
+    ImageLayout, ImageUpdate, LayoutFn, MemoryLedger, ProgramSource, RecipeImages, SmokeFn,
+};
 use wordperch_agents::progress::{Installs, Phase};
 use wordperch_agents::recipes::book::{Recipes, Trust};
 use wordperch_agents::recipes::bundled;
@@ -232,6 +234,68 @@ async fn an_approved_download_is_checked_and_built_with_its_libraries() {
     recipes.withdraw("claude").unwrap();
     recipes.tidy().await;
     assert_eq!(cached(state.path()), BTreeSet::new());
+}
+
+#[tokio::test]
+async fn a_program_is_downloaded_with_its_companion() {
+    let (state, vendor) = (tempfile::tempdir().unwrap(), Vendor::start());
+    let companion = b"synthetic companion archive";
+    vendor.registry.set_file("/vendor/codex", PROGRAM);
+    vendor.registry.set_file("/vendor/codex-code-mode-host", companion);
+    let mut recipe = serde_json::to_value(bundled("codex").unwrap()).unwrap();
+    recipe["version"] = json!("9.0.0");
+    recipe["downloads"] = json!({AMD64: {
+        "source": format!("http://{}/vendor/codex", vendor.registry.host()),
+        "sha256": sha256(PROGRAM),
+        "libraries": [],
+        "companions": [{
+            "name": "codex-code-mode-host",
+            "source": format!("http://{}/vendor/codex-code-mode-host", vendor.registry.host()),
+            "sha256": sha256(companion),
+        }],
+    }});
+    recipe["unavailable"] = json!({ARM64: "This stand-in has no build for it"});
+    vendor.registry.set_artifacts(vec![Artifact {
+        repository: "recipes/codex".into(),
+        tag: "latest".into(),
+        media: MEDIA_TYPE.into(),
+        bytes: recipe.to_string().into_bytes(),
+        signing: Signing::Registry,
+        serving: Serving::Exact,
+    }]);
+    let recipes = open(state.path());
+    let known = wordperch_agents::recipes::programs::program("codex").unwrap();
+    recipes.approve("codex", &known.terms, SystemTime::now()).unwrap();
+    let address = format!("{}/recipes", vendor.registry.host());
+    recipes.use_registry(&address, &[vendor.registry.public_key()]).unwrap();
+    assert_eq!(recipes.refresh("codex", SystemTime::now()).await, Refreshed::Updated);
+
+    let (chosen, placed) = recipes.choose("codex", AMD64, None).unwrap();
+    let recipe = chosen.document.harness(AMD64).unwrap();
+    let built = recipes.build(&chosen, recipe, AMD64, placed.unwrap(), None).unwrap();
+    let ProgramSource::Supplied(supply) = &built.source else {
+        panic!("not supplied");
+    };
+    for pin in &supply.extras {
+        supply.cache.get(pin, &|_, _| ()).await.unwrap();
+    }
+    let Placed::Download(pin) = &supply.program else {
+        panic!("not downloaded");
+    };
+    supply.cache.get(pin, &|_, _| ()).await.unwrap();
+    assert_eq!(
+        cached(state.path()),
+        BTreeSet::from([sha256(PROGRAM), sha256(companion)])
+    );
+    assert_eq!(
+        built.companions.unwrap().archives().unwrap(),
+        [("codex-code-mode-host".to_owned(), companion.to_vec())]
+    );
+    recipes.tidy().await;
+    assert_eq!(
+        cached(state.path()),
+        BTreeSet::from([sha256(PROGRAM), sha256(companion)])
+    );
 }
 
 #[tokio::test]

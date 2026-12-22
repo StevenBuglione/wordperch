@@ -66,8 +66,9 @@ async fn adopt(bench: &Bench, bytes: &[u8]) -> Result<Recipes, String> {
         .downloads
         .get(&platform)
         .ok_or_else(|| bench.document.missing(&platform))?;
-    let pins = download.libraries.iter().map(|l| &l.sha256).chain([&download.sha256]);
-    for sha256 in pins {
+    let companions = download.companions.iter().map(|c| &c.sha256);
+    let extras = download.libraries.iter().map(|l| &l.sha256).chain(companions);
+    for sha256 in extras.chain([&download.sha256]) {
         let file = bench.state.join("agent-programs").join(sha256);
         let held = std::fs::read(&file).map_err(|_| format!("No file with SHA-256 {sha256} was supplied"))?;
         if wordperch_agents::sha256(&held) != *sha256 {

@@ -20,6 +20,7 @@ pub struct Program {
     pub memory_mib: i64,
     pub processes: i64,
     pub needs_libraries: bool,
+    pub companions: Texts,
 }
 
 pub const LIBRARY_SOURCE: Text = Cow::Borrowed("https://snapshot.debian.org/archive/debian/");
@@ -43,6 +44,7 @@ pub static PROGRAMS: [Program; 3] = [
         memory_mib: 2048,
         processes: 256,
         needs_libraries: true,
+        companions: Cow::Borrowed(&[]),
     },
     Program {
         id: Cow::Borrowed("codex"),
@@ -58,6 +60,7 @@ pub static PROGRAMS: [Program; 3] = [
         memory_mib: 1024,
         processes: 256,
         needs_libraries: false,
+        companions: Cow::Borrowed(&[Cow::Borrowed("codex-code-mode-host")]),
     },
     Program {
         id: Cow::Borrowed("opencode"),
@@ -75,6 +78,7 @@ pub static PROGRAMS: [Program; 3] = [
         memory_mib: 1024,
         processes: 256,
         needs_libraries: true,
+        companions: Cow::Borrowed(&[]),
     },
 ];
 

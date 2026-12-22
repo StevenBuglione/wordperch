@@ -38,7 +38,7 @@ pub enum Placed {
 pub struct Supply {
     pub cache: Arc<ProgramCache>,
     pub program: Placed,
-    pub libraries: Vec<Pin>,
+    pub extras: Vec<Pin>,
 }
 
 struct Partial(PathBuf);
@@ -52,14 +52,14 @@ impl Drop for Partial {
 impl Supply {
     pub(crate) async fn fetch(&self, install: &Install) -> Result<Vec<u8>, String> {
         let mut before = 0u64;
-        for library in &self.libraries {
+        for extra in &self.extras {
             let received = |count, _| {
                 install.reach(Phase::Downloading {
                     received: before.saturating_add(count),
                     total: None,
                 });
             };
-            let path = self.cache.get(library, &received).await?;
+            let path = self.cache.get(extra, &received).await?;
             before = before.saturating_add(tokio::fs::metadata(path).await.map_or(0, |meta| meta.len()));
         }
         match &self.program {

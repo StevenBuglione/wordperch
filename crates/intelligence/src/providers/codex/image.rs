@@ -7,6 +7,7 @@ use sha2::Digest as _;
 use tokio::io::AsyncReadExt as _;
 use wordperch_agents::host::{Env, Hosting, ProxyFn, waiting};
 use wordperch_agents::images::{ImageLayout, LayoutFn, SmokeFn};
+use wordperch_agents::libraries::Companions;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_agents::tar::{self, TarEntry};
@@ -43,7 +44,11 @@ fn entry(path: &str, bytes: Option<Vec<u8>>, mode: u32) -> Result<TarEntry, Stri
     TarEntry::new(path, bytes, mode).map_err(|e| e.0)
 }
 
-pub fn layout(trust_store: &std::path::Path, binary: Vec<u8>) -> Result<ImageLayout, String> {
+pub fn layout(
+    trust_store: &std::path::Path,
+    binary: Vec<u8>,
+    companions: Vec<(String, Vec<u8>)>,
+) -> Result<ImageLayout, String> {
     let digest = crate::providers::hex(&sha2::Sha256::digest(&binary));
     let trust = std::fs::read(trust_store).map_err(|e| e.to_string())?;
     let mut files = Vec::new();
@@ -62,6 +67,9 @@ pub fn layout(trust_store: &std::path::Path, binary: Vec<u8>) -> Result<ImageLay
         files.push(entry(folder, None, if folder == "tmp" { 0x3ff } else { 0x1ed })?);
     }
     files.push(entry(&BINARY[1..], Some(binary), 0x1ed)?);
+    for (name, program) in companions {
+        files.push(entry(&format!("opt/codex/{name}"), Some(program), 0x1ed)?);
+    }
     files.push(entry("etc/ssl/certs/ca-certificates.crt", Some(trust), 0x1a4)?);
     files.push(entry(
         "etc/passwd",
@@ -74,8 +82,17 @@ pub fn layout(trust_store: &std::path::Path, binary: Vec<u8>) -> Result<ImageLay
     Ok(layout)
 }
 
-pub fn archive_layout(trust_store: PathBuf) -> LayoutFn {
-    Arc::new(move |archive: &[u8]| layout(&trust_store, unpack(archive)?))
+pub fn archive_layout(trust_store: PathBuf, companions: Option<Companions>) -> LayoutFn {
+    Arc::new(move |archive: &[u8]| {
+        let supplied = companions
+            .as_ref()
+            .map_or_else(|| Ok(Vec::new()), Companions::archives)?;
+        let unpacked = supplied
+            .into_iter()
+            .map(|(name, archive)| Ok((name, unpack(&archive)?)))
+            .collect::<Result<_, String>>()?;
+        layout(&trust_store, unpack(archive)?, unpacked)
+    })
 }
 
 fn setting(env: &Env, name: &str) -> Option<String> {
@@ -103,7 +120,7 @@ pub fn plan(runtime: &AgentRuntime, env: &Env, hosting: &Hosting) -> Option<Harn
     Some(HarnessPlan {
         recipe: build.recipe,
         source: build.source,
-        layout: archive_layout(PathBuf::from(trust)),
+        layout: archive_layout(PathBuf::from(trust), build.companions),
         smoke: qualification(
             runtime.clone(),
             version,

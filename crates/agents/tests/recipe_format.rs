@@ -32,6 +32,11 @@ fn every_program_has_a_bundled_recipe_for_both_processors() {
                 program.id
             );
             assert!(download.source.contains(&recipe.version), "{}", download.source);
+            let names: Vec<&str> = download.companions.iter().map(|one| one.name.as_str()).collect();
+            assert_eq!(names, program.companions.as_ref(), "{}", program.id);
+            for companion in &download.companions {
+                assert!(companion.source.contains(&recipe.version), "{}", companion.source);
+            }
         }
         assert_eq!(recipe.limits.memory_mib, program.memory_mib);
         assert_eq!(recipe.limits.processes, program.processes);
@@ -153,6 +158,37 @@ fn downloads_come_only_from_official_addresses() {
     assert_eq!(
         parsed(&codex, "codex").unwrap_err(),
         "The recipe adds libraries Codex doesn't use"
+    );
+}
+
+#[test]
+fn a_companion_must_be_one_the_program_uses_from_its_own_vendor() {
+    let companions = sample("codex")["downloads"][AMD64]["companions"].clone();
+    let refused_by_codex = |change: fn(&mut Value)| {
+        let mut codex = sample("codex");
+        change(&mut codex["downloads"][AMD64]["companions"]);
+        parsed(&codex, "codex").unwrap_err()
+    };
+    let unknown = "The recipe adds a companion program Codex doesn't use";
+    assert_eq!(refused_by_codex(|c| c[0]["name"] = json!("sh")), unknown);
+    assert_eq!(
+        refused_by_codex(|c| c[0]["source"] = json!("https://example.com/codex-code-mode-host.tar.gz")),
+        unknown
+    );
+    assert_eq!(
+        refused_by_codex(|c| {
+            let again = c[0].clone();
+            c.as_array_mut().expect("a list").push(again);
+        }),
+        unknown
+    );
+    assert_eq!(
+        refused_by_codex(|c| c[0]["sha256"] = json!("E1")),
+        "The recipe has a checksum that isn't a SHA-256"
+    );
+    assert_eq!(
+        refused(|r| r["downloads"][AMD64]["companions"] = companions),
+        "The recipe adds a companion program Claude doesn't use"
     );
 }
 

@@ -23,11 +23,18 @@ fn the_image_holds_the_unmodified_program() {
     let dir = tempfile::tempdir().unwrap();
     let trust = dir.path().join("ca.crt");
     std::fs::write(&trust, b"synthetic roots").unwrap();
-    let layout = codex::archive_layout(trust)(&archive(&[("codex", program)])).unwrap();
+    let layout = codex::archive_layout(trust, None)(&archive(&[("codex", program)])).unwrap();
     assert_eq!(layout.entrypoint, [codex::BINARY]);
     assert_eq!(layout.labels[codex::LABEL], hex(&sha2::Sha256::digest(program)));
     let paths: Vec<&str> = layout.files.iter().map(|f| f.path.as_str()).collect();
     assert!(paths.contains(&"opt/codex/codex"));
+    assert!(!paths.contains(&"opt/codex/codex-code-mode-host"));
+    let bundled = wordperch_agents::recipes::bundled("codex").unwrap();
+    let companions = &bundled.downloads[wordperch_agents::recipes::document::AMD64].companions;
+    let program = companions.iter().map(|one| (one.name.clone(), b"companion".to_vec()));
+    let layout = codex::layout(&dir.path().join("ca.crt"), b"codex".to_vec(), program.collect()).unwrap();
+    let companion = layout.files.iter().find(|f| f.path == "opt/codex/codex-code-mode-host");
+    assert_eq!(companion.unwrap().mode, 0o755);
 }
 
 #[tokio::test]
@@ -90,5 +97,7 @@ async fn an_approved_codex_is_downloaded_when_no_archive_is_set() {
         panic!("{:?}", plan.source);
     };
     assert!(matches!(&supply.program, wordperch_agents::cache::Placed::Download(_)));
-    assert!(supply.libraries.is_empty(), "Codex is a static program");
+    let extras: Vec<&str> = supply.extras.iter().map(|pin| pin.source.as_str()).collect();
+    assert_eq!(extras.len(), 1);
+    assert!(extras[0].contains("/codex-code-mode-host-"));
 }

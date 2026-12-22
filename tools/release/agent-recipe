@@ -71,7 +71,7 @@ def pins(recipe, wanted):
     if not download:
         reason = recipe.get("unavailable", {}).get(wanted, "no reason is given")
         raise Refused(f"The recipe has no download for {wanted}: {reason}")
-    return [download, *download["libraries"]]
+    return [download, *download["libraries"], *download.get("companions", [])]
 
 
 def supply(recipe, wanted, files, folder):

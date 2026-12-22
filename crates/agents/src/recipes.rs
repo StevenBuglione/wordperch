@@ -15,7 +15,7 @@ pub mod supply;
 mod view;
 
 use book::{Recipes, SignedRecipe};
-use document::{AMD64, Addresses, Document, Library};
+use document::{AMD64, Addresses, Companion, Document, Library};
 use programs::{PROGRAMS, Program};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -60,6 +60,8 @@ pub struct HarnessRecipe {
     pub unmodified: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub libraries: Vec<Library>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub companions: Vec<Companion>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

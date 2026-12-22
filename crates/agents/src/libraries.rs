@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::cache::ProgramCache;
-use crate::recipes::document::{Library, loader};
+use crate::recipes::document::{Companion, Library, loader};
 use crate::tar::TarEntry;
 
 pub const LIBRARIES: [&str; 5] = ["libc.so.6", "libm.so.6", "libpthread.so.0", "libdl.so.2", "librt.so.1"];
@@ -15,6 +15,19 @@ pub enum Libraries {
         cache: Arc<ProgramCache>,
         packages: Vec<Library>,
     },
+}
+
+#[derive(Debug, Clone)]
+pub struct Companions {
+    pub cache: Arc<ProgramCache>,
+    pub programs: Vec<Companion>,
+}
+
+impl Companions {
+    pub fn archives(&self) -> Result<Vec<(String, Vec<u8>)>, String> {
+        let read = |one: &Companion| Ok((one.name.clone(), self.cache.read(&one.sha256)?));
+        self.programs.iter().map(read).collect()
+    }
 }
 
 impl Libraries {
