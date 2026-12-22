@@ -165,6 +165,10 @@ Future<bool> confirm(
     await ownerDecision(context, title, body, yes, destructive: destructive) ??
     false;
 
+class OwnerExpired extends Notification {
+  const OwnerExpired();
+}
+
 class OwnerSection extends StatefulWidget {
   const OwnerSection(
     this.api,
@@ -221,6 +225,9 @@ class OwnerSectionState extends State<OwnerSection> {
           failure = humanError(e);
           if (e is ApiFailure && (e.signedOut || e.status == 403)) data = null;
         });
+        if (e is ApiFailure && e.code == 'owner_required') {
+          const OwnerExpired().dispatch(context);
+        }
       }
     }
     if (mounted &&

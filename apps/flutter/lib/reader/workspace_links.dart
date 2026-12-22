@@ -246,7 +246,7 @@ class WorkspaceLinks {
             );
           }
         case 'admin':
-          if (await session.admin) {
+          if (session.access.holdsOwner) {
             page(
               OwnerPage(session.access, reader: true, initial: id),
               'Administration',

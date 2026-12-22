@@ -97,311 +97,300 @@ class _ReaderSettingsState extends State<ReaderSettings> {
       future: summary,
       builder: (context, snapshot) {
         final facts = snapshot.data ?? const SettingsSummary();
-        return FutureBuilder(
-          future: session.admin,
-          builder: (context, status) => SettingsFrame(
-            [
+        return SettingsFrame(
+          [
+            SettingsSection(
+              'activity',
+              w.settingsSectionYourReading,
+              Icons.history_rounded,
+              ActivityPage(session, widget.open),
+              summary: facts.reading(w),
+            ),
+            if (style != null) ...[
               SettingsSection(
-                'activity',
-                w.settingsSectionYourReading,
-                Icons.history_rounded,
-                ActivityPage(session, widget.open),
-                summary: facts.reading(w),
-              ),
-              if (style != null) ...[
-                SettingsSection(
+                'reading',
+                w.settingsSectionReading,
+                Icons.menu_book_outlined,
+                ReadingSettingsPage(
+                  focusProfile: displayOf(context).mobile
+                      ? session.focusProfile
+                      : null,
+                  fonts: session.fonts,
+                  downloads: session.downloads,
+                ),
+                summary: w.settingsWordsAMinute(style.settings.pace.wpm),
+                location: const ReaderLocation([
+                  'settings',
                   'reading',
-                  w.settingsSectionReading,
-                  Icons.menu_book_outlined,
-                  ReadingSettingsPage(
-                    focusProfile: displayOf(context).mobile
-                        ? session.focusProfile
-                        : null,
-                    fonts: session.fonts,
-                    downloads: session.downloads,
-                  ),
-                  summary: w.settingsWordsAMinute(style.settings.pace.wpm),
-                  location: const ReaderLocation([
-                    'settings',
-                    'reading',
-                  ], 'Reading'),
-                ),
-                SettingsSection(
-                  'personalize',
-                  w.settingsSectionPersonalize,
-                  Icons.grid_view_rounded,
-                  TabSettings(
-                    chats: session.reader.canAsk,
-                    account: session.account,
-                  ),
-                  summary: w.settingsPersonalizeSummary,
-                ),
-              ],
-              if (asks)
-                SettingsSection(
-                  'intelligence',
-                  w.settingsSectionIntelligence,
-                  Icons.auto_awesome_outlined,
-                  IntelligenceAccounts(session),
-                  summary: w.settingsIntelligenceSummary,
-                  location: const ReaderLocation([
-                    'settings',
-                    'intelligence',
-                  ], 'Intelligence'),
-                ),
-              if (style != null)
-                SettingsSection(
-                  'voice',
-                  asks ? w.settingsSectionVoiceAsk : w.settingsSectionVoice,
-                  Icons.mic_none_rounded,
-                  VoiceSettings(session, asks: asks),
-                ),
-              simple(
-                'notes',
-                w.settingsSectionNotes,
-                Icons.edit_note_outlined,
-                [
-                  group([
-                    if (facts.data != null) ...[
-                      SettingsItem(
-                        w.settingsNotes,
-                        value: facts.count('notes').toString(),
-                      ),
-                      SettingsItem(
-                        w.settingsHighlights,
-                        value: facts.count('highlights').toString(),
-                      ),
-                    ],
-                    SettingsItem(
-                      w.settingsOpenNotebook,
-                      disclose: true,
-                      onTap: widget.notebook,
-                    ),
-                  ]),
-                  if (session.notes.queue case final queue?)
-                    PendingNotes(queue, name),
-                  if (personal) ArchiveActions(session, includeDelete: false),
-                ],
-                summary: facts.notes,
+                ], 'Reading'),
               ),
-              if (asks)
-                simple('xray', w.settingsSectionXray, Icons.center_focus_weak, [
-                  group([
-                    SettingsItem(
-                      w.settingsSpoilers,
-                      detail: w.settingsSpoilersNote,
-                    ),
-                    SettingsItem(
-                      w.settingsUpToChapter,
-                      detail: w.settingsXrayNote,
-                    ),
-                    SettingsItem(
-                      w.settingsAsk,
-                      detail: w.settingsAskSpoilersNote,
-                    ),
-                  ]),
-                  group([
-                    SettingsItem(
-                      w.settingsAiLog,
-                      detail: phone ? null : w.settingsAiLogNote,
-                      disclose: true,
-                      onTap: () => openPreference<void>(
-                        context,
-                        ReadingLog(session.account),
-                      ),
-                    ),
-                  ], footer: w.settingsAiLogNote),
+              SettingsSection(
+                'personalize',
+                w.settingsSectionPersonalize,
+                Icons.grid_view_rounded,
+                TabSettings(
+                  chats: session.reader.canAsk,
+                  account: session.account,
+                ),
+                summary: w.settingsPersonalizeSummary,
+              ),
+            ],
+            if (asks)
+              SettingsSection(
+                'intelligence',
+                w.settingsSectionIntelligence,
+                Icons.auto_awesome_outlined,
+                IntelligenceAccounts(session),
+                summary: w.settingsIntelligenceSummary,
+                location: const ReaderLocation([
+                  'settings',
+                  'intelligence',
+                ], 'Intelligence'),
+              ),
+            if (style != null)
+              SettingsSection(
+                'voice',
+                asks ? w.settingsSectionVoiceAsk : w.settingsSectionVoice,
+                Icons.mic_none_rounded,
+                VoiceSettings(session, asks: asks),
+              ),
+            simple('notes', w.settingsSectionNotes, Icons.edit_note_outlined, [
+              group([
+                if (facts.data != null) ...[
+                  SettingsItem(
+                    w.settingsNotes,
+                    value: facts.count('notes').toString(),
+                  ),
+                  SettingsItem(
+                    w.settingsHighlights,
+                    value: facts.count('highlights').toString(),
+                  ),
+                ],
+                SettingsItem(
+                  w.settingsOpenNotebook,
+                  disclose: true,
+                  onTap: widget.notebook,
+                ),
+              ]),
+              if (session.notes.queue case final queue?)
+                PendingNotes(queue, name),
+              if (personal) ArchiveActions(session, includeDelete: false),
+            ], summary: facts.notes),
+            if (asks)
+              simple('xray', w.settingsSectionXray, Icons.center_focus_weak, [
+                group([
+                  SettingsItem(
+                    w.settingsSpoilers,
+                    detail: w.settingsSpoilersNote,
+                  ),
+                  SettingsItem(
+                    w.settingsUpToChapter,
+                    detail: w.settingsXrayNote,
+                  ),
+                  SettingsItem(
+                    w.settingsAsk,
+                    detail: w.settingsAskSpoilersNote,
+                  ),
                 ]),
-              if (personal)
-                SettingsSection(
+                group([
+                  SettingsItem(
+                    w.settingsAiLog,
+                    detail: phone ? null : w.settingsAiLogNote,
+                    disclose: true,
+                    onTap: () => openPreference<void>(
+                      context,
+                      ReadingLog(session.account),
+                    ),
+                  ),
+                ], footer: w.settingsAiLogNote),
+              ]),
+            if (personal)
+              SettingsSection(
+                'devices',
+                w.settingsSectionDevices,
+                Icons.devices_rounded,
+                DevicesPage(session),
+                summary: facts.devices?.toString() ?? '',
+                location: const ReaderLocation([
+                  'settings',
                   'devices',
-                  w.settingsSectionDevices,
-                  Icons.devices_rounded,
-                  DevicesPage(session),
-                  summary: facts.devices?.toString() ?? '',
-                  location: const ReaderLocation([
-                    'settings',
-                    'devices',
-                  ], 'Devices'),
+                ], 'Devices'),
+              )
+            else
+              simple('tv', w.settingsThisTv, Icons.tv, [
+                group([SettingsItem(name, detail: w.settingsThisTvNote)]),
+              ]),
+            SettingsSection(
+              'notifications',
+              w.settingsSectionNotifications,
+              Icons.notifications_none_rounded,
+              SyncedPreferences(session, open: widget.open),
+              summary: w.appTabInbox,
+            ),
+            if (style != null)
+              SettingsSection(
+                'accessibility',
+                w.settingsSectionAccessibility,
+                Icons.accessibility_new,
+                const AccessibilityPage(),
+                location: const ReaderLocation([
+                  'settings',
+                  'accessibility',
+                ], 'Accessibility'),
+              ),
+            SettingsSection(
+              'library',
+              w.settingsSectionLibrary,
+              Icons.dns_outlined,
+              LibraryConnections(session),
+              summary: style?.settings.serverName ?? 'Home Library',
+            ),
+            SettingsSection(
+              'privacy',
+              w.settingsSectionPrivacy,
+              Icons.privacy_tip_outlined,
+              YourData(session),
+              summary: w.settingsPrivacySummary,
+            ),
+            if (!session.offline)
+              SettingsSection(
+                'connections',
+                w.settingsSectionAccounts,
+                Icons.link,
+                ConnectedAccounts(session),
+                summary: w.settingsYourLibraries,
+              ),
+            simple('account', w.settingsAccount, Icons.person_outline, [
+              if (phone)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 30),
+                  child: Column(
+                    children: [
+                      ExcludeSemantics(child: AccountPortrait(name, 86)),
+                      const SizedBox(height: 10),
+                      text(
+                        name,
+                        27,
+                        bold: true,
+                        tracking: -.5,
+                        align: TextAlign.center,
+                      ),
+                      text(w.clientReadingAccount, 18, color: muted),
+                    ],
+                  ),
                 )
               else
-                simple('tv', w.settingsThisTv, Icons.tv, [
-                  group([SettingsItem(name, detail: w.settingsThisTvNote)]),
+                SettingsItem(name, detail: w.clientReadingAccount),
+              if (session.access.browser) ProviderSignIn(session.access),
+              if (style == null) ...[
+                group([
+                  LanguagePicker(session.account),
+                  SettingsItem(
+                    w.settingsFonts,
+                    onTap: () => showPage<void>(
+                      context,
+                      Typefaces(session.fonts),
+                      location: const ReaderLocation([
+                        'settings',
+                        'fonts',
+                      ], 'Fonts'),
+                    ),
+                  ),
+                  if (session.downloads case final downloads?)
+                    SettingsItem(
+                      w.settingsSavedBooks,
+                      onTap: () =>
+                          showPage<void>(context, SavedSettings(downloads)),
+                    ),
                 ]),
-              SettingsSection(
-                'notifications',
-                w.settingsSectionNotifications,
-                Icons.notifications_none_rounded,
-                SyncedPreferences(session, open: widget.open),
-                summary: w.appTabInbox,
-              ),
-              if (style != null)
-                SettingsSection(
-                  'accessibility',
-                  w.settingsSectionAccessibility,
-                  Icons.accessibility_new,
-                  const AccessibilityPage(),
-                  location: const ReaderLocation([
-                    'settings',
-                    'accessibility',
-                  ], 'Accessibility'),
-                ),
-              SettingsSection(
-                'library',
-                w.settingsSectionLibrary,
-                Icons.dns_outlined,
-                LibraryConnections(session),
-                summary: style?.settings.serverName ?? 'Home Library',
-              ),
-              SettingsSection(
-                'privacy',
-                w.settingsSectionPrivacy,
-                Icons.privacy_tip_outlined,
-                YourData(session),
-                summary: w.settingsPrivacySummary,
-              ),
-              if (!session.offline)
-                SettingsSection(
-                  'connections',
-                  w.settingsSectionAccounts,
-                  Icons.link,
-                  ConnectedAccounts(session),
-                  summary: w.settingsYourLibraries,
-                ),
-              simple('account', w.settingsAccount, Icons.person_outline, [
-                if (phone)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 30),
-                    child: Column(
-                      children: [
-                        ExcludeSemantics(child: AccountPortrait(name, 86)),
-                        const SizedBox(height: 10),
-                        text(
-                          name,
-                          27,
-                          bold: true,
-                          tracking: -.5,
-                          align: TextAlign.center,
-                        ),
-                        text(w.clientReadingAccount, 18, color: muted),
-                      ],
-                    ),
-                  )
-                else
-                  SettingsItem(name, detail: w.clientReadingAccount),
-                if (session.access.browser) ProviderSignIn(session.access),
-                if (style == null) ...[
-                  group([
-                    LanguagePicker(session.account),
+              ],
+              if (personal && !session.offline) ...[
+                group([
+                  if (session.reader.wordPerchAccount &&
+                      WordPerchAccounts(session.api).passkeys)
                     SettingsItem(
-                      w.settingsFonts,
-                      onTap: () => showPage<void>(
-                        context,
-                        Typefaces(session.fonts),
-                        location: const ReaderLocation([
-                          'settings',
-                          'fonts',
-                        ], 'Fonts'),
-                      ),
+                      'Passkeys',
+                      icon: Icons.key_rounded,
+                      onTap: () => PasskeySettings.open(context, session.api),
                     ),
-                    if (session.downloads case final downloads?)
-                      SettingsItem(
-                        w.settingsSavedBooks,
-                        onTap: () =>
-                            showPage<void>(context, SavedSettings(downloads)),
-                      ),
-                  ]),
-                ],
-                if (personal && !session.offline) ...[
-                  group([
-                    if (session.reader.wordPerchAccount &&
-                        WordPerchAccounts(session.api).passkeys)
-                      SettingsItem(
-                        'Passkeys',
-                        icon: Icons.key_rounded,
-                        onTap: () => PasskeySettings.open(context, session.api),
-                      ),
-                    if (!session.reader.wordPerchAccount)
-                      FutureBuilder<bool>(
-                        future: session.localAccounts,
-                        builder: (context, snapshot) => snapshot.data == true
-                            ? SettingsItem(
-                                'Add WordPerch sign-in',
-                                icon: Icons.person_add_alt,
-                                onTap: () => openEnrollment(
-                                  context,
-                                  session.access,
-                                  EnrollmentKind.upgrade,
-                                ),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                    if (session.reader.wordPerchAccount)
-                      SettingsItem(
-                        'Sign out everywhere',
-                        action: SettingAction.perform,
-                        icon: Icons.devices,
-                        onTap: () => signOutReader(
-                          context,
-                          session,
-                          () => SessionHost.finish(context),
-                          everywhere: true,
-                        ),
-                      ),
+                  if (!session.reader.wordPerchAccount)
+                    FutureBuilder<bool>(
+                      future: session.localAccounts,
+                      builder: (context, snapshot) => snapshot.data == true
+                          ? SettingsItem(
+                              'Add WordPerch sign-in',
+                              icon: Icons.person_add_alt,
+                              onTap: () => openEnrollment(
+                                context,
+                                session.access,
+                                EnrollmentKind.upgrade,
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  if (session.reader.wordPerchAccount)
                     SettingsItem(
-                      w.settingsSignOut,
+                      'Sign out everywhere',
                       action: SettingAction.perform,
-                      icon: Icons.logout,
+                      icon: Icons.devices,
                       onTap: () => signOutReader(
                         context,
                         session,
                         () => SessionHost.finish(context),
+                        everywhere: true,
                       ),
                     ),
-                  ]),
-                  ArchiveActions(session, includeFiles: false),
-                ],
-              ]),
-              if (status.data == true)
-                SettingsSection(
-                  'admin',
-                  w.clientAdministration,
-                  Icons.admin_panel_settings_outlined,
-                  OwnerPage(session.access, reader: true),
-                  location: ReaderLocation.admin,
-                  external: true,
-                ),
-              simple('about', w.settingsSectionAbout, Icons.info_outline, [
-                group([
-                  Builder(
-                    builder: (c) => SettingsItem(
-                      w.clientContactAdministrator,
-                      icon: Icons.mail_outline,
-                      onTap: () => openPreference<void>(
-                        c,
-                        FeedbackPage(session.account),
-                      ),
-                    ),
-                  ),
                   SettingsItem(
-                    w.clientOpenSourceLicenses,
-                    icon: Icons.article_outlined,
-                    onTap: () => showLicensePage(
-                      context: context,
-                      applicationName: 'WordPerch',
+                    w.settingsSignOut,
+                    action: SettingAction.perform,
+                    icon: Icons.logout,
+                    onTap: () => signOutReader(
+                      context,
+                      session,
+                      () => SessionHost.finish(context),
                     ),
                   ),
                 ]),
-                VersionDetails(session.api),
-              ], summary: appLabel),
-            ],
-            widget.header,
-            name,
-            initial: widget.initial,
-            tvFooter: w.settingsTvVersion(
-              appLabel,
-              style?.settings.serverName ?? session.api.server.authority,
-            ),
+                ArchiveActions(session, includeFiles: false),
+              ],
+            ]),
+            if (session.access.holdsOwner && !session.offline)
+              SettingsSection(
+                'admin',
+                w.clientAdministration,
+                Icons.admin_panel_settings_outlined,
+                OwnerPage(session.access, reader: true),
+                location: ReaderLocation.admin,
+                external: true,
+              ),
+            simple('about', w.settingsSectionAbout, Icons.info_outline, [
+              group([
+                Builder(
+                  builder: (c) => SettingsItem(
+                    w.clientContactAdministrator,
+                    icon: Icons.mail_outline,
+                    onTap: () =>
+                        openPreference<void>(c, FeedbackPage(session.account)),
+                  ),
+                ),
+                SettingsItem(
+                  w.clientOpenSourceLicenses,
+                  icon: Icons.article_outlined,
+                  onTap: () => showLicensePage(
+                    context: context,
+                    applicationName: 'WordPerch',
+                  ),
+                ),
+              ]),
+              VersionDetails(session.api),
+            ], summary: appLabel),
+          ],
+          widget.header,
+          name,
+          initial: widget.initial,
+          tvFooter: w.settingsTvVersion(
+            appLabel,
+            style?.settings.serverName ?? session.api.server.authority,
           ),
         );
       },

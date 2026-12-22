@@ -54,8 +54,8 @@ class SetupSession extends ChangeNotifier {
     problem = null;
     notifyListeners();
     try {
-      if (!access.browser || api.isDisplay) {
-        throw const ApiFailure(403, 'browser_required');
+      if (!access.holdsOwner) {
+        throw const ApiFailure(403, 'reader_required');
       }
       await action();
     } on Object catch (e) {

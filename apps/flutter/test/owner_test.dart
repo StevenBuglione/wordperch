@@ -11,11 +11,13 @@ import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/admin/common.dart';
 import 'package:wordperch_playground/reader/admin/home.dart';
 import 'package:wordperch_playground/reader/admin/intelligence.dart';
+import 'package:wordperch_playground/reader/admin/owner_sign_in.dart';
 import 'package:wordperch_playground/reader/admin/permissions.dart';
 import 'package:wordperch_playground/reader/admin/plugins.dart';
 import 'package:wordperch_playground/reader/admin/readers.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/owner_page.dart';
+import 'package:wordperch_playground/reader/settings/phone_rows.dart';
 import 'package:wordperch_playground/studio/owner.dart';
 
 import 'display_window.dart';
@@ -24,12 +26,23 @@ class _Server {
   final requests = <http.Request>[];
   final owner = SampleOwner();
   bool denied;
-  _Server({this.denied = false});
+  final bool display;
+  _Server({this.denied = false, this.display = false});
+  int claim = 201;
+
   late final api = Api(
     Uri.parse('https://example.test/private'),
+    isDisplay: display,
     client: MockClient((r) async {
       requests.add(r);
-      if (denied) return http.Response('{}', 403);
+      if (r.url.path.endsWith('/setup/claim')) {
+        if (claim == 201) denied = false;
+        return http.Response(
+          claim == 201 ? '{"state":"owner_ready"}' : '{"code":"refused"}',
+          claim,
+        );
+      }
+      if (denied) return http.Response('{"code":"owner_required"}', 403);
       final name = r.url.path.split('/api/v2/').last;
       final Object data = switch (name) {
         'capabilities' => {
@@ -91,20 +104,112 @@ void main() {
     expect(validLimits({'monthlyRequests': 100}), isTrue);
     expect(price({'amount': 20, 'currency': 'USD'}), '<0.0001 USD');
   });
-  testWidgets('owner controls stay off native clients and denied sessions', (
+  testWidgets('owner controls stay off displays and denied sessions', (
     t,
   ) async {
-    for (final browser in [false, true]) {
-      final s = _Server(denied: true);
+    for (final display in [false, true]) {
+      final s = _Server(denied: true, display: display);
       await t.pumpWidget(
         MaterialApp(
-          home: OwnerPage(Access(s.api, browser: browser), key: UniqueKey()),
+          home: OwnerPage(Access(s.api, browser: false), key: UniqueKey()),
         ),
       );
       await t.pumpAndSettle();
       expect(find.text('Libraries'), findsNothing);
-      expect(s.requests.length, browser ? 1 : 0);
+      expect(find.byType(OwnerSignIn), display ? findsNothing : findsOneWidget);
+      expect(s.requests.length, display ? 0 : 1);
     }
+  });
+  test('a pasted server code is found inside the command output', () {
+    final code = 'aB-_' * 10 + 'xyz';
+    expect(serverCode(' $code\n'), code);
+    expect(serverCode('Code: $code (15 minutes)'), code);
+    expect(serverCode('${code.substring(0, 20)}\n${code.substring(20)}'), code);
+    expect(serverCode(code.substring(1)), isNull);
+    expect(serverCode('$code$code'), isNull);
+  });
+
+  Future<Access> signIn(WidgetTester t, _Server s, {String? initial}) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(402, 874);
+    addTearDown(t.view.reset);
+    final access = Access(s.api, browser: false);
+    await t.pumpWidget(
+      MaterialApp(home: OwnerPage(access, reader: true, initial: initial)),
+    );
+    await t.pumpAndSettle();
+    return access;
+  }
+
+  Future<void> enter(WidgetTester t, String code) async {
+    await t.enterText(find.byType(TextField), code);
+    await t.ensureVisible(find.text('Sign in as owner'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Sign in as owner'));
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('a native phone signs the owner in and opens administration', (
+    t,
+  ) async {
+    final s = _Server(denied: true);
+    var expelled = 0;
+    s.api.onUnauthorized = () => expelled++;
+    final access = await signIn(t, s);
+    expect(await access.administers, isFalse);
+    expect(find.text('./start admin recover'), findsOneWidget);
+    await enter(t, 'too short');
+    expect(find.textContaining('Copy all 43 characters'), findsOneWidget);
+    expect(s.writes, isEmpty);
+    for (final (status, message) in [
+      (401, 'wrong or has expired'),
+      (409, 'isn’t waiting for a code'),
+      (429, 'Too many wrong tries'),
+    ]) {
+      s.claim = status;
+      await enter(t, 'a' * 43);
+      expect(find.textContaining(message), findsOneWidget);
+    }
+    expect(expelled, 0);
+    s.claim = 201;
+    await enter(t, 'a' * 43);
+    expect(find.byType(OwnerSignIn), findsNothing);
+    expect(find.text('System health'), findsOneWidget);
+    expect(await access.administers, isTrue);
+    expect(jsonDecode(s.writes.last.body), {
+      'code': 'a' * 43,
+      'name': 'Owner',
+      'remember': true,
+    });
+  });
+
+  testWidgets('leaving the device unremembered keeps the short session', (
+    t,
+  ) async {
+    final s = _Server(denied: true);
+    await signIn(t, s);
+    await t.ensureVisible(find.byType(PhoneToggle));
+    await t.pumpAndSettle();
+    await t.tap(find.byType(PhoneToggle));
+    await enter(t, 'a' * 43);
+    expect(jsonDecode(s.writes.single.body), {
+      'code': 'a' * 43,
+      'name': 'Owner',
+    });
+  });
+
+  testWidgets('a session that ends in use offers the owner sign-in', (t) async {
+    final s = _Server();
+    final access = await signIn(t, s, initial: 'libraries');
+    expect(find.text('Replace Kavita'), findsOneWidget);
+    s.denied = true;
+    final page = t.state<OwnerSectionState>(find.byType(OwnerSection).first);
+    await page.reload();
+    await t.pumpAndSettle();
+    expect(find.byType(OwnerSignIn), findsOneWidget);
+    expect(await access.administers, isFalse);
+    await enter(t, 'a' * 43);
+    expect(find.text('Replace Kavita'), findsOneWidget);
   });
   testWidgets('A phone cancels removal and rechecks access on return', (
     t,

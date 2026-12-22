@@ -109,14 +109,14 @@ void main() {
     },
   );
 
-  test('native readers and TVs never enter the owner flow', () async {
-    for (final tv in [false, true]) {
+  test('TVs never enter the owner flow', () async {
+    for (final browser in [false, true]) {
       final paths = <String>[];
       final api = _fixture((path) {
         paths.add(path);
         return _ok({});
-      }, tv: tv);
-      final setup = SetupSession(Access(api, browser: tv), reading: false);
+      }, tv: true);
+      final setup = SetupSession(Access(api, browser: browser), reading: false);
       await setup.refresh();
       await setup.claim('Owner', 'fake');
       await setup.connect('https://library.test', 'sample');

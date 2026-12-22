@@ -14,6 +14,7 @@ import 'admin/jobs.dart';
 import 'admin/keys.dart';
 import 'admin/libraries.dart';
 import 'admin/overview.dart';
+import 'admin/owner_sign_in.dart';
 import 'admin/phone_overview.dart';
 import 'admin/phone_style.dart';
 import 'admin/place.dart';
@@ -76,10 +77,7 @@ class _OwnerPage extends State<OwnerPage> {
             OwnerPage(widget.access, reader: widget.reader, initial: next.path),
       ),
     );
-    if (!mounted) return;
-    setState(() {
-      check = widget.access.owner();
-    });
+    if (mounted) recheck();
   }
 
   Widget tab(OwnerPlace p) => ListTile(
@@ -155,66 +153,105 @@ class _OwnerPage extends State<OwnerPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (displayOf(context).readerChrome) {
-      final w = context.words;
-      final home = place == OwnerPlace.overview;
-      void reload() async {
-        if (place == OwnerPlace.identity && !await edits.canLeave()) return;
-        if (mounted) {
-          setState(() {
-            check = widget.access.owner();
-            revision++;
-          });
-        }
-      }
+    return NotificationListener<OwnerExpired>(
+      onNotification: (_) {
+        recheck();
+        return true;
+      },
+      child: displayOf(context).readerChrome
+          ? phonePage(context)
+          : widePage(context),
+    );
+  }
 
-      return PhoneOwnerStyle(
-        child: PhoneSettingsPage(
-          home
-              ? w.clientAdministration
-              : place == OwnerPlace.settings
-              ? w.adminServerSettings
-              : place.title(w),
-          [
-            Pending(check, (overview) {
-              if (overview == null) {
-                return Notice(w.clientSignInAsTheOwnerToManage);
-              }
-              return Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 760),
-                  child: SizedBox(
-                    key: ValueKey((place, revision)),
-                    width: double.infinity,
-                    child: content(phoneOverview: overview),
-                  ),
-                ),
-              );
-            }, retry: reload),
-          ],
-          leading: Navigator.canPop(context)
-              ? null
-              : home
-              ? circle(
-                  w.clientCloseAdministration,
-                  Icons.close_rounded,
-                  () => SessionHost.finish(context),
-                )
-              : circle(
-                  w.commonBack,
-                  Icons.arrow_back_ios_new,
-                  () => move(OwnerPlace.overview),
-                ),
-          actions: [circle(w.adminRefresh, Icons.refresh, reload)],
-        ),
-      );
+  void recheck() {
+    setState(() {
+      check = widget.access.owner();
+    });
+  }
+
+  Widget signIn() => widget.access.holdsOwner
+      ? OwnerSignIn(widget.access, entered: recheck)
+      : Notice(context.words.clientSignInAsTheOwnerToManage);
+
+  Widget phonePage(BuildContext context) {
+    final w = context.words;
+    final home = place == OwnerPlace.overview;
+    void reload() async {
+      if (place == OwnerPlace.identity && !await edits.canLeave()) return;
+      if (mounted) {
+        setState(() {
+          check = widget.access.owner();
+          revision++;
+        });
+      }
     }
+
+    return PhoneOwnerStyle(
+      child: FutureBuilder(
+        future: check,
+        builder: (context, status) {
+          final guest =
+              status.connectionState == ConnectionState.done &&
+              !status.hasError &&
+              status.data == null;
+          return PhoneSettingsPage(
+            home || guest
+                ? w.clientAdministration
+                : place == OwnerPlace.settings
+                ? w.adminServerSettings
+                : place.title(w),
+            [
+              Pending(check, (overview) {
+                if (overview == null) {
+                  return signIn();
+                }
+                return Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: SizedBox(
+                      key: ValueKey((place, revision)),
+                      width: double.infinity,
+                      child: content(phoneOverview: overview),
+                    ),
+                  ),
+                );
+              }, retry: reload),
+            ],
+            leading: Navigator.canPop(context)
+                ? null
+                : home
+                ? circle(
+                    w.clientCloseAdministration,
+                    Icons.close_rounded,
+                    () => SessionHost.finish(context),
+                  )
+                : circle(
+                    w.commonBack,
+                    Icons.arrow_back_ios_new,
+                    () => move(OwnerPlace.overview),
+                  ),
+            actions: [
+              if (!guest) circle(w.adminRefresh, Icons.refresh, reload),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget widePage(BuildContext context) {
     return Subpage(
       context.words.clientAdministration,
       Pending(check, (overview) {
         if (overview == null) {
-          return Notice(context.words.clientSignInAsTheOwnerToManage);
+          return widget.access.holdsOwner
+              ? SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(18, 34, 18, 48),
+                  child: signIn(),
+                )
+              : signIn();
         }
         return LayoutBuilder(
           builder: (c, b) {

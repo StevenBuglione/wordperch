@@ -67,7 +67,10 @@ void main() {
       await back();
       await click(t, 'Account');
       await tap('Settings');
-      expect(find.text('Administration'), findsNothing);
+      expect(
+        find.text('Administration'),
+        d.couch ? findsNothing : findsOneWidget,
+      );
       await tap('Notifications');
       await tap('Quiet hours');
       await tap('9 PM to 7 AM');

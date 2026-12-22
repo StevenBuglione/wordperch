@@ -23,6 +23,7 @@ Future<Map<String, String>> settings(
   WidgetTester t,
   Display d, {
   bool owner = false,
+  bool? browser,
 }) async {
   t.view.devicePixelRatio = 1;
   t.view.physicalSize = Size(d.w, d.h);
@@ -44,6 +45,9 @@ Future<Map<String, String>> settings(
               return http.Response(jsonEncode(ownerData(path)), 200);
             }
           }
+          if (request.url.path.endsWith('/admin/overview')) {
+            return http.Response('{"code":"owner_required"}', 403);
+          }
           if (request.url.path.endsWith('/me/credentials')) {
             expect(request.method, 'GET');
             return http.Response('{"slots":[],"credentials":[]}', 200);
@@ -57,7 +61,7 @@ Future<Map<String, String>> settings(
           return null;
         },
       ),
-      browser: owner,
+      browser: browser ?? owner,
       style: style,
     ),
   );
@@ -81,6 +85,22 @@ Future<void> back(WidgetTester t) async {
 }
 
 void main() {
+  testWidgets('The account button is its own control on a phone Home', (
+    t,
+  ) async {
+    final semantics = t.ensureSemantics();
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(402, 874);
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      ReaderApplication(fixture(), style: await stored({'welcomed': '1'})),
+    );
+    await t.pumpAndSettle();
+    final account = find.semantics.byLabel('Account');
+    expect(account, findsOne);
+    expect(account.evaluate().single.rect.size, const Size(44, 44));
+    semantics.dispose();
+  });
   for (final d in Display.values) {
     testWidgets(
       'Account shortcuts respect dismissal and open Reading on ${d.name}',
