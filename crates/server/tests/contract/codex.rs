@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use rusqlite::Connection;
 use serde_json::{Value, json};
-use wordperch_intelligence::providers::codex::{self, CodexProvider, Times, Vault};
+use wordperch_intelligence::providers::codex::{CodexProvider, Times, Vault};
 use wordperch_store::{DATABASE_FILE, Store, migrations};
 use wordperch_testkit::engine::{Program, Transcript};
 use wordperch_testkit::provider::adapter::Adapter;
@@ -18,7 +18,7 @@ use super::common::{self, Bench, EVIDENCE, MEANING, PASSAGE, UNGROUNDED, command
 fn declaration() -> Declaration {
     let mut recipe = common::recipe(
         "codex",
-        codex::VERSION,
+        &wordperch_agents::recipes::bundled("codex").unwrap().version,
         "https://github.com/openai/codex/releases/download/rust-v0.177.4/codex-x86_64-unknown-linux-musl.tar.gz",
         "ce7f935d57c42f85e579062da33705e99bd1f88dd174d2abd866db077e63d22c",
         LaunchMode::StreamJson,
@@ -189,7 +189,12 @@ pub(crate) async fn open() -> Arc<dyn Subject> {
         run: Duration::from_secs(10),
         disconnect: Duration::from_secs(5),
     };
-    let hosting = engine.hosting(&image, "codex", codex::VERSION, &"00".repeat(32));
+    let hosting = engine.hosting(
+        &image,
+        "codex",
+        &wordperch_agents::recipes::bundled("codex").unwrap().version,
+        &"00".repeat(32),
+    );
     let codex = CodexProvider::new(hosting, vault, None, times);
     let route = codex.route_model().to_owned();
     let models = Arc::new(move |_| {

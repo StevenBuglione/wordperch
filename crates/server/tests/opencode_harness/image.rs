@@ -17,7 +17,7 @@ async fn the_plan_waits_for_the_owners_archive_and_builds_the_image_from_it() {
     };
     let unplaced = opencode::plan(&runtime, &settings(vec![]), &recipes).unwrap();
     assert!(
-        matches!(unplaced.source, ProgramSource::Refused(ref why) if *why == waiting("opencode", opencode::VERSION))
+        matches!(unplaced.source, ProgramSource::Refused(ref why) if *why == waiting("opencode", &wordperch_agents::recipes::bundled("opencode").unwrap().version))
     );
     let archive_path = folder.join("opencode.tar.gz");
     let no_glibc = opencode::plan(

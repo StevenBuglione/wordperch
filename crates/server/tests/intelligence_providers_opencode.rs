@@ -69,7 +69,7 @@ async fn world() -> World {
     let facts = ImageFacts {
         image: id(OPENCODE),
         program: "opencode".into(),
-        version: opencode::VERSION.into(),
+        version: wordperch_agents::recipes::bundled("opencode").unwrap().version.clone(),
         revision: "r".into(),
         sha256: "00".repeat(32),
         signed: None,

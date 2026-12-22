@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use regex::Regex;
 use serde_json::{Map, Value, json};
-use wordperch_intelligence::providers::opencode::{self, OpenCodeProvider};
+use wordperch_intelligence::providers::opencode::OpenCodeProvider;
 use wordperch_intelligence::providers::router::{Decimal, OpenRouter, Reconciliation, Retention, RouterRoute};
 use wordperch_testkit::engine::{Program, Reaction, Transcript};
 use wordperch_testkit::provider::adapter::Adapter;
@@ -24,7 +24,7 @@ const RELAY: &str = "wp/relay:test";
 fn declaration() -> Declaration {
     let mut recipe = common::recipe(
         "opencode",
-        opencode::VERSION,
+        &wordperch_agents::recipes::bundled("opencode").unwrap().version,
         "https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-linux-x64.tar.gz",
         "44fb9fb3de611c98ea42a1f5b5fc016952044f69afafd392b86f867b64291def",
         LaunchMode::Acp,
@@ -255,7 +255,12 @@ pub(crate) async fn open() -> Arc<dyn Subject> {
     };
     let keys = Arc::new(Keys::default());
     let openrouter = OpenRouter::new(keys, route, &router.base, true).reconciliation(quick);
-    let hosting = engine.hosting(&common::id(OPENCODE), "opencode", opencode::VERSION, &"00".repeat(32));
+    let hosting = engine.hosting(
+        &common::id(OPENCODE),
+        "opencode",
+        &wordperch_agents::recipes::bundled("opencode").unwrap().version,
+        &"00".repeat(32),
+    );
     let relay = Arc::new(|| common::boxed(async { Ok(common::id(RELAY)) }));
     let provider = OpenCodeProvider::new(openrouter, hosting, relay, None).seconds(10);
     let models = Arc::new(|_| common::boxed(async { Ok(vec![ModelInfo::new(MODEL, "Lantern small (free)")]) }));

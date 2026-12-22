@@ -144,3 +144,21 @@ fn settings_offer_the_passages_the_servers_choice_and_qualified_accounts() {
         })
         .unwrap();
 }
+
+#[test]
+fn a_program_from_a_plugin_can_be_chosen_for_every_reading_task() {
+    for payer in ["program-account", "program-shared"] {
+        let (_dir, store) = store();
+        let ready = [option("account:hello-agent", "Example", payer, "ready")];
+        let waiting = [option("account:hello-agent", "Example", payer, "needs_sign_in")];
+        let every = json!({"tasks": {"ask": "account:hello-agent", "explain": "account:hello-agent",
+            "quiz": "account:hello-agent", "recap": "account:hello-agent", "word": "account:hello-agent",
+            "xray": "account:hello-agent"}});
+        store
+            .write(|tx| {
+                assert!(settings::update(tx, "ann", &change(0, &every), &waiting, 50).is_err());
+                settings::update(tx, "ann", &change(0, &every), &ready, 50)
+            })
+            .unwrap();
+    }
+}

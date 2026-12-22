@@ -43,7 +43,10 @@ async fn the_plan_waits_for_the_archive_and_checks_the_version() {
     let waiting = codex::plan(&runtime, &none, &hosting).unwrap();
     assert_eq!(
         (waiting.smoke)(world.image.clone()).await,
-        [wordperch_agents::host::waiting("codex", codex::VERSION)]
+        [wordperch_agents::host::waiting(
+            "codex",
+            &wordperch_agents::recipes::bundled("codex").unwrap().version
+        )]
     );
     let placed: wordperch_agents::host::Env =
         Arc::new(|name| (name == "WORDPERCH_CODEX_ARCHIVE").then(|| "/srv/codex.tar.gz".to_owned()));

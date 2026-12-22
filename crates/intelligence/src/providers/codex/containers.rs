@@ -66,6 +66,7 @@ impl From<Error> for CodexFailure {
 pub struct CodexContainers {
     runtime: AgentRuntime,
     pub image: String,
+    pub version: String,
     prepare_image: String,
     proxy: ProxyFn,
 }
@@ -84,9 +85,16 @@ impl CodexContainers {
         Ok(Self {
             runtime,
             image: image.to_owned(),
+            version: String::new(),
             prepare_image: prepare_image.to_owned(),
             proxy,
         })
+    }
+
+    #[must_use]
+    pub fn of_version(mut self, version: String) -> Self {
+        self.version = version;
+        self
     }
 
     pub fn runtime(&self) -> &AgentRuntime {

@@ -76,7 +76,7 @@ async fn adopt(bench: &Bench, bytes: &[u8]) -> Result<Recipes, String> {
     }
     let registry = Registry::start(Vec::new()).map_err(|e| e.to_string())?;
     registry.set_artifacts(vec![Artifact {
-        repository: format!("recipes/{}", &bench.known.id),
+        repository: format!("recipes/{}", bench.known.id),
         tag: "latest".into(),
         media: MEDIA_TYPE.into(),
         bytes: bytes.to_vec(),

@@ -19,7 +19,6 @@ pub use settings::{CONFIG_PROVIDER, PLACEHOLDER, config, environment, session_mo
 
 pub const PROVIDER: &str = "openrouter";
 pub const PROGRAM: &str = "opencode";
-pub const VERSION: &str = "2.5.1";
 pub const BINARY: &str = "/opt/opencode/opencode";
 pub const LABEL: &str = "dev.wordperch.opencode.sha256";
 const MAX_BINARY: usize = 512 << 20;

@@ -4,6 +4,7 @@ use wordperch_store::{Error, Result};
 
 use crate::catalog::ModelOption;
 use crate::preferences::{self, Preferences};
+use crate::providers::plugged::{OWNER_PAYS, READER_PAYS};
 use crate::tasks::wire::{Mode, Obj, Wire, strings};
 use crate::usage;
 pub use wordperch_intelligence_api::study::settings::Change;
@@ -39,7 +40,7 @@ fn option(o: &ModelOption) -> Value {
 
 fn supports(o: &ModelOption, task: &str) -> bool {
     let path = match (o.destination.as_str(), o.billing.as_str()) {
-        ("openrouter", "personal-credits") => &READING_TASKS[..],
+        ("openrouter", "personal-credits") | (_, READER_PAYS | OWNER_PAYS) => &READING_TASKS[..],
         ("openai", "chatgpt-plan") => &["explain"][..],
         _ => &[][..],
     };

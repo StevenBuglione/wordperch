@@ -35,7 +35,6 @@ pub use voice::{PROMPT, VoiceSession};
 pub use wordperch_intelligence_api::providers::codex::Times;
 
 pub const PROVIDER: &str = "codex";
-pub const VERSION: &str = "0.177.4";
 pub const BINARY: &str = "/opt/codex/codex";
 const SCHEMA: &str = "/opt/codex/explain.schema.json";
 pub const LABEL: &str = "dev.wordperch.codex.sha256";
@@ -230,20 +229,17 @@ impl Inner {
     async fn pinned(&self) -> Result<CodexContainers, CodexFailure> {
         let found = async {
             let runtime = self.hosting.runtime.clone().ok_or(NO_ENGINE)?;
-            let image = self
-                .hosting
-                .verified(PROVIDER)
-                .await
-                .map_err(|e| e.message().to_owned())?
-                .image;
+            let facts = self.hosting.verified(PROVIDER).await;
+            let facts = facts.map_err(|e| e.message().to_owned())?;
             let prepare = self.hosting.prepare().await.map_err(|e| e.message().to_owned())?;
-            Ok::<_, String>((runtime, image, prepare))
+            Ok::<_, String>((runtime, facts, prepare))
         };
-        let (runtime, image, prepare) = found.await.map_err(|message| {
+        let (runtime, facts, prepare) = found.await.map_err(|message| {
             self.hosting.runs.refused(PROVIDER, "other", &message);
             CodexFailure::new(CodexProblem::Sandbox, message)
         })?;
-        CodexContainers::new(runtime, &image, &prepare, Arc::clone(&self.hosting.proxy))
+        let containers = CodexContainers::new(runtime, &facts.image, &prepare, Arc::clone(&self.hosting.proxy))?;
+        Ok(containers.of_version(facts.version))
     }
 
     fn claim(&self, reader: &str) -> Result<OwnedMutexGuard<()>, Failure> {
@@ -422,7 +418,7 @@ async fn explain(
             instructions: INSTRUCTIONS.into(),
             prompt: prompt(passage),
             schema: Some(schema()),
-            program_version: VERSION.into(),
+            program_version: step.containers.version.clone(),
             ..Task::default()
         };
         let answered = harness::answer(harness, program, task, limit, &Quiet).await;

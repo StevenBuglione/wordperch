@@ -119,7 +119,7 @@ async fn world() -> World {
     let facts = ImageFacts {
         image: image.clone(),
         program: "codex".into(),
-        version: codex::VERSION.into(),
+        version: wordperch_agents::recipes::bundled("codex").unwrap().version.clone(),
         revision: "r".into(),
         sha256: "00".repeat(32),
         signed: None,

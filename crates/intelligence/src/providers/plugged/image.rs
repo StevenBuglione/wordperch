@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use wordperch_agents::host::VENDOR_WAITING;
+use wordperch_agents::host::{Env, VENDOR_WAITING};
 use wordperch_agents::images::ImageLayout;
 use wordperch_agents::libraries::Libraries;
 use wordperch_agents::recipes::book::Recipes;
@@ -97,7 +97,7 @@ async fn qualify(runtime: &AgentRuntime, supply: &Supply, id: &str, image: &str)
     }
 }
 
-pub fn plan(runtime: &AgentRuntime, recipes: &Recipes, supplied: &Arc<Supplied>) -> Option<HarnessPlan> {
+pub fn plan(runtime: &AgentRuntime, env: &Env, recipes: &Recipes, supplied: &Arc<Supplied>) -> Option<HarnessPlan> {
     let platform = runtime.platform().ok()?;
     let (chosen, placed) = recipes.choose(&supplied.id, &platform, None)?;
     let Some(recipe) = chosen.document.harness(&platform) else {
@@ -108,17 +108,18 @@ pub fn plan(runtime: &AgentRuntime, recipes: &Recipes, supplied: &Arc<Supplied>)
     };
     let build = recipes.build(&chosen, recipe, &platform, program, None)?;
     let libraries = build.libraries;
+    let trust_store = PathBuf::from(env("WORDPERCH_AGENT_TRUST_STORE").unwrap_or_else(|| TRUST_STORE.to_owned()));
     let member = supplied.supply.archive_member.clone();
-    let (checker, checked) = (runtime.clone(), Arc::clone(supplied));
+    let (engine, held) = (runtime.clone(), Arc::clone(supplied));
     Some(HarnessPlan {
         recipe: build.recipe,
         source: build.source,
         layout: Arc::new(move |download| {
             let program = unpacked(download, member.as_deref())?;
-            layout(libraries.as_ref(), &platform, &PathBuf::from(TRUST_STORE), program)
+            layout(libraries.as_ref(), &platform, &trust_store, program)
         }),
         smoke: Arc::new(move |image| {
-            let (runtime, supplied) = (checker.clone(), Arc::clone(&checked));
+            let (runtime, supplied) = (engine.clone(), Arc::clone(&held));
             Box::pin(async move { qualify(&runtime, &supplied.supply, &supplied.id, &image).await })
         }),
         unmanaged: false,

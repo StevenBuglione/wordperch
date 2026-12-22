@@ -16,7 +16,7 @@ fn every(runtime: &AgentRuntime, env: &Env, hosting: &Hosting, harnesses: &Arc<d
         harnesses
             .supplied()
             .iter()
-            .map(|supplied| super::plugged::plan(runtime, &hosting.recipes, supplied)),
+            .map(|supplied| super::plugged::plan(runtime, env, &hosting.recipes, supplied)),
     )
     .flatten()
     .collect()
