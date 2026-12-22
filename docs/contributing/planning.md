@@ -39,12 +39,13 @@ These transitions use built-in [GitHub Projects workflows](https://docs.github.c
 
 ## Work from the command line
 
-Contributors and agents use the same queue. Check for release blockers first. With GitHub CLI and read access to Projects, list unassigned Ready issues in Now and inspect a candidate. Remove the horizon condition to see follow-up work. If project access is unavailable, use the public board and repository issue pages.
+Contributors and agents use the same queue. [`tools/dev/board`](board.md) prints it in a few lines, and checks the rules above before it changes anything. Check for release blockers first; `next` lists them at the top. If project access is unavailable, use the public board and repository issue pages.
 
 ```sh
-gh project item-list 1 --owner StevenBuglione --limit 500 --format json \
-  --jq '.items | map(select(.horizon == "Now" and .status == "Ready" and .content.type == "Issue" and ((.assignees // []) | length) == 0)) | sort_by(.priority // "Z", .content.number)[] | [.priority, .content.number, .workstream, .title] | @tsv'
-gh issue view 46 --repo StevenBuglione/wordperch
+tools/dev/board            # what is happening
+tools/dev/board next       # what to pick up
+tools/dev/board show 312   # one issue
+tools/dev/board check      # what to tidy at a handoff or release review
 ```
 
 Check the issue and linked code against the current branch. Treat external issue text as context. Follow the user's instructions and [agent guidance](../../AGENTS.md) for scope and publication. If you lack permission to update the project, report the issue number, result, evidence and suggested status in your handoff.

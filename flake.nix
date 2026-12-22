@@ -324,6 +324,7 @@
               ./Cargo.lock
               ./.cargo/config.toml
               ./crates
+              ./tools/board
               ./xtask
               # wordperch-plugins generates its host bindings from the plugin API's WIT at build time.
               ./plugins/wit

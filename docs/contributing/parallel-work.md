@@ -1,9 +1,10 @@
 # Working on several items at once
 
-This guide lets several agents, in any coding harness, or people work in parallel without stepping on each other. It uses four tools:
+This guide lets several agents, in any coding harness, or people work in parallel without stepping on each other. It uses five tools:
 
 | Tool | What it does |
 | --- | --- |
+| [`tools/dev/board`](board.md) | Shows what to pick up, and claims, updates and closes issues |
 | [`tools/dev/task`](../../tools/dev/task) | Gives each backlog item its own worktree and branch, and can claim the issue on the board |
 | [`tools/dev/lock`](../../tools/dev/lock) | Serializes shared devices and machines across every worktree |
 | [`tools/dev/remote`](../../tools/dev/remote) | Sends a build or check to another machine in your private inventory |
@@ -21,7 +22,7 @@ git fetch origin && git rebase origin/main && git push origin HEAD:main
 tools/dev/task finish 63                       # removes the worktree once its commits are on main
 ```
 
-- **Claiming.** `--claim` moves the issue to In progress on the [project](https://github.com/users/StevenBuglione/projects/1). Before starting, skip any issue that is already In progress, or that `tools/dev/task list` shows on this machine.
+- **Claiming.** `--claim` assigns the issue to you and moves it to In progress with [`tools/dev/board`](board.md). It refuses an issue that isn't Ready or that someone else holds. Before starting, skip any issue that is already In progress, or that `tools/dev/task list` shows on this machine.
 - **One owner.** Each task has exactly one agent or person. To hand a task over, pass the worktree path. Don't start a second worktree for the same issue.
 - **Setup.** Each worktree gets the `.android-sdk` link the Android build needs, and its own Rust build folders ([Rust development](rust.md#build-folders-and-disk-space)).
 - **Publishing.** Rebase on `origin/main` just before pushing. If the push is rejected because `main` moved, fetch, rebase and rerun the checks your change touches. Never force-push.

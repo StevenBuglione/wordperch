@@ -17,7 +17,7 @@ stage=$root/flake/$kind-$(printf %s "$repo" | sha256sum | cut -c1-12)
 mkdir -p "$stage"
 files=(flake.nix flake.lock)
 if [[ $kind == source ]]; then
-  files+=(Cargo.toml Cargo.lock .cargo/config.toml VERSION crates xtask plugins/wit plugins/kavita/wordperch-kavita.wasm
+  files+=(Cargo.toml Cargo.lock .cargo/config.toml VERSION crates tools/board xtask plugins/wit plugins/kavita/wordperch-kavita.wasm
     plugins/harnesses/opencode/wordperch-opencode.wasm
     plugins/harnesses/codex/wordperch-codex.wasm
     plugins/harnesses/claude/wordperch-claude.wasm

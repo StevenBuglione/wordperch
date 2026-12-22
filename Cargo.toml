@@ -2,7 +2,7 @@
 # docs/contributing/rust.md for builds: use tools/dev/cargo, never a bare `cargo` from outside the dev shell.
 [workspace]
 resolver = "3"
-members = ["crates/*", "crates/workspace-hack", "xtask"]
+members = ["crates/*", "crates/workspace-hack", "tools/board", "xtask"]
 # plugins/ holds the plugin guests, a workspace of their own built for WebAssembly (plugins/Cargo.toml).
 exclude = ["plugins"]
 

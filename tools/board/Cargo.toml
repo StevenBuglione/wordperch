@@ -1,0 +1,20 @@
+[package]
+name = "wordperch-board"
+description = "The board command: reads and updates the WordPerch GitHub project in a few lines of text. Start it with tools/dev/board."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "tooling"
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true

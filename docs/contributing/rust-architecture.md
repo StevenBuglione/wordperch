@@ -13,7 +13,7 @@ Every crate declares its layer in `[package.metadata.wordperch] layer = "..."`.
 | `domain` | The implementation, `crates/<domain>` | its own api crate, other api crates and platform crates. Never another domain crate |
 | `adapter` | `http`, the way in | api and platform crates. Never a domain crate, except in its own tests |
 | `root` | `server`: `lib.rs` names the implementation of every trait in one `Wired` type, and `main.rs` is the command line | anything. Nothing depends on it |
-| `tooling` | `testkit`, `conformance`, `architecture` and `xtask` | anything, as dev-dependencies. Never shipped |
+| `tooling` | `testkit`, `conformance`, `architecture`, `xtask` and [`tools/board`](board.md) | anything, as dev-dependencies. Never shipped |
 
 A domain's tests may use `testkit` and `store`'s testing support, but never another domain. Third-party crates are confined too: axum to the adapters and the root, wasmtime to `plugins`, bollard to `agents`, pdfium and unrar to the content helper, and rmcp to `mcp`, the domain that serves the WordPerch MCP tools.
 

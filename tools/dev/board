@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Reads and updates the WordPerch GitHub project in a few lines of text (tools/board, docs/contributing/board.md).
+#
+#   tools/dev/board               # what is happening, on one screen
+#   tools/dev/board next          # what to pick up
+#   tools/dev/board --help
+#
+# Every worktree with the same sources shares one build, kept in ~/.cache/wordperch/board/bin.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/../.." && pwd)
+bin=${XDG_CACHE_HOME:-$HOME/.cache}/wordperch/board/bin
+key=$(cd "$repo" && cat flake.lock tools/board/Cargo.toml $(find tools/board/src -name '*.rs' | LC_ALL=C sort) | sha256sum | cut -c1-16)
+if [[ ! -x $bin/$key ]]; then
+  echo "tools/dev/board: building (only after its sources change)" >&2
+  mkdir -p "$bin"
+  "$repo/tools/dev/cargo" build --quiet --locked --package wordperch-board >&2
+  cp "${CARGO_TARGET_DIR:-$repo/target}/debug/wordperch-board" "$bin/$key.$$"
+  mv "$bin/$key.$$" "$bin/$key"
+  find "$bin" -type f -mtime +30 -delete
+fi
+exec "$bin/$key" "$@"

@@ -5963,6 +5963,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-board"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "wordperch-conformance"
 version = "0.0.0"
 dependencies = [

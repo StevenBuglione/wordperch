@@ -6,8 +6,8 @@
     tools/dev/task finish 73                          # remove it once its commits are on origin/main
 
 Worktrees go to WORDPERCH_TASKS, default ../wordperch-tasks next to this repository. Each one gets
-the Android SDK link (.android-sdk) the release and device tools expect. --claim moves the issue to In progress on the
-WordPerch project so other agents skip it. See docs/contributing/parallel-work.md.
+the Android SDK link (.android-sdk) the release and device tools expect. --claim takes the issue with tools/dev/board
+first: it must be Ready, and nobody else may hold it. See docs/contributing/parallel-work.md.
 """
 import argparse
 import json
@@ -20,7 +20,6 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 TASKS = Path(os.environ.get("WORDPERCH_TASKS", REPO.parent / "wordperch-tasks"))
-OWNER, PROJECT = "StevenBuglione", "1"
 
 
 def run(*args, cwd=REPO, check=True):
@@ -45,17 +44,9 @@ def task_dirs(number=None):
     return sorted(d for d in TASKS.iterdir() if d.is_dir() and (number is None or d.name.split("-", 1)[0] == str(number)))
 
 
-def claim(number, status="In progress"):
-    """Set the issue's Status on the project board by name."""
-    fields = json.loads(run("gh", "project", "field-list", PROJECT, "--owner", OWNER, "--format", "json"))
-    field = next(f for f in fields["fields"] if f["name"] == "Status")
-    option = next(o["id"] for o in field["options"] if o["name"] == status)
-    project = json.loads(run("gh", "project", "view", PROJECT, "--owner", OWNER, "--format", "json"))["id"]
-    query = 'query($n:Int!){repository(owner:"%s",name:"wordperch"){issue(number:$n){projectItems(first:5){nodes{id}}}}}' % OWNER
-    items = json.loads(run("gh", "api", "graphql", "-f", f"query={query}", "-F", f"n={number}"))
-    item = items["data"]["repository"]["issue"]["projectItems"]["nodes"][0]["id"]
-    run("gh", "project", "item-edit", "--project-id", project, "--id", item, "--field-id", field["id"],
-        "--single-select-option-id", option)
+def claim(number):
+    if subprocess.run([str(REPO / "tools/dev/board"), "claim", str(number)], cwd=REPO).returncode:
+        sys.exit(1)
 
 
 def start(arg):
@@ -68,6 +59,8 @@ def start(arg):
     name = f"{arg.issue}-{arg.slug or slug(info['title'] if info else 'work')}"
     branch = f"{arg.type}/{name}"
     path = TASKS / name
+    if arg.claim:
+        claim(arg.issue)
     TASKS.mkdir(parents=True, exist_ok=True)
     run("git", "fetch", "--quiet", "origin", "main")
     run("git", "worktree", "add", "--quiet", "-b", branch, str(path), "origin/main")
@@ -76,8 +69,6 @@ def start(arg):
     if (path / "tools/android/sdk.nix").is_file() and shutil.which("nix-build"):
         subprocess.run(["nix-build", "tools/android/sdk.nix", "-o", ".android-sdk"], cwd=path, check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if arg.claim:
-        claim(arg.issue)
     print(path)
     print(f"Branch {branch} from origin/main" + (", claimed In progress" if arg.claim else ""))
 
@@ -123,7 +114,7 @@ def main():
     s.add_argument("issue", type=int)
     s.add_argument("--type", default="fix", choices=["fix", "feat", "docs", "test", "refactor", "chore", "build", "perf"])
     s.add_argument("--slug", help="Short name for the branch (default: from the issue title)")
-    s.add_argument("--claim", action="store_true", help="Move the issue to In progress on the project board")
+    s.add_argument("--claim", action="store_true", help="Assign the issue to you and move it to In progress")
     sub.add_parser("list", help="Show task worktrees and whether their work is on main")
     f = sub.add_parser("finish", help="Remove an issue's worktree once its commits are on origin/main")
     f.add_argument("issue", type=int)
