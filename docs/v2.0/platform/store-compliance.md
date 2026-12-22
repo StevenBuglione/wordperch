@@ -61,6 +61,18 @@ to the server's owner.
 | Store apps without plugin UI | Readers on phones and TVs would lose what plugins add. Data-only UI keeps it at no store cost. |
 | Selling AI access in the apps | In-app purchase for a service WordPerch doesn't run; readers already hold their own accounts. |
 
+### Microphone and voice
+
+Talk sends the reader's voice, questions and the passage on screen to the [voice agent](voice-agents.md) they picked. The apps:
+
+- ask for the microphone on the first Speak, never before, and show when it is on;
+- name the agent and where the audio goes before a talk opens, and ask the reader to agree when it is the owner's
+  service or a plugin;
+- keep no audio.
+
+Store privacy answers must say that audio leaves the device when the reader uses Talk. The recipient is the reader's own server, which passes it
+to that agent.
+
 ## The check
 
 No automated test checks the store builds yet. Before a store submission, check that a store build:

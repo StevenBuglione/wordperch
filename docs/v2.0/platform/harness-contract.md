@@ -118,8 +118,8 @@ OpenCode's sign-in is an OpenRouter key or OAuth, which WordPerch handles withou
 - **Readers can't choose a model** for a plugin's program yet.
 - **A program that isn't static needs its libraries listed** in the manifest, with their checksums.
 - **Codex says nothing about an interruption.** It keeps generating the stopped answer. WordPerch drops late words and
-  audio by the answer's number. If Codex leaves out `itemId`, audio that arrives after the reader's next question can't
-  be told from the new answer.
+  audio by the answer's number ([measurements](voice-agents.md#stopping-an-answer)). If Codex leaves out `itemId`, an
+  answer that hadn't started when the reader stopped it can't be told from the next one.
 - **No vendor's program has run through this in a test.** The tests use stand-ins that need no account. The real programs
   need the owner's approval ([#310](https://github.com/StevenBuglione/wordperch/issues/310)).
 

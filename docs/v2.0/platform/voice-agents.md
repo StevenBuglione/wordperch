@@ -1,0 +1,153 @@
+# Voice agents
+
+**Decision record for [#311](https://github.com/StevenBuglione/wordperch/issues/311), part of
+[#308](https://github.com/StevenBuglione/wordperch/issues/308). December 21, 2026.**
+
+Talk is a live voice conversation about the passage on the reader's screen. A **voice agent** is what the reader talks
+with. WordPerch has one contract for all of them, so the screens, consent, limits and receipts don't depend on which one
+answers.
+
+## Three ways to add one
+
+| Way | Who supplies it | What it needs |
+| --- | --- | --- |
+| **A harness with its own voice**, such as Codex | A [harness plugin](harness-contract.md) whose program can hold a conversation | The reader's sign-in to that program |
+| **The owner's voice service** | The owner enters an address, an optional key, a model and voices under Admin › AI and X-Ray › Live voice | A service that speaks the common realtime events over a WebSocket, whether at home or online |
+| **A voice agent plugin** | A plugin that translates another format | The owner approves it and enters its service's address |
+
+A plugin is only needed when the service's format isn't supported already. The built-in realtime format is itself an
+included plugin, [`plugins/voice-agents/realtime`](../../../plugins/voice-agents/realtime), so the second and third ways
+are the same code path.
+
+## The contract
+
+- **For the server:** `VoiceAgent` in [`crates/voice-api`](../../../crates/voice-api). An agent says who it is, where
+  the audio goes, what it can do and why it can't be used now. It opens one `Talking` for each conversation.
+- **For plugins:** the `conversation` operation of [`harness.wit`](../../../plugins/wit/harness.wit). It uses the same
+  words as every harness: `audio`, `text`, `interrupt` and `stop` in; `heard`, `answer`, `audio`, `proposed` and `ended`
+  out.
+- **Shared checks:** `voice_agent_checks!` runs nine checks against any agent. A plugin runs them on its translator and
+  a pretend service with `voice_agent_contract!`, and `wordperch-plugin test` refuses a voice plugin that doesn't.
+  [`crates/server/tests/intelligence_voice`](../../../crates/server/tests/intelligence_voice/agents.rs) runs them for
+  Codex Talk, the owner's service and the sample plugin, each with a stand-in.
+
+Audio is 24 kHz, 16-bit, mono, little-endian PCM both ways. An agent that uses another format converts it.
+
+### What a plugin declares
+
+A `voice-agent` plugin's manifest has a `voice` part:
+
+| Field | Meaning |
+| --- | --- |
+| `path` | The path added to the owner's address, such as `realtime` |
+| `modelQuery` | The query field that carries the owner's model, if any |
+| `languages` | Language tags. Leave it out if the agent takes any language. |
+| `voices` | Voices the reader can pick |
+| `typed` | Whether it takes typed questions |
+| `interrupts` | Whether the service is told when the reader stops an answer |
+| `actions` | Actions it may propose. Today there is one: `bookmark`. |
+| `protocol` | The shape of every message it may write |
+
+The app shows only what the agent declares. Without `typed` there is no text field, and without voices there is no voice
+list. Stop is always there, because WordPerch silences an answer itself.
+
+[`plugins/samples/hello-talk`](../../../plugins/samples/hello-talk) is a complete sample. It uses only the SDK and
+speaks a small format of its own.
+
+## What WordPerch keeps
+
+- **The connection and the key.** WordPerch opens the WebSocket. The plugin has no imports, so it can't reach the
+  network, and it never sees the key. The key goes only in the handshake's `Authorization` header. It is sealed in the
+  database and never logged. If a service repeats the key in a message, that message is never shown.
+- **The address rules.** They are the rules for a speech service: `wss://` anywhere, or `ws://` for an address on the
+  owner's own network. Redirects aren't followed.
+- **What a plugin may send.** WordPerch checks each message against the shapes in the manifest and ends the talk on any
+  other.
+- **Trust.** Plugins that WordPerch hasn't reviewed need the owner's developer setting, like any other plugin. A voice
+  plugin may ask only for `network:service` and `text:read`.
+- **The book.** The server takes the passage from its own copy, only as far as the reader has read. A book the reader
+  keeps private from AI is refused.
+- **Listening.** Audio passes only inside a listening window that the reader opened with Speak. A window lasts until the
+  sentence is heard, Stop, or 30 seconds. A talk ends after 3 idle minutes or 15 minutes in all.
+- **Records.** The receipt has the agent, the destination and the start and end times. Audio and words are never stored.
+- **Actions.** An agent only proposes. WordPerch accepts an action if it was offered, belongs to a finished turn and
+  hasn't been accepted for that turn. The app then carries it out. `bookmark` marks where the talk started.
+
+## Consent
+
+The reader sees the agent's name and where their voice goes before a talk opens. For the owner's service and for plugins
+they must agree first. The agreement covers one destination: a new address asks again. They can take it back under
+**Voice options**. Codex needs no second question, because the reader signed in to that account themselves. The screen
+still names it and says where the audio goes.
+
+When more than one agent is ready, the reader picks under **Voice options**. Until then they get the owner's choice, or
+the first one that is ready.
+
+## Stopping an answer
+
+Each answer has a number. When the reader stops one:
+
+1. The app silences the speaker at once and ignores what arrives until the server confirms.
+2. The server drops everything that belongs to that answer, tells the agent, and sends `stopped` with the number.
+3. Anything with that number or a lower one is never played, even after the next question.
+
+The table shows debug builds with stand-ins on one desktop, over 9 runs. Each answer had 400 pieces of 20 ms. "Delay" is
+the time from the server receiving the cancel to the last audio it sent.
+
+| | Delay, median | Delay, longest | Pieces of the stopped answer after the next question |
+| --- | --- | --- | --- |
+| Codex Talk before, audio with item ids | 0.02 ms | 3.58 ms | 0 to 16 |
+| Codex Talk before, audio without item ids | 0.05 ms | 0.28 ms | **164 to 349, about 7 seconds** |
+| Codex Talk now, with item ids | 0.02 ms | 0.46 ms | 0 |
+| Codex Talk now, without item ids | 0.08 ms | 2.94 ms | 0 |
+| The owner's service | 0.02 ms | 1.41 ms | 0 |
+
+Up to 16 pieces were already on their way to the device when it sent the cancel. The app drops those. The numbers leave
+out the network, the speaker and a real service. To print them again:
+
+```bash
+WORDPERCH_VOICE_RUNS=9 tools/dev/cargo nextest run -p wordperch-server --test intelligence_voice --no-capture delay
+```
+
+## API
+
+Changes only add. Apps that don't ask for numbers get the same messages as before.
+
+| Route | For |
+| --- | --- |
+| `GET /api/v2/me/voice/agents`, `PUT /api/v2/me/voice/agents/{agent}` | The reader's agents, their agreement, choice and voice |
+| `GET /api/v2/me/voice/live` | The talk itself. `open` may name an `agent`, a `language` and `actions`, and ask for `numbered` answers. |
+| `GET /api/v2/me/voice` | Kept for older apps. It still uses the published `codex_voice_…` codes. |
+| `GET`, `PUT`, `DELETE /api/v2/admin/voice` | The owner's service |
+| `PUT /api/v2/admin/voice/first` | The agent for readers who haven't picked one |
+| `POST /api/v2/admin/voice/test` | One typed question about a made-up sentence. It uses no microphone and no book. |
+
+## Limits
+
+- **Nothing here has run against a real service.** Every test uses stand-ins and synthetic audio. The realtime
+  translator accepts both common spellings of the events, but each service needs its own check.
+- **Text messages only.** A service that sends audio as binary WebSocket messages isn't supported.
+- **Codex isn't told to stop.** Its protocol has no message for it that we have checked, so it goes on generating an
+  answer nobody hears.
+- **A Codex answer that hadn't started** when the reader pressed Stop can't be told from the next one if Codex leaves
+  out item ids.
+- **Disconnecting the owner's service** doesn't end a talk that is already running. Turning a plugin off does.
+- **TVs have no Talk.**
+
+## A combined mode, for later
+
+Many readers have a text agent but no live voice. A combined mode would join three parts WordPerch has or plans: speech
+recognition, any harness, and a reading voice from [#309](https://github.com/StevenBuglione/wordperch/issues/309). It
+isn't built. The design:
+
+- It would be one more `VoiceAgent`, so the screens and wire stay the same.
+- **Destinations:** it can have three. The reader must see and agree to all of them, and changing one asks again.
+  `About` has one destination today, so this needs a list.
+- **Turns:** the listening window already marks one question. Recognition runs on it, the final words become a `heard`,
+  and the text goes to the harness as an ordinary task with its own checks and receipt.
+- **Speaking:** the answer is read sentence by sentence, starting before it is finished. Each sentence carries the
+  answer's number, so Stop works as above and also cancels the task and the reading.
+- **Quotes:** harness answers are checked against the passage once they are complete. Speaking early means speaking
+  words that haven't been checked. The first version should wait for the check.
+- **Delay:** the three waits add up. Measure them before promising a conversation.
+- **Languages:** offer only those that all three parts support.

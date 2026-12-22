@@ -145,13 +145,13 @@ The developer lab for it is a separate `src/lab` run.
 
 #### The operator's voice
 
-The [voice module](../../../crates/intelligence/src/voice) drives Codex App Server's experimental realtime voice. The [voice routes](../../../crates/http/src/api/voice) serve it to the operator's own device. The protocol follows Codex 0.177.4's `app-server-protocol` (`v2/realtime.rs`).
+The [Codex plugin](../../../plugins/harnesses/codex) drives Codex App Server's experimental realtime voice, as one of WordPerch's [voice agents](../platform/voice-agents.md). The [voice routes](../../../crates/http/src/api/voice) serve it to the operator's own device. The protocol follows Codex 0.177.4's `app-server-protocol` (`v2/realtime.rs`).
 
 - **Owner's switch.** Admin › AI and X-Ray › “Allow the operator's ChatGPT voice through Codex” is off by default. It needs the plan's switch on, and turning the plan off turns the voice off too. Its points cover non-commercial use, the microphone opening only after Talk, no audio kept, and the plan's allowance.
 - **Where it runs.** `codex app-server --listen stdio://` runs in the same sandbox as Explain, with the same image, egress and volume rules. It holds the reader's single Codex step for the whole session, so Explain and sign-in wait for it and a refreshed sign-in is never lost. On close the sign-in is written back by #175's rules and the volume is removed.
 - **Transport.** `thread/realtime/start` uses `transport: websocket`. App Server keeps the connection to OpenAI itself, inside the sandbox, so the device never talks to OpenAI and needs no WebRTC. Audio is 24 kHz 16-bit mono PCM. It goes in through `thread/realtime/appendAudio` and comes back through `thread/realtime/outputAudio/delta`, with transcripts from `thread/realtime/transcript/delta` and `thread/realtime/transcript/done`.
 - **The thread.** It is ephemeral and read-only, with approvals `never`, no dynamic tools, no search and no model fallback. It has no startup context, client-managed handoffs that WordPerch never makes, and no transcript-tail forwarding. Its only context is the passage, as one developer item. The server takes the passage from its own copy of the book, within what the reader has read, never from the device. A book the reader keeps private from AI is refused.
-- **The device's session.** `GET /api/v2/me/voice` says whether this reader may talk. The session is the WebSocket `/api/v2/me/voice/live`, from a trusted origin only. Speech is passed on only inside a listening window the reader opened with Talk. A window lasts until the sentence is heard, Stop, or 30 seconds. Text-only replies drop the audio on the server. A session ends after 3 idle minutes or 15 minutes in all.
+- **The device's session.** `GET /api/v2/me/voice/agents` lists the voices this reader may use. The session is the WebSocket `/api/v2/me/voice/live`, from a trusted origin only. Speech is passed on only inside a listening window the reader opened with Talk. A window lasts until the sentence is heard, Stop, or 30 seconds. Text-only replies drop the audio on the server. A session ends after 3 idle minutes or 15 minutes in all.
 - **Nothing is kept.** Audio passes through in memory. The receipt is task `voice`, charge `allowance`, with only its start and end times: no units, reference or words.
 
 **Not yet verified live, in addition to the list above:**
@@ -161,13 +161,27 @@ The [voice module](../../../crates/intelligence/src/voice) drives Codex App Serv
 - latency from the phone through the server;
 - each device's microphone and speaker on real hardware.
 
-**On the devices.** The reader's own Talk panel ([#55](https://github.com/StevenBuglione/wordperch/issues/55)) shows Talk only while `GET /api/v2/me/voice` says this reader may use it, and never on a TV. The [Talk panel](../../../apps/flutter/lib/reader/voice/talk.dart) turns its Speak, Stop, text-only and End into the session's frames. The microphone is opened only for a listening window and closed when the sentence is heard, on Stop or End, and the panel shows “Microphone on” while it is live. Each device supplies 24 kHz 16-bit mono audio:
+**On the devices.** The reader's own Talk panel ([#55](https://github.com/StevenBuglione/wordperch/issues/55)) shows Talk only while an agent is ready, and never on a TV. It names the agent and says that audio goes to OpenAI before listening starts. The [Talk panel](../../../apps/flutter/lib/reader/voice/talk.dart) turns its Speak, Stop, text-only and End into the session's frames. The microphone is opened only for a listening window and closed when the sentence is heard, on Stop or End, and the panel shows “Microphone on” while it is live. Each device supplies 24 kHz 16-bit mono audio:
 
 - iPhone and iPad: AVAudioEngine in the voice-chat mode, with iOS's microphone permission and its explanation;
 - Android phones and tablets: `AudioRecord` at 48 kHz, halved to 24 kHz, and `AudioTrack`, with the microphone permission asked for on the first Speak;
 - the browser: Web Audio at the browser's own rate, averaged down to 24 kHz, asking for the microphone on the first Speak.
 
 **Recheck** on any change to the pages above, the Codex version or its sign-in, and before any distribution beyond the owner's household. Every [common rule](#common-rules) still applies.
+
+### Live voice services the owner connects
+
+**[#311](https://github.com/StevenBuglione/wordperch/issues/311).** The owner can connect a service that speaks the
+common realtime events. WordPerch ships no address and recommends no vendor, so nobody has reviewed a service's terms
+until its owner does. Review each one before real use:
+
+| Service | Terms to check | State |
+| --- | --- | --- |
+| Codex Talk, with the operator's ChatGPT plan | [Service terms](https://openai.com/policies/service-terms/), section 8: ChatGPT Voice Output is for noncommercial use only | Owner decision above: operator only, at home. A real session hasn't been run. |
+| A server at home | The model's and voice's licences, including whether generated speech may be used | Up to the owner |
+| A vendor's realtime API, with the owner's key | Use by other people in the household, minimum age, retention of audio and text, use for training, voice output limits and price by the minute | None reviewed. The ChatGPT rule above isn't evidence for an API key, which has its own agreement. |
+
+Each reader agrees to the destination first. The owner pays, and WordPerch doesn't limit the cost beyond the length of a talk.
 
 ## OpenRouter
 
