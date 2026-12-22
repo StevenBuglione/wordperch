@@ -52,7 +52,7 @@ def exercise(browser, wp, book, reader, *, local_voice=True):
             return
         page.wait_for_function("spoken.length === 1")
         text = page.evaluate("spoken[0].text")
-        assert text == demo.STORY.split(". ", 1)[0] + "."
+        assert text == EVIDENCE[0], text
         offset = text.index(" ") + 1
         page.evaluate("i => spoken[0].onboundary({name: 'word', charIndex: i})", offset)
         click(page, "Pause recap")
