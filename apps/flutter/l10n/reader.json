@@ -2574,5 +2574,13 @@
   "ownerCodeHint": {
     "en": "Enter code",
     "es": "Escribe el código"
+  },
+  "readerChatReadFurther": {
+    "en": "Some pages before your saved place aren’t marked as read, so answers stop there to avoid spoilers.",
+    "es": "Algunas páginas anteriores a tu posición guardada no están marcadas como leídas, así que las respuestas se detienen ahí para evitar spoilers."
+  },
+  "readerChatCountToPlace": {
+    "en": "I’ve read up to my place",
+    "es": "He leído hasta mi posición"
   }
 }

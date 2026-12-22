@@ -27,6 +27,23 @@ class Conversations {
 
   Future<Json> load(String id) =>
       api.get(Operation.readReaderAiThread, path: {'id': id}, reader: reader);
+  Future<bool> behind(String book) async =>
+      !api.isDisplay &&
+      (await api.get(
+            Operation.readerXray,
+            path: {'id': book},
+            query: {'scope': 'book'},
+            reader: reader,
+          ))['behind'] ==
+          true;
+  Future<void> catchUp(String book) async {
+    await api.call(
+      Operation.postBooksIdReadToPlace,
+      path: {'id': book},
+      reader: reader,
+    );
+  }
+
   Future<Json> create(
     String? book,
     Model selected, {

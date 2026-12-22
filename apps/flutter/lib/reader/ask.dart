@@ -16,6 +16,7 @@ import 'chat/empty.dart';
 import 'chat/model_menu.dart';
 import 'chat/phone_context.dart';
 import 'chat/pick_book.dart';
+import 'chat/read_further.dart';
 import 'chat/terms.dart';
 import 'chat/transcript.dart';
 import 'chat/welcome.dart';
@@ -470,6 +471,9 @@ class AskPageState extends State<AskPage> {
                           ),
                         ),
                       ),
+                      if (m.bookContext?['book'] case final String book
+                          when !tv)
+                        ReadFurther(m.remote, book, key: ValueKey(book)),
                       if (m.error != null)
                         text(
                           m.error!,

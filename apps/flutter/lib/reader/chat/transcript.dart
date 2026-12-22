@@ -6,6 +6,7 @@ import '../../domain/chat_answer.dart';
 import '../../kit.dart';
 import '../ask_controller.dart';
 import '../components.dart';
+import 'answer_text.dart';
 import 'message.dart';
 
 class Transcript extends StatelessWidget {
@@ -145,14 +146,13 @@ class _PendingAnswerState extends State<_PendingAnswer> {
           children: [
             StepsLine(status ?? 'Starting'),
             if (body.isNotEmpty)
-              text(
+              AnswerText(
                 body,
                 tv
                     ? 32
                     : d.panelLayout
                     ? 19
                     : 17,
-                height: 1.45,
               ),
           ],
         );
