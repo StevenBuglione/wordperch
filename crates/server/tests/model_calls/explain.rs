@@ -42,7 +42,10 @@ async fn a_plan_route_answers_a_plain_explain_as_one_item() {
     let (scripted, entry) = account("claude", vec![capability("explain", false)]);
     let route = routes::claude(
         entry,
-        &ClaudeProvider::new(Hosting::unavailable(), wordperch_intelligence::providers::claude::Times::default()),
+        &ClaudeProvider::new(
+            Hosting::unavailable(),
+            wordperch_intelligence::providers::claude::Times::default(),
+        ),
     );
     assert!(
         route.explains_plainly

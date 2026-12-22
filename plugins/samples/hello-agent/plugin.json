@@ -9,7 +9,7 @@
   "permissions": [],
   "provides": [{ "contract": "agent-harness", "version": 1 }],
   "data": {
-    "sends": "The passages you choose and your question",
+    "sends": "Your conversation, the passages it needs and what WordPerch's tools look up",
     "to": "Hello Agent, a program on your own server",
     "kept": "Nothing",
     "paidBy": "NOBODY",
@@ -21,7 +21,15 @@
       "arguments": ["answer"],
       "protocol": {
         "kind": "LINES",
-        "lines": [{ "kind": "ask", "instructions": "$text", "prompt": "$text" }, { "kind": "stop" }]
+        "lines": [
+          {
+            "kind": "ask",
+            "instructions": "$text",
+            "prompt": "$text",
+            "tools": { "url": "$toolsUrl", "token": "$toolsToken" }
+          },
+          { "kind": "stop" }
+        ]
       }
     },
     "supply": {

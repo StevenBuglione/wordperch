@@ -7,6 +7,7 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use serde_json::Value;
 use wordperch_core::utf16;
+use wordperch_intelligence_api::rules::ask::Asked;
 use wordperch_intelligence_api::rules::{ask as asking, xray};
 use wordperch_store::Error;
 
@@ -106,7 +107,7 @@ async fn described<S: Services>(
         format!("Who is {clean}?")
     };
     let tasks = running::tasks(api)?;
-    let asked = asking::ask(&calls.scope, &question, None);
+    let asked = Asked::Pending(Box::new(asking::for_model(&calls.scope, &question, None)));
     let about = answered(
         calls,
         Some(&tasks),

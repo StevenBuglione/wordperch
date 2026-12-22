@@ -60,19 +60,6 @@ impl wordperch_intelligence_api::assistant::models::ModelsCalls<wordperch_store:
         };
         async move { local.answer::<C>(choice, task, brief, subject, operation).await }
     }
-    fn run_prose<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
-        runner: &Runner<'_, wordperch_store::Sqlite, crate::Intelligence>,
-        choice: &Choice,
-        brief: &crate::rules::ask::Brief,
-        operation: Option<&str>,
-    ) -> impl Future<Output = Result<Prose>> + Send {
-        let local = crate::assistant::models::Runner {
-            gated: runner.gated,
-            reader: runner.reader,
-            book: runner.book,
-        };
-        async move { local.prose::<C>(choice, brief, operation).await }
-    }
     fn run_chat<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
         runner: &Runner<'_, wordperch_store::Sqlite, crate::Intelligence>,
         choice: &Choice,

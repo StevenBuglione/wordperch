@@ -234,8 +234,13 @@ impl OpenCodeProvider {
         }
     }
 
-    async fn attempt(&self, request: TaskRequest) -> Result<TaskResult, Failure> {
+    async fn attempt(&self, mut request: TaskRequest) -> Result<TaskResult, Failure> {
         let route = (self.for_reader)(request.reader.clone(), request.model.clone()).await?;
+        let desk = self.hosting.desk.connect(PROVIDER, &mut request).await;
+        let desk = desk.map_err(|e| {
+            self.hosting.runs.refused(PROGRAM, "other", e.message());
+            Failure::with(Problem::Unavailable, e.message())
+        })?;
         let prepared = route.prepare(&request).await?;
         if prepared.free_only && prepared.ceiling.signum() != 0 {
             return Err(Failure::with(Problem::Unavailable, "only free models run here"));
@@ -247,7 +252,7 @@ impl OpenCodeProvider {
                 &prepared.key,
                 &prepared.model,
                 &prepared.pinned(),
-                &prepared.prompt(),
+                (&prepared.prompt(), &desk),
                 self.seconds,
             )
             .await;
@@ -353,12 +358,27 @@ fn receipt(outcome: &OpenCodeOutcome) -> Result<Receipt, Failure> {
             "the key relay refused a completion from OpenCode",
         ));
     }
-    let [completion] = completions.as_slice() else {
-        return Err(unknown(format!(
-            "OpenCode sent {} completions, not one",
-            completions.len()
-        )));
-    };
+    let mut whole: Option<Receipt> = None;
+    for completion in &completions {
+        let one = completed(completion)?;
+        whole = Some(match whole {
+            Some(before) => Receipt {
+                input: before.input + one.input,
+                output: before.output + one.output,
+                cost: before
+                    .cost
+                    .plus(one.cost)
+                    .ok_or_else(|| unknown("the costs don't add up".into()))?,
+                id: one.id,
+            },
+            None => one,
+        });
+    }
+    whole.ok_or_else(|| unknown("OpenCode sent no completion".into()))
+}
+
+fn completed(completion: &RelayLine) -> Result<Receipt, Failure> {
+    let unknown = |why: String| Failure::with(Problem::OutcomeUnknown, why);
     let id = completion
         .generation()
         .filter(|g| router::generation_shaped(g))
@@ -440,7 +460,10 @@ mod tests {
         assert_eq!(settings["model"], "wordperch/meta/muse:free");
         assert_eq!(
             settings["permissions"],
-            json!([{"action": "*", "resource": "*", "effect": "deny"}])
+            json!([
+                {"action": "*", "resource": "*", "effect": "deny"},
+                {"action": "wordperch_*", "resource": "*", "effect": "allow"}
+            ])
         );
         assert_eq!(settings["providers"]["wordperch"]["settings"]["apiKey"], PLACEHOLDER);
         assert_eq!(settings["policies"].as_array().unwrap().len(), 11);

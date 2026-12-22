@@ -142,6 +142,10 @@ impl Running {
         let (send, lines) = mpsc::channel(WAITING);
         tokio::spawn(pump(Arc::clone(&program.process), send));
         let guard = Guard::new(protocol.clone(), prompt);
+        let guard = match &operation {
+            Operation::Task(task) => guard.with_tools(&task.tools.url, &task.tools.token),
+            Operation::Account | Operation::Models(_) | Operation::Conversation(_) => guard,
+        };
         Self::begin(loaded.harness.as_ref(), guard, Pipe::Program(program), lines, operation).await
     }
 
@@ -175,6 +179,10 @@ impl Running {
         };
         let outputs = running.carry_out(outputs).await;
         Ok((running, outputs))
+    }
+
+    pub const fn delivered(&self) -> bool {
+        self.guard.delivered()
     }
 
     pub const fn ended(&self) -> bool {
@@ -249,7 +257,7 @@ impl Running {
                 | Output::Heard { .. }
                 | Output::Audio { .. }
                 | Output::Proposed { .. }
-                | Output::ToolCall { .. }
+                | Output::UsedTool(_)
                 | Output::Usage(_)
                 | Output::Account(_)
                 | Output::Models(_) => kept.push(output),

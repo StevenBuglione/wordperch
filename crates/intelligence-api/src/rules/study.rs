@@ -261,6 +261,10 @@ impl StudyPage {
         self.questions.iter().all(|q| valid_question(q, count))
     }
 
+    pub fn generated(&self) -> bool {
+        self.blocks.iter().any(|b| b.ai) || self.questions.iter().any(|q| q.ai)
+    }
+
     pub fn authorized(&self, scope: &Scope) -> bool {
         if !self.valid() || scope.up_to.unwrap_or(0) < self.up_to.unwrap_or(0) {
             return false;

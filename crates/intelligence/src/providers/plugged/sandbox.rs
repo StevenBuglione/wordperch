@@ -23,6 +23,7 @@ pub(super) struct Sandbox {
     sha256: String,
     volume: String,
     proxy: String,
+    direct: Vec<String>,
     runs: Arc<AgentRuns>,
     supplied: Arc<Supplied>,
     pub(super) loaded: Arc<Loaded>,
@@ -75,10 +76,15 @@ impl Sandbox {
             sha256: facts.sha256,
             volume,
             proxy,
+            direct: Vec::new(),
             runs: Arc::clone(&hosting.runs),
             supplied: Arc::clone(supplied),
             loaded,
         }))
+    }
+
+    pub(super) fn reach(&mut self, address: &str) {
+        self.direct = vec![address.to_owned()];
     }
 
     pub(super) async fn remove_volume(&self, reader: &str) -> Result<(), Error> {
@@ -94,7 +100,7 @@ impl Sandbox {
         }
         let network = self.runtime.internal_network(id).await?;
         let mut run = run(&self.supplied.supply, &self.image, arguments, id);
-        run.network = Network::internal(&network, &self.proxy, Vec::new())?;
+        run.network = Network::internal(&network, &self.proxy, self.direct.clone())?;
         run.volume = Some(self.volume.clone());
         self.runtime.start(&run).await
     }

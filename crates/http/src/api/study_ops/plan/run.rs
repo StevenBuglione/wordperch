@@ -14,6 +14,7 @@ use wordperch_intelligence_api::providers::task as gate_task;
 use wordperch_intelligence_api::rules::ask::study_sources;
 use wordperch_intelligence_api::rules::study::{Progress, StudyDraft, StudyHistory, StudyPage, build_study_page};
 use wordperch_intelligence_api::study::compose;
+use wordperch_intelligence_api::tasks::problems::UNUSABLE;
 
 use wordperch_store::{Error, Result, now};
 
@@ -67,7 +68,9 @@ pub(in crate::api::study_ops) async fn start<S: Services>(
             )
         },
     );
-    let accepted = ready.blocks.iter().any(|b| b.ai) || ready.questions.iter().any(|q| q.ai);
+    if draft.is_some() && !ready.generated() {
+        return Err(Stop::Fail(Error::Failure(UNUSABLE)));
+    }
     let page = StudyPage {
         cached: work.cached.is_some(),
         ..ready
@@ -78,7 +81,6 @@ pub(in crate::api::study_ops) async fn start<S: Services>(
     let outcome = Outcome {
         fresh: planned.choice.is_some() && work.cached.is_none(),
         dispatched: check.ticket.as_ref().is_some_and(|t| t.dispatched()),
-        accepted,
     };
     let history = work.history.clone();
     let published = api
@@ -90,7 +92,7 @@ pub(in crate::api::study_ops) async fn start<S: Services>(
             }
         })
         .await?;
-    if accepted && let Some(draft) = draft {
+    if let Some(draft) = draft {
         api.study.cache.put(&work.key, &reader.grant.id, book, draft);
     }
     Ok(published)
@@ -100,7 +102,6 @@ pub(in crate::api::study_ops) async fn start<S: Services>(
 pub(super) struct Outcome {
     fresh: bool,
     dispatched: bool,
-    accepted: bool,
 }
 
 pub(super) fn published<S: Services>(
@@ -116,8 +117,7 @@ pub(super) fn published<S: Services>(
         if outcome.dispatched
             && let Some(operation) = &check.input.operation_id
         {
-            let state = if outcome.accepted { "completed" } else { "sources" };
-            S::AiLedger::settle(tx, id, operation, state, at)?;
+            S::AiLedger::settle(tx, id, operation, "completed", at)?;
         }
         if outcome.fresh {
             S::AiAsking::record_ask::<Ports<S>>(

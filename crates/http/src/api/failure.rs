@@ -331,6 +331,7 @@ fn unavailable(code: &str) -> Option<u16> {
         | "reader_unavailable"
         | "catalog_not_ready"
         | "provider_unavailable"
+        | "ai_answer_unusable"
         | "local_provider_unavailable"
         | "transcription_unavailable"
         | "push_relay_off" => 503,

@@ -104,6 +104,10 @@ async fn world() -> World {
     };
     let prepared = prepare.clone();
     let hosting = Hosting {
+        desk: wordperch_intelligence::providers::desk::Desk::at(
+            wordperch_testkit::turns::ADDRESS,
+            wordperch_testkit::turns::OneTurn::shared(),
+        ),
         runtime: Some(runtime.clone()),
         verified: Arc::new(move |_| {
             let facts = facts.clone();
@@ -178,7 +182,7 @@ impl World {
 fn events(model: &str, output: &Value) -> String {
     let init = json!({"type": "system", "subtype": "init", "session_id": "s-5eedc000", "model": model,
         "claude_code_version": VERSION, "tools": ["StructuredOutput"], "slash_commands": [], "skills": [],
-        "mcp_servers": [], "apiKeySource": "none", "permissionMode": "dontAsk", "cwd": "/work",
+        "mcp_servers": [{"name": "wordperch", "status": "connected"}], "apiKeySource": "none", "permissionMode": "dontAsk", "cwd": "/work",
         "plugins": [{"name": "core", "path": "builtin"}]});
     [
         json!({"type": "system", "subtype": "status"}),

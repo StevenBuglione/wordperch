@@ -7,6 +7,7 @@ pub mod checks;
 pub mod contract;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod rehearsal;
+mod tools;
 mod translator;
 
 #[doc(hidden)]
@@ -28,13 +29,13 @@ pub mod bindings {
 
 pub use bindings::exports::wordperch::plugin::harness::{
     AccountState, AnswerAudio, AnswerPiece, Conversation, Failure, HeardPiece, Image, Input, Model, Operation,
-    OperationKind, Outcome, Output, Piece, Problem, ProposedAction, Support, Task, Tool, ToolCall, ToolResult, Usage,
+    OperationKind, Outcome, Output, Piece, Problem, ProposedAction, Support, Task, Tools, Usage,
 };
 pub use translator::{REVISION, Replies, Translator};
 #[cfg(not(target_arch = "wasm32"))]
 pub use wordperch_plugin::manifest::{
     self, ACTIONS, Argument, Guard, HarnessSpec, Launch, LibrarySource, MODEL_SETTING, ProgramSignIn, Protocol, Source,
-    Supply, SupplyLimits, Values, VoiceName, VoiceSpec,
+    Supply, SupplyLimits, ToolServer, Values, VoiceName, VoiceSpec,
 };
 
 #[doc(hidden)]

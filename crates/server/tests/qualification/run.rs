@@ -146,6 +146,10 @@ fn hosting(bench: &Bench, facts: ImageFacts) -> Hosting {
     let runtime = bench.runtime.clone();
     let limited = runtime.limited(Arc::new(move |asked| limits.filter(|_| asked == image)));
     Hosting {
+        desk: wordperch_intelligence::providers::desk::Desk::at(
+            wordperch_testkit::turns::ADDRESS,
+            wordperch_testkit::turns::OneTurn::shared(),
+        ),
         runtime: Some(limited),
         verified: Arc::new(move |_| {
             let facts = facts.clone();

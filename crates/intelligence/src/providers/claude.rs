@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::codex::valid_passage;
+use super::desk::Connected;
 use super::formats::{RouterFormat, written_tasks};
 use super::hosting::Hosting;
 use super::task::{Draft, TaskRequest, TaskResult};
@@ -292,22 +293,26 @@ impl Inner {
             .map_err(|e| self.sandbox("sign_out", &e))
     }
 
-    async fn run(&self, request: TaskRequest) -> Result<TaskResult, Failure> {
+    async fn run(&self, mut request: TaskRequest) -> Result<TaskResult, Failure> {
         let model = request.model.as_deref().unwrap_or(ClaudeModel::Haiku.alias());
         if ClaudeModel::of(model).is_none() && !self.choices(&request.reader).iter().any(|m| m.id == model) {
             return Err(Failure::new(Problem::Unsupported));
         }
-        let format = RouterFormat::of(&request).ok_or(Failure::new(Problem::Unsupported))?;
         let program = self
             .session(&request.reader, false)
             .await?
             .ok_or(Failure::new(Problem::SignedOut))?;
+        let model = model.to_owned();
+        let model = model.as_str();
+        let desk = self.hosting.desk.connect(PROVIDER, &mut request).await;
+        let desk = Arc::new(desk.map_err(|e| failure(&self.sandbox("answer", &e), Problem::Unavailable))?);
+        let format = RouterFormat::of(&request).ok_or(Failure::new(Problem::Unsupported))?;
         let plain = request.task == "explain" && request.study.is_none();
         let passage = match request.passages.as_slice() {
             [passage] if plain && valid_passage(passage) => passage,
-            _ => return self.write(&program, model, &request, &format).await,
+            _ => return self.write(&program, model, (&request, &format), desk).await,
         };
-        let answer = explain(&program, &self.times, model, passage)
+        let answer = explain(&program, &self.times, model, passage, desk)
             .await
             .map_err(|f| failure(&f, Problem::Failed))?;
         Ok(TaskResult {
@@ -340,14 +345,15 @@ impl Inner {
         &self,
         program: &Program,
         model: &str,
-        request: &TaskRequest,
-        format: &RouterFormat,
+        (request, format): (&TaskRequest, &RouterFormat),
+        desk: Arc<Connected>,
     ) -> Result<TaskResult, Failure> {
         let asked = Asked {
             name: request.task.clone(),
             instructions: format.instructions(request),
             prompt: format.prompt(request),
             schema: format.schema.as_ref().map_or_else(prose_schema, ToString::to_string),
+            desk,
         };
         let answered = answer(program, &self.times, model, asked)
             .await

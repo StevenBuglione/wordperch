@@ -63,6 +63,10 @@ impl Bench {
             signed: None,
         };
         Hosting {
+            desk: wordperch_intelligence::providers::desk::Desk::at(
+                wordperch_testkit::turns::ADDRESS,
+                wordperch_testkit::turns::OneTurn::shared(),
+            ),
             runtime: Some(self.runtime.clone()),
             verified: Arc::new(move |_| {
                 let facts = facts.clone();

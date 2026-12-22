@@ -135,7 +135,7 @@ func claudeExplain(args []string, in io.Reader, out io.Writer) error {
 		_ = json.NewEncoder(out).Encode(event)
 	}
 	write(object{"type": "system", "subtype": "init", "cwd": cwd, "tools": []string{"StructuredOutput"},
-		"mcp_servers": []any{}, "model": model, "permissionMode": "dontAsk", "slash_commands": []any{},
+		"mcp_servers": []any{map[string]any{"name": "wordperch", "status": "connected"}}, "model": model, "permissionMode": "dontAsk", "slash_commands": []any{},
 		"skills": []any{}, "apiKeySource": "none", "claude_code_version": version, "plugins": []any{}})
 	messages := []any{object{"role": "user", "content": string(passage)}}
 	for turn := 0; turn < 4; turn++ {

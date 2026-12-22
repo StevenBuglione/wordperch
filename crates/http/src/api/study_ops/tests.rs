@@ -53,6 +53,14 @@ async fn a_study_stream_shows_partial_pages_in_order_before_the_last() {
     assert_eq!(lines(stream(page("recap", "first"), Some(broken))).await.len(), 1);
 }
 
+#[test]
+fn a_failed_study_says_what_happened() {
+    assert!(plan::study_problem("claude_account").starts_with("Your Claude plan"));
+    assert!(plan::study_problem("codex_unavailable").starts_with("ChatGPT didn"));
+    assert!(plan::study_problem(STALE).starts_with("Your reading place or AI settings changed"));
+    assert!(!plan::study_problem("openrouter_account").contains("<S>"));
+}
+
 fn account() -> wordperch_intelligence_api::study::operations::Account {
     let provider = wordperch_intelligence_api::tasks::model::TaskProvider {
         id: "account:openrouter".into(),

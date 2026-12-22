@@ -3,6 +3,7 @@ use crate::rules::ask::AskAnswer;
 use crate::rules::ask::Draft as AskDraft;
 use crate::rules::ask::Pending;
 use crate::rules::ask::Prose;
+use crate::rules::history::History;
 use crate::rules::words::WordDraft;
 use crate::tasks::model::TaskProvider;
 use std::sync::Arc;
@@ -19,10 +20,13 @@ pub trait Choice<D: Db, I: Hosts<D>>: Clone + Send + Sync + Sized + std::fmt::De
     fn profile(&self) -> String;
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Chat {
+    pub title: String,
     pub question: String,
-    pub earlier: Vec<crate::providers::task::Turn>,
+    pub history: History,
+    pub about: Option<String>,
+    pub passages: Vec<String>,
 }
 
 pub trait ModelsCalls<D: Db, I: Hosts<D>> {
@@ -34,12 +38,6 @@ pub trait ModelsCalls<D: Db, I: Hosts<D>> {
         subject: Option<&str>,
         operation: Option<&str>,
     ) -> impl Future<Output = Result<AskDraft, D::Failure>> + Send;
-    fn run_prose<C: crate::config::Config<D>>(
-        runner: &Runner<'_, D, I>,
-        choice: &I::Choice,
-        brief: &crate::rules::ask::Brief,
-        operation: Option<&str>,
-    ) -> impl Future<Output = Result<Prose, D::Failure>> + Send;
     fn run_chat<C: crate::config::Config<D>>(
         runner: &Runner<'_, D, I>,
         choice: &I::Choice,

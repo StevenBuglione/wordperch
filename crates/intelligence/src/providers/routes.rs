@@ -223,7 +223,7 @@ fn model(id: &str, label: &str, description: Option<&str>) -> Model {
     }
 }
 
-fn listed(m: wordperch_harness_api::Model) -> Model {
+fn listed(m: &wordperch_harness_api::Model) -> Model {
     Model {
         context: m.context.and_then(|size| i32::try_from(size).ok()),
         reasoning: m.reasoning,
@@ -238,7 +238,7 @@ pub fn claude(entry: Entry, provider: &ClaudeProvider) -> AccountRoute {
         explains_plainly: true,
         chooses_model: true,
         accepts: Arc::new(move |reader, model| picks.choices(reader).iter().any(|m| m.id == model)),
-        models: Arc::new(move |reader| menu.choices(reader).into_iter().map(listed).collect()),
+        models: Arc::new(move |reader| menu.choices(reader).into_iter().map(|m| listed(&m)).collect()),
         learn: Arc::new(move |reader| {
             let (provider, reader) = (learning.clone(), reader.to_owned());
             Box::pin(async move { provider.learn_models(&reader).await })
@@ -257,7 +257,7 @@ pub fn codex_models(provider: &CodexProvider, reader: &str) -> Vec<Model> {
         CODEX_DEFAULT_LABEL,
         Some(CODEX_DEFAULT_ABOUT),
     ))
-    .chain(choices.into_iter().map(listed))
+    .chain(choices.into_iter().map(|m| listed(&m)))
     .collect()
 }
 

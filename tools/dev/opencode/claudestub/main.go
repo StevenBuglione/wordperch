@@ -161,7 +161,7 @@ func explain(in io.Reader, out, errs io.Writer, wait func(time.Duration)) int {
 		fmt.Fprintln(out, string(line))
 	}
 	write(map[string]any{"type": "system", "subtype": "init", "cwd": cwd, "session_id": "s", "tools": []string{"StructuredOutput"},
-		"mcp_servers": []any{}, "model": "claude-haiku-5-5", "permissionMode": "dontAsk", "slash_commands": []any{}, "skills": []any{},
+		"mcp_servers": []any{map[string]any{"name": "wordperch", "status": "connected"}}, "model": "claude-haiku-5-5", "permissionMode": "dontAsk", "slash_commands": []any{}, "skills": []any{},
 		"apiKeySource": "none", "claude_code_version": version, "plugins": []any{}, "additional_directories": []any{}})
 	write(map[string]any{"type": "result", "subtype": "success", "is_error": false, "session_id": "s", "permission_denials": []any{},
 		"structured_output": map[string]string{"meaning": "Mara left the iron key with Jory beside the river.", "evidence": "left the old iron key with Jory"}})

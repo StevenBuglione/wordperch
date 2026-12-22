@@ -3,8 +3,9 @@ use crate::providers::codes;
 use super::model::{Refusal, Status, Task, TaskError};
 
 pub const STOPPED: &str = "ai_task_stopped";
+pub const UNUSABLE: &str = "ai_answer_unusable";
 
-pub const RETRYABLE: [&str; 9] = [
+pub const RETRYABLE: [&str; 10] = [
     "local_provider_unavailable",
     "provider_outcome_unknown",
     "server_restarted",
@@ -14,6 +15,7 @@ pub const RETRYABLE: [&str; 9] = [
     "provider_unavailable",
     "upstream_unavailable",
     "ai_answer_empty",
+    UNUSABLE,
 ];
 
 pub const BUSY: [&str; 2] = ["local_provider_busy", "openrouter_free_busy"];
@@ -55,21 +57,71 @@ fn refused_unsent(reason: &str) -> bool {
     )
 }
 
-fn any_account(reason: &str) -> Option<&'static str> {
-    Some(match codes::neutral(reason)? {
-        "signed_out" => "Sign in to this AI account again in Settings, under Intelligence. Nothing was sent.",
-        "account" => "This AI account can't be used for this. Check it in Settings, under Intelligence.",
-        "credit" => "This AI account has no credit left for this. Nothing was sent.",
-        "quota" => "This AI account has reached its own limit. Try again later.",
-        "busy" => "This AI account is still answering your last request. Try again in a moment.",
-        "failed" | "outcome_unknown" => {
-            "The AI program couldn't finish this answer. Check Usage in Settings before trying again."
+macro_rules! plan_words {
+    ($suffix:expr, $name:literal, $plan:literal) => {
+        match $suffix {
+            "signed_out" => concat!(
+                $name,
+                " is signed out. Sign in again in Settings, under Intelligence. Nothing was sent."
+            ),
+            "account" | "quota" | "credit" => concat!(
+                $plan,
+                " won’t answer right now. You may have reached its limit. Check your plan, or try again later."
+            ),
+            "unavailable" => concat!(
+                $name,
+                " didn’t answer. Your server may still be setting it up or updating it. Try again in a few minutes."
+            ),
+            "failed" => concat!(
+                $name,
+                " couldn’t finish this answer. Try again, or choose another model."
+            ),
+            "outcome_unknown" => concat!($name, " stopped partway. Check your plan’s usage before trying again."),
+            "busy" => concat!($name, " is still working on your last request. Try again in a moment."),
+            "unsupported" => concat!($name, " can’t do this in WordPerch. Choose another model."),
+            "cancelled" => "Stopped. Nothing more will be sent.",
+            "operator_only" => concat!(
+                "Only your server’s owner can use ",
+                $name,
+                " here. Choose another model."
+            ),
+            "sign_in_on_tv" => concat!("Sign in to ", $name, " on your phone or computer, then try again."),
+            "sign_in_setting" => concat!(
+                "Your account doesn’t allow this kind of sign-in. Change it in ",
+                $name,
+                "’s security settings, then try again."
+            ),
+            "sign_in_busy" => concat!("A sign-in to ", $name, " is already open. Finish or cancel it first."),
+            "sign_in_code_format" => concat!(
+                "That isn’t a ",
+                $name,
+                " sign-in code. Copy the whole code and try again."
+            ),
+            "handoff_other_reader" => "This sign-in belongs to another reader. Start your own in Settings.",
+            "sign_in_failed" | "sign_in_invalid" | "handoff_invalid" => concat!(
+                "Signing in to ",
+                $name,
+                " didn’t finish. Start it again in Settings, under Intelligence."
+            ),
+            _ => return None,
         }
-        _ => return None,
+    };
+}
+
+fn any_account(reason: &str) -> Option<&'static str> {
+    let suffix = codes::suffix(reason)?;
+    Some(if reason.starts_with("claude_") {
+        plan_words!(suffix, "Claude", "Your Claude plan")
+    } else if reason.starts_with("codex_") {
+        plan_words!(suffix, "ChatGPT", "Your ChatGPT plan")
+    } else if reason.starts_with("openrouter_") {
+        plan_words!(suffix, "OpenRouter", "Your OpenRouter account")
+    } else {
+        plan_words!(suffix, "Your AI account", "Your AI account")
     })
 }
 
-pub fn account_problem(reason: &str) -> Option<&'static str> {
+fn account_problem(reason: &str) -> Option<&'static str> {
     Some(match reason {
         STOPPED => "Stopped. Nothing more will be sent.",
         "openrouter_free_busy" => "Free models are busy right now. Try again shortly. Nothing was sent.",
@@ -143,7 +195,16 @@ pub fn words(code: &str) -> &'static str {
         "voice_dropped" | "codex_voice_dropped" => "The voice session dropped. Start it again.",
         "server_restarted" => "The server restarted before the answer was written. Try again.",
         "ai_answer_empty" => "The model didn't answer this time. Try again or pick another model.",
-        _ => "No answer this time. Nothing more will be sent.",
+        UNUSABLE => {
+            "The model answered, but WordPerch couldn't match it to your book, so it isn't shown. Try again or pick another model."
+        }
+        "intelligence_conflict" => "Your reading place or AI settings changed. Start this again.",
+        "ai_provider_not_found" => "Your server doesn't offer this AI account any more. Choose another in Settings.",
+        "ai_thread_busy" => "This chat is still answering. Wait for it to finish, or stop it.",
+        "sign_in_required" => "Your sign-in ended before the answer was ready. Sign in again.",
+        "codex_voice_off" => "Voice is turned off on your server. Ask its owner to turn it on.",
+        "codex_voice_unavailable" => "Voice isn't available right now. Try again in a few minutes.",
+        _ => "Something went wrong on your server before the answer was ready. Try again.",
     }
 }
 
@@ -198,4 +259,50 @@ pub fn explained(mut task: Task) -> Task {
         Status::Queued | Status::Running | Status::Done | Status::Stopped => {}
     }
     task
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const VAGUE: &str = "Something went wrong on your server before the answer was ready. Try again.";
+
+    #[test]
+    fn every_code_a_provider_returns_has_its_own_words() {
+        for provider in ["claude", "codex", "openrouter", "another"] {
+            for ending in [
+                "signed_out",
+                "account",
+                "cancelled",
+                "unavailable",
+                "failed",
+                "sign_in_failed",
+                "sign_in_code_format",
+                "sign_in_setting",
+                "unsupported",
+                "credit",
+                "outcome_unknown",
+                "quota",
+                "busy",
+                "sign_in_busy",
+                "sign_in_on_tv",
+                "sign_in_invalid",
+                "handoff_invalid",
+                "handoff_other_reader",
+                "operator_only",
+            ] {
+                let code = codes::code(provider, ending);
+                assert_ne!(words(code), VAGUE, "{code}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_plan_is_named_when_it_fails() {
+        assert!(words("claude_failed").starts_with("Claude couldn’t finish"));
+        assert!(words("codex_signed_out").starts_with("ChatGPT is signed out"));
+        assert!(words("claude_account").starts_with("Your Claude plan"));
+        assert!(words("codex_unavailable").contains("setting it up or updating it"));
+        assert_ne!(words(UNUSABLE), VAGUE);
+    }
 }

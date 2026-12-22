@@ -19,6 +19,7 @@ use wordperch_library_api::notes::Notes as _;
 
 use rusqlite::Connection;
 use wordperch_intelligence_api::rules::study::{StudyDraft, StudyHistory, StudyPage, StudyRequest, StudySource};
+use wordperch_intelligence_api::tasks::problems;
 use wordperch_intelligence_api::tasks::wire::{Mode, Wire};
 
 use wordperch_store::{Error, Result, now};
@@ -414,38 +415,11 @@ async fn grade<S: Services>(
     Ok(planned)
 }
 
-pub(super) fn account_problem(code: &str) -> &'static str {
+pub(super) fn study_problem(code: &str) -> &'static str {
     match code {
-        "ai_task_stopped" => "Stopped. Nothing more will be sent.",
-        "openrouter_free_busy" => "Free models are busy right now. Try again shortly. Nothing was sent.",
-        "openrouter_free_consent_required" => {
-            "Accept the free-models notice in Settings → Intelligence → OpenCode → OpenRouter, or turn off Free models only. Nothing was sent."
+        STALE | "invalid_question" => {
+            "Your reading place or AI settings changed while this was being written. Start it again."
         }
-        "openrouter_spend_limits_required" => {
-            "Set a spending limit for your OpenRouter key in Settings → Intelligence → OpenCode → OpenRouter. With Free models only off, it can use paid models. Nothing was sent."
-        }
-        "intelligence_account_required" => {
-            "The AI account you chose for this isn’t offered by your server any more. Choose another in Settings, under Intelligence. Nothing was sent."
-        }
-        "remote_provider_consent_required" => {
-            "Allow your AI key in Settings, under Intelligence, before WordPerch sends it any text. Nothing was sent."
-        }
-        "openrouter_signed_out" => {
-            "OpenRouter stopped accepting your key. Add a new one in Settings, under Intelligence. Nothing was sent."
-        }
-        "openrouter_credit" => {
-            "Your OpenRouter key’s credit limit is used up, or too low for this. Raise it at openrouter.ai. Nothing was sent."
-        }
-        "openrouter_account" => {
-            "OpenRouter won’t run this model with your key. Check<S> its privacy settings at openrouter.ai. Nothing was sent."
-        }
-        "openrouter_quota" => {
-            "This could cost more than your limit for one request. You can raise it in Settings, under Intelligence. Nothing was sent."
-        }
-        "openrouter_unavailable" => "OpenRouter isn’t answering right now. Try again in a moment. Nothing was sent.",
-        "openrouter_failed" | "openrouter_outcome_unknown" => {
-            "OpenRouter couldn’t finish this answer. Check<S> Usage in Settings before trying again."
-        }
-        _ => "Your reading position changed. Reopen this review.",
+        _ => problems::words(code),
     }
 }

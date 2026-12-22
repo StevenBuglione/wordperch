@@ -53,7 +53,7 @@
       ];
 
       # The agent runtime's static Go helpers (#154, #157, #175, #268): the egress proxy, the volume helper, Claude's
-      # launcher, OpenCode's key relay and WordPerch's tools, for each Linux architecture an engine runs. They have no
+      # launcher, OpenCode's key relay, WordPerch's tools and their bridge, for each Linux architecture an engine runs. They have no
       # dependencies and nothing is downloaded. The server package carries them in
       # libexec/wordperch/agent/<program>-linux-<arch>.
       agentHelpers = pkgs: pkgs.buildGoModule {
@@ -62,14 +62,14 @@
         src = pkgs.lib.fileset.toSource {
           root = ./tools/dev/opencode;
           fileset = pkgs.lib.fileset.unions (map (p: ./tools/dev/opencode + "/${p}")
-            [ "go.mod" "egress" "prepare" "claudelaunch" "relay" "tools" ]);
+            [ "go.mod" "egress" "prepare" "claudelaunch" "relay" "tools" "bridge" ]);
         };
         vendorHash = null;
         env.CGO_ENABLED = "0";
         buildPhase = ''
           runHook preBuild
           for arch in amd64 arm64; do
-            for program in egress prepare claudelaunch relay tools; do
+            for program in egress prepare claudelaunch relay tools bridge; do
               GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags="-s -w -buildid=" \
                 -o "$out/libexec/wordperch/agent/$program-linux-$arch" "./$program"
             done

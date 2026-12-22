@@ -7,6 +7,11 @@ use crate::rules::pattern::{Case, P, Regex};
 use crate::rules::text::{remove_suffix, string, trim, u};
 
 impl Pending {
+    #[must_use]
+    pub fn trusting(self) -> Self {
+        Self { trusting: true, ..self }
+    }
+
     pub fn without_model(self) -> AskAnswer {
         let base = self.base.clone();
         self.explain(base)
@@ -42,27 +47,31 @@ impl Pending {
         let title = match self.subjects.first() {
             Some(s) => s.clone(),
             None => clean(&u(&draft.title), 60)
-                .filter(|t| crate::rules::pattern::contains_ignoring_case(&source, t))
+                .filter(|t| self.trusting || crate::rules::pattern::contains_ignoring_case(&source, t))
                 .map_or_else(|| base.title.clone(), |t| string(&t)),
         };
         let mut facts: Vec<Vec<u16>> = Vec::new();
-        for f in draft.facts.iter().filter_map(|f| clean(&u(f), 90)) {
-            let keep = grounded(&f, &source)
-                && !about_the_book(&f)
-                && !echoes_instructions(&f)
-                && !ends_in_fragment(&f, &source);
+        for f in draft
+            .facts
+            .iter()
+            .filter_map(|f| clean(&u(f), if self.trusting { 300 } else { 90 }))
+        {
+            let keep = !echoes_instructions(&f) && self.supports(&f, &source) && self.whole(&f, &source);
             if keep && !facts.contains(&f) {
                 facts.push(f);
             }
         }
         facts.truncate(4);
-        let because = clean(&whole_sentences(&u(&draft.because)), 320)
-            .filter(|b| grounded(b, &source) && !about_the_book(b) && !echoes_instructions(b));
+        let because = clean(
+            &whole_sentences(&u(&draft.because)),
+            if self.trusting { 1200 } else { 320 },
+        )
+        .filter(|b| self.supports(b, &source) && !echoes_instructions(b));
         let (title16, base16) = (u(&title), u(&base.title));
         let subtitle = clean(&u(&draft.subtitle), 70).filter(|s| {
-            grounded(s, &source)
+            (self.trusting || grounded(s, &source))
                 && !echoes_instructions(s)
-                && !ends_in_fragment(s, &source)
+                && self.whole(s, &source)
                 && !same(s, &title16)
                 && !same(s, &base16)
         });
@@ -103,6 +112,14 @@ impl Pending {
             written: true,
             ..base.clone()
         })
+    }
+
+    fn supports(&self, line: &[u16], source: &[u16]) -> bool {
+        self.trusting || grounded(line, source) && !about_the_book(line)
+    }
+
+    fn whole(&self, line: &[u16], source: &[u16]) -> bool {
+        self.trusting || !ends_in_fragment(line, source)
     }
 
     fn draft_moments(&self, draft: &Draft) -> Vec<AskMoment> {

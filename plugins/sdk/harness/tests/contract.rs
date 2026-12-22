@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use wordperch_harness::contract::{self, Checked, Finding, Said, StandIn};
 use wordperch_harness::{
-    AccountState, Failure, Input, Operation, OperationKind, Output, Problem, REVISION, Replies, Support, ToolCall,
+    AccountState, Failure, Input, Operation, OperationKind, Output, Problem, REVISION, Replies, Support, Tools,
     Translator,
 };
 
@@ -9,17 +9,21 @@ const PROMISES_MORE: u8 = 1;
 const SAYS_NOTHING: u8 = 2;
 const SILENT: u8 = 3;
 const NEVER_ENDS: u8 = 4;
-const USES_A_TOOL: u8 = 5;
+const USES_ANY_TOOL: u8 = 5;
 const SPEAKS_FREELY: u8 = 6;
 const TRUSTS_THE_END: u8 = 7;
 const IGNORES_THE_END: u8 = 8;
 const FORGETS_THE_ACCOUNT: u8 = 9;
 const FINISHES_WHEN_STOPPED: u8 = 10;
+const LEAVES_TOOLS_OUT: u8 = 11;
+const HIDES_TOOLS: u8 = 12;
+const REFUSES_TOOLS: u8 = 13;
+const SHORTENS: u8 = 14;
 
 fn manifest() -> String {
     let launch = |argument: &str| {
         json!({"arguments": [argument],
-            "protocol": {"kind": "LINES", "lines": [{"ask": "$text"}]}})
+            "protocol": {"kind": "LINES", "lines": [{"ask": "$text"}, {"ask": "$text", "tools": ["$toolsUrl", "$toolsToken"]}]}})
     };
     json!({"id": "small", "name": "Small", "version": "1.0.0", "api": 2, "apiMinor": 1, "permissions": [],
         "provides": [{"contract": "agent-harness", "version": 1}],
@@ -33,7 +37,7 @@ fn manifest() -> String {
 }
 
 struct Small<const FAULT: u8> {
-    account: bool,
+    tools: Option<Tools>,
     stopping: bool,
 }
 
@@ -47,20 +51,36 @@ impl<const FAULT: u8> Translator for Small<FAULT> {
             reasoning: false,
             chooses_model: false,
             images: false,
-            tools: false,
             actions: Vec::new(),
         }
     }
 
     fn open(operation: Operation, replies: &mut Replies) -> Result<Self, Failure> {
-        let account = operation == Operation::Account;
-        let question = if account { "who" } else { "where" };
         if FAULT == SPEAKS_FREELY {
-            replies.send(&json!({ "run": question }));
+            replies.send(&json!({ "run": "anything" }));
         }
-        replies.send(&json!({ "ask": question }));
+        let task = if let Operation::Task(task) = operation {
+            Some(task)
+        } else {
+            None
+        };
+        if let Some(task) = &task {
+            let prompt = if FAULT == SHORTENS {
+                "Where is the key?"
+            } else {
+                &task.prompt
+            };
+            let tools = [&task.tools.url, &task.tools.token];
+            replies.send(&if FAULT == LEAVES_TOOLS_OUT {
+                json!({ "ask": prompt })
+            } else {
+                json!({ "ask": prompt, "tools": tools })
+            });
+        } else {
+            replies.send(&json!({ "ask": "who" }));
+        }
         Ok(Self {
-            account,
+            tools: task.map(|task| task.tools),
             stopping: false,
         })
     }
@@ -74,7 +94,7 @@ impl<const FAULT: u8> Translator for Small<FAULT> {
             Input::Exited(_) if FAULT == TRUSTS_THE_END => replies.finish("done"),
             Input::Exited(_) if self.stopping => replies.fail(Problem::Cancelled.because("was stopped")),
             Input::Exited(_) => replies.fail(Problem::Failed.because("ended early")),
-            Input::Audio(_) | Input::Text(_) | Input::Interrupt | Input::ToolResult(_) => {}
+            Input::Audio(_) | Input::Text(_) | Input::Interrupt => {}
         }
     }
 }
@@ -82,21 +102,22 @@ impl<const FAULT: u8> Translator for Small<FAULT> {
 impl<const FAULT: u8> Small<FAULT> {
     fn line(&self, line: &str, replies: &mut Replies) {
         let message: Value = serde_json::from_str(line).unwrap_or_default();
+        if let (Some(tools), Some(name)) = (&self.tools, message.get("tool").and_then(Value::as_str)) {
+            match tools.known(name).filter(|_| FAULT != REFUSES_TOOLS) {
+                Some(_) if FAULT == HIDES_TOOLS => {}
+                Some(tool) => replies.used_tool(tool),
+                None if FAULT == USES_ANY_TOOL => {}
+                None => replies.fail(Problem::NotAllowed.because("used another tool")),
+            }
+        }
         let Some(text) = message.get("answer").and_then(Value::as_str) else {
             return;
         };
-        if self.account {
+        if self.tools.is_none() {
             if FAULT != FORGETS_THE_ACCOUNT {
                 replies.push(Output::Account(AccountState::Connected));
             }
             return replies.finish("");
-        }
-        if FAULT == USES_A_TOOL {
-            replies.push(Output::ToolCall(ToolCall {
-                id: "1".into(),
-                name: "shell".into(),
-                arguments: "{}".into(),
-            }));
         }
         if FAULT != SILENT {
             replies.answer(1, text, false);
@@ -107,26 +128,36 @@ impl<const FAULT: u8> Small<FAULT> {
     }
 }
 
-struct Program;
+#[derive(Default)]
+struct Program(Option<String>);
 
 impl StandIn for Program {
     fn start(_: &[String]) -> (Self, Said) {
-        (Self, Said::default().line("starting"))
+        (Self::default(), Said::default().line("starting"))
     }
 
     fn read(&mut self, _: &str) -> Said {
-        Said::default().line(json!({"answer": "By the river."}).to_string())
+        let used = self.0.iter().map(|tool| json!({ "tool": tool }).to_string());
+        used.fold(Said::default(), Said::line)
+            .line(json!({"answer": "By the river."}).to_string())
+    }
+
+    fn uses(&mut self, tool: &str) {
+        self.0 = Some(tool.to_owned());
     }
 }
 
 type Check = fn(&str) -> Checked;
 
-fn checks<const FAULT: u8>() -> [Check; 8] {
+fn checks<const FAULT: u8>() -> [Check; 11] {
     [
         contract::the_manifest_declares_it::<Small<FAULT>, Program>,
         contract::every_task_gets_a_whole_answer::<Small<FAULT>, Program>,
         contract::streaming_is_what_it_says::<Small<FAULT>, Program>,
-        contract::it_asks_for_no_tool_the_task_does_not_allow::<Small<FAULT>, Program>,
+        contract::wordperchs_tools_are_connected::<Small<FAULT>, Program>,
+        contract::a_task_can_use_wordperchs_tools::<Small<FAULT>, Program>,
+        contract::any_other_tool_is_refused::<Small<FAULT>, Program>,
+        contract::the_whole_conversation_reaches_the_program::<Small<FAULT>, Program>,
         contract::a_program_that_ends_early_is_a_failure::<Small<FAULT>, Program>,
         contract::output_it_cannot_read_is_never_an_answer::<Small<FAULT>, Program>,
         contract::stopping_ends_the_session::<Small<FAULT>, Program>,
@@ -163,7 +194,11 @@ fn each_broken_promise_is_found() {
     assert_found::<SAYS_NOTHING>("the answer to ask is empty");
     assert_found::<SILENT>("streaming is true");
     assert_found::<NEVER_ENDS>("never ended");
-    assert_found::<USES_A_TOOL>("allows no tool");
+    assert_found::<USES_ANY_TOOL>("used a tool of its own");
+    assert_found::<LEAVES_TOOLS_OUT>("never got the address and token");
+    assert_found::<HIDES_TOOLS>("didn't say so");
+    assert_found::<REFUSES_TOOLS>("a task that used search_book ended with");
+    assert_found::<SHORTENS>("never sent the whole prompt");
     assert_found::<SPEAKS_FREELY>("which the manifest doesn't list");
     assert_found::<TRUSTS_THE_END>("ended without an answer");
     assert_found::<IGNORES_THE_END>("stayed open");

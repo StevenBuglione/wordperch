@@ -55,7 +55,7 @@ fn ending(outputs: &[Output]) -> Option<&Outcome> {
         | Output::Heard { .. }
         | Output::Audio { .. }
         | Output::Proposed { .. }
-        | Output::ToolCall { .. }
+        | Output::UsedTool(_)
         | Output::Usage(_)
         | Output::Account(_)
         | Output::Models(_) => None,
@@ -64,7 +64,7 @@ fn ending(outputs: &[Output]) -> Option<&Outcome> {
 
 pub async fn it_describes_what_it_can_do(harness: &dyn Harness) {
     let support = harness.support().await.expect("the translator describes itself");
-    assert_eq!(support.revision, 1, "written for a revision this contract has");
+    assert_eq!(support.revision, 2, "written for a revision this contract has");
     assert!(!support.operations.is_empty(), "it supports at least one operation");
     let tasks = support.operations.contains(&OperationKind::Task);
     assert_eq!(tasks, !support.tasks.is_empty(), "tasks are named if it runs tasks");

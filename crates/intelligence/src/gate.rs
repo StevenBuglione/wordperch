@@ -233,10 +233,21 @@ pub async fn run_task<C: crate::Config>(
         passages: i32::try_from(request.passages.len()).unwrap_or(i32::MAX),
         model: call.choice.model.clone(),
     };
+    let about = match (&request.about, &call.book) {
+        (None, Some(book)) => {
+            let title = gated.library.book_title(&call.reader, book).await.ok();
+            title.map(|title| format!("Title: {title}"))
+        }
+        (about, _) => about.clone(),
+    };
     let tasked = Tasked {
         account,
         reader: &call.reader,
-        request,
+        request: TaskRequest {
+            about,
+            book: call.book.clone(),
+            ..request
+        },
         stream,
     };
     run_with::<C, _>(gated, &call, counted, &tasked).await
@@ -277,6 +288,11 @@ impl Sender<TaskResult> for Tasked<'_> {
         receipt: &'a dyn Receipt<Sqlite, crate::Intelligence>,
     ) -> Pin<Box<dyn Future<Output = Result<TaskResult>> + Send + 'a>> {
         let mut request = self.request.clone();
+        let task = receipt.task().task();
+        request.turn = task.id;
+        request.thread = task.thread;
+        let tools = Arc::clone(receipt.task());
+        request.on_tool = Arc::new(move |call| tools.tool(call));
         if self.stream {
             let (text, reasoning) = (Arc::clone(receipt.task()), Arc::clone(receipt.task()));
             request.on_text = Arc::new(move |delta: &str| text.text(delta));

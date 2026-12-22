@@ -16,6 +16,7 @@ use super::{
     BINARY, LOG_END, OpenCodeFailure, OpenCodeOutcome, OpenCodeProblem, PROGRAM, PROVIDER, RelayLine, relay, sandbox,
 };
 use crate::harness::{self, Listener, Program};
+use crate::providers::desk::Connected;
 use crate::providers::lines::Lines;
 use crate::providers::router::Secret;
 
@@ -198,12 +199,12 @@ impl OpenCodeContainers {
         Ok(run)
     }
 
-    pub async fn agent_run(&self, model: &str, relay: &str) -> Result<Run, OpenCodeFailure> {
+    pub async fn agent_run(&self, model: &str, relay: &str, tools: &str) -> Result<Run, OpenCodeFailure> {
         let mut run = Run::new(Role::Agent, &self.image, &["acp"], &self.provider);
         run.entrypoint = Some(vec![BINARY.to_owned()]);
         run.environment = environment(model, &format!("{relay}/api/v1"))
             .map_err(|why| OpenCodeFailure::new(OpenCodeProblem::Sandbox, why))?;
-        run.network = Network::internal(&self.internal().await?, relay, Vec::new())
+        run.network = Network::internal(&self.internal().await?, relay, vec![tools.to_owned()])
             .map_err(|r| OpenCodeFailure::new(OpenCodeProblem::Sandbox, r.0))?;
         Ok(run)
     }
@@ -251,7 +252,7 @@ impl OpenCodeContainers {
         key: &Secret,
         model: &str,
         body: &Value,
-        prompt: &str,
+        (prompt, desk): (&str, &Connected),
         seconds: u64,
     ) -> Result<OpenCodeOutcome, OpenCodeFailure> {
         let labels = self.runtime.labels(&self.image).await.map_err(|e| sandbox(&e))?;
@@ -265,7 +266,7 @@ impl OpenCodeContainers {
         let log = Arc::new(Log::default());
         let (key_relay, address) = self.start_relay(key, model, body, &cleanup, &log).await?;
         let run = self
-            .agent_run(model, &format!("http://{address}:{}", relay::PORT))
+            .agent_run(model, &format!("http://{address}:{}", relay::PORT), &desk.address)
             .await?;
         let agent = cleanup.keep(self.runtime.start(&run).await.map_err(|e| sandbox(&e))?);
         let program = Program {
@@ -275,6 +276,7 @@ impl OpenCodeContainers {
         let task = Task {
             prompt: prompt.to_owned(),
             model: Some(session_model(model)),
+            tools: desk.tools.clone(),
             ..Task::default()
         };
         let limit = Duration::from_secs(seconds);

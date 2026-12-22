@@ -1,23 +1,36 @@
 use serde::{Deserialize, Serialize};
-use wordperch_harness::{Failure, Input, Operation, OperationKind, Problem, REVISION, Replies, Support, Translator};
+use wordperch_harness::{
+    Failure, Input, Operation, OperationKind, Problem, REVISION, Replies, Support, Tools, Translator,
+};
 
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 enum Request<'a> {
-    Ask { instructions: &'a str, prompt: &'a str },
+    Ask {
+        instructions: &'a str,
+        prompt: &'a str,
+        tools: Server<'a>,
+    },
     Stop,
+}
+
+#[derive(Serialize)]
+struct Server<'a> {
+    url: &'a str,
+    token: &'a str,
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 enum Event {
     Piece { text: String },
+    Tool { name: String },
     Done,
     Error { reason: String },
 }
 
-#[derive(Default)]
 struct HelloAgent {
+    tools: Tools,
     answer: String,
     stopping: bool,
 }
@@ -39,7 +52,6 @@ impl Translator for HelloAgent {
             reasoning: false,
             chooses_model: false,
             images: false,
-            tools: false,
             actions: Vec::new(),
         }
     }
@@ -51,9 +63,17 @@ impl Translator for HelloAgent {
         let ask = Request::Ask {
             instructions: &task.instructions,
             prompt: &task.prompt,
+            tools: Server {
+                url: &task.tools.url,
+                token: &task.tools.token,
+            },
         };
         send(&ask, replies);
-        Ok(Self::default())
+        Ok(Self {
+            tools: task.tools,
+            answer: String::new(),
+            stopping: false,
+        })
     }
 
     fn handle(&mut self, input: Input, replies: &mut Replies) {
@@ -69,7 +89,7 @@ impl Translator for HelloAgent {
             }
             Input::Exited(_) if self.stopping => replies.fail(Problem::Cancelled.because("was stopped")),
             Input::Exited(_) => replies.fail(Problem::Failed.because("ended before its answer")),
-            Input::Audio(_) | Input::Text(_) | Input::Interrupt | Input::ToolResult(_) => {}
+            Input::Audio(_) | Input::Text(_) | Input::Interrupt => {}
         }
     }
 }
@@ -81,6 +101,10 @@ impl HelloAgent {
                 self.answer.push_str(&text);
                 replies.answer(1, text, false);
             }
+            Event::Tool { name } => match self.tools.known(&name) {
+                Some(tool) => replies.used_tool(tool),
+                None => replies.fail(Problem::NotAllowed.because("used a tool that isn't WordPerch's")),
+            },
             Event::Done => replies.finish(std::mem::take(&mut self.answer)),
             Event::Error { .. } if self.stopping => replies.fail(Problem::Cancelled.because("was stopped")),
             Event::Error { reason } if reason == "busy" => replies.fail(Problem::Quota.because("is busy")),
@@ -102,16 +126,27 @@ mod tests {
 
     use super::{HelloAgent, program};
 
-    struct Program;
+    #[derive(Default)]
+    struct Program {
+        tool: Option<String>,
+    }
 
     impl StandIn for Program {
         fn start(arguments: &[String]) -> (Self, Said) {
             assert_eq!(arguments, ["answer"]);
-            (Self, Said::default())
+            (Self::default(), Said::default())
         }
 
         fn read(&mut self, line: &str) -> Said {
-            program::answered(line).into_iter().fold(Said::default(), Said::line)
+            let used = self
+                .tool
+                .iter()
+                .map(|tool| serde_json::json!({"kind": "tool", "name": format!("wordperch.{tool}")}).to_string());
+            used.chain(program::answered(line)).fold(Said::default(), Said::line)
+        }
+
+        fn uses(&mut self, tool: &str) {
+            self.tool = Some(tool.to_owned());
         }
     }
 

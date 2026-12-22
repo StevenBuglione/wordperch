@@ -1,0 +1,34 @@
+use std::sync::Arc;
+
+use super::BoxFuture;
+use crate::tasks::model::ToolCall;
+
+pub const SERVER: &str = "wordperch";
+
+pub type ToolFn = Arc<dyn Fn(ToolCall) + Send + Sync>;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Turn {
+    pub reader: String,
+    pub book: Option<String>,
+    pub thread: Option<String>,
+    pub id: String,
+}
+
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Opened {
+    pub token: String,
+    pub names: Vec<String>,
+}
+
+impl std::fmt::Debug for Opened {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Opened({})", self.names.len())
+    }
+}
+
+pub trait Turns: Send + Sync {
+    fn open(&self, turn: Turn, used: ToolFn) -> Opened;
+    fn close(&self, token: &str);
+    fn answer(&self, authorization: String, body: String) -> BoxFuture<'static, (u16, String)>;
+}

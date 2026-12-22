@@ -75,6 +75,10 @@ async fn world() -> World {
         signed: None,
     };
     let hosting = Hosting {
+        desk: wordperch_intelligence::providers::desk::Desk::at(
+            wordperch_testkit::turns::ADDRESS,
+            wordperch_testkit::turns::OneTurn::shared(),
+        ),
         runtime: Some(runtime),
         verified: Arc::new(move |_| {
             let facts = facts.clone();
@@ -284,7 +288,11 @@ async fn a_task_runs_through_the_relay_and_settles_on_openrouters_record() {
     let acp = world.acp();
     let methods: Vec<&str> = acp.iter().map(|m| m["method"].as_str().unwrap()).collect();
     assert_eq!(methods, ["initialize", "session/new", "session/prompt"]);
-    assert_eq!(acp[1]["params"], json!({"cwd": "/work", "mcpServers": []}));
+    assert_eq!(
+        acp[1]["params"],
+        json!({"cwd": "/work", "mcpServers": [{"type": "http", "name": "wordperch",
+            "url": "http://10.89.0.3:8090/mcp", "headers": [{"name": "Authorization", "value": "Bearer wpt_test"}]}]})
+    );
     assert!(
         acp[2]["params"]["prompt"][0]["text"]
             .as_str()
@@ -315,7 +323,7 @@ async fn a_session_that_offers_another_model_is_stopped_before_the_prompt() {
 }
 
 #[tokio::test]
-async fn any_tool_call_stops_the_task() {
+async fn any_other_tool_stops_the_task() {
     let world = world().await;
     world.engine.script(&id(RELAY), relay(&[]));
     let tool = line(
@@ -329,7 +337,10 @@ async fn any_tool_call_stops_the_task() {
         .script(&id(OPENCODE), agent(&session(&[&pinned()], &pinned()), &turn));
     let failure = world.provider().run(explain()).await.unwrap_err();
     assert_eq!(failure.problem, Problem::OutcomeUnknown);
-    assert_eq!(failure.detail.as_deref(), Some("OpenCode used a tool"));
+    assert_eq!(
+        failure.detail.as_deref(),
+        Some("OpenCode used a tool that isn't WordPerch's")
+    );
 }
 
 #[tokio::test]

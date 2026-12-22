@@ -69,6 +69,7 @@ pub struct CodexContainers {
     pub version: String,
     prepare_image: String,
     proxy: ProxyFn,
+    direct: Vec<String>,
 }
 
 impl std::fmt::Debug for CodexContainers {
@@ -88,7 +89,14 @@ impl CodexContainers {
             version: String::new(),
             prepare_image: prepare_image.to_owned(),
             proxy,
+            direct: Vec::new(),
         })
+    }
+
+    #[must_use]
+    pub fn reaching(mut self, address: &str) -> Self {
+        self.direct = vec![address.to_owned()];
+        self
     }
 
     #[must_use]
@@ -160,7 +168,7 @@ impl CodexContainers {
         run.entrypoint = Some(vec![BINARY.to_owned()]);
         run.environment = environment();
         run.volume = Some(volume.to_owned());
-        run.network = Network::internal(&network, &proxy, Vec::new())
+        run.network = Network::internal(&network, &proxy, self.direct.clone())
             .map_err(|e| CodexFailure::new(CodexProblem::Sandbox, e.0))?;
         run.memory_mib = 1024;
         run.processes = 256;

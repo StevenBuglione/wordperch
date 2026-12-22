@@ -12,6 +12,7 @@ use super::stream::{self, valid_authorize_url, valid_code};
 use super::{ClaudeFailure, ClaudeProblem, Times};
 use crate::harness::{self, Quiet};
 use crate::providers::codex::{Answer, INSTRUCTIONS, passage_answer};
+use crate::providers::desk::Connected;
 use crate::providers::lines::Lines;
 
 const LIMIT: usize = 1 << 20;
@@ -78,6 +79,7 @@ pub struct Asked {
     pub instructions: String,
     pub prompt: String,
     pub schema: String,
+    pub desk: Arc<Connected>,
 }
 
 pub async fn answer(
@@ -96,6 +98,7 @@ pub async fn answer(
         instructions: Some(&asked.instructions),
         schema: Some(&asked.schema),
         voice: None,
+        tools: Some(asked.desk.server()),
     };
     let arguments = arguments(program.harness.spec.task.as_ref(), values)?;
     let task = Task {
@@ -105,19 +108,30 @@ pub async fn answer(
         schema: Some(asked.schema),
         model: Some(model.to_owned()),
         program_version: program.version.clone(),
+        tools: asked.desk.tools.clone(),
         ..Task::default()
     };
-    let run = program.start(Step::Answer, &arguments).await?;
+    let run = program
+        .reaching(&asked.desk.address)
+        .start(Step::Answer, &arguments)
+        .await?;
     let answered = harness::answer(&program.harness, driven(&run), task, times.answer, &Quiet).await;
     finish(&run, times.answer, answered).await
 }
 
-pub async fn explain(program: &Program, times: &Times, model: &str, passage: &str) -> Result<Answer, ClaudeFailure> {
+pub async fn explain(
+    program: &Program,
+    times: &Times,
+    model: &str,
+    passage: &str,
+    desk: Arc<Connected>,
+) -> Result<Answer, ClaudeFailure> {
     let asked = Asked {
         name: "explain".into(),
         instructions: INSTRUCTIONS.into(),
         prompt: passage.into(),
         schema: schema(),
+        desk,
     };
     let answered = answer(program, times, model, asked).await?;
     passage_answer(&answered.text, passage).ok_or_else(|| ClaudeFailure::new(ClaudeProblem::Evidence))

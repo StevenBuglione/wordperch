@@ -8,4 +8,6 @@ pub mod provider;
 pub mod registry;
 pub mod seal;
 pub mod speech;
+#[cfg(feature = "provider-contract")]
+pub mod turns;
 pub mod voice;

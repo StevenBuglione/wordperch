@@ -32,13 +32,19 @@ program and that following the terms is their responsibility.
 ## Steps
 
 1. **Find how the program answers one request without a terminal.** It should read the request on standard input and
-   print JSON lines. Turn off its tools, its saved history and its own updates.
+   print JSON lines. Turn off its own tools, its saved history and its own updates.
 2. **If it speaks the Agent Client Protocol**, delete the translator and use the SDK's:
    `wordperch_harness::translator!(wordperch_harness::acp::Acp);`
 3. **Fill in `harness.task`**: `arguments` starts the program. `$model`, `$instructions` and `$schema` are filled in. Put
    an argument that may be missing in a list of its own, such as `["--model", "$model"]`.
+   **Connect WordPerch's tools.** Every task must get them, or the plugin is refused. Put `$toolsUrl` and `$toolsToken`
+   where the program reads its MCP servers: in `arguments`, or in a message built from `task.tools`. The server is
+   Streamable HTTP and wants the header `Authorization: Bearer <token>`. Allow those tools without asking anyone, and call
+   `replies.used_tool` with a name from `task.tools.names` when the program uses one.
 4. **List every message you send** in `protocol.lines`. WordPerch ends the session on any other. `$text` stands for the
    request's text, `$number` for a number and `$id` for a message id. A name that ends in `?` may be left out.
+   Send `task.prompt` whole. WordPerch keeps the conversation, and the prompt holds it, so a reader can change models
+   between two messages and the next one carries on. Never resume a session the program saved itself.
 5. **Fill in `harness.supply`**:
    - `downloads`: the vendor's own https address and the file's SHA-256, for `linux/amd64`, `linux/arm64` or both. The
      sandbox image holds nothing else, so a program that isn't static also needs `libraries`.
@@ -58,7 +64,9 @@ program and that following the terms is their responsibility.
 
 - `plugin.json` and `support()` promise the same operations and tasks.
 - Every task gets a whole answer, and streams if it says so.
-- Only listed messages are sent, and no tool is asked for that the task doesn't allow.
+- Only listed messages are sent.
+- The program gets the address and token of WordPerch's tools, can use them, and fails if it uses any other tool.
+- The program gets the whole prompt, which holds the conversation so far.
 - A program that ends early, or prints something unreadable, is a failure and never an answer.
 - Stopping ends the session as cancelled.
 - The account check, if there is one, says who is signed in.
@@ -105,5 +113,5 @@ Beyond the tests, check these yourself:
 
 - [ ] `src/stand_in.rs` answers as the real program does. Record its real output once and compare.
 - [ ] The SHA-256 is of the file the vendor publishes, and the version is the one the program prints.
-- [ ] The program works with only the hosts you list, and with its tools off.
+- [ ] The program works with only the hosts you list, and with its own tools off.
 - [ ] The author is named.

@@ -85,7 +85,7 @@ async fn spoken(talking: &mut dyn Talking) -> Result<Vec<u8>, Failure> {
                 | Output::Reasoning { .. }
                 | Output::Heard { .. }
                 | Output::Proposed { .. }
-                | Output::ToolCall { .. }
+                | Output::UsedTool(_)
                 | Output::Usage(_)
                 | Output::Account(_)
                 | Output::Models(_),

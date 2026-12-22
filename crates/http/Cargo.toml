@@ -78,5 +78,6 @@ wordperch-jobs = { path = "../jobs" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 tower = { version = "0.5", features = ["util"] }
 wordperch-study = { path = "../study" }
+wordperch-testkit = { path = "../testkit" }
 wordperch-accounts = { path = "../accounts" }
 wordperch-speech = { path = "../speech" }

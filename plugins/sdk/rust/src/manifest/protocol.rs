@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use super::harness::{TOOLS_TOKEN, TOOLS_URL, ToolServer, names_tools};
+
 const TEXT: &str = "$text";
 const NUMBER: &str = "$number";
 const ID: &str = "$id";
@@ -19,6 +21,13 @@ pub enum Protocol {
 }
 
 impl Protocol {
+    pub(super) fn mentions(&self, hole: &str) -> bool {
+        match self {
+            Self::Nothing | Self::Prompt => false,
+            Self::Lines { lines } => lines.iter().any(|line| holds(line, hole)),
+        }
+    }
+
     pub fn problems(&self) -> Vec<String> {
         let Self::Lines { lines } = self else {
             return Vec::new();
@@ -44,14 +53,28 @@ fn wrong(shape: &Value, deeper: usize) -> Option<String> {
         return Some(format!("is nested more than {DEEPEST} deep"));
     };
     match shape {
-        Value::String(text) if text.starts_with('$') => (![TEXT, NUMBER, ID, REFUSAL].contains(&text.as_str()))
-            .then(|| format!("has an unknown placeholder '{text}'; use {TEXT}, {NUMBER}, {ID} or {REFUSAL}")),
+        Value::String(text) if text.starts_with('$') => {
+            (![TEXT, NUMBER, ID, REFUSAL, TOOLS_URL, TOOLS_TOKEN].contains(&text.as_str())).then(|| {
+                format!(
+                    "has an unknown placeholder '{text}'; use {TEXT}, {NUMBER}, {ID}, {REFUSAL}, {TOOLS_URL} or {TOOLS_TOKEN}"
+                )
+            })
+        }
         Value::Array(items) => {
             let one = repeated(items).map(std::slice::from_ref);
             one.unwrap_or(items).iter().find_map(|item| wrong(item, left))
         }
         Value::Object(fields) => fields.values().find_map(|field| wrong(field, left)),
         Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => None,
+    }
+}
+
+fn holds(value: &Value, wanted: &str) -> bool {
+    match value {
+        Value::String(text) => text.contains(wanted),
+        Value::Array(items) => items.iter().any(|item| holds(item, wanted)),
+        Value::Object(fields) => fields.values().any(|field| holds(field, wanted)),
+        Value::Null | Value::Bool(_) | Value::Number(_) => false,
     }
 }
 
@@ -62,20 +85,42 @@ fn repeated(items: &[Value]) -> Option<&Value> {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Guard {
     protocol: Protocol,
-    prompt: Option<String>,
+    prompt: String,
+    delivered: bool,
+    tools: Option<(String, String)>,
     refusals: Vec<String>,
+}
+
+impl std::fmt::Debug for Guard {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Guard")
+            .field("delivered", &self.delivered)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Guard {
     pub const fn new(protocol: Protocol, prompt: String) -> Self {
         Self {
             protocol,
-            prompt: Some(prompt),
+            prompt,
+            delivered: false,
+            tools: None,
             refusals: Vec::new(),
         }
+    }
+
+    #[must_use]
+    pub fn with_tools(mut self, url: &str, token: &str) -> Self {
+        self.tools = Some((url.to_owned(), token.to_owned()));
+        self
+    }
+
+    pub const fn delivered(&self) -> bool {
+        self.delivered
     }
 
     pub fn heard(&mut self, line: &str) {
@@ -100,15 +145,22 @@ impl Guard {
     pub fn allowed(&mut self, written: &str) -> Option<String> {
         match &self.protocol {
             Protocol::Nothing => None,
-            Protocol::Prompt => self.prompt.take().filter(|prompt| prompt == written),
+            Protocol::Prompt => {
+                let whole = !self.delivered && self.prompt == written;
+                self.delivered |= whole;
+                whole.then(|| written.to_owned())
+            }
             Protocol::Lines { lines } => {
                 let mut out = String::with_capacity(written.len());
+                let mut delivered = self.delivered;
                 for line in written.lines().filter(|line| !line.trim().is_empty()) {
                     let message: Value = serde_json::from_str(line).ok()?;
                     lines.iter().find(|shape| self.fits(shape, &message))?;
+                    delivered |= holds(&message, &self.prompt);
                     out.push_str(&message.to_string());
                     out.push('\n');
                 }
+                self.delivered = delivered;
                 (!out.is_empty()).then_some(out)
             }
         }
@@ -116,6 +168,7 @@ impl Guard {
 
     fn fits(&self, shape: &Value, value: &Value) -> bool {
         match (shape, value) {
+            (Value::String(shape), Value::String(value)) if names_tools(shape) => self.placed(shape, value),
             (Value::String(hole), _) if hole.starts_with('$') => self.fills(hole, value),
             (Value::Object(shape), Value::Object(value)) => self.same_fields(shape, value),
             (Value::Array(shape), Value::Array(value)) => match repeated(shape) {
@@ -126,6 +179,11 @@ impl Guard {
             },
             _ => shape == value,
         }
+    }
+
+    fn placed(&self, shape: &str, value: &str) -> bool {
+        let tools = self.tools.as_ref().map(|(url, token)| ToolServer { url, token });
+        tools.and_then(|tools| tools.place(shape)).as_deref() == Some(value)
     }
 
     fn fills(&self, hole: &str, value: &Value) -> bool {
@@ -255,7 +313,7 @@ mod tests {
             wrong.problems(),
             [
                 "protocol.lines[0] must be a JSON object",
-                "protocol.lines[1] has an unknown placeholder '$anything'; use $text, $number, $id or $refusal",
+                "protocol.lines[1] has an unknown placeholder '$anything'; use $text, $number, $id, $refusal, $toolsUrl or $toolsToken",
             ]
         );
         assert_eq!(

@@ -1,10 +1,12 @@
 pub mod compose;
+mod model;
 mod parts;
 mod plan;
 pub(crate) mod quiz;
 pub(crate) mod search;
 mod terms;
 
+pub use model::for_model;
 pub use parts::{AskBar, AskEntry, AskPart, AskTab, NameStat, built_parts, name_stats};
 pub use plan::{Intent, Plan, PlannedQuiz, QuizItem, plan_passages, plan_quiz, plan_reading};
 pub use quiz::{Challenge, SourceRequest, StudySource, challenges, study_sources};
@@ -110,6 +112,7 @@ impl AskAnswer {
 pub struct Brief {
     pub question: String,
     pub previous: Option<String>,
+    pub about: Option<String>,
     pub excerpts: Vec<String>,
 }
 
@@ -179,6 +182,7 @@ pub struct Pending {
     excerpts: Vec<Vec<u16>>,
     focus: Vec<Vec<u16>>,
     explained: Option<Vec<AskMoment>>,
+    trusting: bool,
 }
 
 fn focus_of(subjects: &[String], terms: &[String]) -> Vec<Vec<u16>> {
@@ -365,6 +369,7 @@ fn pending(
         brief: Brief {
             question: brief_question,
             previous: previous.map(str::to_owned),
+            about: None,
             excerpts: excerpts.iter().map(|e| string(e)).collect(),
         },
         base,
@@ -374,6 +379,7 @@ fn pending(
         excerpts,
         focus,
         explained: None,
+        trusting: false,
     }
 }
 

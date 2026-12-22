@@ -6,6 +6,9 @@ use wordperch_agents::images::ImageFacts;
 use wordperch_agents::runs::AgentRuns;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::supervisor::{BoxFuture, ImageFn};
+use wordperch_intelligence_api::providers::turns::{Opened, ToolFn, Turn, Turns};
+
+use super::desk::Desk;
 use wordperch_harness_api::{Fault, Harnesses, Loaded, Pending};
 
 pub type VerifiedFn = Arc<dyn Fn(String) -> BoxFuture<Result<ImageFacts, Error>> + Send + Sync>;
@@ -18,6 +21,7 @@ pub struct Hosting {
     pub prepare: ImageFn,
     pub runs: Arc<AgentRuns>,
     pub harnesses: Arc<dyn Harnesses>,
+    pub desk: Desk,
 }
 
 #[derive(Debug)]
@@ -29,6 +33,20 @@ impl Harnesses for NoHarness {
     }
 }
 
+struct NoTurns;
+
+impl Turns for NoTurns {
+    fn open(&self, _turn: Turn, _used: ToolFn) -> Opened {
+        Opened::default()
+    }
+
+    fn close(&self, _token: &str) {}
+
+    fn answer(&self, _authorization: String, _body: String) -> BoxFuture<(u16, String)> {
+        Box::pin(async { (503, String::new()) })
+    }
+}
+
 impl std::fmt::Debug for Hosting {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("Hosting")
@@ -36,7 +54,7 @@ impl std::fmt::Debug for Hosting {
 }
 
 impl Hosting {
-    pub fn of(host: &Arc<AgentHost>, harnesses: Arc<dyn Harnesses>) -> Self {
+    pub fn of(host: &Arc<AgentHost>, harnesses: Arc<dyn Harnesses>, turns: Arc<dyn Turns>) -> Self {
         let images = Arc::clone(host);
         let egress = Arc::clone(host);
         Self {
@@ -52,6 +70,7 @@ impl Hosting {
             prepare: Arc::clone(&host.prepare),
             runs: Arc::clone(&host.runs),
             harnesses,
+            desk: Desk::new(host.runtime.clone(), turns),
         }
     }
 
@@ -63,6 +82,7 @@ impl Hosting {
             prepare: Arc::new(|| Box::pin(async { Err(Error::refused(NO_ENGINE)) })),
             runs: Arc::new(AgentRuns::default()),
             harnesses: Arc::new(NoHarness),
+            desk: Desk::new(None, Arc::new(NoTurns)),
         }
     }
 

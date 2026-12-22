@@ -74,8 +74,8 @@ fn unqualified_choices_are_refused(tx: &Connection, models: &[ModelOption]) {
     refused(1, json!({"localOnly": false}), "invalid_preferences");
     refused(1, json!({"tasks": {"summary": "auto"}}), "invalid_preferences");
     refused(1, json!({"favorites": ["auto"]}), "invalid_preferences");
-    refused(1, json!({"defaultModel": "account:openrouter"}), "invalid_preferences");
-    refused(1, json!({"tasks": {"quiz": "account:claude"}}), "invalid_preferences");
+    refused(1, json!({"defaultModel": "account:codex"}), "invalid_preferences");
+    refused(1, json!({"tasks": {"quiz": "account:codex"}}), "invalid_preferences");
     refused(1, json!({"tasks": {"explain": "account:codex"}}), "invalid_preferences");
 }
 
@@ -143,6 +143,29 @@ fn settings_offer_the_passages_the_servers_choice_and_qualified_accounts() {
             Ok::<_, Error>(())
         })
         .unwrap();
+}
+
+#[test]
+fn a_connected_plan_can_be_the_default_and_answer_every_reading_task() {
+    for (id, destination, plan) in [
+        ("account:claude", "anthropic", "claude-plan"),
+        ("account:codex", "openai", "chatgpt-plan"),
+    ] {
+        let (_dir, store) = store();
+        let ready = [option(id, destination, plan, "ready")];
+        let waiting = [option(id, destination, plan, "needs_sign_in")];
+        let every = json!({"defaultModel": id, "tasks": {"ask": id, "explain": id, "quiz": id, "recap": id, "word": id, "xray": id}});
+        store
+            .write(|tx| {
+                assert!(settings::update(tx, "ann", &change(0, &every), &waiting, 50).is_err());
+                settings::update(tx, "ann", &change(0, &every), &ready, 50)?;
+                let shown = settings::state::<Domains>(tx, "ann", false, None, &ready, 50)?;
+                assert_eq!(at(&shown, "/settings/defaultModel"), id);
+                assert_eq!(at(&shown, "/settings/tasks/quiz"), id);
+                Ok::<_, Error>(())
+            })
+            .unwrap();
+    }
 }
 
 #[test]

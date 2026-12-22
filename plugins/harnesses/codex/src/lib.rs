@@ -17,7 +17,7 @@ use wordperch_harness::{Failure, Input, Operation, OperationKind, Output, Proble
 
 #[derive(Debug)]
 enum Codex {
-    Exec(Exec),
+    Exec(Box<Exec>),
     Voice(Box<Voice>),
 }
 
@@ -29,18 +29,17 @@ impl Translator for Codex {
             tasks: ["explain", "ask", "quiz", "recap", "xray", "word"]
                 .map(Into::into)
                 .into(),
-            streaming: true,
+            streaming: false,
             reasoning: false,
             chooses_model: true,
             images: false,
-            tools: false,
             actions: vec!["bookmark".into()],
         }
     }
 
     fn open(operation: Operation, replies: &mut Replies) -> Result<Self, Failure> {
         match operation {
-            Operation::Task(task) => Ok(Self::Exec(Exec::open(task, replies))),
+            Operation::Task(task) => Ok(Self::Exec(Box::new(Exec::open(task, replies)))),
             Operation::Conversation(talk) => {
                 let (voice, first) = Voice::open(talk.instructions, talk.context, talk.actions);
                 for output in first {
@@ -51,7 +50,7 @@ impl Translator for Codex {
             Operation::Models(cache) => {
                 replies.push(Output::Models(models::listed(cache.as_deref().unwrap_or_default())));
                 replies.finish("");
-                Ok(Self::Exec(Exec::default()))
+                Ok(Self::Exec(Box::default()))
             }
             Operation::Account => Err(Problem::Unsupported.because("has no account check")),
         }
@@ -72,7 +71,6 @@ impl Translator for Codex {
             }
             Input::Exited(_) => voice.exited(),
             Input::Stop => voice.stop(),
-            Input::ToolResult(_) => Vec::new(),
         };
         for output in outputs {
             replies.push(output);

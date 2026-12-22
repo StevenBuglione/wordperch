@@ -338,7 +338,7 @@ impl Ticket {
             prepared.recipient.clone_from(&account.label);
             prepared.destination.clone_from(&route.recipient);
             prepared.billing.clone_from(&account.payer);
-            prepared.model = Some(account.choice.model.clone());
+            prepared.model = Some(route.provider.model.as_ref().unwrap_or(&account.choice.model).clone());
             prepared.model_id = Some(route.provider.id.clone());
             prepared.cost = if route.provider.free {
                 Some(StudyCost {

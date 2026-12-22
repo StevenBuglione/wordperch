@@ -95,7 +95,7 @@ fn event(output: Output) -> Option<Event> {
         | Output::Started(_)
         | Output::Reference(_)
         | Output::Reasoning { .. }
-        | Output::ToolCall { .. }
+        | Output::UsedTool(_)
         | Output::Usage(_)
         | Output::Account(_)
         | Output::Models(_) => None,

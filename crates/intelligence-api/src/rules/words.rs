@@ -9,6 +9,7 @@ use super::text::{
     cp_at, index_of, index_of_any, int, is_letter, last_index_of_any, lower, squeeze, string, take, trim, trim_by,
     trim_end, u,
 };
+use crate::tasks::problems;
 use wordperch_core::numeric::{Approx, Saturate};
 use wordperch_core::utf16;
 
@@ -413,7 +414,9 @@ impl Lookup {
         };
         let mut ask_define = false;
         if input.define {
-            if let Some((pos, definition)) = dictionary.and_then(|d| d.look_up(&word)) {
+            if model && sentence.is_some() {
+                ask_define = true;
+            } else if let Some((pos, definition)) = dictionary.and_then(|d| d.look_up(&word)) {
                 out.part_of_speech = Some(pos.clone()).filter(|p| !utf16::is_blank(p));
                 out.definition = Some(definition.clone());
                 out.defined_by = Some("dictionary".into());
@@ -421,10 +424,8 @@ impl Lookup {
                 out.define_reason =
                     Some("Defining words needs an AI account. Connect one and choose it for Word.".into());
                 out.needs_account = true;
-            } else if sentence.is_none() {
-                out.define_reason = Some(MISSING_CONTEXT.into());
             } else {
-                ask_define = true;
+                out.define_reason = Some(MISSING_CONTEXT.into());
             }
         }
         Ok(Self {
@@ -444,7 +445,10 @@ impl Lookup {
     pub fn defined(&mut self, reply: Result<WordDraft, String>) -> Result<(), String> {
         match reply {
             Ok(d) => match clean_line(&d.definition, 240) {
-                None => self.out.define_reason = Some("Your server's AI couldn't define this word.".into()),
+                None => {
+                    self.out.define_reason =
+                        Some("The model didn't define this word. Try again or pick another model.".into());
+                }
                 Some(definition) => {
                     self.out.part_of_speech = clean_line(&d.part_of_speech, 20).map(|p| string(&lower(&u(&p))));
                     self.out.definition = Some(definition);
@@ -452,13 +456,7 @@ impl Lookup {
                 }
             },
             Err(reason) if RETHROWN.contains(&reason.as_str()) => return Err(reason),
-            Err(reason) => {
-                self.out.define_reason = Some(if reason == "local_provider_busy" {
-                    "Your server's AI is busy. Try again in a moment.".into()
-                } else {
-                    "Your server's AI isn't answering right now, so it can't define words.".into()
-                });
-            }
+            Err(reason) => self.out.define_reason = Some(problems::words(&reason).to_owned()),
         }
         Ok(())
     }
@@ -481,7 +479,10 @@ impl Lookup {
     pub fn translated(&mut self, reply: Result<WordDraft, String>) -> Result<(), String> {
         match reply {
             Ok(t) => match clean_line(&t.translation, 80) {
-                None => self.out.translate_reason = Some("Your server's AI couldn't translate this word.".into()),
+                None => {
+                    self.out.translate_reason =
+                        Some("The model didn't translate this word. Try again or pick another model.".into());
+                }
                 Some(translation) => {
                     self.out.translation = Some(translation);
                     self.out.sentence_translation =
@@ -489,13 +490,7 @@ impl Lookup {
                 }
             },
             Err(reason) if RETHROWN.contains(&reason.as_str()) => return Err(reason),
-            Err(reason) => {
-                self.out.translate_reason = Some(if reason == "local_provider_busy" {
-                    "Your server's AI is busy. Try again in a moment.".into()
-                } else {
-                    "Your server's AI isn't answering right now, so it can't translate.".into()
-                });
-            }
+            Err(reason) => self.out.translate_reason = Some(problems::words(&reason).to_owned()),
         }
         Ok(())
     }

@@ -39,17 +39,19 @@ fn option(o: &ModelOption) -> Value {
 }
 
 fn supports(o: &ModelOption, task: &str) -> bool {
-    let path = match (o.destination.as_str(), o.billing.as_str()) {
-        ("openrouter", "personal-credits") | (_, READER_PAYS | OWNER_PAYS) => &READING_TASKS[..],
-        ("openai", "chatgpt-plan") => &["explain"][..],
-        _ => &[][..],
-    };
+    let reachable = matches!(
+        (o.destination.as_str(), o.billing.as_str()),
+        ("openrouter", "personal-credits")
+            | ("openai", "chatgpt-plan")
+            | ("anthropic", "claude-plan")
+            | (_, READER_PAYS | OWNER_PAYS)
+    );
     READING_TASKS.contains(&task)
         && o.tasks.iter().any(|t| t == task)
         && o.status == "ready"
         && o.id.starts_with("account:")
         && o.id.len() > 8
-        && path.contains(&task)
+        && reachable
 }
 
 pub fn state<C: crate::Config>(
@@ -104,7 +106,13 @@ pub fn update(db: &Connection, reader: &str, change: &Change, models: &[ModelOpt
         id == "source"
             || id == "auto"
             || Some(id) == prior
-            || task.is_some_and(|task| models.iter().any(|m| m.id == id && supports(m, task)))
+            || models.iter().any(|m| {
+                m.id == id
+                    && task.map_or_else(
+                        || READING_TASKS.iter().all(|every| supports(m, every)),
+                        |task| supports(m, task),
+                    )
+            })
     };
     let distinct = settings
         .favorites

@@ -1,5 +1,8 @@
 pub mod ask;
+pub mod book_tools;
+pub mod conversation;
 pub mod debrief;
+pub mod history;
 pub mod names;
 mod pattern;
 mod random;

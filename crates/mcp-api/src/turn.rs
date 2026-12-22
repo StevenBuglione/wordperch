@@ -23,9 +23,9 @@ pub struct TurnBudget {
 impl Default for TurnBudget {
     fn default() -> Self {
         Self {
-            calls: 12,
-            chars: 60_000,
-            seconds: 90,
+            calls: 24,
+            chars: 200_000,
+            seconds: 180,
         }
     }
 }
@@ -44,9 +44,18 @@ pub struct ToolEvent {
 
 pub type Listener = Box<dyn Fn(ToolEvent) + Send + Sync>;
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TurnFor {
+    pub reader: String,
+    pub book: Option<String>,
+    pub thread: Option<String>,
+    pub turn: String,
+}
+
 pub struct TurnGrant {
     pub reader: String,
-    pub book: String,
+    pub book: Option<String>,
+    pub thread: Option<String>,
     pub turn: String,
     pub budget: TurnBudget,
     pub listener: Listener,
@@ -82,6 +91,15 @@ impl TurnGrant {
         self.chars.fetch_add(sent, Ordering::AcqRel);
     }
 
+    pub fn afford(&self, sent: i32) -> bool {
+        let before = self.chars.fetch_add(sent, Ordering::AcqRel);
+        let fits = before.saturating_add(sent) <= self.budget.chars;
+        if !fits {
+            self.chars.fetch_sub(sent, Ordering::AcqRel);
+        }
+        fits
+    }
+
     pub fn emit(&self, event: ToolEvent) {
         drop(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             (self.listener)(event);
@@ -107,18 +125,23 @@ impl TurnTokens {
 
     pub fn mint(
         &self,
-        reader: &str,
-        book: &str,
-        turn: &str,
+        turn: TurnFor,
         budget: TurnBudget,
         listener: Listener,
     ) -> Result<String, wordperch_crypto::Error> {
+        let TurnFor {
+            reader,
+            book,
+            thread,
+            turn,
+        } = turn;
         assert!(!turn.trim().is_empty() && turn.chars().count() <= 100, "turn");
         let secret = prefixed_secret(TURN_TOKEN_PREFIX)?;
         let grant = TurnGrant {
-            reader: reader.to_owned(),
-            book: book.to_owned(),
-            turn: turn.to_owned(),
+            reader,
+            book,
+            thread,
+            turn,
             budget,
             listener,
             expires: Instant::now() + Duration::from_secs(budget.seconds + GRACE_SECONDS),

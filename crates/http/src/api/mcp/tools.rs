@@ -2,6 +2,7 @@ use wordperch_library_api::notebook::Notebook as _;
 mod marks;
 mod notebook;
 mod quote;
+mod turn;
 
 use rusqlite::Connection;
 use serde::Serialize;
@@ -11,16 +12,13 @@ use wordperch_core::utf16;
 use wordperch_library_api::catalog::states::States as _;
 use wordperch_library_api::events::Events as _;
 use wordperch_mcp_api::rpc::Rpc as _;
-use wordperch_mcp_api::tools::Tools as _;
 use wordperch_reading_api::evidence::Evidence as _;
 use wordperch_reading_api::position::Position as _;
 
 use wordperch_library_api::shelves::JavaDouble;
-use wordperch_mcp_api::json::Json;
 use wordperch_mcp_api::rpc::{Arguments, Bad, Call};
 use wordperch_mcp_api::tokens::AgentAccess;
-use wordperch_mcp_api::tools::{AGENT_PASSAGE_CHARS, CARDS, MAX_CARD};
-use wordperch_mcp_api::turn::{ToolEvent, TurnGrant};
+use wordperch_mcp_api::tools::AGENT_PASSAGE_CHARS;
 use wordperch_store::{Error, now};
 
 use super::super::Api;
@@ -33,6 +31,7 @@ use crate::Services;
 use marks::{bookmark, create_note};
 use notebook::{distinct, note, notes_of, titles, visible};
 use quote::{Quoted, find_read, is_high_surrogate, quote, unit};
+pub(super) use turn::turn;
 
 enum Fail {
     Stop(Stop),
@@ -74,7 +73,7 @@ pub(super) async fn agent<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, 
 async fn run<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, call: &Call) -> Result<String, Fail> {
     let args = Arguments::new(&call.arguments, &call.tool)?;
     let structured = match call.tool.name {
-        "search_library" => search(api, access, &args).await?,
+        "search_library" => books_json(&search(api, &access.principal, &args).await?),
         "list_notes" => notes_of(api, access, &args, true).await?,
         "list_highlights" => notes_of(api, access, &args, false).await?,
         "get_note" => note(api, access, &args).await?,
@@ -231,7 +230,11 @@ async fn agent_book<S: Services>(
     })
 }
 
-async fn search<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
+fn books_json(books: &[String]) -> String {
+    format!(r#"{{"books":[{}]}}"#, books.join(","))
+}
+
+async fn search<S: Services>(api: &Arc<Api<S>>, principal: &str, args: &Arguments<'_>) -> Result<Vec<String>, Fail> {
     let query = args
         .string("query", 100)?
         .map_or_else(String::new, |q| utf16::trim(&q).to_owned());
@@ -242,7 +245,7 @@ async fn search<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &Arg
     {
         return Err(Bad::Arguments(format!("Unknown status: {status}")).into());
     }
-    let reader = scheduled(api, &access.principal).await?;
+    let reader = scheduled(api, principal).await?;
     let books = if query.is_empty() {
         browse::app_shelf(api, &reader, status.as_deref().unwrap_or("all"), None)
             .await?
@@ -254,8 +257,7 @@ async fn search<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &Arg
             .filter(|b| status.as_deref().is_none_or(|s| b.status == s))
             .collect()
     };
-    let listed: Vec<String> = books.iter().take(30).map(browse::ShelfBook::agent).collect();
-    Ok(format!(r#"{{"books":[{}]}}"#, listed.join(",")))
+    Ok(books.iter().take(30).map(browse::ShelfBook::agent).collect())
 }
 
 async fn cards<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
@@ -347,89 +349,4 @@ struct Ask {
     section: i32,
     offset: i32,
     length: i32,
-}
-
-pub(super) fn turn<S: Services>(grant: &TurnGrant, call: &Call) -> String {
-    let event = |id: &str, state: &'static str, summary: Option<String>| ToolEvent {
-        call_id: id.to_owned(),
-        tool: call.tool.name.to_owned(),
-        args: call.arguments.clone(),
-        state,
-        summary,
-        count: None,
-        chars: 0,
-        card: None,
-    };
-    let Some(id) = grant.begin() else {
-        let text = S::McpTools::explain("turn_budget_used");
-        grant.emit(event("over-budget", "failed", Some(sentence(&text))));
-        return S::McpRpc::refused("turn_budget_used");
-    };
-    grant.emit(event(&id, "running", None));
-    let failed = |reason: &'static str| {
-        let text = S::McpTools::explain(reason);
-        grant.emit(event(
-            &id,
-            "failed",
-            Some(utf16::take(&sentence(&text), 120).into_owned()),
-        ));
-        S::McpRpc::refused(reason)
-    };
-    let args = match Arguments::new(&call.arguments, &call.tool) {
-        Ok(args) => args,
-        Err(bad) => return wrong::<S>(grant, event(&id, "failed", Some("Wrong arguments".into())), bad),
-    };
-    match args.string("book_id", 200) {
-        Ok(Some(book)) if !utf16::is_blank(&book) && book != grant.book => return failed("book_not_in_turn"),
-        Ok(_) => {}
-        Err(bad) => return wrong::<S>(grant, event(&id, "failed", Some("Wrong arguments".into())), bad),
-    }
-    if call.tool.name != "render_card" {
-        grant.emit(event(
-            &id,
-            "failed",
-            Some("The library isn't reachable right now".into()),
-        ));
-        return S::McpRpc::library_unavailable();
-    }
-    let kind = match args.required("kind", 20) {
-        Ok(kind) => kind,
-        Err(bad) => return wrong::<S>(grant, event(&id, "failed", Some("Wrong arguments".into())), bad),
-    };
-    let Some(data) = card_data(&kind, args.raw("data")) else {
-        return failed("invalid_card");
-    };
-    let answer = json!({ "shown": true, "kind": kind }).to_string();
-    let sent = i32::try_from(utf16::utf16_len(&answer)).unwrap_or(i32::MAX);
-    if sent > grant.chars_left() {
-        return failed("turn_budget_used");
-    }
-    grant.spend(sent);
-    let card = Json::Object(vec![("kind".into(), Json::String(kind.clone())), ("data".into(), data)]);
-    grant.emit(ToolEvent {
-        summary: Some(format!("A {kind} card")),
-        chars: sent,
-        card: Some(card),
-        ..event(&id, "done", None)
-    });
-    S::McpRpc::result(&answer)
-}
-
-fn card_data(kind: &str, data: Option<&Json>) -> Option<Json> {
-    let data = data.filter(|d| matches!(d, Json::Object(_)))?;
-    let fits = data
-        .to_json()
-        .is_ok_and(|written| utf16::utf16_len(&written) <= MAX_CARD);
-    (CARDS.contains(&kind) && fits).then(|| data.clone())
-}
-
-fn wrong<S: Services>(grant: &TurnGrant, event: ToolEvent, bad: Bad) -> String {
-    grant.emit(event);
-    match bad {
-        Bad::Arguments(text) => S::McpRpc::tool_error(&text, None),
-    }
-}
-
-fn sentence(text: &str) -> String {
-    text.split('.').next().unwrap_or_default().to_owned()
 }

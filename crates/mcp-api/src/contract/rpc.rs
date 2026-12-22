@@ -14,6 +14,8 @@ const INVALID_REQUEST: i64 = -32_600;
 const METHOD_NOT_FOUND: i64 = -32_601;
 const INVALID_PARAMS: i64 = -32_602;
 const NOT_JSON_RPC: &str = "Not a JSON-RPC 2.0 message.";
+const TURN: Caller = Caller::Turn { book: true };
+const OPEN_TURN: Caller = Caller::Turn { book: false };
 const READER: Caller = Caller::Agent { allow_changes: false };
 const CHANGES: Caller = Caller::Agent { allow_changes: true };
 const SUPPORTED: &str = "2025-06-18";
@@ -269,12 +271,12 @@ where
     assert_eq!(field(&agent, "/capabilities/tools/listChanged"), false);
     let instructions = field(&agent, "/instructions");
     assert!(instructions.as_str().is_some_and(|text| !text.is_empty()));
-    let turn = initialize::<D, M>(Caller::Turn, SUPPORTED)?;
+    let turn = initialize::<D, M>(TURN, SUPPORTED)?;
     assert_ne!(field(&turn, "/instructions"), instructions);
     let latest = initialize::<D, M>(READER, "1999-01-01")?;
     assert!(field(&latest, "/protocolVersion").is_string());
     assert_ne!(field(&latest, "/protocolVersion"), "1999-01-01");
-    let pinged = answer::<D, M>("ping", Caller::Turn, r#"{"jsonrpc":"2.0","id":"p","method":"ping"}"#)?;
+    let pinged = answer::<D, M>("ping", TURN, r#"{"jsonrpc":"2.0","id":"p","method":"ping"}"#)?;
     assert_eq!(pinged, json!({ "jsonrpc": "2.0", "id": "p", "result": {} }));
     let list = answer::<D, M>("list", CHANGES, r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#)?;
     let tools = field(&list, "/result/tools");
@@ -374,7 +376,7 @@ where
 {
     let reader = listed::<D, M>(READER)?;
     let changes = listed::<D, M>(CHANGES)?;
-    let turn = listed::<D, M>(Caller::Turn)?;
+    let turn = listed::<D, M>(TURN)?;
     assert!(reader.iter().all(|name| changes.contains(name)));
     let writes: Vec<&String> = changes.iter().filter(|name| !reader.contains(name)).collect();
     let agent_only: Vec<&String> = changes.iter().filter(|name| !turn.contains(name)).collect();
@@ -391,9 +393,16 @@ where
         let allowed = call(name, ask::<D, M>(CHANGES, &calling(11, name)))?;
         assert!(allowed.tool.write, "{name}");
     }
-    unoffered::<D, M>(Caller::Turn, 100, &agent_only)?;
+    unoffered::<D, M>(TURN, 100, &agent_only)?;
     unoffered::<D, M>(CHANGES, 200, &turn_only)?;
     unoffered::<D, M>(READER, 300, &turn_only)?;
+    let open = listed::<D, M>(OPEN_TURN)?;
+    assert!(open.iter().all(|name| turn.contains(name)));
+    let of_a_book: Vec<&String> = turn.iter().filter(|name| !open.contains(name)).collect();
+    assert_ne!(of_a_book.len(), 0);
+    for name in of_a_book {
+        call(name, ask::<D, M>(OPEN_TURN, &calling(12, name)))?;
+    }
     Ok(())
 }
 

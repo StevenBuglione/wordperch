@@ -1,6 +1,6 @@
 use serde_json::{Map, Value, json};
 
-use crate::{Failure, Input, Operation, OperationKind, Problem, Replies, Support, Translator};
+use crate::{Failure, Input, Operation, OperationKind, Problem, Replies, Support, Tools, Translator};
 
 const TASKS: [&str; 6] = ["explain", "ask", "quiz", "recap", "xray", "word"];
 const REFUSED: i64 = -32601;
@@ -38,6 +38,8 @@ pub struct Acp {
     session: Option<String>,
     answer: String,
     stopping: bool,
+    tools: Tools,
+    calls: Vec<String>,
 }
 
 fn text<'a>(fields: &'a Map<String, Value>, name: &str) -> Option<&'a str> {
@@ -73,7 +75,6 @@ impl Translator for Acp {
             reasoning: true,
             chooses_model: true,
             images: false,
-            tools: false,
             actions: Vec::new(),
         }
     }
@@ -89,6 +90,8 @@ impl Translator for Acp {
             session: None,
             answer: String::new(),
             stopping: false,
+            tools: task.tools,
+            calls: Vec::new(),
         };
         acp.ask(
             &json!({
@@ -120,7 +123,7 @@ impl Translator for Acp {
                     None => replies.fail(Problem::Cancelled.because("was stopped")),
                 }
             }
-            Input::Audio(_) | Input::Text(_) | Input::Interrupt | Input::ToolResult(_) => {}
+            Input::Audio(_) | Input::Text(_) | Input::Interrupt => {}
         }
     }
 }
@@ -148,7 +151,7 @@ impl Acp {
 
     fn update(&mut self, update: &Map<String, Value>, replies: &mut Replies) {
         match text(update, "sessionUpdate") {
-            Some("tool_call" | "tool_call_update") => replies.fail(Problem::NotAllowed.because("used a tool")),
+            Some("tool_call" | "tool_call_update") => self.tool(update, replies),
             Some("config_option_update") => {
                 let now = model_option(update.get("configOptions")).and_then(|option| text(option, "currentValue"));
                 if now.is_some() && self.model.is_some() && now != self.model.as_deref() {
@@ -170,6 +173,20 @@ impl Acp {
         }
     }
 
+    fn tool(&mut self, update: &Map<String, Value>, replies: &mut Replies) {
+        let call = text(update, "toolCallId").unwrap_or_default();
+        if self.calls.iter().any(|known| known == call) {
+            return;
+        }
+        match text(update, "title").and_then(|title| self.tools.known(title)) {
+            Some(name) if !call.is_empty() => {
+                replies.used_tool(name);
+                self.calls.push(call.to_owned());
+            }
+            _ => replies.fail(Problem::NotAllowed.because("used a tool that isn't WordPerch's")),
+        }
+    }
+
     fn reply(&mut self, message: &Map<String, Value>, replies: &mut Replies) {
         let id = message.get("id");
         let answered = id
@@ -186,7 +203,10 @@ impl Acp {
         match self.step {
             Step::Initialize => {
                 self.step = Step::Open;
-                self.ask(&json!({"cwd": "/work", "mcpServers": []}), replies);
+                let Tools { server, url, token, .. } = &self.tools;
+                let authorization = json!({"name": "Authorization", "value": format!("Bearer {token}")});
+                let connected = json!({"type": "http", "name": server, "url": url, "headers": [authorization]});
+                self.ask(&json!({"cwd": "/work", "mcpServers": [connected]}), replies);
             }
             Step::Open => match self.opened(result) {
                 Ok(params) => {

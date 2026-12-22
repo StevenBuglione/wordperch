@@ -9,6 +9,7 @@ mod agents;
 mod ai;
 mod ai_accounts;
 mod ai_settings;
+mod ai_turns;
 mod annotations;
 mod ask;
 mod assistant;

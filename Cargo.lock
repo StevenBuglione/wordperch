@@ -5848,6 +5848,7 @@ dependencies = [
  "wordperch-store",
  "wordperch-study",
  "wordperch-study-api",
+ "wordperch-testkit",
  "wordperch-voice-api",
  "workspace-hack",
  "zeroize",

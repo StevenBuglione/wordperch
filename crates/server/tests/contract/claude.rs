@@ -85,7 +85,7 @@ fn events(model: &str, output: &Value) -> String {
     let lines = [
         json!({"type": "system", "subtype": "init", "session_id": "s-5eedc000", "model": model,
             "claude_code_version": VERSION, "tools": ["StructuredOutput"], "slash_commands": [], "skills": [],
-            "mcp_servers": [], "apiKeySource": "none", "permissionMode": "dontAsk", "cwd": "/work", "plugins": []}),
+            "mcp_servers": [{"name": "wordperch", "status": "connected"}], "apiKeySource": "none", "permissionMode": "dontAsk", "cwd": "/work", "plugins": []}),
         json!({"type": "assistant", "session_id": "s-5eedc000", "message": {"model": model, "content": [
             {"type": "tool_use", "id": "t1", "name": "StructuredOutput", "input": output}]}}),
         json!({"type": "result", "session_id": "s-5eedc000", "subtype": "success", "is_error": false,

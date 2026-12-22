@@ -405,8 +405,8 @@ fn stream(first: StudyPage, rest: Option<Work>) -> Response {
         }
         let last = match ended {
             Ok(page) => page,
-            Err(Stop::Fail(Error::Failure(code))) => StudyPage {
-                message: Some(plan::account_problem(code).to_owned()),
+            Err(Stop::Fail(Error::Failure(code)) | Stop::Library(code)) => StudyPage {
+                message: Some(plan::study_problem(code).to_owned()),
                 ..StudyPage::of("error")
             },
             Err(_) => return,

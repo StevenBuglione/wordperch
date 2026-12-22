@@ -2,6 +2,7 @@ pub mod accounts;
 pub mod check;
 pub mod claude;
 pub mod codex;
+pub mod desk;
 pub mod formats;
 pub mod hosting;
 pub mod keys;

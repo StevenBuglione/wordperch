@@ -203,23 +203,26 @@ fn is_unit_whitespace(c: u16) -> bool {
 }
 
 pub(crate) fn excerpt_of(text: &[u16], focus: &[Vec<u16>]) -> (Vec<u16>, usize) {
-    const MAX: usize = 360;
-    if text.len() <= MAX {
+    excerpt_within(text, focus, 360)
+}
+
+pub(crate) fn excerpt_within(text: &[u16], focus: &[Vec<u16>], most: usize) -> (Vec<u16>, usize) {
+    if text.len() <= most {
         return (text.to_vec(), 0);
     }
     let hit = hit(text, focus);
-    let mut from = hit.saturating_sub(MAX / 3);
+    let mut from = hit.saturating_sub(most / 3);
     let sentence = match last_index_of_any(text, ".!?", from) {
         Some(i) if i < hit => i + 1,
         _ => from,
     };
-    if hit - sentence < MAX / 2 {
+    if hit - sentence < most / 2 {
         from = sentence;
     }
     while text.get(from).is_some_and(|&c| is_unit_whitespace(c)) {
         from += 1;
     }
-    let end = (from + MAX).min(text.len());
+    let end = (from + most).min(text.len());
     (
         trim_end(text.get(from.min(end)..end).unwrap_or_default()).to_vec(),
         from,

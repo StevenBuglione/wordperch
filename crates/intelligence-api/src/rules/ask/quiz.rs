@@ -12,7 +12,7 @@ use super::terms::{letter_or_number, terms_of};
 mod challenge;
 
 pub use challenge::challenges;
-pub(crate) use challenge::{Standing, challenges_with};
+pub(crate) use challenge::{Standing, computed, pick};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

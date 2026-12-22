@@ -6,12 +6,13 @@ use crate::hosts::{Choice, Tasks};
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_intelligence_api::assistant::asking::AskingCalls as _;
-use wordperch_intelligence_api::assistant::models::{Choice as _, ModelsCalls as _};
+use wordperch_intelligence_api::assistant::models::{Chat, Choice as _, ModelsCalls as _};
 use wordperch_intelligence_api::assistant::offer::Offer;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::gate::ledger::LedgerCalls as _;
 use wordperch_intelligence_api::providers::routes::AccountRoute as _;
-use wordperch_intelligence_api::tasks::store::{Link, Start, Tasks as _};
+use wordperch_intelligence_api::tasks::store::{Start, Tasks as _};
+use wordperch_intelligence_api::threads::Question;
 
 use axum::extract::Request;
 use axum::http::Method;
@@ -20,11 +21,14 @@ use serde::Deserialize;
 use wordperch_core::utf16;
 use wordperch_intelligence_api::rules::ask as asking;
 use wordperch_intelligence_api::rules::ask::{AskAnswer, Asked};
+use wordperch_intelligence_api::rules::conversation::message_text;
+use wordperch_intelligence_api::rules::history;
 use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_store::{Error, now};
 
 use super::Api;
 use super::account::{Call, Private, Stop, early, finish, ok, token, trusted, untrusted};
+use super::ai::connected::choice_for;
 use super::book::with_book_titled;
 use super::catalog::{Reader, reader};
 use super::edition::permitted;
@@ -108,7 +112,7 @@ pub(super) struct WordRequest {
 }
 
 const LONGEST_QUESTION: usize = 300;
-const LONGEST_MESSAGE: usize = 2400;
+const LONGEST_MESSAGE: usize = 12_000;
 
 const fn yes() -> bool {
     true
@@ -209,7 +213,8 @@ async fn choose<S: Services>(
     requested: Option<String>,
     picked: Option<&str>,
 ) -> Result<Option<Choice<S>>, Stop> {
-    let routes = running::routes(api).await?;
+    let requested = choice_for(api, &reader.grant.id, book, task, requested).await?;
+    let routes = running::routes_for(api, &reader.grant.id).await?;
     let b = book.map(str::to_owned);
     let choice = read_current(api, reader, move |db, user| {
         S::AiModels::resolve(db, user, b.as_deref(), task, requested.as_deref(), &routes)
@@ -251,49 +256,49 @@ async fn answered<S: Services>(
     };
     let runner = calls.runner(calls.gated(tasks, None, None));
     let drafted = S::AiModels::run_answer::<Ports<S>>(&runner, choice, task, &pending.brief, subject, operation).await;
-    Ok(S::AiModels::finish(pending, drafted, false)?)
+    Ok(S::AiModels::finish(pending.trusting(), drafted, true)?)
 }
 
 async fn conversation<S: Services>(
     calls: &Calls<S>,
     tasks: &Arc<Tasks<S>>,
     choice: &Choice<S>,
-    link: &Link,
-    (question, previous, operation): (&str, Option<&str>, Option<&str>),
+    chat: &Question,
+    (title, question, previous): (&str, &str, Option<&str>),
 ) -> Result<AskAnswer, Stop> {
     if !running::RUNS {
         return Err(refused(wordperch_intelligence_api::gate::run_refusal(Some(
             choice.route().id(),
         ))));
     }
-    let id = match operation {
-        Some(id) => id.to_owned(),
-        None => wordperch_store::uuid()?,
-    };
+    let operation = Some(chat.operation.as_str());
     let mut start = Start::new(
         Some(calls.reader.grant.id.clone()),
-        id,
+        chat.operation.clone(),
         S::AiLedger::kind("ask", false),
-        question,
+        utf16::take(question, LONGEST_QUESTION).as_ref(),
     );
     start.book = Some(calls.book.clone());
     start.provider = Some(choice.provider());
+    let mut pending = asking::for_model(&calls.scope, question, previous);
+    pending.brief.about = Some(history::about(title, &calls.scope));
     let answer = tasks
-        .within(None, Some(link), start, |handle| async move {
+        .within(None, Some(&chat.link), start, |handle| async move {
             let runner = calls.runner(calls.gated(tasks, Some(&handle), None));
-            match asking::ask(&calls.scope, question, previous) {
-                Asked::Done(answer) => Ok(*answer),
-                Asked::Pending(pending) if choice.prose() => {
-                    let written = S::AiModels::run_prose::<Ports<S>>(&runner, choice, &pending.brief, operation).await;
-                    S::AiModels::prose(*pending, written)
-                }
-                Asked::Pending(pending) => {
-                    let drafted =
-                        S::AiModels::run_answer::<Ports<S>>(&runner, choice, "ask", &pending.brief, None, operation)
-                            .await;
-                    S::AiModels::finish(*pending, drafted, true)
-                }
+            if choice.prose() {
+                let whole = Chat {
+                    title: utf16::take(question, LONGEST_QUESTION).into_owned(),
+                    question: message_text(&chat.message),
+                    history: history::history(&chat.earlier),
+                    about: pending.brief.about.clone(),
+                    passages: pending.brief.excerpts.clone(),
+                };
+                let written = S::AiModels::run_chat::<Ports<S>>(&runner, choice, whole, operation).await;
+                return S::AiModels::prose(pending, written);
             }
+            let brief = &pending.brief;
+            let drafted = S::AiModels::run_answer::<Ports<S>>(&runner, choice, "ask", brief, None, operation).await;
+            S::AiModels::finish(pending, drafted, true)
         })
         .await?;
     Ok(answer)
@@ -333,28 +338,17 @@ pub(super) async fn ask<S: Services>(
     reader: &Reader,
     book: &str,
     input: AskInput,
-    link: Option<&Link>,
+    chat: Option<&Question>,
 ) -> Result<AskAnswer, Stop> {
-    let (question, previous) = asked(&input, link.is_some())?;
+    let (question, previous) = asked(&input, chat.is_some())?;
     let (title, edition, scope) = scope_of(api, reader, book).await?;
-    let parts = if input.note_id.is_none() {
+    let task = if input.note_id.is_some() { "explain" } else { "ask" };
+    let (requested, picked) = (input.choice.clone(), input.model.as_deref());
+    let choice = choose(api, reader, Some(book), task, requested, picked).await?;
+    let parts = if choice.is_none() && input.note_id.is_none() {
         asking::built_parts(&question, &scope)
     } else {
         Vec::new()
-    };
-    let task = if input.note_id.is_some() { "explain" } else { "ask" };
-    let choice = if parts.is_empty() {
-        choose(
-            api,
-            reader,
-            Some(book),
-            task,
-            input.choice.clone(),
-            input.model.as_deref(),
-        )
-        .await?
-    } else {
-        None
     };
     let tasks = choice.as_ref().map(|_| running::tasks(api)).transpose()?;
     let calls = Calls {
@@ -377,11 +371,15 @@ pub(super) async fn ask<S: Services>(
         } else {
             text
         }
-    } else if let (Some(choice), Some(tasks), Some(link)) = (&choice, &tasks, link) {
-        let asked = (question.as_str(), previous.as_deref(), operation);
-        conversation(&calls, tasks, choice, link, asked).await?
+    } else if let (Some(choice), Some(tasks), Some(chat)) = (&choice, &tasks, chat) {
+        let asked = (title.as_str(), question.as_str(), previous.as_deref());
+        conversation(&calls, tasks, choice, chat, asked).await?
     } else {
-        let asked = asking::ask(scope, &question, previous.as_deref());
+        let asked = if choice.is_some() {
+            Asked::Pending(Box::new(asking::for_model(scope, &question, previous.as_deref())))
+        } else {
+            asking::ask(scope, &question, previous.as_deref())
+        };
         answered(&calls, tasks.as_ref(), asked, choice.as_ref(), (task, None, operation)).await?
     };
     answer.book_title = title;

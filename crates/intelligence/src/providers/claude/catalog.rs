@@ -11,7 +11,7 @@ use crate::harness;
 use crate::providers::lines;
 
 const AGAIN: Duration = Duration::from_secs(60);
-const KEPT: Duration = Duration::from_secs(12 * 60 * 60);
+const KEPT: Duration = Duration::from_hours(12);
 const PATIENCE: Duration = Duration::from_secs(20);
 const MOST: usize = 1 << 20;
 const ASK: &str = "{\"type\":\"control_request\",\"request_id\":\"1\",\"request\":{\"subtype\":\"initialize\"}}\n";

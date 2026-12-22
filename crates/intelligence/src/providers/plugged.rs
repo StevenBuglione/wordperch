@@ -224,15 +224,18 @@ impl Inner {
         Ok(Disconnection::Removed)
     }
 
-    async fn run(&self, request: TaskRequest) -> Result<TaskResult, Failure> {
+    async fn run(&self, mut request: TaskRequest) -> Result<TaskResult, Failure> {
         let supply = &self.supplied.supply;
         let unsupported = || Failure::new(Problem::Unsupported);
         if request.model.is_some() || !supply.tasks.contains(&request.task) {
             return Err(unsupported());
         }
-        let format = RouterFormat::of(&request).ok_or_else(unsupported)?;
         let sandbox = self.open(&request.reader, false).await?;
-        let sandbox = sandbox.ok_or(Failure::new(Problem::SignedOut))?;
+        let mut sandbox = sandbox.ok_or(Failure::new(Problem::SignedOut))?;
+        let desk = self.hosting.desk.connect(&self.supplied.id, &mut request).await;
+        let desk = desk.map_err(|e| unavailable(e.message()))?;
+        sandbox.reach(&desk.address);
+        let format = RouterFormat::of(&request).ok_or_else(unsupported)?;
         let instructions = format.instructions(&request);
         let schema = format.schema.as_ref().map(ToString::to_string);
         let values = Values {
@@ -240,6 +243,7 @@ impl Inner {
             instructions: Some(&instructions),
             schema: schema.as_deref(),
             voice: None,
+            tools: Some(desk.server()),
         };
         let launch = sandbox.loaded.spec.task.as_ref();
         let arguments = launch.and_then(|launch| launch.arguments(values));
@@ -250,6 +254,7 @@ impl Inner {
             prompt: format.prompt(&request),
             schema,
             program_version: supply.version.clone(),
+            tools: desk.tools.clone(),
             ..Task::default()
         };
         let streamed = Streamed(&request);

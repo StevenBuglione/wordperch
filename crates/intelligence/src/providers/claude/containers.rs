@@ -111,6 +111,7 @@ pub struct ClaudeContainers {
     proxy: ProxyFn,
     runs: Option<Arc<AgentRuns>>,
     fixed: Option<String>,
+    direct: Vec<String>,
 }
 
 impl std::fmt::Debug for ClaudeContainers {
@@ -137,7 +138,14 @@ impl ClaudeContainers {
             proxy,
             runs,
             fixed: None,
+            direct: Vec::new(),
         })
+    }
+
+    #[must_use]
+    pub fn reaching(mut self, address: &str) -> Self {
+        self.direct = vec![address.to_owned()];
+        self
     }
 
     #[must_use]
@@ -195,7 +203,7 @@ impl ClaudeContainers {
             run.volume_read_only = true;
         }
         run.volume = Some(volume.to_owned());
-        run.network = Network::internal(&network, &proxy, Vec::new())
+        run.network = Network::internal(&network, &proxy, self.direct.clone())
             .map_err(|e| ClaudeFailure::with(ClaudeProblem::Sandbox, e.0))?;
         run.memory_mib = 2048;
         run.processes = 256;
@@ -411,6 +419,14 @@ async fn settle(settled: Option<watch::Receiver<bool>>) {
 }
 
 impl Program {
+    #[must_use]
+    pub fn reaching(&self, address: &str) -> Self {
+        Self {
+            containers: self.containers.clone().reaching(address),
+            ..self.clone()
+        }
+    }
+
     pub async fn start(&self, step: Step, arguments: &[String]) -> Result<ClaudeRun, ClaudeFailure> {
         let kind = step.name();
         let started = self.containers.start(&self.sha256, &self.volume, step, arguments).await;

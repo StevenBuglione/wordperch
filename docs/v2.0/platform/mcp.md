@@ -54,8 +54,11 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   | `search_book` | Where words appear in read text, whole words only: as a phrase, or else passages holding all of them. Each match has its chapter, offset and a snippet. |
   | `xray` | A person or place as of the reader's place: mentions per chapter, who they appear with, and moments |
   | `recap` | Material for a recap of a chapter range: how each chapter opens and leaves off, and who is in it. The agent writes the recap. |
-  | `render_card` | A quiz, compare, timeline, character or recap card, as an object of up to 16 KB. The thread checks it against the OpenUI catalog. |
+  | `search_library` | Books in the reader's library, by title, author or series |
+  | `read_conversation` | Earlier messages of this chat, listed or whole |
   | `list_notes` | The reader's notes in the book |
+
+  A chat without a book gets `search_library` and `read_conversation` only. `render_card` still exists but isn't listed, because the app can't draw a card a model made.
 
   No turn tool writes. Changes stay behind the reader's **Allow changes** and their own tokens.
 - **The fence, in the tools.** Every call rebuilds the reader's Ask scope (`crates/http/src/api/mcp/tools.rs`). That is the same `ask_scope` and `confirmed_reach` place that Ask, X-Ray and recaps use. So a call:
@@ -64,11 +67,12 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   - stops as soon as the book is made private from AI, the reader loses the library, or the owner turns AI off.
 
   Results that carry book text are marked as untrusted.
-- **Budget.** A turn has `TurnBudget(calls = 12, chars = 60_000, seconds = 90)` by default.
+- **Budget.** A turn has 40 calls, 400,000 characters and 600 seconds.
   - Each call counts before anything is read.
   - What a call sends counts against the characters.
   - A call past either limit gets `turn_budget_used`.
   - The seconds and the Stop button belong to the thread (#212), which revokes the token.
+- **Every agent gets them.** Claude, Codex, OpenCode and any other [agent harness](harness-contract.md#wordperchs-tools-and-the-conversation) must connect these tools on every task.
 - **Steps.** Each call reports an `AgentToolEvent` to the turn: once as it starts (`running`), and once as it ends (`done` or `failed`). The event carries:
   - the call id, the tool and its arguments;
   - a summary with no book text ("3 matches", "4,210 words", or the reason it failed);
@@ -80,7 +84,7 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   - `invalid_query` and `invalid_card` answer 422;
   - `book_not_in_turn` and `permission_denied` answer 403;
   - `turn_budget_used` answers 429.
-- **Not yet.** `search_book` is whole-word only: the server has no embedding index for semantic search. Harness wiring for turn tokens (the Claude agent runtime, Codex and OpenCode) comes in its own slice.
+- **Not yet.** `search_book` is whole-word only: the server has no embedding index for semantic search. The tools don't download a book: one that has no text on the server yet gets `passage_not_read`.
 
 The conformance suite (`crates/conformance/src/suite/mcp.rs`) and `crates/mcp/tests/vectors.rs` cover each turn tool with synthetic books:
 - what a turn token lists, and the reader's tools it can't call;

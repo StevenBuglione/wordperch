@@ -50,6 +50,7 @@ static IPV4: LazyLock<Option<Regex>> = LazyLock::new(|| pattern("^[0-9]{1,3}(\\.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
     Agent,
+    Bridge,
     Prepare,
     Proxy,
 }
@@ -58,6 +59,7 @@ impl Role {
     pub fn name(self) -> &'static str {
         match self {
             Self::Agent => "agent",
+            Self::Bridge => "bridge",
             Self::Prepare => "prepare",
             Self::Proxy => "proxy",
         }
@@ -66,6 +68,7 @@ impl Role {
     fn upper(self) -> &'static str {
         match self {
             Self::Agent => "AGENT",
+            Self::Bridge => "BRIDGE",
             Self::Prepare => "PREPARE",
             Self::Proxy => "PROXY",
         }
@@ -74,7 +77,7 @@ impl Role {
     fn caps(self) -> &'static [&'static str] {
         match self {
             Self::Prepare => &["CHOWN"],
-            Self::Agent | Self::Proxy => &[],
+            Self::Agent | Self::Bridge | Self::Proxy => &[],
         }
     }
 }
@@ -173,7 +176,7 @@ pub fn spec(run: &Run) -> Value {
         environment.insert("NO_PROXY".to_owned(), none.join(","));
     }
     let prepare = run.role == Role::Prepare;
-    let agent = run.role == Role::Agent;
+    let agent = matches!(run.role, Role::Agent | Role::Bridge);
     let mut body = Map::new();
     body.insert("Image".into(), json!(run.image));
     body.insert(
@@ -221,7 +224,7 @@ fn host_config(run: &Run, network_mode: &str, memory: i64) -> Value {
     host.insert("MemorySwap".into(), json!(memory));
     host.insert("NanoCpus".into(), json!(2_000_000_000_i64));
     host.insert("LogConfig".into(), json!({"Type": "none"}));
-    if run.role == Role::Agent {
+    if matches!(run.role, Role::Agent | Role::Bridge) {
         host.insert(
             "Tmpfs".into(),
             json!({"/work": tmpfs("32m", false), "/tmp": tmpfs("256m", true)}),
@@ -375,7 +378,7 @@ fn check_network(spec: &Value, host: &Value, role: Role) -> Result<(), Refused> 
         Role::Proxy => need(network.starts_with(PREFIX) && network.ends_with("-out"), || {
             "the proxy starts on an egress network".into()
         }),
-        Role::Agent => {
+        Role::Agent | Role::Bridge => {
             need(
                 network == "none" || (network.starts_with(PREFIX) && network.ends_with("-int")),
                 || "an agent has no network or an internal one".into(),

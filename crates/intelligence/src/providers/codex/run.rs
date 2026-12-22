@@ -4,9 +4,12 @@ use std::time::Duration;
 use wordperch_harness_api::{Launch, Loaded, Task, Values};
 
 use super::valid_passage;
-use super::{CodexFailure, CodexProblem, INSTRUCTIONS, Inner, SCHEMA, Step, failure, passage_answer, prompt, schema};
+use super::{
+    CodexFailure, CodexProblem, INSTRUCTIONS, Inner, PROVIDER, SCHEMA, Step, failure, passage_answer, prompt, schema,
+};
 use crate::gate::Usage;
 use crate::harness::{self, Quiet};
+use crate::providers::desk::Connected;
 use crate::providers::formats::RouterFormat;
 use crate::providers::plugged::unfenced;
 use crate::providers::task::{Draft, TaskRequest, TaskResult};
@@ -17,6 +20,7 @@ struct Asked {
     instructions: String,
     prompt: String,
     schema: Option<String>,
+    desk: Connected,
 }
 
 fn plain(request: &TaskRequest) -> Option<&String> {
@@ -26,13 +30,14 @@ fn plain(request: &TaskRequest) -> Option<&String> {
     }
 }
 
-fn asked(request: &TaskRequest, format: &RouterFormat) -> Asked {
+fn asked(request: &TaskRequest, format: &RouterFormat, desk: Connected) -> Asked {
     if let Some(passage) = plain(request) {
         return Asked {
             name: "explain".into(),
             instructions: INSTRUCTIONS.into(),
             prompt: prompt(passage),
             schema: Some(schema()),
+            desk,
         };
     }
     let instructions = format.instructions(request);
@@ -41,6 +46,7 @@ fn asked(request: &TaskRequest, format: &RouterFormat) -> Asked {
         prompt: format!("{instructions}\n\n{}", format.prompt(request)),
         instructions,
         schema: format.schema.as_ref().map(ToString::to_string),
+        desk,
     }
 }
 
@@ -104,6 +110,7 @@ async fn answer(
             prompt: asked.prompt,
             schema: asked.schema,
             program_version: step.containers.version.clone(),
+            tools: asked.desk.tools.clone(),
             ..Task::default()
         };
         let answered = harness::answer(harness, program, task, limit, &Quiet).await;
@@ -113,7 +120,7 @@ async fn answer(
 }
 
 impl Inner {
-    pub(super) async fn run(self: Arc<Self>, request: TaskRequest, route: String) -> Result<TaskResult, Failure> {
+    pub(super) async fn run(self: Arc<Self>, mut request: TaskRequest, route: String) -> Result<TaskResult, Failure> {
         let reader = request.reader.clone();
         let picked = request.model.clone().filter(|m| *m != route);
         if picked
@@ -123,13 +130,17 @@ impl Inner {
             return Err(Failure::new(Problem::Unsupported));
         }
         let model = picked.or_else(|| self.model.clone());
+        let desk = self.hosting.desk.connect(PROVIDER, &mut request).await;
+        let desk = desk.map_err(|e| failure(&CodexFailure::from(e)))?;
+        let address = desk.address.clone();
         let format = RouterFormat::of(&request).ok_or(Failure::new(Problem::Unsupported))?;
-        let asked = asked(&request, &format);
+        let asked = asked(&request, &format, desk);
         let harness = self.harness().await.map_err(|f| failure(&f))?;
         let answer_schema = format!("/profile/{SCHEMA}");
         let values = Values {
             model: model.as_deref(),
             schema: asked.schema.as_ref().map(|_| answer_schema.as_str()),
+            tools: Some(asked.desk.server()),
             ..Values::default()
         };
         let arguments = arguments(harness.spec.task.as_ref(), values).map_err(|f| failure(&f))?;
@@ -138,7 +149,7 @@ impl Inner {
             .reveal(&reader)
             .await
             .map_err(|reason| Failure::with(Problem::SignedOut, reason))?;
-        let containers = self.pinned().await.map_err(|f| failure(&f))?;
+        let containers = self.pinned().await.map_err(|f| failure(&f))?.reaching(&address);
         let guard = self.claim(&reader)?;
         let step = Step::new(Arc::clone(&self), containers, &reader, stored, guard);
         let (_stop, stopped) = tokio::sync::oneshot::channel::<()>();

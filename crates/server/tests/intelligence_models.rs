@@ -27,6 +27,8 @@ use wordperch_intelligence::rules::ask::{self, ANSWER_LAYOUTS, Asked, Draft as A
 use wordperch_intelligence::rules::scope::{Passage, Scope};
 use wordperch_intelligence::tasks::model::{Event, Status, TaskKind};
 use wordperch_intelligence::tasks::store::{Start, Tasks};
+use wordperch_intelligence_api::assistant::models::Chat;
+use wordperch_intelligence_api::rules::history::History;
 use wordperch_store::Error;
 use wordperch_store::Store;
 
@@ -408,21 +410,31 @@ async fn a_conversations_prose_streams_onto_its_task() {
     let asked = pending("Where did Mara row?");
     let brief = asked.brief.clone();
     let answer = tasks
-        .run(&handle, async {
-            let gated = Gated {
-                tasks: &tasks,
-                current: Some(&handle),
-                link: None,
-                library: &Open,
-                runs: true,
-            };
-            let runner = Runner {
-                gated,
-                reader: "ann",
-                book: Some("b1"),
-            };
-            models::prose(asked, runner.prose::<Domains>(&choice, &brief, Some(OP)).await)
-        })
+        .run(
+            &handle,
+            Box::pin(async {
+                let gated = Gated {
+                    tasks: &tasks,
+                    current: Some(&handle),
+                    link: None,
+                    library: &Open,
+                    runs: true,
+                };
+                let runner = Runner {
+                    gated,
+                    reader: "ann",
+                    book: Some("b1"),
+                };
+                let chat = Chat {
+                    title: "Where did Mara row?".into(),
+                    question: "Where did Mara row?".into(),
+                    history: History::default(),
+                    about: None,
+                    passages: brief.excerpts.clone(),
+                };
+                models::prose(asked, runner.chat::<Domains>(&choice, chat, Some(OP)).await)
+            }),
+        )
         .await
         .unwrap();
     assert_eq!(answer.prose.as_deref(), Some("She rowed there [1]."));
@@ -441,7 +453,6 @@ async fn a_conversations_prose_streams_onto_its_task() {
 
 #[tokio::test]
 async fn a_chat_without_a_book_is_answered_and_its_receipt_names_none() {
-    use wordperch_intelligence_api::assistant::models::Chat;
     use wordperch_intelligence_api::providers::task::Turn;
 
     let (_dir, store) = store();
@@ -465,11 +476,18 @@ async fn a_chat_without_a_book_is_answered_and_its_receipt_names_none() {
         book: None,
     };
     let chat = Chat {
+        title: "What should I read next?".into(),
         question: "What should I read next?".into(),
-        earlier: vec![Turn {
-            by_reader: true,
-            text: "Hello".into(),
-        }],
+        history: History {
+            turns: vec![Turn {
+                by_reader: true,
+                text: "Hello".into(),
+                model: None,
+            }],
+            left_out: 0,
+        },
+        about: None,
+        passages: Vec::new(),
     };
     let written = runner.chat::<Domains>(&choice, chat, Some(OP)).await.unwrap();
     assert_ne!(written.text, "");

@@ -15,6 +15,7 @@ use wordperch_mcp_api::json::Parsed;
 use wordperch_mcp_api::rpc;
 use wordperch_mcp_api::rpc::{Caller, Outcome, Reply};
 use wordperch_mcp_api::tokens::AgentAccess;
+use wordperch_mcp_api::turn::TurnGrant;
 use wordperch_store::now;
 
 use super::Api;
@@ -93,31 +94,68 @@ async fn answer<S: Services>(
     parsed: &Parsed,
 ) -> Result<Response, Stop> {
     let authorization = headers.authorization.as_deref().unwrap_or_default();
-    let turn = S::McpTokens::turn_bearer(authorization).and_then(|t| api.turns.grant(t));
-    let access = match (turn.is_some(), S::McpTokens::agent_bearer(authorization), served) {
-        (false, Some(token), true) => agent_access(api, token).await?,
-        _ => None,
+    let version = headers.version.as_deref();
+    if let Some(grant) = turn_grant(api, authorization).await {
+        let Reply { status, body } = turn_reply(api, &grant, version, too_large, parsed).await;
+        return Ok(respond(status, body));
+    }
+    let access = match S::McpTokens::agent_bearer(authorization) {
+        Some(token) if served => agent_access(api, token).await?,
+        Some(_) | None => None,
     };
-    let caller = match (&access, &turn) {
-        _ if !served => return Ok(unauthorized()),
-        (Some(access), _) if !access.permitted => return Ok(respond(403, Some(rpc::AI_OFF.to_owned()))),
-        (Some(access), _) => Caller::Agent {
-            allow_changes: access.allow_changes,
-        },
-        (None, Some(_)) => Caller::Turn,
-        (None, None) => return Ok(unauthorized()),
+    let Some(access) = access else {
+        return Ok(unauthorized());
     };
-    let call = match S::McpRpc::handle(headers.version.as_deref(), too_large, parsed, caller) {
-        Outcome::Reply(Reply { status, body }) => return Ok(respond(status, body)),
-        Outcome::Call(call) => call,
+    if !access.permitted {
+        return Ok(respond(403, Some(rpc::AI_OFF.to_owned())));
+    }
+    let caller = Caller::Agent {
+        allow_changes: access.allow_changes,
     };
-    let result = match (&access, &turn) {
-        (Some(access), _) => tools::agent(api, access, &call).await?,
-        (None, Some(grant)) => tools::turn::<S>(grant, &call),
-        (None, None) => return Ok(unauthorized()),
+    let Reply { status, body } = match S::McpRpc::handle(version, too_large, parsed, caller) {
+        Outcome::Reply(reply) => reply,
+        Outcome::Call(call) => S::McpRpc::answered(&call, &tools::agent(api, &access, &call).await?),
     };
-    let Reply { status, body } = S::McpRpc::answered(&call, &result);
     Ok(respond(status, body))
+}
+
+async fn turn_grant<S: Services>(api: &Arc<Api<S>>, authorization: &str) -> Option<Arc<TurnGrant>> {
+    let grant = api.turns.grant(S::McpTokens::turn_bearer(authorization)?)?;
+    api.serves_books().await.then_some(grant)
+}
+
+async fn turn_reply<S: Services>(
+    api: &Arc<Api<S>>,
+    grant: &TurnGrant,
+    version: Option<&str>,
+    too_large: bool,
+    parsed: &Parsed,
+) -> Reply {
+    let caller = Caller::Turn {
+        book: grant.book.is_some(),
+    };
+    match S::McpRpc::handle(version, too_large, parsed, caller) {
+        Outcome::Reply(reply) => reply,
+        Outcome::Call(call) => S::McpRpc::answered(&call, &tools::turn(api, grant, &call).await),
+    }
+}
+
+pub(in crate::api) async fn turn_answer<S: Services>(
+    api: &Arc<Api<S>>,
+    authorization: &str,
+    body: &[u8],
+) -> (u16, Option<String>) {
+    let Some(grant) = turn_grant(api, authorization).await else {
+        return (401, Some(rpc::UNAUTHORIZED.to_owned()));
+    };
+    let too_large = body.len() > rpc::MAX_BODY;
+    let parsed = if too_large {
+        Parsed::NotJson
+    } else {
+        S::McpJson::parse(body)
+    };
+    let Reply { status, body } = turn_reply(api, &grant, None, too_large, &parsed).await;
+    (status, body)
 }
 
 async fn agent_access<S: Services>(api: &Arc<Api<S>>, token: &str) -> Result<Option<AgentAccess>, Stop> {
@@ -164,14 +202,5 @@ fn respond(status: u16, body: Option<String>) -> Response {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn routes_match_the_mcp_paths() {
-        assert!(matches!(route(&Method::POST, "/mcp"), Some(Route::Post)));
-        assert!(matches!(route(&Method::DELETE, "/mcp"), Some(Route::NotAllowed)));
-        assert!(route(&Method::PUT, "/mcp").is_none());
-        assert!(route(&Method::POST, "/mcp/").is_none());
-    }
-}
+#[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
+mod tests;

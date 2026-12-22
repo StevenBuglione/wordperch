@@ -76,7 +76,7 @@ manifest::impl Manifest::fn to_json (& self) -> String
 manifest::impl Report::fn ok (& self) -> bool
 manifest::impl SettingSpec::fn problems (& self) -> Vec < String >
 manifest::pub use declared :: { CONTRACTS , DataUse , Declared , KeyHeader , KeyUse , Payer , Provided , READING_ALOUD , SERVICE , ServiceSpec , SignIn , VOICE_AGENT , } ;
-manifest::pub use harness :: { Argument , HarnessSpec , Launch , Values } ;
+manifest::pub use harness :: { Argument , HarnessSpec , Launch , ToolServer , Values } ;
 manifest::pub use protocol :: { Guard , Protocol } ;
 manifest::pub use supply :: { LibrarySource , ProgramSignIn , Source , Supply , SupplyLimits } ;
 manifest::pub use voice :: { ACTIONS , AgentName , MODEL_SETTING , VoiceName , VoiceSpec } ;

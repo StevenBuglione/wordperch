@@ -8,25 +8,19 @@ use axum::response::{IntoResponse as _, Response};
 use wordperch_core::utf16;
 use wordperch_intelligence_api::assistant::answers;
 use wordperch_intelligence_api::assistant::models::Chat;
-use wordperch_intelligence_api::preferences::PreferencesCalls as _;
-use wordperch_intelligence_api::providers::AccountStatus;
-use wordperch_intelligence_api::providers::readers::ReaderProviders as _;
-use wordperch_intelligence_api::providers::routes::AccountRoute as _;
-use wordperch_intelligence_api::providers::task::Turn;
-use wordperch_intelligence_api::tasks::model::{Message, ModelChoice, Part, Role};
+use wordperch_intelligence_api::rules::conversation::message_text;
+use wordperch_intelligence_api::rules::history::history;
+use wordperch_intelligence_api::tasks::model::{Message, Part, Role};
 use wordperch_store::Error;
 
 use super::super::Api;
 use super::super::account::{Call, Stop, id_in};
 use super::super::reading::param;
 use super::super::support::private;
+use super::connected::connected;
 use super::{account_ids, accounts, again, early_reader, on_threads, reader_id, reply, trust};
 use crate::Services;
 use crate::hosts::{Answerer, SharedAccounts};
-
-const MOST_TURNS: usize = 12;
-const LONGEST_TURN: usize = 2000;
-const REMEMBERED: usize = 12_000;
 
 pub(super) async fn threads_route<S: Services>(
     api: &Arc<Api<S>>,
@@ -179,22 +173,6 @@ pub(super) async fn send_route<S: Services>(
     Ok(reply(&sent))
 }
 
-async fn connected<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Result<Option<ModelChoice>, Stop> {
-    let user = reader.to_owned();
-    let settings = api
-        .db(move |store| store.read(|db| S::AiPreferences::read(db, &user)))
-        .await?
-        .settings;
-    let mut routes = super::super::running::routes_for(api, reader).await?;
-    routes.sort_by_key(|route| route.choice_id() != settings.default_model);
-    for route in routes {
-        if matches!(route.connections().status(reader).await, Ok(AccountStatus::Connected)) {
-            return Ok(Some(ModelChoice::account(route.choice_id())));
-        }
-    }
-    Ok(None)
-}
-
 fn answers<S: Services>(api: Arc<Api<S>>, token: Option<String>, display: bool) -> Answerer {
     Arc::new(move |question: Question| {
         let (api, token) = (Arc::clone(&api), token.clone());
@@ -231,27 +209,6 @@ fn quote_of(message: &Message) -> Option<&str> {
         .find_map(|c| c.quote.as_deref().filter(|q| !utf16::is_blank(q)))
 }
 
-fn recent(messages: &[Message]) -> Vec<Turn> {
-    let mut room = REMEMBERED;
-    let mut turns: Vec<Turn> = messages
-        .iter()
-        .rev()
-        .map(|message| Turn {
-            by_reader: message.role == Role::Reader,
-            text: utf16::take(&text_of(message), LONGEST_TURN).into_owned(),
-        })
-        .filter(|turn| !utf16::is_blank(&turn.text))
-        .take(MOST_TURNS)
-        .take_while(|turn| {
-            let left = room.checked_sub(utf16::utf16_len(&turn.text));
-            room = left.unwrap_or(0);
-            left.is_some()
-        })
-        .collect();
-    turns.reverse();
-    turns
-}
-
 async fn open_answer<S: Services>(
     api: &Arc<Api<S>>,
     token: Option<String>,
@@ -260,8 +217,10 @@ async fn open_answer<S: Services>(
 ) -> Result<wordperch_intelligence_api::threads::Answer, Stop> {
     let reader = super::super::catalog::reader(api, token, display).await?;
     let chat = Chat {
-        question: answers::explained(&text_of(&question.message), quote_of(&question.message)),
-        earlier: recent(&question.earlier),
+        title: utf16::take(&text_of(&question.message), 300).into_owned(),
+        question: message_text(&question.message),
+        history: history(&question.earlier),
+        ..Chat::default()
     };
     let written = Box::pin(super::super::ask::talk(api, &reader, chat, &question)).await?;
     Ok(answers::chat_parts(written.text))
@@ -295,8 +254,7 @@ async fn thread_answer<S: Services>(
                 model: question.choice.model.clone(),
             };
             let reader = super::super::catalog::reader(api, token, display).await?;
-            let link = Some(&question.link);
-            let answer = Box::pin(super::super::ask::ask(api, &reader, &book, input, link)).await?;
+            let answer = Box::pin(super::super::ask::ask(api, &reader, &book, input, Some(&question))).await?;
             Ok(answers::ask_parts(&answer))
         }
         "words" if !display => {

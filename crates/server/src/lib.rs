@@ -124,6 +124,7 @@ impl wordperch_http::Services for Wired {
         host: Option<&std::sync::Arc<wordperch_agents::host::AgentHost>>,
         harnesses: std::sync::Arc<dyn wordperch_harness_api::Harnesses>,
         openrouter_api: String,
+        turns: std::sync::Arc<dyn wordperch_intelligence_api::providers::turns::Turns>,
     ) -> wordperch_intelligence::providers::accounts::Accounts {
         wordperch_intelligence::wiring::accounts::<<Self as wordperch_http::Services>::AccountsVault>(
             store,
@@ -131,6 +132,7 @@ impl wordperch_http::Services for Wired {
             host,
             harnesses,
             openrouter_api,
+            turns,
         )
     }
 

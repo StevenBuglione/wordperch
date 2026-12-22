@@ -1,5 +1,6 @@
 use serde_json::{Value, json};
 use wordperch_harness::bench::Bench;
+use wordperch_harness::contract::{Said, StandIn};
 use wordperch_harness::{Input, Operation, Output, Problem, Task};
 
 use crate::Codex;
@@ -16,7 +17,7 @@ fn asked() -> Bench<Codex> {
         schema: None,
         model: None,
         program_version: "0.177.4".into(),
-        tools: Vec::new(),
+        tools: wordperch_harness::contract::tools(),
     };
     let bench = Bench::open(&spec(), Operation::Task(task));
     assert_eq!(bench.written.len(), PROMPT.lines().count());
@@ -112,3 +113,54 @@ fn a_report_explains_a_turn_that_never_answered() {
     assert_eq!(left_with(&[warning.clone(), limit.clone()]), Problem::Account);
     assert_eq!(left_with(&[limit, warning]), Problem::Account);
 }
+
+struct Program {
+    tool: Option<String>,
+    task: bool,
+}
+
+impl StandIn for Program {
+    fn start(arguments: &[String]) -> (Self, Said) {
+        let task = arguments.first().is_some_and(|first| first == "exec");
+        (Self { tool: None, task }, Said::default())
+    }
+
+    fn read(&mut self, line: &str) -> Said {
+        let asked: Value = serde_json::from_str(line).unwrap_or_default();
+        match asked["method"].as_str() {
+            Some("initialize") => Said::default().line(json!({"id": asked["id"], "result": {}}).to_string()),
+            Some("account/read") => {
+                let plan = json!({"account": {"type": "chatgpt", "email": "reader@example.org", "planType": "plus"}});
+                Said::default().line(json!({"id": asked["id"], "result": plan}).to_string())
+            }
+            _ => Said::default(),
+        }
+    }
+
+    fn uses(&mut self, tool: &str) {
+        self.tool = Some(tool.to_owned());
+    }
+
+    fn input_closed(&mut self) -> Said {
+        if !self.task {
+            return Said::default();
+        }
+        let mut events = events("{\"meaning\":\"She goes early.\"}");
+        if let Some(tool) = &self.tool {
+            for kind in ["item.started", "item.completed"] {
+                events.insert(
+                    3,
+                    json!({"type": kind, "item":
+                    {"id": "i5", "type": "mcp_tool_call", "server": "wordperch", "tool": tool}}),
+                );
+            }
+        }
+        events
+            .iter()
+            .map(ToString::to_string)
+            .fold(Said::default(), Said::line)
+            .exit(0)
+    }
+}
+
+wordperch_harness::agent_harness_contract!(Codex, Program, include_str!("../../plugin.json"));

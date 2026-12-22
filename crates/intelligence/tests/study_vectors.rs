@@ -170,3 +170,82 @@ fn quizzes_are_graded_as_the_vectors_say() {
     }
     assert!(graded > 10, "the vectors grade quizzes");
 }
+
+fn line(source: usize, point: &str, prompt: &str, answer: &str) -> StudyLine {
+    StudyLine {
+        source,
+        component: "Recap".into(),
+        point: point.into(),
+        prompt: prompt.into(),
+        answer: answer.into(),
+    }
+}
+
+fn first_book() -> Scope {
+    scope_of(fixture("ask.json").pointer("/books/0/scope").unwrap())
+}
+
+#[test]
+fn a_chosen_model_is_never_replaced_by_computed_study() {
+    let scope = first_book();
+    let record = StudyRecord::default();
+    for mode in ["recap", "quiz"] {
+        let request = StudyRequest {
+            mode: mode.into(),
+            ..StudyRequest::default()
+        };
+        let sources = study_sources(&scope, &request.sources());
+        let page = |d: Option<&StudyDraft>| {
+            build_study_page(
+                &request,
+                scope.up_to,
+                &sources,
+                d,
+                Progress::new(&record, record.complete),
+                compose,
+            )
+        };
+        let computed = page(None);
+        assert!(!computed.generated());
+        assert!(!computed.blocks.is_empty() || !computed.questions.is_empty(), "{mode}");
+        for items in [
+            Vec::new(),
+            vec![line(0, "Dragons burned Paris.", "Did dragons burn Paris?", "dragons")],
+        ] {
+            let refused = page(Some(&StudyDraft { items }));
+            assert!(!refused.generated(), "{mode}");
+            assert!(refused.blocks.is_empty() && refused.questions.is_empty(), "{mode}");
+        }
+    }
+}
+
+#[test]
+fn a_model_quiz_keeps_its_good_questions_and_drops_the_rest() {
+    let scope = first_book();
+    let record = StudyRecord::default();
+    let request = StudyRequest {
+        mode: "quiz".into(),
+        ..StudyRequest::default()
+    };
+    let sources = study_sources(&scope, &request.sources());
+    let ferry = sources
+        .iter()
+        .position(|s| s.quote.starts_with("The ferry left"))
+        .unwrap();
+    let draft = StudyDraft {
+        items: vec![
+            line(ferry, "", "Where did the ferry carrying Wren leave?", "Calder Point"),
+            line(ferry, "", "Did dragons burn Paris?", "dragons"),
+        ],
+    };
+    let page = build_study_page(
+        &request,
+        scope.up_to,
+        &sources,
+        Some(&draft),
+        Progress::new(&record, record.complete),
+        compose,
+    );
+    assert_eq!(page.questions.len(), 1);
+    assert!(page.questions.iter().all(|q| q.ai));
+}

@@ -46,7 +46,6 @@ impl Translator for HelloTalk {
             reasoning: false,
             chooses_model: false,
             images: false,
-            tools: false,
             actions: Vec::new(),
         }
     }
@@ -79,7 +78,7 @@ impl Translator for HelloTalk {
                 replies.finish("");
             }
             Input::Exited(_) => replies.fail(Problem::Unavailable.because("closed the connection")),
-            Input::Audio(_) | Input::Text(_) | Input::Interrupt | Input::ToolResult(_) => {}
+            Input::Audio(_) | Input::Text(_) | Input::Interrupt => {}
         }
     }
 }

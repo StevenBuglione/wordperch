@@ -8,13 +8,23 @@ use wordperch_crypto::tokens::turn_token_digest;
 use super::{held, some};
 use crate::json::Json;
 use crate::tokens::{Tokens, turn_shaped};
-use crate::turn::{GRACE_SECONDS, Listener, ToolEvent, TurnBudget, TurnGrant, TurnTokens};
+use crate::turn::{GRACE_SECONDS, Listener, ToolEvent, TurnBudget, TurnFor, TurnGrant, TurnTokens};
 
 const READER: &str = "reader";
 const BOOK: &str = "book-lantern";
+const THREAD: &str = "thread-1";
 const TURN: &str = "turn-1";
 const OTHER_TURN: &str = "turn-2";
 const STRANGER: &str = "wpt_ContractStrangerTurnToken000000000000000000";
+
+fn asked(turn: &str) -> TurnFor {
+    TurnFor {
+        reader: READER.to_owned(),
+        book: Some(BOOK.to_owned()),
+        thread: Some(THREAD.to_owned()),
+        turn: turn.to_owned(),
+    }
+}
 
 fn quiet() -> Listener {
     Box::new(|_| {})
@@ -39,15 +49,16 @@ where
     M: Tokens<D>,
 {
     let tokens = TurnTokens::default();
-    let secret = held("mint", tokens.mint(READER, BOOK, TURN, TurnBudget::default(), quiet()))?;
+    let secret = held("mint", tokens.mint(asked(TURN), TurnBudget::default(), quiet()))?;
     assert!(turn_shaped(&secret));
     assert_eq!(M::turn_bearer(&format!("Bearer {secret}")), Some(secret.as_str()));
     assert_eq!(M::agent_bearer(&format!("Bearer {secret}")), None);
     let grant = some("a live grant", tokens.grant(&secret))?;
     assert_eq!(
-        (grant.reader.as_str(), grant.book.as_str(), grant.turn.as_str()),
-        (READER, BOOK, TURN)
+        (grant.reader.as_str(), grant.book.as_deref(), grant.turn.as_str()),
+        (READER, Some(BOOK), TURN)
     );
+    assert_eq!(grant.thread.as_deref(), Some(THREAD));
     assert!(grant.live());
     let horizon = Instant::now() + std::time::Duration::from_secs(TurnBudget::default().seconds + GRACE_SECONDS);
     assert!(grant.expires <= horizon);
@@ -55,7 +66,7 @@ where
     assert!(tokens.grant("not a token").is_none());
     let second = held(
         "mint another",
-        tokens.mint(READER, BOOK, OTHER_TURN, TurnBudget::default(), quiet()),
+        tokens.mint(asked(OTHER_TURN), TurnBudget::default(), quiet()),
     )?;
     assert_ne!(second, secret);
     tokens.revoke(TURN);
@@ -65,7 +76,8 @@ where
     let expired = "wpt_ContractExpiredTurnToken0000000000000000000";
     let lapsed = Arc::new(TurnGrant {
         reader: READER.to_owned(),
-        book: BOOK.to_owned(),
+        book: Some(BOOK.to_owned()),
+        thread: None,
         turn: "turn-lapsed".to_owned(),
         budget: TurnBudget::default(),
         listener: quiet(),
@@ -81,7 +93,7 @@ where
     tokens.grants().insert(turn_token_digest(expired), lapsed);
     held(
         "mint a third",
-        tokens.mint(READER, BOOK, "turn-3", TurnBudget::default(), quiet()),
+        tokens.mint(asked("turn-3"), TurnBudget::default(), quiet()),
     )?;
     assert!(!tokens.grants().contains_key(&turn_token_digest(expired)));
     assert_eq!(tokens.grants().len(), 2);
@@ -104,7 +116,7 @@ where
     let listener: Listener = Box::new(move |event: ToolEvent| {
         ear.lock().unwrap_or_else(PoisonError::into_inner).push(event);
     });
-    let secret = held("mint", tokens.mint(READER, BOOK, TURN, budget, listener))?;
+    let secret = held("mint", tokens.mint(asked(TURN), budget, listener))?;
     let grant = some("the grant", tokens.grant(&secret))?;
     assert_eq!(grant.budget, budget);
     assert_eq!(grant.begin().as_deref(), Some("call-1"));
@@ -113,6 +125,9 @@ where
     assert_eq!(grant.chars_left(), 1_000);
     grant.spend(400);
     assert_eq!(grant.chars_left(), 600);
+    assert!(!grant.afford(601));
+    assert!(grant.afford(100));
+    assert_eq!(grant.chars_left(), 500);
     grant.spend(900);
     assert_eq!(grant.chars_left(), 0);
     grant.emit(event("call-1", 400));
@@ -121,13 +136,7 @@ where
     assert_eq!(events, [event("call-1", 400), event("call-2", 900)]);
     let loud = held(
         "mint a turn whose listener fails",
-        tokens.mint(
-            READER,
-            BOOK,
-            OTHER_TURN,
-            TurnBudget::default(),
-            Box::new(panicking_listener),
-        ),
+        tokens.mint(asked(OTHER_TURN), TurnBudget::default(), Box::new(panicking_listener)),
     )?;
     let failing = some("the failing grant", tokens.grant(&loud))?;
     failing.emit(event("call-1", 0));
@@ -135,9 +144,9 @@ where
     assert_eq!(
         TurnBudget::default(),
         TurnBudget {
-            calls: 12,
-            chars: 60_000,
-            seconds: 90
+            calls: 24,
+            chars: 200_000,
+            seconds: 180
         }
     );
     Ok(())

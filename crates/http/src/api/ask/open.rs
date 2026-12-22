@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 use rusqlite::Connection;
 use wordperch_accounts_api::reader::Reader as _;
-use wordperch_core::utf16;
 use wordperch_intelligence_api::assistant::models::{Chat, Choice as _, ModelsCalls as _};
 use wordperch_intelligence_api::gate::Library;
 use wordperch_intelligence_api::gate::ledger::LedgerCalls as _;
@@ -65,7 +64,7 @@ pub(in crate::api) async fn talk<S: Services>(
         Some(reader.grant.id.clone()),
         question.operation.clone(),
         S::AiLedger::kind("ask", false),
-        utf16::take(&chat.question, 300).as_ref(),
+        &chat.title,
     );
     start.provider = Some(choice.provider());
     let written = tasks

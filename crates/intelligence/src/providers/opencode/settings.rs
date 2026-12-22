@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
+use wordperch_intelligence_api::providers::turns::SERVER;
 
 use super::relay;
 
@@ -8,18 +9,50 @@ pub const CONFIG_PROVIDER: &str = "wordperch";
 pub const PLACEHOLDER: &str = "wordperch-relay-adds-the-key";
 const PACKAGE: &str = "@opencode/ai/providers/openrouter";
 const HIDDEN_AGENTS: [&str; 6] = ["title", "summary", "compaction", "explore", "general", "plan"];
-const DENIED: [&str; 10] = [
-    "tool.use",
-    "mcp.use",
+const DENIED: [&str; 7] = [
     "skill.use",
     "plugin.use",
     "websearch.use",
     "integration.connect",
     "integration.use",
-    "experimental.tool.auto",
     "experimental.permission.save",
     "experimental.server.pair",
 ];
+
+const DENIED_TOOLS: [&str; 17] = [
+    "shell",
+    "bash",
+    "task",
+    "subagent",
+    "edit",
+    "write",
+    "apply_patch",
+    "patch",
+    "multiedit",
+    "webfetch",
+    "websearch",
+    "codesearch",
+    "skill",
+    "lsp",
+    "todowrite",
+    "todoread",
+    "read",
+];
+
+fn policies() -> Vec<Value> {
+    let rule =
+        |action: &str, resource: &str, effect: &str| json!({"action": action, "resource": resource, "effect": effect});
+    let mut rules: Vec<Value> = DENIED.iter().map(|action| rule(action, "*", "deny")).collect();
+    rules.push(rule("integration.use", CONFIG_PROVIDER, "allow"));
+    rules.push(rule("mcp.use", "*", "deny"));
+    rules.push(rule("mcp.use", SERVER, "allow"));
+    rules.extend(
+        DENIED_TOOLS
+            .iter()
+            .map(|tool| rule("tool.use", &format!("{tool}*"), "deny")),
+    );
+    rules
+}
 
 fn model_shaped(model: &str) -> bool {
     let Some((vendor, rest)) = model.split_once('/') else {
@@ -64,18 +97,16 @@ pub fn config(model: &str, relay: &str) -> Result<Value, &'static str> {
     if !relay_shaped(relay) {
         return Err("the relay is reached only at its internal address");
     }
-    let mut policies: Vec<Value> = DENIED
-        .iter()
-        .map(|a| json!({"action": a, "resource": "*", "effect": "deny"}))
-        .collect();
-    policies.push(json!({"action": "integration.use", "resource": CONFIG_PROVIDER, "effect": "allow"}));
     let agents: Map<String, Value> = HIDDEN_AGENTS
         .iter()
         .map(|a| ((*a).to_owned(), json!({"disabled": true})))
         .collect();
     Ok(json!({
         "model": session_model(model),
-        "permissions": [{"action": "*", "resource": "*", "effect": "deny"}],
+        "permissions": [
+            {"action": "*", "resource": "*", "effect": "deny"},
+            {"action": format!("{SERVER}_*"), "resource": "*", "effect": "allow"},
+        ],
         "providers": {CONFIG_PROVIDER: {
             "name": "WordPerch",
             "package": PACKAGE,
@@ -90,7 +121,7 @@ pub fn config(model: &str, relay: &str) -> Result<Value, &'static str> {
         "plugins": [],
         "instructions": [],
         "agents": agents,
-        "policies": policies,
+        "policies": policies(),
     }))
 }
 

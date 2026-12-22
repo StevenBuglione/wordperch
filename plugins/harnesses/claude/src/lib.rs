@@ -12,7 +12,7 @@ use wordperch_harness::{Failure, Input, Operation, OperationKind, Output, Proble
 #[derive(Debug)]
 enum Claude {
     Account(Account),
-    Task(Events),
+    Task(Box<Events>),
 }
 
 impl Translator for Claude {
@@ -27,7 +27,6 @@ impl Translator for Claude {
             reasoning: false,
             chooses_model: true,
             images: false,
-            tools: false,
             actions: Vec::new(),
         }
     }
@@ -41,7 +40,11 @@ impl Translator for Claude {
             Operation::Task(task) => {
                 replies.write(task.prompt);
                 replies.push(Output::CloseInput);
-                Ok(Self::Task(Events::new(task.program_version, task.model)))
+                Ok(Self::Task(Box::new(Events::new(
+                    task.program_version,
+                    task.model,
+                    task.tools,
+                ))))
             }
             Operation::Models(printed) => {
                 replies.push(Output::Models(models::listed(printed.as_deref().unwrap_or_default())));
@@ -59,7 +62,7 @@ impl Translator for Claude {
             (Self::Task(events), Input::Line(line)) => events.line(&line, replies),
             (Self::Task(events), Input::Exited(_)) => events.exited(replies),
             (_, Input::Stop) => replies.fail(Problem::Cancelled.because("was stopped")),
-            (_, Input::Audio(_) | Input::Text(_) | Input::Interrupt | Input::ToolResult(_)) => {}
+            (_, Input::Audio(_) | Input::Text(_) | Input::Interrupt) => {}
         }
     }
 }

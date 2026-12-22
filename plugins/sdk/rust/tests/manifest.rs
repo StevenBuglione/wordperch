@@ -207,7 +207,7 @@ fn a_harness_names_its_program_and_messages_and_asks_for_nothing_else() {
             "apiMinor": 1, "description": "Runs a program.", "provides": [{"contract": "agent-harness", "version": 1}],
             "data": {"sends": "The passage", "to": "The program's service", "kept": "Not kept", "paidBy": "READER",
                 "signIn": "READER"},
-            "harness": {"program": "assistant", "task": {"arguments": ["run"], "protocol": {"kind": "PROMPT"}}}});
+            "harness": {"program": "assistant", "task": {"arguments": ["run", "$toolsUrl", "$toolsToken"], "protocol": {"kind": "PROMPT"}}}});
         change(&mut json);
         problems(&json.to_string())
     };
@@ -221,8 +221,16 @@ fn a_harness_names_its_program_and_messages_and_asks_for_nothing_else() {
         ["agent-harness needs a harness section that names its program and messages"]
     );
     assert_eq!(
+        manifest(|m| m["harness"]["task"]["arguments"] = serde_json::json!(["run"])),
+        [
+            "harness.task must connect the program to WordPerch's tools; put $toolsUrl and $toolsToken in its arguments or in a protocol.lines message"
+        ]
+    );
+    assert_eq!(
         manifest(|m| m["harness"]["task"]["protocol"] = serde_json::json!({"kind": "LINES", "lines": [{"id": "$all"}]})),
-        ["harness.task.protocol.lines[0] has an unknown placeholder '$all'; use $text, $number, $id or $refusal"]
+        [
+            "harness.task.protocol.lines[0] has an unknown placeholder '$all'; use $text, $number, $id, $refusal, $toolsUrl or $toolsToken"
+        ]
     );
 }
 

@@ -3,6 +3,7 @@ use std::sync::{Arc, LazyLock};
 use regex::Regex;
 use wordperch_core::utf16;
 
+use super::turns::{ToolFn, Turn as ToolTurn};
 use super::{Failure, Problem};
 use crate::gate::Usage;
 
@@ -22,6 +23,7 @@ pub struct StudySpec {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Turn {
     pub by_reader: bool,
+    pub model: Option<String>,
     pub text: String,
 }
 
@@ -34,8 +36,13 @@ pub struct TaskRequest {
     pub model: Option<String>,
     pub locator: Option<String>,
     pub question: Option<String>,
-    pub previous: Option<String>,
     pub earlier: Vec<Turn>,
+    pub left_out: usize,
+    pub about: Option<String>,
+    pub book: Option<String>,
+    pub thread: Option<String>,
+    pub turn: String,
+    pub tools: Vec<String>,
     pub subject: Option<String>,
     pub word: Option<String>,
     pub translate_to: Option<String>,
@@ -45,6 +52,7 @@ pub struct TaskRequest {
     pub on_reference: TextFn,
     pub on_text: TextFn,
     pub on_reasoning: ReasoningFn,
+    pub on_tool: ToolFn,
     pub progress: Option<ProgressFn>,
 }
 
@@ -64,8 +72,13 @@ impl TaskRequest {
             model: None,
             locator: None,
             question: None,
-            previous: None,
             earlier: Vec::new(),
+            left_out: 0,
+            about: None,
+            book: None,
+            thread: None,
+            turn: String::new(),
+            tools: Vec::new(),
             subject: None,
             word: None,
             translate_to: None,
@@ -75,7 +88,17 @@ impl TaskRequest {
             on_reference: Arc::new(|_| {}),
             on_text: Arc::new(|_| {}),
             on_reasoning: Arc::new(|_, _| {}),
+            on_tool: Arc::new(|_| {}),
             progress: None,
+        }
+    }
+
+    pub fn turn(&self) -> ToolTurn {
+        ToolTurn {
+            reader: self.reader.clone(),
+            book: self.book.clone(),
+            thread: self.thread.clone(),
+            id: self.turn.clone(),
         }
     }
 }
@@ -238,14 +261,6 @@ fn prose(count: usize, text: &str, reasoning: &str) -> Result<Draft, Failure> {
         };
     }
     let named = |m: &str| m.parse::<usize>().is_ok_and(|n| (1..=count).contains(&n));
-    let markers: Vec<&str> = MARKER
-        .iter()
-        .flat_map(|marker| marker.captures_iter(text))
-        .filter_map(|c| c.get(1).map(|m| m.as_str()))
-        .collect();
-    if !markers.is_empty() && !markers.iter().any(|m| named(m)) {
-        return Err(ungrounded());
-    }
     let kept = SPACED_MARKER
         .as_ref()
         .map_or(std::borrow::Cow::Borrowed(text), |marker| {

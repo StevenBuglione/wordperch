@@ -321,23 +321,17 @@ pub fn challenges(
         attempts,
         correct,
     };
-    challenges_with(sources, Vec::new(), count, standing, rotation)
+    computed(sources, count, standing, rotation)
 }
 
-pub(crate) fn challenges_with(
-    sources: &[StudySource],
-    written: Vec<Challenge>,
-    count: usize,
-    standing: Standing<'_>,
-    rotation: i32,
-) -> Vec<Challenge> {
+pub(crate) fn computed(sources: &[StudySource], count: usize, standing: Standing<'_>, rotation: i32) -> Vec<Challenge> {
     let Some(first) = sources.first() else {
         return Vec::new();
     };
     let mut m = Maker {
         sources,
         rng: Random::new(hash_code(&u(&first.quote)).wrapping_add(rotation)),
-        pool: written,
+        pool: Vec::new(),
     };
     let mut chapters: Vec<i32> = Vec::new();
     let mut names: Vec<String> = Vec::new();
@@ -388,7 +382,7 @@ pub(crate) fn challenges_with(
     pick(m.pool, count, standing)
 }
 
-fn pick(pool: Vec<Challenge>, count: usize, standing: Standing<'_>) -> Vec<Challenge> {
+pub(crate) fn pick(pool: Vec<Challenge>, count: usize, standing: Standing<'_>) -> Vec<Challenge> {
     let mut prompts: HashSet<String> = HashSet::new();
     let mut ranked: Vec<Challenge> = pool.into_iter().filter(|c| prompts.insert(c.prompt.clone())).collect();
     let mut out: Vec<Challenge> = Vec::new();

@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::super::ask::quiz::{Standing, challenges_with};
+use super::super::ask::quiz::{Standing, computed, pick};
 use super::super::ask::search::{echoes_instructions, ends_in_fragment, grounded, loosely_grounded};
 use super::super::ask::{ask_subjects, ask_terms};
 use super::super::pattern::{Regex, contains_ignoring_case, index_ignoring_case, same_ignoring_case};
@@ -234,26 +234,28 @@ pub fn build_study_page(
     compose: Compose,
 ) -> StudyPage {
     let build = |d: Option<&StudyDraft>| compose_study_page(request, up_to, sources, d, progress, compose);
-    let kept = draft.map(|d| StudyDraft {
-        items: d
-            .items
-            .iter()
-            .take(12)
-            .filter(|line| {
-                super::passed(&build(Some(&StudyDraft {
-                    items: vec![(*line).clone()],
-                })))
-            })
-            .cloned()
-            .collect(),
-    });
-    let page = build(kept.as_ref());
-    let accepted = kept.is_none() || super::passed(&page);
-    let mut shown = if accepted { page } else { build(None) };
-    let Some(draft) = draft.filter(|_| request.mode == "recap") else {
-        return shown;
+    let Some(draft) = draft else {
+        return build(None);
+    };
+    let usable = |items: &[StudyLine]| {
+        let page = build(Some(&StudyDraft { items: items.to_vec() }));
+        (page.generated() && super::passed(&page)).then_some(page)
     };
     let offered = draft.items.get(..12).unwrap_or(&draft.items);
+    let mut kept: Vec<StudyLine> = offered
+        .iter()
+        .filter(|line| usable(std::slice::from_ref(*line)).is_some())
+        .cloned()
+        .collect();
+    let mut written = usable(&kept);
+    while written.is_none() && kept.pop().is_some() {
+        written = usable(&kept);
+    }
+    let accepted = written.is_some();
+    let mut shown = written.unwrap_or_else(|| build(Some(&StudyDraft::default())));
+    if request.mode != "recap" {
+        return shown;
+    }
     let withheld = if accepted {
         offered
             .iter()
@@ -381,7 +383,7 @@ fn written_questions(sources: &[StudySource], lines: &[StudyLine]) -> Vec<Challe
 fn cards(
     request: &StudyRequest,
     sources: &[StudySource],
-    items: &[StudyLine],
+    items: Option<&[StudyLine]>,
     approved: &[StudyLine],
     asked: Option<&str>,
 ) -> Vec<StudyBlock> {
@@ -415,6 +417,7 @@ fn cards(
     if explain && cards.is_empty() {
         let detail = sources.get(last).and_then(|focus| {
             items
+                .unwrap_or_default()
                 .iter()
                 .filter(|l| l.source == last)
                 .find_map(|l| quoted_detail(&l.answer, &focus.quote))
@@ -422,6 +425,9 @@ fn cards(
         if let Some(detail) = detail {
             cards.push(StudyBlock::new("Detail", vec![last], &detail, true));
         }
+    }
+    if cards.is_empty() && items.is_some() {
+        return cards;
     }
     if cards.is_empty() {
         let focus = if explain {
@@ -433,8 +439,22 @@ fn cards(
             cards.push(StudyBlock::new("Evidence", vec![i], &source.quote, false));
         }
     }
-    supporting(&mut cards, request, sources, &points, asked);
+    let question = (explain && items.is_none()).then(|| asked.unwrap_or_else(|| lens_question(request, sources)));
+    supporting(&mut cards, request, sources, &points, question);
     cards
+}
+
+fn lens_question(request: &StudyRequest, sources: &[StudySource]) -> &'static str {
+    match request.lens.as_str() {
+        "context" if sources.len() > 1 => "What changes between these passages?",
+        "context" => "What does this passage establish?",
+        "terms" => "Which word is most important to the meaning of this passage?",
+        "people" => "Whose perspective do these words suggest?",
+        "reason" => "Which detail supports the main idea here?",
+        "simple" => "How would you put these words in your own words?",
+        "analogy" => "What image do these words bring to mind?",
+        _ => "Which detail in this passage matters most?",
+    }
 }
 
 fn supporting(
@@ -478,17 +498,7 @@ fn supporting(
     });
     if let Some(prompt) = prompt {
         cards.push(StudyBlock::new("Question", vec![prompt.source], &prompt.prompt, true));
-    } else if explain {
-        let question = asked.unwrap_or(match request.lens.as_str() {
-            "context" if sources.len() > 1 => "What changes between these passages?",
-            "context" => "What does this passage establish?",
-            "terms" => "Which word is most important to the meaning of this passage?",
-            "people" => "Whose perspective do these words suggest?",
-            "reason" => "Which detail supports the main idea here?",
-            "simple" => "How would you put these words in your own words?",
-            "analogy" => "What image do these words bring to mind?",
-            _ => "Which detail in this passage matters most?",
-        });
+    } else if let Some(question) = asked {
         cards.push(StudyBlock::new("Question", vec![last], question, false));
     }
 }
@@ -531,20 +541,20 @@ fn compose_study_page(
         return page;
     }
     let asked = source_only_question(request, sources);
-    let items: &[StudyLine] = match (asked, draft) {
-        (None, Some(d)) => &d.items,
-        _ => &[],
-    };
-    let approved = approved_lines(request, sources, items);
+    let items = draft.map(|d| d.items.as_slice());
+    let approved = approved_lines(request, sources, items.unwrap_or_default());
     let (blocks, questions) = if request.mode == "quiz" {
-        let written = written_questions(sources, &approved);
         let count = usize::try_from(request.count).unwrap_or(0);
         let standing = Standing {
             weak: &record.weak,
             attempts: record.attempts,
             correct: record.correct,
         };
-        let made = challenges_with(sources, written, count, standing, rotation);
+        let made = if items.is_some() {
+            pick(written_questions(sources, &approved), count, standing)
+        } else {
+            computed(sources, count, standing, rotation)
+        };
         (Vec::new(), made)
     } else {
         (cards(request, sources, items, &approved, asked), Vec::new())
@@ -560,7 +570,7 @@ fn compose_study_page(
         .collect();
     if !page.questions.is_empty() {
         page.requested = Some(request.count);
-    } else if page.blocks.is_empty() {
+    } else if page.blocks.is_empty() && items.is_none() {
         page.message = Some("This passage is too short for a useful quiz.".to_owned());
     }
     page

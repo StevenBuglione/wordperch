@@ -14,7 +14,6 @@ impl Guest for Lab {
             reasoning: false,
             chooses_model: false,
             images: false,
-            tools: false,
             actions: Vec::new(),
         }
     }
@@ -42,7 +41,7 @@ impl Guest for Lab {
             Input::Audio(pcm) => replies.audio(1, pcm),
             Input::Stop => replies.finish(""),
             Input::Exited(_) => replies.fail(Problem::Failed.because("ended")),
-            Input::Line(_) | Input::Interrupt | Input::ToolResult(_) => {}
+            Input::Line(_) | Input::Interrupt => {}
         }
         replies.into_outputs()
     }

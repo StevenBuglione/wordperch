@@ -8,6 +8,8 @@ const MODEL: &str = "$model";
 const INSTRUCTIONS: &str = "$instructions";
 const SCHEMA: &str = "$schema";
 const VOICE: &str = "$voice";
+pub(super) const TOOLS_URL: &str = "$toolsUrl";
+pub(super) const TOOLS_TOKEN: &str = "$toolsToken";
 const MOST_ARGUMENTS: usize = 80;
 const LONGEST_ARGUMENT: usize = 4096;
 
@@ -47,6 +49,39 @@ pub struct Values<'a> {
     pub instructions: Option<&'a str>,
     pub schema: Option<&'a str>,
     pub voice: Option<&'a str>,
+    pub tools: Option<ToolServer<'a>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct ToolServer<'a> {
+    pub url: &'a str,
+    pub token: &'a str,
+}
+
+impl std::fmt::Debug for ToolServer<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ToolServer(redacted)")
+    }
+}
+
+impl ToolServer<'_> {
+    fn plain(&self) -> bool {
+        let url = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'.' | b':' | b'/' | b'-' | b'_');
+        let token = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_');
+        self.url.starts_with("http://")
+            && self.url.bytes().all(url)
+            && !self.token.is_empty()
+            && self.token.bytes().all(token)
+    }
+
+    pub(super) fn place(&self, text: &str) -> Option<String> {
+        self.plain()
+            .then(|| text.replace(TOOLS_URL, self.url).replace(TOOLS_TOKEN, self.token))
+    }
+}
+
+pub(super) fn names_tools(text: &str) -> bool {
+    text.contains(TOOLS_URL) || text.contains(TOOLS_TOKEN)
 }
 
 fn named(name: &str) -> bool {
@@ -79,12 +114,26 @@ impl Values<'_> {
                 let voice = self.voice.filter(|id| speaker(id))?;
                 Some(spoken.replace(VOICE, voice))
             }
+            tools if names_tools(tools) => self.tools?.place(tools),
             fixed => Some(fixed.to_owned()),
         }
     }
 }
 
 impl Launch {
+    fn texts(&self) -> impl Iterator<Item = &String> {
+        self.arguments.iter().flat_map(|argument| match argument {
+            Argument::Always(text) => std::slice::from_ref(text),
+            Argument::WhenKnown(group) => group.as_slice(),
+        })
+    }
+
+    fn connects_tools(&self) -> bool {
+        [TOOLS_URL, TOOLS_TOKEN]
+            .iter()
+            .all(|hole| self.texts().any(|text| text.contains(hole)) || self.protocol.mentions(hole))
+    }
+
     pub fn arguments(&self, values: Values<'_>) -> Option<Vec<String>> {
         if values.model.is_some_and(|id| !model(id)) || values.voice.is_some_and(|id| !speaker(id)) {
             return None;
@@ -105,14 +154,7 @@ impl Launch {
     fn problems(&self, name: &str) -> Vec<String> {
         let protocol = self.protocol.problems();
         let mut out: Vec<String> = protocol.iter().map(|why| format!("harness.{name}.{why}")).collect();
-        let texts: Vec<&String> = self
-            .arguments
-            .iter()
-            .flat_map(|argument| match argument {
-                Argument::Always(text) => std::slice::from_ref(text),
-                Argument::WhenKnown(group) => group.as_slice(),
-            })
-            .collect();
+        let texts: Vec<&String> = self.texts().collect();
         if texts.len() > MOST_ARGUMENTS
             || texts
                 .iter()
@@ -123,9 +165,11 @@ impl Launch {
             ));
         }
         for wrong in texts {
-            if wrong.starts_with('$') && ![MODEL, INSTRUCTIONS, SCHEMA, VOICE].contains(&wrong.as_str()) {
+            if wrong.starts_with('$')
+                && ![MODEL, INSTRUCTIONS, SCHEMA, VOICE, TOOLS_URL, TOOLS_TOKEN].contains(&wrong.as_str())
+            {
                 out.push(format!(
-                    "harness.{name}.arguments has an unknown placeholder '{wrong}'; use {MODEL}, {INSTRUCTIONS}, {SCHEMA} or {VOICE}"
+                    "harness.{name}.arguments has an unknown placeholder '{wrong}'; use {MODEL}, {INSTRUCTIONS}, {SCHEMA}, {VOICE}, {TOOLS_URL} or {TOOLS_TOKEN}"
                 ));
             }
         }
@@ -167,6 +211,12 @@ impl HarnessSpec {
         ] {
             out.extend(launch.iter().flat_map(|launch| launch.problems(name)));
         }
+        if self.task.as_ref().is_some_and(|task| !task.connects_tools()) {
+            out.push(format!(
+                "harness.task must connect the program to WordPerch's tools; put {TOOLS_URL} and {TOOLS_TOKEN} in its \
+                 arguments or in a protocol.lines message"
+            ));
+        }
         self.speaks(&mut out);
         if let Some(supply) = &self.supply {
             out.extend(supply.problems(self.account.is_some()));
@@ -189,6 +239,7 @@ mod tests {
                 Argument::Always("run".into()),
                 group(MODEL),
                 Argument::Always(INSTRUCTIONS.into()),
+                Argument::WhenKnown(vec!["--tools".into(), "$toolsUrl".into(), "$toolsToken".into()]),
             ],
             protocol: Protocol::Prompt,
         }
@@ -295,7 +346,9 @@ mod tests {
         spec.task = Some(wrong);
         assert_eq!(
             spec.problems(),
-            ["harness.task.arguments has an unknown placeholder '$key'; use $model, $instructions, $schema or $voice"]
+            [
+                "harness.task.arguments has an unknown placeholder '$key'; use $model, $instructions, $schema, $voice, $toolsUrl or $toolsToken"
+            ]
         );
     }
 }

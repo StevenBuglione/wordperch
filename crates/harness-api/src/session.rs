@@ -26,7 +26,6 @@ pub struct Support {
     pub reasoning: bool,
     pub chooses_model: bool,
     pub images: bool,
-    pub tools: bool,
     pub actions: Vec<String>,
 }
 
@@ -36,11 +35,18 @@ pub struct Image {
     pub data: Vec<u8>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Tool {
-    pub name: String,
-    pub description: String,
-    pub input_schema: String,
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Tools {
+    pub server: String,
+    pub url: String,
+    pub token: String,
+    pub names: Vec<String>,
+}
+
+impl Debug for Tools {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Tools({})", self.server)
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -52,7 +58,7 @@ pub struct Task {
     pub schema: Option<String>,
     pub model: Option<String>,
     pub program_version: String,
-    pub tools: Vec<Tool>,
+    pub tools: Tools,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -91,10 +97,6 @@ pub enum Input {
     Audio(Vec<u8>),
     Text(String),
     Interrupt,
-    ToolResult {
-        id: String,
-        outcome: Result<String, String>,
-    },
     Stop,
 }
 
@@ -163,33 +165,12 @@ pub enum Output {
     CloseInput,
     Started(Option<String>),
     Reference(String),
-    Answer {
-        answer: u32,
-        text: String,
-        last: bool,
-    },
-    Reasoning {
-        text: String,
-        last: bool,
-    },
-    Heard {
-        turn: u32,
-        text: String,
-        last: bool,
-    },
-    Audio {
-        answer: u32,
-        pcm: Vec<u8>,
-    },
-    Proposed {
-        action: String,
-        turn: u32,
-    },
-    ToolCall {
-        id: String,
-        name: String,
-        arguments: String,
-    },
+    Answer { answer: u32, text: String, last: bool },
+    Reasoning { text: String, last: bool },
+    Heard { turn: u32, text: String, last: bool },
+    Audio { answer: u32, pcm: Vec<u8> },
+    Proposed { action: String, turn: u32 },
+    UsedTool(String),
     Usage(Usage),
     Account(AccountState),
     Models(Vec<Model>),

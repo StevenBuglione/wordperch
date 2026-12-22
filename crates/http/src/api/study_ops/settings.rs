@@ -40,7 +40,18 @@ async fn options<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Result<Vec<Mod
         }
     }))
     .await;
-    Ok(routes.iter().zip(states).map(|(r, state)| r.option(state)).collect())
+    Ok(routes
+        .iter()
+        .zip(states)
+        .map(|(route, state)| {
+            let option = route.option(state);
+            let named = route.provider(reader, &option.label).model;
+            ModelOption {
+                label: named.unwrap_or(option.label),
+                ..option
+            }
+        })
+        .collect())
 }
 
 async fn intelligence_state<S: Services>(

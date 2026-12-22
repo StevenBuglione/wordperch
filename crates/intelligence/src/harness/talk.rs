@@ -120,7 +120,7 @@ async fn opened((mut running, mut outputs): (Running, Vec<Output>)) -> Result<Ru
                 | Output::Heard { .. }
                 | Output::Audio { .. }
                 | Output::Proposed { .. }
-                | Output::ToolCall { .. }
+                | Output::UsedTool(_)
                 | Output::Usage(_)
                 | Output::Account(_)
                 | Output::Models(_) => {}

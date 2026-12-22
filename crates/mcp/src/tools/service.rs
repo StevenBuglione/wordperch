@@ -5,4 +5,14 @@ impl wordperch_mcp_api::tools::Tools<Sqlite> for crate::Mcp {
     fn explain(reason: &str) -> String {
         super::explain(reason)
     }
+
+    #[inline]
+    fn turn_names(book: bool) -> Vec<&'static str> {
+        super::turn_names(book)
+    }
+
+    #[inline]
+    fn turn_title(name: &str) -> &'static str {
+        super::turn_title(name)
+    }
 }

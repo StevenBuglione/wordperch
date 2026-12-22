@@ -2,7 +2,7 @@ use serde_json::Value;
 
 use crate::{AnswerAudio, AnswerPiece, Failure, Input, Operation, Outcome, Output, Piece, Problem, Support};
 
-pub const REVISION: u32 = 1;
+pub const REVISION: u32 = 2;
 
 pub trait Translator: Sized + 'static {
     fn support() -> Support;
@@ -47,6 +47,10 @@ impl Replies {
             text: text.into(),
             last,
         }));
+    }
+
+    pub fn used_tool(&mut self, name: impl Into<String>) {
+        self.push(Output::UsedTool(name.into()));
     }
 
     pub fn audio(&mut self, answer: u32, pcm: Vec<u8>) {

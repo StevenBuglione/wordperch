@@ -14,7 +14,7 @@ pub use declared::{
     VOICE_AGENT,
 };
 
-pub use harness::{Argument, HarnessSpec, Launch, Values};
+pub use harness::{Argument, HarnessSpec, Launch, ToolServer, Values};
 pub use protocol::{Guard, Protocol};
 pub use supply::{LibrarySource, ProgramSignIn, Source, Supply, SupplyLimits};
 pub use voice::{ACTIONS, AgentName, MODEL_SETTING, VoiceName, VoiceSpec};

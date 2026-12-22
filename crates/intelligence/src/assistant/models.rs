@@ -12,7 +12,7 @@ use crate::preferences;
 use crate::providers::routes::AccountRoute;
 use wordperch_intelligence_api::assistant::models::Chat;
 
-use crate::providers::task::{AnswerForm, Draft, TaskRequest, TaskResult};
+use crate::providers::task::{AnswerForm, Draft, TaskRequest, TaskResult, Turn};
 use crate::tasks::model::TaskProvider;
 use crate::threads::ACCOUNT_PREFIX;
 
@@ -183,16 +183,21 @@ impl Runner<'_> {
         subject: Option<&str>,
         operation: Option<&str>,
     ) -> Result<AskDraft> {
-        let excerpts = if task == "explain" {
-            brief.excerpts.iter().take(1).cloned().collect()
-        } else {
-            brief.excerpts.clone()
-        };
+        let earlier = brief.previous.iter().map(|text| Turn {
+            by_reader: true,
+            model: None,
+            text: text.clone(),
+        });
         let request = TaskRequest {
             question: Some(brief.question.clone()),
-            previous: brief.previous.clone(),
+            about: brief.about.clone(),
+            earlier: earlier.collect(),
             subject: subject.map(str::to_owned),
-            ..TaskRequest::new(self.reader, if subject.is_none() { "ask" } else { "xray" }, excerpts)
+            ..TaskRequest::new(
+                self.reader,
+                if subject.is_none() { "ask" } else { "xray" },
+                brief.excerpts.clone(),
+            )
         };
         let title = subject.unwrap_or(&brief.question).to_owned();
         let result = self
@@ -251,31 +256,16 @@ impl Runner<'_> {
         }
     }
 
-    pub async fn prose<C: crate::Config>(
-        &self,
-        choice: &Choice,
-        brief: &Brief,
-        operation: Option<&str>,
-    ) -> Result<Prose> {
-        let request = TaskRequest {
-            question: Some(brief.question.clone()),
-            previous: brief.previous.clone(),
-            prose: true,
-            ..TaskRequest::new(self.reader, "ask", brief.excerpts.clone())
-        };
-        self.written::<C>(choice, brief.question.clone(), request, operation)
-            .await
-    }
-
     pub async fn chat<C: crate::Config>(&self, choice: &Choice, chat: Chat, operation: Option<&str>) -> Result<Prose> {
-        let title = wordperch_core::utf16::take(&chat.question, 300).into_owned();
         let request = TaskRequest {
             question: Some(chat.question),
-            earlier: chat.earlier,
+            earlier: chat.history.turns,
+            left_out: chat.history.left_out,
+            about: chat.about,
             prose: true,
-            ..TaskRequest::new(self.reader, "ask", Vec::new())
+            ..TaskRequest::new(self.reader, "ask", chat.passages)
         };
-        self.written::<C>(choice, title, request, operation).await
+        self.written::<C>(choice, chat.title, request, operation).await
     }
 
     async fn written<C: crate::Config>(

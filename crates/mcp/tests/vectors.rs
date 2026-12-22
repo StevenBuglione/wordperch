@@ -23,12 +23,15 @@ fn tool_lists_match_the_vectors() {
     let lists = &v["lists"];
     let reader = tools::tool_list(&tools::agent_tools(false));
     let changes = tools::tool_list(&tools::agent_tools(true));
-    let turn = tools::tool_list(&tools::turn_tools());
+    let turn = tools::tool_list(&tools::turn_tools(true));
+    let open = tools::tool_list(&tools::turn_tools(false));
     assert_eq!(reader.to_string(), lists["reader"].to_string());
     assert_eq!(changes.to_string(), lists["allowChanges"].to_string());
     assert_eq!(turn.to_string(), lists["turn"].to_string());
+    assert_eq!(open.to_string(), lists["turnWithoutBook"].to_string());
     assert_eq!(lists["instructions"], tools::INSTRUCTIONS);
     assert_eq!(lists["turnInstructions"], tools::TURN_INSTRUCTIONS);
+    assert_eq!(lists["turnWithoutBookInstructions"], tools::OPEN_TURN_INSTRUCTIONS);
     assert_eq!(lists["versions"], serde_json::json!(rpc::VERSIONS));
     for (reason, text) in lists["explain"].as_object().expect("explanations") {
         assert_eq!(tools::explain(reason), text.as_str().expect("text"), "{reason}");
@@ -77,7 +80,7 @@ fn served(name: &str, request: &Value) -> (u16, String) {
         }
         Some("Bearer <reader token>") => Caller::Agent { allow_changes: false },
         Some("Bearer <changes token>") => Caller::Agent { allow_changes: true },
-        Some("Bearer <turn token>") => Caller::Turn,
+        Some("Bearer <turn token>") => Caller::Turn { book: true },
         _ => return (401, rpc::UNAUTHORIZED.into()),
     };
     let bytes = body(request);
@@ -107,7 +110,22 @@ fn replies_match_the_vectors() {
 
 #[test]
 fn the_tool_list_is_valid_mcp() {
-    let list = tools::tool_list(&tools::agent_tools(true));
-    let parsed: rmcp::model::ListToolsResult = serde_json::from_value(list).expect("MCP's ListToolsResult");
-    assert_eq!(parsed.tools.len(), 10);
+    for (offered, count) in [
+        (tools::agent_tools(true), 10),
+        (tools::turn_tools(true), 8),
+        (tools::turn_tools(false), 2),
+    ] {
+        let list = tools::tool_list(&offered);
+        let parsed: rmcp::model::ListToolsResult = serde_json::from_value(list).expect("MCP's ListToolsResult");
+        assert_eq!(parsed.tools.len(), count);
+    }
+}
+
+#[test]
+fn a_turns_tools_are_named_and_titled_without_cards() {
+    assert_eq!(tools::turn_names(true).len(), 8);
+    assert_eq!(tools::turn_names(false), ["search_library", "read_conversation"]);
+    assert!(!tools::turn_names(true).contains(&"render_card"));
+    assert_eq!(tools::turn_title("search_book"), "Search the book");
+    assert_eq!(tools::turn_title("elsewhere"), "Looked it up");
 }

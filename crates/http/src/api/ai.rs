@@ -1,3 +1,4 @@
+pub(super) mod connected;
 mod threads;
 
 use crate::hosts::{ReaderAccounts, Threads};

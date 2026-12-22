@@ -57,6 +57,23 @@ handle: func(input: input) -> list<output>;
   download and SHA-256 for each processor, the hosts it may reach, its limits, the tasks it offers and how readers sign
   in. WordPerch's own three programs have no `supply`. Their [recipes](agent-recipes.md) are signed separately.
 
+### WordPerch's tools and the conversation
+
+Since contract revision 2, two things are required of every agent harness:
+
+- **It connects WordPerch's tools.** `task.tools` holds the address, the token and the names of WordPerch's
+  [tools for the turn](mcp.md#chat-turns-215). `harness.task` must pass `$toolsUrl` and `$toolsToken` to the program, in
+  its arguments or in a message. A manifest that doesn't is refused.
+- **It passes the whole prompt on.** WordPerch owns each conversation. Every turn starts a fresh program and gives it the
+  book, the conversation so far with the model that wrote each answer, the passages, and the new message. No program
+  resumes a session of its own, so changing models between two messages loses nothing. Long conversations keep the first
+  message and the newest ones. The prompt says how many are left out, and `read_conversation` reads them.
+
+The contract tests in the SDK check both, for WordPerch's own Claude, Codex and OpenCode plugins too.
+
+The program reaches the tools through a small bridge container on its own internal network. The bridge passes each call to
+the server over standard input and output, so no agent gets a route to the server.
+
 ### What stops a hostile translator
 
 App Server and the Agent Client Protocol take their sandbox, tools and MCP servers from messages, and the translator
@@ -65,7 +82,8 @@ writes those. So the server doesn't rely on it:
 | Attempt | Result |
 | --- | --- |
 | Write a message the manifest doesn't list, or change a fixed field | The session ends before the program sees it |
-| Ask for a tool | The task fails. No task offers a tool today. |
+| Use one of WordPerch's tools | Allowed on every task, and reported with `used-tool`. |
+| Use any other tool | The task fails. |
 | Reach the network or a file | Impossible. The component has no imports. |
 | Add a host, memory, a process or a volume | Impossible. They come from the manifest the owner approved. |
 | Start another file | The SHA-256 is checked when the image is built, and the image again before each start |

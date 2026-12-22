@@ -263,6 +263,7 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
         host: Option<&Arc<wordperch_agents::host::AgentHost>>,
         harnesses: Arc<dyn wordperch_harness_api::Harnesses>,
         openrouter_api: String,
+        turns: Arc<dyn wordperch_intelligence_api::providers::turns::Turns>,
     ) -> hosts::Accounts<Self>;
     fn openrouter_models() -> hosts::OpenRouterList<Self>;
     fn harnesses(plugins: Option<Self::PluginHost>) -> Arc<dyn wordperch_harness_api::Harnesses>;
@@ -409,6 +410,7 @@ impl Services for Tested {
         host: Option<&Arc<wordperch_agents::host::AgentHost>>,
         harnesses: Arc<dyn wordperch_harness_api::Harnesses>,
         openrouter_api: String,
+        turns: Arc<dyn wordperch_intelligence_api::providers::turns::Turns>,
     ) -> wordperch_intelligence::providers::accounts::Accounts {
         wordperch_intelligence::wiring::accounts::<<Self as Services>::AccountsVault>(
             store,
@@ -416,6 +418,7 @@ impl Services for Tested {
             host,
             harnesses,
             openrouter_api,
+            turns,
         )
     }
 

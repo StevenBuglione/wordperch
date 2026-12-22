@@ -1,5 +1,5 @@
 use serde_json::{Map, Value};
-use wordperch_harness::{Input, Output, Problem, Replies, Task, Usage};
+use wordperch_harness::{Input, Output, Problem, Replies, Task, Tools, Usage};
 
 use crate::refusal;
 
@@ -18,6 +18,8 @@ type Wrong = (Problem, &'static str);
 
 #[derive(Debug, Default)]
 pub(crate) struct Exec {
+    tools: Option<Tools>,
+    calls: Vec<String>,
     message: Option<String>,
     usage: Option<Usage>,
     reported: Option<Wrong>,
@@ -46,7 +48,10 @@ impl Exec {
     pub(crate) fn open(task: Task, replies: &mut Replies) -> Self {
         replies.write(task.prompt);
         replies.push(Output::CloseInput);
-        Self::default()
+        Self {
+            tools: Some(task.tools),
+            ..Self::default()
+        }
     }
 
     pub(crate) fn handle(&mut self, input: Input, replies: &mut Replies) {
@@ -58,22 +63,23 @@ impl Exec {
                 }
             }
             Input::Exited(_) if self.stopping => replies.fail(Problem::Cancelled.because("was stopped")),
-            Input::Exited(_) => match (self.usage.take(), self.message.take()) {
-                (Some(usage), Some(message)) => {
-                    replies.push(Output::Usage(usage));
-                    replies.finish(message);
-                }
-                _ => {
-                    let unfinished = (Problem::Failed, "did not finish its answer");
-                    let (problem, detail) = self.reported.take().unwrap_or(unfinished);
-                    replies.fail(problem.because(detail));
-                }
-            },
+            Input::Exited(_) => self.exited(replies),
             Input::Stop => {
                 self.stopping = true;
                 replies.push(Output::CloseInput);
             }
-            Input::Audio(_) | Input::Text(_) | Input::Interrupt | Input::ToolResult(_) => {}
+            Input::Audio(_) | Input::Text(_) | Input::Interrupt => {}
+        }
+    }
+
+    fn exited(&mut self, replies: &mut Replies) {
+        if let (Some(usage), Some(message)) = (self.usage.take(), self.message.take()) {
+            replies.push(Output::Usage(usage));
+            replies.finish(message);
+        } else {
+            let unfinished = (Problem::Failed, "did not finish its answer");
+            let (problem, detail) = self.reported.take().unwrap_or(unfinished);
+            replies.fail(problem.because(detail));
         }
     }
 
@@ -104,7 +110,7 @@ impl Exec {
                     output_units: units(usage, "output_tokens"),
                 });
             }
-            _ => self.item(kind, &event)?,
+            _ => self.item(kind, &event, replies)?,
         }
         Ok(())
     }
@@ -116,7 +122,7 @@ impl Exec {
         }
     }
 
-    fn item(&mut self, kind: &str, event: &Map<String, Value>) -> Result<(), Wrong> {
+    fn item(&mut self, kind: &str, event: &Map<String, Value>, replies: &mut Replies) -> Result<(), Wrong> {
         let item = event.get("item").and_then(Value::as_object);
         if item.is_none() {
             return Err((Problem::Failed, "sent an item without a body"));
@@ -132,9 +138,24 @@ impl Exec {
                 }
                 Ok(())
             }
+            Some("mcp_tool_call") => self.tool(item, replies),
             Some("reasoning" | "todo_list") => Ok(()),
             _ => Err((Problem::NotAllowed, "used something other than a reply")),
         }
+    }
+
+    fn tool(&mut self, item: Option<&Map<String, Value>>, replies: &mut Replies) -> Result<(), Wrong> {
+        let foreign = (Problem::NotAllowed, "used a tool that isn't WordPerch's");
+        let tools = self.tools.as_ref().ok_or(foreign)?;
+        let ours = text(item, "server") == Some(tools.server.as_str());
+        let name = text(item, "tool").and_then(|name| tools.known(name));
+        let name = name.filter(|_| ours).ok_or(foreign)?;
+        let call = text(item, "id").unwrap_or_default();
+        if !self.calls.iter().any(|known| known == call) {
+            replies.used_tool(name);
+            self.calls.push(call.to_owned());
+        }
+        Ok(())
     }
 }
 

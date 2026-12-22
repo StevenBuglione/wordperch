@@ -1,3 +1,4 @@
+pub mod bridge;
 pub mod cache;
 mod debian;
 pub mod discovery;

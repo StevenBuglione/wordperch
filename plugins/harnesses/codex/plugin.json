@@ -44,6 +44,14 @@
         "web_search=\"disabled\"",
         "-c",
         "features.shell_tool=false",
+        "-c",
+        "mcp_servers.wordperch.url=\"$toolsUrl\"",
+        "-c",
+        "mcp_servers.wordperch.http_headers={\"Authorization\"=\"Bearer $toolsToken\"}",
+        "-c",
+        "mcp_servers.wordperch.required=true",
+        "-c",
+        "mcp_servers.wordperch.default_tools_approval_mode=\"approve\"",
         [
           "-m",
           "$model"

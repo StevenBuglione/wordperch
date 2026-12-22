@@ -10,6 +10,7 @@ pub use wordperch_mcp_api::rpc::{
 };
 
 pub const VERSIONS: [&str; 3] = ["2025-11-25", "2025-06-18", "2025-03-26"];
+const TURN_VERSIONS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const PARSE_ERROR: i32 = -32_700;
 const INVALID_REQUEST: i32 = -32_600;
 const METHOD_NOT_FOUND: i32 = -32_601;
@@ -68,7 +69,7 @@ pub fn library_unavailable() -> String {
 }
 
 pub fn handle(version: Option<&str>, too_large: bool, body: &Parsed, caller: Caller) -> Outcome {
-    if let Some(version) = version.filter(|v| !VERSIONS.contains(v)) {
+    if let Some(version) = version.filter(|v| !versions(caller).contains(v)) {
         let message = format!("Unsupported MCP protocol version {version}.");
         return Outcome::Reply(Reply::new(400, failure(None, INVALID_REQUEST, &message)));
     }
@@ -130,10 +131,11 @@ fn dispatch(caller: Caller, method: &str, params: &Json) -> Result<Dispatch, (i3
     match method {
         "initialize" => {
             let asked = params.get("protocolVersion").and_then(Json::content);
-            let version = asked.filter(|v| VERSIONS.contains(v)).unwrap_or(VERSIONS[0]);
+            let version = asked.filter(|v| versions(caller).contains(v)).unwrap_or(VERSIONS[0]);
             let instructions = match caller {
                 Caller::Agent { .. } => tools::INSTRUCTIONS,
-                Caller::Turn => tools::TURN_INSTRUCTIONS,
+                Caller::Turn { book: true } => tools::TURN_INSTRUCTIONS,
+                Caller::Turn { book: false } => tools::OPEN_TURN_INSTRUCTIONS,
             };
             let result = json!({
                 "protocolVersion": version,
@@ -150,7 +152,7 @@ fn dispatch(caller: Caller, method: &str, params: &Json) -> Result<Dispatch, (i3
                 .get("name")
                 .and_then(Json::content)
                 .ok_or_else(|| (INVALID_PARAMS, "A tool call needs a name.".to_owned()))?;
-            let tool = offered(caller)
+            let tool = callable(caller)
                 .into_iter()
                 .find(|t| t.name == name)
                 .ok_or_else(|| (INVALID_PARAMS, format!("Unknown tool: {name}")))?;
@@ -167,6 +169,20 @@ fn dispatch(caller: Caller, method: &str, params: &Json) -> Result<Dispatch, (i3
 fn offered(caller: Caller) -> Vec<Tool> {
     match caller {
         Caller::Agent { allow_changes } => tools::agent_tools(allow_changes),
-        Caller::Turn => tools::turn_tools(),
+        Caller::Turn { book } => tools::turn_tools(book),
+    }
+}
+
+fn callable(caller: Caller) -> Vec<Tool> {
+    match caller {
+        Caller::Agent { .. } => offered(caller),
+        Caller::Turn { .. } => tools::callable_tools(),
+    }
+}
+
+const fn versions(caller: Caller) -> &'static [&'static str] {
+    match caller {
+        Caller::Agent { .. } => &VERSIONS,
+        Caller::Turn { .. } => &TURN_VERSIONS,
     }
 }

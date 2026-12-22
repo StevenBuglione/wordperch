@@ -1,6 +1,7 @@
 use serde_json::{Value, json};
 use wordperch_harness::bench::Bench;
-use wordperch_harness::{AccountState, HarnessSpec, Input, Operation, Output, Problem, Task, Values};
+use wordperch_harness::contract::{Said, StandIn};
+use wordperch_harness::{AccountState, HarnessSpec, Input, Operation, Output, Problem, Task, ToolServer, Values};
 
 use crate::Claude;
 
@@ -23,7 +24,7 @@ fn asked(version: &str) -> Bench<Claude> {
         schema: Some("{}".into()),
         model: Some("haiku".into()),
         program_version: version.into(),
-        tools: Vec::new(),
+        tools: wordperch_harness::contract::tools(),
     };
     let bench = Bench::open(&spec(), Operation::Task(task));
     assert_eq!(bench.written, [json!("Elinor walked to the harbour at dawn.")]);
@@ -43,8 +44,8 @@ fn events() -> Vec<Value> {
     vec![
         json!({"type": "system", "subtype": "status"}),
         json!({"type": "system", "subtype": "init", "session_id": SESSION, "model": "claude-haiku-4-5",
-            "claude_code_version": VERSION, "tools": ["StructuredOutput"], "slash_commands": [], "skills": [],
-            "mcp_servers": [], "apiKeySource": "none", "permissionMode": "dontAsk", "cwd": "/work",
+            "claude_code_version": VERSION, "tools": ["StructuredOutput", "mcp__wordperch__search_book"], "slash_commands": [], "skills": [],
+            "mcp_servers": [{"name": "wordperch", "status": "connected"}], "apiKeySource": "none", "permissionMode": "dontAsk", "cwd": "/work",
             "plugins": [{"name": "core", "path": "builtin"}]}),
         said(&json!({"type": "tool_use", "id": "t1", "name": "StructuredOutput", "input": output()})),
         json!({"type": "user", "session_id": SESSION, "message": {"content": [{"type": "tool_result", "tool_use_id": "t1"}]}}),
@@ -89,7 +90,9 @@ fn anything_beyond_the_answer_stops_it() {
     for (name, value) in [
         ("tools", json!(["StructuredOutput", "Bash"])),
         ("skills", json!(["pdf"])),
-        ("mcp_servers", json!([{"name": "files"}])),
+        ("mcp_servers", json!([{"name": "files", "status": "connected"}])),
+        ("mcp_servers", json!([{"name": "wordperch", "status": "failed"}])),
+        ("mcp_servers", json!([])),
         ("cwd", json!("/profile")),
         ("apiKeySource", json!("user")),
         ("permissionMode", json!("bypassPermissions")),
@@ -149,12 +152,16 @@ fn only_a_claude_plan_counts_as_connected() {
 }
 
 #[test]
-fn the_command_line_offers_no_tools() {
+fn the_command_line_offers_only_wordperchs_tools() {
     let values = Values {
         model: Some("sonnet"),
         instructions: Some("Explain it."),
         schema: Some("{}"),
         voice: None,
+        tools: Some(ToolServer {
+            url: "http://10.88.0.2:8090/mcp",
+            token: "wpt_one",
+        }),
     };
     let arguments = spec().task.unwrap().arguments(values).unwrap();
     assert_eq!(arguments.first().map(String::as_str), Some("--print"));
@@ -163,7 +170,75 @@ fn the_command_line_offers_no_tools() {
         ["--tools", ""],
         ["--system-prompt", "Explain it."],
         ["--json-schema", "{}"],
+        ["--allowedTools", "mcp__wordperch"],
     ] {
         assert!(arguments.windows(2).any(|found| found == pair), "{pair:?}");
     }
+    let config = arguments
+        .iter()
+        .skip_while(|one| *one != "--mcp-config")
+        .nth(1)
+        .unwrap();
+    let config: Value = serde_json::from_str(config).unwrap();
+    let server = &config["mcpServers"]["wordperch"];
+    assert_eq!(server["url"], "http://10.88.0.2:8090/mcp");
+    assert_eq!(server["headers"]["Authorization"], "Bearer wpt_one");
 }
+
+#[derive(Default)]
+struct Program {
+    tool: Option<String>,
+    account: bool,
+}
+
+impl StandIn for Program {
+    fn start(arguments: &[String]) -> (Self, Said) {
+        let account = arguments.first().is_some_and(|first| first == "auth");
+        let status = json!({"loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty"});
+        let said = if account {
+            Said::default().line(status.to_string()).exit(0)
+        } else {
+            Said::default()
+        };
+        (Self { tool: None, account }, said)
+    }
+
+    fn read(&mut self, _: &str) -> Said {
+        Said::default()
+    }
+
+    fn uses(&mut self, tool: &str) {
+        self.tool = Some(tool.to_owned());
+    }
+
+    fn input_closed(&mut self) -> Said {
+        if self.account {
+            return Said::default();
+        }
+        let mut events = events();
+        events[1]["claude_code_version"] = json!("1.0.0");
+        if let Some(tool) = &self.tool {
+            let name = if tool == "search_book" {
+                format!("mcp__wordperch__{tool}")
+            } else {
+                tool.clone()
+            };
+            events.insert(
+                2,
+                said(&json!({"type": "tool_use", "id": "w1", "name": name, "input": {}})),
+            );
+            events.insert(
+                3,
+                json!({"type": "user", "session_id": SESSION,
+                "message": {"content": [{"type": "tool_result", "tool_use_id": "w1"}]}}),
+            );
+        }
+        events
+            .iter()
+            .map(ToString::to_string)
+            .fold(Said::default(), Said::line)
+            .exit(0)
+    }
+}
+
+wordperch_harness::agent_harness_contract!(Claude, Program, include_str!("../plugin.json"));

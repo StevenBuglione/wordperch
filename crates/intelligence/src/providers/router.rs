@@ -25,7 +25,7 @@ use sign_in::{KeySignIn, connection};
 pub const KEYS_PAGE: &str = "https://openrouter.ai/settings/keys";
 pub const REQUIRED_PARAMETERS: [&str; 2] = ["max_tokens", "structured_outputs"];
 pub const TASKS: [&str; 6] = ["explain", "ask", "recap", "quiz", "xray", "word"];
-const MAX_PASSAGES: usize = 8;
+const MAX_PASSAGES: usize = 16;
 const MAX_PASSAGE_BYTES: usize = 24 * 1024;
 const MAX_REPLY_BYTES: usize = 1 << 20;
 const MAX_CATALOG_BYTES: usize = 16 << 20;

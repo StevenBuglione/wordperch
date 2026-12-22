@@ -98,6 +98,7 @@ pub(super) async fn accounts<S: Services>(api: &Arc<Api<S>>) -> Result<Arc<Accou
                 host.as_ref(),
                 harnesses,
                 openrouter_api,
+                Arc::new(super::ai_turns::Desk(Arc::downgrade(api))),
             )))
         })
         .await?;

@@ -32,7 +32,22 @@
               "clientInfo": { "name": "wordperch", "version": "1" }
             }
           },
-          { "jsonrpc": "2.0", "id": "$id", "method": "session/new", "params": { "cwd": "/work", "mcpServers": [] } },
+          {
+            "jsonrpc": "2.0",
+            "id": "$id",
+            "method": "session/new",
+            "params": {
+              "cwd": "/work",
+              "mcpServers": [
+                {
+                  "type": "http",
+                  "name": "wordperch",
+                  "url": "$toolsUrl",
+                  "headers": [{ "name": "Authorization", "value": "Bearer $toolsToken" }]
+                }
+              ]
+            }
+          },
           {
             "jsonrpc": "2.0",
             "id": "$id",

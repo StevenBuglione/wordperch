@@ -27,9 +27,14 @@ impl<T: Translator> Bench<T> {
     }
 
     pub fn with(protocol: Protocol, prompt: String, operation: Operation) -> Self {
+        let guard = Guard::new(protocol, prompt);
+        let guard = match &operation {
+            Operation::Task(task) => guard.with_tools(&task.tools.url, &task.tools.token),
+            Operation::Account | Operation::Models(_) | Operation::Conversation(_) => guard,
+        };
         let mut bench = Self {
             session: None,
-            guard: Guard::new(protocol, prompt),
+            guard,
             written: Vec::new(),
             refused: Vec::new(),
             outputs: Vec::new(),
@@ -66,6 +71,10 @@ impl<T: Translator> Bench<T> {
                 self.outputs.push(output);
             }
         }
+    }
+
+    pub const fn delivered(&self) -> bool {
+        self.guard.delivered()
     }
 
     pub const fn is_open(&self) -> bool {

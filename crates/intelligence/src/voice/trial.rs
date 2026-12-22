@@ -57,7 +57,7 @@ async fn answered(talking: &mut dyn Talking, found: &mut Trial) -> Result<(), Fa
                 | Output::Reasoning { .. }
                 | Output::Heard { .. }
                 | Output::Proposed { .. }
-                | Output::ToolCall { .. }
+                | Output::UsedTool(_)
                 | Output::Usage(_)
                 | Output::Account(_)
                 | Output::Models(_),

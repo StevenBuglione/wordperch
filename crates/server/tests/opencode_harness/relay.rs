@@ -14,7 +14,7 @@ async fn openrouters_rate_limit_on_every_completion_is_quota() {
 }
 
 #[tokio::test]
-async fn a_second_completion_leaves_the_outcome_unknown() {
+async fn a_second_completion_without_its_own_record_leaves_the_outcome_unknown() {
     let world = world().await;
     let id = generation();
     world
@@ -25,13 +25,6 @@ async fn a_second_completion_leaves_the_outcome_unknown() {
         .script(&self::id(OPENCODE), agent(&session(&[&pinned()], &pinned()), &answer()));
     let failure = world.provider().run(explain()).await.unwrap_err();
     assert_eq!(failure.problem, Problem::OutcomeUnknown);
-    assert!(
-        world
-            .stand_in
-            .seen()
-            .iter()
-            .all(|s| !s.target.starts_with("/generation"))
-    );
 }
 
 #[tokio::test]
@@ -50,7 +43,8 @@ async fn a_completion_logged_as_the_relay_drains_still_counts() {
         .queue("/generation", 200, &router::record(&id, MODEL, 120, 30, "0"));
     let failure = world.provider().run(explain()).await.unwrap_err();
     assert_eq!(failure.problem, Problem::OutcomeUnknown);
-    assert_eq!(failure.detail.as_deref(), Some("OpenCode sent 2 completions, not one"));
+    let detail = failure.detail.unwrap();
+    assert!(detail.contains("doesn't match its reply"), "{detail}");
     let stops: Vec<String> = world
         .engine
         .requests()

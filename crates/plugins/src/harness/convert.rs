@@ -22,7 +22,6 @@ pub(super) fn support(support: wit::Support) -> api::Support {
         reasoning: support.reasoning,
         chooses_model: support.chooses_model,
         images: support.images,
-        tools: support.tools,
         actions: support.actions,
     }
 }
@@ -46,15 +45,12 @@ pub(super) fn operation(operation: api::Operation) -> wit::Operation {
             schema: task.schema,
             model: task.model,
             program_version: task.program_version,
-            tools: task
-                .tools
-                .into_iter()
-                .map(|tool| wit::Tool {
-                    name: tool.name,
-                    description: tool.description,
-                    input_schema: tool.input_schema,
-                })
-                .collect(),
+            tools: wit::Tools {
+                server: task.tools.server,
+                url: task.tools.url,
+                token: task.tools.token,
+                names: task.tools.names,
+            },
         }),
         api::Operation::Conversation(talk) => wit::Operation::Conversation(wit::Conversation {
             instructions: talk.instructions,
@@ -74,7 +70,6 @@ pub(super) fn input(input: api::Input) -> wit::Input {
         api::Input::Audio(pcm) => wit::Input::Audio(pcm),
         api::Input::Text(text) => wit::Input::Text(text),
         api::Input::Interrupt => wit::Input::Interrupt,
-        api::Input::ToolResult { id, outcome } => wit::Input::ToolResult(wit::ToolResult { id, outcome }),
         api::Input::Stop => wit::Input::Stop,
     }
 }
@@ -151,11 +146,7 @@ pub(super) fn output(output: wit::Output) -> api::Output {
             action: proposal.action,
             turn: proposal.turn,
         },
-        wit::Output::ToolCall(call) => api::Output::ToolCall {
-            id: call.id,
-            name: call.name,
-            arguments: call.arguments,
-        },
+        wit::Output::UsedTool(name) => api::Output::UsedTool(name),
         wit::Output::Usage(usage) => api::Output::Usage(api::Usage {
             model: usage.model,
             input_units: usage.input_units,

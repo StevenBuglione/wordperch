@@ -3,6 +3,7 @@
 use serde_json::{Value, json};
 use wordperch_harness::acp::Acp;
 use wordperch_harness::bench::Bench;
+use wordperch_harness::contract::{self, Said, StandIn};
 use wordperch_harness::manifest::Manifest;
 use wordperch_harness::{HarnessSpec, Input, Operation, Output, Problem, Task};
 
@@ -25,7 +26,7 @@ fn asked(model: Option<&str>) -> Bench<Acp> {
         schema: None,
         model: model.map(str::to_owned),
         program_version: "2.5.1".into(),
-        tools: Vec::new(),
+        tools: contract::tools(),
     };
     Bench::open(&spec(), Operation::Task(task))
 }
@@ -106,8 +107,20 @@ fn any_program_works_without_a_chosen_model() {
 #[test]
 fn tools_and_files_are_refused() {
     let mut bench = prompted();
-    bench.line(&update(&json!({"sessionUpdate": "tool_call", "toolCallId": "t1"})));
-    assert_eq!(failed(&bench), (Problem::NotAllowed, "used a tool"));
+    let call = |title: &str| update(&json!({"sessionUpdate": "tool_call", "toolCallId": "t1", "title": title}));
+    bench.line(&call("bash"));
+    assert_eq!(
+        failed(&bench),
+        (Problem::NotAllowed, "used a tool that isn't WordPerch's")
+    );
+
+    let mut bench = prompted();
+    bench.line(&call("wordperch_search_book"));
+    bench.line(&update(
+        &json!({"sessionUpdate": "tool_call_update", "toolCallId": "t1", "status": "completed"}),
+    ));
+    assert!(bench.outputs.contains(&Output::UsedTool("search_book".into())));
+    assert!(bench.is_open());
 
     let mut bench = prompted();
     bench.line(
@@ -146,3 +159,46 @@ fn stopping_asks_the_program_to_stop_first() {
     bench.line(&json!({"id": 2, "result": {"stopReason": "cancelled"}}));
     assert_eq!(failed(&bench), (Problem::Cancelled, "was stopped"));
 }
+
+fn used(tool: &str) -> Value {
+    let title = if tool == "search_book" {
+        "wordperch_search_book"
+    } else {
+        tool
+    };
+    update(&json!({"sessionUpdate": "tool_call", "toolCallId": "t1", "title": title}))
+}
+
+#[derive(Default)]
+struct Program(Option<String>);
+
+impl StandIn for Program {
+    fn start(_: &[String]) -> (Self, Said) {
+        (Self::default(), Said::default())
+    }
+
+    fn read(&mut self, line: &str) -> Said {
+        let asked: Value = serde_json::from_str(line).unwrap();
+        let field = |name: &str| asked.get(name).cloned().unwrap_or_default();
+        let id = field("id");
+        let events = match field("method").as_str() {
+            Some("initialize") => vec![json!({"id": id, "result": {"protocolVersion": 1}})],
+            Some("session/new") => vec![json!({"id": id, "result": {"sessionId": "s1"}})],
+            Some("session/prompt") => {
+                let answer = [
+                    chunk("By the river."),
+                    json!({"id": id, "result": {"stopReason": "end_turn"}}),
+                ];
+                self.0.iter().map(|tool| used(tool)).chain(answer).collect()
+            }
+            _ => Vec::new(),
+        };
+        events.iter().map(ToString::to_string).fold(Said::default(), Said::line)
+    }
+
+    fn uses(&mut self, tool: &str) {
+        self.0 = Some(tool.to_owned());
+    }
+}
+
+wordperch_harness::agent_harness_contract!(Acp, Program, include_str!("../../../harnesses/opencode/plugin.json"));

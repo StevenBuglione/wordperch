@@ -25,8 +25,6 @@ interface harness {
         /// Whether a task may name a model.
         chooses-model: bool,
         images: bool,
-        /// Whether the program can ask for WordPerch's tools, which the translator passes on as `tool-call`.
-        tools: bool,
         /// The actions a conversation may propose.
         actions: list<string>,
     }
@@ -44,6 +42,11 @@ interface harness {
     }
 
     /// One bounded request. Core chose and fenced the passages, wrote the prompt and will check the answer.
+    ///
+    /// Core keeps the conversation, never the program. The prompt holds all of it that fits: earlier questions and
+    /// answers whichever model wrote them, the book, the reader's place and the new message. A reader who changes models
+    /// notices nothing, because every program gets the same prompt. It must reach the program whole. WordPerch refuses an
+    /// answer from a program that never got it.
     record task {
         name: string,
         instructions: string,
@@ -54,13 +57,23 @@ interface harness {
         model: option<string>,
         /// The program version WordPerch installed, which the program must report if it reports one.
         program-version: string,
-        /// The WordPerch tools this task allows. WordPerch refuses any other.
-        tools: list<tool>,
+        /// WordPerch's own tools for this task. Every harness must connect its program to them.
+        tools: tools,
     }
 
     record image { media-type: string, data: list<u8> }
 
-    record tool { name: string, description: string, input-schema: string }
+    /// An MCP server on the program's private network, reached over streamable HTTP with the token as its bearer. It
+    /// answers for one reader, one conversation and one task, and stops when the task does. The recipe places `$toolsUrl`
+    /// and `$toolsToken` in the program's arguments or in a message; a manifest whose task does neither is refused.
+    record tools {
+        /// The name to give the server in the program's settings.
+        server: string,
+        url: string,
+        token: string,
+        /// Every tool the server offers. A program may use these and nothing else.
+        names: list<string>,
+    }
 
     /// A live conversation about one passage. Audio is 24 kHz, 16-bit, mono, little-endian PCM both ways.
     record conversation {
@@ -88,13 +101,9 @@ interface harness {
         text(string),
         /// The reader stopped the answer they hear. Late words and audio of that answer must not be passed on.
         interrupt,
-        /// The outcome of a relayed tool call.
-        tool-result(tool-result),
         /// The reader cancelled the task or ended the conversation. Ask the program to stop, then report `ended`.
         stop,
     }
-
-    record tool-result { id: string, outcome: result<string, string> }
 
     // ---- What a session returns ----------------------------------------------------------------------------------
 
@@ -113,7 +122,8 @@ interface harness {
         heard(heard-piece),
         audio(answer-audio),
         proposed(proposed-action),
-        tool-call(tool-call),
+        /// The program used one of WordPerch's tools, by the name in `task.tools.names`.
+        used-tool(string),
         usage(usage),
         account(account-state),
         models(list<model>),
@@ -130,7 +140,6 @@ interface harness {
     record heard-piece { turn: u32, text: string, last: bool }
     /// An action by name and the finished turn that asked for it. Never a place or text.
     record proposed-action { action: string, turn: u32 }
-    record tool-call { id: string, name: string, arguments: string }
 
     /// Unknown values stay empty. Core works out a cost from its own records, never from this.
     record usage { model: option<string>, input-units: option<u64>, output-units: option<u64> }

@@ -48,9 +48,13 @@ fn everything_live_voice_sends_is_in_the_manifest() {
 }
 
 #[test]
-fn the_command_line_offers_no_tools() {
+fn the_command_line_offers_only_wordperchs_tools() {
     let values = wordperch_harness::Values {
         model: Some("gpt-first"),
+        tools: Some(wordperch_harness::ToolServer {
+            url: "http://10.88.0.2:8090/mcp",
+            token: "wpt_one",
+        }),
         ..wordperch_harness::Values::default()
     };
     let arguments = spec().task.unwrap().arguments(values).unwrap();
@@ -58,6 +62,7 @@ fn the_command_line_offers_no_tools() {
     assert_eq!(arguments.last().map(String::as_str), Some("-"));
     assert!(arguments.windows(2).any(|pair| pair == ["-m", "gpt-first"]));
     assert!(arguments.contains(&"features.shell_tool=false".to_owned()));
+    assert!(arguments.contains(&"mcp_servers.wordperch.url=\"http://10.88.0.2:8090/mcp\"".to_owned()));
     let talk = |voice| {
         let values = wordperch_harness::Values {
             voice,

@@ -51,7 +51,6 @@ impl Translator for Realtime {
             reasoning: false,
             chooses_model: true,
             images: false,
-            tools: false,
             actions: vec!["bookmark".into()],
         }
     }
@@ -83,7 +82,7 @@ impl Translator for Realtime {
             Input::Interrupt if self.stage == Stage::Talking => self.interrupt(replies),
             Input::Exited(_) => replies.fail(Problem::Unavailable.because("closed the connection")),
             Input::Stop => replies.finish(""),
-            Input::Audio(_) | Input::Text(_) | Input::Interrupt | Input::ToolResult(_) => {}
+            Input::Audio(_) | Input::Text(_) | Input::Interrupt => {}
         }
     }
 }

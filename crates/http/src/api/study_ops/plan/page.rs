@@ -8,7 +8,7 @@ use wordperch_intelligence_api::study::operations::Operations as _;
 use wordperch_intelligence_api::rules::ask::study_sources;
 use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_intelligence_api::rules::study::{
-    Progress, StudyHistory, StudyPage, StudyRequest, StudySource, build_study_page,
+    Progress, StudyHistory, StudyPage, StudyRequest, StudySource, build_study_page, source_only_question,
 };
 use wordperch_intelligence_api::study::compose;
 use wordperch_intelligence_api::tasks::wire::{Mode, Wire};
@@ -18,6 +18,7 @@ use wordperch_store::now;
 use super::super::{Api, Stop, stale};
 use super::compare::compares_with;
 use super::{Planned, Studied, Work, current, encoded, immediate, require_current};
+use crate::api::ai::connected::choice_for;
 use crate::api::catalog::Reader;
 use crate::api::running;
 use crate::{Ports, Services};
@@ -56,16 +57,16 @@ pub(super) async fn plan_page<S: Services>(
         compose,
     );
     if let Some(original) = original {
-        compares_with::<S>(original, input, &sources, reading.up_to, edition)?;
+        compares_with::<S>(original, &sources, reading.up_to, edition)?;
     }
     if sources.is_empty() {
         let page = caught_up(api, studied, edition, preview).await?;
         return Ok(immediate(operations, reader, book, edition, input, page));
     }
-    if wordperch_intelligence_api::rules::study::source_only_question(input, &sources).is_some() {
+    let choice = chosen(api, studied, input).await?;
+    if choice.is_none() && source_only_question(input, &sources).is_some() {
         return Ok(immediate(operations, reader, book, edition, input, preview));
     }
-    let choice = chosen(api, studied, input).await?;
     let read = Read {
         sources,
         history,
@@ -128,12 +129,8 @@ pub(super) async fn chosen<S: Services>(
     input: &StudyRequest,
 ) -> Result<Option<Choice<S>>, Stop> {
     let routes = running::routes(api).await?;
-    let (r, b, mode, requested) = (
-        studied.reader.clone(),
-        studied.book.to_owned(),
-        input.mode.clone(),
-        input.choice.clone(),
-    );
+    let (r, b, mode) = (studied.reader.clone(), studied.book.to_owned(), input.mode.clone());
+    let requested = choice_for(api, &r.grant.id, Some(&b), &mode, input.choice.clone()).await?;
     Ok(api
         .db(move |store| {
             store.read(|db| {

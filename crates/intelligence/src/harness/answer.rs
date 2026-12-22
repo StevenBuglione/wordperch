@@ -53,12 +53,22 @@ async fn run(
     listener: &dyn Listener,
 ) -> Result<Answer, Failure> {
     let until = Instant::now() + limit;
+    let allowed = match &operation {
+        Operation::Task(task) => Some(task.tools.names.clone()),
+        Operation::Account | Operation::Models(_) | Operation::Conversation(_) => None,
+    };
     let (mut running, mut outputs) = Running::start(loaded, program, operation).await?;
     let mut answer = Answer::default();
     let mut size = 0usize;
     loop {
         for output in outputs {
             match output {
+                Output::Ended(Outcome::Finished(_)) if allowed.is_some() && !running.delivered() => {
+                    return Err(Failure::new(
+                        Problem::NotAllowed,
+                        "answered without the whole conversation",
+                    ));
+                }
                 Output::Ended(Outcome::Finished(text)) => {
                     answer.text = text;
                     return Ok(answer);
@@ -69,13 +79,11 @@ async fn run(
                 Output::Reference(id) => answer.reference = Some(id),
                 Output::Usage(counted) => answer.usage = counted,
                 Output::Account(state) => answer.account = Some(state),
-                Output::ToolCall { .. } => {
-                    return Err(Failure::new(
-                        Problem::NotAllowed,
-                        "asked for a tool this task doesn't allow",
-                    ));
+                Output::UsedTool(name) if !allowed.iter().flatten().any(|known| *known == name) => {
+                    return Err(Failure::new(Problem::NotAllowed, "used a tool that isn't WordPerch's"));
                 }
-                Output::Write(_)
+                Output::UsedTool(_)
+                | Output::Write(_)
                 | Output::CloseInput
                 | Output::Answer { .. }
                 | Output::Started(_)
