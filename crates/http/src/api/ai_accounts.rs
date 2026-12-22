@@ -2,6 +2,7 @@ use crate::hosts::{Accounts, Entry};
 use std::sync::{Arc, Weak};
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::vault::Vault as _;
+use wordperch_agents::host::AgentHost;
 use wordperch_intelligence_api::providers::accounts::Accounts as _;
 use wordperch_intelligence_api::providers::readers::ReaderProviders as _;
 
@@ -17,6 +18,7 @@ use wordperch_store::{Error, now};
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, id_in, no_content, ok, token, trusted, untrusted};
+use super::agents::HostStart;
 use super::support::{cookie, error};
 use crate::Services;
 
@@ -78,31 +80,38 @@ impl<S: Services> std::fmt::Debug for Held<S> {
 }
 
 pub(super) async fn accounts<S: Services>(api: &Arc<Api<S>>) -> Result<Arc<Accounts<S>>, Stop> {
+    if let Some(held) = api.ai_accounts.0.get() {
+        return Ok(Arc::clone(held));
+    }
+    let HostStart::Settled(host) = api.agent_host.soon(api).await else {
+        return Ok(assemble(api, None).await?);
+    };
     let held = api
         .ai_accounts
         .0
-        .get_or_try_init(|| async {
-            let store = api.store()?;
-            let host = api.agent_host.host(api).await;
-            let harnesses = S::harnesses(api.plugin_host().await);
-            let weak: Weak<Api<S>> = Arc::downgrade(api);
-            let openrouter_api = api
-                .config
-                .ai
-                .openrouter_api
-                .clone()
-                .unwrap_or_else(|| OPENROUTER_API.to_owned());
-            Ok::<_, Error>(Arc::new(S::ai_accounts(
-                store,
-                Arc::new(move || weak.upgrade().and_then(|api| api.aead())),
-                host.as_ref(),
-                harnesses,
-                openrouter_api,
-                Arc::new(super::ai_turns::Desk(Arc::downgrade(api))),
-            )))
-        })
+        .get_or_try_init(|| assemble(api, host.as_ref()))
         .await?;
     Ok(Arc::clone(held))
+}
+
+async fn assemble<S: Services>(api: &Arc<Api<S>>, host: Option<&Arc<AgentHost>>) -> Result<Arc<Accounts<S>>, Error> {
+    let store = api.store()?;
+    let harnesses = S::harnesses(api.plugin_host().await);
+    let weak: Weak<Api<S>> = Arc::downgrade(api);
+    let openrouter_api = api
+        .config
+        .ai
+        .openrouter_api
+        .clone()
+        .unwrap_or_else(|| OPENROUTER_API.to_owned());
+    Ok(Arc::new(S::ai_accounts(
+        store,
+        Arc::new(move || weak.upgrade().and_then(|api| api.aead())),
+        host,
+        harnesses,
+        openrouter_api,
+        Arc::new(super::ai_turns::Desk(Arc::downgrade(api))),
+    )))
 }
 
 pub(super) async fn serve<S: Services>(

@@ -332,7 +332,7 @@ impl AgentHost {
         let recipes = Arc::new(recipes);
         let open_web = recipes::open_web(env("WORDPERCH_AGENT_OPEN_WEB").as_deref())?;
         let schedule = schedule(env("WORDPERCH_AGENT_UPDATES").as_deref())?;
-        let status = engines.detect().await;
+        let status = engines.answering().await;
         if !matches!(status, EngineStatus::Ready { .. }) {
             return Ok(Self::unavailable(engines, schedule, recipes));
         }

@@ -18,6 +18,8 @@ const PODMAN: &str = "WORDPERCH_PODMAN";
 const IDLE: &str = "--time=60";
 const COMMAND_LIMIT: Duration = Duration::from_secs(15);
 const ANSWER_LIMIT: Duration = Duration::from_secs(20);
+const ANSWER_PAUSE: Duration = Duration::from_secs(3);
+const ANSWER_TRIES: u32 = 30;
 
 pub type EnginesFn = Arc<dyn Fn() -> BoxFuture<Engines> + Send + Sync>;
 
@@ -91,6 +93,22 @@ impl Engines {
         tokio::time::timeout(ANSWER_LIMIT, found)
             .await
             .unwrap_or_else(|_| EngineStatus::Unavailable(discovery::NOT_RUNNING.to_owned()))
+    }
+
+    pub async fn answering(&self) -> EngineStatus {
+        let mut status = self.detect().await;
+        for _ in 0..ANSWER_TRIES {
+            let EngineStatus::Unavailable(problem) = &status else {
+                break;
+            };
+            if self.service.is_none() {
+                break;
+            }
+            tracing::warn!(problem, "Podman isn't answering yet, so the AI programs wait for it");
+            tokio::time::sleep(ANSWER_PAUSE).await;
+            status = self.detect().await;
+        }
+        status
     }
 
     pub async fn stop(&self) {

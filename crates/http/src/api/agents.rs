@@ -24,6 +24,8 @@ fn program_name(text: &str) -> bool {
             .all(|&b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
+const START_PATIENCE: Duration = Duration::from_secs(8);
+
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     Status,
@@ -55,6 +57,12 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
+#[derive(Debug)]
+pub(super) enum HostStart {
+    Settled(Option<Arc<AgentHost>>),
+    Waiting,
+}
+
 #[derive(Debug, Default)]
 pub(super) struct Agents(tokio::sync::OnceCell<Arc<AgentHost>>);
 
@@ -69,7 +77,14 @@ impl Agents {
         }
     }
 
-    pub(super) async fn host<S: Services>(&self, api: &Arc<Api<S>>) -> Option<Arc<AgentHost>> {
+    pub(super) async fn soon<S: Services>(&self, api: &Arc<Api<S>>) -> HostStart {
+        match tokio::time::timeout(START_PATIENCE, self.host(api)).await {
+            Ok(host) => HostStart::Settled(host),
+            Err(_) => HostStart::Waiting,
+        }
+    }
+
+    async fn host<S: Services>(&self, api: &Arc<Api<S>>) -> Option<Arc<AgentHost>> {
         let host = self.0.get_or_try_init(|| build(api)).await;
         match host {
             Ok(host) => Some(Arc::clone(host)),
@@ -116,9 +131,9 @@ pub(super) async fn serve<S: Services>(
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let result = async {
-        let host = match api.agent_host.host(api).await {
-            Some(host) => host,
-            None => unavailable(),
+        let host = match api.agent_host.soon(api).await {
+            HostStart::Settled(Some(host)) => host,
+            HostStart::Settled(None) | HostStart::Waiting => unavailable(),
         };
         owner(api, &call.parts).await?;
         Ok(match route {
