@@ -34,19 +34,28 @@ void main() {
               : null;
         },
       );
+      final told = <bool>[];
       await t.pumpWidget(
         MaterialApp(
-          home: Scaffold(body: ReadFurther(Conversations(api, 'r'), 'dune')),
+          home: Scaffold(
+            body: ReadFurther(
+              Conversations(api, 'r'),
+              'dune',
+              changed: told.add,
+            ),
+          ),
         ),
       );
       await t.pumpAndSettle();
       final offer = find.text('I’ve read up to my place');
       expect(offer, behind ? findsOneWidget : findsNothing);
+      expect(told, [behind]);
       if (!behind) return;
       await t.tap(offer);
       await t.pumpAndSettle();
       expect(counted.single, endsWith('/books/dune/read-to-place'));
       expect(offer, findsNothing);
+      expect(told, [true, false]);
     });
   }
 }

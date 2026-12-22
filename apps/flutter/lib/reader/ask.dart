@@ -473,7 +473,12 @@ class AskPageState extends State<AskPage> {
                       ),
                       if (m.bookContext?['book'] case final String book
                           when !tv)
-                        ReadFurther(m.remote, book, key: ValueKey(book)),
+                        ReadFurther(
+                          m.remote,
+                          book,
+                          changed: m.readingBehind,
+                          key: ValueKey(book),
+                        ),
                       if (m.error != null)
                         text(
                           m.error!,

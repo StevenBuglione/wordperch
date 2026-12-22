@@ -144,6 +144,14 @@ class AskController extends ChangeNotifier {
     _publish();
   }
 
+  bool behind = false;
+
+  void readingBehind(bool value) {
+    if (behind == value) return;
+    behind = value;
+    _publish();
+  }
+
   Json? get bookContext {
     final title = contextTitle;
     final id = thread?['book'] as String? ?? book?.id;
@@ -156,7 +164,9 @@ class AskController extends ChangeNotifier {
         ? origin!.chapter
         : book?.chapter ?? recent?['upToChapter'] as int?;
     final part = remote.api.isDisplay ? 'Ch.' : 'Chapter';
-    final label = chapter == null ? title : '$title · up to $part $chapter';
+    final label = chapter == null || behind
+        ? title
+        : '$title · up to $part $chapter';
     return {
       'kind': 'book',
       'book': id,

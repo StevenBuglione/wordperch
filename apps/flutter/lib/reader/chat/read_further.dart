@@ -8,9 +8,10 @@ import '../components.dart';
 import '../i18n/language.dart';
 
 class ReadFurther extends StatefulWidget {
-  const ReadFurther(this.remote, this.book, {super.key});
+  const ReadFurther(this.remote, this.book, {this.changed, super.key});
   final Conversations remote;
   final String book;
+  final ValueChanged<bool>? changed;
   @override
   State<ReadFurther> createState() => _ReadFurtherState();
 }
@@ -25,10 +26,15 @@ class _ReadFurtherState extends State<ReadFurther> {
     unawaited(check());
   }
 
+  void show(bool value) {
+    setState(() => behind = value);
+    widget.changed?.call(value);
+  }
+
   Future<void> check() async {
     try {
       final found = await widget.remote.behind(widget.book);
-      if (mounted) setState(() => behind = found);
+      if (mounted) show(found);
     } on Object catch (_) {}
   }
 
@@ -37,7 +43,7 @@ class _ReadFurtherState extends State<ReadFurther> {
     setState(() => counting = true);
     try {
       await widget.remote.catchUp(widget.book);
-      if (mounted) setState(() => behind = false);
+      if (mounted) show(false);
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {

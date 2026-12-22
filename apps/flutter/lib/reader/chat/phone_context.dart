@@ -59,7 +59,7 @@ class ChatAttachment extends StatelessWidget {
                   weight: attached ? FontWeight.w500 : FontWeight.w400,
                   color: attached ? tone.ink : tone.secondary,
                 ),
-                if (chapter != null)
+                if (chapter != null && !chat.behind)
                   text(
                     words.tvReaderUpToChapter(chapter),
                     13,
