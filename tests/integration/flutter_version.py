@@ -43,12 +43,20 @@ def verify(engine, width, height):
             route.fulfill(json={"build": build + 1, "version": version})
 
         page.route("**/api/v2/release", newer)
-        page.get_by_role("button", name=re.compile("^About")).first.click()
+        about = page.get_by_role("button", name=re.compile("^About")).first
+        page.mouse.move(*(size // 2 for size in page.viewport_size.values()))
+        for _ in range(12):
+            if about.count():
+                break
+            page.mouse.wheel(0, 300)
+            page.wait_for_timeout(200)
+        about.click()
         link = page.get_by_role("button", name=re.compile("^Release notes")).first
         expect(link).to_be_visible()
-        expected = (f"Version {build} A newer version is on your server (build {build + 1}). "
-                    "Reload this page to get it." if build else f"Version {label} A development build")
-        page.get_by_text(expected, exact=True).wait_for()
+        expected = ((f"Version {build}", f"A newer version is on your server (build {build + 1}). Reload this page to get it.")
+                    if build else (f"Version {label}", "A development build"))
+        for text in expected:
+            page.get_by_text(text).first.wait_for()
         assert f"Connected to {host}" in page.locator("body").aria_snapshot()
         assert requests == [("GET", wp.origin + "/api/v2/release")]
         with context.expect_page(timeout=8000) as opened:

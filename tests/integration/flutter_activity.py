@@ -51,7 +51,7 @@ def verify(engine, width, height):
             expect_change(False, lambda: click(page, "Use usual settings"))
             expect_change(True, switch.click)
             assert writes == [dict(revision=1, private=False), dict(revision=2, private=True)]
-            click(page, "Dismiss")
+            page.keyboard.press("Escape")
             expect(button(page, "AI tasks finished")).to_have_count(0)
             assert not errors, errors
             print(engine.name, "finished task, review, privacy cancel, confirm and restore passed", flush=True)

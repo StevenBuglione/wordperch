@@ -56,14 +56,15 @@ def verify(engine, width, height):
             expect(button(page, "Continue")).to_be_visible()
             assert ref not in page.url and ref not in page.locator("body").aria_snapshot()
             assert not written
-            click(page, "Cancel")
+            page.get_by_role("button", name=re.compile("^(Close|Cancel)$")).first.click()
+            page.wait_for_timeout(350)
             assert not written
             visit("?connect=claude&handoff=" + ref)
             click(page, "Continue")
-            expect(button(page, "Open sign-in page")).to_be_visible()
+            expect(page.get_by_role("button", name=re.compile("^(Open sign-in page|Sign in to )")).first).to_be_visible()
             assert written == [("POST", redeem)]
             with page.expect_response(lambda r: r.url == wp.origin + finish and r.request.method == "DELETE"):
-                click(page, "Cancel")
+                page.get_by_role("button", name=re.compile("^(Close|Cancel)$")).first.click()
             page.reload()
             accessible(page)
             expect(button(page, "Back")).to_be_visible()

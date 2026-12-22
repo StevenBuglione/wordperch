@@ -14,7 +14,7 @@ from urllib.request import Request
 from playwright.sync_api import expect, sync_playwright
 
 from kavita_contract import OPEN
-from flutter_reader import accessible, button, click, open_reader, reading_server
+from flutter_reader import administration, accessible, button, click, open_reader, reading_server
 
 ROOT = Path(__file__).resolve().parents[2]
 COMPONENT = ROOT / "plugins/fixtures/probe/probe.wasm"
@@ -49,12 +49,8 @@ def upload(browser, wp, owner, width, height, errors):
     try:
         page.goto(wp.origin + "/reader/")
         accessible(page)
-        click(page, "Administration")
-        if 600 <= width < 850 and height >= 500:
-            page.get_by_role("button", name="Admin pages").first.click()
-            page.get_by_role("menuitem", name="Plugins", exact=True).click()
-        else:
-            click(page, "Plugins")
+        administration(page)
+        click(page, "Plugins")
         expect(button(page, "Install plugin")).to_be_visible()
 
         def send(name, data):

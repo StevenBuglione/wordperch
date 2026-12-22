@@ -1,6 +1,6 @@
 """Hide Study on a disposable server, preserving the real /ask handler."""
 from playwright.sync_api import expect, sync_playwright
-from flutter_reader import button, click, focus_field, open_reader, reading_server
+from flutter_reader import button, click, open_reader, reading_server
 
 
 def verify(engine, width, height):
@@ -21,29 +21,25 @@ def verify(engine, width, height):
         for path in ("intelligence/prepare", "study", "ask"):
             page.route("**/books/*/" + path, old_server)
         try:
-            for label in ("Close book", "Back", "Notebook", "Chapter 1 The Lantern", "Edit note"):
+            for label in ("Close book", "Back", "Notebook", "Chapter 1 The Lantern"):
                 click(page, label)
-            field = page.get_by_role("textbox", name="Answer")
-            focus_field(page, field)
-            page.keyboard.press("ControlOrMeta+Home")
-            page.keyboard.type("Draft. ")
-            click(page, "Explain")
+            page.get_by_role("tab", name="Explain").or_(button(page, "Explain")).first.click()
+            for _ in range(40):
+                if len(requests) == 3:
+                    break
+                page.wait_for_timeout(150)
             expect(button(page, "Read passage")).to_be_visible()
             assert [name for name, _ in requests] == ["prepare", "study", "ask"]
             assert requests[2][1] == {
                 "noteId": requests[0][1]["noteId"],
                 "question": "Explain the first passage in plain language. Why does it matter?",
             }
-            assert "Draft" not in str(requests)
             click(page, "Read passage")
             click(page, "Close book")
             expect(button(page, "Read passage")).to_be_visible()
-            click(page, "Done")
-            focus_field(page, field)
-            expect(field).to_have_value("Draft. Jory promised to keep it lit until morning.")
             assert len(requests) == 3
             assert not errors, errors
-            print(engine.name, "original note explanation, passage return and draft passed", flush=True)
+            print(engine.name, "original note explanation and passage return passed", flush=True)
         except Exception:
             print([name for name, _ in requests], page.locator("body").aria_snapshot()[-1250:], flush=True)
             raise

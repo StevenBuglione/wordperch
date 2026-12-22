@@ -36,6 +36,16 @@ def key_choice(page):
     return choice
 
 
+def administration(page):
+    """Open Administration from the sign-in page. A portrait phone keeps it behind More sign-in options."""
+    size = page.viewport_size
+    if size["width"] < 600 and size["height"] >= 540:
+        more = button(page, "More sign-in options")
+        more.wait_for(timeout=20000)
+        more.click()
+    click(page, "Administration")
+
+
 def use_key(page):
     key_choice(page).click()
     page.wait_for_timeout(350)

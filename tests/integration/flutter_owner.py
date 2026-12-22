@@ -3,7 +3,7 @@ import re
 
 from playwright.sync_api import sync_playwright, expect
 
-from flutter_reader import accessible, click, reading_server
+from flutter_reader import administration, accessible, button, click, reading_server
 
 
 def verify(browser, width, height):
@@ -16,28 +16,21 @@ def verify(browser, width, height):
         page.context.add_cookies([{"url": wp.origin, "name": name, "value": value, "httpOnly": True}])
         page.goto(wp.origin + "/reader/")
         accessible(page)
-        click(page, "Administration")
+        administration(page)
 
         def see(text):
             page.wait_for_function("""name => [...document.querySelectorAll('flt-semantics')].some(
                 node => (node.getAttribute('aria-label') || node.innerText || '').includes(name))""", arg=text)
 
-        phone = width < 600 or height < 500
         def visit(section, label):
-            if phone:
-                if section != "Libraries":
-                    click(page, "Back")
-                click(page, "Server settings" if section == "Settings" else section)
-            elif width < 850:
-                page.get_by_role('button', name='Admin pages').first.click()
-                page.get_by_role("menuitem", name=section, exact=True).click()
-            else:
-                click(page, section)
+            if section != "Libraries":
+                click(page, "Back")
+            click(page, "Server settings" if section == "Settings" else section)
             see(label)
 
         see("System health")
         visit("Libraries", "Review new library")
-        visit("Readers and devices", "Invite reader")
+        visit("Readers and devices", "Invite a WordPerch reader")
         click(page, "Permissions")
         see("All their libraries")
         download = page.get_by_role("switch", name="Download books")
@@ -65,14 +58,11 @@ def verify(browser, width, height):
         visit("API keys", "Make key")
         visit("Feedback", "No feedback yet.")
         visit("Settings", "Offline copies")
-        if phone:
-            copies = page.get_by_role("button", name=re.compile(r"^Offline copies"))
-            copies.click()
-            click(page, "10 GB")
-            expect(copies).to_have_accessible_name(re.compile(r"10 GB"))
-        else:
-            page.get_by_role("checkbox", name="10 GB", exact=True).click()
-            expect(page.get_by_role("checkbox", name="10 GB", exact=True)).to_be_checked()
+        copies = page.get_by_role("button", name=re.compile(r"^Offline copies"))
+        copies.click()
+        limit = page.get_by_role("checkbox", name="10 GB", exact=True)
+        limit.or_(button(page, "10 GB")).first.click()
+        expect(copies).to_have_accessible_name(re.compile(r"10 GB"))
         assert admin("settings")["offlineCacheGb"] == 10
         guest = browser.new_page(viewport={"width": width, "height": height})
         guest.goto(wp.origin + "/reader/?invite=synthetic-code")

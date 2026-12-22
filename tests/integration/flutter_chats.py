@@ -27,7 +27,7 @@ def verify(engine, width, height):
             expect(page).to_have_url(re.compile("#/ask$"))
             page.reload()
             accessible(page)
-            expect(button(page, "Send")).to_be_visible()
+            expect(page.get_by_role("textbox", name=re.compile("^Ask (anything|about)")).first).to_be_visible()
             click(page, "Chats")
             expect(page).to_have_url(re.compile("#/chats$"))
             saved = page.get_by_role("button", name=re.compile("^Ferry crossing, Ask"))
@@ -36,7 +36,7 @@ def verify(engine, width, height):
             click(page, "Pin to the top")
             assert wp.request(path, session=reader)[0]["thread"]["pinned"]
             saved.click()
-            expect(button(page, "Send")).to_be_visible()
+            expect(page.get_by_role("textbox", name=re.compile("^Ask (anything|about)")).first).to_be_visible()
             expect(page).to_have_url(re.compile("#/chats/" + thread["id"] + "$"))
             page.reload()
             accessible(page)
@@ -45,9 +45,9 @@ def verify(engine, width, height):
             # open. No question or model request is needed for this event.
             changed = "Return ferry"
             wp.request(path, method="PATCH", body=dict(title=changed), session=reader)
-            expect(page.get_by_role('banner', name=re.compile('^'+changed+r'\b'))).to_be_visible()
+            expect(page.get_by_role('banner', name=re.compile('^'+changed+r'\b')).or_(page.get_by_role('heading', name=re.compile('^'+changed+r'\b'))).first).to_be_visible()
             wp.request(path, method="PATCH", body=dict(title=title), session=reader)
-            expect(page.get_by_role('banner', name=re.compile('^'+title+r'\b'))).to_be_visible()
+            expect(page.get_by_role('banner', name=re.compile('^'+title+r'\b')).or_(page.get_by_role('heading', name=re.compile('^'+title+r'\b'))).first).to_be_visible()
             click(page, "Don’t include The Lantern")
             click(page, "Choose a model")
             click(page, "Close")
@@ -57,6 +57,7 @@ def verify(engine, width, height):
             assert not wp.request(path, session=reader)[0]["thread"].get("pinned", False)
             click(page, "More for " + title)
             click(page, "Delete chat")
+            click(page, "Delete")
             expect(saved).to_have_count(0)
             assert not wp.request(base, session=reader)[0].get("threads")
             assert writes == ["PATCH", "PATCH", "DELETE"], writes
