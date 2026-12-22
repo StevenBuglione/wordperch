@@ -1,0 +1,215 @@
+mod session;
+mod turns;
+
+#[cfg(test)]
+mod service;
+#[cfg(test)]
+mod tests;
+
+#[cfg(test)]
+use wordperch_harness::checks;
+
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use serde_json::{Value, json};
+use wordperch_harness::{
+    Conversation, Failure, Input, Operation, OperationKind, Output, Problem, ProposedAction, Replies, Support,
+    Translator,
+};
+
+use session::{refusal, setup};
+use turns::{Answers, Hearing};
+
+const MOST_SOUND: usize = 1 << 20;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stage {
+    Greeting,
+    Settling,
+    Talking,
+}
+
+#[derive(Debug)]
+struct Realtime {
+    asked: Conversation,
+    stage: Stage,
+    answers: Answers,
+    hearing: Hearing,
+}
+
+fn text<'a>(message: &'a Value, at: &str) -> &'a str {
+    message.pointer(at).and_then(Value::as_str).unwrap_or_default()
+}
+
+impl Translator for Realtime {
+    fn support() -> Support {
+        Support {
+            revision: wordperch_harness::REVISION,
+            operations: vec![OperationKind::Conversation],
+            tasks: Vec::new(),
+            streaming: true,
+            reasoning: false,
+            chooses_model: true,
+            images: false,
+            tools: false,
+            actions: vec!["bookmark".into()],
+        }
+    }
+
+    fn open(operation: Operation, _: &mut Replies) -> Result<Self, Failure> {
+        let Operation::Conversation(asked) = operation else {
+            return Err(Problem::Unsupported.because("only holds live conversations"));
+        };
+        Ok(Self {
+            asked,
+            stage: Stage::Greeting,
+            answers: Answers::default(),
+            hearing: Hearing::default(),
+        })
+    }
+
+    fn handle(&mut self, input: Input, replies: &mut Replies) {
+        match input {
+            Input::Line(line) => {
+                if let Ok(message) = serde_json::from_str::<Value>(&line) {
+                    self.told(&message, replies);
+                }
+            }
+            Input::Audio(pcm) if self.stage == Stage::Talking => {
+                self.answers.asks();
+                replies.send(&json!({"type": "input_audio_buffer.append", "audio": STANDARD.encode(pcm)}));
+            }
+            Input::Text(question) if self.stage == Stage::Talking => self.typed(&question, replies),
+            Input::Interrupt if self.stage == Stage::Talking => self.interrupt(replies),
+            Input::Exited(_) => replies.fail(Problem::Unavailable.because("closed the connection")),
+            Input::Stop => replies.finish(""),
+            Input::Audio(_) | Input::Text(_) | Input::Interrupt | Input::ToolResult(_) => {}
+        }
+    }
+}
+
+impl Realtime {
+    fn typed(&mut self, question: &str, replies: &mut Replies) {
+        let content = json!([{"type": "input_text", "text": question}]);
+        let item = json!({"type": "message", "role": "user", "content": content});
+        replies.send(&json!({"type": "conversation.item.create", "item": item}));
+        replies.send(&json!({"type": "response.create"}));
+        self.answers.asks();
+        self.answers.expect();
+    }
+
+    fn interrupt(&mut self, replies: &mut Replies) {
+        replies.send(&json!({"type": "input_audio_buffer.clear"}));
+        if let Some(cancel) = self.answers.interrupt() {
+            replies.send(&cancel);
+        }
+        self.hearing.interrupt();
+    }
+
+    fn told(&mut self, message: &Value, replies: &mut Replies) {
+        let kind = text(message, "/type");
+        match (self.stage, kind) {
+            (Stage::Greeting, "session.created") => {
+                replies.send(&setup(&self.asked, message.get("session")));
+                self.stage = Stage::Settling;
+            }
+            (Stage::Settling, "session.updated") => {
+                self.stage = Stage::Talking;
+                let model = text(message, "/session/model");
+                replies.push(Output::Started((!model.is_empty()).then(|| model.to_owned())));
+            }
+            (Stage::Greeting | Stage::Settling, "error") => replies.fail(refusal(message, true)),
+            (Stage::Talking, "error") => {
+                self.answers.unasked();
+                if session::ends(message) {
+                    replies.fail(refusal(message, false));
+                }
+            }
+            (Stage::Talking, _) => self.event(kind, message, replies),
+            (Stage::Greeting | Stage::Settling, _) => {}
+        }
+    }
+
+    fn event(&mut self, kind: &str, message: &Value, replies: &mut Replies) {
+        let item = text(message, "/item_id");
+        match kind {
+            "input_audio_buffer.speech_started" => self.hearing.starts(item),
+            "input_audio_buffer.committed" => {
+                if self.hearing.waits(item) {
+                    self.answers.expect();
+                }
+            }
+            "conversation.item.input_audio_transcription.delta" => {
+                self.hearing.piece(item, text(message, "/delta"), replies);
+            }
+            "conversation.item.input_audio_transcription.completed" => {
+                self.hearing.line(item, text(message, "/transcript"), replies);
+            }
+            "conversation.item.input_audio_transcription.failed" => self.hearing.unheard(item, replies),
+            "response.created" => {
+                if let Some(cancel) = self.answers.created(text(message, "/response/id")) {
+                    replies.send(&cancel);
+                }
+            }
+            "response.output_audio.delta" | "response.audio.delta" => {
+                let sound = STANDARD.decode(text(message, "/delta")).unwrap_or_default();
+                let answer = self.answers.number(text(message, "/response_id"));
+                if let (Some(answer), 1..=MOST_SOUND) = (answer, sound.len()) {
+                    let pcm = self.answers.whole(sound);
+                    self.hearing.after(turns::sound(answer, pcm), replies);
+                }
+            }
+            "response.output_audio_transcript.delta"
+            | "response.audio_transcript.delta"
+            | "response.output_text.delta"
+            | "response.text.delta" => {
+                let piece = text(message, "/delta");
+                if let Some(answer) = self.answers.says(text(message, "/response_id"), piece) {
+                    self.hearing.after(turns::words(answer, piece, false), replies);
+                }
+            }
+            "response.output_item.done" => self.proposed(message, replies),
+            "response.done" => self.finished(message, replies),
+            _ => {}
+        }
+    }
+
+    fn proposed(&mut self, message: &Value, replies: &mut Replies) {
+        if text(message, "/item/type") != "function_call" {
+            return;
+        }
+        let (name, call) = (text(message, "/item/name"), text(message, "/item/call_id"));
+        if self.answers.number(text(message, "/response_id")).is_none() || call.is_empty() {
+            return;
+        }
+        let item = json!({"type": "function_call_output", "call_id": call, "output": "The reader will be asked."});
+        replies.send(&json!({"type": "conversation.item.create", "item": item}));
+        self.answers.follows();
+        if let Some(action) = self.asked.actions.iter().find(|action| *action == name) {
+            let action = action.clone();
+            self.hearing.propose(action, replies);
+        }
+    }
+
+    fn finished(&mut self, message: &Value, replies: &mut Replies) {
+        let failed = text(message, "/response/status") == "failed";
+        let Some(done) = self.answers.done(text(message, "/response/id")) else {
+            return;
+        };
+        self.hearing.release(replies);
+        if failed && session::ends(message) {
+            return replies.fail(refusal(message, false));
+        }
+        if done.follow {
+            replies.send(&json!({"type": "response.create"}));
+        } else if !done.said.is_empty() {
+            replies.answer(done.answer, done.said, true);
+        }
+    }
+}
+
+fn proposal(action: String, turn: u32) -> Output {
+    Output::Proposed(ProposedAction { action, turn })
+}
+
+wordperch_harness::translator!(Realtime);

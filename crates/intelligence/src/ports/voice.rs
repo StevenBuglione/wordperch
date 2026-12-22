@@ -14,8 +14,4 @@ impl wordperch_intelligence_api::voice::VoiceCalls<wordperch_store::Sqlite, crat
     ) -> Result<String> {
         crate::voice::passage::<C>(db, reader, book, href, offset)
     }
-    #[inline]
-    fn refusal(db: &Connection, reader: &str) -> Result<Option<(&'static str, &'static str)>> {
-        crate::voice::refusal(db, reader)
-    }
 }

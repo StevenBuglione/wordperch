@@ -152,9 +152,14 @@ pub use speech::{
     SpeechConsent, SpeechPassage, SpeechService, SpeechServiceChange, SpeechSpeaker, SpeechSpeakers, SpeechVoice,
     SpeechVoices,
 };
+pub use voice::agents::{
+    VoiceAgentChange, VoiceAgentInfo, VoiceAgentName, VoiceAgents, VoiceFirstAgent, VoiceProblem, VoiceService,
+    VoiceServiceChange, VoiceTest,
+};
 pub use voice::{
-    VoiceAnswer, VoiceCancel, VoiceChooseReplies, VoiceClientMessage, VoiceConnected, VoiceDenied, VoiceDropped,
-    VoiceEnd, VoiceEnded, VoiceHeard, VoiceListen, VoiceOpen, VoiceReplies, VoiceServerMessage, VoiceText,
+    VoiceAction, VoiceAnswer, VoiceCancel, VoiceChooseReplies, VoiceClientMessage, VoiceConnected, VoiceDenied,
+    VoiceDropped, VoiceEnd, VoiceEnded, VoiceHeard, VoiceListen, VoiceOpen, VoiceReplies, VoiceServerMessage,
+    VoiceSpeaking, VoiceStopped, VoiceText,
 };
 
 pub fn register_all(registry: &mut crate::wire::Registry) {
@@ -167,6 +172,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     editions::register(registry);
     notebook::register(registry);
     speech::register(registry);
+    voice::agents::register(registry);
     register_sr_to_vo(registry);
     register_wo_to_xr(registry);
 }

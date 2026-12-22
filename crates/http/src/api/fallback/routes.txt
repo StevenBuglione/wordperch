@@ -17,6 +17,14 @@ health
           (method:GET) *
           (method:PUT) *
           (method:DELETE) *
+        voice
+          (method:GET) *
+          (method:PUT) *
+          (method:DELETE) *
+          first
+            (method:PUT) *
+          test
+            (method:POST) *
         library
           (method:POST) *
           replacement
@@ -301,6 +309,10 @@ health
             (method:DELETE) *
         voice
           (method:GET) *
+          agents
+            (method:GET) *
+            {agent}
+              (method:PUT) *
           live
             (method:GET)
               (header:Connection = Upgrade)

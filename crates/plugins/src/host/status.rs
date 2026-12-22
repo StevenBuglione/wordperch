@@ -172,6 +172,8 @@ pub(super) fn info(
         } else {
             PluginStatus::AwaitingApproval
         }
+    } else if manifest.voice.is_some() {
+        blocker(package, record, developer).unwrap_or(PluginStatus::Active)
     } else if loaded.get(&manifest.id) == Some(&package.sha256) {
         PluginStatus::Active
     } else if failure.is_some() {

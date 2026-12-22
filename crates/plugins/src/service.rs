@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use wasmtime::component::Resource;
+use wordperch_harness_api::{Failure, Problem};
 use wordperch_net::service::{Entered, Incoming, KeyHeader, Message, Request, Service, ServiceError, Session};
 
 use crate::bindings::aloud::wordperch::plugin::service as wit;
@@ -46,6 +47,37 @@ impl Access {
 
     pub(crate) fn host(&self) -> String {
         self.service.host()
+    }
+
+    pub(crate) async fn connect(&self, path: &str) -> Result<Session, Failure> {
+        if !self.spec.allows(path) {
+            return Err(Failure::new(
+                Problem::NotAllowed,
+                "asked for a path its manifest doesn't list",
+            ));
+        }
+        self.service.connect(path).await.map_err(|error| lost(&error))
+    }
+}
+
+fn lost(error: &ServiceError) -> Failure {
+    let problem = match error {
+        ServiceError::KeyRejected => Problem::Account,
+        ServiceError::Failed(_) | ServiceError::Timeout => Problem::Unavailable,
+        ServiceError::Refused(_) => Problem::Failed,
+    };
+    Failure::new(problem, error.to_string())
+}
+
+pub(crate) async fn say(session: &mut Session, message: String) -> Result<(), Failure> {
+    session.send(Message::Text(message)).await.map_err(|error| lost(&error))
+}
+
+pub(crate) async fn hear(session: &mut Session) -> Result<Option<String>, Failure> {
+    match session.next().await.map_err(|error| lost(&error))? {
+        Some(Message::Text(text)) => Ok(Some(text)),
+        Some(Message::Binary(_)) => Err(Failure::new(Problem::Failed, "sent a message that isn't text")),
+        None => Ok(None),
     }
 }
 

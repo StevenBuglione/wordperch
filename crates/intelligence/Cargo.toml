@@ -37,6 +37,7 @@ wordperch-openui = { path = "../openui" }
 wordperch-store = { path = "../store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 wordperch-harness-api = { path = "../harness-api" }
+wordperch-voice-api = { path = "../voice-api" }
 wordperch-intelligence-api = { path = "../intelligence-api" }
 wordperch-reading-api = { path = "../reading-api" }
 wordperch-library-api = { path = "../library-api" }
@@ -46,6 +47,7 @@ zeroize = "1.9"
 
 [dev-dependencies]
 wordperch-intelligence-api = { path = "../intelligence-api", features = ["contract"] }
+wordperch-voice-api = { path = "../voice-api", features = ["contract"] }
 tempfile = "3"
 wordperch-testkit = { path = "../testkit", features = ["provider-contract"] }
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }

@@ -95,6 +95,8 @@ impl wordperch_http::Services for Wired {
     type PluginRegistries = wordperch_plugins::registry::Registries;
     type SpeechChoices = wordperch_speech::Speech;
     type SpeechConnect = wordperch_speech::Speech;
+    type VoiceChoices = wordperch_intelligence::Intelligence;
+    type VoiceConnect = wordperch_intelligence::Intelligence;
     type Ai = wordperch_intelligence::Intelligence;
     type AiAgentTokens = wordperch_intelligence::Intelligence;
     type AiAsking = wordperch_intelligence::Intelligence;

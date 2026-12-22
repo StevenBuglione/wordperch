@@ -2,7 +2,11 @@ pub mod acp;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod bench;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod checks;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod contract;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod rehearsal;
 mod translator;
 
 #[doc(hidden)]
@@ -29,8 +33,8 @@ pub use bindings::exports::wordperch::plugin::harness::{
 pub use translator::{REVISION, Replies, Translator};
 #[cfg(not(target_arch = "wasm32"))]
 pub use wordperch_plugin::manifest::{
-    self, Argument, Guard, HarnessSpec, Launch, LibrarySource, ProgramSignIn, Protocol, Source, Supply, SupplyLimits,
-    Values,
+    self, ACTIONS, Argument, Guard, HarnessSpec, Launch, LibrarySource, MODEL_SETTING, ProgramSignIn, Protocol, Source,
+    Supply, SupplyLimits, Values, VoiceName, VoiceSpec,
 };
 
 #[doc(hidden)]

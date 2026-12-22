@@ -270,12 +270,16 @@
               ./plugins/harnesses/opencode/wordperch-opencode.wasm
               ./plugins/harnesses/codex/wordperch-codex.wasm
               ./plugins/harnesses/claude/wordperch-claude.wasm
+              ./plugins/voice-agents/realtime/wordperch-realtime.wasm
               ./plugins/fixtures/SHA256SUMS
               # The host and the SDK read one definition of what a plugin declares.
               ./plugins/sdk/rust/src/manifest/declared.rs
               ./plugins/sdk/rust/src/manifest/harness.rs
               ./plugins/sdk/rust/src/manifest/protocol.rs
               ./plugins/sdk/rust/src/manifest/supply.rs
+              ./plugins/sdk/rust/src/manifest/voice.rs
+              ./plugins/sdk/harness/src/checks.rs
+              ./plugins/voice-agents/realtime/src/service.rs
               ./VERSION
               (pkgs.lib.fileset.maybeMissing ./CHANGELOG.md)
             ];

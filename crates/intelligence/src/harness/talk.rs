@@ -1,16 +1,26 @@
+use std::collections::VecDeque;
 use std::time::Duration;
 
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use wordperch_harness_api::{Conversation, Failure, Input, Loaded, Operation, Outcome, Output, Problem};
+use wordperch_voice_api::{Line, VoiceFormat};
 
 use super::{Program, Running};
 
 const WORDS: usize = 64;
-const ANSWERS: usize = 512;
+const ANSWERS: usize = 32;
+const MOST_PENDING: usize = 512;
+
+enum Told {
+    Output(Output),
+    Stopped,
+}
 
 pub struct Talk {
     say: mpsc::Sender<Input>,
+    told: mpsc::Receiver<Told>,
+    stopping: usize,
     running: JoinHandle<()>,
     patience: Duration,
 }
@@ -21,30 +31,67 @@ impl std::fmt::Debug for Talk {
     }
 }
 
+type Began = Result<(Running, Vec<Output>), Failure>;
+
 impl Talk {
     pub async fn open(
         loaded: &Loaded,
         program: Program,
         talk: Conversation,
         patience: Duration,
-    ) -> Result<(Self, mpsc::Receiver<Output>), Failure> {
-        let opening = opened(loaded, program, talk);
+    ) -> Result<Self, Failure> {
+        let beginning = Running::start(loaded, program, Operation::Conversation(talk));
+        Self::began(beginning, patience).await
+    }
+
+    pub async fn over(
+        format: &VoiceFormat,
+        line: impl Future<Output = Result<Box<dyn Line>, Failure>>,
+        talk: Conversation,
+        patience: Duration,
+    ) -> Result<Self, Failure> {
+        let beginning = async {
+            let operation = Operation::Conversation(talk);
+            Running::dialled(format.harness.as_ref(), &format.spec.protocol, line.await?, operation).await
+        };
+        Self::began(beginning, patience).await
+    }
+
+    async fn began(beginning: impl Future<Output = Began>, patience: Duration) -> Result<Self, Failure> {
         let late = || Failure::new(Problem::OutcomeUnknown, "did not start the conversation in time");
-        let running = tokio::time::timeout(patience, opening)
+        let running = tokio::time::timeout(patience, async { opened(beginning.await?).await })
             .await
             .unwrap_or_else(|_| Err(late()))?;
         let (say, said) = mpsc::channel(WORDS);
         let (tell, told) = mpsc::channel(ANSWERS);
         let running = tokio::spawn(carry(running, said, tell));
-        Ok((Self { say, running, patience }, told))
+        Ok(Self {
+            say,
+            told,
+            stopping: 0,
+            running,
+            patience,
+        })
     }
 
-    pub async fn say(&self, input: Input) {
+    pub async fn say(&mut self, input: Input) {
+        self.stopping += usize::from(input == Input::Interrupt);
         drop(self.say.send(input).await);
     }
 
-    pub async fn close(self) {
+    pub async fn heard(&mut self) -> Option<Output> {
+        loop {
+            match self.told.recv().await? {
+                Told::Stopped => self.stopping = self.stopping.saturating_sub(1),
+                Told::Output(output) if self.stopping > 0 && answers(&output) => {}
+                Told::Output(output) => return Some(output),
+            }
+        }
+    }
+
+    pub async fn close(mut self) {
         self.say(Input::Stop).await;
+        drop(self.told);
         let stop = self.running.abort_handle();
         if tokio::time::timeout(self.patience, self.running).await.is_err() {
             stop.abort();
@@ -52,8 +99,11 @@ impl Talk {
     }
 }
 
-async fn opened(loaded: &Loaded, program: Program, talk: Conversation) -> Result<Running, Failure> {
-    let (mut running, mut outputs) = Running::start(loaded, program, Operation::Conversation(talk)).await?;
+const fn answers(output: &Output) -> bool {
+    matches!(output, Output::Answer { .. } | Output::Audio { .. })
+}
+
+async fn opened((mut running, mut outputs): (Running, Vec<Output>)) -> Result<Running, Failure> {
     loop {
         for output in outputs {
             match output {
@@ -81,26 +131,42 @@ async fn opened(loaded: &Loaded, program: Program, talk: Conversation) -> Result
     }
 }
 
-async fn carry(mut running: Running, mut said: mpsc::Receiver<Input>, tell: mpsc::Sender<Output>) {
+async fn carry(mut running: Running, mut said: mpsc::Receiver<Input>, tell: mpsc::Sender<Told>) {
     let mut listening = true;
+    let mut pending: VecDeque<Told> = VecDeque::new();
     while !running.ended() {
         let input = tokio::select! {
+            biased;
             input = said.recv(), if listening => {
-                listening = input.as_ref().is_some_and(|input| *input != Input::Stop);
-                Ok(input.unwrap_or(Input::Stop))
+                let input = input.unwrap_or(Input::Stop);
+                listening = input != Input::Stop;
+                Ok(input)
             }
-            heard = running.heard() => heard,
-        };
-        let outputs = match input {
-            Ok(input) => running.feed(input).await,
-            Err(failure) => vec![Output::Ended(Outcome::Failed(failure))],
-        };
-        for output in outputs {
-            let last = matches!(output, Output::Ended(_));
-            drop(tell.try_send(output));
-            if last {
-                return;
+            room = tell.reserve(), if !pending.is_empty() => {
+                match (room, pending.pop_front()) {
+                    (Ok(room), Some(output)) => room.send(output),
+                    (Ok(_), None) => {}
+                    (Err(_), _) => pending.clear(),
+                }
+                continue;
             }
+            heard = running.heard(), if pending.len() < MOST_PENDING => heard,
+        };
+        if input == Ok(Input::Interrupt) {
+            pending.retain(|told| !matches!(told, Told::Output(output) if answers(output)));
+            pending.push_back(Told::Stopped);
+        }
+        match input {
+            Ok(input) => pending.extend(running.feed(input).await.into_iter().map(Told::Output)),
+            Err(failure) => {
+                pending.push_back(Told::Output(Output::Ended(Outcome::Failed(failure))));
+                break;
+            }
+        }
+    }
+    for output in pending {
+        if tell.send(output).await.is_err() {
+            return;
         }
     }
 }

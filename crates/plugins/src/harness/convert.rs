@@ -61,6 +61,7 @@ pub(super) fn operation(operation: api::Operation) -> wit::Operation {
             context: talk.context,
             language: talk.language,
             model: talk.model,
+            voice: talk.voice,
             actions: talk.actions,
         }),
     }

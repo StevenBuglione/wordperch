@@ -705,12 +705,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-sample-hello-talk"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "serde_json",
+ "wordperch-harness",
+]
+
+[[package]]
 name = "wordperch-sample-hello-voice"
 version = "0.0.0"
 dependencies = [
  "serde",
  "serde_json",
  "wordperch-plugin",
+]
+
+[[package]]
+name = "wordperch-voice-realtime"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "serde_json",
+ "wordperch-harness",
 ]
 
 [[package]]

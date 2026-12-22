@@ -111,7 +111,7 @@ pub fn inspect(bytes: &[u8], fixture: bool) -> Inspection {
     if found
         .manifest
         .as_ref()
-        .is_some_and(|manifest| manifest.harness.is_some())
+        .is_some_and(|manifest| manifest.harness.is_some() || manifest.voice.is_some())
     {
         let problems = harness_problems(&found);
         found.report.problems.extend(problems);
@@ -140,7 +140,7 @@ fn harness_problems(found: &Inspection) -> Vec<String> {
     let mut problems: Vec<String> = found
         .imports
         .iter()
-        .map(|name| format!("A harness component imports nothing, but this one imports {name}."))
+        .map(|name| format!("A harness or voice component imports nothing, but this one imports {name}."))
         .collect();
     let export = interface(HARNESS);
     if !found.exports.contains(&export) {

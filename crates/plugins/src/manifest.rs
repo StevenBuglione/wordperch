@@ -8,12 +8,15 @@ pub mod declared;
 mod harness {
     pub(super) use wordperch_harness_api::HarnessSpec;
 }
+mod voice {
+    pub(super) use wordperch_harness_api::{MODEL_SETTING, VoiceSpec};
+}
 
-pub use wordperch_harness_api::HarnessSpec;
+pub use wordperch_harness_api::{HarnessSpec, MODEL_SETTING, VoiceSpec};
 
 pub use declared::{
     AGENT_HARNESS, CONTRACTS, DataUse, Declared, KeyHeader, KeyUse, Payer, Provided, READING_ALOUD, SERVICE,
-    ServiceSpec, SignIn, network_host,
+    ServiceSpec, SignIn, VOICE_AGENT, network_host,
 };
 
 pub const API_MAJOR: i32 = 2;
@@ -82,6 +85,8 @@ pub struct Manifest {
     pub reads: Vec<String>,
     #[serde(default)]
     pub harness: Option<HarnessSpec>,
+    #[serde(default)]
+    pub voice: Option<VoiceSpec>,
     #[serde(default)]
     pub main: Option<serde_json::Value>,
 }
@@ -169,11 +174,12 @@ impl Manifest {
         if !distinct(self.settings.iter().map(|setting| &setting.key)) {
             out.push("setting keys repeat".to_owned());
         }
-        out.extend(self.declared().problems());
+        let settings: Vec<&str> = self.settings.iter().map(|setting| setting.key.as_str()).collect();
+        out.extend(self.declared(&settings).problems());
         out
     }
 
-    fn declared(&self) -> Declared<'_> {
+    fn declared<'a>(&'a self, settings: &'a [&'a str]) -> Declared<'a> {
         Declared {
             api_minor: self.api_minor,
             permissions: &self.permissions,
@@ -182,6 +188,8 @@ impl Manifest {
             data: self.data.as_ref(),
             reads: &self.reads,
             harness: self.harness.as_ref(),
+            voice: self.voice.as_ref(),
+            settings,
         }
     }
 

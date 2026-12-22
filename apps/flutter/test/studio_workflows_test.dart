@@ -6,6 +6,7 @@ import 'package:wordperch_playground/data/edition.dart';
 import 'package:wordperch_playground/data/notebook.dart';
 import 'package:wordperch_playground/data/notes.dart';
 import 'package:wordperch_playground/data/study.dart';
+import 'package:wordperch_playground/data/voice_agents.dart';
 import 'package:wordperch_playground/reader/voice/conversation.dart';
 import 'package:wordperch_playground/studio/library.dart';
 import 'package:wordperch_playground/studio/voice.dart';
@@ -125,7 +126,7 @@ void main() {
   testWidgets(
     'Synthetic conversation supplies both halves without audio permission',
     (t) async {
-      final talk = sampleConversation('Sample');
+      final talk = sampleConversation(voiceNamed('Sample'));
       await talk.start((bookId: 'test', href: 'a', offset: 0));
       await t.pump(const Duration(milliseconds: 300));
       expect(talk.phase, TalkPhase.ready);

@@ -2,6 +2,7 @@ use std::sync::{Arc, LazyLock};
 
 use tokio::sync::OnceCell;
 use wordperch_harness_api::{Fault, Harness as _, HarnessSpec, Harnesses, Loaded, OperationKind, Pending, Supplied};
+use wordperch_plugins_api::host::VoiceFormat;
 
 use super::{Bounds, Translator};
 use crate::host::Host;
@@ -122,4 +123,29 @@ impl Harnesses for Installed {
     fn supplied(&self) -> Vec<Arc<Supplied>> {
         self.host.as_ref().map_or_default(Host::supplied_programs)
     }
+}
+
+const REALTIME: &[u8] = include_bytes!("../../../../plugins/voice-agents/realtime/wordperch-realtime.wasm");
+static FORMAT: OnceCell<VoiceFormat> = OnceCell::const_new();
+
+fn format() -> Option<VoiceFormat> {
+    let engine = crate::engine::engine().ok()?;
+    let package = package::read(&engine, REALTIME, false).ok()?;
+    let spec = package.manifest.voice?;
+    if !crate::reviewed::shipped(&package.sha256) {
+        return None;
+    }
+    let translator = Translator::of(engine, &package.component, Bounds::default()).ok()?;
+    Some(VoiceFormat {
+        harness: Arc::new(translator),
+        spec,
+    })
+}
+
+pub async fn realtime() -> Option<VoiceFormat> {
+    let loading = || async {
+        let format = tokio::task::spawn_blocking(format).await;
+        format.ok().flatten().ok_or(())
+    };
+    FORMAT.get_or_try_init(loading).await.ok().cloned()
 }

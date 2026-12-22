@@ -37,6 +37,7 @@ host::# [derive (Debug , Clone , PartialEq , Eq , thiserror :: Error)] # [error 
 host::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Inspected { pub id : String , pub sha256 : String , }
 host::# [derive (Debug , Clone)] pub struct PluginSpeaker { pub id : String , pub name : String , pub destination : String , pub data : Option < PluginData > , pub speaker : Arc < dyn Speaker > , }
 host::# [derive (Debug , thiserror :: Error)] pub enum HostError < F > { # [error ("no such plugin")] NotFound , # [error ("{0}")] Invalid (String) , # [error (transparent)] Package (# [from] InvalidPlugin) , # [error (transparent)] Store (F) , # [error ("the plugins folder: {0}")] Io (# [from] std :: io :: Error) , }
+host::pub use wordperch_voice_api :: { Dial , Line , Payer , Pending as VoicePending , Plugged , VoiceFormat } ;
 host::trait Host< D : Db >
 host::trait Host< D : Db >::fn approve (& self , id : & str , permissions : & [String] ,) -> impl Future < Output = Result < PluginInfo , HostError < D :: Failure > > > + Send
 host::trait Host< D : Db >::fn bundled_library (& self , base : & str , ca : Option < & std :: path :: Path > ,) -> impl Future < Output = Option < Self :: Provider > > + Send
@@ -57,6 +58,8 @@ host::trait Host< D : Db >::fn set_developer (& self , on : bool) -> impl Future
 host::trait Host< D : Db >::fn set_enabled (& self , id : & str , enabled : bool ,) -> impl Future < Output = Result < PluginInfo , HostError < D :: Failure > > > + Send
 host::trait Host< D : Db >::fn speakers (& self) -> Vec < PluginSpeaker >
 host::trait Host< D : Db >::fn uninstall (& self , id : & str , keep_data : bool) -> impl Future < Output = Result < bool , HostError < D :: Failure > > > + Send
+host::trait Host< D : Db >::fn voice_format (& self) -> impl Future < Output = Option < VoiceFormat > > + Send
+host::trait Host< D : Db >::fn voices (& self) -> Vec < Plugged >
 host::trait Host< D : Db >::fn watch (& self)
 host::trait Host< D : Db >::type type Provider : wordperch_library_provider_api :: LibraryProvider + Clone + std :: fmt :: Debug + 'static ;
 host::trait Host< D : Db >::type type Running : Running ;

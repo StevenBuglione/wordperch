@@ -59,6 +59,7 @@ impl registry::Host for Host {
             data: None,
             reads: Vec::new(),
             harness: None,
+            voice: None,
             main: None,
         }
         .problems()

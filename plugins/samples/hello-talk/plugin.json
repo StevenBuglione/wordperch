@@ -1,0 +1,78 @@
+{
+  "id": "hello-talk",
+  "name": "Hello Talk",
+  "version": "1.0.0",
+  "api": 2,
+  "apiMinor": 1,
+  "description": "Talks about a passage through a small voice server you run. It shows how to teach WordPerch another live voice format.",
+  "author": "WordPerch",
+  "permissions": [
+    "network:service",
+    "text:read"
+  ],
+  "provides": [
+    {
+      "contract": "voice-agent",
+      "version": 1
+    }
+  ],
+  "service": {
+    "label": "Talk server",
+    "help": "The address of the server, such as http://192.0.2.10:9000.",
+    "key": "OPTIONAL",
+    "paths": [
+      "talk"
+    ]
+  },
+  "data": {
+    "sends": "What you say or type, and the passage on your screen",
+    "to": "The talk server the owner entered",
+    "kept": "Nothing. The server has its own rules",
+    "paidBy": "NOBODY",
+    "signIn": "NONE"
+  },
+  "voice": {
+    "path": "talk",
+    "languages": [
+      "en"
+    ],
+    "voices": [
+      {
+        "id": "alto",
+        "name": "Alto",
+        "language": "en"
+      },
+      {
+        "id": "bass",
+        "name": "Bass",
+        "language": "en"
+      }
+    ],
+    "typed": true,
+    "interrupts": true,
+    "protocol": {
+      "kind": "LINES",
+      "lines": [
+        {
+          "hello": {
+            "instructions": "$text",
+            "passage": "$text",
+            "voice": "$text"
+          }
+        },
+        {
+          "sound": "$text"
+        },
+        {
+          "ask": "$text"
+        },
+        {
+          "hush": "$number"
+        },
+        {
+          "bye": true
+        }
+      ]
+    }
+  }
+}

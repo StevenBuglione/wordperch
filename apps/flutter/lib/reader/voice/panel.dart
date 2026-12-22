@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import 'agents.dart';
 import 'conversation.dart';
 import 'phone_talk.dart';
 import 'status.dart';
@@ -14,8 +15,10 @@ class TalkPanel extends StatefulWidget {
     this.heading, {
     this.jacket,
     this.excerpt,
+    this.options,
     super.key,
   });
+  final VoidCallback? options;
   final Conversation conversation;
   final String heading;
   final String? excerpt;
@@ -60,6 +63,14 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
     Navigator.pop(context);
   }
 
+  VoidCallback? get options => switch (widget.options) {
+    null => null,
+    final open => () {
+      open();
+      finish();
+    },
+  };
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: talk,
@@ -73,6 +84,7 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
           send: send,
           jacket: cover,
           excerpt: widget.excerpt,
+          options: options,
         );
       }
       final listening = talk.phase == TalkPhase.listening;
@@ -120,24 +132,27 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
             ),
           Semantics(
             liveRegion: true,
-            child: text(talk.status, 18, height: 1.35, align: TextAlign.center),
+            child: text(
+              talk.status(context.words),
+              18,
+              height: 1.35,
+              align: TextAlign.center,
+            ),
           ),
           if (talk.hearing.trim().isNotEmpty || talk.lines.isNotEmpty)
             _Transcript(talk),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 12,
-            runSpacing: 4,
-            children: [
-              text(context.words.clientScopeThisBookOnly, 13, color: muted),
-              text('Account: ${talk.account}', 13),
-              text(
-                talk.spoken
-                    ? context.words.clientAudioThisDeviceSSpeaker
-                    : context.words.clientAudioOffTextOnly,
-                13,
-              ),
-            ],
+          text(
+            context.words.clientScopeThisBookOnly,
+            13,
+            color: muted,
+            align: TextAlign.center,
+          ),
+          AgentLine(
+            talk,
+            talk.spoken
+                ? context.words.clientAudioThisDeviceSSpeaker
+                : context.words.clientAudioOffTextOnly,
+            options: options,
           ),
           SegmentedButton<bool>(
             showSelectedIcon: false,
@@ -286,8 +301,10 @@ class _Transcript extends StatelessWidget {
     final current = hasPartial
         ? (reader: true, text: talk.hearing, stopped: false)
         : lines.last;
-    String words(VoiceLine line) =>
-        line.text.trim() + (line.stopped ? ' (stopped)' : '');
+    final w = context.words;
+    String words(VoiceLine line) => line.stopped
+        ? w.studyVoiceNowStopped(line.text.trim())
+        : line.text.trim();
     final earlier = hasPartial ? lines : lines.take(lines.length - 1);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -305,7 +322,9 @@ class _Transcript extends StatelessWidget {
                 children: [
                   for (final line in earlier)
                     text(
-                      '${line.reader ? "You" : "Answer"}: ${words(line)}',
+                      line.reader
+                          ? w.studyVoiceLineYou(words(line))
+                          : w.studyVoiceLineAnswer(words(line)),
                       13,
                       height: 1.4,
                       color: muted,

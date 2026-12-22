@@ -26,6 +26,7 @@ mod manage;
 mod providers;
 mod registry;
 mod status;
+mod voices;
 
 pub const SETTLE: Duration = Duration::from_millis(750);
 pub const POLL: Duration = Duration::from_secs(2);
@@ -320,7 +321,7 @@ impl Host {
                 .is_some_and(|(digest, _)| *digest == package.sha256);
             (shared.loaded.contains_key(id), failed)
         };
-        if package.pinned() {
+        if package.pinned() || package.manifest.voice.is_some() {
             return Ok(());
         }
         if let (true, false, false, Some(record)) = (wanted, loaded, failed, record) {

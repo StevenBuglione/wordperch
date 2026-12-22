@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../data/voice_agents.dart';
 import '../../data/voice_wire.dart';
 import 'audio.dart';
 
@@ -20,28 +21,44 @@ enum TalkPhase {
 
 typedef VoiceLine = ({bool reader, String text, bool stopped});
 typedef Passage = ({String bookId, String href, int offset});
+typedef VoiceActions = Map<String, Future<bool> Function()>;
+typedef Acted = ({String action, bool done});
 
 class Conversation extends ChangeNotifier {
-  Conversation(this._open, this._audio, this.account, {this.simulated = false});
+  Conversation(
+    this._open,
+    this._audio,
+    this.agent, {
+    this.simulated = false,
+    this.language = '',
+    this.actions = const {},
+  });
   final bool simulated;
+  final String language;
+  final VoiceActions actions;
   final Future<VoiceWire> Function() _open;
   final VoiceAudio _audio;
-  final String account;
+  final VoiceAgentInfo agent;
+  String get account => agent.name_;
   TalkPhase phase = TalkPhase.ended;
   final lines = <VoiceLine>[];
   String hearing = '';
+  String? refusal;
+  Acted? acted;
+  Set<String> _offered = const {};
   bool spoken = true, playing = false, microphoneDenied = false;
   bool _noAnswer = false, _partial = false;
   Passage? _at;
   int _session = 0, _take = 0, _output = 0;
+  int _stopping = 0, _stopped = 0, _sounding = 0;
+  bool _numbered = false;
   VoiceWire? _wire;
   Timer? _timer;
   bool get noAnswer => _noAnswer;
+  bool get _idle => phase == TalkPhase.ready || phase == TalkPhase.timedOut;
   bool get canType =>
-      phase == TalkPhase.ready ||
-      phase == TalkPhase.timedOut ||
-      phase == TalkPhase.denied && microphoneDenied;
-  bool get canSpeak => canType && !microphoneDenied;
+      agent.typed && (_idle || phase == TalkPhase.denied && microphoneDenied);
+  bool get canSpeak => _idle && !microphoneDenied;
   bool get answering =>
       phase == TalkPhase.thinking || phase == TalkPhase.answering;
 
@@ -66,6 +83,10 @@ class Conversation extends ChangeNotifier {
   Future<void> start(Passage at) async {
     if (phase != TalkPhase.ended && phase != TalkPhase.dropped) return;
     _at = at;
+    refusal = null;
+    _stopping = _stopped = _sounding = 0;
+    _numbered = false;
+    _offered = const {};
     final mine = ++_session;
     _enter(TalkPhase.connecting);
     try {
@@ -93,12 +114,21 @@ class Conversation extends ChangeNotifier {
           href: at.href,
           offset: at.offset,
           replies: _mode,
+          agent: agent.id.isEmpty ? null : agent.id,
+          language: language.isEmpty ? null : language,
+          actions: _able.isEmpty ? null : _able,
+          numbered: true,
         ),
       );
     } on Object {
       if (_session == mine) _lost();
     }
   }
+
+  List<String> get _able => [
+    for (final action in agent.actions)
+      if (actions.containsKey(action)) action,
+  ];
 
   void _lost({bool denied = false}) {
     denied = denied || phase == TalkPhase.connecting;
@@ -134,6 +164,7 @@ class Conversation extends ChangeNotifier {
       lines.last = (reader: false, text: lines.last.text, stopped: true);
       _partial = false;
     }
+    if (_numbered && _wire != null) _stopping++;
     _send(const VoiceCancel());
   }
 
@@ -195,62 +226,100 @@ class Conversation extends ChangeNotifier {
   }
 
   void _asked(String words) {
+    acted = null;
     lines.add((reader: true, text: words, stopped: false));
     _enter(TalkPhase.thinking);
   }
 
+  bool _late(int? answer) =>
+      _stopping > 0 || (answer ?? _stopped + 1) <= _stopped;
+
+  void _play(Uint8List pcm) {
+    if (!spoken || !answering || pcm.length < 2 || pcm.length.isOdd) return;
+    if (_numbered && _late(_sounding)) return;
+    playing = true;
+    _enter(TalkPhase.answering);
+    final output = ++_output;
+    _audio.play(pcm, () {
+      if (output != _output || !playing) return;
+      playing = false;
+      if (!_partial && answering) {
+        _enter(TalkPhase.ready);
+      } else {
+        notifyListeners();
+      }
+    });
+  }
+
   void _receive(Object frame) {
     if (frame is List<int>) {
-      if (!spoken || !answering || frame.length < 2 || frame.length.isOdd) {
-        return;
-      }
-      playing = true;
-      _enter(TalkPhase.answering);
-      final output = ++_output;
-      _audio.play(frame is Uint8List ? frame : Uint8List.fromList(frame), () {
-        if (output != _output || !playing) return;
-        playing = false;
-        if (!_partial && answering) {
-          _enter(TalkPhase.ready);
-        } else {
-          notifyListeners();
-        }
-      });
+      _play(frame is Uint8List ? frame : Uint8List.fromList(frame));
       return;
     }
     if (frame is! String) return;
     switch (decodeVoice(frame)) {
       case null:
         return;
-      case VoiceConnected():
+      case VoiceConnected(:final numbered, :final actions):
+        _numbered = numbered == true;
+        _offered = {...?actions};
         if (phase == TalkPhase.connecting) _enter(TalkPhase.ready);
-      case VoiceDenied():
+      case VoiceDenied(:final code):
+        refusal = code;
         _lost(denied: true);
       case VoiceEnded() || VoiceDropped():
         _lost();
+      case VoiceStopped(:final answer):
+        if (_stopping > 0) _stopping--;
+        if (answer > _stopped) _stopped = answer;
+      case VoiceSpeaking(:final answer):
+        _sounding = answer;
+      case VoiceAction(:final action):
+        if (_stopping == 0) unawaited(_act(action));
       case VoiceHeard(:final text, final_: final done):
-        if (phase != TalkPhase.listening) return;
-        if (!done) {
-          hearing = _limit(hearing + text, 2000);
-          notifyListeners();
-          return;
-        }
-        _stopHearing();
-        final words = _limit(text, 2000).trim();
-        if (words.isEmpty) {
-          _noAnswer = false;
-          _enter(TalkPhase.timedOut);
-        } else {
-          _asked(words);
-        }
-      case VoiceAnswer(:final text, final_: final done):
-        if (!answering) return;
-        final before = _partial ? lines.removeLast().text : '';
-        final words = done && _partial ? before : before + text;
-        lines.add((reader: false, text: _limit(words, 4000), stopped: false));
-        _partial = !done;
-        _enter(done && !playing ? TalkPhase.ready : TalkPhase.answering);
+        if (_stopping == 0) _heard(text, done: done);
+      case VoiceAnswer(:final text, final_: final done, :final answer):
+        if (!_late(answer)) _answered(text, done: done);
     }
+  }
+
+  Future<void> _act(String action) async {
+    final carryOut = actions[action];
+    if (carryOut == null || !_offered.contains(action)) return;
+    final mine = _session;
+    var done = false;
+    try {
+      done = await carryOut();
+    } on Object catch (_) {}
+    if (mine != _session) return;
+    acted = (action: action, done: done);
+    notifyListeners();
+  }
+
+  void _heard(String text, {required bool done}) {
+    if (phase != TalkPhase.listening) return;
+    if (!done) {
+      hearing = _limit(hearing + text, 2000);
+      notifyListeners();
+      return;
+    }
+    _stopHearing();
+    final words = _limit(text, 2000).trim();
+    if (words.isEmpty) {
+      _noAnswer = false;
+      _enter(TalkPhase.timedOut);
+    } else {
+      _asked(words);
+    }
+  }
+
+  void _answered(String text, {required bool done}) {
+    if (!answering) return;
+    final before = _partial ? lines.removeLast().text : '';
+    final words = done && _partial ? before : before + text;
+    lines.add((reader: false, text: _limit(words, 4000), stopped: false));
+    _partial = !done;
+    _enter(done && !playing ? TalkPhase.ready : TalkPhase.answering);
   }
 
   void _disconnect() {

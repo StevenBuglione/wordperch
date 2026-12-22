@@ -1,0 +1,257 @@
+use std::sync::{Arc, Mutex, PoisonError};
+
+use axum::http::StatusCode;
+use axum::http::request::Parts;
+use axum::response::Response;
+use wordperch_contract::types::{
+    PluginPayer, SpeechVoice, VoiceAgentChange, VoiceAgentInfo, VoiceAgents, VoiceProblem,
+};
+use wordperch_intelligence_api::providers::accounts::Accounts as _;
+use wordperch_store::{Error, now};
+use wordperch_voice_api::{Choices as _, Chosen, Connect as _, Obstacle, Payer, Refusal, Saved, VoiceAgent};
+
+use super::READER_COOKIE;
+use crate::Services;
+use crate::api::Api;
+use crate::api::account::{Call, Stop, ok, trusted, untrusted};
+use crate::api::support::{cookie, error};
+
+type Agent = Arc<dyn VoiceAgent>;
+
+pub(super) const SERVER: &str = "server";
+
+#[derive(Debug, Default)]
+pub(in crate::api) struct Held(Mutex<Option<(Saved, Agent)>>);
+
+#[derive(Debug, Clone)]
+pub(super) struct Found {
+    pub(super) agent: Agent,
+    pub(super) refusal: Option<Refusal>,
+    pub(super) allowed: bool,
+}
+
+#[derive(Debug)]
+pub(super) struct Picked {
+    pub(super) found: Found,
+    pub(super) voice: Option<String>,
+}
+
+#[derive(Debug)]
+pub(super) struct Listed {
+    found: Vec<Found>,
+    chosen: Option<Chosen>,
+    first: Option<String>,
+}
+
+impl Found {
+    fn is(&self, id: &str) -> bool {
+        self.agent.about().id == id
+    }
+
+    fn withheld(&self) -> bool {
+        self.refusal
+            .as_ref()
+            .is_some_and(|refusal| matches!(refusal.obstacle, Obstacle::Off | Obstacle::NotForYou))
+    }
+}
+
+impl Listed {
+    fn picked(&self) -> Option<&Found> {
+        let named = |id: &str| self.found.iter().find(|found| found.is(id));
+        let ready = |found: &&Found| found.refusal.is_none();
+        let own = self.chosen.as_ref().and_then(|chosen| named(&chosen.agent));
+        let first = self.first.as_deref().and_then(named).filter(ready);
+        own.or(first)
+            .or_else(|| self.found.iter().find(ready))
+            .or_else(|| self.found.first())
+    }
+
+    pub(super) fn pick(&self, asked: Option<&str>) -> Option<Picked> {
+        let found = match asked {
+            Some(id) => self.found.iter().find(|found| found.is(id)),
+            None => self.picked(),
+        }?;
+        Some(Picked {
+            voice: self.voice(found),
+            found: found.clone(),
+        })
+    }
+
+    fn voice(&self, found: &Found) -> Option<String> {
+        let chosen = self.chosen.as_ref().filter(|chosen| found.is(&chosen.agent));
+        chosen.and_then(|chosen| chosen.voice.clone())
+    }
+
+    fn shown(&self) -> VoiceAgents {
+        VoiceAgents {
+            chosen: self.picked().map(|found| found.agent.about().id.clone()),
+            agents: self.found.iter().map(|found| told(found, self.voice(found))).collect(),
+        }
+    }
+}
+
+fn told(found: &Found, voice: Option<String>) -> VoiceAgentInfo {
+    let (about, abilities) = (found.agent.about(), found.agent.abilities());
+    let voices = abilities.voices.iter().map(|voice| SpeechVoice {
+        id: voice.id.clone(),
+        name: voice.name.clone(),
+        language: voice.language.clone(),
+    });
+    VoiceAgentInfo {
+        id: about.id.clone(),
+        name: about.name.clone(),
+        destination: about.destination.clone(),
+        kept: about.kept.clone(),
+        paid_by: match about.payer {
+            Payer::Nobody => PluginPayer::Nobody,
+            Payer::Owner => PluginPayer::Owner,
+            Payer::Reader => PluginPayer::Reader,
+        },
+        problem: found.refusal.as_ref().map(|refusal| match refusal.obstacle {
+            Obstacle::Off => VoiceProblem::Off,
+            Obstacle::NotForYou => VoiceProblem::NotForYou,
+            Obstacle::SignedOut => VoiceProblem::SignedOut,
+            Obstacle::Unavailable => VoiceProblem::Unavailable,
+        }),
+        reason: found.refusal.as_ref().map(|refusal| refusal.words.clone()),
+        allowed: about.asks.then_some(found.allowed),
+        languages: abilities.languages.clone(),
+        voice: voice.filter(|id| abilities.voices.iter().any(|voice| voice.id == *id)),
+        voices: voices.collect(),
+        typed: abilities.typed,
+        interrupts: abilities.interrupts,
+        actions: abilities.actions.clone(),
+    }
+}
+
+pub(super) async fn reader<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<String, Stop> {
+    if cookie(&parts.headers, READER_COOKIE).is_none() {
+        return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")));
+    }
+    crate::api::ai_accounts::reader(api, parts, false).await
+}
+
+pub(super) fn opened<S: Services>(api: &Api<S>, saved: &Saved) -> Option<String> {
+    let sealed = saved.sealed_key.as_deref()?;
+    let plain = api
+        .installation_key()?
+        .decrypt(sealed, wordperch_crypto::aad::VOICE_SERVICE_KEY)
+        .ok()?;
+    String::from_utf8(plain).ok()
+}
+
+pub(super) async fn server<S: Services>(api: &Arc<Api<S>>) -> Result<Option<Agent>, Stop> {
+    let Some(saved) = api.db(|store| store.read(S::VoiceChoices::service)).await? else {
+        return Ok(None);
+    };
+    let Some(format) = crate::api::plugins::voice_format(api).await else {
+        return Ok(None);
+    };
+    let mut held = api.voice.0.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some((_, agent)) = held.as_ref().filter(|(known, _)| *known == saved) {
+        return Ok(Some(Arc::clone(agent)));
+    }
+    let key = opened(api, &saved);
+    if saved.sealed_key.is_some() && key.is_none() {
+        tracing::warn!("the live voice service's key could not be opened");
+        return Ok(None);
+    }
+    *held = S::VoiceConnect::connect(&saved.service, key.as_deref(), &format)
+        .inspect_err(|_| tracing::warn!("the saved live voice service could not be used"))
+        .ok()
+        .map(|agent| (saved, agent));
+    Ok(held.as_ref().map(|(_, agent)| Arc::clone(agent)))
+}
+
+pub(super) async fn everyone<S: Services>(api: &Arc<Api<S>>, reader: Option<&str>) -> Result<Vec<Agent>, Stop> {
+    let mut agents = crate::api::ai_accounts::accounts(api).await?.voices();
+    agents.extend(server(api).await?);
+    for plugin in crate::api::plugins::voices(api, reader).await? {
+        if agents.iter().all(|agent| agent.about().id != plugin.id) && plugin.id != SERVER {
+            agents.push(S::VoiceConnect::plugged(plugin));
+        }
+    }
+    Ok(agents)
+}
+
+pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Result<Listed, Stop> {
+    let agents = everyone(api, Some(reader)).await?;
+    let asked: Vec<(String, String, bool)> = agents
+        .iter()
+        .map(|agent| agent.about())
+        .map(|about| (about.id.clone(), about.destination.clone(), about.asks))
+        .collect();
+    let who = reader.to_owned();
+    let (agreed, chosen, first) = api
+        .db(move |store| {
+            store.read(|db| {
+                let agreed = asked
+                    .iter()
+                    .map(|(id, to, asks)| Ok(!asks || S::VoiceChoices::allowed(db, &who, id, to)?))
+                    .collect::<wordperch_store::Result<Vec<bool>>>()?;
+                Ok((agreed, S::VoiceChoices::chosen(db, &who)?, S::VoiceChoices::first(db)?))
+            })
+        })
+        .await?;
+    let mut found = Vec::new();
+    for (agent, allowed) in agents.into_iter().zip(agreed) {
+        found.push(Found {
+            refusal: agent.refusal(reader).await,
+            agent,
+            allowed,
+        });
+    }
+    if found.iter().any(|one| !one.withheld()) {
+        found.retain(|one| !one.withheld() || chosen.as_ref().is_some_and(|chosen| one.is(&chosen.agent)));
+    }
+    Ok(Listed { found, chosen, first })
+}
+
+pub(super) async fn agents<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
+    let reader = reader(api, parts).await?;
+    Ok(ok(&listed(api, &reader).await?.shown()))
+}
+
+pub(super) async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
+    if !trusted(api, &call.parts) {
+        return Err(untrusted());
+    }
+    let reader = reader(api, &call.parts).await?;
+    let change: VoiceAgentChange = call.json(2048, "invalid_voice_request").await?;
+    if change.allowed {
+        agreed(&listed(api, &reader).await?, &id, &change)?;
+    }
+    let who = reader.clone();
+    api.db(move |store| {
+        store.write(|tx| {
+            if !change.allowed {
+                return S::VoiceChoices::withdraw(tx, &who, &id);
+            }
+            S::VoiceChoices::allow(tx, &who, &id, &change.destination, now())?;
+            if change.chosen {
+                let chosen = Chosen {
+                    agent: id,
+                    voice: change.voice,
+                };
+                S::VoiceChoices::choose(tx, &who, &chosen, now())?;
+            }
+            Ok(())
+        })
+    })
+    .await?;
+    Ok(ok(&listed(api, &reader).await?.shown()))
+}
+
+fn agreed(listed: &Listed, id: &str, change: &VoiceAgentChange) -> Result<(), Stop> {
+    let found = listed.found.iter().find(|found| found.is(id));
+    let agent = &found.ok_or(Stop::Fail(Error::Failure("voice_agent_not_found")))?.agent;
+    if agent.about().destination != change.destination {
+        return Err(Stop::Fail(Error::Failure("voice_destination_changed")));
+    }
+    let voices = &agent.abilities().voices;
+    let known = |voice: &String| voices.iter().any(|known| known.id == *voice);
+    if change.voice.as_ref().is_some_and(|voice| !known(voice)) {
+        return Err(Stop::Fail(Error::Failure("invalid_voice_request")));
+    }
+    Ok(())
+}

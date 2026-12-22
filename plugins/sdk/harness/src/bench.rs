@@ -23,6 +23,10 @@ impl<T: Translator> Bench<T> {
         let protocol = launch
             .as_ref()
             .map_or(Protocol::Nothing, |launch| launch.protocol.clone());
+        Self::with(protocol, prompt, operation)
+    }
+
+    pub fn with(protocol: Protocol, prompt: String, operation: Operation) -> Self {
         let mut bench = Self {
             session: None,
             guard: Guard::new(protocol, prompt),

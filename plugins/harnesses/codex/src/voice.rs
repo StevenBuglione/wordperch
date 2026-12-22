@@ -39,6 +39,14 @@ struct Opening {
     done: bool,
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum Words {
+    #[default]
+    Coming,
+    Said,
+    Stopped,
+}
+
 #[derive(Debug, Default)]
 struct Answers {
     current: u32,
@@ -46,6 +54,7 @@ struct Answers {
     stale: Option<String>,
     asked: bool,
     muted: bool,
+    words: Words,
 }
 
 impl Answers {
@@ -59,9 +68,13 @@ impl Answers {
         self.item = item;
         self.asked = false;
         self.muted = false;
+        self.words = Words::Coming;
     }
 
     fn unnamed(&mut self) -> Option<u32> {
+        if self.words == Words::Stopped {
+            return None;
+        }
         if self.begins() {
             self.begin(None);
         }
@@ -82,7 +95,14 @@ impl Answers {
         (!self.muted).then_some(self.current)
     }
 
+    fn ends(&mut self) {
+        self.words = Words::Said;
+    }
+
     const fn interrupt(&mut self) {
+        if self.current > 0 && !self.muted && matches!(self.words, Words::Coming) {
+            self.words = Words::Stopped;
+        }
         self.muted = true;
         self.asked = false;
     }
@@ -321,6 +341,9 @@ impl Voice {
             }
             Some("assistant") => {
                 let answer = self.answers.unnamed();
+                if last {
+                    self.answers.ends();
+                }
                 answer
                     .map(|answer| Output::Answer(AnswerPiece { answer, text, last }))
                     .into_iter()

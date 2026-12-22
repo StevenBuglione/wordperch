@@ -1,8 +1,10 @@
 use serde::{Deserialize, Serialize};
 
 use super::harness::HarnessSpec;
+use super::voice::{MODEL_SETTING, VoiceSpec};
 
 pub const SERVICE: &str = "network:service";
+const TEXT: &str = "text:read";
 pub const SINCE_MINOR: i32 = 1;
 
 pub const LIBRARY: &str = "library";
@@ -83,6 +85,8 @@ pub struct Declared<'a> {
     pub data: Option<&'a DataUse>,
     pub reads: &'a [String],
     pub harness: Option<&'a HarnessSpec>,
+    pub voice: Option<&'a VoiceSpec>,
+    pub settings: &'a [&'a str],
 }
 
 pub fn network_host(permission: &str) -> Option<&str> {
@@ -153,9 +157,10 @@ impl Declared<'_> {
             || self.service.is_some()
             || self.data.is_some()
             || !self.reads.is_empty()
-            || self.harness.is_some();
+            || self.harness.is_some()
+            || self.voice.is_some();
         if used && self.api_minor < SINCE_MINOR {
-            out.push("provides, service, data, reads and harness need \"apiMinor\": 1".into());
+            out.push("provides, service, data, reads, harness and voice need \"apiMinor\": 1".into());
         }
         self.provided(&mut out);
         let asks = self.permissions.iter().any(|permission| permission == SERVICE);
@@ -179,7 +184,37 @@ impl Declared<'_> {
             out.push(format!("reads path '{wrong}' is invalid"));
         }
         self.harnessed(&mut out);
+        self.voiced(&mut out);
         out
+    }
+
+    fn voiced(&self, out: &mut Vec<String>) {
+        let provides = self.provides.iter().any(|one| one.contract == VOICE_AGENT);
+        let Some(voice) = self.voice else {
+            if provides {
+                out.push("voice-agent needs a voice section that names its path and messages".into());
+            }
+            return;
+        };
+        if !provides {
+            out.push("voice needs 'voice-agent' in provides".into());
+        }
+        let asked: Vec<&str> = self.permissions.iter().map(String::as_str).collect();
+        if asked.len() != 2 || !asked.contains(&SERVICE) || !asked.contains(&TEXT) || self.provides.len() > 1 {
+            out.push(format!(
+                "a voice plugin asks for '{SERVICE}' and '{TEXT}' only, and provides nothing else"
+            ));
+        }
+        if self.service.is_some_and(|service| !service.allows(&voice.path)) || !path(&voice.path) {
+            out.push(format!("voice.path '{}' must be one of service.paths", voice.path));
+        }
+        let takes = voice.model_query.is_some();
+        if self.settings.iter().any(|key| !takes || *key != MODEL_SETTING) {
+            out.push(format!(
+                "a voice plugin's only setting is '{MODEL_SETTING}', used with voice.modelQuery"
+            ));
+        }
+        out.extend(voice.problems());
     }
 
     fn harnessed(&self, out: &mut Vec<String>) {
@@ -227,7 +262,7 @@ impl Declared<'_> {
             }
         }
         let provides = |contract: &str| self.provides.iter().any(|one| one.contract == contract);
-        if provides(READING_ALOUD) && !self.permissions.iter().any(|p| p == "text:read") {
+        if provides(READING_ALOUD) && !self.permissions.iter().any(|p| p == TEXT) {
             out.push("reading-aloud needs the 'text:read' permission".into());
         }
     }

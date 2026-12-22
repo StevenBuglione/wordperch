@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
+import '../data/voice_agents.dart';
 import '../kit.dart';
 import '../ui/glass_menu.dart';
 import '../ui/wp_glyph.dart';
@@ -52,8 +53,8 @@ class PageControls extends StatelessWidget {
   final VoidCallback switchModes;
   final VoidCallback hide, reveal, back, find, contents;
   final VoidCallback? ask, about, notebook;
-  final Future<String?> account;
-  final ValueChanged<String> talk;
+  final Future<VoiceDesk?> account;
+  final ValueChanged<VoiceDesk> talk;
   final Widget child;
 
   Future<void> more(BuildContext context, {bool hasBookmark = false}) async {
@@ -152,7 +153,7 @@ class PageControls extends StatelessWidget {
     final onPaper = portrait && d.mobile && docked;
     final buttonInk = onPaper ? ink : Colors.white;
     final dockInset = docked && d.w < 380 ? 12.0 : margin;
-    final actions = FutureBuilder<String?>(
+    final actions = FutureBuilder<VoiceDesk?>(
       future: ask == null ? null : account,
       builder: (_, s) => ReadingDock(
         r,

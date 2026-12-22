@@ -1,45 +1,62 @@
+use std::sync::LazyLock;
 use std::time::Duration;
 
-use tokio::sync::mpsc;
-use wordperch_harness_api::{Conversation, Input, Output};
+use rusqlite::Connection;
+use wordperch_harness_api::{self as harness, Conversation, Input, Outcome, Output};
+use wordperch_voice_api::{Abilities, About, Codes, Obstacle, Opened, Payer, Pending, Refusal, Talking, VoiceAgent};
 
-use super::{CodexProvider, Step, arguments, failure, told};
+use super::{CodexProvider, PROVIDER, Step, arguments, failure, told};
 use crate::harness::Talk;
-use crate::providers::{Failure, Problem};
+use crate::providers::accounts::CODEX_NOT_FOR_YOU;
+use crate::providers::{AccountProvider as _, AccountStatus, Failure, Problem};
+use crate::settings;
 
 const REPLY: Duration = Duration::from_secs(30);
 
-pub const PROMPT: &str = "You are WordPerch's reading companion, talking with the reader about the passage they chose. \
-Answer from that passage only, briefly and in the reader's language. If the passage doesn't say, say so. Never take \
-actions, hand off, or claim to have done anything. No greeting or follow-up question unless asked.";
+pub const OFF: &str = "Talking with ChatGPT is off on this server. The owner can turn it on in Admin, AI and X-Ray.";
+pub const SIGNED_OUT: &str = "Connect ChatGPT in Settings, Your AI accounts, then try Talk again.";
 
-pub struct VoiceSession {
+static ABOUT: LazyLock<About> = LazyLock::new(|| About {
+    id: PROVIDER.to_owned(),
+    name: "ChatGPT".to_owned(),
+    label: "ChatGPT voice".to_owned(),
+    monogram: "CG".to_owned(),
+    destination: "OpenAI".to_owned(),
+    kept: Some("OpenAI follows your ChatGPT account's data settings".to_owned()),
+    payer: Payer::Reader,
+    asks: false,
+    route: PROVIDER.to_owned(),
+    provider: "account:codex".to_owned(),
+    account: Some("your plan".to_owned()),
+    sign_in: Some(SIGNED_OUT.to_owned()),
+    codes: Codes {
+        dropped: "codex_voice_dropped",
+        unavailable: "codex_voice_unavailable",
+    },
+});
+
+static ABILITIES: LazyLock<Abilities> = LazyLock::new(|| Abilities {
+    typed: true,
+    ..Abilities::default()
+});
+
+#[derive(Debug, Clone)]
+pub struct CodexVoice {
+    provider: CodexProvider,
+    reply: Duration,
+}
+
+struct Live {
     talk: Talk,
     step: Step,
+    provider: CodexProvider,
+    reader: String,
+    signed_out: bool,
 }
 
-impl std::fmt::Debug for VoiceSession {
+impl std::fmt::Debug for Live {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("VoiceSession")
-    }
-}
-
-impl VoiceSession {
-    pub async fn audio(&self, pcm: Vec<u8>) {
-        self.talk.say(Input::Audio(pcm)).await;
-    }
-
-    pub async fn text(&self, question: String) {
-        self.talk.say(Input::Text(question)).await;
-    }
-
-    pub async fn interrupt(&self) {
-        self.talk.say(Input::Interrupt).await;
-    }
-
-    pub async fn close(self) {
-        self.talk.close().await;
-        finish(self.step).await;
+        f.write_str("CodexTalk")
     }
 }
 
@@ -50,37 +67,67 @@ async fn finish(step: Step) {
     step.close(false).await;
 }
 
+fn shared(failure: Failure) -> harness::Failure {
+    let problem = if failure.problem == Problem::SignedOut {
+        harness::Problem::SignedOut
+    } else if failure.problem == Problem::Account {
+        harness::Problem::Account
+    } else {
+        harness::Problem::Unavailable
+    };
+    harness::Failure::new(problem, failure.detail.unwrap_or_default())
+}
+
+pub fn refusal(db: &Connection, reader: &str) -> wordperch_store::Result<Option<Refusal>> {
+    let refused = |obstacle, code, words: &str| {
+        Some(Refusal {
+            obstacle,
+            code,
+            words: words.to_owned(),
+        })
+    };
+    if settings::codex_operator(db)?.as_deref() != Some(reader) {
+        return Ok(refused(Obstacle::NotForYou, "codex_operator_only", CODEX_NOT_FOR_YOU));
+    }
+    if settings::codex_voice(db)?.as_deref() != Some(reader) {
+        return Ok(refused(Obstacle::Off, "codex_voice_off", OFF));
+    }
+    Ok(None)
+}
+
 impl CodexProvider {
-    pub async fn voice(
-        &self,
-        reader: &str,
-        title: &str,
-        passage: &str,
-    ) -> Result<(VoiceSession, mpsc::Receiver<Output>), Failure> {
-        self.voice_within(reader, title, passage, REPLY).await
+    pub fn voice(&self) -> CodexVoice {
+        CodexVoice {
+            provider: self.clone(),
+            reply: REPLY,
+        }
+    }
+}
+
+impl CodexVoice {
+    #[must_use]
+    pub const fn within(mut self, reply: Duration) -> Self {
+        self.reply = reply;
+        self
     }
 
-    pub async fn voice_within(
-        &self,
-        reader: &str,
-        title: &str,
-        passage: &str,
-        reply: Duration,
-    ) -> Result<(VoiceSession, mpsc::Receiver<Output>), Failure> {
-        let harness = self.0.harness().await.map_err(|refused| failure(&refused))?;
+    async fn begin(&self, reader: &str, talk: Conversation) -> Result<Live, Failure> {
+        let inner = &self.provider.0;
+        let harness = inner.harness().await.map_err(|refused| failure(&refused))?;
         let arguments = arguments(harness.spec.conversation.as_ref(), None).map_err(|refused| failure(&refused))?;
-        let step = self.step(reader, &arguments).await?;
+        let step = self.provider.step(reader, &arguments).await?;
         let Some(program) = step.running() else {
             finish(step).await;
             return Err(Failure::with(Problem::Failed, "Codex did not start"));
         };
-        let talk = Conversation {
-            instructions: PROMPT.to_owned(),
-            context: format!("The reader is reading {title}. The passage on their screen:\n\n{passage}"),
-            ..Conversation::default()
-        };
-        match Talk::open(&harness, program, talk, reply).await {
-            Ok((talk, told)) => Ok((VoiceSession { talk, step }, told)),
+        match Talk::open(&harness, program, talk, self.reply).await {
+            Ok(talk) => Ok(Live {
+                talk,
+                step,
+                provider: self.provider.clone(),
+                reader: reader.to_owned(),
+                signed_out: false,
+            }),
             Err(refused) => {
                 let refused = told(&refused);
                 step.refused(&refused).await;
@@ -90,7 +137,70 @@ impl CodexProvider {
         }
     }
 
-    pub async fn signed_out(&self, reader: &str) {
-        self.0.vault.needs_relink(reader).await;
+    async fn obstacle(&self, reader: &str) -> Option<Refusal> {
+        let unavailable = || Refusal {
+            obstacle: Obstacle::Unavailable,
+            code: ABOUT.codes.unavailable,
+            words: ABOUT.not_started(),
+        };
+        match self.provider.0.vault.voice(reader).await {
+            Err(_) => return Some(unavailable()),
+            Ok(Some(refused)) => return Some(refused),
+            Ok(None) => {}
+        }
+        let connected = self.provider.status(reader).await.ok() == Some(AccountStatus::Connected);
+        (!connected).then(|| Refusal {
+            obstacle: Obstacle::SignedOut,
+            code: "signed_out",
+            words: SIGNED_OUT.to_owned(),
+        })
+    }
+}
+
+impl VoiceAgent for CodexVoice {
+    fn about(&self) -> &About {
+        &ABOUT
+    }
+
+    fn abilities(&self) -> &Abilities {
+        &ABILITIES
+    }
+
+    fn refusal<'a>(&'a self, reader: &'a str) -> Pending<'a, Option<Refusal>> {
+        Box::pin(self.obstacle(reader))
+    }
+
+    fn open<'a>(&'a self, reader: &'a str, talk: Conversation) -> Pending<'a, Opened> {
+        Box::pin(async move {
+            let live = self.begin(reader, talk).await.map_err(shared)?;
+            let live: Box<dyn Talking> = Box::new(live);
+            Ok(live)
+        })
+    }
+}
+
+impl Talking for Live {
+    fn say(&mut self, input: Input) -> Pending<'_, ()> {
+        Box::pin(self.talk.say(input))
+    }
+
+    fn heard(&mut self) -> Pending<'_, Option<Output>> {
+        Box::pin(async move {
+            let output = self.talk.heard().await;
+            if let Some(Output::Ended(Outcome::Failed(failure))) = &output {
+                self.signed_out |= failure.problem == harness::Problem::SignedOut;
+            }
+            output
+        })
+    }
+
+    fn close(self: Box<Self>) -> Pending<'static, ()> {
+        Box::pin(async move {
+            if self.signed_out {
+                self.provider.0.vault.needs_relink(&self.reader).await;
+            }
+            self.talk.close().await;
+            finish(self.step).await;
+        })
     }
 }

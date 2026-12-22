@@ -4,11 +4,12 @@ use super::model::{Refusal, Status, Task, TaskError};
 
 pub const STOPPED: &str = "ai_task_stopped";
 
-pub const RETRYABLE: [&str; 8] = [
+pub const RETRYABLE: [&str; 9] = [
     "local_provider_unavailable",
     "provider_outcome_unknown",
     "server_restarted",
     "codex_voice_dropped",
+    "voice_dropped",
     "server_error",
     "provider_unavailable",
     "upstream_unavailable",
@@ -136,7 +137,7 @@ pub fn words(code: &str) -> &'static str {
             "Choose a model you've allowed in Settings, under Intelligence. Nothing was sent."
         }
         "ai_model_required" => "Connect an AI account in Settings, under Intelligence, to ask. Nothing was sent.",
-        "codex_voice_dropped" => "The voice session dropped. Start it again.",
+        "voice_dropped" | "codex_voice_dropped" => "The voice session dropped. Start it again.",
         "server_restarted" => "The server restarted before the answer was written. Try again.",
         "ai_answer_empty" => "The model didn't answer this time. Try again or pick another model.",
         _ => "No answer this time. Nothing more will be sent.",

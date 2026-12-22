@@ -1,23 +1,24 @@
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
-use serde_json::json;
-use tokio::sync::{mpsc, watch};
-use wordperch_harness_api::{Outcome, Output};
+use serde_json::{Value, json};
+use tokio::sync::watch;
+use wordperch_harness_api::{ACTIONS, Conversation, Failure, Input, Outcome, Output, Problem};
 use wordperch_store::Error;
+use wordperch_voice_api::{About, ActionGate, Payer, Talking};
 
-use super::{MODEL, SIGNED_OUT, parse, string};
+use answers::Answers;
+
+use super::{context, instructions, parse, string};
 use crate::gate::{self, Record, Usage};
-use crate::providers::codex::VoiceSession;
-use crate::providers::{Failure, Problem};
 use crate::tasks::model::{Sent, Status, StepKind, TaskKind, TaskProvider};
 use crate::tasks::store::{Handle, Start};
 pub use wordperch_intelligence_api::voice::session::{INTERNAL, NORMAL, POLICY};
 pub use wordperch_intelligence_api::voice::session::{Incoming, Limits, Outgoing, Wire};
 
+mod answers;
+
 const MAX_TEXT: usize = 2_000;
-const DROPPED: &str = "ChatGPT's voice stopped. Tap Reconnect to try again.";
-const NOT_STARTED: &str = "ChatGPT's voice can't start on this server right now. Try again later.";
 const LIMIT: &str = "You've reached your AI limit for now.";
 
 pub async fn deny(socket: &impl Wire, code: &str, words: &str) {
@@ -35,42 +36,66 @@ fn now() -> i64 {
     i64::try_from(ORIGIN.elapsed().as_secs()).unwrap_or(i64::MAX)
 }
 
+fn conversation(talk: &Talk, offered: Vec<String>) -> Conversation {
+    let voices = &talk.agent.abilities().voices;
+    Conversation {
+        instructions: instructions(&offered),
+        context: context(&talk.title, &talk.passage),
+        language: talk.language.clone(),
+        model: None,
+        voice: talk
+            .voice
+            .clone()
+            .filter(|id| voices.iter().any(|voice| voice.id == *id)),
+        actions: offered,
+    }
+}
+
+fn offered(talk: &Talk) -> Vec<String> {
+    let able = &talk.agent.abilities().actions;
+    let known = able.iter().filter(|action| ACTIONS.contains(&action.as_str()));
+    known.filter(|action| talk.actions.contains(action)).cloned().collect()
+}
+
 pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
     let Some(receipt) = receipt::<C>(&talk, socket).await else {
         return;
     };
     let started = Instant::now();
-    let opened = talk.provider.voice(&talk.reader, &talk.title, &talk.passage).await;
-    let (session, mut events) = match opened {
+    let actions = offered(&talk);
+    let opened = talk
+        .agent
+        .open(&talk.reader, conversation(&talk, actions.clone()))
+        .await;
+    let mut talking = match opened {
         Ok(opened) => opened,
         Err(failure) => return refused(&talk, socket, &receipt, &failure).await,
     };
     let Some(handle) = start_task(&talk) else {
-        session.close().await;
+        talking.close().await;
         settle(&talk, &receipt);
         return socket.send(Outgoing::Close(INTERNAL, String::new())).await;
     };
+    let about = talk.agent.about();
     let mut live = Live {
+        about,
+        typed: talk.agent.abilities().typed,
         task: Arc::clone(&handle),
+        actions: ActionGate::new(actions),
         listening_until: 0,
-        muted: false,
-        newest: 0,
-        stopped: 0,
+        answers: Answers::default(),
+        numbered: talk.numbered,
         spoken: talk.spoken,
         limits: talk.limits,
-        signed_out: false,
     };
-    socket.text(&json!({"type": "connected"})).await;
+    socket.text(&live.connected()).await;
     handle.step(StepKind::Listening, "Listening", None);
-    let ending = live.run(&session, socket, &mut events).await;
-    if live.signed_out {
-        talk.provider.signed_out(&talk.reader).await;
-    }
-    session.close().await;
+    let ending = live.run(talking.as_mut(), socket).await;
+    talking.close().await;
     settle(&talk, &receipt);
     match ending {
         "stopped" => handle.end(Status::Stopped, None),
-        "dropped" => handle.end(Status::Failed, Some("codex_voice_dropped")),
+        "dropped" => handle.end(Status::Failed, Some(about.codes.dropped)),
         _ => handle.end(Status::Done, None),
     }
     let seconds = started.elapsed().as_secs();
@@ -85,15 +110,19 @@ async fn receipt<C: crate::Config>(talk: &Talk, socket: &impl Wire) -> Option<St
         socket.send(Outgoing::Close(INTERNAL, String::new())).await;
         return None;
     };
+    let about = talk.agent.about();
     let record = Record {
         reader: &talk.reader,
         book: &talk.book,
         task: "voice",
-        model: MODEL,
+        model: &about.label,
         id: &id,
-        destination: "codex",
-        provider: Some("codex"),
-        charge: "allowance",
+        destination: &about.route,
+        provider: Some(&about.route),
+        charge: match about.payer {
+            Payer::Reader => "allowance",
+            Payer::Nobody | Payer::Owner => "none",
+        },
         compares: None,
         free_terms: false,
     };
@@ -115,19 +144,20 @@ async fn receipt<C: crate::Config>(talk: &Talk, socket: &impl Wire) -> Option<St
 }
 
 async fn refused(talk: &Talk, socket: &impl Wire, receipt: &str, failure: &Failure) {
-    let signed_out = matches!(failure.problem, Problem::SignedOut | Problem::Account);
+    let about = talk.agent.about();
+    let account = matches!(failure.problem, Problem::SignedOut | Problem::Account);
+    let sign_in = about.sign_in.as_deref().filter(|_| account);
     let (reader, now) = (talk.reader.as_str(), wordperch_store::now());
     drop(talk.tasks.store().write(|tx| {
-        if signed_out {
+        if sign_in.is_some() {
             gate::refuse(tx, reader, receipt, now)
         } else {
             gate::withdraw(tx, reader, receipt)
         }
     }));
-    if signed_out {
-        deny(socket, "signed_out", SIGNED_OUT).await;
-    } else {
-        deny(socket, "codex_voice_unavailable", NOT_STARTED).await;
+    match sign_in {
+        Some(words) => deny(socket, "signed_out", words).await,
+        None => deny(socket, about.codes.unavailable, &about.not_started()).await,
     }
 }
 
@@ -149,12 +179,13 @@ fn start_task(talk: &Talk) -> Option<Arc<Handle>> {
     );
     start.book = Some(talk.book.clone());
     start.book_title = Some(talk.title.clone());
+    let about = talk.agent.about();
     start.provider = Some(TaskProvider {
-        id: "account:codex".into(),
-        label: MODEL.into(),
-        monogram: "CG".into(),
-        account: Some("your plan".into()),
-        model: Some(MODEL.into()),
+        id: about.provider.clone(),
+        label: about.label.clone(),
+        monogram: about.monogram.clone(),
+        account: about.account.clone(),
+        model: Some(about.label.clone()),
         via: None,
         free: false,
     });
@@ -163,20 +194,21 @@ fn start_task(talk: &Talk) -> Option<Arc<Handle>> {
     handle.sent(Sent {
         passages: 1,
         notes: 0,
-        destination: "OpenAI".into(),
+        destination: about.destination.clone(),
     });
     Some(handle)
 }
 
-struct Live {
+struct Live<'a> {
+    about: &'a About,
+    typed: bool,
     task: Arc<Handle>,
+    actions: ActionGate,
     listening_until: i64,
-    muted: bool,
-    newest: u32,
-    stopped: u32,
+    answers: Answers,
+    numbered: bool,
     spoken: bool,
     limits: Limits,
-    signed_out: bool,
 }
 
 enum Next {
@@ -186,13 +218,16 @@ enum Next {
     Waited,
 }
 
-impl Live {
-    async fn run(
-        &mut self,
-        session: &VoiceSession,
-        socket: &mut impl Wire,
-        events: &mut mpsc::Receiver<Output>,
-    ) -> &'static str {
+impl Live<'_> {
+    fn connected(&self) -> Value {
+        let mut connected = json!({"type": "connected"});
+        if self.numbered {
+            connected = json!({"type": "connected", "numbered": true, "actions": self.actions.offered()});
+        }
+        connected
+    }
+
+    async fn run(&mut self, talking: &mut dyn Talking, socket: &mut impl Wire) -> &'static str {
         let mut stop = self.task.stop_signal();
         let mut idle_until = now() + self.limits.idle;
         let end_at = now() + self.limits.max;
@@ -206,20 +241,20 @@ impl Live {
             let next = tokio::select! {
                 biased;
                 frame = socket.recv() => Next::Frame(frame),
-                output = events.recv() => Next::Told(output),
+                output = talking.heard() => Next::Told(output),
                 () = stopped(&mut stop) => Next::Stopped,
                 () = tokio::time::sleep(Duration::from_secs(wait.max(1).unsigned_abs())) => Next::Waited,
             };
             let ending = match next {
                 Next::Frame(None) => Some("closed"),
                 Next::Frame(Some(Incoming::Binary(pcm))) if self.listening_until > 0 => {
-                    session.audio(pcm).await;
+                    talking.say(Input::Audio(pcm)).await;
                     None
                 }
                 Next::Frame(Some(Incoming::Binary(_))) => None,
-                Next::Frame(Some(Incoming::Text(text))) => self.message(session, &text, &mut idle_until).await,
+                Next::Frame(Some(Incoming::Text(text))) => self.message(talking, socket, &text, &mut idle_until).await,
                 Next::Told(Some(output)) => self.forward(socket, output).await,
-                Next::Told(None) => dropped(socket, "codex_voice_dropped", DROPPED).await,
+                Next::Told(None) => self.dropped(socket).await,
                 Next::Stopped => Some("stopped"),
                 Next::Waited => self.waited(socket, idle_until, end_at).await,
             };
@@ -244,30 +279,39 @@ impl Live {
         None
     }
 
-    async fn message(&mut self, session: &VoiceSession, text: &str, idle_until: &mut i64) -> Option<&'static str> {
+    async fn message(
+        &mut self,
+        talking: &mut dyn Talking,
+        socket: &impl Wire,
+        text: &str,
+        idle_until: &mut i64,
+    ) -> Option<&'static str> {
         let message = parse(text)?;
         match string(&message, "type").as_deref() {
             Some("listen") => {
                 self.listening_until = now() + self.limits.listen;
-                self.muted = false;
+                self.answers.ask();
                 *idle_until = now() + self.limits.idle;
             }
-            Some("text") => {
+            Some("text") if self.typed => {
                 let question = string(&message, "text")?;
                 let question = wordperch_core::utf16::trim(&question);
                 if !question.is_empty() {
-                    self.muted = false;
+                    self.answers.ask();
                     self.listening_until = 0;
                     *idle_until = now() + self.limits.idle;
                     let question = wordperch_core::utf16::take(question, MAX_TEXT);
-                    session.text(question.into_owned()).await;
+                    talking.say(Input::Text(question.into_owned())).await;
                 }
             }
             Some("cancel") => {
                 self.listening_until = 0;
-                self.muted = true;
-                self.stopped = self.newest;
-                session.interrupt().await;
+                let answer = self.answers.stop();
+                self.actions.stopped();
+                if self.numbered {
+                    socket.text(&json!({"type": "stopped", "answer": answer})).await;
+                }
+                talking.say(Input::Interrupt).await;
             }
             Some("replies") => self.spoken = string(&message, "mode").as_deref() != Some("text"),
             Some("end") => return Some("ended"),
@@ -276,17 +320,17 @@ impl Live {
         None
     }
 
-    fn wanted(&mut self, answer: u32) -> bool {
-        self.newest = self.newest.max(answer);
-        if self.muted {
-            self.stopped = self.newest;
+    async fn tell(&self, socket: &impl Wire, mut frame: Value, answer: u32) {
+        if let Some(fields) = frame.as_object_mut().filter(|_| self.numbered) {
+            fields.insert("answer".to_owned(), answer.into());
         }
-        answer > self.stopped
+        socket.text(&frame).await;
     }
 
     async fn forward(&mut self, socket: &impl Wire, output: Output) -> Option<&'static str> {
         match output {
-            Output::Heard { text, last, .. } => {
+            Output::Heard { turn, text, last } => {
+                self.actions.heard(turn, last);
                 self.task.step(StepKind::Listening, "Listening", None);
                 if last {
                     self.listening_until = 0;
@@ -296,35 +340,50 @@ impl Live {
                     .await;
             }
             Output::Answer { answer, text, last } => {
-                if self.wanted(answer) {
+                if self.answers.wanted(answer) {
                     self.task.step(StepKind::Speaking, "Answering", None);
-                    socket
-                        .text(&json!({"type": "answer", "text": text, "final": last}))
-                        .await;
+                    let frame = json!({"type": "answer", "text": text, "final": last});
+                    self.tell(socket, frame, answer).await;
                 }
             }
             Output::Audio { answer, pcm } => {
-                if self.wanted(answer) && self.spoken {
+                let plays = self.answers.wanted(answer) && self.spoken;
+                if plays && self.answers.begins(answer) && self.numbered {
+                    self.tell(socket, json!({"type": "speaking"}), answer).await;
+                }
+                if plays {
                     socket.send(Outgoing::Binary(pcm)).await;
                 }
             }
-            Output::Ended(Outcome::Failed(failure)) if failure.problem == wordperch_harness_api::Problem::SignedOut => {
-                self.signed_out = true;
-                return dropped(socket, "signed_out", SIGNED_OUT).await;
+            Output::Proposed { action, turn } => {
+                if self.actions.admits(&action, turn) {
+                    socket
+                        .text(&json!({"type": "action", "action": action, "turn": turn}))
+                        .await;
+                }
             }
-            Output::Ended(_) => return dropped(socket, "codex_voice_dropped", DROPPED).await,
+            Output::Ended(Outcome::Failed(failure)) if failure.problem == Problem::SignedOut => {
+                return match self.about.sign_in.as_deref() {
+                    Some(words) => dropped(socket, "signed_out", words).await,
+                    None => self.dropped(socket).await,
+                };
+            }
+            Output::Ended(_) => return self.dropped(socket).await,
             Output::Write(_)
             | Output::CloseInput
             | Output::Started(_)
             | Output::Reference(_)
             | Output::Reasoning { .. }
-            | Output::Proposed { .. }
             | Output::ToolCall { .. }
             | Output::Usage(_)
             | Output::Account(_)
             | Output::Models(_) => {}
         }
         None
+    }
+
+    async fn dropped(&self, socket: &impl Wire) -> Option<&'static str> {
+        dropped(socket, self.about.codes.dropped, &self.about.dropped()).await
     }
 }
 

@@ -5,12 +5,8 @@ use wordperch_testkit::provider::modality::{
     TranscriptionSubject,
 };
 use wordperch_testkit::provider::standin::{
-    self, StandIn, StandInImageDescription, StandInRealtimeVoice, StandInSpeech, StandInTranscription,
+    self, StandIn, StandInImageDescription, StandInSpeech, StandInTranscription,
 };
-use wordperch_testkit::provider::voice::{ActionSubject, RealtimeVoiceProvider, Turns, VoiceSubject, VoiceTurns};
-use wordperch_testkit::provider::{BoxFuture, Declaration};
-
-const PASSAGE: &str = "Mara left the old iron key with Jory beside the river. Then she walked home.";
 
 struct Opened<P>(P);
 
@@ -28,12 +24,7 @@ macro_rules! counted {
     };
 }
 
-counted!(
-    StandInSpeech,
-    StandInTranscription,
-    StandInImageDescription,
-    StandInRealtimeVoice
-);
+counted!(StandInSpeech, StandInTranscription, StandInImageDescription);
 
 impl<P: Counted + Send + Sync> Subject for Opened<P> {
     fn sent(&self) -> usize {
@@ -124,80 +115,4 @@ mod image_description {
     }
 
     wordperch_testkit::image_description_contract!(open);
-}
-
-impl VoiceSubject for Opened<StandInRealtimeVoice> {
-    fn provider(&self) -> &dyn RealtimeVoiceProvider {
-        &self.0
-    }
-
-    fn passage(&self) -> &str {
-        PASSAGE
-    }
-
-    fn speech(&self, words: &str, finished: bool) -> Vec<u8> {
-        standin::speech(words, finished)
-    }
-
-    fn live(&self) -> usize {
-        self.0.open_now()
-    }
-}
-
-mod realtime_voice {
-    use super::*;
-
-    async fn open() -> Arc<dyn VoiceSubject> {
-        Arc::new(Opened(StandInRealtimeVoice::default()))
-    }
-
-    wordperch_testkit::realtime_voice_contract!(open);
-}
-
-mod voice_actions_as_voice {
-    use super::*;
-
-    async fn open() -> Arc<dyn VoiceSubject> {
-        Arc::new(Opened(StandInRealtimeVoice::new(&["bookmark"])))
-    }
-
-    wordperch_testkit::realtime_voice_contract!(open);
-}
-
-mod actions {
-    use super::*;
-
-    struct Actions(StandInRealtimeVoice);
-
-    impl ActionSubject for Actions {
-        fn declaration(&self) -> &Declaration {
-            wordperch_testkit::provider::modality::ModalityProvider::declaration(&self.0)
-        }
-
-        fn turns<'a>(&'a self, reader: &'a str, offered: Vec<String>) -> BoxFuture<'a, Box<dyn Turns>> {
-            Box::pin(async move {
-                let turns: Box<dyn Turns> =
-                    Box::new(VoiceTurns::open(&self.0, reader, PASSAGE, offered, standin::speech).await);
-                turns
-            })
-        }
-
-        fn asking(&self, action: &str) -> String {
-            format!("Please {action} this page.")
-        }
-
-        fn declining(&self, action: &str) -> String {
-            format!("Don't {action} this yet.")
-        }
-
-        fn passage(&self) -> &str {
-            PASSAGE
-        }
-    }
-
-    async fn open() -> Arc<dyn ActionSubject> {
-        Arc::new(Actions(StandInRealtimeVoice::new(&["bookmark"])))
-    }
-
-    wordperch_testkit::action_contract!(open);
 }

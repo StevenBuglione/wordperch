@@ -2,6 +2,9 @@ use crate::Hosts;
 use crate::config::Config;
 use std::future::Future;
 use wordperch_core::db::Db;
+use wordperch_harness_api::Failure;
+use wordperch_voice_api::VoiceAgent;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Incoming {
     Text(String),
@@ -42,33 +45,39 @@ impl Default for Limits {
 
 pub struct Talk<D: Db, I: Hosts<D>> {
     pub tasks: std::sync::Arc<I::Tasks>,
-    pub provider: I::CodexProvider,
+    pub agent: std::sync::Arc<dyn VoiceAgent>,
     pub reader: String,
     pub book: String,
     pub title: String,
     pub passage: String,
     pub spoken: bool,
+    pub language: String,
+    pub voice: Option<String>,
+    pub actions: Vec<String>,
+    pub numbered: bool,
     pub limits: Limits,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Trial {
+    pub answer: String,
+    pub spoken: bool,
+    pub millis: u64,
 }
 
 impl<D: Db, I: Hosts<D>> std::fmt::Debug for Talk<D, I> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Talk")
-            .field("tasks", &self.tasks)
-            .field("provider", &self.provider)
-            .field("reader", &self.reader)
-            .field("book", &self.book)
-            .field("title", &self.title)
-            .field("passage", &self.passage)
-            .field("spoken", &self.spoken)
+            .field("agent", &self.agent)
             .field("limits", &self.limits)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
 pub trait SessionCalls<D: Db, I: Hosts<D>> {
     fn deny(socket: &impl Wire, code: &str, words: &str) -> impl Future<Output = ()> + Send;
     fn talk<C: Config<D>>(talk: Talk<D, I>, socket: &mut impl Wire) -> impl Future<Output = ()> + Send;
+    fn trial(agent: &dyn VoiceAgent, ask: bool) -> impl Future<Output = Result<Trial, Failure>> + Send;
 }
 
 pub const POLICY: u16 = 1008;

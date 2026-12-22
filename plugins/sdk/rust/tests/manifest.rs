@@ -68,7 +68,7 @@ fn the_kit_refuses_unknown_missing_and_mistyped_fields() {
     assert_eq!(
         check(unknown).1.problems,
         [
-            "unknown fields 'color', 'icon'; the fields are id, name, version, api, apiMinor, description, author, permissions, settings, provides, service, data, reads, harness"
+            "unknown fields 'color', 'icon'; the fields are id, name, version, api, apiMinor, description, author, permissions, settings, provides, service, data, reads, harness, voice"
         ]
     );
     assert_eq!(
@@ -196,7 +196,7 @@ fn a_plugin_says_which_contract_service_and_data_it_uses() {
     );
     assert_eq!(
         aloud(|m| m["apiMinor"] = json!(0)),
-        ["provides, service, data, reads and harness need \"apiMinor\": 1"]
+        ["provides, service, data, reads, harness and voice need \"apiMinor\": 1"]
     );
 }
 
@@ -223,5 +223,40 @@ fn a_harness_names_its_program_and_messages_and_asks_for_nothing_else() {
     assert_eq!(
         manifest(|m| m["harness"]["task"]["protocol"] = serde_json::json!({"kind": "LINES", "lines": [{"id": "$all"}]})),
         ["harness.task.protocol.lines[0] has an unknown placeholder '$all'; use $text, $number, $id or $refusal"]
+    );
+}
+
+#[test]
+fn a_voice_plugin_names_its_path_and_messages_and_asks_for_nothing_else() {
+    use serde_json::json;
+    let manifest = |change: fn(&mut serde_json::Value)| {
+        let mut json = json!({"id": "home.voice", "name": "Home voice", "version": "1.0.0", "api": 2, "apiMinor": 1,
+            "description": "Talks through your server.", "permissions": ["network:service", "text:read"],
+            "provides": [{"contract": "voice-agent", "version": 1}],
+            "settings": [{"key": "model", "label": "Model"}],
+            "service": {"label": "Voice service", "paths": ["talk"]},
+            "data": {"sends": "Your voice and the passage", "to": "Your server", "kept": "Not kept",
+                "paidBy": "NOBODY", "signIn": "NONE"},
+            "voice": {"path": "talk", "modelQuery": "model", "typed": true,
+                "protocol": {"kind": "LINES", "lines": [{"say": "$text"}]}}});
+        change(&mut json);
+        problems(&json.to_string())
+    };
+    assert_eq!(manifest(|_| {}), Vec::<String>::new());
+    assert_eq!(
+        manifest(|m| m["permissions"] = json!(["network:service", "text:read", "storage"])),
+        ["a voice plugin asks for 'network:service' and 'text:read' only, and provides nothing else"]
+    );
+    assert_eq!(
+        manifest(|m| m["voice"]["path"] = json!("admin")),
+        ["voice.path 'admin' must be one of service.paths"]
+    );
+    assert_eq!(
+        manifest(|m| m["settings"] = json!([{"key": "secret", "label": "Secret"}])),
+        ["a voice plugin's only setting is 'model', used with voice.modelQuery"]
+    );
+    assert_eq!(
+        manifest(|m| m["voice"] = serde_json::Value::Null),
+        ["voice-agent needs a voice section that names its path and messages"]
     );
 }

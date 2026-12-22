@@ -4,7 +4,6 @@ pub mod declaration;
 pub mod fake;
 pub mod modality;
 pub mod standin;
-pub mod voice;
 pub mod watch;
 
 pub use declaration::{

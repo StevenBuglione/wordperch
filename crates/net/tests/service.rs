@@ -246,3 +246,34 @@ async fn an_ordinary_answer_is_not_a_live_connection() {
     let (service, _served) = answering("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n").await;
     assert!(matches!(service.connect("live").await, Err(ServiceError::Failed(_))));
 }
+
+#[tokio::test]
+async fn a_service_that_sends_back_its_key_is_cut_off() {
+    let (listener, address) = listener().await;
+    let served = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.expect("a connection");
+        let mut socket = tokio_tungstenite::accept_async(stream).await.expect("a handshake");
+        socket.send(Frame::text(format!("you are {KEY}"))).await.expect("sent");
+        socket
+    });
+    let mut session = entered(&address).connect("v1/live").await.expect("connected");
+    let refused = session.next().await.expect_err("a key came back");
+    assert!(!format!("{refused:?} {refused}").contains(KEY), "{refused}");
+    drop(served.await.expect("served"));
+}
+
+#[test]
+fn a_live_address_follows_the_same_rules_as_any_other() {
+    let enters = |address: &str| {
+        Service::new(&Entered {
+            address,
+            ..Entered::default()
+        })
+        .map(|service| service.host())
+    };
+    assert_eq!(enters("wss://voice.example.com/v1"), Ok("voice.example.com".to_owned()));
+    assert_eq!(enters("ws://127.0.0.1:9000/v1"), Ok("127.0.0.1:9000".to_owned()));
+    for refused in ["ws://93.184.216.34/v1", "wss://user:pass@voice.example.com"] {
+        assert!(matches!(enters(refused), Err(ServiceError::Refused(_))), "{refused}");
+    }
+}

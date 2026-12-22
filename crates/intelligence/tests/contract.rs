@@ -4,11 +4,14 @@ use rusqlite::Connection;
 use wordperch_intelligence::Intelligence;
 use wordperch_intelligence_api::intelligence_contract;
 use wordperch_store::{Sqlite, migrations};
+use wordperch_voice_api::voice_choices_contract;
 
 const SEED: &str = "
 INSERT INTO library_connection(id, base_url) VALUES('source', 'https://library.invalid');
 INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext, active) VALUES
-    ('reader', 'source', 1, 'Ada', x'01', 1);
+    ('reader', 'source', 1, 'Ada', x'01', 1),
+    ('ann', 'source', 2, 'Ann', x'01', 1),
+    ('bob', 'source', 3, 'Bob', x'01', 1);
 ";
 
 fn fresh() -> Connection {
@@ -21,3 +24,4 @@ fn fresh() -> Connection {
 }
 
 intelligence_contract!(Sqlite, Intelligence, fresh());
+voice_choices_contract!(Sqlite, Intelligence, fresh());

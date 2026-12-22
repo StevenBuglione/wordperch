@@ -1,0 +1,24 @@
+[package]
+name = "wordperch-voice-api"
+description = "The voice agent contract: what a live voice can do, how a conversation with it runs, and who chose it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "api"
+
+[lints]
+workspace = true
+
+[features]
+contract = ["dep:serde_json"]
+
+[dependencies]
+serde.workspace = true
+serde_json = { workspace = true, optional = true }
+wordperch-core = { path = "../core" }
+wordperch-harness-api = { path = "../harness-api" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

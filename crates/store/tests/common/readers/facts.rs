@@ -579,4 +579,14 @@ pub(crate) const FACTS: &[Fact] = &[
         since: 91,
         sql: Sql::Same("SELECT * FROM speech_consent ORDER BY principal_id, speaker"),
     },
+    Fact {
+        name: "where a reader lets their voice be sent",
+        since: 93,
+        sql: Sql::Same("SELECT * FROM voice_consent ORDER BY principal_id, agent"),
+    },
+    Fact {
+        name: "which voice a reader talks with",
+        since: 93,
+        sql: Sql::Same("SELECT * FROM voice_choice ORDER BY principal_id"),
+    },
 ];

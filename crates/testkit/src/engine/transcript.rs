@@ -103,6 +103,7 @@ pub(super) fn multiplex(frames: &[(u8, Vec<u8>)]) -> Vec<u8> {
 pub struct Reaction {
     pub frames: Vec<(u8, Vec<u8>)>,
     pub exit: Option<i64>,
+    pub dies: bool,
 }
 
 impl Reaction {
@@ -116,6 +117,12 @@ impl Reaction {
     pub const fn exit(mut self, code: i64) -> Self {
         self.exit = Some(code);
         self
+    }
+
+    #[must_use]
+    pub const fn dies(mut self, code: i64) -> Self {
+        self.dies = true;
+        self.exit(code)
     }
 }
 

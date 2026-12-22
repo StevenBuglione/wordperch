@@ -1,30 +1,42 @@
 use rusqlite::Connection;
 use wordperch_store::{Error, Result};
 
-use crate::providers::accounts::CODEX_NOT_FOR_YOU;
-use crate::{assistant, settings, usage};
+use crate::{assistant, usage};
 
+pub mod choices;
+pub mod remote;
 pub mod session;
+mod trial;
 
 pub use session::{Incoming, Outgoing, Talk, Wire, deny, talk};
+pub use trial::trial;
 pub use wordperch_intelligence_api::voice::parse;
 pub use wordperch_intelligence_api::voice::string;
-pub use wordperch_intelligence_api::voice::{ACCOUNT, OFF, SIGNED_OUT};
 pub use wordperch_intelligence_api::voice::{Open, Opening};
 pub use wordperch_intelligence_api::voice::{opening, passage_words, place_valid};
-pub const UNAVAILABLE: &str = "Talking with ChatGPT isn't available on this server's version.";
-pub const MODEL: &str = "ChatGPT voice";
+
+pub const PROMPT: &str = "You are WordPerch's reading companion, talking with the reader about the passage they chose. \
+Answer from that passage only, briefly and in the reader's language. If the passage doesn't say, say so. Never take \
+actions, hand off, or claim to have done anything. No greeting or follow-up question unless asked.";
+const ASKING: &str = "You are WordPerch's reading companion, talking with the reader about the passage they chose. \
+Answer from that passage only, briefly and in the reader's language. If the passage doesn't say, say so. When the \
+reader clearly asks for one of these actions, ask WordPerch for it once and never claim it is done";
 
 const PASSAGE_CHARS: usize = 4_000;
 
-pub fn refusal(db: &Connection, reader: &str) -> Result<Option<(&'static str, &'static str)>> {
-    if settings::codex_operator(db)?.as_deref() != Some(reader) {
-        return Ok(Some(("codex_operator_only", CODEX_NOT_FOR_YOU)));
+pub fn instructions(actions: &[String]) -> String {
+    if actions.is_empty() {
+        PROMPT.to_owned()
+    } else {
+        format!(
+            "{ASKING}: {}. No greeting or follow-up question unless asked.",
+            actions.join(", ")
+        )
     }
-    if settings::codex_voice(db)?.as_deref() != Some(reader) {
-        return Ok(Some(("codex_voice_off", OFF)));
-    }
-    Ok(None)
+}
+
+pub fn context(title: &str, passage: &str) -> String {
+    format!("The reader is reading {title}. The passage on their screen:\n\n{passage}")
 }
 
 pub fn passage<C: crate::Config>(db: &Connection, reader: &str, book: &str, href: &str, offset: i32) -> Result<String> {
@@ -70,6 +82,10 @@ mod tests {
             href: "c1.xhtml".into(),
             offset: 12,
             spoken: true,
+            agent: None,
+            language: String::new(),
+            actions: Vec::new(),
+            numbered: false,
         })
     }
 
@@ -98,6 +114,19 @@ mod tests {
             panic!("opens")
         };
         assert_eq!((text.offset, text.spoken, text.href.as_str()), (-1, false, ""));
+    }
+
+    #[test]
+    fn a_newer_app_says_which_agent_and_actions_it_wants() {
+        let first = r#"{"type":"open","bookId":"b1","agent":"hello-talk","language":"en-GB","actions":["bookmark",7],"numbered":true}"#;
+        let Opening::Open(open) = opening(Some(first)) else {
+            panic!("opens")
+        };
+        assert_eq!(
+            (open.agent.as_deref(), open.language.as_str()),
+            (Some("hello-talk"), "en-GB")
+        );
+        assert_eq!((open.actions, open.numbered), (vec!["bookmark".to_owned()], true));
     }
 
     #[test]

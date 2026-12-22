@@ -152,10 +152,7 @@ fn untested(manifest: &Manifest, names: &[String]) -> Vec<Problem> {
                     "plugin.json says the plugin provides {}, but its tests never run that contract's tests.",
                     one.contract
                 ),
-                format!(
-                    "Add `{}` to the tests in src/lib.rs. The template `wordperch-plugin new {} <name>` makes shows how.",
-                    one.call, one.contract
-                ),
+                format!("Add `{}` to the plugin's tests. {} shows how.", one.call, one.example),
             )
         })
         .collect()

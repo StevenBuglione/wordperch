@@ -18,6 +18,7 @@ fn everything_live_voice_sends_is_in_the_manifest() {
         context: "Jory keeps the key.".into(),
         language: "en".into(),
         model: None,
+        voice: None,
         actions: Vec::new(),
     };
     let mut bench = Bench::<Codex>::open(&spec(), Operation::Conversation(talk));
@@ -63,4 +64,23 @@ fn the_command_line_offers_no_tools() {
         .arguments(wordperch_harness::Values::default())
         .unwrap();
     assert_eq!(voice.last().map(String::as_str), Some("stdio://"));
+}
+
+mod live_voice {
+    use wordperch_harness::bench::Bench;
+    use wordperch_harness::checks;
+    use wordperch_harness::rehearsal::{Rehearsal, Rehearsed, now};
+
+    fn agent() -> impl checks::Agent {
+        Rehearsed {
+            actions: vec!["bookmark".into()],
+            typed: true,
+            open: |operation| {
+                let bench = Bench::<crate::Codex>::open(&super::spec(), operation);
+                Rehearsal::new(bench, crate::service::AppServer::default())
+            },
+        }
+    }
+
+    wordperch_harness::voice_agent_checks!(std::future::ready(agent()), now);
 }

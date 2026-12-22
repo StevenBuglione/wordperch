@@ -9,7 +9,9 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../notes/writing.dart';
 
+import 'agents.dart';
 import 'conversation.dart';
+import 'status.dart';
 import 'voice_controls.dart';
 import 'wave.dart';
 
@@ -55,8 +57,10 @@ class PhoneTalk extends StatelessWidget {
     required this.send,
     required this.jacket,
     this.excerpt,
+    this.options,
     super.key,
   });
+  final VoidCallback? options;
   final Conversation talk;
   final String heading;
   final String? excerpt;
@@ -70,19 +74,7 @@ class PhoneTalk extends StatelessWidget {
       TalkPhase.connecting => w.studyVoiceConnecting(talk.account),
       TalkPhase.ready =>
         talk.lines.isEmpty ? w.readerTalkPassage : w.phoneVoiceReply,
-      TalkPhase.listening => w.studyVoiceListening,
-      TalkPhase.thinking => w.studyVoiceThinking,
-      TalkPhase.answering =>
-        talk.playing ? w.studyVoiceAnsweringAloud : w.studyVoiceAnswering,
-      TalkPhase.timedOut =>
-        talk.noAnswer ? w.studyVoiceNoAnswer : w.studyVoiceNothingHeard,
-      TalkPhase.dropped => w.studyVoiceDropped,
-      TalkPhase.paused => w.studyVoicePaused,
-      TalkPhase.denied =>
-        talk.microphoneDenied
-            ? w.studyVoiceMicDenied
-            : w.studyVoiceAccountDenied(talk.account),
-      TalkPhase.ended => w.studyVoiceEnded,
+      _ => talk.progress(w),
     };
   }
 
@@ -168,6 +160,10 @@ class PhoneTalk extends StatelessWidget {
                             ? MainAxisAlignment.start
                             : MainAxisAlignment.end,
                         children: [
+                          if (phone && large && !compact) ...[
+                            AgentPlace(talk, options),
+                            gap(12),
+                          ],
                           if (!compact && !pinned && excerpt != null) ...[
                             WritingQuote(
                               '“$excerpt”',
@@ -201,19 +197,7 @@ class PhoneTalk extends StatelessWidget {
                             ),
                           if (empty && (compact || !phone)) ...[
                             gap(10),
-                            text(
-                              talk.account,
-                              15,
-                              align: TextAlign.center,
-                              color: muted,
-                            ),
-                            gap(4),
-                            text(
-                              output,
-                              14,
-                              align: TextAlign.center,
-                              color: muted,
-                            ),
+                            AgentLine(talk, output, options: options),
                           ],
                           if (!compact && !large && empty) gap(32),
                           if (!pinnedPrivacy) ...[
@@ -239,11 +223,11 @@ class PhoneTalk extends StatelessWidget {
                   horizontal: 20,
                   vertical: 10,
                 ),
-                child: text(
-                  '${talk.account} · $output',
-                  13,
-                  color: muted,
-                  align: TextAlign.center,
+                child: AgentLine(
+                  talk,
+                  output,
+                  options: options,
+                  brief: phone && large,
                 ),
               ),
             Padding(

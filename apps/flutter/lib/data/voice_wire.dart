@@ -6,6 +6,7 @@ import 'api/models.g.dart';
 
 export 'api/models.g.dart'
     show
+        VoiceAction,
         VoiceAnswer,
         VoiceCancel,
         VoiceChooseReplies,
@@ -20,6 +21,8 @@ export 'api/models.g.dart'
         VoiceOpen,
         VoiceReplies,
         VoiceServerMessage,
+        VoiceSpeaking,
+        VoiceStopped,
         VoiceText;
 
 String encodeVoice(VoiceClientMessage message) => jsonEncode(message.toJson());

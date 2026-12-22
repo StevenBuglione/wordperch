@@ -2,9 +2,10 @@ use crate::Hosts;
 use crate::providers::Text;
 use std::sync::Arc;
 use wordperch_core::db::Db;
+use wordperch_voice_api::VoiceAgent;
 
 pub trait Accounts<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
-    fn voice(&self) -> Option<&I::CodexProvider>;
+    fn voices(&self) -> Vec<Arc<dyn VoiceAgent>>;
     fn entries(&self) -> Result<Vec<Entry<D, I>>, D::Failure>;
     fn routes(&self) -> Result<Vec<Arc<I::AccountRoute>>, D::Failure>;
     fn get(&self, id: &str) -> Result<Entry<D, I>, D::Failure>;

@@ -1,31 +1,43 @@
+import '../i18n/language.dart';
 import 'conversation.dart';
 
 extension SpokenStatus on Conversation {
-  String get status => switch (phase) {
-    TalkPhase.connecting => 'Connecting to $account.',
+  String status(ReaderStrings w) => switch (phase) {
+    TalkPhase.connecting => w.studyVoiceConnecting(account),
     TalkPhase.ready when lines.isEmpty =>
-      canSpeak
-          ? 'Ready. Choose Speak to ask about this passage.'
-          : 'Ready. Type a question about this passage.',
+      canSpeak ? w.studyVoiceReadySpeak : w.studyVoiceReadyType,
     TalkPhase.ready =>
-      canSpeak
-          ? 'Ready for a follow-up. Choose Speak when you are.'
-          : 'Ready for a follow-up. Type it when you are.',
-    TalkPhase.listening => 'Listening.',
-    TalkPhase.thinking => 'Thinking about this passage.',
+      canSpeak ? w.studyVoiceFollowUpSpeak : w.studyVoiceFollowUpType,
+    _ => progress(w),
+  };
+
+  String progress(ReaderStrings w) => switch (phase) {
+    TalkPhase.connecting || TalkPhase.ready => '',
+    TalkPhase.listening => w.studyVoiceListening,
+    TalkPhase.thinking => w.studyVoiceThinking,
     TalkPhase.answering =>
-      playing ? 'Answering aloud. Stop interrupts.' : 'Answering.',
+      playing ? w.studyVoiceAnsweringAloud : w.studyVoiceAnswering,
     TalkPhase.timedOut =>
-      noAnswer
-          ? "No answer came back. Ask again when you're ready."
-          : 'Nothing was heard. Speak again or type instead.',
-    TalkPhase.dropped =>
-      'Connection lost. Nothing will play until you reconnect.',
-    TalkPhase.paused => 'Paused while WordPerch was in the background.',
-    TalkPhase.denied =>
-      microphoneDenied
-          ? 'Microphone access was denied. You can keep going by typing.'
-          : "$account can't hold a voice conversation now.",
-    TalkPhase.ended => 'Conversation ended.',
+      noAnswer ? w.studyVoiceNoAnswer : w.studyVoiceNothingHeard,
+    TalkPhase.dropped => w.studyVoiceDropped,
+    TalkPhase.paused => w.studyVoicePaused,
+    TalkPhase.denied when microphoneDenied =>
+      agent.typed ? w.studyVoiceMicDenied : w.voiceMicNeeded,
+    TalkPhase.denied => switch (refusal) {
+      'book_private' => w.voiceBookPrivate,
+      'passage_out_of_reach' => w.voiceOutOfReach,
+      'voice_consent_required' => w.voiceAgreeFirst(account),
+      _ => w.studyVoiceAccountDenied(account),
+    },
+    TalkPhase.ended => w.studyVoiceEnded,
+  };
+
+  String? goes(ReaderStrings w) =>
+      agent.destination.isEmpty ? null : w.voiceGoes(agent.destination);
+
+  String? outcome(ReaderStrings w) => switch (acted) {
+    (action: 'bookmark', done: true) => w.voiceBookmarked,
+    (action: 'bookmark', done: false) => w.voiceBookmarkFailed,
+    _ => null,
   };
 }

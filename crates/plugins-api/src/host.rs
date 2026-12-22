@@ -5,6 +5,7 @@ use std::sync::Arc;
 use wordperch_contract::types::{PluginData, PluginDeveloper, PluginInfo};
 use wordperch_core::db::Db;
 use wordperch_speech_api::Speaker;
+pub use wordperch_voice_api::{Dial, Line, Payer, Pending as VoicePending, Plugged, VoiceFormat};
 
 use crate::library::Library;
 use crate::running::Running;
@@ -105,4 +106,8 @@ pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
     fn plugin(&self, id: &str) -> Option<Arc<Self::Running>>;
 
     fn speakers(&self) -> Vec<PluginSpeaker>;
+
+    fn voices(&self) -> Vec<Plugged>;
+
+    fn voice_format(&self) -> impl Future<Output = Option<VoiceFormat>> + Send;
 }

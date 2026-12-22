@@ -30,6 +30,7 @@ fn talk() -> Operation {
         context: "Jory keeps the key.".into(),
         language: "en".into(),
         model: None,
+        voice: None,
         actions: vec!["bookmark".into()],
     })
 }

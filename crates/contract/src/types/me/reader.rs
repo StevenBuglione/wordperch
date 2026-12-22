@@ -154,7 +154,7 @@ pub struct ReaderPreferencesChange {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct VoiceAvailability {
     pub available: bool,
-    #[wire(description = "The account the voice uses, as the reader knows it.")]
+    #[wire(description = "The voice's name, as the reader knows it; empty when the server has none.")]
     pub account: String,
     #[wire(description = "Why not, in words to show the reader.")]
     #[serde(default)]
@@ -163,7 +163,7 @@ pub struct VoiceAvailability {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(
         optional,
-        schema = r#"{"type": ["string", "null"], "enum": ["codex_operator_only", "codex_voice_off", "codex_voice_unavailable", "signed_out", null]}"#
+        schema = r#"{"type": ["string", "null"], "enum": ["codex_operator_only", "codex_voice_off", "codex_voice_unavailable", "voice_unavailable", "voice_consent_required", "signed_out", null]}"#
     )]
     pub code: Option<serde_json::Value>,
 }

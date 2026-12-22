@@ -31,7 +31,7 @@ pub use stream::{
     setting_off, valid_passage,
 };
 pub use vault::{AeadFn, Vault};
-pub use voice::{PROMPT, VoiceSession};
+pub use voice::{CodexVoice, OFF, SIGNED_OUT, refusal as voice_refusal};
 pub use wordperch_intelligence_api::providers::codex::Times;
 
 pub const PROVIDER: &str = "codex";

@@ -52,6 +52,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 wordperch-net = { path = "../net" }
 zeroize = "1.9"
 wordperch-speech-api = { path = "../speech-api" }
+wordperch-voice-api = { path = "../voice-api" }
 wordperch-study-api = { path = "../study-api" }
 wordperch-accounts-api = { path = "../accounts-api" }
 wordperch-intelligence-api = { path = "../intelligence-api" }

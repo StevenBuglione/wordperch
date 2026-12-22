@@ -1,0 +1,166 @@
+{
+  "id": "wordperch-realtime",
+  "name": "Realtime voice",
+  "version": "1.0.0",
+  "api": 2,
+  "apiMinor": 1,
+  "description": "Talks about a passage through your own voice server, or a service you have an account with, that speaks the common realtime events over a WebSocket.",
+  "author": "WordPerch",
+  "permissions": [
+    "network:service",
+    "text:read"
+  ],
+  "provides": [
+    {
+      "contract": "voice-agent",
+      "version": 1
+    }
+  ],
+  "settings": [
+    {
+      "key": "model",
+      "label": "Model",
+      "help": "The server's name for the model. Leave it empty for the server's own choice."
+    }
+  ],
+  "service": {
+    "label": "Voice service",
+    "help": "The address before realtime, such as https://voice.example.com/v1.",
+    "key": "OPTIONAL",
+    "paths": [
+      "realtime"
+    ]
+  },
+  "data": {
+    "sends": "What you say or type, and the passage on your screen",
+    "to": "The voice service the owner entered",
+    "kept": "WordPerch keeps no audio. The voice service has its own rules",
+    "paidBy": "OWNER",
+    "signIn": "OWNER_KEY"
+  },
+  "voice": {
+    "path": "realtime",
+    "modelQuery": "model",
+    "typed": true,
+    "interrupts": true,
+    "actions": [
+      "bookmark"
+    ],
+    "protocol": {
+      "kind": "LINES",
+      "lines": [
+        {
+          "type": "session.update",
+          "session": {
+            "type": "realtime",
+            "instructions": "$text",
+            "tools?": [
+              {
+                "type": "function",
+                "name": "bookmark",
+                "description": "$text",
+                "parameters": {
+                  "type": "object",
+                  "properties": {}
+                }
+              },
+              "$many"
+            ],
+            "output_modalities": [
+              "audio"
+            ],
+            "audio": {
+              "input": {
+                "format": {
+                  "type": "audio/pcm",
+                  "rate": 24000
+                },
+                "transcription": {
+                  "model": "whisper-1"
+                },
+                "turn_detection": {
+                  "type": "server_vad",
+                  "create_response": true,
+                  "interrupt_response": true
+                }
+              },
+              "output": {
+                "format": {
+                  "type": "audio/pcm",
+                  "rate": 24000
+                },
+                "voice?": "$text"
+              }
+            }
+          }
+        },
+        {
+          "type": "session.update",
+          "session": {
+            "instructions": "$text",
+            "tools?": [
+              {
+                "type": "function",
+                "name": "bookmark",
+                "description": "$text",
+                "parameters": {
+                  "type": "object",
+                  "properties": {}
+                }
+              },
+              "$many"
+            ],
+            "modalities": [
+              "audio",
+              "text"
+            ],
+            "voice?": "$text",
+            "input_audio_format": "pcm16",
+            "output_audio_format": "pcm16",
+            "input_audio_transcription": {
+              "model": "whisper-1"
+            },
+            "turn_detection": {
+              "type": "server_vad"
+            }
+          }
+        },
+        {
+          "type": "input_audio_buffer.append",
+          "audio": "$text"
+        },
+        {
+          "type": "input_audio_buffer.clear"
+        },
+        {
+          "type": "conversation.item.create",
+          "item": {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "$text"
+              }
+            ]
+          }
+        },
+        {
+          "type": "conversation.item.create",
+          "item": {
+            "type": "function_call_output",
+            "call_id": "$text",
+            "output": "The reader will be asked."
+          }
+        },
+        {
+          "type": "response.create"
+        },
+        {
+          "type": "response.cancel",
+          "response_id?": "$text"
+        }
+      ]
+    }
+  }
+}

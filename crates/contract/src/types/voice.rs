@@ -1,3 +1,5 @@
+pub(super) mod agents;
+
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -33,6 +35,24 @@ pub struct VoiceOpen {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, nullable)]
     pub replies: Option<VoiceReplies>,
+    #[wire(description = "The agent to talk with. Missing means the reader's own.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub agent: Option<String>,
+    #[wire(description = "The language the reader speaks, as a tag such as en-GB.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub language: Option<String>,
+    #[wire(description = "The actions this app can carry out when the reader asks the voice for one.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub actions: Option<Vec<String>>,
+    #[wire(
+        description = "Asks the server to number answers, so the app can drop what is left of one it stopped. Then `connected` says `numbered`, `answer` has its number, `speaking` comes before an answer's sound and `stopped` answers each `cancel`."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub numbered: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -83,6 +103,45 @@ pub struct VoiceEnd {
 pub struct VoiceConnected {
     #[wire(constant = "connected")]
     pub r#type: String,
+    #[wire(description = "Present when the app asked for numbered answers.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub numbered: Option<bool>,
+    #[wire(description = "The actions the reader can ask for in this session.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub actions: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "The binary frames that follow are the sound of this answer. Sent only when answers are numbered."
+)]
+pub struct VoiceSpeaking {
+    #[wire(constant = "speaking")]
+    pub r#type: String,
+    pub answer: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "Nothing more comes of this answer or any before it. Answers each `cancel` when answers are numbered."
+)]
+pub struct VoiceStopped {
+    #[wire(constant = "stopped")]
+    pub r#type: String,
+    pub answer: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "The reader asked for this action in the turn. The server has checked that it was offered and asked for once; the app carries it out."
+)]
+pub struct VoiceAction {
+    #[wire(constant = "action")]
+    pub r#type: String,
+    pub action: String,
+    pub turn: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -103,11 +162,15 @@ pub struct VoiceAnswer {
     pub r#type: String,
     pub text: String,
     pub r#final: bool,
+    #[wire(description = "The answer's number, when answers are numbered.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub answer: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[wire(
-    description = "The voice stopped on its own (`codex_voice_dropped`) or lost its account (`signed_out`); `ended` follows."
+    description = "The voice stopped on its own (such as `voice_dropped`) or lost its account (`signed_out`); `ended` follows."
 )]
 pub struct VoiceDropped {
     #[wire(constant = "dropped")]
@@ -119,7 +182,7 @@ pub struct VoiceDropped {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[wire(
-    description = "The session can't start, as a safe code (such as `sign_in_required`, `codex_voice_off` or `passage_out_of_reach`) and the words to show. The socket closes after it."
+    description = "The session can't start, as a safe code (such as `sign_in_required`, `voice_consent_required` or `passage_out_of_reach`) and the words to show. The socket closes after it."
 )]
 pub struct VoiceDenied {
     #[wire(constant = "denied")]
@@ -185,6 +248,9 @@ voice_union! {
         "connected" => Connected(VoiceConnected),
         "heard" => Heard(VoiceHeard),
         "answer" => Answer(VoiceAnswer),
+        "speaking" => Speaking(VoiceSpeaking),
+        "stopped" => Stopped(VoiceStopped),
+        "action" => Action(VoiceAction),
         "dropped" => Dropped(VoiceDropped),
         "denied" => Denied(VoiceDenied),
         "ended" => Ended(VoiceEnded),

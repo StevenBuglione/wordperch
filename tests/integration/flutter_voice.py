@@ -40,6 +40,10 @@ SYNTHETIC = """() => {
 }"""
 
 
+AGENT = dict(id="server", name="Home voice", destination="voice.home:8000", kept="Nothing", paidBy="OWNER",
+             languages=[], voices=[], typed=True, interrupts=True, actions=["bookmark"])
+
+
 def verify(engine, width, height):
     errors, wires, commands, pcm = [], [], [], []
     with reading_server() as (wp, book), engine.launch() as browser:
@@ -53,7 +57,7 @@ def verify(engine, width, height):
                 command = json.loads(data)
                 commands.append(command)
                 if command["type"] == "open":
-                    socket.send('{"type":"connected"}')
+                    socket.send('{"type":"connected","numbered":true,"actions":["bookmark"]}')
             socket.on_message(receive)
 
         page = open_reader(browser, wp.origin, width, height, errors, service_workers="block")
@@ -61,7 +65,14 @@ def verify(engine, width, height):
             click(page, "Reading mode")
             expect(button(page, "Talk")).to_have_count(0)
             click(page, "Close book")
-            page.route("**/api/v2/me/voice", lambda route: route.fulfill(json={"available": True, "account": "ChatGPT"}))
+            changes = []
+
+            def agents(route):
+                if route.request.method == "PUT":
+                    changes.append(route.request.post_data_json)
+                route.fulfill(json={"chosen": "server", "agents": [dict(AGENT, allowed=bool(changes))]})
+            page.route("**/api/v2/me/voice/agents", agents)
+            page.route("**/api/v2/me/voice/agents/server", agents)
             page.route_web_socket("**/api/v2/me/voice/live", wire)
             page.evaluate(SYNTHETIC)
             click(page, "Start" if width < 900 else "Start reading")
@@ -69,20 +80,27 @@ def verify(engine, width, height):
             expect(button(page, "Talk")).to_be_visible()
             assert not wires
             click(page, "Talk")
+            expect(page.get_by_text("Your voice and this passage go to voice.home:8000.").last).to_be_visible()
+            assert not wires and not page.evaluate("device.starts")
+            click(page, "Allow and talk")
             expect(button(page, "Speak")).to_be_visible()
             assert not page.evaluate("device.starts") and not pcm
-            assert commands == [dict(type="open", bookId=book, href=commands[0]["href"], offset=0, replies="spoken")]
+            assert changes == [dict(allowed=True, destination="voice.home:8000", chosen=True)], changes
+            expect(page.get_by_text("Your voice and this passage go to voice.home:8000.").last).to_be_visible()
+            assert commands == [dict(type="open", bookId=book, href=commands[0]["href"], offset=0, replies="spoken",
+                                     agent="server", language=commands[0]["language"], actions=["bookmark"], numbered=True)]
             assert commands[0]["href"]
             click(page, "Speak")
             expect(button(page, "Stop listening")).to_be_visible()
             assert pcm == [bytes([255, 63, 0, 192])]
             wires[-1].send('{"type":"heard","text":"Why?","final":true}')
             wires[-1].send('{"type":"answer","text":"To see."}')
+            wires[-1].send('{"type":"speaking","answer":1}')
             wires[-1].send(bytes(240))
             wires[-1].send('{"type":"answer","text":"To see.","final":true}')
             expect(button(page, "Speak")).to_be_visible()
             assert page.evaluate("device.stops === 1 && device.played === 1")
-            expect(page.get_by_text("To see.", exact=True).last).to_be_visible()
+            expect(page.get_by_text("Answer: To see.").last).to_be_visible()
             click(page, "Text only")
             field = page.get_by_role("textbox").last
             focus_field(page, field)
@@ -90,7 +108,24 @@ def verify(engine, width, height):
             click(page, "Send")
             assert commands[-2:] == [dict(type="replies", mode="text"), dict(type="text", text="Who?")]
             wires[-1].send(bytes(480))
-            wires[-1].send('{"type":"dropped","code":"codex_voice_dropped","reason":"ChatGPT\'s voice stopped. Tap Reconnect to try again."}')
+            click(page, "Stop")
+            assert commands[-1] == dict(type="cancel")
+            wires[-1].send('{"type":"speaking","answer":2}')
+            wires[-1].send(bytes(480))
+            wires[-1].send('{"type":"answer","text":"Too late.","final":true,"answer":2}')
+            wires[-1].send('{"type":"stopped","answer":2}')
+            click(page, "Spoken answers")
+            focus_field(page, field)
+            page.keyboard.type("And now?")
+            click(page, "Send")
+            wires[-1].send('{"type":"speaking","answer":2}')
+            wires[-1].send(bytes(480))
+            wires[-1].send('{"type":"action","action":"bookmark","turn":3}')
+            expect(page.get_by_text("Bookmark added.").last).to_be_visible()
+            assert page.evaluate("device.played") == 1
+            assert "Too late." not in page.locator("body").aria_snapshot()
+            click(page, "Text only")
+            wires[-1].send('{"type":"dropped","code":"voice_dropped","reason":"The voice stopped. Tap Reconnect to try again."}')
             expect(button(page, "Reconnect")).to_be_visible()
             assert page.evaluate("device.played") == 1 and len(wires) == 1
             click(page, "Reconnect")
@@ -104,7 +139,7 @@ def verify(engine, width, height):
             assert commands[-1] == dict(type="end") and len(pcm) == 1
             expect(button(page, "Reading mode")).to_be_visible()
             assert not errors, errors
-            print(engine.name, "Talk gate, explicit capture, PCM, transcript, text, reconnect and late permission passed", flush=True)
+            print(engine.name, "Talk gate, agreement, late audio, bookmark, explicit capture, PCM, transcript, text, reconnect and late permission passed", flush=True)
         except Exception:
             print(errors, page.locator("body").aria_snapshot()[-1250:], flush=True)
             raise

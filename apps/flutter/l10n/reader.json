@@ -2011,6 +2011,134 @@
     "en": "The service didn’t answer. Check that it’s running and that this server can reach it.",
     "es": "El servicio no respondió. Comprueba que esté en marcha y que este servidor pueda acceder a él."
   },
+  "voiceGoes": {
+    "en": "Your voice and this passage go to %1$s.",
+    "es": "Tu voz y este pasaje se envían a %1$s."
+  },
+  "voiceKept": {
+    "en": "What is kept: %1$s",
+    "es": "Qué se conserva: %1$s"
+  },
+  "voicePaidReader": {
+    "en": "You pay for the time you talk.",
+    "es": "Pagas por el tiempo que hables."
+  },
+  "voiceNeverKept": {
+    "en": "WordPerch never keeps the audio, and private books are never sent.",
+    "es": "WordPerch nunca guarda el audio y los libros privados nunca se envían."
+  },
+  "voiceAllow": {
+    "en": "Allow and talk",
+    "es": "Permitir y hablar"
+  },
+  "voiceUse": {
+    "en": "Talk with %1$s",
+    "es": "Hablar con %1$s"
+  },
+  "voiceStopSending": {
+    "en": "Stop sending to %1$s",
+    "es": "Dejar de enviar a %1$s"
+  },
+  "voiceOptions": {
+    "en": "Voice options",
+    "es": "Opciones de voz"
+  },
+  "voiceOwn": {
+    "en": "Its own voice",
+    "es": "Su propia voz"
+  },
+  "voiceBookmarks": {
+    "en": "It can add a bookmark here when you ask.",
+    "es": "Puede añadir un marcador aquí si se lo pides."
+  },
+  "voiceBookmarked": {
+    "en": "Bookmark added.",
+    "es": "Marcador añadido."
+  },
+  "voiceBookmarkFailed": {
+    "en": "The bookmark couldn’t be added.",
+    "es": "No se pudo añadir el marcador."
+  },
+  "voiceMicNeeded": {
+    "en": "Microphone access was denied, and this voice only hears speech. Allow the microphone for WordPerch, then try again.",
+    "es": "Se denegó el acceso al micrófono y esta voz solo escucha. Permite el micrófono para WordPerch y vuelve a intentarlo."
+  },
+  "voiceBookPrivate": {
+    "en": "You keep this book private from AI. Change that in the book’s AI settings to talk about it.",
+    "es": "Mantienes este libro privado para la IA. Cámbialo en los ajustes de IA del libro para hablar de él."
+  },
+  "voiceOutOfReach": {
+    "en": "Talk covers only what you’ve read so far.",
+    "es": "Solo puedes hablar de lo que has leído hasta ahora."
+  },
+  "voiceAgreeFirst": {
+    "en": "Agree to where your voice goes before you talk with %1$s.",
+    "es": "Acepta adónde va tu voz antes de hablar con %1$s."
+  },
+  "adminVoiceTitle": {
+    "en": "Live voice",
+    "es": "Voz en directo"
+  },
+  "adminVoiceHelp": {
+    "en": "Connect a live voice service on your network or online that uses the realtime voice format over a WebSocket. Each reader agrees before anything is sent, private books are never sent, and audio is never kept here.",
+    "es": "Conecta un servicio de voz en directo de tu red o de internet que use el formato de voz en tiempo real por WebSocket. Cada lector da su permiso antes de enviar nada, los libros privados nunca se envían y el audio nunca se guarda aquí."
+  },
+  "adminVoiceNone": {
+    "en": "No live voice service is connected.",
+    "es": "No hay ningún servicio de voz en directo conectado."
+  },
+  "adminVoiceConnect": {
+    "en": "Connect a live voice service",
+    "es": "Conectar un servicio de voz en directo"
+  },
+  "adminVoiceAddressHint": {
+    "en": "The address before /realtime, such as ws://192.0.2.10:8000/v1. Use wss:// for an address on the internet.",
+    "es": "La dirección antes de /realtime, por ejemplo ws://192.0.2.10:8000/v1. Usa wss:// para una dirección de internet."
+  },
+  "adminVoiceVoicesHint": {
+    "en": "The voices readers can pick. Separate names with commas, or leave blank for its own.",
+    "es": "Las voces que pueden elegir los lectores. Separa los nombres con comas o déjalo en blanco para usar la suya."
+  },
+  "adminVoiceRemove": {
+    "en": "Disconnect the live voice service?",
+    "es": "¿Desconectar el servicio de voz en directo?"
+  },
+  "adminVoiceRemoveHelp": {
+    "en": "Its address and key are deleted. A talk already under way can finish.",
+    "es": "Se eliminan su dirección y su clave. Una conversación en curso puede terminar."
+  },
+  "adminVoiceRefused": {
+    "en": "That address can’t be used. Check it, and use wss:// for an address on the internet.",
+    "es": "No se puede usar esa dirección. Compruébala y usa wss:// para una dirección de internet."
+  },
+  "adminVoiceCredit": {
+    "en": "The service says its account has run out of credit.",
+    "es": "El servicio indica que su cuenta se ha quedado sin saldo."
+  },
+  "adminVoiceTest": {
+    "en": "Test",
+    "es": "Probar"
+  },
+  "adminVoiceTestHelp": {
+    "en": "The test sends one typed question about a made-up sentence. It uses no microphone and no book.",
+    "es": "La prueba envía una pregunta escrita sobre una frase inventada. No usa el micrófono ni ningún libro."
+  },
+  "adminVoiceTested": {
+    "en": "It answered aloud in %1$s s: “%2$s”",
+    "es": "Respondió en voz alta en %1$s s: “%2$s”"
+  },
+  "adminVoiceTestedText": {
+    "en": "It answered without sound in %1$s s: “%2$s”",
+    "es": "Respondió sin sonido en %1$s s: “%2$s”"
+  },
+  "adminVoiceFirst": {
+    "en": "Voice for new readers",
+    "es": "Voz para lectores nuevos"
+  },
+  "adminVoiceFirstAuto": {
+    "en": "First one ready",
+    "es": "La primera disponible"
+  },
   "adminPluginProvides": {
     "en": "Provides: %1$s",
     "es": "Ofrece: %1$s"

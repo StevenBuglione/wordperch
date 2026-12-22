@@ -8,3 +8,4 @@ pub mod provider;
 pub mod registry;
 pub mod seal;
 pub mod speech;
+pub mod voice;

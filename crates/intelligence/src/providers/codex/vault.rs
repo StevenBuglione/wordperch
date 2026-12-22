@@ -5,6 +5,7 @@ use wordperch_accounts_api::vault::CODEX;
 use wordperch_crypto::tink::Aead;
 use wordperch_store::Store;
 use wordperch_store::{Error, now};
+use wordperch_voice_api::Refusal;
 use zeroize::Zeroizing;
 
 pub type AeadFn = Arc<dyn Fn() -> Option<Arc<Aead>> + Send + Sync>;
@@ -124,6 +125,12 @@ impl Vault {
         })
         .await
         .unwrap_or(false)
+    }
+
+    pub(super) async fn voice(&self, reader: &str) -> Result<Option<Refusal>, Error> {
+        let reader = reader.to_owned();
+        self.blocking(move |store, _| store.read(|db| super::voice::refusal(db, &reader)))
+            .await
     }
 
     pub async fn needs_relink(&self, reader: &str) {

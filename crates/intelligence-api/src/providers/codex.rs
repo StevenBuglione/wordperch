@@ -2,7 +2,6 @@ use crate::Hosts;
 use std::future::Future;
 use std::time::Duration;
 use wordperch_core::db::Db;
-pub mod realtime;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Times {

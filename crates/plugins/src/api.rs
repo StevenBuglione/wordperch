@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use wordperch_contract::types::{PluginDeveloper, PluginInfo};
-use wordperch_plugins_api::host::{Inspected, PluginSpeaker};
+use wordperch_plugins_api::host::{Inspected, Plugged, PluginSpeaker, VoiceFormat};
 use wordperch_plugins_api::library::{Caller, Library};
 use wordperch_plugins_api::registry::Gate;
 use wordperch_plugins_api::registry::wire::{
@@ -61,6 +61,14 @@ impl wordperch_plugins_api::host::Host<Sqlite> for Host {
         self.open_provider(id, base, ca).await
     }
     #[inline]
+    fn voices(&self) -> Vec<Plugged> {
+        Self::voices(self)
+    }
+
+    fn voice_format(&self) -> impl Future<Output = Option<VoiceFormat>> + Send {
+        crate::harness::realtime()
+    }
+
     fn speakers(&self) -> Vec<PluginSpeaker> {
         self.running().iter().filter_map(Running::speaker).collect()
     }

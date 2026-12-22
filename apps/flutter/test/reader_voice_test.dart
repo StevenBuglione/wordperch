@@ -3,18 +3,50 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:wordperch_playground/data/api/models.g.dart';
+import 'package:wordperch_playground/data/voice_agents.dart';
 import 'package:wordperch_playground/data/voice_wire.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/voice/audio.dart';
 import 'package:wordperch_playground/reader/voice/conversation.dart';
 import 'package:wordperch_playground/reader/voice/status.dart';
 
+const w = ReaderStrings('en');
 const at = (bookId: 'book', href: 'chapter', offset: 4);
+
+VoiceAgentInfo homeVoice({
+  String id = 'server',
+  String name = 'Home voice',
+  bool? allowed,
+  bool typed = true,
+  List<String> actions = const [],
+  List<SpeechVoice> voices = const [],
+}) => VoiceAgentInfo(
+  id: id,
+  name_: name,
+  destination: 'voice.home:8000',
+  kept: 'Nothing',
+  paidBy: PluginPayer.owner,
+  allowed: allowed,
+  languages: const [],
+  voices: voices,
+  typed: typed,
+  interrupts: true,
+  actions: actions,
+);
+
+http.Response offered(List<VoiceAgentInfo> agents, {String? chosen}) =>
+    http.Response(
+      jsonEncode(VoiceAgents(agents: agents, chosen: chosen).toJson()),
+      200,
+    );
 
 class Device implements VoiceAudio {
   final samples = <Uint8List>[];
   final drains = <void Function()>[];
   void Function(Uint8List)? capture;
-  int stops = 0, releases = 0;
+  int stops = 0, releases = 0, silences = 0;
   Completer<bool>? permission;
   @override
   Future<bool> hear(void Function(Uint8List) chunk) {
@@ -34,7 +66,10 @@ class Device implements VoiceAudio {
   }
 
   @override
-  void silence() {}
+  void silence() {
+    silences++;
+  }
+
   @override
   void release() {
     releases++;
@@ -53,14 +88,16 @@ class Socket implements VoiceWire {
     sent.add(message is String ? jsonDecode(message) as Object : message);
   }
 
+  void say(Map<String, Object> message) => incoming.add(jsonEncode(message));
+
   void emit(String type, {String text = '', bool done = false}) {
     incoming.add(
       jsonEncode({
         'type': type,
         ...switch (type) {
           'heard' || 'answer' => {'text': text, 'final': done},
-          'denied' => {'code': 'codex_voice_off', 'reason': 'Off'},
-          'dropped' => {'code': 'codex_voice_dropped', 'reason': 'Stopped'},
+          'denied' => {'code': 'voice_unavailable', 'reason': 'Off'},
+          'dropped' => {'code': 'voice_dropped', 'reason': 'Stopped'},
           'ended' => {'reason': 'ended', 'seconds': 1},
           _ => const <String, Object>{},
         },
@@ -83,7 +120,7 @@ void main() {
         return wire();
       },
       audio,
-      'ChatGPT',
+      voiceNamed('Home voice'),
     );
   });
   tearDown(() => talk.dispose());
@@ -99,6 +136,7 @@ void main() {
         'href': 'chapter',
         'offset': 4,
         'replies': 'spoken',
+        'numbered': true,
       },
     ]);
     wire().emit('connected');
@@ -148,7 +186,7 @@ void main() {
       audio.permission = Completer<bool>();
       final hearing = talk.speak();
       await t.pump(const Duration(seconds: 8));
-      expect(talk.status, contains('Nothing was heard'));
+      expect(talk.status(w), contains('Nothing was heard'));
       audio.permission!.complete(false);
       await hearing;
       audio.capture!(Uint8List(80));
@@ -156,7 +194,7 @@ void main() {
       expect(wire().sent.last, {'type': 'cancel'});
       talk.type('How?');
       await t.pump(const Duration(seconds: 20));
-      expect(talk.status, contains('No answer'));
+      expect(talk.status(w), contains('No answer'));
       wire().incoming.add(Uint8List(20));
       wire().emit('answer', text: 'late', done: true);
       await t.pump();
@@ -193,7 +231,7 @@ void main() {
     await t.pump();
     expect(talk.canType, isFalse);
     expect(talk.canSpeak, isFalse);
-    expect(talk.status, contains("can't hold"));
+    expect(talk.status(w), contains("can't hold"));
     expect(wire().incoming.isClosed, isTrue);
   });
   testWidgets('only explicit reconnect reopens, text mode never plays', (
@@ -227,7 +265,11 @@ void main() {
   testWidgets('delayed link cannot start after dismissal', (t) async {
     final link = Completer<VoiceWire>();
     final socket = Socket();
-    final session = Conversation(() => link.future, audio, 'ChatGPT');
+    final session = Conversation(
+      () => link.future,
+      audio,
+      voiceNamed('Home voice'),
+    );
     final opening = session.start(at);
     session.dispose();
     link.complete(socket);

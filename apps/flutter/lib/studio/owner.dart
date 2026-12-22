@@ -79,6 +79,14 @@ Object ownerData(String name) => switch (name) {
     'readerOpenCode': {'on': false, 'fixed': true},
     'claudeOffered': true,
   },
+  'admin/voice' => <String, dynamic>{
+    'address': '',
+    'hasKey': false,
+    'hasCertificate': false,
+    'model': '',
+    'voices': <String>[],
+    'agents': <Json>[],
+  },
   'admin/feedback' => <String, dynamic>{
     'items': <Json>[
       {

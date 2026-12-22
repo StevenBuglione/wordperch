@@ -1302,7 +1302,7 @@
     "/api/v2/me/voice": {
       "get": {
         "operationId": "getVoiceAvailability",
-        "description": "Whether this reader may talk with the operator's ChatGPT voice through Codex now, and if not, why (#170). Only the reader who operates the server, while the owner has both the plan and its voice on and ChatGPT is connected. The session itself is the WebSocket at /api/v2/me/voice/live, from a trusted origin: the device opens with the book and its place, the server takes the passage from its own copy within what the reader has read, and speech is passed on only in a listening window the reader opened. Speech both ways is binary frames of 24 kHz 16-bit mono PCM. The server's text frames are connected, heard and answer (pieces as they come, then final with the whole line), dropped or denied with a code and reason, and ended. Nothing is recorded; the reader's history keeps one receipt with its start and end.",
+        "description": "Whether this reader may talk with a live voice now, and if not, why. It describes the agent Talk would use; /api/v2/me/voice/agents lists them all. The session itself is the WebSocket at /api/v2/me/voice/live, from a trusted origin: the device opens with the book and its place, the server takes the passage from its own copy within what the reader has read, and speech is passed on only in a listening window the reader opened. Speech both ways is binary frames of 24 kHz 16-bit mono PCM. The server's text frames are connected, heard and answer (pieces as they come, then final with the whole line), action, dropped or denied with a code and reason, and ended. Nothing is recorded; the reader's history keeps one receipt with its start and end.",
         "responses": {
           "200": {
             "description": "Availability",
@@ -8110,6 +8110,119 @@
         "x-wordperch-display": "displayReadSpeech"
       }
     },
+    "/api/v2/admin/voice": {
+      "get": {
+        "operationId": "getAdminVoice",
+        "responses": {
+          "200": {
+            "description": "The connected live voice service",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceService"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "put": {
+        "operationId": "setAdminVoice",
+        "description": "Connects a live voice service the owner runs or pays for. It takes realtime JSON events over a WebSocket. The server opens a session first, with no book and no sound, and saves nothing if that fails.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceServiceChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The connected live voice service",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceService"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "deleteAdminVoice",
+        "responses": {
+          "204": {"description": "Done"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/voice/first": {
+      "put": {
+        "operationId": "setAdminVoiceFirst",
+        "description": "Chooses the voice readers start with. A reader's own choice comes before it.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceFirstAgent"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The connected live voice service",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceService"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/voice/test": {
+      "post": {
+        "operationId": "testAdminVoice",
+        "description": "Asks the connected service a typed question about one made-up sentence and reports what it answered. Nothing from the library is sent and nothing is recorded.",
+        "responses": {
+          "200": {
+            "description": "What it answered",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceTest"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/voice/agents": {
+      "get": {
+        "operationId": "getMeVoiceAgents",
+        "responses": {
+          "200": {
+            "description": "The voices this reader may talk with",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceAgents"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/voice/agents/{agent}": {
+      "parameters": [{"name": "agent", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
+      "put": {
+        "operationId": "setMeVoiceAgent",
+        "description": "Agrees to send the reader's voice and passages to the voice's destination, or takes that back, and can make it the one Talk uses.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceAgentChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The voices this reader may talk with",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceAgents"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/release": {
       "get": {
         "operationId": "release",
@@ -8845,7 +8958,7 @@
   "x-wordperch-websockets": {
     "/api/v2/me/voice/live": {
       "id": "voiceLive",
-      "summary": "One reader's live talk with the operator's ChatGPT voice through Codex. The device opens with the book and its place, then sends listen before each spoken question or text for a typed one; the server answers with connected, then heard and answer, and closes after denied or ended. Nothing is recorded.",
+      "summary": "One reader's live talk with the voice they chose. The device opens with the book and its place, then sends listen before each spoken question or text for a typed one; the server answers with connected, then heard and answer, and closes after denied or ended. Nothing is recorded.",
       "origin": "The Origin header must be one of the server's configured origins; any other closes the socket with 1008 (untrusted_origin) before anything is read or sent. The reader's session cookie signs it in; without one, or when the reader may not talk, the server sends denied and closes with 1008.",
       "client": {"$ref": "#/components/schemas/VoiceClientMessage"},
       "server": {"$ref": "#/components/schemas/VoiceServerMessage"},
@@ -14332,6 +14445,87 @@
           "href": {"type": ["string", "null"], "maxLength": 512}
         }
       },
+      "VoiceAction": {
+        "type": "object",
+        "description": "The reader asked for this action in the turn. The server has checked that it was offered and asked for once; the app carries it out.",
+        "required": ["type", "action", "turn"],
+        "properties": {
+          "type": {"type": "string", "const": "action"},
+          "action": {"type": "string"},
+          "turn": {"type": "integer"}
+        }
+      },
+      "VoiceAgentChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["allowed", "destination"],
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "description": "Whether the reader agrees to send their voice to the destination"
+          },
+          "destination": {
+            "type": "string",
+            "description": "The destination the reader was shown. Refused if it has changed since."
+          },
+          "chosen": {"type": "boolean", "description": "Makes this the agent Talk uses for the reader"},
+          "voice": {"type": "string", "description": "One of the agent's voices, with `chosen`"}
+        }
+      },
+      "VoiceAgentInfo": {
+        "type": "object",
+        "description": "One live voice and what it can do. An app offers only what is listed here.",
+        "required": ["id", "name", "destination", "paidBy", "languages", "voices", "typed", "interrupts", "actions"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "destination": {"type": "string", "description": "Where the reader's voice and the passage go"},
+          "kept": {
+            "type": "string",
+            "description": "What the agent says happens to the voice and the passage; absent when it says nothing"
+          },
+          "paidBy": {"$ref": "#/components/schemas/PluginPayer"},
+          "problem": {"$ref": "#/components/schemas/VoiceProblem", "description": "Absent when it can be used now"},
+          "reason": {"type": "string", "description": "Why not, in words to show the reader"},
+          "allowed": {
+            "type": "boolean",
+            "description": "Whether this reader agreed to send their voice to this destination. Absent when their own sign-in already covers it."
+          },
+          "languages": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Language tags it speaks; empty when it speaks any"
+          },
+          "voices": {"type": "array", "items": {"$ref": "#/components/schemas/SpeechVoice"}},
+          "voice": {"type": "string", "description": "The voice this reader picked"},
+          "typed": {"type": "boolean", "description": "Whether it answers typed questions"},
+          "interrupts": {
+            "type": "boolean",
+            "description": "Whether it can be told to stop an answer. WordPerch stops playback either way."
+          },
+          "actions": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "What the reader can ask it to do. WordPerch checks and carries out each one."
+          }
+        }
+      },
+      "VoiceAgentName": {
+        "type": "object",
+        "required": ["id", "name", "destination"],
+        "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "destination": {"type": "string"}}
+      },
+      "VoiceAgents": {
+        "type": "object",
+        "required": ["agents"],
+        "properties": {
+          "chosen": {
+            "type": "string",
+            "description": "The agent Talk uses for this reader: their own choice, or the server's. Absent when there is none."
+          },
+          "agents": {"type": "array", "items": {"$ref": "#/components/schemas/VoiceAgentInfo"}}
+        }
+      },
       "VoiceAnswer": {
         "type": "object",
         "description": "The voice's answer in words: pieces as they come, then the whole line with `final`.",
@@ -14339,7 +14533,8 @@
         "properties": {
           "type": {"type": "string", "const": "answer"},
           "text": {"type": "string"},
-          "final": {"type": "boolean"}
+          "final": {"type": "boolean"},
+          "answer": {"type": "integer", "description": "The answer's number, when answers are numbered."}
         }
       },
       "VoiceAvailability": {
@@ -14348,11 +14543,22 @@
         "required": ["available", "account"],
         "properties": {
           "available": {"type": "boolean"},
-          "account": {"type": "string", "description": "The account the voice uses, as the reader knows it."},
+          "account": {
+            "type": "string",
+            "description": "The voice's name, as the reader knows it; empty when the server has none."
+          },
           "reason": {"type": ["string", "null"], "description": "Why not, in words to show the reader."},
           "code": {
             "type": ["string", "null"],
-            "enum": ["codex_operator_only", "codex_voice_off", "codex_voice_unavailable", "signed_out", null]
+            "enum": [
+              "codex_operator_only",
+              "codex_voice_off",
+              "codex_voice_unavailable",
+              "voice_unavailable",
+              "voice_consent_required",
+              "signed_out",
+              null
+            ]
           }
         }
       },
@@ -14397,11 +14603,19 @@
         "type": "object",
         "description": "The voice has started: the reader may speak or type.",
         "required": ["type"],
-        "properties": {"type": {"type": "string", "const": "connected"}}
+        "properties": {
+          "type": {"type": "string", "const": "connected"},
+          "numbered": {"type": "boolean", "description": "Present when the app asked for numbered answers."},
+          "actions": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The actions the reader can ask for in this session."
+          }
+        }
       },
       "VoiceDenied": {
         "type": "object",
-        "description": "The session can't start, as a safe code (such as `sign_in_required`, `codex_voice_off` or `passage_out_of_reach`) and the words to show. The socket closes after it.",
+        "description": "The session can't start, as a safe code (such as `sign_in_required`, `voice_consent_required` or `passage_out_of_reach`) and the words to show. The socket closes after it.",
         "required": ["type", "code", "reason"],
         "properties": {
           "type": {"type": "string", "const": "denied"},
@@ -14411,7 +14625,7 @@
       },
       "VoiceDropped": {
         "type": "object",
-        "description": "The voice stopped on its own (`codex_voice_dropped`) or lost its account (`signed_out`); `ended` follows.",
+        "description": "The voice stopped on its own (such as `voice_dropped`) or lost its account (`signed_out`); `ended` follows.",
         "required": ["type", "code", "reason"],
         "properties": {
           "type": {"type": "string", "const": "dropped"},
@@ -14433,6 +14647,16 @@
           "type": {"type": "string", "const": "ended"},
           "reason": {"type": "string"},
           "seconds": {"type": "integer"}
+        }
+      },
+      "VoiceFirstAgent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "type": ["string", "null"],
+            "description": "The agent readers start with. Left out or null lets the server pick."
+          }
         }
       },
       "VoiceHeard": {
@@ -14469,8 +14693,24 @@
           "replies": {
             "oneOf": [{"$ref": "#/components/schemas/VoiceReplies"}, {"type": "null"}],
             "description": "Spoken unless `text`."
+          },
+          "agent": {"type": "string", "description": "The agent to talk with. Missing means the reader's own."},
+          "language": {"type": "string", "description": "The language the reader speaks, as a tag such as en-GB."},
+          "actions": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The actions this app can carry out when the reader asks the voice for one."
+          },
+          "numbered": {
+            "type": "boolean",
+            "description": "Asks the server to number answers, so the app can drop what is left of one it stopped. Then `connected` says `numbered`, `answer` has its number, `speaking` comes before an answer's sound and `stopped` answers each `cancel`."
           }
         }
+      },
+      "VoiceProblem": {
+        "type": "string",
+        "description": "Why an agent can't be used now.",
+        "enum": ["off", "not_for_you", "signed_out", "unavailable"]
       },
       "VoiceReplies": {
         "type": "string",
@@ -14483,6 +14723,9 @@
           {"$ref": "#/components/schemas/VoiceConnected"},
           {"$ref": "#/components/schemas/VoiceHeard"},
           {"$ref": "#/components/schemas/VoiceAnswer"},
+          {"$ref": "#/components/schemas/VoiceSpeaking"},
+          {"$ref": "#/components/schemas/VoiceStopped"},
+          {"$ref": "#/components/schemas/VoiceAction"},
           {"$ref": "#/components/schemas/VoiceDropped"},
           {"$ref": "#/components/schemas/VoiceDenied"},
           {"$ref": "#/components/schemas/VoiceEnded"}
@@ -14493,10 +14736,80 @@
             "connected": "#/components/schemas/VoiceConnected",
             "heard": "#/components/schemas/VoiceHeard",
             "answer": "#/components/schemas/VoiceAnswer",
+            "speaking": "#/components/schemas/VoiceSpeaking",
+            "stopped": "#/components/schemas/VoiceStopped",
+            "action": "#/components/schemas/VoiceAction",
             "dropped": "#/components/schemas/VoiceDropped",
             "denied": "#/components/schemas/VoiceDenied",
             "ended": "#/components/schemas/VoiceEnded"
           }
+        }
+      },
+      "VoiceService": {
+        "type": "object",
+        "required": ["address", "hasKey", "hasCertificate", "model", "voices", "agents"],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "Such as https://voice.example.com/v1; empty when no service is connected"
+          },
+          "hasKey": {"type": "boolean", "description": "Whether a key is saved. The key itself is never returned."},
+          "hasCertificate": {
+            "type": "boolean",
+            "description": "Whether a certificate authority is saved for this address"
+          },
+          "model": {"type": "string"},
+          "voices": {"type": "array", "items": {"type": "string"}, "description": "Voice names to offer readers"},
+          "agent": {
+            "type": "string",
+            "description": "The agent readers start with; absent when the server picks the first one that works"
+          },
+          "agents": {"type": "array", "items": {"$ref": "#/components/schemas/VoiceAgentName"}}
+        }
+      },
+      "VoiceServiceChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["address"],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "The address before realtime. https and wss, or http and ws on the home network."
+          },
+          "key": {
+            "type": "string",
+            "description": "Left out keeps the saved key, and an empty one removes it. A new address needs the key again."
+          },
+          "certificate": {
+            "type": "string",
+            "description": "A PEM certificate authority for this address only. Left out keeps the saved one, and an empty one removes it."
+          },
+          "model": {"type": "string"},
+          "voices": {"type": "array", "items": {"type": "string"}}
+        }
+      },
+      "VoiceSpeaking": {
+        "type": "object",
+        "description": "The binary frames that follow are the sound of this answer. Sent only when answers are numbered.",
+        "required": ["type", "answer"],
+        "properties": {"type": {"type": "string", "const": "speaking"}, "answer": {"type": "integer"}}
+      },
+      "VoiceStopped": {
+        "type": "object",
+        "description": "Nothing more comes of this answer or any before it. Answers each `cancel` when answers are numbered.",
+        "required": ["type", "answer"],
+        "properties": {"type": {"type": "string", "const": "stopped"}, "answer": {"type": "integer"}}
+      },
+      "VoiceTest": {
+        "type": "object",
+        "required": ["answer", "spoken", "millis"],
+        "properties": {
+          "answer": {
+            "type": "string",
+            "description": "What the voice answered to a made-up question about a made-up passage"
+          },
+          "spoken": {"type": "boolean", "description": "Whether it also answered aloud"},
+          "millis": {"type": "integer", "description": "How long the answer took, in milliseconds"}
         }
       },
       "VoiceText": {

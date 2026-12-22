@@ -7,6 +7,7 @@ pub mod declared;
 mod harness;
 mod protocol;
 mod supply;
+mod voice;
 
 pub use declared::{
     CONTRACTS, DataUse, Declared, KeyHeader, KeyUse, Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn,
@@ -16,6 +17,7 @@ pub use declared::{
 pub use harness::{Argument, HarnessSpec, Launch, Values};
 pub use protocol::{Guard, Protocol};
 pub use supply::{LibrarySource, ProgramSignIn, Source, Supply, SupplyLimits};
+pub use voice::{ACTIONS, MODEL_SETTING, VoiceName, VoiceSpec};
 
 pub const API_MAJOR: i32 = 2;
 pub const API_MINOR: i32 = 1;
@@ -34,7 +36,7 @@ pub const EVENT_KINDS: [&str; 6] = [
     "book.added",
 ];
 
-pub const FIELDS: [&str; 14] = [
+pub const FIELDS: [&str; 15] = [
     "id",
     "name",
     "version",
@@ -49,6 +51,7 @@ pub const FIELDS: [&str; 14] = [
     "data",
     "reads",
     "harness",
+    "voice",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -78,6 +81,8 @@ pub struct Manifest {
     pub reads: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub harness: Option<HarnessSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice: Option<VoiceSpec>,
 }
 
 fn is_default<T: Default + PartialEq>(value: &T) -> bool {
@@ -157,6 +162,7 @@ impl Manifest {
         if repeats(self.settings.iter().map(|s| s.key.as_str())) {
             problems.push("setting keys repeat".into());
         }
+        let settings: Vec<&str> = self.settings.iter().map(|setting| setting.key.as_str()).collect();
         let declared = Declared {
             api_minor: self.api_minor,
             permissions: &self.permissions,
@@ -165,6 +171,8 @@ impl Manifest {
             data: self.data.as_ref(),
             reads: &self.reads,
             harness: self.harness.as_ref(),
+            voice: self.voice.as_ref(),
+            settings: &settings,
         };
         problems.extend(declared.problems());
         problems

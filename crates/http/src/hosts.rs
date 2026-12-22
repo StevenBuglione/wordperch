@@ -8,7 +8,6 @@ pub type Operations<S> = <Ai<S> as wordperch_intelligence_api::Hosts<wordperch_s
 pub type Ticket<S> = <Ai<S> as wordperch_intelligence_api::Hosts<wordperch_store::Sqlite>>::Ticket;
 pub type Cache<S> = <Ai<S> as wordperch_intelligence_api::Hosts<wordperch_store::Sqlite>>::Cache;
 pub type Accounts<S> = <Ai<S> as wordperch_intelligence_api::Hosts<wordperch_store::Sqlite>>::Accounts;
-pub type CodexProvider<S> = <Ai<S> as wordperch_intelligence_api::Hosts<wordperch_store::Sqlite>>::CodexProvider;
 pub type AccountRoute<S> = <Ai<S> as wordperch_intelligence_api::Hosts<wordperch_store::Sqlite>>::AccountRoute;
 pub type Choice<S> = <Ai<S> as wordperch_intelligence_api::Hosts<wordperch_store::Sqlite>>::Choice;
 pub type OpenRouterList<S> = <Ai<S> as wordperch_intelligence_api::Hosts<wordperch_store::Sqlite>>::OpenRouterList;

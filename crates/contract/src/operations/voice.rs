@@ -1,0 +1,183 @@
+use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Response, Schema, error, reply};
+use crate::types as t;
+
+const SERVICE: Response = reply(
+    "200",
+    "The connected live voice service",
+    &[Media {
+        media_type: "application/json",
+        schema: Schema::of::<t::VoiceService>(),
+    }],
+);
+
+const AGENTS: Response = reply(
+    "200",
+    "The voices this reader may talk with",
+    &[Media {
+        media_type: "application/json",
+        schema: Schema::of::<t::VoiceAgents>(),
+    }],
+);
+
+pub(super) const PATHS: &[PathItem] = &[
+    PathItem {
+        path: "/api/v2/admin/voice",
+        parameters: &[],
+        operations: &[
+            Operation {
+                method: Method::Get,
+                id: "getAdminVoice",
+                summary: None,
+                description: None,
+                public: false,
+                parameters: &[],
+                body: None,
+                responses: &[SERVICE, error("401"), error("403")],
+                display: Display::No,
+            },
+            Operation {
+                method: Method::Put,
+                id: "setAdminVoice",
+                summary: None,
+                description: Some(
+                    "Connects a live voice service the owner runs or pays for. It takes realtime JSON events over a WebSocket. The server opens a session first, with no book and no sound, and saves nothing if that fails.",
+                ),
+                public: false,
+                parameters: &[],
+                body: Some(Body {
+                    required: true,
+                    content: &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::VoiceServiceChange>(),
+                    }],
+                }),
+                responses: &[
+                    SERVICE,
+                    error("400"),
+                    error("401"),
+                    error("403"),
+                    error("422"),
+                    error("502"),
+                    error("503"),
+                ],
+                display: Display::No,
+            },
+            Operation {
+                method: Method::Delete,
+                id: "deleteAdminVoice",
+                summary: None,
+                description: None,
+                public: false,
+                parameters: &[],
+                body: None,
+                responses: &[reply("204", "Done", &[]), error("401"), error("403")],
+                display: Display::No,
+            },
+        ],
+    },
+    PathItem {
+        path: "/api/v2/admin/voice/first",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Put,
+            id: "setAdminVoiceFirst",
+            summary: None,
+            description: Some("Chooses the voice readers start with. A reader's own choice comes before it."),
+            public: false,
+            parameters: &[],
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::VoiceFirstAgent>(),
+                }],
+            }),
+            responses: &[SERVICE, error("400"), error("401"), error("403"), error("404")],
+            display: Display::No,
+        }],
+    },
+    PathItem {
+        path: "/api/v2/admin/voice/test",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Post,
+            id: "testAdminVoice",
+            summary: None,
+            description: Some(
+                "Asks the connected service a typed question about one made-up sentence and reports what it answered. Nothing from the library is sent and nothing is recorded.",
+            ),
+            public: false,
+            parameters: &[],
+            body: None,
+            responses: &[
+                reply(
+                    "200",
+                    "What it answered",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::VoiceTest>(),
+                    }],
+                ),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("502"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
+        path: "/api/v2/me/voice/agents",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Get,
+            id: "getMeVoiceAgents",
+            summary: None,
+            description: None,
+            public: false,
+            parameters: &[],
+            body: None,
+            responses: &[AGENTS, error("401")],
+            display: Display::No,
+        }],
+    },
+    PathItem {
+        path: "/api/v2/me/voice/agents/{agent}",
+        parameters: &[Parameter {
+            name: "agent",
+            location: Location::Path,
+            required: Some(true),
+            description: None,
+            deprecated: false,
+            schema: Schema::Json(r#"{"type": "string", "maxLength": 64}"#),
+        }],
+        operations: &[Operation {
+            method: Method::Put,
+            id: "setMeVoiceAgent",
+            summary: None,
+            description: Some(
+                "Agrees to send the reader's voice and passages to the voice's destination, or takes that back, and can make it the one Talk uses.",
+            ),
+            public: false,
+            parameters: &[],
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::VoiceAgentChange>(),
+                }],
+            }),
+            responses: &[
+                AGENTS,
+                error("400"),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("409"),
+                error("422"),
+            ],
+            display: Display::No,
+        }],
+    },
+];

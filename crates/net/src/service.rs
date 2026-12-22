@@ -102,7 +102,11 @@ impl Resolve for HomeOnly {
 }
 
 fn base(address: &str) -> Result<Url, ServiceError> {
-    let base = Url::parse(&format!("{}/", address.trim().trim_end_matches('/')))
+    let address = address.trim().trim_end_matches('/');
+    let plain = [("wss://", "https://"), ("ws://", "http://")]
+        .iter()
+        .find_map(|(live, plain)| Some(format!("{plain}{}", address.strip_prefix(live)?)));
+    let base = Url::parse(&format!("{}/", plain.as_deref().unwrap_or(address)))
         .map_err(|_| refused("The address isn't valid. Enter it like https://speech.example.com."))?;
     let host = base
         .host_str()
@@ -257,7 +261,9 @@ impl Service {
     }
 
     pub async fn connect(&self, path: &str) -> Result<Session, ServiceError> {
-        Session::open(self.request(Method::GET, path)?).await
+        let key = self.key.as_ref().and_then(|(_, value)| value.to_str().ok());
+        let key = key.map(|text| Zeroizing::new(text.trim_start_matches("Bearer ").to_owned()));
+        Session::open(self.request(Method::GET, path)?, key).await
     }
 }
 

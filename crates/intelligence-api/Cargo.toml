@@ -28,6 +28,8 @@ unicode-general-category = "1.1"
 serde_json = { workspace = true, features = ["raw_value"] }
 wordperch-accounts-api = { path = "../accounts-api" }
 wordperch-core = { path = "../core" }
+wordperch-harness-api = { path = "../harness-api" }
+wordperch-voice-api = { path = "../voice-api" }
 wordperch-library-api = { path = "../library-api" }
 wordperch-reading-api = { path = "../reading-api" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }

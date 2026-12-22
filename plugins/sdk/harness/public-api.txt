@@ -1,4 +1,4 @@
-# [cfg (not (target_arch = "wasm32"))] pub use wordperch_plugin :: manifest :: { self , Argument , Guard , HarnessSpec , Launch , LibrarySource , ProgramSignIn , Protocol , Source , Supply , SupplyLimits , Values , } ;
+# [cfg (not (target_arch = "wasm32"))] pub use wordperch_plugin :: manifest :: { self , ACTIONS , Argument , Guard , HarnessSpec , Launch , LibrarySource , MODEL_SETTING , ProgramSignIn , Protocol , Source , Supply , SupplyLimits , Values , VoiceName , VoiceSpec , } ;
 __private::pub use crate :: translator :: { checked , describe , handle , open } ;
 acp::# [derive (Debug)] pub struct Acp { step : Step , prompt : String , model : Option < String > , session : Option < String > , answer : String , stopping : bool , }
 acp::impl Acp : Translator
@@ -13,6 +13,42 @@ bench::impl < T : Translator >Bench < T >::fn line (& mut self , message : & Val
 bench::impl < T : Translator >Bench < T >::fn methods (& self) -> Vec < & str >
 bench::impl < T : Translator >Bench < T >::fn open (spec : & HarnessSpec , operation : Operation) -> Self
 bench::impl < T : Translator >Bench < T >::fn support () -> Support
+bench::impl < T : Translator >Bench < T >::fn with (protocol : Protocol , prompt : String , operation : Operation) -> Self
+checks::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Caught { Piece (String) , Line (String) , }
+checks::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Event { Heard { turn : u32 , text : String , last : bool } , Answer { answer : u32 , text : String , last : bool } , Audio { answer : u32 , pcm : Vec < u8 > } , Proposed { action : String , turn : u32 } , Ended { failed : bool } , }
+checks::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Reply { pub pieces : Vec < String > , pub text : String , pub sound : Vec < Vec < u8 > > , pub action : Option < String > , }
+checks::# [derive (Debug , Default)] pub struct Listener { words : String , quiet : usize , }
+checks::async fn a_dropped_connection_ends_the_conversation_as_a_failure (agent : & impl Agent)
+checks::async fn a_finished_turn_is_heard_whole_then_answered_in_words_and_sound (agent : & impl Agent)
+checks::async fn a_finished_turn_that_asks_proposes_its_action_once_for_that_turn (agent : & impl Agent)
+checks::async fn a_stopped_answer_never_comes_back (agent : & impl Agent)
+checks::async fn a_typed_line_is_answered_like_speech_and_each_answer_has_its_own_number (agent : & impl Agent)
+checks::async fn an_action_wordperch_did_not_offer_is_never_proposed (agent : & impl Agent)
+checks::async fn an_unfinished_declined_or_unrelated_turn_proposes_nothing (agent : & impl Agent)
+checks::async fn an_unfinished_turn_is_never_answered (agent : & impl Agent)
+checks::async fn ending_ends_once_and_nothing_arrives_after (agent : & impl Agent)
+checks::const LONG: & str
+checks::const PASSAGE: & str
+checks::const PAUSE: usize
+checks::const WORDS: & str
+checks::fn asks (line : & str , action : & str) -> bool
+checks::fn reply (context : & str , line : & str , count : u16 , offered : & [String]) -> Reply
+checks::fn speech (words : & str , finished : bool) -> Vec < u8 >
+checks::impl Listener::fn hear (& mut self , pcm : & [u8]) -> Vec < Caught >
+checks::trait Agent
+checks::trait Agent::fn actions (& self) -> Vec < String >
+checks::trait Agent::fn open (& self , offered : & [String]) -> impl Future < Output = Self :: Talk >
+checks::trait Agent::fn typed (& self) -> bool
+checks::trait Agent::type type Talk : Talk ;
+checks::trait Service
+checks::trait Service::fn hears (& mut self , message : & Value) -> Vec < Value >
+checks::trait Talk
+checks::trait Talk::fn audio (& mut self , pcm : Vec < u8 >) -> impl Future < Output = () >
+checks::trait Talk::fn interrupt (& mut self) -> impl Future < Output = () >
+checks::trait Talk::fn lose_connection (& mut self) -> impl Future < Output = () >
+checks::trait Talk::fn next (& mut self) -> impl Future < Output = Option < Event > >
+checks::trait Talk::fn stop (& mut self) -> impl Future < Output = () >
+checks::trait Talk::fn text (& mut self , words : & str) -> impl Future < Output = () >
 contract::# [derive (Clone , Debug , Default , PartialEq , Eq)] pub struct Said { pub lines : Vec < String > , pub exit : Option < i32 > , }
 contract::fn a_program_that_ends_early_is_a_failure < T : Translator , S : StandIn > (json : & str) -> Checked
 contract::fn every_task_gets_a_whole_answer < T : Translator , S : StandIn > (json : & str) -> Checked
@@ -33,5 +69,26 @@ contract::trait StandIn::fn read (& mut self , line : & str) -> Said
 contract::trait StandIn::fn start (arguments : & [String]) -> (Self , Said)
 macro agent_harness_contract
 macro translator
+macro voice_agent_checks
+macro voice_agent_contract
 pub use bindings :: exports :: wordperch :: plugin :: harness :: { AccountState , AnswerAudio , AnswerPiece , Conversation , Failure , HeardPiece , Image , Input , Model , Operation , OperationKind , Outcome , Output , Piece , Problem , ProposedAction , Support , Task , Tool , ToolCall , ToolResult , Usage , } ;
 pub use translator :: { REVISION , Replies , Translator } ;
+rehearsal::# [derive (Debug)] pub struct Rehearsal < T , S > { bench : Bench < T > , service : S , wire : VecDeque < Value > , asked : usize , told : usize , }
+rehearsal::# [derive (Debug)] pub struct Rehearsed < F > { pub actions : Vec < String > , pub typed : bool , pub open : F , }
+rehearsal::fn declared (json : & str) -> VoiceSpec
+rehearsal::fn now < T > (future : impl Future < Output = T >) -> T
+rehearsal::fn rehearse < T : Translator , S : Service + Default > (spec : & VoiceSpec ,) -> Rehearsed < impl Fn (Operation) -> Rehearsal < T , S > + use < T , S > >
+rehearsal::impl < T : Translator , S : Service , F : Fn (Operation) -> Rehearsal < T , S > >Rehearsed < F > : Agent
+rehearsal::impl < T : Translator , S : Service , F : Fn (Operation) -> Rehearsal < T , S > >Rehearsed < F >::fn actions (& self) -> Vec < String >
+rehearsal::impl < T : Translator , S : Service , F : Fn (Operation) -> Rehearsal < T , S > >Rehearsed < F >::fn open (& self , offered : & [String]) -> impl Future < Output = Rehearsal < T , S > >
+rehearsal::impl < T : Translator , S : Service , F : Fn (Operation) -> Rehearsal < T , S > >Rehearsed < F >::fn typed (& self) -> bool
+rehearsal::impl < T : Translator , S : Service >Rehearsal < T , S > : Talk
+rehearsal::impl < T : Translator , S : Service >Rehearsal < T , S >::const fn bench (& self) -> & Bench < T >
+rehearsal::impl < T : Translator , S : Service >Rehearsal < T , S >::fn audio (& mut self , pcm : Vec < u8 >) -> impl Future < Output = () >
+rehearsal::impl < T : Translator , S : Service >Rehearsal < T , S >::fn interrupt (& mut self) -> impl Future < Output = () >
+rehearsal::impl < T : Translator , S : Service >Rehearsal < T , S >::fn lose_connection (& mut self) -> impl Future < Output = () >
+rehearsal::impl < T : Translator , S : Service >Rehearsal < T , S >::fn new (bench : Bench < T > , service : S) -> Self
+rehearsal::impl < T : Translator , S : Service >Rehearsal < T , S >::fn next (& mut self) -> impl Future < Output = Option < Event > >
+rehearsal::impl < T : Translator , S : Service >Rehearsal < T , S >::fn started (& mut self) -> bool
+rehearsal::impl < T : Translator , S : Service >Rehearsal < T , S >::fn stop (& mut self) -> impl Future < Output = () >
+rehearsal::impl < T : Translator , S : Service >Rehearsal < T , S >::fn text (& mut self , words : & str) -> impl Future < Output = () >

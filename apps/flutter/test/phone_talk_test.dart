@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/domain/text_anchor.dart';
 import 'package:wordperch_playground/presets.dart';
@@ -11,7 +10,7 @@ import 'package:wordperch_playground/reader/voice/talk.dart';
 
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
-import 'reader_voice_test.dart' show Socket, Device;
+import 'reader_voice_test.dart' show Device, Socket, homeVoice, offered;
 import 'review_test.dart' show button;
 
 void main() {
@@ -34,21 +33,16 @@ void main() {
       addTearDown(t.view.reset);
       final audio = Device(), wire = Socket();
       final api = fixture(
-        intercept: (r) async => r.url.path.endsWith('/voice')
-            ? http.Response('{"account":"Studio","available":true}', 200)
+        intercept: (r) async => r.url.path.endsWith('/voice/agents')
+            ? offered([homeVoice()])
             : null,
       );
       addTearDown(api.close);
       var starts = 0;
       await t.pumpWidget(
-        VoiceScope((account) {
+        VoiceScope((agent) {
           starts++;
-          return Conversation(
-            () async => wire,
-            audio,
-            account,
-            simulated: true,
-          );
+          return Conversation(() async => wire, audio, agent, simulated: true);
         }, child: ReaderApplication(api)),
       );
       await t.pumpAndSettle();
@@ -137,15 +131,12 @@ void main() {
           final talk = Conversation(
             () async => wire,
             audio,
-            'Synthetic sample',
+            homeVoice(),
             simulated: large,
           );
           final api = fixture(
-            intercept: (r) async => r.url.path.endsWith('/voice')
-                ? http.Response(
-                    '{"account":"Synthetic sample","available":true}',
-                    200,
-                  )
+            intercept: (r) async => r.url.path.endsWith('/voice/agents')
+                ? offered([homeVoice()])
                 : null,
           );
           addTearDown(api.close);

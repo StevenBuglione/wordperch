@@ -11,7 +11,7 @@ mod convert;
 mod shipped;
 
 pub(crate) use shipped::loaded;
-pub use shipped::{Installed, Shipped};
+pub use shipped::{Installed, Shipped, realtime};
 
 mod world {
     wasmtime::component::bindgen!({

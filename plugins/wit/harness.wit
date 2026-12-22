@@ -69,6 +69,8 @@ interface harness {
         context: string,
         language: string,
         model: option<string>,
+        /// One of the voices the manifest lists or the owner entered. Absent leaves the choice to the agent.
+        voice: option<string>,
         /// The actions offered in this session. Voice never implies one.
         actions: list<string>,
     }

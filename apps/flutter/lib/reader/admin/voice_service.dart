@@ -1,0 +1,215 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/api/models.g.dart';
+import '../i18n/language.dart';
+import '../settings/phone_choice.dart';
+import 'common.dart';
+
+String voiceRefusal(ReaderStrings w, ApiFailure failure) =>
+    switch (failure.code) {
+      'voice_address_refused' || 'invalid_voice_service' => w.adminVoiceRefused,
+      'voice_key_rejected' => w.adminSpeechKeyRejected,
+      'voice_key_needed' => w.adminSpeechKeyNeeded,
+      'voice_out_of_credit' => w.adminVoiceCredit,
+      'voice_unavailable' || 'voice_failed' => w.adminSpeechUnavailable,
+      _ => humanError(failure),
+    };
+
+class VoiceServicePanel extends StatefulWidget {
+  const VoiceServicePanel(this.api, {super.key});
+  final Api api;
+  @override
+  State<VoiceServicePanel> createState() => _VoiceServiceState();
+}
+
+class _VoiceServiceState extends State<VoiceServicePanel> {
+  static const _patience = Duration(seconds: 60);
+  String? said;
+
+  Future<void> ask(OwnerSectionState page, Future<String?> Function() work) =>
+      page.change(() async {
+        final w = context.words;
+        String? words;
+        try {
+          words = await work();
+        } on ApiFailure catch (failure) {
+          words = voiceRefusal(w, failure);
+        }
+        if (mounted) setState(() => said = words);
+      });
+
+  Future<void> edit(VoiceService service, OwnerSectionState page) async {
+    final w = context.words;
+    final entered = await ownerForm(context, w.adminVoiceConnect, [
+      OwnerField(
+        'address',
+        w.adminSpeechAddress,
+        value: service.address,
+        hint: w.adminVoiceAddressHint,
+      ),
+      OwnerField(
+        'key',
+        w.adminSpeechKey,
+        secret: true,
+        optional: true,
+        hint: service.hasKey ? w.adminSpeechKeySaved : w.adminSpeechKeyHint,
+      ),
+      OwnerField(
+        'model',
+        w.adminSpeechModel,
+        value: service.model,
+        optional: true,
+        hint: w.adminSpeechModelHint,
+      ),
+      OwnerField(
+        'voices',
+        w.adminSpeechVoices,
+        value: service.voices.join(', '),
+        optional: true,
+        hint: w.adminVoiceVoicesHint,
+      ),
+      OwnerField(
+        'certificate',
+        w.adminSpeechCertificate,
+        optional: true,
+        multiline: true,
+        hint: service.hasCertificate
+            ? w.adminSpeechCertificateSaved
+            : w.adminSpeechCertificateHint,
+      ),
+    ]);
+    if (entered == null || !page.mounted) return;
+    String? secret(String name) =>
+        entered[name]?.isNotEmpty == true ? entered[name] : null;
+    await ask(page, () async {
+      await widget.api.call(
+        Operation.setAdminVoice,
+        body: VoiceServiceChange(
+          address: entered['address'] ?? '',
+          key: secret('key'),
+          certificate: secret('certificate'),
+          model: entered['model'],
+          voices: splitWords(entered['voices'] ?? ''),
+        ).toJson(),
+        requestTimeout: _patience,
+      );
+      return null;
+    });
+  }
+
+  Future<void> test(OwnerSectionState page) => ask(page, () async {
+    final w = context.words;
+    final reply = await widget.api.call(
+      Operation.testAdminVoice,
+      requestTimeout: _patience,
+    );
+    final heard = VoiceTest.fromJson(reply.object);
+    final seconds = (heard.millis / 1000).toStringAsFixed(1);
+    return heard.spoken
+        ? w.adminVoiceTested(seconds, heard.answer)
+        : w.adminVoiceTestedText(seconds, heard.answer);
+  });
+
+  Future<void> disconnect(BuildContext context, OwnerSectionState page) async {
+    final w = context.words;
+    if (await confirm(
+      context,
+      w.adminVoiceRemove,
+      w.adminVoiceRemoveHelp,
+      w.commonRemove,
+      destructive: true,
+    )) {
+      await ask(page, () async {
+        await widget.api.call(Operation.deleteAdminVoice);
+        return null;
+      });
+    }
+  }
+
+  Widget first(
+    BuildContext context,
+    VoiceService service,
+    OwnerSectionState page,
+  ) {
+    final w = context.words;
+    final names = {
+      '': w.adminVoiceFirstAuto,
+      for (final agent in service.agents) agent.id: agent.name_,
+    };
+    final current = service.agent ?? '';
+    void choose(String id) => page.send(
+      Operation.setAdminVoiceFirst,
+      body: VoiceFirstAgent(agent: id.isEmpty ? null : id).toJson(),
+    );
+    return panel([
+      if (displayOf(context).readerChrome)
+        PhoneChoice(w.adminVoiceFirst, names, current, choose)
+      else ...[
+        text(w.adminVoiceFirst, 16, bold: true),
+        gap(8),
+        actions([
+          for (final MapEntry(key: id, value: name) in names.entries)
+            ChoiceChip(
+              label: Text(name),
+              selected: id == current,
+              onSelected: (_) => choose(id),
+            ),
+        ]),
+      ],
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      section(context.words.adminVoiceTitle, context.words.adminVoiceHelp),
+      OwnerSection(widget.api, Operation.getAdminVoice, (c, json, page) {
+        final w = c.words;
+        final service = VoiceService.fromJson(json);
+        final connected = service.address.isNotEmpty;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            panel([
+              if (connected) ...[
+                SelectableText(service.address),
+                if (service.model.isNotEmpty)
+                  Text('${w.adminSpeechModel} · ${service.model}'),
+                if (service.voices.isNotEmpty)
+                  Text('${w.adminSpeechVoices} · ${service.voices.join(', ')}'),
+                Text(
+                  w.adminVoiceTestHelp,
+                  style: const TextStyle(color: muted),
+                ),
+              ] else
+                Text(w.adminVoiceNone),
+              if (said case final words?)
+                Semantics(liveRegion: true, child: Text(words)),
+              actions([
+                TextButton(
+                  onPressed: () => edit(service, page),
+                  child: Text(
+                    connected ? w.adminSpeechChange : w.adminVoiceConnect,
+                  ),
+                ),
+                if (connected) ...[
+                  TextButton(
+                    onPressed: () => test(page),
+                    child: Text(w.adminVoiceTest),
+                  ),
+                  TextButton(
+                    style: destructiveStyle(c),
+                    onPressed: () => disconnect(c, page),
+                    child: Text(w.commonRemove),
+                  ),
+                ],
+              ]),
+            ]),
+            if (service.agents.length > 1) first(c, service, page),
+          ],
+        );
+      }),
+    ],
+  );
+}

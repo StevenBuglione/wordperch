@@ -119,12 +119,23 @@ fn late_sound_of_a_stopped_answer_is_dropped_after_the_next_question_too() {
 }
 
 #[test]
-fn without_item_ids_sound_is_dropped_only_until_the_reader_asks_again() {
+fn without_item_ids_a_stopped_answer_is_dropped_until_its_words_end() {
     let mut talk = opened();
     assert_eq!(heard_audio(&talk.line(&sound(None))), Some(1));
     talk.interrupt();
     assert_eq!(talk.line(&sound(None)), []);
     talk.audio(&[1, 0]);
+    assert_eq!(talk.line(&sound(None)), [], "still the stopped answer");
+    assert_eq!(talk.line(&said("assistant", "She keeps the key.")), []);
+    assert_eq!(heard_audio(&talk.line(&sound(None))), Some(2));
+}
+
+#[test]
+fn a_stopped_answer_that_had_said_everything_does_not_hold_up_the_next() {
+    let mut talk = opened();
+    talk.line(&said("assistant", "She keeps the key."));
+    talk.interrupt();
+    talk.text("Two?");
     assert_eq!(heard_audio(&talk.line(&sound(None))), Some(2));
 }
 

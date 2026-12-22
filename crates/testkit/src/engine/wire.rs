@@ -153,6 +153,9 @@ fn play(
             }
             writer.write_all(&multiplex(&reaction.frames))?;
             writer.flush()?;
+            if reaction.dies {
+                return Err(std::io::ErrorKind::ConnectionAborted.into());
+            }
         }
     }
     writer.write_all(&transcript.multiplexed_range(at, transcript.frames.len()))

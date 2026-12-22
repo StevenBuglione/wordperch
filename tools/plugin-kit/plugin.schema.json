@@ -838,6 +838,105 @@
           }
         }
       }
+    },
+    "voice": {
+      "type": "object",
+      "description": "What a voice-agent plugin can do, and the messages it may send over the owner's connection. WordPerch offers readers nothing else.",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "protocol"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._~/-]*$",
+          "description": "The WebSocket path below the owner's address. It must be in service.paths."
+        },
+        "modelQuery": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,40}$",
+          "description": "The query parameter that carries the owner's model. It needs a TEXT setting named model."
+        },
+        "languages": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "string",
+            "maxLength": 35
+          },
+          "description": "Language tags it speaks. Leave it out if it speaks any."
+        },
+        "voices": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "language": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "typed": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether it answers typed questions."
+        },
+        "interrupts": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether it can be told to stop an answer. WordPerch stops playback either way."
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "bookmark"
+            ]
+          },
+          "description": "The actions it can propose. WordPerch checks each one."
+        },
+        "protocol": {
+          "type": "object",
+          "required": [
+            "kind",
+            "lines"
+          ],
+          "properties": {
+            "kind": {
+              "const": "LINES"
+            },
+            "lines": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 40,
+              "items": {
+                "type": "object"
+              },
+              "description": "Every message the plugin may send, with $text, $number, $id or $refusal where a value varies."
+            }
+          },
+          "additionalProperties": false
+        }
+      }
     }
   }
 }

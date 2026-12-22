@@ -10,9 +10,11 @@ use tokio::time::timeout;
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite;
 use tungstenite::protocol::{Role, WebSocketConfig};
+use zeroize::Zeroizing;
 
 use super::{ANSWER, IDLE, MAX_SENT, ServiceError, accepted, failure};
 
+const SHORTEST_KEY: usize = 12;
 const ACCEPT: &[u8] = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,6 +25,7 @@ pub enum Message {
 
 pub struct Session {
     socket: WebSocketStream<Upgraded>,
+    key: Option<Zeroizing<String>>,
 }
 
 impl fmt::Debug for Session {
@@ -36,7 +39,7 @@ fn ended() -> ServiceError {
 }
 
 impl Session {
-    pub(super) async fn open(request: RequestBuilder) -> Result<Self, ServiceError> {
+    pub(super) async fn open(request: RequestBuilder, secret: Option<Zeroizing<String>>) -> Result<Self, ServiceError> {
         let encode = |bytes: &[u8]| base64::engine::general_purpose::STANDARD.encode(bytes);
         let mut nonce = [0_u8; 16];
         ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut nonce).map_err(|_| ended())?;
@@ -69,6 +72,7 @@ impl Session {
             .max_frame_size(Some(MAX_SENT));
         Ok(Self {
             socket: WebSocketStream::from_raw_socket(upgraded, Role::Client, Some(config)).await,
+            key: secret.filter(|key| key.len() >= SHORTEST_KEY),
         })
     }
 
@@ -87,15 +91,20 @@ impl Session {
     }
 
     pub async fn receive(&mut self, within: Duration) -> Result<Option<Message>, ServiceError> {
-        timeout(within, self.message())
-            .await
-            .unwrap_or(Err(ServiceError::Timeout))
+        timeout(within, self.next()).await.unwrap_or(Err(ServiceError::Timeout))
     }
 
-    async fn message(&mut self) -> Result<Option<Message>, ServiceError> {
+    fn text(&self, text: &str) -> Result<Message, ServiceError> {
+        if self.key.as_ref().is_some_and(|key| text.contains(key.as_str())) {
+            return Err(ServiceError::Failed("The service sent back its key.".into()));
+        }
+        Ok(Message::Text(text.to_owned()))
+    }
+
+    pub async fn next(&mut self) -> Result<Option<Message>, ServiceError> {
         while let Some(frame) = self.socket.next().await {
             match frame.map_err(|_| ended())? {
-                tungstenite::Message::Text(text) => return Ok(Some(Message::Text(text.as_str().to_owned()))),
+                tungstenite::Message::Text(text) => return self.text(text.as_str()).map(Some),
                 tungstenite::Message::Binary(bytes) => return Ok(Some(Message::Binary(bytes.into()))),
                 tungstenite::Message::Close(_) => break,
                 tungstenite::Message::Ping(_) | tungstenite::Message::Pong(_) | tungstenite::Message::Frame(_) => {}

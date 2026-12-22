@@ -1,6 +1,5 @@
 use crate::Hosts;
 use crate::config::Config;
-use crate::providers::codex::realtime::primitive;
 use serde_json::{Map, Value};
 use wordperch_core::db::Db;
 use wordperch_core::utf16;
@@ -12,6 +11,10 @@ pub struct Open {
     pub href: String,
     pub offset: i32,
     pub spoken: bool,
+    pub agent: Option<String>,
+    pub language: String,
+    pub actions: Vec<String>,
+    pub numbered: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,7 +54,23 @@ pub fn opening(frame: Option<&str>) -> Opening {
         href: string(&open, "href").unwrap_or_default(),
         offset,
         spoken: string(&open, "replies").as_deref() != Some("text"),
+        agent: short(string(&open, "agent")),
+        language: short(string(&open, "language")).unwrap_or_default(),
+        actions: named(open.get("actions")),
+        numbered: open.get("numbered") == Some(&Value::Bool(true)),
     })
+}
+
+fn short(text: Option<String>) -> Option<String> {
+    text.filter(|text| (1..=MAX_NAME).contains(&text.len()))
+}
+
+fn named(list: Option<&Value>) -> Vec<String> {
+    let names = list.and_then(Value::as_array).into_iter().flatten();
+    names
+        .filter_map(|name| name.as_str().map(str::to_owned))
+        .take(MAX_ACTIONS)
+        .collect()
 }
 
 pub fn place_valid(href: &str, offset: i32) -> bool {
@@ -62,6 +81,15 @@ pub fn parse(text: &str) -> Option<Map<String, Value>> {
     match serde_json::from_str::<Value>(text) {
         Ok(Value::Object(map)) => Some(map),
         _ => None,
+    }
+}
+
+fn primitive(value: Option<&Value>) -> Option<String> {
+    match value? {
+        Value::String(s) => Some(s.clone()),
+        Value::Number(n) => Some(n.to_string()),
+        Value::Bool(b) => Some(b.to_string()),
+        Value::Null | Value::Array(_) | Value::Object(_) => None,
     }
 }
 
@@ -77,6 +105,9 @@ pub fn int_or_null(content: &str) -> Option<i32> {
     content.parse::<i64>().ok().and_then(|n| i32::try_from(n).ok())
 }
 
+const MAX_NAME: usize = 100;
+const MAX_ACTIONS: usize = 10;
+
 pub const MAX_HREF: usize = 512;
 
 pub const MAX_OFFSET: i32 = 50_000_000;
@@ -89,9 +120,12 @@ pub trait VoiceCalls<D: Db, I: Hosts<D>> {
         href: &str,
         offset: i32,
     ) -> Result<String, D::Failure>;
-    fn refusal(db: &D::Conn, reader: &str) -> Result<Option<(&'static str, &'static str)>, D::Failure>;
 }
 
-pub const OFF: &str = "Talking with ChatGPT is off on this server. The owner can turn it on in Admin, AI and X-Ray.";
-pub const SIGNED_OUT: &str = "Connect ChatGPT in Settings, Your AI accounts, then try Talk again.";
-pub const ACCOUNT: &str = "ChatGPT";
+pub const NONE: &str = "No voice is set up on this server. The owner can add one in Admin, AI and X-Ray.";
+pub const SIGN_IN: &str = "Sign in to WordPerch, then try Talk again.";
+pub const NO_SUCH_AGENT: &str = "That voice isn't available any more. Choose another one.";
+
+pub fn agree(name: &str, destination: &str) -> String {
+    format!("To talk with {name}, open Talk in the latest WordPerch and agree to send your voice to {destination}.")
+}

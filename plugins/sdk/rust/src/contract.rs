@@ -23,28 +23,39 @@ pub struct Shipped {
     pub contract: &'static str,
     pub module: &'static str,
     pub call: &'static str,
+    pub example: &'static str,
 }
 
-pub const SHIPPED: [Shipped; 4] = [
+pub const SHIPPED: [Shipped; 5] = [
     Shipped {
         contract: crate::manifest::declared::LIBRARY,
         module: "library_contract",
         call: "wordperch_plugin_library::library_contract!(scenario);",
+        example: "The template `wordperch-plugin new library <name>` makes",
     },
     Shipped {
         contract: crate::manifest::declared::AGENT_HARNESS,
         module: "agent_harness_contract",
         call: "wordperch_harness::agent_harness_contract!(Translator, StandIn, include_str!(\"../plugin.json\"));",
+        example: "The template `wordperch-plugin new agent-harness <name>` makes",
     },
     Shipped {
         contract: crate::manifest::READING_ALOUD,
         module: "reading_aloud_contract",
         call: "wordperch_plugin::reading_aloud_contract!(host);",
+        example: "The template `wordperch-plugin new reading-aloud <name>` makes",
+    },
+    Shipped {
+        contract: crate::manifest::VOICE_AGENT,
+        module: "voice_agent_contract",
+        call: "wordperch_harness::voice_agent_contract!(Translator, Service, include_str!(\"../plugin.json\"));",
+        example: "The sample plugins/samples/hello-talk",
     },
     Shipped {
         contract: reading_assistant::NAME,
         module: "reading_assistant_contract",
         call: "wordperch_plugin::reading_assistant_contract!(host);",
+        example: "The template `wordperch-plugin new reading-assistant <name>` makes",
     },
 ];
 

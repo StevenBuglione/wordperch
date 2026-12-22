@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
 import '../data/catalog.dart';
+import '../data/voice_agents.dart';
 import '../data/voice_wire.dart';
 import '../reader/artwork.dart';
 import '../reader/library_session.dart';
@@ -23,7 +24,7 @@ VoidCallback? sampleBookTalk(
   if (book.id != 'test') return null;
   return () async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final talk = sampleConversation('Studio · simulated audio');
+    final talk = sampleConversation(voiceNamed('Studio · simulated audio'));
     try {
       unawaited(talk.start((bookId: book.id, href: 'a', offset: 0)));
       await showPhoneTalk(
@@ -43,12 +44,8 @@ VoidCallback? sampleBookTalk(
   };
 }
 
-Conversation sampleConversation(String account) => Conversation(
-  () async => _Voice(),
-  _SilentAudio(),
-  account,
-  simulated: true,
-);
+Conversation sampleConversation(VoiceAgentInfo agent) =>
+    Conversation(() async => _Voice(), _SilentAudio(), agent, simulated: true);
 
 class _SilentAudio implements VoiceAudio {
   @override

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/bookmarks.dart';
 import '../data/catalog.dart';
 import '../data/reading_settings.dart';
+import '../data/voice_agents.dart';
 import '../domain/reader_citation.dart';
 import '../domain/reading_question.dart';
 import '../domain/text_anchor.dart';
@@ -144,7 +145,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     Navigator.pop(context);
   }
 
-  late final talkAccount = voiceAccount(widget.session);
+  late final talkDesk = voiceDesk(widget.session);
   TvPlaces? tvPlaces;
   bool busy = false, controls = false, showModes = false;
   bool listeningIndex = false;
@@ -429,8 +430,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       return false;
     }
 
-    VoidCallback? startTalk(String? account) {
-      if (account == null) return null;
+    VoidCallback? startTalk(VoiceDesk? desk) {
+      if (desk == null) return null;
       return () {
         if (!stillHere()) return;
         unawaited(
@@ -439,7 +440,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
             widget.session,
             r,
             widget.book,
-            account,
+            desk,
+            places: places,
             selection: range,
           ),
         );
@@ -447,7 +449,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     }
 
     return (
-      talk: voice ? talkAccount.then(startTalk) : null,
+      talk: voice ? talkDesk.then(startTalk) : null,
       annotate: ({sheetHeight}) async {
         if (stillHere()) {
           await note(range, exact: true, sheetHeight: sheetHeight);
@@ -616,7 +618,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                   );
                   ReadingDock dock({
                     ValueChanged<BuildContext>? display,
-                    String? account,
+                    VoiceDesk? desk,
                   }) {
                     final tools = ReadingTools(widget.session, widget.book, r);
                     void paused(VoidCallback open) {
@@ -628,7 +630,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                     return ReadingDock(
                       r,
                       display: display,
-                      talk: account == null
+                      talk: desk == null
                           ? null
                           : () => paused(
                               () => talkHere(
@@ -636,7 +638,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                                 widget.session,
                                 r,
                                 widget.book,
-                                account,
+                                desk,
+                                places: places,
                               ),
                             ),
                       contents: () {
@@ -659,10 +662,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                     if (!canAsk || display == null) {
                       return dock(display: display);
                     }
-                    return FutureBuilder<String?>(
-                      future: talkAccount,
+                    return FutureBuilder<VoiceDesk?>(
+                      future: talkDesk,
                       builder: (_, snapshot) =>
-                          dock(display: display, account: snapshot.data),
+                          dock(display: display, desk: snapshot.data),
                     );
                   }
 
@@ -841,14 +844,15 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                           notebook: widget.notebook == null
                               ? null
                               : () => close(destination: widget.notebook),
-                          account: talkAccount,
+                          account: talkDesk,
                           ask: canAsk ? ask : null,
-                          talk: (account) => talkHere(
+                          talk: (desk) => talkHere(
                             context,
                             widget.session,
                             r,
                             widget.book,
-                            account,
+                            desk,
+                            places: places,
                           ),
                           child: body,
                         ),

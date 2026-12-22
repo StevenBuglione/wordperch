@@ -70,6 +70,7 @@ class ModelReceipt {
       'notes-sample' || 'companion-practice' => 'Practice',
       _ => 'Unverified',
     },
+    final String p when p.contains(RegExp('[.:]')) => p,
     final String p => p[0].toUpperCase() + p.substring(1),
   };
   String get outcome => switch (state) {

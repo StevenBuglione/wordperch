@@ -2,15 +2,24 @@ use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
 
+use wordperch_testkit::voice::checks::WORDS;
+use wordperch_testkit::voice::{KEY, VoiceServer};
+
 use super::annotations::{pair_tv, signed_out};
-use super::{Context, Scenario};
-use crate::client::{As, Frame, Talk};
+use super::plugins::owner;
+use super::{Context, Scenario, refused, text};
+use crate::client::{As, Client, Frame, Reply, Talk};
 use crate::json::Lookup as _;
 
 const AVAILABILITY: &str = "/api/v2/me/voice";
 const LIVE: &str = "/api/v2/me/voice/live";
-const OFF: &str = "Talking with ChatGPT is off on this server. The owner can turn it on in Admin, AI and X-Ray.";
-const SIGNED_OUT: &str = "Connect ChatGPT in Settings, Your AI accounts, then try Talk again.";
+const AGENTS: &str = "/api/v2/me/voice/agents";
+const AGENT: &str = "/api/v2/me/voice/agents/server";
+const SERVICE: &str = "/api/v2/admin/voice";
+const FIRST: &str = "/api/v2/admin/voice/first";
+const TEST: &str = "/api/v2/admin/voice/test";
+const NONE: &str = "No voice is set up on this server. The owner can add one in Admin, AI and X-Ray.";
+const SIGN_IN: &str = "Sign in to WordPerch, then try Talk again.";
 
 pub(super) fn scenarios() -> Vec<Scenario> {
     vec![
@@ -22,14 +31,21 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             name: "the voice socket refuses a session it can't open",
             run: refusals,
         },
+        Scenario {
+            name: "a live voice service is the owner's to connect",
+            run: ownership,
+        },
+        Scenario {
+            name: "a reader talks with the owner's voice after agreeing to where it goes",
+            run: talking,
+        },
     ]
 }
 
 fn availability(cx: &Context<'_>) -> anyhow::Result<()> {
     let reply = cx.client.get(cx.reader(), AVAILABILITY)?.expect(200)?;
     ensure!(
-        *reply.json()?
-            == json!({"available": false, "account": "ChatGPT", "reason": OFF, "code": "codex_voice_unavailable"}),
+        *reply.json()? == json!({"available": false, "account": "", "reason": NONE, "code": "codex_voice_unavailable"}),
         "no voice on this server: {:?}",
         reply.body
     );
@@ -49,7 +65,7 @@ fn tv(cx: &Context<'_>) -> anyhow::Result<String> {
     cx.state.get("voice-tv").context("no TV paired")
 }
 
-fn denied(reply: &crate::client::Reply, code: &str, reason: &str) -> anyhow::Result<()> {
+fn denied(reply: &Reply, code: &str, reason: &str) -> anyhow::Result<()> {
     let frames = reply.json()?.at("frames");
     ensure!(
         *frames.at(0) == json!({"type": "denied", "code": code, "reason": reason}) && frames.at(1).at("close") == 1008,
@@ -58,7 +74,7 @@ fn denied(reply: &crate::client::Reply, code: &str, reason: &str) -> anyhow::Res
     Ok(())
 }
 
-fn closed(reply: &crate::client::Reply, code: u64, reason: &str) -> anyhow::Result<()> {
+fn closed(reply: &Reply, code: u64, reason: &str) -> anyhow::Result<()> {
     let first: &Value = reply.json()?.at("frames").at(0);
     ensure!(
         first.at("close") == code && first.at("reason") == reason,
@@ -96,7 +112,9 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     closed(&bare, 1008, "untrusted_origin")?;
     let forged = format!("wordperch-reader={}", "A".repeat(43));
     let tv = tv(cx)?;
-    for (n, who) in [As::Nobody, As::Cookie(&forged), As::Cookie(&tv), cx.reader()]
+    let none = cx.client.websocket(cx.reader(), LIVE, None, asking(&open))?;
+    denied(&none, "codex_voice_unavailable", NONE)?;
+    for (n, who) in [As::Nobody, As::Cookie(&forged), As::Cookie(&tv)]
         .into_iter()
         .enumerate()
     {
@@ -110,7 +128,7 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
                 seconds: 10,
             },
         )?;
-        denied(&reply, "sign_in_required", SIGNED_OUT).with_context(|| format!("session {n}"))?;
+        denied(&reply, "sign_in_required", SIGN_IN).with_context(|| format!("session {n}"))?;
     }
     cx.client
         .websocket(
@@ -124,5 +142,282 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
             },
         )?
         .expect(401)?;
+    Ok(())
+}
+
+const fn asking(send: &[Frame]) -> Talk<'_> {
+    Talk {
+        send,
+        frames: 4,
+        seconds: 10,
+    }
+}
+
+fn ownership(cx: &Context<'_>) -> anyhow::Result<()> {
+    let owner = owner(cx);
+    let owner = As::Cookie(&owner);
+    let service = json!({"address": "ws://127.0.0.1:9", "key": "synthetic"});
+    for who in [As::Nobody, cx.reader()] {
+        ensure!(cx.client.get(who, SERVICE)?.status >= 401, "read by a reader");
+        ensure!(cx.client.put(who, SERVICE, &service)?.status >= 401, "set by a reader");
+        ensure!(cx.client.delete(who, SERVICE)?.status >= 401, "removed by a reader");
+        ensure!(
+            cx.client.put(who, FIRST, &json!({}))?.status >= 401,
+            "chosen by a reader"
+        );
+        ensure!(
+            cx.client.post(who, TEST, &json!({}))?.status >= 401,
+            "tried by a reader"
+        );
+    }
+    let none = cx.client.get(owner, SERVICE)?.expect(200)?;
+    ensure!(
+        none.json()?.at("address") == "" && *none.json()?.at("agents") == json!([]),
+        "{}",
+        none.json()?
+    );
+    let put = |body: Value| cx.client.put(owner, SERVICE, &body);
+    refused(
+        &put(json!({"address": "file:///etc/passwd"}))?,
+        422,
+        "voice_address_refused",
+    )?;
+    refused(
+        &put(json!({"address": "ws://93.184.216.34"}))?,
+        422,
+        "voice_address_refused",
+    )?;
+    refused(&put(service)?, 503, "voice_unavailable")?;
+    refused(
+        &put(json!({"adress": "ws://127.0.0.1:9"}))?,
+        400,
+        "invalid_voice_service",
+    )?;
+    refused(
+        &cx.client.put(owner, FIRST, &json!({"agent": "server"}))?,
+        404,
+        "voice_agent_not_found",
+    )?;
+    refused(&cx.client.post(owner, TEST, &json!({}))?, 404, "voice_agent_not_found")?;
+    let agents = cx.client.get(cx.reader(), AGENTS)?.expect(200)?;
+    ensure!(*agents.json()? == json!({"agents": []}), "{}", agents.json()?);
+    ensure!(cx.client.get(As::Nobody, AGENTS)?.status == 401, "listed for nobody");
+    refused(
+        &cx.client.put(
+            cx.reader(),
+            AGENT,
+            &json!({"allowed": true, "destination": "elsewhere"}),
+        )?,
+        404,
+        "voice_agent_not_found",
+    )
+}
+
+struct Booth<'a> {
+    cx: &'a Context<'a>,
+    client: Client,
+    server: VoiceServer,
+    owner: String,
+    open: Value,
+}
+
+impl Booth<'_> {
+    fn agent(&self) -> anyhow::Result<Value> {
+        let listed = self.client.get(self.cx.reader(), AGENTS)?.expect(200)?;
+        Ok(listed.json()?.at("agents").at(0).clone())
+    }
+
+    fn change(&self, change: &Value) -> anyhow::Result<Reply> {
+        self.client.put(self.cx.reader(), AGENT, change)
+    }
+
+    fn say(&self, open: &Value, frames: usize) -> anyhow::Result<Reply> {
+        let ask = json!({"type": "text", "text": WORDS});
+        let send = [Frame::Text(open.to_string()), Frame::Text(ask.to_string())];
+        let talk = Talk {
+            send: &send,
+            frames,
+            seconds: 10,
+        };
+        self.client.websocket(self.cx.reader(), LIVE, None, talk)
+    }
+}
+
+fn talking(cx: &Context<'_>) -> anyhow::Result<()> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()?;
+    let (_, href) = cx.chapter()?;
+    let booth = Booth {
+        cx,
+        client: cx.client.unrecorded()?,
+        server: runtime.block_on(VoiceServer::realtime())?,
+        owner: owner(cx),
+        open: json!({"type": "open", "bookId": cx.book, "href": href, "offset": 0}),
+    };
+    connected(&booth)?;
+    agreed(&booth)?;
+    answered(&booth)?;
+    withheld(&booth)?;
+    booth.client.delete(As::Cookie(&booth.owner), SERVICE)?.expect(204)?;
+    denied(&booth.say(&booth.open, 4)?, "codex_voice_unavailable", NONE)
+}
+
+fn connected(booth: &Booth<'_>) -> anyhow::Result<()> {
+    let owner = As::Cookie(&booth.owner);
+    let address = format!("ws://{}/v1", booth.server.address());
+    let put = |body: Value| booth.client.put(owner, SERVICE, &body);
+    refused(
+        &put(json!({"address": address, "key": "wrong"}))?,
+        502,
+        "voice_key_rejected",
+    )?;
+    let saved = put(json!({"address": address, "key": KEY}))?.expect(200)?;
+    let shown = saved.json()?;
+    ensure!(
+        shown.at("hasKey") == true && *shown.at("address") == *address,
+        "{shown}"
+    );
+    ensure!(!shown.to_string().contains(KEY), "the key came back");
+    ensure!(shown.at("agents").at(0).at("id") == "server", "{shown}");
+    let again = put(json!({"address": address, "model": "small", "voices": ["alto", "bass"]}))?.expect(200)?;
+    ensure!(again.json()?.at("hasKey") == true, "a saved key was lost");
+    refused(&put(json!({"address": "ws://127.0.0.1:9"}))?, 422, "voice_key_needed")?;
+    let first = booth
+        .client
+        .put(owner, FIRST, &json!({"agent": "server"}))?
+        .expect(200)?;
+    ensure!(first.json()?.at("agent") == "server", "{}", first.json()?);
+    let tried = booth.client.post(owner, TEST, &json!({}))?.expect(200)?;
+    let tried = tried.json()?;
+    ensure!(
+        text(tried, "answer")?.contains("Mara left the key") && tried.at("spoken") == true,
+        "{tried}"
+    );
+    let asked = booth.server.asked();
+    let last = asked.last().context("nothing was asked")?;
+    ensure!(*last == format!("/v1/realtime?model=small Bearer {KEY}"), "{last}");
+    Ok(())
+}
+
+fn agreed(booth: &Booth<'_>) -> anyhow::Result<()> {
+    let agent = booth.agent()?;
+    let destination = text(&agent, "destination")?;
+    ensure!(
+        agent.at("allowed") == false && agent.at("paidBy") == "OWNER" && agent.at("typed") == true,
+        "{agent}"
+    );
+    ensure!(booth.server.address().starts_with(&destination), "{agent}");
+    let before = booth.server.asked().len();
+    let words = format!(
+        "To talk with {destination}, open Talk in the latest WordPerch and agree to send your voice to {destination}."
+    );
+    denied(&booth.say(&booth.open, 4)?, "voice_consent_required", &words)?;
+    let old = booth.client.get(booth.cx.reader(), AVAILABILITY)?.expect(200)?;
+    ensure!(
+        old.json()?.at("available") == false && old.json()?.at("code") == "voice_consent_required",
+        "{:?}",
+        old.body
+    );
+    refused(
+        &booth.change(&json!({"allowed": true, "destination": "elsewhere.home"}))?,
+        409,
+        "voice_destination_changed",
+    )?;
+    let agree = json!({"allowed": true, "destination": destination, "chosen": true, "voice": "bass"});
+    let mut odd = agree.clone();
+    if let Some(voice) = odd.get_mut("voice") {
+        *voice = json!("nobody");
+    }
+    refused(&booth.change(&odd)?, 422, "invalid_voice_request")?;
+    let now = booth.change(&agree)?.expect(200)?;
+    let now = now.json()?;
+    ensure!(
+        now.at("chosen") == "server" && now.at("agents").at(0).at("voice") == "bass",
+        "{now}"
+    );
+    ensure!(
+        booth.server.asked().len() == before,
+        "something was sent before the reader agreed"
+    );
+    Ok(())
+}
+
+fn answered(booth: &Booth<'_>) -> anyhow::Result<()> {
+    let plain = booth.say(&booth.open, 4)?;
+    let frames = plain.json()?.at("frames");
+    ensure!(*frames.at(0) == json!({"type": "connected"}), "{frames}");
+    ensure!(
+        frames.at(1).at("answer").is_null(),
+        "an older app sees new fields: {frames}"
+    );
+    let mut open = booth.open.clone();
+    if let Some(fields) = open.as_object_mut() {
+        fields.insert("numbered".into(), json!(true));
+        fields.insert("agent".into(), json!("server"));
+        fields.insert("actions".into(), json!(["bookmark"]));
+    }
+    let numbered = booth.say(&open, 4)?;
+    let frames = numbered.json()?.at("frames");
+    ensure!(
+        *frames.at(0) == json!({"type": "connected", "numbered": true, "actions": ["bookmark"]}),
+        "{frames}"
+    );
+    ensure!(frames.at(1).at("answer") == 1, "{frames}");
+    if let Some(agent) = open.get_mut("agent") {
+        *agent = json!("nobody");
+    }
+    let gone = booth.say(&open, 4)?;
+    let first = gone.json()?.at("frames").at(0);
+    ensure!(first.at("code") == "voice_agent_not_found", "{first}");
+    let sent = booth.server.heard();
+    let update = sent
+        .iter()
+        .rev()
+        .find(|message| *message.at("type") == "session.update");
+    let session = update.context("no session was asked for")?.to_string();
+    ensure!(session.contains("bass") && session.contains("bookmark"), "{session}");
+    Ok(())
+}
+
+fn withheld(booth: &Booth<'_>) -> anyhow::Result<()> {
+    let before = booth.server.asked().len();
+    let mut far = booth.open.clone();
+    if let Some(offset) = far.get_mut("offset") {
+        *offset = json!(4_000_000);
+    }
+    let reply = booth.say(&far, 4)?;
+    let first = reply.json()?.at("frames").at(0);
+    ensure!(
+        first.at("type") == "denied" && first.at("code") == "passage_out_of_reach",
+        "{first}"
+    );
+
+    let path = format!("/api/v2/me/books/{}/intelligence", booth.cx.book);
+    let change = |revision: i64, on: bool| {
+        let change = json!({"revision": revision, "private": on});
+        booth.client.put(booth.cx.reader(), &path, &change)
+    };
+    let mut revision = 0;
+    while change(revision, true)?.status == 409 {
+        ensure!(revision < 20, "the book's privacy never changed");
+        revision += 1;
+    }
+    let refusal = booth.say(&booth.open, 4)?;
+    change(revision + 1, false)?.expect(200)?;
+    let first = refusal.json()?.at("frames").at(0);
+    ensure!(first.at("code") == "book_private", "{first}");
+    ensure!(booth.server.asked().len() == before, "a withheld passage was sent");
+    let destination = text(&booth.agent()?, "destination")?;
+    let withdrawn = booth.change(&json!({"allowed": false, "destination": destination}))?;
+    ensure!(
+        withdrawn.json()?.at("agents").at(0).at("allowed") == false,
+        "{:?}",
+        withdrawn.body
+    );
+    let refusal = booth.say(&booth.open, 4)?;
+    let first = refusal.json()?.at("frames").at(0);
+    ensure!(first.at("code") == "voice_consent_required", "{first}");
     Ok(())
 }

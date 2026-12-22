@@ -61,6 +61,7 @@ pub struct Conversation {
     pub context: String,
     pub language: String,
     pub model: Option<String>,
+    pub voice: Option<String>,
     pub actions: Vec<String>,
 }
 

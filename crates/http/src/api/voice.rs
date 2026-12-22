@@ -1,24 +1,24 @@
+mod agents;
+mod owner;
 mod socket;
 
 use crate::hosts::Talk;
 use std::sync::Arc;
 use std::time::Duration;
 use wordperch_accounts_api::reader::Reader as _;
-use wordperch_intelligence_api::providers::accounts::Accounts as _;
-use wordperch_intelligence_api::providers::codex::CodexProvider as _;
 use wordperch_intelligence_api::threads::Threads as _;
 use wordperch_intelligence_api::voice::VoiceCalls as _;
 use wordperch_intelligence_api::voice::session::SessionCalls as _;
 
+use agents::{Found, Picked};
 use axum::extract::FromRequestParts as _;
 use axum::extract::Request;
 use axum::extract::ws::WebSocketUpgrade;
+use axum::http::Method;
 use axum::http::request::Parts;
-use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse as _, Response};
 use serde_json::json;
 use socket::Socket;
-use wordperch_intelligence_api::providers::AccountStatus;
 use wordperch_intelligence_api::voice;
 use wordperch_intelligence_api::voice::Opening;
 use wordperch_intelligence_api::voice::session::Incoming;
@@ -28,9 +28,11 @@ use wordperch_store::{Error, now};
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, trusted};
-use super::support::{cookie, error};
+use super::support::cookie;
 use crate::Ports;
 use crate::Services;
+
+pub(super) use agents::Held;
 
 const READER_COOKIE: &str = "wordperch-reader";
 const OPENING: Duration = Duration::from_secs(10);
@@ -39,53 +41,70 @@ const OPENING: Duration = Duration::from_secs(10);
 pub(super) enum Route {
     Availability,
     Live,
+    Agents,
+    Change(String),
+    Service,
+    Connect,
+    Disconnect,
+    First,
+    Test,
 }
 
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     match (method, local) {
         (&Method::GET, "me/voice") => Some(Route::Availability),
         (&Method::GET, "me/voice/live") => Some(Route::Live),
+        (&Method::GET, "me/voice/agents") => Some(Route::Agents),
+        (&Method::GET, "admin/voice") => Some(Route::Service),
+        (&Method::PUT, "admin/voice") => Some(Route::Connect),
+        (&Method::DELETE, "admin/voice") => Some(Route::Disconnect),
+        (&Method::PUT, "admin/voice/first") => Some(Route::First),
+        (&Method::POST, "admin/voice/test") => Some(Route::Test),
+        (&Method::PUT, _) => super::segment(local.strip_prefix("me/voice/agents/")?).map(Route::Change),
         _ => None,
     }
 }
 
 pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
-    let call = Call { parts, body };
-    match route {
-        Route::Availability => {
-            let result = availability(api, &call.parts).await;
-            Ok(finish(Private::After, result))
-        }
-        Route::Live => Ok(live(api, call).await),
+    let mut call = Call { parts, body };
+    let result = match route {
+        Route::Live => return Ok(live(api, call).await),
+        Route::Availability => availability(api, &call.parts).await,
+        Route::Agents => agents::agents(api, &call.parts).await,
+        Route::Change(agent) => agents::change(api, &mut call, agent).await,
+        Route::Service => owner::service(api, &call.parts).await,
+        Route::Connect => owner::connect(api, &mut call).await,
+        Route::Disconnect => owner::disconnect(api, &call.parts).await,
+        Route::First => owner::first(api, &mut call).await,
+        Route::Test => owner::test(api, &call.parts).await,
+    };
+    Ok(finish(Private::After, result))
+}
+
+fn refusal(found: &Found) -> Option<(&'static str, String)> {
+    if let Some(refusal) = &found.refusal {
+        return Some((refusal.code, refusal.words.clone()));
     }
+    let about = found.agent.about();
+    (!found.allowed).then(|| {
+        let words = voice::agree(&about.name, &about.destination);
+        ("voice_consent_required", words)
+    })
 }
 
 async fn availability<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    if cookie(&parts.headers, READER_COOKIE).is_none() {
-        return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")));
-    }
-    let reader = super::ai_accounts::reader(api, parts, false).await?;
-    let accounts = super::ai_accounts::accounts(api).await?;
-    let refusal = match accounts.voice() {
-        None => Some(("codex_voice_unavailable", voice::OFF)),
-        Some(provider) => {
-            let who = reader.clone();
-            match api
-                .db(move |store| store.read(|db| S::AiVoice::refusal(db, &who)))
-                .await?
-            {
-                Some(refusal) => Some(refusal),
-                None => (provider.status(&reader).await.ok() != Some(AccountStatus::Connected))
-                    .then_some(("signed_out", voice::SIGNED_OUT)),
-            }
-        }
+    let reader = agents::reader(api, parts).await?;
+    let picked = agents::listed(api, &reader).await?.pick(None);
+    let refusal = match &picked {
+        None => Some(("codex_voice_unavailable", voice::NONE.to_owned())),
+        Some(picked) => refusal(&picked.found),
     };
     Ok(ok(&json!({
         "available": refusal.is_none(),
-        "account": voice::ACCOUNT,
+        "account": picked.map_or_default(|picked| picked.found.agent.about().name.clone()),
+        "code": refusal.as_ref().map(|r| r.0),
         "reason": refusal.map(|r| r.1),
-        "code": refusal.map(|r| r.0),
     })))
 }
 
@@ -125,7 +144,7 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         );
         return;
     }
-    let Some((token, reader, provider)) = admitted(api, &connection, socket).await else {
+    let Some((token, reader)) = admitted(api, &connection, socket).await else {
         return;
     };
     let first = match tokio::time::timeout(OPENING, socket.incoming.recv()).await {
@@ -142,6 +161,9 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         Opening::Denied(code, words) => return S::AiVoiceSession::deny(socket, code, words).await,
         Opening::Dropped => return,
     };
+    let Some(picked) = chosen(api, &reader, open.agent.as_deref(), socket).await else {
+        return;
+    };
     let (title, passage) = match fence(api, token, &open).await {
         Ok(found) => found,
         Err(Fence::Denied(code)) => {
@@ -154,12 +176,16 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
             Ok(threads) => Arc::clone(threads.tasks()),
             Err(_) => return,
         },
-        provider,
+        agent: picked.found.agent,
         reader,
         book: open.book,
         title,
         passage,
         spoken: open.spoken,
+        language: open.language,
+        voice: picked.voice,
+        actions: open.actions,
+        numbered: open.numbered,
         limits: voice::session::Limits::default(),
     };
     S::AiVoiceSession::talk::<Ports<S>>(talk, socket).await;
@@ -169,47 +195,38 @@ async fn admitted<S: Services>(
     api: &Arc<Api<S>>,
     connection: &Connection,
     socket: &Socket,
-) -> Option<(String, String, crate::hosts::CodexProvider<S>)> {
-    let provider = match &connection.token {
-        Some(_) if connection.served => super::ai_accounts::accounts(api)
-            .await
-            .ok()
-            .and_then(|accounts| accounts.voice().cloned()),
-        _ => None,
-    };
-    let (Some(token), Some(provider)) = (connection.token.clone(), provider) else {
-        S::AiVoiceSession::deny(socket, "sign_in_required", voice::SIGNED_OUT).await;
-        return None;
-    };
+) -> Option<(String, String)> {
+    let token = connection.token.clone().filter(|_| connection.served);
     let held = token.clone();
-    let Ok(grant) = api
-        .db(move |store| S::AccountsReader::signed_in(store, Some(&held), false, now()))
-        .await
-    else {
-        S::AiVoiceSession::deny(socket, "sign_in_required", voice::SIGNED_OUT).await;
+    let grant = api
+        .db(move |store| S::AccountsReader::signed_in(store, held.as_deref(), false, now()))
+        .await;
+    if let (Some(token), Ok(grant)) = (token, grant) {
+        return Some((token, grant.id));
+    }
+    S::AiVoiceSession::deny(socket, "sign_in_required", voice::SIGN_IN).await;
+    None
+}
+
+async fn chosen<S: Services>(api: &Arc<Api<S>>, reader: &str, asked: Option<&str>, socket: &Socket) -> Option<Picked> {
+    let Ok(listed) = agents::listed(api, reader).await else {
+        let failed = Outgoing::Close(voice::session::INTERNAL, String::new());
+        drop(socket.outgoing.send(failed).await);
         return None;
     };
-    let reader = grant.id;
-    let who = reader.clone();
-    match api
-        .db(move |store| store.read(|db| S::AiVoice::refusal(db, &who)))
-        .await
-    {
-        Ok(None) => Some((token, reader, provider)),
-        Ok(Some((code, words))) => {
-            S::AiVoiceSession::deny(socket, code, words).await;
-            None
-        }
-        Err(_) => {
-            drop(
-                socket
-                    .outgoing
-                    .send(Outgoing::Close(voice::session::INTERNAL, String::new()))
-                    .await,
-            );
-            None
-        }
+    let Some(picked) = listed.pick(asked) else {
+        let (code, words) = match asked {
+            Some(_) => ("voice_agent_not_found", voice::NO_SUCH_AGENT),
+            None => ("codex_voice_unavailable", voice::NONE),
+        };
+        S::AiVoiceSession::deny(socket, code, words).await;
+        return None;
+    };
+    if let Some((code, words)) = refusal(&picked.found) {
+        S::AiVoiceSession::deny(socket, code, &words).await;
+        return None;
     }
+    Some(picked)
 }
 
 enum Fence {

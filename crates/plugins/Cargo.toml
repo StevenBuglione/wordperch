@@ -44,6 +44,7 @@ wordperch-harness-api = { path = "../harness-api" }
 wordperch-notify-api = { path = "../notify-api" }
 wordperch-net = { path = "../net" }
 wordperch-speech-api = { path = "../speech-api" }
+wordperch-voice-api = { path = "../voice-api" }
 wordperch-plugins-api = { path = "../plugins-api" }
 wordperch-store = { path = "../store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }

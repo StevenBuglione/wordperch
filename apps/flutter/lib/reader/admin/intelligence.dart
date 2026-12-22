@@ -9,6 +9,7 @@ import 'metadata.dart';
 import 'provider_review.dart';
 import 'runtime.dart';
 import 'speech_service.dart';
+import 'voice_service.dart';
 
 class OwnerIntelligence extends StatelessWidget {
   const OwnerIntelligence(this.api, {super.key});
@@ -140,6 +141,7 @@ class OwnerIntelligence extends StatelessWidget {
         );
       }),
       SpeechServicePanel(api),
+      VoiceServicePanel(api),
       MetadataJobs(api),
     ],
   );

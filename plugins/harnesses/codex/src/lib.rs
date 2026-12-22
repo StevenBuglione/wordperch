@@ -4,7 +4,12 @@ mod refusal;
 mod voice;
 
 #[cfg(test)]
+mod service;
+#[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+use wordperch_harness::checks;
 
 use exec::Exec;
 use voice::Voice;

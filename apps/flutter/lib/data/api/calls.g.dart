@@ -1932,6 +1932,40 @@ final class ApiCalls {
     return api.call(Operation.readMeSpeech, path: {'speaker': speaker}, body: body.toJson(), reader: reader);
   }
 
+  Future<VoiceService> getAdminVoice({String? reader}) async {
+    final reply = await api.call(Operation.getAdminVoice, reader: reader);
+    return _decode(() => VoiceService.fromJson(_json(reply) as Json));
+  }
+
+  Future<VoiceService> setAdminVoice({required VoiceServiceChange body, String? reader}) async {
+    final reply = await api.call(Operation.setAdminVoice, body: body.toJson(), reader: reader);
+    return _decode(() => VoiceService.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> deleteAdminVoice({String? reader}) async {
+    await api.call(Operation.deleteAdminVoice, reader: reader);
+  }
+
+  Future<VoiceService> setAdminVoiceFirst({required VoiceFirstAgent body, String? reader}) async {
+    final reply = await api.call(Operation.setAdminVoiceFirst, body: body.toJson(), reader: reader);
+    return _decode(() => VoiceService.fromJson(_json(reply) as Json));
+  }
+
+  Future<VoiceTest> testAdminVoice({String? reader}) async {
+    final reply = await api.call(Operation.testAdminVoice, reader: reader);
+    return _decode(() => VoiceTest.fromJson(_json(reply) as Json));
+  }
+
+  Future<VoiceAgents> getMeVoiceAgents({String? reader}) async {
+    final reply = await api.call(Operation.getMeVoiceAgents, reader: reader);
+    return _decode(() => VoiceAgents.fromJson(_json(reply) as Json));
+  }
+
+  Future<VoiceAgents> setMeVoiceAgent({required String agent, required VoiceAgentChange body, String? reader}) async {
+    final reply = await api.call(Operation.setMeVoiceAgent, path: {'agent': agent}, body: body.toJson(), reader: reader);
+    return _decode(() => VoiceAgents.fromJson(_json(reply) as Json));
+  }
+
   Future<ServerRelease> release({String? reader}) async {
     final reply = await api.call(Operation.release, reader: reader);
     return _decode(() => ServerRelease.fromJson(_json(reply) as Json));
@@ -2411,6 +2445,12 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.getMeSpeech, 200) => SpeechSpeakers.fromJson(json as Json),
     (Operation.setMeSpeechSpeaker, 200) => SpeechSpeakers.fromJson(json as Json),
     (Operation.getMeSpeechVoices, 200) => SpeechVoices.fromJson(json as Json),
+    (Operation.getAdminVoice, 200) => VoiceService.fromJson(json as Json),
+    (Operation.setAdminVoice, 200) => VoiceService.fromJson(json as Json),
+    (Operation.setAdminVoiceFirst, 200) => VoiceService.fromJson(json as Json),
+    (Operation.testAdminVoice, 200) => VoiceTest.fromJson(json as Json),
+    (Operation.getMeVoiceAgents, 200) => VoiceAgents.fromJson(json as Json),
+    (Operation.setMeVoiceAgent, 200) => VoiceAgents.fromJson(json as Json),
     (Operation.release, 200) => ServerRelease.fromJson(json as Json),
     (Operation.readerJobs, 200) => ServerJobs.fromJson(json as Json),
     (Operation.readerSearch, 200) => SearchResults.fromJson(json as Json),

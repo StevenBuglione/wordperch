@@ -118,6 +118,24 @@ pub(super) async fn speakers<S: Services>(
     Ok(speakers)
 }
 
+pub(super) async fn voices<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: Option<&str>,
+) -> Result<Vec<wordperch_plugins_api::host::Plugged>, Stop> {
+    let Some(plugins) = api.running_plugins().await else {
+        return Ok(Vec::new());
+    };
+    let (registries, reader) = (plugins.registries.clone(), reader.map(str::to_owned));
+    let gate = blocking(move || registries.gate(reader.is_none(), reader.as_deref())).await?;
+    let mut voices = plugins.host.voices();
+    voices.retain(|voice| gate.serves(&voice.id));
+    Ok(voices)
+}
+
+pub(super) async fn voice_format<S: Services>(api: &Arc<Api<S>>) -> Option<wordperch_plugins_api::host::VoiceFormat> {
+    api.running_plugins().await?.host.voice_format().await
+}
+
 pub async fn install_stopped<S: Services>(
     config: &super::ApiConfig,
     bytes: Vec<u8>,

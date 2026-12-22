@@ -77,7 +77,8 @@ fn the_api_and_the_fields_are_the_hosts() {
         "service": {"label": "Anki", "help": "Its address.", "key": "OPTIONAL", "keyHeader": "BEARER", "paths": ["v1/"]},
         "data": {"sends": "Highlights", "to": "Anki", "kept": "Nothing", "paidBy": "NOBODY", "signIn": "OWNER_KEY"},
         "reads": [],
-        "settings": [{"key": "deck", "label": "Deck", "type": "TEXT", "required": true, "help": "The deck's name."}]
+        "settings": [{"key": "deck", "label": "Deck", "type": "TEXT", "required": true, "help": "The deck's name."}],
+        "harness": null, "voice": null
     });
     let parsed: Manifest = serde_json::from_value(full.clone()).expect("every field reads");
     assert_eq!(parsed.problems(), Vec::<String>::new());

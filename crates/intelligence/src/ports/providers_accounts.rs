@@ -3,13 +3,15 @@ use crate::providers::accounts::Entry;
 use crate::providers::codex::CodexProvider;
 use crate::providers::routes::AccountRoute;
 use std::sync::Arc;
+use wordperch_voice_api::VoiceAgent;
 
 impl wordperch_intelligence_api::providers::accounts::Accounts<wordperch_store::Sqlite, crate::Intelligence>
     for Accounts
 {
     #[inline]
-    fn voice(&self) -> Option<&CodexProvider> {
-        Accounts::voice(self)
+    fn voices(&self) -> Vec<Arc<dyn VoiceAgent>> {
+        let talks = |provider: &CodexProvider| -> Arc<dyn VoiceAgent> { Arc::new(provider.voice()) };
+        Accounts::voice(self).map(talks).into_iter().collect()
     }
     #[inline]
     fn entries(&self) -> wordperch_store::Result<Vec<Entry>> {

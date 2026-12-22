@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
@@ -9,7 +8,7 @@ import 'package:wordperch_playground/reader/voice/panel.dart';
 
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
-import 'reader_voice_test.dart' show Socket, Device, at;
+import 'reader_voice_test.dart' show Device, Socket, at, homeVoice, offered;
 import 'review_test.dart' show button;
 
 void main() {
@@ -22,9 +21,9 @@ void main() {
       final api = fixture(
         tv: d.couch,
         intercept: (req) async {
-          if (!req.url.path.endsWith('/voice')) return null;
+          if (!req.url.path.endsWith('/voice/agents')) return null;
           asks++;
-          return http.Response('{"account":"ChatGPT","available":true}', 200);
+          return offered([homeVoice()]);
         },
       );
       await t.pumpWidget(ReaderApplication(api));
@@ -39,7 +38,7 @@ void main() {
       }
       final audio = Device();
       final wire = Socket();
-      final talk = Conversation(() async => wire, audio, 'ChatGPT');
+      final talk = Conversation(() async => wire, audio, homeVoice());
       await talk.start(at);
       wire.emit('connected');
       await t.pump();
@@ -50,6 +49,8 @@ void main() {
       await t.pumpAndSettle();
       expect(button('Speak'), findsOneWidget);
       expect(audio.capture, isNull);
+      expect(find.textContaining('Home voice ·'), findsOneWidget);
+      expect(find.textContaining('go to voice.home:8000'), findsOneWidget);
       final field = find.byType(TextField).last;
       await t.ensureVisible(field);
       await t.enterText(field, 'What happened?');

@@ -33,6 +33,7 @@ mod series;
 mod setup;
 mod showcase;
 mod speech;
+mod voice;
 
 #[must_use]
 pub fn paths() -> Vec<&'static PathItem> {
@@ -90,6 +91,7 @@ pub fn paths() -> Vec<&'static PathItem> {
         series::PATHS,
         showcase::PATHS,
         speech::PATHS,
+        voice::PATHS,
         release::PATHS,
         jobs::PATHS,
         search::PATHS,

@@ -1,4 +1,5 @@
 mod answer;
+mod socket;
 mod talk;
 
 use std::sync::Arc;
@@ -7,8 +8,10 @@ use std::time::Duration;
 use tokio::sync::mpsc;
 use wordperch_agents::process::ContainerProcess;
 use wordperch_harness_api::{
-    Failure, Fault, Guard, Input, Launch, Loaded, Model, Operation, OperationKind, Outcome, Output, Problem, Session,
+    Failure, Fault, Guard, Harness, Input, Launch, Loaded, Model, Operation, OperationKind, Outcome, Output, Problem,
+    Protocol, Session,
 };
+use wordperch_voice_api::Line;
 use zeroize::Zeroizing;
 
 use crate::providers::lines::{Lines, Stop};
@@ -24,6 +27,7 @@ const SHORTEST_SECRET: usize = 12;
 enum Heard {
     Line(String),
     TooMuch,
+    Lost(Failure),
 }
 
 pub struct Program {
@@ -37,8 +41,51 @@ impl std::fmt::Debug for Program {
     }
 }
 
+enum Pipe {
+    Program(Program),
+    Socket(Option<mpsc::Sender<String>>),
+}
+
+impl Pipe {
+    fn shows_secret(&self, line: &str) -> bool {
+        match self {
+            Self::Program(program) => program.secrets.iter().any(|secret| shows(line, secret)),
+            Self::Socket(_) => false,
+        }
+    }
+
+    async fn write(&self, text: &str) {
+        match self {
+            Self::Program(program) => drop(program.process.write(text.as_bytes()).await),
+            Self::Socket(None) => {}
+            Self::Socket(Some(out)) => {
+                for message in text.lines() {
+                    drop(out.send(message.to_owned()).await);
+                }
+            }
+        }
+    }
+
+    async fn close_input(&mut self) {
+        match self {
+            Self::Program(program) => program.process.close_input().await,
+            Self::Socket(out) => *out = None,
+        }
+    }
+
+    async fn exited(&self) -> Option<i32> {
+        match self {
+            Self::Program(program) => {
+                let code = program.process.wait_for(EXIT).await;
+                code.and_then(|code| i32::try_from(code).ok())
+            }
+            Self::Socket(_) => None,
+        }
+    }
+}
+
 pub struct Running {
-    program: Program,
+    pipe: Pipe,
     session: Box<dyn Session>,
     guard: Guard,
     lines: mpsc::Receiver<Heard>,
@@ -94,11 +141,35 @@ impl Running {
         drop(program.process.stderr());
         let (send, lines) = mpsc::channel(WAITING);
         tokio::spawn(pump(Arc::clone(&program.process), send));
-        let (session, outputs) = loaded.harness.open(operation).await.map_err(fault)?;
+        let guard = Guard::new(protocol.clone(), prompt);
+        Self::begin(loaded.harness.as_ref(), guard, Pipe::Program(program), lines, operation).await
+    }
+
+    pub async fn dialled(
+        harness: &dyn Harness,
+        protocol: &Protocol,
+        line: Box<dyn Line>,
+        operation: Operation,
+    ) -> Result<(Self, Vec<Output>), Failure> {
+        let (heard, lines) = mpsc::channel(WAITING);
+        let (out, outgoing) = mpsc::channel(WAITING);
+        tokio::spawn(socket::carry(line, outgoing, heard));
+        let guard = Guard::new(protocol.clone(), String::new());
+        Self::begin(harness, guard, Pipe::Socket(Some(out)), lines, operation).await
+    }
+
+    async fn begin(
+        harness: &dyn Harness,
+        guard: Guard,
+        pipe: Pipe,
+        lines: mpsc::Receiver<Heard>,
+        operation: Operation,
+    ) -> Result<(Self, Vec<Output>), Failure> {
+        let (session, outputs) = harness.open(operation).await.map_err(fault)?;
         let mut running = Self {
-            program,
+            pipe,
             session,
-            guard: Guard::new(protocol.clone(), prompt),
+            guard,
             lines,
             ended: false,
         };
@@ -114,10 +185,8 @@ impl Running {
         match self.lines.recv().await {
             Some(Heard::Line(line)) => Ok(Input::Line(line)),
             Some(Heard::TooMuch) => Err(Failure::new(Problem::Failed, "wrote too much")),
-            None => {
-                let code = self.program.process.wait_for(EXIT).await;
-                Ok(Input::Exited(code.and_then(|code| i32::try_from(code).ok())))
-            }
+            Some(Heard::Lost(failure)) => Err(failure),
+            None => Ok(Input::Exited(self.pipe.exited().await)),
         }
     }
 
@@ -127,7 +196,7 @@ impl Running {
         }
         let exited = matches!(input, Input::Exited(_));
         if let Input::Line(line) = &input {
-            if self.program.secrets.iter().any(|secret| shows(line, secret)) {
+            if self.pipe.shows_secret(line) {
                 return self.end(Failure::new(Problem::NotAllowed, "showed a saved sign-in"));
             }
             self.guard.heard(line);
@@ -154,7 +223,7 @@ impl Running {
         let Some(text) = self.guard.allowed(text) else {
             return false;
         };
-        drop(self.program.process.write(text.as_bytes()).await);
+        self.pipe.write(&text).await;
         true
     }
 
@@ -168,7 +237,7 @@ impl Running {
                     return kept;
                 }
                 Output::Write(_) => {}
-                Output::CloseInput => self.program.process.close_input().await,
+                Output::CloseInput => self.pipe.close_input().await,
                 Output::Ended(_) => {
                     self.ended = true;
                     kept.push(output);
