@@ -484,3 +484,29 @@ fn accounts_are_written_as_their_vectors() {
         );
     }
 }
+
+#[test]
+fn a_plan_is_named_as_a_plan_and_a_key_as_a_key() {
+    let named = |billing: &str| {
+        let account = catalog::account(&ModelOption {
+            id: "account:sample".into(),
+            label: "sample".into(),
+            service: "Sample".into(),
+            destination: "openai".into(),
+            tasks: vec!["ask".into()],
+            status: "ready".into(),
+            billing: billing.into(),
+        });
+        (account.account, account.cost_line)
+    };
+    for plan in ["chatgpt-plan", "claude-plan", "allowance"] {
+        assert_eq!(
+            named(plan),
+            (Some("your plan".to_owned()), "Uses your plan's limits".to_owned())
+        );
+    }
+    assert_eq!(
+        named("personal-credits"),
+        (Some("your key".to_owned()), "Uses your key's credits".to_owned())
+    );
+}

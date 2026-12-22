@@ -305,7 +305,7 @@ pub fn account(option: &ModelOption) -> ModelAccount {
     let service = &option.service;
     let cost_line = if free || option.billing == "none" {
         "No cost"
-    } else if option.billing == "allowance" {
+    } else if on_plan(&option.billing) {
         "Uses your plan's limits"
     } else {
         "Uses your key's credits"
@@ -355,9 +355,13 @@ pub fn monogram(service: &str) -> String {
     utf16::take(service, 1).to_uppercase()
 }
 
+fn on_plan(charge: &str) -> bool {
+    charge == "allowance" || charge.ends_with("-plan")
+}
+
 pub fn account_of(charge: &str) -> &'static str {
     match charge {
-        "allowance" => "your plan",
+        plan if on_plan(plan) => "your plan",
         "none" => "your account",
         _ => "your key",
     }

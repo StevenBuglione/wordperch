@@ -191,6 +191,8 @@ class _ModelMenuState extends State<ModelMenu> {
                           autofocus: !tv,
                           decoration: InputDecoration(
                             labelText: context.words.aiModelSearch,
+                            hintText: context.words.aiModelSearch,
+                            floatingLabelBehavior: FloatingLabelBehavior.never,
                             prefixIcon: const WpGlyph(Icons.search),
                           ),
                           textInputAction: TextInputAction.search,
