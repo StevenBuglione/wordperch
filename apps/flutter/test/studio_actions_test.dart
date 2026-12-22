@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/book_privacy.dart';
-import 'package:wordperch_playground/data/book_questions.dart';
 import 'package:wordperch_playground/data/bookmarks.dart';
 import 'package:wordperch_playground/data/browse.dart';
 import 'package:wordperch_playground/data/catalog.dart';
@@ -12,7 +11,6 @@ import 'package:wordperch_playground/data/progress.dart';
 import 'package:wordperch_playground/data/remote.dart';
 import 'package:wordperch_playground/data/shelf_repository.dart';
 import 'package:wordperch_playground/domain/print_layout.dart';
-import 'package:wordperch_playground/reader/book_ask/round.dart';
 import 'package:wordperch_playground/studio/library.dart';
 import 'package:wordperch_playground/studio/sample_books.dart';
 import 'package:wordperch_playground/studio/sample_chapter.dart';
@@ -141,32 +139,6 @@ void main() {
     },
   );
 
-  test('Each exploration shortcut cites an actual sample passage', () async {
-    final round = BookRound(BookQuestions(open(), 'u', 'test'));
-    addTearDown(round.dispose);
-    final chapter = sampleChapter('The crossing', sampleBooks.first.line);
-    for (final q in [
-      'Who are the characters so far?',
-      'Chapter by chapter',
-      'Make me a glossary',
-      'Chart the most mentioned people',
-      'My notes',
-    ]) {
-      await round.submit(q);
-      expect(round.error, isNull, reason: q);
-      final result = round.answer!;
-      expect(result.moments, isNotEmpty, reason: q);
-      for (final p in result.moments) {
-        expect(
-          chapter.substring(p['start'] as int, p['end'] as int),
-          p['quote'],
-        );
-      }
-      if (q == 'My notes') {
-        expect(result.note?['body'], contains('missing bridge'));
-      }
-    }
-  });
   test(
     'Page and print bookmarks survive a reload only inside their own sample',
     () async {

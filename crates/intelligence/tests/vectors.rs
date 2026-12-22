@@ -533,7 +533,7 @@ fn every_kind_of_chat_starts_with_the_model_last_used_that_still_answers() {
         chosen: &[chose("words", "away"), chose("ask", "newer"), chose("explain", "older")],
         ..catalog::Inputs::default()
     });
-    assert!(!models.defaults.is_empty());
+    assert_ne!(models.defaults.len(), 0);
     for (mode, choice) in &models.defaults {
         assert_eq!(choice.account, "account:newer", "{mode}");
     }
