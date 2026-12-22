@@ -33,7 +33,7 @@ def check(engine):
             page.add_init_script('localStorage.setItem("wordperch.welcomed","1")')
             page.goto(wp.origin + "/reader/#/")
             accessible(page)
-            for label in ("Resume quiz", "1 card due", "Saved explanation", "Saved recap"):
+            for label in ("1 card due", "Saved explanation", "Saved recap"):
                 control = page.get_by_role("button", name=label).first
                 control.wait_for(timeout=12000)
                 box = control.bounding_box()

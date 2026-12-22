@@ -66,9 +66,7 @@ void main() {
     expect(savedTarget(_note), isNot(savedTarget({..._note, 'revision': 3})));
   });
   for (final d in Display.values) {
-    testWidgets('Home restores a quiz question using Chats once ${d.name}', (
-      t,
-    ) async {
+    testWidgets('Home starts a quiz in one chat ${d.name}', (t) async {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = Size(d.w, d.h);
       addTearDown(t.view.reset);
@@ -89,14 +87,7 @@ void main() {
             return ok(_home({'featured': _book}));
           }
           if (path.endsWith('/study')) {
-            expect(jsonDecode(r.body), {
-              'mode': 'progress',
-              'resumeOnly': false,
-            });
-            return ok({
-              'mode': 'progress',
-              'record': {'pending': 1, 'total': 4},
-            });
+            fail('unexpected request $path');
           }
           if (!path.contains('/ai/')) return null;
           if (path.endsWith('/tasks')) return http.Response('', 404);
@@ -114,11 +105,10 @@ void main() {
       await t.pumpWidget(ReaderApplication(api));
       await t.pumpAndSettle();
       expect(writes, isEmpty);
-      expect(button('Quick quiz'), findsNothing);
-      await click(t, d.couch ? 'Resume quiz  ·  2/4' : 'Resume quiz 2/4');
+      await click(t, 'Quick quiz');
       expect(writes.length, 2);
       expect(writes.first['book'], 'test');
-      expect(writes.last['text'], CatchUpAsk.resume.prompt);
+      expect(writes.last['text'], CatchUpAsk.quiz.prompt);
       expect(
         (writes.last['context'] as List)
             .cast<Map<String, dynamic>>()

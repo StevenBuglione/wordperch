@@ -4,7 +4,6 @@ import 'wire_values.dart';
 enum CatchUpAsk {
   recap("Give me a two-minute recap of what I've read so far."),
   cast("Who's who so far? Just the people I've met."),
-  resume('Resume my quiz.'),
   quiz("Quiz me: five quick questions on what I've read so far.");
 
   const CatchUpAsk(this.prompt);

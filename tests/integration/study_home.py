@@ -125,7 +125,7 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         def button(name):
             return page.get_by_role("button", name=name)
 
-        button("Resume quiz").wait_for()
+        button("1 card due").wait_for()
         for width, height in sizes:
             page.set_viewport_size(dict(width=width, height=height))
             page.wait_for_timeout(550)
@@ -134,7 +134,7 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
                 page.mouse.wheel(0, 440)
                 page.wait_for_timeout(600)
             capture(str(width))
-            for label in ["Resume quiz", "1 card due", "Saved explanation", "Saved recap"]:
+            for label in ["1 card due", "Saved explanation", "Saved recap"]:
                 control = button(label)
                 control.wait_for()
                 bounds = control.bounding_box()
