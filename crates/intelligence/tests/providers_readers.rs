@@ -103,7 +103,7 @@ impl AccountProvider for Scripted {
         &self.declaration
     }
     fn status<'a>(&'a self, _reader: &'a str) -> BoxFuture<'a, Result<AccountStatus, Failure>> {
-        Box::pin(async { Ok(AccountStatus::SignedOut) })
+        Box::pin(async { Ok(AccountStatus::Connected) })
     }
     fn begin_sign_in<'a>(&'a self, _reader: &'a str) -> BoxFuture<'a, Result<Box<dyn SignIn>, Failure>> {
         Box::pin(async {
@@ -376,6 +376,26 @@ async fn one_task_per_reader_and_stop_ends_it() {
     assert!(waiting.await.is_err());
     assert!(!readers.busy("ann"), "a dropped turn frees the account");
     assert_eq!(receipt.log(), ["sending", "reference gen-1", "unknown"]);
+}
+
+#[tokio::test]
+async fn an_account_the_provider_refused_asks_to_be_connected_again() {
+    let (_dir, handle) = handle();
+    let (_, readers) = scripted(Act::Fail(Problem::SignedOut), None);
+    assert_eq!(readers.status("ann").await.unwrap(), AccountStatus::Connected);
+    let receipt = Recorded::new(handle);
+    assert_eq!(
+        code(readers.run("ann", request("explain"), &receipt).await),
+        "openrouter_signed_out"
+    );
+    assert_eq!(readers.status("ann").await.unwrap(), AccountStatus::SignedOut);
+    assert_eq!(readers.status("bob").await.unwrap(), AccountStatus::Connected);
+    let pending = readers.begin("ann", Surface::Web).await.unwrap();
+    readers
+        .complete("ann", Surface::Web, &pending.id, "good-key")
+        .await
+        .unwrap();
+    assert_eq!(readers.status("ann").await.unwrap(), AccountStatus::Connected);
 }
 
 #[tokio::test]

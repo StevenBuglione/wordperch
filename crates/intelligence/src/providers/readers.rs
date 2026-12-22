@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -41,6 +41,7 @@ pub struct ReaderProviders {
     flows: Mutex<HashMap<String, Flow>>,
     handoffs: Mutex<HashMap<String, Handoff>>,
     turns: TurnTaking,
+    refused: Mutex<HashSet<String>>,
 }
 
 impl std::fmt::Debug for ReaderProviders {
@@ -64,6 +65,7 @@ impl ReaderProviders {
             flows: Mutex::default(),
             handoffs: Mutex::default(),
             turns: TurnTaking::default(),
+            refused: Mutex::default(),
         }
     }
 
@@ -181,7 +183,13 @@ impl ReaderProviders {
 
     pub async fn status(&self, reader: &str) -> Result<AccountStatus> {
         Self::connection(reader)?;
-        self.guarded(self.provider.status(reader).await)
+        let status = self.guarded(self.provider.status(reader).await)?;
+        let refused = status == AccountStatus::Connected && lock(&self.refused).contains(reader);
+        Ok(if refused { AccountStatus::SignedOut } else { status })
+    }
+
+    fn accepted(&self, reader: &str) {
+        lock(&self.refused).remove(reader);
     }
 
     pub fn handoff(&self, reader: &str, _surface: Surface) -> Result<QrReference> {
@@ -278,7 +286,11 @@ impl ReaderProviders {
         if removed.is_none() {
             return Err(self.code("sign_in_invalid"));
         }
-        self.guarded(sign_in.submit(prepared).await)
+        let status = self.guarded(sign_in.submit(prepared).await)?;
+        if status == AccountStatus::Connected {
+            self.accepted(reader);
+        }
+        Ok(status)
     }
 
     pub fn progress(&self, reader: &str, flow: &str) -> &'static str {
@@ -296,6 +308,7 @@ impl ReaderProviders {
             None => "waiting",
             Some(true) => {
                 flows.remove(flow);
+                self.accepted(reader);
                 "connected"
             }
             Some(false) => {
@@ -323,6 +336,7 @@ impl ReaderProviders {
         Self::connection(reader)?;
         self.cancel_flows_of(reader);
         self.cancel(reader);
+        self.accepted(reader);
         Ok(self.guarded(self.provider.disconnect(reader).await)? == Disconnection::Removed)
     }
 
@@ -418,6 +432,9 @@ impl ReaderProviders {
         let result = match ran {
             Ok(result) => result,
             Err(failure) => {
+                if failure.problem == Problem::SignedOut {
+                    lock(&self.refused).insert(reader.to_owned());
+                }
                 if failure.problem.refusal() {
                     settling.settle(Outcome::Refused);
                 }
