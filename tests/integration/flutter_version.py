@@ -9,7 +9,7 @@ from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flutter_contract import reading_server
-from flutter_reader import accessible, button, click, focus_field
+from flutter_reader import accessible, click, focus_field, key_choice
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -28,10 +28,11 @@ def verify(engine, width, height):
         page.on("pageerror", lambda error: errors.append(error.name))
         page.goto(wp.origin + "/reader/")
         accessible(page)
-        button(page, "Use a Kavita API key").wait_for()
+        choice = key_choice(page)
         host = urlsplit(wp.origin).netloc
         assert f"{host} WordPerch {label}" in page.locator("body").aria_snapshot()
-        click(page, "Use a Kavita API key")
+        choice.click()
+        page.wait_for_timeout(350)
         focus_field(page, page.get_by_role("textbox", name="Kavita API key"))
         page.keyboard.type("synthetic-reader")
         for step in ("Sign in", "Start reading", "Account", "Settings"):

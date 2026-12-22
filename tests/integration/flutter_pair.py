@@ -3,7 +3,7 @@ import re
 
 from playwright.sync_api import sync_playwright, expect
 
-from flutter_reader import accessible, button, click, focus_field, reading_server
+from flutter_reader import accessible, button, click, focus_field, key_choice, reading_server, use_key
 
 
 def verify(browser):
@@ -24,11 +24,11 @@ def verify(browser):
         try:
             page.goto(wp.origin + "/reader/?pair=" + offer["code"])
             accessible(page)
-            expect(button(page, "Use a Kavita API key")).to_be_visible()
+            key_choice(page)
             assert offer["code"] not in page.url and pending()
             page.reload()
             accessible(page)
-            click(page, "Use a Kavita API key")
+            use_key(page)
             page.get_by_role("textbox", name="Kavita API key").click()
             page.keyboard.type("synthetic-reader")
             click(page, "Sign in")

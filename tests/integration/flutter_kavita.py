@@ -14,7 +14,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/dev"))
 import sealed_tests  # noqa: E402  Keep credentials and personal services outside the fixture.
-from flutter_reader import accessible, button, click, expect, focus_field, sync_playwright  # noqa: E402
+from flutter_reader import accessible, button, click, expect, focus_field, sync_playwright, use_key  # noqa: E402
 
 
 @contextmanager
@@ -59,7 +59,7 @@ def open_sample(browser, origin, key):
     page.goto(origin + "/reader/")
     assert page.locator('meta[name=wordperch-flutter-reader]').count() == 1
     accessible(page)
-    click(page, "Use a Kavita API key")
+    use_key(page)
     focus_field(page, page.get_by_role("textbox", name="Kavita API key"))
     page.keyboard.type(key)
     click(page, "Sign in")

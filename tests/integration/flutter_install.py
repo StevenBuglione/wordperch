@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import urljoin
 
 from playwright.sync_api import sync_playwright
-from flutter_reader import accessible, button, reading_server
+from flutter_reader import accessible, button, key_choice, reading_server
 
 SOURCE = Path(__file__).resolve().parents[2] / "design/brand/web"
 ICONS = {
@@ -18,8 +18,10 @@ def verify(engine, base, *, setup=False):
         page = browser.new_page(viewport={"width": 402, "height": 874})
         page.goto(base + ("#/setup" if setup else "#/notebook"))
         accessible(page)
-        first = "Set up your server" if setup else "Use a Kavita API key"
-        button(page, first).wait_for(timeout=20000)
+        if setup:
+            button(page, "Set up your server").wait_for(timeout=20000)
+        else:
+            key_choice(page)
         href = page.locator("link[rel=manifest]").evaluate("node => node.href")
         assert href == base + "manifest.webmanifest"
         data = page.request.get(href)

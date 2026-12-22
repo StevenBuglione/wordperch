@@ -23,6 +23,24 @@ def click(page, name):
     page.wait_for_timeout(350)
 
 
+def key_choice(page):
+    """The sign-in page's Kavita API key button. A portrait phone keeps it behind More sign-in options."""
+    size = page.viewport_size
+    if size["width"] < 600 and size["height"] >= 540:
+        more = button(page, "More sign-in options")
+        more.wait_for(timeout=20000)
+        more.click()
+    choice = button(page, "Use a Kavita API key")
+    choice.wait_for()
+    page.wait_for_timeout(350)
+    return choice
+
+
+def use_key(page):
+    key_choice(page).click()
+    page.wait_for_timeout(350)
+
+
 def focus_field(page, field):
     # Flutter's semantic input can receive DOM focus before the framework
     # attaches its editing client. Let the focus frame finish before sending
@@ -52,9 +70,7 @@ def open_reader(browser, origin, width, height, errors, *, allowed_ai_writes=(),
     context.on("request", inspect)
     page.goto(origin + "/reader/")
     accessible(page)
-    if width < 600 and height >= 540:
-        click(page, "More sign-in options")
-    click(page, "Use a Kavita API key")
+    use_key(page)
     focus_field(page, page.get_by_role("textbox", name="Kavita API key"))
     page.keyboard.type("synthetic-reader")
     click(page, "Sign in")

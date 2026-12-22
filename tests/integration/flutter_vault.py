@@ -1,7 +1,7 @@
 """Check library credential ownership only on the disposable server fixture."""
 import re
 from playwright.sync_api import expect, sync_playwright
-from flutter_reader import accessible, button, click, focus_field, open_reader, reading_server
+from flutter_reader import accessible, button, click, focus_field, key_choice, open_reader, reading_server
 
 
 def verify(engine, width, height):
@@ -54,7 +54,7 @@ def verify(engine, width, height):
                                   and r.request.method == "DELETE") as removed:
             page.get_by_role("button", name="Remove", exact=True).last.click()
         assert removed.value.status == 204
-        expect(button(page, "Use a Kavita API key")).to_be_visible()
+        key_choice(page)
         assert calls == ["PUT", "DELETE"]
         wp.request("me/credentials", session=peer, status=401)
         assert not errors, errors

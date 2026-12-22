@@ -131,7 +131,7 @@ def check_flutter(page, scripts, mode):
         placeholder.tap(force=True)
     else:
         placeholder.evaluate("node => node.click()")
-    page.get_by_role("button", name="Use a Kavita API key", exact=True).first.wait_for()
+    page.get_by_role("button", name="Sign in", exact=True).first.wait_for()
     page.wait_for_timeout(450)
     assert_painted(page)
     # Never cover an active reading session with the startup guard.

@@ -2,7 +2,7 @@
 from urllib.parse import quote
 
 from playwright.sync_api import expect, sync_playwright
-from flutter_reader import accessible, button, click, reading_server
+from flutter_reader import accessible, button, click, reading_server, use_key
 
 
 def verify(browser, width, height):
@@ -35,7 +35,7 @@ def verify(browser, width, height):
             page.goto("about:blank")
             page.goto(reader + item)
             accessible(page)
-            click(page, "Use a Kavita API key")
+            use_key(page)
             page.get_by_role("textbox", name="Kavita API key").click()
             page.keyboard.type("synthetic-reader")
             click(page, "Sign in")
