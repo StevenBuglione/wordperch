@@ -91,9 +91,11 @@ class AssistantTurn extends StatelessWidget {
     final content = bodyText(message);
     final hasText = content.trim().isNotEmpty;
     final cites = parts(message, 'citation');
-    final steps = task == null
-        ? null
-        : stepsLine(task!, DateTime.now().millisecondsSinceEpoch);
+    final steps =
+        lookedUp(message) ??
+        (task == null
+            ? null
+            : stepsLine(task!, DateTime.now().millisecondsSinceEpoch));
     final error = problemText(message, task);
     final answered = hasText && (task == null || task?['status'] == 'done');
     final line = answered ? answerLine(message, task, short: tv) : '';

@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 
-final _citation = RegExp(r'\s?\[(\d{1,3})\]');
+final _citations = RegExp(r'(?:\s?\[\d{1,3}\])+');
+final _number = RegExp(r'\d+');
 
 class AnswerText extends StatelessWidget {
   const AnswerText(this.source, this.size, {super.key});
@@ -224,11 +225,12 @@ class AnswerText extends StatelessWidget {
     TextStyle style,
   ) sync* {
     var from = 0;
-    for (final mark in _citation.allMatches(line)) {
+    for (final mark in _citations.allMatches(line)) {
+      final sources = [for (final n in _number.allMatches(mark[0]!)) n[0]!];
       yield TextSpan(text: line.substring(from, mark.start));
       yield TextSpan(
-        text: '\u2009${mark[1]}',
-        semanticsLabel: ', source ${mark[1]}',
+        text: '\u202F${sources.join(',\u202F')}',
+        semanticsLabel: ', source ${sources.join(', ')}',
         style: style.copyWith(
           fontSize: (style.fontSize ?? size) * .68,
           color: Tones.of(context).secondary,

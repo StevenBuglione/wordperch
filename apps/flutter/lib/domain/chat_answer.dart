@@ -54,6 +54,30 @@ String answerLine(Json message, Json? task, {bool short = false}) {
   ].whereType<String>().join(' · ');
 }
 
+String? lookedUp(Json message) {
+  final done = parts(message, 'tool_call').where((c) => c['state'] == 'done');
+  int uses(String tool) => done.where((c) => c['tool'] == tool).length;
+  final recap = done.where((c) => c['tool'] == 'recap').lastOrNull;
+  final span = recap?['result'];
+  final searches = uses('search_book');
+  final chapters = uses('get_chapter');
+  final all = [
+    if (span is String && span.isNotEmpty)
+      'read ${span.replaceFirst('Chapter', 'chapter')}',
+    if (searches > 0)
+      searches == 1 ? 'searched the book' : 'searched the book $searches times',
+    if (chapters > 0) 'opened ${_count(chapters, 'chapter')}',
+    if (uses('list_chapters') > 0) 'checked the contents',
+    if (uses('xray') > 0) 'used X-Ray',
+    if (uses('list_notes') > 0) 'checked your notes',
+    if (uses('search_library') > 0) 'searched your library',
+    if (uses('read_conversation') > 0) 'reread this chat',
+  ];
+  if (all.isEmpty) return null;
+  final line = all.join(', ');
+  return '${line[0].toUpperCase()}${line.substring(1)}';
+}
+
 String? stepsLine(Json task, int now) {
   final status = task['status'];
   if (status == 'queued') {

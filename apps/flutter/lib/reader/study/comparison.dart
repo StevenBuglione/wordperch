@@ -81,9 +81,7 @@ class _ComparisonState extends State<Comparison> {
       }
     } on StudyFailed catch (e) {
       if (mounted) {
-        setState(
-          () => problem = '${e.message} Your original is still here.',
-        );
+        setState(() => problem = '${e.message} Your original is still here.');
       }
     } on Object catch (e) {
       if (mounted) {

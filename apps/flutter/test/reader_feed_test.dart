@@ -108,6 +108,26 @@ void main() {
       2000,
     );
     expect(stepsLine(t, 7000), 'Writing · 0:06');
+    Json call(String tool, String result, [String state = 'done']) => {
+      'type': 'tool_call',
+      'tool': tool,
+      'result': result,
+      'state': state,
+    };
+    expect(
+      lookedUp({
+        'role': 'assistant',
+        'parts': [
+          call('recap', 'Chapters 1–16'),
+          call('get_chapter', '2,069 words'),
+          call('get_chapter', '2,015 words'),
+          call('search_book', '15 matches'),
+          call('list_notes', '', 'failed'),
+        ],
+      }),
+      'Read chapters 1–16, searched the book, opened 2 chapters',
+    );
+    expect(lookedUp({'role': 'assistant', 'parts': <Json>[]}), isNull);
     expect(
       stepsLine({
         ...task,

@@ -40,7 +40,7 @@ void main() {
     expect(lines, contains('Who leads'));
     expect(
       lines,
-      contains('Paul Atreides has the most mentions.\u20091\u200912'),
+      contains('Paul Atreides has the most mentions.\u202F1,\u202F12'),
     );
     expect(lines, containsAllInOrder(['1.', 'Paul', '2.', 'Jessica', '•']));
     expect(lines, contains('Fear is the mind-killer.'));

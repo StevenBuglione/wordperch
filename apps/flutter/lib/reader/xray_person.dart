@@ -82,7 +82,8 @@ class _XrayPerson extends State<XrayPerson> {
       if (answer['name'] == widget.name && body?['written'] == true) {
         about = body;
       } else {
-        notice = 'The model didn’t give a description that matches your book. Try again or pick another model.';
+        notice =
+            'The model didn’t give a description that matches your book. Try again or pick another model.';
       }
     } on Object catch (e) {
       if (mounted && request == pending) notice = humanError(e);
