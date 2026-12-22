@@ -209,7 +209,6 @@ fn the_process_boundary_is_fixed() {
     assert_eq!(claude::environment()["CLAUDE_CONFIG_DIR"], "/profile");
     assert_eq!(ClaudeModel::of("opus"), Some(ClaudeModel::Opus));
     assert_eq!(ClaudeModel::of("gpt"), None);
-    assert_eq!(ClaudeProvider::models().len(), 3);
     assert_eq!(
         claude::schema(),
         r#"{"type":"object","properties":{"meaning":{"type":"string","minLength":12,"maxLength":320},"evidence":{"type":"string","minLength":4,"maxLength":120}},"required":["meaning","evidence"],"additionalProperties":false}"#
@@ -340,8 +339,9 @@ async fn a_study_explain_runs_through_the_gate_on_claudes_route() {
     );
     let (_dir, store) = support::store::store();
     let tasks = Tasks::new(Arc::clone(&store));
-    let readers = ReaderProviders::new(Arc::new(world.provider()));
-    let route = routes::claude(support::store::entry("claude", readers));
+    let provider = world.provider();
+    let readers = ReaderProviders::new(Arc::new(provider.clone()));
+    let route = routes::claude(support::store::entry("claude", readers), &provider);
     let gated = Gated {
         tasks: &tasks,
         current: None,

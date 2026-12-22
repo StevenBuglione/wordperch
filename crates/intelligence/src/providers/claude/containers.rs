@@ -72,6 +72,7 @@ pub enum Step {
     SignIn,
     SignOut,
     Version,
+    Models,
 }
 
 impl Step {
@@ -81,7 +82,7 @@ impl Step {
             Self::Answer => "answer",
             Self::SignIn => "sign_in",
             Self::SignOut => "sign_out",
-            Self::Version => "other",
+            Self::Version | Self::Models => "other",
         }
     }
 

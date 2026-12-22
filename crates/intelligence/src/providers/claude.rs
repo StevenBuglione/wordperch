@@ -7,8 +7,9 @@ use super::hosting::Hosting;
 use super::task::{Draft, TaskRequest, TaskResult};
 use super::{AccountProvider, AccountStatus, BoxFuture, Declaration, Disconnection, Failure, Problem, SignIn};
 use crate::gate::Usage;
-use wordperch_harness_api::AccountState;
+use wordperch_harness_api::{AccountState, Model};
 
+mod catalog;
 mod containers;
 mod image;
 mod session;
@@ -201,6 +202,7 @@ struct Inner {
     hosting: Hosting,
     times: Times,
     declaration: Declaration,
+    listed: catalog::Listed,
 }
 
 impl std::fmt::Debug for ClaudeProvider {
@@ -215,14 +217,16 @@ impl ClaudeProvider {
             hosting,
             times,
             declaration: declaration(),
+            listed: catalog::Listed::default(),
         }))
     }
 
-    pub fn models() -> Vec<(&'static str, &'static str, &'static str)> {
-        ClaudeModel::ALL
-            .into_iter()
-            .map(|m| (m.alias(), m.label(), m.about()))
-            .collect()
+    pub fn choices(&self, reader: &str) -> Vec<Model> {
+        self.0.choices(reader)
+    }
+
+    pub async fn learn_models(&self, reader: &str) {
+        self.0.learn(reader).await;
     }
 }
 
@@ -289,10 +293,10 @@ impl Inner {
     }
 
     async fn run(&self, request: TaskRequest) -> Result<TaskResult, Failure> {
-        let model = match &request.model {
-            Some(alias) => ClaudeModel::of(alias).ok_or(Failure::new(Problem::Unsupported))?,
-            None => ClaudeModel::Haiku,
-        };
+        let model = request.model.as_deref().unwrap_or(ClaudeModel::Haiku.alias());
+        if ClaudeModel::of(model).is_none() && !self.choices(&request.reader).iter().any(|m| m.id == model) {
+            return Err(Failure::new(Problem::Unsupported));
+        }
         let format = RouterFormat::of(&request).ok_or(Failure::new(Problem::Unsupported))?;
         let program = self
             .session(&request.reader, false)
@@ -335,7 +339,7 @@ impl Inner {
     async fn write(
         &self,
         program: &Program,
-        model: ClaudeModel,
+        model: &str,
         request: &TaskRequest,
         format: &RouterFormat,
     ) -> Result<TaskResult, Failure> {
@@ -427,6 +431,7 @@ impl AccountProvider for ClaudeProvider {
     }
 
     fn begin_sign_in<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Box<dyn SignIn>, Failure>> {
+        self.0.listed.forget(reader);
         Box::pin(async move {
             let program = self
                 .0
@@ -461,6 +466,7 @@ impl AccountProvider for ClaudeProvider {
                 .remove(reader)
                 .await
                 .map_err(|f| failure(&f, Problem::Unavailable))?;
+            self.0.listed.forget(reader);
             Ok(Disconnection::Removed)
         })
     }

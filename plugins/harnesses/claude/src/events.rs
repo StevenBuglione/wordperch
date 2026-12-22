@@ -108,6 +108,7 @@ impl Events {
         let session = text(event, "session_id").filter(|id| !id.trim().is_empty());
         self.session = Some(session.ok_or(UNREADABLE)?.to_owned());
         let wanted = self.model.as_deref().unwrap_or_default();
+        let wanted = wanted.split('[').next().unwrap_or_default();
         let answering = text(event, "model").filter(|id| id.starts_with("claude-") && id.contains(wanted));
         self.answering = Some(answering.ok_or(MODEL)?.to_owned());
         Ok(())

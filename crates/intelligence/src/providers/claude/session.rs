@@ -9,7 +9,7 @@ use wordperch_harness_api::{AccountState, Launch, Task, Values};
 
 use super::containers::{ClaudeRun, Program, Step, schema, sign_in_arguments, sign_out_arguments};
 use super::stream::{self, valid_authorize_url, valid_code};
-use super::{ClaudeFailure, ClaudeModel, ClaudeProblem, Times};
+use super::{ClaudeFailure, ClaudeProblem, Times};
 use crate::harness::{self, Quiet};
 use crate::providers::codex::{Answer, INSTRUCTIONS, passage_answer};
 use crate::providers::lines::Lines;
@@ -83,7 +83,7 @@ pub struct Asked {
 pub async fn answer(
     program: &Program,
     times: &Times,
-    model: ClaudeModel,
+    model: &str,
     asked: Asked,
 ) -> Result<harness::Answer, ClaudeFailure> {
     match account(program, times).await? {
@@ -92,7 +92,7 @@ pub async fn answer(
         AccountState::OtherAccount => return Err(ClaudeFailure::new(ClaudeProblem::Account)),
     }
     let values = Values {
-        model: Some(model.alias()),
+        model: Some(model),
         instructions: Some(&asked.instructions),
         schema: Some(&asked.schema),
         voice: None,
@@ -103,7 +103,7 @@ pub async fn answer(
         instructions: asked.instructions,
         prompt: asked.prompt,
         schema: Some(asked.schema),
-        model: Some(model.alias().into()),
+        model: Some(model.to_owned()),
         program_version: program.version.clone(),
         ..Task::default()
     };
@@ -112,12 +112,7 @@ pub async fn answer(
     finish(&run, times.answer, answered).await
 }
 
-pub async fn explain(
-    program: &Program,
-    times: &Times,
-    model: ClaudeModel,
-    passage: &str,
-) -> Result<Answer, ClaudeFailure> {
+pub async fn explain(program: &Program, times: &Times, model: &str, passage: &str) -> Result<Answer, ClaudeFailure> {
     let asked = Asked {
         name: "explain".into(),
         instructions: INSTRUCTIONS.into(),

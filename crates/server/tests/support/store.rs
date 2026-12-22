@@ -82,7 +82,7 @@ pub(crate) fn call(
         book: Some("b1".into()),
         task: task.into(),
         choice: wordperch_intelligence::gate::Choice {
-            route: route.gate(&route.model),
+            route: route.gate("ann", &route.model),
             model: route.model.clone(),
             preferences,
             book: 0,

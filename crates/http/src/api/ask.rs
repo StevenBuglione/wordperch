@@ -216,7 +216,7 @@ async fn choose<S: Services>(
     })
     .await?;
     if let (Some(choice), Some(_)) = (&choice, picked) {
-        choice.route().learn_models().await;
+        choice.route().learn_models(&reader.grant.id).await;
     }
     Ok(choice.map(|c| c.picking(&reader.grant.id, picked)))
 }

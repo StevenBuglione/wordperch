@@ -19,12 +19,12 @@ pub trait AccountRoute<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debu
     fn connections(&self) -> &Arc<I::ReaderProviders>;
     fn declaration(&self) -> &Declaration;
     fn tasks(&self) -> Vec<String>;
-    fn learn_models(&self) -> impl Future<Output = ()> + Send;
+    fn learn_models(&self, reader: &str) -> impl Future<Output = ()> + Send;
     fn models(&self, reader: &str) -> Vec<Model>;
     fn free(&self) -> bool;
     fn option(&self, state: &str) -> ModelOption;
-    fn provider(&self, model: &str) -> TaskProvider;
-    fn gate(&self, model: &str) -> gate::Route;
+    fn provider(&self, reader: &str, model: &str) -> TaskProvider;
+    fn gate(&self, reader: &str, model: &str) -> gate::Route;
     fn run(
         &self,
         reader: &str,

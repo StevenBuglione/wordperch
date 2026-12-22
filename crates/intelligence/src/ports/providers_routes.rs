@@ -43,8 +43,8 @@ impl wordperch_intelligence_api::providers::routes::AccountRoute<wordperch_store
         AccountRoute::tasks(self)
     }
     #[inline]
-    fn learn_models(&self) -> impl Future<Output = ()> + Send {
-        AccountRoute::learn_models(self)
+    fn learn_models(&self, reader: &str) -> impl Future<Output = ()> + Send {
+        AccountRoute::learn_models(self, reader)
     }
     #[inline]
     fn models(&self, reader: &str) -> Vec<Model> {
@@ -59,12 +59,12 @@ impl wordperch_intelligence_api::providers::routes::AccountRoute<wordperch_store
         AccountRoute::option(self, state)
     }
     #[inline]
-    fn provider(&self, model: &str) -> TaskProvider {
-        AccountRoute::provider(self, model)
+    fn provider(&self, reader: &str, model: &str) -> TaskProvider {
+        AccountRoute::provider(self, reader, model)
     }
     #[inline]
-    fn gate(&self, model: &str) -> gate::Route {
-        AccountRoute::gate(self, model)
+    fn gate(&self, reader: &str, model: &str) -> gate::Route {
+        AccountRoute::gate(self, reader, model)
     }
     #[inline]
     fn run(

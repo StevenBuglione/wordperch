@@ -55,7 +55,7 @@ impl Choice {
         };
         let mut gate = self.gate.clone();
         picked.clone_into(&mut gate.model);
-        gate.route = route.gate(picked);
+        gate.route = route.gate(reader, picked);
         Self {
             gate,
             requested: Some(picked.to_owned()),
@@ -72,7 +72,7 @@ impl Choice {
     }
 
     pub fn provider(&self) -> TaskProvider {
-        self.route.provider(self.model())
+        self.gate.route.provider.clone()
     }
 
     pub fn profile(&self) -> String {
@@ -111,7 +111,7 @@ pub fn resolve(
         }
         return Ok(Some(Choice {
             gate: gate::Choice {
-                route: route.gate(&route.model),
+                route: route.gate(reader, &route.model),
                 model: route.model.clone(),
                 preferences: stored.revision,
                 book: revision,

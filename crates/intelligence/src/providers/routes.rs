@@ -3,7 +3,7 @@ use std::sync::{Arc, LazyLock};
 use wordperch_store::{Error, Result};
 
 use super::accounts::Entry;
-use super::claude::ClaudeModel;
+use super::claude::{ClaudeModel, ClaudeProvider};
 use super::codex::CodexProvider;
 use super::readers::ReaderProviders;
 use super::task::{Draft, StudyItem, TaskRequest, TaskResult};
@@ -16,7 +16,7 @@ use crate::threads::ACCOUNT_PREFIX;
 
 pub type AcceptsFn = Arc<dyn Fn(&str, &str) -> bool + Send + Sync>;
 pub type ModelsFn = Arc<dyn Fn(&str) -> Vec<Model> + Send + Sync>;
-pub type LearnFn = Arc<dyn Fn() -> BoxFuture<'static, ()> + Send + Sync>;
+pub type LearnFn = Arc<dyn Fn(&str) -> BoxFuture<'static, ()> + Send + Sync>;
 
 const UNAVAILABLE: &str = "local_provider_unavailable";
 pub const CODEX_DEFAULT_LABEL: &str = "Codex's choice";
@@ -73,8 +73,8 @@ impl AccountRoute {
         (self.models)(reader)
     }
 
-    pub async fn learn_models(&self) {
-        (self.learn)().await;
+    pub async fn learn_models(&self, reader: &str) {
+        (self.learn)(reader).await;
     }
 
     pub fn free(&self) -> bool {
@@ -100,7 +100,12 @@ impl AccountRoute {
         }
     }
 
-    pub fn provider(&self, model: &str) -> TaskProvider {
+    fn shown(&self, reader: &str, model: &str) -> String {
+        let listed = self.models(reader).into_iter().find(|m| m.id == model);
+        listed.map_or_else(|| model.to_owned(), |m| m.label)
+    }
+
+    pub fn provider(&self, reader: &str, model: &str) -> TaskProvider {
         let declared = self.declaration();
         let free = model.ends_with(":free");
         TaskProvider {
@@ -115,19 +120,19 @@ impl AccountRoute {
                 ToString::to_string,
             ),
             account: Some(account_of(self.charge).to_owned()),
-            model: Some(model.to_owned()),
+            model: Some(self.shown(reader, model)),
             via: declared.via.as_ref().map(ToString::to_string),
             free,
         }
     }
 
-    pub fn gate(&self, model: &str) -> gate::Route {
+    pub fn gate(&self, reader: &str, model: &str) -> gate::Route {
         gate::Route {
             id: self.id().to_owned(),
             charge: self.charge.to_owned(),
             paid: self.paid(),
             free_terms: self.free_terms,
-            provider: self.provider(model),
+            provider: self.provider(reader, model),
             recipient: self.declaration().recipient.to_string(),
         }
     }
@@ -198,7 +203,7 @@ fn route(entry: Entry, model: String, charge: &'static str) -> AccountRoute {
         chooses_model: false,
         accepts: Arc::new(|_, _| false),
         models: Arc::new(|_| Vec::new()),
-        learn: Arc::new(|| Box::pin(async {})),
+        learn: Arc::new(|_| Box::pin(async {})),
     }
 }
 
@@ -218,31 +223,33 @@ fn model(id: &str, label: &str, description: Option<&str>) -> Model {
     }
 }
 
-pub fn claude_models() -> Vec<Model> {
-    ClaudeModel::ALL
-        .into_iter()
-        .map(|m| Model {
-            context: Some(200_000),
-            reasoning: true,
-            vision: true,
-            ..model(m.alias(), m.label(), Some(m.about()))
-        })
-        .collect()
+fn listed(m: wordperch_harness_api::Model) -> Model {
+    Model {
+        context: m.context.and_then(|size| i32::try_from(size).ok()),
+        reasoning: m.reasoning,
+        vision: m.images,
+        ..model(&m.id, &m.label, m.about.as_deref())
+    }
 }
 
-pub fn claude(entry: Entry) -> AccountRoute {
+pub fn claude(entry: Entry, provider: &ClaudeProvider) -> AccountRoute {
+    let (picks, menu, learning) = (provider.clone(), provider.clone(), provider.clone());
     AccountRoute {
         explains_plainly: true,
         chooses_model: true,
-        accepts: Arc::new(|_, model| ClaudeModel::of(model).is_some()),
-        models: Arc::new(|_| claude_models()),
+        accepts: Arc::new(move |reader, model| picks.choices(reader).iter().any(|m| m.id == model)),
+        models: Arc::new(move |reader| menu.choices(reader).into_iter().map(listed).collect()),
+        learn: Arc::new(move |reader| {
+            let (provider, reader) = (learning.clone(), reader.to_owned());
+            Box::pin(async move { provider.learn_models(&reader).await })
+        }),
         ..route(entry, ClaudeModel::Haiku.alias().to_owned(), "allowance")
     }
 }
 
 pub fn codex_models(provider: &CodexProvider, reader: &str) -> Vec<Model> {
-    let listed = provider.choices(reader);
-    if listed.is_empty() {
+    let choices = provider.choices(reader);
+    if choices.is_empty() {
         return Vec::new();
     }
     std::iter::once(model(
@@ -250,12 +257,7 @@ pub fn codex_models(provider: &CodexProvider, reader: &str) -> Vec<Model> {
         CODEX_DEFAULT_LABEL,
         Some(CODEX_DEFAULT_ABOUT),
     ))
-    .chain(listed.into_iter().map(|m| Model {
-        context: m.context.and_then(|size| i32::try_from(size).ok()),
-        reasoning: m.reasoning,
-        vision: m.images,
-        ..model(&m.id, &m.label, m.about.as_deref())
-    }))
+    .chain(choices.into_iter().map(listed))
     .collect()
 }
 
@@ -266,7 +268,7 @@ pub fn codex(entry: Entry, provider: &CodexProvider) -> AccountRoute {
         chooses_model: true,
         accepts: Arc::new(move |reader, model| picks.choices(reader).iter().any(|m| m.id == model)),
         models: Arc::new(move |reader| codex_models(&menu, reader)),
-        learn: Arc::new(move || {
+        learn: Arc::new(move |_| {
             let provider = learning.clone();
             Box::pin(async move { provider.learn_models().await })
         }),

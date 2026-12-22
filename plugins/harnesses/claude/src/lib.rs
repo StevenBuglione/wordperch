@@ -1,5 +1,6 @@
 mod account;
 mod events;
+mod models;
 
 #[cfg(test)]
 mod tests;
@@ -18,7 +19,7 @@ impl Translator for Claude {
     fn support() -> Support {
         Support {
             revision: wordperch_harness::REVISION,
-            operations: vec![OperationKind::Account, OperationKind::Task],
+            operations: vec![OperationKind::Account, OperationKind::Task, OperationKind::Models],
             tasks: ["explain", "ask", "quiz", "recap", "xray", "word"]
                 .map(Into::into)
                 .into(),
@@ -42,7 +43,11 @@ impl Translator for Claude {
                 replies.push(Output::CloseInput);
                 Ok(Self::Task(Events::new(task.program_version, task.model)))
             }
-            Operation::Models(_) => Err(Problem::Unsupported.because("has no model list")),
+            Operation::Models(printed) => {
+                replies.push(Output::Models(models::listed(printed.as_deref().unwrap_or_default())));
+                replies.finish("");
+                Ok(Self::Account(Account::default()))
+            }
             Operation::Conversation(_) => Err(Problem::Unsupported.because("has no live voice")),
         }
     }

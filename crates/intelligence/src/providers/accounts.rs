@@ -69,6 +69,7 @@ pub fn from_environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -
 
 struct Listed {
     entries: Vec<Entry>,
+    claude: Option<ClaudeProvider>,
     codex: Option<CodexProvider>,
     open_router: Option<String>,
 }
@@ -93,6 +94,7 @@ fn environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> Listed 
     }
     let mut entries = Vec::new();
     let mut voice = None;
+    let mut claude = None;
     let mut open_router = None;
     for id in &listed {
         match id.as_str() {
@@ -103,7 +105,11 @@ fn environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> Listed 
                 }
                 Err(reason) => off(id, &reason),
             },
-            "claude" => entries.push(claude(wiring)),
+            "claude" => {
+                let (entry, provider) = claude_entry(wiring);
+                entries.push(entry);
+                claude = Some(provider);
+            }
             "codex" => {
                 let (entry, provider) = codex_entry(wiring);
                 entries.push(entry);
@@ -118,6 +124,7 @@ fn environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> Listed 
     }
     Listed {
         entries,
+        claude,
         codex: voice,
         open_router,
     }
@@ -130,13 +137,15 @@ fn off(provider: &str, reason: &str) {
 }
 
 pub fn claude(wiring: &Wiring) -> Entry {
+    claude_entry(wiring).0
+}
+
+fn claude_entry(wiring: &Wiring) -> (Entry, ClaudeProvider) {
     let provider = ClaudeProvider::new(wiring.hosting.clone(), super::claude::Times::default());
-    entry(
-        "claude",
-        "Claude",
-        "claude.ai",
-        ReaderProviders::new(Arc::new(provider)),
-        "paste_code",
+    let connections = ReaderProviders::new(Arc::new(provider.clone()));
+    (
+        entry("claude", "Claude", "claude.ai", connections, "paste_code"),
+        provider,
     )
 }
 
@@ -397,6 +406,7 @@ pub struct Accounts {
     listed: Vec<Entry>,
     lists_openrouter: bool,
     owner: Mutex<Option<(ReaderOpenCode, Vec<Entry>)>>,
+    claude: Option<ClaudeProvider>,
     voice: Option<CodexProvider>,
     named: Option<String>,
     plugged: Mutex<Vec<(Arc<Supplied>, Entry)>>,
@@ -412,6 +422,7 @@ impl Accounts {
     pub fn new(env: &dyn Fn(&str) -> Option<String>, wiring: Wiring) -> Self {
         let Listed {
             entries: listed,
+            claude,
             codex: voice,
             open_router: named,
         } = environment(env, &wiring);
@@ -421,6 +432,7 @@ impl Accounts {
             listed,
             lists_openrouter,
             owner: Mutex::new(None),
+            claude,
             voice,
             named,
             plugged: Mutex::default(),
@@ -471,7 +483,10 @@ impl Accounts {
         let mut routes = Vec::new();
         for entry in self.entries()? {
             let route = match entry.id.as_ref() {
-                "claude" => routes::claude(entry),
+                "claude" => match &self.claude {
+                    Some(provider) => routes::claude(entry, provider),
+                    None => continue,
+                },
                 "codex" => match &self.voice {
                     Some(provider) => routes::codex(entry, provider),
                     None => continue,
