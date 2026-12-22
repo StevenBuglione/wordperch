@@ -1,7 +1,9 @@
 import 'package:markdown/markdown.dart' as md;
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/answer_chart.dart';
 import '../../kit.dart';
+import 'answer_chart.dart';
 
 final _citations = RegExp(r'(?:\s?\[\d{1,3}\])+');
 final _number = RegExp(r'\d+');
@@ -51,7 +53,7 @@ class AnswerText extends StatelessWidget {
       'h3' || 'h4' || 'h5' || 'h6' => _heading(context, children, size * 1.08),
       'ul' || 'ol' => _list(context, node),
       'blockquote' => _quote(context, children),
-      'pre' => _code(context, node.textContent.trimRight()),
+      'pre' => _fence(context, node),
       'table' => _table(context, node),
       'hr' => Divider(height: size, color: Tones.of(context).control),
       _ => _line(context, children, style),
@@ -132,6 +134,14 @@ class AnswerText extends StatelessWidget {
       ),
     ),
   );
+
+  Widget _fence(BuildContext context, md.Element node) {
+    final code = node.textContent.trimRight();
+    final inner = node.children?.firstOrNull;
+    final language = inner is md.Element ? inner.attributes['class'] : null;
+    final rows = chartRows(code, named: language == 'language-chart');
+    return rows == null ? _code(context, code) : AnswerChart(rows, size);
+  }
 
   Widget _code(BuildContext context, String code) => Container(
     decoration: pane(radius: 12, fill: Tones.of(context).surface(context)),
