@@ -9,7 +9,7 @@
 | Decision | Until then |
 | --- | --- |
 | Which registry holds WordPerch's recipes, and who keeps the signing key. Reviewed keys go in `WORDPERCH_KEYS` ([`signing.rs`](../../../crates/artifacts/src/signing.rs)), which is empty | Only bundled recipes and registries an owner adds |
-| Whether this server accepts a recipe WordPerch hasn't reviewed. A key the owner added counts as not reviewed | Refused until the owner turns on [developer plugins](wasm-runtime.md#developer-plugins) in Admin, Plugins |
+| Whether this server accepts a recipe WordPerch hasn't reviewed. A key the owner added counts as not reviewed | Refused until the owner turns on [developer plugins](wasm-runtime.md#developer-plugins) in Admin → Plugins. Downloads and registries are set in **Admin → AI and X-Ray** |
 | Each vendor's download, after reading its terms | Nothing is downloaded. The owner supplies the file |
 | Debian's snapshot archive as the source of the C library | Same approval: the package is fetched only with an approved program |
 | Whether to run the nightly check, and where | Nothing is installed or scheduled |

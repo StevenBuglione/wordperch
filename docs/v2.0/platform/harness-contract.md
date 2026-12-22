@@ -1,14 +1,129 @@
 # Agent harness contract
 
-**Decision record for the first step of [#310](https://github.com/StevenBuglione/wordperch/issues/310), part of [#308](https://github.com/StevenBuglione/wordperch/issues/308).**
+**Part of [#310](https://github.com/StevenBuglione/wordperch/issues/310) and
+[#308](https://github.com/StevenBuglione/wordperch/issues/308).** The contract runs today. OpenCode, Codex and Claude use
+it, and a plugin can bring another program without a change to the server.
 
-A harness plugin adds an agent program, such as Claude Code, Codex or OpenCode, without changing the server. It has a
-**recipe**, which describes the vendor's program and its sandbox, and a **translator**, which turns WordPerch's
-requests into the program's messages and the program's replies into WordPerch's events. This page records whether the
-translator can be a WebAssembly component, measured with the hardest case, Codex live voice. It then proposes the
-contract. No provider has moved to it.
+A harness plugin has a **recipe**, which describes the vendor's program and its sandbox, and a **translator**, which
+turns WordPerch's requests into the program's messages and the program's replies into WordPerch's events. To write one,
+start with `wordperch-plugin new agent-harness <name>` ([developer kit](plugin-kit.md)) and
+[`plugins/samples/hello-agent`](../../../plugins/samples/hello-agent), a sample that needs no account.
 
-## Decision
+This page has the contract first, then the measurements that settled its shape.
+
+## The contract
+
+[`plugins/wit/harness.wit`](../../../plugins/wit/harness.wit) holds the `harness-plugin` world:
+
+```wit
+world harness-plugin {
+    export harness;    // and no imports
+}
+
+describe: func() -> support;
+open: func(operation: operation) -> list<output>;
+handle: func(input: input) -> list<output>;
+```
+
+- **The translator is a state machine.** WordPerch starts the program, gives each line it prints to `handle`, and does
+  what the returned list says, in order. The component has no imports: no network, files, clock, settings, log or
+  randomness.
+- **One instance serves one session.** It keeps the session's state in its own memory and is dropped at the end.
+- **WordPerch keeps the time limits** and ends the container if the program doesn't stop.
+- **WordPerch owns the command line.** Each operation's arguments are in `plugin.json`. The translator never sees them.
+- **WordPerch still does the rest.** It chooses and fences the passages, writes the prompts, checks quotes, applies
+  consent and spending limits, and writes the receipt.
+
+| Part | Where |
+| --- | --- |
+| Types the server uses | [`crates/harness-api`](../../../crates/harness-api) |
+| Loading and limiting a translator | [`crates/plugins/src/harness.rs`](../../../crates/plugins/src/harness.rs) |
+| Running a session, and the checks on each line | [`crates/intelligence/src/harness.rs`](../../../crates/intelligence/src/harness.rs) |
+| Programs from any plugin | [`crates/intelligence/src/providers/plugged.rs`](../../../crates/intelligence/src/providers/plugged.rs) |
+| SDK, its contract tests and the shared Agent Client Protocol translator | [`plugins/sdk/harness`](../../../plugins/sdk/harness) |
+| WordPerch's own translators | [`plugins/harnesses`](../../../plugins/harnesses) |
+
+### The `harness` section of `plugin.json`
+
+- **`task`, `conversation` and `account`** each hold the `arguments` that start the program and the `protocol` it
+  speaks. `account` is the command that says who is signed in.
+- **`protocol`** lists what the translator may write:
+  - `NOTHING`: no input at all.
+  - `PROMPT`: the request's text, once, then the end of input.
+  - `LINES`: JSON messages. Each must match one of the listed shapes, in which `$text`, `$number`, `$id` and `$refusal`
+    are the only parts that may vary, and `?` marks a field that may be left out. Sandbox, tool and MCP fields are
+    fixed values here.
+- **`supply`** is for a program WordPerch doesn't ship a recipe for: its name, vendor and terms, the vendor's https
+  download and SHA-256 for each processor, the hosts it may reach, its limits, the tasks it offers and how readers sign
+  in. WordPerch's own three programs have no `supply`. Their [recipes](agent-recipes.md) are signed separately.
+
+### What stops a hostile translator
+
+App Server and the Agent Client Protocol take their sandbox, tools and MCP servers from messages, and the translator
+writes those. So the server doesn't rely on it:
+
+| Attempt | Result |
+| --- | --- |
+| Write a message the manifest doesn't list, or change a fixed field | The session ends before the program sees it |
+| Ask for a tool | The task fails. No task offers a tool today. |
+| Reach the network or a file | Impossible. The component has no imports. |
+| Add a host, memory, a process or a volume | Impossible. They come from the manifest the owner approved. |
+| Start another file | The SHA-256 is checked when the image is built, and the image again before each start |
+| Show a stored sign-in | For Codex, whose sign-in WordPerch holds, a line that contains it ends the session. See the limit below. |
+
+[`crates/server/tests/harness_plugin.rs`](../../../crates/server/tests/harness_plugin.rs) runs the sample from
+installation to answer, and tests these limits with a stand-in for Podman.
+[`crates/plugins/tests/harness_contract.rs`](../../../crates/plugins/tests/harness_contract.rs) has the translator that
+misbehaves on request.
+
+### Who may add a program
+
+- A plugin WordPerch didn't sign runs only while the owner's **developer plugins** setting is on. Turning it off stops
+  the program at once.
+- The owner approves the plugin after seeing the program, its vendor, its download addresses and its hosts. The program
+  is downloaded only after the owner also accepts the vendor's terms, under **Admin → AI and X-Ray → AI program
+  downloads**.
+- Both places say that WordPerch hasn't reviewed the program and that the owner is responsible for following the
+  vendor's terms. Readers see that it isn't reviewed before they consent.
+- Private books, consent, spoiler limits and the sandbox are the same as for WordPerch's own programs.
+
+### Sign-in
+
+WordPerch runs the program's own sign-in, from data in the manifest or recipe. The translator isn't loaded for it.
+
+| | Claude | Codex | A plugin's program |
+| --- | --- | --- | --- |
+| Command | `auth login --claudeai` | `login --device-auth` | `signIn.arguments` |
+| Address to show | On Anthropic's hosts | On `openai.com` or `chatgpt.com` | On `signIn.host` only |
+| How it finishes | The reader pastes a code | The reader enters a short code there | `PASTE_CODE`, `DEVICE_CODE` or `NONE` |
+| Where the sign-in lives | The reader's volume | `auth.json`, sealed in the vault | The reader's volume |
+
+OpenCode's sign-in is an OpenRouter key or OAuth, which WordPerch handles without the program.
+
+### What stays in the server
+
+- **OpenCode's usage, cost and generation id** come from the key relay, not the program. The relay, the reader's key, the
+  free-models rule and spending limits belong to the OpenRouter account.
+- **Claude's refreshed sign-in** is written back by a launcher WordPerch wraps around the program.
+- **Failure codes for the three existing providers**, such as `claude_signed_out`, stay in the public API because
+  released apps know them. They are made in one place,
+  [`providers/codes.rs`](../../../crates/intelligence-api/src/providers/codes.rs). Any other program gets a general code.
+- **The switches for the three existing providers** keep their names in the settings API for the same reason.
+
+### Limits
+
+- **A plugin's program holds its own sign-in**, in a volume only that reader's sessions use. WordPerch doesn't know the
+  secret, so it can't look for it in a line. The translator can't send it anywhere, and an answer is shown only to that
+  reader, but the program itself can reach the hosts the owner approved.
+- **Readers can't choose a model** for a plugin's program yet.
+- **A program that isn't static needs its libraries listed** in the manifest, with their checksums.
+- **Codex says nothing about an interruption.** It keeps generating the stopped answer. WordPerch drops late words and
+  audio by the answer's number. If Codex leaves out `itemId`, audio that arrives after the reader's next question can't
+  be told from the new answer.
+- **No vendor's program has run through this in a test.** The tests use stand-ins that need no account. The real programs
+  need the owner's approval ([#310](https://github.com/StevenBuglione/wordperch/issues/310)).
+
+## Why the translator is WebAssembly
 
 **The translator is a WebAssembly component, with one instance for each session.** On December 21, 2026 it took 2.4
 times as long as the same code compiled natively, but that is 5.0 µs instead of 2.1 µs for the median message. With 32
@@ -18,19 +133,15 @@ of messages use less than 0.2% of it. No frame finished after the next one was d
 - **A broken translator ends only its own session.** One that traps, loops, fills its memory or returns too much is
   dropped, and WordPerch gives a plain failure. Other sessions carry on.
 - **Late audio is dropped twice**: by the translator, and by WordPerch from the answer's number.
-- **This settles speed and isolation, not trust.** The sandbox limits a translator too, but it isn't enough on its own
-  to run a plugin WordPerch didn't write. See [What doesn't fit](#what-doesnt-fit), item 1.
+- **This settles speed and isolation, not trust.** For that, see
+  [What stops a hostile translator](#what-stops-a-hostile-translator).
 
 ## Measurements
 
-The prototype is [`plugins/fixtures/codex-voice`](../../../plugins/fixtures/codex-voice), a 144 KB component that speaks
-the App Server's voice protocol both ways. [`crates/plugins/src/harness.rs`](../../../crates/plugins/src/harness.rs)
-hosts it. Only tests and the benchmark use that host. The whole comparison is one command, which takes about a minute
-after the build:
-
-```bash
-WP_RUST_BACKEND=llvm tools/dev/cargo bench -p wordperch-server --bench harness_translator
-```
+These were taken with a prototype, a 144 KB component that spoke the Codex App Server's voice protocol both ways. Its
+code is now part of [`plugins/harnesses/codex`](../../../plugins/harnesses/codex). The
+benchmark compared it with the native adapter, so it was removed with that adapter. It is in the history at
+`895b04ee0`, as `crates/server/benches/harness_translator`.
 
 **Machine and build.** AMD Ryzen 9 5900X (12 cores, 24 threads), Linux 6.18.59, wasmtime 51.0.2. The host used the
 release profile (fat LTO) and the development shell's nightly LLVM toolchain. The guest was built by
@@ -71,7 +182,7 @@ only accurate to about a millisecond.
 No frame missed its period in any run. Working flat out, 32 sessions handled 1.8 million messages a second in Wasm and
 4.2 million natively. One session handled 249,000 and 489,000.
 
-### Against today's adapter
+### Against the native adapter it replaced
 
 Here the real `codex::realtime::Realtime` and the Wasm session each drive a stand-in App Server through the container
 process pipe. The time runs from sending 20 ms of audio to hearing the stand-in's reply, with 32 sessions, in two rounds
@@ -79,7 +190,7 @@ each.
 
 | | p50 | p95 | p99 | max |
 | --- | --- | --- | --- | --- |
-| Today's adapter | 58 and 61 µs | 102 and 103 µs | 145 and 148 µs | 2.94 and 5.15 ms |
+| Native adapter | 58 and 61 µs | 102 and 103 µs | 145 and 148 µs | 2.94 and 5.15 ms |
 | Wasm translator | 95 and 95 µs | 133 and 149 µs | 169 and 252 µs | 1.30 and 4.21 ms |
 
 Under a load average near 40, an earlier run had the two within 30 µs of each other at the median.
@@ -114,153 +225,14 @@ from serving timers, and another session got one message through while it ran. T
 millisecond between slices, and the test passes on one thread. The hosts in `running.rs` and `library_provider.rs`
 yield without resting, so they may have the same problem. That hasn't been tested.
 
-## The proposed contract
-
-The contract is [`plugins/wit/harness.wit`](../../../plugins/wit/harness.wit), the `harness-plugin` world. It is a
-proposal: the server registers no harness from a plugin, and the SDK doesn't carry it yet.
-
-```wit
-world harness-plugin {
-    export harness;    // and no imports
-}
-
-describe: func() -> support;
-open: func(operation: operation) -> list<output>;
-handle: func(input: input) -> list<output>;
-```
-
-- **The translator is a state machine.** WordPerch starts the program, gives each line it prints to `handle`, and does
-  what the returned list says, in order. The component has no imports: no network, files, clock, settings, log or
-  randomness.
-- **One instance serves one session.** It keeps the conversation's state in its own memory and is dropped at the end.
-- **WordPerch keeps the time limits.** The translator has no clock. Today's Codex adapter gives each App Server call 30
-  seconds. Under the contract, WordPerch limits the start, the task and the end instead.
-- **WordPerch owns the command line.** Each operation's arguments are recipe data. The translator never sees them.
-
-### What it covers
-
-| The ticket asks for | In the contract |
-| --- | --- |
-| What the program supports | `support`, from `describe`: operations, task names, streaming, reasoning, model choice, images, tool route and voice actions. The manifest declares the same, and the narrower of the two holds. A plugin with only a recipe has just the manifest. |
-| Starting a request | `open` with `account`, `models`, `task` or `conversation`. |
-| Streaming | `answer`, `reasoning`, `heard` and `audio` outputs. Each answer has a number. |
-| Cancelling and ending | The `stop` input, then `ended`. WordPerch kills the container if `ended` doesn't come in time. |
-| Interrupting live voice | The `interrupt` input. WordPerch then drops that answer's words and audio by its number, whatever the translator does. |
-| Sign-in, status and sign-out | Status is the `account` operation. Sign-in and sign-out are recipe data that WordPerch carries out ([below](#sign-in)). |
-| Usage and failures | `usage`, `reference` and ten `problem` categories. WordPerch adds the plugin's id, so no code names a provider. |
-| WordPerch's tools | `tools`, already limited to the task's allowlist: an MCP address with a token placeholder, or calls relayed as `tool-call` and `tool-result`. |
-| Voice actions | `proposed`, which carries an action's name and the finished turn. WordPerch's own gate still checks both. |
-
-WordPerch still chooses and fences the passages, writes the prompts, checks quotes, applies consent and spending
-limits, and writes the receipt. None of these has a place in the contract.
-
-### Sign-in
-
-WordPerch runs sign-in itself, from data in the recipe. The translator isn't loaded for it.
-
-| Recipe field | Claude | Codex |
-| --- | --- | --- |
-| Sign-in command | `auth login --claudeai` | `login --device-auth` |
-| Address to show, with its allowed hosts | `https://claude.ai/oauth/authorize?…` | A page on `openai.com` or `chatgpt.com` |
-| One-time code to show | None | A pattern for the device code |
-| The reader pastes a code | Yes, 8 to 2,048 printable characters | No |
-| "Turned off in your account" pattern | None | The device-code setting |
-| Sign-out command | `auth logout`, confirmed by the status command | None. WordPerch deletes its copy. |
-| Where the sign-in lives | The reader's volume | `auth.json`, sealed in the vault |
-
-WordPerch checks the address against the recipe's hosts, shows it, writes a pasted code to the program and moves the
-sign-in between the volume or vault and the container. The translator gets no sign-in output, no pasted code and no
-file. OpenCode's sign-in is an OpenRouter key or OAuth, which WordPerch handles without the program.
-
-### Three programs on the contract
-
-| Behavior today | On the contract |
-| --- | --- |
-| **Claude**: prompt on standard input, then end of input | `write`, then `close-input` |
-| Checks the first event: exact version, no tools, no MCP servers, no API key | The translator checks it and ends with `not-allowed` or `account`. The version ships in the same plugin. |
-| Structured output, tool bookkeeping, permission denials | `finished` with the JSON, or `not-allowed` |
-| `<synthetic>` model means signed out | `signed-out` |
-| `auth status --json` | `account` |
-| Models are three fixed names | `models` |
-| **Codex Explain**: JSON events, usage, thread id | `reasoning`, `finished`, `usage`, `reference` |
-| Any item other than a message or reasoning fails | `not-allowed` |
-| Models read from `models_cache.json` | `models`, with the file's text passed in by WordPerch |
-| **Codex voice**: the App Server handshake | `write` and `line` until `started`. The prototype does this. |
-| Audio, typed text, transcripts | `audio` and `text` in, `heard`, `answer` and `audio` out |
-| `account/read` during the handshake | Inside the translator. The reply describes the account. The stand-in's holds no token. The real one hasn't been checked. |
-| **OpenCode**: ACP `initialize`, `session/new`, `session/prompt` | `write`. One shared translator can serve any program that speaks ACP itself. |
-| `session/update` pieces | `answer`, `reasoning` |
-| `session/request_permission` is rejected and the task fails | `write` the rejection, then `not-allowed` |
-| Any tool call fails the task | `not-allowed` |
-| `session/cancel` | `stop`, then `write` |
-
-### What doesn't fit
-
-1. **The contract alone can't limit tools or protect the sign-in.** App Server and ACP take their sandbox, tools and MCP
-   servers from messages, such as `thread/start` and `session/new`, and the translator writes those. A hostile
-   translator could ask the program to use its own shell, read its own sign-in file and print it, and the text would
-   come back as a `line`. The translator can't send it anywhere itself, but it could show it as an answer or have the
-   program send it to an allowed host. The recipe's command line reduces this for Codex
-   (`features.shell_tool=false`), but we haven't checked whether a message can override it. Before a plugin WordPerch
-   didn't write may run, WordPerch needs:
-   - a list in the recipe of the methods the translator may write, with fixed values for the sandbox, tools and MCP
-     fields, which WordPerch checks on every line
-   - a check that stops any line that contains the stored sign-in's secrets
-   - a token for each task on WordPerch's MCP server, which refuses tools outside the allowlist
-2. **OpenCode's usage, cost and generation id come from the key relay**, not the program. So does the difference between
-   "busy" and "outcome unknown". The relay, the reader's key, the free-models rule and spending limits belong to the
-   OpenRouter account rather than to a harness. They stay in the server until a separate decision.
-3. **OpenCode is configured by an environment variable** that holds the model and the relay's address. The recipe needs a
-   template with values WordPerch fills in.
-4. **Claude's refreshed sign-in** is written back by a launcher WordPerch wraps around the program. It stays in the
-   server, and the recipe only says that the program needs it.
-5. **Isolation checks move into the plugin.** The checks on Claude's first event are WordPerch's today. In a translator
-   they become the plugin's word about itself, so the sandbox and allowed hosts must be enough without them.
-6. **Codex says nothing about an interruption.** Today's adapter only mutes on the server, and the prototype also sends
-   nothing. Codex keeps generating the stopped answer. Late audio is told apart by its `itemId`. If Codex leaves that
-   out, audio that arrives after the reader's next question can't be told from the new answer.
-7. **Today's voice can play late audio.** From reading `voice/session.rs`, the server unmutes at the reader's next question without checking which answer
-   the audio belongs to. The contract's answer numbers fix this, but it isn't fixed in today's adapter.
-8. **Proposed actions from Codex are a guess.** Today's adapter ignores them. The prototype reads a `handoff_request`
-   item whose shape is from memory of the Codex source and hasn't been checked against 0.177.4.
-9. **Sign-in transcripts.** Today a failed sign-in keeps a redacted transcript for the owner. That stays with WordPerch.
-
-### Names that must leave the shared types
-
-| Where | Names |
-| --- | --- |
-| `crates/intelligence-api/src/providers.rs` | `Identity::{Claude, OpenRouter, ChatGpt}`, their task lists, and the `claude_`, `openrouter_` and `codex_` failure codes |
-| `crates/intelligence-api/src/lib.rs`, `providers/{accounts,codex}.rs` | The `CodexProvider` and `OpenRouterList` host types and `voice()` returning one |
-| `crates/intelligence-api/src/{gate,catalog,contract,preferences,settings,voice}.rs`, `voice/session.rs`, `tasks/problems.rs`, `rules/ask/compose.rs` | Unavailable codes, labels, the metered provider, free-model preferences, operator and reader switches, and the words readers see |
-| `crates/contract/src/types/{voice,providers}.rs`, `types/me/{reader,ai_models,ai_tasks,ai_connections}.rs`, `types/admin/server.rs` | `codex_voice_*` and `codex_operator_only` codes, `official_codex_cli`, and the `claudeReaders`, `codexOperator`, `codexVoice` and `readerOpenCode` settings. These are public API, so they need a compatible replacement. |
-| `crates/accounts-api/src/vault.rs` | The `OPENROUTER`, `OPENAI` and `CODEX` slots. A slot per plugin id must keep the stored `intelligence/codex` rows, so readers stay signed in. |
-| `crates/agents/src/{recipes,host}.rs` | The three recipes and their archive variables |
-| `crates/http/src/api/{ai,ai_accounts,voice}.rs`, `hosts.rs` | Provider types and routes |
-
-`crates/intelligence` also names providers outside their own folders, for example in `wiring.rs`, `catalog.rs`,
-`consents.rs` and `voice/session.rs`. That code goes as each provider moves.
-
 ## Limits of this evidence
 
 - **A stand-in, not Codex.** No account, network, microphone or vendor program was used. The message shapes come from
-  today's adapter and its tests. Real timing, audio chunk sizes, `itemId` values and handoffs are unchecked.
-- **Voice only.** Claude, Codex Explain and OpenCode are mapped on paper. Their parts of the contract compile but no
-  translator uses them.
+  the native adapter and its tests. Real timing, audio chunk sizes, `itemId` values and handoffs are unchecked.
+- **Voice only.** It has the smallest and most frequent messages. The other programs weren't timed.
 - **One fast desktop**, shared with other builds. Two worker threads imitate a small server's thread count, not its
   slower processor.
 - **Not the shipping toolchain.** The release package uses stable Rust.
 - **No soak test.** The longest conversation was two minutes of messages, sent without waiting.
 - **The pipe is a Unix socket to a fake engine**, not Podman. The network to the device isn't included. Either would add
   the same delay to both sides.
-- **No imports is tested. Tools and sign-in files aren't**, for the reason in
-  [What doesn't fit](#what-doesnt-fit), item 1.
-
-## Next
-
-1. Merge the capability fields with the shared declaration from
-   [#309](https://github.com/StevenBuglione/wordperch/issues/309), then put the world in the SDK with contract tests and
-   a sample program.
-2. Add the method list and the secret check from [What doesn't fit](#what-doesnt-fit), with tests that a translator can't
-   reach a sign-in file or enable a tool the task doesn't allow.
-3. Move OpenCode first. It covers the shared ACP translator and has the most parts that stay in the server. Then Codex,
-   then Claude.
