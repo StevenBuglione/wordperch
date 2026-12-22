@@ -20,6 +20,7 @@ type Wrong = (Problem, &'static str);
 pub(crate) struct Exec {
     message: Option<String>,
     usage: Option<Usage>,
+    reported: Option<Wrong>,
     stopping: bool,
 }
 
@@ -62,7 +63,11 @@ impl Exec {
                     replies.push(Output::Usage(usage));
                     replies.finish(message);
                 }
-                _ => replies.fail(Problem::Failed.because("did not finish its answer")),
+                _ => {
+                    let unfinished = (Problem::Failed, "did not finish its answer");
+                    let (problem, detail) = self.reported.take().unwrap_or(unfinished);
+                    replies.fail(problem.because(detail));
+                }
             },
             Input::Stop => {
                 self.stopping = true;
@@ -91,7 +96,7 @@ impl Exec {
                 let error = event.get("error").and_then(Value::as_object);
                 return Err(refusal::classify(text(error, "message").unwrap_or_default()));
             }
-            "error" => return Err(refusal::classify(text(Some(&event), "message").unwrap_or_default())),
+            "error" => self.report(text(Some(&event), "message")),
             "turn.completed" => {
                 self.usage = event.get("usage").and_then(Value::as_object).map(|usage| Usage {
                     model: None,
@@ -104,13 +109,23 @@ impl Exec {
         Ok(())
     }
 
+    fn report(&mut self, message: Option<&str>) {
+        let told = refusal::classify(message.unwrap_or_default());
+        if told.0 != Problem::Failed || self.reported.is_none() {
+            self.reported = Some(told);
+        }
+    }
+
     fn item(&mut self, kind: &str, event: &Map<String, Value>) -> Result<(), Wrong> {
         let item = event.get("item").and_then(Value::as_object);
         if item.is_none() {
             return Err((Problem::Failed, "sent an item without a body"));
         }
         match text(item, "type").or_else(|| text(item, "item_type")) {
-            Some("error") => Err(refusal::classify(text(item, "message").unwrap_or_default())),
+            Some("error") => {
+                self.report(text(item, "message"));
+                Ok(())
+            }
             Some("agent_message") => {
                 if kind == "item.completed" {
                     self.message = text(item, "text").map(str::to_owned);
