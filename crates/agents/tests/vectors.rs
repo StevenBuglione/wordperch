@@ -303,6 +303,7 @@ fn podman_parts(runs: &AgentRuns) -> ViewParts<'_> {
         )]),
         egress: egress_states(),
         runs: Some(runs),
+        installing: BTreeMap::new(),
     }
 }
 

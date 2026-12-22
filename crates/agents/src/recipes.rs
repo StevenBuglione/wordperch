@@ -141,9 +141,16 @@ pub fn built_in() -> Vec<Declaration> {
 
 pub fn harnesses(recipes: &Recipes, platform: &str) -> Vec<crate::status::Harness> {
     recipes
-        .chosen("claude", platform)
-        .map(|chosen| crate::status::Harness::new("claude", "Claude", &chosen.document.version))
-        .into_iter()
+        .programs()
+        .iter()
+        .filter_map(|program| {
+            let chosen = recipes.chosen(&program.id, platform)?;
+            Some(crate::status::Harness::new(
+                &program.id,
+                &program.label,
+                &chosen.document.version,
+            ))
+        })
         .collect()
 }
 

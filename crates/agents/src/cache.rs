@@ -4,9 +4,10 @@ use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use wordperch_artifacts::download::Downloader;
+use wordperch_artifacts::download::{Downloader, Received};
 
 use crate::files::{Digests, random_name};
+use crate::progress::{Install, Phase};
 use crate::recipes::document::Addresses;
 
 const FOLDER: &str = "agent-programs";
@@ -40,10 +41,26 @@ pub struct Supply {
     pub libraries: Vec<Pin>,
 }
 
+struct Partial(PathBuf);
+
+impl Drop for Partial {
+    fn drop(&mut self) {
+        drop(std::fs::remove_file(&self.0));
+    }
+}
+
 impl Supply {
-    pub(crate) async fn fetch(&self) -> Result<Vec<u8>, String> {
+    pub(crate) async fn fetch(&self, install: &Install) -> Result<Vec<u8>, String> {
+        let mut before = 0u64;
         for library in &self.libraries {
-            self.cache.get(library).await?;
+            let received = |count, _| {
+                install.reach(Phase::Downloading {
+                    received: before.saturating_add(count),
+                    total: None,
+                });
+            };
+            let path = self.cache.get(library, &received).await?;
+            before = before.saturating_add(tokio::fs::metadata(path).await.map_or(0, |meta| meta.len()));
         }
         match &self.program {
             Placed::File(path) => {
@@ -51,7 +68,13 @@ impl Supply {
                 tokio::fs::read(real).await.map_err(|e| e.to_string())
             }
             Placed::Download(pin) => {
-                let path = self.cache.get(pin).await?;
+                let received = |count, total: Option<u64>| {
+                    install.reach(Phase::Downloading {
+                        received: before.saturating_add(count),
+                        total: total.map(|total| before.saturating_add(total)),
+                    });
+                };
+                let path = self.cache.get(pin, &received).await?;
                 tokio::fs::read(path).await.map_err(|e| e.to_string())
             }
         }
@@ -88,20 +111,18 @@ impl ProgramCache {
         }
     }
 
-    pub async fn get(&self, pin: &Pin) -> Result<PathBuf, String> {
+    pub async fn get(&self, pin: &Pin, received: Received<'_>) -> Result<PathBuf, String> {
         let _turn = self.turn.lock().await;
         let path = self.folder.join(&pin.sha256);
         if self.digests.of(&path).is_ok_and(|digest| digest == pin.sha256) {
             return Ok(path);
         }
         self.prepare()?;
-        let partial = self.folder.join(random_name("partial-"));
-        let saved = self.save(pin, &partial).await;
-        let placed = saved.and_then(|()| std::fs::rename(&partial, &path).map_err(|e| e.to_string()));
-        if placed.is_err() {
-            drop(std::fs::remove_file(&partial));
-        }
-        placed.map(|()| path)
+        let partial = Partial(self.folder.join(random_name("partial-")));
+        received(0, None);
+        self.save(pin, &partial.0, received).await?;
+        std::fs::rename(&partial.0, &path).map_err(|e| e.to_string())?;
+        Ok(path)
     }
 
     fn prepare(&self) -> Result<(), String> {
@@ -118,7 +139,7 @@ impl ProgramCache {
         }
     }
 
-    async fn save(&self, pin: &Pin, partial: &Path) -> Result<(), String> {
+    async fn save(&self, pin: &Pin, partial: &Path, received: Received<'_>) -> Result<(), String> {
         let mut downloader = Downloader::new().map_err(|fault| fault.message())?;
         if self.addresses == Addresses::LoopbackForTests {
             downloader = downloader.allowing_loopback_http_for_tests();
@@ -131,7 +152,7 @@ impl ProgramCache {
             .map_err(|e| e.to_string())?;
         let mut out = BufWriter::with_capacity(1 << 20, file);
         downloader
-            .fetch(&pin.source, &pin.sha256, self.largest, &mut out)
+            .fetch(&pin.source, &pin.sha256, self.largest, &mut out, received)
             .await
             .map_err(|fault| fault.message())?;
         let file = out.into_inner().map_err(|e| e.to_string())?;

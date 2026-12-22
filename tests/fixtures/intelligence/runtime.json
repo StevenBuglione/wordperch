@@ -1,6 +1,8 @@
 {
   "harnesses": [
-    {"program":"claude","label":"Claude","version":"2.1.337"}
+    {"program":"claude","label":"Claude","version":"2.1.337"},
+    {"program":"codex","label":"ChatGPT plan with Codex","version":"0.177.4"},
+    {"program":"opencode","label":"OpenRouter","version":"2.5.1"}
   ],
   "recipes": [
     {"id":"claude","label":"Claude","recipe":"{\"program\":\"claude\",\"version\":\"2.1.337\",\"source\":\"https://downloads.claude.ai/claude-code-releases/2.1.337/linux-x64/claude\",\"sha256\":\"e102f5752019657477a0f39f9c8eed2bab7bf99e6adbbe4be10f939a8990e282\",\"launch\":\"STREAM_JSON\",\"egress\":[\"anthropic.com\",\"*.anthropic.com\",\"claude.ai\",\"*.claude.ai\",\"claude.com\",\"*.claude.com\"],\"signIn\":\"PASTE_CODE\"}","program":"claude","version":"2.1.337","sha256":"e102f5752019657477a0f39f9c8eed2bab7bf99e6adbbe4be10f939a8990e282","revision":"830fac22ecf3","tag":"localhost/wordperch-claude:2.1.337-830fac22ecf3","egress":{"hosts":["anthropic.com","*.anthropic.com","claude.ai","*.claude.ai","claude.com","*.claude.com"],"openWeb":false},"openWeb":{"hosts":["anthropic.com","*.anthropic.com","claude.ai","*.claude.ai","claude.com","*.claude.com"],"openWeb":true}},

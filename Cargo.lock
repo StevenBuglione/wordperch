@@ -6336,6 +6336,7 @@ dependencies = [
  "tracing",
  "wordperch-agents",
  "wordperch-artifacts",
+ "wordperch-contract",
  "wordperch-core",
  "wordperch-harness-api",
  "wordperch-intelligence-api",

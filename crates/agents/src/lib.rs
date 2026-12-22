@@ -9,6 +9,7 @@ pub mod host;
 pub mod images;
 pub mod libraries;
 pub mod process;
+pub mod progress;
 pub mod recipes;
 pub mod runs;
 pub mod runtime;

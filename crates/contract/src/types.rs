@@ -38,20 +38,21 @@ pub use admin::{
     AgentRuntimeStatus, AgentRuntimeStatusUpdates, ApiKey, ApiKeyCreated, ApiKeyInput, ApiKeyInputScopesItem,
     ApiKeyLibrary, ApiKeyList, ApiKeyUse, Approval, ContainerEngine, ContainerEngineKind, CuratorGrant,
     CuratorGrantUpdate, EgressRefusalView, EgressView, EgressViewState, FeedbackChange, FeedbackChangeState,
-    FeedbackList, FeedbackReply, GroupPermission, HarnessCheck, HarnessCheckOutcome, HarnessReadiness,
-    HarnessReadinessState, IdentitySetup, IdentitySetupChange, InviteReaderRequest, LibraryChange,
-    LibraryConfiguration, LibraryConfigured, LibraryKind, LibraryOrder, LocalProviderGrant, LocalProviderGrantUpdate,
-    MatchBook, ModelOption, NewLibrary, PasswordSignInChange, PluginContract, PluginData, PluginDeclaration,
-    PluginDeveloper, PluginDeveloperChange, PluginInfo, PluginList, PluginPayer, PluginProblem, PluginProgram,
-    PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput, PluginRegistryInstall,
-    PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginSignIn, PluginStatus, ProviderId,
-    ReaderInvitation, ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem, ReaderSignInEmail,
-    ReaderUsage, ServerHealth, ServerJob, ServerJobActionsItem, ServerJobState, ServerJobs, ServerSettings,
-    ServerSettingsReaderOpenCode, SettingInfo, SettingSpec, SettingType, SettingsChange, SetupChange, SetupFound,
-    SetupProgress, SetupStep, SourceReplacementInput, SourceReplacementPreview, SourceReplacementPreviewArchived,
-    SourceReplacementResult, UsageSpend, UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches,
-    WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem, WorkMatchesLinksItemLink,
-    WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
+    FeedbackList, FeedbackReply, GroupPermission, HarnessCheck, HarnessCheckOutcome, HarnessInstall,
+    HarnessInstallPhase, HarnessReadiness, HarnessReadinessState, IdentitySetup, IdentitySetupChange,
+    InviteReaderRequest, LibraryChange, LibraryConfiguration, LibraryConfigured, LibraryKind, LibraryOrder,
+    LocalProviderGrant, LocalProviderGrantUpdate, MatchBook, ModelOption, NewLibrary, PasswordSignInChange,
+    PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange, PluginInfo, PluginList,
+    PluginPayer, PluginProblem, PluginProgram, PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction,
+    PluginRegistryInput, PluginRegistryInstall, PluginRegistryKey, PluginRegistryList, PluginRegistryListing,
+    PluginSignIn, PluginStatus, ProviderId, ReaderInvitation, ReaderPermissions, ReaderPermissionsPage,
+    ReaderPermissionsPageLibrariesItem, ReaderSignInEmail, ReaderUsage, ServerHealth, ServerJob, ServerJobActionsItem,
+    ServerJobState, ServerJobs, ServerSettings, ServerSettingsReaderOpenCode, SettingInfo, SettingSpec, SettingType,
+    SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep, SourceReplacementInput,
+    SourceReplacementPreview, SourceReplacementPreviewArchived, SourceReplacementResult, UsageSpend, UsageSummary,
+    UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches, WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision,
+    WorkMatchesLinksItem, WorkMatchesLinksItemLink, WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason,
+    WorkPair, WorkSplit,
 };
 pub use assistant::{
     AssistantActionReceipt, AssistantCandidateOption, AssistantCitation, AssistantTurnRequest, AssistantTurnResponse,
@@ -346,6 +347,7 @@ fn register_di_to_lo(registry: &mut crate::wire::Registry) {
     registry.include::<GoalsChange>();
     registry.include::<GroupPermission>();
     registry.include::<HarnessCheck>();
+    registry.include::<HarnessInstall>();
     registry.include::<HarnessReadiness>();
     registry.include::<HighlightBookCount>();
     registry.include::<HighlightEntry>();

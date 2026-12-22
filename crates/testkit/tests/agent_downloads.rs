@@ -1,15 +1,17 @@
 #![cfg(test)]
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use serde_json::json;
 use wordperch_agents::cache::Placed;
 use wordperch_agents::discovery::EngineSocket;
+use wordperch_agents::host::{AgentHost, PlanSource};
 use wordperch_agents::images::{ImageLayout, ImageUpdate, LayoutFn, MemoryLedger, RecipeImages, SmokeFn};
+use wordperch_agents::progress::{Installs, Phase};
 use wordperch_agents::recipes::book::{Recipes, Trust};
 use wordperch_agents::recipes::bundled;
 use wordperch_agents::recipes::document::{AMD64, ARM64, MEDIA_TYPE};
@@ -19,6 +21,8 @@ use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::service::Engines;
 use wordperch_agents::sha256;
 use wordperch_agents::tar::{TarEntry, write};
+use wordperch_agents::updates::HarnessPlan;
+use wordperch_contract::types as t;
 use wordperch_testkit::engine::FakeEngine;
 use wordperch_testkit::registry::{Artifact, Registry, Serving, Signing};
 
@@ -282,8 +286,171 @@ async fn plain_http_is_never_downloaded_outside_tests() {
     let mut out = Vec::new();
     let refused = Downloader::new()
         .unwrap()
-        .fetch(&source, &sha256(PROGRAM), 1 << 20, &mut out)
+        .fetch(&source, &sha256(PROGRAM), 1 << 20, &mut out, &|_, _| {})
         .await;
     assert_eq!(refused, Err(Fault::Address));
     assert_eq!(out.len(), 0);
+}
+
+fn plans(smoke: SmokeFn) -> PlanSource {
+    Arc::new(move |_, _, hosting| {
+        let (chosen, placed) = hosting.recipes.choose("claude", AMD64, None).unwrap();
+        let recipe = chosen.document.harness(AMD64).unwrap();
+        let Some(placed) = placed else {
+            return vec![HarnessPlan::waiting(recipe.image_recipe().unwrap(), "Not approved")];
+        };
+        let build = hosting.recipes.build(&chosen, recipe, AMD64, placed, None).unwrap();
+        vec![HarnessPlan {
+            layout: layout(&build),
+            recipe: build.recipe,
+            source: build.source,
+            smoke: Arc::clone(&smoke),
+            unmanaged: false,
+        }]
+    })
+}
+
+async fn hosted(state: &Path, vendor: &Vendor, smoke: SmokeFn) -> (FakeEngine, AgentHost) {
+    let engine = FakeEngine::start(state).unwrap();
+    let recipes = open(state);
+    vendor.follow(&recipes).await;
+    let engines = Engines::at(vec![EngineSocket::private(engine.socket())]);
+    let host = AgentHost::on(engines, Arc::new(|_| None), state, plans(smoke), recipes)
+        .await
+        .unwrap();
+    (engine, host)
+}
+
+async fn allow(host: &AgentHost, approved: bool) {
+    let terms = host.recipes.program("claude").unwrap().terms.to_string();
+    let approval = t::AgentDownloadApproval { approved, terms };
+    host.approve_download("claude", &approval).await.unwrap();
+}
+
+async fn claude(host: &AgentHost) -> t::HarnessReadiness {
+    host.view().await.harnesses.into_iter().next().unwrap()
+}
+
+async fn until(host: &AgentHost, wanted: impl Fn(&t::HarnessReadiness) -> bool) -> t::HarnessReadiness {
+    for _ in 0..500 {
+        let seen = claude(host).await;
+        if wanted(&seen) {
+            return seen;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("{:?}", claude(host).await);
+}
+
+fn at(phase: t::HarnessInstallPhase) -> impl Fn(&t::HarnessReadiness) -> bool {
+    move |seen| seen.installing.as_ref().is_some_and(|install| install.phase == phase)
+}
+
+#[tokio::test]
+async fn the_owner_sees_an_install_download_get_checked_and_finish() {
+    let (state, vendor) = (tempfile::tempdir().unwrap(), Vendor::start());
+    vendor.publish("9.0.0", &sha256(PROGRAM));
+    vendor.registry.hold_file("/vendor/claude", 6);
+    let gate = Arc::new(tokio::sync::Semaphore::new(0));
+    let opened = Arc::clone(&gate);
+    let smoke: SmokeFn = Arc::new(move |_| {
+        let gate = Arc::clone(&gate);
+        Box::pin(async move {
+            gate.acquire().await.unwrap().forget();
+            Vec::new()
+        })
+    });
+    let (_engine, host) = hosted(state.path(), &vendor, smoke).await;
+    let ids: Vec<String> = host.view().await.harnesses.into_iter().map(|h| h.id).collect();
+    assert_eq!(ids, ["claude", "codex", "opencode"]);
+    assert!(claude(&host).await.installing.is_none());
+
+    allow(&host, true).await;
+    assert!(claude(&host).await.installing.is_some(), "it shows at once");
+    let library = i64::try_from(vendor.package.len()).unwrap();
+    let whole = library + i64::try_from(PROGRAM.len()).unwrap();
+    let seen = until(&host, |seen| {
+        seen.installing.as_ref().is_some_and(|install| install.total.is_some())
+    })
+    .await;
+    let install = seen.installing.unwrap();
+    assert_eq!(install.phase, t::HarnessInstallPhase::Downloading);
+    assert_eq!((install.received, install.total), (Some(library + 6), Some(whole)));
+    assert_eq!(seen.state, t::HarnessReadinessState::NotInstalled);
+
+    vendor.registry.release_file("/vendor/claude");
+    until(&host, at(t::HarnessInstallPhase::Checking)).await;
+    opened.add_permits(1);
+    let done = until(&host, |seen| seen.installing.is_none()).await;
+    assert_eq!(done.state, t::HarnessReadinessState::Ready);
+    assert_eq!(done.installed.as_deref(), Some("9.0.0"));
+    host.close().await;
+}
+
+#[tokio::test]
+async fn withdrawing_the_approval_stops_the_download_and_a_failure_says_why() {
+    let (state, vendor) = (tempfile::tempdir().unwrap(), Vendor::start());
+    vendor.publish("9.0.0", &sha256(PROGRAM));
+    vendor.registry.hold_file("/vendor/claude", 6);
+    let passes: SmokeFn = Arc::new(|_| Box::pin(async { Vec::new() }));
+    let (_engine, host) = hosted(state.path(), &vendor, passes).await;
+    allow(&host, true).await;
+    until(&host, at(t::HarnessInstallPhase::Downloading)).await;
+
+    tokio::time::timeout(Duration::from_secs(5), allow(&host, false))
+        .await
+        .expect("the download is stopped, not waited for");
+    let stopped = claude(&host).await;
+    assert!(stopped.installing.is_none());
+    assert!(stopped.last_check.is_none(), "stopping is not a failure");
+    assert_eq!(cached(state.path()), BTreeSet::new());
+
+    vendor.registry.set_file("/vendor/claude", b"something else entirely");
+    vendor.registry.release_file("/vendor/claude");
+    allow(&host, true).await;
+    let failed = until(&host, |seen| seen.installing.is_none()).await;
+    let check = failed.last_check.unwrap();
+    assert_eq!(check.outcome, t::HarnessCheckOutcome::Failed);
+    assert!(check.reasons.unwrap()[0].contains("SHA-256"));
+    host.close().await;
+}
+
+#[tokio::test]
+async fn an_install_cancelled_while_it_is_checked_leaves_no_image() {
+    let (state, vendor) = (tempfile::tempdir().unwrap(), Vendor::start());
+    vendor.publish("9.0.0", &sha256(PROGRAM));
+    let recipes = approved(state.path());
+    vendor.follow(&recipes).await;
+    let (_engine, images) = images(state.path()).await;
+    let build = build(&recipes);
+    let installs = Arc::new(Installs::default());
+    let stopping = Arc::clone(&installs);
+    let smoke: SmokeFn = Arc::new(move |_| {
+        assert_eq!(stopping.phases(), BTreeMap::from([("claude".into(), Phase::Checking)]));
+        stopping.cancel("claude");
+        Box::pin(async { Vec::new() })
+    });
+    let install = installs.start("claude");
+    let ended = images
+        .install(&build.recipe, &build.source, &layout(&build), &smoke, &install)
+        .await;
+    assert_eq!(ended, ImageUpdate::Cancelled);
+    assert!(images.verified("claude").await.is_err());
+    assert!(installs.phases().is_empty());
+}
+
+#[test]
+fn a_program_asked_for_twice_installs_once_and_can_be_queued_again() {
+    let installs = Arc::new(Installs::default());
+    assert!(installs.queue("claude"));
+    assert!(!installs.queue("claude"));
+    assert_eq!(installs.phases(), BTreeMap::from([("claude".into(), Phase::Waiting)]));
+    let install = installs.start("claude");
+    install.reach(Phase::Building);
+    installs.cancel("claude");
+    assert!(installs.phases().is_empty());
+    assert!(installs.queue("claude"));
+    drop(install);
+    assert_eq!(installs.phases(), BTreeMap::from([("claude".into(), Phase::Waiting)]));
+    assert_eq!(installs.finished(), 1);
 }

@@ -4,6 +4,7 @@ use std::time::{Duration, SystemTime};
 
 use crate::Error;
 use crate::images::{ImageUpdate, LayoutFn, ProgramImages, ProgramSource, RecipeImages, SmokeFn};
+use crate::progress::Installs;
 use crate::recipes::ImageRecipe;
 use crate::recipes::document::Document;
 use crate::supervisor::{BoxFuture, Clock};
@@ -77,6 +78,7 @@ pub struct ImageUpdates {
     pub retry: Duration,
     records: Mutex<BTreeMap<String, UpdateRecord>>,
     due: Mutex<BTreeMap<String, SystemTime>>,
+    installs: Arc<Installs>,
     turn: tokio::sync::Mutex<()>,
 }
 
@@ -108,6 +110,7 @@ impl ImageUpdates {
             retry: Duration::from_mins(15),
             records: Mutex::new(BTreeMap::new()),
             due: Mutex::new(BTreeMap::new()),
+            installs: Arc::default(),
             turn: tokio::sync::Mutex::new(()),
         }
     }
@@ -116,6 +119,15 @@ impl ImageUpdates {
     pub fn refreshing(mut self, refresh: RefreshFn) -> Self {
         self.refresh = refresh;
         self
+    }
+
+    pub fn installs(&self) -> &Arc<Installs> {
+        &self.installs
+    }
+
+    pub fn installable(&self, program: &str) -> bool {
+        self.plan(program)
+            .is_some_and(|plan| !matches!(plan.source, ProgramSource::Refused(_)))
     }
 
     fn plan(&self, program: &str) -> Option<HarnessPlan> {
@@ -145,7 +157,8 @@ impl ImageUpdates {
             }
             (self.refresh)(program.clone()).await;
             if let Some(plan) = self.plan(&program) {
-                done.insert(program, self.check(&plan, now, false).await);
+                let record = self.check(&plan, now, false).await;
+                done.extend(record.map(|record| (program, record)));
             }
         }
         done
@@ -159,12 +172,30 @@ impl ImageUpdates {
         let plan = self
             .plan(program)
             .ok_or_else(|| Error::refused(format!("No recipe for {program}")))?;
-        Ok(self.check(&plan, (self.clock)(), true).await)
+        self.check(&plan, (self.clock)(), true)
+            .await
+            .ok_or_else(|| Error::refused(format!("The install of {program} was cancelled")))
     }
 
-    async fn check(&self, plan: &HarnessPlan, now: SystemTime, asked: bool) -> UpdateRecord {
+    pub async fn check_queued(&self, program: &str) {
+        let _turn = self.turn.lock().await;
+        if !self.installs.queued(program) {
+            return;
+        }
+        (self.refresh)(program.to_owned()).await;
+        if !self.installs.queued(program) {
+            return;
+        }
+        match self.plan(program) {
+            Some(plan) => drop(self.check(&plan, (self.clock)(), true).await),
+            None => self.installs.settle(program),
+        }
+    }
+
+    async fn check(&self, plan: &HarnessPlan, now: SystemTime, asked: bool) -> Option<UpdateRecord> {
         let program = plan.recipe.program.clone();
         let busy = (self.busy)(program.clone()).await;
+        let install = self.installs.start(&program);
         let (next, record) = if busy {
             let image = self.images.current(&program).await;
             (
@@ -177,12 +208,13 @@ impl ImageUpdates {
         } else {
             let update = self
                 .images
-                .update(&plan.recipe, &plan.source, &plan.layout, &plan.smoke)
+                .install(&plan.recipe, &plan.source, &plan.layout, &plan.smoke, &install)
                 .await;
             let record = match update {
                 ImageUpdate::Updated { image, .. } => record(now, Outcome::Updated, Some(image), Vec::new()),
                 ImageUpdate::Unchanged { image } => record(now, Outcome::Unchanged, Some(image), Vec::new()),
                 ImageUpdate::Failed { reasons, kept } => record(now, Outcome::Failed, kept, reasons),
+                ImageUpdate::Cancelled => return None,
             };
             (now + self.interval, record)
         };
@@ -194,7 +226,7 @@ impl ImageUpdates {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(program, record.clone());
-        record
+        Some(record)
     }
 
     pub async fn rollback(&self, program: &str) -> Result<String, Error> {

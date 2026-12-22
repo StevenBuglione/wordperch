@@ -6949,6 +6949,47 @@ final class HarnessCheck {
   };
 }
 
+enum HarnessInstallPhase {
+  waiting('waiting'),
+  downloading('downloading'),
+  building('building'),
+  checking('checking');
+
+  const HarnessInstallPhase(this.wire);
+  final String wire;
+
+  static HarnessInstallPhase fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown HarnessInstallPhase: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class HarnessInstall {
+  const HarnessInstall({
+    required this.phase,
+    this.received,
+    this.total,
+  });
+
+  factory HarnessInstall.fromJson(Json json) => HarnessInstall(
+    phase: switch (json['phase']) { final v? => HarnessInstallPhase.fromJson(v), _ => throw const FormatException('phase') },
+    received: switch (json['received']) { null => null, final v => (v as num).toInt() },
+    total: switch (json['total']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final HarnessInstallPhase phase;
+  final int? received;
+  final int? total;
+
+  Json toJson() => {
+    'phase': phase.toJson(),
+    if (received != null) 'received': received!,
+    if (total != null) 'total': total!,
+  };
+}
+
 enum HarnessReadinessState {
   ready('ready'),
   updateAvailable('update_available'),
@@ -6977,6 +7018,7 @@ final class HarnessReadiness {
     this.image,
     this.previous,
     this.runs,
+    this.installing,
   });
 
   factory HarnessReadiness.fromJson(Json json) => HarnessReadiness(
@@ -6989,6 +7031,7 @@ final class HarnessReadiness {
     image: switch (json['image']) { null => null, final v => AgentImage.fromJson(v as Json) },
     previous: switch (json['previous']) { null => null, final v => AgentImage.fromJson(v as Json) },
     runs: switch (json['runs']) { null => null, final v => [for (final e in v as List) AgentRun.fromJson(e as Json)] },
+    installing: switch (json['installing']) { null => null, final v => HarnessInstall.fromJson(v as Json) },
   );
 
   final String id;
@@ -7000,6 +7043,7 @@ final class HarnessReadiness {
   final AgentImage? image;
   final AgentImage? previous;
   final List<AgentRun>? runs;
+  final HarnessInstall? installing;
 
   Json toJson() => {
     'id': id,
@@ -7011,6 +7055,7 @@ final class HarnessReadiness {
     if (image != null) 'image': image!.toJson(),
     if (previous != null) 'previous': previous!.toJson(),
     if (runs != null) 'runs': [for (final e in runs!) e.toJson()],
+    if (installing != null) 'installing': installing!.toJson(),
   };
 }
 

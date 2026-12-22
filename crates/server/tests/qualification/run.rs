@@ -131,6 +131,7 @@ async fn image(bench: &Bench, recipes: Recipes) -> Result<ImageFacts, String> {
         ImageUpdate::Updated { .. } => {}
         ImageUpdate::Failed { reasons, .. } => return Err(reasons.join("; ")),
         ImageUpdate::Unchanged { .. } => return Err("The store already held the image".to_owned()),
+        ImageUpdate::Cancelled => return Err("The install was cancelled".to_owned()),
     }
     let described = images.describe(&bench.known.id).await;
     described
