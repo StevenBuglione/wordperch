@@ -87,13 +87,15 @@ fn ask(cx: &Context<'_>) -> anyhow::Result<()> {
     ] {
         refused(&cx.client.post(cx.reader(), &path, &body)?, status, code)?;
     }
-    cx.client
-        .post(
+    refused(
+        &cx.client.post(
             cx.reader(),
             &path,
             &json!({"question": "Show me a table of the characters", "choice": ACCOUNT}),
-        )?
-        .expect(200)?;
+        )?,
+        409,
+        "intelligence_account_required",
+    )?;
     explain(cx, &path)?;
     refused(
         &cx.client.post(

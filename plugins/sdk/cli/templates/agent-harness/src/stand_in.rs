@@ -17,7 +17,10 @@ impl StandIn for Program {
         if asked.get("kind").and_then(Value::as_str) != Some("ask") {
             return Said::default().line(json!({"kind": "error", "reason": "unknown request"}).to_string());
         }
-        let used = self.tool.iter().map(|name| json!({"kind": "tool", "name": name}).to_string());
+        let used = self
+            .tool
+            .iter()
+            .map(|name| json!({"kind": "tool", "name": name}).to_string());
         used.fold(Said::default(), Said::line)
             .line(json!({"kind": "piece", "text": "The key is "}).to_string())
             .line(json!({"kind": "piece", "text": "beside the river. [1]"}).to_string())

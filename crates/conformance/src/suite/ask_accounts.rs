@@ -10,6 +10,10 @@ const ACCOUNT: &str = "account:openrouter";
 const SETTINGS: &str = "/api/v2/me/intelligence";
 const THREADS: &str = "/api/v2/me/ai/threads";
 
+fn unreachable(response: &super::Reply) -> anyhow::Result<()> {
+    refused(response, 503, "openrouter_unavailable")
+}
+
 fn operation(n: u8) -> String {
     format!("5eedd100-0000-4000-8000-0000000000{n:02}")
 }
@@ -44,8 +48,21 @@ fn set_tasks(cx: &Context<'_>, tasks: &Value) -> anyhow::Result<()> {
     Ok(())
 }
 
+pub(super) fn accept_free_terms(cx: &Context<'_>) -> anyhow::Result<()> {
+    let state = cx.client.get(cx.reader(), SETTINGS)?.expect(200)?;
+    let state = state.json()?;
+    let mut settings = state.at("settings").clone();
+    settings.put("openRouterFreeAcceptedAt", json!(1))?;
+    let change = json!({"revision": state.at("revision"), "settings": settings});
+    cx.client
+        .send(Method::PATCH, cx.reader(), SETTINGS, Some(&change), &[])?
+        .expect(200)?;
+    Ok(())
+}
+
 fn connect(cx: &Context<'_>) -> anyhow::Result<()> {
     owner_change(cx, true)?;
+    accept_free_terms(cx)?;
     let flow = begin(cx)?;
     complete(cx, &flow, &key("5e"))?.expect(200)?;
     Ok(())
@@ -58,10 +75,11 @@ fn disconnect(cx: &Context<'_>) -> anyhow::Result<()> {
 
 fn refused_runs(cx: &Context<'_>) -> anyhow::Result<()> {
     owner_change(cx, true)?;
+    accept_free_terms(cx)?;
     cx.client.get(cx.reader(), "/api/v2/me/ai/models")?.expect(200)?;
     let ask = format!("/api/v2/books/{}/ask", cx.book);
     let question = json!({"question": "Who is Mara?", "choice": ACCOUNT, "operationId": operation(1)});
-    cx.client.post(cx.reader(), &ask, &question)?.expect(200)?;
+    unreachable(&cx.client.post(cx.reader(), &ask, &question)?)?;
     connect(cx)?;
     let menu = cx.client.get(cx.reader(), "/api/v2/me/ai/models")?.expect(200)?;
     ensure!(menu.json()?.to_string().contains(ACCOUNT), "{:?}", menu.body);
@@ -78,7 +96,7 @@ fn refused_runs(cx: &Context<'_>) -> anyhow::Result<()> {
     ] {
         let mut body = body;
         body.put("operationId", json!(operation(n)))?;
-        cx.client.post(cx.reader(), &ask, &body)?.expect(200)?;
+        unreachable(&cx.client.post(cx.reader(), &ask, &body)?)?;
     }
     cx.client.post(
         cx.reader(),
@@ -96,13 +114,11 @@ fn refused_runs(cx: &Context<'_>) -> anyhow::Result<()> {
         "intelligence_account_required",
     )?;
     let word = format!("/api/v2/books/{}/word", cx.book);
-    cx.client
-        .post(
-            cx.reader(),
-            &word,
-            &json!({"word": "Mara", "choice": ACCOUNT, "define": true, "operationId": operation(5)}),
-        )?
-        .expect(200)?;
+    unreachable(&cx.client.post(
+        cx.reader(),
+        &word,
+        &json!({"word": "Mara", "choice": ACCOUNT, "define": true, "operationId": operation(5)}),
+    )?)?;
     conversation(cx)?;
     disconnect(cx)
 }
@@ -117,13 +133,11 @@ fn explain(cx: &Context<'_>, ask: &str) -> anyhow::Result<()> {
             &json!({"id": id, "href": href, "start": 0, "end": 24, "quote": "Mara", "body": "Who is she?"}),
         )?
         .expect(201)?;
-    cx.client
-        .post(
-            cx.reader(),
-            ask,
-            &json!({"question": "What does this mean?", "noteId": id, "choice": ACCOUNT, "operationId": operation(10)}),
-        )?
-        .expect(200)?;
+    unreachable(&cx.client.post(
+        cx.reader(),
+        ask,
+        &json!({"question": "What does this mean?", "noteId": id, "choice": ACCOUNT, "operationId": operation(10)}),
+    )?)?;
     cx.client
         .delete(cx.reader(), &format!("/api/v2/notes/{id}"))?
         .expect(204)?;
@@ -188,33 +202,16 @@ fn offered(cx: &Context<'_>) -> anyhow::Result<()> {
         .expect(200)?;
     let mut forged = offer.clone();
     forged.put("model", json!("synthetic/other"))?;
-    refused(
-        &cx.client.post(
-            cx.reader(),
-            &path,
-            &json!({"name": "Mara", "offer": forged, "operationId": operation(7)}),
-        )?,
-        409,
-        "intelligence_conflict",
-    )?;
-    refused(
-        &cx.client.post(
-            cx.reader(),
-            &path,
-            &json!({"name": "Jory", "offer": offer, "operationId": operation(8)}),
-        )?,
-        409,
-        "intelligence_conflict",
-    )?;
-    let described = cx
-        .client
-        .post(
-            cx.reader(),
-            &path,
-            &json!({"name": "Mara", "offer": offer, "operationId": operation(9)}),
-        )?
-        .expect(200)?;
-    ensure!(described.json()?.at("offer").is_null(), "{:?}", described.body);
+    for (n, name, offer) in [(7, "Mara", &forged), (8, "Jory", &offer)] {
+        let body = json!({"name": name, "offer": offer, "operationId": operation(n)});
+        refused(
+            &cx.client.post(cx.reader(), &path, &body)?,
+            409,
+            "intelligence_conflict",
+        )?;
+    }
+    let body = json!({"name": "Mara", "offer": offer, "operationId": operation(9)});
+    unreachable(&cx.client.post(cx.reader(), &path, &body)?)?;
     set_tasks(cx, &json!({}))?;
     disconnect(cx).context("signing out")
 }
