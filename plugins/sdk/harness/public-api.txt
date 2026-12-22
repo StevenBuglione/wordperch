@@ -1,0 +1,37 @@
+# [cfg (not (target_arch = "wasm32"))] pub use wordperch_plugin :: manifest :: { self , Argument , Guard , HarnessSpec , Launch , LibrarySource , ProgramSignIn , Protocol , Source , Supply , SupplyLimits , Values , } ;
+__private::pub use crate :: translator :: { checked , describe , handle , open } ;
+acp::# [derive (Debug)] pub struct Acp { step : Step , prompt : String , model : Option < String > , session : Option < String > , answer : String , stopping : bool , }
+acp::impl Acp : Translator
+acp::impl Acp::fn handle (& mut self , input : Input , replies : & mut Replies)
+acp::impl Acp::fn open (operation : Operation , replies : & mut Replies) -> Result < Self , Failure >
+acp::impl Acp::fn support () -> Support
+bench::# [derive (Debug)] pub struct Bench < T > { session : Option < T > , guard : Guard , pub written : Vec < Value > , pub refused : Vec < String > , pub outputs : Vec < Output > , }
+bench::impl < T : Translator >Bench < T >::const fn is_open (& self) -> bool
+bench::impl < T : Translator >Bench < T >::fn ending (& self) -> Option < Result < & str , & Failure > >
+bench::impl < T : Translator >Bench < T >::fn handle (& mut self , input : Input)
+bench::impl < T : Translator >Bench < T >::fn line (& mut self , message : & Value)
+bench::impl < T : Translator >Bench < T >::fn methods (& self) -> Vec < & str >
+bench::impl < T : Translator >Bench < T >::fn open (spec : & HarnessSpec , operation : Operation) -> Self
+bench::impl < T : Translator >Bench < T >::fn support () -> Support
+contract::# [derive (Clone , Debug , Default , PartialEq , Eq)] pub struct Said { pub lines : Vec < String > , pub exit : Option < i32 > , }
+contract::fn a_program_that_ends_early_is_a_failure < T : Translator , S : StandIn > (json : & str) -> Checked
+contract::fn every_task_gets_a_whole_answer < T : Translator , S : StandIn > (json : & str) -> Checked
+contract::fn hold (check : impl FnOnce () -> Checked)
+contract::fn it_asks_for_no_tool_the_task_does_not_allow < T : Translator , S : StandIn > (json : & str) -> Checked
+contract::fn output_it_cannot_read_is_never_an_answer < T : Translator , S : StandIn > (json : & str) -> Checked
+contract::fn run (check : impl FnOnce () -> Checked) -> Checked
+contract::fn stopping_ends_the_session < T : Translator , S : StandIn > (json : & str) -> Checked
+contract::fn streaming_is_what_it_says < T : Translator , S : StandIn > (json : & str) -> Checked
+contract::fn the_account_is_read < T : Translator , S : StandIn > (json : & str) -> Checked
+contract::fn the_manifest_declares_it < T : Translator , S : StandIn > (json : & str) -> Checked
+contract::impl Said::const fn exit (mut self , code : i32) -> Self
+contract::impl Said::fn line (mut self , line : impl Into < String >) -> Self
+contract::pub use wordperch_plugin :: contract :: { Checked , Finding } ;
+contract::trait StandIn
+contract::trait StandIn::fn input_closed (& mut self) -> Said
+contract::trait StandIn::fn read (& mut self , line : & str) -> Said
+contract::trait StandIn::fn start (arguments : & [String]) -> (Self , Said)
+macro agent_harness_contract
+macro translator
+pub use bindings :: exports :: wordperch :: plugin :: harness :: { AccountState , AnswerAudio , AnswerPiece , Conversation , Failure , HeardPiece , Image , Input , Model , Operation , OperationKind , Outcome , Output , Piece , Problem , ProposedAction , Support , Task , Tool , ToolCall , ToolResult , Usage , } ;
+pub use translator :: { REVISION , Replies , Translator } ;

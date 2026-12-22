@@ -200,6 +200,8 @@ fn package_fix(problem: &str) -> &'static str {
         "Correct plugin.json."
     } else if problem.contains("A library component cannot import") || problem.contains("library-provider export") {
         "Build a library plugin on the wordperch-plugin-library crate, and call its export! macro in src/lib.rs."
+    } else if problem.contains("harness") {
+        "Build a harness plugin on the wordperch-harness crate, and call its translator! macro in src/lib.rs."
     } else if problem.contains("doesn't export") {
         "Call the SDK's export! macro with your plugin's type in src/lib.rs. A library plugin also needs the \
          \"library:provide\" permission."

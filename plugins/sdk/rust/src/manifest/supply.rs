@@ -154,6 +154,21 @@ fn distinct(list: &[String]) -> bool {
     list.iter().collect::<BTreeSet<_>>().len() == list.len()
 }
 
+fn unfetchable(platform: &str, source: &str, sha256: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    if !address(source) {
+        out.push(format!(
+            "harness.supply.downloads.{platform} needs the vendor's https address"
+        ));
+    }
+    if !checksum(sha256) {
+        out.push(format!(
+            "harness.supply.downloads.{platform} needs the download's SHA-256, 64 lowercase hex digits"
+        ));
+    }
+    out
+}
+
 impl Supply {
     pub fn problems(&self, account: bool) -> Vec<String> {
         let mut out = Vec::new();
@@ -182,18 +197,8 @@ impl Supply {
                 ));
             }
             let libraries = download.libraries.iter().map(|one| (&one.source, &one.sha256));
-            for (source, sha256) in libraries.chain([(&download.source, &download.sha256)]) {
-                if !address(source) {
-                    out.push(format!(
-                        "harness.supply.downloads.{platform} needs the vendor's https address"
-                    ));
-                }
-                if !checksum(sha256) {
-                    out.push(format!(
-                        "harness.supply.downloads.{platform} needs the download's SHA-256, 64 lowercase hex digits"
-                    ));
-                }
-            }
+            let files = libraries.chain([(&download.source, &download.sha256)]);
+            out.extend(files.flat_map(|(source, sha256)| unfetchable(platform, source, sha256)));
         }
         if self.archive_member.as_deref().is_some_and(|member| !file(member)) {
             out.push("harness.supply.archiveMember must be the name of the program inside the .tar.gz".into());

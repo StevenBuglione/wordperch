@@ -569,6 +569,7 @@ dependencies = [
  "serde",
  "serde_json",
  "wit-bindgen",
+ "wordperch-plugin",
 ]
 
 [[package]]
@@ -653,6 +654,15 @@ dependencies = [
  "serde_json",
  "wit-bindgen",
  "wordperch-plugin",
+]
+
+[[package]]
+name = "wordperch-sample-hello-agent"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "wordperch-harness",
 ]
 
 [[package]]

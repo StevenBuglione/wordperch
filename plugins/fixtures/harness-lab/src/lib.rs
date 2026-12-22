@@ -69,3 +69,6 @@ fn misbehave(wish: &str, replies: &mut Replies) {
 
 #[cfg(target_arch = "wasm32")]
 wordperch_harness::bindings::export_world!(Lab with_types_in wordperch_harness::bindings);
+
+#[cfg(not(target_arch = "wasm32"))]
+const _: fn(Input) -> Vec<Output> = <Lab as Guest>::handle;

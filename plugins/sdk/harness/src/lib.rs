@@ -2,11 +2,7 @@ pub mod acp;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod bench;
 #[cfg(not(target_arch = "wasm32"))]
-mod harness;
-#[cfg(not(target_arch = "wasm32"))]
-mod protocol;
-#[cfg(not(target_arch = "wasm32"))]
-mod supply;
+pub mod contract;
 mod translator;
 
 #[doc(hidden)]
@@ -18,7 +14,7 @@ mod translator;
 pub mod bindings {
     wit_bindgen::generate!({
         world: "harness-plugin",
-        path: "../../wit",
+        path: "wit",
         pub_export_macro: true,
         export_macro_name: "export_world",
         default_bindings_module: "wordperch_harness::bindings",
@@ -30,17 +26,16 @@ pub use bindings::exports::wordperch::plugin::harness::{
     AccountState, AnswerAudio, AnswerPiece, Conversation, Failure, HeardPiece, Image, Input, Model, Operation,
     OperationKind, Outcome, Output, Piece, Problem, ProposedAction, Support, Task, Tool, ToolCall, ToolResult, Usage,
 };
-#[cfg(not(target_arch = "wasm32"))]
-pub use harness::{Argument, HarnessSpec, Launch, Values};
-#[cfg(not(target_arch = "wasm32"))]
-pub use protocol::{Guard, Protocol};
-#[cfg(not(target_arch = "wasm32"))]
-pub use supply::{LibrarySource, ProgramSignIn, Source, Supply, SupplyLimits};
 pub use translator::{REVISION, Replies, Translator};
+#[cfg(not(target_arch = "wasm32"))]
+pub use wordperch_plugin::manifest::{
+    self, Argument, Guard, HarnessSpec, Launch, LibrarySource, ProgramSignIn, Protocol, Source, Supply, SupplyLimits,
+    Values,
+};
 
 #[doc(hidden)]
 pub mod __private {
-    pub use crate::translator::{describe, handle, open};
+    pub use crate::translator::{checked, describe, handle, open};
 }
 
 #[macro_export]
@@ -70,5 +65,8 @@ macro_rules! translator {
 
         #[cfg(target_arch = "wasm32")]
         $crate::bindings::export_world!(__WordPerchHarness with_types_in $crate::bindings);
+
+        #[cfg(not(target_arch = "wasm32"))]
+        const _: fn() = $crate::__private::checked::<$translator>;
     };
 }

@@ -33,7 +33,7 @@ fn the_fields_are_the_sdks() {
         .collect();
     let full = json!({"id": "anki-export", "name": "Anki export", "version": "1.0.0", "api": 2, "apiMinor": 1,
         "description": "Sends your highlights to Anki.", "author": "A reader", "permissions": ["storage"],
-        "settings": [{"key": "deck", "label": "Deck"}], "provides": [], "service": null, "data": null, "reads": []});
+        "settings": [{"key": "deck", "label": "Deck"}], "provides": [], "service": null, "data": null, "reads": [], "harness": null});
     assert_eq!(manifest::check(&full.to_string()).1.problems, Vec::<String>::new());
     for field in FIELDS {
         let mut without = full.clone();
@@ -43,5 +43,56 @@ fn the_fields_are_the_sdks() {
             required.contains(&field),
             "{field}"
         );
+    }
+}
+
+fn keys(value: &Value) -> Vec<&str> {
+    let object = value.as_object().into_iter().flatten();
+    object.map(|(name, _)| name.as_str()).collect()
+}
+
+fn optional(schema: &Value) -> Vec<&str> {
+    let required = schema["required"].as_array().into_iter().flatten();
+    let required: Vec<&str> = required.filter_map(Value::as_str).collect();
+    let properties = keys(&schema["properties"]);
+    properties.into_iter().filter(|name| !required.contains(name)).collect()
+}
+
+#[test]
+fn a_harness_section_has_the_fields_the_sdk_reads() {
+    let schema = schema().expect("the schema");
+    let harness = &schema["properties"]["harness"];
+    let sample = include_str!("../../../samples/hello-agent/plugin.json");
+    let mut manifest: Value = serde_json::from_str(sample).expect("the sample");
+    let given = &mut manifest["harness"];
+    given["conversation"] = given["task"].clone();
+    given["account"] = given["task"].clone();
+    let supply = &mut given["supply"];
+    supply["versionArguments"] = json!(["version"]);
+    supply["archiveMember"] = json!("agent");
+    supply["environment"] = json!({"AGENT_QUIET": "1"});
+    supply["signIn"] = json!({"kind": "DEVICE_CODE", "arguments": ["login"], "host": "auth.example.com"});
+    supply["signOut"] = json!(["logout"]);
+    assert_eq!(manifest::check(&manifest.to_string()).1.problems, Vec::<String>::new());
+    let kept = serde_json::to_value(Manifest::parse(&manifest.to_string()).expect("a manifest")).expect("JSON");
+    for part in ["", "/supply", "/supply/limits", "/task"] {
+        let section = part
+            .split('/')
+            .skip(1)
+            .fold(harness, |at, name| &at["properties"][name]);
+        let section = if part.is_empty() { harness } else { section };
+        let ours = kept.pointer(&format!("/harness{part}")).expect("the section");
+        let sorted = |mut names: Vec<String>| {
+            names.sort();
+            names
+        };
+        let owned = |names: Vec<&str>| sorted(names.into_iter().map(str::to_owned).collect());
+        assert_eq!(owned(keys(ours)), owned(keys(&section["properties"])), "harness{part}");
+        for name in optional(section) {
+            let mut without = manifest.clone();
+            let target = without.pointer_mut(&format!("/harness{part}")).expect("the section");
+            target.as_object_mut().expect("an object").remove(name);
+            assert!(Manifest::parse(&without.to_string()).is_ok(), "harness{part}/{name}");
+        }
     }
 }

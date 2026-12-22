@@ -1,0 +1,382 @@
+use std::fmt::Debug;
+
+pub use wordperch_plugin::contract::{Checked, Finding};
+
+use crate::bench::Bench;
+use crate::manifest::declared::AGENT_HARNESS;
+use crate::{
+    HarnessSpec, Input, Launch, Operation, OperationKind, Output, Problem, REVISION, Support, Task, Translator, Values,
+    manifest,
+};
+
+const PROMPT: &str = "[1] Mara left the key beside the river.\n\nWhere is the key?";
+const INSTRUCTIONS: &str = "Use only the numbered passages.";
+const SCHEMA: &str = r#"{"type":"object"}"#;
+const MOST_TURNS: usize = 10_000;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Said {
+    pub lines: Vec<String>,
+    pub exit: Option<i32>,
+}
+
+impl Said {
+    #[must_use]
+    pub fn line(mut self, line: impl Into<String>) -> Self {
+        self.lines.push(line.into());
+        self
+    }
+
+    #[must_use]
+    pub const fn exit(mut self, code: i32) -> Self {
+        self.exit = Some(code);
+        self
+    }
+}
+
+pub trait StandIn: Sized {
+    fn start(arguments: &[String]) -> (Self, Said);
+    fn read(&mut self, line: &str) -> Said;
+
+    fn input_closed(&mut self) -> Said {
+        Said::default()
+    }
+}
+
+fn wrong<T>(problem: &str, fix: &str) -> Result<T, Finding> {
+    Err(Finding::new(AGENT_HARNESS, problem, fix))
+}
+
+fn declared(json: &str) -> Result<HarnessSpec, Finding> {
+    let (manifest, report) = manifest::check(json);
+    if let Some(problem) = report.problems.first() {
+        return wrong(&format!("plugin.json is refused: {problem}"), "Correct plugin.json.");
+    }
+    let spec = manifest.and_then(|manifest| manifest.harness);
+    spec.map_or_else(
+        || {
+            wrong(
+                "plugin.json has no harness section",
+                "Add `harness`, which says how WordPerch starts the program and what may be sent to it.",
+            )
+        },
+        Ok,
+    )
+}
+
+fn launch(spec: &HarnessSpec, kind: OperationKind) -> Option<&Launch> {
+    match kind {
+        OperationKind::Task => spec.task.as_ref(),
+        OperationKind::Conversation => spec.conversation.as_ref(),
+        OperationKind::Account | OperationKind::Models => spec.account.as_ref(),
+    }
+}
+
+fn task(name: &str, spec: &HarnessSpec) -> Task {
+    let version = spec.supply.as_ref().map_or("1.0.0", |supply| supply.version.as_str());
+    Task {
+        name: name.to_owned(),
+        instructions: INSTRUCTIONS.to_owned(),
+        prompt: PROMPT.to_owned(),
+        images: Vec::new(),
+        schema: (name != "ask").then(|| SCHEMA.to_owned()),
+        model: None,
+        program_version: version.to_owned(),
+        tools: Vec::new(),
+    }
+}
+
+fn arguments(spec: &HarnessSpec, operation: &Operation) -> Result<Vec<String>, Finding> {
+    let (kind, values) = match operation {
+        Operation::Task(task) => {
+            let values = Values {
+                model: None,
+                instructions: Some(&task.instructions),
+                schema: task.schema.as_deref(),
+            };
+            (OperationKind::Task, values)
+        }
+        Operation::Conversation(_) => (OperationKind::Conversation, Values::default()),
+        Operation::Account => (OperationKind::Account, Values::default()),
+        Operation::Models(_) => (OperationKind::Models, Values::default()),
+    };
+    let filled = launch(spec, kind).and_then(|launch| launch.arguments(values));
+    filled.map_or_else(
+        || {
+            wrong(
+                &format!("the program can't be started for {kind:?}"),
+                "Give the operation its arguments in plugin.json. Put an argument that needs a model or a schema in a \
+                 list of its own, so it is left out when there is none.",
+            )
+        },
+        Ok,
+    )
+}
+
+fn hear<T: Translator>(bench: &mut Bench<T>, said: Said) {
+    for line in said.lines {
+        bench.handle(Input::Line(line));
+    }
+    if let Some(code) = said.exit {
+        bench.handle(Input::Exited(Some(code)));
+    }
+}
+
+fn converse<T: Translator, S: StandIn>(spec: &HarnessSpec, operation: Operation) -> Result<Bench<T>, Finding> {
+    let arguments = arguments(spec, &operation)?;
+    let mut bench = Bench::<T>::open(spec, operation);
+    let (mut program, said) = S::start(&arguments);
+    let (mut read, mut closed) = (0, false);
+    hear(&mut bench, said);
+    for _ in 0..MOST_TURNS {
+        let next = bench
+            .written
+            .get(read)
+            .map(|message| message.as_str().map_or_else(|| message.to_string(), str::to_owned));
+        if let Some(line) = next {
+            read += 1;
+            hear(&mut bench, program.read(&line));
+        } else if !closed && bench.outputs.contains(&Output::CloseInput) {
+            closed = true;
+            hear(&mut bench, program.input_closed());
+        } else {
+            break;
+        }
+    }
+    if let Some(refused) = bench.refused.first() {
+        return wrong(
+            &format!("it wrote {refused:?}, which the manifest doesn't list"),
+            "List the message under harness.<operation>.protocol.lines, or don't send it.",
+        );
+    }
+    Ok(bench)
+}
+
+fn answerable<'a>(spec: &'a HarnessSpec, support: &'a Support) -> &'a [String] {
+    spec.supply.as_ref().map_or(&support.tasks, |supply| &supply.tasks)
+}
+
+fn answers<T: Translator, S: StandIn>(json: &str) -> Result<Vec<(String, Bench<T>)>, Finding> {
+    let (spec, support) = (declared(json)?, Bench::<T>::support());
+    let tasks = answerable(&spec, &support).iter();
+    tasks
+        .map(|name| {
+            Ok((
+                name.clone(),
+                converse::<T, S>(&spec, Operation::Task(task(name, &spec)))?,
+            ))
+        })
+        .collect()
+}
+
+fn first_task(json: &str) -> Result<Option<(HarnessSpec, Operation)>, Finding> {
+    let spec = declared(json)?;
+    let Some(name) = spec.supply.as_ref().and_then(|supply| supply.tasks.first()) else {
+        return Ok(None);
+    };
+    let operation = Operation::Task(task(name, &spec));
+    Ok(Some((spec, operation)))
+}
+
+pub fn the_manifest_declares_it<T: Translator, S: StandIn>(json: &str) -> Checked {
+    let (spec, support) = (declared(json)?, Bench::<T>::support());
+    if support.revision != REVISION {
+        return wrong(
+            "describe() reports another revision",
+            "Use the SDK's translator! macro.",
+        );
+    }
+    let absent = support.operations.iter().find(|kind| {
+        let started = launch(&spec, **kind).is_some();
+        **kind != OperationKind::Models && !started
+    });
+    if let Some(kind) = absent {
+        return wrong(
+            &format!("support() offers {kind:?}, but plugin.json doesn't say how to start the program for it"),
+            "Add the operation to harness in plugin.json, or stop offering it.",
+        );
+    }
+    let offered = answerable(&spec, &support);
+    match offered.iter().find(|name| !support.tasks.contains(name)) {
+        Some(name) => wrong(
+            &format!("plugin.json promises the task {name}, but support() doesn't list it"),
+            "List the same tasks in both.",
+        ),
+        None => Ok(()),
+    }
+}
+
+pub fn every_task_gets_a_whole_answer<T: Translator, S: StandIn>(json: &str) -> Checked {
+    for (name, bench) in answers::<T, S>(json)? {
+        match bench.ending() {
+            Some(Ok(text)) if !text.trim().is_empty() => {}
+            Some(Ok(_)) => {
+                return wrong(
+                    &format!("the answer to {name} is empty"),
+                    "Pass the whole answer to replies.finish.",
+                );
+            }
+            Some(Err(failure)) => {
+                return wrong(
+                    &format!("the task {name} failed with {failure:?}"),
+                    "Make the stand-in program answer it as the real program does.",
+                );
+            }
+            None => {
+                return wrong(
+                    &format!("the task {name} never ended"),
+                    "Call replies.finish or replies.fail when the program is done.",
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+pub fn streaming_is_what_it_says<T: Translator, S: StandIn>(json: &str) -> Checked {
+    let streaming = Bench::<T>::support().streaming;
+    let pieces = |bench: &Bench<T>| bench.outputs.iter().any(|one| matches!(one, Output::Answer(_)));
+    let answered = answers::<T, S>(json)?;
+    if answered.is_empty() || answered.iter().any(|(_, bench)| pieces(bench)) == streaming {
+        return Ok(());
+    }
+    wrong(
+        &format!("support() says streaming is {streaming}, but the answers show otherwise"),
+        "Call replies.answer for each piece as it arrives, and set streaming to match.",
+    )
+}
+
+pub fn it_asks_for_no_tool_the_task_does_not_allow<T: Translator, S: StandIn>(json: &str) -> Checked {
+    let called = |bench: &Bench<T>| {
+        let mut calls = bench.outputs.iter();
+        calls.any(|one| matches!(one, Output::ToolCall(_)))
+    };
+    match answers::<T, S>(json)?.iter().find(|(_, bench)| called(bench)) {
+        Some((name, _)) => wrong(
+            &format!("the task {name} allows no tool, but the translator asked for one"),
+            "Ask only for the tools in task.tools. Fail with Problem::NotAllowed if the program insists.",
+        ),
+        None => Ok(()),
+    }
+}
+
+pub fn a_program_that_ends_early_is_a_failure<T: Translator, S: StandIn>(json: &str) -> Checked {
+    let Some((spec, operation)) = first_task(json)? else {
+        return Ok(());
+    };
+    let mut bench = Bench::<T>::open(&spec, operation);
+    bench.handle(Input::Exited(Some(1)));
+    match bench.ending() {
+        Some(Err(_)) => Ok(()),
+        Some(Ok(_)) => wrong(
+            "the program ended without an answer, but the task succeeded",
+            "Handle Input::Exited with replies.fail unless the whole answer has arrived.",
+        ),
+        None => wrong(
+            "the program ended, but the session stayed open",
+            "Handle Input::Exited with replies.fail.",
+        ),
+    }
+}
+
+pub fn output_it_cannot_read_is_never_an_answer<T: Translator, S: StandIn>(json: &str) -> Checked {
+    let Some((spec, operation)) = first_task(json)? else {
+        return Ok(());
+    };
+    let mut bench = Bench::<T>::open(&spec, operation);
+    let long = "x".repeat(1 << 20);
+    for line in [
+        "",
+        "starting up",
+        "null",
+        "[]",
+        "{}",
+        "{\"kind\":7}",
+        "{\"unfinished\":",
+        &long,
+    ] {
+        bench.handle(Input::Line(line.to_owned()));
+    }
+    bench.handle(Input::Exited(Some(0)));
+    match bench.ending() {
+        Some(Err(_)) => Ok(()),
+        Some(Ok(_)) | None => wrong(
+            "output that holds no answer didn't fail the task",
+            "Ignore a line you don't know, and fail when the program ends without an answer.",
+        ),
+    }
+}
+
+pub fn stopping_ends_the_session<T: Translator, S: StandIn>(json: &str) -> Checked {
+    let Some((spec, operation)) = first_task(json)? else {
+        return Ok(());
+    };
+    let mut bench = Bench::<T>::open(&spec, operation);
+    bench.handle(Input::Stop);
+    bench.handle(Input::Exited(None));
+    if let Some(refused) = bench.refused.first() {
+        return wrong(
+            &format!("stopping wrote {refused:?}, which the manifest doesn't list"),
+            "List the message that stops the program under protocol.lines.",
+        );
+    }
+    match bench.ending() {
+        Some(Err(failure)) if failure.problem == Problem::Cancelled => Ok(()),
+        ended => wrong(
+            &format!("a stopped task ended with {ended:?}"),
+            "After Input::Stop, end with Problem::Cancelled.",
+        ),
+    }
+}
+
+pub fn the_account_is_read<T: Translator, S: StandIn>(json: &str) -> Checked {
+    if !Bench::<T>::support().operations.contains(&OperationKind::Account) {
+        return Ok(());
+    }
+    let bench = converse::<T, S>(&declared(json)?, Operation::Account)?;
+    let read = bench.outputs.iter().any(|one| matches!(one, Output::Account(_)));
+    if read && matches!(bench.ending(), Some(Ok(_))) {
+        return Ok(());
+    }
+    wrong(
+        "the account check didn't say who is signed in",
+        "Push Output::Account, then call replies.finish.",
+    )
+}
+
+pub fn run(check: impl FnOnce() -> Checked) -> Checked {
+    wordperch_plugin::contract::run(AGENT_HARNESS, check)
+}
+
+#[doc(hidden)]
+pub fn hold(check: impl FnOnce() -> Checked) {
+    wordperch_plugin::contract::hold(AGENT_HARNESS, check);
+}
+
+#[macro_export]
+macro_rules! agent_harness_contract {
+    ($translator:ty, $stand_in:ty, $manifest:expr) => {
+        $crate::agent_harness_contract! { @checks $translator, $stand_in, $manifest;
+            the_manifest_declares_it,
+            every_task_gets_a_whole_answer,
+            streaming_is_what_it_says,
+            it_asks_for_no_tool_the_task_does_not_allow,
+            a_program_that_ends_early_is_a_failure,
+            output_it_cannot_read_is_never_an_answer,
+            stopping_ends_the_session,
+            the_account_is_read,
+        }
+    };
+    (@checks $translator:ty, $stand_in:ty, $manifest:expr; $($case:ident,)*) => {
+        mod agent_harness_contract {
+            use super::*;
+
+            $(
+                #[test]
+                fn $case() {
+                    $crate::contract::hold(|| $crate::contract::$case::<$translator, $stand_in>($manifest));
+                }
+            )*
+        }
+    };
+}

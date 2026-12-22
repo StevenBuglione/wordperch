@@ -2,7 +2,7 @@
 __private::pub use crate :: plugin :: Exports ;
 contract::# [derive (Clone , Copy , Debug , PartialEq , Eq)] pub struct Shipped { pub contract : & 'static str , pub module : & 'static str , pub call : & 'static str , }
 contract::# [derive (Clone , Debug , PartialEq , Eq)] pub struct Finding { pub contract : String , pub problem : String , pub fix : String , }
-contract::const SHIPPED: [Shipped ; 3]
+contract::const SHIPPED: [Shipped ; 4]
 contract::fn hold (contract : & str , check : impl FnOnce () -> Checked)
 contract::fn run (contract : & str , check : impl FnOnce () -> Checked) -> Checked
 contract::impl Finding : fmt :: Display

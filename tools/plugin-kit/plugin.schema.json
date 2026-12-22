@@ -264,6 +264,580 @@
         "maxLength": 200,
         "pattern": "^[A-Za-z0-9][A-Za-z0-9._~/-]*$"
       }
+    },
+    "harness": {
+      "type": "object",
+      "description": "For agent harness plugins: how WordPerch starts an AI vendor's program and what may be sent to it.",
+      "additionalProperties": false,
+      "required": [
+        "program"
+      ],
+      "properties": {
+        "program": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,39}$",
+          "description": "A short name for the program."
+        },
+        "task": {
+          "type": "object",
+          "description": "Answers one reading task.",
+          "additionalProperties": false,
+          "required": [
+            "arguments",
+            "protocol"
+          ],
+          "properties": {
+            "arguments": {
+              "type": "array",
+              "maxItems": 80,
+              "description": "The command line. $model, $instructions and $schema are filled in. A list of its own is left out when its value isn't known.",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              }
+            },
+            "protocol": {
+              "description": "Everything the translator may write to the program. WordPerch ends the session on anything else.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "description": "The program is sent nothing.",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "NOTHING"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "description": "The program is sent the prompt as plain text.",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "PROMPT"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "description": "The program is sent JSON lines that each match one of these shapes.",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "lines"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "LINES"
+                    },
+                    "lines": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 40,
+                      "description": "$text, $number, $id and $refusal stand for values, a name ending in ? may be left out, and [shape, \"$many\"] repeats.",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "conversation": {
+          "type": "object",
+          "description": "Holds a live conversation.",
+          "additionalProperties": false,
+          "required": [
+            "arguments",
+            "protocol"
+          ],
+          "properties": {
+            "arguments": {
+              "type": "array",
+              "maxItems": 80,
+              "description": "The command line. $model, $instructions and $schema are filled in. A list of its own is left out when its value isn't known.",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              }
+            },
+            "protocol": {
+              "description": "Everything the translator may write to the program. WordPerch ends the session on anything else.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "description": "The program is sent nothing.",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "NOTHING"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "description": "The program is sent the prompt as plain text.",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "PROMPT"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "description": "The program is sent JSON lines that each match one of these shapes.",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "lines"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "LINES"
+                    },
+                    "lines": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 40,
+                      "description": "$text, $number, $id and $refusal stand for values, a name ending in ? may be left out, and [shape, \"$many\"] repeats.",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "account": {
+          "type": "object",
+          "description": "Says who is signed in.",
+          "additionalProperties": false,
+          "required": [
+            "arguments",
+            "protocol"
+          ],
+          "properties": {
+            "arguments": {
+              "type": "array",
+              "maxItems": 80,
+              "description": "The command line. $model, $instructions and $schema are filled in. A list of its own is left out when its value isn't known.",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              }
+            },
+            "protocol": {
+              "description": "Everything the translator may write to the program. WordPerch ends the session on anything else.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "description": "The program is sent nothing.",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "NOTHING"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "description": "The program is sent the prompt as plain text.",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "PROMPT"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "description": "The program is sent JSON lines that each match one of these shapes.",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "lines"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "LINES"
+                    },
+                    "lines": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 40,
+                      "description": "$text, $number, $id and $refusal stand for values, a name ending in ? may be left out, and [shape, \"$many\"] repeats.",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "supply": {
+          "type": "object",
+          "description": "Where the program comes from and what its sandbox allows. Required for a plugin WordPerch doesn't ship.",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "vendor",
+            "terms",
+            "version",
+            "downloads",
+            "hosts",
+            "tasks",
+            "limits",
+            "signIn"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "description": "The program's name, as readers see it."
+            },
+            "vendor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "description": "Who makes the program."
+            },
+            "terms": {
+              "type": "string",
+              "maxLength": 300,
+              "pattern": "^https://",
+              "description": "The vendor's terms. The owner accepts them before anything is downloaded."
+            },
+            "version": {
+              "type": "string",
+              "maxLength": 40,
+              "description": "The version the program prints."
+            },
+            "versionArguments": {
+              "type": "array",
+              "maxItems": 80,
+              "description": "Makes the program print its version. --version if left out.",
+              "items": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            },
+            "downloads": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": false,
+              "properties": {
+                "linux/amd64": {
+                  "type": "object",
+                  "description": "The vendor's own file for this processor.",
+                  "additionalProperties": false,
+                  "required": [
+                    "source",
+                    "sha256"
+                  ],
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "maxLength": 300,
+                      "pattern": "^https://"
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$",
+                      "description": "The file's SHA-256, checked when it is downloaded and on every start."
+                    },
+                    "libraries": {
+                      "type": "array",
+                      "description": "Packages that hold the shared libraries a program that isn't static needs.",
+                      "items": {
+                        "type": "object",
+                        "description": "One Debian package.",
+                        "additionalProperties": false,
+                        "required": [
+                          "source",
+                          "sha256",
+                          "files"
+                        ],
+                        "properties": {
+                          "source": {
+                            "type": "string",
+                            "maxLength": 300,
+                            "pattern": "^https://"
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$",
+                            "description": "The file's SHA-256, checked when it is downloaded and on every start."
+                          },
+                          "files": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "linux/arm64": {
+                  "type": "object",
+                  "description": "The vendor's own file for this processor.",
+                  "additionalProperties": false,
+                  "required": [
+                    "source",
+                    "sha256"
+                  ],
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "maxLength": 300,
+                      "pattern": "^https://"
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$",
+                      "description": "The file's SHA-256, checked when it is downloaded and on every start."
+                    },
+                    "libraries": {
+                      "type": "array",
+                      "description": "Packages that hold the shared libraries a program that isn't static needs.",
+                      "items": {
+                        "type": "object",
+                        "description": "One Debian package.",
+                        "additionalProperties": false,
+                        "required": [
+                          "source",
+                          "sha256",
+                          "files"
+                        ],
+                        "properties": {
+                          "source": {
+                            "type": "string",
+                            "maxLength": 300,
+                            "pattern": "^https://"
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$",
+                            "description": "The file's SHA-256, checked when it is downloaded and on every start."
+                          },
+                          "files": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "archiveMember": {
+              "type": "string",
+              "maxLength": 80,
+              "description": "The program's file name inside a .tar.gz download."
+            },
+            "hosts": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 32,
+              "uniqueItems": true,
+              "description": "Every host the program may reach. *.example.com allows its subdomains.",
+              "items": {
+                "type": "string",
+                "maxLength": 253
+              }
+            },
+            "environment": {
+              "type": "object",
+              "maxProperties": 40,
+              "description": "Variables the program starts with. WordPerch sets HOME, PATH and the proxy itself.",
+              "additionalProperties": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            },
+            "tasks": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 20,
+              "uniqueItems": true,
+              "description": "The reading tasks it answers: explain, ask, quiz, recap, xray and word.",
+              "items": {
+                "type": "string"
+              }
+            },
+            "limits": {
+              "type": "object",
+              "description": "What the sandbox gives the program.",
+              "additionalProperties": false,
+              "required": [
+                "memoryMiB",
+                "processes"
+              ],
+              "properties": {
+                "memoryMiB": {
+                  "type": "integer",
+                  "minimum": 256,
+                  "maximum": 2048
+                },
+                "processes": {
+                  "type": "integer",
+                  "minimum": 16,
+                  "maximum": 256
+                }
+              }
+            },
+            "signIn": {
+              "description": "How a reader signs in, always with the program's own sign-in.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "description": "No account.",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "NONE"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "description": "The program prints an address, and the reader pastes a code back.",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "arguments",
+                    "host"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "PASTE_CODE"
+                    },
+                    "arguments": {
+                      "type": "array",
+                      "maxItems": 80,
+                      "description": "Starts the program's own sign-in.",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 4096
+                      }
+                    },
+                    "host": {
+                      "type": "string",
+                      "maxLength": 253,
+                      "description": "The host of the vendor's sign-in page."
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "description": "The program prints an address and a short code to enter there.",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "arguments",
+                    "host"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "DEVICE_CODE"
+                    },
+                    "arguments": {
+                      "type": "array",
+                      "maxItems": 80,
+                      "description": "Starts the program's own sign-in.",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 4096
+                      }
+                    },
+                    "host": {
+                      "type": "string",
+                      "maxLength": 253,
+                      "description": "The host of the vendor's sign-in page."
+                    }
+                  }
+                }
+              ]
+            },
+            "signOut": {
+              "type": "array",
+              "maxItems": 80,
+              "description": "The program's own sign-out command. It needs a signIn.",
+              "items": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

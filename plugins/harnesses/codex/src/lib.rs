@@ -36,7 +36,9 @@ impl Translator for Codex {
             Operation::Task(task) => Ok(Self::Exec(Exec::open(task, replies))),
             Operation::Conversation(talk) => {
                 let (voice, first) = Voice::open(talk.instructions, talk.context, talk.actions);
-                first.into_iter().for_each(|output| replies.push(output));
+                for output in first {
+                    replies.push(output);
+                }
                 Ok(Self::Voice(Box::new(voice)))
             }
             Operation::Models(cache) => {
@@ -65,7 +67,9 @@ impl Translator for Codex {
             Input::Stop => voice.stop(),
             Input::ToolResult(_) => Vec::new(),
         };
-        outputs.into_iter().for_each(|output| replies.push(output));
+        for output in outputs {
+            replies.push(output);
+        }
     }
 }
 

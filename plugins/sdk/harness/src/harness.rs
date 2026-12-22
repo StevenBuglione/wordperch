@@ -1,1 +1,0 @@
-../../rust/src/manifest/harness.rs

@@ -1,0 +1,44 @@
+{
+  "id": "hello-agent",
+  "name": "Hello Agent",
+  "version": "1.0.0",
+  "api": 2,
+  "apiMinor": 1,
+  "description": "Answers questions with a small stand-in program. It repeats the first passage and needs no account.",
+  "author": "WordPerch",
+  "permissions": [],
+  "provides": [{ "contract": "agent-harness", "version": 1 }],
+  "data": {
+    "sends": "The passages you choose and your question",
+    "to": "Hello Agent, a program on your own server",
+    "kept": "Nothing",
+    "paidBy": "NOBODY",
+    "signIn": "NONE"
+  },
+  "harness": {
+    "program": "hello-agent",
+    "task": {
+      "arguments": ["answer"],
+      "protocol": {
+        "kind": "LINES",
+        "lines": [{ "kind": "ask", "instructions": "$text", "prompt": "$text" }, { "kind": "stop" }]
+      }
+    },
+    "supply": {
+      "name": "Hello Agent",
+      "vendor": "Example",
+      "terms": "https://example.com/hello-agent/terms",
+      "version": "1.0.0",
+      "downloads": {
+        "linux/amd64": {
+          "source": "https://downloads.example.com/hello-agent-1.0.0-linux-amd64",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "hosts": ["api.example.com"],
+      "tasks": ["ask"],
+      "limits": { "memoryMiB": 256, "processes": 16 },
+      "signIn": { "kind": "NONE" }
+    }
+  }
+}

@@ -1,0 +1,20 @@
+[package]
+name = "wordperch-sample-hello-agent"
+description = "The Hello Agent sample: runs a small stand-in program that needs no account, through a translator of its own."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The program is examples/hello-agent.rs. Build it as one static file, as a vendor would ship it:
+#   cargo build --release --example hello-agent --target x86_64-unknown-linux-musl
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+wordperch-harness.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

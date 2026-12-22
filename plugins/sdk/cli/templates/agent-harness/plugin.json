@@ -1,0 +1,44 @@
+{
+  "id": "__name__",
+  "name": "__label__",
+  "version": "0.1.0",
+  "api": 2,
+  "apiMinor": 1,
+  "description": "Answers questions with the program you name, run in WordPerch's sandbox.",
+  "author": "",
+  "permissions": [],
+  "provides": [{ "contract": "agent-harness", "version": 1 }],
+  "data": {
+    "sends": "The passages you choose and your question",
+    "to": "Example, the program's vendor",
+    "kept": "See the vendor's privacy policy",
+    "paidBy": "READER",
+    "signIn": "NONE"
+  },
+  "harness": {
+    "program": "example-agent",
+    "task": {
+      "arguments": ["answer"],
+      "protocol": {
+        "kind": "LINES",
+        "lines": [{ "kind": "ask", "instructions": "$text", "prompt": "$text" }, { "kind": "stop" }]
+      }
+    },
+    "supply": {
+      "name": "Example Agent",
+      "vendor": "Example",
+      "terms": "https://example.com/terms",
+      "version": "1.0.0",
+      "downloads": {
+        "linux/amd64": {
+          "source": "https://downloads.example.com/example-agent-1.0.0-linux-amd64",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "hosts": ["api.example.com"],
+      "tasks": ["ask"],
+      "limits": { "memoryMiB": 256, "processes": 16 },
+      "signIn": { "kind": "NONE" }
+    }
+  }
+}

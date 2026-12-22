@@ -1,0 +1,9 @@
+{
+  "title": "agent harness",
+  "about": "runs an AI vendor's own program in WordPerch's sandbox",
+  "sdk": "wordperch-harness",
+  "dependencies": [
+    "serde",
+    "serde_json"
+  ]
+}

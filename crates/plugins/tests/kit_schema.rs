@@ -69,7 +69,7 @@ fn the_api_and_the_fields_are_the_hosts() {
     assert!(!properties.contains_key("main"), "a WebAssembly plugin names no class");
 
     let required = texts(&schema["required"]);
-    let full = json!({
+    let mut full = json!({
         "id": "anki-export", "name": "Anki export", "version": "1.0.0", "api": 2, "apiMinor": 1,
         "description": "Sends your highlights to Anki.", "author": "A reader",
         "permissions": ["network:anki.example", "events:highlight.created", "network:service"],
@@ -79,6 +79,11 @@ fn the_api_and_the_fields_are_the_hosts() {
         "reads": [],
         "settings": [{"key": "deck", "label": "Deck", "type": "TEXT", "required": true, "help": "The deck's name."}]
     });
+    let parsed: Manifest = serde_json::from_value(full.clone()).expect("every field reads");
+    assert_eq!(parsed.problems(), Vec::<String>::new());
+    let agent: Value =
+        serde_json::from_str(include_str!("../../../plugins/samples/hello-agent/plugin.json")).expect("the sample");
+    full["harness"] = agent["harness"].clone();
     let fields: Vec<&str> = full
         .as_object()
         .expect("an object")
@@ -90,8 +95,6 @@ fn the_api_and_the_fields_are_the_hosts() {
     let mut sorted = fields.clone();
     sorted.sort_unstable();
     assert_eq!(listed, sorted, "the example names every field the schema has");
-    let parsed: Manifest = serde_json::from_value(full.clone()).expect("every field reads");
-    assert_eq!(parsed.problems(), Vec::<String>::new());
     for field in fields {
         let mut without = full.clone();
         without.as_object_mut().expect("an object").remove(field);

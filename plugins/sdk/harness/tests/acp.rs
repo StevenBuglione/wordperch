@@ -3,14 +3,15 @@
 use serde_json::{Value, json};
 use wordperch_harness::acp::Acp;
 use wordperch_harness::bench::Bench;
+use wordperch_harness::manifest::Manifest;
 use wordperch_harness::{HarnessSpec, Input, Operation, Output, Problem, Task};
 
 const PROMPT: &str = "Explain why Mara left the key.";
 const MODEL: &str = "wordperch/synthetic/small";
 
 fn spec() -> HarnessSpec {
-    let manifest: Value = serde_json::from_str(include_str!("../../../harnesses/opencode/plugin.json")).unwrap();
-    let spec: HarnessSpec = serde_json::from_value(manifest["harness"].clone()).unwrap();
+    let manifest = Manifest::parse(include_str!("../../../harnesses/opencode/plugin.json")).unwrap();
+    let spec = manifest.harness.unwrap();
     assert_eq!(spec.problems(), Vec::<String>::new());
     spec
 }

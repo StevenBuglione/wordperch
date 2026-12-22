@@ -91,10 +91,10 @@ async fn one_instance_holds_a_conversation_and_late_sound_is_dropped() {
     let sent = session.feed(Input::Audio(vec![1, 0])).await.unwrap();
     assert!(matches!(sent.as_slice(), [Output::Write(line)] if line.contains("appendAudio")));
     assert_eq!(answers(&session.feed(sound("a")).await.unwrap()), [1]);
-    assert!(session.feed(Input::Interrupt).await.unwrap().is_empty());
-    assert!(session.feed(sound("a")).await.unwrap().is_empty());
+    assert_eq!(session.feed(Input::Interrupt).await.unwrap(), []);
+    assert_eq!(session.feed(sound("a")).await.unwrap(), []);
     session.feed(Input::Text("And who else?".into())).await.unwrap();
-    assert!(session.feed(sound("a")).await.unwrap().is_empty());
+    assert_eq!(session.feed(sound("a")).await.unwrap(), []);
     assert_eq!(answers(&session.feed(sound("b")).await.unwrap()), [2]);
     session.feed(Input::Stop).await.unwrap();
     let ended = session.feed(notice("closed", json!({}))).await.unwrap();

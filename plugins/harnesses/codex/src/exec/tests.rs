@@ -1,5 +1,3 @@
-#![expect(clippy::unwrap_used, reason = "tests stop at the first failure")]
-
 use serde_json::{Value, json};
 use wordperch_harness::bench::Bench;
 use wordperch_harness::{Input, Operation, Output, Problem, Task};

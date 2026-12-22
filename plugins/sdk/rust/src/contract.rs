@@ -25,11 +25,16 @@ pub struct Shipped {
     pub call: &'static str,
 }
 
-pub const SHIPPED: [Shipped; 3] = [
+pub const SHIPPED: [Shipped; 4] = [
     Shipped {
         contract: crate::manifest::declared::LIBRARY,
         module: "library_contract",
         call: "wordperch_plugin_library::library_contract!(scenario);",
+    },
+    Shipped {
+        contract: crate::manifest::declared::AGENT_HARNESS,
+        module: "agent_harness_contract",
+        call: "wordperch_harness::agent_harness_contract!(Translator, StandIn, include_str!(\"../plugin.json\"));",
     },
     Shipped {
         contract: crate::manifest::READING_ALOUD,

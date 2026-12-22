@@ -212,6 +212,7 @@ fn the_command_looks_for_the_names_the_macros_make() {
     }
     let sources = [
         include_str!("../../library/src/contract.rs"),
+        include_str!("../../harness/src/contract.rs"),
         include_str!("../../rust/src/contract/reading_aloud.rs"),
         include_str!("../../rust/src/contract/reading_assistant.rs"),
     ];

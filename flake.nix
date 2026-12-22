@@ -194,7 +194,7 @@
           outside=$NIX_BUILD_TOP/outside
           mkdir -p "$outside/sdk"
           (cd plugins && cargo package --offline --registry crates-io --no-verify --exclude-lockfile --allow-dirty \
-            --target-dir "$outside/packaged" --package wordperch-plugin --package wordperch-plugin-library --package wordperch-plugin-cli)
+            --target-dir "$outside/packaged" --package wordperch-plugin --package wordperch-plugin-library --package wordperch-harness --package wordperch-plugin-cli)
           for crate in "$outside"/packaged/package/*.crate; do tar -xzf "$crate" -C "$outside/sdk"; done
           # The vendored crates stand in for crates.io there too.
           config=$(find "$repository" "$NIX_BUILD_TOP" -maxdepth 3 -path '*/.cargo/config.toml' | head -n 1)
@@ -229,7 +229,7 @@
           cargo build --offline --locked --release --package wordperch-plugin-cli
           names=()
           for kind in $kinds; do
-            for name in "kit-$kind" "''${kind:0:1}-abcdefghij-klmnopqrst-uvwxyzabcd-efghi"; do
+            for name in "kit-$kind" "''${kind:0:2}-abcdefghij-klmnopqrst-uvwxyzabcd-efgh"; do
               target/release/wordperch-plugin new --workspace .. "$kind" "$name"
               names+=("$name")
             done

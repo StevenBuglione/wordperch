@@ -63,7 +63,10 @@ fn member(folder: &Folder, into: &str, register: bool) -> Place {
 fn a_plugin_made_alone_brings_everything_it_needs() {
     let folder = Folder::new("alone");
     let names: Vec<_> = kinds().expect("kinds").into_iter().map(|kind| kind.name).collect();
-    assert_eq!(names, ["assistant", "library", "provider", "reading-aloud"]);
+    assert_eq!(
+        names,
+        ["agent-harness", "assistant", "library", "provider", "reading-aloud"]
+    );
     for kind in &names {
         let made = make(&order(kind, &format!("my-{kind}"), alone(&folder, None))).expect("made");
         let cargo = folder.read(&format!("my-{kind}/Cargo.toml"));
@@ -79,10 +82,10 @@ fn a_plugin_made_alone_brings_everything_it_needs() {
             !cargo.contains("workspace = true") && !cargo.contains("path = "),
             "{cargo}"
         );
-        let sdk = if kind == "library" {
-            "wordperch-plugin-library"
-        } else {
-            "wordperch-plugin"
+        let sdk = match kind.as_str() {
+            "agent-harness" => "wordperch-harness",
+            "library" => "wordperch-plugin-library",
+            _ => "wordperch-plugin",
         };
         assert!(cargo.contains(&format!("\n{sdk} = \"{}\"\n", env!("CARGO_PKG_VERSION"))));
         for file in [
@@ -179,7 +182,12 @@ fn what_would_break_the_build_is_refused_with_a_reason() {
         ("library", &long, "plugins", "not a plugin id"),
         ("library", "std", "plugins", "a name Cargo or WordPerch"),
         ("library", "wordperch-plugin", "plugins", "a name Cargo or WordPerch"),
-        ("widget", "ok-name", "plugins", "the kinds are assistant, library"),
+        (
+            "widget",
+            "ok-name",
+            "plugins",
+            "the kinds are agent-harness, assistant, library",
+        ),
         ("library", "ok-name", "../elsewhere", "inside the repository"),
         ("library", "ok-name", "plugins/../..", "inside the repository"),
         ("library", "ok-name", "/tmp", "inside the repository"),

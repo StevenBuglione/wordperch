@@ -25,6 +25,7 @@ address.
 |---|---|
 | `library` | Connects a library server that speaks the WordPerch Library Protocol. Change it for any other server. |
 | `reading-aloud` | Reads books aloud with a speech service that offers the common `v1/audio/speech` API. |
+| `agent-harness` | Runs an AI vendor's own program in WordPerch's sandbox, with the reader's own sign-in. |
 | `assistant` | Writes study questions and chapter summaries, on a stand-in model until you add yours. |
 | `provider` | Installs, starts and logs one line. No server runs AI providers from plugins yet. |
 
@@ -51,4 +52,4 @@ tools/plugin-kit/check plugins/my-voice plugins/my-voice/my-voice.wasm
 
 Add a folder to `plugins/sdk/cli/templates` with a `kind.json`, a `plugin.json`, an `AGENTS.md` and `src`. The command
 finds it and lists it, and `tests/integration/test_plugin_kit.py` builds it inside and outside the repository. Its first
-letter must differ from the other kinds', because that test names plugins by it.
+two letters must differ from the other kinds', because that test names plugins by them.

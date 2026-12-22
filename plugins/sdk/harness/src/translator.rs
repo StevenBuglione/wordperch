@@ -104,3 +104,13 @@ pub fn handle<T: Translator>(session: &mut Option<T>, input: Input) -> Vec<Outpu
     }
     replies.into_outputs()
 }
+
+pub fn checked<T: Translator>() {
+    let operation = Operation::Account;
+    let mut session = None;
+    drop((
+        describe::<T>(),
+        open::<T>(&mut session, operation),
+        handle(&mut session, Input::Stop),
+    ));
+}
