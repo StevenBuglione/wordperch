@@ -122,7 +122,18 @@ fn another_model_and_a_lost_sign_in_are_told_apart() {
     other["model"] = json!("claude-sonnet-4-5");
     assert_eq!(with(1, other), Err(Problem::Failed));
     let synthetic = json!({"type": "assistant", "session_id": SESSION, "message": {"model": "<synthetic>"}});
-    assert_eq!(with(2, synthetic), Err(Problem::SignedOut));
+    assert_eq!(with(2, synthetic.clone()), Err(Problem::SignedOut));
+    for (error, problem) in [
+        ("authentication_failed", Problem::SignedOut),
+        ("billing_error", Problem::Account),
+        ("rate_limit", Problem::Quota),
+        ("overloaded", Problem::Failed),
+        ("something_new", Problem::Failed),
+    ] {
+        let mut refused = synthetic.clone();
+        refused["error"] = json!(error);
+        assert_eq!(with(2, refused), Err(problem), "{error}");
+    }
 }
 
 #[test]

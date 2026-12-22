@@ -23,5 +23,5 @@ cc4d1bb395179119e28b9f2d0fc019cc22c2ffe25035122befbe699b08f8df7f  ../samples/hel
 4fec7656eaf3a07721008a94786d8b2e084710defcf575f9ae6ebfb812bcbd97  ../kavita/wordperch-kavita.wasm
 9add433138288fad020862146945bf704414ee48e38dab0ce35dddac0418c23b  ../harnesses/opencode/wordperch-opencode.wasm
 7bd58bce8843a6120b89e9e200e38a004ccc2f90c786f8663a68cfd961248089  ../harnesses/codex/wordperch-codex.wasm
-edca73ba25c5260dec173df67f2d234993033fb786220bada55a609907eca9b2  ../harnesses/claude/wordperch-claude.wasm
+780078bb91b52340757e5f9a3f899bddc2fbda195414722ac4de6c2db9ef5d10  ../harnesses/claude/wordperch-claude.wasm
 76e97dcb89f9f928f6528076b5be21a3b1887e4af2848d5ebc44c5598bcbd554  ../voice-agents/realtime/wordperch-realtime.wasm

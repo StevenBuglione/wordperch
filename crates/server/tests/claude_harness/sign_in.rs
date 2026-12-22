@@ -36,6 +36,12 @@ fn codes_addresses_and_transcripts_never_carry_a_secret() {
 fn only_a_claude_sign_in_for_the_same_account_is_written_back() {
     let good = credentials(&secret("access"));
     assert!(claude::expected(&good));
+    let renewed = json!({"organizationUuid": "o", "claudeAiOauth": {
+        "accessToken": "a", "refreshToken": "r", "expiresAt": 1, "refreshTokenExpiresAt": 2, "scopes": ["user:inference"],
+        "subscriptionType": "max", "subscriptionTypeSource": "profile", "subscriptionTypeVerifiedAt": 3,
+        "rateLimitTier": null, "clientId": "c", "accountUuid": "u", "addedLater": {"any": true}
+    }});
+    assert!(claude::expected(&renewed.to_string()));
     assert!(!claude::expected(
         r#"{"claudeAiOauth": {"accessToken": "a", "refreshToken": "r"}}"#
     ));

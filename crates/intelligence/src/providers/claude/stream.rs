@@ -11,7 +11,6 @@ fn pattern(text: &str) -> Pattern {
 }
 
 static SHA256: LazyLock<Pattern> = LazyLock::new(|| pattern("^[0-9a-f]{64}$"));
-static SCOPE: LazyLock<Pattern> = LazyLock::new(|| pattern("^[a-z:_.-]{1,64}$"));
 static ESCAPES: LazyLock<Pattern> = LazyLock::new(|| pattern("\u{1b}\\[[0-9;?]*[A-Za-z]|\u{1b}\\][^\u{07}]*\u{07}"));
 static ADDRESSES: LazyLock<Pattern> = LazyLock::new(|| pattern("https?://[^ \t\n\u{0B}\u{0C}\r]+"));
 static TOKENS: LazyLock<Pattern> = LazyLock::new(|| pattern("[A-Za-z0-9_\\-.~#+/=%]{16,}"));
@@ -152,27 +151,17 @@ pub fn expected(text: &str) -> bool {
     let Ok(Value::Object(root)) = serde_json::from_str::<Value>(text) else {
         return false;
     };
-    if root.len() != 1 {
-        return false;
-    }
     let Some(Value::Object(oauth)) = root.get("claudeAiOauth") else {
         return false;
     };
-    if !["accessToken", "refreshToken", "expiresAt"]
-        .iter()
-        .all(|k| oauth.contains_key(*k))
-    {
-        return false;
-    }
-    oauth.iter().all(|(key, value)| match (key.as_str(), value) {
-        ("accessToken" | "refreshToken", Value::String(s)) => {
-            (1..=8192).contains(&utf16::utf16_len(s)) && !s.chars().any(utf16::is_iso_control)
-        }
-        ("expiresAt", Value::Number(_)) | ("subscriptionType" | "rateLimitTier", Value::Null) => true,
-        ("scopes", Value::Array(list)) => {
-            list.len() <= 32 && list.iter().all(|s| s.as_str().is_some_and(|s| SCOPE.is_match(s)))
-        }
-        ("subscriptionType" | "rateLimitTier", Value::String(s)) => utf16::utf16_len(s) <= 64,
-        _ => false,
-    })
+    let token = |name: &str| {
+        oauth.get(name).and_then(Value::as_str).is_some_and(|token| {
+            (1..=8192).contains(&utf16::utf16_len(token)) && !token.chars().any(utf16::is_iso_control)
+        })
+    };
+    let keyed = |name: &String| name.to_ascii_lowercase().contains("apikey");
+    token("accessToken")
+        && token("refreshToken")
+        && oauth.get("expiresAt").is_some_and(Value::is_number)
+        && !root.keys().chain(oauth.keys()).any(keyed)
 }

@@ -18,6 +18,8 @@ use crate::providers::pattern::Pattern;
 
 pub const NONCE: &str = "WORDPERCH_RESULT_NONCE";
 const STORE_CONFLICT: i64 = 3;
+const GRACE: Duration = Duration::from_secs(5);
+const SAVING: Duration = Duration::from_secs(65);
 
 static IMAGE_ID: LazyLock<Pattern> = LazyLock::new(|| Pattern::new("^sha256:[0-9a-f]{64}$"));
 
@@ -381,8 +383,16 @@ impl ClaudeRun {
     }
 
     pub async fn close(&self) {
-        self.process.destroy().await;
+        end(&self.process, self.settled.clone()).await;
     }
+}
+
+async fn end(process: &ContainerProcess, settled: Option<watch::Receiver<bool>>) {
+    if process.is_alive() && settled.is_some() {
+        let _ = process.stop(GRACE).await;
+        let _ = tokio::time::timeout(SAVING, settle(settled)).await;
+    }
+    process.destroy().await;
 }
 
 impl Drop for ClaudeRun {
@@ -391,7 +401,8 @@ impl Drop for ClaudeRun {
             && let Ok(handle) = tokio::runtime::Handle::try_current()
         {
             let process = Arc::clone(&self.process);
-            handle.spawn(async move { process.destroy().await });
+            let settled = self.settled.clone();
+            handle.spawn(async move { end(&process, settled).await });
         }
     }
 }

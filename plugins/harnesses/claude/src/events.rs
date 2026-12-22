@@ -12,6 +12,10 @@ const OPEN: Wrong = (Problem::NotAllowed, "started with more than WordPerch allo
 const UNREADABLE: Wrong = (Problem::Failed, "sent an answer WordPerch can't read");
 const MODEL: Wrong = (Problem::Failed, "answered with another model");
 const SIGNED_OUT: Wrong = (Problem::SignedOut, "is signed out");
+const ACCOUNT: Wrong = (Problem::Account, "can't use this account");
+const LIMIT: Wrong = (Problem::Quota, "reached your plan's limit");
+const BUSY: Wrong = (Problem::Failed, "is overloaded");
+const REFUSED: Wrong = (Problem::Failed, "refused the request");
 
 #[derive(Debug)]
 pub(crate) struct Events {
@@ -84,6 +88,7 @@ impl Events {
         }
         match kind {
             Some("system") => self.system(event),
+            Some("assistant") if text(message(event)?, "model") == Some("<synthetic>") => Err(refusal(event)),
             Some("assistant") => self.assistant(message(event)?, replies),
             Some("user") => self.acknowledged(message(event)?),
             Some("rate_limit_event") => Ok(()),
@@ -121,9 +126,6 @@ impl Events {
 
     fn assistant(&mut self, message: &Object, replies: &mut Replies) -> Result<(), Wrong> {
         let model = text(message, "model");
-        if model == Some("<synthetic>") {
-            return Err(SIGNED_OUT);
-        }
         if model != self.answering.as_deref() {
             return Err(MODEL);
         }
@@ -156,6 +158,16 @@ impl Events {
             return Err(OPEN);
         }
         Ok(())
+    }
+}
+
+fn refusal(event: &Object) -> Wrong {
+    match text(event, "error") {
+        None | Some("authentication_failed" | "oauth_org_not_allowed") => SIGNED_OUT,
+        Some("account_on_hold" | "verification_required" | "billing_error") => ACCOUNT,
+        Some("rate_limit") => LIMIT,
+        Some("overloaded" | "server_error") => BUSY,
+        Some(_) => REFUSED,
     }
 }
 
