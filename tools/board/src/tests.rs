@@ -54,7 +54,7 @@ fn issue(number: u64, fields: &Value) -> Value {
         "assignees": { "nodes": people },
         "milestone": null,
         "parent": field("parent").as_u64().map(|n| json!({ "id": format!("I{n}"), "number": n, "title": "Parent", "state": "OPEN" })),
-        "subIssuesSummary": { "total": field("children").as_u64().unwrap_or(0), "completed": 0 },
+        "subIssuesSummary": { "total": field("children").as_u64().unwrap_or(0), "completed": field("finished").as_u64().unwrap_or(0) },
         "blockedBy": links("waits"),
         "blocking": links("holds"),
         "projectItems": { "nodes": [{
@@ -361,6 +361,9 @@ fn the_check_names_each_problem_once() {
             issue(1, &json!({ "status": "In progress", "waits": [2] })),
             issue(2, &json!({ "status": "Blocked", "body": "- [x] One" })),
             issue(3, &json!({ "state": "CLOSED", "status": "In review" })),
+            issue(4, &json!({ "body": "- [x] One", "children": 2, "finished": 1 })),
+            issue(5, &json!({ "body": "- [ ] One", "children": 2, "finished": 2 })),
+            issue(6, &json!({ "body": "Why", "children": 2, "finished": 2 })),
         ],
     );
     let said = lab.run(&["check"]).unwrap();
@@ -368,7 +371,7 @@ fn the_check_names_each_problem_once() {
         "blocks it (1)\n  #1",
         "no open issue blocks it (1)\n  #2",
         "nobody assigned (1)\n  #1",
-        "ticked (1)\n  #2",
+        "left open (2)\n  #2 #6",
         "not Done on the board (1)\n  #3",
     ] {
         assert!(said.contains(expected), "{expected} in {said}");

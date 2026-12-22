@@ -36,7 +36,7 @@ pub(crate) struct Finding {
 
 type Rule = (&'static str, &'static str, fn(&Card) -> bool);
 
-const RULES: [Rule; 9] = [
+const RULES: [Rule; 8] = [
     ("Not on the board", "board set N --status backlog", |c| c.item.is_none()),
     (
         "Ready or In progress, but an open issue blocks it",
@@ -69,14 +69,18 @@ const RULES: [Rule; 9] = [
     ("Under a closed parent", "board set N --parent M, or --no-parent", |c| {
         c.parent.as_ref().is_some_and(|p| !p.open)
     }),
-    ("Every sub-issue is closed", "review it, then board close N", |c| {
-        c.children.total > 0 && c.children.done == c.children.total
-    }),
-    ("Every criterion is ticked", "review it, then board close N", |c| {
-        let boxes = criteria(&c.body);
-        !boxes.is_empty() && boxes.iter().all(|b| b.done)
-    }),
+    (
+        "No criterion or sub-issue is left open",
+        "review it, then board close N",
+        nothing_left,
+    ),
 ];
+
+fn nothing_left(card: &Card) -> bool {
+    let boxes = criteria(&card.body);
+    let counted = !boxes.is_empty() || card.children.total > 0;
+    counted && card.children.done == card.children.total && boxes.iter().all(|b| b.done)
+}
 
 pub(crate) fn open(cards: &BTreeMap<u64, Card>) -> Vec<Finding> {
     RULES
