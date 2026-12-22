@@ -228,7 +228,7 @@ class AskController extends ChangeNotifier {
       if (_closed) return;
       thread = next;
       _picked = null;
-      _catalog?.defaults[next['mode'] as String? ?? 'ask'] = model.id;
+      _catalog?.use(model.id);
     } on Object catch (e) {
       error = humanError(e);
     } finally {
@@ -320,7 +320,7 @@ class AskController extends ChangeNotifier {
         mode: mode,
         title: includeBook ? book?.title : null,
       );
-      _catalog?.defaults[mode] = model.id;
+      _catalog?.use(model.id);
       if (_closed) return;
       final id = thread!['id'] as String;
       final attachment = bookContext;

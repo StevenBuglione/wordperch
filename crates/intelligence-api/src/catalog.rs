@@ -194,16 +194,20 @@ pub fn of(inputs: &Inputs<'_>) -> Models {
                 .map(|a| a.id.as_str())
         })
         .map(ModelChoice::account);
+    let ready = |choice: &ModelChoice| {
+        let account = accounts.iter().find(|a| a.id == choice.account);
+        account.is_some_and(|a| a.models.iter().any(|m| m.hint.is_none()))
+    };
+    let last = inputs
+        .chosen
+        .iter()
+        .map(|(_, c)| c)
+        .filter(|c| ready(c))
+        .find_map(usable);
+    let default = last.or(fallback);
     let defaults = ANSWERED
         .iter()
-        .filter_map(|mode| {
-            let picked = inputs
-                .chosen
-                .iter()
-                .find(|(m, _)| m == mode)
-                .and_then(|(_, c)| usable(c));
-            picked.or_else(|| fallback.clone()).map(|c| ((*mode).to_owned(), c))
-        })
+        .filter_map(|mode| default.clone().map(|c| ((*mode).to_owned(), c)))
         .collect();
     let favorites = settings
         .chat_favorites

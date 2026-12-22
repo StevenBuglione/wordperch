@@ -510,3 +510,31 @@ fn a_plan_is_named_as_a_plan_and_a_key_as_a_key() {
         (Some("your key".to_owned()), "Uses your key's credits".to_owned())
     );
 }
+
+#[test]
+fn every_kind_of_chat_starts_with_the_model_last_used_that_still_answers() {
+    let account = |id: &str, status: &str| ModelOption {
+        id: format!("account:{id}"),
+        label: id.into(),
+        service: id.into(),
+        destination: "openai".into(),
+        tasks: vec!["ask".into()],
+        status: status.into(),
+        billing: "allowance".into(),
+    };
+    let options = [
+        account("away", "needs_sign_in"),
+        account("older", "ready"),
+        account("newer", "ready"),
+    ];
+    let chose = |mode: &str, id: &str| (mode.to_owned(), ModelChoice::account(format!("account:{id}")));
+    let models = catalog::of(&catalog::Inputs {
+        options: &options,
+        chosen: &[chose("words", "away"), chose("ask", "newer"), chose("explain", "older")],
+        ..catalog::Inputs::default()
+    });
+    assert!(!models.defaults.is_empty());
+    for (mode, choice) in &models.defaults {
+        assert_eq!(choice.account, "account:newer", "{mode}");
+    }
+}

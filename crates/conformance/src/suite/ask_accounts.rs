@@ -79,7 +79,7 @@ fn refused_runs(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.client.get(cx.reader(), "/api/v2/me/ai/models")?.expect(200)?;
     let ask = format!("/api/v2/books/{}/ask", cx.book);
     let question = json!({"question": "Who is Mara?", "choice": ACCOUNT, "operationId": operation(1)});
-    unreachable(&cx.client.post(cx.reader(), &ask, &question)?)?;
+    unreachable(&cx.client.post(cx.reader(), &ask, &question)?).context("before an account")?;
     connect(cx)?;
     let menu = cx.client.get(cx.reader(), "/api/v2/me/ai/models")?.expect(200)?;
     ensure!(menu.json()?.to_string().contains(ACCOUNT), "{:?}", menu.body);
@@ -96,7 +96,7 @@ fn refused_runs(cx: &Context<'_>) -> anyhow::Result<()> {
     ] {
         let mut body = body;
         body.put("operationId", json!(operation(n)))?;
-        unreachable(&cx.client.post(cx.reader(), &ask, &body)?)?;
+        unreachable(&cx.client.post(cx.reader(), &ask, &body)?).with_context(|| format!("question {n}"))?;
     }
     cx.client.post(
         cx.reader(),
@@ -118,7 +118,8 @@ fn refused_runs(cx: &Context<'_>) -> anyhow::Result<()> {
         cx.reader(),
         &word,
         &json!({"word": "Mara", "choice": ACCOUNT, "define": true, "operationId": operation(5)}),
-    )?)?;
+    )?)
+    .context("a word")?;
     conversation(cx)?;
     disconnect(cx)
 }
@@ -137,7 +138,8 @@ fn explain(cx: &Context<'_>, ask: &str) -> anyhow::Result<()> {
         cx.reader(),
         ask,
         &json!({"question": "What does this mean?", "noteId": id, "choice": ACCOUNT, "operationId": operation(10)}),
-    )?)?;
+    )?)
+    .context("a passage")?;
     cx.client
         .delete(cx.reader(), &format!("/api/v2/notes/{id}"))?
         .expect(204)?;
@@ -211,7 +213,7 @@ fn offered(cx: &Context<'_>) -> anyhow::Result<()> {
         )?;
     }
     let body = json!({"name": "Mara", "offer": offer, "operationId": operation(9)});
-    unreachable(&cx.client.post(cx.reader(), &path, &body)?)?;
+    unreachable(&cx.client.post(cx.reader(), &path, &body)?).context("a person")?;
     set_tasks(cx, &json!({}))?;
     disconnect(cx).context("signing out")
 }

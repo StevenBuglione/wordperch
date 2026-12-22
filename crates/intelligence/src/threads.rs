@@ -142,14 +142,11 @@ impl Threads {
             .filter(|d| mine.ids.contains(d))
             .or_else(|| mine.ids.first().cloned())
             .map(ModelChoice::account);
-        let default = |mode: &str| {
-            picked
-                .iter()
-                .find(|(m, _)| m == mode)
-                .map(|(_, c)| c.clone())
-                .filter(|c| mine.ids.contains(&c.account))
-                .or_else(|| fallback.clone())
-        };
+        let last = picked
+            .into_iter()
+            .map(|(_, choice)| choice)
+            .find(|c| mine.ids.contains(&c.account))
+            .or(fallback);
         Ok(threads
             .into_iter()
             .map(|t| {
@@ -157,7 +154,7 @@ impl Threads {
                     t
                 } else {
                     Thread {
-                        choice: default(&t.mode),
+                        choice: last.clone(),
                         ..t
                     }
                 }

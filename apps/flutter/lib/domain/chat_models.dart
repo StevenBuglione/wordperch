@@ -98,6 +98,12 @@ class ChatModels {
   final List<ModelAccount> accounts;
   final List<ModelId> favorites, recent;
   final Map<String, ModelId> defaults;
+  void use(ModelId id) {
+    for (final mode in {...defaults.keys, 'ask', 'explain'}) {
+      defaults[mode] = id;
+    }
+  }
+
   Model? resolve(ModelId? id, {bool exact = false}) {
     final found = accounts.where((a) => a.id == id?.account).firstOrNull;
     final account =
