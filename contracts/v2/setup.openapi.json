@@ -10798,7 +10798,8 @@
         "required": ["code", "name"],
         "properties": {
           "code": {"type": "string", "pattern": "^[A-Za-z0-9_-]{43}$"},
-          "name": {"type": "string", "minLength": 1, "maxLength": 80}
+          "name": {"type": "string", "minLength": 1, "maxLength": 80},
+          "remember": {"type": "boolean", "description": "Keep this owner session for 30 days instead of 8 hours."}
         }
       },
       "CompletedChapter": {

@@ -50,10 +50,34 @@ fn issue(store: &Store, recovery: bool, now: i64) {
 }
 
 #[test]
+fn a_remembered_owner_stays_for_thirty_days() {
+    let (_dir, store) = store();
+    let now = 1_000_000;
+    issue(&store, false, now);
+    let Claim::Success(session) = store
+        .write(|tx| owner::claim(tx, CODE, "Owner", owner::Stay::Remembered, now))
+        .unwrap()
+    else {
+        panic!()
+    };
+    let at = |seconds| {
+        store
+            .read(|db| owner::for_session(db, Some(&session), now + seconds))
+            .unwrap()
+    };
+    assert_eq!(at(owner::REMEMBERED_SESSION_SECONDS - 1).as_deref(), Some("Owner"));
+    assert_eq!(at(owner::REMEMBERED_SESSION_SECONDS), None);
+}
+
+#[test]
 fn claims_once_then_recovers() {
     let (_dir, store) = store();
     let now = 1_000_000;
-    let claim = |code: &str, name: &str, now| store.write(|tx| owner::claim(tx, code, name, now)).unwrap();
+    let claim = |code: &str, name: &str, now| {
+        store
+            .write(|tx| owner::claim(tx, code, name, owner::Stay::Brief, now))
+            .unwrap()
+    };
     assert_eq!(claim(CODE, "Owner", now), Claim::Invalid, "no code issued");
     issue(&store, false, now);
     for _ in 0..10 {
@@ -115,7 +139,7 @@ fn the_command_issues_codes_a_claim_redeems() {
     assert!(wordperch_accounts::token_shaped(&first), "{first}");
     assert_eq!(
         store
-            .write(|tx| owner::claim(tx, &"b".repeat(43), "Owner", now))
+            .write(|tx| owner::claim(tx, &"b".repeat(43), "Owner", owner::Stay::Brief, now))
             .unwrap(),
         Claim::Invalid
     );
@@ -130,12 +154,16 @@ fn the_command_issues_codes_a_claim_redeems() {
         .unwrap();
     assert_eq!((expiry, attempts, recovery), (now + 900, 0, 0));
     assert_eq!(
-        store.write(|tx| owner::claim(tx, &first, "Owner", now)).unwrap(),
+        store
+            .write(|tx| owner::claim(tx, &first, "Owner", owner::Stay::Brief, now))
+            .unwrap(),
         Claim::Invalid,
         "the new code replaced the first"
     );
     assert!(matches!(
-        store.write(|tx| owner::claim(tx, &code, "Owner", now)).unwrap(),
+        store
+            .write(|tx| owner::claim(tx, &code, "Owner", owner::Stay::Brief, now))
+            .unwrap(),
         Claim::Success(_)
     ));
     assert_eq!(
@@ -145,7 +173,7 @@ fn the_command_issues_codes_a_claim_redeems() {
     let recovery = issue(true).unwrap();
     assert!(matches!(
         store
-            .write(|tx| owner::claim(tx, &recovery, "Ignored", now + 899))
+            .write(|tx| owner::claim(tx, &recovery, "Ignored", owner::Stay::Brief, now + 899))
             .unwrap(),
         Claim::Success(_)
     ));
@@ -263,7 +291,10 @@ fn library(store: &Store) {
 
 fn signed_in_owner(store: &Store, now: i64) -> String {
     issue(store, false, now);
-    match store.write(|tx| owner::claim(tx, CODE, "Owner", now)).unwrap() {
+    match store
+        .write(|tx| owner::claim(tx, CODE, "Owner", owner::Stay::Brief, now))
+        .unwrap()
+    {
         Claim::Success(session) => session,
         other @ (Claim::Invalid | Claim::Unavailable | Claim::RateLimited) => unreachable!("claim failed: {other:?}"),
     }

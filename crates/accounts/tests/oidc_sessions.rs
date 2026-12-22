@@ -52,7 +52,9 @@ fn claimed(store: &Store) {
             Ok::<_, wordperch_accounts::Error>(())
         })
         .unwrap();
-    let claim = store.write(|tx| owner::claim(tx, CODE, "Owner", NOW)).unwrap();
+    let claim = store
+        .write(|tx| owner::claim(tx, CODE, "Owner", owner::Stay::Brief, NOW))
+        .unwrap();
     assert!(matches!(claim, Claim::Success(_)));
 }
 

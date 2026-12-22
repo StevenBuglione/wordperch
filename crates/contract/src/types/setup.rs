@@ -9,6 +9,9 @@ pub struct ClaimRequest {
     pub code: String,
     #[wire(min_length = 1, max_length = 80)]
     pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, description = "Keep this owner session for 30 days instead of 8 hours.")]
+    pub remember: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

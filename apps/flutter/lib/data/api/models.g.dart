@@ -4840,19 +4840,23 @@ final class ClaimRequest {
   const ClaimRequest({
     required this.code,
     required this.name_,
+    this.remember,
   });
 
   factory ClaimRequest.fromJson(Json json) => ClaimRequest(
     code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
     name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    remember: switch (json['remember']) { null => null, final v => v as bool },
   );
 
   final String code;
   final String name_;
+  final bool? remember;
 
   Json toJson() => {
     'code': code,
     'name': name_,
+    if (remember != null) 'remember': remember!,
   };
 }
 
