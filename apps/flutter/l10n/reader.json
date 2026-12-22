@@ -2050,5 +2050,125 @@
   "adminPluginOwnWords": {
     "en": "In the plugin’s own words. WordPerch hasn’t checked them.",
     "es": "En palabras del complemento. WordPerch no las ha comprobado."
+  },
+  "adminAgentDownloads": {
+    "en": "AI program downloads",
+    "es": "Descargas de programas de IA"
+  },
+  "adminAgentDownloadsHelp": {
+    "en": "WordPerch doesn’t include these programs. Each one comes from its own vendor once you accept that vendor’s terms.",
+    "es": "WordPerch no incluye estos programas. Cada uno viene de su propio proveedor cuando aceptas sus condiciones."
+  },
+  "adminAgentReadTerms": {
+    "en": "Read the terms",
+    "es": "Leer las condiciones"
+  },
+  "adminAgentAllow": {
+    "en": "Allow download",
+    "es": "Permitir la descarga"
+  },
+  "adminAgentAllowTitle": {
+    "en": "Download %1$s?",
+    "es": "¿Descargar %1$s?"
+  },
+  "adminAgentAllowTerms": {
+    "en": "Read %1$s’s terms first: %2$s",
+    "es": "Lee antes las condiciones de %1$s: %2$s"
+  },
+  "adminAgentAllowSources": {
+    "en": "Your server will download it from: %1$s",
+    "es": "Tu servidor lo descargará de: %1$s"
+  },
+  "adminAgentAllowConfirm": {
+    "en": "I’ve read the terms. Allow download",
+    "es": "He leído las condiciones. Permitir la descarga"
+  },
+  "adminAgentAllowed": {
+    "en": "Download allowed · %1$s",
+    "es": "Descarga permitida · %1$s"
+  },
+  "adminAgentWaiting": {
+    "en": "Not allowed yet. Nothing is downloaded until you allow it.",
+    "es": "Aún no se permite. No se descarga nada hasta que lo permitas."
+  },
+  "adminAgentStop": {
+    "en": "Stop downloading",
+    "es": "Dejar de descargar"
+  },
+  "adminAgentStopTitle": {
+    "en": "Stop downloading %1$s?",
+    "es": "¿Dejar de descargar %1$s?"
+  },
+  "adminAgentStopHelp": {
+    "en": "The downloaded files are deleted. A version already set up keeps working.",
+    "es": "Se eliminan los archivos descargados. Una versión ya instalada sigue funcionando."
+  },
+  "adminAgentNotReviewed": {
+    "en": "WordPerch hasn’t reviewed this program. You’re responsible for following %1$s’s terms.",
+    "es": "WordPerch no ha revisado este programa. Eres responsable de cumplir las condiciones de %1$s."
+  },
+  "adminAgentBundled": {
+    "en": "Version chosen by this WordPerch release",
+    "es": "Versión elegida por esta edición de WordPerch"
+  },
+  "adminAgentSigned": {
+    "en": "Version signed by WordPerch",
+    "es": "Versión firmada por WordPerch"
+  },
+  "adminAgentOwnKey": {
+    "en": "Version signed with your own key",
+    "es": "Versión firmada con tu propia clave"
+  },
+  "adminAgentFromPlugin": {
+    "en": "From a plugin",
+    "es": "De un complemento"
+  },
+  "adminAgentRegistry": {
+    "en": "Program updates",
+    "es": "Actualizaciones de programas"
+  },
+  "adminAgentRegistryHelp": {
+    "en": "A registry can offer newer signed versions between WordPerch releases.",
+    "es": "Un registro puede ofrecer versiones firmadas más recientes entre ediciones de WordPerch."
+  },
+  "adminAgentRegistryNone": {
+    "en": "No registry is set. The versions in this WordPerch release are used.",
+    "es": "No hay ningún registro. Se usan las versiones de esta edición de WordPerch."
+  },
+  "adminAgentRegistryChoose": {
+    "en": "Choose a registry",
+    "es": "Elegir un registro"
+  },
+  "adminAgentRegistryAddressHint": {
+    "en": "Such as ghcr.io/example/recipes.",
+    "es": "Por ejemplo, ghcr.io/example/recipes."
+  },
+  "adminAgentRegistryKeysHint": {
+    "en": "Paste one to five public keys, each from its BEGIN line to its END line.",
+    "es": "Pega de una a cinco claves públicas, cada una desde su línea BEGIN hasta su línea END."
+  },
+  "adminAgentRegistryForget": {
+    "en": "Remove this registry?",
+    "es": "¿Quitar este registro?"
+  },
+  "adminAgentRegistryForgetHelp": {
+    "en": "Its keys and versions are forgotten. The versions in this WordPerch release are used again.",
+    "es": "Se olvidan sus claves y versiones. Se vuelven a usar las versiones de esta edición de WordPerch."
+  },
+  "adminPluginRuns": {
+    "en": "Runs %1$s, made by %2$s, in the sandbox",
+    "es": "Ejecuta %1$s, de %2$s, en el entorno aislado"
+  },
+  "adminPluginRunsFrom": {
+    "en": "Downloaded from: %1$s",
+    "es": "Se descarga de: %1$s"
+  },
+  "adminPluginRunsHosts": {
+    "en": "Can only reach: %1$s",
+    "es": "Solo puede conectarse a: %1$s"
+  },
+  "adminPluginRunsSignIn": {
+    "en": "Readers sign in at %1$s",
+    "es": "Los lectores inician sesión en %1$s"
   }
 }

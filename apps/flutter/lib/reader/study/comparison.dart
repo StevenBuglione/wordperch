@@ -260,12 +260,18 @@ class _Cost extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch;
-    final credit = plan.billing != 'chatgpt-plan';
+    final shared = plan.billing == sharedProgram;
+    final credit =
+        !shared &&
+        plan.billing != 'chatgpt-plan' &&
+        !programPayers.contains(plan.billing);
     final ceiling = plan.cost?['ceiling'] as int?,
         estimate = plan.cost?['estimate'] as int?,
         currency = plan.cost?['currency'] as String?;
     final service = plan.recipient;
-    final button = !credit
+    final button = shared
+        ? 'Compare with $service'
+        : !credit
         ? 'Uses your $service plan'
         : currency == null
         ? 'Compare on your $service account'
@@ -276,7 +282,9 @@ class _Cost extends StatelessWidget {
         : ceiling != null
         ? 'Compare for up to ${spendText(ceiling, currency)}'
         : 'Compare on your $service account';
-    final pays = !credit
+    final pays = shared
+        ? 'Your server’s owner provides it, so it costs you nothing.'
+        : !credit
         ? 'It counts toward your $service plan’s limits.'
         : ceiling != null && currency != null
         ? 'Your $service credits pay for it, never more than ${spendText(ceiling, currency)} with your first answer.'
@@ -287,7 +295,7 @@ class _Cost extends StatelessWidget {
         text('Compare with ${plan.answerLabel}?', tv ? 29 : 20, bold: true),
         gap(12),
         text(
-          'Sends the same passages to $service on your account. $pays Your first answer isn’t asked again.',
+          'Sends the same passages to $service${shared ? '' : ' on your account'}. $pays Your first answer isn’t asked again.',
           tv ? 23 : 16,
           height: 1.4,
         ),

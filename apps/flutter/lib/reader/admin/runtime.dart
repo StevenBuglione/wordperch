@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../i18n/language.dart';
+import 'agent_downloads.dart';
 import 'common.dart';
 
 class ContainerStatus extends StatelessWidget {
@@ -80,6 +81,8 @@ class ContainerStatus extends StatelessWidget {
               ]),
             ],
           ]),
+        if (data['recipes'] case final Json recipes)
+          AgentDownloads(recipes, page),
         if (runs.isNotEmpty) section(context.words.adminColumnRecentRuns),
         for (final run in runs.take(6))
           ListTile(

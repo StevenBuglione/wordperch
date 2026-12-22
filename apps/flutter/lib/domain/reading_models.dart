@@ -13,6 +13,9 @@ final freeModelId = RegExp(
   r'^[a-zA-Z0-9][a-zA-Z0-9_.-]*/[a-zA-Z0-9][a-zA-Z0-9_.-]*:free$',
 );
 
+const sharedProgram = 'program-shared';
+const programPayers = {'program-account', sharedProgram};
+
 class ReadingModel {
   ReadingModel(wire.ModelOption v)
     : id = v.id,
@@ -37,7 +40,8 @@ class ReadingModel {
     }
     if (server) return true;
     if (!id.startsWith('account:') || id.length <= 8) return false;
-    return destination == 'openrouter' && billing == 'personal-credits' ||
+    return programPayers.contains(billing) ||
+        destination == 'openrouter' && billing == 'personal-credits' ||
         destination == 'openai' &&
             billing == 'chatgpt-plan' &&
             task == 'explain';

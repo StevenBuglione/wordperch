@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import 'agent_downloads.dart';
 import 'common.dart';
 
 String describe(String value) => switch (value) {
@@ -37,6 +38,29 @@ Widget declaration(BuildContext context, Json entry) {
         if (data['signIn'] == 'READER') Text(w.adminPluginSignInReader),
         Text(w.adminPluginOwnWords, style: const TextStyle(color: muted)),
       ],
+      gap(8),
+    ],
+  );
+}
+
+Widget supplied(BuildContext context, Json entry) {
+  final runs = entry['runs'] as Json?;
+  if (runs == null) return const SizedBox.shrink();
+  final w = context.words;
+  final vendor = runs['vendor'] as String;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        w.adminPluginRuns('${runs['name']} ${runs['version']}', vendor),
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      Text(w.adminPluginRunsFrom(listText(runs['sources']))),
+      Text(w.adminPluginRunsHosts(listText(runs['hosts']))),
+      if (runs['signIn'] case final String page)
+        Text(w.adminPluginRunsSignIn(page)),
+      if (runs['notice'] != null) Text(w.adminAgentNotReviewed(vendor)),
+      ProgramTerms(runs['terms'] as String),
       gap(8),
     ],
   );

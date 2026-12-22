@@ -4,7 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
-import 'package:wordperch_playground/data/api/models.g.dart' show ConsentTerms;
+import 'package:wordperch_playground/data/api/models.g.dart'
+    show ConsentTerms, ModelOption;
 import 'package:wordperch_playground/data/reading_models.dart';
 import 'package:wordperch_playground/data/spending.dart';
 import 'package:wordperch_playground/domain/model_review.dart';
@@ -69,6 +70,21 @@ Json sample() => {
 };
 
 void main() {
+  test('a program from a plugin powers the tasks it offers', () {
+    for (final payer in programPayers) {
+      final offered = ReadingModel(
+        ModelOption.fromJson({
+          ...model('account:hello-agent', route: 'Example', payer: payer),
+          'status': 'ready',
+          'tasks': ['ask', 'quiz'],
+        }),
+      );
+      expect(offered.supports('ask'), isTrue);
+      expect(offered.supports('quiz'), isTrue);
+      expect(offered.supports('explain'), isFalse);
+      expect(offered.server, isFalse);
+    }
+  });
   test('micro-unit amounts, existing custom choices and exact disclosure', () {
     expect(
       [

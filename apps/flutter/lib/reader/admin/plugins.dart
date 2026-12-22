@@ -197,6 +197,7 @@ class _PluginState extends State<_Plugin> {
             when description.isNotEmpty)
           Text(description),
         declaration(context, plugin),
+        supplied(context, plugin),
         permissions(context, plugin),
         if (!waiting && settings.isNotEmpty)
           _Settings(settings, id, widget.page),
