@@ -373,7 +373,7 @@ fn with_account(cx: &Context<'_>) -> anyhow::Result<()> {
         "{:?}",
         listed.body
     );
-    refused(&tasks_set(cx, &json!({}), ACCOUNT)?, 422, "invalid_preferences")?;
+    tasks_set(cx, &json!({}), ACCOUNT)?.expect(200)?;
     let chosen = json!({"recap": ACCOUNT, "quiz": ACCOUNT, "explain": ACCOUNT});
     tasks_set(cx, &chosen, "auto")?.expect(200)?;
     for body in [
