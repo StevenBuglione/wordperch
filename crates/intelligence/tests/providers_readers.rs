@@ -11,8 +11,8 @@ use rusqlite::Connection;
 use wordperch_intelligence::gate::{Outcome, Receipt, Usage};
 use wordperch_intelligence::providers::readers::ReaderProviders;
 use wordperch_intelligence::providers::{
-    AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Draft, Failure, Identity,
-    Problem, SignIn, Surface, TaskRequest, TaskResult,
+    AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Draft, Failure, Problem, SignIn,
+    Surface, TaskRequest, TaskResult,
 };
 use wordperch_intelligence::tasks::model::TaskKind;
 use wordperch_intelligence::tasks::store::{Handle, Start, Tasks};
@@ -142,17 +142,17 @@ impl AccountProvider for Scripted {
 
 fn declaration() -> Declaration {
     Declaration {
-        id: "openrouter",
-        label: "OpenRouter",
-        recipient: "OpenRouter",
-        payer: "reader",
+        id: "openrouter".into(),
+        label: "OpenRouter".into(),
+        recipient: "OpenRouter".into(),
+        payer: "reader".into(),
         tasks: vec![Capability {
             task: "explain",
             prose: false,
         }],
-        cost: "Your credits.",
-        data_handling: "The passages.",
-        monogram: Some("OR"),
+        cost: "Your credits.".into(),
+        data_handling: "The passages.".into(),
+        monogram: Some("OR".into()),
         via: None,
     }
 }
@@ -163,7 +163,7 @@ fn scripted(act: Act, usage: Option<Usage>) -> (Arc<Scripted>, ReaderProviders) 
         act: Mutex::new(act),
         usage,
     });
-    let readers = ReaderProviders::new(Arc::<Scripted>::clone(&provider), Identity::OpenRouter);
+    let readers = ReaderProviders::new(Arc::<Scripted>::clone(&provider));
     (provider, readers)
 }
 

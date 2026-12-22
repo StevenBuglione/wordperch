@@ -76,7 +76,7 @@ async fn adopt(bench: &Bench, bytes: &[u8]) -> Result<Recipes, String> {
     }
     let registry = Registry::start(Vec::new()).map_err(|e| e.to_string())?;
     registry.set_artifacts(vec![Artifact {
-        repository: format!("recipes/{}", bench.known.id),
+        repository: format!("recipes/{}", &bench.known.id),
         tag: "latest".into(),
         media: MEDIA_TYPE.into(),
         bytes: bytes.to_vec(),
@@ -88,14 +88,14 @@ async fn adopt(bench: &Bench, bytes: &[u8]) -> Result<Recipes, String> {
     recipes
         .use_registry(&address, &[registry.public_key()])
         .map_err(|e| e.0)?;
-    if let Refreshed::Kept(problem) = recipes.refresh(bench.known.id, SystemTime::now()).await {
+    if let Refreshed::Kept(problem) = recipes.refresh(&bench.known.id, SystemTime::now()).await {
         return Err(problem);
     }
     recipes
-        .approve(bench.known.id, bench.known.terms, SystemTime::now())
+        .approve(&bench.known.id, &bench.known.terms, SystemTime::now())
         .map_err(|e| e.0)?;
     let chosen = recipes
-        .chosen(bench.known.id, &platform)
+        .chosen(&bench.known.id, &platform)
         .ok_or("No recipe was chosen")?;
     if chosen.document == bench.document {
         Ok(recipes)
@@ -120,7 +120,7 @@ async fn image(bench: &Bench, recipes: Recipes) -> Result<ImageFacts, String> {
         proxy: proxy(&bench.vendor),
         recipes: Arc::new(recipes),
     };
-    let plan = programs::plan(bench.known.id, &bench.runtime, &environment(&bench.state), &hosting)
+    let plan = programs::plan(&bench.known.id, &bench.runtime, &environment(&bench.state), &hosting)
         .ok_or("This WordPerch can't build the program's image")?;
     let ledger = Arc::new(MemoryLedger::default());
     let images = RecipeImages::new(bench.runtime.clone(), ledger, BTreeSet::new()).trusting(Arc::new(|_| true));
@@ -132,7 +132,7 @@ async fn image(bench: &Bench, recipes: Recipes) -> Result<ImageFacts, String> {
         ImageUpdate::Failed { reasons, .. } => return Err(reasons.join("; ")),
         ImageUpdate::Unchanged { .. } => return Err("The store already held the image".to_owned()),
     }
-    let described = images.describe(bench.known.id).await;
+    let described = images.describe(&bench.known.id).await;
     described
         .current
         .and_then(|report| report.facts)
@@ -258,7 +258,7 @@ async fn refused_sign_in(bench: &Bench, provider: &dyn AccountProvider) -> Check
     if !sign_in.authorize_url().starts_with("https://") {
         return Err("The sign-in address isn't HTTPS".to_owned());
     }
-    if let Some(code) = programs::wrong_code(bench.known.id) {
+    if let Some(code) = programs::wrong_code(&bench.known.id) {
         let code = sign_in.prepare(&code).map_err(|e| e.to_string())?;
         if sign_in.submit(code).await.is_ok() {
             return Err("A wrong code was accepted".to_owned());
@@ -281,7 +281,7 @@ async fn check(bench: &Bench, bytes: &[u8]) -> [Checked; 4] {
         let facts = image(bench, recipes).await;
         bench.vendor.close().await;
         let hosting = hosting(bench, facts?);
-        programs::connect(bench.known.id, hosting, &bench.vendor, &bench.state, &bench.canary).await
+        programs::connect(&bench.known.id, hosting, &bench.vendor, &bench.state, &bench.canary).await
     };
     let Connected { provider, .. } = &match ready.await {
         Ok(connected) => connected,
@@ -302,7 +302,7 @@ async fn a_candidate_recipe_and_its_program_pass_every_check() {
     let state = PathBuf::from(setting("WORDPERCH_QUALIFY_STATE"));
     let bytes = std::fs::read(state.join("recipe.json")).unwrap();
     let known = program(&setting("WORDPERCH_QUALIFY_PROGRAM")).unwrap();
-    let document = Document::parse(&bytes, known.id, Addresses::Official).unwrap_or_else(|e| panic!("{}", e.0));
+    let document = Document::parse(&bytes, &known.id, Addresses::Official).unwrap_or_else(|e| panic!("{}", e.0));
     let engines = Engines::system(&environment(&state), &format!("qualify {}", std::process::id())).await;
     let status = engines.detect().await;
     let version = match &status {
@@ -313,7 +313,7 @@ async fn a_candidate_recipe_and_its_program_pass_every_check() {
     let canary = setting("WORDPERCH_QUALIFY_CANARY");
     let canaries = [canary.clone(), IMAGE_USER.to_owned()];
     let helpers = PathBuf::from(setting("WORDPERCH_AGENT_HELPERS"));
-    let vendor = Vendor::build(&runtime, provider_of(known.id), &helpers, &state, &canaries)
+    let vendor = Vendor::build(&runtime, provider_of(&known.id), &helpers, &state, &canaries)
         .await
         .unwrap();
     let bench = Bench {

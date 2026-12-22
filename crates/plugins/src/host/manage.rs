@@ -55,6 +55,9 @@ impl Host {
     }
 
     fn admit(&self, package: &Package) -> Result<(), HostError> {
+        if super::harnesses::describes_no_program(package) {
+            return Err(InvalidPlugin(super::harnesses::NO_PROGRAM.into()).into());
+        }
         let known = state::record(&self.0.services.store, &package.manifest.id)?;
         if self.vouched(package) || super::status::reviewed(package, known.as_ref()) || self.developer()?.on {
             return Ok(());
@@ -104,7 +107,7 @@ impl Host {
         let reviewed = self.vouched(&package).then(|| package.sha256.clone());
         let store = &self.0.services.store;
         let mut settings = state::record(store, id)?.map_or_else(Vec::new, |record| record.settings);
-        if package.provider() {
+        if package.pinned() {
             settings = vec![(super::providers::PIN.to_owned(), package.sha256)];
         }
         state::save(

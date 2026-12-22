@@ -141,9 +141,15 @@ pub struct AgentRecipe {
     pub revision: u32,
     pub origin: AgentRecipeOrigin,
     #[wire(
-        description = "Bundled with the server or signed by WordPerch. A recipe signed only by the owner's own key isn't reviewed."
+        description = "Bundled with the server or signed by WordPerch. A recipe signed only by the owner's own key, or from a plugin WordPerch hasn't reviewed, isn't."
     )]
     pub reviewed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Present when WordPerch hasn't reviewed the recipe: who is responsible for the vendor's terms"
+    )]
+    pub notice: Option<String>,
     #[wire(description = "The id of the key that signed it. Null for a bundled recipe.")]
     pub signed_by: Option<String>,
     pub vendor: String,
@@ -175,6 +181,8 @@ pub enum AgentRecipeOrigin {
     WordPerch,
     #[serde(rename = "owner")]
     Owner,
+    #[serde(rename = "plugin")]
+    Plugin,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

@@ -275,6 +275,7 @@
               ./plugins/sdk/rust/src/manifest/declared.rs
               ./plugins/sdk/rust/src/manifest/harness.rs
               ./plugins/sdk/rust/src/manifest/protocol.rs
+              ./plugins/sdk/rust/src/manifest/supply.rs
               ./VERSION
               (pkgs.lib.fileset.maybeMissing ./CHANGELOG.md)
             ];

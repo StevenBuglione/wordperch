@@ -2,6 +2,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use wordperch_accounts_api::vault;
 use wordperch_agents::supervisor::ImageFn;
+use wordperch_harness_api::{ProgramSignIn, Supplied};
 use wordperch_store::Store;
 
 use super::claude::ClaudeProvider;
@@ -9,10 +10,11 @@ use super::codex::{CodexProvider, Vault};
 use super::hosting::Hosting;
 use super::keys::VaultKeys;
 use super::opencode::{OpenCodeProvider, ReaderRoute};
+use super::plugged::PluggedProvider;
 use super::readers::{ExplainFn, OperatorFn, PrecheckFn, ReaderProviders};
 use super::router::{self, AeadFn, Decimal, OpenRouter, Retention, RouterRoute};
 use super::routes::{self, AccountRoute};
-use super::{Failure, Identity, Problem};
+use super::{Failure, Problem, Text};
 use crate::settings::{self, ReaderOpenCode};
 
 pub const CODEX_NOT_FOR_YOU: &str = "Not available for your account yet. Only the person who runs this server can use \
@@ -46,7 +48,7 @@ impl std::fmt::Debug for Wiring {
 fn permitted(db: &rusqlite::Connection, all: Vec<Entry>) -> wordperch_store::Result<Vec<Entry>> {
     let mut kept = Vec::new();
     for entry in all {
-        if allowed(db, entry.id)? {
+        if allowed(db, &entry.id)? {
             kept.push(entry);
         }
     }
@@ -133,7 +135,7 @@ pub fn claude(wiring: &Wiring) -> Entry {
         "claude",
         "Claude",
         "claude.ai",
-        ReaderProviders::new(Arc::new(provider), Identity::Claude),
+        ReaderProviders::new(Arc::new(provider)),
         "paste_code",
     )
 }
@@ -154,7 +156,7 @@ fn codex_entry(wiring: &Wiring) -> (Entry, CodexProvider) {
             .is_some_and(|o| o == reader)
     });
     let check = Arc::clone(&operator);
-    let connections = ReaderProviders::new(Arc::new(provider.clone()), Identity::ChatGpt).operator(operator);
+    let connections = ReaderProviders::new(Arc::new(provider.clone())).operator(operator);
     let entry = Entry {
         slot: Some(vault::CODEX),
         not_for: Arc::new(move |reader: &str| (!check(reader)).then_some(CODEX_NOT_FOR_YOU)),
@@ -164,16 +166,16 @@ fn codex_entry(wiring: &Wiring) -> (Entry, CodexProvider) {
 }
 
 fn entry(
-    id: &'static str,
-    label: &'static str,
-    domain: &'static str,
+    id: impl Into<Text>,
+    label: impl Into<Text>,
+    domain: impl Into<Text>,
     connections: ReaderProviders,
     method: &'static str,
 ) -> Entry {
     Entry {
-        id,
-        label,
-        domain,
+        id: id.into(),
+        label: label.into(),
+        domain: domain.into(),
         connections: Arc::new(connections),
         method,
         slot: None,
@@ -181,6 +183,33 @@ fn entry(
         harness: None,
         cost: None,
         data_handling: None,
+    }
+}
+
+fn plugged(wiring: &Wiring, supplied: &Arc<Supplied>) -> Entry {
+    let supply = &supplied.supply;
+    let provider = PluggedProvider::new(
+        wiring.hosting.clone(),
+        Arc::clone(supplied),
+        super::plugged::Times::default(),
+    );
+    let method = match supply.sign_in {
+        ProgramSignIn::PasteCode { .. } => "paste_code",
+        ProgramSignIn::None | ProgramSignIn::DeviceCode { .. } => "device_code",
+    };
+    let domain = supply.sign_in.host().or_else(|| {
+        let rest = supply.terms.strip_prefix("https://")?;
+        rest.split('/').next()
+    });
+    Entry {
+        harness: Some(supplied.plugin.clone().into()),
+        ..entry(
+            supplied.id.clone(),
+            supply.name.clone(),
+            domain.unwrap_or_default().to_owned(),
+            ReaderProviders::new(Arc::new(provider)),
+            method,
+        )
     }
 }
 
@@ -235,14 +264,14 @@ pub fn readers_open_code(wiring: &Wiring, named: Option<&RouterRoute>) -> Entry 
             reason
         }
     });
-    let connections = ReaderProviders::new(Arc::new(provider), Identity::OpenRouter)
+    let connections = ReaderProviders::new(Arc::new(provider))
         .precheck(precheck)
         .explain(explain);
     Entry {
         slot: Some(vault::OPENROUTER),
-        harness: Some("opencode"),
-        cost: Some(OPENCODE_COST),
-        data_handling: Some(OPENCODE_DATA),
+        harness: Some("opencode".into()),
+        cost: Some(OPENCODE_COST.into()),
+        data_handling: Some(OPENCODE_DATA.into()),
         ..entry("openrouter", "OpenRouter", "openrouter.ai", connections, "api_key")
     }
 }
@@ -370,6 +399,7 @@ pub struct Accounts {
     owner: Mutex<Option<(ReaderOpenCode, Vec<Entry>)>>,
     voice: Option<CodexProvider>,
     named: Option<String>,
+    plugged: Mutex<Vec<(Arc<Supplied>, Entry)>>,
 }
 
 impl std::fmt::Debug for Accounts {
@@ -393,6 +423,7 @@ impl Accounts {
             owner: Mutex::new(None),
             voice,
             named,
+            plugged: Mutex::default(),
         }
     }
 
@@ -400,8 +431,22 @@ impl Accounts {
         self.voice.as_ref()
     }
 
+    fn plugged(&self) -> Vec<Entry> {
+        let mut held = self.plugged.lock().unwrap_or_else(PoisonError::into_inner);
+        let supplied = self.wiring.hosting.harnesses.supplied().into_iter();
+        *held = supplied
+            .map(|supplied| {
+                let kept = held.iter().find(|(known, _)| *known == supplied);
+                let entry = kept.map_or_else(|| plugged(&self.wiring, &supplied), |(_, entry)| entry.clone());
+                (supplied, entry)
+            })
+            .collect();
+        held.iter().map(|(_, entry)| entry.clone()).collect()
+    }
+
     fn all(&self) -> wordperch_store::Result<Vec<Entry>> {
         let mut entries = self.listed.clone();
+        entries.extend(self.plugged());
         if self.lists_openrouter {
             return Ok(entries);
         }
@@ -425,7 +470,7 @@ impl Accounts {
     pub fn routes(&self) -> wordperch_store::Result<Vec<Arc<AccountRoute>>> {
         let mut routes = Vec::new();
         for entry in self.entries()? {
-            let route = match entry.id {
+            let route = match entry.id.as_ref() {
                 "claude" => routes::claude(entry),
                 "codex" => match &self.voice {
                     Some(provider) => routes::codex(entry, provider),
@@ -438,7 +483,7 @@ impl Accounts {
                     };
                     routes::open_router(entry, model)
                 }
-                _ => continue,
+                _ => routes::plugged(entry),
             };
             routes.push(Arc::new(route));
         }

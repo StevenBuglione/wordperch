@@ -393,13 +393,13 @@ async fn a_dropped_task_removes_its_containers_and_is_recorded_as_stopped() {
 async fn a_readers_key_answers_through_the_gate_once_they_accepted_the_free_terms() {
     use wordperch_intelligence::gate::{self, Gated};
     use wordperch_intelligence::providers::readers::ReaderProviders;
-    use wordperch_intelligence::providers::{Identity, routes};
+    use wordperch_intelligence::providers::routes;
     use wordperch_intelligence::tasks::store::Tasks;
 
     let world = world().await;
     let (_dir, store) = support::store::store();
     let tasks = Tasks::new(Arc::clone(&store));
-    let readers = ReaderProviders::new(Arc::new(world.provider()), Identity::OpenRouter);
+    let readers = ReaderProviders::new(Arc::new(world.provider()));
     let route = routes::open_router(support::store::entry("openrouter", readers), MODEL.into());
     let gated = Gated {
         tasks: &tasks,

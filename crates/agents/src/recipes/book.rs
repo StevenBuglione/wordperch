@@ -9,7 +9,8 @@ use wordperch_artifacts::registry::Registry;
 use wordperch_artifacts::signing::{self, Keys};
 
 use super::document::{Addresses, Document, Limits};
-use super::programs::{PROGRAMS, program};
+use super::programs::{PROGRAMS, Program};
+use super::supplied::{Supplied, SuppliedFn, plugin_key};
 use super::supply::Approval;
 use super::{Declaration, HarnessRecipe, ImageRecipe, bundled};
 use crate::Refused;
@@ -28,17 +29,22 @@ pub enum Origin {
     Bundled,
     WordPerchKey(String),
     OwnerKey(String),
+    Plugin { key: String, reviewed: bool },
 }
 
 impl Origin {
     pub const fn reviewed(&self) -> bool {
-        !matches!(self, Self::OwnerKey(_))
+        match self {
+            Self::Bundled | Self::WordPerchKey(_) => true,
+            Self::OwnerKey(_) => false,
+            Self::Plugin { reviewed, .. } => *reviewed,
+        }
     }
 
     pub fn key(&self) -> Option<&str> {
         match self {
             Self::Bundled => None,
-            Self::WordPerchKey(key) | Self::OwnerKey(key) => Some(key),
+            Self::WordPerchKey(key) | Self::OwnerKey(key) | Self::Plugin { key, .. } => Some(key),
         }
     }
 }
@@ -77,6 +83,7 @@ impl Chosen {
 pub struct Trust {
     allow_unreviewed: AllowFn,
     wordperch_keys: Keys,
+    supplied: SuppliedFn,
 }
 
 impl std::fmt::Debug for Trust {
@@ -96,7 +103,14 @@ impl Trust {
         Self {
             allow_unreviewed,
             wordperch_keys: signing::wordperch_keys(),
+            supplied: Arc::new(Vec::new),
         }
+    }
+
+    #[must_use]
+    pub fn supplying(mut self, supplied: SuppliedFn) -> Self {
+        self.supplied = supplied;
+        self
     }
 
     #[doc(hidden)]
@@ -318,7 +332,23 @@ impl Recipes {
         }
     }
 
+    pub fn programs(&self) -> Vec<Program> {
+        let supplied = self.supplied().into_iter().map(|one| one.program.clone());
+        PROGRAMS.iter().cloned().chain(supplied).collect()
+    }
+
+    pub fn program(&self, id: &str) -> Option<Program> {
+        self.programs().into_iter().find(|program| program.id == id)
+    }
+
+    fn supplied(&self) -> Vec<Arc<Supplied>> {
+        (self.trust.supplied)()
+    }
+
     pub fn trusts(&self, signed: &SignedRecipe) -> bool {
+        if plugin_key(&signed.key) {
+            return self.supplied().iter().any(|one| one.key() == signed.key);
+        }
         self.keys().contains_key(&signed.key) && self.trust.accepts(&self.origin(&signed.key))
     }
 
@@ -361,6 +391,18 @@ impl Recipes {
                     self.trust.accepts(&chosen.origin) && chosen.document.suits(WORDPERCH_VERSION.trim())
                 }))
                 .collect();
+        known.extend(
+            self.supplied()
+                .iter()
+                .filter(|one| one.program.id == program)
+                .map(|one| Chosen {
+                    document: one.document.clone(),
+                    origin: Origin::Plugin {
+                        key: one.key(),
+                        reviewed: one.reviewed,
+                    },
+                }),
+        );
         known.sort_by(|a, b| b.document.order(&a.document));
         known
     }
@@ -417,7 +459,8 @@ impl Recipes {
     pub(super) fn accept(&self, id: &str, fetched: Fetched) -> Result<bool, Refused> {
         self.check_key(&fetched.key)?;
         let offered = Document::parse(&fetched.recipe, id, self.addresses)?;
-        let name = program(id).map_or(id, |p| p.name);
+        let known = self.program(id);
+        let name = known.as_ref().map_or(id, |p| p.name.as_ref());
         if !offered.suits(WORDPERCH_VERSION.trim()) {
             return Err(Refused::new(format!(
                 "The recipe for {name} {} needs WordPerch {} or newer. This server runs {}",
@@ -463,13 +506,17 @@ impl Recipes {
     }
 
     pub fn declarations(&self, running: &dyn Fn(&str) -> Option<SignedRecipe>) -> Vec<Declaration> {
-        PROGRAMS
+        self.programs()
             .iter()
             .map(|program| {
                 let mut declaration = super::declaration(program);
+                if declaration.recipe.is_none() {
+                    let chosen = self.known(&program.id).into_iter().next();
+                    declaration.recipe = chosen.and_then(|chosen| chosen.document.recipe());
+                }
                 if let (Some(recipe), Some(signed)) = (
                     declaration.recipe.as_mut(),
-                    running(program.id).filter(|signed| self.trusts(signed)),
+                    running(&program.id).filter(|signed| self.trusts(signed)),
                 ) {
                     recipe.egress = signed.hosts;
                 }

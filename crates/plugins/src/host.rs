@@ -21,6 +21,7 @@ use files::{Kind, files, kind, modified};
 use status::{blocker, file_of, info, unreadable};
 
 mod files;
+mod harnesses;
 mod manage;
 mod providers;
 mod registry;
@@ -92,6 +93,15 @@ enum Entry {
     Java { file: String, id: String },
 }
 
+impl Entry {
+    fn package(&self) -> Option<&Package> {
+        match self {
+            Self::Valid { package, .. } => Some(package),
+            Self::Invalid { .. } | Self::Java { .. } => None,
+        }
+    }
+}
+
 #[derive(Default)]
 struct Shared {
     known: Vec<Entry>,
@@ -107,6 +117,7 @@ struct Inner {
     incoming: PathBuf,
     engine: Engine,
     bundled: tokio::sync::OnceCell<Package>,
+    harnesses: tokio::sync::Mutex<HashMap<String, Arc<wordperch_harness_api::Loaded>>>,
     linker: Linker<State>,
     services: Services,
     options: Options,
@@ -167,6 +178,7 @@ impl Host {
             incoming,
             engine,
             bundled: tokio::sync::OnceCell::new(),
+            harnesses: tokio::sync::Mutex::default(),
             linker,
             services,
             options,
@@ -308,7 +320,7 @@ impl Host {
                 .is_some_and(|(digest, _)| *digest == package.sha256);
             (shared.loaded.contains_key(id), failed)
         };
-        if package.provider() {
+        if package.pinned() {
             return Ok(());
         }
         if let (true, false, false, Some(record)) = (wanted, loaded, failed, record) {

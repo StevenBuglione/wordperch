@@ -1,4 +1,5 @@
 use crate::Hosts;
+use crate::providers::Text;
 use std::sync::Arc;
 use wordperch_core::db::Db;
 
@@ -12,31 +13,31 @@ pub trait Accounts<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 
 pub type NotForFn = Arc<dyn Fn(&str) -> Option<&'static str> + Send + Sync>;
 
 pub struct Entry<D: Db, I: Hosts<D>> {
-    pub id: &'static str,
-    pub label: &'static str,
-    pub domain: &'static str,
+    pub id: Text,
+    pub label: Text,
+    pub domain: Text,
     pub connections: Arc<I::ReaderProviders>,
     pub method: &'static str,
     pub slot: Option<wordperch_accounts_api::vault::Slot>,
     pub not_for: NotForFn,
-    pub harness: Option<&'static str>,
-    pub cost: Option<&'static str>,
-    pub data_handling: Option<&'static str>,
+    pub harness: Option<Text>,
+    pub cost: Option<Text>,
+    pub data_handling: Option<Text>,
 }
 
 impl<D: Db, I: Hosts<D>> Clone for Entry<D, I> {
     fn clone(&self) -> Self {
         Self {
-            id: self.id,
-            label: self.label,
-            domain: self.domain,
+            id: self.id.clone(),
+            label: self.label.clone(),
+            domain: self.domain.clone(),
             connections: Arc::clone(&self.connections),
             method: self.method,
             slot: self.slot,
             not_for: Arc::clone(&self.not_for),
-            harness: self.harness,
-            cost: self.cost,
-            data_handling: self.data_handling,
+            harness: self.harness.clone(),
+            cost: self.cost.clone(),
+            data_handling: self.data_handling.clone(),
         }
     }
 }

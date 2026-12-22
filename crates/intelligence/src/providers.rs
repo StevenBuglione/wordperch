@@ -9,6 +9,7 @@ pub mod lines;
 pub mod opencode;
 mod pattern;
 pub mod plans;
+pub mod plugged;
 pub mod readers;
 pub mod router;
 pub mod routes;
@@ -22,7 +23,7 @@ pub use wordperch_intelligence_api::providers::Problem;
 pub use wordperch_intelligence_api::providers::code;
 pub use wordperch_intelligence_api::providers::{AccountProvider, BoxFuture, Disconnection, SignIn};
 pub use wordperch_intelligence_api::providers::{AccountStatus, Surface};
-pub use wordperch_intelligence_api::providers::{Declaration, Identity};
+pub use wordperch_intelligence_api::providers::{Declaration, Text};
 
 pub(crate) fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write as _;

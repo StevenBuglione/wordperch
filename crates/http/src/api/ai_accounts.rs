@@ -84,6 +84,7 @@ pub(super) async fn accounts<S: Services>(api: &Arc<Api<S>>) -> Result<Arc<Accou
         .get_or_try_init(|| async {
             let store = api.store()?;
             let host = api.agent_host.host(api).await;
+            let harnesses = S::harnesses(api.plugin_host().await);
             let weak: Weak<Api<S>> = Arc::downgrade(api);
             let openrouter_api = api
                 .config
@@ -95,6 +96,7 @@ pub(super) async fn accounts<S: Services>(api: &Arc<Api<S>>) -> Result<Arc<Accou
                 store,
                 Arc::new(move || weak.upgrade().and_then(|api| api.aead())),
                 host.as_ref(),
+                harnesses,
                 openrouter_api,
             )))
         })
@@ -159,19 +161,19 @@ fn guarded(trusted_origin: bool) -> Result<(), Stop> {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Connection {
-    provider: &'static str,
-    label: &'static str,
-    domain: &'static str,
+    provider: String,
+    label: String,
+    domain: String,
     state: String,
     method: &'static str,
     last_used_at: Option<i64>,
     credential: Option<String>,
     tasks: Vec<String>,
-    cost: Option<&'static str>,
-    data_handling: Option<&'static str>,
+    cost: Option<String>,
+    data_handling: Option<String>,
     reason: Option<&'static str>,
-    harness: Option<&'static str>,
-    monogram: Option<&'static str>,
+    harness: Option<String>,
+    monogram: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -214,9 +216,9 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
         };
         let declared = entry.connections.declaration();
         connections.push(Connection {
-            provider: entry.id,
-            label: entry.label,
-            domain: entry.domain,
+            provider: entry.id.to_string(),
+            label: entry.label.to_string(),
+            domain: entry.domain.to_string(),
             state,
             method: entry.method,
             last_used_at: kept.and_then(|k| k.last_used_at),
@@ -225,11 +227,17 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
                 .filter(|_| entry.method == "api_key")
                 .map(|slot| format!("{}/{}", slot.kind, slot.provider)),
             tasks: declared.task_names(),
-            cost: Some(entry.cost.unwrap_or(declared.cost)),
-            data_handling: Some(entry.data_handling.unwrap_or(declared.data_handling)),
+            cost: Some(entry.cost.as_ref().unwrap_or(&declared.cost).to_string()),
+            data_handling: Some(
+                entry
+                    .data_handling
+                    .as_ref()
+                    .unwrap_or(&declared.data_handling)
+                    .to_string(),
+            ),
             reason: not_for,
-            harness: entry.harness,
-            monogram: declared.monogram,
+            harness: entry.harness.as_ref().map(ToString::to_string),
+            monogram: declared.monogram.as_ref().map(ToString::to_string),
         });
     }
     Ok(ok(&Connections {
@@ -262,7 +270,7 @@ impl From<wordperch_intelligence_api::providers::readers::Pending> for Started {
 
 #[derive(Serialize)]
 struct Account {
-    provider: &'static str,
+    provider: String,
     state: &'static str,
 }
 
@@ -289,11 +297,11 @@ async fn complete<S: Services>(
     guarded(trusted(api, &call.parts))?;
     let (reader, surface) = signer(api, &call.parts).await?;
     let entry = entry(api, provider).await?;
-    id_in(flow, 16..=128, code(entry.id, "sign_in_invalid"))?;
-    let input: Code = call.json(4096, &format!("{}_sign_in_code_format", entry.id)).await?;
+    id_in(flow, 16..=128, code(&entry.id, "sign_in_invalid"))?;
+    let input: Code = call.json(4096, code(&entry.id, "sign_in_code_format")).await?;
     let status: AccountStatus = entry.connections.complete(&reader, surface, flow, &input.code).await?;
     Ok(ok(&Account {
-        provider: entry.id,
+        provider: entry.id.to_string(),
         state: status.wire(),
     }))
 }
@@ -302,7 +310,7 @@ async fn progress<S: Services>(api: &Arc<Api<S>>, parts: &Parts, provider: &str,
     let (reader, _) = signer(api, parts).await?;
     let entry = entry(api, provider).await?;
     Ok(ok(&Account {
-        provider: entry.id,
+        provider: entry.id.to_string(),
         state: entry.connections.progress(&reader, flow),
     }))
 }
@@ -347,14 +355,14 @@ async fn redeem<S: Services>(api: &Arc<Api<S>>, call: &mut Call, provider: &str)
     guarded(trusted(api, &call.parts))?;
     let (reader, surface) = signer(api, &call.parts).await?;
     let entry = entry(api, provider).await?;
-    let input: Redeem = call.json(512, &format!("{}_handoff_invalid", entry.id)).await?;
+    let input: Redeem = call.json(512, code(&entry.id, "handoff_invalid")).await?;
     let pending = entry.connections.redeem(&reader, surface, &input.reference).await?;
     Ok(ok(&Started::from(pending)))
 }
 
 #[derive(Serialize)]
 struct Disconnected {
-    provider: &'static str,
+    provider: String,
     removed: bool,
 }
 
@@ -364,7 +372,7 @@ async fn disconnect<S: Services>(api: &Arc<Api<S>>, parts: &Parts, provider: &st
     let entry = entry(api, provider).await?;
     let removed = entry.connections.disconnect(&reader).await?;
     Ok(ok(&Disconnected {
-        provider: entry.id,
+        provider: entry.id.to_string(),
         removed,
     }))
 }

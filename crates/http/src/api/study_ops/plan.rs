@@ -73,8 +73,8 @@ impl<S: Services> Planned<S> {
                 let declared = c.route().declaration();
                 wordperch_intelligence_api::study::operations::Account {
                     choice: c.gate().clone(),
-                    payer: declared.payer.to_owned(),
-                    label: declared.label.to_owned(),
+                    payer: declared.payer.to_string(),
+                    label: declared.label.to_string(),
                 }
             }),
             dispatch: self.dispatch,
@@ -357,11 +357,11 @@ async fn compared<S: Services>(
         && !route.free()
         && S::AiLedger::consent_required(route.id())
     {
-        let (r, mode, provider) = (reader.grant.id.clone(), input.mode.clone(), route.id());
+        let (r, mode, provider) = (reader.grant.id.clone(), input.mode.clone(), route.id().to_owned());
         let compares = first.request().operation_id.clone().unwrap_or_default();
         let since = now() - wordperch_intelligence_api::gate::DAY;
         let cost = api
-            .db(move |store| store.read(|db| S::AiLedger::quote(db, &r, provider, &mode, since, &compares)))
+            .db(move |store| store.read(|db| S::AiLedger::quote(db, &r, &provider, &mode, since, &compares)))
             .await?;
         planned.cost = Some(cost);
     }

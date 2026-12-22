@@ -109,7 +109,7 @@ fn login(stderr: &str, exit: i64) -> Transcript {
 #[tokio::test]
 async fn a_pasted_code_reaches_only_claudes_own_login() {
     let world = world().await;
-    let readers = ReaderProviders::new(Arc::new(world.provider()), Identity::Claude);
+    let readers = ReaderProviders::new(Arc::new(world.provider()));
     world.engine.queue(&world.image, login("", 0));
     world.status(true, "claude.ai");
     let pending = readers.begin("ann", Surface::Phone).await.unwrap();

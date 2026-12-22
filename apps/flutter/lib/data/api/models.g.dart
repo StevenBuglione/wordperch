@@ -865,7 +865,8 @@ final class AgentImage {
 enum AgentRecipeOrigin {
   bundled('bundled'),
   wordperch('wordperch'),
-  owner('owner');
+  owner('owner'),
+  plugin('plugin');
 
   const AgentRecipeOrigin(this.wire);
   final String wire;
@@ -886,6 +887,7 @@ final class AgentRecipe {
     required this.revision,
     required this.origin,
     required this.reviewed,
+    this.notice,
     required this.signedBy,
     required this.vendor,
     required this.terms,
@@ -904,6 +906,7 @@ final class AgentRecipe {
     revision: switch (json['revision']) { final v? => (v as num).toInt(), _ => throw const FormatException('revision') },
     origin: switch (json['origin']) { final v? => AgentRecipeOrigin.fromJson(v), _ => throw const FormatException('origin') },
     reviewed: switch (json['reviewed']) { final v? => v as bool, _ => throw const FormatException('reviewed') },
+    notice: switch (json['notice']) { null => null, final v => v as String },
     signedBy: switch (json['signedBy']) { null => null, final v => v as String },
     vendor: switch (json['vendor']) { final v? => v as String, _ => throw const FormatException('vendor') },
     terms: switch (json['terms']) { final v? => v as String, _ => throw const FormatException('terms') },
@@ -921,6 +924,7 @@ final class AgentRecipe {
   final int revision;
   final AgentRecipeOrigin origin;
   final bool reviewed;
+  final String? notice;
   final String? signedBy;
   final String vendor;
   final String terms;
@@ -938,6 +942,7 @@ final class AgentRecipe {
     'revision': revision,
     'origin': origin.toJson(),
     'reviewed': reviewed,
+    if (notice != null) 'notice': notice!,
     'signedBy': signedBy == null ? null : signedBy!,
     'vendor': vendor,
     'terms': terms,
@@ -9649,6 +9654,7 @@ final class PluginInfo {
     this.settings,
     this.reviewed,
     this.declares,
+    this.runs,
   });
 
   factory PluginInfo.fromJson(Json json) => PluginInfo(
@@ -9666,6 +9672,7 @@ final class PluginInfo {
     settings: switch (json['settings']) { null => null, final v => [for (final e in v as List) SettingInfo.fromJson(e as Json)] },
     reviewed: switch (json['reviewed']) { null => null, final v => v as bool },
     declares: switch (json['declares']) { null => null, final v => PluginDeclaration.fromJson(v as Json) },
+    runs: switch (json['runs']) { null => null, final v => PluginProgram.fromJson(v as Json) },
   );
 
   final String id;
@@ -9682,6 +9689,7 @@ final class PluginInfo {
   final List<SettingInfo>? settings;
   final bool? reviewed;
   final PluginDeclaration? declares;
+  final PluginProgram? runs;
 
   Json toJson() => {
     'id': id,
@@ -9698,6 +9706,7 @@ final class PluginInfo {
     if (settings != null) 'settings': [for (final e in settings!) e.toJson()],
     if (reviewed != null) 'reviewed': reviewed!,
     if (declares != null) 'declares': declares!.toJson(),
+    if (runs != null) 'runs': runs!.toJson(),
   };
 }
 
@@ -9758,6 +9767,50 @@ final class PluginProblem {
   Json toJson() => {
     'code': code,
     'detail': detail,
+  };
+}
+
+final class PluginProgram {
+  const PluginProgram({
+    required this.name_,
+    required this.version,
+    required this.vendor,
+    required this.terms,
+    required this.sources,
+    required this.hosts,
+    this.signIn,
+    this.notice,
+  });
+
+  factory PluginProgram.fromJson(Json json) => PluginProgram(
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+    vendor: switch (json['vendor']) { final v? => v as String, _ => throw const FormatException('vendor') },
+    terms: switch (json['terms']) { final v? => v as String, _ => throw const FormatException('terms') },
+    sources: switch (json['sources']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('sources') },
+    hosts: switch (json['hosts']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('hosts') },
+    signIn: switch (json['signIn']) { null => null, final v => v as String },
+    notice: switch (json['notice']) { null => null, final v => v as String },
+  );
+
+  final String name_;
+  final String version;
+  final String vendor;
+  final String terms;
+  final List<String> sources;
+  final List<String> hosts;
+  final String? signIn;
+  final String? notice;
+
+  Json toJson() => {
+    'name': name_,
+    'version': version,
+    'vendor': vendor,
+    'terms': terms,
+    'sources': sources,
+    'hosts': hosts,
+    if (signIn != null) 'signIn': signIn!,
+    if (notice != null) 'notice': notice!,
   };
 }
 

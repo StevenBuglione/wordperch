@@ -11,7 +11,7 @@ use crate::discovery::{self, EngineStatus};
 use crate::images::{FileLedger, ImageFacts, ImageLedger, ProgramImages, RecipeImages};
 use crate::recipes::book::{Recipes, SignedRecipe, Trust};
 use crate::recipes::document::AMD64;
-use crate::recipes::programs::{PROGRAMS, provider_of};
+use crate::recipes::programs::provider_of;
 use crate::recipes::{self, EgressPlans};
 use crate::runs::AgentRuns;
 use crate::runtime::{AgentRuntime, LimitsFn, VOLUME_KEY, volume_key};
@@ -340,7 +340,7 @@ impl AgentHost {
         let key = volume_key(state).map_err(|e| e.message().to_owned())?;
         let runtime = AgentRuntime::new(status.clone(), &key)
             .map_err(|e| e.0)?
-            .limited(limits(&ledger));
+            .limited(limits(&recipes, &ledger));
         match runtime.sweep().await {
             Ok(removed) => tracing::info!(removed, "containers left by the last start were removed"),
             Err(error) => tracing::warn!(error = error.message(), "the container sweep failed"),
@@ -462,12 +462,13 @@ fn running(ledger: &Arc<dyn ImageLedger>, program: &str) -> Option<SignedRecipe>
     ledger.get(program)?.running()?.signed.clone()
 }
 
-fn limits(ledger: &Arc<dyn ImageLedger>) -> LimitsFn {
-    let ledger = Arc::clone(ledger);
+fn limits(recipes: &Arc<Recipes>, ledger: &Arc<dyn ImageLedger>) -> LimitsFn {
+    let (recipes, ledger) = (Arc::clone(recipes), Arc::clone(ledger));
     Arc::new(move |image: &str| {
-        PROGRAMS
+        recipes
+            .programs()
             .iter()
-            .filter_map(|program| ledger.get(program.id)?.facts.get(image)?.signed.clone())
+            .filter_map(|program| ledger.get(&program.id)?.facts.get(image)?.signed.clone())
             .map(|signed| signed.limits)
             .next()
     })

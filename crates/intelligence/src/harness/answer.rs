@@ -64,7 +64,7 @@ async fn run(
                     return Ok(answer);
                 }
                 Output::Ended(Outcome::Failed(failure)) => return Err(failure),
-                Output::Answer { text, .. } => listener.answer(&text),
+                Output::Answer { text, last: false, .. } => listener.answer(&text),
                 Output::Reasoning { text, last } => listener.reasoning(&text, last),
                 Output::Reference(id) => answer.reference = Some(id),
                 Output::Usage(counted) => answer.usage = counted,
@@ -77,6 +77,7 @@ async fn run(
                 }
                 Output::Write(_)
                 | Output::CloseInput
+                | Output::Answer { .. }
                 | Output::Started(_)
                 | Output::Heard { .. }
                 | Output::Audio { .. }

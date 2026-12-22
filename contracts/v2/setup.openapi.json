@@ -9234,10 +9234,14 @@
           "name": {"type": "string"},
           "version": {"type": "string"},
           "revision": {"type": "integer", "description": "Counts up when a version's recipe changes"},
-          "origin": {"type": "string", "enum": ["bundled", "wordperch", "owner"]},
+          "origin": {"type": "string", "enum": ["bundled", "wordperch", "owner", "plugin"]},
           "reviewed": {
             "type": "boolean",
-            "description": "Bundled with the server or signed by WordPerch. A recipe signed only by the owner's own key isn't reviewed."
+            "description": "Bundled with the server or signed by WordPerch. A recipe signed only by the owner's own key, or from a plugin WordPerch hasn't reviewed, isn't."
+          },
+          "notice": {
+            "type": "string",
+            "description": "Present when WordPerch hasn't reviewed the recipe: who is responsible for the vendor's terms"
           },
           "signedBy": {
             "type": ["string", "null"],
@@ -12411,6 +12415,10 @@
           "declares": {
             "$ref": "#/components/schemas/PluginDeclaration",
             "description": "What the plugin says it does. Shown to the owner before approval; older plugins say nothing."
+          },
+          "runs": {
+            "$ref": "#/components/schemas/PluginProgram",
+            "description": "The vendor's program an AI plugin runs in the sandbox. Shown to the owner before approval."
           }
         }
       },
@@ -12428,6 +12436,30 @@
         "type": "object",
         "required": ["code", "detail"],
         "properties": {"code": {"type": "string"}, "detail": {"type": "string"}}
+      },
+      "PluginProgram": {
+        "type": "object",
+        "required": ["name", "version", "vendor", "terms", "sources", "hosts"],
+        "properties": {
+          "name": {"type": "string"},
+          "version": {"type": "string"},
+          "vendor": {"type": "string"},
+          "terms": {"type": "string", "description": "The vendor's terms"},
+          "sources": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Where the server downloads it from, once the owner approves that download"
+          },
+          "hosts": {"type": "array", "items": {"type": "string"}, "description": "The only hosts it can reach"},
+          "signIn": {
+            "type": "string",
+            "description": "The host of the page where readers sign in to it, when it needs an account"
+          },
+          "notice": {
+            "type": "string",
+            "description": "Present when WordPerch hasn't reviewed the program: who is responsible for the vendor's terms"
+          }
+        }
       },
       "PluginRegistry": {
         "type": "object",

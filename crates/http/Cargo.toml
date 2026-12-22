@@ -39,6 +39,7 @@ tokio-tungstenite = { version = "0.29", default-features = false, features = ["h
 tokio-util = { version = "0.7", features = ["io"] }
 tracing = "0.1"
 wordperch-agents = { path = "../agents" }
+wordperch-harness-api = { path = "../harness-api" }
 # The plugin routes' reply types (M9 slice 6).
 wordperch-contract = { path = "../contract" }
 wordperch-content = { path = "../content" }

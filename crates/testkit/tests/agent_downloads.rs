@@ -191,7 +191,7 @@ fn approved(state: &Path) -> Recipes {
 
 fn approve(recipes: &Recipes) {
     let known = wordperch_agents::recipes::programs::program("claude").unwrap();
-    recipes.approve("claude", known.terms, SystemTime::now()).unwrap();
+    recipes.approve("claude", &known.terms, SystemTime::now()).unwrap();
 }
 
 #[tokio::test]

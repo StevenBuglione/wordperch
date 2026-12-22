@@ -43,8 +43,8 @@ impl std::fmt::Debug for AccountRoute {
 }
 
 impl AccountRoute {
-    pub const fn id(&self) -> &'static str {
-        self.entry.id
+    pub fn id(&self) -> &str {
+        &self.entry.id
     }
 
     pub fn choice_id(&self) -> String {
@@ -86,11 +86,11 @@ impl AccountRoute {
         ModelOption {
             id: self.choice_id(),
             label: self.model.clone(),
-            service: declaration.label.to_owned(),
-            destination: declaration.recipient.to_owned(),
+            service: declaration.label.to_string(),
+            destination: declaration.recipient.to_string(),
             tasks,
             status: if state == "connected" { "ready" } else { state }.to_owned(),
-            billing: declaration.payer.to_owned(),
+            billing: declaration.payer.to_string(),
         }
     }
 
@@ -102,15 +102,15 @@ impl AccountRoute {
             label: if free {
                 format!("Free · {}", declared.label)
             } else {
-                declared.label.to_owned()
+                declared.label.to_string()
             },
-            monogram: declared.monogram.map_or_else(
-                || wordperch_core::utf16::take(declared.label, 1).to_uppercase(),
-                str::to_owned,
+            monogram: declared.monogram.as_ref().map_or_else(
+                || wordperch_core::utf16::take(&declared.label, 1).to_uppercase(),
+                ToString::to_string,
             ),
             account: Some(account_of(self.charge).to_owned()),
             model: Some(model.to_owned()),
-            via: declared.via.map(str::to_owned),
+            via: declared.via.as_ref().map(ToString::to_string),
             free,
         }
     }
@@ -122,7 +122,7 @@ impl AccountRoute {
             paid: self.paid(),
             free_terms: self.free_terms,
             provider: self.provider(model),
-            recipient: self.declaration().recipient.to_owned(),
+            recipient: self.declaration().recipient.to_string(),
         }
     }
 
@@ -269,6 +269,16 @@ pub fn open_router(entry: Entry, model: String) -> AccountRoute {
         accepts: Arc::new(|_, model| OPENROUTER_MODEL.is_match(model)),
         ..route(entry, model, "unknown")
     }
+}
+
+pub fn plugged(entry: Entry) -> AccountRoute {
+    let model = entry.label.to_string();
+    let charge = if entry.connections.declaration().payer == super::plugged::READER_PAYS {
+        "allowance"
+    } else {
+        "none"
+    };
+    route(entry, model, charge)
 }
 
 #[cfg(test)]

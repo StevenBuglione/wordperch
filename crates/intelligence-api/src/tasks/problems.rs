@@ -1,3 +1,5 @@
+use crate::providers::codes;
+
 use super::model::{Refusal, Status, Task, TaskError};
 
 pub const STOPPED: &str = "ai_task_stopped";
@@ -37,11 +39,32 @@ pub fn outcome(reason: &str) -> Status {
         Status::Stopped
     } else if reason == "openrouter_failed" || reason == "openrouter_outcome_unknown" {
         Status::Failed
-    } else if REFUSALS.contains(&reason) || reason.starts_with("openrouter_") {
+    } else if REFUSALS.contains(&reason) || reason.starts_with("openrouter_") || refused_unsent(reason) {
         Status::Refused
     } else {
         Status::Failed
     }
+}
+
+fn refused_unsent(reason: &str) -> bool {
+    matches!(
+        codes::neutral(reason),
+        Some("signed_out" | "account" | "credit" | "quota" | "busy")
+    )
+}
+
+fn any_account(reason: &str) -> Option<&'static str> {
+    Some(match codes::neutral(reason)? {
+        "signed_out" => "Sign in to this AI account again in Settings, under Intelligence. Nothing was sent.",
+        "account" => "This AI account can't be used for this. Check it in Settings, under Intelligence.",
+        "credit" => "This AI account has no credit left for this. Nothing was sent.",
+        "quota" => "This AI account has reached its own limit. Try again later.",
+        "busy" => "This AI account is still answering your last request. Try again in a moment.",
+        "failed" | "outcome_unknown" => {
+            "The AI program couldn't finish this answer. Check Usage in Settings before trying again."
+        }
+        _ => return None,
+    })
 }
 
 pub fn account_problem(reason: &str) -> Option<&'static str> {
@@ -76,7 +99,7 @@ pub fn account_problem(reason: &str) -> Option<&'static str> {
         "openrouter_failed" | "openrouter_outcome_unknown" => {
             "OpenRouter couldn’t finish this answer. Check Usage in Settings before trying again."
         }
-        _ => return None,
+        _ => return any_account(reason),
     })
 }
 

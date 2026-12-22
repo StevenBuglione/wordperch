@@ -29,7 +29,7 @@ use wordperch_intelligence::providers::codex::{
 use wordperch_intelligence::providers::hosting::Hosting;
 use wordperch_intelligence::providers::readers::ReaderProviders;
 use wordperch_intelligence::providers::{
-    AccountProvider, AccountStatus, Disconnection, Draft, Failure, Identity, Problem, Surface, TaskRequest,
+    AccountProvider, AccountStatus, Disconnection, Draft, Failure, Problem, Surface, TaskRequest,
 };
 use wordperch_store::{DATABASE_FILE, Store, migrations};
 use wordperch_testkit::engine::{FakeEngine, Transcript};
@@ -363,7 +363,7 @@ async fn explain_runs_once_and_keeps_the_models_codex_listed() {
 async fn only_the_operator_reaches_codex_through_reader_providers() {
     let world = world().await;
     let provider: Arc<dyn AccountProvider> = Arc::new(world.provider(quick()));
-    let readers = ReaderProviders::new(provider, Identity::ChatGpt).operator(Arc::new(|reader: &str| reader == "ann"));
+    let readers = ReaderProviders::new(provider).operator(Arc::new(|reader: &str| reader == "ann"));
     let refused = readers.begin("bob", Surface::Phone).await.unwrap_err();
     assert!(matches!(
         refused,
@@ -444,8 +444,7 @@ async fn the_operators_plan_explains_through_the_gate_and_lists_its_models() {
         })
         .unwrap();
     let provider = world.provider(quick());
-    let readers =
-        ReaderProviders::new(Arc::new(provider.clone()), Identity::ChatGpt).operator(Arc::new(|r| r == "ann"));
+    let readers = ReaderProviders::new(Arc::new(provider.clone())).operator(Arc::new(|r| r == "ann"));
     let route = routes::codex(support::store::entry("codex", readers), &provider);
     assert!(route.models("ann").is_empty(), "nothing is listed before Codex has run");
     world

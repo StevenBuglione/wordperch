@@ -1,12 +1,17 @@
 pub mod accounts;
+pub mod codes;
 pub mod codex;
 pub mod readers;
 pub mod routes;
 pub mod task;
 
+use std::borrow::Cow;
 use std::future::Future;
 use std::pin::Pin;
 
+pub use codes::code;
+
+pub type Text = Cow<'static, str>;
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -153,33 +158,17 @@ impl Surface {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Identity {
-    Claude,
-    OpenRouter,
-    ChatGpt,
-}
-
-impl Identity {
-    pub fn qualified(self) -> &'static [&'static str] {
-        match self {
-            Self::Claude | Self::ChatGpt => &["explain"],
-            Self::OpenRouter => &["explain", "ask", "quiz", "recap", "xray", "word"],
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Declaration {
-    pub id: &'static str,
-    pub label: &'static str,
-    pub recipient: &'static str,
-    pub payer: &'static str,
+    pub id: Text,
+    pub label: Text,
+    pub recipient: Text,
+    pub payer: Text,
     pub tasks: Vec<Capability>,
-    pub cost: &'static str,
-    pub data_handling: &'static str,
-    pub monogram: Option<&'static str>,
-    pub via: Option<&'static str>,
+    pub cost: Text,
+    pub data_handling: Text,
+    pub monogram: Option<Text>,
+    pub via: Option<Text>,
 }
 
 impl Declaration {
@@ -192,38 +181,4 @@ impl Declaration {
 pub struct Capability {
     pub task: &'static str,
     pub prose: bool,
-}
-
-pub fn code(provider: &str, suffix: &str) -> &'static str {
-    macro_rules! table {
-        ($($suffix:literal),* $(,)?) => {
-            match (provider, suffix) {
-                $(("claude", $suffix) => concat!("claude_", $suffix),
-                  ("openrouter", $suffix) => concat!("openrouter_", $suffix),
-                  ("codex", $suffix) => concat!("codex_", $suffix),)*
-                _ => "provider_unavailable",
-            }
-        };
-    }
-    table!(
-        "signed_out",
-        "account",
-        "cancelled",
-        "unavailable",
-        "failed",
-        "sign_in_failed",
-        "sign_in_code_format",
-        "sign_in_setting",
-        "unsupported",
-        "credit",
-        "outcome_unknown",
-        "quota",
-        "busy",
-        "sign_in_busy",
-        "sign_in_on_tv",
-        "sign_in_invalid",
-        "handoff_invalid",
-        "handoff_other_reader",
-        "operator_only",
-    )
 }

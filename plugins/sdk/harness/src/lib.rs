@@ -5,6 +5,8 @@ pub mod bench;
 mod harness;
 #[cfg(not(target_arch = "wasm32"))]
 mod protocol;
+#[cfg(not(target_arch = "wasm32"))]
+mod supply;
 mod translator;
 
 #[doc(hidden)]
@@ -32,6 +34,8 @@ pub use bindings::exports::wordperch::plugin::harness::{
 pub use harness::{Argument, HarnessSpec, Launch, Values};
 #[cfg(not(target_arch = "wasm32"))]
 pub use protocol::{Guard, Protocol};
+#[cfg(not(target_arch = "wasm32"))]
+pub use supply::{LibrarySource, ProgramSignIn, Source, Supply, SupplyLimits};
 pub use translator::{REVISION, Replies, Translator};
 
 #[doc(hidden)]

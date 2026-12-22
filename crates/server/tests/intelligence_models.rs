@@ -20,8 +20,8 @@ use wordperch_intelligence::providers::readers::ReaderProviders;
 use wordperch_intelligence::providers::routes::{self, AccountRoute};
 use wordperch_intelligence::providers::task::{AnswerForm, Citation, StudyItem, StudySpec};
 use wordperch_intelligence::providers::{
-    AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Draft, Failure, Identity,
-    Problem, SignIn, TaskRequest, TaskResult,
+    AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Draft, Failure, Problem, SignIn,
+    TaskRequest, TaskResult,
 };
 use wordperch_intelligence::rules::ask::{self, ANSWER_LAYOUTS, Asked, Draft as AskDraft, DraftMoment, UNANSWERED};
 use wordperch_intelligence::rules::scope::{Passage, Scope};
@@ -128,26 +128,26 @@ fn capability(task: &'static str, prose: bool) -> Capability {
     Capability { task, prose }
 }
 
-fn account(id: &'static str, identity: Identity, tasks: Vec<Capability>) -> (Arc<Scripted>, Entry) {
+fn account(id: &'static str, tasks: Vec<Capability>) -> (Arc<Scripted>, Entry) {
     let scripted = Arc::new(Scripted {
         declaration: Declaration {
-            id,
-            label: if id == "claude" { "Claude" } else { "OpenRouter" },
-            recipient: if id == "claude" { "anthropic" } else { "openrouter" },
-            payer: "reader",
+            id: id.into(),
+            label: if id == "claude" { "Claude" } else { "OpenRouter" }.into(),
+            recipient: if id == "claude" { "anthropic" } else { "openrouter" }.into(),
+            payer: "reader".into(),
             tasks,
-            cost: "Your plan.",
-            data_handling: "The passages.",
+            cost: "Your plan.".into(),
+            data_handling: "The passages.".into(),
             monogram: None,
-            via: (id == "openrouter").then_some("OpenCode"),
+            via: (id == "openrouter").then(|| "OpenCode".into()),
         },
         seen: Mutex::default(),
     });
     let entry = Entry {
-        id,
-        label: "Synthetic",
-        domain: "example.invalid",
-        connections: Arc::new(ReaderProviders::new(Arc::<Scripted>::clone(&scripted), identity)),
+        id: id.into(),
+        label: "Synthetic".into(),
+        domain: "example.invalid".into(),
+        connections: Arc::new(ReaderProviders::new(Arc::<Scripted>::clone(&scripted))),
         method: "api_key",
         slot: None,
         not_for: Arc::new(|_| None),
@@ -163,7 +163,7 @@ fn open_router() -> (Arc<Scripted>, Arc<AccountRoute>) {
         .into_iter()
         .map(|t| capability(t, t == "ask"))
         .collect();
-    let (scripted, entry) = account("openrouter", Identity::OpenRouter, tasks);
+    let (scripted, entry) = account("openrouter", tasks);
     (scripted, Arc::new(routes::open_router(entry, MODEL.into())))
 }
 

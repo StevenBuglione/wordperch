@@ -23,7 +23,7 @@ impl wordperch_intelligence_api::providers::routes::AccountRoute<wordperch_store
         self.chooses_model
     }
     #[inline]
-    fn id(&self) -> &'static str {
+    fn id(&self) -> &str {
         AccountRoute::id(self)
     }
     #[inline]

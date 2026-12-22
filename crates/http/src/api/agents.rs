@@ -6,7 +6,6 @@ use axum::response::Response;
 use serde_json::json;
 use wordperch_agents::host::{AgentHost, Env};
 use wordperch_agents::recipes::book::{Recipes, Trust};
-use wordperch_agents::recipes::programs::PROGRAMS;
 use wordperch_agents::service::Engines;
 use wordperch_contract::types as t;
 use wordperch_plugins_api::host::Host as _;
@@ -85,12 +84,13 @@ impl Agents {
 async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Arc<AgentHost>, String> {
     let env: Env = Arc::new(|name: &str| std::env::var(name).ok());
     let plugins = api.plugin_host().await;
+    let harnesses = S::harnesses(plugins.clone());
     let developer = move || {
         let setting = plugins.as_ref().and_then(|host| host.developer().ok());
         setting.is_some_and(|setting| setting.on)
     };
-    let trust = Trust::allowing(Arc::new(developer));
-    AgentHost::system(env, &api.config.state, S::agent_plans(), trust)
+    let trust = Trust::allowing(Arc::new(developer)).supplying(S::supplied_programs(Arc::clone(&harnesses)));
+    AgentHost::system(env, &api.config.state, S::agent_plans(harnesses), trust)
         .await
         .map(Arc::new)
 }
@@ -127,7 +127,7 @@ pub(super) async fn serve<S: Services>(
             Route::Rollback(program) => rollback(&host, &program).await,
             Route::Downloads(program) => {
                 sent_from_here(api, &call)?;
-                if PROGRAMS.iter().all(|known| known.id != program) {
+                if host.recipes.program(&program).is_none() {
                     return Ok(not_found());
                 }
                 let approval: t::AgentDownloadApproval = call.json(4096, "invalid_approval").await?;

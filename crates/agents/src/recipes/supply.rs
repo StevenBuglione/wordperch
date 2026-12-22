@@ -7,7 +7,6 @@ use serde::{Deserialize, Serialize};
 
 use super::book::{Chosen, Recipes};
 use super::document::PLATFORMS;
-use super::programs::{PROGRAMS, program};
 use super::{HarnessRecipe, ImageRecipe};
 use crate::Refused;
 use crate::cache::{Pin, Placed, Supply};
@@ -36,12 +35,14 @@ fn pin(source: &str, sha256: &str) -> Pin {
 
 impl Recipes {
     pub fn approval(&self, id: &str) -> Option<Approval> {
-        let terms = program(id)?.terms;
+        let terms = self.program(id)?.terms;
         self.recorded_approval(id).filter(|approval| approval.terms == terms)
     }
 
     pub fn approve(&self, id: &str, terms: &str, now: SystemTime) -> Result<(), Refused> {
-        let known = program(id).ok_or_else(|| Refused::new(format!("There is no program called {id}")))?;
+        let known = self
+            .program(id)
+            .ok_or_else(|| Refused::new(format!("There is no program called {id}")))?;
         if terms != known.terms {
             return Err(Refused::new(format!(
                 "{}'s terms are at {}. Read them there before you approve the download",
@@ -123,9 +124,10 @@ impl Recipes {
 
     pub async fn tidy(&self) {
         let Some(cache) = self.cache() else { return };
-        let approved = PROGRAMS.iter().filter(|program| self.approval(program.id).is_some());
+        let programs = self.programs();
+        let approved = programs.iter().filter(|program| self.approval(&program.id).is_some());
         let wanted: BTreeSet<String> = approved
-            .flat_map(|program| PLATFORMS.map(|platform| self.checksums(program.id, platform)))
+            .flat_map(|program| PLATFORMS.map(|platform| self.checksums(&program.id, platform)))
             .flatten()
             .collect();
         cache.keep_only(&wanted).await;

@@ -6,6 +6,7 @@ use crate::text::{blank, length};
 pub mod declared;
 mod harness;
 mod protocol;
+mod supply;
 
 pub use declared::{
     CONTRACTS, DataUse, Declared, KeyHeader, KeyUse, Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn,
@@ -14,6 +15,7 @@ pub use declared::{
 
 pub use harness::{Argument, HarnessSpec, Launch, Values};
 pub use protocol::{Guard, Protocol};
+pub use supply::{LibrarySource, ProgramSignIn, Source, Supply, SupplyLimits};
 
 pub const API_MAJOR: i32 = 2;
 pub const API_MINOR: i32 = 1;

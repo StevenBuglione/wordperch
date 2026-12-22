@@ -52,6 +52,10 @@ impl Package {
     pub(crate) fn provider(&self) -> bool {
         self.manifest.permissions.iter().any(|p| p == crate::manifest::PROVIDE)
     }
+
+    pub(crate) fn pinned(&self) -> bool {
+        self.provider() || self.manifest.harness.is_some()
+    }
 }
 impl std::fmt::Debug for Package {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

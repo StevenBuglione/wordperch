@@ -26,8 +26,9 @@ pub use libraries::{
 };
 pub use plugins::{
     PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange, PluginInfo, PluginList,
-    PluginPayer, PluginProblem, PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput,
-    PluginRegistryInstall, PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginSignIn, PluginStatus,
+    PluginPayer, PluginProblem, PluginProgram, PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction,
+    PluginRegistryInput, PluginRegistryInstall, PluginRegistryKey, PluginRegistryList, PluginRegistryListing,
+    PluginSignIn, PluginStatus,
 };
 pub use readers::{
     AdminCredential, AdminCredentialKind, AdminCredentialState, AdminDevice, AdminReader, AdminReaders, ApiKey,

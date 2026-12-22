@@ -158,17 +158,18 @@ impl Default for Times {
 
 pub fn declaration() -> Declaration {
     Declaration {
-        id: PROVIDER,
-        label: "Claude",
-        recipient: "anthropic",
-        payer: "claude-plan",
+        id: PROVIDER.into(),
+        label: "Claude".into(),
+        recipient: "anthropic".into(),
+        payer: "claude-plan".into(),
         tasks: vec![Capability {
             task: "explain",
             prose: false,
         }],
-        cost: "Counts against the reader's own Claude plan limits. WordPerch charges nothing.",
-        data_handling: "Only the approved passage goes to Anthropic, under the reader's own Claude plan terms and settings.",
-        monogram: Some("CL"),
+        cost: "Counts against the reader's own Claude plan limits. WordPerch charges nothing.".into(),
+        data_handling:
+            "Only the approved passage goes to Anthropic, under the reader's own Claude plan terms and settings.".into(),
+        monogram: Some("CL".into()),
         via: None,
     }
 }

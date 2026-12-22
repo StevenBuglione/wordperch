@@ -42,11 +42,11 @@ pub use admin::{
     HarnessReadinessState, IdentitySetup, IdentitySetupChange, InviteReaderRequest, LibraryChange,
     LibraryConfiguration, LibraryConfigured, LibraryKind, LibraryOrder, LocalProviderGrant, LocalProviderGrantUpdate,
     MatchBook, ModelOption, NewLibrary, PasswordSignInChange, PluginContract, PluginData, PluginDeclaration,
-    PluginDeveloper, PluginDeveloperChange, PluginInfo, PluginList, PluginPayer, PluginProblem, PluginRegistry,
-    PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput, PluginRegistryInstall, PluginRegistryKey,
-    PluginRegistryList, PluginRegistryListing, PluginSignIn, PluginStatus, ProviderId, ReaderInvitation,
-    ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem, ReaderSignInEmail, ReaderUsage,
-    ServerHealth, ServerJob, ServerJobActionsItem, ServerJobState, ServerJobs, ServerSettings,
+    PluginDeveloper, PluginDeveloperChange, PluginInfo, PluginList, PluginPayer, PluginProblem, PluginProgram,
+    PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput, PluginRegistryInstall,
+    PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginSignIn, PluginStatus, ProviderId,
+    ReaderInvitation, ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem, ReaderSignInEmail,
+    ReaderUsage, ServerHealth, ServerJob, ServerJobActionsItem, ServerJobState, ServerJobs, ServerSettings,
     ServerSettingsReaderOpenCode, SettingInfo, SettingSpec, SettingType, SettingsChange, SetupChange, SetupFound,
     SetupProgress, SetupStep, SourceReplacementInput, SourceReplacementPreview, SourceReplacementPreviewArchived,
     SourceReplacementResult, UsageSpend, UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches,
@@ -411,6 +411,7 @@ fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<PluginContract>();
     registry.include::<PluginData>();
     registry.include::<PluginDeclaration>();
+    registry.include::<PluginProgram>();
     registry.include::<PluginDeveloperChange>();
     registry.include::<PluginPayer>();
     registry.include::<PluginSignIn>();

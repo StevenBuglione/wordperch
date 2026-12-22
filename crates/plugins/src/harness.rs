@@ -10,7 +10,8 @@ use self::world::{HarnessPlugin, HarnessPluginPre};
 mod convert;
 mod shipped;
 
-pub use shipped::Shipped;
+pub(crate) use shipped::loaded;
+pub use shipped::{Installed, Shipped};
 
 mod world {
     wasmtime::component::bindgen!({

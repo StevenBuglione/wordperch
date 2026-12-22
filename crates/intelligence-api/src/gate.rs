@@ -71,10 +71,7 @@ pub fn dispatching<T: Dispatch + 'static>(ticket: Option<Arc<T>>) -> Option<Arc<
 pub fn run_refusal(account: Option<&str>) -> &'static str {
     match account {
         None => "local_provider_unavailable",
-        Some("openrouter") => "openrouter_unavailable",
-        Some("claude") => "claude_unavailable",
-        Some("codex") => "codex_unavailable",
-        Some(_) => "provider_unavailable",
+        Some(id) => crate::providers::code(id, "unavailable"),
     }
 }
 

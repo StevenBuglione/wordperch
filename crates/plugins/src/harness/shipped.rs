@@ -1,9 +1,10 @@
 use std::sync::{Arc, LazyLock};
 
 use tokio::sync::OnceCell;
-use wordperch_harness_api::{Fault, Harness as _, HarnessSpec, Harnesses, Loaded, OperationKind, Pending};
+use wordperch_harness_api::{Fault, Harness as _, HarnessSpec, Harnesses, Loaded, OperationKind, Pending, Supplied};
 
 use super::{Bounds, Translator};
+use crate::host::Host;
 use crate::manifest::Manifest;
 use crate::package;
 
@@ -47,9 +48,17 @@ fn load(program: &str, bytes: &[u8]) -> Option<(Manifest, HarnessSpec, Translato
     Some((manifest, spec, translator))
 }
 
-async fn loaded(program: &'static str, bytes: &'static [u8]) -> Result<Arc<Loaded>, Fault> {
+async fn shipped(program: &'static str, bytes: &'static [u8]) -> Result<Arc<Loaded>, Fault> {
     let loading = tokio::task::spawn_blocking(move || load(program, bytes));
     let (manifest, spec, translator) = loading.await.ok().flatten().ok_or(Fault::Unloaded)?;
+    loaded(manifest, spec, translator).await
+}
+
+pub(crate) async fn loaded(
+    manifest: Manifest,
+    spec: HarnessSpec,
+    translator: Translator,
+) -> Result<Arc<Loaded>, Fault> {
     let support = translator.support().await?;
     let launched = support.operations.iter().all(|operation| match operation {
         OperationKind::Task => spec.task.is_some(),
@@ -57,7 +66,11 @@ async fn loaded(program: &'static str, bytes: &'static [u8]) -> Result<Arc<Loade
         OperationKind::Account => spec.account.is_some(),
         OperationKind::Models => true,
     });
-    if !launched {
+    let promised = spec.supply.as_ref().is_none_or(|supply| {
+        let account = spec.account.is_none() || support.operations.contains(&OperationKind::Account);
+        account && supply.tasks.iter().all(|task| support.tasks.contains(task))
+    });
+    if !launched || !promised {
         return Err(Fault::Unloaded);
     }
     Ok(Arc::new(Loaded {
@@ -78,7 +91,35 @@ impl Harnesses for Shipped {
                 .zip(PACKAGES)
                 .find(|(_, (name, _))| *name == program)
                 .ok_or(Fault::Unloaded)?;
-            cell.get_or_try_init(|| loaded(name, bytes)).await.map(Arc::clone)
+            cell.get_or_try_init(|| shipped(name, bytes)).await.map(Arc::clone)
         })
+    }
+}
+
+#[derive(Debug)]
+pub struct Installed {
+    shipped: Arc<Shipped>,
+    host: Option<Host>,
+}
+
+impl Installed {
+    pub fn new(host: Option<Host>) -> Self {
+        Self {
+            shipped: Shipped::shared(),
+            host,
+        }
+    }
+}
+
+impl Harnesses for Installed {
+    fn find<'a>(&'a self, program: &'a str) -> Pending<'a, Arc<Loaded>> {
+        match &self.host {
+            Some(host) if PACKAGES.iter().all(|(name, _)| *name != program) => Box::pin(host.harness(program)),
+            _ => self.shipped.find(program),
+        }
+    }
+
+    fn supplied(&self) -> Vec<Arc<Supplied>> {
+        self.host.as_ref().map_or_default(Host::supplied_programs)
     }
 }

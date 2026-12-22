@@ -1,0 +1,325 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use wordperch_harness_api::{AccountState, Problem as Told, ProgramSignIn, Supplied, Task, Values};
+
+use super::formats::RouterFormat;
+use super::hosting::Hosting;
+use super::task::{TaskRequest, TaskResult};
+use super::{
+    AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Failure, Problem, SignIn,
+};
+use crate::gate::Usage;
+use crate::harness::{self, Listener};
+
+mod image;
+mod sandbox;
+mod sign_in;
+mod supply;
+
+pub use image::plan;
+pub use supply::{recipe, supplied};
+
+use sandbox::Sandbox;
+
+const TASKS: [&str; 6] = ["explain", "ask", "quiz", "recap", "xray", "word"];
+pub const READER_PAYS: &str = "program-account";
+pub const OWNER_PAYS: &str = "program-shared";
+
+#[derive(Debug, Clone, Copy)]
+pub struct Times {
+    pub status: Duration,
+    pub address: Duration,
+    pub submit: Duration,
+    pub device: Duration,
+    pub answer: Duration,
+}
+
+impl Default for Times {
+    fn default() -> Self {
+        Self {
+            status: Duration::from_secs(20),
+            address: Duration::from_secs(20),
+            submit: Duration::from_secs(60),
+            device: Duration::from_secs(600),
+            answer: Duration::from_secs(180),
+        }
+    }
+}
+
+fn sentence(text: &str) -> &str {
+    text.trim().trim_end_matches('.')
+}
+
+pub fn declaration(supplied: &Supplied) -> Declaration {
+    let supply = &supplied.supply;
+    let cost = if supplied.reader_pays {
+        format!(
+            "Uses your own {} account and its limits. WordPerch charges nothing.",
+            supply.vendor
+        )
+    } else {
+        format!("Your server's owner provides {}. It costs you nothing.", supply.name)
+    };
+    let mut handling = format!(
+        "Sends: {}. To: {}. Kept: {}.",
+        sentence(&supplied.sends),
+        sentence(&supplied.recipient),
+        sentence(&supplied.kept)
+    );
+    if !supplied.reviewed {
+        handling.push_str(" WordPerch hasn't reviewed this program.");
+    }
+    let offered = TASKS.into_iter().filter(|task| supply.tasks.iter().any(|t| t == task));
+    Declaration {
+        id: supplied.id.clone().into(),
+        label: supply.name.clone().into(),
+        recipient: supplied.recipient.clone().into(),
+        payer: if supplied.reader_pays { READER_PAYS } else { OWNER_PAYS }.into(),
+        tasks: offered
+            .map(|task| Capability {
+                task,
+                prose: task == "ask",
+            })
+            .collect(),
+        cost: cost.into(),
+        data_handling: handling.into(),
+        monogram: None,
+        via: None,
+    }
+}
+
+#[derive(Clone)]
+pub struct PluggedProvider(Arc<Inner>);
+
+struct Inner {
+    hosting: Hosting,
+    supplied: Arc<Supplied>,
+    declaration: Declaration,
+    times: Times,
+}
+
+impl std::fmt::Debug for PluggedProvider {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "PluggedProvider({})", self.0.supplied.id)
+    }
+}
+
+fn status_of(state: AccountState) -> AccountStatus {
+    match state {
+        AccountState::SignedOut => AccountStatus::SignedOut,
+        AccountState::Connected => AccountStatus::Connected,
+        AccountState::OtherAccount => AccountStatus::OtherAccount,
+    }
+}
+
+fn unavailable(why: impl Into<String>) -> Failure {
+    Failure::with(Problem::Unavailable, why)
+}
+
+fn told(name: &str, failure: &wordperch_harness_api::Failure) -> Failure {
+    let problem = match failure.problem {
+        Told::SignedOut => Problem::SignedOut,
+        Told::Account => Problem::Account,
+        Told::Cancelled => Problem::Cancelled,
+        Told::Unavailable => Problem::Unavailable,
+        Told::Failed | Told::NotAllowed => Problem::Failed,
+        Told::Unsupported => Problem::Unsupported,
+        Told::Credit => Problem::Credit,
+        Told::Quota => Problem::Quota,
+        Told::OutcomeUnknown => Problem::OutcomeUnknown,
+    };
+    Failure::with(
+        problem,
+        format!("{name} {}", failure.detail.as_deref().unwrap_or("did not answer")),
+    )
+}
+
+fn unfenced(text: &str) -> &str {
+    let text = text.trim();
+    let inner = text
+        .strip_prefix("```json")
+        .or_else(|| text.strip_prefix("```"))
+        .and_then(|rest| rest.strip_suffix("```"));
+    inner.map_or(text, str::trim)
+}
+
+struct Streamed<'a>(&'a TaskRequest);
+
+impl Listener for Streamed<'_> {
+    fn answer(&self, text: &str) {
+        (self.0.on_text)(text);
+    }
+
+    fn reasoning(&self, text: &str, last: bool) {
+        (self.0.on_reasoning)(text, last);
+    }
+}
+
+struct Unheard;
+
+impl Listener for Unheard {}
+
+impl PluggedProvider {
+    pub fn new(hosting: Hosting, supplied: Arc<Supplied>, times: Times) -> Self {
+        Self(Arc::new(Inner {
+            declaration: declaration(&supplied),
+            hosting,
+            supplied,
+            times,
+        }))
+    }
+}
+
+impl Inner {
+    async fn open(&self, reader: &str, create: bool) -> Result<Option<Sandbox>, Failure> {
+        if !super::valid_reader(reader) {
+            return Err(Failure::with(Problem::Failed, "Failed requirement."));
+        }
+        let opened = Sandbox::open(&self.hosting, &self.supplied, reader, create).await;
+        opened.map_err(|failure| {
+            self.hosting.runs.refused(&self.supplied.id, "other", failure.message());
+            unavailable(failure.message())
+        })
+    }
+
+    async fn account(&self, sandbox: &Sandbox) -> Result<AccountState, Failure> {
+        let supply = &self.supplied.supply;
+        if supply.sign_in == ProgramSignIn::None {
+            return Ok(AccountState::Connected);
+        }
+        let launch = sandbox.loaded.spec.account.as_ref();
+        let arguments = launch.and_then(|launch| launch.arguments(Values::default()));
+        let arguments = arguments.ok_or_else(|| unavailable("has no account command"))?;
+        let run = sandbox.start("status", &arguments).await?;
+        let state = harness::account(&sandbox.loaded, run.driven(), self.times.status).await;
+        run.close().await;
+        state.map_err(|failure| told(&supply.name, &failure))
+    }
+
+    async fn status(&self, reader: &str) -> Result<AccountStatus, Failure> {
+        match self.open(reader, false).await? {
+            Some(sandbox) => self.account(&sandbox).await.map(status_of),
+            None => Ok(AccountStatus::SignedOut),
+        }
+    }
+
+    async fn sign_out(&self, sandbox: &Sandbox) -> Result<bool, Failure> {
+        let supply = &self.supplied.supply;
+        if supply.sign_in == ProgramSignIn::None {
+            return Ok(true);
+        }
+        let Some(arguments) = &supply.sign_out else {
+            return Ok(false);
+        };
+        let run = sandbox.start("sign_out", arguments).await?;
+        let left = run.ended(self.times.submit).await;
+        run.close().await;
+        Ok(left.is_some() && self.account(sandbox).await? == AccountState::SignedOut)
+    }
+
+    async fn disconnect(&self, reader: &str) -> Result<Disconnection, Failure> {
+        let Some(sandbox) = self.open(reader, false).await? else {
+            return Ok(Disconnection::Removed);
+        };
+        if !self.sign_out(&sandbox).await.unwrap_or(false) {
+            return Ok(Disconnection::Unconfirmed);
+        }
+        let removed = sandbox.remove_volume(reader).await;
+        removed.map_err(|failure| unavailable(failure.message()))?;
+        Ok(Disconnection::Removed)
+    }
+
+    async fn run(&self, request: TaskRequest) -> Result<TaskResult, Failure> {
+        let supply = &self.supplied.supply;
+        let unsupported = || Failure::new(Problem::Unsupported);
+        if request.model.is_some() || !supply.tasks.contains(&request.task) {
+            return Err(unsupported());
+        }
+        let format = RouterFormat::of(&request).ok_or_else(unsupported)?;
+        let sandbox = self.open(&request.reader, false).await?;
+        let sandbox = sandbox.ok_or(Failure::new(Problem::SignedOut))?;
+        let instructions = format.instructions(&request);
+        let schema = format.schema.as_ref().map(ToString::to_string);
+        let values = Values {
+            model: None,
+            instructions: Some(&instructions),
+            schema: schema.as_deref(),
+        };
+        let launch = sandbox.loaded.spec.task.as_ref();
+        let arguments = launch.and_then(|launch| launch.arguments(values));
+        let arguments = arguments.ok_or_else(|| unavailable("can't be started for this task"))?;
+        let task = Task {
+            name: request.task.clone(),
+            instructions,
+            prompt: format.prompt(&request),
+            schema,
+            program_version: supply.version.clone(),
+            ..Task::default()
+        };
+        let streamed = Streamed(&request);
+        let listener: &dyn Listener = if format.prose() { &streamed } else { &Unheard };
+        let run = sandbox.start(format.name, &arguments).await?;
+        let answered = harness::answer(&sandbox.loaded, run.driven(), task, self.times.answer, listener).await;
+        run.close().await;
+        let answer = answered.map_err(|failure| told(&supply.name, &failure))?;
+        if let Some(reference) = &answer.reference {
+            (request.on_reference)(reference);
+        }
+        let text = if format.prose() {
+            answer.text.as_str()
+        } else {
+            unfenced(&answer.text)
+        };
+        let draft = format.draft(text, "");
+        let draft = draft.ok_or_else(|| Failure::with(Problem::Failed, "the answer has another shape"))?;
+        let units = |count: Option<u64>| count.and_then(|count| i64::try_from(count).ok());
+        Ok(TaskResult {
+            draft,
+            usage: Usage {
+                input_units: units(answer.usage.input_units),
+                output_units: units(answer.usage.output_units),
+                model: answer.usage.model,
+                ..Usage::default()
+            },
+        })
+    }
+}
+
+impl AccountProvider for PluggedProvider {
+    fn declaration(&self) -> &Declaration {
+        &self.0.declaration
+    }
+
+    fn status<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<AccountStatus, Failure>> {
+        Box::pin(self.0.status(reader))
+    }
+
+    fn begin_sign_in<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Box<dyn SignIn>, Failure>> {
+        Box::pin(async move {
+            let sandbox = self.0.open(reader, true).await?;
+            let sandbox = sandbox.ok_or(Failure::new(Problem::Unavailable))?;
+            sign_in::begin(self.clone(), sandbox).await
+        })
+    }
+
+    fn disconnect<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Disconnection, Failure>> {
+        Box::pin(self.0.disconnect(reader))
+    }
+
+    fn run(&self, request: TaskRequest) -> BoxFuture<'_, Result<TaskResult, Failure>> {
+        Box::pin(self.0.run(request))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_fenced_answer_is_read_like_a_plain_one() {
+        for text in ["{\"a\":1}", "```json\n{\"a\":1}\n```", " ```\n{\"a\":1}``` "] {
+            assert_eq!(unfenced(text), "{\"a\":1}");
+        }
+    }
+}

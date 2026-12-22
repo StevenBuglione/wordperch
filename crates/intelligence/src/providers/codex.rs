@@ -133,17 +133,17 @@ fn sign_in_failure(problem: &CodexFailure) -> Failure {
 
 pub fn declaration() -> Declaration {
     Declaration {
-        id: "codex",
-        label: "ChatGPT plan with Codex",
-        recipient: "openai",
-        payer: "chatgpt-plan",
+        id: "codex".into(),
+        label: "ChatGPT plan with Codex".into(),
+        recipient: "openai".into(),
+        payer: "chatgpt-plan".into(),
         tasks: vec![Capability {
             task: "explain",
             prose: false,
         }],
-        cost: "Uses your own ChatGPT plan's Codex allowance. WordPerch and your household pay nothing.",
-        data_handling: "The passage goes to OpenAI through Codex under your ChatGPT account's data settings.",
-        monogram: Some("CG"),
+        cost: "Uses your own ChatGPT plan's Codex allowance. WordPerch and your household pay nothing.".into(),
+        data_handling: "The passage goes to OpenAI through Codex under your ChatGPT account's data settings.".into(),
+        monogram: Some("CG".into()),
         via: None,
     }
 }

@@ -7,10 +7,13 @@ mod harness;
 #[path = "../../../plugins/sdk/rust/src/manifest/protocol.rs"]
 mod protocol;
 mod session;
+#[path = "../../../plugins/sdk/rust/src/manifest/supply.rs"]
+mod supply;
 
 pub use harness::{Argument, HarnessSpec, Launch, Values};
 pub use protocol::{Guard, Protocol};
 pub use session::{
     AccountState, Conversation, Failure, Fault, Harness, Harnesses, Image, Input, Loaded, Model, Opened, Operation,
-    OperationKind, Outcome, Output, Pending, Problem, Session, Support, Task, Tool, Usage,
+    OperationKind, Outcome, Output, Pending, Problem, Session, Supplied, Support, Task, Tool, Usage,
 };
+pub use supply::{LibrarySource, ProgramSignIn, Source, Supply, SupplyLimits};

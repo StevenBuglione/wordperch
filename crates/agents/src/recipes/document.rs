@@ -6,7 +6,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::programs::{LIBRARY_SOURCES, Program, program};
+use super::programs::{LIBRARY_SOURCE, Program, Text, program};
 use super::{HOST, HarnessRecipe, LaunchMode, SignInMethod};
 use crate::{Refused, matches, pattern};
 
@@ -126,7 +126,7 @@ impl Document {
         Ok(document)
     }
 
-    fn check(&self, known: &Program, addresses: Addresses) -> Result<(), Refused> {
+    pub(super) fn check(&self, known: &Program, addresses: Addresses) -> Result<(), Refused> {
         if !matches(&VERSION, &self.version) || !matches(&VERSION, &self.minimum_wordperch) || self.revision == 0 {
             return Err(Refused::new("The recipe's version numbers aren't valid"));
         }
@@ -177,7 +177,7 @@ impl Document {
                 known.name
             )));
         }
-        if self.tools.iter().any(|tool| !known.tools.contains(&tool.as_str())) {
+        if !self.tools.is_empty() {
             return more("more tools");
         }
         if self.hosts.is_empty() || self.hosts.len() > MAX_HOSTS || !distinct(&self.hosts) {
@@ -187,7 +187,10 @@ impl Document {
             let bare = host.strip_prefix("*.").unwrap_or(host);
             matches(&HOST, host)
                 && known.domains.iter().any(|domain| {
-                    bare == *domain || bare.strip_suffix(domain).is_some_and(|before| before.ends_with('.'))
+                    bare == *domain
+                        || bare
+                            .strip_suffix(domain.as_ref())
+                            .is_some_and(|before| before.ends_with('.'))
                 })
         };
         if !self.hosts.iter().all(within) {
@@ -228,6 +231,10 @@ impl Document {
         })
     }
 
+    pub fn recipe(&self) -> Option<HarnessRecipe> {
+        self.downloads.keys().find_map(|platform| self.harness(platform))
+    }
+
     pub fn missing(&self, platform: &str) -> String {
         let why = self
             .unavailable
@@ -235,7 +242,7 @@ impl Document {
             .map_or("This recipe has no download for it", String::as_str);
         format!(
             "{} {} isn't available for this server's processor ({platform}): {why}",
-            program(&self.program).map_or(self.program.as_str(), |p| p.name),
+            program(&self.program).map_or("This program", |p| p.name.as_ref()),
             self.version
         )
     }
@@ -243,7 +250,7 @@ impl Document {
 
 impl Download {
     fn check(&self, known: &Program, platform: &str, addresses: Addresses) -> Result<(), Refused> {
-        if !official(&self.source, known.sources, addresses) {
+        if !official(&self.source, &known.sources, addresses) {
             return Err(Refused::new(format!(
                 "The recipe's download isn't at {}'s official address",
                 known.vendor
@@ -267,7 +274,7 @@ impl Download {
             )));
         }
         let from_debian = |library: &Library| {
-            official(&library.source, LIBRARY_SOURCES, addresses)
+            official(&library.source, &[LIBRARY_SOURCE], addresses)
                 && std::path::Path::new(&library.source).extension() == Some("deb".as_ref())
         };
         if self.libraries.len() > MAX_LIBRARIES || !self.libraries.iter().all(from_debian) {
@@ -285,10 +292,10 @@ impl Download {
     }
 }
 
-fn official(address: &str, prefixes: &[&str], addresses: Addresses) -> bool {
+fn official(address: &str, prefixes: &[Text], addresses: Addresses) -> bool {
     matches(&ADDRESS, address)
         && !address.split('/').any(|part| part == "..")
-        && (prefixes.iter().any(|prefix| address.starts_with(prefix))
+        && (prefixes.iter().any(|prefix| address.starts_with(prefix.as_ref()))
             || (addresses == Addresses::LoopbackForTests && matches(&LOOPBACK, address)))
 }
 

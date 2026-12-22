@@ -90,7 +90,7 @@ async fn the_plan_waits_for_the_owners_archive_and_builds_the_image_from_it() {
 fn approved(program: &str, state: &std::path::Path) -> wordperch_agents::recipes::book::Recipes {
     use wordperch_agents::recipes::{book, programs};
     let recipes = book::Recipes::open(state, book::Trust::default());
-    let terms = programs::program(program).unwrap().terms;
+    let terms = &programs::program(program).unwrap().terms;
     recipes.approve(program, terms, std::time::SystemTime::now()).unwrap();
     recipes
 }

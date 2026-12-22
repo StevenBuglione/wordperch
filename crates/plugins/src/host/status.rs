@@ -149,6 +149,7 @@ pub(super) fn unreadable(id: &str, file: &str, status: PluginStatus, problem: &s
         settings: Some(Vec::new()),
         reviewed: None,
         declares: None,
+        runs: None,
     }
 }
 
@@ -165,7 +166,7 @@ pub(super) fn info(
         .get(&manifest.id)
         .filter(|(digest, _)| *digest == package.sha256)
         .map(|(_, problem)| problem.clone());
-    let status = if package.provider() {
+    let status = if package.pinned() {
         if record.and_then(|r| r.setting(super::providers::PIN)) == Some(package.sha256.as_str()) {
             blocker(package, record, developer).unwrap_or(PluginStatus::Active)
         } else {
@@ -221,5 +222,6 @@ pub(super) fn info(
         settings: Some(settings),
         reviewed: Some(reviewed),
         declares: declares(manifest),
+        runs: super::harnesses::program(package, reviewed),
     }
 }

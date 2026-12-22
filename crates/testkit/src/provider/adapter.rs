@@ -30,14 +30,14 @@ pub fn disagreements(shown: &Shown, whole: &Declaration) -> Vec<String> {
             ));
         }
     };
-    same("id", shown.id.into(), whole.id.clone());
-    same("label", shown.label.into(), whole.label.clone());
-    same("recipient", shown.recipient.into(), whole.recipient.clone());
-    same("payer", shown.payer.into(), whole.payer.clone());
-    same("cost", shown.cost.into(), whole.disclosure.cost.clone());
+    same("id", shown.id.to_string(), whole.id.clone());
+    same("label", shown.label.to_string(), whole.label.clone());
+    same("recipient", shown.recipient.to_string(), whole.recipient.clone());
+    same("payer", shown.payer.to_string(), whole.payer.clone());
+    same("cost", shown.cost.to_string(), whole.disclosure.cost.clone());
     same(
         "dataHandling",
-        shown.data_handling.into(),
+        shown.data_handling.to_string(),
         whole.disclosure.data_handling.clone(),
     );
     let tasks = |list: Vec<(String, bool)>| format!("{list:?}");

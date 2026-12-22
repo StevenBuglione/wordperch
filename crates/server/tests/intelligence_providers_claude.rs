@@ -33,7 +33,7 @@ use wordperch_intelligence::providers::claude::{
 use wordperch_intelligence::providers::hosting::Hosting;
 use wordperch_intelligence::providers::readers::ReaderProviders;
 use wordperch_intelligence::providers::{
-    AccountProvider, AccountStatus, Disconnection, Draft, Identity, Problem, Surface, TaskRequest,
+    AccountProvider, AccountStatus, Disconnection, Draft, Problem, Surface, TaskRequest,
 };
 use wordperch_testkit::engine::{FakeEngine, Transcript};
 
@@ -314,7 +314,7 @@ async fn without_an_engine_every_step_is_refused_and_recorded() {
             Some(wordperch_agents::host::NO_ENGINE.into())
         )
     );
-    let readers = ReaderProviders::new(Arc::new(provider), Identity::Claude);
+    let readers = ReaderProviders::new(Arc::new(provider));
     assert_eq!(
         readers.status("ann").await.unwrap_err().to_string(),
         "claude_unavailable"
@@ -340,7 +340,7 @@ async fn a_study_explain_runs_through_the_gate_on_the_explain_only_route() {
     );
     let (_dir, store) = support::store::store();
     let tasks = Tasks::new(Arc::clone(&store));
-    let readers = ReaderProviders::new(Arc::new(world.provider()), Identity::Claude);
+    let readers = ReaderProviders::new(Arc::new(world.provider()));
     let route = routes::claude(support::store::entry("claude", readers));
     let gated = Gated {
         tasks: &tasks,

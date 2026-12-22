@@ -27,6 +27,7 @@ if [[ $kind == source ]]; then
     plugins/sdk/rust/src/manifest/declared.rs
     plugins/sdk/rust/src/manifest/harness.rs
     plugins/sdk/rust/src/manifest/protocol.rs
+    plugins/sdk/rust/src/manifest/supply.rs
     # The agent runtime's Go helpers, which the server package carries (#268).
     tools/dev/opencode/go.mod tools/dev/opencode/{egress,prepare,claudelaunch,relay,tools})
 elif [[ $kind == plugins ]]; then

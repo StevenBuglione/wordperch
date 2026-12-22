@@ -40,6 +40,38 @@ pub struct PluginInfo {
         description = "What the plugin says it does. Shown to the owner before approval; older plugins say nothing."
     )]
     pub declares: Option<PluginDeclaration>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "The vendor's program an AI plugin runs in the sandbox. Shown to the owner before approval."
+    )]
+    pub runs: Option<PluginProgram>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginProgram {
+    pub name: String,
+    pub version: String,
+    pub vendor: String,
+    #[wire(description = "The vendor's terms")]
+    pub terms: String,
+    #[wire(description = "Where the server downloads it from, once the owner approves that download")]
+    pub sources: Vec<String>,
+    #[wire(description = "The only hosts it can reach")]
+    pub hosts: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "The host of the page where readers sign in to it, when it needs an account"
+    )]
+    pub sign_in: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Present when WordPerch hasn't reviewed the program: who is responsible for the vendor's terms"
+    )]
+    pub notice: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]

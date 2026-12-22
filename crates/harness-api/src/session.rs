@@ -3,7 +3,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use crate::HarnessSpec;
+use crate::{HarnessSpec, Supply};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OperationKind {
@@ -232,6 +232,23 @@ pub struct Loaded {
     pub harness: Arc<dyn Harness>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Supplied {
+    pub id: String,
+    pub plugin: String,
+    pub sha256: String,
+    pub reviewed: bool,
+    pub sends: String,
+    pub recipient: String,
+    pub kept: String,
+    pub reader_pays: bool,
+    pub supply: Supply,
+}
+
 pub trait Harnesses: Send + Sync + Debug {
     fn find<'a>(&'a self, program: &'a str) -> Pending<'a, Arc<Loaded>>;
+
+    fn supplied(&self) -> Vec<Arc<Supplied>> {
+        Vec::new()
+    }
 }

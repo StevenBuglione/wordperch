@@ -259,10 +259,15 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
         store: Arc<wordperch_store::Store>,
         aead: Arc<dyn Fn() -> Option<Arc<wordperch_crypto::tink::Aead>> + Send + Sync>,
         host: Option<&Arc<wordperch_agents::host::AgentHost>>,
+        harnesses: Arc<dyn wordperch_harness_api::Harnesses>,
         openrouter_api: String,
     ) -> hosts::Accounts<Self>;
     fn openrouter_models() -> hosts::OpenRouterList<Self>;
-    fn agent_plans() -> wordperch_agents::host::PlanSource;
+    fn harnesses(plugins: Option<Self::PluginHost>) -> Arc<dyn wordperch_harness_api::Harnesses>;
+    fn agent_plans(harnesses: Arc<dyn wordperch_harness_api::Harnesses>) -> wordperch_agents::host::PlanSource;
+    fn supplied_programs(
+        harnesses: Arc<dyn wordperch_harness_api::Harnesses>,
+    ) -> wordperch_agents::recipes::supplied::SuppliedFn;
 }
 
 #[derive(Debug)]
@@ -398,13 +403,14 @@ impl Services for Tested {
         store: Arc<wordperch_store::Store>,
         aead: Arc<dyn Fn() -> Option<Arc<wordperch_crypto::tink::Aead>> + Send + Sync>,
         host: Option<&Arc<wordperch_agents::host::AgentHost>>,
+        harnesses: Arc<dyn wordperch_harness_api::Harnesses>,
         openrouter_api: String,
     ) -> wordperch_intelligence::providers::accounts::Accounts {
         wordperch_intelligence::wiring::accounts::<<Self as Services>::AccountsVault>(
             store,
             aead,
             host,
-            wordperch_plugins::harness::Shipped::shared(),
+            harnesses,
             openrouter_api,
         )
     }
@@ -413,7 +419,17 @@ impl Services for Tested {
         wordperch_intelligence::wiring::openrouter_list()
     }
 
-    fn agent_plans() -> wordperch_agents::host::PlanSource {
-        wordperch_intelligence::providers::plans::source(wordperch_plugins::harness::Shipped::shared())
+    fn harnesses(plugins: Option<Self::PluginHost>) -> Arc<dyn wordperch_harness_api::Harnesses> {
+        Arc::new(wordperch_plugins::harness::Installed::new(plugins))
+    }
+
+    fn agent_plans(harnesses: Arc<dyn wordperch_harness_api::Harnesses>) -> wordperch_agents::host::PlanSource {
+        wordperch_intelligence::providers::plans::source(harnesses)
+    }
+
+    fn supplied_programs(
+        harnesses: Arc<dyn wordperch_harness_api::Harnesses>,
+    ) -> wordperch_agents::recipes::supplied::SuppliedFn {
+        wordperch_intelligence::providers::plugged::supplied(harnesses)
     }
 }

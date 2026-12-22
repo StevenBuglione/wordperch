@@ -235,10 +235,10 @@ impl std::fmt::Debug for OpenRouter {
 
 pub fn declaration() -> Declaration {
     Declaration {
-        id: "openrouter",
-        label: "OpenRouter",
-        recipient: "openrouter",
-        payer: "personal-credits",
+        id: "openrouter".into(),
+        label: "OpenRouter".into(),
+        recipient: "openrouter".into(),
+        payer: "personal-credits".into(),
         tasks: TASKS
             .iter()
             .map(|task| Capability {
@@ -246,11 +246,15 @@ pub fn declaration() -> Declaration {
                 prose: *task == "ask",
             })
             .collect(),
-        cost: "Each task spends your own OpenRouter credits. WordPerch checks the price and your key's remaining limit \
-               before sending, and refuses a key without a credit limit.",
-        data_handling: "The passages go to OpenRouter and the one endpoint WordPerch names, with data collection denied \
-                        and zero data retention required. Your key stays in your vault on this server.",
-        monogram: Some("OR"),
+        cost:
+            "Each task spends your own OpenRouter credits. WordPerch checks the price and your key's remaining limit \
+               before sending, and refuses a key without a credit limit."
+                .into(),
+        data_handling:
+            "The passages go to OpenRouter and the one endpoint WordPerch names, with data collection denied \
+                        and zero data retention required. Your key stays in your vault on this server."
+                .into(),
+        monogram: Some("OR".into()),
         via: None,
     }
 }

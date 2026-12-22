@@ -1,16 +1,20 @@
+use std::borrow::Cow;
+
 use super::{LaunchMode, SignInMethod};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub type Text = Cow<'static, str>;
+pub type Texts = Cow<'static, [Text]>;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Program {
-    pub id: &'static str,
-    pub provider: &'static str,
-    pub label: &'static str,
-    pub name: &'static str,
-    pub vendor: &'static str,
-    pub terms: &'static str,
-    pub sources: &'static [&'static str],
-    pub domains: &'static [&'static str],
-    pub tools: &'static [&'static str],
+    pub id: Text,
+    pub provider: Text,
+    pub label: Text,
+    pub name: Text,
+    pub vendor: Text,
+    pub terms: Text,
+    pub sources: Texts,
+    pub domains: Texts,
     pub launch: LaunchMode,
     pub sign_in: SignInMethod,
     pub memory_mib: i64,
@@ -18,19 +22,22 @@ pub struct Program {
     pub needs_libraries: bool,
 }
 
-pub const LIBRARY_SOURCES: &[&str] = &["https://snapshot.debian.org/archive/debian/"];
+pub const LIBRARY_SOURCE: Text = Cow::Borrowed("https://snapshot.debian.org/archive/debian/");
 
-pub const PROGRAMS: [Program; 3] = [
+pub static PROGRAMS: [Program; 3] = [
     Program {
-        id: "claude",
-        provider: "claude",
-        label: "Claude",
-        name: "Claude",
-        vendor: "Anthropic",
-        terms: "https://code.claude.com/docs/en/legal-and-compliance",
-        sources: &["https://downloads.claude.ai/claude-code-releases/"],
-        domains: &["anthropic.com", "claude.ai", "claude.com"],
-        tools: &[],
+        id: Cow::Borrowed("claude"),
+        provider: Cow::Borrowed("claude"),
+        label: Cow::Borrowed("Claude"),
+        name: Cow::Borrowed("Claude"),
+        vendor: Cow::Borrowed("Anthropic"),
+        terms: Cow::Borrowed("https://code.claude.com/docs/en/legal-and-compliance"),
+        sources: Cow::Borrowed(&[Cow::Borrowed("https://downloads.claude.ai/claude-code-releases/")]),
+        domains: Cow::Borrowed(&[
+            Cow::Borrowed("anthropic.com"),
+            Cow::Borrowed("claude.ai"),
+            Cow::Borrowed("claude.com"),
+        ]),
         launch: LaunchMode::StreamJson,
         sign_in: SignInMethod::PasteCode,
         memory_mib: 2048,
@@ -38,15 +45,14 @@ pub const PROGRAMS: [Program; 3] = [
         needs_libraries: true,
     },
     Program {
-        id: "codex",
-        provider: "codex",
-        label: "ChatGPT plan with Codex",
-        name: "Codex",
-        vendor: "OpenAI",
-        terms: "https://openai.com/policies/terms-of-use/",
-        sources: &["https://github.com/openai/codex/releases/download/"],
-        domains: &["openai.com", "chatgpt.com"],
-        tools: &[],
+        id: Cow::Borrowed("codex"),
+        provider: Cow::Borrowed("codex"),
+        label: Cow::Borrowed("ChatGPT plan with Codex"),
+        name: Cow::Borrowed("Codex"),
+        vendor: Cow::Borrowed("OpenAI"),
+        terms: Cow::Borrowed("https://openai.com/policies/terms-of-use/"),
+        sources: Cow::Borrowed(&[Cow::Borrowed("https://github.com/openai/codex/releases/download/")]),
+        domains: Cow::Borrowed(&[Cow::Borrowed("openai.com"), Cow::Borrowed("chatgpt.com")]),
         launch: LaunchMode::StreamJson,
         sign_in: SignInMethod::DeviceCode,
         memory_mib: 1024,
@@ -54,15 +60,16 @@ pub const PROGRAMS: [Program; 3] = [
         needs_libraries: false,
     },
     Program {
-        id: "opencode",
-        provider: "openrouter",
-        label: "OpenRouter",
-        name: "OpenCode",
-        vendor: "OpenCode",
-        terms: "https://github.com/anomalyco/opencode/blob/dev/LICENSE",
-        sources: &["https://github.com/anomalyco/opencode/releases/download/"],
-        domains: &["openrouter.ai"],
-        tools: &[],
+        id: Cow::Borrowed("opencode"),
+        provider: Cow::Borrowed("openrouter"),
+        label: Cow::Borrowed("OpenRouter"),
+        name: Cow::Borrowed("OpenCode"),
+        vendor: Cow::Borrowed("OpenCode"),
+        terms: Cow::Borrowed("https://github.com/anomalyco/opencode/blob/dev/LICENSE"),
+        sources: Cow::Borrowed(&[Cow::Borrowed(
+            "https://github.com/anomalyco/opencode/releases/download/",
+        )]),
+        domains: Cow::Borrowed(&[Cow::Borrowed("openrouter.ai")]),
         launch: LaunchMode::Acp,
         sign_in: SignInMethod::PasteCode,
         memory_mib: 1024,
@@ -76,5 +83,5 @@ pub fn program(id: &str) -> Option<&'static Program> {
 }
 
 pub fn provider_of(program_id: &str) -> &str {
-    program(program_id).map_or(program_id, |p| p.provider)
+    program(program_id).map_or(program_id, |p| p.provider.as_ref())
 }

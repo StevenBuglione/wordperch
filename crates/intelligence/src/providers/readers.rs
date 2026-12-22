@@ -7,7 +7,7 @@ use tokio::sync::Notify;
 use wordperch_store::{Error, Result};
 
 use super::task::{self, TaskRequest, TaskResult};
-use super::{AccountProvider, AccountStatus, Declaration, Disconnection, Failure, Identity, Problem, SignIn, Surface};
+use super::{AccountProvider, AccountStatus, Declaration, Disconnection, Failure, Problem, SignIn, Surface};
 use crate::gate::{Outcome, Receipt, Usage};
 pub use wordperch_intelligence_api::providers::readers::Pending;
 pub use wordperch_intelligence_api::providers::readers::QrReference;
@@ -55,8 +55,7 @@ impl Running {
 
 pub struct ReaderProviders {
     provider: Arc<dyn AccountProvider>,
-    identity: Identity,
-    operator: OperatorFn,
+    operator: Option<OperatorFn>,
     precheck: PrecheckFn,
     explain: ExplainFn,
     now: ClockFn,
@@ -76,11 +75,10 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl ReaderProviders {
-    pub fn new(provider: Arc<dyn AccountProvider>, identity: Identity) -> Self {
+    pub fn new(provider: Arc<dyn AccountProvider>) -> Self {
         Self {
             provider,
-            identity,
-            operator: Arc::new(|_| false),
+            operator: None,
             precheck: Arc::new(|_| None),
             explain: Arc::new(|_, reason| reason),
             now: Arc::new(super::now),
@@ -92,7 +90,7 @@ impl ReaderProviders {
 
     #[must_use]
     pub fn operator(mut self, operator: OperatorFn) -> Self {
-        self.operator = operator;
+        self.operator = Some(operator);
         self
     }
 
@@ -122,8 +120,8 @@ impl ReaderProviders {
         &self.provider
     }
 
-    fn id(&self) -> &'static str {
-        self.provider.declaration().id
+    fn id(&self) -> &str {
+        &self.provider.declaration().id
     }
 
     fn code(&self, suffix: &str) -> Error {
@@ -153,8 +151,12 @@ impl ReaderProviders {
         }
     }
 
+    fn operated_by(&self, reader: &str) -> bool {
+        self.operator.as_ref().is_none_or(|allowed| allowed(reader))
+    }
+
     fn sign_in_allowed(&self, reader: &str) -> Result<()> {
-        if self.identity == Identity::ChatGpt && !(self.operator)(reader) {
+        if !self.operated_by(reader) {
             return Err(self.code("operator_only"));
         }
         Ok(())
@@ -350,8 +352,7 @@ impl ReaderProviders {
     }
 
     fn permits(&self, reader: &str, task: &str) -> bool {
-        let operator = self.identity != Identity::ChatGpt || (self.operator)(reader);
-        operator && self.identity.qualified().contains(&task) && self.declaration().tasks.iter().any(|c| c.task == task)
+        self.operated_by(reader) && self.declaration().tasks.iter().any(|c| c.task == task)
     }
 
     pub async fn usage(&self, reader: &str, reference: &str) -> Option<Usage> {

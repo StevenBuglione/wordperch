@@ -10,6 +10,7 @@ pub mod book;
 pub mod document;
 pub mod fetch;
 pub mod programs;
+pub mod supplied;
 pub mod supply;
 mod view;
 
@@ -128,9 +129,9 @@ pub fn bundled(program: &str) -> Option<&'static Document> {
 
 fn declaration(program: &Program) -> Declaration {
     Declaration {
-        id: program.provider.to_owned(),
-        label: program.label.to_owned(),
-        recipe: bundled(program.id).and_then(|d| d.harness(AMD64)),
+        id: program.provider.to_string(),
+        label: program.label.to_string(),
+        recipe: bundled(&program.id).and_then(|d| d.harness(AMD64)),
     }
 }
 

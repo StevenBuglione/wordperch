@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::protocol::Protocol;
+use super::supply::Supply;
 
 const MODEL: &str = "$model";
 const INSTRUCTIONS: &str = "$instructions";
@@ -18,6 +19,8 @@ pub struct HarnessSpec {
     pub conversation: Option<Launch>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub account: Option<Launch>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub supply: Option<Supply>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -133,6 +136,12 @@ impl HarnessSpec {
         ] {
             out.extend(launch.iter().flat_map(|launch| launch.problems(name)));
         }
+        if let Some(supply) = &self.supply {
+            out.extend(supply.problems(self.account.is_some()));
+            if self.task.is_none() {
+                out.push("harness.supply needs a harness.task".into());
+            }
+        }
         out
     }
 }
@@ -195,6 +204,7 @@ mod tests {
             task: Some(launch()),
             conversation: None,
             account: None,
+            supply: None,
         };
         assert_eq!(spec.problems(), Vec::<String>::new());
         spec.task = None;

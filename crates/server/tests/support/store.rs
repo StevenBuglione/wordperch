@@ -59,9 +59,9 @@ pub(crate) fn entry(
     connections: wordperch_intelligence::providers::readers::ReaderProviders,
 ) -> wordperch_intelligence::providers::accounts::Entry {
     wordperch_intelligence::providers::accounts::Entry {
-        id,
-        label: "Synthetic",
-        domain: "example.invalid",
+        id: id.into(),
+        label: "Synthetic".into(),
+        domain: "example.invalid".into(),
         connections: Arc::new(connections),
         method: "api_key",
         slot: None,

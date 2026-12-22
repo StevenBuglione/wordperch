@@ -14,7 +14,7 @@ use wordperch_core::db::Db;
 pub trait AccountRoute<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
     fn entry(&self) -> &crate::providers::accounts::Entry<D, I>;
     fn chooses_model(&self) -> bool;
-    fn id(&self) -> &'static str;
+    fn id(&self) -> &str;
     fn choice_id(&self) -> String;
     fn connections(&self) -> &Arc<I::ReaderProviders>;
     fn declaration(&self) -> &Declaration;

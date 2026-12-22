@@ -22,7 +22,7 @@ fn refused(change: impl FnOnce(&mut Value)) -> String {
 #[test]
 fn every_program_has_a_bundled_recipe_for_both_processors() {
     for program in &PROGRAMS {
-        let recipe = bundled(program.id).unwrap_or_else(|| panic!("{}", program.id));
+        let recipe = bundled(&program.id).unwrap_or_else(|| panic!("{}", program.id));
         for platform in [AMD64, ARM64] {
             let download = &recipe.downloads[platform];
             assert_eq!(

@@ -5,7 +5,6 @@ use wordperch_contract::types as t;
 use super::AgentHost;
 use crate::Refused;
 use crate::recipes::document::{AMD64, ARM64};
-use crate::recipes::programs::PROGRAMS;
 
 const fn here() -> &'static str {
     if cfg!(target_arch = "aarch64") { ARM64 } else { AMD64 }
@@ -48,8 +47,8 @@ impl AgentHost {
 
     async fn recipes_changed(&self) -> t::AgentRecipes {
         self.recipes.tidy().await;
-        for program in &PROGRAMS {
-            self.images.request(program.id);
+        for program in self.recipes.programs() {
+            self.images.request(&program.id);
         }
         self.recipes_view()
     }

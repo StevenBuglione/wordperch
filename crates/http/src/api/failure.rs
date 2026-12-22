@@ -1,3 +1,5 @@
+use wordperch_intelligence_api::providers;
+
 pub(crate) fn failure_status(code: &str) -> Option<u16> {
     refusals(code)
         .or_else(|| missing(code))
@@ -7,11 +9,24 @@ pub(crate) fn failure_status(code: &str) -> Option<u16> {
         .or_else(|| unreadable_books(code))
         .or_else(|| refused_requests(code))
         .or_else(|| unavailable(code))
+        .or_else(|| a_providers_own(code))
+}
+
+fn a_providers_own(code: &str) -> Option<u16> {
+    Some(match providers::codes::suffix(code)? {
+        "credit" => 402,
+        "account" | "operator_only" | "sign_in_on_tv" | "handoff_other_reader" => 403,
+        "handoff_invalid" | "sign_in_invalid" => 404,
+        "signed_out" | "cancelled" | "outcome_unknown" | "sign_in_setting" => 409,
+        "sign_in_failed" | "sign_in_code_format" => 422,
+        "busy" | "sign_in_busy" | "quota" => 429,
+        "unavailable" | "failed" => 503,
+        _ => return None,
+    })
 }
 
 fn refusals(code: &str) -> Option<u16> {
     Some(match code {
-        "openrouter_credit" => 402,
         "reader_admission_closed"
         | "invitation_invalid_or_expired"
         | "invitation_expired"
@@ -38,17 +53,7 @@ fn refusals(code: &str) -> Option<u16> {
         | "book_private_from_ai"
         | "passage_not_read"
         | "ai_sign_in_on_tv"
-        | "claude_sign_in_on_tv"
-        | "claude_handoff_other_reader"
-        | "claude_account"
-        | "intelligence_book_private"
-        | "openrouter_sign_in_on_tv"
-        | "openrouter_handoff_other_reader"
-        | "openrouter_account"
-        | "codex_sign_in_on_tv"
-        | "codex_handoff_other_reader"
-        | "codex_account"
-        | "codex_operator_only" => 403,
+        | "intelligence_book_private" => 403,
         _ => return None,
     })
 }
@@ -101,13 +106,7 @@ fn missing(code: &str) -> Option<u16> {
         | "api_key_not_found"
         | "loan_not_found"
         | "speaker_not_found"
-        | "ai_provider_not_found"
-        | "claude_handoff_invalid"
-        | "claude_sign_in_invalid"
-        | "openrouter_handoff_invalid"
-        | "openrouter_sign_in_invalid"
-        | "codex_handoff_invalid"
-        | "codex_sign_in_invalid" => 404,
+        | "ai_provider_not_found" => 404,
         _ => return None,
     })
 }
@@ -187,20 +186,9 @@ fn conflicts(code: &str) -> Option<u16> {
 
 fn provider_conflicts(code: &str) -> Option<u16> {
     Some(match code {
-        "claude_signed_out"
-        | "claude_cancelled"
-        | "intelligence_account_required"
-        | "openrouter_signed_out"
-        | "openrouter_cancelled"
-        | "openrouter_outcome_unknown"
-        | "openrouter_free_consent_required"
-        | "openrouter_spend_limits_required"
-        | "codex_signed_out"
-        | "codex_cancelled"
-        | "codex_outcome_unknown"
-        | "claude_sign_in_setting"
-        | "openrouter_sign_in_setting"
-        | "codex_sign_in_setting" => 409,
+        "intelligence_account_required" | "openrouter_free_consent_required" | "openrouter_spend_limits_required" => {
+            409
+        }
         _ => return None,
     })
 }
@@ -309,13 +297,7 @@ fn refused_requests(code: &str) -> Option<u16> {
         | "invalid_agent_token"
         | "invalid_api_key"
         | "invalid_loan"
-        | "invalid_passage"
-        | "claude_sign_in_failed"
-        | "claude_sign_in_code_format"
-        | "openrouter_sign_in_failed"
-        | "openrouter_sign_in_code_format"
-        | "codex_sign_in_failed"
-        | "codex_sign_in_code_format" => 422,
+        | "invalid_passage" => 422,
         "display_client_incompatible" => 426,
         _ => return None,
     })
@@ -338,16 +320,7 @@ fn unavailable(code: &str) -> Option<u16> {
         | "api_key_limit"
         | "loan_limit"
         | "passage_allowance_used"
-        | "claude_busy"
-        | "claude_sign_in_busy"
-        | "claude_quota"
-        | "openrouter_busy"
-        | "openrouter_sign_in_busy"
-        | "openrouter_quota"
-        | "openrouter_free_busy"
-        | "codex_busy"
-        | "codex_sign_in_busy"
-        | "codex_quota" => 429,
+        | "openrouter_free_busy" => 429,
         "installation_key_required"
         | "invalid_kavita_ca"
         | "reader_unavailable"
@@ -355,13 +328,7 @@ fn unavailable(code: &str) -> Option<u16> {
         | "provider_unavailable"
         | "local_provider_unavailable"
         | "transcription_unavailable"
-        | "push_relay_off"
-        | "claude_unavailable"
-        | "claude_failed"
-        | "openrouter_unavailable"
-        | "openrouter_failed"
-        | "codex_unavailable"
-        | "codex_failed" => 503,
+        | "push_relay_off" => 503,
         "sign_in_required" | "invalid_account_credentials" => 401,
         _ => return None,
     })

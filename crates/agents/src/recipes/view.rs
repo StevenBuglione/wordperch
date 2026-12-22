@@ -1,7 +1,7 @@
 use wordperch_contract::types as t;
 
 use super::book::{Origin, Recipes};
-use super::programs::{PROGRAMS, Program};
+use super::programs::Program;
 
 impl Recipes {
     pub fn view(&self, platform: &str) -> t::AgentRecipes {
@@ -10,7 +10,8 @@ impl Recipes {
                 address: source.address,
                 key_ids: self.key_ids(),
             }),
-            programs: PROGRAMS
+            programs: self
+                .programs()
                 .iter()
                 .filter_map(|program| self.program_view(program, platform))
                 .collect(),
@@ -18,24 +19,34 @@ impl Recipes {
     }
 
     fn program_view(&self, program: &Program, platform: &str) -> Option<t::AgentRecipe> {
-        let chosen = self.chosen(program.id, platform)?;
+        let chosen = self.chosen(&program.id, platform)?;
         let download = chosen.document.downloads.get(platform);
-        let approval = self.approval(program.id);
-        let last = self.last_fetch(program.id);
+        let approval = self.approval(&program.id);
+        let last = self.last_fetch(&program.id);
         Some(t::AgentRecipe {
-            id: program.id.to_owned(),
-            name: program.name.to_owned(),
+            id: program.id.to_string(),
+            name: program.name.to_string(),
             version: chosen.document.version.clone(),
             revision: chosen.document.revision,
             origin: match chosen.origin {
                 Origin::Bundled => t::AgentRecipeOrigin::Bundled,
                 Origin::WordPerchKey(_) => t::AgentRecipeOrigin::WordPerch,
                 Origin::OwnerKey(_) => t::AgentRecipeOrigin::Owner,
+                Origin::Plugin { .. } => t::AgentRecipeOrigin::Plugin,
             },
             reviewed: chosen.origin.reviewed(),
-            signed_by: chosen.origin.key().map(str::to_owned),
-            vendor: program.vendor.to_owned(),
-            terms: program.terms.to_owned(),
+            notice: (!chosen.origin.reviewed()).then(|| {
+                format!(
+                    "WordPerch hasn't reviewed this program. You're responsible for following {}'s terms.",
+                    program.vendor
+                )
+            }),
+            signed_by: match &chosen.origin {
+                Origin::WordPerchKey(key) | Origin::OwnerKey(key) => Some(key.clone()),
+                Origin::Bundled | Origin::Plugin { .. } => None,
+            },
+            vendor: program.vendor.to_string(),
+            terms: program.terms.to_string(),
             approved: approval.is_some(),
             approved_at: approval.map(|approval| approval.at),
             sources: download.map_or_default(|download| {

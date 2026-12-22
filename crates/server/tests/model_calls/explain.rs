@@ -37,7 +37,7 @@ async fn an_explain_only_route_answers_a_plain_explain_as_one_item() {
         .start(Start::new(Some("ann".into()), OP, TaskKind::Explain, "Explain"))
         .unwrap();
     let receipt = Plain(handle);
-    let (scripted, entry) = account("claude", Identity::Claude, vec![capability("explain", false)]);
+    let (scripted, entry) = account("claude", vec![capability("explain", false)]);
     let route = routes::claude(entry);
     assert!(
         route.explains_only && route.chooses_model && route.accepts("ann", "sonnet") && !route.accepts("ann", "gpt-4")
