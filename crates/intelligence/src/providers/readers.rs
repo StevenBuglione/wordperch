@@ -1,12 +1,11 @@
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use tokio::sync::Notify;
 use wordperch_store::{Error, Result};
 
 use super::task::{self, TaskRequest, TaskResult};
+use super::turn_taking::{Running, TurnTaking};
 use super::{AccountProvider, AccountStatus, Declaration, Disconnection, Failure, Problem, SignIn, Surface};
 use crate::gate::{Outcome, Receipt, Usage};
 pub use wordperch_intelligence_api::providers::readers::Pending;
@@ -33,26 +32,6 @@ struct Handoff {
     expires: i64,
 }
 
-#[derive(Default)]
-struct Running {
-    stopped: AtomicBool,
-    wake: Notify,
-}
-
-impl Running {
-    fn stop(&self) {
-        self.stopped.store(true, Ordering::SeqCst);
-        self.wake.notify_waiters();
-        self.wake.notify_one();
-    }
-
-    async fn stopped(&self) {
-        while !self.stopped.load(Ordering::SeqCst) {
-            self.wake.notified().await;
-        }
-    }
-}
-
 pub struct ReaderProviders {
     provider: Arc<dyn AccountProvider>,
     operator: Option<OperatorFn>,
@@ -61,7 +40,7 @@ pub struct ReaderProviders {
     now: ClockFn,
     flows: Mutex<HashMap<String, Flow>>,
     handoffs: Mutex<HashMap<String, Handoff>>,
-    running: Mutex<HashMap<String, Arc<Running>>>,
+    turns: TurnTaking,
 }
 
 impl std::fmt::Debug for ReaderProviders {
@@ -84,7 +63,7 @@ impl ReaderProviders {
             now: Arc::new(super::now),
             flows: Mutex::default(),
             handoffs: Mutex::default(),
-            running: Mutex::default(),
+            turns: TurnTaking::default(),
         }
     }
 
@@ -103,6 +82,12 @@ impl ReaderProviders {
     #[must_use]
     pub fn explain(mut self, explain: ExplainFn) -> Self {
         self.explain = explain;
+        self
+    }
+
+    #[must_use]
+    pub fn waiting_at_most(mut self, patience: Duration) -> Self {
+        self.turns.patience = patience;
         self
     }
 
@@ -342,13 +327,11 @@ impl ReaderProviders {
     }
 
     pub fn cancel(&self, reader: &str) {
-        if let Some(running) = lock(&self.running).get(reader) {
-            running.stop();
-        }
+        self.turns.stop(reader);
     }
 
     pub fn busy(&self, reader: &str) -> bool {
-        lock(&self.running).contains_key(reader)
+        self.turns.busy(reader)
     }
 
     fn permits(&self, reader: &str, task: &str) -> bool {
@@ -379,22 +362,12 @@ impl ReaderProviders {
         if let Some(reason) = (self.precheck)(reader) {
             return Err(Error::Failure(reason));
         }
-        let running = Arc::new(Running::default());
-        {
-            let mut all = lock(&self.running);
-            if all.contains_key(reader) {
-                return Err(self.code("busy"));
-            }
-            all.insert(reader.to_owned(), Arc::clone(&running));
-        }
+        let Some(turn) = self.turns.next(reader).await else {
+            return Err(self.code("busy"));
+        };
         let mut settling = Settling::new(receipt);
-        let result = self.attempt(reader, request, &running, &mut settling).await;
-        {
-            let mut all = lock(&self.running);
-            if all.get(reader).is_some_and(|r| Arc::ptr_eq(r, &running)) {
-                all.remove(reader);
-            }
-        }
+        let result = self.attempt(reader, request, &turn.running, &mut settling).await;
+        drop(turn);
         if settling.recorded && !settling.settled {
             let reference = settling
                 .reference
@@ -424,7 +397,7 @@ impl ReaderProviders {
         let cancelled = self.code("cancelled");
         settling.receipt.sending().await?;
         settling.recorded = true;
-        if running.stopped.load(Ordering::SeqCst) {
+        if running.is_stopped() {
             return Err(cancelled);
         }
         settling.called = true;

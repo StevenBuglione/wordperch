@@ -334,7 +334,7 @@ async fn only_permitted_tasks_run_and_prechecks_and_reasons_apply() {
 async fn one_task_per_reader_and_stop_ends_it() {
     let (_dir, handle) = handle();
     let (_, readers) = scripted(Act::Hang, None);
-    let readers = Arc::new(readers);
+    let readers = Arc::new(readers.waiting_at_most(Duration::from_millis(500)));
     let receipt = Arc::new(Recorded::new(Arc::clone(&handle)));
     let running = {
         let (readers, receipt) = (Arc::clone(&readers), Arc::clone(&receipt));
@@ -347,14 +347,34 @@ async fn one_task_per_reader_and_stop_ends_it() {
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
     assert!(readers.busy("ann"));
-    let other = Recorded::new(handle);
+    let other = Recorded::new(Arc::clone(&handle));
     assert_eq!(
         code(readers.run("ann", request("explain"), &other).await),
         "openrouter_busy"
     );
+    assert_eq!(
+        other.log(),
+        Vec::<String>::new(),
+        "a turn that waited in vain sends nothing"
+    );
+
+    let next = Arc::new(Recorded::new(handle));
+    let waiting = {
+        let (readers, next) = (Arc::clone(&readers), Arc::clone(&next));
+        tokio::spawn(async move { code(readers.run("ann", request("explain"), &*next).await) })
+    };
     readers.cancel("ann");
     assert_eq!(running.await.unwrap(), "openrouter_cancelled");
-    assert!(!readers.busy("ann"));
+    for _ in 0..200 {
+        if next.log().len() >= 2 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert!(readers.busy("ann"), "the waiting turn runs next");
+    waiting.abort();
+    assert!(waiting.await.is_err());
+    assert!(!readers.busy("ann"), "a dropped turn frees the account");
     assert_eq!(receipt.log(), ["sending", "reference gen-1", "unknown"]);
 }
 
