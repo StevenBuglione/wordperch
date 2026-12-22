@@ -46,6 +46,7 @@ class _Drafts extends State<Drafts> {
 
   @override
   Widget build(BuildContext context) => Subpage(
+    flows: true,
     context.words.clientFromYourTV,
     Center(
       child: ConstrainedBox(
@@ -55,7 +56,7 @@ class _Drafts extends State<Drafts> {
             return Notice(context.words.clientNoUnfinishedNotesFromYourTV);
           }
           return ListView.separated(
-            padding: const EdgeInsets.all(22),
+            padding: flowInsets(context, const EdgeInsets.all(22)),
             itemCount: items.length,
             separatorBuilder: (_, _) => const Divider(height: 40),
             itemBuilder: (c, i) {

@@ -79,6 +79,17 @@ Widget text(
   ),
 );
 
+class BarTitle extends StatelessWidget {
+  const BarTitle(this.child, {super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: 1.35,
+    child: Semantics(header: true, child: child),
+  );
+}
+
 class PhoneTitle extends StatelessWidget {
   const PhoneTitle(this.label, {required this.landscape, super.key});
   final String label;

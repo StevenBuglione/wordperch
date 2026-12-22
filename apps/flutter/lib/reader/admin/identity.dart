@@ -94,7 +94,7 @@ class OwnerIdentity extends StatelessWidget {
         ),
         panel([
           if (configured) ...[
-            text(data['name'] as String? ?? '', 18, bold: true),
+            text(data['name'] as String? ?? '', 17, bold: true),
             if (data['issuer'] case final String issuer
                 when issuer.trim().isNotEmpty)
               SelectableText(issuer),
@@ -135,16 +135,19 @@ class OwnerIdentity extends StatelessWidget {
             ]),
           ],
         ]),
-        OwnerToggle(
-          title: context.words.accessPasswordSignIn,
-          subtitle: context.words.accessPasswordScope,
-          value: data['passwordSignIn'] == true,
-          onChanged: configured && data['passwordSignInForced'] != true
-              ? (on) => page.send(Operation.setPasswordSignIn, body: {'on': on})
-              : null,
-        ),
-        if (data['passwordSignIn'] == false)
-          Text(context.words.clientUseTheServerRecoveryCodeIfYou),
+        panel([
+          OwnerToggle(
+            title: context.words.accessPasswordSignIn,
+            subtitle: context.words.accessPasswordScope,
+            value: data['passwordSignIn'] == true,
+            onChanged: configured && data['passwordSignInForced'] != true
+                ? (on) =>
+                      page.send(Operation.setPasswordSignIn, body: {'on': on})
+                : null,
+          ),
+          if (data['passwordSignIn'] == false)
+            Text(context.words.clientUseTheServerRecoveryCodeIfYou),
+        ]),
         if (configured) _Groups(page, items(data, 'groups'), key: edits?._key),
       ],
     );
@@ -251,7 +254,7 @@ class _GroupsState extends State<_Groups> {
             ])
           else
             panel([
-              text(g['group'] as String, 18, bold: true),
+              text(g['group'] as String, 17, bold: true),
               Text(
                 g['libraries'] == null
                     ? context.words.adminAllLibraries

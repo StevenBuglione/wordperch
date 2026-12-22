@@ -4,6 +4,7 @@ import '../../data/reader_link.dart';
 import '../../data/wordperch_accounts.dart';
 import '../../ui/scan_code.dart';
 import '../i18n/language.dart';
+import 'card.dart';
 import 'common.dart';
 import 'permissions.dart';
 import 'phone_style.dart';
@@ -52,7 +53,7 @@ Future<void> invite(BuildContext context, OwnerSectionState page) async {
                 SelectableText(invitationUrl(api, code)),
                 gap(14),
                 Text(
-                  'Only share with $name. Expires ${dateAt(data['expiresAt'] as int?)}.',
+                  'Only share with $name. Expires ${dateAt(context, data['expiresAt'] as int?)}.',
                 ),
               ],
             ),
@@ -130,131 +131,129 @@ class OwnerReaders extends StatelessWidget {
   const OwnerReaders(this.api, {super.key});
   final Api api;
   @override
-  Widget build(BuildContext context) =>
-      OwnerSection(api, Operation.adminReaders, (c, value, page) {
-        final all = items(value, 'readers');
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            FutureBuilder(
-              future: WordPerchAccounts(api).invitationMethods(),
-              builder: (context, status) {
-                final methods = status.data;
-                if (status.hasError) {
-                  return Notice(humanError(status.error!), retry: page.reload);
-                }
-                if (methods == null) return const SizedBox.shrink();
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (methods.local)
-                      OwnerAction(
-                        'Invite a WordPerch reader',
-                        Icons.person_add_alt,
-                        () => inviteAccount(c, page),
-                      ),
-                    if (methods.local && methods.kavita) gap(12),
-                    if (methods.kavita)
-                      OwnerAction(
-                        methods.local
-                            ? 'Invite with Kavita'
-                            : context.words.clientInviteReader,
-                        Icons.library_books_outlined,
-                        () => invite(c, page),
-                      ),
-                  ],
-                );
-              },
-            ),
-            section(context.words.adminReaders),
-            if (all.isEmpty) Text(context.words.clientNoReadersYet),
-            FutureBuilder<Reply>(
-              future: api.call(Operation.adminIntelligenceUsage),
-              builder: (_, snapshot) {
-                final usage = {
-                  for (final entry in snapshot.data?.objects ?? <Json>[])
-                    entry['reader']: entry['usage'] as Json,
-                };
-                return Column(
-                  children: [
-                    for (final r in all)
-                      panel([
-                        text(r['name'] as String, 18, bold: true),
-                        Text(
-                          [
-                            if (r['active'] == false)
-                              'Removed'
-                            else if (r['signedIn'] == true)
-                              'Signed in'
-                            else
-                              'Invited',
-                            if (r['wordPerchAccount'] == true)
-                              'WordPerch'
-                            else
-                              'Kavita',
-                            if (r['oidcLinked'] == true) 'Identity provider',
-                            '${items(r, 'devices').length} devices',
-                            if (usage[r['id']] case final totals?)
-                              usageLabel(totals),
-                          ].join(' · '),
-                        ),
-                        actions([
-                          if (r['wordPerchAccount'] == false &&
-                              r['active'] == true)
-                            TextButton(
-                              onPressed: () => inviteAccount(c, page, r),
-                              child: const Text('Invite to WordPerch'),
-                            ),
-                          TextButton(
-                            onPressed: () async {
-                              final child = ReaderPermissions(
-                                api,
-                                r['id'] as String,
-                                r['name'] as String,
-                              );
-                              if (MediaQuery.sizeOf(c).width < 680) {
-                                await showPanel<void>(c, child);
-                              } else {
-                                await showDialog<void>(
-                                  context: c,
-                                  builder: (_) => Dialog(
-                                    alignment: Alignment.centerRight,
-                                    insetPadding: const EdgeInsets.all(16),
-                                    child: ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        maxWidth: 476,
-                                      ),
-                                      child: SingleChildScrollView(
-                                        padding: const EdgeInsets.all(24),
-                                        child: child,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }
-                              if (page.mounted) await page.reload();
-                            },
-                            child: Text(context.words.adminPermissions),
-                          ),
-                        ]),
-                      ]),
-                  ],
-                );
-              },
-            ),
-            section(context.words.settingsSectionDevices),
-            if (all.every((r) => items(r, 'devices').isEmpty))
-              Text(context.words.clientNoPairedDevices),
-            for (final r in all)
-              for (final d in items(r, 'devices'))
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(d['name'] as String),
-                  subtitle: Text(
-                    '${r['name']} · Expires ${dateAt(d['expiresAt'] as int?)}',
-                  ),
+  Widget build(
+    BuildContext context,
+  ) => OwnerSection(api, Operation.adminReaders, (c, value, page) {
+    final all = items(value, 'readers');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FutureBuilder(
+          future: WordPerchAccounts(api).invitationMethods(),
+          builder: (context, status) {
+            final methods = status.data;
+            if (status.hasError) {
+              return Notice(humanError(status.error!), retry: page.reload);
+            }
+            if (methods == null) return const SizedBox.shrink();
+            return OwnerActions([
+              if (methods.local)
+                (
+                  label: 'Invite a WordPerch reader',
+                  icon: Icons.person_add_alt,
+                  run: () => inviteAccount(c, page),
                 ),
-          ],
-        );
-      });
+              if (methods.kavita)
+                (
+                  label: methods.local
+                      ? 'Invite with Kavita'
+                      : context.words.clientInviteReader,
+                  icon: Icons.library_books_outlined,
+                  run: () => invite(c, page),
+                ),
+            ]);
+          },
+        ),
+        section(context.words.adminReaders),
+        if (all.isEmpty) empty(context.words.clientNoReadersYet),
+        FutureBuilder<Reply>(
+          future: api.call(Operation.adminIntelligenceUsage),
+          builder: (_, snapshot) {
+            final usage = {
+              for (final entry in snapshot.data?.objects ?? <Json>[])
+                entry['reader']: entry['usage'] as Json,
+            };
+            return Column(
+              children: [
+                for (final r in all)
+                  panel([
+                    text(r['name'] as String, 17, bold: true),
+                    Text(
+                      [
+                        if (r['active'] == false)
+                          'Removed'
+                        else if (r['signedIn'] == true)
+                          'Signed in'
+                        else
+                          'Invited',
+                        if (r['wordPerchAccount'] == true)
+                          'WordPerch'
+                        else
+                          'Kavita',
+                        if (r['oidcLinked'] == true) 'Identity provider',
+                        '${items(r, 'devices').length} devices',
+                        if (usage[r['id']] case final totals?)
+                          usageLabel(totals),
+                      ].join(' · '),
+                    ),
+                    actions([
+                      if (r['wordPerchAccount'] == false && r['active'] == true)
+                        TextButton(
+                          onPressed: () => inviteAccount(c, page, r),
+                          child: const Text('Invite to WordPerch'),
+                        ),
+                      TextButton(
+                        onPressed: () async {
+                          final child = ReaderPermissions(
+                            api,
+                            r['id'] as String,
+                            r['name'] as String,
+                          );
+                          if (MediaQuery.sizeOf(c).width < 680) {
+                            await showPanel<void>(c, child);
+                          } else {
+                            await showDialog<void>(
+                              context: c,
+                              builder: (_) => Dialog(
+                                alignment: Alignment.centerRight,
+                                insetPadding: const EdgeInsets.all(16),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 476,
+                                  ),
+                                  child: SingleChildScrollView(
+                                    padding: const EdgeInsets.all(24),
+                                    child: child,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+                          if (page.mounted) await page.reload();
+                        },
+                        child: Text(context.words.adminPermissions),
+                      ),
+                    ]),
+                  ]),
+              ],
+            );
+          },
+        ),
+        section(context.words.settingsSectionDevices),
+        if (all.every((r) => items(r, 'devices').isEmpty))
+          empty(context.words.clientNoPairedDevices),
+        for (final r in all)
+          for (final d in items(r, 'devices'))
+            panel([
+              CardHeading(d['name'] as String, [
+                [
+                  r['name'],
+                  if (dateAt(context, d['expiresAt'] as int?) case final at?)
+                    'Expires $at',
+                ].join(' · '),
+              ]),
+            ]),
+      ],
+    );
+  });
 }

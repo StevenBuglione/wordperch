@@ -77,7 +77,7 @@ class SyncedPreferences extends StatelessWidget {
                     builder: (c) => Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        text(title, 22, bold: true),
+                        text(title, 18, bold: true, align: TextAlign.center),
                         gap(10),
                         for (final entry in choices.entries)
                           ListTile(
@@ -260,6 +260,20 @@ class ReadingLog extends StatelessWidget {
     (context, entries, _) {
       if (entries.isEmpty) {
         return Notice(context.words.clientNoReadingActivityFromAI);
+      }
+      if (displayOf(context).mobile) {
+        return ListView(
+          padding: accountInsets(context),
+          children: [
+            for (final entry in entries)
+              PhoneGroup([
+                SettingsItem(
+                  entry['title'] as String,
+                  detail: entry['feature'] as String,
+                ),
+              ], footer: '${entry['why']}\n${entry['read']}'),
+          ],
+        );
       }
       return ListView.builder(
         padding: const EdgeInsets.all(20),

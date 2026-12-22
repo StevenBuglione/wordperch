@@ -4,9 +4,12 @@ import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/offline/downloads.dart';
 import '../data/offline/saved_copy.dart';
+import 'account_controls.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'note_history.dart';
+import 'settings/item.dart';
+import 'settings/phone_rows.dart';
 
 String sizeLabel(int bytes) {
   if (bytes < 1000000) return '${(bytes ~/ 1000).clamp(1, 1000)} KB';
@@ -136,18 +139,72 @@ class _SavedSettings extends State<SavedSettings> {
     refresh();
   }
 
+  Future<void> send() async {
+    await widget.downloads.sendPlaces();
+    refresh();
+  }
+
+  List<Widget> phoneGroups(List<SavedEntry> entries, int waiting, int total) {
+    final w = context.words;
+    return [
+      PhoneGroup([
+        PhoneRow(w.settingsDownloads, value: sizeLabel(total)),
+        if (waiting > 0) ...[
+          PhoneRow(
+            w.settingsWaitingToSend,
+            value: waiting == 1 ? w.client1Place : '$waiting places',
+          ),
+          SettingsItem(
+            w.settingsSendNow,
+            action: SettingAction.perform,
+            onTap: send,
+          ),
+        ],
+      ], footer: entries.isEmpty ? w.settingsDownloadsNoneNote : null),
+      if (entries.any((e) => e.automatic))
+        PhoneGroup([
+          for (final entry in entries.where((e) => e.automatic))
+            PhoneRow(entry.book.title, value: sizeLabel(entry.bytes)),
+        ], title: w.settingsReadingNow),
+      for (final entry in entries.where((e) => !e.automatic))
+        PhoneGroup([
+          PhoneRow(entry.book.title, subtitle: entryLabel(entry)),
+          SettingsItem(
+            w.commonRemove,
+            action: SettingAction.destructive,
+            onTap: () => remove(entry),
+          ),
+        ]),
+      if (entries.isNotEmpty)
+        PhoneGroup([
+          SettingsItem(
+            w.settingsRemoveDownloads,
+            action: SettingAction.destructive,
+            onTap: remove,
+          ),
+        ]),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) => Subpage(
+    flows: true,
     context.words.settingsSavedBooks,
     Pending(saved, (entries) {
       final waiting = entries.where((e) => e.waiting).length;
       final total = entries.fold(0, (int n, e) => n + e.bytes);
+      if (displayOf(context).mobile) {
+        return ListView(
+          padding: accountInsets(context),
+          children: phoneGroups(entries, waiting, total),
+        );
+      }
       return Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
           child: ListView(
-            padding: const EdgeInsets.all(18),
+            padding: flowInsets(context, const EdgeInsets.all(18)),
             children: [
               ListTile(
                 title: Text(context.words.settingsDownloads),
@@ -174,10 +231,7 @@ class _SavedSettings extends State<SavedSettings> {
                         : '$waiting places',
                   ),
                   trailing: TextButton(
-                    onPressed: () async {
-                      await widget.downloads.sendPlaces();
-                      refresh();
-                    },
+                    onPressed: send,
                     child: Text(context.words.settingsSendNow),
                   ),
                 ),

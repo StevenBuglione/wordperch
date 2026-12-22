@@ -12,7 +12,7 @@ import '../kit.dart';
 import 'artwork.dart';
 import 'ask_controller.dart';
 import 'chat/composer.dart';
-import 'chat/message.dart';
+import 'chat/empty.dart';
 import 'chat/model_menu.dart';
 import 'chat/phone_context.dart';
 import 'chat/pick_book.dart';
@@ -288,12 +288,12 @@ class AskPageState extends State<AskPage> {
                   !m.responding &&
                   !tight;
               final topModel =
-                  portrait && !tight ||
+                  !display.mobile &&
                   conversation &&
-                      m.thread == null &&
-                      box.maxWidth < 620 &&
-                      !tv &&
-                      !tight;
+                  m.thread == null &&
+                  box.maxWidth < 620 &&
+                  !tv &&
+                  !tight;
               final input = ChatComposer(
                 m,
                 key: _input,
@@ -314,22 +314,23 @@ class AskPageState extends State<AskPage> {
                           ?.bookAction
                           ?.call(context, widget.session, m.book!)
                     : null,
+                cover: portrait && m.book != null
+                    ? BookCover(widget.session, m.book!, 36)
+                    : null,
                 modelInHeader: topModel,
               );
               final composer = topModel
                   ? Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (portrait)
-                          PhoneChatOptions(m, ChatModel(m, models, quiet: true))
-                        else
-                          ChatModel(m, models, quiet: phoneAsk),
+                        ChatModel(m, models, quiet: phoneAsk),
                         Flexible(child: input),
                       ],
                     )
                   : input;
               final centered =
                   welcome &&
+                  !portrait &&
                   (box.maxHeight > 505 ||
                       display.short &&
                           box.maxHeight >= 280 &&
@@ -368,9 +369,8 @@ class AskPageState extends State<AskPage> {
                                 ),
                               ),
                             Expanded(
-                              child: Semantics(
-                                header: true,
-                                child: Padding(
+                              child: BarTitle(
+                                Padding(
                                   padding: EdgeInsets.symmetric(
                                     horizontal: portrait ? 8 : 0,
                                   ),
@@ -457,7 +457,7 @@ class AskPageState extends State<AskPage> {
                                               (widget.origin != null ||
                                                   m.bookContext != null)
                                         ? PhoneChatWelcome(m, widget.session)
-                                        : _EmptyChat(
+                                        : EmptyChat(
                                             m,
                                             tv,
                                             session: widget.session,
@@ -477,7 +477,7 @@ class AskPageState extends State<AskPage> {
                           color: Tones.of(context).notice,
                           lines: tight ? 1 : 2,
                         ),
-                      if (m.busy || m.responding)
+                      if (!portrait && (m.busy || m.responding))
                         const LinearProgressIndicator(),
                       if (!centered)
                         ConstrainedBox(
@@ -545,122 +545,4 @@ class AskPageState extends State<AskPage> {
       ),
     ),
   );
-}
-
-class _EmptyChat extends StatelessWidget {
-  const _EmptyChat(this.chat, this.tv, {required this.session, this.choose});
-  final LibrarySession session;
-  final VoidCallback? choose;
-  final AskController chat;
-  final bool tv;
-  @override
-  Widget build(BuildContext context) {
-    final book = chat.bookContext != null ? chat.contextTitle : null;
-    final title = chat.mode == 'explain'
-        ? 'Explain'
-        : book == null
-        ? 'Ask about your books'
-        : 'Ask about $book';
-    final d = displayOf(context);
-    final selected = chat.bookContext == null ? null : chat.book;
-    final showArt = selected != null && choose != null && !d.short;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (chat.selection?['quote'] case final String quote) ...[
-              SelectionQuote(quote),
-              gap(10),
-            ],
-            if (showArt) ...[
-              Press(
-                context.words.notesChooseBook,
-                choose!,
-                BookCover(
-                  session,
-                  selected,
-                  tv
-                      ? 232
-                      : d.mobile
-                      ? 130
-                      : 180,
-                  lifted: true,
-                ),
-                radius: 10,
-              ),
-              gap(tv ? 24 : 18),
-            ],
-            text(
-              title,
-              tv
-                  ? 52
-                  : d.mobile
-                  ? 28
-                  : 38,
-              book: true,
-              align: TextAlign.center,
-              height: 1.12,
-              lines: 3,
-            ),
-            if (!d.short) ...[
-              gap(10),
-              text(
-                book == null
-                    ? context.words.aiEmptyAnyNote
-                    : context.words.aiEmptyBookNote,
-                tv ? 24 : 16,
-                color: muted,
-                align: TextAlign.center,
-              ),
-              if (choose != null && selected == null)
-                FutureBuilder(
-                  future: session.home,
-                  builder: (context, s) {
-                    final candidate = s.data?.askBook;
-                    if (candidate == null) return const SizedBox.shrink();
-                    return Padding(
-                      padding: EdgeInsets.only(top: tv ? 36 : 24),
-                      child: Press(
-                        context.words.aiAskAboutBook(candidate.title),
-                        () => chat.selectBook(candidate),
-                        Container(
-                          decoration: pane(radius: 18),
-                          padding: const EdgeInsets.all(10),
-                          constraints: BoxConstraints(maxWidth: tv ? 520 : 360),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              BookCover(session, candidate, tv ? 96 : 58),
-                              gap(14),
-                              Flexible(
-                                child: text(
-                                  candidate.title,
-                                  tv ? 25 : 16,
-                                  lines: 2,
-                                  bold: true,
-                                ),
-                              ),
-                              gap(12),
-                              Icon(
-                                Icons.add_rounded,
-                                size: tv ? 30 : 21,
-                                color: Tones.of(context).secondary,
-                              ),
-                              gap(6),
-                            ],
-                          ),
-                        ),
-                        radius: 18,
-                      ),
-                    );
-                  },
-                ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
 }

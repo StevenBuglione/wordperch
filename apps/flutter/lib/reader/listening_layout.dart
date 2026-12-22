@@ -37,13 +37,13 @@ class ListeningMetrics {
     const headingAndClock = (20 + 19) * 1.26 + 19;
     final reserve = landscape
         ? 0.0
-        : phone && !short && largeType
+        : phone && !short
         ? slider +
               transport +
               modeRow +
               headingAndClock * typeScale +
               gapY * (1 + .46 + 1 + 1.2) +
-              24
+              (largeType ? 24 : 12)
         : (short ? 201.0 : 238.0) + gapY * 2 + (largeType ? 48 : 0);
     height = math.max(
       48.0,

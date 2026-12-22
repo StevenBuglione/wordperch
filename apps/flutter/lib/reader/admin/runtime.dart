@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../i18n/language.dart';
 import 'agent_downloads.dart';
+import 'card.dart';
 import 'common.dart';
 
 class ContainerStatus extends StatelessWidget {
@@ -39,30 +40,31 @@ class ContainerStatus extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        section(
-          context.words.adminAgentPrograms,
-          engine == null
-              ? data['unavailable'] as String?
-              : [
-                  engine['kind'],
-                  engine['version'],
-                  if (engine['rootless'] == true) 'Rootless',
-                  if (engine['virtualMachine'] == true) 'Virtual machine',
-                  'Updates · ${data['updates']}',
-                ].join(' · '),
-        ),
+        if (engine != null || data['unavailable'] != null || all.isNotEmpty)
+          section(
+            context.words.adminAgentPrograms,
+            engine == null
+                ? data['unavailable'] as String?
+                : [
+                    engine['kind'],
+                    engine['version'],
+                    if (engine['rootless'] == true) 'Rootless',
+                    if (engine['virtualMachine'] == true) 'Virtual machine',
+                    'Updates · ${data['updates']}',
+                  ].join(' · '),
+          ),
         if (data['warning'] case final String warning) Text(warning),
         for (final h in all)
           panel([
-            text(h['label'] as String, 18, bold: true),
+            text(h['label'] as String, 17, bold: true),
             Text([h['state'], h['installed'] ?? h['version']].join(' · ')),
             if (h['lastCheck'] case final Json check)
               Text(
                 [
-                  dateAt(check['at'] as int?),
+                  dateAt(context, check['at'] as int?),
                   check['outcome'],
                   ...check['reasons'] as List? ?? <String>[],
-                ].join(' · '),
+                ].nonNulls.join(' · '),
               ),
             if (h['image'] case final Json image)
               SelectableText(imageLabel(image)),
@@ -85,17 +87,16 @@ class ContainerStatus extends StatelessWidget {
           AgentDownloads(recipes, page),
         if (runs.isNotEmpty) section(context.words.adminColumnRecentRuns),
         for (final run in runs.take(6))
-          ListTile(
-            title: Text('${run['program']} · ${run['kind']}'),
-            subtitle: Text(
+          panel([
+            CardHeading('${run['program']} · ${run['kind']}', [
               [
-                dateAt(run['startedAt'] as int?),
+                dateAt(context, run['startedAt'] as int?),
                 run['outcome'],
                 run['reason'],
                 if (run['seconds'] != null) '${run['seconds']}s',
               ].nonNulls.join(' · '),
-            ),
-          ),
+            ]),
+          ]),
         for (final proxy in items(data, 'egress'))
           panel([
             text('${proxy['label']} · ${proxy['state']}', 17, bold: true),

@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'agent_downloads.dart';
 import 'common.dart';
+import 'phone_style.dart';
 
 String describe(String value) => switch (value) {
   'library:read' => 'Read the library catalog',
@@ -36,7 +36,7 @@ Widget declaration(BuildContext context, Json entry) {
         }),
         if (data['signIn'] == 'OWNER_KEY') Text(w.adminPluginSignInOwner),
         if (data['signIn'] == 'READER') Text(w.adminPluginSignInReader),
-        Text(w.adminPluginOwnWords, style: const TextStyle(color: muted)),
+        text(w.adminPluginOwnWords, 15, color: muted),
       ],
       gap(8),
     ],
@@ -72,9 +72,9 @@ Widget permissions(BuildContext context, Json entry) {
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      if (grants.isEmpty) Text(context.words.clientNoPermissionsRequested),
+      if (grants.isEmpty) empty(context.words.clientNoPermissionsRequested),
       for (final grant in grants)
-        Text('${added.contains(grant) ? "New · " : "• "}${describe(grant)}'),
+        Text('${added.contains(grant) ? "New · " : ""}${describe(grant)}'),
     ],
   );
 }
@@ -116,13 +116,11 @@ class PluginRegistries extends StatelessWidget {
         section(context.words.clientPluginRegistries),
         for (final registry in items(data, 'registries'))
           _Registry(registry, page, outer, key: ValueKey(registry['id'])),
-        actions([
-          TextButton.icon(
-            onPressed: () => add(c, page),
-            icon: const WpGlyph(Icons.add),
-            label: Text(context.words.adminAddRegistry),
-          ),
-        ]),
+        OwnerAction(
+          context.words.adminAddRegistry,
+          Icons.add,
+          () => add(c, page),
+        ),
       ],
     ),
   );
@@ -166,7 +164,7 @@ class _RegistryState extends State<_Registry> {
     text(widget.registry['label'] as String, 17, bold: true),
     SelectableText(widget.registry['url'] as String),
     for (final key in items(widget.registry, 'keys'))
-      Text('${key['id']} · ${dateAt(key['addedAt'] as int?)}'),
+      Text('${key['id']} · ${dateAt(context, key['addedAt'] as int?)}'),
     actions([
       OutlinedButton(
         onPressed: open == null ? browse : () => setState(() => open = null),

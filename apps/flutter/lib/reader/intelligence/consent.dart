@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/spending.dart';
-import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../settings/item.dart';
 import 'sign_in.dart';
 
 Future<void> promptForKey(
@@ -49,13 +49,12 @@ class _ConsentRowState extends State<ConsentRow> {
           final terms = s.connectionState == ConnectionState.done
               ? s.data
               : null;
-          return ListTile(
-            title: Text(context.words.settingsSendingText),
-            subtitle: Text(
-              terms?.summary ??
-                  (s.hasError ? 'Couldn’t check. Try again.' : 'Checking…'),
-            ),
-            trailing: WpGlyph(s.hasError ? Icons.refresh : Icons.chevron_right),
+          return SettingsItem(
+            context.words.settingsSendingText,
+            detail:
+                terms?.summary ??
+                (s.hasError ? 'Couldn’t check. Try again.' : 'Checking…'),
+            disclose: true,
             onTap: terms == null
                 ? (s.hasError ? reload : null)
                 : () async {

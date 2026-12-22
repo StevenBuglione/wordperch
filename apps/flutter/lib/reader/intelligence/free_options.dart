@@ -7,6 +7,7 @@ import '../../ui/wp_glyph.dart';
 import '../chat/terms.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../settings/item.dart';
 import 'consent.dart';
 import 'sign_in.dart';
 
@@ -33,37 +34,36 @@ class FreeOptions extends StatelessWidget {
       explicitChildNodes: true,
       child: Column(
         children: [
-          SwitchListTile(
-            title: Text(context.words.settingsFreeModelsOnly),
-            value: state.freeOnly,
-            subtitle: Text(
-              state.freeOnly
+          SettingsList([
+            SettingsSwitch(
+              context.words.settingsFreeModelsOnly,
+              state.freeOnly,
+              detail: state.freeOnly
                   ? context.words.clientNeverAPaidModelWhateverCreditYour
                   : context.words.settingsFreeOnlyOffNote,
-            ),
-            onChanged: (on) async {
-              if (await save({'openRouterFreeOnly': on}) &&
-                  context.mounted &&
-                  connected) {
-                if (!on) {
-                  await promptForKey(context, spending, 'openrouter');
-                } else if (!state.accepted) {
-                  await reviewTerms(context, free);
+              (on) async {
+                if (await save({'openRouterFreeOnly': on}) &&
+                    context.mounted &&
+                    connected) {
+                  if (!on) {
+                    await promptForKey(context, spending, 'openrouter');
+                  } else if (!state.accepted) {
+                    await reviewTerms(context, free);
+                  }
+                  reload();
                 }
-                reload();
-              }
-            },
-          ),
-          if (state.freeOnly) ...[
-            ListTile(
-              title: Text(context.words.settingsFreeTermsRow),
-              subtitle: Text(
-                state.accepted
+              },
+            ),
+            if (state.freeOnly) ...[
+              SettingsItem(
+                context.words.settingsFreeTermsRow,
+                detail: state.accepted
                     ? context.words.clientAcceptedFreeModelsMayKeepWhatYou
                     : context.words.settingsFreeTermsNotAccepted,
-              ),
-              trailing: TextButton(
-                onPressed: () async {
+                value: state.accepted
+                    ? context.words.settingsWithdraw
+                    : context.words.settingsReview,
+                onTap: () async {
                   if (state.accepted) {
                     await save({'openRouterFreeAcceptedAt': null});
                   } else {
@@ -71,31 +71,26 @@ class FreeOptions extends StatelessWidget {
                     reload();
                   }
                 },
-                child: Text(
-                  state.accepted
-                      ? context.words.settingsWithdraw
-                      : context.words.settingsReview,
-                ),
               ),
-            ),
-            ListTile(
-              title: Text(context.words.settingsFreeModel),
-              subtitle: Text(state.freeModel ?? 'Server’s choice'),
-              trailing: const WpGlyph(Icons.chevron_right),
-              onTap: () async {
-                final name = await showPanel<String>(
-                  context,
-                  _FreeName(state.freeModel),
-                );
-                if (name != null && context.mounted) {
-                  await save({
-                    'openRouterFreeModel': name.isEmpty ? null : name,
-                  });
-                }
-              },
-            ),
-          ] else if (connected)
-            ConsentRow(spending, 'openrouter'),
+              SettingsItem(
+                context.words.settingsFreeModel,
+                detail: state.freeModel ?? 'Server’s choice',
+                disclose: true,
+                onTap: () async {
+                  final name = await showPanel<String>(
+                    context,
+                    _FreeName(state.freeModel),
+                  );
+                  if (name != null && context.mounted) {
+                    await save({
+                      'openRouterFreeModel': name.isEmpty ? null : name,
+                    });
+                  }
+                },
+              ),
+            ] else if (connected)
+              ConsentRow(spending, 'openrouter'),
+          ]),
         ],
       ),
     );

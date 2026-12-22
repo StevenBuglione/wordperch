@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../data/ai_accounts.dart';
+import '../../data/api.dart' show ApiFailure;
 
 enum ConnectionStep {
   confirm,
@@ -42,6 +43,7 @@ class SignInController extends ChangeNotifier {
   Timer? _timer;
   ConnectionStep step = ConnectionStep.starting;
   bool saving = false, invalid = false, _closed = false;
+  String? problem;
   int _generation = 0;
   int get _now => DateTime.now().millisecondsSinceEpoch ~/ 1000;
   void _show(ConnectionStep next) {
@@ -50,6 +52,12 @@ class SignInController extends ChangeNotifier {
     step = next;
     notifyListeners();
   }
+
+  void _explain(Object error) => problem = error is! ApiFailure
+      ? null
+      : error.status == 0
+      ? 'unreachable'
+      : error.code;
 
   Future<void> _cancel(SignInOffer? previous) async {
     if (previous == null) return;
@@ -65,6 +73,7 @@ class SignInController extends ChangeNotifier {
     offer = null;
     qr = null;
     invalid = false;
+    problem = null;
     _show(ConnectionStep.starting);
     await _cancel(old);
     if (_closed || version != _generation) return;
@@ -104,8 +113,11 @@ class SignInController extends ChangeNotifier {
         );
         _poll(version, signIn.expires);
       }
-    } on Object catch (_) {
-      if (version == _generation) _show(ConnectionStep.failed);
+    } on Object catch (e) {
+      if (version == _generation) {
+        _explain(e);
+        _show(ConnectionStep.failed);
+      }
     }
   }
 
@@ -157,6 +169,7 @@ class SignInController extends ChangeNotifier {
     }
     saving = true;
     invalid = false;
+    problem = null;
     notifyListeners();
     final version = ++_generation;
     _timer?.cancel();
@@ -182,10 +195,11 @@ class SignInController extends ChangeNotifier {
             ? ConnectionStep.connected
             : ConnectionStep.refused,
       );
-    } on Object catch (_) {
+    } on Object catch (e) {
       offer = null;
       await _cancel(pending);
       if (!_closed) {
+        _explain(e);
         invalid = true;
         if (!account.key) _show(ConnectionStep.failed);
       }

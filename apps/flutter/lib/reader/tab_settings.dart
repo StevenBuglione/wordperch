@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/reader_account.dart';
 import '../domain/personalization.dart';
+import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'destinations.dart';
@@ -10,6 +11,7 @@ import 'home_settings.dart';
 import 'i18n/language.dart';
 import 'i18n/language_picker.dart';
 import 'settings/heading.dart';
+import 'settings/item.dart';
 import 'settings/phone_choice.dart';
 import 'settings/phone_rows.dart';
 
@@ -79,9 +81,13 @@ class TabSettings extends StatelessWidget {
       ]);
     }
     return Subpage(
+      flows: true,
       words.settingsSectionPersonalize,
       ListView(
-        padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+        padding: flowInsets(
+          context,
+          const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+        ),
         children: [
           if (account case final account?) LanguagePicker(account),
           ListTile(
@@ -152,10 +158,60 @@ class _ArrangeTabs extends StatelessWidget {
     void move(int index, int by) => style.change(
       (s) => s.setChrome(s.chrome.move(index, by, phone: phone, chats: chats)),
     );
+    void restore() =>
+        style.change((s) => s.setChrome(s.chrome.change('order', <String>[])));
+    if (phone) {
+      return PhoneSettingsPage(words.settingsArrangeTabs, [
+        PhoneGroup([
+          ReorderableListView(
+            shrinkWrap: true,
+            primary: false,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: false,
+            onReorderItem: (from, to) => move(from, to - from),
+            children: [
+              for (final (i, tab) in tabs.indexed)
+                ReorderableDragStartListener(
+                  key: ValueKey(tab),
+                  index: i,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: PhoneRow(
+                          tab.title(words),
+                          leading: WpGlyph(tab.icon, size: 24),
+                          disclosure: false,
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 20),
+                        child: WpGlyph(
+                          Icons.drag_handle,
+                          color: Tones.of(context).secondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ]),
+        PhoneGroup([
+          SettingsItem(
+            words.settingsRestoreTabOrder,
+            action: SettingAction.perform,
+            onTap: restore,
+          ),
+        ]),
+      ]);
+    }
     return PreferencePage(
       words.settingsArrangeTabs,
       ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+        padding: flowInsets(
+          context,
+          const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+        ),
         children: [
           for (final (i, tab) in tabs.indexed)
             ListTile(
@@ -179,9 +235,7 @@ class _ArrangeTabs extends StatelessWidget {
               ),
             ),
           TextButton(
-            onPressed: () => style.change(
-              (s) => s.setChrome(s.chrome.change('order', <String>[])),
-            ),
+            onPressed: restore,
             child: Text(words.settingsRestoreTabOrder),
           ),
         ],

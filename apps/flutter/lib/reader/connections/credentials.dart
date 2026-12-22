@@ -370,7 +370,7 @@ class _KeyDialogState extends State<_KeyDialog> {
       enableSuggestions: false,
       enableIMEPersonalizedLearning: false,
       autofillHints: null,
-      style: phone ? type(20, color: Tones.of(context).ink) : null,
+      style: phone ? type(17, color: Tones.of(context).ink) : null,
       decoration: phone
           ? preferenceInput(context, w.settingsKavitaAuthKey)
           : InputDecoration(labelText: context.words.settingsKavitaAuthKey),
@@ -384,7 +384,7 @@ class _KeyDialogState extends State<_KeyDialog> {
           [
             Padding(
               padding: const EdgeInsets.fromLTRB(6, 0, 6, 22),
-              child: text(_purpose, 19, tracking: -.26),
+              child: text(_purpose, 15, color: muted, height: 1.35),
             ),
             PhoneGroup(
               [

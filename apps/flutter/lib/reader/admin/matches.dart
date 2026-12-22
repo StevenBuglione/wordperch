@@ -78,7 +78,7 @@ class LibraryMatches extends StatelessWidget {
           if (rows.links.isNotEmpty) section('Matched copies'),
           for (final row in rows.links)
             panel([
-              text(row.title, 18, bold: true),
+              text(row.title, 17, bold: true),
               Text('${row.library} · ${row.joined}'),
               TextButton(
                 onPressed: () => apply('Separate copy', () async {
@@ -120,7 +120,7 @@ class _Title extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      text(book.title, 18, bold: true),
+      text(book.title, 17, bold: true),
       Text([...?book.writers, book.library].join(' · ')),
     ],
   );

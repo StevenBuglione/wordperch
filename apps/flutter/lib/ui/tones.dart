@@ -24,7 +24,7 @@ enum Tones {
     Color(0xfff4f1ea),
     Color(0xff1d1b18),
     Color(0xff5b554e),
-    Color(0xff84570e),
+    Color(0xff0057a8),
     Color(0x241d1b18),
     Color(0xffeae5da),
   ),

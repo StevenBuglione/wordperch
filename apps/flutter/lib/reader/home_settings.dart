@@ -6,6 +6,7 @@ import 'components.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
 import 'settings/heading.dart';
+import 'settings/item.dart';
 import 'settings/phone_choice.dart';
 import 'settings/phone_rows.dart';
 
@@ -53,11 +54,10 @@ class HomeSettings extends StatelessWidget {
               (v) => save(rows.first(v)),
               help: words.settingsRowOrderNote,
             ),
-            PhoneRow(
+            SettingsItem(
               words.settingsUsualOrder,
-              value: words.settingsReset,
+              action: SettingAction.perform,
               onTap: () => save(HomeRows.read(null)),
-              disclosure: false,
             ),
           ],
           footer: rows.shown.isEmpty
@@ -67,13 +67,17 @@ class HomeSettings extends StatelessWidget {
       ]);
     }
     return Subpage(
+      flows: true,
       context.words.settingsHome,
       Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: tv ? 990 : 720),
           child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            padding: flowInsets(
+              context,
+              const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            ),
             children: [
               ListTile(
                 subtitle: Text(

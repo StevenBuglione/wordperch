@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../ui/reader_segments.dart';
-import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import 'card.dart';
 import 'common.dart';
+import 'phone_style.dart';
 
 List<String> homeWords(String input) {
   final keys = <String>{};
@@ -79,7 +80,7 @@ class _OwnerHomeState extends State<OwnerHome> {
       final pinned = value['pinned'] == t['id'];
       final on = t['off'] != true;
       final title = t['title'] as String;
-      return panel([
+      return OwnerCard(
         OwnerToggle(
           title: title,
           subtitle: date
@@ -91,25 +92,24 @@ class _OwnerHomeState extends State<OwnerHome> {
           value: on,
           onChanged: (v) => update({(v ? 'turnOn' : 'turnOff'): t['id']}),
         ),
-        actions([
-          TextButton.icon(
-            onPressed: () => update({'pin': pinned ? '' : t['id']}),
-            icon: WpGlyph(pinned ? Icons.push_pin : Icons.push_pin_outlined),
-            label: Text(
-              pinned ? context.words.adminUnpin : context.words.adminPin,
-            ),
+        choices: [
+          OwnerChoice(
+            pinned ? context.words.adminUnpin : context.words.adminPin,
+            pinned ? Icons.push_pin : Icons.push_pin_outlined,
+            () => update({'pin': pinned ? '' : t['id']}),
           ),
           if (date)
-            TextButton(
-              style: destructiveStyle(context),
-              onPressed: () => page.send(
+            OwnerChoice(
+              context.words.commonRemove,
+              Icons.delete_outline,
+              () => page.send(
                 Operation.removeAdminHomeDate,
                 id: t['id'] as String?,
               ),
-              child: Text(context.words.commonRemove),
+              destructive: true,
             ),
-        ]),
-      ]);
+        ],
+      );
     }
 
     return Column(
@@ -173,14 +173,8 @@ class _OwnerHomeState extends State<OwnerHome> {
         for (final t in items(value, 'themes')) theme(t, false),
         section(context.words.adminHomeYourDates),
         for (final t in custom) theme(t, true),
-        if (custom.isEmpty) Text(context.words.clientNoDatesYet),
-        actions([
-          TextButton.icon(
-            onPressed: () => addDate(page),
-            icon: const WpGlyph(Icons.add),
-            label: Text(context.words.adminAddDate),
-          ),
-        ]),
+        if (custom.isEmpty) empty(context.words.clientNoDatesYet),
+        OwnerAction(context.words.adminAddDate, Icons.add, () => addDate(page)),
       ],
     );
   });

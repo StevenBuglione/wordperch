@@ -223,15 +223,14 @@ class SettingsHeading extends StatelessWidget {
   Widget _label(BuildContext context) {
     final name = text(
       title,
-      20,
+      18,
       weight: FontWeight.w600,
       tracking: -.12,
       lines: 2,
       align: TextAlign.center,
     );
-    final label = Semantics(
-      header: true,
-      child: title.contains(' ')
+    final label = BarTitle(
+      title.contains(' ')
           ? name
           : FittedBox(fit: BoxFit.scaleDown, child: name),
     );
@@ -249,7 +248,7 @@ class SettingsHeading extends StatelessWidget {
 
   static double height(BuildContext context) {
     final regular = displayOf(context).short ? 52.0 : 68.0;
-    return MediaQuery.textScalerOf(context).scale(20) > 28
+    return MediaQuery.textScalerOf(context).scale(20) > 26
         ? regular + 16
         : regular;
   }

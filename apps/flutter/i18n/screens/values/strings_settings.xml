@@ -515,7 +515,7 @@
     <string name="settings_forget_title">Forget %1$s?</string>
     <string name="settings_forget_body">This clears your place, highlights, notes, questions and private summaries. It stops scheduled work for this book. The book stays in your library.</string>
     <string name="settings_forget">Forget</string>
-    <string name="settings_ai_log_note">Your server's AI runs on your server. Nothing it reads leaves it.</string>
+    <string name="settings_ai_log_note">See what AI has read from your books. The AI service used for each request receives the text it needs to answer.</string>
     <string name="settings_reading_log">Reading the log…</string>
     <string name="settings_nothing_yet">Nothing yet</string>
     <string name="settings_ai_log_empty">When you Ask about a book or your admin builds an X-Ray guide, it shows here.</string>

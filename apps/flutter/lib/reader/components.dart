@@ -9,6 +9,7 @@ import '../ui/reader_sheet.dart';
 
 import 'i18n/language.dart';
 import 'navigation.dart';
+import 'settings/heading.dart';
 
 export '../ui/adaptive.dart';
 
@@ -125,6 +126,9 @@ class Notice extends StatelessWidget {
   );
 }
 
+EdgeInsets flowInsets(BuildContext context, EdgeInsets inside) =>
+    inside + EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom);
+
 Future<T?> showPage<T>(
   BuildContext context,
   Widget page, {
@@ -192,7 +196,14 @@ class DetailHeading extends InheritedWidget {
 }
 
 class Subpage extends StatelessWidget {
-  const Subpage(this.title, this.child, {super.key, this.actions = const []});
+  const Subpage(
+    this.title,
+    this.child, {
+    super.key,
+    this.actions = const [],
+    this.flows = false,
+  });
+  final bool flows;
   final String title;
   final Widget child;
   final List<Widget> actions;
@@ -232,6 +243,13 @@ class Subpage extends StatelessWidget {
           gap(tv ? 24 : 12),
           Expanded(child: child),
         ],
+      );
+    }
+    if (displayOf(context).mobile) {
+      return PreferencePage(
+        title,
+        SafeArea(top: false, bottom: !flows, child: child),
+        actions: actions,
       );
     }
     return Scaffold(

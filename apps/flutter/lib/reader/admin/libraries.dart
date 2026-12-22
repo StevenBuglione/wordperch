@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import 'card.dart';
 import 'common.dart';
 import 'folders.dart';
 import 'matches.dart';
@@ -101,6 +102,25 @@ class OwnerLibraries extends StatelessWidget {
     );
   }
 
+  Future<void> remove(
+    BuildContext context,
+    OwnerSectionState page,
+    Json library,
+  ) async {
+    if (await confirm(
+      context,
+      'Remove ${library['name']}?',
+      context.words.clientReadingPositionsAndNotesWillBeKept,
+      context.words.commonRemove,
+      destructive: true,
+    )) {
+      await page.send(
+        Operation.adminLibraryRemove,
+        id: library['id'] as String,
+      );
+    }
+  }
+
   @override
   Widget build(
     BuildContext context,
@@ -135,7 +155,6 @@ class OwnerLibraries extends StatelessWidget {
               Icons.copy_outlined,
               () => showPage<void>(c, LibraryMatches(api)),
             ),
-            gap(12),
           ],
           if (targets.isNotEmpty) LibraryInbox(page, targets),
           for (final first in all.where((l) => l['first'] == true))
@@ -152,22 +171,22 @@ class OwnerLibraries extends StatelessWidget {
                 final l = others[i];
                 final id = l['id'] as String;
                 final enabled = l['state'] != 'disabled';
-                return KeyedSubtree(
-                  key: ValueKey(id),
-                  child: panel([
-                    Row(
-                      children: [
-                        Expanded(child: _Summary(l)),
-                        if (others.length > 1)
-                          ReorderableDragStartListener(
-                            index: i,
-                            child: const Padding(
-                              padding: EdgeInsets.all(12),
-                              child: WpGlyph(Icons.drag_indicator),
-                            ),
+                final phone = displayOf(c).readerChrome;
+                final card = OwnerCard(
+                  Row(
+                    children: [
+                      Expanded(child: _Summary(l)),
+                      if (others.length > 1 && !phone)
+                        ReorderableDragStartListener(
+                          index: i,
+                          child: const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: WpGlyph(Icons.drag_indicator),
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
+                  ),
+                  details: [
                     if (l['state'] == 'unavailable') _UnavailableLibrary(page),
                     if (enabled &&
                         (l['kind'] == 'managed' || l['kind'] == 'folder'))
@@ -176,69 +195,62 @@ class OwnerLibraries extends StatelessWidget {
                       Text(
                         'Personal accounts · ${l['linkedReaders'] ?? 0} linked',
                       ),
-                    actions([
-                      if (others.length > 1)
-                        IconButton(
-                          tooltip: 'Move ${l['name']} up',
-                          onPressed: i > 0 ? () => reorder(i, i - 1) : null,
-                          icon: const WpGlyph(Icons.arrow_upward),
-                        ),
-                      if (others.length > 1)
-                        IconButton(
-                          tooltip: 'Move ${l['name']} down',
-                          onPressed: i + 1 < others.length
-                              ? () => reorder(i, i + 1)
-                              : null,
-                          icon: const WpGlyph(Icons.arrow_downward),
-                        ),
-                      TextButton(
-                        onPressed: () => page.send(
-                          Operation.adminLibraryEnable,
-                          id: id,
-                          body: {'enabled': !enabled},
-                        ),
-                        child: Text(
-                          enabled
-                              ? context.words.adminDisable
-                              : context.words.adminEnable,
-                        ),
+                  ],
+                  choices: [
+                    if (i > 0)
+                      OwnerChoice(
+                        context.words.adminMoveUp,
+                        Icons.arrow_upward,
+                        () => reorder(i, i - 1),
                       ),
-                      TextButton(
-                        style: destructiveStyle(context),
-                        onPressed: () async {
-                          if (await confirm(
-                            c,
-                            'Remove ${l['name']}?',
-                            context
-                                .words
-                                .clientReadingPositionsAndNotesWillBeKept,
-                            context.words.commonRemove,
-                            destructive: true,
-                          )) {
-                            await page.send(
-                              Operation.adminLibraryRemove,
-                              id: id,
-                            );
-                          }
-                        },
-                        child: Text(context.words.commonRemove),
+                    if (i + 1 < others.length)
+                      OwnerChoice(
+                        context.words.adminMoveDown,
+                        Icons.arrow_downward,
+                        () => reorder(i, i + 1),
                       ),
-                    ]),
-                  ]),
+                    OwnerChoice(
+                      enabled
+                          ? context.words.adminDisable
+                          : context.words.adminEnable,
+                      enabled ? Icons.pause : Icons.play_arrow,
+                      () => page.send(
+                        Operation.adminLibraryEnable,
+                        id: id,
+                        body: {'enabled': !enabled},
+                      ),
+                    ),
+                    OwnerChoice(
+                      context.words.commonRemove,
+                      Icons.delete_outline,
+                      () => remove(c, page, l),
+                      destructive: true,
+                    ),
+                  ],
+                );
+                return KeyedSubtree(
+                  key: ValueKey(id),
+                  child: phone && others.length > 1
+                      ? ReorderableDelayedDragStartListener(
+                          index: i,
+                          child: card,
+                        )
+                      : card,
                 );
               },
             ),
-          actions([
+          OwnerActions([
             for (final kind in items(value, 'kinds'))
-              OutlinedButton.icon(
-                onPressed: () => add(c, page, kind),
-                icon: const WpGlyph(Icons.add),
-                label: Text('Add ${kind['name']}'),
+              (
+                label: 'Add ${kind['name']}',
+                icon: Icons.add,
+                run: () => add(c, page, kind),
               ),
             if (!connected)
-              OutlinedButton(
-                onPressed: () => kavita(c, p, false),
-                child: Text(context.words.adminConnectKavita),
+              (
+                label: context.words.adminConnectKavita,
+                icon: Icons.link,
+                run: () => kavita(c, p, false),
               ),
           ]),
           if (connected) ...[
@@ -287,7 +299,7 @@ class _Summary extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      text(library['name'] as String, 18, bold: true),
+      text(library['name'] as String, 17, bold: true),
       if (library['kind'] != null ||
           library['state'] != null ||
           library['books'] != null)
@@ -310,7 +322,7 @@ class _Summary extends StatelessWidget {
         if (displayOf(context).readerChrome)
           SelectableText(
             library['location'] as String,
-            style: type(16, color: Tones.of(context).secondary),
+            style: type(15, color: Tones.of(context).secondary),
           )
         else
           SelectableText(library['location'] as String),

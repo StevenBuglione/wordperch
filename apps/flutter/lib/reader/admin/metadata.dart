@@ -19,7 +19,7 @@ class MetadataJobs extends StatelessWidget {
             context.words.clientPreparationJobs,
             '${data['running'] ?? 0} running · ${data['queued'] ?? 0} queued · ${data['failed'] ?? 0} failed',
           ),
-          if (jobs.isEmpty) Text(context.words.clientNoJobsYet),
+          if (jobs.isEmpty) empty(context.words.clientNoJobsYet),
           for (final job in jobs)
             panel([
               text(job['title'] as String, 17, bold: true),
@@ -29,7 +29,7 @@ class MetadataJobs extends StatelessWidget {
                   job['state'],
                   '${job['completedStages'] ?? 0} of ${job['totalStages'] ?? 1}',
                   job['reason'],
-                  dateAt(job['createdAt'] as int?),
+                  dateAt(context, job['createdAt'] as int?),
                 ].nonNulls.join(' · '),
               ),
               actions([

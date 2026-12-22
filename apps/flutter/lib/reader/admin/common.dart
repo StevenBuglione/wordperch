@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../kit.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
+import '../settings/route.dart';
 import 'decision.dart';
 
 export '../../data/api.dart';
@@ -15,11 +17,22 @@ export '../../kit.dart';
 export '../components.dart';
 export 'owner_form.dart';
 
-String dateAt(int? s) => s == null
-    ? '—'
-    : DateTime.fromMillisecondsSinceEpoch(
-        s * 1000,
-      ).toLocal().toString().substring(0, 16);
+String? dateAt(BuildContext context, int? seconds) {
+  if (seconds == null) return null;
+  final at = DateTime.fromMillisecondsSinceEpoch(seconds * 1000).toLocal();
+  final local = MaterialLocalizations.of(context);
+  final time = local.formatTimeOfDay(TimeOfDay.fromDateTime(at));
+  return DateUtils.isSameDay(at, DateTime.now())
+      ? '${context.words.adminHomeToday}, $time'
+      : '${local.formatShortDate(at)}, $time';
+}
+
+Widget empty(String message) => Builder(
+  builder: (context) => displayOf(context).readerChrome
+      ? panel([text(message, PhoneType.row, color: muted)])
+      : Text(message),
+);
+
 String listText(Object? value) => (value as List? ?? []).join(', ');
 List<String> splitWords(String input) => input
     .split(RegExp(r'[,\n]'))
@@ -33,7 +46,7 @@ Widget section(String name, [String? detail]) => Builder(
     final phone = displayOf(context).readerChrome;
     final pad = phone ? 20.0 : 0.0;
     return Padding(
-      padding: EdgeInsets.fromLTRB(pad, phone ? 14 : 24, pad, 10),
+      padding: EdgeInsets.fromLTRB(pad, phone ? 16 : 24, pad, phone ? 8 : 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -42,17 +55,23 @@ Widget section(String name, [String? detail]) => Builder(
             child: phone
                 ? text(
                     name,
-                    20,
-                    weight: FontWeight.w600,
-                    tracking: -.34,
+                    PhoneType.heading,
+                    weight: FontWeight.w500,
+                    tracking: -.2,
                     color: muted,
                   )
                 : text(name, 20, bold: true),
           ),
           if (detail != null) ...[
-            gap(5),
+            gap(phone ? 3 : 5),
             if (phone)
-              text(detail, 17.5, color: muted, tracking: -.18)
+              text(
+                detail,
+                PhoneType.note,
+                color: muted,
+                tracking: -.1,
+                height: 1.25,
+              )
             else
               Text(detail, style: const TextStyle(color: muted)),
           ],
@@ -62,11 +81,13 @@ Widget section(String name, [String? detail]) => Builder(
   },
 );
 
-Widget actions(List<Widget> children) => Wrap(
-  spacing: 10,
-  runSpacing: 6,
-  crossAxisAlignment: WrapCrossAlignment.center,
-  children: children,
+Widget actions(List<Widget> children) => Builder(
+  builder: (context) => Wrap(
+    spacing: displayOf(context).readerChrome ? 22 : 10,
+    runSpacing: 6,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: children,
+  ),
 );
 
 Widget panel(List<Widget> children) => Builder(
@@ -75,15 +96,17 @@ Widget panel(List<Widget> children) => Builder(
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Material(
-        color: phone ? Tones.of(context).raised : glass,
+        color: phone ? preferenceSurface(context) : glass,
         borderRadius: BorderRadius.circular(phone ? 24 : 20),
         clipBehavior: Clip.antiAlias,
         child: Padding(
-          padding: const EdgeInsets.all(18),
+          padding: phone
+              ? const EdgeInsets.fromLTRB(20, 14, 18, 14)
+              : const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
-            spacing: phone ? 6 : 0,
+            spacing: phone ? 4 : 0,
             children: children,
           ),
         ),

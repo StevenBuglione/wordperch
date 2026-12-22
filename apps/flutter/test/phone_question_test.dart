@@ -499,7 +499,7 @@ void main() {
         if (scale == 1) {
           expect(
             t.getSize(find.byType(ChatComposer)).height,
-            lessThanOrEqualTo(58),
+            lessThanOrEqualTo(146),
           );
           expect(t.getSize(button(citation)).height, greaterThanOrEqualTo(44));
         }

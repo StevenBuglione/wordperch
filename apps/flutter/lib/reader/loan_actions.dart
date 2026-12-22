@@ -137,6 +137,7 @@ class _LoanPage extends State<_Loans> {
 
   @override
   Widget build(BuildContext context) => Subpage(
+    flows: true,
     borrowed == null
         ? context.words.libraryMenuLend
         : context.words.libraryMenuBorrowed,
@@ -145,7 +146,7 @@ class _LoanPage extends State<_Loans> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 700),
         child: ListView(
-          padding: const EdgeInsets.all(22),
+          padding: flowInsets(context, const EdgeInsets.all(22)),
           children: [
             if (borrowed case final loan?) ...[
               text(

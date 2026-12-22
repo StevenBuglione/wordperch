@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -10,7 +11,9 @@ import '../../ui/scan_code.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import 'connect_sheet.dart';
 import 'sign_in_controller.dart';
+import 'sign_in_problem.dart';
 
 Future<bool> connectAccount(
   BuildContext context,
@@ -39,7 +42,7 @@ Future<bool> connectAccount(
   try {
     final sheet = AccountSignIn(flow, reader);
     if (d.mobile) {
-      await showPanel<void>(context, sheet);
+      await showPanel<void>(context, ConnectSheet(flow, reader));
     } else {
       await showDialog<void>(
         context: context,
@@ -62,7 +65,11 @@ Future<bool> connectAccount(
   }
 }
 
-Future<void> openProvider(BuildContext c, Uri url) async {
+Future<void> openProvider(
+  BuildContext c,
+  Uri url, {
+  bool inside = false,
+}) async {
   if (url.scheme != 'https' ||
       url.userInfo.isNotEmpty ||
       url.host.isEmpty ||
@@ -72,13 +79,24 @@ Future<void> openProvider(BuildContext c, Uri url) async {
   try {
     if (await launchUrl(
       url,
-      mode: LaunchMode.externalApplication,
+      mode: inside && !kIsWeb
+          ? LaunchMode.inAppBrowserView
+          : LaunchMode.externalApplication,
       webOnlyWindowName: '_blank',
     )) {
       return;
     }
   } on Object catch (_) {}
   if (c.mounted) toast(c, c.words.clientCouldnTOpenTheSignInPage);
+}
+
+Future<void> closeProvider() async {
+  if (kIsWeb) return;
+  try {
+    if (await supportsCloseForLaunchMode(LaunchMode.inAppBrowserView)) {
+      await closeInAppWebView();
+    }
+  } on Object catch (_) {}
 }
 
 class AccountSignIn extends StatefulWidget {
@@ -257,7 +275,8 @@ class _AccountSignInState extends State<AccountSignIn> {
               Semantics(
                 liveRegion: true,
                 child: text(
-                  context.words.clientCouldnTVerifyTheKeyCheckIt,
+                  signInProblem(context.words, flow.problem) ??
+                      context.words.clientCouldnTVerifyTheKeyCheckIt,
                   15,
                   color: Tones.of(context).notice,
                 ),
@@ -293,7 +312,9 @@ class _AccountSignInState extends State<AccountSignIn> {
                   'The sign-in was cancelled. Nothing was saved.',
                 ConnectionStep.refused => '${a.domain} declined sign-in.',
                 ConnectionStep.expired => 'This sign-in expired.',
-                _ => 'Couldn’t complete sign-in. Try again.',
+                _ =>
+                  signInProblem(context.words, flow.problem) ??
+                      'Couldn’t complete sign-in. Try again.',
               }, size),
             ),
             FilledButton(

@@ -92,7 +92,7 @@ class PhoneForm extends StatelessWidget {
                         padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
                         child: text(
                           message,
-                          18,
+                          15,
                           color: tone == Tones.phoneDark
                               ? const Color(0xffff6961)
                               : tone.ink,
@@ -156,7 +156,7 @@ Color formInk(Tones tone) => tone == Tones.paper || tone == Tones.phoneDark
 InputDecoration preferenceInput(BuildContext context, String hint) =>
     InputDecoration(
       hintText: hint,
-      hintStyle: type(20, color: Tones.of(context).secondary, tracking: -.25),
+      hintStyle: type(17, color: Tones.of(context).secondary, tracking: -.12),
       filled: false,
       border: InputBorder.none,
       enabledBorder: InputBorder.none,

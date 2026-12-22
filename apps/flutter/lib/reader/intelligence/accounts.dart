@@ -14,6 +14,7 @@ import '../settings/phone_rows.dart';
 import 'account_detail.dart';
 import 'device_accounts.dart';
 import 'model_controls.dart';
+import 'provider_tile.dart';
 import 'sign_in.dart';
 
 class AccountPreview extends InheritedWidget {
@@ -141,21 +142,24 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
                 : null,
           ),
       ];
+      final models = ModelControls(
+        ReadingModels(remote.api, remote.reader),
+        key: ObjectKey(list),
+      );
       return ListView(
-        padding: EdgeInsets.symmetric(
-          horizontal: tv
-              ? 40
-              : phone
-              ? 16
-              : 18,
-          vertical: 16,
+        padding: flowInsets(
+          context,
+          EdgeInsets.symmetric(
+            horizontal: tv
+                ? 40
+                : displayOf(context).mobile
+                ? 16
+                : 18,
+            vertical: 16,
+          ),
         ),
         children: [
-          if (!chat)
-            ModelControls(
-              ReadingModels(remote.api, remote.reader),
-              key: ObjectKey(list),
-            ),
+          if (!chat && !phone) models,
           if (!chat &&
               (!phone || entries.isEmpty) &&
               (accounts.isNotEmpty || list.retired.isNotEmpty))
@@ -171,13 +175,16 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
                 ),
               ),
             ),
-          if (phone && entries.isNotEmpty)
-            PhoneGroup(entries, title: context.words.clientAccounts)
+          if (chat && displayOf(context).mobile)
+            PhoneGroup(entries, indent: 70)
+          else if (phone && entries.isNotEmpty)
+            PhoneGroup(entries, title: context.words.clientAccounts, indent: 64)
           else
             ...entries,
           if (!chat)
             for (final secret in list.retired)
               VaultRow(widget.session, secret, reload, manage: list.personal),
+          if (phone) models,
           if (!chat && !tv && local != null)
             for (final provider in local.supported)
               if (!served.contains(provider.name))
@@ -238,14 +245,36 @@ class AccountRow extends StatelessWidget {
   final bool chat;
   final bool? freeOnly;
   final VoidCallback? open;
+  Widget _choice(BuildContext context, AiAccount a) {
+    final connects = open != null;
+    return PhoneRow(
+      a.label,
+      leading: ProviderTile(a, side: 36),
+      subtitle: [
+        a.chatCost(freeOnly),
+        a.chatPrivacy(freeOnly),
+      ].nonNulls.join('\n'),
+      disclosure: false,
+      onTap: open,
+      trailing: text(
+        connects ? context.words.optionsAiConnectButton : a.status,
+        16,
+        weight: connects ? FontWeight.w600 : null,
+        color: connects ? gold : muted,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final a = account;
     final tv = displayOf(context).couch;
     final cost = a.chatCost(freeOnly), handling = a.chatPrivacy(freeOnly);
-    if (!chat && displayOf(context).mobile) {
+    if (displayOf(context).mobile) {
+      if (chat) return _choice(context, a);
       return PhoneRow(
-        [a.label, if (a.harness != null) a.harness!].join(' · '),
+        a.label,
+        leading: ProviderTile(a),
         value: a.status,
         onTap: open,
       );
@@ -256,12 +285,7 @@ class AccountRow extends StatelessWidget {
           horizontal: tv ? 20 : 8,
           vertical: tv ? 18 : 8,
         ),
-        leading: CircleAvatar(
-          radius: tv ? 28 : 20,
-          child: ExcludeSemantics(
-            child: text(a.badge, tv ? 20 : 14, bold: true, color: base),
-          ),
-        ),
+        leading: ProviderTile(a, side: tv ? 56 : 40),
         title: text(
           [a.label, if (!chat && a.harness != null) a.harness!].join(' · '),
           tv ? 26 : 17,

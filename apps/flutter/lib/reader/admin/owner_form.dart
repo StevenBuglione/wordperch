@@ -104,7 +104,7 @@ Future<Map<String, String>?> ownerForm(
           else
             Padding(
               padding: phone
-                  ? const EdgeInsets.symmetric(vertical: 10, horizontal: 18)
+                  ? const EdgeInsets.symmetric(vertical: 10, horizontal: 20)
                   : const EdgeInsets.only(top: 16),
               child: TextFormField(
                 key: ValueKey(f.key),
@@ -135,7 +135,7 @@ Future<Map<String, String>?> ownerForm(
             ? FilledButton.styleFrom(
                 minimumSize: const Size(44, 50),
                 visualDensity: VisualDensity.standard,
-                textStyle: type(18, bold: true, optical: true),
+                textStyle: type(17, bold: true),
               )
             : null,
         onPressed: ready ? () => Navigator.pop(c, values) : null,

@@ -122,7 +122,7 @@ class AgentDownloads extends StatelessWidget {
       if (one['problem'] case final String why) Text(why),
       Text(
         approved
-            ? w.adminAgentAllowed(dateAt(one['approvedAt'] as int?))
+            ? w.adminAgentAllowed(dateAt(context, one['approvedAt'] as int?))
             : w.adminAgentWaiting,
       ),
       actions([

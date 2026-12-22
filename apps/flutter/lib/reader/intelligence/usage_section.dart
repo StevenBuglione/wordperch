@@ -4,6 +4,7 @@ import '../../data/model_usage.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../settings/item.dart';
 import '../settings/phone_rows.dart';
 import 'recent_activity.dart';
 
@@ -36,32 +37,39 @@ class UsageSection extends StatelessWidget {
                   : recent.any((r) => r.destination == 'openai')
                   ? 'Check Recent activity for requests made with your ChatGPT plan.'
                   : 'Requests sent to a model. Questions, passages and answers aren’t kept here.');
-    Widget window(String label, int used, int? limit) => ListTile(
-      title: Text(label),
-      trailing: Text(limit == null ? groupedCount(used) : '$used of $limit'),
-      subtitle: limit != null && limit > 0
-          ? LinearProgressIndicator(value: (used / limit).clamp(0, 1))
-          : null,
-    );
+    final phone = displayOf(context).mobile;
+    Widget window(String label, int used, int? limit) => phone
+        ? PhoneRow(
+            label,
+            value: limit == null ? groupedCount(used) : '$used of $limit',
+          )
+        : ListTile(
+            title: Text(label),
+            trailing: Text(
+              limit == null ? groupedCount(used) : '$used of $limit',
+            ),
+            subtitle: limit != null && limit > 0
+                ? LinearProgressIndicator(value: (used / limit).clamp(0, 1))
+                : null,
+          );
     Future<void> activity() async {
       await showPage<void>(context, RecentActivity(store));
       if (context.mounted) reload();
     }
 
-    final phone = displayOf(context).mobile;
     final rows = <Widget>[
       if (u != null) ...[
         window('Last 24 hours', u.day, u.daily),
         window('Last 30 days', u.month, u.monthly),
         if (u.costs.isNotEmpty)
-          ListTile(
-            title: Text('Reported cost · ${u.reported}'),
-            subtitle: Text(context.words.settingsReportedCostNote),
+          SettingsItem(
+            'Reported cost · ${u.reported}',
+            detail: context.words.settingsReportedCostNote,
           ),
         if (u.unpriced > 0)
-          ListTile(
-            title: Text('Cost unknown · ${u.unpriced}'),
-            subtitle: Text(context.words.settingsCostUnknownNote),
+          SettingsItem(
+            'Cost unknown · ${u.unpriced}',
+            detail: context.words.settingsCostUnknownNote,
           ),
       ],
       if (phone)
@@ -75,7 +83,7 @@ class UsageSection extends StatelessWidget {
         ),
       if (review || unknown > 0)
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           child: Text(
             review ? context.words.settingsReviewUsage : '$unknown to check',
           ),

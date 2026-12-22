@@ -11,6 +11,7 @@ import '../../data/study.dart';
 import '../../domain/answer_part.dart';
 import '../../domain/reader_citation.dart';
 import '../../kit.dart';
+import '../../ui/bottom_fade.dart';
 import '../../ui/phone_composer.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -157,29 +158,23 @@ class _BookAskPageState extends State<BookAskPage> {
         valueListenable: field,
         builder: (context, value, _) {
           if (value.text.trim().isEmpty) {
-            return SpeechPrompt(
-              w.studyAskByVoice,
-              ask,
-              waveform: phone && !portrait,
-              inComposer: portrait,
-            );
+            return SpeechPrompt(w.studyAskByVoice, ask, waveform: phone);
           }
-          return portrait
-              ? ComposerButton(
-                  w.studySendQuestion,
-                  Icons.arrow_upward,
-                  () => ask(field.text),
-                  primary: true,
-                )
-              : circle(
-                  w.studySendQuestion,
-                  Icons.arrow_upward,
-                  () => ask(field.text),
-                  flat: true,
-                );
+          return circle(
+            w.studySendQuestion,
+            Icons.arrow_upward,
+            () => ask(field.text),
+            flat: true,
+          );
         },
       );
-      final models = StudyModels(study, 'ask', round.choice, round.select);
+      final models = StudyModels(
+        study,
+        'ask',
+        round.choice,
+        round.select,
+        inComposer: portrait,
+      );
       return studyPage(
         context,
         session,
@@ -188,96 +183,107 @@ class _BookAskPageState extends State<BookAskPage> {
         Column(
           children: [
             Expanded(
-              child: SingleChildScrollView(
-                controller: scroll,
-                padding: EdgeInsets.symmetric(
-                  horizontal: tv
-                      ? 90
-                      : d.mobile
-                      ? 20
-                      : 40,
-                  vertical: d.short ? 6 : 16,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: tv
-                      ? 22
-                      : d.short
-                      ? 8
-                      : 14,
-                  children: [
-                    if (round.loading) ...[
-                      text(
-                        round.question!,
-                        tv ? 30 : 20,
-                        book: true,
-                        color: muted,
-                      ),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Semantics(
-                            liveRegion: true,
-                            child: text(w.studyFindingPassages, size),
+              child: BottomFade(
+                portrait,
+                SingleChildScrollView(
+                  controller: scroll,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: tv
+                        ? 90
+                        : d.mobile
+                        ? 20
+                        : 40,
+                    vertical: d.short ? 6 : 16,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: tv
+                        ? 22
+                        : d.short
+                        ? 8
+                        : 14,
+                    children: [
+                      if (round.loading) ...[
+                        text(
+                          round.question!,
+                          tv ? 30 : 20,
+                          book: true,
+                          color: muted,
+                        ),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 12,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Semantics(
+                              liveRegion: true,
+                              child: text(w.studyFindingPassages, size),
+                            ),
+                            action(
+                              w.studyStop,
+                              Icons.stop,
+                              () {
+                                round.stop();
+                                toast(context, w.studyAskStopped);
+                              },
+                              tv: tv,
+                              first: tv,
+                            ),
+                          ],
+                        ),
+                        const LinearProgressIndicator(),
+                      ] else if (round.error != null) ...[
+                        Semantics(
+                          liveRegion: true,
+                          child: text(
+                            w.studyAskFailed,
+                            tv ? 34 : 23,
+                            bold: true,
                           ),
-                          action(
-                            w.studyStop,
-                            Icons.stop,
-                            () {
-                              round.stop();
-                              toast(context, w.studyAskStopped);
-                            },
+                        ),
+                        text(humanError(round.error!), size),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: action(
+                            w.commonTryAgain,
+                            Icons.refresh,
+                            round.retry,
                             tv: tv,
-                            first: tv,
                           ),
-                        ],
-                      ),
-                      const LinearProgressIndicator(),
-                    ] else if (round.error != null) ...[
-                      Semantics(
-                        liveRegion: true,
-                        child: text(w.studyAskFailed, tv ? 34 : 23, bold: true),
-                      ),
-                      text(humanError(round.error!), size),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: action(
-                          w.commonTryAgain,
-                          Icons.refresh,
-                          round.retry,
-                          tv: tv,
                         ),
-                      ),
-                    ] else ...[
-                      if (a != null)
-                        text(w.studyNextQuestion, tv ? 22 : 14, color: muted),
-                      if (!phone || a != null) models,
-                      if (a == null) ...[
-                        BookAskStart(session, book, ask),
-                        if (phone) Align(child: models),
-                        if (!tv && pins != null && pins!.parts.isNotEmpty) ...[
-                          Semantics(
-                            header: true,
-                            child: text(w.studyPinned, 14, bold: true),
+                      ] else ...[
+                        if (a != null)
+                          text(w.studyNextQuestion, tv ? 22 : 14, color: muted),
+                        if (!portrait && (!phone || a != null)) models,
+                        if (a == null) ...[
+                          BookAskStart(session, book, ask),
+                          if (phone && !portrait) Align(child: models),
+                          if (!tv &&
+                              pins != null &&
+                              pins!.parts.isNotEmpty) ...[
+                            Semantics(
+                              header: true,
+                              child: text(w.studyPinned, 14, bold: true),
+                            ),
+                            PinnedViews(pins!, pin),
+                          ],
+                        ] else
+                          BookReply(
+                            session,
+                            book.id,
+                            a,
+                            key: ObjectKey(a),
+                            read: read,
+                            ask: ask,
+                            pins: pins,
+                            pin: pin,
+                            reveal: round.revealed ? null : round.reveal,
                           ),
-                          PinnedViews(pins!, pin),
-                        ],
-                      ] else
-                        BookReply(
-                          session,
-                          book.id,
-                          a,
-                          key: ObjectKey(a),
-                          read: read,
-                          ask: ask,
-                          pins: pins,
-                          pin: pin,
-                          reveal: round.revealed ? null : round.reveal,
-                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -289,31 +295,48 @@ class _BookAskPageState extends State<BookAskPage> {
                 ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 720),
-                  child: portrait
+                  child: d.mobile
                       ? PhoneComposer(
-                          field: TextField(
-                            textAlignVertical: TextAlignVertical.center,
-                            controller: field,
-                            onSubmitted: ask,
-                            textInputAction: TextInputAction.send,
-                            style: type(17, color: Tones.of(context).ink),
-                            decoration: InputDecoration(
-                              border: InputBorder.none,
-                              filled: false,
-                              isDense: true,
-                              hintText: hint,
-                              hintMaxLines: 1,
-                              hintStyle: type(
-                                18,
-                                color: Tones.of(context).secondary,
-                              ),
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                            ),
+                          wide: d.short,
+                          choice: models,
+                          voice: SpeechPrompt(
+                            w.studyAskByVoice,
+                            ask,
+                            inComposer: true,
                           ),
-                          trailing: submit,
+                          field: TextField(
+                            controller: field,
+                            minLines: 1,
+                            maxLines: 5,
+                            onSubmitted: ask,
+                            keyboardType: TextInputType.multiline,
+                            textCapitalization: TextCapitalization.sentences,
+                            textInputAction: returnAddsLine
+                                ? TextInputAction.newline
+                                : TextInputAction.send,
+                            style: type(
+                              17,
+                              color: Tones.of(context).ink,
+                              optical: true,
+                            ),
+                            decoration: composerInput(context, hint),
+                          ),
+                          action: ValueListenableBuilder(
+                            valueListenable: field,
+                            builder: (_, value, _) => round.loading
+                                ? ComposerAction(
+                                    w.studyStop,
+                                    Icons.stop_rounded,
+                                    round.stop,
+                                  )
+                                : ComposerAction(
+                                    w.studySendQuestion,
+                                    Icons.arrow_upward,
+                                    value.text.trim().length < 2
+                                        ? null
+                                        : () => ask(field.text),
+                                  ),
+                          ),
                         )
                       : TextField(
                           controller: field,

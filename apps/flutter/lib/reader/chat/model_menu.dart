@@ -7,6 +7,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../panel_row.dart';
 import 'model_line.dart';
+import 'phone_models.dart';
 import 'phone_sheet.dart';
 
 Future<Model?> openModels(
@@ -18,16 +19,29 @@ Future<Model?> openModels(
   Widget? accountList,
 }) {
   final d = displayOf(context);
-  ModelMenu body([ScrollController? scroll]) => ModelMenu(
-    remote,
-    selected,
-    loaded: loaded,
-    connect: connect,
-    accountList: accountList,
-    sheetScroll: scroll,
-  );
   if (d.touchTools) {
-    return showChatSheet<Model>(context, context.words.aiModelSheetTitle, body);
+    return showChatSheet<Model>(
+      context,
+      context.words.aiModelSheetTitle,
+      (scroll) => Builder(
+        builder: (sheet) => PhoneModels(
+          remote,
+          selected,
+          loaded: loaded,
+          scroll: scroll,
+          connect: connect == null
+              ? null
+              : () {
+                  if (accountList case final accounts?) {
+                    showChatDetail(sheet, sheet.words.aiConnectTitle, accounts);
+                  } else {
+                    Navigator.pop(sheet);
+                  }
+                  connect();
+                },
+        ),
+      ),
+    );
   }
   return showDialog<Model>(
     context: context,
@@ -37,7 +51,7 @@ Future<Model?> openModels(
       child: SizedBox(
         width: d.couch ? 820 : 560,
         height: d.couch ? 1080 : 720,
-        child: body(),
+        child: ModelMenu(remote, selected, loaded: loaded, connect: connect),
       ),
     ),
   );
@@ -49,24 +63,19 @@ class ModelMenu extends StatefulWidget {
     this.current, {
     required this.loaded,
     this.connect,
-    this.accountList,
-    this.sheetScroll,
     super.key,
   });
   final Conversations remote;
   final ModelId? current;
-  final ScrollController? sheetScroll;
   final ValueChanged<ChatModels> loaded;
   final VoidCallback? connect;
-  final Widget? accountList;
   @override
   State<ModelMenu> createState() => _ModelMenuState();
 }
 
 class _ModelMenuState extends State<ModelMenu> {
   late Future<ChatModels> request = load();
-  final localScroll = ScrollController();
-  ScrollController get scroll => widget.sheetScroll ?? localScroll;
+  final scroll = ScrollController();
   final landing = GlobalKey();
   bool positioned = false;
   final opened = <String>{};
@@ -95,7 +104,7 @@ class _ModelMenuState extends State<ModelMenu> {
 
   @override
   void dispose() {
-    localScroll.dispose();
+    scroll.dispose();
     super.dispose();
   }
 
@@ -107,13 +116,10 @@ class _ModelMenuState extends State<ModelMenu> {
             MediaQuery.viewInsetsOf(context).bottom <
         240;
     return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: tv ? 28 : 14,
-        vertical: d.touchTools ? 0 : 10,
-      ),
+      padding: EdgeInsets.symmetric(horizontal: tv ? 28 : 14, vertical: 10),
       child: Column(
         children: [
-          if (!compact && widget.sheetScroll == null)
+          if (!compact)
             Row(
               children: [
                 Expanded(
@@ -147,14 +153,6 @@ class _ModelMenuState extends State<ModelMenu> {
               }
               final current = widget.current ?? data.forThread(null)?.id;
               final lines = data.lines(current, query, opened);
-              if (d.touchTools &&
-                  data.accounts.length == 1 &&
-                  data.accounts.single.models.length <= 6) {
-                final firstAccount = lines.indexWhere(
-                  (line) => line is AccountLine,
-                );
-                if (firstAccount > 0) lines.removeRange(0, firstAccount);
-              }
               final chosen = lines
                   .whereType<PickLine>()
                   .where(
@@ -190,7 +188,7 @@ class _ModelMenuState extends State<ModelMenu> {
                     children: [
                       Expanded(
                         child: TextField(
-                          autofocus: !tv && !d.touchTools,
+                          autofocus: !tv,
                           decoration: InputDecoration(
                             labelText: context.words.aiModelSearch,
                             prefixIcon: const WpGlyph(Icons.search),
@@ -209,7 +207,7 @@ class _ModelMenuState extends State<ModelMenu> {
                           },
                         ),
                       ),
-                      if (compact && widget.sheetScroll == null)
+                      if (compact)
                         IconButton(
                           style: IconButton.styleFrom(
                             minimumSize: const Size.square(44),
@@ -308,15 +306,7 @@ class _ModelMenuState extends State<ModelMenu> {
               leading: const WpGlyph(Icons.add),
               title: Text(context.words.aiConnectTitle),
               onTap: () {
-                if (widget.accountList case final accounts?) {
-                  showChatDetail(
-                    context,
-                    context.words.aiConnectTitle,
-                    accounts,
-                  );
-                } else {
-                  Navigator.pop(context);
-                }
+                Navigator.pop(context);
                 widget.connect!();
               },
             ),

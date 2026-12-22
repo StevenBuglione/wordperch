@@ -515,7 +515,7 @@
     <string name="settings_forget_title">¿Olvidar %1$s?</string>
     <string name="settings_forget_body">Esto borra tu posición, tus resaltados, notas, preguntas y resúmenes privados. Detiene el trabajo programado para este libro. El libro se queda en tu biblioteca.</string>
     <string name="settings_forget">Olvidar</string>
-    <string name="settings_ai_log_note">La IA de tu servidor se ejecuta en tu servidor. Nada de lo que lee sale de él.</string>
+    <string name="settings_ai_log_note">Consulta qué ha leído la IA de tus libros. El servicio de IA de cada solicitud recibe el texto que necesita para responder.</string>
     <string name="settings_reading_log">Leyendo el registro…</string>
     <string name="settings_nothing_yet">Nada todavía</string>
     <string name="settings_ai_log_empty">Cuando preguntes sobre un libro o tu administrador cree una guía de X-Ray, aparecerá aquí.</string>

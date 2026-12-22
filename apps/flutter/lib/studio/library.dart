@@ -15,6 +15,7 @@ import 'notebook.dart';
 import 'owner.dart';
 import 'printed.dart';
 import 'reading_actions.dart';
+import 'sample_accounts.dart';
 import 'sample_books.dart';
 import 'sample_chapter.dart';
 import 'study.dart';
@@ -350,22 +351,10 @@ class StudioLibrary {
     }
     if (path == 'me/ai') {
       if (state == 'restricted') return http.Response('{}', 403);
-      return jsonReply({
-        'signInHere': false,
-        'connections': [
-          for (final (id, label) in [
-            ('codex', 'ChatGPT'),
-            ('claude', 'Claude'),
-          ])
-            {
-              'provider': id,
-              'label': label,
-              'method': 'paste_code',
-              'state': 'signed_out',
-              'domain': 'example.test',
-            },
-        ],
-      });
+      return jsonReply({'signInHere': !tv, 'connections': sampleAccounts});
+    }
+    if (path.startsWith('me/ai/') && path.contains('/sign-in') && !tv) {
+      return sampleSignIn(r.method, path);
     }
     if (path == 'me/voice') {
       return jsonReply({

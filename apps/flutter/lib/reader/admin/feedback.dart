@@ -39,21 +39,23 @@ class OwnerFeedback extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (all.isEmpty) Text(context.words.clientNoFeedbackYet),
+            if (all.isEmpty) empty(context.words.clientNoFeedbackYet),
             for (final item in all)
               panel([
-                text('${item['reader']} · ${item['state']}', 17, bold: true),
-                if (item['kind'] != null ||
-                    item['bookTitle'] != null ||
-                    item['createdAt'] != null)
-                  Text(
-                    [
-                      item['kind'],
-                      item['bookTitle'],
-                      if (item['createdAt'] != null)
-                        dateAt(item['createdAt'] as int?),
-                    ].nonNulls.join(' · '),
-                  ),
+                text(item['reader'] as String, 17, bold: true),
+                Text(
+                  [
+                    switch (item['state']) {
+                      'new' => 'New',
+                      'done' => 'Done',
+                      _ => 'Read',
+                    },
+                    item['kind'],
+                    item['bookTitle'],
+                    if (item['createdAt'] != null)
+                      dateAt(context, item['createdAt'] as int?),
+                  ].nonNulls.join(' · '),
+                ),
                 gap(16),
                 SelectableText(item['body'] as String),
                 if (item['diagnostics'] != null)
@@ -112,10 +114,12 @@ class _FeedbackActions extends StatelessWidget {
     }
     return Row(
       children: [
-        Flexible(
-          child: FilledButton(onPressed: reply, child: Text(label)),
+        Expanded(
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(onPressed: reply, child: Text(label)),
+          ),
         ),
-        const Spacer(),
         Builder(
           builder: (anchor) =>
               circle(w.adminColumnStatus, Icons.more_horiz, () async {

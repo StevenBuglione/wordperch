@@ -2298,5 +2298,33 @@
   "adminPluginRunsSignIn": {
     "en": "Readers sign in at %1$s",
     "es": "Los lectores inician sesión en %1$s"
+  },
+  "connectCopyContinue": {
+    "en": "Copy code and continue",
+    "es": "Copiar código y continuar"
+  },
+  "connectOtherDevice": {
+    "en": "Use another device",
+    "es": "Usar otro dispositivo"
+  },
+  "connectEnterCode": {
+    "en": "You’ll be asked for this code. It’s copied when you continue.",
+    "es": "Se te pedirá este código. Se copia al continuar."
+  },
+  "connectPasteCode": {
+    "en": "Sign in, then come back and paste the code you’re given.",
+    "es": "Inicia sesión y vuelve aquí para pegar el código que recibas."
+  },
+  "connectOpenAgain": {
+    "en": "Open the page again",
+    "es": "Abrir la página de nuevo"
+  },
+  "connectManageAt": {
+    "en": "Manage at %1$s",
+    "es": "Administrar en %1$s"
+  },
+  "connectKeyHelp": {
+    "en": "Create a key with a credit limit, then paste it here. It’s sealed on your server and never shown again.",
+    "es": "Crea una clave con un límite de crédito y pégala aquí. Se guarda sellada en tu servidor y no se vuelve a mostrar."
   }
 }

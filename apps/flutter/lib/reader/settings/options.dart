@@ -200,7 +200,11 @@ class OptionPicker<T> extends StatelessWidget {
                     Semantics(
                       container: true,
                       header: true,
-                      child: text(label, 22, bold: true),
+                      child: text(
+                        label,
+                        displayOf(c).mobile ? 18 : 22,
+                        bold: true,
+                      ),
                     ),
                     for (final entry in values.entries)
                       ListTile(

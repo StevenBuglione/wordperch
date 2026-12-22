@@ -122,8 +122,15 @@ ThemeData readerTheme(Tones tones, {bool phone = false}) {
         onSecondaryContainer: tones.canvas,
         outline: light ? tones.secondary : const Color(0xff606063),
       );
-  return ThemeData(
+  final theme = ThemeData(
     colorScheme: colors,
+    typography: phone
+        ? Typography.material2021(
+            englishLike: Typography.englishLike2021.apply(
+              letterSpacingFactor: 0,
+            ),
+          )
+        : null,
     fontFamily: interfaceFamily(17),
     scaffoldBackgroundColor: tones.canvas,
     scrollbarTheme: phone
@@ -164,6 +171,72 @@ ThemeData readerTheme(Tones tones, {bool phone = false}) {
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide.none,
       ),
+    ),
+  );
+  return phone ? _phoneTheme(theme, tones) : theme;
+}
+
+ThemeData _phoneTheme(ThemeData theme, Tones tones) {
+  TextStyle face(TextStyle style) =>
+      style.copyWith(inherit: false, textBaseline: TextBaseline.alphabetic);
+  final label = face(
+    type(17, weight: FontWeight.w600, optical: true, tracking: -.2),
+  );
+  const pill = StadiumBorder();
+  const inset = EdgeInsets.symmetric(horizontal: 22, vertical: 12);
+  final rule = tones.ink.withValues(alpha: tones == Tones.contrast ? .55 : .14);
+  return theme.copyWith(
+    splashFactory: NoSplash.splashFactory,
+    dividerColor: rule,
+    dividerTheme: DividerThemeData(color: rule, thickness: .6, space: 1),
+    listTileTheme: ListTileThemeData(
+      iconColor: tones.ink,
+      textColor: tones.ink,
+      titleTextStyle: face(
+        type(17, color: tones.ink, optical: true, tracking: -.2),
+      ),
+      subtitleTextStyle: face(
+        type(15, color: tones.secondary, optical: true, tracking: -.1),
+      ),
+      leadingAndTrailingTextStyle: face(
+        type(17, color: tones.secondary, optical: true),
+      ),
+      minTileHeight: 52,
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        visualDensity: VisualDensity.standard,
+        minimumSize: const Size(44, 44),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle: face(type(17, optical: true, tracking: -.2)),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: tones.ink,
+        foregroundColor: tones.canvas,
+        minimumSize: const Size(64, 50),
+        padding: inset,
+        shape: pill,
+        textStyle: label,
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        backgroundColor: tones.control,
+        foregroundColor: tones.ink,
+        side: BorderSide.none,
+        minimumSize: const Size(64, 50),
+        padding: inset,
+        shape: pill,
+        textStyle: label,
+      ),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: tones.accent,
+      linearTrackColor: tones.control,
+      linearMinHeight: 3,
+      borderRadius: BorderRadius.circular(3),
     ),
   );
 }

@@ -62,6 +62,9 @@ const scenes = <String, Entry>{
   'settings': ('Manage', 'Settings', ['settings']),
   'accessibility': ('Manage', 'Accessibility', ['settings', 'accessibility']),
   'intelligence': ('Manage', 'Intelligence', ['settings', 'intelligence']),
+  'account': ('Manage', 'AI account', ['settings', 'intelligence']),
+  'connect': ('Manage', 'Connect an account', ['settings', 'intelligence']),
+  'connectKey': ('Manage', 'Connect with a key', ['settings', 'intelligence']),
   'admin': ('Manage', 'Administration', ['admin']),
   'adminLibraries': ('Administration', 'Libraries', ['admin', 'libraries']),
   'adminReaders': (

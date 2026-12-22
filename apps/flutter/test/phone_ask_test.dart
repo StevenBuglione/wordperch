@@ -46,7 +46,7 @@ void main() {
       );
       expect(voice.inComposer, isTrue);
       expect(voice.waveform, isFalse);
-      expect(t.getSize(composer).height, 56);
+      expect(t.getSize(composer).height, closeTo(96, 1));
       expect(t.getSize(field).height, greaterThanOrEqualTo(44));
       expect(t.getSize(button('Choose a book')), const Size.square(44));
       await t.enterText(field, 'Why?');
@@ -54,17 +54,20 @@ void main() {
       await t.pumpAndSettle();
       final send = button('Send');
       expect(t.getSize(send), const Size.square(44));
-      expect(t.getCenter(send).dy, closeTo(t.getCenter(field).dy, 1));
+      expect(
+        t.getTopLeft(send).dy,
+        greaterThanOrEqualTo(t.getBottomLeft(field).dy),
+      );
       expect(
         t.getBottomLeft(composer).dy,
         lessThanOrEqualTo(Display.phone.h - 332),
       );
       await t.enterText(field, 'Why?\nCan you explain\nwhat happened?');
       await t.pumpAndSettle();
-      expect(t.getSize(composer).height, greaterThan(56));
+      expect(t.getSize(composer).height, greaterThan(130));
       expect(
         t.getBottomLeft(send).dy,
-        closeTo(t.getBottomLeft(composer).dy - 6, 1),
+        closeTo(t.getBottomLeft(composer).dy - 4, 1),
       );
       expect(send.hitTestable(), findsOneWidget);
       expect(button('Choose a book').hitTestable(), findsOneWidget);

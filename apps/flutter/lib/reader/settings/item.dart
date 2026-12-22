@@ -62,3 +62,55 @@ class SettingsItem extends StatelessWidget {
     );
   }
 }
+
+class SettingsSwitch extends StatelessWidget {
+  const SettingsSwitch(
+    this.title,
+    this.value,
+    this.change, {
+    this.detail,
+    super.key,
+  });
+  final String title;
+  final String? detail;
+  final bool value;
+  final ValueChanged<bool>? change;
+
+  @override
+  Widget build(BuildContext context) => displayOf(context).mobile
+      ? PhoneToggle(title, value, change, subtitle: detail)
+      : SwitchListTile(
+          title: Text(title),
+          subtitle: detail == null ? null : Text(detail!),
+          value: value,
+          onChanged: change,
+        );
+}
+
+class SettingsList extends StatelessWidget {
+  const SettingsList(this.rows, {this.title, this.note, super.key});
+  final List<Widget> rows;
+  final String? title, note;
+
+  @override
+  Widget build(BuildContext context) {
+    if (rows.isEmpty) return const SizedBox.shrink();
+    if (displayOf(context).mobile) {
+      return PhoneGroup(rows, title: title, footer: note);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (title case final name?)
+          Semantics(
+            header: true,
+            child: ListTile(
+              title: Text(name),
+              subtitle: note == null ? null : Text(note!),
+            ),
+          ),
+        ...rows,
+      ],
+    );
+  }
+}

@@ -6,12 +6,14 @@ import '../../data/reading_models.dart';
 import '../../data/spending.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
+import '../account_controls.dart' show confirmChange;
 import '../chat/terms.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../panel_row.dart';
 import 'consent.dart';
 import 'model_controls.dart';
+import 'phone_account.dart';
 import 'sign_in.dart';
 
 class AccountDetail extends StatefulWidget {
@@ -50,28 +52,15 @@ class _AccountDetailState extends State<AccountDetail> {
     });
     try {
       if (remove) {
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (c) => AlertDialog(
-            title: Text('${a.disconnect} · ${a.label}?'),
-            content: Text(
-              a.key
-                  ? 'Remove the key from WordPerch on all your devices? To disable it at the provider, visit ${a.domain}.'
-                  : 'Disconnect this account from WordPerch on all your devices? You can check access at ${a.domain}.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(c, false),
-                child: Text(context.words.commonCancel),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(c, true),
-                child: Text(a.disconnect),
-              ),
-            ],
-          ),
+        final confirmed = await confirmChange(
+          context,
+          '${a.disconnect} · ${a.label}?',
+          a.key
+              ? 'Remove the key from WordPerch on all your devices? To disable it at the provider, visit ${a.domain}.'
+              : 'Disconnect this account from WordPerch on all your devices? You can check access at ${a.domain}.',
+          a.disconnect,
         );
-        if (!mounted || confirmed != true) return;
+        if (!mounted || !confirmed) return;
         if (!await widget.remote.disconnect(a)) {
           notice = 'Couldn’t confirm removal. Check access at ${a.domain}.';
         }
@@ -116,6 +105,18 @@ class _AccountDetailState extends State<AccountDetail> {
       return Subpage(
         context.words.settingsAccount,
         Notice(context.words.clientThisAccountIsNoLongerOffered),
+      );
+    }
+    if (displayOf(context).mobile) {
+      return PhoneAccountPage(
+        a,
+        remote: widget.remote,
+        list: list,
+        busy: busy,
+        notice: notice,
+        connect: () => change(a),
+        scan: () => change(a, qr: true),
+        disconnect: () => change(a, remove: true),
       );
     }
     final tv = displayOf(context).couch || !list.personal;

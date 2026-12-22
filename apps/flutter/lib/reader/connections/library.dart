@@ -132,7 +132,7 @@ class _PluginList extends StatelessWidget {
     context.words.settingsPlugins,
     plugins.load,
     (c, list, change) => ListView(
-      padding: const EdgeInsets.all(18),
+      padding: flowInsets(context, const EdgeInsets.all(18)),
       children: [
         AccountGroup(context.words.settingsPluginsAllowed, [
           if (list.isEmpty)

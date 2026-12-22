@@ -38,6 +38,7 @@ class _PassageReview extends State<PassageReview> {
   @override
   Widget build(BuildContext context) {
     return Subpage(
+      flows: true,
       context.words.clientReviewPassages,
       Center(
         child: ConstrainedBox(

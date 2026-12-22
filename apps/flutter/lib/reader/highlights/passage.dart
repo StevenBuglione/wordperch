@@ -127,9 +127,10 @@ class _Passage extends State<Passage> {
                     style: TextButton.styleFrom(
                       minimumSize: const Size(44, 44),
                       visualDensity: VisualDensity.standard,
+                      foregroundColor: Tones.of(context).accent,
                     ),
                     onPressed: () => widget.pickTag(tag),
-                    child: Text('#$tag', style: TextStyle(color: ink)),
+                    child: Text('#$tag'),
                   ),
               ],
             ),

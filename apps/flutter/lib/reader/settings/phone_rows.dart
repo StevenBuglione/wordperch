@@ -6,6 +6,14 @@ import '../components.dart';
 import 'phone_switch.dart';
 import 'route.dart';
 
+abstract final class PhoneType {
+  static const emphasis = 18.0;
+  static const row = 17.0;
+  static const heading = 15.0;
+  static const detail = 14.0;
+  static const note = 14.0;
+}
+
 class PhoneGroup extends StatelessWidget {
   const PhoneGroup(
     this.rows, {
@@ -38,9 +46,9 @@ class PhoneGroup extends StatelessWidget {
                 container: true,
                 child: text(
                   heading,
-                  18,
+                  PhoneType.heading,
                   weight: FontWeight.w500,
-                  tracking: -.22,
+                  tracking: -.2,
                   color: muted,
                 ),
               ),
@@ -74,8 +82,8 @@ class PhoneGroup extends StatelessWidget {
               padding: const EdgeInsetsDirectional.fromSTEB(20, 9, 18, 0),
               child: text(
                 note,
-                17.5,
-                tracking: -.18,
+                PhoneType.note,
+                tracking: -.1,
                 height: 1.25,
                 color: muted,
               ),
@@ -116,7 +124,7 @@ class PhoneRow extends StatelessWidget {
     final forward = onTap != null && disclosure;
     final label = text(
       title,
-      emphasis ? 22 : 21,
+      emphasis ? PhoneType.emphasis : PhoneType.row,
       weight: emphasis ? FontWeight.w600 : FontWeight.w400,
       tracking: -.12,
       color: tint ?? tone.ink,
@@ -134,7 +142,12 @@ class PhoneRow extends StatelessWidget {
               runSpacing: 2,
               children: [
                 label,
-                text(value!, 20, tracking: -.23, color: valueColor ?? muted),
+                text(
+                  value!,
+                  PhoneType.row,
+                  tracking: -.2,
+                  color: valueColor ?? muted,
+                ),
               ],
             ),
           )
@@ -143,7 +156,12 @@ class PhoneRow extends StatelessWidget {
         if (subtitle != null)
           Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: text(subtitle!, 17.5, color: muted, tracking: -.18),
+            child: text(
+              subtitle!,
+              PhoneType.detail,
+              color: muted,
+              tracking: -.1,
+            ),
           ),
       ],
     );
@@ -155,7 +173,7 @@ class PhoneRow extends StatelessWidget {
         splashFactory: NoSplash.splashFactory,
         highlightColor: tone.ink.withValues(alpha: .1),
         child: Container(
-          constraints: const BoxConstraints(minHeight: 59),
+          constraints: const BoxConstraints(minHeight: 52),
           padding: EdgeInsetsDirectional.fromSTEB(
             inset ? 20 : 0,
             emphasis

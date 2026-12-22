@@ -7,10 +7,9 @@ import '../../data/api.dart';
 import '../../data/model_usage.dart';
 import '../../data/reading_models.dart';
 import '../../data/spending.dart';
-import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
-import '../panel_row.dart';
+import '../settings/item.dart';
 import 'consent.dart';
 import 'free_options.dart';
 import 'model_guide.dart';
@@ -110,13 +109,14 @@ class _ModelControlsState extends State<ModelControls> {
     await showPage<void>(
       context,
       Subpage(
+        flows: true,
         context.words.settingsByFeature,
         Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: flowInsets(context, const EdgeInsets.all(16)),
               children: [ModelControls(widget.store, byFeature: true)],
             ),
           ),
@@ -136,11 +136,13 @@ class _ModelControlsState extends State<ModelControls> {
     if (state == null) {
       return loading
           ? const LinearProgressIndicator()
-          : ListTile(
-              title: Text(notice ?? 'Models unavailable'),
-              trailing: const WpGlyph(Icons.refresh),
-              onTap: reload,
-            );
+          : SettingsList([
+              SettingsItem(
+                notice ?? 'Models unavailable',
+                value: context.words.commonTryAgain,
+                onTap: reload,
+              ),
+            ]);
     }
     return Semantics(
       container: true,
@@ -155,26 +157,19 @@ class _ModelControlsState extends State<ModelControls> {
             child: ExcludeFocus(
               excluding: saving || loading,
               child: widget.byFeature
-                  ? Column(
-                      children: [
-                        ListTile(
-                          title: Text(context.words.settingsModelOverrides),
-                          subtitle: Text(
-                            context.words.settingsModelOverridesNote,
-                          ),
-                        ),
+                  ? SettingsList(
+                      [
                         for (final task in readingTasks.keys)
-                          ListTile(
-                            title: Text(readingTasks[task]!),
-                            subtitle: Text(
-                              state.tasks.containsKey(task)
-                                  ? state.label(state.tasks[task]!)
-                                  : context.words.optionsScopeDefault,
-                            ),
-                            trailing: const WpGlyph(Icons.chevron_right),
+                          SettingsItem(
+                            readingTasks[task]!,
+                            value: state.tasks.containsKey(task)
+                                ? state.label(state.tasks[task]!)
+                                : context.words.optionsScopeDefault,
                             onTap: () => pick(task),
                           ),
                       ],
+                      title: context.words.settingsModelOverrides,
+                      note: context.words.settingsModelOverridesNote,
                     )
                   : widget.account == null
                   ? ModelOverview(
@@ -218,51 +213,48 @@ class _ModelControlsState extends State<ModelControls> {
             reload: reload,
           ),
         if (account.id == 'openai' && connected)
-          ConsentRow(Spending(store.api, store.reader), account.id),
+          SettingsList([
+            ConsentRow(Spending(store.api, store.reader), account.id),
+          ]),
         if (option != null && tasks.isNotEmpty) ...[
-          ListTile(
-            title: Text(context.words.settingsFeatures),
-            subtitle: Text(
-              option.ready
-                  ? 'Each feature uses ${account.label} only when you choose it here or under By feature.'
-                  : context.words.settingsFeaturesNoteAdd,
-            ),
-          ),
-          for (final key in tasks)
-            PanelRow(
-              ListTile(
-                title: Text(readingTasks[key]!),
-                subtitle: Text(
-                  state.tasks.containsKey(key)
+          SettingsList(
+            [
+              for (final key in tasks)
+                SettingsItem(
+                  readingTasks[key]!,
+                  value: state.tasks.containsKey(key)
                       ? state.label(state.tasks[key]!)
                       : context.words.settingsNotSet,
                 ),
-              ),
-            ),
-          if (tasks.any(
-            (key) => option.supports(key) && state.tasks[key] != option.id,
-          ))
-            ListTile(
-              title: Text('Use ${account.label} for every feature'),
-              subtitle: Text(
-                tasks
-                    .where(option.supports)
-                    .map((k) => readingTasks[k]!)
-                    .join(', '),
-              ),
-              onTap: () => save(state.useAll(option.id)),
-            ),
-          ListTile(
-            title: Text(context.words.settingsByFeature),
-            subtitle: Text(context.words.settingsChooseModelEach),
-            trailing: const WpGlyph(Icons.chevron_right),
-            onTap: features,
+            ],
+            title: context.words.settingsFeatures,
+            note: option.ready
+                ? 'Each feature uses ${account.label} only when you choose it here or under By feature.'
+                : context.words.settingsFeaturesNoteAdd,
           ),
+          SettingsList([
+            if (tasks.any(
+              (key) => option.supports(key) && state.tasks[key] != option.id,
+            ))
+              SettingsItem(
+                'Use ${account.label} for every feature',
+                action: SettingAction.perform,
+                onTap: () => save(state.useAll(option.id)),
+              ),
+            SettingsItem(
+              context.words.settingsByFeature,
+              detail: context.words.settingsChooseModelEach,
+              disclose: true,
+              onTap: features,
+            ),
+          ]),
         ] else if (account.harness == 'OpenCode')
-          ListTile(
-            title: Text(context.words.settingsNotYet),
-            subtitle: Text(context.words.clientYourServerCanTAnswerWithThis),
-          ),
+          SettingsList([
+            SettingsItem(
+              context.words.settingsNotYet,
+              detail: context.words.clientYourServerCanTAnswerWithThis,
+            ),
+          ]),
       ],
     );
   }

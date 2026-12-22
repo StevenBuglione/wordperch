@@ -6,6 +6,7 @@ import '../../data/reading_models.dart';
 import '../../data/study.dart';
 import '../../kit.dart';
 import '../../ui/glass_menu.dart';
+import '../../ui/phone_composer.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -23,6 +24,7 @@ class StudyModels extends StatefulWidget {
     this.original,
     this.compare,
     this.highlight = false,
+    this.inComposer = false,
   });
   final Study study;
   final String task;
@@ -30,7 +32,7 @@ class StudyModels extends StatefulWidget {
   final ValueChanged<String> change;
   final StudyPlan? original;
   final ValueChanged<ReadingModel>? compare;
-  final bool highlight;
+  final bool highlight, inComposer;
   @override
   State<StudyModels> createState() => _StudyModelsState();
 }
@@ -48,9 +50,10 @@ class _StudyModelsState extends State<StudyModels> {
     await showPage<void>(
       context,
       Subpage(
+        flows: true,
         context.words.settingsIntelligenceSummary,
         ListView(
-          padding: const EdgeInsets.all(20),
+          padding: flowInsets(context, const EdgeInsets.all(20)),
           children: [ModelControls(store)],
         ),
       ),
@@ -183,14 +186,14 @@ class _StudyModelsState extends State<StudyModels> {
           !state.tasks.containsKey(task)) {
         final w = c.words;
         return Builder(
-          builder: (anchor) => action(
-            w.settingsSourcesOnly,
-            null,
-            () async {
+          builder: (anchor) {
+            Future<void> explain() async {
               final configure = await showGlassPopover<bool>(
                 anchor,
                 dismiss: w.commonClose,
-                origin: AlignmentDirectional.topEnd,
+                origin: widget.inComposer
+                    ? AlignmentDirectional.bottomStart
+                    : AlignmentDirectional.topEnd,
                 width: 288,
                 builder: (panel) => Column(
                   mainAxisSize: MainAxisSize.min,
@@ -216,10 +219,24 @@ class _StudyModelsState extends State<StudyModels> {
                 ),
               );
               if (configure == true && mounted) await settings();
-            },
-            flat: true,
-            arrow: true,
-          ),
+            }
+
+            return widget.inComposer
+                ? ComposerChoice(w.settingsSourcesOnly, explain)
+                : action(
+                    w.settingsSourcesOnly,
+                    null,
+                    explain,
+                    flat: true,
+                    arrow: true,
+                  );
+          },
+        );
+      }
+      if (widget.inComposer) {
+        return ComposerChoice(
+          widget.original?.answerLabel ?? state.label(resolved),
+          shortcut ? settings : () => choose(false),
         );
       }
       return Wrap(

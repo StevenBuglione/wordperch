@@ -7,6 +7,14 @@ enum ProviderMark {
   claude,
   antigravity;
 
+  static ProviderMark? of(String? provider) => switch (provider) {
+    'openai' || 'chatgpt' || 'codex' => openai,
+    'openrouter' => openrouter,
+    'anthropic' || 'claude' => claude,
+    'google' || 'gemini' || 'antigravity' => antigravity,
+    _ => null,
+  };
+
   Widget glyph(double size, {bool tinted = false}) => Builder(
     builder: (context) => SvgPicture.asset(
       'assets/mark-$name.svg',

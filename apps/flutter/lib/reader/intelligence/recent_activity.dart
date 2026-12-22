@@ -85,6 +85,7 @@ class _RecentActivityState extends State<RecentActivity> {
     final rows = receipts;
     if (rows == null) {
       return Subpage(
+        flows: true,
         context.words.settingsRecentActivity,
         notice == null
             ? const Center(child: CircularProgressIndicator.adaptive())
@@ -104,13 +105,14 @@ class _RecentActivityState extends State<RecentActivity> {
       key: ValueKey(r.id),
     );
     return Subpage(
+      flows: true,
       context.words.settingsRecentActivity,
       Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: flowInsets(context, const EdgeInsets.all(16)),
             children: [
               if (notice != null)
                 Semantics(liveRegion: true, child: Text(notice!)),

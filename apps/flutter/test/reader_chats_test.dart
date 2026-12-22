@@ -25,7 +25,7 @@ const saved = {
 };
 void main() {
   testWidgets(
-    'Ask stages a recap without sending, keeps the question on detach and uses one composer row',
+    'Ask stages a recap without sending, keeps the question on detach and lines up the composer tools',
     (t) async {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = const Size(390, 844);
@@ -51,7 +51,7 @@ void main() {
       expect(button('Send'), findsNothing);
       expect(
         t.getCenter(find.text('Choose a model')).dy,
-        lessThan(t.getTopLeft(field).dy),
+        greaterThan(t.getBottomLeft(field).dy),
       );
       expect(
         find.byTooltip('Don’t include The Lantern · up to Chapter 1'),
@@ -62,8 +62,8 @@ void main() {
       await click(t, 'Catch me up');
       expect(t.getSize(field).height, greaterThan(44));
       expect(
-        t.getBottomLeft(button('Send')).dy,
-        closeTo(t.getBottomLeft(field).dy, 1),
+        t.getTopLeft(button('Send')).dy,
+        greaterThanOrEqualTo(t.getBottomLeft(field).dy),
       );
       expect(
         t.getCenter(button('Choose a book')).dy,

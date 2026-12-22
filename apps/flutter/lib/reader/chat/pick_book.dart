@@ -95,6 +95,9 @@ class _ChatBookPicker extends State<ChatBookPicker> {
           ? Notice(w.notesNoBooks)
           : ListView.separated(
               controller: scroll,
+              padding: EdgeInsets.only(
+                bottom: 16 + MediaQuery.paddingOf(context).bottom,
+              ),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               itemCount: books.length,
               separatorBuilder: (_, _) => gap(6),
@@ -160,6 +163,7 @@ class _ChatBookPicker extends State<ChatBookPicker> {
       padding: const EdgeInsets.symmetric(horizontal: 18),
       child: Column(
         children: [
+          gap(6),
           search,
           if (widget.selected case final book?)
             Align(

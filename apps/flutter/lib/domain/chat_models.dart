@@ -121,7 +121,14 @@ class ChatModels {
     return copy.length > 24 ? copy.sublist(copy.length - 24) : copy;
   }
 
-  List<MenuLine> lines(ModelId? current, String query, Set<String> open) {
+  bool get large => accounts.fold(0, (n, a) => n + a.models.length) > 8;
+
+  List<MenuLine> lines(
+    ModelId? current,
+    String query,
+    Set<String> open, {
+    bool phone = false,
+  }) {
     final words = query
         .toLowerCase()
         .trim()
@@ -152,8 +159,14 @@ class ChatModels {
       lines.addAll(available.map((m) => PickLine(m, named: true)));
     }
 
-    group('Favorites', favorites, 24);
-    group('Recent', recent.where((r) => !favorites.contains(r)), 3);
+    if (!phone) {
+      group('Favorites', favorites, 24);
+      group('Recent', recent.where((r) => !favorites.contains(r)), 3);
+    } else if (large) {
+      final latest = {?current, ...recent}.take(4).toSet();
+      group('Recent', latest, 4);
+      group('Favorites', favorites.where((f) => !latest.contains(f)), 24);
+    }
     for (final account in accounts) {
       lines.add(AccountLine(account));
       final groups = <String?, List<Model>>{};

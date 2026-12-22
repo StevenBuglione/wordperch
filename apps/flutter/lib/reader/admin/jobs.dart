@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../i18n/language.dart';
+import 'card.dart';
 import 'common.dart';
 import 'phone_style.dart';
 
@@ -37,7 +38,8 @@ class OwnerJobs extends StatelessWidget {
         for (final group in groups.entries)
           if (group.value.isNotEmpty || group.key == 'Running and waiting') ...[
             section(group.key),
-            if (group.value.isEmpty) Text(context.words.clientNothingIsRunning),
+            if (group.value.isEmpty)
+              empty(context.words.clientNothingIsRunning),
             for (final job in group.value) _Job(job, page),
           ],
       ],
@@ -52,18 +54,23 @@ class _Job extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final count = job['done'] as int? ?? 0, total = job['total'] as int? ?? 0;
+    final state = job['state'] as String? ?? '';
     return panel([
-      text(job['title'] as String, 17, bold: true),
-      gap(6),
-      Text(
+      CardHeading(job['title'] as String, [
         [
-          job['reader'],
-          job['state'],
+          job['reader'] as String?,
+          switch (state) {
+            'done' => 'Finished',
+            'queued' || 'waiting' => 'Waiting',
+            '' => null,
+            _ => state[0].toUpperCase() + state.substring(1),
+          },
           dateAt(
+            context,
             (job['finishedAt'] ?? job['startedAt'] ?? job['createdAt']) as int?,
           ),
         ].nonNulls.join(' · '),
-      ),
+      ]),
       if (_open(job) && total > 0) ...[
         gap(10),
         LinearProgressIndicator(value: (count / total).clamp(0.0, 1.0)),

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/picker.dart'
     if (dart.library.js_interop) '../../data/web_picker.dart';
 import '../i18n/language.dart';
+import 'card.dart';
 import 'common.dart';
 import 'decision.dart';
 import 'phone_style.dart';
@@ -108,19 +109,21 @@ class OwnerPlugins extends StatelessWidget {
               () => install(context.words, page),
             ),
             if (data['developer'] case final Json developer when web)
-              OwnerToggle(
-                title: context.words.adminDeveloperPlugins,
-                subtitle: [
-                  if (developer['kept'] == true)
-                    context.words.adminDeveloperPluginsKept,
-                  context.words.adminDeveloperPluginsHelp,
-                ].join(' '),
-                value: developer['on'] == true,
-                onChanged: (on) =>
-                    page.send(Operation.setPluginDeveloper, body: {'on': on}),
-              ),
+              panel([
+                OwnerToggle(
+                  title: context.words.adminDeveloperPlugins,
+                  subtitle: [
+                    if (developer['kept'] == true)
+                      context.words.adminDeveloperPluginsKept,
+                    context.words.adminDeveloperPluginsHelp,
+                  ].join(' '),
+                  value: developer['on'] == true,
+                  onChanged: (on) =>
+                      page.send(Operation.setPluginDeveloper, body: {'on': on}),
+                ),
+              ]),
             section(context.words.adminInstalled),
-            if (plugins.isEmpty) Text(context.words.clientNoPluginsInstalled),
+            if (plugins.isEmpty) empty(context.words.clientNoPluginsInstalled),
             for (final plugin in plugins)
               _Plugin(
                 plugin,
@@ -176,74 +179,82 @@ class _PluginState extends State<_Plugin> {
   Widget build(BuildContext context) {
     final on = plugin['status'] != 'DISABLED';
     final settings = items(plugin, 'settings');
-    return panel([
-      text(
-        [plugin['name'], plugin['version']].nonNulls.join(' · '),
-        18,
-        bold: true,
-      ),
-      Text(
-        [
-          plugin['author'],
-          (plugin['status'] as String).replaceAll('_', ' ').toLowerCase(),
-        ].nonNulls.join(' · '),
-      ),
-      if (plugin['reviewed'] == false)
-        Text(context.words.adminPluginNotReviewed),
-      if (plugin['problem'] case final String issue) Text(issue),
-      if (waiting || open) ...[
-        gap(12),
-        if (plugin['description'] case final String description
-            when description.isNotEmpty)
-          Text(description),
-        declaration(context, plugin),
-        supplied(context, plugin),
-        permissions(context, plugin),
-        if (!waiting && settings.isNotEmpty)
-          _Settings(settings, id, widget.page),
-      ],
-      actions([
+    final heading = CardHeading(plugin['name'] as String, [
+      [
+        plugin['author'] as String?,
+        if (plugin['version'] case final String version) 'Version $version',
+      ].nonNulls.join(' · '),
+      pluginState(plugin['status'] as String),
+    ]);
+    return OwnerCard(
+      heading,
+      details: [
+        if (plugin['reviewed'] == false)
+          Text(context.words.adminPluginNotReviewed),
+        if (plugin['problem'] case final String issue) Text(issue),
+        if (waiting || open) ...[
+          gap(12),
+          if (plugin['description'] case final String description
+              when description.isNotEmpty)
+            Text(description),
+          declaration(context, plugin),
+          supplied(context, plugin),
+          permissions(context, plugin),
+          if (!waiting && settings.isNotEmpty)
+            _Settings(settings, id, widget.page),
+        ],
         if (waiting)
-          FilledButton(
-            onPressed: () => widget.page.send(
-              Operation.adminPluginApprove,
-              id: id,
-              body: {'permissions': plugin['permissions'] ?? <String>[]},
+          actions([
+            FilledButton(
+              onPressed: () => widget.page.send(
+                Operation.adminPluginApprove,
+                id: id,
+                body: {'permissions': plugin['permissions'] ?? <String>[]},
+              ),
+              child: Text(context.words.clientAllow),
             ),
-            child: Text(context.words.clientAllow),
-          )
-        else ...[
-          TextButton(
-            onPressed: () => setState(() => open = !open),
-            child: Text(
-              open
-                  ? context.words.commonClose
-                  : settings.isEmpty
-                  ? context.words.adminPluginDetails
-                  : context.words.settingsTitle,
+            TextButton(
+              style: destructiveStyle(context),
+              onPressed: remove,
+              child: Text(context.words.adminDeny),
             ),
+          ]),
+      ],
+      choices: [
+        if (!waiting) ...[
+          OwnerChoice(
+            open
+                ? context.words.commonClose
+                : settings.isEmpty
+                ? context.words.adminPluginDetails
+                : context.words.settingsTitle,
+            settings.isEmpty ? Icons.info_outline : Icons.tune,
+            () => setState(() => open = !open),
           ),
           if (plugin['status'] != 'INVALID')
-            TextButton(
-              onPressed: () => widget.page.send(
+            OwnerChoice(
+              on ? context.words.adminTurnOff : context.words.adminTurnOn,
+              on ? Icons.pause : Icons.play_arrow,
+              () => widget.page.send(
                 on ? Operation.adminPluginDisable : Operation.adminPluginEnable,
                 id: id,
               ),
-              child: Text(
-                on ? context.words.adminTurnOff : context.words.adminTurnOn,
-              ),
             ),
-        ],
-        TextButton(
-          style: destructiveStyle(context),
-          onPressed: remove,
-          child: Text(
-            waiting ? context.words.adminDeny : context.words.commonRemove,
+          OwnerChoice(
+            context.words.commonRemove,
+            Icons.delete_outline,
+            remove,
+            destructive: true,
           ),
-        ),
-      ]),
-    ]);
+        ],
+      ],
+    );
   }
+}
+
+String pluginState(String status) {
+  final words = status.replaceAll('_', ' ').toLowerCase();
+  return words.isEmpty ? '' : words[0].toUpperCase() + words.substring(1);
 }
 
 class _Settings extends StatefulWidget {

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'tones.dart';
 import 'wp_symbol.dart';
 
 class WpGlyph extends Icon {
@@ -15,10 +16,19 @@ class WpGlyph extends Icon {
   @override
   Widget build(BuildContext context) {
     final symbol = symbols[icon];
-    if (symbol == null) return super.build(context);
+    final tint = color == null ? null : Tones.of(context).resolve(color!);
+    if (symbol == null) {
+      return Icon(
+        icon,
+        size: size,
+        color: tint,
+        semanticLabel: semanticLabel,
+        textDirection: textDirection,
+      );
+    }
     final theme = IconTheme.of(context);
     final dimension = size ?? theme.size ?? 24;
-    final ink = color ?? theme.color ?? Colors.black;
+    final ink = tint ?? theme.color ?? Colors.black;
     final rtl =
         icon!.matchTextDirection &&
         (textDirection ?? Directionality.of(context)) == TextDirection.rtl;

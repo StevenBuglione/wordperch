@@ -32,6 +32,7 @@ import '../reader/study/phone_moment.dart';
 import '../reader/tv_page.dart';
 import '../reader/voice/phone_talk.dart';
 import '../ui/editor/manuscript_view.dart';
+import '../ui/phone_composer.dart';
 import '../ui/reader_slider.dart';
 import 'appearance_review.dart';
 import 'book_review.dart';
@@ -134,7 +135,7 @@ class Driver {
       }
       if (w is MiniPlayer) found['@mini'] = e;
       if (w is PhoneMoment) found['@moment${w.playback.cursor + 1}'] = e;
-      if (w is ChatModel) found['@model'] = e;
+      if (w is ChatModel || w is ComposerChoice) found['@model'] = e;
       if (w is IconButton &&
           w.tooltip != null &&
           (e.findAncestorWidgetOfExactType<PhoneAskHeader>() != null ||
@@ -352,6 +353,18 @@ class Driver {
       await _tap(scene == 'picker' ? 'Choose a book' : '@model');
       return;
     }
+    if (scene == 'account' || scene.startsWith('connect')) {
+      final service = scene == 'connectKey' ? 'OpenRouter' : 'ChatGPT';
+      await _wait('text:$service');
+      await Future<void>.delayed(const Duration(milliseconds: 510));
+      await _tap('text:$service');
+      if (scene != 'account') {
+        await _wait('text:Connect');
+        await Future<void>.delayed(const Duration(milliseconds: 510));
+        await _tap('text:Connect');
+      }
+      return;
+    }
     if (scene == 'note' || scene == 'editor') {
       await step('Revisit a note', 1);
       if (scene == 'editor' && !tv) {
@@ -370,7 +383,7 @@ class Driver {
       'mode': 'Reading mode',
       'askPane': tv ? 'Ask about this page' : 'Ask',
       'person': 'X-Ray',
-      'talk': 'Talk',
+      'talk': 'Ask',
       'chapters': 'Contents',
       'display': 'Display',
       'xray': 'X-Ray',
@@ -387,6 +400,7 @@ class Driver {
       await _tap(target);
       await Future<void>.delayed(const Duration(milliseconds: 430));
       if (scene == 'person') await _tap('text:Mara');
+      if (scene == 'talk') await _tap('Talk');
     }
   }
 

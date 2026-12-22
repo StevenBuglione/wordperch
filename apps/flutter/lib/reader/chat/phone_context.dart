@@ -7,99 +7,84 @@ import '../ask_controller.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 
-class PhoneChatOptions extends StatelessWidget {
-  const PhoneChatOptions(this.chat, this.model, {super.key});
+class ChatAttachment extends StatelessWidget {
+  const ChatAttachment(this.chat, this.cover, {super.key});
   final AskController chat;
-  final Widget model;
+  final Widget? cover;
+
+  static bool shown(AskController chat) =>
+      chat.bookContext?['label'] != null ||
+      !chat.includeBook && chat.contextTitle != null;
+
   @override
   Widget build(BuildContext context) {
     final words = context.words;
-    final contextBook = chat.bookContext;
-    final label = contextBook?['label'] as String?;
-    final chapter = contextBook?['upToChapter'] as int?;
-    final book = chat.contextTitle;
-    if (label == null && (chat.includeBook || book == null)) {
-      return Center(child: model);
-    }
     final tone = Tones.of(context);
-    final attach = label == null;
-    final name = label ?? book!;
-    final action = attach
-        ? words.aiAskAboutBook(name)
-        : words.aiRemoveContext(name);
-    final large = MediaQuery.textScalerOf(context).scale(14) > 18;
-    return Row(
-      children: [
-        Expanded(
-          child: Row(
-            children: [
-              gap(5),
-              WpGlyph(
-                Icons.menu_book_outlined,
-                size: 17,
-                color: tone.secondary,
-              ),
-              gap(7),
-              Flexible(
-                child: Tooltip(
-                  message: name,
-                  child: chapter == null
-                      ? text(
-                          name,
-                          13,
-                          lines: 2,
-                          height: 1.15,
-                          color: tone.secondary,
-                        )
-                      : Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            text(
-                              book!,
-                              13,
-                              lines: 1,
-                              height: 1.15,
-                              weight: FontWeight.w500,
-                              color: tone.ink,
-                            ),
-                            text(
-                              words.tvReaderUpToChapter(chapter),
-                              13,
-                              lines: 2,
-                              height: 1.15,
-                              color: tone.secondary,
-                            ),
-                          ],
-                        ),
-                ),
-              ),
-              IconButton(
-                tooltip: action,
-                style: IconButton.styleFrom(
-                  minimumSize: const Size.square(44),
-                  visualDensity: VisualDensity.standard,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                onPressed: chat.busy
-                    ? null
-                    : attach
-                    ? chat.restoreBook
-                    : chat.removeBook,
-                icon: WpGlyph(
-                  attach ? Icons.add_rounded : Icons.close,
-                  size: 16,
-                  color: tone.ink,
-                ),
-              ),
-            ],
+    final book = chat.contextTitle!;
+    final label = chat.bookContext?['label'] as String?;
+    final chapter = chat.bookContext?['upToChapter'] as int?;
+    final attached = label != null;
+    final action = attached
+        ? words.aiRemoveContext(label)
+        : words.aiAskAboutBook(book);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 10, top: 4),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 26,
+            height: 38,
+            child: Center(
+              child: attached && cover != null
+                  ? cover
+                  : WpGlyph(
+                      Icons.menu_book_outlined,
+                      size: 20,
+                      color: tone.secondary,
+                    ),
+            ),
           ),
-        ),
-        ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: large ? 124 : 106),
-          child: model,
-        ),
-      ],
+          gap(10),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                text(
+                  attached ? book : action,
+                  15,
+                  lines: 1,
+                  height: 1.2,
+                  tracking: -.1,
+                  weight: attached ? FontWeight.w500 : FontWeight.w400,
+                  color: attached ? tone.ink : tone.secondary,
+                ),
+                if (chapter != null)
+                  text(
+                    words.tvReaderUpToChapter(chapter),
+                    13,
+                    lines: 1,
+                    height: 1.25,
+                    color: tone.secondary,
+                  ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: action,
+            onPressed: chat.busy
+                ? null
+                : attached
+                ? chat.removeBook
+                : chat.restoreBook,
+            icon: WpGlyph(
+              attached ? Icons.close : Icons.add_rounded,
+              size: attached ? 17 : 22,
+              color: tone.secondary,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

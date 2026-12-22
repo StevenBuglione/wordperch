@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../data/reading_models.dart';
 import '../../ui/wp_glyph.dart';
+import '../account_controls.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../panel_row.dart';
+import '../settings/item.dart';
 import '../settings/phone_rows.dart';
 
 class ModelOverview extends StatelessWidget {
@@ -25,24 +27,13 @@ class ModelOverview extends StatelessWidget {
   final VoidCallback choose, features, reload;
   final Future<bool> Function(Json, {required bool reset}) save;
   Future<void> clear(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(context.words.settingsResetModelsTitle),
-        content: Text(context.words.settingsResetModelsBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: Text(context.words.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(context.words.settingsReset),
-          ),
-        ],
-      ),
+    final confirmed = await confirmChange(
+      context,
+      context.words.settingsResetModelsTitle,
+      context.words.settingsResetModelsBody,
+      context.words.settingsReset,
     );
-    if (confirmed == true && context.mounted) await save({}, reset: true);
+    if (confirmed && context.mounted) await save({}, reset: true);
   }
 
   void favorite(String id, bool on) {
@@ -138,71 +129,64 @@ class ModelOverview extends StatelessWidget {
             ),
           ),
         ] else ...[
-          if ({'restricted', 'offline'}.contains(state.localState))
-            ListTile(
-              title: Text(context.words.settingsServerModels),
-              subtitle: Text(
-                state.localState == 'offline'
+          SettingsList([
+            if ({'restricted', 'offline'}.contains(state.localState))
+              SettingsItem(
+                context.words.settingsServerModels,
+                value: state.localState == 'offline'
                     ? context.words.settingsOffline
                     : context.words.clientRestricted,
+                onTap: reload,
               ),
-              trailing: const WpGlyph(Icons.refresh),
-              onTap: reload,
-            ),
-          if (!{
-                'restricted',
-                'offline',
-                'unconfigured',
-              }.contains(state.localState) ||
-              state.tasks.isNotEmpty ||
-              state.models.any((m) => m.id.startsWith('account:')))
-            ListTile(
-              title: Text(context.words.settingsByFeature),
-              subtitle: Text(
-                state.tasks.isEmpty
+            if (!{
+                  'restricted',
+                  'offline',
+                  'unconfigured',
+                }.contains(state.localState) ||
+                state.tasks.isNotEmpty ||
+                state.models.any((m) => m.id.startsWith('account:')))
+              SettingsItem(
+                context.words.settingsByFeature,
+                value: state.tasks.isEmpty
                     ? context.words.optionsUseDefault
                     : '${state.tasks.length} overrides',
+                onTap: features,
               ),
-              trailing: const WpGlyph(Icons.chevron_right),
-              onTap: features,
-            ),
-          if (missing.isNotEmpty || ranked.isNotEmpty) ...[
-            Semantics(
-              header: true,
-              child: ListTile(title: Text(context.words.settingsFavorites)),
-            ),
-            if (state.automatic != null && state.models.length > 1)
-              SwitchListTile(
-                title: Text(context.words.settingsRankFavorites),
-                subtitle: Text(context.words.settingsRankFavoritesNote),
-                value: state.rankFavorites,
-                onChanged: (on) => save({'rankFavorites': on}, reset: false),
-              ),
+          ]),
+          SettingsList([
             for (final id in missing)
-              ListTile(
-                title: Text(
-                  'Unavailable favorite ${state.favorites.indexOf(id) + 1}',
-                ),
-                trailing: TextButton(
-                  onPressed: () => favorite(id, false),
-                  child: Text(context.words.commonRemove),
-                ),
+              SettingsItem(
+                'Unavailable favorite ${state.favorites.indexOf(id) + 1}',
+                value: context.words.commonRemove,
+                onTap: () => favorite(id, false),
               ),
             for (final item in ranked)
-              SwitchListTile(
-                title: Text(item.label),
-                subtitle: item.ready
-                    ? null
-                    : Text(context.words.settingsOffline),
-                value: state.favorites.contains(item.id),
-                onChanged: (on) => favorite(item.id, on),
+              SettingsSwitch(
+                item.label,
+                state.favorites.contains(item.id),
+                (on) => favorite(item.id, on),
+                detail: item.ready ? null : context.words.settingsOffline,
               ),
-          ],
+          ], title: context.words.settingsFavorites),
+          if ((missing.isNotEmpty || ranked.isNotEmpty) &&
+              state.automatic != null &&
+              state.models.length > 1)
+            SettingsList([
+              SettingsSwitch(
+                context.words.settingsRankFavorites,
+                state.rankFavorites,
+                (on) => save({'rankFavorites': on}, reset: false),
+                detail: context.words.settingsRankFavoritesNote,
+              ),
+            ]),
           if (state.resettable)
-            ListTile(
-              title: Text(context.words.settingsResetModels),
-              onTap: () => clear(context),
-            ),
+            SettingsList([
+              SettingsItem(
+                context.words.settingsResetModels,
+                action: SettingAction.destructive,
+                onTap: () => clear(context),
+              ),
+            ]),
         ],
       ],
     );

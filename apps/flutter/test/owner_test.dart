@@ -119,7 +119,9 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Libraries'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Remove').first);
+    await t.tap(find.byIcon(Icons.more_horiz).first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Remove'));
     await t.pumpAndSettle();
     expect(find.byType(CupertinoAlertDialog), findsOneWidget);
     final remove = find.widgetWithText(CupertinoDialogAction, 'Remove');

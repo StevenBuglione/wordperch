@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/picker.dart'
     if (dart.library.js_interop) '../../data/web_picker.dart';
 import '../i18n/language.dart';
+import '../settings/phone_rows.dart';
 import 'common.dart';
 import 'disclosures.dart';
 import 'metadata.dart';
@@ -29,93 +30,48 @@ class OwnerIntelligence extends StatelessWidget {
           List<String> terms,
         ) {
           final active = value[key] == true;
+          final detail = !available && !active
+              ? key == 'codexVoice'
+                    ? context.words.clientEnableTheOperatorPlanFirst
+                    : context.words.clientUnavailableOnThisServer
+              : operator && key != 'claudeReaders'
+              ? 'Operator · ${value['codexOperatorName'] ?? "You"}'
+              : context.words.clientEachReaderSignsInSeparately;
+          final change = !available && !active
+              ? null
+              : (bool on) async {
+                  if (on &&
+                      key == 'claudeReaders' &&
+                      !await reviewProvider(c, label, terms, claudeConfirm)) {
+                    return;
+                  }
+                  if (c.mounted) update({key: on});
+                };
+          if (displayOf(c).readerChrome) {
+            return PhoneGroup([
+              PhoneToggle(label, active, change, subtitle: detail),
+            ], footer: terms.join('\n\n'));
+          }
           return panel([
             OwnerToggle(
               title: label,
-              subtitle: !available && !active
-                  ? key == 'codexVoice'
-                        ? context.words.clientEnableTheOperatorPlanFirst
-                        : context.words.clientUnavailableOnThisServer
-                  : operator && key != 'claudeReaders'
-                  ? 'Operator · ${value['codexOperatorName'] ?? "You"}'
-                  : context.words.clientEachReaderSignsInSeparately,
+              subtitle: detail,
               value: active,
-              onChanged: !available && !active
-                  ? null
-                  : (on) async {
-                      if (on &&
-                          key == 'claudeReaders' &&
-                          !await reviewProvider(
-                            c,
-                            label,
-                            terms,
-                            claudeConfirm,
-                          )) {
-                        return;
-                      }
-                      if (c.mounted) update({key: on});
-                    },
+              onChanged: change,
             ),
             for (final t in terms)
               Padding(
                 padding: const EdgeInsets.only(top: 10),
-                child: Text(t, style: const TextStyle(color: muted)),
+                child: text(t, 15, color: muted),
               ),
           ]);
         }
 
         final open = value['readerOpenCode'] as Json?;
-        final fixed = open?['fixed'] == true;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (open != null)
-              panel([
-                OwnerToggle(
-                  title: context.words.adminOpencodeSwitch,
-                  subtitle: displayOf(c).readerChrome ? null : openNote,
-                  value: open['on'] == true,
-                  onChanged: fixed
-                      ? null
-                      : (on) => update({
-                          'readerOpenCode': {'on': on},
-                        }),
-                ),
-                if (displayOf(c).readerChrome)
-                  text(openNote, 16, color: muted, tracking: -.24),
-                const Text(freeTrade),
-                gap(14),
-                SelectableText('Free model · ${open['freeModel'] ?? "—"}'),
-                if (fixed)
-                  Text(context.words.adminOpencodeFixed)
-                else
-                  actions([
-                    TextButton(
-                      onPressed: () async {
-                        final input = await ownerForm(
-                          c,
-                          context.words.settingsFreeModel,
-                          [
-                            OwnerField(
-                              'freeModel',
-                              context.words.clientOpenRouterModelID,
-                              value: open['freeModel'] as String? ?? '',
-                              hint: 'Use the exact name ending in :free.',
-                            ),
-                          ],
-                        );
-                        if (c.mounted && input != null) {
-                          update({'readerOpenCode': input});
-                        }
-                      },
-                      child: Text(context.words.clientChangeFreeModel),
-                    ),
-                    TextButton(
-                      onPressed: openFreeModels,
-                      child: Text(context.words.adminFindFreeModels),
-                    ),
-                  ]),
-              ]),
+            if (open != null) _OpenModels(open, update),
             ContainerStatus(api),
             section(context.words.adminClaudeReaders),
             gate(
@@ -145,4 +101,84 @@ class OwnerIntelligence extends StatelessWidget {
       MetadataJobs(api),
     ],
   );
+}
+
+class _OpenModels extends StatelessWidget {
+  const _OpenModels(this.open, this.update);
+  final Json open;
+  final void Function(Json) update;
+
+  Future<void> change(BuildContext context) async {
+    final input = await ownerForm(context, context.words.settingsFreeModel, [
+      OwnerField(
+        'freeModel',
+        context.words.clientOpenRouterModelID,
+        value: open['freeModel'] as String? ?? '',
+        hint: 'Use the exact name ending in :free.',
+      ),
+    ]);
+    if (context.mounted && input != null) update({'readerOpenCode': input});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    final fixed = open['fixed'] == true;
+    final model = open['freeModel'] as String?;
+    void allow(bool on) => update({
+      'readerOpenCode': {'on': on},
+    });
+    if (displayOf(context).readerChrome) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PhoneGroup([
+            PhoneToggle(
+              w.adminOpencodeSwitch,
+              open['on'] == true,
+              fixed ? null : allow,
+            ),
+          ], footer: openNote),
+          PhoneGroup([
+            PhoneRow(
+              w.settingsFreeModel,
+              value: model ?? w.settingsNotSet,
+              onTap: fixed ? null : () => change(context),
+            ),
+            if (!fixed)
+              PhoneRow(
+                w.adminFindFreeModels,
+                disclosure: false,
+                tint: Tones.of(context).accent,
+                onTap: openFreeModels,
+              ),
+          ], footer: fixed ? '$freeTrade ${w.adminOpencodeFixed}' : freeTrade),
+        ],
+      );
+    }
+    return panel([
+      OwnerToggle(
+        title: w.adminOpencodeSwitch,
+        subtitle: openNote,
+        value: open['on'] == true,
+        onChanged: fixed ? null : allow,
+      ),
+      const Text(freeTrade),
+      gap(14),
+      SelectableText('Free model · ${model ?? w.settingsNotSet}'),
+      if (fixed)
+        Text(w.adminOpencodeFixed)
+      else
+        actions([
+          TextButton(
+            onPressed: () => change(context),
+            child: Text(w.clientChangeFreeModel),
+          ),
+          TextButton(
+            onPressed: openFreeModels,
+            child: Text(w.adminFindFreeModels),
+          ),
+        ]),
+    ]);
+  }
 }

@@ -70,12 +70,13 @@ class _OwnerKeysState extends State<OwnerKeys> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         panel([
-          text(context.words.clientNewAdministratorKey, 18, bold: true),
+          text(context.words.clientNewAdministratorKey, 17, bold: true),
           Text(context.words.clientThisKeyGrantsServerAdministratorAccessKeep),
           TextField(
             controller: label,
             maxLength: 60,
             decoration: InputDecoration(
+              counterText: '',
               labelText: context.words.adminName,
               hintText: context.words.clientUptimeMonitor,
             ),
@@ -98,12 +99,18 @@ class _OwnerKeysState extends State<OwnerKeys> {
                 ),
             ]),
           gap(12),
-          actions([
-            OutlinedButton(
+          if (displayOf(c).readerChrome)
+            FilledButton(
               onPressed: page.busy ? null : () => create(page),
               child: Text(context.words.adminMakeKey),
-            ),
-          ]),
+            )
+          else
+            actions([
+              OutlinedButton(
+                onPressed: page.busy ? null : () => create(page),
+                child: Text(context.words.adminMakeKey),
+              ),
+            ]),
         ]),
         for (final live in [true, false])
           if (live || keys.any((k) => !active(k))) ...[
@@ -111,21 +118,21 @@ class _OwnerKeysState extends State<OwnerKeys> {
               live ? context.words.adminYourKeys : context.words.adminKeysEnded,
             ),
             if (live && !keys.any(active))
-              Text(context.words.clientNoActiveKeys),
+              empty(context.words.clientNoActiveKeys),
             for (final key in keys.where((k) => active(k) == live))
               panel([
-                text(key['label'] as String, 18, bold: true),
+                text(key['label'] as String, 17, bold: true),
                 Text(
                   [
                     'Ending ${key['hint']}',
                     if (key['revokedAt'] != null)
-                      'Revoked ${dateAt(key['revokedAt'] as int?)}'
+                      'Revoked ${dateAt(context, key['revokedAt'] as int?)}'
                     else if (key['expiresAt'] != null)
-                      '${live ? "Expires" : "Expired"} ${dateAt(key['expiresAt'] as int?)}'
+                      '${live ? "Expires" : "Expired"} ${dateAt(context, key['expiresAt'] as int?)}'
                     else
                       'No expiry',
                     if (key['lastUsedAt'] != null)
-                      'Last used ${dateAt(key['lastUsedAt'] as int?)}'
+                      'Last used ${dateAt(context, key['lastUsedAt'] as int?)}'
                     else
                       'Not used yet',
                     '${key['uses'] ?? 0} requests',
@@ -133,7 +140,7 @@ class _OwnerKeysState extends State<OwnerKeys> {
                 ),
                 for (final use in items(key, 'recent').take(3))
                   Text(
-                    '${use['method']} ${use['path']} · ${use['status']} · ${dateAt(use['at'] as int?)}',
+                    '${use['method']} ${use['path']} · ${use['status']} · ${dateAt(context, use['at'] as int?)}',
                   ),
                 if (live)
                   actions([

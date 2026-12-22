@@ -12,6 +12,9 @@ import 'account_controls.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
+import 'settings/form_sheet.dart';
+import 'settings/item.dart';
+import 'settings/phone_rows.dart';
 
 String _problem(Object e) => switch (e) {
   ApiFailure(code: 'font_too_large' || 'request_too_large') =>
@@ -66,54 +69,90 @@ class _Typefaces extends State<Typefaces> {
     ].join(', ');
   }
 
+  List<Widget> phoneGroups(FontCatalog data) {
+    final w = context.words;
+    final used = (data.used / 1048576).toStringAsFixed(1);
+    return [
+      PhoneGroup([
+        if (data.faces.isEmpty)
+          PhoneRow(w.settingsNoFonts, tint: Tones.of(context).secondary)
+        else
+          for (final group in data.families.entries)
+            PhoneRow(
+              group.key,
+              subtitle: summary(group.value),
+              onTap: busy ? null : () => show(group.key),
+            ),
+        SettingsItem(
+          w.clientAddFont,
+          action: SettingAction.perform,
+          onTap: busy ? null : add,
+        ),
+      ], footer: w.clientTTFOTFWOFFOrWOFF2UpTo),
+      PhoneGroup([
+        PhoneRow(
+          w.settingsFontRoom,
+          value: '$used of ${data.maxTotalBytes ~/ 1048576} MB',
+          subtitle: '${data.faces.length} of ${data.maxFonts} files',
+        ),
+      ]),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final tv = widget.fonts.api.isDisplay || displayOf(context).couch;
     return Subpage(
+      flows: true,
       context.words.settingsYourFonts,
       Pending(
         result,
         (data) => Center(
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: tv ? 960 : 680),
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                if (!tv)
-                  ListTile(
-                    leading: const WpGlyph(Icons.add),
-                    title: Text(context.words.clientAddFont),
-                    onTap: busy ? null : add,
+            child: displayOf(context).mobile
+                ? ListView(
+                    padding: accountInsets(context),
+                    children: phoneGroups(data),
+                  )
+                : ListView(
+                    padding: flowInsets(context, const EdgeInsets.all(20)),
+                    children: [
+                      if (!tv)
+                        ListTile(
+                          leading: const WpGlyph(Icons.add),
+                          title: Text(context.words.clientAddFont),
+                          onTap: busy ? null : add,
+                        ),
+                      if (busy) const LinearProgressIndicator(),
+                      ListTile(
+                        title: Text(context.words.settingsFontRoom),
+                        subtitle: Text(
+                          '${data.faces.length} of ${data.maxFonts} files, ${(data.used / 1048576).toStringAsFixed(1)} of ${data.maxTotalBytes ~/ 1048576} MB',
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(
+                          tv
+                              ? context.words.settingsFontsElsewhereTv
+                              : context.words.clientTTFOTFWOFFOrWOFF2UpTo,
+                        ),
+                      ),
+                      if (data.faces.isEmpty)
+                        ListTile(title: Text(context.words.settingsNoFonts)),
+                      for (final group in data.families.entries)
+                        ListTile(
+                          title: Text(
+                            group.key,
+                            style: TextStyle(fontSize: tv ? 25 : 18),
+                          ),
+                          subtitle: Text(summary(group.value)),
+                          trailing: const WpGlyph(Icons.chevron_right),
+                          onTap: busy ? null : () => show(group.key),
+                        ),
+                    ],
                   ),
-                if (busy) const LinearProgressIndicator(),
-                ListTile(
-                  title: Text(context.words.settingsFontRoom),
-                  subtitle: Text(
-                    '${data.faces.length} of ${data.maxFonts} files, ${(data.used / 1048576).toStringAsFixed(1)} of ${data.maxTotalBytes ~/ 1048576} MB',
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    tv
-                        ? context.words.settingsFontsElsewhereTv
-                        : context.words.clientTTFOTFWOFFOrWOFF2UpTo,
-                  ),
-                ),
-                if (data.faces.isEmpty)
-                  ListTile(title: Text(context.words.settingsNoFonts)),
-                for (final group in data.families.entries)
-                  ListTile(
-                    title: Text(
-                      group.key,
-                      style: TextStyle(fontSize: tv ? 25 : 18),
-                    ),
-                    subtitle: Text(summary(group.value)),
-                    trailing: const WpGlyph(Icons.chevron_right),
-                    onTap: busy ? null : () => show(group.key),
-                  ),
-              ],
-            ),
           ),
         ),
         retry: () => setState(() => result = widget.fonts.refresh()),
@@ -176,6 +215,89 @@ class _FamilyState extends State<_Family> {
     }
   }
 
+  List<Widget> phoneGroups(
+    DeviceStyle? style,
+    FontCatalog catalog,
+    List<ReaderFont> faces,
+    bool chosen,
+    bool han,
+  ) {
+    final w = context.words;
+    if (faces.isEmpty) return [Notice(w.settingsTypefaceRemoved)];
+    return [
+      PhoneGroup([
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+          child: FutureBuilder(
+            future: sample,
+            builder: (c, state) => Text(
+              state.hasError
+                  ? _problem(state.error!)
+                  : han
+                  ? w.settingsFontSampleHan
+                  : w.settingsPreviewText,
+              style: TextStyle(
+                fontFamily: state.data ?? 'Newsreader',
+                fontSize: 22,
+                height: 1.4,
+                color: Tones.of(c).ink,
+              ),
+            ),
+          ),
+        ),
+      ]),
+      if (style != null)
+        PhoneGroup([
+          if (chosen)
+            PhoneRow(
+              w.settingsYourTypeface,
+              trailing: WpGlyph(Icons.check, color: Tones.of(context).accent),
+            )
+          else
+            SettingsItem(
+              'Read in $name',
+              action: SettingAction.perform,
+              onTap: busy
+                  ? null
+                  : () => style.change(
+                      (s) => s.set('font', catalog.stamp('font:$name')),
+                    ),
+            ),
+        ], footer: w.clientForThisDeviceYouCanChooseAnother),
+      PhoneGroup([
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: TextField(
+            controller: label,
+            enabled: !busy,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => update(faces.first),
+            style: type(17, color: Tones.of(context).ink),
+            decoration: preferenceInput(context, w.settingsTypefaceName),
+          ),
+        ),
+        SettingsItem(
+          w.settingsRename,
+          action: SettingAction.perform,
+          onTap: busy ? null : () => update(faces.first),
+        ),
+      ], title: w.settingsTypefaceName),
+      for (final face in faces)
+        PhoneGroup([
+          PhoneRow(
+            face.style,
+            subtitle: 'Weight ${face.weight}',
+            value: '${(face.size / 1024).ceil()} KB',
+          ),
+          SettingsItem(
+            w.commonRemove,
+            action: SettingAction.destructive,
+            onTap: busy ? null : () => update(face, remove: true),
+          ),
+        ]),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final style = StyleScope.of(context);
@@ -186,13 +308,25 @@ class _FamilyState extends State<_Family> {
         catalog.current(style?.settings.get('font') ?? 'newsreader') ==
         'font:$name';
     final han = faces.any((f) => f.scripts.contains('Han'));
+    if (displayOf(context).mobile) {
+      return Subpage(
+        flows: true,
+        name,
+        ListView(
+          padding: accountInsets(context),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          children: phoneGroups(style, catalog, faces, chosen, han),
+        ),
+      );
+    }
     return Subpage(
+      flows: true,
       name,
       Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: tv ? 960 : 680),
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: flowInsets(context, const EdgeInsets.all(20)),
             children: [
               if (faces.isEmpty)
                 Notice(context.words.settingsTypefaceRemoved)

@@ -66,6 +66,7 @@ class _SheetState extends State<_PhoneSheet> {
             clipBehavior: Clip.antiAlias,
             child: SafeArea(
               top: false,
+              bottom: false,
               child: LayoutBuilder(
                 builder: (c, box) => Column(
                   children: [
@@ -84,9 +85,8 @@ class _SheetState extends State<_PhoneSheet> {
                                 back,
                               ),
                             Expanded(
-                              child: Semantics(
-                                header: true,
-                                child: text(
+                              child: BarTitle(
+                                text(
                                   detail?.label ?? widget.title,
                                   18,
                                   bold: true,

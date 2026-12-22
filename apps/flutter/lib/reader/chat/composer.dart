@@ -8,6 +8,7 @@ import '../ask_controller.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../speech_prompt.dart';
+import 'phone_input.dart';
 
 String chatPrompt(AskController m) {
   if (m.messages.isNotEmpty) return 'Ask a follow-up';
@@ -30,6 +31,7 @@ class ChatComposer extends StatefulWidget {
     required this.send,
     this.pick,
     this.talk,
+    this.cover,
     this.modelInHeader = false,
     this.phoneAsk = false,
     super.key,
@@ -37,6 +39,7 @@ class ChatComposer extends StatefulWidget {
   final AskController controller;
   final VoidCallback models, send;
   final VoidCallback? pick, talk;
+  final Widget? cover;
   final bool modelInHeader, phoneAsk;
   @override
   State<ChatComposer> createState() => _ChatComposerState();
@@ -45,6 +48,64 @@ class ChatComposer extends StatefulWidget {
 class _ChatComposerState extends State<ChatComposer> {
   bool editing = false;
   AskController get chat => widget.controller;
+  final _editor = GlobalKey();
+
+  void hear(String words) {
+    if (chat.busy || chat.responding) return;
+    final draft = chat.draft;
+    final prefix = draft.text.trimRight();
+    final line = prefix.isEmpty ? words : '$prefix $words';
+    draft.value = TextEditingValue(
+      text: line,
+      selection: TextSelection.collapsed(offset: line.length),
+    );
+  }
+
+  String prompt({required bool phone}) {
+    if (chat.messages.isEmpty && chat.selection != null) {
+      return context.words.aiPlaceholderExplain;
+    }
+    if (!widget.modelInHeader && !phone || chat.messages.isNotEmpty) {
+      return chatPrompt(chat);
+    }
+    return chat.bookContext == null
+        ? 'Ask anything'
+        : context.words.studyAskAboutThisBook;
+  }
+
+  Widget phoneField() {
+    final hint = prompt(phone: true);
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.enter, meta: true):
+            widget.send,
+        const SingleActivator(LogicalKeyboardKey.enter, control: true):
+            widget.send,
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            FocusManager.instance.primaryFocus?.unfocus(),
+      },
+      child: Semantics(
+        label: hint,
+        child: TextField(
+          key: _editor,
+          controller: chat.draft,
+          readOnly: chat.busy,
+          minLines: 1,
+          maxLines: 6,
+          style: type(17, color: Tones.of(context).ink, optical: true),
+          onChanged: changed,
+          textCapitalization: TextCapitalization.sentences,
+          keyboardType: TextInputType.multiline,
+          textInputAction: returnAddsLine
+              ? TextInputAction.newline
+              : TextInputAction.send,
+          onSubmitted: (_) => widget.send(),
+          decoration: composerInput(context, hint),
+        ),
+      ),
+    );
+  }
+
   void changed(String s) {
     if (s == '@') {
       chat.draft.clear();
@@ -52,10 +113,8 @@ class _ChatComposerState extends State<ChatComposer> {
     }
   }
 
-  Widget field(bool tv, bool short, {required bool phone}) {
-    final hint = chat.messages.isEmpty && chat.selection != null
-        ? context.words.aiPlaceholderExplain
-        : chatPrompt(chat);
+  Widget field(bool tv, bool short) {
+    final hint = prompt(phone: false);
     if (tv && !editing) {
       return ValueListenableBuilder(
         valueListenable: chat.draft,
@@ -131,18 +190,9 @@ class _ChatComposerState extends State<ChatComposer> {
             isDense: true,
             hint: ExcludeSemantics(
               child: Text(
-                widget.phoneAsk &&
-                        MediaQuery.textScalerOf(context).scale(18) > 27
-                    ? '${context.words.aiFeatureAsk}…'
-                    : widget.modelInHeader &&
-                          chat.messages.isEmpty &&
-                          chat.selection == null
-                    ? chat.bookContext == null
-                          ? 'Ask anything'
-                          : context.words.studyAskAboutThisBook
-                    : hint,
+                hint,
                 style: widget.phoneAsk
-                    ? type(18, color: Tones.of(context).secondary)
+                    ? type(17, color: Tones.of(context).secondary)
                     : null,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -155,11 +205,7 @@ class _ChatComposerState extends State<ChatComposer> {
                   : widget.phoneAsk && widget.pick == null
                   ? 12
                   : 4,
-              vertical: tv
-                  ? 14
-                  : phone
-                  ? 8
-                  : 11.5,
+              vertical: tv ? 14 : 11.5,
             ),
           ),
         ),
@@ -196,16 +242,20 @@ class _ChatComposerState extends State<ChatComposer> {
   Widget build(BuildContext context) {
     final display = displayOf(context);
     final tv = display.couch;
-    final phone = display.mobile && !display.short && widget.modelInHeader;
-    final label = phone ? null : chat.bookContext?['label'] as String?;
-    final send = phone
-        ? ComposerButton(
-            chat.responding ? context.words.aiStop : context.words.aiSend,
-            chat.responding ? Icons.stop_rounded : Icons.arrow_upward,
-            chat.responding ? chat.stop : widget.send,
-            primary: true,
-          )
-        : chat.responding
+    if (display.mobile) {
+      return PhoneChatInput(
+        chat,
+        field: phoneField(),
+        models: widget.models,
+        send: widget.send,
+        hear: hear,
+        pick: widget.pick,
+        talk: widget.talk,
+        cover: widget.cover,
+      );
+    }
+    final label = chat.bookContext?['label'] as String?;
+    final send = chat.responding
         ? circle(
             context.words.aiStop,
             Icons.stop_rounded,
@@ -228,12 +278,6 @@ class _ChatComposerState extends State<ChatComposer> {
         final canPick = widget.pick != null && !chat.busy;
         final pick = !canPick
             ? null
-            : phone
-            ? ComposerButton(
-                context.words.notesChooseBook,
-                Icons.add_rounded,
-                widget.pick!,
-              )
             : circle(
                 context.words.notesChooseBook,
                 Icons.add_rounded,
@@ -243,19 +287,9 @@ class _ChatComposerState extends State<ChatComposer> {
               );
         final mic = SpeechPrompt(
           context.words.settingsSpeakQuestion,
-          (words) {
-            if (chat.busy || chat.responding) return;
-            final draft = chat.draft;
-            final prefix = draft.text.trimRight();
-            final line = prefix.isEmpty ? words : '$prefix $words';
-            draft.value = TextEditingValue(
-              text: line,
-              selection: TextSelection.collapsed(offset: line.length),
-            );
-          },
+          hear,
           tv: tv,
-          waveform: !phone && (widget.phoneAsk || tv),
-          inComposer: phone,
+          waveform: widget.phoneAsk || tv,
         );
         final actions = Row(
           mainAxisSize: MainAxisSize.min,
@@ -272,13 +306,6 @@ class _ChatComposerState extends State<ChatComposer> {
                     ? const SizedBox.shrink()
                     : value.text.trim().length >= (tv ? 1 : 2)
                     ? send
-                    : phone && widget.talk != null && value.text.trim().isEmpty
-                    ? ComposerButton(
-                        context.words.readerTalk,
-                        Icons.graphic_eq,
-                        widget.talk!,
-                        primary: true,
-                      )
                     : const SizedBox.shrink(),
               )
             else if (!tv || chat.responding)
@@ -295,18 +322,11 @@ class _ChatComposerState extends State<ChatComposer> {
                             : tv
                             ? 106
                             : 56) -
-                        (phone
-                            ? 12
-                            : inline
-                            ? 10
-                            : 44))
+                        (inline ? 10 : 44))
                     .clamp(44.0, 156.0),
           ),
-          child: field(tv, cramped, phone: phone),
+          child: field(tv, cramped),
         );
-        if (phone) {
-          return PhoneComposer(field: editor, leading: pick, trailing: actions);
-        }
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -92,9 +92,9 @@ class _PhoneFeedbackState extends State<PhoneFeedback> {
                       maxLines: short ? 4 : 9,
                       maxLength: 4000,
                       textCapitalization: TextCapitalization.sentences,
-                      style: type(20, color: tone.ink, tracking: -.25),
+                      style: type(17, color: tone.ink, tracking: -.12),
                       decoration: preferenceInput(context, hint).copyWith(
-                        counterStyle: type(15, color: tone.secondary),
+                        counterStyle: type(13, color: tone.secondary),
                         counterText: widget.input.text.length < 3600
                             ? ''
                             : null,

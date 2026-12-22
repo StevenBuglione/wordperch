@@ -12,6 +12,7 @@ import 'i18n/language.dart';
 import 'library_session.dart';
 import 'remote_screen.dart';
 import 'settings/heading.dart';
+import 'settings/item.dart';
 import 'settings/phone_rows.dart';
 
 class DevicesPage extends StatefulWidget {
@@ -89,6 +90,42 @@ class _DevicesPage extends State<DevicesPage> {
     }
   }
 
+  Widget _phoneDevices(List<Json> devices) {
+    final w = context.words;
+    final tones = Tones.of(context);
+    if (devices.isEmpty) {
+      return PhoneGroup([
+        PhoneRow(w.clientNoPairedDevices, tint: tones.secondary),
+      ]);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final device in devices)
+          PhoneGroup([
+            PhoneRow(
+              device['name'] as String,
+              leading: const WpGlyph(Icons.tv, size: 24),
+              value: w.settingsRemote,
+              onTap: busy
+                  ? null
+                  : () => showRemote(
+                      context,
+                      widget.session,
+                      device['id'] as String,
+                      device['name'] as String,
+                    ),
+            ),
+            SettingsItem(
+              w.settingsDisconnect,
+              action: SettingAction.destructive,
+              onTap: busy ? null : () => approve(device),
+            ),
+          ]),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final phone = displayOf(context).mobile;
@@ -97,13 +134,14 @@ class _DevicesPage extends State<DevicesPage> {
       controller: field,
       enabled: !busy,
       autocorrect: false,
+      style: phone ? type(17, color: Tones.of(context).ink) : null,
       decoration: InputDecoration(
         labelText: phone ? null : w.clientCodeOnYourTV,
         hintText: phone ? w.clientCodeOnYourTV : null,
         filled: phone ? false : null,
         border: phone ? InputBorder.none : null,
         contentPadding: phone
-            ? const EdgeInsets.symmetric(horizontal: 18, vertical: 17)
+            ? const EdgeInsets.symmetric(horizontal: 20, vertical: 15)
             : null,
       ),
       onSubmitted: (_) => approve(),
@@ -133,14 +171,7 @@ class _DevicesPage extends State<DevicesPage> {
             ),
           ),
       ];
-      if (phone) {
-        return PhoneGroup([
-          if (rows.isEmpty)
-            PhoneRow(w.clientNoPairedDevices, tint: Tones.of(context).secondary)
-          else
-            ...rows,
-        ]);
-      }
+      if (phone) return _phoneDevices(devices);
       return Column(children: rows);
     }, retry: refresh);
     if (phone) {
