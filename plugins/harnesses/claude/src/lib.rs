@@ -19,7 +19,9 @@ impl Translator for Claude {
         Support {
             revision: wordperch_harness::REVISION,
             operations: vec![OperationKind::Account, OperationKind::Task],
-            tasks: ["explain", "ask", "quiz", "recap", "xray", "word"].map(Into::into).into(),
+            tasks: ["explain", "ask", "quiz", "recap", "xray", "word"]
+                .map(Into::into)
+                .into(),
             streaming: false,
             reasoning: false,
             chooses_model: true,
