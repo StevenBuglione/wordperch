@@ -30,6 +30,34 @@ gate=$root/build/gate-$(pwd | sha256sum | cut -c1-12)
 mkdir -p "$gate"
 [[ $(cat "$gate/.worktree" 2>/dev/null) == "$PWD" ]] || printf '%s\n' "$PWD" >"$gate/.worktree"
 export CARGO_BUILD_BUILD_DIR=$gate CARGO_TARGET_DIR=$gate/target CARGO_TERM_COLOR=never CARGO_INCREMENTAL=0
+# A new worktree starts from the libraries another worktree's gate compiled. Cargo names their folders for their version,
+# features, flags and compiler, so it reuses only the ones that fit. WordPerch's own crates always compile here: their
+# folders are named the same in every worktree, whatever their sources say.
+seed() {
+  local profile from ours name
+  for profile in debug gate; do
+    [[ -d $gate/$profile ]] && continue
+    from=$(ls -td "$root"/build/gate-*/"$profile"/.cargo-build-lock 2>/dev/null | head -n 1 || true)
+    [[ -n $from ]] || continue
+    ours=$(cargo metadata --no-deps --format-version 1 --locked |
+      python3 -c 'import json, sys; print("\n".join(p["name"] for p in json.load(sys.stdin)["packages"]))')
+    rm -rf "$gate/.seed-$profile"
+    mkdir -p "$gate/.seed-$profile/build"
+    # Never from a folder that is being built right now.
+    if (
+      flock --shared --nonblock 8 || exit 1
+      cd "${from%/*}/build" || exit 1
+      for name in *; do grep -qxF -- "$name" <<<"$ours" || printf '%s\0' "$name"; done |
+        xargs -0 -r cp -a --reflink=auto -t "$gate/.seed-$profile/build" --
+    ) 8<"$from"; then
+      mv "$gate/.seed-$profile" "$gate/$profile"
+      echo "rust-gate: started $profile from the libraries in ${from%/*}"
+    else
+      rm -rf "$gate/.seed-$profile"
+    fi
+  done
+}
+seed
 # Each step names itself and how long the one before it took, so a slow gate shows where the time went.
 started=$SECONDS last=$SECONDS last_step=
 step() {
