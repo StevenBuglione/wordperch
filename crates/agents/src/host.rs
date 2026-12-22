@@ -146,6 +146,7 @@ impl Images {
             source: plans,
             env,
             hosting,
+            shared: true,
         };
         let ledger = Arc::new(FileLedger::new(&state.join("agent-images.json")));
         managed(runtime, ledger, plans, "manual", Arc::new(SystemTime::now))
@@ -367,6 +368,7 @@ impl AgentHost {
             source: plans,
             env,
             hosting,
+            shared: false,
         };
         let images = managed(images_runtime, ledger, plans, schedule, clock);
         Ok(Self {
@@ -461,6 +463,7 @@ struct ImagePlans {
     source: PlanSource,
     env: Env,
     hosting: Hosting,
+    shared: bool,
 }
 
 fn running(ledger: &Arc<dyn ImageLedger>, program: &str) -> Option<SignedRecipe> {
@@ -503,11 +506,12 @@ fn managed(
         source: plans,
         env,
         hosting,
+        shared,
     } = plans;
     let trusting = Arc::clone(&hosting.recipes);
     let images = RecipeImages::new(runtime.clone(), ledger, BTreeSet::new())
         .trusting(Arc::new(move |signed| trusting.trusts(signed)));
-    let images = Arc::new(images);
+    let images = Arc::new(if shared { images.sharing_the_engine() } else { images });
     let refreshing = Arc::clone(&hosting.recipes);
     let refresh: RefreshFn = Arc::new(move |program: String| {
         let recipes = Arc::clone(&refreshing);

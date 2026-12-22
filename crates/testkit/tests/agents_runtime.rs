@@ -339,6 +339,61 @@ async fn a_rolled_back_program_stays_back_until_a_newer_recipe_or_the_owner_asks
     assert_eq!((asked.outcome, asked.image), (Outcome::Updated, Some(three)));
 }
 
+fn stub_plan(bytes: &'static [u8], version: &str) -> wordperch_agents::updates::HarnessPlan {
+    wordperch_agents::updates::HarnessPlan {
+        recipe: recipe(bytes, version),
+        source: ProgramSource::Bytes(bytes.to_vec()),
+        layout: Arc::new(|bytes: &[u8]| {
+            let file = TarEntry::new("bin/stub", Some(bytes.to_vec()), 0o755).map_err(|e| e.0)?;
+            Ok(ImageLayout::new(vec![file], vec!["/bin/stub".into()]))
+        }),
+        smoke: Arc::new(|_| Box::pin(async { Vec::new() })),
+        unmanaged: false,
+    }
+}
+
+fn updating(
+    images: Arc<RecipeImages>,
+    version: &'static str,
+    bytes: &'static [u8],
+) -> wordperch_agents::updates::ImageUpdates {
+    let idle: wordperch_agents::updates::BusyFn = Arc::new(|_| Box::pin(async { false }));
+    let plans = Arc::new(move || vec![stub_plan(bytes, version)]);
+    wordperch_agents::updates::ImageUpdates::new(images, plans, idle, Arc::new(SystemTime::now))
+}
+
+fn recorded_apart(runtime: &AgentRuntime) -> RecipeImages {
+    let ledger = Arc::new(MemoryLedger::default());
+    RecipeImages::new(runtime.clone(), ledger, std::collections::BTreeSet::new())
+}
+
+#[tokio::test]
+async fn an_installers_check_leaves_the_running_servers_image_alone() {
+    let (_dir, _engine, runtime) = on_fake().await;
+    let serving = Arc::new(recorded_apart(&runtime));
+    updating(Arc::clone(&serving), "1.0.0", b"one")
+        .check_now("stub")
+        .await
+        .unwrap();
+    let checking = Arc::new(recorded_apart(&runtime).sharing_the_engine());
+    updating(checking, "2.0.0", b"two").check_now("stub").await.unwrap();
+    assert!(!serving.lost("stub").await);
+}
+
+#[tokio::test]
+async fn an_image_that_went_missing_is_rebuilt_at_once() {
+    let (_dir, _engine, runtime) = on_fake().await;
+    let images = Arc::new(recorded_apart(&runtime));
+    let updates = updating(Arc::clone(&images), "1.0.0", b"one");
+    updates.mend().await;
+    assert_eq!(images.current("stub").await, None, "nothing is installed unasked");
+    let first = updates.check_now("stub").await.unwrap().image.unwrap();
+    runtime.remove_image(&first).await.unwrap();
+    assert!(images.lost("stub").await);
+    updates.mend().await;
+    assert!(images.current("stub").await.is_some());
+}
+
 #[tokio::test]
 async fn the_egress_proxy_joins_both_networks_and_its_log_is_counted() {
     let (_dir, engine, runtime) = on_fake().await;

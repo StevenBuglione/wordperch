@@ -89,6 +89,9 @@ impl std::fmt::Debug for ImageUpdates {
 }
 
 async fn tick_every(me: std::sync::Weak<ImageUpdates>, delay: Duration, every: Duration) {
+    if let Some(updates) = me.upgrade() {
+        updates.mend().await;
+    }
     tokio::time::sleep(delay).await;
     loop {
         let Some(updates) = me.upgrade() else { return };
@@ -139,6 +142,19 @@ impl ImageUpdates {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
+    }
+
+    pub async fn mend(&self) {
+        let _turn = self.turn.lock().await;
+        for plan in (self.plans)() {
+            if self.images.lost(&plan.recipe.program).await {
+                tracing::warn!(
+                    program = plan.recipe.program,
+                    "a program's image is gone and is being rebuilt"
+                );
+                drop(self.check(&plan, (self.clock)(), true).await);
+            }
+        }
     }
 
     pub async fn tick(&self) -> BTreeMap<String, UpdateRecord> {

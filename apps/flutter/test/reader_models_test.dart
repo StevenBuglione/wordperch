@@ -51,6 +51,32 @@ Json models() => {
 http.Response ok(Object v) => http.Response(jsonEncode(v), 200);
 void main() {
   test(
+    'A plan account answers with its own default when a chat’s model is gone',
+    () {
+      final m = ChatModels(
+        AiModels.fromJson({
+          'accounts': [
+            {
+              'id': 'plan',
+              'label': 'Plan',
+              'provider': 'example',
+              'monogram': 'P',
+              'costLine': 'Uses your plan',
+              'privacyLine': 'Private account',
+              'models': [
+                {'id': 'usual', 'label': 'Usual'},
+              ],
+            },
+          ],
+        }),
+      );
+      const gone = (account: 'plan', model: 'retired');
+      const away = (account: 'elsewhere', model: 'retired');
+      expect(m.forThread({'choice': choice(gone)})?.label, 'Usual');
+      expect(m.forThread({'choice': choice(away)}), isNull);
+    },
+  );
+  test(
     'Account and model must still match. Search uses all words and caps enabled-first results',
     () {
       final m = ChatModels(AiModels.fromJson(models()));

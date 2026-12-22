@@ -112,7 +112,18 @@ class ChatModels {
     final id = selected == null
         ? defaults[thread?['mode'] ?? mode]
         : modelId(selected);
-    return resolve(id, exact: id != null);
+    return resolve(id, exact: id != null) ?? _planModel(id?.account);
+  }
+
+  Model? _planModel(String? account) {
+    final model = accounts
+        .where((a) => a.id == account)
+        .firstOrNull
+        ?.models
+        .firstOrNull;
+    return model != null && !model.free && model.price == null && model.enabled
+        ? model
+        : null;
   }
 
   List<ModelId> toggle(ModelId choice) {

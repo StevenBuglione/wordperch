@@ -195,6 +195,7 @@ pub struct RecipeImages {
     ledger: Arc<dyn ImageLedger>,
     approved_bases: BTreeSet<String>,
     trusts: TrustsFn,
+    tidies: bool,
 }
 
 impl std::fmt::Debug for RecipeImages {
@@ -225,7 +226,18 @@ impl RecipeImages {
             ledger,
             approved_bases,
             trusts: Arc::new(|_| false),
+            tidies: true,
         }
+    }
+
+    #[must_use]
+    pub fn sharing_the_engine(mut self) -> Self {
+        self.tidies = false;
+        self
+    }
+
+    pub async fn lost(&self, program: &str) -> bool {
+        self.ledger.get(program).is_some() && self.current(program).await.is_none()
     }
 
     #[must_use]
@@ -469,6 +481,9 @@ impl RecipeImages {
     }
 
     async fn discard(&self, image: &str) {
+        if !self.tidies {
+            return;
+        }
         let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
         while !self.runtime.remove_image(image).await.unwrap_or(true) && tokio::time::Instant::now() < deadline {
             tokio::time::sleep(Duration::from_millis(250)).await;
@@ -504,6 +519,9 @@ impl RecipeImages {
     }
 
     async fn prune(&self, program: &str, keep: &[&str]) {
+        if !self.tidies {
+            return;
+        }
         for image in self.runtime.images(PROGRAM_LABEL, program).await.unwrap_or_default() {
             if !keep.contains(&image.as_str()) {
                 drop(self.runtime.remove_image(&image).await);
