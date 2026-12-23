@@ -11,6 +11,7 @@ use wordperch_plugins_api::market::{Market as _, Offer, Setup, SetupState};
 
 use super::Plugins;
 use super::refused;
+use super::updates::rows::underway;
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::Stop;
@@ -130,6 +131,10 @@ pub(super) fn installing(install: Option<&HarnessInstall>) -> MarketplaceProgres
     }
 }
 
+pub(super) fn finishing() -> MarketplaceProgress {
+    progress(3, MarketplaceStepState::Now)
+}
+
 pub(super) fn stopped(problem: Option<String>) -> MarketplaceProgress {
     MarketplaceProgress {
         problem,
@@ -151,7 +156,13 @@ pub(super) fn why(record: &UpdateRecord, vendor: &str) -> Option<String> {
     })
 }
 
-fn overlay(item: &mut MarketplaceItem, program: &str, programs: &Programs, setup: Option<&Setup>) {
+fn overlay<S: Services>(
+    api: &Api<S>,
+    item: &mut MarketplaceItem,
+    program: &str,
+    programs: &Programs,
+    setup: Option<&Setup>,
+) {
     let Some(known) = programs.known(program) else {
         return;
     };
@@ -181,6 +192,11 @@ fn overlay(item: &mut MarketplaceItem, program: &str, programs: &Programs, setup
     if !matches!(item.state, MarketplaceState::Installed | MarketplaceState::Update) {
         return;
     }
+    if let Some((_, progress)) = underway(api, programs, program) {
+        item.state = MarketplaceState::Installing;
+        item.progress = Some(progress);
+        return;
+    }
     let phase = known.harness.and_then(|harness| harness.installing.as_ref());
     let running = setup.is_some_and(|setup| setup.state == SetupState::Running);
     if running || (phase.is_some() && !known.installed()) {
@@ -193,6 +209,8 @@ fn overlay(item: &mut MarketplaceItem, program: &str, programs: &Programs, setup
         let problem = setup.and_then(|setup| setup.problem.clone());
         item.state = MarketplaceState::Stopped;
         item.progress = Some(stopped(problem));
+    } else if item.state == MarketplaceState::Update && item.problem.is_none() {
+        item.problem = api.updating.problem(program, &item.version);
     }
 }
 
@@ -203,7 +221,7 @@ pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins<S>) -
     let items = found
         .offers
         .into_iter()
-        .map(|offer| shown(offer, &programs, &setups))
+        .map(|offer| shown(api, offer, &programs, &setups))
         .collect();
     Ok(Marketplace {
         items,
@@ -211,11 +229,11 @@ pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins<S>) -
     })
 }
 
-fn shown(offer: Offer, programs: &Programs, setups: &[Setup]) -> MarketplaceItem {
+fn shown<S: Services>(api: &Api<S>, offer: Offer, programs: &Programs, setups: &[Setup]) -> MarketplaceItem {
     let Offer { mut item, program } = offer;
     if let Some(program) = program {
         let setup = setups.iter().find(|setup| setup.plugin == item.id);
-        overlay(&mut item, &program, programs, setup);
+        overlay(api, &mut item, &program, programs, setup);
     } else if item.program.is_some() && item.state == MarketplaceState::Get && !programs.sandboxed() {
         (item.state, item.problem) = (MarketplaceState::Unavailable, Some(NO_SANDBOX.to_owned()));
     }
@@ -243,5 +261,5 @@ pub(super) async fn one<S: Services>(
     let offer = offer(plugins, id, None).await?.ok_or_else(super::not_found)?;
     let setups = plugins.market.setups().map_err(refused)?;
     let programs = Programs::read(api).await;
-    Ok(shown(offer, &programs, &setups))
+    Ok(shown(api, offer, &programs, &setups))
 }

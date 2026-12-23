@@ -1,3 +1,5 @@
+mod joined;
+
 use std::collections::BTreeSet;
 
 use wordperch_agents::recipes::programs::provider_of;

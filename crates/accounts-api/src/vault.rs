@@ -53,7 +53,7 @@ pub const CODEX: Slot = Slot {
     kind: "intelligence",
     provider: "codex",
     method: "oauth",
-    title: "Codex sign-in",
+    title: "ChatGPT sign-in",
     reader_linked: false,
 };
 

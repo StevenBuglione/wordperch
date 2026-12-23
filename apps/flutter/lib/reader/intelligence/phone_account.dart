@@ -145,7 +145,7 @@ class _Summary extends StatelessWidget {
       'needs_sign_in' when a.key => w.optionsAiRowNewKey(a.domain),
       'needs_sign_in' => w.optionsAiRowSignInAgain(a.domain),
       'other_account' => w.optionsAiRowOtherAccount(a.domain),
-      _ => a.harness,
+      _ => null,
     };
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),

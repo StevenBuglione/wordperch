@@ -23,9 +23,9 @@ mod voices;
 
 pub const CODEX_NOT_FOR_YOU: &str = "Not available for your account yet. Only the person who runs this server can use \
      their ChatGPT plan here until OpenAI says how other people's accounts may run on a shared server.";
-pub const OPENCODE_COST: &str = "With Free models only on, OpenCode uses free models and your key pays nothing. \
+pub const OPENCODE_COST: &str = "With Free models only on, only free models answer and your key pays nothing. \
      Turned off, a paid model may answer from your own OpenRouter credits, within the limits you set.";
-pub const OPENCODE_DATA: &str = "OpenCode on your server sends the passage you choose and your question to \
+pub const OPENCODE_DATA: &str = "Your server sends the passage you choose and your question to \
      OpenRouter and the model's provider. Free models may keep and use what you send to improve their service.";
 pub const FREE_BUSY: &str = "openrouter_free_busy";
 pub const FREE_TERMS_REQUIRED: &str = "openrouter_free_consent_required";

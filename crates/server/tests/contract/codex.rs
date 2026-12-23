@@ -29,7 +29,7 @@ fn declaration() -> Declaration {
     recipe.sign_in = SignInMethod::DeviceCode;
     Declaration {
         id: "codex".into(),
-        label: "ChatGPT plan with Codex".into(),
+        label: "ChatGPT".into(),
         execution: Execution::Harness,
         destination: Destination::Remote,
         recipient: "openai".into(),
@@ -37,8 +37,8 @@ fn declaration() -> Declaration {
         account: AccountModel::ReaderSignIn,
         tasks: common::written_tasks(),
         disclosure: common::disclosure(
-            "Uses your own ChatGPT plan's Codex allowance. WordPerch and your household pay nothing.",
-            "Your question and the passages it needs go to OpenAI through Codex, under your ChatGPT account's data settings.",
+            "Uses your own ChatGPT plan's allowance. WordPerch and your household pay nothing.",
+            "Your question and the passages it needs go to OpenAI, under your ChatGPT account's data settings.",
             "OpenAI's Terms of Use apply to your ChatGPT account. Codex runs unmodified.",
             "Open OpenAI's page on your phone or computer and type the code shown. Your sign-in is kept only in your vault on this server.",
         ),
