@@ -55,6 +55,7 @@ struct Answer {
     known: Known,
     held: Vec<Held>,
     asked: usize,
+    shown: (usize, usize),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -69,6 +70,7 @@ pub(super) struct Stage {
     answer: Answer,
     open: bool,
     drawn: bool,
+    stays: bool,
     surfaces: VecDeque<Surface>,
     up: Option<String>,
     waiting: Vec<(String, Option<String>)>,
@@ -170,8 +172,7 @@ impl Stage {
         self.surfaces.iter().find(|one| one.id == id)
     }
 
-    fn end(&self) -> Cue {
-        let (at, sound) = self.answer.said.end();
+    const fn cue(&self, (at, sound): (usize, usize)) -> Cue {
         Cue {
             answer: self.answer.number,
             at,
@@ -179,20 +180,26 @@ impl Stage {
         }
     }
 
+    pub(super) const fn begins(&self, answer: u32) -> bool {
+        answer > self.answer.number
+    }
+
     fn turn_to(&mut self, answer: u32) -> bool {
-        if answer > self.answer.number {
+        if self.begins(answer) {
             self.answer = Answer {
                 number: answer,
                 ..Answer::default()
             };
             self.open = true;
-            let start = Cue {
-                answer,
-                at: 0,
-                sound: 0,
-            };
-            for (id, from) in std::mem::take(&mut self.waiting) {
-                self.send(&id, start, from.as_deref());
+            let mut waiting = std::mem::take(&mut self.waiting);
+            if let Some(up) = self.up.clone().filter(|_| self.stays)
+                && waiting.iter().all(|(id, _)| *id != up)
+            {
+                waiting.insert(0, (up, None));
+            }
+            self.stays = self.drawn && !waiting.is_empty();
+            for (id, from) in waiting {
+                self.send(&id, self.cue((0, 0)), from.as_deref());
             }
             if let Some(chapter) = self.looking {
                 self.look(Some(chapter));
@@ -206,6 +213,7 @@ impl Stage {
             let event = surface.picture.event(id, cue, from);
             self.out.push(event);
             self.up = Some(id.to_owned());
+            self.answer.shown = self.answer.shown.max((cue.at, cue.sound));
         }
     }
 
@@ -245,11 +253,7 @@ impl Stage {
                     edge(book, &names, &moment, "", None)
                 }
             };
-            let cue = Cue {
-                answer: self.answer.number,
-                at: one.at,
-                sound: one.sound,
-            };
+            let cue = self.cue((one.at, one.sound));
             if check::allowed(&picture) {
                 pictures.push((picture, cue));
             }
@@ -310,25 +314,23 @@ impl Stage {
             return self.refuse((call, tool), Some(&fields), &unmet);
         }
         let spoken = fields.remove("words").and_then(|said| said.as_str().map(words));
-        match spoken.filter(|words| !words.is_empty()) {
-            Some(words) => {
-                if !self.awaited(&fields)
-                    && let Err(unmet) = self.drawn(tool, fields.clone())
-                {
-                    return self.refuse((call, tool), Some(&fields), &unmet);
-                }
-                self.answer.held.push(Held {
-                    words,
-                    call: call.to_owned(),
-                    tool: tool.to_owned(),
-                    fields,
-                });
-                self.release();
+        if let Some(words) = spoken.filter(|words| !words.is_empty()) {
+            if !self.awaited(&fields)
+                && let Err(unmet) = self.drawn(tool, fields.clone())
+            {
+                return self.refuse((call, tool), Some(&fields), &unmet);
             }
-            None => {
-                if let Err(unmet) = self.draw(tool, fields.clone(), None) {
-                    self.refuse((call, tool), Some(&fields), &unmet);
-                }
+            self.answer.held.push(Held {
+                words,
+                call: call.to_owned(),
+                tool: tool.to_owned(),
+                fields,
+            });
+            self.release();
+        } else {
+            let end = self.cue(self.answer.said.end());
+            if let Err(unmet) = self.draw(tool, fields.clone(), Some(end)) {
+                self.refuse((call, tool), Some(&fields), &unmet);
             }
         }
     }
@@ -347,11 +349,7 @@ impl Stage {
                 waiting.push(held);
                 continue;
             };
-            let cue = Cue {
-                answer: self.answer.number,
-                at,
-                sound,
-            };
+            let cue = self.cue((at, sound));
             if let Err(unmet) = self.draw(&held.tool, held.fields.clone(), Some(cue)) {
                 self.refuse((&held.call, &held.tool), Some(&held.fields), &unmet);
             }
@@ -425,7 +423,8 @@ impl Stage {
 
     fn place(&mut self, id: String, cue: Option<Cue>, from: Option<String>) {
         if self.open {
-            let cue = cue.unwrap_or_else(|| self.end());
+            let cue = cue.unwrap_or_else(|| self.cue(self.answer.shown));
+            self.stays = true;
             return self.send(&id, cue, from.as_deref());
         }
         let from = match self.waiting.iter().position(|(waiting, _)| *waiting == id) {
@@ -445,7 +444,7 @@ impl Stage {
         }
         let looking = chapter.map_or(Value::Null, |chapter| json!({"chapter": chapter}));
         let up = self.up.clone().unwrap_or_default();
-        let event = self.end().event(&up, json!({"plain": "", "looking": looking}));
+        let event = self.cue((0, 0)).event(&up, json!({"plain": "", "looking": looking}));
         self.out.push(event);
     }
 
@@ -462,14 +461,20 @@ impl Stage {
         }
     }
 
-    pub(super) fn stopped(&mut self) {
+    pub(super) fn paused(&mut self) {
         self.open = false;
         self.answer.held.clear();
-        self.waiting.clear();
         self.out.clear();
     }
 
+    pub(super) fn stopped(&mut self) {
+        self.paused();
+        self.stays = false;
+        self.waiting.clear();
+    }
+
     pub(super) fn dropped(&mut self) {
+        self.stays = false;
         self.waiting.clear();
         self.look(None);
     }

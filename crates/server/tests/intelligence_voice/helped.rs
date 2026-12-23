@@ -315,6 +315,35 @@ async fn talking_over_the_wait_stops_the_agent_and_its_answer_is_never_said() {
 }
 
 #[tokio::test]
+async fn a_noise_during_the_wait_leaves_the_agent_drawing_and_its_answer_comes_after_it() {
+    let mut scene = Scene::begin().await;
+    let (question, reply) = scene.asks(1, "Where did Mara row?").await;
+    scene.hears(2, "");
+    while scene.until("speech").await["turn"] != 2 {}
+    let tools = &question.aloud.tools;
+    tools.call("show", &picture("Mara rowed to the lighthouse")).unwrap();
+    reply.send(Ok("To the lighthouse.".into())).unwrap();
+    let early = tokio::time::timeout(Duration::from_millis(100), scene.returned()).await;
+    assert!(early.is_err(), "not while the reader may be speaking");
+    let nothing = Output::Heard {
+        turn: 2,
+        text: String::new(),
+        last: true,
+    };
+    scene.voice.send(nothing).unwrap();
+    assert!(scene.returned().await.1.ends_with("To the lighthouse."));
+    assert_eq!(*scene.desk.stopped.lock().unwrap(), Vec::<String>::new());
+    let answer = Output::Answer {
+        answer: 2,
+        text: "To the lighthouse.".into(),
+        last: true,
+    };
+    scene.voice.send(answer).unwrap();
+    let shown = scene.until("show").await;
+    assert_eq!((&shown["surface"], &shown["answer"]), (&json!("agent-page"), &json!(2)));
+}
+
+#[tokio::test]
 async fn an_agent_that_cant_answer_is_admitted_and_never_guessed() {
     let mut scene = Scene::begin().await;
     let (_, reply) = scene.asks(1, "Where did Mara row?").await;

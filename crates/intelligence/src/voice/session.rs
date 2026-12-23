@@ -285,7 +285,7 @@ impl Live<'_> {
             () = self.board.ready() => Next::Shown,
             output = talking.heard() => Next::Told(output),
             Some(asked) = calls.recv() => Next::Called(asked),
-            told = helped(&mut self.helper) => Next::Answered(told),
+            told = helped(&mut self.helper), if !self.board.unsure() => Next::Answered(told),
         }
     }
 
@@ -399,7 +399,7 @@ impl Live<'_> {
     async fn wrote(&mut self, talking: &mut dyn Talking, words: String) {
         self.answers.ask();
         self.moved_on();
-        self.board.typed();
+        self.board.moved_on();
         self.actions.wrote(&words);
         self.thinking.said(&words);
         self.saver.wrote(&words, Instant::now());
@@ -422,7 +422,7 @@ impl Live<'_> {
                     return self.works(socket, WorkState::Started).await;
                 }
             }
-            Output::Answer { answer, .. } if !self.answers.wanted(answer) => {}
+            Output::Answer { answer, .. } if !self.wants(answer) => {}
             Output::Answer { answer, text, last } => {
                 self.answered(socket, answer, &text, last).await;
                 if last && self.asked.is_some() {
@@ -430,7 +430,7 @@ impl Live<'_> {
                 }
             }
             Output::Audio { answer, pcm } => {
-                if self.answers.wanted(answer) && self.spoken {
+                if self.wants(answer) && self.spoken {
                     self.sounded(socket, answer, pcm).await;
                 }
             }
@@ -443,7 +443,7 @@ impl Live<'_> {
                 name,
                 arguments,
             } => {
-                if self.answers.wanted(answer) {
+                if self.wants(answer) {
                     return self.called(socket, answer, (call, &name, &arguments)).await;
                 }
             }
@@ -473,10 +473,10 @@ impl Live<'_> {
     }
 
     async fn listened<C: crate::Config>(&mut self, socket: &impl Wire, (turn, text, last): (u32, &str, bool)) {
-        if self.microphone.live() && self.microphone.begun() < turn {
+        if self.microphone.live() && self.board.moves_on(turn, text) {
             self.moved_on();
         }
-        self.board.heard(turn);
+        self.board.heard(turn, text, last);
         let answered = self.actions.heard::<C>(turn, text, last);
         self.task.step(StepKind::Listening, "Listening", None);
         if last {

@@ -120,14 +120,19 @@ impl Answers {
 struct Turns {
     current: u32,
     speaking: bool,
+    asked: bool,
 }
 
 impl Turns {
-    fn heard(&mut self, last: bool) -> (u32, bool) {
-        let begins = !self.speaking;
-        self.current += u32::from(begins);
+    fn heard(&mut self, text: &str, last: bool) -> (u32, bool) {
+        if !self.speaking {
+            self.current += 1;
+            self.asked = false;
+        }
+        let asks = !self.asked && !text.trim().is_empty();
+        self.asked |= asks;
         self.speaking = !last;
-        (self.current, begins)
+        (self.current, asks)
     }
 }
 
@@ -416,8 +421,8 @@ impl Voice {
         };
         match primitive(params.get("role")).as_deref() {
             Some("user") => {
-                let (turn, begins) = self.turns.heard(last);
-                let over = if begins { self.backing.asked() } else { None };
+                let (turn, asks) = self.turns.heard(&text, last);
+                let over = if asks { self.backing.asked() } else { None };
                 self.answers.asked |= last;
                 let mut out = self.end_turn(over);
                 out.push(Output::Heard(HeardPiece { turn, text, last }));

@@ -49,6 +49,8 @@ pub(super) struct Saver<'a> {
     asked: Option<String>,
     board: Arc<Board>,
     work: Work,
+    late: Vec<Value>,
+    kept: Vec<Value>,
 }
 
 impl<'a> Saver<'a> {
@@ -65,6 +67,8 @@ impl<'a> Saver<'a> {
             asked: None,
             board,
             work: Work::default(),
+            late: Vec::new(),
+            kept: Vec::new(),
         }
     }
 
@@ -135,7 +139,9 @@ impl<'a> Saver<'a> {
             return None;
         }
         if self.said(answer).is_none() {
-            self.lines.push_back(Line::Voice(Box::new(Said::new(answer, aloud))));
+            let mut said = Said::new(answer, aloud);
+            said.pictures = std::mem::take(&mut self.late);
+            self.lines.push_back(Line::Voice(Box::new(said)));
             self.work.joins(answer);
         }
         self.said(answer)
@@ -184,10 +190,25 @@ impl<'a> Saver<'a> {
         }
     }
 
+    fn left_over(&mut self) {
+        if self.late.is_empty() {
+            return;
+        }
+        let mut said = Said::new(self.over, false);
+        said.pictures = std::mem::take(&mut self.late);
+        said.last = Some(Instant::now());
+        said.heard = Some(0);
+        if let Some(Line::Work(parts)) = self.lines.pop_back_if(|line| matches!(line, Line::Work(_))) {
+            said.work = parts;
+        }
+        self.lines.push_back(Line::Voice(Box::new(said)));
+    }
+
     fn turns(&mut self, turn: Turn) {
         if self.work.unanswered() {
             self.worked();
         }
+        self.left_over();
         self.lines.push_back(Line::Reader(turn));
     }
 
@@ -208,8 +229,17 @@ impl<'a> Saver<'a> {
             return;
         }
         let answer = frame["answer"].as_u64().and_then(|n| u32::try_from(n).ok());
-        if let Some(said) = answer.and_then(|answer| self.saying(answer, true)) {
+        let Some(answer) = answer.filter(|_| self.saves.is_some()) else {
+            return;
+        };
+        if let Some(said) = self.saying(answer, true) {
             said.pictures.push(frame.clone());
+        } else {
+            let mut late = frame.clone();
+            if let Some(fields) = late.as_object_mut() {
+                fields.extend(["at", "sound"].map(|cue| (cue.to_owned(), 0.into())));
+            }
+            self.late.push(late);
         }
     }
 
@@ -258,6 +288,7 @@ impl<'a> Saver<'a> {
     pub(super) fn finish<C: crate::Config>(&mut self, now: Instant) -> Option<Value> {
         self.cut(u32::MAX, now);
         self.worked();
+        self.left_over();
         while !self.lines.is_empty() {
             self.save_first::<C>();
         }
@@ -280,6 +311,9 @@ impl<'a> Saver<'a> {
                 let words = turn.words.unwrap_or_default();
                 let words = utf16::trim(&words);
                 let text = utf16::take(words, super::MAX_TEXT).into_owned();
+                if !text.is_empty() {
+                    self.kept.clear();
+                }
                 (
                     Role::Reader,
                     (!text.is_empty()).then_some(Part::Text { text }).into_iter().collect(),
@@ -287,7 +321,7 @@ impl<'a> Saver<'a> {
             }
             Line::Voice(said) => {
                 self.over = self.over.max(said.answer);
-                (Role::Assistant, said.parts())
+                (Role::Assistant, said.parts(&mut self.kept))
             }
             Line::Work(parts) => (Role::Assistant, parts),
         };

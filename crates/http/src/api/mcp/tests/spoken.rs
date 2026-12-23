@@ -527,6 +527,7 @@ async fn a_conversation_about_no_book_has_no_book_no_pictures_and_no_actions() {
 mod alone;
 mod private_books;
 mod remembering;
+mod replay;
 mod saving;
 mod thinking;
 

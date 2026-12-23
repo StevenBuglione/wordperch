@@ -16,6 +16,15 @@ impl Live<'_> {
         }
     }
 
+    pub(super) fn wants(&mut self, answer: u32) -> bool {
+        let wanted = self.answers.wanted(answer);
+        if wanted && self.board.replies(answer) {
+            self.moved_on();
+            self.board.moved_on();
+        }
+        wanted
+    }
+
     pub(super) fn moved_on(&mut self) {
         if self.helper.as_mut().is_some_and(Helper::stop) {
             self.board.worked(WorkState::Stopped);

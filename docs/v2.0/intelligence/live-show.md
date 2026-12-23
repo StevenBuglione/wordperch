@@ -25,7 +25,14 @@ The voice answers small talk itself. Anything about the book, any picture and an
 
 3. **What the agent is doing.** An app that asks for it gets [the agent's thinking and steps](../platform/voice-agents.md#the-work-behind-an-answer) while it works. No screen shows them yet.
 
-A picture is tied to the words of its answer. It is dropped when the reader has moved on, and never shown for words that weren't heard. Every update carries the whole picture, so an app that missed the first event ends up with the same stage. A picture is at most 24 KB.
+When a picture shows depends on who made it:
+
+- **The agent's picture shows at once.** A voice often speaks twice around one piece of work: a few words while it looks, then the answer. So a picture isn't tied to the answer it was drawn in. WordPerch sends the newest one again at the start of each following answer, until another replaces it or the reader moves on. One drawn while nobody speaks shows when the next answer starts.
+- **A picture for particular words waits for them.** That is what WordPerch finds in the spoken words by itself, and what a voice draws with `words`. If one is still waiting, the agent's picture shows right behind it.
+
+Real words from the reader, Stop and a question they type drop the pictures of the old question. A noise doesn't: when a turn ends without words, the agent goes on, and what it drew shows with the next answer. If an answer starts before the reader's words are written down, WordPerch takes the turn as real.
+
+`change` can give a picture another `kind`, with everything that kind needs. The saved chat keeps each picture that was shown, once, with the answer it appeared in. One that came after its answer was saved goes with the next answer, or stands alone if the reader speaks first. Every update carries the whole picture, so an app that missed the first event ends up with the same stage. A picture is at most 24 KB.
 
 What the reader does goes back as something they said or did, never as an instruction with extra rights. A control they moved is noted silently, and later pictures keep their value. Anything else they tap becomes their next question, at most 200 characters.
 
@@ -47,7 +54,7 @@ What the reader does goes back as something they said or did, never as an instru
 | The owner's service | [`voice/session/helper.rs`](../../../crates/intelligence/src/voice/session/helper.rs) and [`api/voice/helper.rs`](../../../crates/http/src/api/voice/helper.rs) |
 | The stage and its checks | [`crates/intelligence/src/voice/stage`](../../../crates/intelligence/src/voice/stage) and `board.rs` |
 | Saving the words | [`voice/session/saver.rs`](../../../crates/intelligence/src/voice/session/saver.rs) |
-| Tests | `crates/server/tests/intelligence_voice/{behind,helped}.rs` with stand-in services, and `crates/http/src/api/mcp/tests/spoken.rs` with the real tools, saving and memory |
+| Tests | `crates/server/tests/intelligence_voice/{behind,helped}.rs` with stand-in services, and `crates/http/src/api/mcp/tests/spoken.rs` with the real tools, saving and memory. `spoken/replay.rs` replays a call as the app sees it. |
 
 ## The live check
 
@@ -59,7 +66,7 @@ Before it: Preview runs a build with this work, the plan's voice switch is on in
 2. Tap Talk, read what is said about saving, and agree. It should name where the voice goes and say that the words are saved.
 3. Ask "What did I just ask you?" The voice should know the typed question.
 4. Ask something only the book answers. A known picture or passage should appear first, then the answer. Time the first word.
-5. Ask "Show me how the two of them are connected." The agent's own picture should replace the first one.
+5. Ask "Show me how the two of them are connected." The agent's own picture should replace the first one while the voice is still looking, and stay up through the answer.
 6. Ask for something long and talk over it. The voice should stop, and no picture from the old answer should appear.
 7. Say "Bookmark this page", then "Undo that". Each is confirmed only after the app did it.
 8. Say something worth remembering and "Remember that", then open the book's page. It should be there without reloading. Ask aloud to forget it.

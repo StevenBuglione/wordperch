@@ -256,6 +256,17 @@ fn talking_over_the_work_ends_it_and_the_next_words_start_their_own() {
 }
 
 #[test]
+fn a_noise_without_words_leaves_the_agent_at_its_work() {
+    let mut bench = opened(asked());
+    asks(&mut bench, "Who is Mara?");
+    turn(&mut bench, "started", "turn-1", "inProgress");
+    asks(&mut bench, " ");
+    assert_eq!(sent(&bench, "turn/interrupt"), Vec::<Value>::new());
+    asks(&mut bench, "And who is Jory?");
+    assert_eq!(sent(&bench, "turn/interrupt").len(), 1);
+}
+
+#[test]
 fn words_written_down_after_their_own_turn_began_do_not_end_it() {
     let mut bench = opened(asked());
     turn(&mut bench, "started", "turn-1", "inProgress");
