@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	rows    = 50
-	columns = 160
+	rows    = 45
+	columns = 120
 )
 
 func ioctl(file *os.File, request, value uintptr) error {

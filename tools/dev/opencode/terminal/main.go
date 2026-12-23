@@ -38,6 +38,10 @@ type Description struct {
 	Record   []string          `json:"record"`
 	Play     []string          `json:"play"`
 	Patience int               `json:"patienceSeconds"`
+	// Pages are the screens the program may show before it is ready, and Answer is the reader's own answer to the one
+	// that asks for it. Without an answer that page is left alone.
+	Pages  []Page `json:"pages"`
+	Answer *bool  `json:"answer"`
 }
 
 // Status is the command the program runs whenever its state changes, with that state as JSON on standard input, and
@@ -65,6 +69,11 @@ func describe(text string) (Description, error) {
 	if d.Keys["start"] == "" || d.Keys["stop"] == "" || d.Status.Command == "" || d.Status.State == "" ||
 		len(d.Record) == 0 || len(d.Play) == 0 || len(d.Phrases.Started) == 0 || d.Patience < 1 {
 		return d, errors.New("the description leaves something out")
+	}
+	for _, page := range d.Pages {
+		if err := page.check(); err != nil {
+			return d, err
+		}
 	}
 	for _, tool := range slices.Concat(d.Record, d.Play) {
 		if tool == statusTool || tool != filepath.Base(tool) || tool == "." {

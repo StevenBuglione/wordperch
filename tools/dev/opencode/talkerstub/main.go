@@ -257,7 +257,13 @@ func main() {
 	t.note("started", map[string]any{"path": os.Getenv("PATH")})
 	fmt.Print("\x1b[?1049h\x1b[2J\x1b[c\x1b[6n")
 	t.show(1, "Talker "+version)
-	if t.mode == "signed-out" {
+	if pages, first := strings.CutPrefix(t.mode, "first-run"); first {
+		t.status("initializing")
+		t.firstRun(strings.TrimPrefix(pages, ":"))
+		fmt.Print("\x1b[2J")
+		t.show(1, "Talker "+version)
+		t.status("idle")
+	} else if t.mode == "signed-out" {
 		t.show(2, "You are currently not signed in.")
 		t.status("authenticating")
 	} else if t.mode != "stateless" {

@@ -1,14 +1,26 @@
 package main
 
 import (
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode/utf8"
 )
 
+type cell struct {
+	char rune
+	look Look
+}
+
+// View is the screen at one moment.
+type View [rows][columns]cell
+
 // Screen keeps what the program shows, just well enough to look for whole phrases in it.
 type Screen struct {
-	cells    [rows][columns]rune
+	lock     sync.Mutex
+	cells    View
+	look     Look
 	row, col int
 	pending  []byte
 	// Reply is what a terminal answers when a program asks about it.
@@ -32,7 +44,7 @@ func (s *Screen) erase(fromRow, fromCol, toRow, toCol int) {
 			last = toCol
 		}
 		for c := first; c <= last; c++ {
-			s.cells[r][c] = 0
+			s.cells[r][c] = cell{}
 		}
 	}
 }
@@ -43,7 +55,7 @@ func (s *Screen) feedLine() {
 		return
 	}
 	copy(s.cells[:], s.cells[1:])
-	s.cells[rows-1] = [columns]rune{}
+	s.cells[rows-1] = [columns]cell{}
 }
 
 func (s *Screen) put(r rune) {
@@ -51,12 +63,14 @@ func (s *Screen) put(r rune) {
 		s.col = 0
 		s.feedLine()
 	}
-	s.cells[s.row][s.col] = r
+	s.cells[s.row][s.col] = cell{r, s.look}
 	s.col++
 }
 
 // Write takes what the program printed, which can end anywhere in a character or a control sequence.
 func (s *Screen) Write(data []byte) {
+	s.lock.Lock()
+	defer s.lock.Unlock()
 	s.pending = append(s.pending, data...)
 	for len(s.pending) > 0 {
 		used := s.next(s.pending)
@@ -159,6 +173,9 @@ func (s *Screen) control(text string, final byte) {
 		return
 	}
 	switch final {
+	case 'm':
+		s.look.set(text)
+		return
 	case 'A':
 		s.row -= n
 	case 'B', 'e':
@@ -208,10 +225,10 @@ func (s *Screen) control(text string, final byte) {
 		for range min(n, rows) {
 			if final == 'M' {
 				copy(s.cells[s.row:], s.cells[s.row+1:])
-				s.cells[rows-1] = [columns]rune{}
+				s.cells[rows-1] = [columns]cell{}
 			} else {
 				copy(s.cells[s.row+1:], s.cells[s.row:rows-1])
-				s.cells[s.row] = [columns]rune{}
+				s.cells[s.row] = [columns]cell{}
 			}
 		}
 	case 'P', '@':
@@ -241,18 +258,121 @@ func (s *Screen) answer(text string) {
 	}
 }
 
-// Text is the screen as words with single spaces, so a phrase is found even where the program wrapped it.
-func (s *Screen) Text() string {
+// View takes the screen as it is now.
+func (s *Screen) View() View {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	return s.cells
+}
+
+// line is part of one row, with spaces where nothing was printed.
+func (v *View) line(row, from, to int) string {
 	var out strings.Builder
-	for r := range rows {
-		for c := range columns {
-			if cell := s.cells[r][c]; cell == 0 {
-				out.WriteByte(' ')
-			} else {
-				out.WriteRune(cell)
-			}
+	for _, one := range v[row][from:to] {
+		if one.char == 0 {
+			out.WriteByte(' ')
+		} else {
+			out.WriteRune(one.char)
 		}
-		out.WriteByte(' ')
 	}
-	return strings.Join(strings.Fields(out.String()), " ")
+	return out.String()
+}
+
+// find gives the place of words on one row, if they are on the screen exactly once.
+func (v *View) find(words string) (row, col int, found bool) {
+	for r := range rows {
+		line := v.line(r, 0, columns)
+		at := strings.Index(line, words)
+		if at < 0 {
+			continue
+		}
+		if found || strings.Contains(line[at+len(words):], words) {
+			return 0, 0, false
+		}
+		row, col, found = r, utf8.RuneCountInString(line[:at]), true
+	}
+	return row, col, found
+}
+
+// style is how each character of words on the screen looks.
+func (v *View) style(words string) ([]Look, bool) {
+	row, col, found := v.find(words)
+	looks := []Look{}
+	for _, one := range v[row][col : col+utf8.RuneCountInString(words)*boolean(found)] {
+		looks = append(looks, one.look)
+	}
+	return looks, found
+}
+
+func boolean(yes bool) int {
+	if yes {
+		return 1
+	}
+	return 0
+}
+
+// Text is the screen as words with single spaces, so a phrase is found even where the program wrapped it.
+func (v *View) Text() string {
+	lines := []string{}
+	for r := range rows {
+		lines = append(lines, v.line(r, 0, columns))
+	}
+	return strings.Join(strings.Fields(strings.Join(lines, " ")), " ")
+}
+
+// Look is a character's colours and weight, as far as a program uses them to show what has the focus.
+type Look struct {
+	bold, faint, slanted, underlined, reversed bool
+	ink, paper                                 string
+}
+
+func (l *Look) set(text string) {
+	parts := strings.Split(text, ";")
+	for i := 0; i < len(parts); i++ {
+		code, extra, _ := strings.Cut(parts[i], ":")
+		n, _ := strconv.Atoi(code)
+		switch {
+		case n == 0:
+			*l = Look{}
+		case n == 1:
+			l.bold = true
+		case n == 2:
+			l.faint = true
+		case n == 3:
+			l.slanted = true
+		case n == 4:
+			l.underlined = extra != "0"
+		case n == 7:
+			l.reversed = true
+		case n == 22:
+			l.bold, l.faint = false, false
+		case n == 23:
+			l.slanted = false
+		case n == 24:
+			l.underlined = false
+		case n == 27:
+			l.reversed = false
+		case n == 38 || n == 48:
+			colour := extra
+			if colour == "" && i+1 < len(parts) {
+				used := map[string]int{"5": 2, "2": 4}[parts[i+1]]
+				used = min(used, len(parts)-1-i)
+				colour = strings.Join(slices.Clone(parts[i+1:i+1+used]), ":")
+				i += used
+			}
+			if n == 38 {
+				l.ink = colour
+			} else {
+				l.paper = colour
+			}
+		case n == 39:
+			l.ink = ""
+		case n == 49:
+			l.paper = ""
+		case n >= 30 && n <= 37 || n >= 90 && n <= 97:
+			l.ink = code
+		case n >= 40 && n <= 47 || n >= 100 && n <= 107:
+			l.paper = code
+		}
+	}
 }

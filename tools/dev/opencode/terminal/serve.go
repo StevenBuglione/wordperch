@@ -57,6 +57,9 @@ const (
 	whyRefused    = "refused"
 	whyAsking     = "asks_permission"
 	whyUnknown    = "unknown_order"
+	whyPage       = "unknown_page"
+	whyChanged    = "changed_page"
+	whyQuestion   = "unanswered_question"
 )
 
 // The states of a terminal's progress bar that a program sets with OSC 9;4.
@@ -71,7 +74,7 @@ const (
 	// How long the microphone must be down, with nothing else saying that voice is on, before voice counts as over.
 	mostSilent = 2 * time.Second
 	// How long the program may take to report its first state, in seconds.
-	mostStarting = 30
+	mostStarting = 15
 )
 
 type server struct {
@@ -97,6 +100,9 @@ type server struct {
 	busy       bool
 	failed     bool
 	born       time.Time
+	// While a page is being answered, a new state waits, so that WordPerch hears of the answer first.
+	turning bool
+	held    *Event
 }
 
 func (s *server) tell(e Event) {
@@ -201,6 +207,10 @@ func (s *server) status(report []byte) {
 	s.transcript = path
 	changed := next.State != s.state.State || next.Version != s.state.Version || next.Asking != s.state.Asking
 	s.state = next
+	if changed && s.turning {
+		s.held = &next
+		changed = false
+	}
 	s.mu.Unlock()
 	if s.d.Version != "" && next.Version != "" && next.Version != s.d.Version {
 		s.fail(whyVersion, next.Version)
@@ -252,7 +262,8 @@ func (s *server) look() {
 	if !waiting {
 		return
 	}
-	text := s.screen.Text()
+	view := s.screen.View()
+	text := view.Text()
 	find := func(phrases []string) string {
 		for _, phrase := range phrases {
 			if !s.seen[phrase] && strings.Contains(text, phrase) {
@@ -513,6 +524,7 @@ func serve(d Description, folder string, command []string, in io.Reader, out io.
 		close(gone)
 	}()
 	go s.follow(gone)
+	go s.greet(gone)
 	go func() {
 		buffer := make([]byte, 1<<16)
 		for {

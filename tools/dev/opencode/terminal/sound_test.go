@@ -98,7 +98,7 @@ func TestAPhraseIsFoundWhereverTheProgramPutsIt(t *testing.T) {
 		for i := range len(printed) {
 			s.Write([]byte{printed[i]})
 		}
-		if text := s.Text(); text != "Started voice chat" {
+		if text := shown(s); text != "Started voice chat" {
 			t.Errorf("%q shows %q", printed, text)
 		}
 	}
