@@ -12,8 +12,10 @@ import 'i18n/language.dart';
 extension BookSummary on Details {
   List<Json> get chapters =>
       sections.where((s) => s['chapter'] != null).toList();
-  int? get count =>
-      book.chapters ?? (chapters.isEmpty ? null : chapters.length);
+  int? get count => switch (book.chapters) {
+    final known? when known > 0 => known,
+    _ => chapters.isEmpty ? null : chapters.length,
+  };
   int get annotations => math.max(
     notes.length,
     sections.fold<int>(0, (n, s) => n + (s['notes'] as int? ?? 0)),

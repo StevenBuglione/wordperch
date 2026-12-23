@@ -74,8 +74,7 @@ async fn an_endpoint_talk_numbers_its_answers_and_keeps_only_a_receipt() {
     device.session.await.unwrap();
 
     let (task, model, state, charge) = world.operation();
-    let host = server.address().split(':').next().unwrap();
-    assert!(model.starts_with(host), "{model}");
+    assert_eq!(model, "Home voice", "the service's address isn't its name");
     assert_eq!(
         (task.as_str(), state.as_str(), charge.as_str()),
         ("voice", "completed", "none")

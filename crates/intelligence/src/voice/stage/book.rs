@@ -11,6 +11,7 @@ use crate::rules::scope::{Passage, Scope};
 const LEAST_MENTIONS: usize = 3;
 const LONGEST_EXCERPT: usize = 420;
 const LONGEST_NAME: usize = 80;
+const QUESTION_WORDS: [&str; 8] = ["how", "what", "when", "where", "which", "who", "whose", "why"];
 const ENDS: [u16; 4] = [0x2E, 0x21, 0x3F, 0x2026];
 const CLOSES: [u16; 5] = [0x22, 0x27, 0x29, 0x2019, 0x201D];
 
@@ -220,7 +221,7 @@ impl Book {
         words(text)
             .into_iter()
             .filter(|word| word.said.chars().count() > 1 && word.said.starts_with(char::is_uppercase))
-            .find(|word| !self.has(&word.plain))
+            .find(|word| !QUESTION_WORDS.contains(&owner(&word.plain)) && !self.has(&word.plain))
             .map(|word| word.said)
     }
 
@@ -409,6 +410,10 @@ pub(super) mod tests {
             book.stranger("Corin did it").is_some(),
             "a new name can open the sentence"
         );
+        for asks in ["How many nights?", "Whose key?", "Why? What’s missing?"] {
+            assert_eq!(book.stranger(asks), None, "a question word is never a name");
+        }
+        assert_eq!(book.stranger("Who will marry Corin?").as_deref(), Some("Corin"));
     }
 
     #[test]

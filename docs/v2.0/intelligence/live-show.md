@@ -70,7 +70,7 @@ If a step fails, stop and note the step and the time. Never copy the words into 
 
 - **Nothing here has run with a real account.** Only a live check can say how the voice words what the agent found, when it says it is looking, whether the tools connect while it talks, and how quickly it stops.
 - A voice says no times for single words, so a picture's moment is estimated from the share of the sound that was heard.
-- Names are found by their capital letter. German nouns can be mistaken for names, names in Chinese, Japanese and Korean aren't found, and a spoiler written in lower case isn't caught.
+- Names are found by their capital letter. German nouns can be mistaken for names, names in Chinese, Japanese and Korean aren't found, and a spoiler written in lower case isn't caught. English question words such as How are never taken for names, so a question can open with one.
 - Very early in a book most names are still new to WordPerch, so more pictures are refused.
 - A control the reader moved keeps their value, even if they later ask aloud for another.
 - A conversation about no book has no pictures, no actions and no book tools.
