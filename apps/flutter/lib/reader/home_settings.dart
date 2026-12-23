@@ -29,10 +29,9 @@ class HomeSettings extends StatelessWidget {
     };
     void save(HomeRows next) => style.change((s) => s.setHomeRows(next));
     final tv = displayOf(context).couch;
-    return Subpage(
-      flows: true,
+    return Subpage.flowing(
       context.words.settingsHome,
-      Align(
+      (context) => Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: tv ? 990 : 720),

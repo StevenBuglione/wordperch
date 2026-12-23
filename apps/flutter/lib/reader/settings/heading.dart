@@ -105,10 +105,12 @@ class _Room extends InheritedWidget {
 class HeadingRoom extends StatelessWidget {
   const HeadingRoom({super.key});
 
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: context.dependOnInheritedWidgetOfExactType<_Room>()?.height ?? 0,
+  static EdgeInsets inset(BuildContext context) => EdgeInsets.only(
+    top: context.dependOnInheritedWidgetOfExactType<_Room>()?.height ?? 0,
   );
+
+  @override
+  Widget build(BuildContext context) => SizedBox(height: inset(context).top);
 }
 
 class PhoneSettingsPage extends StatelessWidget {

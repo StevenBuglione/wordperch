@@ -146,7 +146,9 @@ class Notice extends StatelessWidget {
 }
 
 EdgeInsets flowInsets(BuildContext context, EdgeInsets inside) =>
-    inside + EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom);
+    inside +
+    HeadingRoom.inset(context) +
+    EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom);
 
 Future<T?> showPage<T>(
   BuildContext context,
@@ -225,13 +227,17 @@ class DetailHeading extends InheritedWidget {
 }
 
 class Subpage extends StatelessWidget {
-  const Subpage(
+  const Subpage(this.title, this.child, {super.key, this.actions = const []})
+    : flows = false;
+
+  Subpage.flowing(
     this.title,
-    this.child, {
+    WidgetBuilder content, {
     super.key,
     this.actions = const [],
-    this.flows = false,
-  });
+  }) : flows = true,
+       child = Builder(builder: content);
+
   final bool flows;
   final String title;
   final Widget child;

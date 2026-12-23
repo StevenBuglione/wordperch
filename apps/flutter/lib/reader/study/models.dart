@@ -49,10 +49,9 @@ class _StudyModelsState extends State<StudyModels> {
   Future<void> settings() async {
     await showPage<void>(
       context,
-      Subpage(
-        flows: true,
+      Subpage.flowing(
         context.words.settingsIntelligenceSummary,
-        ListView(
+        (context) => ListView(
           padding: flowInsets(context, const EdgeInsets.all(20)),
           children: [ModelControls(store)],
         ),

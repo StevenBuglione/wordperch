@@ -25,9 +25,9 @@ Future<void> showBookGrid(BuildContext context, String title, CoverGrid grid) =>
       context,
       CollectionDock.browse(
         context,
-        Subpage(
+        Subpage.flowing(
           title,
-          CustomScrollView(
+          (context) => CustomScrollView(
             slivers: [
               const SliverToBoxAdapter(child: HeadingRoom()),
               const SliverToBoxAdapter(child: SizedBox(height: 16)),
@@ -35,7 +35,6 @@ Future<void> showBookGrid(BuildContext context, String title, CoverGrid grid) =>
               const SliverToBoxAdapter(child: CollectionClearance()),
             ],
           ),
-          flows: true,
         ),
       ),
       allowSnapshotting: false,

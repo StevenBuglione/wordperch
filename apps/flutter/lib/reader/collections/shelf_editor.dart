@@ -106,10 +106,9 @@ class _ShelfEditor extends State<ShelfEditor> {
       'title': 'Title',
       'author': 'Author',
     };
-    return Subpage(
-      flows: true,
+    return Subpage.flowing(
       title,
-      Pending(
+      (context) => Pending(
         shelves,
         (data) => SingleChildScrollView(
           padding: flowInsets(context, const EdgeInsets.all(20)),

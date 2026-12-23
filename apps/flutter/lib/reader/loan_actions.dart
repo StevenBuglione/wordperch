@@ -136,12 +136,11 @@ class _LoanPage extends State<_Loans> {
       );
 
   @override
-  Widget build(BuildContext context) => Subpage(
-    flows: true,
+  Widget build(BuildContext context) => Subpage.flowing(
     borrowed == null
         ? context.words.libraryMenuLend
         : context.words.libraryMenuBorrowed,
-    Align(
+    (context) => Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 700),

@@ -45,10 +45,9 @@ class _Drafts extends State<Drafts> {
   }
 
   @override
-  Widget build(BuildContext context) => Subpage(
-    flows: true,
+  Widget build(BuildContext context) => Subpage.flowing(
     context.words.clientFromYourTV,
-    Center(
+    (context) => Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 740),
         child: Pending(entries, (items) {

@@ -130,12 +130,11 @@ class _GroupIndex extends State<GroupIndex> {
       ),
     );
     if (widget.tab) return body;
-    return Subpage(
+    return Subpage.flowing(
       widget.type == GroupType.author
           ? context.words.appTabAuthors
           : context.words.appTabSeries,
-      body,
-      flows: true,
+      (_) => body,
     );
   }
 }

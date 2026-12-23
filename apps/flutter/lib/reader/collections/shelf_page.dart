@@ -155,9 +155,9 @@ class _ShelfPageView extends State<ShelfPageView> {
         !widget.list &&
         !widget.session.api.isDisplay &&
         info['mine'] != false;
-    return Subpage(
+    return Subpage.flowing(
       (info?[widget.list ? 'title' : 'name'] as String?) ?? widget.title,
-      CustomScrollView(
+      (context) => CustomScrollView(
         slivers: [
           const SliverToBoxAdapter(child: HeadingRoom()),
           if (info != null)
@@ -241,7 +241,6 @@ class _ShelfPageView extends State<ShelfPageView> {
           const SliverToBoxAdapter(child: CollectionClearance()),
         ],
       ),
-      flows: true,
     );
   }
 }
