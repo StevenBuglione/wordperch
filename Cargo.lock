@@ -6530,6 +6530,7 @@ name = "wordperch-net"
 version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
+ "bytes",
  "futures-util",
  "reqwest",
  "ring",
@@ -6539,6 +6540,7 @@ dependencies = [
  "tokio",
  "tokio-tungstenite",
  "webpki-roots",
+ "wordperch-core",
  "workspace-hack",
  "zeroize",
 ]
