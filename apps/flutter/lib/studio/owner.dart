@@ -19,6 +19,8 @@ Object ownerData(String name) => switch (name) {
         'first': true,
         'name': 'Kavita',
         'location': 'https://example.test',
+        'kind': 'Kavita',
+        'state': 'connected',
       },
       for (final id in ['b', 'c'])
         {
@@ -28,6 +30,7 @@ Object ownerData(String name) => switch (name) {
           'kind': id == 'b' ? 'Kavita' : 'Sample provider',
           'state': id == 'b' ? 'connected' : 'unavailable',
           'readerAccounts': true,
+          'first': false,
           'linkedReaders': id == 'b' ? 1 : 0,
           'books': id == 'b' ? 42 : null,
           'accounts': true,

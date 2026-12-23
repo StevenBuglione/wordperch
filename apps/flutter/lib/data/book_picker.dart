@@ -1,9 +1,5 @@
-import 'dart:typed_data';
-
 import '../domain/chosen_files.dart';
 import 'device_files.dart';
-
-typedef ImportBook = Future<void> Function(String name, Uint8List bytes);
 
 Future<int> chooseBooks(
   ImportBook send, {

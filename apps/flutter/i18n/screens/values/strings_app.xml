@@ -639,4 +639,83 @@
     <!-- What the reader asks when they choose Explain on a selected passage (#211). %1$s is the passage. -->
     <string name="app_explain_passage">Explain this passage</string>
     <string name="app_explain_passage_quote">Explain this passage: “%1$s”</string>
+
+    <!-- Setting up a new server from a phone -->
+    <!-- %1$s is the server's address. -->
+    <string name="setup_phone_about">%1$s is yours to set up. You can stop at any point and pick up here.</string>
+    <string name="setup_phone_later">Finish later</string>
+    <string name="setup_phone_optional">Optional</string>
+    <string name="setup_phone_done">Done</string>
+    <string name="setup_phone_owner_about">This proves the server is yours. The code works once.</string>
+    <string name="setup_phone_owner_where">The code and a link are in the messages WordPerch shows when it starts. Paste either one.</string>
+    <string name="setup_phone_owner_again">Sign in as the owner to carry on setting up.</string>
+    <string name="setup_phone_owner_again_where">Run “wordperch admin recover” on your server to get a new code.</string>
+    <string name="setup_phone_code_hint">Paste the code or link</string>
+    <string name="setup_phone_account">Create your account</string>
+    <string name="setup_phone_account_about">This is the account you’ll read with.</string>
+    <string name="setup_phone_password_rule">Use at least 15 characters. A few random words work well.</string>
+    <string name="setup_phone_password_short">Choose a longer password, with at least 15 characters.</string>
+    <string name="setup_phone_name_rule">Use 3 to 64 letters, numbers, periods, underscores or hyphens, with no spaces.</string>
+    <string name="setup_phone_name_taken">That username is taken. Choose another.</string>
+    <string name="setup_phone_save_code">Save your recovery code</string>
+    <string name="setup_phone_save_code_about">You’ll need it if you forget your password. It won’t be shown again.</string>
+    <string name="setup_phone_saved_code">I’ve saved my code</string>
+    <string name="setup_phone_books">Find your books</string>
+    <string name="setup_phone_books_about">Where are your books now? You can add more places later.</string>
+    <string name="setup_phone_books_device">Add from this device</string>
+    <string name="setup_phone_books_device_note">EPUB, PDF, FB2 and comics</string>
+    <string name="setup_phone_books_folder">Use a folder on the server</string>
+    <string name="setup_phone_books_folder_note">WordPerch reads it and never changes it</string>
+    <string name="setup_phone_books_kavita">Connect Kavita</string>
+    <string name="setup_phone_books_kavita_note">Use the library you already have</string>
+    <string name="setup_phone_folder">Choose a folder</string>
+    <string name="setup_phone_folder_about">These are the folders your server can see.</string>
+    <string name="setup_phone_folder_none">Your server can’t see any folders yet. Put one inside library-files on the server, then check again.</string>
+    <string name="setup_phone_folder_gone">Your server can’t open its books folder. Check that library-files is there, then try again.</string>
+    <string name="setup_phone_kavita_about">Your books stay in Kavita.</string>
+    <string name="setup_phone_kavita_key">Kavita Auth Key</string>
+    <string name="setup_phone_kavita_admin">Use an Auth Key from a Kavita administrator.</string>
+    <!-- How many books have been sent, then how many there are. -->
+    <string name="setup_phone_sending">Adding %1$s of %2$s</string>
+    <string name="setup_phone_found_none">No books found yet</string>
+    <string name="setup_phone_found_none_about">WordPerch will add books when they appear there.</string>
+    <string name="setup_phone_found_about">You can start reading now.</string>
+    <string name="setup_phone_more_books">Add more books</string>
+    <!-- %1$s is a file name, or a count such as 3 files. -->
+    <string name="setup_phone_files_refused">Couldn’t add %1$s. Choose EPUB, PDF, FB2 or comic files up to 128 MB.</string>
+    <string name="setup_phone_no_key">Your server needs its key first. Run “wordperch admin init-key” on it, then try again.</string>
+    <string name="setup_phone_ai">Connect an AI</string>
+    <string name="setup_phone_ai_about">Ask about what you’re reading, with an account you already have.</string>
+    <string name="setup_phone_ai_ready">Your AI is connected.</string>
+    <string name="setup_phone_ai_choose">Choose an account</string>
+    <string name="setup_phone_ai_manage">See your accounts</string>
+    <string name="setup_phone_ai_note">You can read without one, and connect it any time in Settings.</string>
+    <string name="setup_phone_people">Invite people</string>
+    <string name="setup_phone_people_about">Everyone gets their own books, notes and place.</string>
+    <string name="setup_phone_people_name_note">Choose the username they’ll sign in with.</string>
+    <string name="setup_phone_people_kavita_note">Enter the username they use in Kavita.</string>
+    <string name="setup_phone_people_own">New WordPerch account</string>
+    <string name="setup_phone_people_kavita">Their Kavita account</string>
+    <string name="setup_phone_make_link">Make an invitation</string>
+    <!-- %1$s is the invited person's username. -->
+    <string name="setup_phone_invited">An invitation for %1$s</string>
+    <string name="setup_phone_invited_about">Send them the link, or let them scan this. It works once.</string>
+    <string name="setup_phone_invite_qr">Invitation code to scan</string>
+    <string name="setup_phone_share">Share link</string>
+    <string name="setup_phone_copy_link">Copy link</string>
+    <string name="setup_phone_invite_another">Invite someone else</string>
+    <string name="setup_phone_ready_about">Anything you left for later is in Administration.</string>
+    <string name="setup_phone_continue_about">Your reading account is ready. Carry on setting up to add your books.</string>
+    <plurals name="setup_phone_files">
+        <item quantity="one">%1$s file</item>
+        <item quantity="other">%1$s files</item>
+    </plurals>
+    <plurals name="setup_phone_found">
+        <item quantity="one">%1$s book found</item>
+        <item quantity="other">%1$s books found</item>
+    </plurals>
+    <plurals name="setup_phone_more">
+        <item quantity="one">And %1$s more</item>
+        <item quantity="other">And %1$s more</item>
+    </plurals>
 </resources>

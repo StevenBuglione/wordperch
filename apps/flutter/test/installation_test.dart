@@ -229,4 +229,36 @@ void main() {
     expect(state.tv, true);
     expect(legacy, isNull);
   });
+
+  test('a pasted setup link gives the server and its code', () {
+    final code = 'c' * 43;
+    final link = '$server/reader/#/setup?code=$code';
+    final entered = enteredDestination(
+      ' $link ',
+      tv: false,
+      installations: installations,
+    );
+    expect(entered.server.toString(), server);
+    expect(entered.setupCode, code);
+    expect(entered.invitation, isNull);
+    expect(
+      enteredDestination(
+        server,
+        tv: false,
+        installations: installations,
+      ).setupCode,
+      isNull,
+    );
+    for (final (address, tv) in [
+      (link, true),
+      ('http://test.example/reader/#/setup?code=$code', false),
+      ('$server/reader/#/setup?code=short', false),
+    ]) {
+      expect(
+        () => enteredDestination(address, tv: tv, installations: installations),
+        throwsFormatException,
+        reason: address,
+      );
+    }
+  });
 }

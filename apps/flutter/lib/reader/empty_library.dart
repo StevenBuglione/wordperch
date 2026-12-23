@@ -16,6 +16,7 @@ import 'passkey_settings.dart';
 import 'provider_sign_in.dart';
 import 'reader_exit.dart';
 import 'session_host.dart';
+import 'setup_page.dart';
 
 class EmptyLibrary extends StatefulWidget {
   const EmptyLibrary(this.access, this.reader, {super.key});
@@ -46,6 +47,24 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
     if (linked && mounted) SessionHost.finish(context);
   }
 
+  Future<void> continueSetup() async {
+    await showPage<void>(
+      context,
+      SetupPage(
+        widget.access,
+        reading: true,
+        done: (reader) => SessionHost.finish(context, reader),
+        openAdmin: () => showPage<void>(
+          context,
+          OwnerPage(widget.access, reader: true),
+          location: ReaderLocation.admin,
+        ),
+      ),
+      location: ReaderLocation.setup,
+    );
+    if (mounted) SessionHost.finish(context);
+  }
+
   @override
   void dispose() {
     session.dispose();
@@ -65,6 +84,7 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
             future: session.admin,
             builder: (context, snapshot) {
               final owner = snapshot.data == true;
+              final phone = phoneSetup(context, widget.access);
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -98,6 +118,8 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                           words.accessLibraryError,
                         ConnectionState.done when expired || stale =>
                           words.accessLibraryExpired,
+                        ConnectionState.done when owner && phone =>
+                          words.setupPhoneContinueAbout,
                         ConnectionState.done when owner =>
                           'Your reading account is ready. Add a library or invite readers from Administration.',
                         ConnectionState.done when hasMembers || kavita =>
@@ -140,6 +162,15 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                       );
                     },
                   ),
+                  if (owner && phone) ...[
+                    action(
+                      context.words.setupContinueSetup,
+                      Icons.arrow_forward_rounded,
+                      continueSetup,
+                      primary: true,
+                    ),
+                    gap(12),
+                  ],
                   if (owner) ...[
                     action(
                       'Administration',
@@ -149,7 +180,7 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                         OwnerPage(widget.access, reader: true),
                         location: ReaderLocation.admin,
                       ),
-                      primary: true,
+                      primary: !phone,
                     ),
                     gap(12),
                   ],

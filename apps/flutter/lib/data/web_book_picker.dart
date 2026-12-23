@@ -4,7 +4,6 @@ import 'dart:js_interop';
 import 'package:web/web.dart' as web;
 
 import '../domain/chosen_files.dart';
-import 'book_picker.dart' show ImportBook;
 
 Future<int> _files(
   web.FileList? files,
