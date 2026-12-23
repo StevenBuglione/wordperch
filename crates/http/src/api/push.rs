@@ -156,7 +156,7 @@ pub(super) async fn send_test<S: Services>(api: &Arc<Api<S>>, found: Device) -> 
     Ok(outcome == Outcome::Sent)
 }
 
-pub(super) fn tell_devices<S: Services>(api: &Arc<Api<S>>, devices: Vec<Device>, message: Message) {
+pub(super) fn tell<S: Services>(api: &Arc<Api<S>>, devices: Vec<Device>, message: Message) {
     if devices.is_empty() {
         return;
     }

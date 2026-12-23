@@ -563,7 +563,7 @@ pub(super) async fn welcome<S: Services>(api: &Arc<Api<S>>, told: &Told, token: 
         })
         .await;
     match arrived {
-        Ok(Some((message, elsewhere))) => super::push::tell_devices(api, elsewhere, message),
+        Ok(Some((message, elsewhere))) => super::push::tell(api, elsewhere, message),
         Ok(None) => {}
         Err(_) => tracing::warn!("a new sign-in could not be announced"),
     }
