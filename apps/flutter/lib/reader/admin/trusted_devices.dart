@@ -21,9 +21,11 @@ class AdminDevicesCard extends StatefulWidget {
     this.api, {
     required this.child,
     this.list = true,
+    this.newCode,
     super.key,
   });
   final bool list;
+  final Future<void> Function()? newCode;
   final Api api;
   final Widget child;
   @override
@@ -66,9 +68,16 @@ class _AdminDevicesCard extends State<AdminDevicesCard> {
     }
   }
 
+  bool get byCode => access?.password != true && widget.newCode != null;
+
   Future<void> link() async {
     if (busy) return;
     final w = context.words;
+    if (byCode) {
+      await widget.newCode!();
+      if (mounted) await load();
+      return;
+    }
     if (access?.password != true) {
       toast(context, w.adminLinkNeedsPassword);
       return;
@@ -134,7 +143,11 @@ class _AdminDevicesCard extends State<AdminDevicesCard> {
           ),
       ],
       indent: 62,
-      footer: offer ? w.adminLinkNote : null,
+      footer: !offer
+          ? null
+          : byCode
+          ? w.newAdminNewCode
+          : w.adminLinkNote,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

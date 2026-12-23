@@ -3,6 +3,7 @@ import 'dart:js_interop';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'data/biometrics.dart';
 import 'data/device_storage.dart';
 import 'data/reading_settings.dart';
 import 'domain/personalization.dart';
@@ -21,6 +22,7 @@ import 'studio/library.dart';
 import 'studio/music/output.dart';
 import 'studio/music/replies.dart';
 import 'studio/music/steps.dart';
+import 'studio/sample_devices.dart';
 import 'studio/sample_plugins.dart';
 import 'studio/speech.dart';
 import 'studio/voice.dart';
@@ -38,6 +40,10 @@ Future<void> main() => runZoned(
     Speaker: SampleNarrator.new,
     Dictation: SampleDictation.new,
     MusicOutput: SampleOutput.new,
+    if (Uri.base.queryParameters case {'state': 'newOwner', 'face': 'off'})
+      Biometrics: const NoBiometrics()
+    else if (Uri.base.queryParameters['state'] == 'newOwner')
+      Biometrics: SampleFace(),
   },
 );
 

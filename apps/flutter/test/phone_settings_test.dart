@@ -98,22 +98,46 @@ Iterable<String> readerSources() => Directory('lib/reader')
     .where((path) => path.endsWith('.dart'));
 
 void main() {
-  test('Settings has eight rows for an admin and seven for everyone else', () {
-    expect(SettingsRow.visible(admin: true).map((row) => row.name), [
-      'account',
-      'theme',
-      'intelligence',
-      'devices',
-      'notifications',
-      'library',
-      'server',
-      'help',
-    ]);
-    expect(SettingsRow.visible(admin: false), hasLength(7));
-    expect(
-      SettingsRow.visible(admin: false),
-      isNot(contains(SettingsRow.server)),
-    );
+  List<String> rows(ServerStanding standing) => [
+    for (final row in SettingsRow.visible(standing)) row.name,
+  ];
+  const everyone = [
+    'account',
+    'inbox',
+    'activity',
+    'theme',
+    'intelligence',
+    'devices',
+    'notifications',
+    'library',
+    'help',
+  ];
+  List<String> joined(String row) => [...everyone]..insert(8, row);
+
+  test('Settings has ten rows for an admin and nine for everyone else', () {
+    expect(rows(const ServerStanding(linked: true)), joined('server'));
+    expect(rows(const ServerStanding()), everyone);
+  });
+
+  test('Your server stays while the account is the admin or it is open', () {
+    for (final standing in const [
+      ServerStanding(open: true),
+      ServerStanding(linked: true),
+      ServerStanding(open: true, linked: true),
+      ServerStanding(open: true, unclaimed: true),
+    ]) {
+      expect(rows(standing), joined('server'));
+      expect(standing.asksInHelp, isFalse);
+    }
+  });
+
+  test('the way in is plain without an admin and quiet with one', () {
+    const nobody = ServerStanding(unclaimed: true);
+    expect(rows(nobody), joined('claim'));
+    expect(nobody.asksInHelp, isFalse);
+    const taken = ServerStanding();
+    expect(rows(taken), isNot(contains('claim')));
+    expect(taken.asksInHelp, isTrue);
   });
 
   test('every setting is mounted once, on the page of its own row', () {

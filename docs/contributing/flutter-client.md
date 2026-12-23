@@ -105,7 +105,7 @@ Opening a book normally prefers the reader’s previous mode for that book (`rea
 
 ## Library and Home
 
-Home keeps the server’s featured book centered. Resume opens the last reading mode and Details opens the book. Continue reading and Recently added have their own cover rails. A saved shelf order wins over the default order. Search and the account menu sit above the cover on phones. Inbox is in the account menu. Turn on the mobile resume strip in Personalize if you want it in the library. Tablets and wider displays keep the tab bar at the top. On TV, Down from the selected Home tab goes to the primary reading action. Down from the selected Notebook tab reaches Highlights.
+Home keeps the server’s featured book centered. Resume opens the last reading mode and Details opens the book. Continue reading and Recently added have their own cover rails. A saved shelf order wins over the default order. Search and the reader's picture sit above the cover on phones. The picture opens Settings, which holds Inbox. Turn on the mobile resume strip in Personalize if you want it in the library. Tablets and wider displays keep the tab bar at the top. On TV, Down from the selected Home tab goes to the primary reading action. Down from the selected Notebook tab reaches Highlights.
 
 Settings → Personalize uses the existing device-local `appearance.v1` object. The navigation options control the initial tab, labels, order, Series and Authors, the mobile resume strip and the Chat shortcut. Reordering keeps hidden destinations in place. A change preserves unrelated player and Notebook fields. No part of this device preference belongs in a server update.
 
@@ -564,7 +564,7 @@ Author pages filter large catalogs locally. The series page uses the server’s 
 
 ### Account, activity and notifications
 
-The account menu opens Inbox and Reading activity directly. Inbox never displays the body of a reply waiting for a later chapter. Reading activity groups daily minutes, streaks, totals and each book’s finish dates. The charts use the device’s current UTC offset. Goal edits include the revision on screen. Reload after a conflict before submitting another edit.
+On a phone, the reader's picture opens Settings, where Inbox and Reading activity have their own rows. The account menu on wider screens opens both directly. Inbox never displays the body of a reply waiting for a later chapter. Reading activity groups daily minutes, streaks, totals and each book’s finish dates. The charts use the device’s current UTC offset. Goal edits include the revision on screen. Reload after a conflict before submitting another edit.
 
 Settings opens the server-backed preferences, data counts, AI reading log, administrator feedback, library accounts and device list. Each preference update sends only one choice. The server stores alert routing and reminder choices. Only a reader session offers linking additional libraries, clearing question history and editing goals or finish dates. TV uses the paired display endpoints.
 

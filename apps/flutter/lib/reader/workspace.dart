@@ -839,11 +839,17 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     ),
   );
 
-  Future<void> profile([BuildContext? trigger]) async {
+  Future<void> profile() async {
+    if (displayOf(context).mobile && !session.api.isDisplay) {
+      return openSettingsMenu(
+        context,
+        settings(),
+        const ReaderLocation(['settings'], 'Settings'),
+      );
+    }
     final item = await chooseAccountAction(
       context,
       widget.reader.name,
-      trigger: trigger,
       tv: session.api.isDisplay,
     );
     if (!mounted) return;
@@ -1084,9 +1090,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             searching: selected == Destination.library && search.searching,
             search: findBooks,
           );
-    final account = Builder(
-      builder: (anchor) =>
-          AccountBadge(widget.reader.name, () => profile(anchor)),
+    final account = AccountBadge(
+      widget.reader.name,
+      profile,
+      unread: d.mobile ? session.account.unread : null,
     );
     final activity = ActivityButton(session, openChat);
     final body = IndexedStack(

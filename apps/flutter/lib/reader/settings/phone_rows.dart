@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
@@ -303,6 +304,38 @@ class PhoneCheck extends StatelessWidget {
   );
 }
 
+class UnreadCount extends StatelessWidget {
+  const UnreadCount(this.unread, {super.key});
+  final ValueListenable<int> unread;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: 1.4,
+    child: ValueListenableBuilder(valueListenable: unread, builder: _badge),
+  );
+
+  Widget _badge(BuildContext context, int count, Widget? _) {
+    if (count == 0) return const SizedBox.shrink();
+    final tall = MediaQuery.textScalerOf(context).scale(24);
+    return Container(
+      constraints: BoxConstraints(minWidth: tall, minHeight: tall),
+      padding: const EdgeInsets.symmetric(horizontal: 7),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: unreadRed,
+        borderRadius: BorderRadius.circular(tall / 2),
+      ),
+      child: text(
+        count > 99 ? '99+' : '$count',
+        15,
+        weight: FontWeight.w600,
+        color: Colors.white,
+        lines: 1,
+      ),
+    );
+  }
+}
+
 class PreferenceIcon extends StatelessWidget {
   const PreferenceIcon(this.name, this.icon, {super.key});
   final String name;
@@ -314,13 +347,17 @@ class PreferenceIcon extends StatelessWidget {
       'reading' || 'libraries' || 'library' => 0xffff8b12,
       'activity' || 'jobs' || 'backups' => 0xff28b856,
       'personalize' || 'theme' => 0xff5856d6,
-      'accessibility' || 'privacy' || 'identity' || 'updates' => 0xff087fff,
+      'accessibility' ||
+      'privacy' ||
+      'identity' ||
+      'updates' ||
+      'inbox' => 0xff087fff,
       'intelligence' || 'automations' => 0xff9b50ed,
       'voice' || 'feedback' || 'music' => 0xffef3261,
       'xray' || 'plugins' || 'customPlugins' => 0xff00a5b9,
       'notes' || 'keys' => 0xffe8aa00,
       'notifications' || 'home' => 0xffff3c32,
-      'connections' || 'server' => 0xff34b781,
+      'connections' || 'server' || 'claim' => 0xff34b781,
       'devices' || 'readers' => 0xff3979ea,
       _ => 0xff787880,
     });

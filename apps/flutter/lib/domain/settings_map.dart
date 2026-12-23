@@ -1,16 +1,40 @@
+class ServerStanding {
+  const ServerStanding({
+    this.open = false,
+    this.linked = false,
+    this.unclaimed = false,
+  });
+  final bool open, linked, unclaimed;
+
+  bool get manages => open || linked;
+  bool get invited => !manages && unclaimed;
+  bool get asksInHelp => !manages && !unclaimed;
+}
+
 enum SettingsRow {
   account,
+  inbox,
+  activity,
   theme,
   intelligence,
   devices,
   notifications,
   library,
   server,
+  claim,
   help;
 
-  static List<SettingsRow> visible({required bool admin}) => [
+  bool get administers => this == server || this == claim;
+
+  bool shownTo(ServerStanding standing) => switch (this) {
+    server => standing.manages,
+    claim => standing.invited,
+    _ => true,
+  };
+
+  static List<SettingsRow> visible(ServerStanding standing) => [
     for (final row in values)
-      if (admin || row != server) row,
+      if (row.shownTo(standing)) row,
   ];
 }
 
@@ -82,6 +106,8 @@ const settingsLinks = <String, SettingsRow>{
   'data': SettingsRow.account,
   'privacy': SettingsRow.account,
   'notes': SettingsRow.account,
+  'inbox': SettingsRow.inbox,
+  'activity': SettingsRow.activity,
   'theme': SettingsRow.theme,
   'reading': SettingsRow.theme,
   'personalize': SettingsRow.theme,
@@ -96,6 +122,7 @@ const settingsLinks = <String, SettingsRow>{
   'connections': SettingsRow.library,
   'server': SettingsRow.server,
   'admin': SettingsRow.server,
+  'claim': SettingsRow.claim,
   'help': SettingsRow.help,
   'about': SettingsRow.help,
 };

@@ -225,7 +225,7 @@ class WorkspaceLinks {
             page(Typefaces(session.fonts), 'Fonts');
           } else if (phone && id == 'devices') {
             page(devicesPage(session, code: scan), 'Devices');
-          } else if (phone && settingsLinks[id] == SettingsRow.server) {
+          } else if (phone && (settingsLinks[id]?.administers ?? false)) {
             page(OwnerPage(session.access, reader: true), 'Your server');
           } else if (phone && settingsLinks.containsKey(id)) {
             page(settings(initial: id), 'Settings');

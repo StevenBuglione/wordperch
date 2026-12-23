@@ -250,7 +250,9 @@ class StudioLibrary {
         return http.Response('{"code":"claim_invalid_or_expired"}', 401);
       }
       _administers = true;
-      _devices.open = true;
+      _devices
+        ..open = true
+        ..redeemed = true;
       return http.Response('{"state":"owner_ready"}', 201);
     }
     if (path == 'setup/status') return jsonReply({'state': 'owner_ready'});

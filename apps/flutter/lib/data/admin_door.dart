@@ -16,6 +16,8 @@ export 'api/models.g.dart'
         TrustedAdminDevice,
         TrustedAdminDevices;
 
+enum NewAdminResult { ready, withPassword, needsBiometrics }
+
 enum DoorResult { opened, needsPassword, wrongPassword, locked, notTrusted }
 
 class AdminDoor {
@@ -96,6 +98,18 @@ class AdminDoor {
       body: AdminTrustRequest(password: password, deviceSecret: secret),
     );
     return _keep(linked.deviceSecret);
+  }
+
+  Future<NewAdminResult> linkAfterCode({required bool password}) async {
+    final secret = await kind() != BiometricKind.none;
+    if (!secret && !password) return NewAdminResult.needsBiometrics;
+    final linked = await _calls.linkAdminAccount(
+      body: AdminTrustRequest(afterCode: true, deviceSecret: secret),
+    );
+    if (secret && await _keep(linked.deviceSecret)) return NewAdminResult.ready;
+    if (password) return NewAdminResult.withPassword;
+    await unlink();
+    return NewAdminResult.needsBiometrics;
   }
 
   Future<void> unlink() async {

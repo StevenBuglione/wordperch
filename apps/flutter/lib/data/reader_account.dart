@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../domain/news.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
@@ -16,8 +18,9 @@ class LinkedLibrary {
 }
 
 class ReaderAccount {
-  const ReaderAccount(this.api);
+  ReaderAccount(this.api);
   final Api api;
+  final unread = ValueNotifier(0);
   ApiCalls get _calls => ApiCalls(api);
   Future<Values> preferences() async =>
       (await _calls.readerPreferences()).values_;
@@ -26,8 +29,12 @@ class ReaderAccount {
         body: wire.ReaderPreferencesChange(values_: {key: value}),
       )).values_;
 
-  Future<List<News>> inbox() async =>
-      (await _calls.readerInbox()).items.map(News.new).toList();
+  Future<List<News>> inbox() async {
+    final inbox = await _calls.readerInbox();
+    unread.value = inbox.unread;
+    return inbox.items.map(News.new).toList();
+  }
+
   Future<void> seen() => _calls.readerInboxSeen();
 
   Future<Json> data() => api.get(Operation.readerData);

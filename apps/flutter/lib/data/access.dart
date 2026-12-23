@@ -1,3 +1,5 @@
+import '../domain/settings_map.dart' show ServerStanding;
+import 'admin_door.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart' show ClaimRequest;
@@ -44,6 +46,27 @@ class Access {
     final overview = response.status == 200 ? response.object : null;
     _administers = Future.value(overview != null);
     return overview;
+  }
+
+  Future<ServerStanding> standing() async {
+    if (!holdsOwner) return const ServerStanding();
+    Future<T?> attempt<T>(Future<T?> Function() ask) async {
+      try {
+        return await ask();
+      } on Object catch (_) {
+        return null;
+      }
+    }
+
+    final (open, held) = await (
+      attempt(() => administers),
+      attempt(AdminDoor(api).access),
+    ).wait;
+    return ServerStanding(
+      open: open ?? false,
+      linked: held?.linked ?? false,
+      unclaimed: held?.unclaimed ?? false,
+    );
   }
 
   Future<OwnerEntry> recover(String code, {bool remember = false}) async {

@@ -469,6 +469,18 @@ final phonePages = <PhonePage>[
   _link('Remote', ['remote', 'sample-tv'], replies: _remote),
   _link('Export', ['export']),
   _settings('Settings', []),
+  _settings('Inbox in Settings', ['Inbox']),
+  _settings('Reading activity in Settings', ['Reading activity']),
+  PhonePage('I run this server', (t) async {
+    await t.visit(['settings']);
+    await t.tap('I run this server');
+  }, state: 'newOwner'),
+  PhonePage('After the server code', (t) async {
+    await t.visit(['settings']);
+    await t.tap('I run this server');
+    await t.tester.enterText(find.byType(TextField), 'c' * 43);
+    await t.tap('Sign in as owner');
+  }, state: 'newOwner'),
   _settings('Account', ['Account']),
   _settings('Your data', ['Account', 'Your data']),
   _settings('Account, Advanced', ['Account', 'Advanced']),

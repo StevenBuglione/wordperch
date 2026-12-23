@@ -290,9 +290,9 @@ async def menu_motion(page, display, args, checks, model):
         await page.clock.resume()
     if "profile" in checks:
         avatar = {"phone": (362, 84), "small": (320, 58), "landscape": (778, 27)}[display]
-        await menu_taps(page, display, args, "profile", "Quick settings", avatar, (8, 176), start="home")
+        await menu_taps(page, display, args, "profile", "row:Theme & text", avatar, None, start="home")
         await page.clock.resume()
-        await submenu_swipes(page, display, args)
+        await settings_swipes(page, display, args)
         await page.clock.resume()
     if "ask" in checks:
         plus = {"phone": (103, 809), "small": (99, 745), "landscape": (153, 195)}[display]
@@ -702,14 +702,8 @@ async def switch_motion(page, display, args):
         (args.output / f"{stem}.json").write_text(json.dumps([{"virtualMs": ms} for ms in (80, 160, 240, 320)]))
 
 
-async def submenu_swipes(page, display, args):
-    await open_screen(page, args.url, display, "quick")
-    await page.clock.pause_at((await page.evaluate("Date.now()") + 1500) / 1000)
-    x, y = {"phone": (161, 183), "small": (119, 157), "landscape": (579, 134)}[display]
-    await swipe_pair(page, display, args, (x, y), (73, 184), ("swipeCancel", "swipeBack"),
-                     ("Theme & text", "Quick settings"))
-    await page.clock.resume()
-    await command(page, "accountMenu/settings")
+async def settings_swipes(page, display, args):
+    await open_screen(page, args.url, display, "profile")
     await command(page, "accountMenu/reading")
     await page.clock.pause_at((await page.evaluate("Date.now()") + 1500) / 1000)
     w, h = page.viewport_size["width"], page.viewport_size["height"]
@@ -750,13 +744,8 @@ async def menu_taps(page, display, args, scene, marker, trigger, outside, start=
     await page.clock.pause_at((await page.evaluate("Date.now()") + 1500) / 1000)
     # Exercise the touch targets in the standard sample, including the scrim.
     taps = [("unfold", trigger, marker, True)]
-    if scene == "profile":
-        x, y = trigger
-        taps.extend([
-            ("openQuick", (x - 12, y + 58), "Theme & text", True),
-            ("closeQuick", (x - 202, y + 58), marker, True),
-        ])
-    taps.append(("dismiss", outside, marker, False))
+    if outside:
+        taps.append(("dismiss", outside, marker, False))
     if scene == "listen":
         # The final tap lands on Play. Dismissing a menu must consume it.
         taps = [("rate", (55, 801), "1.5×", True), ("rateClose", (201, 215), "1.5×", False),
@@ -867,19 +856,20 @@ async def phone_admin(page, display, initial, args, steps):
 
 
 async def phone_account(page, display, initial, args):
-    assert {"Quick settings", "Inbox", "Settings", "Reading activity", "Sign out"} <= set(initial["controls"])
+    assert {"row:Inbox", "row:Reading activity", "row:Theme & text", "Close"} <= set(initial["controls"])
     steps = (
-        ("shortcuts", {"Theme & text", "AI & voice", "Back"}, {"Sign out"}),
-        ("return", {"Quick settings"}, {"Theme & text"}),
-        ("settings", {"Close"}, {"Quick settings"}),
+        ("inbox", {"Mark all as read", "Back"}, {"Close"}),
+        ("inboxBack", {"Close"}, {"Back"}),
+        ("activity", {"Back"}, {"Close"}),
+        ("activityBack", {"Close"}, {"Back"}),
         ("reading", {"Back"}, {"Close"}),
         ("textSize", {"Back"}, {"Close"}),
         ("sizeBack", {"Back"}, {"Close"}),
-        ("back", {"Close"}, {"Back", "Quick settings"}),
+        ("back", {"Close"}, {"Back"}),
         ("news", {"Back"}, {"Close"}),
         ("newsBack", {"Close"}, {"Back"}),
         ("close", {"Account"}, {"Close"}),
-        ("reopen", {"Quick settings"}, {"Theme & text"}),
+        ("reopen", {"Close"}, {"Back"}),
     )
     for step, present, absent in steps:
         name = f"{display}-profile-{step}"
@@ -1517,7 +1507,7 @@ async def workspace(browser, args):
             ("person", "Follow a connection", 4), ("bookAsk", "Recap and test yourself", 5),
             ("comic", "Inspect original pages", 5),
             ("listenXray", "Explore while listening", 7),
-            ("profile", "Explore settings", 11), ("ask", "Prepare a question", 6),
+            ("profile", "Explore settings", 12), ("ask", "Prepare a question", 6),
             ("talk", "Talk about the crossing", 7),
             ("editor", "Edit and revisit a note", 10),
             ("notes", "Organize notes", 8), ("note", "Review and trace a note", 9),

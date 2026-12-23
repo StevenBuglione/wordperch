@@ -5,8 +5,11 @@ import '../session_host.dart';
 import '../setup_page.dart';
 import 'door.dart';
 
-Widget adminSignInPage(Access access, {required VoidCallback entered}) =>
-    AdminEntrance(access, entered: entered);
+Widget adminSignInPage(
+  Access access, {
+  required VoidCallback entered,
+  bool byCode = false,
+}) => AdminEntrance(access, entered: entered, byCode: byCode);
 
 Widget setupWizardPage(
   BuildContext context,
