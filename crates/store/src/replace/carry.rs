@@ -3,7 +3,7 @@ use std::path::Path;
 use rusqlite::types::Value;
 use rusqlite::{Connection, ErrorCode, OptionalExtension as _, Transaction, params_from_iter};
 
-use crate::snapshot::KEPT_TODAY;
+use crate::snapshot::{ADDED_TODAY, KEPT_TODAY};
 
 pub(super) fn today(current: &Path, staged: &Path) -> rusqlite::Result<()> {
     let from = Connection::open(current)?;
@@ -15,9 +15,10 @@ pub(super) fn today(current: &Path, staged: &Path) -> rusqlite::Result<()> {
             tx.execute(&format!("DELETE FROM {table}"), [])?;
         }
     }
-    for table in KEPT_TODAY {
+    for table in KEPT_TODAY.iter().chain(&ADDED_TODAY) {
         copy(&from, &tx, table)?;
     }
+    end_openings_without_their_device(&from, &tx)?;
     keep_owner(&from, &tx)?;
     tx.commit()
 }
@@ -40,7 +41,7 @@ fn copy(from: &Connection, to: &Transaction<'_>, table: &str) -> rusqlite::Resul
     let names = shared.join(",");
     let marks = vec!["?"; shared.len()].join(",");
     let reader = shared.iter().position(|name| name == "principal_id");
-    let mut insert = to.prepare(&format!("INSERT INTO {table}({names}) VALUES({marks})"))?;
+    let mut insert = to.prepare(&format!("INSERT OR REPLACE INTO {table}({names}) VALUES({marks})"))?;
     let mut select = from.prepare(&format!("SELECT {names} FROM {table}"))?;
     let mut rows = select.query([])?;
     while let Some(row) = rows.next()? {
@@ -66,6 +67,21 @@ fn reader_exists(db: &Connection, reader: Option<&Value>) -> rusqlite::Result<bo
             .optional()?
             .is_some()),
     }
+}
+
+fn end_openings_without_their_device(from: &Connection, to: &Transaction<'_>) -> rusqlite::Result<()> {
+    if columns(from, "admin_session_device")?.is_empty() {
+        return Ok(());
+    }
+    let mut opened = from.prepare("SELECT verifier FROM admin_session_device")?;
+    let mut rows = opened.query([])?;
+    while let Some(row) = rows.next()? {
+        to.execute(
+            "DELETE FROM admin_session WHERE verifier=? AND verifier NOT IN (SELECT verifier FROM admin_session_device)",
+            [row.get::<_, Value>(0)?],
+        )?;
+    }
+    Ok(())
 }
 
 fn keep_owner(from: &Connection, to: &Transaction<'_>) -> rusqlite::Result<()> {

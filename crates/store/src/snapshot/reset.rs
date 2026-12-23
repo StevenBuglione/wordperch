@@ -4,7 +4,12 @@ use rusqlite::{Connection, OptionalExtension as _};
 
 use super::SnapshotError;
 
-const CLEARED: [&str; 15] = [
+pub(super) const CLEARED: [&str; 20] = [
+    "admin_session_device",
+    "admin_approval",
+    "admin_trusted_device",
+    "admin_account",
+    "session_device",
     "admin_session",
     "bootstrap_challenge",
     "library_replacement_review",
@@ -22,18 +27,24 @@ const CLEARED: [&str; 15] = [
     "local_provider_grant",
 ];
 
-pub(crate) const KEPT_TODAY: [&str; 10] = [
+pub(crate) const KEPT_TODAY: [&str; 14] = [
     "reader_session",
+    "session_device",
     "account_session",
     "admin_session",
+    "admin_account",
+    "admin_trusted_device",
+    "admin_session_device",
     "display_device",
-    "push_device",
     "oidc_sign_in",
     "oidc_sign_in_display",
     "oidc_logout_token",
     "server_alert",
     "server_release",
+    "push_device",
 ];
+
+pub(crate) const ADDED_TODAY: [&str; 1] = ["signed_out_session"];
 
 pub(super) fn reset(file: &Path) -> Result<(), SnapshotError> {
     let mut db = Connection::open(file)?;

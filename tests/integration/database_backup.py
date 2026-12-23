@@ -30,7 +30,8 @@ VOLATILE = {"admin_session", "bootstrap_challenge", "library_replacement_review"
             "shared_reading", "voice_bookmark_turn", "display_command_receipt", "display_reader_session",
             "display_device", "display_pairing", "reading_evidence_writer", "reader_session", "local_provider_grant",
             "ai_operation", "ai_card_action", "ai_card_review", "metadata_schedule", "metadata_job", "server_job",
-            "study_prompt_job", "server_alert", "server_release"}
+            "study_prompt_job", "server_alert", "server_release", "session_device", "admin_account",
+            "admin_trusted_device", "admin_session_device", "admin_approval"}
 
 
 def run():
