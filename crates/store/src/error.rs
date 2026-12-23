@@ -77,10 +77,15 @@ pub enum SchemaError {
     },
     #[error("Migration {version} ({script}) was applied, but this build does not carry it.")]
     Missing { version: SchemaVersion, script: String },
-    #[error("Migration {version} ({script}) was never applied, but later migrations were.")]
+    #[error(
+        "This database is at schema {newest} but never had migration {version} ({script}), which this build has. \
+         Nothing was changed. Start the build that last opened this database, or restore a backup from before schema \
+         {version}."
+    )]
     Skipped {
         version: SchemaVersion,
         script: &'static str,
+        newest: SchemaVersion,
     },
     #[error("Migration {version} ({script}) failed partway. Restore the copy from before the upgrade.")]
     Failed { version: SchemaVersion, script: String },

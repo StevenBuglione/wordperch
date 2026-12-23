@@ -277,7 +277,7 @@ pub(crate) fn copy_database(source: &Path, info: &Manifest, file: &Path) -> Resu
 
 pub(crate) fn settle_database(file: &Path, migrations: &[Migration]) -> Result<(), SnapshotError> {
     let rows = history::history(&open_immutable(file)?)?.unwrap_or_default();
-    history::newer(&rows, migrations)?;
+    history::openable(&rows, migrations)?;
     reset(file)?;
     inspect(file)?;
     Ok(())

@@ -266,7 +266,7 @@ impl<'a> Migrator<'a> {
                 })?;
         }
         let rows = history::history(db)?.unwrap_or_default();
-        history::newer(&rows, self.migrations)?;
+        history::openable(&rows, self.migrations)?;
         if !history::pending(&rows, self.migrations, self.target)?.is_empty() && !copy.exists() {
             keep_copy(db, self.state, &partial, &copy)?;
         }
