@@ -322,8 +322,17 @@ class Conversation extends ChangeNotifier implements StageFeed {
 
   void _lost({bool denied = false}) {
     denied = denied || phase == TalkPhase.connecting;
-    _disconnect();
-    if (_rang && !denied) _audio.chime(hangUpTone);
+    final rings = _rang && !denied;
+    _disconnect(keepsPhone: rings);
+    if (rings) {
+      final mine = _session;
+      _audio.chime(
+        hangUpTone,
+        over: () {
+          if (mine == _session) _audio.stopHearing();
+        },
+      );
+    }
     if (denied) microphoneDenied = false;
     _enter(denied ? TalkPhase.denied : TalkPhase.dropped);
   }
@@ -336,12 +345,12 @@ class Conversation extends ChangeNotifier implements StageFeed {
     }
   }
 
-  void _stopHearing() {
+  void _stopHearing({bool keepsPhone = false}) {
     _take++;
     _microphone = false;
     _ears.clear();
     hearing = '';
-    _audio.stopHearing();
+    if (!keepsPhone) _audio.stopHearing();
   }
 
   void _silence() {
@@ -365,9 +374,9 @@ class Conversation extends ChangeNotifier implements StageFeed {
     }
   }
 
-  void _cancel({bool listening = false}) {
+  void _cancel({bool listening = false, bool keepsPhone = false}) {
     _works(on: false);
-    if (!listening) _stopHearing();
+    if (!listening) _stopHearing(keepsPhone: keepsPhone);
     _hush();
     if (_numbered && _wire != null) _stopping++;
     _send(const VoiceCancel());
@@ -447,7 +456,6 @@ class Conversation extends ChangeNotifier implements StageFeed {
     if (bytes.isEmpty || !_passes(take) || _now() < _ringing) return;
     _wire?.send(bytes);
     _ears.add(0, bytes, _now());
-    _publish();
   }
 
   Future<void> speak() async {
@@ -493,8 +501,8 @@ class Conversation extends ChangeNotifier implements StageFeed {
     if (_rang) return;
     _rang = true;
     if (playing || answering) return;
-    if (_live) _ringing = _now() + toneLength(readyTone);
-    _audio.chime(readyTone);
+    if (_live) _ringing = _now() + toneLength(readyTone) + _soundIsLate;
+    _audio.chime(readyTone, over: () => _ringing = 0);
   }
 
   void _refused() {
@@ -828,13 +836,13 @@ class Conversation extends ChangeNotifier implements StageFeed {
   bool get _unheard =>
       lines.isNotEmpty && !lines.last.reader && lines.last.text.isEmpty;
 
-  void _disconnect() {
+  void _disconnect({bool keepsPhone = false}) {
     _session++;
     _timer?.cancel();
     deeds?.detach();
     _wire?.close();
     _wire = null;
-    _cancel();
+    _cancel(keepsPhone: keepsPhone);
   }
 
   void end() => unawaited(_end());
@@ -845,7 +853,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
     if (phase == TalkPhase.ended) return;
     if (_partial || playing) _report(heard.at);
     _send(const VoiceEnd());
-    _disconnect();
+    _disconnect(keepsPhone: last != null);
     _at = null;
     _begunAt = false;
     lines.clear();

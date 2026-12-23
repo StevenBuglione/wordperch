@@ -2,19 +2,21 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/cover_tint.dart';
+import '../../ui/growing_glass.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import 'glide.dart';
 import 'orb.dart';
+import 'panel_plan.dart';
 import 'talk.dart';
 
 const endRed = Color(0xffe5352b);
-const _travel = Cubic(.46, .06, .1, 1);
-const _grow = Cubic(.40, .14, .12, 1);
 
 typedef _Control = ({
   String label,
@@ -37,6 +39,7 @@ class LiveControls extends StatefulWidget {
     required this.choose,
     required this.write,
     required this.foldable,
+    required this.ground,
     super.key,
   });
   final LiveTalk talk;
@@ -48,29 +51,47 @@ class LiveControls extends StatefulWidget {
   final VoidCallback? choose;
   final VoidCallback write;
   final bool foldable;
+  final GlobalKey ground;
 
   @override
   State<LiveControls> createState() => LiveControlsState();
 }
 
 class LiveControlsState extends State<LiveControls>
-    with SingleTickerProviderStateMixin {
-  static const gutter = 8.0, inset = 20.0, face = 60.0, narrowest = 66.0;
-  late final unfold = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 620),
-    reverseDuration: const Duration(milliseconds: 420),
-  );
+    with TickerProviderStateMixin {
+  late final unfold = AnimationController(vsync: this);
+  late final glide = RectGlide(this, widget.orb);
+  late final way = Listenable.merge([unfold, glide]);
+  StillBackdrop? backdrop;
+  PanelPlan? _plan;
+  Object? _drawn;
+  List<Widget> _faces = const [];
   Timer? folding;
-  bool open = false, held = false, waiting = false;
+  bool open = false, held = false, moving = false;
+  bool _asked = false, _stayed = false, _covers = false, _still = false;
+  int _aims = 0;
+
+  static final _spring = SpringDescription.withDurationAndBounce(
+    duration: const Duration(milliseconds: 440),
+  );
+  static final _leaving = CurveTween(curve: const Interval(.45, 1));
+  static const _near = Tolerance(distance: .002, velocity: .02);
 
   LiveTalk get talk => widget.talk;
   bool get trouble => widget.problem != null;
   bool get stays => trouble || talk.muted && !talk.stage.opened;
 
+  Rect get orbNow => _still || widget.lift >= 1
+      ? glide.value
+      : MaterialRectCenterArcTween(
+          begin: widget.seat,
+          end: glide.value,
+        ).lerp(widget.lift.clamp(0, 1));
+
   @override
   void initState() {
     super.initState();
+    _covers = talk.stage.opened;
     _introduce();
   }
 
@@ -82,55 +103,116 @@ class LiveControlsState extends State<LiveControls>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.disableAnimationsOf(context);
+  }
+
+  @override
   void didUpdateWidget(LiveControls oldWidget) {
     super.didUpdateWidget(oldWidget);
+    glide.aim(widget.orb, still: _still || widget.lift <= 0);
     if (widget.lift >= 1 && oldWidget.lift < 1) _introduce();
+    final covers = talk.stage.opened;
     if (!widget.foldable) {
       if (open) hide();
     } else if (trouble && oldWidget.problem == null) {
       show();
-    } else if (waiting && !stays) {
+    } else if (covers && !_covers && !_asked && !trouble) {
+      if (open) hide();
+    } else if (_stayed && !stays || covers != _covers) {
       _wait();
     }
-    waiting = stays;
+    _stayed = stays;
+    _covers = covers;
   }
 
   @override
   void dispose() {
     folding?.cancel();
     unfold.dispose();
+    glide.dispose();
+    backdrop?.dispose();
     super.dispose();
   }
 
-  void show() {
+  void show({bool asked = false}) {
     if (!widget.foldable) return;
-    setState(() => open = true);
-    if (MediaQuery.disableAnimationsOf(context)) {
-      unfold.duration = const Duration(milliseconds: 180);
-      unfold.reverseDuration = const Duration(milliseconds: 180);
-    }
-    unfold.forward().ignore();
+    _asked = asked;
+    _aim(1);
     _wait();
   }
 
   void hide() {
     folding?.cancel();
-    setState(() => open = false);
-    unfold.reverse().ignore();
+    _aim(0);
+  }
+
+  void _aim(double to) {
+    final mine = ++_aims;
+    setState(() {
+      open = to == 1;
+      moving = true;
+    });
+    if (backdrop == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _copyGround());
+    }
+    final done = _still
+        ? unfold.animateTo(to, duration: const Duration(milliseconds: 180))
+        : unfold.animateWith(
+            SpringSimulation(
+              _spring,
+              unfold.value,
+              to,
+              unfold.velocity,
+              tolerance: _near,
+              snapToEnd: true,
+            ),
+          );
+    unawaited(
+      done.then((_) {
+        if (mounted && mine == _aims) _arrive();
+      }, onError: (Object _) {}),
+    );
+  }
+
+  void _copyGround() {
+    if (!mounted || !moving || backdrop != null || !clearGlass(context)) return;
+    final copied = StillBackdrop.behind(
+      widget.ground,
+      dark: Tones.of(context) == Tones.phoneDark,
+    );
+    if (copied != null) setState(() => backdrop = copied);
+  }
+
+  void _arrive() {
+    final old = backdrop;
+    setState(() {
+      moving = false;
+      backdrop = null;
+    });
+    old?.dispose();
   }
 
   void _wait() {
     folding?.cancel();
     if (!open || held || stays) return;
     if (MediaQuery.accessibleNavigationOf(context)) return;
-    folding = Timer(const Duration(seconds: 4), () {
+    if (_asked && !talk.stage.opened) return;
+    folding = Timer(Duration(seconds: _asked ? 10 : 5), () {
       if (mounted && !held && !stays) hide();
     });
   }
 
   void _toggle() {
     Haptics.press();
-    open ? hide() : show();
+    open ? hide() : show(asked: true);
+  }
+
+  void _hold({required bool on}) {
+    held = on;
+    if (on) _asked = true;
+    _wait();
   }
 
   List<_Control> _controls(ReaderStrings words) => [
@@ -156,14 +238,14 @@ class LiveControlsState extends State<LiveControls>
         on: talk.muted,
         end: false,
       ),
-    if (widget.choose case final choose?)
+    if (widget.choose != null)
       (
         label: words.composerYourVoice,
         icon: Icons.record_voice_over_outlined,
         run: () {
           Haptics.press();
           hide();
-          choose();
+          widget.choose?.call();
         },
         on: false,
         end: false,
@@ -202,48 +284,30 @@ class LiveControlsState extends State<LiveControls>
     ),
   ];
 
-  @override
-  Widget build(BuildContext context) {
-    final still = MediaQuery.disableAnimationsOf(context);
-    return LayoutBuilder(
-      builder: (context, box) => TweenAnimationBuilder<Rect?>(
-        tween: RectTween(end: widget.orb),
-        duration: still ? Duration.zero : const Duration(milliseconds: 900),
-        curve: _travel,
-        builder: (context, orb, _) => AnimatedBuilder(
-          animation: unfold,
-          builder: (context, _) => _whole(
-            context,
-            box.biggest,
-            still || widget.lift >= 1
-                ? orb!
-                : MaterialRectCenterArcTween(
-                    begin: widget.seat,
-                    end: orb,
-                  ).lerp(widget.lift.clamp(0, 1)),
-            still: still,
-          ),
-        ),
-      ),
+  RRect _shape() {
+    final whole = _plan?.whole;
+    final t = unfold.value;
+    if (whole == null || t <= 0) return RRect.zero;
+    if (_still) {
+      return RRect.fromRectAndRadius(whole, const Radius.circular(42));
+    }
+    final orb = orbNow;
+    final from = orb.deflate(orb.width * .06);
+    return RRect.fromRectAndRadius(
+      Rect.lerp(from, whole, t)!,
+      Radius.circular(lerpDouble(from.width / 2, 42, t)!),
     );
   }
 
-  Widget _whole(
-    BuildContext context,
-    Size size,
-    Rect orb, {
-    required bool still,
-  }) {
+  @override
+  Widget build(BuildContext context) {
     final words = context.words;
-    final t = open
-        ? _grow.transform(unfold.value)
-        : const Cubic(.5, 0, .2, 1).transform(unfold.value);
-    final beside = widget.orb.center.dx > size.width / 2 + 1;
     return Stack(
       fit: StackFit.expand,
       children: [
         if (open)
           Positioned.fill(
+            key: const ValueKey('around'),
             child: Semantics(
               button: true,
               label: words.liveFoldControls,
@@ -255,43 +319,17 @@ class LiveControlsState extends State<LiveControls>
               ),
             ),
           ),
-        if (unfold.value > 0)
-          _panel(context, size, orb, t, beside: beside, still: still),
-        Positioned.fromRect(
-          rect: orb.inflate(math.max(0, (cornerReach - orb.width) / 2)),
-          child: Semantics(
-            button: true,
-            expanded: open,
-            label: [
-              widget.status,
-              if (talk.muted && widget.status != words.composerMicOff)
-                words.composerMicOff,
-              words.liveControls,
-            ].join('. '),
-            excludeSemantics: true,
-            onTap: _toggle,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _toggle,
-              child: Center(
-                child: Opacity(
-                  opacity: still
-                      ? widget.lift.clamp(0, 1)
-                      : const Interval(
-                          0,
-                          .1,
-                        ).transform(widget.lift.clamp(0, 1)),
-                  child: LiveOrb(
-                    talk.motion,
-                    tint: widget.tint,
-                    size: orb.width,
-                  ),
-                ),
-              ),
-            ),
+        if (widget.foldable || moving)
+          Positioned.fill(key: const ValueKey('panel'), child: _panel(context)),
+        Positioned.fill(
+          key: const ValueKey('orb'),
+          child: ListenableBuilder(
+            listenable: glide,
+            builder: (context, _) => Stack(children: [_orb(words, orbNow)]),
           ),
         ),
         Positioned(
+          key: const ValueKey('said'),
           left: 0,
           top: 0,
           child: Semantics(
@@ -304,39 +342,44 @@ class LiveControlsState extends State<LiveControls>
     );
   }
 
-  Widget _panel(
-    BuildContext context,
-    Size size,
-    Rect orb,
-    double t, {
-    required bool beside,
-    required bool still,
-  }) {
-    final scaler = MediaQuery.textScalerOf(context);
+  Widget _orb(ReaderStrings words, Rect orb) => Positioned.fromRect(
+    rect: orb.inflate(math.max(0, (cornerReach - orb.width) / 2)),
+    child: IgnorePointer(
+      ignoring: !widget.foldable,
+      child: ExcludeSemantics(
+        excluding: !widget.foldable,
+        child: Semantics(
+          button: true,
+          expanded: open,
+          label: [
+            widget.status,
+            if (talk.muted && widget.status != words.composerMicOff)
+              words.composerMicOff,
+            words.liveControls,
+          ].join('. '),
+          excludeSemantics: true,
+          onTap: _toggle,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _toggle,
+            child: Center(
+              child: Opacity(
+                opacity: _still
+                    ? widget.lift.clamp(0, 1)
+                    : const Interval(0, .1).transform(widget.lift.clamp(0, 1)),
+                child: LiveOrb(talk.motion, tint: widget.tint, size: orb.width),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _panel(BuildContext context) {
     final controls = _controls(context.words);
-    final wide = math.min(size.width - gutter * 2, 400.0);
-    final label = type(14, tracking: -.05, height: 1.2);
-    final span = wide - inset * 2 + 12;
-    final widest = controls
-        .map((control) => _wide(control.label, label, scaler))
-        .reduce(math.max);
-    final across = [controls.length, 3, 2].firstWhere(
-      (count) => span / count >= math.max(narrowest, widest + 6),
-      orElse: () => 2,
-    );
-    final rows = (controls.length / across).ceil();
-    final column = span / across;
-    var tallest = 0.0;
-    for (final control in controls) {
-      tallest = math.max(
-        tallest,
-        _tall(control.label, label, column - 6, scaler),
-      );
-    }
-    final row = face + 8 + tallest;
-    final taken = 52.0 + (beside ? widget.orb.width + 6 : 0);
-    final room = wide - inset * 2 - taken;
     final tone = Tones.of(context);
+    final label = type(14, tracking: -.05, height: 1.2, color: tone.ink);
     final headline = type(
       trouble ? 17 : 19,
       weight: FontWeight.w600,
@@ -345,122 +388,53 @@ class LiveControlsState extends State<LiveControls>
       color: tone.ink,
     );
     final said = widget.problem ?? widget.status;
-    final state = _tall(said, headline, room, scaler) + (trouble ? 0 : 44);
-    final foot = math.max(beside ? widget.orb.height : 52.0, state);
-    final arrow = beside ? widget.orb.height / 2 : foot / 2;
-    final tall = 22 + rows * row + (rows - 1) * 18 + 16 + foot + 14;
-    final right = size.width - (size.width - wide) / 2;
-    final bottom = beside
-        ? widget.orb.bottom + 14
-        : size.height - math.max(MediaQuery.viewPaddingOf(context).bottom, 14);
-    final whole = Rect.fromLTRB(right - wide, bottom - tall, right, bottom);
-    final at = still ? whole : Rect.lerp(orb, whole, t)!;
-    final radius = still ? 42.0 : lerpDouble(orb.width / 2, 42, t)!;
-    final from = orb.center - whole.topLeft;
-
-    Widget emerge(Offset center, Widget child) {
-      if (still) return child;
-      final far = ((center - from).distance / (whole.longestSide * 1.1)).clamp(
-        0.0,
-        1.0,
-      );
-      final own = Interval(.04 + far * .16, 1).transform(t);
-      return Transform.translate(
-        offset: (from - center) * (1 - own),
-        child: Transform.scale(
-          scale: .2 + .8 * own,
-          child: Opacity(opacity: ((own - .22) / .5).clamp(0, 1), child: child),
-        ),
-      );
-    }
-
-    final content = SizedBox.fromSize(
-      size: whole.size,
-      child: Stack(
-        children: [
-          for (final (i, control) in controls.indexed)
-            () {
-              final left = inset - 6 + (i % across) * column;
-              final top = 22 + (i ~/ across) * (row + 18);
-              return Positioned(
-                left: left,
-                top: top,
-                width: column,
-                child: emerge(
-                  Offset(left + column / 2, top + face / 2),
-                  _Button(control, label.copyWith(color: tone.ink)),
-                ),
-              );
-            }(),
-          Positioned(
-            left: inset + 2,
-            bottom: 14,
-            height: foot,
-            width: room,
-            child: emerge(
-              Offset(inset + room / 2, whole.height - 14 - foot / 2),
-              _state(context, said, headline),
-            ),
-          ),
-          Positioned(
-            right: inset - 6 + (beside ? widget.orb.width + 6 : 0),
-            bottom: 14 + arrow - 23,
-            child: emerge(
-              Offset(
-                whole.width - inset - 24 - (beside ? widget.orb.width : 0),
-                whole.height - 14 - arrow,
-              ),
-              circle(
-                context.words.composerKeepReading,
-                Icons.expand_more,
-                talk.minimise,
-                flat: true,
-                size: 46,
-              ),
-            ),
-          ),
-        ],
+    final plan = _plan = PanelPlan.reuse(
+      _plan,
+      PanelNeeds(
+        page: MediaQuery.sizeOf(context),
+        orb: widget.orb,
+        bottom: MediaQuery.viewPaddingOf(context).bottom,
+        labels: [for (final control in controls) control.label],
+        said: said,
+        label: label,
+        headline: headline,
+        detail: trouble ? 0 : 44,
+        scaler: MediaQuery.textScalerOf(context),
       ),
     );
-    return Positioned.fromRect(
-      rect: at,
-      child: Opacity(
-        opacity:
-            (still ? unfold.value : (unfold.value * 9).clamp(0, 1)) *
-            const Interval(.6, 1).transform(widget.lift.clamp(0, 1)),
+    final shown = const Interval(.6, 1).transform(widget.lift.clamp(0, 1));
+    return Visibility(
+      visible: open || moving,
+      maintainState: true,
+      maintainAnimation: true,
+      maintainSize: true,
+      child: FadeTransition(
+        opacity: _still
+            ? unfold
+            : widget.foldable
+            ? AlwaysStoppedAnimation(shown)
+            : unfold.drive(_leaving),
         child: Listener(
-          onPointerDown: (_) {
-            held = true;
-            folding?.cancel();
-          },
-          onPointerUp: (_) {
-            held = false;
-            _wait();
-          },
-          onPointerCancel: (_) {
-            held = false;
-            _wait();
-          },
+          onPointerDown: (_) => _hold(on: true),
+          onPointerUp: (_) => _hold(on: false),
+          onPointerCancel: (_) => _hold(on: false),
           child: IgnorePointer(
             ignoring: !open,
             child: ExcludeSemantics(
               excluding: !open,
-              child: GlassSurface(
-                radius: radius,
-                overArtwork: true,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(radius),
-                  child: OverflowBox(
-                    alignment: Alignment.topLeft,
-                    minWidth: whole.width,
-                    maxWidth: whole.width,
-                    minHeight: whole.height,
-                    maxHeight: whole.height,
-                    child: Transform.translate(
-                      offset: whole.topLeft - at.topLeft,
-                      child: content,
-                    ),
+              child: GrowingGlass(
+                motion: way,
+                shape: _shape,
+                backdrop: backdrop,
+                child: Flow(
+                  delegate: _Emerging(
+                    way,
+                    unfold,
+                    () => orbNow.center,
+                    plan,
+                    still: _still,
                   ),
+                  children: _kept(context, controls, said, label, headline),
                 ),
               ),
             ),
@@ -468,6 +442,37 @@ class LiveControlsState extends State<LiveControls>
         ),
       ),
     );
+  }
+
+  List<Widget> _kept(
+    BuildContext context,
+    List<_Control> controls,
+    String said,
+    TextStyle label,
+    TextStyle headline,
+  ) {
+    final now = (
+      controls.map((it) => '${it.label} ${it.on}').join('\n'),
+      said,
+      widget.voice,
+      label,
+      headline,
+      trouble,
+      context.words.composerKeepReading,
+    );
+    if (now == _drawn) return _faces;
+    _drawn = now;
+    return _faces = [
+      for (final control in controls) _Button(control, label),
+      _state(context, said, headline),
+      circle(
+        context.words.composerKeepReading,
+        Icons.expand_more,
+        talk.minimise,
+        flat: true,
+        size: 46,
+      ),
+    ];
   }
 
   Widget _state(BuildContext context, String said, TextStyle style) {
@@ -484,33 +489,64 @@ class LiveControlsState extends State<LiveControls>
       ],
     );
   }
+}
 
-  static double _wide(String words, TextStyle style, TextScaler scaler) {
-    final painter = TextPainter(
-      text: TextSpan(text: words, style: style),
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-    )..layout();
-    final wide = painter.minIntrinsicWidth;
-    painter.dispose();
-    return wide;
+class _Emerging extends FlowDelegate {
+  _Emerging(
+    Listenable way,
+    this.unfold,
+    this.from,
+    this.plan, {
+    required this.still,
+  }) : super(repaint: way);
+  final Animation<double> unfold;
+  final ValueGetter<Offset> from;
+  final PanelPlan plan;
+  final bool still;
+
+  @override
+  BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) =>
+      plan.constraints(i);
+
+  @override
+  void paintChildren(FlowPaintingContext context) {
+    final t = unfold.value;
+    if (t <= 0) return;
+    final source = from();
+    for (var i = 0; i < context.childCount; i++) {
+      final spot = plan.spots[i];
+      if (still) {
+        context.paintChild(
+          i,
+          transform: Matrix4.translationValues(spot.left, spot.top, 0),
+        );
+        continue;
+      }
+      final (:center, :own) = plan.emerges(i, source, t);
+      final opacity = ((own - .22) / .5).clamp(0.0, 1.0);
+      if (opacity == 0) continue;
+      final size = context.getChildSize(i)!;
+      final scale = .2 + .8 * own;
+      final middle =
+          spot.topLeft +
+          size.center(Offset.zero) +
+          (source - center) * (1 - own);
+      context.paintChild(
+        i,
+        opacity: opacity,
+        transform: Matrix4.identity()
+          ..translateByDouble(middle.dx, middle.dy, 0, 1)
+          ..scaleByDouble(scale, scale, 1, 1)
+          ..translateByDouble(-size.width / 2, -size.height / 2, 0, 1),
+      );
+    }
   }
 
-  static double _tall(
-    String words,
-    TextStyle style,
-    double wide,
-    TextScaler scaler,
-  ) {
-    final painter = TextPainter(
-      text: TextSpan(text: words, style: style),
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-    )..layout(maxWidth: math.max(1, wide));
-    final tall = painter.height;
-    painter.dispose();
-    return tall;
-  }
+  @override
+  bool shouldRelayout(_Emerging old) => old.plan != plan;
+
+  @override
+  bool shouldRepaint(_Emerging old) => old.plan != plan || old.still != still;
 }
 
 class _Button extends StatelessWidget {
@@ -537,8 +573,8 @@ class _Button extends StatelessWidget {
             control.run,
             AnimatedContainer(
               duration: motion(context, 200),
-              width: LiveControlsState.face,
-              height: LiveControlsState.face,
+              width: PanelPlan.face,
+              height: PanelPlan.face,
               alignment: Alignment.center,
               decoration: BoxDecoration(shape: BoxShape.circle, color: fill),
               child: WpGlyph(control.icon, size: 26, color: ink),

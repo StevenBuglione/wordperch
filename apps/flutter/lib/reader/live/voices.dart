@@ -10,18 +10,22 @@ import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../voice/sampler.dart';
-import '../voice/scope.dart';
+import '../voice/voice_choice.dart';
 import 'talk.dart';
+
+typedef VoicesFeel = void Function(double level, {required bool waiting});
 
 class LiveVoices extends StatefulWidget {
   const LiveVoices(
     this.talk, {
-    required this.sounding,
+    required this.above,
+    required this.feel,
     required this.start,
     super.key,
   });
   final LiveTalk talk;
-  final ValueChanged<double> sounding;
+  final double above;
+  final VoicesFeel feel;
   final VoidCallback start;
 
   @override
@@ -29,16 +33,20 @@ class LiveVoices extends StatefulWidget {
 }
 
 class LiveVoicesState extends State<LiveVoices> {
+  static const _settles = Duration(milliseconds: 380);
+  static const _listens = Duration(milliseconds: 650);
   late final VoiceDesk desk = widget.talk.voices!;
+  late final VoiceChoice choice = widget.talk.choice!;
   late VoiceAgentInfo? agent = desk.offer.current;
-  late int page = _of(agent?.voice);
+  late int page = _of(choice.inUse?.voice);
   late PageController pages = _controller();
-  late final sampler = VoiceSampler(desk, () => voiceAudio(context));
-  Timer? settling, pulse;
+  late final sampler = VoiceSampler(desk, widget.talk.sound!.samples);
+  Timer? settling, listening, pulse;
   final clock = Stopwatch()..start();
-  bool failed = false, changed = false;
 
   List<SpeechVoice> get voices => agent?.voices ?? const [];
+  bool get asks => agent?.allowed == false;
+  bool get hears => agent?.samples == true && !asks && voices.isNotEmpty;
 
   int _of(String? id) =>
       math.max(0, voices.indexWhere((voice) => voice.id == id));
@@ -50,39 +58,38 @@ class LiveVoicesState extends State<LiveVoices> {
   void initState() {
     super.initState();
     sampler.addListener(_sampled);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _hear());
   }
 
   @override
   void dispose() {
     settling?.cancel();
+    listening?.cancel();
     pulse?.cancel();
     sampler
       ..removeListener(_sampled)
       ..dispose();
-    widget.sounding(0);
     pages.dispose();
     super.dispose();
   }
 
   void _sampled() {
     pulse?.cancel();
-    if (sampler.playing == null) {
-      widget.sounding(0);
-      return;
-    }
+    final waiting = sampler.loading != null;
+    widget.feel(0, waiting: waiting);
+    if (sampler.playing == null) return;
     pulse = Timer.periodic(const Duration(milliseconds: 33), (_) {
       final at = clock.elapsedMilliseconds / 1000;
-      widget.sounding(
+      widget.feel(
         .3 + .3 * math.sin(at * 9).abs() + .25 * math.sin(at * 3.1).abs(),
+        waiting: false,
       );
     });
   }
 
   void _hear() {
+    listening?.cancel();
     final now = agent;
-    if (!mounted || now == null || now.samples != true) return;
-    if (now.allowed == false || voices.isEmpty) return;
+    if (!mounted || now == null || !hears) return;
     unawaited(
       sampler.hear(
         now,
@@ -92,50 +99,44 @@ class LiveVoicesState extends State<LiveVoices> {
     );
   }
 
-  bool get asks => agent?.allowed == false;
-
-  Future<bool> finish() async {
-    if (settling?.isActive ?? false) {
-      settling!.cancel();
-      await _use();
-    }
-    return changed;
-  }
-
   Future<void> _begin() async {
     settling?.cancel();
-    await _use(agreed: true);
-    if (mounted && !failed) widget.start();
+    _want();
+    final saved = await choice.save(agreed: true);
+    if (mounted && saved) widget.start();
+  }
+
+  void _want() {
+    final now = agent;
+    if (now == null) return;
+    choice.want(now, voices.isEmpty ? null : voices[page].id);
   }
 
   void _arrived(int next) {
     Haptics.select();
     setState(() => page = next);
+    _want();
     settling?.cancel();
+    listening?.cancel();
     sampler.stop();
-    settling = Timer(const Duration(milliseconds: 380), () {
-      _hear();
-      unawaited(_use());
-    });
+    settling = Timer(_settles, () => unawaited(choice.save()));
+    listening = Timer(_listens, _hear);
   }
 
-  Future<void> _use({bool agreed = false}) async {
-    final now = agent;
-    if (now == null || asks && !agreed) return;
-    final voice = voices.isEmpty ? null : voices[page];
-    try {
-      await desk.change(now, allowed: true, voice: voice?.id);
-      changed = true;
-      if (mounted && failed) setState(() => failed = false);
-    } on Object catch (_) {
-      if (mounted) setState(() => failed = true);
-    }
+  void _go(int to) {
+    if (to == page) return sampler.active ? sampler.stop() : _hear();
+    if (to < 0 || to >= voices.length) return;
+    unawaited(
+      pages.animateToPage(to, duration: motion(context, 320), curve: curve),
+    );
   }
 
   void _switch(VoiceAgentInfo next) {
     if (next.connectable) return unawaited(widget.talk.signIn());
     if (next.id == agent?.id || next.problem != null) return;
     Haptics.select();
+    settling?.cancel();
+    listening?.cancel();
     sampler.stop();
     final old = pages;
     setState(() {
@@ -144,45 +145,48 @@ class LiveVoicesState extends State<LiveVoices> {
       pages = _controller();
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
-    unawaited(_use().then((_) => _hear()));
+    _want();
+    unawaited(choice.save());
   }
 
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
     final scale = MediaQuery.textScalerOf(context).scale(1);
+    final names = 46 + 62 * math.min(scale, 2.0);
     return Column(
       children: [
         SizedBox(
-          height: 46 + 62 * math.min(scale, 2),
+          height: widget.above + names,
           child: voices.isEmpty
-              ? Center(
-                  child: text(
-                    agent?.name_ ?? '',
-                    34,
-                    weight: FontWeight.w700,
-                    tracking: -.9,
-                    lines: 1,
+              ? Padding(
+                  padding: EdgeInsets.only(top: widget.above),
+                  child: Center(
+                    child: text(
+                      agent?.name_ ?? '',
+                      34,
+                      weight: FontWeight.w700,
+                      tracking: -.9,
+                      lines: 1,
+                    ),
                   ),
                 )
-              : PageView.builder(
-                  key: ValueKey(agent?.id),
-                  controller: pages,
-                  onPageChanged: _arrived,
-                  itemCount: voices.length,
-                  itemBuilder: _voice,
-                ),
+              : _carousel(context),
         ),
-        if (failed)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: text(context.words.composerLost, 15, color: muted),
+        ListenableBuilder(
+          listenable: Listenable.merge([sampler, choice]),
+          builder: (context, _) => _Standing(
+            icon: _standing(context).$1,
+            words: _standing(context).$2,
+            waits: sampler.loading != null || choice.saving,
           ),
+        ),
         Expanded(
           child: Align(
             alignment: Alignment.bottomCenter,
             child: ListView(
               shrinkWrap: true,
+              physics: const ClampingScrollPhysics(),
               padding: const EdgeInsets.symmetric(horizontal: 24),
               children: [
                 for (final (i, each) in desk.offer.agents.indexed) ...[
@@ -242,59 +246,105 @@ class LiveVoicesState extends State<LiveVoices> {
     );
   }
 
+  String _name(String? id) =>
+      voices.where((voice) => voice.id == id).firstOrNull?.name_ ??
+      agent?.name_ ??
+      '';
+
+  (IconData?, String) _standing(BuildContext context) {
+    final w = context.words;
+    if (asks) return (null, '');
+    if (choice.failed) {
+      final kept = desk.offer.current;
+      final name =
+          kept?.voices
+              .where((voice) => voice.id == kept.voice)
+              .firstOrNull
+              ?.name_ ??
+          kept?.name_ ??
+          '';
+      return (Icons.error_outline_rounded, w.voicePickKept(name));
+    }
+    if (choice.saving) return (null, w.voicePickSaving);
+    if (sampler.loading != null) return (null, w.voicePickLoading);
+    if (sampler.problem != null) return (null, w.listenVoicesFailed);
+    final now = choice.inUse;
+    final uses =
+        now?.agent == agent?.id &&
+        (voices.isEmpty || now?.voice == voices[page].id);
+    return uses ? (Icons.check_rounded, w.voicePickInUse) : (null, '');
+  }
+
+  Widget _carousel(BuildContext context) => Semantics(
+    container: true,
+    label: context.words.talkVoice,
+    value: _name(voices[page].id),
+    increasedValue: page + 1 < voices.length ? voices[page + 1].name_ : null,
+    decreasedValue: page > 0 ? voices[page - 1].name_ : null,
+    onIncrease: page + 1 < voices.length ? () => _go(page + 1) : null,
+    onDecrease: page > 0 ? () => _go(page - 1) : null,
+    child: PageView.builder(
+      key: ValueKey(agent?.id),
+      controller: pages,
+      onPageChanged: _arrived,
+      itemCount: voices.length,
+      itemBuilder: _voice,
+    ),
+  );
+
   Widget _voice(BuildContext context, int i) {
     final voice = voices[i];
-    return AnimatedBuilder(
-      animation: pages,
-      builder: (context, child) {
-        final at = pages.hasClients && pages.position.haveDimensions
-            ? pages.page!
-            : page.toDouble();
-        final away = (at - i).abs().clamp(0.0, 1.0);
-        return Transform.scale(
-          scale: 1 - .34 * away,
-          child: Opacity(opacity: 1 - .66 * away, child: child),
-        );
-      },
-      child: Press(
-        [voice.name_, ?voice.description].join(', '),
-        () {
-          if (i == page) return _hear();
-          unawaited(
-            pages.animateToPage(
-              i,
-              duration: motion(context, 320),
-              curve: curve,
+    final label = [voice.name_, ?voice.description].join(', ');
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: () => _go(i),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _go(i),
+        child: Padding(
+          padding: EdgeInsets.only(top: widget.above),
+          child: AnimatedBuilder(
+            animation: pages,
+            builder: (context, child) {
+              final at = pages.hasClients && pages.position.haveDimensions
+                  ? pages.page!
+                  : page.toDouble();
+              final away = (at - i).abs().clamp(0.0, 1.0);
+              return Transform.scale(
+                scale: 1 - .34 * away,
+                child: Opacity(opacity: 1 - .66 * away, child: child),
+              );
+            },
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: text(
+                    voice.name_,
+                    36,
+                    weight: FontWeight.w700,
+                    tracking: -1,
+                    height: 1.1,
+                    lines: 1,
+                  ),
+                ),
+                if (voice.description case final about?) ...[
+                  gap(4),
+                  text(
+                    about,
+                    16,
+                    color: Tones.of(context).coverCaption,
+                    align: TextAlign.center,
+                    lines: 2,
+                  ),
+                ],
+              ],
             ),
-          );
-        },
-        Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: text(
-                voice.name_,
-                36,
-                weight: FontWeight.w700,
-                tracking: -1,
-                height: 1.1,
-                lines: 1,
-              ),
-            ),
-            if (voice.description case final about?) ...[
-              gap(4),
-              text(
-                about,
-                16,
-                color: Tones.of(context).coverCaption,
-                align: TextAlign.center,
-                lines: 2,
-              ),
-            ],
-          ],
+          ),
         ),
-        grow: false,
       ),
     );
   }
@@ -365,6 +415,54 @@ class LiveVoicesState extends State<LiveVoices> {
         ),
         grow: false,
         radius: 12,
+      ),
+    );
+  }
+}
+
+class _Standing extends StatelessWidget {
+  const _Standing({
+    required this.icon,
+    required this.words,
+    required this.waits,
+  });
+  final IconData? icon;
+  final String words;
+  final bool waits;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = Tones.of(context);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 40),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+        child: AnimatedSwitcher(
+          duration: motion(context, 180),
+          child: Semantics(
+            key: ValueKey(words),
+            liveRegion: true,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 8,
+              children: [
+                if (waits)
+                  SizedBox.square(
+                    dimension: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 1.8,
+                      color: tone.ink,
+                    ),
+                  )
+                else if (icon case final icon?)
+                  WpGlyph(icon, size: 17, color: tone.ink),
+                Flexible(
+                  child: text(words, 15.5, color: tone.ink, height: 1.25),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

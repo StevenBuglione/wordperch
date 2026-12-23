@@ -72,22 +72,25 @@ class PreviewTalks {
   PreviewHold? hold;
   ThinkingReplay? replay;
   int opened = 0;
+  final mouth = PreviewMouth();
+
+  VoiceAudio sound() =>
+      PreviewSound(denied: hold == PreviewHold.denied, mouth: mouth);
 
   Conversation create(
     VoiceAgentInfo agent,
-    VoiceDeeds? deeds, [
-    PreviewSound? device,
-  ]) {
-    final sound = device ?? PreviewSound(denied: hold == PreviewHold.denied);
+    VoiceDeeds? deeds,
+    VoiceAudio audio,
+  ) {
     return Conversation(
       () async {
         opened++;
         if (hold == PreviewHold.lost && opened > 1) {
           throw const ApiFailure(0, 'voice_unavailable');
         }
-        return _PreviewWire(this, sound, agent);
+        return _PreviewWire(this, mouth, agent);
       },
-      sound,
+      audio,
       agent,
       simulated: true,
       deeds: deeds,
@@ -139,12 +142,17 @@ void replayWork(
   }
 }
 
+class PreviewMouth {
+  bool talking = false;
+}
+
 class PreviewSound implements VoiceAudio {
   @override
   int get delay => 0;
-  PreviewSound({this.denied = false});
+  PreviewSound({this.denied = false, PreviewMouth? mouth})
+    : mouth = mouth ?? PreviewMouth();
   final bool denied;
-  bool talking = false;
+  final PreviewMouth mouth;
   Timer? _microphone;
   final _playing = <Timer>[];
   final _clock = Stopwatch()..start();
@@ -155,7 +163,7 @@ class PreviewSound implements VoiceAudio {
     if (denied) return const MicrophoneRefused();
     _microphone?.cancel();
     _microphone = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      chunk(previewTone(talking ? _speech(_tick++) : .24));
+      chunk(previewTone(mouth.talking ? _speech(_tick++) : .24));
     });
     return const MicrophoneOpen();
   }
@@ -183,7 +191,7 @@ class PreviewSound implements VoiceAudio {
   }
 
   @override
-  void chime(Uint8List pcm) {}
+  void chime(Uint8List pcm, {VoidCallback? over}) => over?.call();
 
   @override
   Future<void> release([Uint8List? last]) async {
@@ -193,9 +201,9 @@ class PreviewSound implements VoiceAudio {
 }
 
 class _PreviewWire implements VoiceWire {
-  _PreviewWire(this.talks, this.sound, this.agent);
+  _PreviewWire(this.talks, this.mouth, this.agent);
   final PreviewTalks talks;
-  final PreviewSound sound;
+  final PreviewMouth mouth;
   final VoiceAgentInfo agent;
   final _frames = StreamController<Object>();
   final _pending = <Timer>[];
@@ -218,7 +226,7 @@ class _PreviewWire implements VoiceWire {
       timer.cancel();
     }
     _pending.clear();
-    sound.talking = false;
+    mouth.talking = false;
     _busy = false;
   }
 
@@ -259,7 +267,7 @@ class _PreviewWire implements VoiceWire {
         if (!_busy) _next(1500);
       case 'mute':
         _open = false;
-        if (sound.talking) _quiet();
+        if (mouth.talking) _quiet();
       case 'cancel':
         _quiet();
         _tell(VoiceStopped(answer: _answer));
@@ -280,7 +288,7 @@ class _PreviewWire implements VoiceWire {
 
   void _hear(_Line line, {bool over = false}) {
     _busy = true;
-    sound.talking = true;
+    mouth.talking = true;
     final turn = ++_turn;
     final begins = over ? 520 : 180;
     _at(begins, () => _tell(VoiceSpeech(turn: turn, answer: _answer)));
@@ -293,7 +301,7 @@ class _PreviewWire implements VoiceWire {
       });
     }
     final ends = begins + words.length * 270 + 500;
-    _at(ends - 250, () => sound.talking = false);
+    _at(ends - 250, () => mouth.talking = false);
     _at(ends, () {
       _tell(VoiceHeard(text: line.asked, final_: true, turn: turn));
     });
@@ -332,7 +340,7 @@ class _PreviewWire implements VoiceWire {
     if (cut != null && agent.interrupts && _line < _script.length) {
       _at(seconds * 1000 * cut, () {
         final next = _script[_line++];
-        sound.talking = true;
+        mouth.talking = true;
         _at(520, () {
           _quiet();
           _hear(next, over: true);
@@ -385,7 +393,7 @@ class _PreviewWire implements VoiceWire {
 
     switch (hold) {
       case PreviewHold.listening:
-        sound.talking = true;
+        mouth.talking = true;
         final turn = ++_turn;
         _at(150, () {
           _tell(VoiceSpeech(turn: turn, answer: 0));

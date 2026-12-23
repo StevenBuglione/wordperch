@@ -6,6 +6,7 @@ import 'audio.dart';
 
 class DeviceAudio implements VoiceAudio {
   DeviceAudio() {
+    _owner?._taken();
     _owner = this;
     _bridge.setMethodCallHandler(_incoming);
   }
@@ -63,6 +64,13 @@ class DeviceAudio implements VoiceAudio {
     _input = null;
   }
 
+  void _taken() {
+    final lost = _lost;
+    _forget();
+    _done();
+    lost?.call('interrupted');
+  }
+
   @override
   void stopHearing() {
     _forget();
@@ -70,18 +78,22 @@ class DeviceAudio implements VoiceAudio {
   }
 
   @override
-  void play(Uint8List pcm, VoidCallback drained) {
+  void play(Uint8List pcm, VoidCallback drained) =>
+      _sound(pcm, drained, whole: false);
+
+  void _sound(Uint8List pcm, VoidCallback drained, {required bool whole}) {
     final id = ++_next;
     _output = id;
     _drained = drained;
-    unawaited(_play(id, pcm));
+    unawaited(_play(id, pcm, whole: whole));
   }
 
-  Future<void> _play(int id, Uint8List pcm) async {
+  Future<void> _play(int id, Uint8List pcm, {required bool whole}) async {
     try {
       final late = await _bridge.invokeMethod<int>('play', {
         'id': id,
         'pcm': pcm,
+        if (whole) 'whole': true,
       });
       delay = (late ?? 0).clamp(0, _longestDelay);
     } on Object {
@@ -97,17 +109,20 @@ class DeviceAudio implements VoiceAudio {
   }
 
   @override
-  void chime(Uint8List pcm) {
-    if (_drained == null && _owner == this) play(pcm, () {});
+  void chime(Uint8List pcm, {VoidCallback? over}) {
+    final free = _drained == null && _owner == this;
+    if (!free) return over?.call();
+    _sound(pcm, over ?? () {}, whole: true);
   }
 
   @override
   Future<void> release([Uint8List? last]) async {
     if (_owner != this || _leaving) return;
     _leaving = true;
+    _forget();
     if (last != null) {
       final said = Completer<void>();
-      play(last, said.complete);
+      _sound(last, said.complete, whole: true);
       await said.future.timeout(longestGoodbye, onTimeout: () {});
     }
     if (_owner != this) return;

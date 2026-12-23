@@ -48,14 +48,17 @@ VoidCallback? sampleBookTalk(
   };
 }
 
-Conversation sampleConversation(VoiceAgentInfo agent, VoiceDeeds? deeds) =>
-    Conversation(
-      () async => _Voice(acts: deeds != null),
-      SampleAudio(),
-      agent,
-      simulated: true,
-      deeds: deeds,
-    );
+Conversation sampleConversation(
+  VoiceAgentInfo agent,
+  VoiceDeeds? deeds, [
+  VoiceAudio? audio,
+]) => Conversation(
+  () async => _Voice(acts: deeds != null),
+  audio ?? SampleAudio(),
+  agent,
+  simulated: true,
+  deeds: deeds,
+);
 
 class SampleAudio implements VoiceAudio {
   @override
@@ -65,7 +68,7 @@ class SampleAudio implements VoiceAudio {
   Future<Microphone> hear(void Function(Uint8List) chunk, {Lost? lost}) async =>
       const MicrophoneOpen();
   @override
-  void chime(Uint8List pcm) {}
+  void chime(Uint8List pcm, {void Function()? over}) => over?.call();
   @override
   void stopHearing() {}
   @override

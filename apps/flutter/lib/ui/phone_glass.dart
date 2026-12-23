@@ -4,6 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'glass_flight.dart';
 
+const phoneGlassShadow = [
+  BoxShadow(color: Color(0x26000000), blurRadius: 17, offset: Offset(0, 5)),
+  BoxShadow(color: Color(0x15000000), blurRadius: 3, offset: Offset(0, 1)),
+];
+
 class PhoneGlass extends StatefulWidget {
   const PhoneGlass({
     required this.radius,
@@ -48,18 +53,7 @@ class _PhoneGlassState extends State<PhoneGlass> {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: corners,
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x26000000),
-            blurRadius: 17,
-            offset: Offset(0, 5),
-          ),
-          BoxShadow(
-            color: Color(0x15000000),
-            blurRadius: 3,
-            offset: Offset(0, 1),
-          ),
-        ],
+        boxShadow: phoneGlassShadow,
       ),
       child: ClipRRect(
         borderRadius: corners,
@@ -93,8 +87,8 @@ class _PhoneGlassState extends State<PhoneGlass> {
               onPointerUp: _end,
               onPointerCancel: _end,
               child: CustomPaint(
-                painter: _TouchLight(_light),
-                foregroundPainter: _Rim(radius, _light, widget.dock),
+                painter: TouchLight(_light),
+                foregroundPainter: PhoneRim(radius, _light, widget.dock),
                 child: widget.child,
               ),
             ),
@@ -104,6 +98,9 @@ class _PhoneGlassState extends State<PhoneGlass> {
     );
   }
 }
+
+ui.ImageFilter artGlass([double scale = 1]) =>
+    _material(11 * scale, .37, .70, 23);
 
 ui.ImageFilter _material(
   double sigma,
@@ -146,19 +143,20 @@ ui.ImageFilter _material(
 }
 
 final _dock = _material(14, .24, .5, 34);
-final _art = _material(11, .37, .70, 23);
+final _art = artGlass();
 final _control = _material(14, .34, .46, 26);
 final _menu = _material(22, .26, .35, 33);
 
-class _TouchLight extends CustomPainter {
-  _TouchLight(this.point) : super(repaint: point);
+class TouchLight extends CustomPainter {
+  TouchLight(this.point) : super(repaint: point);
   final ValueNotifier<Offset?> point;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final p = point.value;
+  void paint(Canvas canvas, Size size) =>
+      draw(canvas, Offset.zero & size, point.value);
+
+  static void draw(Canvas canvas, Rect area, Offset? p) {
     if (p == null) return;
-    final area = Offset.zero & size;
     canvas.drawRect(
       area,
       Paint()
@@ -170,10 +168,10 @@ class _TouchLight extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TouchLight old) => old.point != point;
+  bool shouldRepaint(TouchLight old) => old.point != point;
 }
 
-class _Rim extends CustomPainter {
+class PhoneRim extends CustomPainter {
   static const _dockRim = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
@@ -199,15 +197,23 @@ class _Rim extends CustomPainter {
     stops: [0, .15, .52, .84, 1],
   );
 
-  _Rim(this.radius, this.point, this.dock) : super(repaint: point);
+  PhoneRim(this.radius, this.point, this.dock) : super(repaint: point);
   final double radius;
   final bool dock;
   final ValueNotifier<Offset?> point;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    if (size.shortestSide < 2) return;
-    final area = Offset.zero & size;
+  void paint(Canvas canvas, Size size) =>
+      draw(canvas, Offset.zero & size, radius, light: point.value, dock: dock);
+
+  static void draw(
+    Canvas canvas,
+    Rect area,
+    double radius, {
+    Offset? light,
+    bool dock = false,
+  }) {
+    if (area.shortestSide < 2) return;
     final rim = RRect.fromRectAndRadius(
       area.deflate(.45),
       Radius.circular(radius),
@@ -216,7 +222,7 @@ class _Rim extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = .9;
     edge.shader = (dock ? _dockRim : _controlRim).createShader(area);
-    if (size.shortestSide >= 12) {
+    if (area.shortestSide >= 12) {
       final depth = const LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
@@ -238,8 +244,7 @@ class _Rim extends CustomPainter {
       );
     }
     canvas.drawRRect(rim, edge);
-    final p = point.value;
-    if (p != null) {
+    if (light case final p?) {
       edge.shader = ui.Gradient.radial(p, 88, const [
         Color(0xcaffffff),
         Color(0x00ffffff),
@@ -249,6 +254,6 @@ class _Rim extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Rim old) =>
+  bool shouldRepaint(PhoneRim old) =>
       radius != old.radius || point != old.point || dock != old.dock;
 }

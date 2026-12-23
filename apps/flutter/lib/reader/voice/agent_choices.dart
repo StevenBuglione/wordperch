@@ -15,6 +15,7 @@ import '../intelligence/sign_in.dart';
 import '../library_session.dart';
 import '../settings/options.dart';
 import '../settings/phone_rows.dart';
+import 'call_sound.dart';
 import 'sampler.dart';
 import 'scope.dart';
 import 'voice_picker.dart';
@@ -195,13 +196,16 @@ class _AgentsState extends State<AgentChoices> {
 
   Widget voices(VoiceAgentInfo agent) {
     final asks = agent.allowed == false;
-    return VoicePicker(
-      agent,
-      asks ? voiceOf(agent) : agent.voice,
-      key: ValueKey(agent.id),
-      sampler: agent.samples == true && !asks ? sampler : null,
-      browse: (id) => picked[agent.id] = id,
-      use: asks ? null : () => unawaited(keep(agent)),
+    return ValueListenableBuilder(
+      valueListenable: CallSound.busy,
+      builder: (context, calling, _) => VoicePicker(
+        agent,
+        asks ? voiceOf(agent) : agent.voice,
+        key: ValueKey(agent.id),
+        sampler: agent.samples == true && !asks && !calling ? sampler : null,
+        browse: (id) => picked[agent.id] = id,
+        use: asks ? null : () => unawaited(keep(agent)),
+      ),
     );
   }
 
@@ -211,7 +215,8 @@ class _AgentsState extends State<AgentChoices> {
     final sounds = agent.voices.isNotEmpty && agent.samples == true;
     final notes = [
       if (sounds && asks) w.voicePickFirst(agent.name_),
-      if (sounds && !asks) w.voicePickSwipe,
+      if (sounds && !asks)
+        CallSound.busy.value ? w.voicePickAfterCall : w.voicePickSwipe,
       if (sounds && !asks && agent.paidBy == PluginPayer.reader)
         w.voicePickPlan,
       w.voiceGoes(agent.destination),

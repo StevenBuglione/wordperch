@@ -51,6 +51,7 @@ class _LiveSceneState extends State<LiveScene>
   StagePicture? now, before;
   StageAnchor? from;
   String? carried;
+  bool still = false;
 
   StageShow get show => widget.run.show;
 
@@ -60,6 +61,12 @@ class _LiveSceneState extends State<LiveScene>
     now = show.shown;
     change.value = 1;
     widget.run.addListener(_follow);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    still = MediaQuery.disableAnimationsOf(context);
   }
 
   @override
@@ -82,7 +89,6 @@ class _LiveSceneState extends State<LiveScene>
   void _follow() {
     final next = show.shown;
     if (next != now) {
-      final still = MediaQuery.disableAnimationsOf(context);
       final thing = show.looking == null && !still ? show.carry : null;
       before = still ? null : now;
       from = before == null || thing == null ? null : anchors[before]?[thing];
@@ -116,7 +122,6 @@ class _LiveSceneState extends State<LiveScene>
   }
 
   Widget _picture(StagePicture picture, {required bool leaving}) {
-    final still = MediaQuery.disableAnimationsOf(context);
     final faded = Tween<double>(begin: leaving ? 1 : 0, end: leaving ? 0 : 1)
         .animate(
           CurvedAnimation(

@@ -13,6 +13,7 @@ class Device implements VoiceAudio {
   void Function(Uint8List)? capture;
   Lost? lost;
   final chimes = <Uint8List>[];
+  void Function()? rung;
   Uint8List? goodbye;
   int hears = 0, stops = 0, releases = 0, silences = 0;
   Completer<Microphone>? permission;
@@ -41,7 +42,10 @@ class Device implements VoiceAudio {
   }
 
   @override
-  void chime(Uint8List pcm) => chimes.add(pcm);
+  void chime(Uint8List pcm, {void Function()? over}) {
+    chimes.add(pcm);
+    rung = over;
+  }
 
   @override
   Future<void> release([Uint8List? last]) async {

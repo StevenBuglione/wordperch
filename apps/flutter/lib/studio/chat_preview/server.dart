@@ -208,11 +208,15 @@ class ChatPreviewClient extends http.BaseClient {
     }
   }
 
+  bool keepsVoices = true;
+  int samples = 0;
+
   Future<http.StreamedResponse> _voices(http.BaseRequest request) async {
     final parts = request.url.pathSegments;
     final id = parts.last;
     final agent = _agents.where((a) => a['id'] == id).firstOrNull;
     if (agent != null && request is http.Request && request.body.isNotEmpty) {
+      if (!keepsVoices) return _reply({'code': 'unavailable'}, 503);
       final change = jsonDecode(request.body) as Json;
       agent['voice'] = change['voice'] ?? agent['voice'];
       agent['allowed'] = change['allowed'] ?? agent['allowed'];
@@ -410,6 +414,7 @@ class ChatPreviewClient extends http.BaseClient {
       return _voices(request);
     }
     if (path.endsWith('/sample') && path.startsWith('me/voice/')) {
+      samples++;
       return http.StreamedResponse(Stream.value(List.filled(148000, 0)), 200);
     }
     if (await stageCover(path) case final cover?) {

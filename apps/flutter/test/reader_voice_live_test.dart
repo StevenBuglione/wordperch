@@ -66,7 +66,7 @@ void main() {
   Future<void> began(WidgetTester t) async {
     await connected(t);
     await talk.speak();
-    now += toneLength(readyTone);
+    audio.rung!();
   }
 
   Future<void> speech(WidgetTester t, int turn, int answer) async {
@@ -402,7 +402,7 @@ void main() {
     talk.openMicrophone();
     await t.pump();
     expect((state().problem, state().muted), (null, false));
-    now += 1000;
+    audio.rung!();
     audio.capture!(Uint8List(4));
     expect(captured(), hasLength(1));
   });
@@ -431,7 +431,7 @@ void main() {
     expect(audio.chimes, [readyTone]);
     audio.capture!(Uint8List(4));
     expect(captured(), isEmpty, reason: 'the voice must not hear the sound');
-    now += toneLength(readyTone);
+    audio.rung!();
     audio.capture!(Uint8List(4));
     expect(captured(), hasLength(1));
 
@@ -440,8 +440,10 @@ void main() {
     await talk.speak();
     expect(audio.chimes, hasLength(1), reason: 'unmuting is silent');
 
+    final stopped = audio.stops;
     await talk.hangUp();
     expect((audio.goodbye, audio.releases), (hangUpTone, 1));
+    expect(audio.stops, stopped, reason: 'the phone stays on for the sound');
     talk.end();
     expect(audio.releases, 1);
   });
@@ -451,6 +453,9 @@ void main() {
     wire().emit('dropped');
     await t.pump();
     expect(audio.chimes, [readyTone, hangUpTone]);
+    final stopped = audio.stops;
+    audio.rung!();
+    expect(audio.stops, stopped + 1);
   });
 
   test('the call sounds are short, soft and end in silence', () {
@@ -458,7 +463,7 @@ void main() {
       final samples = tone.buffer.asInt16List();
       final peak = samples.map((s) => s.abs()).reduce((a, b) => a > b ? a : b);
       expect(toneLength(tone), inInclusiveRange(300, 600));
-      expect(peak, inInclusiveRange(9000, 10000));
+      expect(peak, inInclusiveRange(7000, 7400));
       expect(samples.first.abs() + samples.last.abs(), lessThan(60));
     }
   });
@@ -472,7 +477,11 @@ void main() {
       (state().phase, state().problem),
       (LivePhase.ended, LiveProblem.dropped),
     );
-    expect((audio.stops, sockets.length), (1, 1));
+    expect((audio.stops, sockets.length), (0, 1));
+    audio.capture!(Uint8List(4));
+    expect(captured(), isEmpty, reason: 'nothing is sent after the drop');
+    audio.rung!();
+    expect(audio.stops, 1);
     talk.resume();
     expect(state().phase, LivePhase.reconnecting);
     await t.pump();
@@ -500,6 +509,7 @@ void main() {
     talk.state.addListener(() => changes++);
     final loud = Uint8List(second)..fillRange(0, second, 0x40);
     audio.capture!(loud);
+    await t.pump(const Duration(milliseconds: meterStep));
     expect(state().input, greaterThan(.8));
     expect((state().agent, state().voice), ('Home voice', 'Bass'));
     await asked(t, 1, 'Why?');
@@ -650,6 +660,7 @@ void main() {
     expect(played, [...played]..sort());
 
     audio.capture!(rising(8));
+    await t.pump(const Duration(milliseconds: meterStep));
     expect(state().input, greaterThan(0));
     talk.mute();
     expect(state().input, 0);

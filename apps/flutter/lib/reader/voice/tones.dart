@@ -2,34 +2,39 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 const _rate = 24000;
-const _loudest = .3;
+const _loudest = .22;
+const _low = 440.0, _high = 659.26;
 
 typedef _Note = ({double pitch, double at, double lasts});
 
 final Uint8List readyTone = _tone(const [
-  (pitch: 523.25, at: 0, lasts: .30),
-  (pitch: 783.99, at: .11, lasts: .42),
+  (pitch: _low, at: 0, lasts: .30),
+  (pitch: _high, at: .11, lasts: .36),
 ]);
 
 final Uint8List hangUpTone = _tone(const [
-  (pitch: 587.33, at: 0, lasts: .26),
-  (pitch: 392.00, at: .13, lasts: .40),
+  (pitch: _high, at: 0, lasts: .28),
+  (pitch: _low, at: .12, lasts: .38),
 ]);
 
 int toneLength(Uint8List pcm) => pcm.length * 1000 ~/ (_rate * 2);
 
+double _eased(double part) => .5 - .5 * math.cos(math.pi * part.clamp(0, 1));
+
 double _voice(_Note note, double at) {
   final since = at - note.at;
   if (since < 0 || since >= note.lasts) return 0;
-  final swell = math.min(1.0, since / .012);
-  final left = math.min(1.0, (note.lasts - since) / .06);
-  final fades = math.exp(-since * 9);
-  final turn = 2 * math.pi * note.pitch * since;
-  final bell =
-      math.sin(turn) +
-      .22 * math.sin(turn * 2) * math.exp(-since * 10) +
-      .08 * math.sin(turn * 3) * math.exp(-since * 18);
-  return swell * left * fades * bell;
+  final swell = _eased(since / .028);
+  final left = _eased((note.lasts - since) / .14);
+  final fades = math.exp(-since * 6.5);
+  double wave(double times) =>
+      math.sin(2 * math.pi * note.pitch * times * since);
+  final warm =
+      .5 * wave(.9985) +
+      .5 * wave(1.0015) +
+      .16 * wave(2) * math.exp(-since * 9) +
+      .05 * wave(3) * math.exp(-since * 20);
+  return swell * left * fades * warm;
 }
 
 Uint8List _tone(List<_Note> notes) {
