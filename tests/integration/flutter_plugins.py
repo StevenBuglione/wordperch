@@ -74,7 +74,7 @@ def upload(browser, wp, owner, width, height, errors):
         status, body = send(COMPONENT.name, COMPONENT.read_bytes())
         assert status == 201 and body["id"] == "fixture.probe" and body["status"] == "AWAITING_APPROVAL", (status, body)
         expect(page.get_by_text("Probe", exact=False).first).to_be_attached()
-        status, body = send("view-lab.jar", synthetic_jar())
+        status, body = send("view-lab.wasm", synthetic_jar())
         assert (status, body.get("code")) == (422, "invalid_plugin"), (status, body)
         toast(JAVA)
         listed = {p["id"] for p in wp.request("admin/plugins", session=owner)[0]["plugins"]}

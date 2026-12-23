@@ -49,6 +49,11 @@ def verify(browser, width, height):
             see(label)
 
         see("People" if phone else "System health")
+        if phone:
+            see("Finish setting up your server")
+            click(page, "I’m done")
+            expect(button(page, "I’m done")).to_have_count(0)
+            assert wp.request("admin/setup", session=owner)[0]["dismissed"] is True
         visit("Libraries", "Review new library")
         visit("Readers and devices", "Invite a WordPerch reader")
         click(page, "Permissions")
@@ -77,10 +82,14 @@ def verify(browser, width, height):
         see("Add registry")
         if phone:
             visit("Backups", "Back up now")
-            visit("Updates", "Release notes")
+            click(page, "Back")
+            page.get_by_role("button", name=re.compile("^Updates")).first.click()
+            see("This server")
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(700)
             visit("Jobs", "Activity")
         else:
-            visit("Jobs", "Back up now")
+            visit("Jobs", "Backups")
         visit("API keys", "Make key")
         if phone:
             visit("Settings", "System health")
