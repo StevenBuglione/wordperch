@@ -195,7 +195,7 @@ fn ready() -> Bench<Antigravity> {
 fn talking() -> Bench<Antigravity> {
     let mut bench = ready();
     bench.line(&json!({"event": "voice", "on": true}));
-    assert_eq!(bench.outputs, [Output::Started(None)]);
+    assert_eq!(bench.outputs, [Output::Question(false), Output::Started(None)]);
     bench.outputs.clear();
     bench
 }
