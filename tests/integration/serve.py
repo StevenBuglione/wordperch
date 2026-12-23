@@ -550,6 +550,28 @@ def metadata_rows(db, reader, edition, href, now):
                     protected, review, reader, now - 500 + n))
 
 
+def music_folder(tmp: Path):
+    """The owner's music: generated tones in every format, hard-linked as download programs keep them, a playlist that
+    also names a file outside its folder, a damaged file, a hard link to a letter, and symbolic links out of the folder.
+    `Private` is there to be left alone."""
+    fixtures = Path(__file__).resolve().parents[1] / "fixtures/music"
+    sound, private, downloads = tmp / "music/Sound", tmp / "music/Private", tmp / "downloads"
+    sound.mkdir(parents=True)
+    private.mkdir()
+    downloads.mkdir()
+    for tone in fixtures.glob("tide.*"):
+        (sound / tone.name).hardlink_to(shutil.copy(tone, downloads))
+    letter = downloads / "letter.txt"
+    letter.write_text("Dear reader, this isn't music.")
+    (sound / "letter.mp3").hardlink_to(letter)
+    shutil.copy(fixtures / "tide.wav", private / "secret.wav")
+    (sound / "Evening.m3u").write_text("#EXTM3U\ntide.flac\n../Private/secret.wav\ntide.mp3\n")
+    (sound / "damaged.mp3").write_bytes(b"not music" * 100)
+    (sound / "linked.wav").symlink_to(private / "secret.wav")
+    (tmp / "music/Linked").symlink_to(private)
+    return tmp / "music"
+
+
 def fresh_install(server, env, tmp: Path):
     """A claimed install with no library, as an owner has it before connecting Kavita: its state, environment and the
     owner's cookie. Prepared on [server], the one that prepared the main install, which is stopped again."""
@@ -664,7 +686,7 @@ def main():
         reader_data_rows(tmp, book)
         thrown_rows(tmp)
         receivers = Receivers().start()
-        env.update(receivers.env())
+        env.update(receivers.env(), WORDPERCH_MUSIC_DIR=str(music_folder(tmp)))
         fresh, fresh_env, fresh_owner = fresh_install(wp.server, env, tmp)
         plans, fresh_plans = plan(kinds, tmp, env), plan(kinds, fresh, fresh_env)
         processes = []
@@ -691,14 +713,15 @@ def main():
 
 
 PLUGIN_FIXTURES = ("greeter-v1", "greeter-v2", "broken", "hook-recorder", "view-lab", "boundary-lab", "probe")
+PLUGIN_SAMPLES = ("hello-music", "hello-remote")
 
 
 def plugin_fixtures():
-    """Each plugin fixture's WebAssembly component, where built (#269)."""
+    """Each plugin fixture's WebAssembly component, and the samples the suite installs, where built (#269)."""
     root = Path(__file__).resolve().parents[2]
     found = {}
-    for name in PLUGIN_FIXTURES:
-        wasm = root / f"plugins/fixtures/{name}/{name}.wasm"
+    for folder, name in [*(("fixtures", name) for name in PLUGIN_FIXTURES), *(("samples", name) for name in PLUGIN_SAMPLES)]:
+        wasm = root / f"plugins/{folder}/{name}/{name}.wasm"
         found[name] = {"wasm": str(wasm) if wasm.is_file() else None}
     return found
 

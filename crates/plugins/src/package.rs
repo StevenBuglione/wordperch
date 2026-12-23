@@ -3,7 +3,7 @@ use wasmtime::Engine;
 use wasmtime::component::Component;
 
 use crate::engine;
-use crate::manifest::{Manifest, READING_ALOUD};
+use crate::manifest::{BACKGROUND_MUSIC, Manifest, MusicSpec, READING_ALOUD};
 
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
 pub const MAX_MANIFEST: usize = 64 * 1024;
@@ -22,6 +22,8 @@ pub const IMPORTS: &[&str] = &[
     "http",
     "library",
     "service",
+    "media",
+    "music-types",
 ];
 pub const EXPORTS: &[&str] = &[
     "plugin",
@@ -169,21 +171,26 @@ fn check_interfaces(engine: &Engine, component: &Component, testing: bool) -> Re
 }
 
 fn check_provided(engine: &Engine, component: &Component, manifest: &Manifest) -> Result<(), InvalidPlugin> {
-    for one in &manifest.provides {
-        if one.contract != READING_ALOUD {
-            return Err(invalid(format!(
-                "This server can't use '{}' from this kind of plugin yet.",
-                one.contract
-            )));
-        }
-    }
-    let speech = format!("wordperch:plugin/{SPEECH}{VERSION}");
     let ty = component.component_type();
-    let exported = ty.exports(engine).any(|(name, _)| name == speech);
-    if manifest.provides(READING_ALOUD) && !exported {
-        return Err(invalid(format!(
-            "The manifest provides '{READING_ALOUD}', but the plugin does not export {speech}."
-        )));
+    for one in &manifest.provides {
+        let interfaces = match one.contract.as_str() {
+            READING_ALOUD => vec![SPEECH],
+            BACKGROUND_MUSIC => manifest.music.iter().flat_map(MusicSpec::interfaces).collect(),
+            other => {
+                return Err(invalid(format!(
+                    "This server can't use '{other}' from this kind of plugin yet."
+                )));
+            }
+        };
+        for interface in interfaces {
+            let export = format!("wordperch:plugin/{interface}{VERSION}");
+            if !ty.exports(engine).any(|(name, _)| name == export) {
+                return Err(invalid(format!(
+                    "The manifest provides '{}', but the plugin does not export {export}.",
+                    one.contract
+                )));
+            }
+        }
     }
     Ok(())
 }

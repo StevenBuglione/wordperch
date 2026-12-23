@@ -1,0 +1,29 @@
+{
+  "id": "__name__",
+  "name": "__label__",
+  "version": "0.1.0",
+  "api": 2,
+  "apiMinor": 3,
+  "description": "Plays background music from a music server you run. It never learns what you read.",
+  "author": "",
+  "permissions": ["network:service"],
+  "provides": [{ "contract": "background-music", "version": 1 }],
+  "music": {
+    "plays": ["STREAMS"],
+    "lists": ["ALBUMS", "PLAYLISTS", "TRACKS"],
+    "searches": true
+  },
+  "service": {
+    "label": "Music server",
+    "help": "The address of the server, such as https://music.example.com. Leave out v1.",
+    "key": "OPTIONAL",
+    "paths": ["v1/albums", "v1/albums/", "v1/playlists", "v1/playlists/", "v1/tracks", "v1/tracks/", "v1/search"]
+  },
+  "data": {
+    "sends": "What you look for and which songs you play. Never what you read",
+    "to": "The music server the owner entered",
+    "kept": "Nothing. The music server has its own rules",
+    "paidBy": "NOBODY",
+    "signIn": "OWNER_KEY"
+  }
+}

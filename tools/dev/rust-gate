@@ -41,8 +41,10 @@ seed() {
     [[ -d $gate/$profile ]] && continue
     from=$(ls -td "$root"/build/gate-*/"$profile"/.cargo-build-lock 2>/dev/null | head -n 1 || true)
     [[ -n $from ]] || continue
-    ours=$(cargo metadata --no-deps --format-version 1 --locked |
-      python3 -c 'import json, sys; print("\n".join(p["name"] for p in json.load(sys.stdin)["packages"]))')
+    ours=$(for workspace in Cargo.toml plugins/Cargo.toml; do
+      cargo metadata --no-deps --format-version 1 --locked --manifest-path "$workspace" |
+        python3 -c 'import json, sys; print("\n".join(p["name"] for p in json.load(sys.stdin)["packages"]))'
+    done)
     rm -rf "$gate/.seed-$profile"
     mkdir -p "$gate/.seed-$profile/build"
     # Never from a folder that is being built right now.

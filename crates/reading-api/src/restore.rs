@@ -1,4 +1,5 @@
 use crate::archive::FORMAT;
+use crate::music::Kind;
 use serde::Deserialize;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -44,6 +45,25 @@ pub struct Incoming {
     pub goals: Option<Goals>,
     #[serde(default)]
     pub shelves: Vec<Shelf>,
+    #[serde(default)]
+    pub music: Vec<Music>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Music {
+    pub book_id: String,
+    pub title: String,
+    #[serde(default)]
+    pub href: String,
+    pub kind: Kind,
+    #[serde(default)]
+    pub source: String,
+    #[serde(default)]
+    pub item: String,
+    #[serde(default)]
+    pub item_title: String,
+    pub updated_at: i64,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -220,6 +240,7 @@ impl Incoming {
         let ids = self.notes.iter().map(|n| &n.anchor.book_id);
         let ids = ids.chain(self.bookmarks.iter().map(|b| &b.anchor.book_id));
         let ids = ids.chain(self.places.iter().map(|p| &p.anchor.book_id));
+        let ids = ids.chain(self.music.iter().filter(|m| !m.href.is_empty()).map(|m| &m.book_id));
         distinct(ids.chain(self.chapters.iter().map(|c| &c.book_id)))
     }
 
@@ -227,6 +248,7 @@ impl Incoming {
         let placed = self.with_places();
         let others = self.marks.iter().map(|m| &m.book_id);
         let others = others.chain(self.ratings.iter().map(|r| &r.book_id));
+        let others = others.chain(self.music.iter().map(|m| &m.book_id));
         let others = others.chain(self.reading_time.iter().map(|t| &t.book_id));
         let all = distinct(
             placed
@@ -258,6 +280,7 @@ pub struct Report {
     pub finishes: i32,
     pub goals: i32,
     pub shelves: i32,
+    pub music: i32,
     pub already_here: i32,
     pub missing_books: Vec<String>,
     pub unplaced: Vec<String>,

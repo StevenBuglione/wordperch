@@ -14,7 +14,7 @@ use crate::imports::{Env, Services, State};
 use crate::manifest::{READING_ALOUD, network_host};
 use crate::package::{self, InvalidPlugin, Package};
 use crate::reviewed::{self, Developer};
-use crate::running::{Limits, ReadsAloud, Running, Start};
+use crate::running::{Limits, PlaysMusic, ReadsAloud, Running, Start};
 use crate::service::Access;
 use crate::state::{self, Record};
 use files::{Kind, files, kind, modified};
@@ -156,6 +156,7 @@ fn linker(engine: &Engine, test_imports: bool) -> wasmtime::Result<Linker<State>
     let mut linker = Linker::new(engine);
     WordperchPlugin::add_to_linker::<_, HasSelf<State>>(&mut linker, |state| state)?;
     crate::bindings::aloud::wordperch::plugin::service::add_to_linker::<_, HasSelf<State>>(&mut linker, |state| state)?;
+    crate::bindings::music::wordperch::plugin::media::add_to_linker::<_, HasSelf<State>>(&mut linker, |state| state)?;
     if test_imports {
         linker
             .instance(package::TESTING)?
@@ -363,6 +364,11 @@ impl Host {
                     destination: destination(service.as_ref(), &record),
                     data: data(manifest),
                 });
+                let music = manifest.music.clone().map(|spec| PlaysMusic {
+                    spec,
+                    destination: destination(service.as_ref(), &record),
+                    data: data(manifest),
+                });
                 let env = Arc::new(Env {
                     id: manifest.id.clone(),
                     granted: record.granted,
@@ -380,6 +386,7 @@ impl Host {
                     engine: self.0.engine.clone(),
                     limits: self.0.options.limits,
                     aloud,
+                    music,
                 })
                 .await
             }

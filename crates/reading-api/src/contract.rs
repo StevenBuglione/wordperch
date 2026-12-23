@@ -1,6 +1,7 @@
 pub mod account;
 pub mod archive;
 pub mod evidence;
+pub mod music;
 pub mod position;
 
 use std::fmt::Debug;
@@ -84,5 +85,11 @@ macro_rules! reading_contract {
             archive::an_export_restores_into_another_reader_once);
         $crate::reading_contract!(@check $db, $reading, $fresh,
             archive::forgetting_a_book_keeps_the_rest_of_the_account);
+        $crate::reading_contract!(@check $db, $reading, $fresh,
+            music::silence_is_a_choice_and_nothing_chosen_is_not);
+        $crate::reading_contract!(@check $db, $reading, $fresh,
+            music::chapter_music_follows_a_changed_edition);
+        $crate::reading_contract!(@check $db, $reading, $fresh,
+            music::chosen_music_is_exported_restored_and_forgotten);
     };
 }

@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use wordperch_contract::types::{PluginData, PluginDeveloper, PluginInfo};
 use wordperch_core::db::Db;
+use wordperch_music_api::Source;
 use wordperch_speech_api::Speaker;
 pub use wordperch_voice_api::{Dial, Line, Payer, Pending as VoicePending, Plugged, VoiceFormat};
 
@@ -41,6 +42,15 @@ pub struct PluginSpeaker {
     pub destination: String,
     pub data: Option<PluginData>,
     pub speaker: Arc<dyn Speaker>,
+}
+
+#[derive(Debug, Clone)]
+pub struct PluginPlayer {
+    pub id: String,
+    pub name: String,
+    pub destination: String,
+    pub data: Option<PluginData>,
+    pub source: Arc<dyn Source>,
 }
 
 pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
@@ -106,6 +116,8 @@ pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
     fn plugin(&self, id: &str) -> Option<Arc<Self::Running>>;
 
     fn speakers(&self) -> Vec<PluginSpeaker>;
+
+    fn music(&self, reader: &str) -> Vec<PluginPlayer>;
 
     fn voices(&self) -> Vec<Plugged>;
 

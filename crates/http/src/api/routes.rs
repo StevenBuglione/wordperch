@@ -3,8 +3,8 @@ use axum::http::Method;
 use super::table::{intelligence, pages, segment};
 use super::{
     Api, account, admin_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant, automations,
-    backups, books, catalog, covers, detail, home, jobs, library_setup, limit, marketplace, mcp, metadata, opds, owner,
-    plugins, push, readers, reading, reading_apps, signed_in, speech, study, study_ops, updates, voice,
+    backups, books, catalog, covers, detail, home, jobs, library_setup, limit, marketplace, mcp, metadata, music, opds,
+    owner, plugins, push, readers, reading, reading_apps, signed_in, speech, study, study_ops, updates, voice,
 };
 use crate::Services;
 
@@ -101,6 +101,7 @@ pub(super) enum Linked {
     Marketplace(marketplace::Route),
     Agents(agents::Route),
     Speech(speech::Route),
+    Music(music::Route),
     Backups(backups::Route),
     Alerts(alerts::Route),
     Update(updates::Route),
@@ -409,6 +410,9 @@ fn served(method: &Method, local: &str) -> Option<Route> {
     }
     if let Some(route) = pages(method, local) {
         return Some(route);
+    }
+    if let Some(route) = music::route(method, local) {
+        return Some(Route::Linked(Linked::Music(route)));
     }
     if let Some(route) = speech::route(method, local) {
         return Some(Route::Linked(Linked::Speech(route)));
