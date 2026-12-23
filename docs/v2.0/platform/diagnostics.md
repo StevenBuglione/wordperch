@@ -53,7 +53,7 @@ An answer is recorded after the checks that decide what the reader may see, neve
 
 Each ending has its own result: `done`, `stopped`, `refused`, `blank`, `too_many_steps`, `too_much_text`, `out_of_time` or `failed`. Only `failed` counts as an error. The owner's page says the others in their own words.
 
-**Making a book private** deletes every development record about it for that reader. An answer or a talk about the book that is still running records no more content, and only its everyday record remains.
+**Making a book private** deletes every development record about it for that reader, under every id the book goes by. The server also drops what a device sends about it later. An answer or a talk about the book that is still running records no more content, and only its everyday record remains.
 
 ## One id from tap to answer
 

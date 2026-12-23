@@ -107,3 +107,12 @@ pub fn private_book(db: &Connection, principal: &str, book: &str) -> rusqlite::R
         |r| r.get(0),
     )
 }
+
+pub fn ids_of_book(db: &Connection, book: &str) -> rusqlite::Result<Vec<String>> {
+    db.prepare_cached(
+        "WITH work(id) AS (SELECT COALESCE((SELECT work_id FROM work_alias WHERE alias=?1), ?1))
+         SELECT id FROM work UNION SELECT alias FROM work_alias WHERE work_id=(SELECT id FROM work)",
+    )?
+    .query_map([book], |r| r.get(0))?
+    .collect()
+}

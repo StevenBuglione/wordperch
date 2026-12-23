@@ -8,6 +8,7 @@ use wordperch_accounts_api::admin_trust::AdminTrust as _;
 use wordperch_contract::types as t;
 use wordperch_crypto::aad;
 use wordperch_jobs_api::Queue as _;
+use wordperch_library_api::events::Events as _;
 use wordperch_net::service::{Entered, KeyHeader, Request, Service, ServiceError};
 use wordperch_signals::hub::{self, Forget};
 use wordperch_signals::record;
@@ -261,6 +262,21 @@ impl<S: Services> Api<S> {
         hub::forget(what);
         if let Err(error) = collect(self, false).await {
             tracing::warn!(%error, "what was recorded could not be deleted yet");
+        }
+    }
+
+    pub(in crate::api) async fn forget_records_of_book(self: &Arc<Self>, reader: &str, book: String) {
+        let named = book.clone();
+        let every = self
+            .db(move |store| store.read(|db| Ok(S::LibraryEvents::ids_of_book(db, &named)?)))
+            .await
+            .unwrap_or_else(|error| {
+                tracing::warn!(%error, "the other names of a book could not be looked up");
+                vec![book]
+            });
+        for book in every {
+            let reader = reader.to_owned();
+            hub::forget(Forget::Book { reader, book });
         }
     }
 

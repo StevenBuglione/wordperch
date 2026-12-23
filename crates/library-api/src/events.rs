@@ -16,4 +16,5 @@ pub struct Event<'a> {
 pub trait Events<D: Db> {
     fn emit(db: &D::Conn, event: Event<'_>, now: i64) -> Result<(), D::Failure>;
     fn private_book(db: &D::Conn, principal: &str, book: &str) -> Result<bool, D::Error>;
+    fn ids_of_book(db: &D::Conn, book: &str) -> Result<Vec<String>, D::Error>;
 }

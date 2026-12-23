@@ -16,7 +16,6 @@ use wordperch_intelligence_api::generation;
 use wordperch_intelligence_api::usage::Privacy;
 use wordperch_intelligence_api::usage::Resolution;
 
-use wordperch_signals::hub::Forget;
 use wordperch_store::{Error, now};
 
 use crate::Services;
@@ -59,10 +58,7 @@ async fn change_privacy<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: S
     same_reader(expected(&call.parts).as_deref(), &who.grant.id)?;
     with_book(api, &who, &book).await?;
     let id = who.grant.id.clone();
-    let hidden = change.private.then(|| Forget::Book {
-        reader: id.clone(),
-        book: book.clone(),
-    });
+    let hidden = change.private.then(|| (id.clone(), book.clone()));
     let privacy = act(api, token, false, true, move |db, g, _| {
         if g.id != id {
             return Err(Error::Failure("sign_in_required"));
@@ -70,8 +66,8 @@ async fn change_privacy<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: S
         S::AiUsage::set_privacy(db, &g.id, &book, &change)
     })
     .await?;
-    if let Some(hidden) = hidden {
-        wordperch_signals::hub::forget(hidden);
+    if let Some((reader, book)) = hidden {
+        api.forget_records_of_book(&reader, book).await;
     }
     Ok(ok(&privacy))
 }

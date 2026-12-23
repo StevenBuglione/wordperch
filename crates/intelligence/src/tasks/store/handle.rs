@@ -324,8 +324,8 @@ impl Handle {
         if ended.status == Status::Done || wordperch_signals::development(reader).is_none() {
             return;
         }
-        let private = tasks.store().read(|db| crate::usage::privacy(db, reader, book));
-        if private.is_ok_and(|privacy| privacy.private) {
+        let private = tasks.store().read(|db| crate::gate::privacy(db, reader, Some(book)));
+        if private.is_ok_and(|(_, private)| private) {
             forget(Forget::Book {
                 reader: reader.clone(),
                 book: book.clone(),

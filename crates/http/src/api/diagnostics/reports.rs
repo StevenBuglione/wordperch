@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -6,6 +7,7 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use wordperch_accounts_api::devices::Devices as _;
 use wordperch_contract::types as t;
+use wordperch_library_api::events::Events as _;
 use wordperch_signals::device::{self, App, Did, Happened, Reported, Stack, Trouble};
 use wordperch_signals::record::{self, Record, Reporter};
 use wordperch_signals::trace::{SpanId, TraceId};
@@ -219,6 +221,28 @@ async fn reporter<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) 
     })
 }
 
+async fn hidden<S: Services>(
+    api: &Arc<Api<S>>,
+    reading: &Reading<'_>,
+    entries: &[t::DeviceReport],
+) -> Result<HashSet<String>, Stop> {
+    let books: HashSet<String> = entries.iter().filter_map(|entry| entry.book.clone()).collect();
+    if reading.development.is_none() || books.is_empty() {
+        return Ok(HashSet::new());
+    }
+    let reader = reading.reporter.reader.to_string();
+    let found = api.db(move |store| {
+        store.read(|db| {
+            let checked = books.into_iter().map(|book| {
+                let private = S::LibraryEvents::private_book(db, &reader, &book)?;
+                Ok::<_, Error>(private.then_some(book))
+            });
+            checked.filter_map(Result::transpose).collect()
+        })
+    });
+    Ok(found.await?)
+}
+
 pub(super) async fn take<S: Services>(api: &Arc<Api<S>>, call: &mut Call, display: bool) -> Result<Response, Stop> {
     let from = reporter(api, &call.parts, display).await?;
     if let limit::Spend::Refused(reply) = api.diagnostics.spend(&format!("{}/{}", from.reader, from.device)) {
@@ -237,9 +261,16 @@ pub(super) async fn take<S: Services>(api: &Arc<Api<S>>, call: &mut Call, displa
         development: development(&from.reader),
         reporter: from,
     };
+    let hidden = hidden(api, &reading, &sent.entries).await?;
     let mut found = Vec::new();
     for entry in &sent.entries {
-        reading.read(entry, &mut found).ok_or_else(refused)?;
+        let about = entry.book.as_ref();
+        let told = if about.is_some_and(|book| hidden.contains(book)) {
+            &mut Vec::new()
+        } else {
+            &mut found
+        };
+        reading.read(entry, told).ok_or_else(refused)?;
     }
     let entries = u32::try_from(sent.entries.len()).unwrap_or(u32::MAX);
     let device = format!("{}/{}", reading.reporter.reader, reading.reporter.device);

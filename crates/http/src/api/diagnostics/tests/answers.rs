@@ -55,16 +55,21 @@ async fn saved(world: &World, answers: i64) {
     panic!("the answer was never saved");
 }
 
-async fn hide(world: &World, book: &str) {
+async fn sends(world: &World, method: &str, path: &str, body: &Value) {
     let sent = Request::builder()
-        .method("PUT")
-        .uri(format!("/api/v2/me/books/{book}/intelligence"))
+        .method(method)
+        .uri(format!("/api/v2/{path}"))
         .header(header::COOKIE, format!("wordperch-reader={}", "A".repeat(43)))
         .header(header::ORIGIN, "https://books.test")
         .header(header::CONTENT_TYPE, "application/json")
-        .body(Body::from(json!({ "private": true, "revision": 0 }).to_string()))
+        .body(Body::from(body.to_string()))
         .unwrap();
-    assert_eq!(Box::pin(world.api.serve(sent)).await.unwrap().status(), 200);
+    assert_eq!(Box::pin(world.api.serve(sent)).await.unwrap().status(), 200, "{path}");
+}
+
+async fn hide(world: &World, book: &str) {
+    let path = format!("me/books/{book}/intelligence");
+    sends(world, "PUT", &path, &json!({ "private": true, "revision": 0 })).await;
 }
 
 fn past_the_place() -> Vec<Step> {
@@ -176,6 +181,41 @@ async fn making_a_book_private_during_an_answer_deletes_and_stops_its_records() 
     let ended: Vec<&Value> = turns.iter().map(|turn| &turn["wordperch.outcome"]).collect();
     assert_eq!(ended, ["done", "done", "refused"]);
     assert_eq!(turns[2]["wordperch.ai.thinking.held_back"], "private_book");
+}
+
+#[tokio::test]
+async fn a_private_book_leaves_no_record_under_any_id_or_from_a_device() {
+    const NEWER: &str = "What does the river carry?";
+    for (alias, work, hidden) in [
+        (OTHER_BOOK, BOOK, BOOK),
+        (OTHER_BOOK, BOOK, OTHER_BOOK),
+        (BOOK, OTHER_BOOK, BOOK),
+    ] {
+        develops(&[ANN]);
+        let (world, thread) = reading(ANN).await;
+        world.read(ANN, "e2", "one", 900);
+        world.ask(ANN, &thread, QUESTION, vec![say(&[ANSWER])]).await;
+        let other = world.chat_about(ANN, Some(OTHER_BOOK)).await;
+        world.ask(ANN, &other, NEWER, vec![say(&["Leaves."])]).await;
+        world
+            .db
+            .execute("INSERT INTO work_alias(alias,work_id) VALUES(?,?)", [alias, work])
+            .unwrap();
+        hide(&world, hidden).await;
+        let did = |book: &str, text: &str| {
+            let at = wordperch_signals::record::now();
+            json!({"kind": "action", "action": "searched", "at": at, "book": book, "text": text})
+        };
+        let batch = json!({
+            "batch": format!("batch-{hidden}"),
+            "app": {"platform": "ios", "version": "1.0"},
+            "entries": [did(BOOK, "crooked"), did(OTHER_BOOK, "ferrying"), did("77", "allowed")],
+        });
+        sends(&world, "POST", "me/diagnostics/reports", &batch).await;
+        let (_, disk) = kept(&world, ANN).await;
+        absent(&disk, &[QUESTION, ANSWER, NEWER, "Leaves.", "crooked", "ferrying"]);
+        assert!(disk.contains("allowed"));
+    }
 }
 
 async fn ending(world: &World, words: &[&str], expected: &str) {
