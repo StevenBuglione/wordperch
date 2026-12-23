@@ -434,9 +434,9 @@ pub fn its_models_have_names<T: Translator, S: StandIn>(json: &str) -> Checked {
         return Ok(());
     }
     let bench = converse::<T, S>(&spec, Operation::Models(None))?;
-    let listed = bench.outputs.iter().find_map(|one| match one {
-        Output::Models(models) => Some(models.as_slice()),
-        _ => None,
+    let listed = bench.outputs.iter().find_map(|one| {
+        let Output::Models(models) = one else { return None };
+        Some(models.as_slice())
     });
     let named = |models: &[Model]| {
         !models.is_empty()

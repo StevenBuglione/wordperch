@@ -292,9 +292,7 @@ impl Acp {
                 self.ask(&json!({"cwd": "/work", "mcpServers": [connected]}), replies);
             }
             Step::Open if self.listing => {
-                let models = model_option(result.get("configOptions"))
-                    .map(listed)
-                    .unwrap_or_default();
+                let models = model_option(result.get("configOptions")).map_or_else(Vec::new, listed);
                 replies.push(Output::Models(models));
                 replies.finish("");
             }
@@ -318,6 +316,27 @@ impl Acp {
             .is_some_and(|over| mode.is_none_or(|mode| !over.modes.contains(&mode)))
     }
 
+    fn model_to_set(&self, result: &Map<String, Value>) -> Result<Option<String>, Failure> {
+        let Some(model) = self.model.as_deref() else {
+            return Ok(None);
+        };
+        let option = model_option(result.get("configOptions"))
+            .ok_or_else(|| Problem::NotAllowed.because("has no model setting"))?;
+        let (current, known) = (text(option, "currentValue") == Some(model), offered(option));
+        match &self.over {
+            None if current && known == [model] => Ok(None),
+            None => Err(Problem::NotAllowed.because("isn't on the one model WordPerch chose")),
+            Some(_) if !known.contains(&model) => {
+                Err(Problem::Unsupported.because("no longer offers the chosen model"))
+            }
+            Some(_) if current => Ok(None),
+            Some(_) if self.step == Step::Choose => {
+                Err(Problem::NotAllowed.because("didn't change to the chosen model"))
+            }
+            Some(_) => Ok(Some(text(option, "id").unwrap_or("model").to_owned())),
+        }
+    }
+
     fn settled(&mut self, result: &Map<String, Value>) -> Result<(Step, Value), Failure> {
         if self.step == Step::Open {
             let session = text(result, "sessionId").ok_or_else(|| Problem::Failed.because("opened no session"))?;
@@ -327,26 +346,9 @@ impl Acp {
         if self.unsafe_mode(mode(result)) {
             return Err(Problem::NotAllowed.because("isn't in a mode that asks before it acts"));
         }
-        if let Some(model) = &self.model {
-            let option = model_option(result.get("configOptions"))
-                .ok_or_else(|| Problem::NotAllowed.because("has no model setting"))?;
-            let (current, known) = (text(option, "currentValue") == Some(model), offered(option));
-            if self.over.is_none() {
-                if !current || known != [model] {
-                    return Err(Problem::NotAllowed.because("isn't on the one model WordPerch chose"));
-                }
-            } else if !known.contains(&model.as_str()) {
-                return Err(Problem::Unsupported.because("no longer offers the chosen model"));
-            } else if !current {
-                if self.step == Step::Choose {
-                    return Err(Problem::NotAllowed.because("didn't change to the chosen model"));
-                }
-                let id = text(option, "id").unwrap_or("model");
-                return Ok((
-                    Step::Choose,
-                    json!({"sessionId": session, "configId": id, "value": model}),
-                ));
-            }
+        if let Some(setting) = self.model_to_set(result)? {
+            let params = json!({"sessionId": session, "configId": setting, "value": self.model});
+            return Ok((Step::Choose, params));
         }
         let texts = self.instructions.iter().chain([&self.prompt]);
         let prompt: Vec<Value> = texts.map(|text| json!({"type": "text", "text": text})).collect();
