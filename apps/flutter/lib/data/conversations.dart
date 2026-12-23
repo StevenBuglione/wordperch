@@ -27,9 +27,12 @@ class Conversations {
   );
   Future<AiBookSpace> space(String book) =>
       ApiCalls(api).readerAiBookSpace(book: book, reader: reader);
-  Future<AiKnown> correct(String id, String text) => ApiCalls(
-    api,
-  ).correctReaderAiKnown(id: id, body: AiKnownChange(text: text), reader: reader);
+  Future<AiKnown> correct(String id, String text) =>
+      ApiCalls(api).correctReaderAiKnown(
+        id: id,
+        body: AiKnownChange(text: text),
+        reader: reader,
+      );
   Future<void> forget(String id) =>
       ApiCalls(api).forgetReaderAiKnown(id: id, reader: reader);
   Future<void> forgetBook(String book) =>

@@ -87,29 +87,32 @@ void main() {
     ]);
   });
 
-  test('A changed book reaches whoever shows it, and nothing else does', () async {
-    final feed = TaskFeed(
-      Conversations(
-        open(
-          (request) async => http.Response(
-            request.url.path.endsWith('events')
-                ? '{"type":"space","book":"b"}\n{"type":"ping"}\n'
-                : '{"running":[],"recent":[]}',
-            200,
-            headers: {'content-type': 'application/x-ndjson'},
+  test(
+    'A changed book reaches whoever shows it, and nothing else does',
+    () async {
+      final feed = TaskFeed(
+        Conversations(
+          open(
+            (request) async => http.Response(
+              request.url.path.endsWith('events')
+                  ? '{"type":"space","book":"b"}\n{"type":"ping"}\n'
+                  : '{"running":[],"recent":[]}',
+              200,
+              headers: {'content-type': 'application/x-ndjson'},
+            ),
           ),
+          'u',
         ),
-        'u',
-      ),
-    );
-    addTearDown(feed.dispose);
-    final heard = feed.conversation.take(2).toList();
-    feed.start();
-    expect(await heard, [
-      {'type': 'connected'},
-      containsPair('book', 'b'),
-    ]);
-  });
+      );
+      addTearDown(feed.dispose);
+      final heard = feed.conversation.take(2).toList();
+      feed.start();
+      expect(await heard, [
+        {'type': 'connected'},
+        containsPair('book', 'b'),
+      ]);
+    },
+  );
 
   test('An answer says it looked in other chats', () {
     Json used(String tool) => {
