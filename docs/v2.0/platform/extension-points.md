@@ -85,6 +85,8 @@ These are versioned with the plugin API, but the server builds their implementat
   [backup storage](backup-storage.md) (#326). They ship together.
 - 2.4 adds [`folders`, `audio-files` and `records`](background-music.md#folders-for-any-plugin), for plugins that work from
   files the owner chose (#337).
+- 2.4 lets a harness [allow one of WordPerch's own tools](harness-contract.md#allowing-one-of-wordperchs-tools) when
+  its program asks first (#320).
 - A new major keeps a shim for the previous major for one major, as #88 decided. Plugin API 1 had no shim: its Java
   plugins are not supported, and the host lists a leftover `.jar` as failed, with the reason.
 - Registries list each package's API range; a server installs only packages whose range includes its own version.

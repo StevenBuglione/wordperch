@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use super::book::tests::book;
 use super::*;
 
+mod eager;
 mod shared;
 mod staying;
 
