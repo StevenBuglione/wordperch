@@ -1,12 +1,9 @@
 use std::collections::BTreeSet;
 
-use crate::readers::FACTS;
+use crate::readers::facts;
 
 pub(crate) fn checked() -> BTreeSet<String> {
-    FACTS
-        .iter()
-        .flat_map(|fact| tables_read_by(fact.sql(u64::MAX)))
-        .collect()
+    facts().flat_map(|fact| tables_read_by(fact.sql(u64::MAX))).collect()
 }
 
 fn tables_read_by(sql: &str) -> Vec<String> {
@@ -73,6 +70,10 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
     (
         "the server's queue of work, which a restore empties; what it made is kept where each job wrote it",
         &["server_job"],
+    ),
+    (
+        "what the server told its owner and the newest version it saw; its next check finds both again",
+        &["server_alert", "server_release"],
     ),
     (
         "a live reading or voice session; a restore ends it",

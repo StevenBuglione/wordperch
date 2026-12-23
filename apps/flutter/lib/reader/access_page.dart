@@ -12,7 +12,6 @@ import 'cover_wall.dart';
 import 'i18n/language.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'phone_sign_in.dart';
-import 'server_step.dart';
 import 'session_host.dart';
 import 'settings/heading.dart';
 import 'settings/phone_rows.dart';
@@ -28,8 +27,9 @@ class AccessPage extends StatefulWidget {
     this.navigate,
     this.invitation,
     this.changeServer,
+    this.resumeSetup,
   });
-  final VoidCallback? changeServer;
+  final VoidCallback? changeServer, resumeSetup;
   final Access access;
   final Entrance entry;
   final String? invitation;
@@ -149,9 +149,6 @@ class _AccessPage extends State<AccessPage> {
       if (mounted) {
         entry = result;
         choose(entry.form);
-        if (form == AccessForm.wait) {
-          problem = context.words.setupFinishWebNotYet;
-        }
       }
     } on Object catch (e) {
       if (mounted) {
@@ -209,17 +206,6 @@ class _AccessPage extends State<AccessPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (form == AccessForm.wait) {
-      final link = readerLink(widget.access.api, fragment: '/setup').toString();
-      return FinishOnWeb(
-        tv: widget.access.api.isDisplay,
-        link: link,
-        busy: busy,
-        problem: problem,
-        retry: submit,
-        another: widget.changeServer,
-      );
-    }
     final provider = entry.oidc;
     final width = MediaQuery.sizeOf(context).width;
     final short = MediaQuery.sizeOf(context).height < 540;
@@ -362,6 +348,12 @@ class _AccessPage extends State<AccessPage> {
             primary: true,
           ),
         if (phone) gap(9),
+        if (widget.resumeSetup case final resume? when phone && !busy)
+          TextButton(
+            style: secondary,
+            onPressed: resume,
+            child: Text(context.words.setupContinueSetup),
+          ),
         if (local && !busy) ...[
           if (WordPerchAccounts(widget.access.api).passkeys)
             TextButton.icon(

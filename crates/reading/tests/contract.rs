@@ -81,6 +81,10 @@ impl Library<Sqlite> for NoLibrary {
         Ok(None)
     }
 
+    fn remember_note_place(_: &Connection, _: &str) -> Result<()> {
+        Ok(())
+    }
+
     fn note_drafts(_: &Connection, _: &str) -> rusqlite::Result<Vec<Draft>> {
         Ok(Vec::new())
     }

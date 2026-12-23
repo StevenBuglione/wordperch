@@ -10,10 +10,12 @@ mod ai;
 mod ai_accounts;
 mod ai_settings;
 mod ai_turns;
+mod alerts;
 mod annotations;
 mod ask;
 mod assistant;
 mod automations;
+mod backups;
 mod book;
 mod books;
 mod browse;
@@ -27,6 +29,7 @@ mod export;
 mod failure;
 mod fallback;
 mod home;
+mod installation_key;
 mod jobs;
 mod keys;
 mod library_setup;
@@ -64,6 +67,9 @@ mod study_ops;
 pub(crate) mod support;
 mod table;
 mod tv;
+mod updates;
+mod upkeep;
+pub use upkeep::{Restart, Upkeep};
 mod voice;
 mod writer;
 
@@ -97,6 +103,7 @@ pub struct ApiConfig {
     pub ai: wordperch_intelligence_api::settings::AiOptions,
     pub intelligence: Intelligence,
     pub plugins: Plugins,
+    pub upkeep: Upkeep,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -118,6 +125,7 @@ pub struct Startup {
 
 impl Startup {
     pub fn before_serving<S: Services>(config: &ApiConfig) -> Self {
+        installation_key::before_serving(config);
         library_start::before_serving::<S>(config);
         let ai_swept = ai::sweep_before_start::<S>(&config.state);
         Self { ai_swept }
@@ -158,6 +166,8 @@ pub struct Api<S: Services> {
     speech: speech::Held,
     voice: voice::Held,
     queue: jobs::Queue,
+    backups: backups::State,
+    alerts: alerts::State,
     home: home::State,
     started: std::time::Instant,
     services: std::marker::PhantomData<fn() -> S>,
@@ -200,6 +210,8 @@ impl<S: Services> Api<S> {
             study: study_ops::State::default(),
             plugins: plugins::Held::default(),
             queue: jobs::Queue::default(),
+            backups: backups::State::default(),
+            alerts: alerts::State::default(),
             home: home::State::default(),
             started: std::time::Instant::now(),
             services: std::marker::PhantomData,
@@ -233,6 +245,8 @@ impl<S: Services> Api<S> {
         catalog_sync::spawn(self);
         prepare::start(self);
         jobs::spawn(self);
+        alerts::spawn(self);
+        updates::spawn(self);
         study::spawn_sweep(self);
         push::spawn(self);
         automations::spawn(self);

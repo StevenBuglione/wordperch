@@ -109,6 +109,7 @@ library::trait Library< D : Db >::fn insert_note_quietly (db : & D :: Conn , pri
 library::trait Library< D : Db >::fn note_chapter (db : & D :: Conn , edition : & str , href : & str) -> Result < Option < i32 > , D :: Error >
 library::trait Library< D : Db >::fn note_drafts (db : & D :: Conn , principal : & str) -> Result < Vec < Draft > , D :: Error >
 library::trait Library< D : Db >::fn post_to_inbox (db : & D :: Conn , item : & Post < '_ > , now : i64) -> Result < () , D :: Failure >
+library::trait Library< D : Db >::fn remember_note_place (db : & D :: Conn , note : & str) -> Result < () , D :: Failure >
 library::trait Library< D : Db >::fn shelf_books (db : & D :: Conn , id : & str) -> Result < Vec < String > , D :: Error >
 library::trait Library< D : Db >::fn shelf_input_valid (input : & shelves :: Input) -> bool
 library::trait Library< D : Db >::fn shelves (db : & D :: Conn , principal : & str , connection : & str , book : Option < & str >) -> Result < Listed , D :: Error >
@@ -146,6 +147,7 @@ prepared::# [derive (Debug , Clone , Copy , PartialEq , Eq , Default)] pub struc
 prepared::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Section { pub href : String , pub text : String , pub sha256 : String , }
 prepared::# [derive (Debug , Clone)] pub struct Contents < 'a > { pub sections : & 'a [Section] , pub blocks : & 'a [wordperch_content :: blocks :: Block] , pub metadata : & 'a str , }
 prepared::const REUSABLE_TEXT_VERSIONS: [& str ; 3]
+prepared::impl Carried::fn place_notice (self) -> Option < String >
 prepared::trait Prepared< D : Db >
 prepared::trait Prepared< D : Db >::fn carry_over (db : & D :: Conn , principal : & str , book : & str , edition : & str , now : i64) -> Result < i32 , D :: Failure >
 prepared::trait Prepared< D : Db >::fn carry_places (db : & D :: Conn , principal : & str , book : & str , edition : & str) -> Result < Carried , D :: Failure >

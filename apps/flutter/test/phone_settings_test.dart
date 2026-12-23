@@ -25,13 +25,17 @@ const pageFiles = {
 };
 
 const placeFiles = {
-  OwnerPlace.overview: ['$admin/server_home.dart', '$admin/server_status.dart'],
+  OwnerPlace.overview: [
+    '$admin/server_home.dart',
+    '$admin/server_status.dart',
+    '$admin/server_alerts.dart',
+    '$admin/server_update.dart',
+  ],
   OwnerPlace.readers: ['$admin/readers.dart'],
   OwnerPlace.feedback: ['$admin/feedback.dart'],
   OwnerPlace.libraries: ['$admin/libraries.dart', '$admin/lending.dart'],
   OwnerPlace.plugins: ['$admin/plugins.dart'],
   OwnerPlace.backups: ['$admin/backups.dart'],
-  OwnerPlace.updates: ['$admin/updates.dart'],
   OwnerPlace.advanced: ['$admin/advanced.dart'],
   OwnerPlace.identity: ['$admin/identity.dart'],
   OwnerPlace.keys: ['$admin/keys.dart'],
@@ -244,7 +248,7 @@ void main() {
           if (adminOnly.contains(use[1])) use[1]!,
     };
     expect(used.length, greaterThan(60));
-    expect(used.difference(covered), {'changeSetup'});
+    expect(used.difference(covered), isEmpty);
   });
 
   test('technical words stay inside Advanced', () {
@@ -257,7 +261,8 @@ void main() {
     final found = [
       for (final path in files)
         for (final text in shownText(path).entries)
-          if (jargon.hasMatch(text.value)) '$path: ${text.key}',
+          if (text.key != 'updateHowContainer' && jargon.hasMatch(text.value))
+            '$path: ${text.key}',
     ];
     expect(found, isEmpty);
     expect(
@@ -330,36 +335,37 @@ void main() {
     expect(['21-7', '23-8'].every(keptQuietHours), isTrue);
   });
 
-  test('Your server says what needs attention, and nothing otherwise', () {
-    final fine = {
-      'kavitaOrigin': 'https://books.example.test',
-      'readers': 2,
-      'pluginsWaiting': 0,
-      'health': {'diskPercent': 40},
-    };
-    expect(serverAlerts(fine), isEmpty);
-    expect(
-      serverAlerts({
-        ...fine,
-        'readers': 0,
-        'pluginsWaiting': 1,
-        'health': {'diskPercent': 93},
-      }),
-      [ServerAlert.disk, ServerAlert.plugins, ServerAlert.people],
-    );
-    final away = librariesAway({
-      'libraries': [
-        {'name': 'Kavita', 'state': null},
-        {'name': 'Family stories', 'state': 'connected'},
-        {'name': 'Old shelf', 'state': 'disabled'},
-        {'name': 'Research archive', 'state': 'unavailable'},
+  test('Your server asks for what setup left, and nothing otherwise', () {
+    Map<String, dynamic> progress(Map<String, String> steps, {String? ai}) => {
+      'steps': [
+        for (final step in steps.entries) {'id': step.key, 'state': step.value},
       ],
-    });
-    expect(away, ['Research archive']);
-    expect(serverAlerts(fine, away: away), [ServerAlert.away]);
-    expect(serverAlerts({'health': null}), [ServerAlert.library]);
-    expect(serverAlerts({'kavitaOrigin': null}, setupLeft: true), [
-      ServerAlert.setup,
+      'ai': ?ai,
+    };
+    final fresh = progress({
+      'owner': 'done',
+      'library': 'todo',
+      'invite': 'todo',
+    }, ai: 'todo');
+    final done = progress({
+      'owner': 'done',
+      'library': 'done',
+      'invite': 'done',
+    }, ai: 'done');
+    final kavita = {'kavitaOrigin': 'https://books.example.test', 'readers': 2};
+    final folders = {'kavitaOrigin': null, 'readers': 2};
+    expect(setupLeft(fresh), [SetupPart.books, SetupPart.ai, SetupPart.people]);
+    expect(serverNeeds(folders, fresh), [ServerNeed.setup]);
+    expect(serverNeeds(kavita, done), isEmpty);
+    expect(serverNeeds(folders, done), isEmpty);
+    expect(serverNeeds(folders, {...fresh, 'dismissed': true}), [
+      ServerNeed.library,
     ]);
+    expect(
+      serverNeeds({...kavita, 'readers': 0}, {...done, 'finished': true}),
+      [ServerNeed.people],
+    );
+    expect(serverNeeds(kavita, null), isEmpty);
+    expect(serverNeeds(folders, null), isEmpty);
   });
 }

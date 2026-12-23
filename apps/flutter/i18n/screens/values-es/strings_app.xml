@@ -539,4 +539,81 @@
     <!-- What the reader asks when they choose Explain on a selected passage (#211). %1$s is the passage. -->
     <string name="app_explain_passage">Explica este pasaje</string>
     <string name="app_explain_passage_quote">Explica este pasaje: “%1$s”</string>
+
+    <!-- Setting up a new server from a phone -->
+    <string name="setup_phone_about">%1$s está listo para configurarse. Puedes parar cuando quieras y seguir aquí.</string>
+    <string name="setup_phone_later">Terminar más tarde</string>
+    <string name="setup_phone_optional">Opcional</string>
+    <string name="setup_phone_done">Listo</string>
+    <string name="setup_phone_owner_about">Esto demuestra que el servidor es tuyo. El código funciona una sola vez.</string>
+    <string name="setup_phone_owner_where">El código y un enlace están en los mensajes que WordPerch muestra al iniciarse. Pega cualquiera de los dos.</string>
+    <string name="setup_phone_owner_again">Inicia sesión como propietario para seguir con la configuración.</string>
+    <string name="setup_phone_owner_again_where">Ejecuta «wordperch admin recover» en tu servidor para obtener un código nuevo.</string>
+    <string name="setup_phone_code_hint">Pega el código o el enlace</string>
+    <string name="setup_phone_account">Crea tu cuenta</string>
+    <string name="setup_phone_account_about">Esta es la cuenta con la que leerás.</string>
+    <string name="setup_phone_password_rule">Usa al menos 15 caracteres. Unas cuantas palabras al azar funcionan bien.</string>
+    <string name="setup_phone_password_short">Elige una contraseña más larga, de al menos 15 caracteres.</string>
+    <string name="setup_phone_name_rule">Usa de 3 a 64 letras, números, puntos, guiones bajos o guiones, sin espacios.</string>
+    <string name="setup_phone_name_taken">Ese nombre de usuario ya existe. Elige otro.</string>
+    <string name="setup_phone_save_code">Guarda tu código de recuperación</string>
+    <string name="setup_phone_save_code_about">Lo necesitarás si olvidas tu contraseña. No se volverá a mostrar.</string>
+    <string name="setup_phone_saved_code">He guardado mi código</string>
+    <string name="setup_phone_books">Encuentra tus libros</string>
+    <string name="setup_phone_books_about">¿Dónde están tus libros? Puedes añadir más sitios después.</string>
+    <string name="setup_phone_books_device">Añadir desde este dispositivo</string>
+    <string name="setup_phone_books_device_note">EPUB, PDF, FB2 y cómics</string>
+    <string name="setup_phone_books_folder">Usar una carpeta del servidor</string>
+    <string name="setup_phone_books_folder_note">WordPerch la lee y nunca la modifica</string>
+    <string name="setup_phone_books_kavita">Conectar Kavita</string>
+    <string name="setup_phone_books_kavita_note">Usa la biblioteca que ya tienes</string>
+    <string name="setup_phone_folder">Elige una carpeta</string>
+    <string name="setup_phone_folder_about">Estas son las carpetas que ve tu servidor.</string>
+    <string name="setup_phone_folder_none">Tu servidor aún no ve ninguna carpeta. Pon una dentro de library-files en el servidor y vuelve a comprobarlo.</string>
+    <string name="setup_phone_folder_gone">Tu servidor no puede abrir su carpeta de libros. Comprueba que library-files esté ahí y vuelve a intentarlo.</string>
+    <string name="setup_phone_kavita_about">Tus libros se quedan en Kavita.</string>
+    <string name="setup_phone_kavita_key">Clave de autenticación de Kavita</string>
+    <string name="setup_phone_kavita_admin">Usa una clave de autenticación de un administrador de Kavita.</string>
+    <string name="setup_phone_sending">Añadiendo %1$s de %2$s</string>
+    <string name="setup_phone_found_none">Aún no hay libros</string>
+    <string name="setup_phone_found_none_about">WordPerch añadirá los libros cuando aparezcan ahí.</string>
+    <string name="setup_phone_found_about">Ya puedes empezar a leer.</string>
+    <string name="setup_phone_more_books">Añadir más libros</string>
+    <string name="setup_phone_files_refused">No se pudo añadir %1$s. Elige archivos EPUB, PDF, FB2 o cómics de hasta 128 MB.</string>
+    <string name="setup_phone_no_key">Tu servidor no pudo guardar la clave con la que protege los inicios de sesión. Sus mensajes indican qué carpeta hay que arreglar. Arréglala, reinicia WordPerch y vuelve a intentarlo.</string>
+    <string name="setup_phone_lost_key">Falta el archivo de clave de tu servidor y sin él no se pueden abrir los inicios de sesión guardados. Vuelve a poner el archivo, reinicia WordPerch y vuelve a intentarlo.</string>
+    <string name="setup_phone_ai">Conecta una IA</string>
+    <string name="setup_phone_ai_about">Pregunta sobre lo que lees con una cuenta que ya tengas.</string>
+    <string name="setup_phone_ai_ready">Tu IA está conectada.</string>
+    <string name="setup_phone_ai_choose">Elige una cuenta</string>
+    <string name="setup_phone_ai_manage">Ver tus cuentas</string>
+    <string name="setup_phone_ai_note">Puedes leer sin ella y conectarla cuando quieras en Ajustes.</string>
+    <string name="setup_phone_people">Invita a otras personas</string>
+    <string name="setup_phone_people_about">Cada persona tiene sus propios libros, notas y posición.</string>
+    <string name="setup_phone_people_name_note">Elige el nombre de usuario con el que iniciará sesión.</string>
+    <string name="setup_phone_people_kavita_note">Escribe el nombre de usuario que usa en Kavita.</string>
+    <string name="setup_phone_people_own">Cuenta nueva de WordPerch</string>
+    <string name="setup_phone_people_kavita">Su cuenta de Kavita</string>
+    <string name="setup_phone_make_link">Crear una invitación</string>
+    <string name="setup_phone_invited">Una invitación para %1$s</string>
+    <string name="setup_phone_invited_about">Envíale el enlace o deja que escanee esto. Funciona una sola vez.</string>
+    <string name="setup_phone_invite_qr">Código de invitación para escanear</string>
+    <string name="setup_phone_share">Compartir enlace</string>
+    <string name="setup_phone_copy_link">Copiar enlace</string>
+    <string name="setup_phone_invite_another">Invitar a otra persona</string>
+    <string name="setup_phone_ready_about">Lo que dejaste para más tarde está en Tu servidor.</string>
+    <string name="setup_phone_open_server">Abrir Tu servidor</string>
+    <string name="setup_phone_continue_about">Tu cuenta de lectura está lista. Sigue con la configuración para añadir tus libros.</string>
+    <plurals name="setup_phone_files">
+        <item quantity="one">%1$s archivo</item>
+        <item quantity="other">%1$s archivos</item>
+    </plurals>
+    <plurals name="setup_phone_found">
+        <item quantity="one">%1$s libro encontrado</item>
+        <item quantity="other">%1$s libros encontrados</item>
+    </plurals>
+    <plurals name="setup_phone_more">
+        <item quantity="one">Y %1$s más</item>
+        <item quantity="other">Y %1$s más</item>
+    </plurals>
 </resources>

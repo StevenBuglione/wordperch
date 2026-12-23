@@ -155,11 +155,10 @@ class SavedBooks {
         copy.place!.revision > value.revision) {
       return false;
     }
-    final source = jsonEncode({
-      ...copy.data,
-      'place': encodePlace(value),
-      'placeUnsent': waiting,
-    });
+    final source = jsonEncode(
+      {...copy.data, 'place': encodePlace(value), 'placeUnsent': waiting}
+        ..remove('placeNotice'),
+    );
     entries[index] = SavedEntry({
       ...entries[index].data,
       'placeUnsent': waiting,

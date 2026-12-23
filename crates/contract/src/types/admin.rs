@@ -4,6 +4,7 @@ mod libraries;
 mod plugins;
 mod readers;
 mod server;
+mod upkeep;
 
 pub use agents::{
     AdminAiTasks, AgentDownloadApproval, AgentImage, AgentRecipe, AgentRecipeOrigin, AgentRecipeProblem,
@@ -41,4 +42,8 @@ pub use server::{
     AdminOverview, FeedbackChange, FeedbackChangeState, FeedbackList, FeedbackReply, ServerHealth, ServerJob,
     ServerJobActionsItem, ServerJobState, ServerJobs, ServerSettings, ServerSettingsReaderOpenCode, SettingInfo,
     SettingSpec, SettingType, SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep,
+};
+pub use upkeep::{
+    BackupOrigin, RestoreStatus, RestoreStatusState, SavedBackup, ServerAlert, ServerAlerts, ServerBackups,
+    ServerInstall, ServerUpdate,
 };

@@ -2587,10 +2587,6 @@
     "en": "Add WordPerch sign-in",
     "es": "Añadir inicio de sesión de WordPerch"
   },
-  "phoneAppLock": {
-    "en": "App lock",
-    "es": "Bloqueo de la app"
-  },
   "phoneSignOutEverywhere": {
     "en": "Sign out everywhere",
     "es": "Cerrar sesión en todas partes"
@@ -2715,10 +2711,6 @@
     "en": "People",
     "es": "Personas"
   },
-  "serverBackups": {
-    "en": "Backups",
-    "es": "Copias de seguridad"
-  },
   "serverMessages": {
     "en": "Messages from readers",
     "es": "Mensajes de los lectores"
@@ -2767,30 +2759,6 @@
     "en": "Change",
     "es": "Cambiar"
   },
-  "serverLastBackup": {
-    "en": "Last backup",
-    "es": "Última copia"
-  },
-  "serverNoBackup": {
-    "en": "None yet",
-    "es": "Ninguna todavía"
-  },
-  "serverBackupRunning": {
-    "en": "Backing up…",
-    "es": "Haciendo la copia…"
-  },
-  "serverBackupFailed": {
-    "en": "Didn’t finish",
-    "es": "No terminó"
-  },
-  "serverBackupsNote": {
-    "en": "A backup keeps your server’s accounts, notes and reading places. Your books stay in your library.",
-    "es": "Una copia guarda las cuentas, las notas y las posiciones de lectura de tu servidor. Tus libros se quedan en tu biblioteca."
-  },
-  "serverUpdatesNote": {
-    "en": "WordPerch can’t update your server from here yet. Update it the same way you installed it.",
-    "es": "WordPerch todavía no puede actualizar tu servidor desde aquí. Actualízalo igual que lo instalaste."
-  },
   "serverPluginsNote": {
     "en": "To add one from a file or another source, open Advanced, then Custom plugins.",
     "es": "Para añadir uno desde un archivo u otra fuente, abre Avanzado y luego Complementos personalizados."
@@ -2807,8 +2775,236 @@
     "en": "Not set",
     "es": "Sin nombre"
   },
-  "serverLibraryAway": {
-    "en": "A library needs attention",
-    "es": "Una biblioteca necesita atención"
+  "lockTitle": {
+    "en": "App lock",
+    "es": "Bloqueo de la app"
+  },
+  "lockOn": {
+    "en": "On",
+    "es": "Activado"
+  },
+  "lockOff": {
+    "en": "Off",
+    "es": "Desactivado"
+  },
+  "lockIntro": {
+    "en": "Ask for a password when WordPerch opens on this phone. It’s separate from your account’s password.",
+    "es": "Pide una contraseña al abrir WordPerch en este teléfono. Es distinta de la contraseña de tu cuenta."
+  },
+  "lockAlways": {
+    "en": "Always ask",
+    "es": "Pedir siempre"
+  },
+  "lockAlwaysOn": {
+    "en": "WordPerch locks every time you leave it.",
+    "es": "WordPerch se bloquea cada vez que sales."
+  },
+  "lockAlwaysOff": {
+    "en": "WordPerch locks after five minutes away.",
+    "es": "WordPerch se bloquea tras cinco minutos fuera."
+  },
+  "lockChange": {
+    "en": "Change password",
+    "es": "Cambiar contraseña"
+  },
+  "lockChangeNote": {
+    "en": "The password stays on this phone. If you forget it, you can sign in to your account again.",
+    "es": "La contraseña se queda en este teléfono. Si la olvidas, puedes volver a iniciar sesión en tu cuenta."
+  },
+  "lockWithFaceId": {
+    "en": "Unlock with Face ID",
+    "es": "Desbloquear con Face ID"
+  },
+  "lockWithTouchId": {
+    "en": "Unlock with Touch ID",
+    "es": "Desbloquear con Touch ID"
+  },
+  "lockWithFingerprint": {
+    "en": "Unlock with fingerprint",
+    "es": "Desbloquear con huella"
+  },
+  "lockWithFace": {
+    "en": "Unlock with your face",
+    "es": "Desbloquear con tu cara"
+  },
+  "lockBiometricsChanged": {
+    "en": "The faces or fingerprints on this phone changed. Turn this on again to use it.",
+    "es": "Las caras o huellas de este teléfono han cambiado. Vuelve a activarlo para usarlo."
+  },
+  "lockBiometricsChangedPrompt": {
+    "en": "The faces or fingerprints on this phone changed. Enter your password.",
+    "es": "Las caras o huellas de este teléfono han cambiado. Escribe tu contraseña."
+  },
+  "lockOpenReason": {
+    "en": "Open WordPerch",
+    "es": "Abrir WordPerch"
+  },
+  "lockConfirmReason": {
+    "en": "Confirm it’s you",
+    "es": "Confirma que eres tú"
+  },
+  "lockLocked": {
+    "en": "WordPerch is locked",
+    "es": "WordPerch está bloqueado"
+  },
+  "lockEnter": {
+    "en": "Enter your password",
+    "es": "Escribe tu contraseña"
+  },
+  "lockUsePassword": {
+    "en": "Use password",
+    "es": "Usar contraseña"
+  },
+  "lockPassword": {
+    "en": "Password",
+    "es": "Contraseña"
+  },
+  "lockOpen": {
+    "en": "Open",
+    "es": "Abrir"
+  },
+  "lockForgot": {
+    "en": "Forgot password?",
+    "es": "¿Has olvidado la contraseña?"
+  },
+  "lockWrong": {
+    "en": "That password isn’t right.",
+    "es": "Esa contraseña no es correcta."
+  },
+  "lockFailed": {
+    "en": "Couldn’t check that password. Try again.",
+    "es": "No se pudo comprobar la contraseña. Inténtalo de nuevo."
+  },
+  "lockWaitSecond": {
+    "en": "Try again in 1 second",
+    "es": "Inténtalo de nuevo en 1 segundo"
+  },
+  "lockWaitSeconds": {
+    "en": "Try again in %1$d seconds",
+    "es": "Inténtalo de nuevo en %1$d segundos"
+  },
+  "lockWaitMinute": {
+    "en": "Try again in 1 minute",
+    "es": "Inténtalo de nuevo en 1 minuto"
+  },
+  "lockWaitMinutes": {
+    "en": "Try again in %1$d minutes",
+    "es": "Inténtalo de nuevo en %1$d minutos"
+  },
+  "lockDigits": {
+    "en": "%1$d of 6 digits entered",
+    "es": "%1$d de 6 dígitos introducidos"
+  },
+  "lockDeleteDigit": {
+    "en": "Delete",
+    "es": "Borrar"
+  },
+  "lockChoose": {
+    "en": "Choose a password",
+    "es": "Elige una contraseña"
+  },
+  "lockChooseCode": {
+    "en": "6 digits to open WordPerch",
+    "es": "6 dígitos para abrir WordPerch"
+  },
+  "lockChooseLonger": {
+    "en": "At least 6 characters",
+    "es": "Al menos 6 caracteres"
+  },
+  "lockUseLonger": {
+    "en": "Use a longer password",
+    "es": "Usar una contraseña más larga"
+  },
+  "lockUseCode": {
+    "en": "Use 6 digits",
+    "es": "Usar 6 dígitos"
+  },
+  "lockRepeat": {
+    "en": "Type it again",
+    "es": "Escríbela otra vez"
+  },
+  "lockDifferent": {
+    "en": "Those didn’t match. Start again.",
+    "es": "No coinciden. Empieza de nuevo."
+  },
+  "lockShort": {
+    "en": "Use at least 6 characters.",
+    "es": "Usa al menos 6 caracteres."
+  },
+  "lockContinue": {
+    "en": "Continue",
+    "es": "Continuar"
+  },
+  "lockSaveFailed": {
+    "en": "Couldn’t save this on your phone. Try again.",
+    "es": "No se pudo guardar en tu teléfono. Inténtalo de nuevo."
+  },
+  "lockUnreadable": {
+    "en": "This phone’s app lock can’t be read right now.",
+    "es": "Ahora no se puede leer el bloqueo de la app en este teléfono."
+  },
+  "lockDamaged": {
+    "en": "This phone’s app lock is damaged. Sign in to your account again to continue.",
+    "es": "El bloqueo de la app de este teléfono está dañado. Vuelve a iniciar sesión en tu cuenta para continuar."
+  },
+  "lockSignInAgain": {
+    "en": "Sign in again",
+    "es": "Volver a iniciar sesión"
+  },
+  "lockForgotTitle": {
+    "en": "Sign out on this phone?",
+    "es": "¿Cerrar sesión en este teléfono?"
+  },
+  "lockForgotBody": {
+    "en": "This removes the app lock, saved books and reading settings from this phone. Nothing on your server is deleted.",
+    "es": "Se quitarán de este teléfono el bloqueo de la app, los libros guardados y los ajustes de lectura. No se borra nada de tu servidor."
+  },
+  "lockForgotUnsent": {
+    "en": "Not sent to your server yet, and lost if you continue: %1$s.",
+    "es": "Aún no se ha enviado a tu servidor y se perderá si continúas: %1$s."
+  },
+  "lockForgotUnknown": {
+    "en": "WordPerch couldn’t check for changes waiting to reach your server. Any that are waiting will be lost.",
+    "es": "WordPerch no pudo comprobar si hay cambios pendientes de enviar a tu servidor. Si los hay, se perderán."
+  },
+  "lockUnsentNotes": {
+    "en": "%1$d changes to your notes",
+    "es": "%1$d cambios en tus notas"
+  },
+  "lockUnsentNote": {
+    "en": "1 change to your notes",
+    "es": "1 cambio en tus notas"
+  },
+  "lockUnsentCards": {
+    "en": "%1$d card reviews",
+    "es": "%1$d repasos de tarjetas"
+  },
+  "lockUnsentCard": {
+    "en": "1 card review",
+    "es": "1 repaso de tarjetas"
+  },
+  "lockUnsentPlaces": {
+    "en": "your place in %1$d books",
+    "es": "tu posición en %1$d libros"
+  },
+  "lockUnsentPlace": {
+    "en": "your place in 1 book",
+    "es": "tu posición en 1 libro"
+  },
+  "lockSignOut": {
+    "en": "Sign out",
+    "es": "Cerrar sesión"
+  },
+  "lockSignOutFailed": {
+    "en": "Couldn’t remove everything from this phone. Try again.",
+    "es": "No se pudo quitar todo de este teléfono. Inténtalo de nuevo."
+  },
+  "lockSigningOut": {
+    "en": "Signing out",
+    "es": "Cerrando sesión"
+  },
+  "serverUnchecked": {
+    "en": "Couldn’t check your server. Try again.",
+    "es": "No se pudo comprobar tu servidor. Inténtalo de nuevo."
   }
 }

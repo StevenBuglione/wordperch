@@ -10,13 +10,13 @@ import '../connections/automations.dart';
 import '../connections/grants.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../lock/app_lock_page.dart';
 import '../passkey_settings.dart';
 import '../pending_notes.dart';
 import '../primary_bar.dart';
 import '../provider_sign_in.dart';
 import '../reader_exit.dart';
 import '../session_host.dart';
-import '../slots.dart';
 import 'heading.dart';
 import 'item.dart';
 import 'phone_data.dart';
@@ -39,7 +39,6 @@ class PhoneAccountPage extends StatelessWidget {
     final name = session.reader.name;
     final account = session.reader.wordPerchAccount;
     final online = !session.offline;
-    final lock = appLockPage(session);
     final protection = [
       if (online && account && WordPerchAccounts(session.api).passkeys)
         PhoneRow(
@@ -47,12 +46,8 @@ class PhoneAccountPage extends StatelessWidget {
           key: const ValueKey(PhoneSetting.passkeys),
           onTap: () => PasskeySettings.open(context, session.api),
         ),
-      if (lock != null)
-        PhoneRow(
-          w.phoneAppLock,
-          key: const ValueKey(PhoneSetting.appLock),
-          onTap: () => openPreference<void>(context, Builder(builder: lock)),
-        ),
+      if (AppLockRow.offered(context))
+        const AppLockRow(key: ValueKey(PhoneSetting.appLock)),
     ];
     return PhoneSettingsPage(w.settingsAccount, [
       Padding(

@@ -6,7 +6,7 @@ An admin sees eight rows. Everyone else sees seven, without Your server.
 
 | Row | What it holds |
 | --- | --- |
-| Account | Profile, sign-in, passkeys, **Your data**, sign out. **Advanced** has the reader's own automations and scripts. |
+| Account | Profile, sign-in, passkeys, [App lock](app-lock.md), **Your data**, sign out. **Advanced** has the reader's own automations and scripts. |
 | Theme & text | App theme, text size, font, the reader's own fonts, Focus theme, language, and switches for what the device can't tell us. |
 | AI & voice | AI accounts, one model, the voice agent and its voice, reading aloud, what AI has read, other AI apps. |
 | Devices | Phones, browsers and TVs signed in to this account. |
@@ -19,14 +19,14 @@ Spacing, margins and alignment are in the book's **Aa** menu only.
 
 ## Your server
 
-The first line says **Everything's running** or lists what needs attention: unfinished setup, a library that can't be reached, a nearly full disk, plugins waiting for approval or nobody invited yet. Below it are People, Libraries, Plugins, Backups, Updates, the server's name and Advanced.
+The first line says **Everything's running**, or a card names each problem the server found, with the fix and **Not now**. What setup left comes next, with **I'm done**. Below it are People, Libraries, Plugins, Backups, Updates, the server's name and Advanced.
 
 | Before | On a phone now |
 | --- | --- |
 | Readers and devices | **People**. Each person has a switch for AI. |
 | Feedback | **People → Messages from readers** |
 | Server settings → Readers can lend books | **Libraries** |
-| Jobs → Back up now | **Backups** |
+| Jobs → Back up now | **Backups**, which also restores and deletes them |
 | Plugins → Install plugin, registries, developer switch | **Advanced → Custom plugins** |
 | Sign-in, group permissions | **Advanced → Company sign-in and groups** |
 | AI and X-Ray | **Advanced → AI programs and services** |
@@ -57,4 +57,4 @@ Old links such as `#/settings/privacy` and `#/admin/home` open the page that has
 - a page under `lib/reader/admin` makes an admin request that no phone task lists, or a task's page can't make its request;
 - a technical word such as "registry" or "webhook" appears outside Advanced.
 
-Pages that other work replaces are named in two small files, one line each: [slots.dart](../../../apps/flutter/lib/reader/slots.dart) for readers and [admin/slots.dart](../../../apps/flutter/lib/reader/admin/slots.dart) for admins. They are separate because the web loads the admin code only when it's opened.
+Pages that other work fills in are named in two small files: [slots.dart](../../../apps/flutter/lib/reader/slots.dart) for readers and [admin/slots.dart](../../../apps/flutter/lib/reader/admin/slots.dart) for admins. They are separate because the web loads the admin code only when it's opened.

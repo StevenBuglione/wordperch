@@ -14,7 +14,7 @@ use wordperch_core::utf16;
 use wordperch_store::Error;
 
 use super::super::Api;
-use super::{Call, Private, Stop, ok, token, trusted, untrusted};
+use super::{Call, Private, Stop, ok, reader_session, token, trusted, untrusted};
 use crate::Services;
 
 #[derive(Debug, Clone)]
@@ -37,7 +37,12 @@ pub(super) async fn serve<S: Services>(
 }
 
 async fn library_accounts<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    let token = token(api, parts, false).await?;
+    let session = reader_session::<S>(parts);
+    let token = if session.is_some() {
+        session
+    } else {
+        token(api, parts, false).await?
+    };
     let rows = api
         .db(move |store| {
             store.read(|db| {

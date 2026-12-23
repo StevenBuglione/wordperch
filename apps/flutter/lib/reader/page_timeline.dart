@@ -118,6 +118,8 @@ class _PageTimeline extends State<PageTimeline> {
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (clock && widget.showLabel)
+              gap(1.4 * (MediaQuery.textScalerOf(context).scale(13) - 13)),
             Semantics(
               container: true,
               slider: true,

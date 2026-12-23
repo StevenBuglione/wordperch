@@ -2,8 +2,8 @@ import '../data/api.dart';
 import 'sample_books.dart';
 
 class SampleNotebook {
-  SampleNotebook(this.empty);
-  final bool empty;
+  SampleNotebook(this.empty, {this.carried = false});
+  final bool empty, carried;
   static const at = 1742400000;
   static Json _note(String id, int index, String body) {
     final b = fixtureBooks[index], quote = b.line;
@@ -50,6 +50,32 @@ class SampleNotebook {
         'The pull of the Moon\n\nLook for a connection to the tide lines on Mara’s map.\n\n#maps',
       ),
       'passage': {..._note('passage', 4, ''), 'kind': 'highlight'},
+      if (carried) ...{
+        'moved': {
+          ..._note(
+            'moved',
+            0,
+            'Who rebuilt the bridge?\n\nThe ferryman never says.',
+          ),
+          'quote':
+              'Only the river had changed. It was wider now, and the old stone bridge had gone.',
+          'placement': 'review',
+          'createdAt': at + 120,
+        },
+        'gone': {
+          ..._note('gone', 0, ''),
+          'kind': 'highlight',
+          'quote': 'The lamp keeper counted eleven steps and stopped.',
+          'placement': 'review',
+          'createdAt': at + 60,
+        },
+        'kept': {
+          ..._note('kept', 0, 'A line I still want to remember.'),
+          'quote': 'No tide table was ever right about this shore.',
+          'placement': 'left',
+          'createdAt': at + 30,
+        },
+      },
     },
   };
   late final _drafts = <String, Json>{
@@ -107,7 +133,30 @@ class SampleNotebook {
     };
   }
 
+  Json _review(Json note) => {
+    'note': note,
+    if (note['id'] == 'moved')
+      'spot': {
+        'href': 'a',
+        'start': 14,
+        'end': 92,
+        'text':
+            'Only the river had changed. It was wider now, and the little bridge had gone.',
+        'chapter': 1,
+      },
+  };
+
   Object? reply(String method, String path, Json input, List<Json> books) {
+    if (path.endsWith('/notes/review')) {
+      final book = path.split('/')[1];
+      return {
+        'reviews': [
+          for (final note in _notes.values)
+            if (note['bookId'] == book && note['placement'] == 'review')
+              _review(note),
+        ],
+      };
+    }
     if (path == 'notebook' || path == 'notes/search') {
       return {
         'notes': [
@@ -154,6 +203,13 @@ class SampleNotebook {
     if (path.startsWith('notes/')) {
       final id = pieces[1], current = _notes[id];
       if (current == null) return null;
+      if (pieces.last == 'leave') {
+        _notes[id] = {...current, 'placement': 'left'};
+        return {};
+      }
+      if (pieces.last == 'place') {
+        return _notes[id] = {...current, ...input}..remove('placement');
+      }
       final versions = _previous[id] ??= [];
       if (method == 'DELETE') {
         _notes.remove(id);

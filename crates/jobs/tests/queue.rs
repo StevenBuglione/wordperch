@@ -259,8 +259,14 @@ fn a_backup_job_writes_a_verified_snapshot_and_a_superseded_one_leaves_nothing()
     let backups = dir.path().join("backups");
     let assets = dir.path().join("assets");
     fs::create_dir_all(backups.join(".wordperch-snapshot-123/originals")).unwrap();
+    let plan = backup::Plan {
+        directory: &backups,
+        assets: &assets,
+        origin: backup::Origin::Manual,
+        keep: None,
+    };
     let mut steps = Vec::new();
-    let manifest = backup::run(&store, &backups, &assets, &mut |done, total| {
+    let manifest = backup::run(&store, plan, &mut |done, total| {
         steps.push((done, total));
         true
     })
@@ -274,7 +280,7 @@ fn a_backup_job_writes_a_verified_snapshot_and_a_superseded_one_leaves_nothing()
     assert_eq!(names.len(), 1, "the abandoned staging folder went: {names:?}");
     assert!(names[0].starts_with("wordperch-") && names[0].len() == "wordperch-20261217-201503".len());
     assert!(backups.join(&names[0]).join("originals").is_dir());
-    let stopped = backup::run(&store, &backups, &assets, &mut |_, _| false);
+    let stopped = backup::run(&store, plan, &mut |_, _| false);
     assert_eq!(stopped, Err(backup::Ended::Superseded));
     assert_eq!(fs::read_dir(&backups).unwrap().count(), 1);
     w(&store, |tx| {
@@ -284,7 +290,7 @@ fn a_backup_job_writes_a_verified_snapshot_and_a_superseded_one_leaves_nothing()
                  VALUES('e','series','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','wp-epub-text-1');",
             )
     });
-    let failed = backup::run(&store, &backups, &assets, &mut |_, _| true);
+    let failed = backup::run(&store, plan, &mut |_, _| true);
     assert_eq!(failed, Err(backup::Ended::Failed("backup_check_failed")));
 }
 
@@ -292,11 +298,13 @@ fn a_backup_job_writes_a_verified_snapshot_and_a_superseded_one_leaves_nothing()
 fn a_backup_folder_is_named_for_when_it_started() {
     let dir = tempfile::tempdir().unwrap();
     let at = 1_797_538_503;
-    let first = backup::destination(dir.path(), at);
+    let first = backup::destination(dir.path(), at, backup::Origin::Manual);
     assert_eq!(first.file_name().unwrap(), "wordperch-20261217-201503");
     fs::create_dir(&first).unwrap();
     assert_eq!(
-        backup::destination(dir.path(), at).file_name().unwrap(),
+        backup::destination(dir.path(), at, backup::Origin::Manual)
+            .file_name()
+            .unwrap(),
         "wordperch-20261217-201503-2"
     );
 }

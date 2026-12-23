@@ -1,55 +1,259 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/server_backups.dart';
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
-import '../settings/item.dart';
+import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
+import '../settings/route.dart';
+import 'agent_program_row.dart';
+import 'backup_details.dart';
 import 'common.dart';
+import 'phone_style.dart';
+import 'restore_progress.dart';
 
-class OwnerBackups extends StatelessWidget {
-  const OwnerBackups(this.api, {super.key});
+class BackupsPage extends StatefulWidget {
+  const BackupsPage(this.api, {this.framed = true, super.key});
   final Api api;
+  final bool framed;
+
+  static Future<void> open(BuildContext context, Api api) =>
+      Navigator.of(context).push<void>(
+        SettingsDetail<void>(
+          title: context.words.backupsTitle,
+          sheet: false,
+          reduced: MediaQuery.disableAnimationsOf(context),
+          builder: (_) => BackupsPage(api),
+        ),
+      );
 
   @override
-  Widget build(BuildContext context) => OwnerSection(
-    api,
-    Operation.adminJobs,
-    (context, value, page) {
-      final w = context.words;
-      final backups = items(value, 'jobs').where((j) => j['kind'] == 'backup');
-      final running = backups.any((job) => !_ended(job));
-      final finished = backups.where(_ended).toList()
-        ..sort((a, b) => _at(b).compareTo(_at(a)));
-      final last = finished.firstOrNull;
-      return PhoneGroup([
-        PhoneRow(
-          w.serverLastBackup,
-          value: switch (last?['state']) {
-            null => w.serverNoBackup,
-            'done' => dateAt(context, _at(last!)),
-            _ => w.serverBackupFailed,
-          },
-          subtitle: last?['state'] == 'failed'
-              ? last!['advice'] as String?
-              : null,
-        ),
-        SettingsItem(
-          running ? w.serverBackupRunning : w.adminBackUpNow,
-          action: SettingAction.perform,
-          onTap: running || page.busy
-              ? null
-              : () => page.send(Operation.startBackupJob),
-        ),
-      ], footer: w.serverBackupsNote);
-    },
-    poll: const Duration(seconds: 3),
-    pollWhile: (data) => items(
-      data,
-      'jobs',
-    ).any((job) => job['kind'] == 'backup' && !_ended(job)),
-  );
+  State<BackupsPage> createState() => _BackupsPageState();
 }
 
-bool _ended(Json job) =>
-    const {'done', 'failed', 'cancelled'}.contains(job['state']);
+class _BackupsPageState extends State<BackupsPage> {
+  static const _pause = Duration(seconds: 2);
 
-int _at(Json job) => (job['finishedAt'] ?? job['createdAt'] ?? 0) as int;
+  Timer? _timer;
+  ServerBackups? _found;
+  RestoreWatch? _watch;
+  String? _failure;
+  bool _busy = false;
+  int _turn = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_look());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _look() async {
+    _timer?.cancel();
+    final turn = ++_turn;
+    try {
+      final data = await widget.api.get(Operation.serverBackups);
+      if (!mounted || turn != _turn) return;
+      setState(() => _take(data));
+    } on Object catch (e) {
+      if (!mounted || turn != _turn) return;
+      setState(() => _missed(e));
+    }
+    final following = _watch != null && !_watch!.ended;
+    if (following || _found?.running != null) _timer = Timer(_pause, _look);
+  }
+
+  void _take(Json data) {
+    final found = ServerBackups.from(data);
+    if (_watch == null && found.restoring) {
+      _watch = RestoreWatch(found.restore!['backup'] as String, DateTime.now());
+    }
+    _found = found;
+    _failure = null;
+    _watch?.heard(found.restore);
+  }
+
+  void _missed(Object failure) {
+    if (_watch?.missed(failure, DateTime.now()) ?? false) return;
+    _watch = null;
+    _failure = humanError(failure);
+  }
+
+  Future<void> _send(
+    Operation operation, {
+    SavedBackup? backup,
+    bool answers = true,
+  }) async {
+    if (_busy) return;
+    _timer?.cancel();
+    _turn++;
+    setState(() => _busy = true);
+    try {
+      final reply = await widget.api.call(
+        operation,
+        path: {if (backup != null) 'name': backup.name},
+      );
+      if (mounted && answers) setState(() => _take(reply.object));
+    } on Object catch (e) {
+      if (mounted) toast(context, humanError(e));
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    await _look();
+  }
+
+  String _date(int seconds) => dateAt(context, seconds) ?? '';
+
+  Future<void> _open(SavedBackup backup) async {
+    final w = context.words;
+    final choice = await showPanel<BackupChoice>(
+      context,
+      BackupDetails(backup),
+    );
+    if (!mounted || choice == null) return;
+    final date = _date(backup.at);
+    switch (choice) {
+      case BackupChoice.restore:
+        if (await confirm(
+              context,
+              w.backupsRestoreTitle,
+              w.backupsRestoreBody(date),
+              w.backupsRestoreConfirm,
+            ) &&
+            mounted) {
+          await _send(Operation.restoreServerBackup, backup: backup);
+        }
+      case BackupChoice.delete:
+        if (await confirm(
+              context,
+              w.backupsDeleteTitle,
+              w.backupsDeleteBody(date),
+              w.backupsDeleteConfirm,
+              destructive: true,
+            ) &&
+            mounted) {
+          await _send(Operation.deleteServerBackup, backup: backup);
+        }
+    }
+  }
+
+  List<Widget> _content() {
+    final watch = _watch;
+    if (watch != null) {
+      return [
+        RestoreProgress(watch, () {
+          setState(() => _watch = null);
+          unawaited(_look());
+        }),
+      ];
+    }
+    final found = _found;
+    if (found == null) {
+      return [
+        if (_failure case final failure?)
+          Notice(failure, retry: _look)
+        else
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.all(40),
+              child: CircularProgressIndicator.adaptive(),
+            ),
+          ),
+      ];
+    }
+    return [_summary(found), if (found.saved.isNotEmpty) _saved(found)];
+  }
+
+  Widget _summary(ServerBackups found) {
+    final w = context.words;
+    final accent = Tones.of(context).accent;
+    final last = found.last;
+    return PhoneGroup([
+      if (_failure case final failure?) PhoneRow(failure, onTap: _look),
+      PhoneRow(
+        last == null ? w.backupsNone : w.backupsLast,
+        value: last == null ? null : _date(last.at),
+        subtitle: last != null
+            ? null
+            : found.nightly
+            ? w.backupsNoneNightly
+            : w.backupsNoneManual,
+      ),
+      if (found.failed case final failed? when found.running == null)
+        PhoneRow(
+          w.backupsFailed,
+          tint: ProgramTones(context).bad,
+          subtitle: failed['advice'] as String?,
+        ),
+      if (found.unrestored(DateTime.now()) case final failed?)
+        PhoneRow(
+          w.backupsStageFailed,
+          tint: ProgramTones(context).bad,
+          subtitle: [
+            w.backupsStageFailedNote,
+            failed['advice'] as String?,
+          ].nonNulls.join(' '),
+        ),
+      if (found.running != null)
+        BackupRunning(found)
+      else
+        PhoneRow(
+          w.backupsNow,
+          leading: WpGlyph(
+            Icons.download_outlined,
+            size: 23,
+            color: _busy ? muted : accent,
+          ),
+          tint: _busy ? muted : accent,
+          disclosure: false,
+          onTap: _busy
+              ? null
+              : () => _send(Operation.startBackupJob, answers: false),
+        ),
+    ], footer: found.nightly ? w.backupsNightlyNote : w.backupsNoNightlyNote);
+  }
+
+  Widget _saved(ServerBackups found) => PhoneGroup([
+    for (final backup in found.saved)
+      PhoneRow(
+        _date(backup.at),
+        subtitle:
+            '${backupOrigin(context.words, backup.origin)} · '
+            '${fileSize(backup.bytes)}',
+        onTap: _busy ? null : () => _open(backup),
+      ),
+  ], title: context.words.backupsSaved);
+
+  @override
+  Widget build(BuildContext context) => !widget.framed
+      ? Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: _content(),
+        )
+      : PhoneOwnerStyle(
+          child: PhoneSettingsPage(
+            _watch == null
+                ? context.words.backupsTitle
+                : context.words.backupsRestoring,
+            [
+              Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: _content(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+}

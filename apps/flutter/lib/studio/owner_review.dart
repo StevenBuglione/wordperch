@@ -12,7 +12,7 @@ final serverReview = <OwnerStep>[
     ('libraries', 'Libraries', 'adminLibraries', 'text:Replace Kavita'),
     ('plugins', 'Plugins', 'adminPlugins', 'text:Catalog'),
     ('backups', 'Backups', 'adminBackups', 'text:Back up now'),
-    ('updates', 'Updates', 'adminUpdates', 'text:Release notes'),
+    ('updates', 'Updates', 'admin', 'text:How to update'),
     ('advanced', 'Advanced', 'adminAdvanced', 'row:Company sign-in and groups'),
   ]) ...[
     (
@@ -59,7 +59,7 @@ final serverReview = <OwnerStep>[
       id: '${id}Back',
       label: 'Return to Your server',
       scene: 'admin',
-      target: 'Back',
+      target: id == 'updates' ? '@back' : 'Back',
       expected: 'row:$title',
     ),
   ],

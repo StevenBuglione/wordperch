@@ -30,7 +30,7 @@ display::trait Display< D : Db >::fn revoke (db : & D :: Tx < '_ > , user : & st
 display::trait Display< D : Db >::fn sign_out (db : & D :: Tx < '_ > , token : & str) -> Result < () , D :: Failure >
 household::# [derive (Debug , Clone , Default , Serialize , Deserialize)] pub struct Found { # [serde (default)] pub libraries : Vec < String > , # [serde (default)] pub books : i32 , # [serde (default)] pub titles : Vec < String > , }
 household::# [derive (Debug , Deserialize)] # [serde (deny_unknown_fields)] pub struct Change { # [serde (default)] pub step : Option < String > , pub action : String , }
-household::# [derive (Debug , Serialize)] pub struct Progress { pub steps : Vec < Step > , pub next : Option < & 'static str > , pub found : Option < Found > , pub readers : i64 , pub invitations : i64 , pub dismissed : bool , pub finished : bool , }
+household::# [derive (Debug , Serialize)] pub struct Progress { pub steps : Vec < Step > , pub next : Option < & 'static str > , pub ai : & 'static str , pub found : Option < Found > , pub readers : i64 , pub invitations : i64 , pub dismissed : bool , pub finished : bool , }
 household::# [derive (Debug , Serialize)] pub struct Step { pub id : & 'static str , pub state : & 'static str , }
 household::trait Household< D : Db >
 household::trait Household< D : Db >::fn change (tx : & D :: Tx < '_ > , change : & Change) -> Result < Progress , D :: Failure >

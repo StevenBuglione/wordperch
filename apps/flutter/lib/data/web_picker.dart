@@ -4,7 +4,8 @@ import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
-import 'api.dart';
+import '../domain/chosen_files.dart';
+import '../domain/free_models_page.dart';
 
 Future<Uint8List?> pickFile(String accept, int limit) async {
   final input = web.HTMLInputElement()
@@ -24,27 +25,12 @@ Future<Uint8List?> pickFile(String accept, int limit) async {
   input.click();
   final file = await chosen.future;
   if (file == null) return null;
-  if (file.size > limit) throw const ApiFailure(413, 'request_too_large');
+  checkChosen(file.name, file.size, acceptedExtensions(accept), limit);
   return (await file.arrayBuffer().toDart).toDart.asUint8List();
 }
 
-void openFreeModels() => web.window.open(
-  'https://openrouter.ai/models?max_price=0',
-  '_blank',
-  'noopener,noreferrer',
-);
-
-@JS('Intl.DateTimeFormat')
-extension type _DateFormat._(JSObject _) implements JSObject {
-  external _DateFormat();
-  external _Options resolvedOptions();
-}
-
-extension type _Options(JSObject _) implements JSObject {
-  external String get timeZone;
-}
-
-String localZone() => _DateFormat().resolvedOptions().timeZone;
+void openFreeModels() =>
+    web.window.open(freeModelsPage.toString(), '_blank', 'noopener,noreferrer');
 
 Future<Uint8List?> pickFont() =>
     pickFile('.ttf,.otf,.woff,.woff2', 10 * 1024 * 1024);

@@ -25,9 +25,11 @@ bool placedPassage(Json item) {
 
 typedef SavedTarget = ({String id, String book, int revision, String label});
 
+bool anchoredElsewhere(Json note) => note['placement'] != null;
+
 SavedTarget? savedTarget(Json item) {
   if (item['kind'] != 'note' ||
-      item['placement'] == 'review' ||
+      anchoredElsewhere(item) ||
       !placedPassage(item)) {
     return null;
   }

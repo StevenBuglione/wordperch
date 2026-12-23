@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/picker.dart'
@@ -55,12 +54,10 @@ class OwnerPlugins extends StatelessWidget {
     this.api, {
     super.key,
     this.pick = pickPluginPackage,
-    this.web = kIsWeb,
     this.part = PluginPart.all,
   });
   final PluginPart part;
   final Api api;
-  final bool web;
   final Future<Uint8List?> Function() pick;
 
   Future<void> install(ReaderStrings words, OwnerSectionState page) async {
@@ -119,21 +116,21 @@ class OwnerPlugins extends StatelessWidget {
               Icons.add,
               () => install(context.words, page),
             ),
-          if (data['developer'] case final Json developer
-              when sources && (web || phone))
-            panel([
-              OwnerToggle(
-                title: context.words.adminDeveloperPlugins,
-                subtitle: [
-                  if (developer['kept'] == true)
-                    context.words.adminDeveloperPluginsKept,
-                  context.words.adminDeveloperPluginsHelp,
-                ].join(' '),
-                value: developer['on'] == true,
-                onChanged: (on) =>
-                    page.send(Operation.setPluginDeveloper, body: {'on': on}),
-              ),
-            ]),
+          if (sources)
+            if (data['developer'] case final Json developer)
+              panel([
+                OwnerToggle(
+                  title: context.words.adminDeveloperPlugins,
+                  subtitle: [
+                    if (developer['kept'] == true)
+                      context.words.adminDeveloperPluginsKept,
+                    context.words.adminDeveloperPluginsHelp,
+                  ].join(' '),
+                  value: developer['on'] == true,
+                  onChanged: (on) =>
+                      page.send(Operation.setPluginDeveloper, body: {'on': on}),
+                ),
+              ]),
           if (part == PluginPart.custom)
             for (final plugin in plugins)
               if (plugin['status'] == 'AWAITING_APPROVAL')

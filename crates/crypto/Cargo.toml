@@ -29,3 +29,4 @@ zeroize = "1.9"
 
 [dev-dependencies]
 serde_json.workspace = true
+tempfile = "3"

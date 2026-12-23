@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
+import 'backups.dart';
 import 'common.dart';
 import 'place.dart';
-import 'slots.dart';
+import 'server_status.dart';
+import 'server_update.dart';
 
 class ServerHome extends StatelessWidget {
   const ServerHome(
@@ -25,13 +27,17 @@ class ServerHome extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      serverAlertsRow(api, overview, open: open, setUp: setUp),
+      ServerStatus(api, overview, open: open, setUp: setUp),
       PhoneGroup([
         for (final place in OwnerPlace.server)
-          if (place == OwnerPlace.updates)
-            serverUpdateRow(context, overview, open: () => open(place))
+          if (place == OwnerPlace.backups)
+            PlaceRow(place, (_) => BackupsPage.open(context, api))
           else if (place != OwnerPlace.advanced)
             PlaceRow(place, open),
+        ServerUpdateRow(
+          api,
+          leading: const PreferenceIcon('updates', Icons.refresh),
+        ),
         ServerNameRow(api),
       ], indent: 62),
       PhoneGroup([PlaceRow(OwnerPlace.advanced, open)], indent: 62),

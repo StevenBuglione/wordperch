@@ -5,18 +5,23 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import 'data/api.dart';
+import 'data/app_lock.dart';
+import 'data/biometrics.dart';
+import 'data/lock_device.dart';
 import 'data/native_session.dart';
+import 'data/offline/book_files_host.dart';
 import 'data/offline/platform_store.dart';
 import 'data/offline/storage.dart';
-import 'data/reading_settings.dart';
 import 'kit.dart';
 import 'native/account_preview.dart';
 import 'native/background_inbox.dart';
 import 'native/installation.dart';
 import 'native/server_field.dart';
+import 'native/start_over.dart';
 import 'reader/application.dart';
 import 'reader/device_style.dart';
 import 'reader/i18n/language.dart';
+import 'reader/lock/gate.dart';
 import 'reader/server_step.dart';
 import 'reader/television.dart';
 
@@ -28,11 +33,25 @@ Future<void> checkInbox() async {
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const NativeReader());
+  final vault = Vault();
+  const device = PhoneLockDevice();
+  runApp(
+    AppLockGate(
+      keeper: AppLockKeeper(vault, device, deviceBiometrics()),
+      erase: StartOver(
+        installations: Installations(vault, allowLoopback: kDebugMode),
+        device: device,
+        removeSaved: () => DeviceFiles().clear(),
+        clearVault: vault.clear,
+      ).run,
+      app: (style) => NativeReader(style: style),
+    ),
+  );
 }
 
 class NativeReader extends StatefulWidget {
-  const NativeReader({super.key});
+  const NativeReader({required this.style, super.key});
+  final DeviceStyle style;
   @override
   State<NativeReader> createState() => _NativeReader();
 }
@@ -48,9 +67,9 @@ class _NativeReader extends State<NativeReader> {
   );
   final server = TextEditingController();
   Api? api;
-  String? waiting, invitation;
-  DeviceStyle? style;
-  bool tv = false, busy = true, locked = false;
+  String? waiting, invitation, setupCode;
+  DeviceStyle get style => widget.style;
+  bool tv = false, busy = true, locked = false, restored = false;
   String Function(ReaderStrings)? error;
   @override
   void initState() {
@@ -60,7 +79,6 @@ class _NativeReader extends State<NativeReader> {
 
   @override
   void dispose() {
-    style?.dispose();
     server.dispose();
     super.dispose();
   }
@@ -83,8 +101,6 @@ class _NativeReader extends State<NativeReader> {
     try {
       final install = await installations.restore();
       if (!mounted) return;
-      style ??= DeviceStyle(await ReadingSettings.open(null));
-      if (!mounted) return;
       tv = install.tv;
       if (tv) {
         FocusManager.instance.highlightStrategy =
@@ -98,7 +114,12 @@ class _NativeReader extends State<NativeReader> {
       locked = true;
       error = (w) => w.optionsStatusStorage;
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() {
+          busy = false;
+          restored = true;
+        });
+      }
     }
   }
 
@@ -118,7 +139,7 @@ class _NativeReader extends State<NativeReader> {
       address = destination.server;
       final link = await setupLink(address, http.Client());
       if (!mounted) return;
-      if (link != null) {
+      if (link != null && tv) {
         if (waiting != null) error = (w) => w.setupFinishWebNotYet;
         waiting = link;
         return;
@@ -129,6 +150,7 @@ class _NativeReader extends State<NativeReader> {
       waiting = null;
       server.text = address.toString();
       invitation = destination.invitation;
+      setupCode = destination.setupCode;
       api = buildApi(address);
     } on FormatException {
       error = (w) => w.appConnectEnterAddress;
@@ -161,6 +183,7 @@ class _NativeReader extends State<NativeReader> {
       setState(() {
         api = null;
         invitation = null;
+        setupCode = null;
         server.clear();
       });
     }
@@ -172,6 +195,7 @@ class _NativeReader extends State<NativeReader> {
       return ReaderApplication(
         client,
         invitation: invitation,
+        setupCode: setupCode,
         style: style,
         changeServer: change,
       );
@@ -180,7 +204,7 @@ class _NativeReader extends State<NativeReader> {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       supportedLocales: readerLocales,
-      locale: languageLocale(style?.language ?? deviceLanguage),
+      locale: languageLocale(style.language),
       localizationsDelegates: const [
         ReaderStringsDelegate(),
         ...GlobalMaterialLocalizations.delegates,
@@ -200,7 +224,7 @@ class _NativeReader extends State<NativeReader> {
 
   Widget entry(BuildContext context) {
     final w = context.words;
-    if (busy && style == null && !locked) {
+    if (!restored) {
       return Center(
         child: CircularProgressIndicator(semanticsLabel: w.appLoading),
       );

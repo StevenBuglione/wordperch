@@ -1,3 +1,7 @@
+import 'setup_plan.dart';
+
+export 'setup_plan.dart' show SetupPart;
+
 enum OwnerPlace {
   overview(''),
   libraries('libraries'),
@@ -11,7 +15,6 @@ enum OwnerPlace {
   feedback('feedback'),
   settings('settings'),
   backups('backups'),
-  updates('updates'),
   advanced('advanced'),
   automations('automations'),
   customPlugins('custom-plugins');
@@ -32,14 +35,7 @@ enum OwnerPlace {
     feedback,
     settings,
   ];
-  static const server = [
-    readers,
-    libraries,
-    plugins,
-    backups,
-    updates,
-    advanced,
-  ];
+  static const server = [readers, libraries, plugins, backups, advanced];
   static const inAdvanced = [
     identity,
     keys,
@@ -125,10 +121,16 @@ enum AdminTask {
     'pluginRegistryListing',
     'pluginRegistryInstall',
   }),
-  backUp(OwnerPlace.backups, {'adminJobs', 'startBackupJob'}),
-  serverVersion(OwnerPlace.updates, {'adminOverview'}),
+  backUp(OwnerPlace.backups, {
+    'serverBackups',
+    'startBackupJob',
+    'restoreServerBackup',
+    'deleteServerBackup',
+  }),
+  serverVersion(OwnerPlace.overview, {'serverUpdate'}),
+  alerts(OwnerPlace.overview, {'serverAlerts', 'snoozeServerAlert'}),
   rename(OwnerPlace.overview, {'adminSettings', 'updateAdminSettings'}),
-  finishSetup(OwnerPlace.overview, {'setupProgress'}),
+  finishSetup(OwnerPlace.overview, {'setupProgress', 'changeSetup'}),
   companySignIn(OwnerPlace.identity, {
     'adminSignIn',
     'setAdminSignIn',
@@ -181,29 +183,34 @@ enum AdminTask {
 
 const removedFromPhone = {'addAdminHomeDate', 'removeAdminHomeDate'};
 
-List<String> librariesAway(Map<String, dynamic> page) => [
-  for (final library in page['libraries'] as List? ?? const [])
-    if (library is Map && library['state'] == 'unavailable')
-      library['name'] as String? ?? '',
-];
+enum ServerNeed { setup, library, people }
 
-enum ServerAlert { setup, library, away, disk, plugins, people }
+List<SetupPart> setupLeft(Map<String, dynamic>? progress) =>
+    progress == null ||
+        progress['dismissed'] == true ||
+        progress['finished'] == true
+    ? const []
+    : [
+        for (final part in SetupPart.values)
+          if (part != SetupPart.owner &&
+              SetupPlan.read(progress, hasAccount: true).of(part) ==
+                  PartState.todo)
+            part,
+      ];
 
-List<ServerAlert> serverAlerts(
-  Map<String, dynamic> overview, {
-  bool setupLeft = false,
-  Iterable<String> away = const [],
-}) {
-  final health = overview['health'];
-  final disk = health is Map ? health['diskPercent'] : null;
-  final connected = overview['kavitaOrigin'] != null;
-  final waiting = overview['pluginsWaiting'];
+List<ServerNeed> serverNeeds(
+  Map<String, dynamic> overview,
+  Map<String, dynamic>? progress,
+) {
+  if (setupLeft(progress).isNotEmpty) return const [ServerNeed.setup];
+  final library =
+      overview['kavitaOrigin'] != null ||
+      (progress?['steps'] as List? ?? const []).any(
+        (step) =>
+            step is Map && step['id'] == 'library' && step['state'] == 'done',
+      );
   return [
-    if (setupLeft) ServerAlert.setup,
-    if (!connected && !setupLeft) ServerAlert.library,
-    if (away.isNotEmpty) ServerAlert.away,
-    if (disk is int && disk >= 90) ServerAlert.disk,
-    if (waiting is int && waiting > 0) ServerAlert.plugins,
-    if (connected && !setupLeft && overview['readers'] == 0) ServerAlert.people,
+    if (!library && progress != null) ServerNeed.library,
+    if (library && overview['readers'] == 0) ServerNeed.people,
   ];
 }

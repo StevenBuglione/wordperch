@@ -131,6 +131,7 @@ class ReadingSession extends ChangeNotifier {
       source: text,
       details: _details,
       markup: _marks,
+      placed: journal.saved != null,
     );
   }
 

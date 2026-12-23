@@ -33,7 +33,7 @@ class Downloads {
       final copy = await Editions(api).prepare(book.id);
       if (copy.layout == 'pdf-scan') throw const ApiFailure(422, 'scan');
       final place = await _optional(Progress(api, copy.id, reader).current);
-      final data = await _base(book, copy, place);
+      final data = await _base(book, copy, place, notice: copy.placeNotice);
       final kept = copy.layout == 'comic'
           ? await _comic(book, copy, data, pixels, progress)
           : await _text(copy, data, copy.chapters, progress);
@@ -48,6 +48,7 @@ class Downloads {
     Edition edition,
     Checkpoint? place, {
     Future<Json?>? opened,
+    String? notice,
   }) async {
     final details = await (opened ?? Catalog(api).details(book.id));
     final entry = details?['book'];
@@ -63,6 +64,7 @@ class Downloads {
       'savedAt': DateTime.now().millisecondsSinceEpoch ~/ 1000,
       if (place != null) 'place': encodePlace(place),
       'detail': details,
+      'placeNotice': ?notice,
     };
   }
 
@@ -173,6 +175,7 @@ class Downloads {
     String? source,
     Future<Json?>? details,
     Future<List<Json>?>? markup,
+    bool placed = false,
   }) async {
     if (!_eligible(book, edition) || _saving.contains(book.id)) return;
     final index = edition.chapters.indexOf(place.href);
@@ -192,7 +195,14 @@ class Downloads {
       final old = await books.open(book.id);
       if (!current() || old?.waiting == true) return;
       final previous = old?.edition == edition.id ? old : null;
-      final data = await _base(book, edition, place, opened: details);
+      final notice = placed ? null : edition.placeNotice;
+      final data = await _base(
+        book,
+        edition,
+        place,
+        opened: details,
+        notice: notice,
+      );
       if (!current()) return;
       final blocks = wanted.expand(edition.blocks).toList();
       final texts = <String, String>{};
@@ -207,6 +217,7 @@ class Downloads {
           if (marks.isNotEmpty) styles[href] = marks;
         }
         if (previous.place == place &&
+            previous.data['placeNotice'] == notice &&
             texts.length == blocks.length &&
             (previous.data['texts'] as Json).length == blocks.length) {
           return;

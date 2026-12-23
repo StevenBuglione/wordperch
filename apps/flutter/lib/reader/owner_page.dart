@@ -6,6 +6,7 @@ import '../ui/glass_menu.dart';
 import '../ui/menu_button.dart';
 import '../ui/wp_glyph.dart';
 import 'admin/advanced.dart';
+import 'admin/backups.dart';
 import 'admin/common.dart';
 import 'admin/details.dart';
 import 'admin/feedback.dart';
@@ -131,14 +132,13 @@ class _OwnerPage extends State<OwnerPage> {
                   onPressed: continueSetup,
                   child: Text(context.words.setupContinueSetup),
                 ),
-                if (MediaQuery.sizeOf(c).width >= 600)
-                  TextButton(
-                    onPressed: () => p.send(
-                      Operation.changeSetup,
-                      body: {'action': 'dismiss'},
-                    ),
-                    child: Text(context.words.clientIMDone),
+                TextButton(
+                  onPressed: () => p.send(
+                    Operation.changeSetup,
+                    body: {'action': 'dismiss'},
                   ),
+                  child: Text(context.words.clientIMDone),
+                ),
               ]),
             ]);
           }),
@@ -166,18 +166,20 @@ class _OwnerPage extends State<OwnerPage> {
       OwnerPlace.identity => OwnerIdentity(api, edits: edits),
       OwnerPlace.home => OwnerHome(api),
       OwnerPlace.intelligence => OwnerIntelligence(api),
-      OwnerPlace.plugins when phone => pluginsPage(api),
+      OwnerPlace.plugins when phone => OwnerPlugins(
+        api,
+        part: PluginPart.installed,
+      ),
       OwnerPlace.plugins => OwnerPlugins(api),
       OwnerPlace.jobs => OwnerJobs(api),
       OwnerPlace.keys => OwnerKeys(api),
       OwnerPlace.settings when phone => OwnerDetails(api),
       OwnerPlace.settings => OwnerSettings(api),
       OwnerPlace.feedback => OwnerFeedback(api),
-      OwnerPlace.backups => backupsPage(api),
-      OwnerPlace.updates => updatesPage(api),
+      OwnerPlace.backups => BackupsPage(api, framed: false),
       OwnerPlace.advanced => OwnerAdvanced(api, openPhone),
       OwnerPlace.automations => MetadataJobs(api),
-      OwnerPlace.customPlugins => customPluginsPage(api),
+      OwnerPlace.customPlugins => OwnerPlugins(api, part: PluginPart.custom),
     };
   }
 

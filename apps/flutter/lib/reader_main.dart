@@ -8,6 +8,7 @@ import 'data/reader_link.dart';
 import 'data/reading_settings.dart';
 import 'data/web_history.dart';
 import 'domain/ai_account.dart';
+import 'domain/setup_plan.dart';
 import 'reader/application.dart';
 import 'reader/device_style.dart';
 
@@ -19,6 +20,7 @@ Future<void> startReader({Widget Function(Widget)? wrap}) async {
   final path = here.pathSegments.takeWhile((s) => s != 'reader').join('/');
   final server = Uri.parse('${here.origin}/$path');
   final invitation = invitationFrom(here);
+  final setupCode = setupLinkCode(here.toString());
   const pending = 'wordperch.pair.pending';
   final link = PairLink(
     read: () => web.window.localStorage.getItem(pending),
@@ -49,6 +51,7 @@ Future<void> startReader({Widget Function(Widget)? wrap}) async {
   if (invitation != null ||
       scan != null ||
       result != null ||
+      setupCode != null ||
       terms ||
       hasProviderLink) {
     web.window.history.replaceState(
@@ -70,6 +73,7 @@ Future<void> startReader({Widget Function(Widget)? wrap}) async {
     style: style,
     history: history,
     signInCode: result,
+    setupCode: setupCode,
     takePair: review ? link.take : null,
     takeHandoff: takeHandoff,
     startPath: review
