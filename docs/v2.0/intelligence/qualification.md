@@ -645,14 +645,14 @@ Still to do, each with the owner's approval and account:
 
 #### The owner's live voice test
 
-Only the owner runs this, with their own account, after saying yes to that run. **It happens in the app on their phone and needs no terminal:** install, agree, sign in, answer Google's question, turn on voice, talk and sign out.
+Only the owner runs this, with their own account, after saying yes to that run. **It happens in the app on their phone:** install, agree, sign in, answer Google's question, turn on voice, talk and sign out.
 
-1. In **Settings › Plugins › Antigravity**, read Google's terms and tap **Install**. The server downloads Google's program, about 117 MB. The item appears only where `WORDPERCH_SHELF_ENABLED` names `wordperch-antigravity`, which `tools/release/preview` sets for WordPerch Preview.
-2. In **Settings › AI & voice › AI accounts › Antigravity**, tap **Connect**, agree, sign in at Google, copy the code, come back and tap **Paste code**.
+1. In **Settings › Your server › Plugins › Antigravity**, read Google's terms and tap **Install**. If Settings has no **Your server**, sign out, tap **More sign-in options › Owner sign-in**, paste a code from `wordperch admin recover`, then sign in to read. That code is the only step outside the app. The server downloads Google's program, about 117 MB. The item appears only where `WORDPERCH_SHELF_ENABLED` names `wordperch-antigravity`, which `tools/release/preview` sets for WordPerch Preview.
+2. On the same page, tap **Sign in**, agree, sign in at Google, copy the code, come back and tap **Paste code**.
 3. Answer Google's question. **Help improve Antigravity** is off unless you turn it on.
-4. In **Settings › your server › AI programs and services › Live voice**, turn on Antigravity's voice, then pick it in **Settings › AI & voice › Voice**.
+4. In **Settings › Your server › Advanced › AI programs and services**, under **Live voice**, turn on Antigravity's voice, then pick it in **Settings › AI & voice › Voice**.
 5. Open a book and talk. Ask who has something on the page, then ask for a picture. Tap to interrupt an answer.
-6. In **AI accounts › Antigravity**, tap **Sign out**. A running talk ends.
+6. In **Settings › AI & voice › AI accounts › Antigravity**, tap **Sign out**. A running talk ends.
 
 If voice doesn't start, the app says why. The server's log names the page and the check that failed.
 

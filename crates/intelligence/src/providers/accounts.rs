@@ -241,16 +241,13 @@ fn plugged(wiring: &Wiring, supplied: &Arc<Supplied>) -> Plugged {
         let rest = supply.terms.strip_prefix("https://")?;
         rest.split('/').next()
     });
-    let entry = Entry {
-        harness: Some(supplied.plugin.clone().into()),
-        ..entry(
-            supplied.id.clone(),
-            supply.name.clone(),
-            domain.unwrap_or_default().to_owned(),
-            connections,
-            method,
-        )
-    };
+    let entry = entry(
+        supplied.id.clone(),
+        supply.name.clone(),
+        domain.unwrap_or_default().to_owned(),
+        connections,
+        method,
+    );
     (entry, provider)
 }
 
