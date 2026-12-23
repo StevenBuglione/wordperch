@@ -9,6 +9,7 @@ typedef Cue = ({
   int? chapter,
   String? quote,
   String? from,
+  StagePlace? place,
   Map<String, Object?> data,
 });
 
@@ -21,6 +22,7 @@ Cue cue(
   int? chapter,
   String? quote,
   String? from,
+  StagePlace? place,
 }) => (
   surface: surface,
   kind: kind,
@@ -29,6 +31,7 @@ Cue cue(
   chapter: chapter,
   quote: quote,
   from: from,
+  place: place,
   data: data,
 );
 
@@ -82,6 +85,7 @@ StageEvent eventOf(Cue cue, int answer, int at, {bool failed = false}) =>
       chapter: cue.chapter,
       quote: cue.quote,
       from: cue.from,
+      place: cue.place,
       failed: failed,
       messages: failed
           ? const []

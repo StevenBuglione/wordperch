@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../data/voice_agents.dart';
+import '../../domain/reader_citation.dart';
+import '../../domain/stage_event.dart';
 import '../composer/desk.dart';
 import '../composer/extras.dart';
 import '../i18n/language.dart';
@@ -19,6 +21,11 @@ import 'place.dart';
 import 'stage.dart';
 import 'stage/run.dart';
 
+typedef ReadAt = Future<void> Function(
+  CatalogBook book, [
+  String? href,
+  ReaderCitation? citation,
+]);
 typedef _Face = ({
   LivePhase phase,
   LiveProblem? problem,
@@ -36,7 +43,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   }
   final ChatDesk desk;
   final ListeningDock? listening;
-  final ValueChanged<CatalogBook>? read;
+  final ReadAt? read;
   final motion = LiveMotion();
   late final stage = StageRun(this);
   final talkButton = GlobalKey();
@@ -311,10 +318,20 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  void readBook() {
-    final open = book;
+  Future<void> readSource(StageEvent source) async {
+    final (open, place) = (book, source.place);
+    if (open == null || place == null) return;
+    final anchor = '${place.href}#${place.start}';
+    final quote = source.quote;
     minimise();
-    if (open != null) read?.call(open);
+    await read?.call(
+      open,
+      anchor,
+      quote == null
+          ? null
+          : ReaderCitation(open.id, anchor, quote, end: place.end),
+    );
+    if (!_closed && active && !expanded) expand();
   }
 
   Future<void> end() async {

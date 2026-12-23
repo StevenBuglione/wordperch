@@ -2,10 +2,18 @@ import '../../../domain/stage_event.dart';
 import '../../sample_chapter.dart';
 import 'script.dart';
 
+const _opening =
+    'Mara traced the tide lines on the map, counting the hours as her mother had taught her.';
+
 final _page = sampleChapter(
   'The crossing',
-  'Mara traced the tide lines on the map, counting the hours as her mother had taught her.',
+  _opening,
 ).split('\n\n').skip(1).take(6).join('\n\n').trim();
+
+final _spot = () {
+  final start = sampleChapter('The crossing', _opening).indexOf(riverLine);
+  return (href: 'a', start: start, end: start + riverLine.length);
+}();
 
 const _bell =
     'Far off, in the direction of the missing bridge, a bell rang once.';
@@ -32,6 +40,7 @@ Cue _line(String plain, Map<String, Object?> data) => cue(
   source: StageSource.quoted,
   chapter: 1,
   quote: riverLine,
+  place: _spot,
 );
 
 final lineScript = StageScript(
@@ -136,6 +145,8 @@ Cue _chart(
   data,
   source: source,
   chapter: source == StageSource.reading ? 1 : null,
+  quote: source == StageSource.reading ? riverLine : null,
+  place: source == StageSource.reading ? _spot : null,
   from: from,
 );
 
@@ -207,6 +218,12 @@ final slowScript = StageScript(
     Beat(
       '[[fail after]]Now it’s gone, and the water is wider than she remembers. She’s on this bank, at the steps, and the lamp house is on the other one.',
       asked: 'And now?',
+      free: false,
+      think: 700,
+    ),
+    Beat(
+      '[[light]]Across the water from her. That’s the lamp house, on the far bank, and it’s the only light she can see from the steps. She has no boat, and the ferry doesn’t run at night.',
+      asked: 'Where’s the light?',
       free: false,
       think: 700,
     ),

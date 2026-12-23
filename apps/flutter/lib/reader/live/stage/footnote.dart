@@ -13,7 +13,7 @@ class StageFootnote extends StatelessWidget {
   static const height = 64.0;
   final StageRun run;
   final StageLook look;
-  final VoidCallback open;
+  final ValueChanged<StageEvent> open;
 
   @override
   Widget build(BuildContext context) {
@@ -21,6 +21,10 @@ class StageFootnote extends StatelessWidget {
     final event = show.shown?.event;
     final blue = GlassSurface.selection(context);
     final words = context.words;
+    final VoidCallback? source = event?.place == null
+        ? null
+        : () => open(event!);
+    final link = source == null ? look.quiet : blue;
     final (String note, Color color, VoidCallback? tap) = switch (event) {
       _ when show.looking != null => (
         words.liveBackToNow,
@@ -39,13 +43,13 @@ class StageFootnote extends StatelessWidget {
       ),
       StageEvent(source: StageSource.quoted, chapter: final int chapter) => (
         words.liveChapter(chapter),
-        blue,
-        open,
+        link,
+        source,
       ),
       StageEvent(source: StageSource.reading, chapter: final int chapter) => (
         words.liveBasedOn(chapter),
-        blue,
-        open,
+        link,
+        source,
       ),
       StageEvent(source: StageSource.whatIf) => (
         words.liveWhatIf,
@@ -62,7 +66,7 @@ class StageFootnote extends StatelessWidget {
     final line = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (tap == open) ...[
+        if (tap != null && tap == source) ...[
           WpGlyph(Icons.menu_book_outlined, size: 17, color: color),
           gap(7),
         ],

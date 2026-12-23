@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../kit.dart';
@@ -65,7 +67,7 @@ class LiveArea extends StatelessWidget {
                   run: run,
                   look: StageLook.from(Tones.of(context), room.tint),
                   captions: talk.captions,
-                  open: talk.readBook,
+                  open: (source) => unawaited(talk.readSource(source)),
                   cover: room.cover,
                   under: room.bottom,
                   book: Rect.fromCenter(

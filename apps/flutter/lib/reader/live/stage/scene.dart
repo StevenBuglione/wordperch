@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../domain/stage_event.dart';
 import '../../../kit.dart';
 import '../../../ui/a2ui/stage_show.dart';
 import '../../../ui/settling_text.dart';
@@ -26,7 +27,7 @@ class LiveScene extends StatefulWidget {
   final StageRun run;
   final StageLook look;
   final bool captions;
-  final VoidCallback open;
+  final ValueChanged<StageEvent> open;
   final Rect book;
   final double under;
   final ImageProvider? cover;

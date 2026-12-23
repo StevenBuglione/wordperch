@@ -40,9 +40,9 @@ A picture travels as [A2UI](https://a2ui.org) 1.0 messages inside a cue. The cue
 | `surface` | The picture's id. A change keeps the id. A new id is a new idea. |
 | `source` | `quoted` (the book's words), `known` (counted by WordPerch), `reading` (the agent's interpretation) or `whatif` (imagined). |
 | `plain` | The picture in one or two sentences. VoiceOver reads it, captions and search use it, and it stands in if the picture fails. Required with a picture. |
-| `chapter` | The chapter the picture comes from, when there is one. |
-| `quote` | The exact passage, when the source is `quoted`. |
-| `place` | Optional, beside `quote`: `{href, start, end}`. The source line opens that exact sentence. |
+| `chapter` | The chapter the picture comes from, when there is one. A `reading` picture with a chapter says "Based on chapter 5". Without one it says "From ChatGPT, not the book", with the agent's own name. |
+| `quote` | The exact passage, when the source is `quoted`. On a `reading` picture, the sentence it rests on. |
+| `place` | `{href, start, end}`: where the source line opens the book, with `quote` marked on the page. Send it whenever `chapter` is set, using the start of the chapter if there is no single sentence. Without it the source line is plain text, not a link. |
 | `from` | Optional, on a new surface: the thing it grows out of. A person's id, or `quote`. |
 | `looking` | Optional: `{chapter}`, or `null` when done. Real progress of the agent's search through the book. |
 | `messages` | A2UI messages for this surface only. |
@@ -101,7 +101,7 @@ The catalog is `https://wordperch.app/a2ui/stage/1`. Every surface has one compo
 
 ### Passage
 
-The real page. One sentence lights, then lifts out of the page and is set as large as the screen allows. When `lit` changes, the sentence moves so that those words come to the middle.
+The real page. One sentence lights, then lifts out of the page and is set as large as the screen allows. When `lit` changes, the sentence moves so that those words come to the middle. With `lit` empty, the app lights the words itself as the voice reads or repeats them.
 
 `heading`, `text` (paragraphs separated by a blank line), `quote` (exact words in `text`), `lifted` (boolean), `lit` (words inside the quote to dwell on, or empty), `echo` and `echoFrom` (optional: a second quote that answers the first, and where it's from).
 
@@ -113,7 +113,7 @@ The reader's own book, standing on its spine with its pages fanned out. The clos
 
 ### Ties
 
-The tie being talked about fills the screen. The person who leads it is large at the top, and a thread of light runs down to each other person, with what they are to each other above their name. Everyone else waits in small type at the bottom. A new `lit` or `focus` moves the same names: one comes up, the last one goes down to wait. With `lit` empty, the focus leads everyone. At most four people are joined to the leader at once and the rest wait below. Opening a person shows them alone with the book's own words about them. With `shape` set to `ring`, the names run in the order given and a line comes back round to the first.
+The tie being talked about fills the screen. The person who leads it is large at the top, and a thread of light runs down to each other person, with what they are to each other above their name. Everyone else waits in small type at the bottom. A new `lit` or `focus` moves the same names: one comes up. Ties already talked about stay on the thread, smaller, so the whole set is there by the end. With `lit` empty, the focus leads everyone. At most four people are joined to the leader at once and the rest wait below. Opening a person shows them alone with the book's own words about them. With `shape` set to `ring`, the names run in the order given and a line comes back round to the first.
 
 `nodes` (`{id, name, detail, line}`, where `line` is optional: the book's own words about them, shown at once when the reader taps the name), `links` (`{from, to, label, kind, source}`, where `kind` is `tie` or `cause`), `focus`, `shape` (`web` or `ring`, for a cause that comes back round), `blanks` (ids whose names are hidden until the reader says them), `lit` (the ids at both ends of the tie being talked about, or empty), `told` (the id whose `line` is open, or empty), `title` (optional).
 
@@ -125,10 +125,14 @@ A chart of a place, in a box 100 wide and 130 high. It fills the screen, and the
 
 ### Count
 
-A quantity that grows, with one point for each thing counted. The crowd spreads from the middle of the screen, the oldest at the center and the newest round of growth at the edge in the cover's second color. Past 12,000 points the view pulls back and each point stands for ten times as many, and the picture always says how many that is. When `kept` falls, the lost ones dim and those left are drawn bright in front of them, with both numbers written out. The control stays out of sight while a question is open, so the reader guesses first.
+A quantity that grows, with one point for each thing counted. The crowd spreads from the middle of the screen, the oldest at the center and the newest round of growth at the edge in the cover's second color. Past 3,000 points the view pulls back and each point stands for ten times as many, and the picture always says how many that is. When `kept` falls, the lost ones dim and those left are drawn bright in front of them, with both numbers written out. The control stays out of sight while a question is open, so the reader guesses first.
 
 `line` (optional, the quoted sentence it grew from), `one` and `many` (what is counted), `start`, `every` (the time one round takes), `unit` (what time is counted in), `end`, `time` (where the clock is), `control` (`{id, label, value, min, max, step}`), `kept` (0 to 1, the share that survives; it may be tiny, such as 2 in 19 million), `hidden` (boolean, holds the count back while the reader predicts). After `time`, the count is `start × (control ÷ 2) ^ (time ÷ every)`. The app calculates it, so the reader's hand never waits for a model.
 
 ### Any kind
 
 `ask`: `{text, choices: [{id, text}]}`, or `null`.
+
+## What stays in the chat
+
+When a call ends, its last six pictures go into the chat after its words, as a message part `{type: "moments", items: [...]}`. Each item holds `surface`, `plain`, `source`, `chapter`, `quote`, `by` (the agent's name) and `messages`, one `createSurface` with the picture as it was last shown and no open question. The app hands them to `saveTalk` and draws them from the same catalog, still. They aren't stored by the server yet: only the preview keeps them.

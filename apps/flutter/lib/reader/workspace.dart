@@ -151,7 +151,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session,
     opened: rememberChat,
     listening: listening,
-    read: (book) => unawaited(read(book)),
+    read: read,
   )..live.on.addListener(called);
 
   void selectTab(Destination next) {
