@@ -165,7 +165,7 @@ class SampleDiagnostics {
       final id = int.tryParse(path.substring(one.length));
       final found = _problems.where((problem) => problem['id'] == id);
       return found.isEmpty
-          ? http.Response('{"error":"problem_not_found"}', 404)
+          ? http.Response('{"code":"problem_not_found"}', 404)
           : _reply(_detail(found.first));
     }
     switch ((method, path)) {

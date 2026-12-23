@@ -213,7 +213,7 @@ async fn a_problem_opens_with_what_someone_fixing_it_needs() {
         .call("GET", "admin/diagnostics/problems/0", &house.owner, Value::Null)
         .await;
     assert_eq!(
-        (missing.status, &missing.body["error"]),
+        (missing.status, &missing.body["code"]),
         (404, &json!("problem_not_found"))
     );
 }

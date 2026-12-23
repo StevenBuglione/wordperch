@@ -239,6 +239,9 @@ health
           collector
             (method:PUT) *
             (method:DELETE) *
+          problems
+            {problem}
+              (method:GET) *
         alerts
           (method:GET) *
           {id}
