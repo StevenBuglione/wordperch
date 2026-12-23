@@ -88,7 +88,10 @@ class PageMeasure {
           when axisDirectionToAxis(axisDirection) == Axis.vertical &&
               _current(element)) {
         final place = placeOf(element);
-        final size = place == null ? 0.0 : place.width * place.height;
+        final seen = place != null && place.overlaps(_screen)
+            ? place.intersect(_screen)
+            : Rect.zero;
+        final size = seen.width * seen.height;
         if (size > area) {
           area = size;
           largest = element;
