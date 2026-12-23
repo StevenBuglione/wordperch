@@ -141,6 +141,45 @@ pub struct VoiceService {
     )]
     pub agent: Option<String>,
     pub agents: Vec<VoiceAgentName>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[wire(
+        optional,
+        description = "Voices that only the person who runs this server may use, with their own account. Each is off until they read its points and agree."
+    )]
+    pub owner_voices: Vec<OwnerVoice>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct OwnerVoice {
+    pub id: String,
+    pub name: String,
+    #[wire(description = "Who provides it")]
+    pub provider: String,
+    #[wire(description = "Why nobody else can use it, in words to show")]
+    pub reason: String,
+    #[wire(description = "What to read and agree to before it is turned on, one sentence each")]
+    pub points: Vec<String>,
+    #[wire(description = "Names these points. It changes when they do, and the voice is then off until agreed again.")]
+    pub version: String,
+    pub on: bool,
+    #[wire(description = "Whether it is on for the reader signed in here")]
+    pub yours: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(
+    description = "Turns an owner-only voice on for the reader signed in here, or off. Off ends a conversation that is running."
+)]
+pub struct OwnerVoiceChange {
+    pub on: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "The version of the points that were read and agreed to. Needed to turn it on."
+    )]
+    pub agreed: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
@@ -205,6 +244,8 @@ pub struct VoiceTest {
 pub(in crate::types) fn register(registry: &mut crate::wire::Registry) {
     registry.include::<VoiceAgentChange>();
     registry.include::<VoiceAgentInfo>();
+    registry.include::<OwnerVoice>();
+    registry.include::<OwnerVoiceChange>();
     registry.include::<VoiceAgentName>();
     registry.include::<VoiceAgents>();
     registry.include::<VoiceFirstAgent>();

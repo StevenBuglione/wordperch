@@ -2,6 +2,8 @@
 
 #[path = "harness_plugin/antigravity.rs"]
 mod antigravity;
+#[path = "harness_plugin/antigravity_voice.rs"]
+mod antigravity_voice;
 #[path = "../../plugins/tests/common/mod.rs"]
 mod common;
 #[expect(dead_code, reason = "the tests use the program's answers, not its main function")]
@@ -32,6 +34,7 @@ use wordperch_intelligence::providers::plugged::{self, PluggedProvider, Times};
 use wordperch_intelligence::providers::{
     AccountProvider as _, AccountStatus, Disconnection, Draft, Problem, TaskRequest,
 };
+use wordperch_intelligence_api::providers::turns::Turns;
 use wordperch_plugins::harness::Installed;
 use wordperch_testkit::engine::{FakeEngine, Program, Reaction, Transcript};
 use wordperch_testkit::registry::Registry;
@@ -170,7 +173,12 @@ impl World {
 
     fn plan(&self) -> HarnessPlan {
         let trust = self.trust_store.clone();
-        let env: Env = Arc::new(move |name: &str| (name == "WORDPERCH_AGENT_TRUST_STORE").then(|| trust.clone()));
+        let helpers = self.lab.dir.path().join("helpers").display().to_string();
+        let env: Env = Arc::new(move |name: &str| match name {
+            "WORDPERCH_AGENT_TRUST_STORE" => Some(trust.clone()),
+            "WORDPERCH_AGENT_HELPERS" => Some(helpers.clone()),
+            _ => None,
+        });
         plugged::plan(&self.runtime, &env, &self.recipes, &self.supplied()).unwrap()
     }
 
@@ -190,8 +198,13 @@ impl World {
     }
 
     async fn built(&self) -> PluggedProvider {
+        let hosting = self.hosting(wordperch_testkit::turns::OneTurn::shared()).await;
+        PluggedProvider::new(hosting, self.supplied(), Times::default())
+    }
+
+    async fn hosting(&self, turns: Arc<dyn Turns>) -> Hosting {
         self.accept_the_terms();
-        let ImageUpdate::Updated { image, .. } = self.update().await else {
+        let (ImageUpdate::Updated { image, .. } | ImageUpdate::Unchanged { image }) = self.update().await else {
             panic!("the image was not built");
         };
         let recipe = self.plan().recipe;
@@ -203,11 +216,8 @@ impl World {
             sha256: recipe.sha256,
             signed: None,
         };
-        let hosting = Hosting {
-            desk: wordperch_intelligence::providers::desk::Desk::at(
-                wordperch_testkit::turns::ADDRESS,
-                wordperch_testkit::turns::OneTurn::shared(),
-            ),
+        Hosting {
+            desk: wordperch_intelligence::providers::desk::Desk::at(wordperch_testkit::turns::ADDRESS, turns),
             runtime: Some(self.runtime.clone()),
             verified: Arc::new(move |_| {
                 let facts = facts.clone();
@@ -217,8 +227,7 @@ impl World {
             prepare: Arc::new(|| Box::pin(async { Ok(format!("sha256:{}", sha256(b"prepare"))) })),
             runs: Arc::new(AgentRuns::default()),
             harnesses: Arc::clone(&self.harnesses),
-        };
-        PluggedProvider::new(hosting, self.supplied(), Times::default())
+        }
     }
 
     fn agents(&self) -> Vec<Value> {

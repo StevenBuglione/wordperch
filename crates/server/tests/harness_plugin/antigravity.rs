@@ -17,14 +17,14 @@ use super::common::{ANN, Lab};
 use super::stand_in::{ANSWER, Agy, CHOSEN, FIRST, HOLD};
 use super::{PASSAGE, PluggedProvider, VENDORS_FILE, World, command, package, question, world};
 
-const ID: &str = "wordperch-antigravity";
+pub(super) const ID: &str = "wordperch-antigravity";
 const CODE: &str = "4/0synthetic-code";
 const PAGE: &str = "https://accounts.google.com/o/oauth2/auth?client_id=synthetic";
 const SETTINGS: &str = ".gemini/antigravity-cli/settings.json";
 
 #[derive(Default)]
-struct Account {
-    signed_in: Vec<String>,
+pub(super) struct Account {
+    pub(super) signed_in: Vec<String>,
     revoked: bool,
     drops: bool,
     tool: Option<String>,
@@ -32,7 +32,7 @@ struct Account {
 }
 
 #[derive(Default)]
-struct FakeAgy(Mutex<Account>);
+pub(super) struct FakeAgy(Mutex<Account>);
 
 fn volume(spec: &Value) -> String {
     spec.pointer("/HostConfig/Mounts")
@@ -40,7 +40,7 @@ fn volume(spec: &Value) -> String {
 }
 
 impl FakeAgy {
-    fn account(&self) -> MutexGuard<'_, Account> {
+    pub(super) fn account(&self) -> MutexGuard<'_, Account> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
@@ -69,6 +69,10 @@ impl Program for FakeAgy {
                 account.running.insert(whose, agy);
                 (0..64).fold(Transcript::new(0), |held, _| held.input()).held()
             }
+            [description, program, "--sandbox"] => {
+                assert_eq!(*program, "/opt/agent/program");
+                super::antigravity_voice::started(description)
+            }
             other => panic!("the program was started with {other:?}"),
         })
     }
@@ -83,6 +87,9 @@ impl Program for FakeAgy {
             }
             account.signed_in.push(whose);
             return Reaction::default().exit(0);
+        }
+        if words.last().is_some_and(|word| word == "--sandbox") && words.len() == 3 {
+            return super::antigravity_voice::heard(&line);
         }
         if account.drops && line.contains("session/prompt") {
             return Reaction::default().dies(137);
@@ -106,14 +113,23 @@ impl Program for Unpacks {
     }
 }
 
-struct Antigravity {
-    world: World,
-    program: Arc<FakeAgy>,
-    provider: PluggedProvider,
+pub(super) struct Antigravity {
+    pub(super) world: World,
+    pub(super) program: Arc<FakeAgy>,
+    pub(super) provider: PluggedProvider,
 }
 
-async fn antigravity() -> Antigravity {
+pub(super) async fn antigravity() -> Antigravity {
     let lab = Lab::new(|_| {});
+    let helpers = lab.dir.path().join("helpers");
+    std::fs::create_dir(&helpers).unwrap();
+    for architecture in ["amd64", "arm64"] {
+        std::fs::write(
+            helpers.join(format!("terminal-linux-{architecture}")),
+            b"synthetic terminal",
+        )
+        .unwrap();
+    }
     let wasm = package("harnesses/antigravity/wordperch-antigravity.wasm");
     let info = lab.host.install(wasm).await.unwrap();
     let runs = info.runs.unwrap();
@@ -139,7 +155,7 @@ impl Antigravity {
         made
     }
 
-    async fn sign_in(&self, reader: &str) {
+    pub(super) async fn sign_in(&self, reader: &str) {
         let sign_in = self.provider.begin_sign_in(reader).await.unwrap();
         assert_eq!(
             (sign_in.authorize_url(), sign_in.domain()),
@@ -351,14 +367,6 @@ async fn the_sandbox_reaches_only_the_declared_hosts() {
         egress.iter().all(|host| host.ends_with(".googleapis.com")),
         "{egress:?}"
     );
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn live_voice_is_not_offered() {
-    let agy = antigravity().await;
-    let loaded = agy.world.harnesses.find(&agy.world.supplied().id).await.unwrap();
-    assert!(loaded.spec.conversation.is_none());
-    assert_eq!(loaded.spec.voices, Vec::new());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

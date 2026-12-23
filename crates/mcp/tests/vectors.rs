@@ -80,7 +80,10 @@ fn served(name: &str, request: &Value) -> (u16, String) {
         }
         Some("Bearer <reader token>") => Caller::Agent { allow_changes: false },
         Some("Bearer <changes token>") => Caller::Agent { allow_changes: true },
-        Some("Bearer <turn token>") => Caller::Turn { book: true },
+        Some("Bearer <turn token>") => Caller::Turn {
+            book: true,
+            passage: false,
+        },
         _ => return (401, rpc::UNAUTHORIZED.into()),
     };
     let bytes = body(request);
@@ -126,6 +129,8 @@ fn a_turns_tools_are_named_and_titled_without_cards() {
     assert_eq!(tools::turn_names(true).len(), 8);
     assert_eq!(tools::turn_names(false), ["search_library", "read_conversation"]);
     assert!(!tools::turn_names(true).contains(&"render_card"));
+    assert!(!tools::turn_names(true).contains(&tools::PASSAGE_TOOL));
+    assert_eq!(tools::turn_title(tools::PASSAGE_TOOL), "Read the passage");
     assert_eq!(tools::turn_title("search_book"), "Search the book");
     assert_eq!(tools::turn_title("elsewhere"), "Looked it up");
 }

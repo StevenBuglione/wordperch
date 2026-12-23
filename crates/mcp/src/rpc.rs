@@ -134,8 +134,8 @@ fn dispatch(caller: Caller, method: &str, params: &Json) -> Result<Dispatch, (i3
             let version = asked.filter(|v| versions(caller).contains(v)).unwrap_or(VERSIONS[0]);
             let instructions = match caller {
                 Caller::Agent { .. } => tools::INSTRUCTIONS,
-                Caller::Turn { book: true } => tools::TURN_INSTRUCTIONS,
-                Caller::Turn { book: false } => tools::OPEN_TURN_INSTRUCTIONS,
+                Caller::Turn { book: true, .. } => tools::TURN_INSTRUCTIONS,
+                Caller::Turn { book: false, .. } => tools::OPEN_TURN_INSTRUCTIONS,
             };
             let result = json!({
                 "protocolVersion": version,
@@ -169,7 +169,11 @@ fn dispatch(caller: Caller, method: &str, params: &Json) -> Result<Dispatch, (i3
 fn offered(caller: Caller) -> Vec<Tool> {
     match caller {
         Caller::Agent { allow_changes } => tools::agent_tools(allow_changes),
-        Caller::Turn { book } => tools::turn_tools(book),
+        Caller::Turn { book, passage } => {
+            let mut offered = tools::turn_tools(book);
+            offered.extend(passage.then(tools::on_screen_tool));
+            offered
+        }
     }
 }
 

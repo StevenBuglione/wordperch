@@ -23,6 +23,7 @@ fn asked(turn: &str) -> TurnFor {
         book: Some(BOOK.to_owned()),
         thread: Some(THREAD.to_owned()),
         turn: turn.to_owned(),
+        passage: None,
     }
 }
 
@@ -79,6 +80,7 @@ where
         book: Some(BOOK.to_owned()),
         thread: None,
         turn: "turn-lapsed".to_owned(),
+        passage: None,
         budget: TurnBudget::default(),
         listener: quiet(),
         expires: Instant::now(),

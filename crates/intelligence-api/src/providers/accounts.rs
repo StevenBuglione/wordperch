@@ -6,9 +6,23 @@ use wordperch_voice_api::VoiceAgent;
 
 pub trait Accounts<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
     fn voices(&self) -> impl Future<Output = Vec<Arc<dyn VoiceAgent>>> + Send;
+    fn owner_voices(&self) -> Result<Vec<OwnerVoice>, D::Failure>;
+    fn allow_owner_voice(&self, id: &str, reader: &str, agreed: &str) -> Result<(), D::Failure>;
+    fn end_owner_voice(&self, id: &str) -> Result<(), D::Failure>;
     fn entries(&self) -> Result<Vec<Entry<D, I>>, D::Failure>;
     fn routes(&self) -> Result<Vec<Arc<I::AccountRoute>>, D::Failure>;
     fn get(&self, id: &str) -> Result<Entry<D, I>, D::Failure>;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OwnerVoice {
+    pub id: String,
+    pub name: String,
+    pub vendor: String,
+    pub reason: String,
+    pub points: Vec<String>,
+    pub version: String,
+    pub reader: Option<String>,
 }
 
 pub type NotForFn = Arc<dyn Fn(&str) -> Option<&'static str> + Send + Sync>;

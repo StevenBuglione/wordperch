@@ -12,13 +12,16 @@ use crate::harness::{self, Listener};
 
 mod image;
 mod models;
+mod rooms;
 mod sandbox;
 mod sign_in;
 mod supply;
+pub mod voice;
 
 pub use image::plan;
 pub use supply::{recipe, supplied};
 
+use rooms::Rooms;
 use sandbox::Sandbox;
 
 pub const READER_PAYS: &str = "program-account";
@@ -93,6 +96,7 @@ struct Inner {
     declaration: Declaration,
     times: Times,
     listed: models::Listed,
+    rooms: Rooms,
 }
 
 impl std::fmt::Debug for PluggedProvider {
@@ -131,6 +135,17 @@ fn told(name: &str, failure: &wordperch_harness_api::Failure) -> Failure {
     )
 }
 
+fn shared(failure: Failure) -> wordperch_harness_api::Failure {
+    let problem = if failure.problem == Problem::SignedOut {
+        Told::SignedOut
+    } else if failure.problem == Problem::Account {
+        Told::Account
+    } else {
+        Told::Unavailable
+    };
+    wordperch_harness_api::Failure::new(problem, failure.detail.unwrap_or_default())
+}
+
 pub(super) fn unfenced(text: &str) -> &str {
     let text = text.trim();
     let inner = text
@@ -164,6 +179,7 @@ impl PluggedProvider {
             supplied,
             times,
             listed: models::Listed::default(),
+            rooms: Rooms::default(),
         }))
     }
 
@@ -228,6 +244,9 @@ impl Inner {
     }
 
     async fn disconnect(&self, reader: &str) -> Result<Disconnection, Failure> {
+        let Some(_quiet) = self.rooms.after_voice(reader, self.times.address).await else {
+            return Ok(Disconnection::Unconfirmed);
+        };
         let Some(sandbox) = self.open(reader, false).await? else {
             return Ok(Disconnection::Removed);
         };
@@ -247,6 +266,8 @@ impl Inner {
         if !request.model.as_ref().is_none_or(offered) || !supply.tasks.contains(&request.task) {
             return Err(unsupported());
         }
+        let quiet = self.rooms.shared(&request.reader);
+        let _quiet = quiet.ok_or_else(|| unavailable(format!("{} is in a live conversation", supply.name)))?;
         let sandbox = self.open(&request.reader, false).await?;
         let mut sandbox = sandbox.ok_or(Failure::new(Problem::SignedOut))?;
         let desk = self.hosting.desk.connect(&self.supplied.id, &mut request).await;

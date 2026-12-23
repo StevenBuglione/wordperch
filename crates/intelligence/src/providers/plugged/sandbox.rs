@@ -8,7 +8,7 @@ use wordperch_agents::process::ContainerProcess;
 use wordperch_agents::runs::AgentRuns;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::sandbox::{Network, Role, Run};
-use wordperch_harness_api::{Loaded, Supplied, Supply};
+use wordperch_harness_api::{Loaded, Supplied, Supply, Terminal, ToolServer};
 
 use super::unavailable;
 use crate::harness::Program;
@@ -16,6 +16,8 @@ use crate::providers::Failure;
 use crate::providers::hosting::Hosting;
 
 pub(super) const BINARY: &str = "/opt/agent/program";
+pub(super) const TERMINAL: &str = "/opt/agent/terminal";
+pub(super) const TERMINAL_LABEL: &str = "dev.wordperch.terminal.sha256";
 
 pub(super) struct Sandbox {
     runtime: AgentRuntime,
@@ -52,6 +54,17 @@ pub(super) fn run(supply: &Supply, image: &str, arguments: &[String], provider: 
     run.environment = environment(supply);
     run.memory_mib = supply.limits.memory_mib;
     run.processes = supply.limits.processes;
+    run
+}
+
+fn talking(supply: &Supply, terminal: &Terminal, image: &str, arguments: &[String], provider: &str) -> Run {
+    let within = [terminal.description(&supply.version), BINARY.to_owned()];
+    let arguments: Vec<String> = within.into_iter().chain(arguments.iter().cloned()).collect();
+    let mut run = run(supply, image, &arguments, provider);
+    run.entrypoint = Some(vec![TERMINAL.to_owned()]);
+    let usual = std::mem::take(&mut run.environment);
+    run.environment = terminal.environment.clone();
+    run.environment.extend(usual);
     run
 }
 
@@ -95,18 +108,46 @@ impl Sandbox {
         self.runtime.remove_volume(&self.supplied.id, &self.reader).await
     }
 
+    pub(super) fn reader(&self) -> &str {
+        &self.reader
+    }
+
     pub(super) fn image(&self) -> &str {
         &self.image
     }
 
+    fn terminal(&self) -> Option<&Terminal> {
+        self.supplied.voice.as_ref()?.terminal.as_ref()
+    }
+
     pub(super) async fn configure(&self) -> Result<(), Failure> {
-        let files = &self.supplied.supply.files;
+        let usual = &self.supplied.supply.files;
+        let files = match self.terminal() {
+            Some(terminal) => terminal.resting(usual),
+            None => usual
+                .iter()
+                .map(|(path, fields)| (path.clone(), serde_json::to_string(fields).unwrap_or_default()))
+                .collect(),
+        };
+        self.place(files).await
+    }
+
+    pub(super) async fn prepare_to_talk(&self, tools: ToolServer<'_>, rules: &str) -> Result<(), Failure> {
+        let Some(terminal) = self.terminal() else {
+            return self.configure().await;
+        };
+        let files = terminal.talking(&self.supplied.supply.files, tools, rules);
+        self.place(files.ok_or_else(|| unavailable("can't be connected to WordPerch's tools"))?)
+            .await
+    }
+
+    async fn place(&self, files: Vec<(String, String)>) -> Result<(), Failure> {
         if files.is_empty() {
             return Ok(());
         }
         let written: Vec<(String, Vec<u8>)> = files
-            .iter()
-            .map(|(path, fields)| (path.clone(), serde_json::to_vec(fields).unwrap_or_default()))
+            .into_iter()
+            .map(|(path, text)| (path, text.into_bytes()))
             .collect();
         let id = &self.supplied.id;
         let placed = self.runtime.place_files(id, &self.reader, &self.prepare, &written);
@@ -116,23 +157,38 @@ impl Sandbox {
         })
     }
 
-    async fn launch(&self, arguments: &[String]) -> Result<ContainerProcess, Error> {
+    async fn launch(&self, arguments: &[String], within: Option<&Terminal>) -> Result<ContainerProcess, Error> {
         let id = self.supplied.id.as_str();
         let labels = self.runtime.labels(&self.image).await?;
         let labelled = |label: &str| labels.get(label).map(String::as_str);
         if labelled(PROGRAM_LABEL) != Some(id) || labelled(SHA256_LABEL) != Some(&self.sha256) {
             return Err(Error::refused("The image does not hold the verified program"));
         }
+        if within.is_some() && labelled(TERMINAL_LABEL).is_none() {
+            return Err(Error::refused("The image was built without WordPerch's terminal"));
+        }
         let network = self.runtime.internal_network(id).await?;
-        let mut run = run(&self.supplied.supply, &self.image, arguments, id);
+        let supply = &self.supplied.supply;
+        let mut run = match within {
+            Some(terminal) => talking(supply, terminal, &self.image, arguments, id),
+            None => run(supply, &self.image, arguments, id),
+        };
         run.network = Network::internal(&network, &self.proxy, self.direct.clone())?;
         run.volume = Some(self.volume.clone());
         self.runtime.start(&run).await
     }
 
     pub(super) async fn start(&self, kind: &str, arguments: &[String]) -> Result<Started, Failure> {
+        self.started(kind, self.launch(arguments, None).await)
+    }
+
+    pub(super) async fn converse(&self, arguments: &[String]) -> Result<Started, Failure> {
+        self.started("voice", self.launch(arguments, self.terminal()).await)
+    }
+
+    fn started(&self, kind: &str, launched: Result<ContainerProcess, Error>) -> Result<Started, Failure> {
         let id = &self.supplied.id;
-        match self.launch(arguments).await {
+        match launched {
             Ok(process) => {
                 let process = Arc::new(process);
                 let handle = self.runs.started(id, kind);

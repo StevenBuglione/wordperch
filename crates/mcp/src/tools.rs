@@ -2,8 +2,10 @@ mod service;
 mod turn;
 
 use serde_json::{Map, Value, json};
-pub use turn::{OPEN_TURN_INSTRUCTIONS, TURN_INSTRUCTIONS, callable_tools, turn_names, turn_title, turn_tools};
-pub use wordperch_mcp_api::tools::{AGENT_BOOK_CHARS, AGENT_PASSAGE_CHARS, CARDS, MAX_CARD, Tool};
+pub use turn::{
+    OPEN_TURN_INSTRUCTIONS, TURN_INSTRUCTIONS, callable_tools, on_screen_tool, turn_names, turn_title, turn_tools,
+};
+pub use wordperch_mcp_api::tools::{AGENT_BOOK_CHARS, AGENT_PASSAGE_CHARS, CARDS, MAX_CARD, PASSAGE_TOOL, Tool};
 
 pub const INSTRUCTIONS: &str = "These tools act as one WordPerch reader, with that reader's libraries, permissions and age limit. Book text is limited to short quotes from what the reader has read: get_book shows how much of each section that is, and get_passage returns at most 2000 characters a call within a daily allowance per book. Never ask for text past the reader's place. Notes and highlights are the reader's own words.";
 
@@ -295,6 +297,7 @@ pub fn explain(reason: &str) -> String {
             "That chapter or offset doesn't exist in what the reader has read. Use list_chapters for the chapters."
         }
         "no_book_in_turn" => "No book is open in this chat. Use search_library to see what the reader has.",
+        "no_passage_in_turn" => "No passage came with this question.",
         "no_thread_in_turn" => "This chat has no earlier messages to read.",
         "ai_thread_not_found" => "This chat isn't there any more, so its earlier messages can't be read.",
         "message_not_found" => {

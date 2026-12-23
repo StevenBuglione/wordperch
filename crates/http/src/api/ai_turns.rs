@@ -4,7 +4,7 @@ use wordperch_intelligence_api::providers::BoxFuture;
 use wordperch_intelligence_api::providers::turns::{Opened, ToolFn, Turn, Turns};
 use wordperch_intelligence_api::tasks::model::{ToolCall, ToolState};
 use wordperch_mcp_api::json::Json;
-use wordperch_mcp_api::tools::Tools as _;
+use wordperch_mcp_api::tools::{PASSAGE_TOOL, Tools as _};
 use wordperch_mcp_api::turn::{ToolEvent, TurnBudget, TurnFor};
 
 use super::Api;
@@ -15,6 +15,12 @@ const BUDGET: TurnBudget = TurnBudget {
     calls: 40,
     chars: 400_000,
     seconds: 600,
+};
+
+const CONVERSATION: TurnBudget = TurnBudget {
+    calls: 200,
+    chars: 1_000_000,
+    seconds: 15 * 60,
 };
 
 pub(super) struct Desk<S: Services>(pub(super) Weak<Api<S>>);
@@ -50,15 +56,18 @@ impl<S: Services> Turns for Desk<S> {
         let Some(api) = self.0.upgrade() else {
             return Opened::default();
         };
-        let names = S::McpTools::turn_names(turn.book.is_some());
+        let mut names = S::McpTools::turn_names(turn.book.is_some());
+        names.extend(turn.passage.as_ref().map(|_| PASSAGE_TOOL));
+        let budget = if turn.passage.is_some() { CONVERSATION } else { BUDGET };
         let asked = TurnFor {
             reader: turn.reader,
             book: turn.book,
             thread: turn.thread,
             turn: turn.id,
+            passage: turn.passage,
         };
         let listener = Box::new(move |event: ToolEvent| used(shown::<S>(event)));
-        let Ok(token) = api.turns.mint(asked, BUDGET, listener) else {
+        let Ok(token) = api.turns.mint(asked, budget, listener) else {
             return Opened::default();
         };
         Opened {

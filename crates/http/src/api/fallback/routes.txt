@@ -23,6 +23,9 @@ health
           (method:DELETE) *
           first
             (method:PUT) *
+          owner
+            {agent}
+              (method:PUT) *
           test
             (method:POST) *
         library

@@ -2,16 +2,18 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use wordperch_agents::helpers::{HELPERS_ENV, folder};
 use wordperch_agents::host::{Env, VENDOR_WAITING};
 use wordperch_agents::images::ImageLayout;
 use wordperch_agents::libraries::Libraries;
+use wordperch_agents::recipes::ImageRecipe;
 use wordperch_agents::recipes::book::Recipes;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::tar::{self, TarEntry};
 use wordperch_agents::updates::HarnessPlan;
 use wordperch_harness_api::{Supplied, Supply};
 
-use super::sandbox::{BINARY, run};
+use super::sandbox::{BINARY, TERMINAL, TERMINAL_LABEL, run};
 
 const MOST_BYTES: usize = 512 << 20;
 const TRUST_STORE: &str = "/etc/ssl/certs/ca-certificates.crt";
@@ -58,6 +60,7 @@ fn layout(
     platform: &str,
     trust_store: &Path,
     program: Vec<u8>,
+    terminal: Option<&[u8]>,
 ) -> Result<ImageLayout, String> {
     let trusted = std::fs::read(trust_store).map_err(|why| format!("{}: {why}", trust_store.display()))?;
     let mut files = vec![entry("tmp", None, 0o1777)?];
@@ -72,7 +75,34 @@ fn layout(
     files.push(entry(TRUST_STORE.trim_start_matches('/'), Some(trusted), 0o644)?);
     files.push(entry("etc/passwd", Some(named), 0o644)?);
     files.push(entry("etc/group", Some(b"agent:x:1000:\n".to_vec()), 0o644)?);
-    Ok(ImageLayout::new(files, vec![BINARY.to_owned()]))
+    if let Some(helper) = terminal {
+        files.push(entry(TERMINAL.trim_start_matches('/'), Some(helper.to_vec()), 0o755)?);
+    }
+    let mut layout = ImageLayout::new(files, vec![BINARY.to_owned()]);
+    if let Some(helper) = terminal {
+        let label = (TERMINAL_LABEL.to_owned(), wordperch_agents::sha256(helper));
+        layout.labels.extend([label]);
+    }
+    Ok(layout)
+}
+
+fn terminal(env: &Env, supplied: &Supplied, platform: &str) -> Option<Vec<u8>> {
+    supplied.voice.as_ref()?.terminal.as_ref()?;
+    let folder = env(HELPERS_ENV).map(PathBuf::from).or_else(folder)?;
+    let architecture = platform.rsplit('/').next()?;
+    let helper = std::fs::read(folder.join(format!("terminal-linux-{architecture}")));
+    let missing = "this server was built without the terminal, so the program's voice stays unavailable";
+    helper
+        .inspect_err(|_| tracing::warn!(program = supplied.supply.name, "{missing}"))
+        .ok()
+}
+
+fn with_terminal(mut recipe: ImageRecipe, terminal: Option<&[u8]>) -> ImageRecipe {
+    if let Some(helper) = terminal {
+        let both = format!("{}\n{}", recipe.revision, wordperch_agents::sha256(helper));
+        recipe.revision = wordperch_agents::sha256(both.as_bytes()).chars().take(12).collect();
+    }
+    recipe
 }
 
 async fn qualify(runtime: &AgentRuntime, supply: &Supply, id: &str, image: &str) -> Vec<String> {
@@ -103,8 +133,10 @@ pub fn plan(runtime: &AgentRuntime, env: &Env, recipes: &Recipes, supplied: &Arc
     let Some(recipe) = chosen.document.harness(&platform) else {
         return HarnessPlan::unavailable(&chosen.document, &platform);
     };
+    let helper = terminal(env, supplied, &platform);
     let Some(program) = placed else {
-        return Some(HarnessPlan::waiting(chosen.image(&recipe)?, VENDOR_WAITING));
+        let waiting = with_terminal(chosen.image(&recipe)?, helper.as_deref());
+        return Some(HarnessPlan::waiting(waiting, VENDOR_WAITING));
     };
     let build = recipes.build(&chosen, recipe, &platform, program, None)?;
     let libraries = build.libraries;
@@ -112,11 +144,11 @@ pub fn plan(runtime: &AgentRuntime, env: &Env, recipes: &Recipes, supplied: &Arc
     let member = supplied.supply.archive_member.clone();
     let (engine, held) = (runtime.clone(), Arc::clone(supplied));
     Some(HarnessPlan {
-        recipe: build.recipe,
+        recipe: with_terminal(build.recipe, helper.as_deref()),
         source: build.source,
         layout: Arc::new(move |download| {
             let program = unpacked(download, member.as_deref())?;
-            layout(libraries.as_ref(), &platform, &trust_store, program)
+            layout(libraries.as_ref(), &platform, &trust_store, program, helper.as_deref())
         }),
         smoke: Arc::new(move |image| {
             let (runtime, supplied) = (engine.clone(), Arc::clone(&held));

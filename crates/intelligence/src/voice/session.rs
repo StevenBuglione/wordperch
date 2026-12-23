@@ -7,7 +7,7 @@ use wordperch_harness_api::{ACTIONS, Conversation, Failure, Input, Outcome, Outp
 use wordperch_store::Error;
 use wordperch_voice_api::{About, ActionGate, Payer, Talking};
 
-use answers::Answers;
+use answers::{Answers, Questions};
 
 use super::{context, instructions, parse, string};
 use crate::gate::{self, Record, Usage};
@@ -66,7 +66,7 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
     let actions = offered(&talk);
     let opened = talk
         .agent
-        .open(&talk.reader, conversation(&talk, actions.clone()))
+        .open_in(&talk.reader, &talk.book, conversation(&talk, actions.clone()))
         .await;
     let mut talking = match opened {
         Ok(opened) => opened,
@@ -84,6 +84,7 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
         task: Arc::clone(&handle),
         actions: ActionGate::new(actions),
         listening_until: 0,
+        heard: Questions::default(),
         answers: Answers::default(),
         numbered: talk.numbered,
         spoken: talk.spoken,
@@ -206,6 +207,7 @@ struct Live<'a> {
     task: Arc<Handle>,
     actions: ActionGate,
     listening_until: i64,
+    heard: Questions,
     answers: Answers,
     numbered: bool,
     spoken: bool,
@@ -333,7 +335,7 @@ impl Live<'_> {
             Output::Heard { turn, text, last } => {
                 self.actions.heard(turn, last);
                 self.task.step(StepKind::Listening, "Listening", None);
-                if last {
+                if last && self.heard.ends(turn) {
                     self.listening_until = 0;
                 }
                 socket

@@ -5,7 +5,7 @@ use wordperch_agents::bridge::{Bridges, PORT};
 use wordperch_agents::host::NO_ENGINE;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_harness_api::{ToolServer, Tools};
-use wordperch_intelligence_api::providers::turns::{SERVER, Turns};
+use wordperch_intelligence_api::providers::turns::{SERVER, ToolFn, Turn, Turns};
 
 use super::task::TaskRequest;
 
@@ -75,13 +75,24 @@ impl Desk {
     }
 
     pub async fn connect(&self, provider: &str, request: &mut TaskRequest) -> Result<Connected, Error> {
+        let connected = self
+            .open(provider, request.turn(), Arc::clone(&request.on_tool))
+            .await?;
+        request.tools.clone_from(&connected.tools.names);
+        Ok(connected)
+    }
+
+    pub async fn converse(&self, provider: &str, turn: Turn) -> Result<Connected, Error> {
+        self.open(provider, turn, Arc::new(|_| {})).await
+    }
+
+    async fn open(&self, provider: &str, turn: Turn, used: ToolFn) -> Result<Connected, Error> {
         let address = match &self.reach {
             Reach::Nowhere => return Err(Error::refused(NO_ENGINE)),
             Reach::Started(bridges) => bridges.address(provider).await?,
             Reach::At(address) => address.clone(),
         };
-        let opened = self.turns.open(request.turn(), Arc::clone(&request.on_tool));
-        request.tools.clone_from(&opened.names);
+        let opened = self.turns.open(turn, used);
         Ok(Connected {
             tools: Tools {
                 server: SERVER.to_owned(),

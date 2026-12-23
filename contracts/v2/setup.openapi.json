@@ -8196,6 +8196,28 @@
         }
       }
     },
+    "/api/v2/admin/voice/owner/{agent}": {
+      "parameters": [{"name": "agent", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
+      "put": {
+        "operationId": "setAdminOwnerVoice",
+        "description": "Turns on a voice that only the server's owner may use, for the reader signed in here, once they agree to its points. It stays theirs until it is turned off. Turning it off ends a running conversation and forgets the agreement.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OwnerVoiceChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The connected live voice service",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceService"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/voice/test": {
       "post": {
         "operationId": "testAdminVoice",
@@ -12462,6 +12484,40 @@
         "required": ["name", "role"],
         "properties": {"name": {"type": "string"}, "role": {"type": "string", "const": "instance_administrator"}}
       },
+      "OwnerVoice": {
+        "type": "object",
+        "required": ["id", "name", "provider", "reason", "points", "version", "on", "yours"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "provider": {"type": "string", "description": "Who provides it"},
+          "reason": {"type": "string", "description": "Why nobody else can use it, in words to show"},
+          "points": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "What to read and agree to before it is turned on, one sentence each"
+          },
+          "version": {
+            "type": "string",
+            "description": "Names these points. It changes when they do, and the voice is then off until agreed again."
+          },
+          "on": {"type": "boolean"},
+          "yours": {"type": "boolean", "description": "Whether it is on for the reader signed in here"}
+        }
+      },
+      "OwnerVoiceChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Turns an owner-only voice on for the reader signed in here, or off. Off ends a conversation that is running.",
+        "required": ["on"],
+        "properties": {
+          "on": {"type": "boolean"},
+          "agreed": {
+            "type": "string",
+            "description": "The version of the points that were read and agreed to. Needed to turn it on."
+          }
+        }
+      },
       "Passage": {
         "type": "object",
         "required": ["text"],
@@ -14691,6 +14747,8 @@
               "codex_voice_off",
               "codex_voice_unavailable",
               "voice_unavailable",
+              "voice_program_off",
+              "voice_owner_only",
               "voice_consent_required",
               "signed_out",
               "voice_off",
@@ -14912,7 +14970,12 @@
             "type": "string",
             "description": "The agent readers start with; absent when the server picks the first one that works"
           },
-          "agents": {"type": "array", "items": {"$ref": "#/components/schemas/VoiceAgentName"}}
+          "agents": {"type": "array", "items": {"$ref": "#/components/schemas/VoiceAgentName"}},
+          "ownerVoices": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/OwnerVoice"},
+            "description": "Voices that only the person who runs this server may use, with their own account. Each is off until they read its points and agree."
+          }
         }
       },
       "VoiceServiceChange": {

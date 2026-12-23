@@ -56,6 +56,9 @@ impl Listed {
 impl Inner {
     pub(super) async fn learn(&self, reader: &str) {
         let _asking = self.listed.asking.lock().await;
+        let Some(_quiet) = self.rooms.shared(reader) else {
+            return;
+        };
         let Ok(Some(sandbox)) = self.open(reader, false).await else {
             return;
         };

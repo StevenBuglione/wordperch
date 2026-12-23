@@ -402,6 +402,7 @@ enum Operation {
   setAdminVoice('PUT', '/api/v2/admin/voice'),
   deleteAdminVoice('DELETE', '/api/v2/admin/voice'),
   setAdminVoiceFirst('PUT', '/api/v2/admin/voice/first'),
+  setAdminOwnerVoice('PUT', '/api/v2/admin/voice/owner/{agent}'),
   testAdminVoice('POST', '/api/v2/admin/voice/test'),
   getMeVoiceAgents('GET', '/api/v2/me/voice/agents'),
   setMeVoiceAgent('PUT', '/api/v2/me/voice/agents/{agent}'),

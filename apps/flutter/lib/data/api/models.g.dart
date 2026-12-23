@@ -9349,6 +9349,70 @@ final class Owner {
   };
 }
 
+final class OwnerVoice {
+  const OwnerVoice({
+    required this.id,
+    required this.name_,
+    required this.provider,
+    required this.reason,
+    required this.points,
+    required this.version,
+    required this.on,
+    required this.yours,
+  });
+
+  factory OwnerVoice.fromJson(Json json) => OwnerVoice(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    provider: switch (json['provider']) { final v? => v as String, _ => throw const FormatException('provider') },
+    reason: switch (json['reason']) { final v? => v as String, _ => throw const FormatException('reason') },
+    points: switch (json['points']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('points') },
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+    on: switch (json['on']) { final v? => v as bool, _ => throw const FormatException('on') },
+    yours: switch (json['yours']) { final v? => v as bool, _ => throw const FormatException('yours') },
+  );
+
+  final String id;
+  final String name_;
+  final String provider;
+  final String reason;
+  final List<String> points;
+  final String version;
+  final bool on;
+  final bool yours;
+
+  Json toJson() => {
+    'id': id,
+    'name': name_,
+    'provider': provider,
+    'reason': reason,
+    'points': points,
+    'version': version,
+    'on': on,
+    'yours': yours,
+  };
+}
+
+final class OwnerVoiceChange {
+  const OwnerVoiceChange({
+    required this.on,
+    this.agreed,
+  });
+
+  factory OwnerVoiceChange.fromJson(Json json) => OwnerVoiceChange(
+    on: switch (json['on']) { final v? => v as bool, _ => throw const FormatException('on') },
+    agreed: switch (json['agreed']) { null => null, final v => v as String },
+  );
+
+  final bool on;
+  final String? agreed;
+
+  Json toJson() => {
+    'on': on,
+    if (agreed != null) 'agreed': agreed!,
+  };
+}
+
 final class Passage {
   const Passage({
     required this.text,
@@ -15339,6 +15403,8 @@ enum VoiceAvailabilityCode {
   codexVoiceOff('codex_voice_off'),
   codexVoiceUnavailable('codex_voice_unavailable'),
   voiceUnavailable('voice_unavailable'),
+  voiceProgramOff('voice_program_off'),
+  voiceOwnerOnly('voice_owner_only'),
   voiceConsentRequired('voice_consent_required'),
   signedOut('signed_out'),
   voiceOff('voice_off');
@@ -15727,6 +15793,7 @@ final class VoiceService {
     required this.voices,
     this.agent,
     required this.agents,
+    this.ownerVoices,
   });
 
   factory VoiceService.fromJson(Json json) => VoiceService(
@@ -15737,6 +15804,7 @@ final class VoiceService {
     voices: switch (json['voices']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('voices') },
     agent: switch (json['agent']) { null => null, final v => v as String },
     agents: switch (json['agents']) { final v? => [for (final e in v as List) VoiceAgentName.fromJson(e as Json)], _ => throw const FormatException('agents') },
+    ownerVoices: switch (json['ownerVoices']) { null => null, final v => [for (final e in v as List) OwnerVoice.fromJson(e as Json)] },
   );
 
   final String address;
@@ -15746,6 +15814,7 @@ final class VoiceService {
   final List<String> voices;
   final String? agent;
   final List<VoiceAgentName> agents;
+  final List<OwnerVoice>? ownerVoices;
 
   Json toJson() => {
     'address': address,
@@ -15755,6 +15824,7 @@ final class VoiceService {
     'voices': voices,
     if (agent != null) 'agent': agent!,
     'agents': [for (final e in agents) e.toJson()],
+    if (ownerVoices != null) 'ownerVoices': [for (final e in ownerVoices!) e.toJson()],
   };
 }
 

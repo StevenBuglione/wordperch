@@ -17,6 +17,8 @@ use super::routes::{self, AccountRoute};
 use super::{Failure, Problem, Text};
 use crate::settings::{self, ReaderOpenCode};
 
+mod voices;
+
 pub const CODEX_NOT_FOR_YOU: &str = "Not available for your account yet. Only the person who runs this server can use \
      their ChatGPT plan here until OpenAI says how other people's accounts may run on a shared server.";
 pub const OPENCODE_COST: &str = "With Free models only on, OpenCode uses free models and your key pays nothing. \

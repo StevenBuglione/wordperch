@@ -54,6 +54,7 @@ fn refusals(code: &str) -> Option<u16> {
         | "agent_changes_off"
         | "book_private_from_ai"
         | "passage_not_read"
+        | "voice_owner_only"
         | "ai_sign_in_on_tv"
         | "intelligence_book_private" => 403,
         _ => return None,
@@ -182,6 +183,7 @@ fn conflicts(code: &str) -> Option<u16> {
         | "loan_exists"
         | "speech_destination_changed"
         | "voice_destination_changed"
+        | "voice_agreement_changed"
         | "loan_renewed"
         | "borrower_has_book" => 409,
         _ => return None,
