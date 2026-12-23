@@ -128,3 +128,32 @@ Typed chat and live talk get the same tools: `list_pages`, `read_page`, `write_p
 ## Later
 
 Editing offline on several devices, tables of data, blocks from plugins, sharing a page and two-way sync with Obsidian. One-way export to Obsidian already exists.
+
+## The visual pieces
+
+`apps/flutter/lib/ui/notebook/visuals` holds the parts that move. Each takes plain values from `lib/domain/notebook_visuals`, the book's `CoverTint` and a `NotebookCopy` for its words. None of them knows the server.
+
+| Piece | Mount it with | It reports |
+| --- | --- | --- |
+| `FinishedBookBody` | a `FinishedBook`, inside a `CustomScrollView` because it is a sliver | sources to open, another book to open |
+| `BookMapView` | a `BookMap`, and a `BookMapController` to choose a thing or a chapter from outside | sources to open |
+| `TidyStage` | scraps, finished notes and `tidied`; set `watched: false` when nobody saw it happen | a note or scrap to open, and when it settles |
+| `TidiedLine` | the count, its state, and how many lines were left alone | undo |
+| `SpokenLine` | the note's words, and a `WordsArrival` saying where the spoken words are on screen | when the line settles |
+| `SheetLayoutPicker` and `NoteSheetView` | a `SheetNote` and a `SheetLayout` | the layout chosen |
+| `RuleList` | the rules in the reader's own words, with an optional note about a clash | add, change and remove |
+
+A statement with no source is dropped unless the reader wrote it (`mine: true`). Hide the spoken words when you hand over a `WordsArrival`, because the line draws them from that moment. Keep the same `BookMap` object while the page is open. A new one is laid out again.
+
+`MapLayout` works out positions from the whole book, so a thing stays put while the chapters change. It tries several arrangements with a fixed sequence of random numbers and keeps the clearest. A relation that has no room for its words is listed on the card instead. A map keeps the 24 best connected things.
+
+Contents are laid out once and moved while painting (`MovingStage`, `Flow` and one ticker of springs). Reduced motion replaces each movement with a short fade or an immediate change.
+
+To review them, build the separate entry point and serve `build/web`:
+
+```bash
+cd apps/flutter
+flutter build web --profile --no-web-resources-cdn -t lib/studio/notebook_visuals/main.dart
+```
+
+Open it with `?book=novel&part=whole`. `book` is `novel`, `essay`, `sparse` or `stress`. `part` is `whole`, `tidy`, `quiet`, `talk` or `layout`. Add `theme=paper`, `scale=2`, `language=es` or `motion=reduced`. In the console, `wpNotebook('tidy')`, `wpNotebook('chapter:12')` and `wpNotebook('slow:10')` drive it, and `wpNotebookFrames()` returns build, raster and frame times in microseconds.
