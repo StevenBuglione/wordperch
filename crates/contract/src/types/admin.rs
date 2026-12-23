@@ -1,3 +1,4 @@
+mod access;
 mod agents;
 mod home;
 mod libraries;
@@ -7,6 +8,11 @@ mod readers;
 mod server;
 mod upkeep;
 
+pub use access::{
+    AdminAccess, AdminApproval, AdminApprovalFinish, AdminApprovalRequest, AdminApprovalRequests, AdminApprovalStatus,
+    AdminDecision, AdminDecisionChoice, AdminDeviceSecret, AdminOpenRequest, AdminTrustRequest, TrustedAdminDevice,
+    TrustedAdminDevices,
+};
 pub use agents::{
     AdminAiTasks, AgentDownloadApproval, AgentImage, AgentRecipe, AgentRecipeOrigin, AgentRecipeProblem,
     AgentRecipeRegistry, AgentRecipeRegistryInput, AgentRecipes, AgentRun, AgentRunKind, AgentRunOutcome,
@@ -54,3 +60,7 @@ pub use upkeep::{
     BackupOrigin, RestoreStatus, RestoreStatusState, SavedBackup, ServerAlert, ServerAlerts, ServerBackups,
     ServerInstall, ServerUpdate,
 };
+
+pub(super) fn register_access(registry: &mut crate::wire::Registry) {
+    access::register(registry);
+}

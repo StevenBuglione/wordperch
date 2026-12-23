@@ -4,8 +4,10 @@ import '../../data/reader_link.dart';
 import '../../data/wordperch_accounts.dart';
 import '../../ui/scan_code.dart';
 import '../i18n/language.dart';
+import '../settings/heading.dart';
 import 'card.dart';
 import 'common.dart';
+import 'household_devices.dart';
 import 'permissions.dart';
 import 'person_ai.dart';
 import 'phone_style.dart';
@@ -209,6 +211,17 @@ class OwnerReaders extends StatelessWidget {
                           onPressed: () => inviteAccount(c, page, r),
                           child: const Text('Invite to WordPerch'),
                         ),
+                      TextButton(
+                        onPressed: () => openPreference<void>(
+                          c,
+                          HouseholdDevicesPage(
+                            api,
+                            r['id'] as String,
+                            r['name'] as String,
+                          ),
+                        ),
+                        child: Text(context.words.settingsSectionDevices),
+                      ),
                       TextButton(
                         onPressed: () async {
                           final child = ReaderPermissions(

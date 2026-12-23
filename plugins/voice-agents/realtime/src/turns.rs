@@ -14,6 +14,7 @@ pub(crate) struct Answers {
     unwanted: u32,
     follow: bool,
     muted: bool,
+    left: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -93,6 +94,26 @@ impl Answers {
         })
     }
 
+    pub(crate) fn talked_over(&mut self) {
+        self.muted = false;
+        self.follow = false;
+        self.said.clear();
+        if let Some(running) = self.response.take() {
+            self.left = Some(running);
+        }
+    }
+
+    pub(crate) fn over(&mut self, response: &str) {
+        if self.left.as_deref().is_some_and(|left| left == response) {
+            self.left = None;
+        }
+    }
+
+    pub(crate) fn still_going(&mut self) -> Option<Value> {
+        let left = self.left.take().filter(|left| !left.is_empty())?;
+        Some(json!({"type": "response.cancel", "response_id": left}))
+    }
+
     pub(crate) fn interrupt(&mut self) -> Option<Value> {
         let running = self.response.take();
         let asked = running.is_some() || self.expected > 0;
@@ -124,25 +145,32 @@ pub(crate) struct Hearing {
     turn: u32,
     item: Option<String>,
     waiting: bool,
+    earlier: Option<(String, u32)>,
     finished: Option<u32>,
     held: Vec<Output>,
     size: usize,
 }
 
 impl Hearing {
-    pub(crate) fn starts(&mut self, item: &str) {
-        if self.item.as_deref() != Some(item) {
-            self.turn += 1;
-            self.item = Some(item.to_owned());
-            self.waiting = false;
-            self.finished = None;
+    pub(crate) fn starts(&mut self, item: &str, replies: &mut Replies) -> bool {
+        if self.item.as_deref() == Some(item) {
+            return false;
         }
+        let before = self.item.replace(item.to_owned());
+        if self.waiting {
+            self.earlier = before.map(|item| (item, self.turn));
+        }
+        self.turn += 1;
+        self.waiting = false;
+        self.finished = None;
+        self.held.clear();
+        self.size = 0;
+        self.tell("", false, replies);
+        true
     }
 
-    pub(crate) fn waits(&mut self, item: &str) -> bool {
-        self.starts(item);
+    pub(crate) fn waits(&mut self) {
         self.waiting = self.finished != Some(self.turn);
-        true
     }
 
     pub(crate) fn piece(&mut self, item: &str, text: &str, replies: &mut Replies) {
@@ -152,6 +180,9 @@ impl Hearing {
     }
 
     pub(crate) fn line(&mut self, item: &str, text: &str, replies: &mut Replies) {
+        if let Some((_, turn)) = self.earlier.take_if(|(earlier, _)| earlier == item) {
+            heard(turn, text, true, replies);
+        }
         if self.item.as_deref() == Some(item) && self.finished != Some(self.turn) {
             self.tell(text, true, replies);
             self.finished = Some(self.turn);
@@ -202,10 +233,14 @@ impl Hearing {
     }
 
     fn tell(&self, text: &str, last: bool, replies: &mut Replies) {
-        replies.push(Output::Heard(HeardPiece {
-            turn: self.turn,
-            text: text.to_owned(),
-            last,
-        }));
+        heard(self.turn, text, last, replies);
     }
+}
+
+fn heard(turn: u32, text: &str, last: bool, replies: &mut Replies) {
+    replies.push(Output::Heard(HeardPiece {
+        turn,
+        text: text.to_owned(),
+        last,
+    }));
 }

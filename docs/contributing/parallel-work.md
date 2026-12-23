@@ -100,7 +100,7 @@ tools/dev/remote run builder -- tools/dev/flutter-review check
    ```
 
    It installs Temurin JDK 17 and the Android SDK packages `tools/android/sdk.nix` pins, checking each download against its published checksum. It then writes `env.sh`, which `remote` sources before every command. The Android build uses that JDK and SDK.
-3. Install the Rust and Flutter toolchains there with `tools/dev/remote run builder --role "" -- python3 tools/dev/builder-setup --rust` and `--flutter`, run a small build such as `tools/dev/rust-gate check`, then add the `build` role.
+3. Install the Rust and Flutter toolchains there with `tools/dev/remote run builder --role "" -- python3 tools/dev/builder-setup --rust` and `--flutter`. `--rust` also installs PDFium and the time zones that the tests load. On a builder set up earlier, `--libraries` adds only those. Then run a small build such as `tools/dev/rust-gate check`, then add the `build` role.
 
 **Machines without internet.** Mark a machine `relay = true` when its network can't reach the internet. For the length of each job, its HTTPS downloads then go through your computer:
 - A relay on your computer accepts only HTTPS tunnels.

@@ -1,3 +1,4 @@
+pub mod devices;
 pub mod oidc;
 pub mod permissions;
 pub mod sessions;
@@ -87,5 +88,9 @@ macro_rules! accounts_contract {
             oidc::a_due_sign_in_is_confirmed_or_rejected);
         $crate::accounts_contract!(@check $db, $accounts, $fresh, $begin,
             oidc::provider_settings_round_trip_through_check_and_save);
+        $crate::accounts_contract!(@check $db, $accounts, $fresh, $begin,
+            devices::a_device_is_listed_renamed_and_signed_out_by_its_reader);
+        $crate::accounts_contract!(@check $db, $accounts, $fresh, $begin,
+            devices::only_the_linked_reader_can_ask_a_trusted_device);
     };
 }

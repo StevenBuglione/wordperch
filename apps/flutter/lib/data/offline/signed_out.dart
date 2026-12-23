@@ -1,0 +1,41 @@
+import '../admin_door.dart';
+import '../api.dart';
+import '../api/calls.g.dart';
+import '../api/models.g.dart' show SessionStatus;
+import 'book_files.dart';
+import 'platform_store.dart';
+import 'saved_books.dart';
+import 'storage.dart';
+
+Future<bool> leaveIfSignedOutRemotely(
+  Api api, {
+  QueueStore? Function() store = platformStore,
+  BookFiles Function() files = platformFiles,
+  AdminDoor? door,
+}) async {
+  if (api.isDisplay) return false;
+  final SessionStatus state;
+  try {
+    state = (await ApiCalls(api).sessionState()).state;
+  } on Object catch (_) {
+    return false;
+  }
+  if (state != SessionStatus.signedOutRemotely) return false;
+  try {
+    if (store() case final saved?) {
+      if (await lastReader(saved, api.server) case final reader?) {
+        await SavedBooks(
+          saved,
+          files(),
+          ownerKey(api.server, reader, display: false),
+        ).erase();
+      }
+    }
+  } on Object catch (_) {
+    return false;
+  }
+  final admin = door ?? AdminDoor(api);
+  await admin.biometrics.forget(admin.secretName);
+  await api.forgetRevokedSession();
+  return true;
+}

@@ -156,6 +156,8 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type StudySearch: wordperch_study_api::search::Search<wordperch_store::Sqlite>;
     type StudyReading: wordperch_study_api::reading::Reading<wordperch_store::Sqlite>;
     type Accounts: wordperch_accounts_api::Common<wordperch_store::Sqlite>;
+    type AccountsAdminTrust: wordperch_accounts_api::admin_trust::AdminTrust<wordperch_store::Sqlite>;
+    type AccountsDevices: wordperch_accounts_api::devices::Devices<wordperch_store::Sqlite>;
     type AccountsDisplay: wordperch_accounts_api::display::Display<wordperch_store::Sqlite>;
     type AccountsHousehold: wordperch_accounts_api::household::Household<wordperch_store::Sqlite>;
     type AccountsIdentity: wordperch_accounts_api::identity::Identity<wordperch_store::Sqlite>;
@@ -309,6 +311,8 @@ impl Services for Tested {
     type StudySearch = wordperch_study::Study;
     type StudyReading = wordperch_reading::Reading<wordperch_library::Library>;
     type Accounts = wordperch_accounts::Accounts;
+    type AccountsAdminTrust = wordperch_accounts::Accounts;
+    type AccountsDevices = wordperch_accounts::Accounts;
     type AccountsDisplay = wordperch_accounts::Accounts;
     type AccountsHousehold = wordperch_accounts::Accounts;
     type AccountsIdentity = wordperch_accounts::Accounts;

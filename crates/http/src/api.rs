@@ -4,6 +4,7 @@
 )]
 
 mod account;
+mod admin_access;
 mod admission;
 mod agents;
 mod ai;
@@ -62,6 +63,7 @@ mod sessions;
 mod setup;
 mod shared;
 mod sign_in;
+mod signed_in;
 mod speech;
 mod study;
 mod study_ops;
@@ -142,6 +144,8 @@ pub struct Api<S: Services> {
     store: OnceLock<Arc<Store>>,
     pairing: limit::Bucket,
     sign_in: limit::Bucket,
+    admin_access: limit::Bucket,
+    devices_seen: signed_in::Seen,
     passkeys: S::AccountPasskeys,
     password_slots: Arc<tokio::sync::Semaphore>,
     kavita: std::sync::Mutex<Option<(String, S::KavitaClient)>>,
@@ -188,6 +192,8 @@ impl<S: Services> Api<S> {
             served: AtomicBool::new(false),
             pairing: limit::Bucket::new(180, 60),
             sign_in: limit::Bucket::new(15, 60),
+            admin_access: limit::Bucket::new(30, 60),
+            devices_seen: signed_in::Seen::default(),
             passkeys: S::AccountPasskeys::default(),
             password_slots: Arc::new(tokio::sync::Semaphore::new(2)),
             kavita: std::sync::Mutex::new(None),

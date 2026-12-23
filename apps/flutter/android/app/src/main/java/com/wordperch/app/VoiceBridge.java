@@ -12,13 +12,14 @@ import io.flutter.plugin.common.MethodChannel;
 import java.util.HashMap;
 import java.util.Map;
 
-/** A single user-initiated listening window. No audio files or background capture. */
+/** The reader's microphone from hear until stopHearing. No audio files or background capture. */
 final class VoiceBridge {
     static final int PERMISSION = 7041;
     private static final int RATE = 48000;
     private final Activity activity;
     private final MethodChannel channel;
     private final VoiceSpeaker speaker;
+    private final VoiceRoute route;
     private volatile AudioRecord microphone;
     private MethodChannel.Result pending;
     private boolean prompting;
@@ -27,7 +28,11 @@ final class VoiceBridge {
     VoiceBridge(Activity activity, BinaryMessenger messenger) {
         this.activity = activity;
         channel = new MethodChannel(messenger, "wordperch/voice");
-        speaker = new VoiceSpeaker(id -> channel.invokeMethod("drained", idMap(id)));
+        route = new VoiceRoute(activity, this::lose);
+        speaker = new VoiceSpeaker(route::isOpen, id -> {
+            settle();
+            channel.invokeMethod("drained", idMap(id));
+        });
         channel.setMethodCallHandler(this::call);
     }
 
@@ -40,7 +45,7 @@ final class VoiceBridge {
     private void call(MethodCall call, MethodChannel.Result result) {
         switch (call.method) {
             case "hear":
-                stopHearing();
+                closeMicrophone();
                 if (prompting) { result.success(false); return; }
                 turn = call.argument("id");
                 if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO)
@@ -54,7 +59,7 @@ final class VoiceBridge {
                 return;
             case "stopHearing": stopHearing(); break;
             case "play": speaker.write(call.argument("id"), call.argument("pcm")); break;
-            case "silence": speaker.stop(); break;
+            case "silence": speaker.stop(); settle(); break;
             case "release": stop(); break;
             default: result.notImplemented(); return;
         }
@@ -70,11 +75,13 @@ final class VoiceBridge {
 
     private boolean listen(int id) {
         try {
+            route.open();
             int min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT);
             AudioRecord mic = new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, RATE,
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, RATE * 2 / 5));
             microphone = mic;
+            route.improve(mic.getAudioSessionId());
             mic.startRecording();
             if (mic.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
                 stopHearing();
@@ -111,14 +118,31 @@ final class VoiceBridge {
         } catch (IllegalStateException stopped) {
             // Closing the microphone releases a blocking read.
         } finally {
-            activity.runOnUiThread(() -> { if (microphone == mic) stopHearing(); });
+            activity.runOnUiThread(() -> { if (microphone == mic) lose(); });
         }
     }
 
+    private void lose() {
+        boolean heard = microphone != null;
+        int id = turn;
+        stopHearing();
+        if (heard) channel.invokeMethod("lost", idMap(id));
+    }
+
+    private void settle() {
+        if (microphone == null && !speaker.isBusy()) route.close();
+    }
+
     private void stopHearing() {
+        closeMicrophone();
+        settle();
+    }
+
+    private void closeMicrophone() {
         if (pending != null) { pending.success(false); pending = null; }
         AudioRecord old = microphone;
         microphone = null;
+        route.plain();
         if (old != null) {
             try { old.stop(); } catch (IllegalStateException ignored) { }
             old.release();
@@ -128,6 +152,7 @@ final class VoiceBridge {
     void stop() {
         stopHearing();
         speaker.stop();
+        settle();
     }
 
     void dispose() {

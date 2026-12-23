@@ -5,10 +5,10 @@ use std::sync::Arc;
 use super::routes::{Assisted, Devices, Keys, Library, Linked, Route, Setup, SignIn};
 use super::table::admits;
 use super::{
-    Api, Respelled, account, admission, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant,
-    automations, backups, books, catalog, covers, detail, display, home, jobs, keys, library_setup, limit, marketplace,
-    mcp, metadata, oidc, opds, owner, plugins, push, readers, reading, reading_apps, script_keys, sessions, setup,
-    sign_in, speech, study, study_ops, updates, voice,
+    Api, Respelled, account, admin_access, admission, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask,
+    assistant, automations, backups, books, catalog, covers, detail, display, home, jobs, keys, library_setup, limit,
+    marketplace, mcp, metadata, oidc, opds, owner, plugins, push, readers, reading, reading_apps, script_keys,
+    sessions, setup, sign_in, signed_in, speech, study, study_ops, updates, voice,
 };
 use crate::Services;
 
@@ -51,15 +51,25 @@ impl<S: Services> Api<S> {
             Some(limit::Spend::Refused(reply)) => return Ok(script_keys::logged(self, key, reply)),
             None => None,
         };
+        let told = signed_in::Told::of(request.headers());
+        if key.is_none() {
+            signed_in::seen(self, &told).await;
+        }
+        let signs_in = route.signs_in();
         let reply = match route {
-            Route::Setup(route) => self.setup(request, route, ready).await,
-            Route::Devices(route) => Ok(self.devices(request, route).await),
-            Route::Keys(route) => Ok(self.keys(request, route).await),
-            Route::SignIn(route) => Ok(self.sign_in(request, route).await),
-            Route::Library(route) => self.library(request, route).await,
-            Route::Linked(route) => self.linked(request, route).await,
-            Route::Assisted(route) => self.assisted(request, route).await,
+            Route::Setup(route) => Box::pin(self.setup(request, route, ready)).await,
+            Route::Devices(route) => Ok(Box::pin(self.devices(request, route)).await),
+            Route::Keys(route) => Ok(Box::pin(self.keys(request, route)).await),
+            Route::SignIn(route) => Ok(Box::pin(self.sign_in(request, route)).await),
+            Route::SignedIn(route) => Ok(Box::pin(signed_in::serve(self, request, route)).await),
+            Route::AdminAccess(route) => Ok(Box::pin(admin_access::serve(self, request, route)).await),
+            Route::Library(route) => Box::pin(self.library(request, route)).await,
+            Route::Linked(route) => Box::pin(self.linked(request, route)).await,
+            Route::Assisted(route) => Box::pin(self.assisted(request, route)).await,
         }?;
+        if let Some(token) = signs_in.then(|| signed_in::issued::<S>(&reply)).flatten() {
+            signed_in::welcome(self, &told, token).await;
+        }
         let reply = script_keys::logged(self, key, reply);
         Ok(match bucket {
             Some(headers) => limit::with_headers(reply, &headers),

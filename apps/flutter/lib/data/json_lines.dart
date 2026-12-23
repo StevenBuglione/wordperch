@@ -68,6 +68,7 @@ extension JsonLines on Api {
     _inFlight.add(abort);
     var read = 0;
     try {
+      if (device case final described?) headers.addAll(await described);
       final cookies = _cookies;
       if (cookies != null) {
         if (op.method != 'GET' && op.method != 'HEAD') {

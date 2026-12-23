@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/access.dart';
 import '../session_host.dart';
 import '../setup_page.dart';
-import 'owner_sign_in.dart';
+import 'door.dart';
 
 Widget adminSignInPage(Access access, {required VoidCallback entered}) =>
-    OwnerSignIn(access, entered: entered);
+    AdminEntrance(access, entered: entered);
 
 Widget setupWizardPage(
   BuildContext context,

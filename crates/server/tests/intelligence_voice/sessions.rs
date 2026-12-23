@@ -27,7 +27,7 @@ fn holds(file: &[u8], said: &[u8]) -> bool {
     file.windows(said.len()).any(|part| part == said)
 }
 
-async fn until(device: &mut Device, kind: &str) -> Vec<Value> {
+pub(crate) async fn until(device: &mut Device, kind: &str) -> Vec<Value> {
     let mut frames = Vec::new();
     loop {
         let frame = match device.next().await {

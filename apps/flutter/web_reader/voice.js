@@ -1,7 +1,8 @@
 // A fresh, memory-only Web Audio graph for each explicit Talk session.
-// Capture starts only inside hear(). PCM on the wire is mono, 24 kHz, S16LE.
+// Capture starts only inside hear() and lasts until stopHearing(). PCM on the wire is mono, 24 kHz, S16LE.
+// Answers play through the same page output, so the browser's echo cancellation takes them out of the microphone.
 globalThis.wordperchVoice = function () {
-  let epoch = 0, input, speaker, next = 0, disposed = false;
+  let epoch = 0, answer = 0, input, speaker, next = 0, disposed = false;
   const playing = new Set();
   // Open the output graph from the Talk gesture for mobile Safari.
   try {
@@ -22,19 +23,26 @@ globalThis.wordperchVoice = function () {
     if (source) source.disconnect();
   }
 
-  async function hear(chunk) {
+  async function hear(chunk, lost) {
     stopHearing();
     if (disposed || !speaker) return false;
     const mine = epoch;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }
+        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
       });
       if (mine !== epoch) {
         stream.getTracks().forEach(track => track.stop());
         return false;
       }
       input = { stream };
+      for (const track of stream.getTracks()) {
+        track.onended = () => {
+          if (mine !== epoch) return;
+          stopHearing();
+          if (lost) lost();
+        };
+      }
       const source = input.source = speaker.createMediaStreamSource(stream);
       const processor = input.processor = speaker.createScriptProcessor(4096, 1, 1);
       const step = speaker.sampleRate / 24000;
@@ -69,7 +77,9 @@ globalThis.wordperchVoice = function () {
 
   function play(pcm, drained) {
     if (disposed || !speaker || speaker.state === 'closed') return drained();
+    const mine = answer;
     const schedule = () => {
+      if (mine !== answer) return;
       if (disposed || !speaker || speaker.state !== 'running') return drained();
       const buffer = speaker.createBuffer(1, pcm.byteLength / 2, 24000);
       const output = buffer.getChannelData(0);
@@ -95,9 +105,14 @@ globalThis.wordperchVoice = function () {
   }
 
   function silence() {
+    ++answer;
     next = 0;
-    for (const src of playing) src.stop();
+    const stopping = [...playing];
     playing.clear();
+    for (const src of stopping) {
+      src.stop();
+      src.disconnect();
+    }
   }
 
   function release() {

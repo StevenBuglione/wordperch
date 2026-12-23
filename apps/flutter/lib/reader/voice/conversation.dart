@@ -4,7 +4,9 @@ import 'package:flutter/foundation.dart';
 
 import '../../data/voice_agents.dart';
 import '../../data/voice_wire.dart';
+import '../../domain/voice_playback.dart';
 import 'audio.dart';
+import 'live.dart';
 
 enum TalkPhase {
   connecting,
@@ -32,7 +34,11 @@ class Conversation extends ChangeNotifier {
     this.simulated = false,
     this.language = '',
     this.actions = const {},
-  });
+    int Function()? now,
+  }) : _now = now ?? _since(Stopwatch()..start());
+  static int Function() _since(Stopwatch watch) =>
+      () => watch.elapsedMilliseconds;
+  final int Function() _now;
   final bool simulated;
   final String language;
   final VoiceActions actions;
@@ -53,20 +59,64 @@ class Conversation extends ChangeNotifier {
   int _session = 0, _take = 0, _output = 0;
   int _stopping = 0, _stopped = 0, _sounding = 0;
   bool _numbered = false;
+  bool _live = false, _microphone = false, _talkedOver = false, _again = false;
+  bool _begun = false;
+  int _turn = 0, _saying = 0;
+  final _starts = <int, int>{};
+  final _clock = PlayClock();
+  double _input = 0;
   VoiceWire? _wire;
-  Timer? _timer;
+  Timer? _timer, _meter;
+  late final _state = ValueNotifier<LiveVoice>(liveVoice(this));
+  ValueListenable<LiveVoice> get state => _state;
   bool get noAnswer => _noAnswer;
+  bool get continuous => _live;
+  bool get microphoneOpen => _live ? _microphone : phase == TalkPhase.listening;
+  bool get muted => _live && _begun && !_microphone;
+  bool get talkedOver => _talkedOver;
+  bool get reconnecting => _again;
+  bool get unfinished => _partial;
   bool get _idle => phase == TalkPhase.ready || phase == TalkPhase.timedOut;
+  bool get _holding => _idle || answering || phase == TalkPhase.listening;
   bool get canType =>
-      agent.typed && (_idle || phase == TalkPhase.denied && microphoneDenied);
-  bool get canSpeak => _idle && !microphoneDenied;
+      agent.typed &&
+      (_idle ||
+          _live && _holding ||
+          phase == TalkPhase.denied && microphoneDenied);
+  bool get canSpeak =>
+      !microphoneDenied && (_idle || _live && !_microphone && answering);
+  bool get canMute => _live && _microphone;
   bool get answering =>
       phase == TalkPhase.thinking || phase == TalkPhase.answering;
+
+  @override
+  void notifyListeners() {
+    _publish();
+    super.notifyListeners();
+  }
+
+  void _publish() => _state.value = liveVoice(
+    this,
+    input: _input,
+    output: playing ? _clock.level(_now()) : 0,
+  );
+
+  void _rest() =>
+      _enter(_live && _microphone ? TalkPhase.listening : TalkPhase.ready);
+
+  void _giveUp() {
+    if (_microphone && !agent.interrupts) _send(const VoiceListen());
+    _rest();
+  }
 
   void _enter(TalkPhase next) {
     _timer?.cancel();
     phase = next;
-    if (next == TalkPhase.listening || next == TalkPhase.thinking) {
+    if (_live) {
+      if (answering && !playing) {
+        _timer = Timer(const Duration(seconds: 20), _giveUp);
+      }
+    } else if (next == TalkPhase.listening || next == TalkPhase.thinking) {
       _timer = Timer(
         Duration(seconds: next == TalkPhase.listening ? 8 : 20),
         () {
@@ -91,8 +141,10 @@ class Conversation extends ChangeNotifier {
     if (phase != TalkPhase.ended && phase != TalkPhase.dropped) return;
     _at = at;
     refusal = null;
-    _stopping = _stopped = _sounding = 0;
-    _numbered = false;
+    _again = phase == TalkPhase.dropped;
+    _stopping = _stopped = _sounding = _turn = _saying = 0;
+    _numbered = _live = _talkedOver = _begun = false;
+    _starts.clear();
     _offered = const {};
     _answeredTurn = false;
     _mayPlayTail = false;
@@ -127,6 +179,7 @@ class Conversation extends ChangeNotifier {
           language: language.isEmpty ? null : language,
           actions: _able.isEmpty ? null : _able,
           numbered: true,
+          live: true,
         ),
       );
     } on Object {
@@ -156,6 +209,8 @@ class Conversation extends ChangeNotifier {
 
   void _stopHearing() {
     _take++;
+    _microphone = false;
+    _input = 0;
     hearing = '';
     _audio.stopHearing();
   }
@@ -163,11 +218,33 @@ class Conversation extends ChangeNotifier {
   void _silence() {
     _output++;
     playing = false;
+    _meter?.cancel();
+    _meter = null;
+    _clock.clear();
     _audio.silence();
   }
 
-  void _cancel() {
-    _stopHearing();
+  void _keepHeard() {
+    if (!playing || lines.isEmpty || lines.last.reader) return;
+    final said = lines.last.text;
+    final heard = heardPart(said, _clock.heard(_now()));
+    if (heard == said) return;
+    lines.removeLast();
+    _partial = false;
+    if (heard.isNotEmpty) {
+      lines.add((reader: false, text: heard, stopped: true));
+    }
+  }
+
+  void _cancel({bool listening = false}) {
+    if (!listening) _stopHearing();
+    _hush();
+    if (_numbered && _wire != null) _stopping++;
+    _send(const VoiceCancel());
+  }
+
+  void _hush() {
+    if (_live) _keepHeard();
     _silence();
     _answeredTurn = false;
     _mayPlayTail = false;
@@ -175,14 +252,30 @@ class Conversation extends ChangeNotifier {
       lines.last = (reader: false, text: lines.last.text, stopped: true);
       _partial = false;
     }
-    if (_numbered && _wire != null) _stopping++;
-    _send(const VoiceCancel());
   }
 
   void interrupt({bool background = false}) {
-    if (phase != TalkPhase.listening && !answering) return;
+    if (_live && !background) {
+      if (!answering && !playing) return;
+      _cancel(listening: true);
+      _rest();
+      return;
+    }
+    if (phase != TalkPhase.listening && !answering && !_microphone) return;
     _cancel();
+    if (_live) _send(const VoiceMute());
     _enter(background ? TalkPhase.paused : TalkPhase.ready);
+  }
+
+  void mute() {
+    if (!canMute) return;
+    _stopHearing();
+    _send(const VoiceMute());
+    if (phase == TalkPhase.listening) {
+      _enter(TalkPhase.ready);
+    } else {
+      notifyListeners();
+    }
   }
 
   void choose(bool aloud) {
@@ -194,7 +287,7 @@ class Conversation extends ChangeNotifier {
       if (playing) {
         _silence();
         if (!_partial && phase == TalkPhase.answering) {
-          _enter(TalkPhase.ready);
+          _rest();
           return;
         }
       }
@@ -202,28 +295,56 @@ class Conversation extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _passes(int take) =>
+      take == _take &&
+      (_live
+          ? _microphone && (agent.interrupts || phase != TalkPhase.answering)
+          : phase == TalkPhase.listening);
+
+  void _capture(int take, Uint8List bytes) {
+    if (bytes.isEmpty || !_passes(take)) return;
+    _wire?.send(bytes);
+    _input = loudness(bytes);
+    _publish();
+  }
+
   Future<void> speak() async {
     if (!canSpeak) return;
-    _answeredTurn = false;
-    _mayPlayTail = false;
+    final over = _live && answering;
     final take = ++_take;
-    _enter(TalkPhase.listening);
+    _microphone = _begun = true;
+    if (over) {
+      notifyListeners();
+    } else {
+      _answeredTurn = false;
+      _mayPlayTail = false;
+      _enter(TalkPhase.listening);
+    }
     _send(const VoiceListen());
     var allowed = false;
     try {
-      allowed = await _audio.hear((bytes) {
-        if (take == _take && phase == TalkPhase.listening && bytes.isNotEmpty) {
-          _wire?.send(bytes);
-        }
-      });
+      allowed = await _audio.hear(
+        (bytes) => _capture(take, bytes),
+        lost: () {
+          if (take == _take) mute();
+        },
+      );
     } on Object {
       allowed = false;
     }
-    if (!allowed && take == _take) {
+    if (allowed || take != _take) return;
+    microphoneDenied = true;
+    if (_live) {
+      _stopHearing();
+      _send(const VoiceMute());
+      if (phase != TalkPhase.listening) {
+        notifyListeners();
+        return;
+      }
+    } else {
       _cancel();
-      microphoneDenied = true;
-      _enter(TalkPhase.denied);
     }
+    _enter(TalkPhase.denied);
   }
 
   String _limit(String value, int max) {
@@ -237,6 +358,7 @@ class Conversation extends ChangeNotifier {
   void type(String question) {
     final words = _limit(question.trim(), 2000);
     if (!canType || words.isEmpty) return;
+    if (_live && (answering || playing)) _cancel(listening: true);
     _asked(words);
     _send(VoiceText(text: words));
   }
@@ -249,22 +371,86 @@ class Conversation extends ChangeNotifier {
     _enter(TalkPhase.thinking);
   }
 
+  void _spoke(int turn, int answer) {
+    if (!_live || !_holding) return;
+    if (answer > _stopped) _stopped = answer;
+    _talkedOver = playing || _partial;
+    _hush();
+    _turn = turn;
+    hearing = '';
+    _starts
+      ..removeWhere((earlier, _) => earlier < turn - 1)
+      ..[turn] = lines.length;
+    _enter(_microphone ? TalkPhase.listening : TalkPhase.thinking);
+  }
+
+  void _heardLive(String text, int turn, {required bool done}) {
+    if (!_holding) return;
+    final current = turn == _turn;
+    if (!done) {
+      if (!current) return;
+      hearing = _limit(hearing + text, 2000);
+      _talkedOver = false;
+      notifyListeners();
+      return;
+    }
+    final words = _limit(text, 2000).trim();
+    final start = (_starts.remove(turn) ?? lines.length).clamp(0, lines.length);
+    final answered = playing || lines.length > start;
+    if (words.isNotEmpty) {
+      lines.insert(start, (reader: true, text: words, stopped: false));
+      _starts.updateAll((later, at) => later > turn ? at + 1 : at);
+    }
+    if (!current) {
+      notifyListeners();
+      return;
+    }
+    hearing = '';
+    _talkedOver = false;
+    if (words.isNotEmpty) acted = null;
+    if (answered) {
+      notifyListeners();
+    } else if (words.isEmpty) {
+      _rest();
+    } else {
+      _enter(TalkPhase.thinking);
+    }
+  }
+
+  void _begins(int? answer) {
+    if (!_live || answer == null || answer <= _saying) return;
+    _saying = answer;
+    _answeredTurn = _partial = false;
+  }
+
   bool _late(int? answer) =>
       _stopping > 0 || (answer ?? _stopped + 1) <= _stopped;
 
   void _play(Uint8List pcm) {
-    final canPlay = answering || (phase == TalkPhase.ready && _mayPlayTail);
+    final canPlay = _live
+        ? _holding
+        : answering || (phase == TalkPhase.ready && _mayPlayTail);
     if (!spoken || !canPlay || pcm.length < 2 || pcm.length.isOdd) return;
     if (_numbered && _late(_sounding)) return;
     playing = true;
+    if (_live) {
+      _begins(_sounding);
+      _clock.add(_sounding, pcm, _now());
+      _meter ??= Timer.periodic(
+        const Duration(milliseconds: 100),
+        (_) => _publish(),
+      );
+    }
     _enter(TalkPhase.answering);
     final output = ++_output;
     _audio.play(pcm, () {
       if (output != _output || !playing) return;
       playing = false;
+      _meter?.cancel();
+      _meter = null;
       if (!_partial && _answeredTurn && answering) {
         _mayPlayTail = true;
-        _enter(TalkPhase.ready);
+        _rest();
       } else if (answering) {
         _enter(TalkPhase.answering);
       } else {
@@ -282,8 +468,10 @@ class Conversation extends ChangeNotifier {
     switch (decodeVoice(frame)) {
       case null:
         return;
-      case VoiceConnected(:final numbered, :final actions):
+      case VoiceConnected(:final numbered, :final actions, :final live):
         _numbered = numbered == true;
+        _live = _numbered && live == true;
+        _again = false;
         _offered = {...?actions};
         if (phase == TalkPhase.connecting) _enter(TalkPhase.ready);
       case VoiceDenied(:final code):
@@ -298,10 +486,18 @@ class Conversation extends ChangeNotifier {
         _sounding = answer;
       case VoiceAction(:final action):
         if (_stopping == 0) unawaited(_act(action));
-      case VoiceHeard(:final text, final_: final done):
-        if (_stopping == 0) _heard(text, done: done);
+      case VoiceSpeech(:final turn, :final answer):
+        _spoke(turn, answer);
+      case VoiceHeard(:final text, final_: final done, :final turn):
+        if (_live) {
+          _heardLive(text, turn ?? _turn, done: done);
+        } else if (_stopping == 0) {
+          _heard(text, done: done);
+        }
       case VoiceAnswer(:final text, final_: final done, :final answer):
-        if (!_late(answer)) _answered(text, done: done);
+        if (_late(answer)) return;
+        _begins(answer);
+        _answered(text, done: done);
     }
   }
 
@@ -336,7 +532,7 @@ class Conversation extends ChangeNotifier {
   }
 
   void _answered(String text, {required bool done}) {
-    if (!answering) return;
+    if (!answering && !(_live && _holding)) return;
     final before = _partial ? lines.removeLast().text : '';
     final words = done && _partial ? before : before + text;
     lines.add((reader: false, text: _limit(words, 4000), stopped: false));
@@ -345,7 +541,11 @@ class Conversation extends ChangeNotifier {
       _answeredTurn = true;
       _mayPlayTail = spoken;
     }
-    _enter(done && !playing ? TalkPhase.ready : TalkPhase.answering);
+    if (done && !playing) {
+      _rest();
+    } else {
+      _enter(TalkPhase.answering);
+    }
   }
 
   void _disconnect() {
@@ -364,11 +564,14 @@ class Conversation extends ChangeNotifier {
     lines.clear();
     _audio.release();
     phase = TalkPhase.ended;
+    _live = _again = false;
+    _publish();
   }
 
   @override
   void dispose() {
     end();
+    _state.dispose();
     super.dispose();
   }
 }

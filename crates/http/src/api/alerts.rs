@@ -7,6 +7,7 @@ use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
+use wordperch_accounts_api::admin_trust::AdminTrust as _;
 use wordperch_accounts_api::owner::Owner as _;
 use wordperch_contract::types as t;
 use wordperch_jobs_api::Backup as _;
@@ -191,26 +192,21 @@ async fn round<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<()> {
         };
         store.write(|tx| {
             let started = S::Jobs::settle(tx, &round)?;
-            tell::<S>(tx, &recipients(), &started, now)
+            tell::<S>(tx, &started, now)
         })
     })
     .await
 }
 
-const fn recipients() -> Vec<String> {
-    Vec::new()
-}
-
-fn tell<S: Services>(
-    tx: &rusqlite::Transaction<'_>,
-    readers: &[String],
-    started: &[Finding],
-    now: i64,
-) -> wordperch_store::Result<()> {
+fn tell<S: Services>(tx: &rusqlite::Transaction<'_>, started: &[Finding], now: i64) -> wordperch_store::Result<()> {
+    if started.is_empty() {
+        return Ok(());
+    }
+    let readers = S::AccountsAdminTrust::linked_accounts(tx)?;
     for found in started {
         let (title, body) = watch::words(found);
         let source = format!("server-alert:{}:{}:{}", found.kind.name(), found.subject, found.since);
-        for principal in readers {
+        for principal in &readers {
             let post = Post {
                 principal,
                 kind: "admin",
@@ -301,7 +297,12 @@ mod tests {
         for migration in migrations() {
             db.execute_batch(migration.sql).unwrap();
         }
-        db.execute_batch("PRAGMA foreign_keys=OFF").unwrap();
+        db.execute_batch(
+            "INSERT INTO library_connection(id,generation,base_url) VALUES('c1',1,'https://fixture.example');
+             INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active)
+               VALUES('ann','c1','1','Ann',x'01',1),('bea','c1','2','Bea',x'01',1);",
+        )
+        .unwrap();
         let found = Finding {
             kind: AlertKind::DiskFull,
             subject: String::new(),
@@ -310,16 +311,21 @@ mod tests {
         };
         let tx = db.transaction().unwrap();
         let started = std::slice::from_ref(&found);
-        tell::<crate::Tested>(&tx, &recipients(), started, 100).unwrap();
-        let count = |sql: &str| tx.query_row(sql, [], |row| row.get::<_, i64>(0)).unwrap();
-        assert_eq!(count("SELECT count(*) FROM reader_inbox_item"), 0);
-        let owner = ["owner".to_owned()];
-        tell::<crate::Tested>(&tx, &owner, started, 100).unwrap();
-        tell::<crate::Tested>(&tx, &owner, started, 200).unwrap();
-        assert_eq!(
-            count("SELECT count(*) FROM reader_inbox_item WHERE principal_id='owner' AND kind='admin'"),
-            1
-        );
+        let told = |tx: &rusqlite::Transaction<'_>| {
+            tx.prepare("SELECT principal_id||' '||kind FROM reader_inbox_item")
+                .unwrap()
+                .query_map([], |row| row.get::<_, String>(0))
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap()
+        };
+        tell::<crate::Tested>(&tx, started, 100).unwrap();
+        assert!(told(&tx).is_empty(), "nobody is linked yet");
+        tx.execute_batch("INSERT INTO admin_account(singleton,principal_id,linked_at) VALUES(1,'ann',1)")
+            .unwrap();
+        tell::<crate::Tested>(&tx, started, 100).unwrap();
+        tell::<crate::Tested>(&tx, started, 200).unwrap();
+        assert_eq!(told(&tx), ["ann admin"]);
     }
 
     #[test]

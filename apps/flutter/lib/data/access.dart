@@ -2,6 +2,7 @@ import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart' show ClaimRequest;
 import 'catalog.dart';
+import 'offline/signed_out.dart';
 import 'sign_in_result.dart';
 
 class Access {
@@ -23,6 +24,7 @@ class Access {
       api.isDisplay ? Operation.currentDisplay : Operation.currentOwner,
       allow: {401, 403},
     );
+    if (response.status == 401) await leaveIfSignedOutRemotely(api);
     if (response.status != 200) return null;
     final profile = response.object;
     if (profile['role'] == 'instance_administrator') return null;

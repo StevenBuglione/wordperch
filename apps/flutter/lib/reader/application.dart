@@ -16,6 +16,7 @@ import '../kit.dart';
 import 'access_page.dart';
 import 'components.dart';
 import 'device_style.dart';
+import 'devices/approval_watch.dart';
 import 'empty_library.dart';
 import 'i18n/language.dart';
 import 'offline_home.dart';
@@ -284,14 +285,17 @@ class _ReaderApplication extends State<ReaderApplication> {
                   data: MediaQuery.of(
                     context,
                   ).copyWith(viewInsets: phoneInsets),
-                  child: Workspace(
-                    access,
-                    reader,
-                    reset,
-                    safeBottom: safeBottom,
-                    initial: link,
-                    takeHandoff: widget.browser ? widget.takeHandoff : null,
-                    takePair: widget.browser ? widget.takePair : null,
+                  child: ApprovalWatch(
+                    widget.api,
+                    child: Workspace(
+                      access,
+                      reader,
+                      reset,
+                      safeBottom: safeBottom,
+                      initial: link,
+                      takeHandoff: widget.browser ? widget.takeHandoff : null,
+                      takePair: widget.browser ? widget.takePair : null,
+                    ),
                   ),
                 );
               }

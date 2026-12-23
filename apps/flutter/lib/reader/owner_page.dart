@@ -28,6 +28,7 @@ import 'admin/readers.dart';
 import 'admin/server_home.dart';
 import 'admin/settings.dart';
 import 'admin/slots.dart';
+import 'admin/trusted_devices.dart';
 import 'i18n/language.dart';
 import 'market/custom_plugins_page.dart';
 import 'market/plugins_page.dart';
@@ -108,12 +109,17 @@ class _OwnerPage extends State<OwnerPage> {
     final api = widget.access.api;
     final phone = displayOf(context).mobile;
     return switch (place) {
-      OwnerPlace.overview when phone && phoneOverview != null => ServerHome(
-        api,
-        phoneOverview,
-        open: openPhone,
-        setUp: continueSetup,
-      ),
+      OwnerPlace.overview when phone && phoneOverview != null =>
+        AdminDevicesCard(
+          api,
+          list: false,
+          child: ServerHome(
+            api,
+            phoneOverview,
+            open: openPhone,
+            setUp: continueSetup,
+          ),
+        ),
       OwnerPlace.overview => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -146,7 +152,10 @@ class _OwnerPage extends State<OwnerPage> {
             ]);
           }),
           if (phoneOverview != null)
-            PhoneOwnerOverview(phoneOverview, openPhone)
+            AdminDevicesCard(
+              api,
+              child: PhoneOwnerOverview(phoneOverview, openPhone),
+            )
           else
             OwnerOverview(api, () => move(OwnerPlace.libraries)),
         ],
@@ -162,7 +171,7 @@ class _OwnerPage extends State<OwnerPage> {
           PhoneGroup([
             for (final next in OwnerPlace.inPeople) PlaceRow(next, openPhone),
           ], indent: 62),
-          OwnerReaders(api),
+          AdminDevicesCard(api, child: OwnerReaders(api)),
         ],
       ),
       OwnerPlace.readers => OwnerReaders(api),

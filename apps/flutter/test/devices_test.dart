@@ -1,0 +1,389 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:wordperch_playground/data/admin_door.dart';
+import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/api/models.g.dart';
+import 'package:wordperch_playground/data/biometrics.dart';
+import 'package:wordperch_playground/data/offline/book_files.dart';
+import 'package:wordperch_playground/data/offline/signed_out.dart';
+import 'package:wordperch_playground/data/offline/storage.dart';
+import 'package:wordperch_playground/data/this_device.dart';
+import 'package:wordperch_playground/domain/alert_policy.dart';
+import 'package:wordperch_playground/domain/device_groups.dart';
+import 'package:wordperch_playground/domain/news.dart';
+
+import 'queue_fixture.dart';
+
+final server = Uri.parse('https://reader.invalid');
+
+class _Files implements BookFiles {
+  final data = <String, String>{};
+  @override
+  dynamic noSuchMethod(Invocation call) {
+    final name = call.positionalArguments.first as String;
+    if (call.memberName == #remove) {
+      data.remove(name);
+      return Future<void>.value();
+    }
+    return Future<String?>.value(data[name]);
+  }
+}
+
+class _Phone implements Biometrics {
+  _Phone([this.kind = BiometricKind.face]);
+  final BiometricKind kind;
+  final secrets = <String, String>{};
+  bool cancels = false, full = false;
+  @override
+  Future<BiometricKind> available() async => kind;
+  @override
+  Future<bool> confirm(String reason) async =>
+      fail('Opening the server never trusts a bare confirmation');
+  @override
+  Future<void> keep(String name, String secret) async {
+    if (full) throw const BiometricFailure();
+    secrets[name] = secret;
+  }
+
+  @override
+  Future<String?> release(String name, String reason) async =>
+      cancels ? null : secrets[name];
+  @override
+  Future<void> forget(String name) async => secrets.remove(name);
+}
+
+class _Jar implements SessionCookies {
+  bool cleared = false;
+  @override
+  Future<String?> load(Uri address) async =>
+      cleared ? null : 'wordperch-reader=held';
+  @override
+  Future<void> accept(Uri address, List<String> cookies) async {}
+  @override
+  Future<void> clear() async => cleared = true;
+}
+
+typedef FakeServer = Object? Function(String method, String path, Json body);
+
+Api serve(FakeServer reply, {SessionCookies? jar}) {
+  final api = Api(
+    server,
+    cookies: jar,
+    client: MockClient((r) async {
+      final result = reply(
+        r.method,
+        r.url.path.substring('/api/v2/'.length),
+        r.body.isEmpty ? {} : jsonDecode(r.body) as Json,
+      );
+      return switch (result) {
+        (final int status, final String code) => http.Response(
+          jsonEncode({'code': code}),
+          status,
+        ),
+        null => http.Response('', 204),
+        _ => http.Response(jsonEncode(result), 200),
+      };
+    }),
+  );
+  addTearDown(api.close);
+  return api;
+}
+
+const _trusted = AdminAccess(
+  linked: true,
+  trusted: true,
+  open: false,
+  canLink: false,
+  canAsk: false,
+  password: true,
+  passkey: false,
+  deviceSecret: true,
+);
+
+SignedInDevice device(
+  String id,
+  SignedInDeviceKind kind, {
+  bool here = false,
+}) => SignedInDevice(id: id, kind: kind, current: here);
+
+void main() {
+  test('devices are grouped once each, with this one apart', () {
+    final groups = DeviceGroups([
+      device('here', SignedInDeviceKind.phone, here: true),
+      device('tablet', SignedInDeviceKind.tablet),
+      device('phone', SignedInDeviceKind.phone),
+      device('tv', SignedInDeviceKind.tv),
+      device('web', SignedInDeviceKind.browser),
+      device('old', SignedInDeviceKind.unknown),
+    ]);
+    expect(groups.here!.id, 'here');
+    expect(groups.handhelds.map((d) => d.id), ['tablet', 'phone']);
+    expect(groups.tvs.single.id, 'tv');
+    expect(groups.browsers.single.id, 'web');
+    expect(groups.unknown.single.id, 'old');
+    expect(groups.alone, isFalse);
+    expect(
+      DeviceGroups([
+        device('here', SignedInDeviceKind.phone, here: true),
+      ]).alone,
+      isTrue,
+    );
+  });
+
+  test('last activity reads as people say it', () {
+    final now = DateTime(2026, 12, 22, 12);
+    LastSeen unit(Duration ago) =>
+        lastSeen(now.subtract(ago).millisecondsSinceEpoch ~/ 1000, now).unit;
+    expect(lastSeen(null, now).unit, LastSeen.never);
+    expect(unit(const Duration(minutes: 5)), LastSeen.now);
+    expect(unit(const Duration(minutes: 30)), LastSeen.minutes);
+    expect(unit(const Duration(hours: 3)), LastSeen.hours);
+    expect(unit(const Duration(hours: 13)), LastSeen.yesterday);
+    expect(unit(const Duration(days: 3)), LastSeen.days);
+    expect(unit(const Duration(days: 40)), LastSeen.date);
+  });
+
+  test('a device name travels as plain header text', () {
+    final headers = deviceHeaders('phone', ' Zoë’s\nphone ');
+    expect(headers['X-WordPerch-Device-Kind'], 'phone');
+    final sent = headers['X-WordPerch-Device-Name']!;
+    expect(sent, matches(RegExp(r'^[\x21-\x7e]+$')));
+    expect(Uri.decodeComponent(sent), 'Zoë’s\nphone');
+    expect(deviceHeaders('tv', ' ').length, 1);
+  });
+
+  test('every request says which device it comes from', () async {
+    final seen = <String?>[];
+    final api = Api(
+      server,
+      device: Future.value(deviceHeaders('tablet', 'iPad')),
+      client: MockClient((r) async {
+        seen.add(r.headers['X-WordPerch-Device-Name']);
+        return http.Response('{}', 200);
+      }),
+    );
+    addTearDown(api.close);
+    await api.get(Operation.capabilities);
+    expect(seen, ['iPad']);
+  });
+
+  group('after a sign-out', () {
+    late MemoryStore store;
+    late _Files files;
+    late _Jar jar;
+    final owner = ownerKey(server, 'ada', display: false);
+    setUp(() {
+      store = MemoryStore();
+      files = _Files();
+      jar = _Jar();
+      store.data.addAll({
+        'notes.lastReader': owner,
+        'saved.placesListed': '1',
+        'saved.books': jsonEncode([
+          for (final id in ['read', 'waiting'])
+            {
+              'bookId': id,
+              'title': id,
+              'author': 'A',
+              'editionId': 'e',
+              'savedAt': 1,
+              'bytes': 1,
+              'pages': 1,
+              if (id == 'waiting') 'placeUnsent': true,
+            },
+        ]),
+      });
+      for (final id in ['read', 'waiting']) {
+        files.data['book-$id'] = '{}';
+        files.data['page-$id-1'] = 'page';
+      }
+    });
+
+    Future<bool> leave(Object? state, _Phone phone) {
+      final api = serve((_, _, _) => state, jar: jar);
+      return leaveIfSignedOutRemotely(
+        api,
+        store: () => store,
+        files: () => files,
+        door: AdminDoor(api, biometrics: phone),
+      );
+    }
+
+    test('from another device, saved books and trust are deleted', () async {
+      final phone = _Phone();
+      final name = AdminDoor(serve((_, _, _) => null)).secretName;
+      phone.secrets[name] = 'secret';
+      expect(await leave({'state': 'signed_out_remotely'}, phone), isTrue);
+      expect(files.data, isEmpty);
+      expect(jsonDecode(store.data['saved.books']!), isEmpty);
+      expect(phone.secrets, isEmpty);
+      expect(jar.cleared, isTrue);
+    });
+
+    test('an expired sign-in or no answer deletes nothing', () async {
+      for (final state in [
+        {'state': 'signed_out'},
+        {'state': 'signed_in'},
+        (503, 'busy'),
+      ]) {
+        expect(await leave(state, _Phone()), isFalse);
+      }
+      expect(files.data.length, 4);
+      expect(jar.cleared, isFalse);
+    });
+
+    test('books that could not be deleted are tried again later', () async {
+      store.denied = true;
+      expect(await leave({'state': 'signed_out_remotely'}, _Phone()), isFalse);
+      expect(jar.cleared, isFalse);
+    });
+  });
+
+  group('opening Your server', () {
+    test('sends only the secret the phone released', () async {
+      final phone = _Phone();
+      final sent = <Json>[];
+      final door = AdminDoor(
+        serve((_, _, body) {
+          sent.add(body);
+          return <String, dynamic>{};
+        }),
+        biometrics: phone,
+      );
+      phone.secrets[door.secretName] = 'secret';
+      expect(await door.openHere(_trusted, 'Open'), DoorResult.opened);
+      expect(sent.single['deviceSecret'], 'secret');
+      expect(sent.single['password'], isNull);
+      phone.cancels = true;
+      expect(await door.openHere(_trusted, 'Open'), DoorResult.needsPassword);
+      expect(sent.length, 1);
+    });
+
+    test('a refused secret is forgotten and the password asked', () async {
+      final phone = _Phone();
+      final door = AdminDoor(
+        serve((_, _, _) => (403, 'admin_proof_rejected')),
+        biometrics: phone,
+      );
+      phone.secrets[door.secretName] = 'stale';
+      expect(await door.openHere(_trusted, 'Open'), DoorResult.needsPassword);
+      expect(phone.secrets, isEmpty);
+      expect(await door.openWithPassword('no'), DoorResult.wrongPassword);
+    });
+
+    test('the password renews the secret only on a phone that can', () async {
+      final asked = <Object?>[];
+      Api api() => serve((_, _, body) {
+        asked.add(body['newDeviceSecret']);
+        return {if (body['newDeviceSecret'] == true) 'deviceSecret': 'new'};
+      });
+      final phone = _Phone();
+      final door = AdminDoor(api(), biometrics: phone);
+      expect(await door.openWithPassword('yes'), DoorResult.opened);
+      expect(phone.secrets[door.secretName], 'new');
+      final plain = AdminDoor(api(), biometrics: _Phone(BiometricKind.none));
+      expect(await plain.openWithPassword('yes'), DoorResult.opened);
+      expect(asked, [true, null]);
+    });
+
+    test('locked and untrusted answers are told apart', () async {
+      for (final (code, status, result) in [
+        ('admin_locked', 429, DoorResult.locked),
+        ('admin_device_not_trusted', 403, DoorResult.notTrusted),
+      ]) {
+        final door = AdminDoor(
+          serve((_, _, _) => (status, code)),
+          biometrics: _Phone(),
+        );
+        expect(await door.openWithPassword('yes'), result);
+      }
+    });
+
+    test('linking says when the phone could not keep the secret', () async {
+      final phone = _Phone()..full = true;
+      final door = AdminDoor(
+        serve((_, _, _) => {'deviceSecret': 'new'}),
+        biometrics: phone,
+      );
+      expect(await door.link('yes'), isFalse);
+      phone.full = false;
+      expect(await door.link('yes'), isTrue);
+    });
+
+    test('linking sends the password that was just entered', () async {
+      final sent = <Json>[];
+      final door = AdminDoor(
+        serve((_, _, body) {
+          sent.add(body);
+          return {'deviceSecret': 'new'};
+        }),
+        biometrics: _Phone(),
+      );
+      await door.link(' with spaces ');
+      expect(sent.single, {'password': ' with spaces ', 'deviceSecret': true});
+    });
+
+    test('only a trusted phone asks whether another one is waiting', () async {
+      final asked = <String>[];
+      var trusted = false;
+      final door = AdminDoor(
+        serve((_, path, _) {
+          asked.add(path);
+          return path.endsWith('requests')
+              ? {'requests': <Json>[]}
+              : {..._trusted.toJson(), 'trusted': trusted};
+        }),
+        biometrics: _Phone(),
+      );
+      expect(await door.requests(), isNull);
+      expect(asked.length, 1);
+      trusted = true;
+      expect(await door.requests(), isEmpty);
+      expect(await door.requests(), isEmpty);
+      expect(asked.length, 4);
+    });
+
+    test('someone who is not signed in has no access to ask about', () async {
+      var signedOut = false;
+      final api = serve((_, _, _) => (401, 'sign_in_required'))
+        ..onUnauthorized = () => signedOut = true;
+      final door = AdminDoor(api, biometrics: _Phone());
+      expect(await door.access(), isNull);
+      expect(await door.requests(), isNull);
+      expect(signedOut, isFalse);
+    });
+  });
+
+  test('a new sign-in is shown at night and with every topic off', () {
+    News news(String kind, int at) => News(
+      InboxItem.fromJson({
+        'id': '$at',
+        'kind': kind,
+        'title': 'New',
+        'body': '',
+        'at': at,
+        'unread': true,
+        if (kind == 'security') 'deviceId': 'new-phone',
+      }),
+    );
+    final items = [news('security', 11), news('book', 12)];
+    final policy = AlertPolicy('phone', {
+      'alerts.seen': '9',
+      'alerts.device': 'on',
+      'alerts.pref.notify.newBooks': 'phone',
+    });
+    final night = policy.fresh(items, reading: true, hour: 23)!;
+    expect(night.show.map((n) => n.device), ['new-phone']);
+    expect(night.seen, 12);
+    final quiet = AlertPolicy('phone', {
+      'alerts.seen': '9',
+      'alerts.device': 'on',
+    });
+    expect(quiet.fresh(items, reading: false, hour: 12)!.show.single.at, 11);
+    final off = AlertPolicy('phone', {'alerts.seen': '9'});
+    expect(off.fresh(items, reading: false, hour: 12), isNull);
+  });
+}

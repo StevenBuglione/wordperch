@@ -13,6 +13,7 @@ pub struct Item {
     pub at: i64,
     pub unread: bool,
     pub waits_for: Option<i32>,
+    pub device_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

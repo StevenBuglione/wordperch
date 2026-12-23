@@ -17,6 +17,8 @@ impl wordperch_http::Services for Wired {
     type StudySearch = wordperch_study::Study;
     type StudyReading = wordperch_reading::Reading<wordperch_library::Library>;
     type Accounts = wordperch_accounts::Accounts;
+    type AccountsAdminTrust = wordperch_accounts::Accounts;
+    type AccountsDevices = wordperch_accounts::Accounts;
     type AccountsDisplay = wordperch_accounts::Accounts;
     type AccountsHousehold = wordperch_accounts::Accounts;
     type AccountsIdentity = wordperch_accounts::Accounts;
