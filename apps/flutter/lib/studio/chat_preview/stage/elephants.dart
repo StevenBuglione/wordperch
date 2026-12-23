@@ -30,6 +30,7 @@ Map<String, Object?> _count(
     'min': 1,
     'max': 8,
     'step': 1,
+    'per': 2,
   },
   'ask': ?ask,
 };

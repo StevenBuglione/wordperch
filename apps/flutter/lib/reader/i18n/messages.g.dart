@@ -2125,6 +2125,8 @@ class ReaderStrings {
   String get liveBarely => _language == 'es' ? "Apenas se ha nombrado" : kDebugMode && _language == 'en-XA' ? "⟦Ɓåŕéļý ñåɱéđ šö ƒåŕ ŏñé ţŵ⟧" : "Barely named so far";
   String liveBasedOn(Object? v1) => _language == 'es' ? "Según el capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ɓåšéđ öñ çĥåþţéŕ $v1 ŏñé ţ⟧" : "Based on chapter $v1";
   String liveBillion(Object? v1) => _language == 'es' ? "$v1 mil millones" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ƀîļļîöñ ŏñ⟧" : "$v1 billion";
+  String liveBothMany(Object? v1) => _language == 'es' ? "Ambos en $v1 capítulos" : kDebugMode && _language == 'en-XA' ? "⟦Ɓöţĥ îñ $v1 çĥåþţéŕš ŏñé ţ⟧" : "Both in $v1 chapters";
+  String get liveBothOne => _language == 'es' ? "Ambos en 1 capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Ɓöţĥ îñ 1 çĥåþţéŕ ŏñé ţ⟧" : "Both in 1 chapter";
   String liveChapter(Object? v1) => _language == 'es' ? "Capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕ $v1 ŏñ⟧" : "Chapter $v1";
   String get liveControls => _language == 'es' ? "Controles" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţŕöļš ŏñ⟧" : "Controls";
   String get liveFoldControls => _language == 'es' ? "Cerrar los controles" : kDebugMode && _language == 'en-XA' ? "⟦Çļöšé çöñţŕöļš ŏñé⟧" : "Close controls";
@@ -2134,7 +2136,7 @@ class ReaderStrings {
   String liveLeftOf(Object? v1, Object? v2) => _language == 'es' ? "quedan de $v1 $v2" : kDebugMode && _language == 'en-XA' ? "⟦ļéƒţ öƒ $v1 $v2 ŏñé⟧" : "left of $v1 $v2";
   String liveManyPoint(Object? v1, Object? v2) => _language == 'es' ? "Cada punto son $v1 $v2" : kDebugMode && _language == 'en-XA' ? "⟦Éåçĥ þöîñţ îš $v1 $v2 ŏñé⟧" : "Each point is $v1 $v2";
   String liveMillion(Object? v1) => _language == 'es' ? "$v1 millones" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ɱîļļîöñ ŏñ⟧" : "$v1 million";
-  String get liveNever => _language == 'es' ? "Nunca en la misma página hasta ahora" : kDebugMode && _language == 'en-XA' ? "⟦Ñéʋéŕ öñ ţĥé šåɱé þåĝé šö ƒåŕ ŏñé ţŵŏ ţ⟧" : "Never on the same page so far";
+  String get liveNever => _language == 'es' ? "Nunca en el mismo capítulo hasta ahora" : kDebugMode && _language == 'en-XA' ? "⟦Ñéʋéŕ îñ ţĥé šåɱé çĥåþţéŕ šö ƒåŕ ŏñé ţŵŏ ţĥ⟧" : "Never in the same chapter so far";
   String liveNext(Object? v1) => _language == 'es' ? "Después: $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ: $v1 ŏñ⟧" : "Next: $v1";
   String liveOnePoint(Object? v1) => _language == 'es' ? "Cada punto es: $v1" : kDebugMode && _language == 'en-XA' ? "⟦Éåçĥ þöîñţ îš öñé $v1 ŏñé ţ⟧" : "Each point is one $v1";
   String liveReadMany(Object? v1) => _language == 'es' ? "Has leído $v1 capítulos" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû’ʋé ŕéåđ $v1 çĥåþţéŕš ŏñé ţŵ⟧" : "You’ve read $v1 chapters";

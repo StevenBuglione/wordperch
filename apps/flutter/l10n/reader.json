@@ -4420,8 +4420,16 @@
     "es": "Apenas se ha nombrado"
   },
   "liveNever": {
-    "en": "Never on the same page so far",
-    "es": "Nunca en la misma página hasta ahora"
+    "en": "Never in the same chapter so far",
+    "es": "Nunca en el mismo capítulo hasta ahora"
+  },
+  "liveBothOne": {
+    "en": "Both in 1 chapter",
+    "es": "Ambos en 1 capítulo"
+  },
+  "liveBothMany": {
+    "en": "Both in %1$s chapters",
+    "es": "Ambos en %1$s capítulos"
   },
   "liveAlways": {
     "en": "In every chapter so far",

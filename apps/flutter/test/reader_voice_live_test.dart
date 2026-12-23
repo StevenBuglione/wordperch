@@ -663,7 +663,7 @@ void main() {
     audio.drains.last();
     expect(played(), [
       {'type': 'played', 'answer': 1, 'at': 8},
-    ]);
+    ], reason: 'an answer that played out was heard to its last word');
     await asked(t, 2, 'And?');
     await answer(t, 2, 'Mara left the key.', sound: 2 * second);
     now += 1000;

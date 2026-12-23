@@ -41,6 +41,18 @@ void main() {
     expect(edge.together(one, two), [2]);
   });
 
+  test('two people are only said to be apart when it is certain', () {
+    final edge = EdgeLayout(chapters, lines: 40);
+    EdgePerson at(String id, List<(int, double)> on) => person(id, [
+      for (final (chapter, at) in on) (chapter: chapter, at: at, much: 1.0),
+    ]);
+    final one = at('a', [(1, .2)]);
+    expect(edge.meeting(one, at('b', [(1, .2)])), (Meeting.pages, 1));
+    expect(edge.meeting(one, at('b', [(1, .8)])), (Meeting.chapters, 1));
+    expect(edge.meeting(one, at('b', [(2, .2)])), (Meeting.never, 0));
+    expect(edge.meeting(one, at('b', [])), (Meeting.unknown, 0));
+  });
+
   test('pages close together share one mark', () {
     final edge = EdgeLayout(chapters, lines: 40);
     final presence = List<double>.filled(40, 0);
@@ -92,9 +104,15 @@ void main() {
   });
 
   test('growth follows the reader’s number', () {
-    const six = Growth(start: 2, each: 6, every: 51.3);
+    const six = Growth(start: 2, each: 6, every: 51.3, per: 2);
     expect(six.after(750) / 1e6, closeTo(19, .4));
-    expect(const Growth(start: 2, each: 2, every: 51.3).after(750), 2);
+    expect(const Growth(start: 2, each: 2, every: 51.3, per: 2).after(750), 2);
+  });
+
+  test('a count doubles, or grows as many times as the control says', () {
+    expect(const Growth(start: 1, each: 2, every: 1).after(6), 64);
+    expect(const Growth(start: 1, each: 3, every: 1).after(4), 81);
+    expect(const Growth(start: 1, each: 1, every: 1).after(6), 1);
   });
 
   test('a crowd fills the space only when it is a crowd', () {
@@ -119,10 +137,12 @@ void main() {
   });
 
   test('each band ends where a step of growth ended', () {
-    const six = Growth(start: 2, each: 6, every: 51.3);
+    const six = Growth(start: 2, each: 6, every: 51.3, per: 2);
     expect(six.bands(50), [2, 6, 18, 50]);
-    expect(const Growth(start: 2, each: 2, every: 51.3).bands(2), [2]);
-    expect(const Growth(start: 2, each: 1, every: 51.3).bands(.5), [.5]);
+    expect(const Growth(start: 2, each: 2, every: 51.3, per: 2).bands(2), [2]);
+    expect(const Growth(start: 2, each: 1, every: 51.3, per: 2).bands(.5), [
+      .5,
+    ]);
   });
 
   test('numbers are written as they are said', () {

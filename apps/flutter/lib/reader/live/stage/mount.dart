@@ -39,10 +39,13 @@ class LiveArea extends StatelessWidget {
           right: StageLook.margin,
           top: room.orb.bottom + 34,
           child: IgnorePointer(
-            child: AnimatedOpacity(
-              opacity: run.opened || talk.problem != null ? 0 : room.shown,
-              duration: motion(context, run.opened ? 110 : 240),
-              child: _first(context),
+            child: Opacity(
+              opacity: room.shown,
+              child: AnimatedOpacity(
+                opacity: run.opened || talk.problem != null ? 0 : 1,
+                duration: motion(context, run.opened ? 110 : 240),
+                child: _first(context),
+              ),
             ),
           ),
         ),
@@ -59,21 +62,24 @@ class LiveArea extends StatelessWidget {
                 Haptics.press();
                 talk.interrupt();
               },
-              child: AnimatedOpacity(
-                opacity: run.opened ? room.shown : 0,
-                duration: drawn ? Duration.zero : motion(context, 620),
-                curve: const Interval(.42, 1, curve: Curves.easeOut),
-                child: LiveScene(
-                  run: run,
-                  look: StageLook.from(Tones.of(context), room.tint),
-                  captions: talk.captions,
-                  open: (source) => unawaited(talk.readSource(source)),
-                  cover: room.cover,
-                  under: room.bottom,
-                  book: Rect.fromCenter(
-                    center: from.translate(0, -room.top),
-                    width: 150,
-                    height: 217,
+              child: Opacity(
+                opacity: room.shown,
+                child: AnimatedOpacity(
+                  opacity: run.opened ? 1 : 0,
+                  duration: drawn ? Duration.zero : motion(context, 620),
+                  curve: const Interval(.42, 1, curve: Curves.easeOut),
+                  child: LiveScene(
+                    run: run,
+                    look: StageLook.from(Tones.of(context), room.tint),
+                    captions: talk.captions,
+                    open: (source) => unawaited(talk.readSource(source)),
+                    cover: room.cover,
+                    under: room.bottom,
+                    book: Rect.fromCenter(
+                      center: from.translate(0, -room.top),
+                      width: 150,
+                      height: 217,
+                    ),
                   ),
                 ),
               ),

@@ -14,6 +14,8 @@ typedef EdgeDeed = ({int chapter, String words});
 typedef EdgeRun = ({int first, int last, double at, double much});
 typedef EdgeSlice = ({int chapter, double from, double to});
 
+enum Meeting { unknown, never, chapters, pages }
+
 class EdgeLayout {
   EdgeLayout(this.chapters, {int lines = 112}) {
     final whole = chapters.fold(0.0, (sum, c) => sum + c.size);
@@ -65,6 +67,15 @@ class EdgeLayout {
       for (final (i, slice) in slices.indexed)
         if (one[i] > 0 && two[i] > 0) slice.chapter,
     }.toList();
+  }
+
+  (Meeting, int) meeting(EdgePerson a, EdgePerson b) {
+    final one = chaptersOf(a), two = chaptersOf(b);
+    if (one.isEmpty || two.isEmpty) return (Meeting.unknown, 0);
+    final pages = together(a, b);
+    if (pages.isNotEmpty) return (Meeting.pages, pages.length);
+    final shared = one.where(two.contains).length;
+    return (shared == 0 ? Meeting.never : Meeting.chapters, shared);
   }
 
   List<EdgeRun> runs(List<double> presence) {

@@ -1,14 +1,19 @@
 import 'dart:math' as math;
 
 class Growth {
-  const Growth({required this.start, required this.each, required this.every});
-  final double start, each, every;
+  const Growth({
+    required this.start,
+    required this.each,
+    required this.every,
+    this.per = 1,
+  });
+  final double start, each, every, per;
 
   double after(double time) =>
-      start * math.pow(math.max(0, each) / 2, time / every);
+      start * math.pow(math.max(0, each) / per, time / every);
 
   List<double> bands(double count) {
-    final times = each / 2;
+    final times = each / per;
     if (times <= 1.001 || start <= 0) return [count];
     final ends = <double>[];
     for (var end = start; end < count && ends.length < 64; end *= times) {

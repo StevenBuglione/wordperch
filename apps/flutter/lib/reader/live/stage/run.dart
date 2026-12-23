@@ -29,6 +29,7 @@ class StageRun extends ChangeNotifier {
   bool opened = false;
   StagePicture? kept;
   double _words = 0;
+  int _drawn = 0;
   final said = ValueNotifier<String>('');
 
   StageFeed? get feed => switch (_from) {
@@ -42,6 +43,15 @@ class StageRun extends ChangeNotifier {
   bool get hearing =>
       (reader?.text.isNotEmpty ?? false) && answer == null && !speaking;
   bool get asking => show.ask != null && !speaking && !hearing;
+  bool get wordsOnly {
+    final now = feed?.heard.answer;
+    return now != null &&
+        answer != null &&
+        show.looking == null &&
+        _drawn != now &&
+        !_reel.awaits(now);
+  }
+
   bool get stopped => answer?.stopped ?? false;
 
   String get spoken {
@@ -109,6 +119,7 @@ class StageRun extends ChangeNotifier {
     _from = voice;
     _reel = StageReel();
     _reading = null;
+    _drawn = 0;
     _events = feed?.events.listen((event) {
       _reel.add(event);
       _follow();
@@ -124,6 +135,7 @@ class StageRun extends ChangeNotifier {
         _reading = event.looking;
       } else {
         show.apply(event);
+        _drawn = event.answer;
       }
     }
     if (due.isEmpty) return;

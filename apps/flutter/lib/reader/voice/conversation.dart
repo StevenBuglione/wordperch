@@ -195,7 +195,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
   }
 
   void _finished() {
-    if (!spoken || _clock.answer == _saying) _report(heard.at);
+    if (!spoken || _clock.answer == _saying) _report(lines.last.text.length);
     if (_live) _linger.keep(LivePhase.speaking, _pause, _publish);
     _rest();
   }

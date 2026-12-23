@@ -102,6 +102,8 @@ class StageReel {
 
   bool get isEmpty => _waiting.isEmpty;
 
+  bool awaits(int answer) => _waiting.any((event) => event.answer == answer);
+
   void add(StageEvent event) {
     if (event.answer < _latest) return;
     var place = _waiting.length;

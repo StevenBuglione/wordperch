@@ -16,6 +16,7 @@ typedef CountDial = ({
   double min,
   double max,
   double step,
+  double per,
 });
 
 class CountPicture extends StatefulWidget {
@@ -61,8 +62,12 @@ class _CountPictureState extends State<CountPicture>
 
   double get wanted => math.log((widget.kept ?? 1).clamp(1e-12, 1.0));
 
-  Growth get growth =>
-      Growth(start: widget.start, each: each, every: widget.every);
+  Growth get growth => Growth(
+    start: widget.start,
+    each: each,
+    every: widget.every,
+    per: widget.control?.per ?? 1,
+  );
 
   @override
   void initState() {
@@ -211,58 +216,72 @@ class _CountPictureState extends State<CountPicture>
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              StageLook.margin,
-              10,
-              StageLook.margin,
-              0,
-            ),
-            child: AnimatedSwitcher(
-              duration: scope.still
-                  ? Duration.zero
-                  : const Duration(milliseconds: 320),
-              switchInCurve: const Interval(.5, 1),
-              switchOutCurve: const Interval(.5, 1),
-              layoutBuilder: (now, before) => Stack(
-                alignment: Alignment.centerLeft,
-                children: [...before, ?now],
-              ),
-              child: Text(
-                unit > 1
-                    ? scope.copy.manyPoint(say(unit), widget.many)
-                    : scope.copy.onePoint(widget.one),
-                key: ValueKey(unit),
-                style: look.small(),
-              ),
+          AnimatedOpacity(
+            opacity: scope.hearing ? 0 : 1,
+            duration: Duration(milliseconds: scope.still ? 0 : 240),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    StageLook.margin,
+                    10,
+                    StageLook.margin,
+                    0,
+                  ),
+                  child: AnimatedSwitcher(
+                    duration: scope.still
+                        ? Duration.zero
+                        : const Duration(milliseconds: 320),
+                    switchInCurve: const Interval(.5, 1),
+                    switchOutCurve: const Interval(.5, 1),
+                    layoutBuilder: (now, before) => Stack(
+                      alignment: Alignment.centerLeft,
+                      children: [...before, ?now],
+                    ),
+                    child: Text(
+                      unit > 1
+                          ? scope.copy.manyPoint(say(unit), widget.many)
+                          : scope.copy.onePoint(widget.one),
+                      key: ValueKey(unit),
+                      style: look.small(),
+                    ),
+                  ),
+                ),
+                if (control != null && !scope.asking)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: StageLook.margin,
+                    ),
+                    child: StageDial(
+                      label: control.label,
+                      value: each,
+                      min: control.min,
+                      max: control.max,
+                      step: control.step,
+                      held: (value) {
+                        holding = true;
+                        each = value;
+                        _wake();
+                        if (scope.still) setState(() {});
+                      },
+                      left: (value) {
+                        holding = false;
+                        widget.moved?.call(value);
+                        scope.touch(
+                          control.id,
+                          value,
+                          scope.copy.setTo(
+                            control.label,
+                            StageDial.written(value),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
             ),
           ),
-          if (control != null && !scope.asking)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: StageLook.margin),
-              child: StageDial(
-                label: control.label,
-                value: each,
-                min: control.min,
-                max: control.max,
-                step: control.step,
-                held: (value) {
-                  holding = true;
-                  each = value;
-                  _wake();
-                  if (scope.still) setState(() {});
-                },
-                left: (value) {
-                  holding = false;
-                  widget.moved?.call(value);
-                  scope.touch(
-                    control.id,
-                    value,
-                    scope.copy.setTo(control.label, StageDial.written(value)),
-                  );
-                },
-              ),
-            ),
         ],
       ),
     );

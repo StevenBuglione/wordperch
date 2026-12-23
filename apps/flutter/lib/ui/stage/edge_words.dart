@@ -29,9 +29,11 @@ class EdgeHeading extends StatelessWidget {
         final all when all == read => scope.copy.always,
         final some => scope.copy.some(some, read),
       },
-      [final a, final b, ...] => switch (layout.together(a, b).length) {
-        0 => scope.copy.never,
-        final shared => scope.copy.together(shared),
+      [final a, final b, ...] => switch (layout.meeting(a, b)) {
+        (Meeting.unknown, _) => '',
+        (Meeting.never, _) => scope.copy.never,
+        (Meeting.chapters, final shared) => scope.copy.both(shared),
+        (Meeting.pages, final shared) => scope.copy.together(shared),
       },
     };
     Widget name(EdgePerson person, Color color, {bool end = false}) =>

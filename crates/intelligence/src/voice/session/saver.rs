@@ -152,6 +152,7 @@ impl Said {
             seen.retain(|one| one.get("surface") != picture.get("surface"));
             seen.push(picture);
         }
+        let mut seen = once_quoted(seen);
         let seen = seen.split_off(seen.len().saturating_sub(MOST_PICTURES));
         let cited: Vec<Part> = seen.iter().filter_map(citation).collect();
         let shown = seen.into_iter().map(|mut data| {
@@ -165,6 +166,34 @@ impl Said {
         });
         std::iter::once(Part::Text { text }).chain(shown).chain(cited).collect()
     }
+}
+
+fn quoted_from(picture: &Value) -> Option<(&str, i64, i64)> {
+    let place = picture.get("place").filter(|_| picture["source"] == "quoted")?;
+    Some((
+        place["href"].as_str()?,
+        place["start"].as_i64()?,
+        place["end"].as_i64()?,
+    ))
+}
+
+fn once_quoted(pictures: Vec<Value>) -> Vec<Value> {
+    let mut kept: Vec<Value> = Vec::new();
+    for picture in pictures {
+        if let Some((href, start, end)) = quoted_from(&picture) {
+            let shared = |one: &Value| {
+                quoted_from(one)
+                    .filter(|(other, from, to)| *other == href && *from < end && start < *to)
+                    .map(|(_, from, to)| to - from)
+            };
+            if kept.iter().filter_map(shared).any(|length| length > end - start) {
+                continue;
+            }
+            kept.retain(|one| shared(one).is_none());
+        }
+        kept.push(picture);
+    }
+    kept
 }
 
 fn citation(picture: &Value) -> Option<Part> {
@@ -539,5 +568,25 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn a_line_quoted_twice_is_kept_once_at_its_longest() {
+        let line = |surface: &str, start: i64, end: i64, source: &str| {
+            json!({"type": "show", "answer": 1, "at": 0, "surface": surface, "plain": surface, "messages": [],
+                "source": source, "chapter": 2, "quote": "words", "place": {"href": "c2.xhtml", "start": start, "end": end}})
+        };
+        let kept = |pictures: Vec<Value>| -> Vec<String> {
+            once_quoted(pictures)
+                .iter()
+                .filter_map(|picture| picture["surface"].as_str().map(str::to_owned))
+                .collect()
+        };
+        let (short, long) = (line("heard", 10, 30, "quoted"), line("drawn", 10, 44, "quoted"));
+        assert_eq!(kept(vec![short.clone(), long.clone()]), ["drawn"]);
+        assert_eq!(kept(vec![long.clone(), short.clone()]), ["drawn"]);
+        let next = line("next", 44, 60, "quoted");
+        assert_eq!(kept(vec![long.clone(), next]), ["drawn", "next"]);
+        assert_eq!(kept(vec![line("book", 10, 44, "known"), long]), ["book", "drawn"]);
     }
 }

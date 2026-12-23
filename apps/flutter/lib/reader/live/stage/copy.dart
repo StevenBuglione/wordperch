@@ -24,6 +24,9 @@ class ReaderStageCopy implements StageCopy {
   String together(int count) =>
       count == 1 ? words.liveTogetherOne : words.liveTogetherMany(count);
   @override
+  String both(int count) =>
+      count == 1 ? words.liveBothOne : words.liveBothMany(count);
+  @override
   String chapter(int number) => words.liveChapter(number);
   @override
   String inChapter(int number) => words.liveInChapter(number);

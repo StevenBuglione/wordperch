@@ -50,9 +50,9 @@ fn show(spoken: bool) -> Value {
         "one": text("count: one of what is counted."),
         "many": text("count: several of them."),
         "start": number("count: how many there are at first."),
-        "every": number("count: the time one doubling takes."),
+        "every": number("count: the time one round of growth takes. It doubles each round unless control says otherwise."),
         "unit": text("count: what time is counted in."),
-        "time": number("count: where the clock is."),
+        "time": number("count: where the clock is. Without it, it runs to the end. Use 0 to hold it at the start."),
         "end": number("count: when it ends."),
         "kept": number("count: the share still lit, 0 to 1."),
         "hidden": flag("count: true holds the number back while the reader guesses."),
@@ -60,9 +60,10 @@ fn show(spoken: bool) -> Value {
         "focus": text("The name in the middle, or the one to look at.")
     });
     let control = json!({"type": "object", "additionalProperties": false,
-        "description": "count: one number the reader can move. Their value always stays.",
+        "description": "count: one number the reader can move: how many each one becomes in a round. Their value always stays.",
         "properties": {"label": text("What it is."), "value": number("Where it starts. 2 means doubling."),
-            "min": number("The least."), "max": number("The most."), "step": number("One step.")}});
+            "min": number("The least."), "max": number("The most."), "step": number("One step."),
+            "per": number("How many that number is shared by. Leave it out for each one. 2 when it's young for each pair.")}});
     fields = with(fields, "control", control);
     if spoken { with(fields, "words", said()) } else { fields }
 }

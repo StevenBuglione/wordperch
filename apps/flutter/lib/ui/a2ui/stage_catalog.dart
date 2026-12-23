@@ -213,6 +213,7 @@ final _count = storyCard('Count', (p, _) {
       min: row.number('min'),
       max: row.number('max', 10),
       step: row.number('step', 1),
+      per: row.number('per', 1),
     ),
     _ => null,
   };
@@ -235,6 +236,7 @@ final _count = storyCard('Count', (p, _) {
       'min': control?.min,
       'max': control?.max,
       'step': control?.step,
+      'per': control?.per,
     }),
   );
 }, values: stageProps['Count']!);

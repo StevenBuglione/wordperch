@@ -7,6 +7,7 @@ abstract interface class StageCopy {
   String read(int count);
   String some(int some, int read);
   String together(int count);
+  String both(int count);
   String chapter(int number);
   String inChapter(int number);
   String tellMe(String name);

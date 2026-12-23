@@ -139,6 +139,7 @@ const COUNT: [(&str, Shape); 12] = [
             ("min", ANY),
             ("max", ANY),
             ("step", ANY),
+            ("per", ANY),
         ]),
     ),
     ASK,

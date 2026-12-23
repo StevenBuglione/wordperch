@@ -371,36 +371,70 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
     );
   }
 
-  Widget _connect(BuildContext context, ComposerShape now) => Press(
-    context.words.composerConnect,
-    () => unawaited(desk.connect()),
-    SizedBox(
-      width: widget.width,
-      height: now.height,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        child: Row(
-          children: [
-            Expanded(
-              child: text(
-                context.words.composerConnect,
-                17,
-                weight: FontWeight.w500,
-                tracking: -.2,
-                color: Tones.of(context).accent,
-                lines: 1,
+  Widget _connect(BuildContext context, ComposerShape now) {
+    final talk = (widget.live?.ready ?? false) ? widget.talk : null;
+    return Row(
+      children: [
+        Expanded(
+          child: Press(
+            context.words.composerConnect,
+            () => unawaited(desk.connect()),
+            SizedBox(
+              height: now.height,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: text(
+                        context.words.composerConnect,
+                        17,
+                        weight: FontWeight.w500,
+                        tracking: -.2,
+                        color: Tones.of(context).accent,
+                        lines: 1,
+                      ),
+                    ),
+                    if (talk == null)
+                      WpGlyph(
+                        Icons.chevron_right,
+                        size: 18,
+                        color: Tones.of(context).accent,
+                      ),
+                  ],
+                ),
               ),
             ),
-            WpGlyph(
-              Icons.chevron_right,
-              size: 18,
-              color: Tones.of(context).accent,
-            ),
-          ],
+            grow: false,
+          ),
         ),
-      ),
-    ),
-    grow: false,
+        if (talk != null) ...[
+          _voice(context, MorphShape.live, () {
+            Haptics.commit();
+            talk();
+          }),
+          gap(7),
+        ],
+      ],
+    );
+  }
+
+  Widget _voice(
+    BuildContext context,
+    MorphShape shape,
+    VoidCallback run, {
+    bool enabled = true,
+  }) => MorphButton(
+    shape,
+    key: widget.live?.talkButton,
+    motion: (widget.live?.active ?? false) ? widget.live!.motion : null,
+    enabled: enabled,
+    label: switch (shape) {
+      MorphShape.live => context.words.composerTalk,
+      MorphShape.stop => context.words.composerStop,
+      MorphShape.send => context.words.composerSend,
+    },
+    run: run,
   );
 
   Widget _extras(BuildContext context) {
@@ -660,30 +694,18 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
           },
         ),
         gap(3),
-        MorphButton(
-          shape,
-          key: widget.live?.talkButton,
-          motion: (widget.live?.active ?? false) ? widget.live!.motion : null,
-          size: 36,
-          enabled: shape != MorphShape.send || ready && !desk.offline,
-          label: switch (shape) {
-            MorphShape.live => context.words.composerTalk,
-            MorphShape.stop => context.words.composerStop,
-            MorphShape.send => context.words.composerSend,
-          },
-          run: () {
-            switch (shape) {
-              case MorphShape.live:
-                Haptics.commit();
-                talking?.call();
-              case MorphShape.stop:
-                Haptics.press();
-                unawaited(desk.chat.stop());
-              case MorphShape.send:
-                _send();
-            }
-          },
-        ),
+        _voice(context, shape, () {
+          switch (shape) {
+            case MorphShape.live:
+              Haptics.commit();
+              talking?.call();
+            case MorphShape.stop:
+              Haptics.press();
+              unawaited(desk.chat.stop());
+            case MorphShape.send:
+              _send();
+          }
+        }, enabled: shape != MorphShape.send || ready && !desk.offline),
         gap(7),
       ],
     );

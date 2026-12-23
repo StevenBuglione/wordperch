@@ -280,7 +280,9 @@ impl Artist<'_> {
         let (Some(start), Some(every), Some(end)) = (asked.start, asked.every, asked.end) else {
             return Err(wrong("A count needs start, every and end."));
         };
-        if start < 0.0 || every <= 0.0 || end <= 0.0 || !(0.0..=end).contains(&asked.time) {
+        let held = asked.hidden || asked.question.is_some();
+        let time = asked.time.unwrap_or(if held { 0.0 } else { end });
+        if start < 0.0 || every <= 0.0 || end <= 0.0 || !(0.0..=end).contains(&time) {
             return Err(wrong("Keep every and end above 0, and time between 0 and end."));
         }
         let control = match &asked.control {
@@ -289,14 +291,18 @@ impl Artist<'_> {
                 if control.min >= control.max || control.step <= 0.0 {
                     return Err(wrong("A control needs min below max, and a step above 0."));
                 }
+                let per = control.per.unwrap_or(1.0);
+                if per <= 0.0 {
+                    return Err(wrong("Keep per above 0."));
+                }
                 let value = moved.unwrap_or(control.value).clamp(control.min, control.max);
                 json!({"id": CONTROL, "label": self.text(&control.label, LONGEST_NAME)?, "value": value,
-                    "min": control.min, "max": control.max, "step": control.step})
+                    "min": control.min, "max": control.max, "step": control.step, "per": per})
             }
         };
         let mut data = json!({"line": mark(quoted.as_ref()), "one": self.text(&asked.one, LONGEST_NAME)?,
             "many": self.text(&asked.many, LONGEST_NAME)?, "start": start, "every": every,
-            "unit": self.text(&asked.unit, LONGEST_NAME)?, "time": asked.time, "end": end, "hidden": asked.hidden,
+            "unit": self.text(&asked.unit, LONGEST_NAME)?, "time": time, "end": end, "hidden": asked.hidden,
             "control": control});
         if let (Some(kept), Some(data)) = (asked.kept, data.as_object_mut()) {
             data.insert("kept".to_owned(), kept.into());
@@ -455,6 +461,36 @@ mod tests {
     fn count() -> Value {
         json!({"kind": "count", "summary": "the lamps double each year", "one": "lamp", "many": "lamps", "start": 2,
             "every": 1, "unit": "years", "end": 10, "control": {"label": "new lamps", "value": 2, "min": 0, "max": 6, "step": 1}})
+    }
+
+    #[test]
+    fn a_count_runs_to_its_end_unless_the_reader_is_still_guessing() {
+        let at = |change: Value| {
+            let mut asked = fields(count());
+            asked.extend(fields(change));
+            drawn(Value::Object(asked)).map(|picture| picture.data["time"].as_f64())
+        };
+        assert_eq!(at(json!({})), Ok(Some(10.0)));
+        assert_eq!(at(json!({"time": 4})), Ok(Some(4.0)));
+        assert_eq!(at(json!({"time": 0})), Ok(Some(0.0)));
+        assert_eq!(at(json!({"hidden": true})), Ok(Some(0.0)));
+        let question = json!({"question": {"text": "how many?", "choices": ["ten", "a thousand"]}});
+        assert_eq!(at(question), Ok(Some(0.0)));
+    }
+
+    #[test]
+    fn a_control_says_how_many_share_its_number() {
+        let per = |per: Value| {
+            let mut asked = fields(count());
+            asked.insert(
+                "control".to_owned(),
+                json!({"label": "young for each pair", "value": 6, "min": 1, "max": 8, "step": 1, "per": per}),
+            );
+            drawn(Value::Object(asked)).map(|picture| picture.data["control"]["per"].as_f64())
+        };
+        assert_eq!(per(Value::Null), Ok(Some(1.0)));
+        assert_eq!(per(json!(2)), Ok(Some(2.0)));
+        assert!(per(json!(0)).is_err());
     }
 
     #[test]

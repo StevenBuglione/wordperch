@@ -138,6 +138,7 @@ class _LiveSceneState extends State<LiveScene>
               leaving: leaving,
               settled: widget.run.kept == picture,
               asking: widget.run.asking && show.looking == null,
+              hearing: widget.run.hearing && show.looking == null,
               reading: leaving ? null : widget.run.reading,
               said: leaving ? null : widget.run.said,
               cover: widget.cover,
@@ -247,7 +248,9 @@ class _LiveSceneState extends State<LiveScene>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (picture != null && widget.captions && !hearing)
+                if (picture != null &&
+                    !hearing &&
+                    (widget.captions || run.wordsOnly))
                   RunningCaption(run, look),
                 if (run.deed?.asks ?? false)
                   DeedChoices(run, look)

@@ -63,6 +63,8 @@ pub(super) struct Control {
     pub(super) min: f64,
     pub(super) max: f64,
     pub(super) step: f64,
+    #[serde(default)]
+    pub(super) per: Option<f64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -98,7 +100,7 @@ pub(super) struct Asked {
     pub(super) start: Option<f64>,
     pub(super) every: Option<f64>,
     pub(super) unit: String,
-    pub(super) time: f64,
+    pub(super) time: Option<f64>,
     pub(super) end: Option<f64>,
     pub(super) kept: Option<f64>,
     pub(super) hidden: bool,
