@@ -4626,5 +4626,289 @@
   "chatsAboutNoBook": {
     "en": "Not about a book",
     "es": "Sin libro"
+  },
+  "thinkingShow": {
+    "en": "Show the thinking",
+    "es": "Mostrar lo que piensa"
+  },
+  "thinkingHide": {
+    "en": "Hide the thinking",
+    "es": "Ocultar lo que piensa"
+  },
+  "thinkingShowSteps": {
+    "en": "Show the steps",
+    "es": "Mostrar los pasos"
+  },
+  "thinkingHideSteps": {
+    "en": "Hide the steps",
+    "es": "Ocultar los pasos"
+  },
+  "thinkingFor": {
+    "en": "Thought for %1$s",
+    "es": "Lo pensó durante %1$s"
+  },
+  "thinkingDone": {
+    "en": "Thought about it",
+    "es": "Lo pensó"
+  },
+  "thinkingStopped": {
+    "en": "Stopped after %1$s",
+    "es": "Se detuvo a los %1$s"
+  },
+  "thinkingStoppedEarly": {
+    "en": "Stopped",
+    "es": "Se detuvo"
+  },
+  "thinkingUnfinished": {
+    "en": "Not finished",
+    "es": "Sin terminar"
+  },
+  "thinkingSummary": {
+    "en": "Summary of the model’s thinking",
+    "es": "Resumen de lo que pensó el modelo"
+  },
+  "thinkingOneSecond": {
+    "en": "1 second",
+    "es": "1 segundo"
+  },
+  "thinkingSeconds": {
+    "en": "%1$s seconds",
+    "es": "%1$s segundos"
+  },
+  "thinkingOneMinute": {
+    "en": "1 minute",
+    "es": "1 minuto"
+  },
+  "thinkingMinutes": {
+    "en": "%1$s minutes",
+    "es": "%1$s minutos"
+  },
+  "thinkingReadChapter": {
+    "en": "Read chapter %1$s",
+    "es": "Leyó el capítulo %1$s"
+  },
+  "thinkingReadChapters": {
+    "en": "Read %1$s chapters",
+    "es": "Leyó %1$s capítulos"
+  },
+  "thinkingClosed": {
+    "en": "Left chapter %1$s closed",
+    "es": "Dejó cerrado el capítulo %1$s"
+  },
+  "thinkingClosedWhy": {
+    "en": "You’re on chapter %1$s, so it stays closed until you get there.",
+    "es": "Vas por el capítulo %1$s, así que seguirá cerrado hasta que llegues."
+  },
+  "thinkingNotRead": {
+    "en": "You haven’t read that far yet",
+    "es": "Todavía no has llegado hasta ahí"
+  },
+  "thinkingPrivate": {
+    "en": "You keep this book private from AI",
+    "es": "Este libro está oculto para la IA"
+  },
+  "thinkingOneBook": {
+    "en": "This chat is about one book only",
+    "es": "Este chat trata de un solo libro"
+  },
+  "thinkingOff": {
+    "en": "AI is turned off for you on this server",
+    "es": "La IA está desactivada para ti en este servidor"
+  },
+  "thinkingKeptOut": {
+    "en": "That looks private, so it wasn’t kept",
+    "es": "Parece privado, así que no se guardó"
+  },
+  "thinkingNotAsked": {
+    "en": "You didn’t ask for that",
+    "es": "No lo pediste"
+  },
+  "thinkingSpent": {
+    "en": "This answer has used all its lookups",
+    "es": "Esta respuesta ya usó todas sus consultas"
+  },
+  "thinkingAChapterDoing": {
+    "en": "Reading a chapter",
+    "es": "Leyendo un capítulo"
+  },
+  "thinkingAChapterDone": {
+    "en": "Read a chapter",
+    "es": "Leyó un capítulo"
+  },
+  "thinkingSearchDoing": {
+    "en": "Searching the book",
+    "es": "Buscando en el libro"
+  },
+  "thinkingSearchDone": {
+    "en": "Searched the book",
+    "es": "Buscó en el libro"
+  },
+  "thinkingSearchForDoing": {
+    "en": "Searching the book for “%1$s”",
+    "es": "Buscando “%1$s” en el libro"
+  },
+  "thinkingSearchForDone": {
+    "en": "Searched the book for “%1$s”",
+    "es": "Buscó “%1$s” en el libro"
+  },
+  "thinkingChaptersDoing": {
+    "en": "Looking at the chapters",
+    "es": "Mirando los capítulos"
+  },
+  "thinkingChaptersDone": {
+    "en": "Looked at the chapters",
+    "es": "Miró los capítulos"
+  },
+  "thinkingNameDoing": {
+    "en": "Looking up %1$s",
+    "es": "Buscando a %1$s"
+  },
+  "thinkingNameDone": {
+    "en": "Looked up %1$s",
+    "es": "Buscó a %1$s"
+  },
+  "thinkingRecapDoing": {
+    "en": "Going over the book so far",
+    "es": "Repasando el libro hasta aquí"
+  },
+  "thinkingRecapDone": {
+    "en": "Went over the book so far",
+    "es": "Repasó el libro hasta aquí"
+  },
+  "thinkingRecapSomeDoing": {
+    "en": "Going over chapters %1$s to %2$s",
+    "es": "Repasando los capítulos %1$s a %2$s"
+  },
+  "thinkingRecapSomeDone": {
+    "en": "Went over chapters %1$s to %2$s",
+    "es": "Repasó los capítulos %1$s a %2$s"
+  },
+  "thinkingRecapOneDoing": {
+    "en": "Going over chapter %1$s",
+    "es": "Repasando el capítulo %1$s"
+  },
+  "thinkingRecapOneDone": {
+    "en": "Went over chapter %1$s",
+    "es": "Repasó el capítulo %1$s"
+  },
+  "thinkingLibraryDoing": {
+    "en": "Looking through your library",
+    "es": "Buscando en tu biblioteca"
+  },
+  "thinkingLibraryDone": {
+    "en": "Looked through your library",
+    "es": "Buscó en tu biblioteca"
+  },
+  "thinkingNotesDoing": {
+    "en": "Reading your notes",
+    "es": "Leyendo tus notas"
+  },
+  "thinkingNotesDone": {
+    "en": "Read your notes",
+    "es": "Leyó tus notas"
+  },
+  "thinkingChatDoing": {
+    "en": "Reading back over this chat",
+    "es": "Releyendo este chat"
+  },
+  "thinkingChatDone": {
+    "en": "Read back over this chat",
+    "es": "Releyó este chat"
+  },
+  "thinkingChatsDoing": {
+    "en": "Looking through your other chats",
+    "es": "Buscando en tus otros chats"
+  },
+  "thinkingChatsDone": {
+    "en": "Looked through your other chats",
+    "es": "Buscó en tus otros chats"
+  },
+  "thinkingKeepDoing": {
+    "en": "Keeping something for next time",
+    "es": "Guardando algo para la próxima vez"
+  },
+  "thinkingKeepDone": {
+    "en": "Kept something for next time",
+    "es": "Guardó algo para la próxima vez"
+  },
+  "thinkingForgetDoing": {
+    "en": "Forgetting what you asked",
+    "es": "Olvidando lo que pediste"
+  },
+  "thinkingForgetDone": {
+    "en": "Forgot what you asked",
+    "es": "Olvidó lo que pediste"
+  },
+  "thinkingPassageDoing": {
+    "en": "Reading the passage",
+    "es": "Leyendo el pasaje"
+  },
+  "thinkingPassageDone": {
+    "en": "Read the passage",
+    "es": "Leyó el pasaje"
+  },
+  "thinkingLooked": {
+    "en": "Looked it up",
+    "es": "Lo consultó"
+  },
+  "thinkingNoMatches": {
+    "en": "No matches",
+    "es": "Sin resultados"
+  },
+  "thinkingOneMatch": {
+    "en": "1 match",
+    "es": "1 resultado"
+  },
+  "thinkingMatches": {
+    "en": "%1$s matches",
+    "es": "%1$s resultados"
+  },
+  "thinkingNotMet": {
+    "en": "Not met yet",
+    "es": "Todavía no aparece"
+  },
+  "thinkingOneMention": {
+    "en": "1 mention",
+    "es": "1 mención"
+  },
+  "thinkingMentions": {
+    "en": "%1$s mentions",
+    "es": "%1$s menciones"
+  },
+  "thinkingOneNote": {
+    "en": "1 note",
+    "es": "1 nota"
+  },
+  "thinkingNotes": {
+    "en": "%1$s notes",
+    "es": "%1$s notas"
+  },
+  "thinkingQueued": {
+    "en": "Waiting for its turn",
+    "es": "Esperando su turno"
+  },
+  "thinkingQueuedFree": {
+    "en": "Waiting for the free model",
+    "es": "Esperando al modelo gratuito"
+  },
+  "thinkingAhead": {
+    "en": "%1$s, %2$s ahead",
+    "es": "%1$s, %2$s por delante"
+  },
+  "thinkingRecapFromDoing": {
+    "en": "Going over the book from chapter %1$s",
+    "es": "Repasando el libro desde el capítulo %1$s"
+  },
+  "thinkingRecapFromDone": {
+    "en": "Went over the book from chapter %1$s",
+    "es": "Repasó el libro desde el capítulo %1$s"
+  },
+  "thinkingRecapToDoing": {
+    "en": "Going over the book up to chapter %1$s",
+    "es": "Repasando el libro hasta el capítulo %1$s"
+  },
+  "thinkingRecapToDone": {
+    "en": "Went over the book up to chapter %1$s",
+    "es": "Repasó el libro hasta el capítulo %1$s"
   }
 }

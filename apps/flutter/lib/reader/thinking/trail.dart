@@ -1,21 +1,41 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../kit.dart';
-import '../../../ui/wp_glyph.dart';
+import '../../domain/thinking.dart';
+import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
 import 'line.dart';
-import 'trace.dart';
+import 'words.dart';
 
 Color heldBack(Tones tone) =>
     tone.isDark ? const Color(0xffe0b06a) : const Color(0xff855200);
 
-class Trail extends StatelessWidget {
-  const Trail(this.trace, {this.size = 16, super.key});
-  final Trace trace;
+class ThinkingTrail extends StatelessWidget {
+  const ThinkingTrail(this.thinking, {this.chapter, this.size = 16, super.key});
+  final Thinking thinking;
+  final int? chapter;
   final double size;
+
+  static double _apart(ThinkingPart before, ThinkingPart now) =>
+      switch ((before, now)) {
+        (Thought(), ThinkingStep()) => 12,
+        (ThinkingStep(), ThinkingStep()) => 10,
+        _ => 14,
+      };
+
+  bool _named(int at) {
+    final parts = thinking.parts;
+    if (parts[at] case Thought(summary: true)) {
+      final others = parts.whereType<Thought>();
+      return others.any((thought) => !thought.summary) ||
+          identical(others.first, parts[at]);
+    }
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final last = trace.blocks.length - 1;
+    final parts = thinking.parts;
     return AnimatedSize(
       duration: motion(context, 360),
       curve: curve,
@@ -25,34 +45,33 @@ class Trail extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (trace.summary && trace.thought)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: text(
-                  'Summary of the model’s thinking',
-                  size - 2,
-                  weight: FontWeight.w600,
-                  color: muted,
-                  tracking: -.05,
-                ),
-              ),
-            for (final (i, block) in trace.blocks.indexed) ...[
-              if (i > 0) const SizedBox(height: 14),
-              if (block.thoughts.isNotEmpty)
-                Semantics(
-                  container: true,
-                  child: _Thoughts(
-                    block.thoughts,
-                    size,
-                    lit: trace.working && i == last && block.steps.isEmpty,
+            for (final (i, part) in parts.indexed) ...[
+              if (i > 0) SizedBox(height: _apart(parts[i - 1], part)),
+              if (_named(i))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: text(
+                    context.words.thinkingSummary,
+                    size - 2,
+                    weight: FontWeight.w600,
+                    color: muted,
+                    tracking: -.05,
                   ),
                 ),
-              if (block.thoughts.isNotEmpty && block.steps.isNotEmpty)
-                const SizedBox(height: 12),
-              for (final (j, step) in block.steps.indexed) ...[
-                if (j > 0) const SizedBox(height: 10),
-                _Arriving(key: ValueKey((i, j)), child: StepRow(step, size)),
-              ],
+              switch (part) {
+                final Thought thought => Semantics(
+                  container: true,
+                  child: _Thoughts(
+                    thought.paragraphs,
+                    size,
+                    lit: thinking.working && i == parts.length - 1,
+                  ),
+                ),
+                final ThinkingStep step => _Arriving(
+                  key: ValueKey(step.id),
+                  child: StepRow(step, size, chapter: chapter),
+                ),
+              },
             ],
           ],
         ),
@@ -62,15 +81,24 @@ class Trail extends StatelessWidget {
 }
 
 class _Thoughts extends StatelessWidget {
-  const _Thoughts(this.sentences, this.size, {required this.lit});
-  final List<String> sentences;
+  const _Thoughts(this.paragraphs, this.size, {required this.lit});
+  final List<List<String>> paragraphs;
   final double size;
   final bool lit;
 
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
-    final before = sentences.length - 1;
+    final sentences = [
+      for (final (i, paragraph) in paragraphs.indexed)
+        for (final (j, sentence) in paragraph.indexed)
+          j < paragraph.length - 1
+              ? '$sentence '
+              : i < paragraphs.length - 1
+              ? '$sentence\n\n'
+              : sentence,
+    ];
+    final newest = sentences.length - 1;
     return TweenAnimationBuilder<double>(
       key: ValueKey(sentences.length),
       tween: Tween(begin: lit ? 0 : 1, end: 1),
@@ -82,19 +110,25 @@ class _Thoughts extends StatelessWidget {
         builder: (context, bright, _) => Text.rich(
           TextSpan(
             children: [
-              for (final (i, sentence) in sentences.indexed)
+              if (newest > 1) TextSpan(text: sentences.take(newest - 1).join()),
+              if (newest > 0)
                 TextSpan(
-                  text: i == before ? sentence : '$sentence ',
+                  text: sentences[newest - 1],
                   style: TextStyle(
-                    color: i == before
-                        ? Color.lerp(
-                            tone.secondary,
-                            tone.ink,
-                            bright,
-                          )!.withValues(alpha: t)
-                        : i == before - 1 && lit
+                    color: lit
                         ? Color.lerp(tone.ink, tone.secondary, t)
                         : tone.secondary,
+                  ),
+                ),
+              if (newest >= 0)
+                TextSpan(
+                  text: sentences[newest],
+                  style: TextStyle(
+                    color: Color.lerp(
+                      tone.secondary,
+                      tone.ink,
+                      bright,
+                    )!.withValues(alpha: t),
                   ),
                 ),
             ],
@@ -113,21 +147,23 @@ class _Thoughts extends StatelessWidget {
 }
 
 class StepRow extends StatelessWidget {
-  const StepRow(this.step, this.size, {super.key});
-  final TraceStep step;
+  const StepRow(this.step, this.size, {this.chapter, super.key});
+  final ThinkingStep step;
+  final int? chapter;
   final double size;
 
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
-    final held = step.state == LookupState.refused;
+    final words = context.words;
+    final held = step.state == LookState.refused;
     final glyph = MediaQuery.textScalerOf(
       context,
     ).scale(size + 1).clamp(size, size * 1.8);
     return Semantics(
       container: true,
       child: Breathing(
-        step.state == LookupState.running,
+        step.state == LookState.running,
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -136,9 +172,9 @@ class StepRow extends StatelessWidget {
               child: WpGlyph(
                 held
                     ? Icons.lock_outline
-                    : step.kind == StepKind.search
-                    ? Icons.search
-                    : Icons.menu_book_outlined,
+                    : step.reads
+                    ? Icons.menu_book_outlined
+                    : Icons.search,
                 size: glyph,
                 color: held ? heldBack(tone) : tone.secondary,
               ),
@@ -149,16 +185,18 @@ class StepRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   text(
-                    step.label,
+                    step.state == LookState.running
+                        ? words.doing(step)
+                        : words.told(step),
                     size,
                     weight: FontWeight.w500,
-                    color: step.state == LookupState.running
+                    color: step.state == LookState.running
                         ? tone.ink
                         : tone.coverCaption,
                     tracking: -.12,
                     height: 1.35,
                   ),
-                  if (step.found case final found?)
+                  if (words.foundBy(step, chapter: chapter) case final found?)
                     Padding(
                       padding: const EdgeInsets.only(top: 1),
                       child: text(

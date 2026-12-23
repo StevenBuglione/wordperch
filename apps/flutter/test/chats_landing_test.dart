@@ -84,21 +84,24 @@ void main() {
   });
 
   testWidgets('one busy book leaves room for the other chats', (tester) async {
-    await PhoneTour.run(tester, screen: phone, chats: SampleHistory.heavy, (
-      tour,
-    ) async {
-      await tour.tap('Chats');
-      final busy = groupOf('44 more'), loose = groupOf('Not about a book');
-      expect(linesIn(busy), 3);
-      expect(linesIn(loose), 4);
-      expect(tester.getSize(busy).height, lessThan(300));
-      expect(tester.getTopLeft(loose).dy, lessThan(phone.height * .55));
-      tester.widget<ChatGroupView>(loose).spreadOut();
-      await tour.settle();
-      expect(linesIn(groupOf('Not about a book')), 17);
-      expect(find.text('13 more'), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
+    await PhoneTour.run(
+      tester,
+      screen: phone,
+      chats: ChatPreviewState()..history = SampleHistory.heavy,
+      (tour) async {
+        await tour.tap('Chats');
+        final busy = groupOf('44 more'), loose = groupOf('Not about a book');
+        expect(linesIn(busy), 3);
+        expect(linesIn(loose), 4);
+        expect(tester.getSize(busy).height, lessThan(300));
+        expect(tester.getTopLeft(loose).dy, lessThan(phone.height * .55));
+        tester.widget<ChatGroupView>(loose).spreadOut();
+        await tour.settle();
+        expect(linesIn(groupOf('Not about a book')), 17);
+        expect(find.text('13 more'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   testWidgets(
@@ -107,7 +110,7 @@ void main() {
       await PhoneTour.run(
         tester,
         screen: phone,
-        chats: SampleHistory.heavyLoose,
+        chats: ChatPreviewState()..history = SampleHistory.heavyLoose,
         (tour) async {
           await tour.tap('Chats');
           final loose = groupOf('Not about a book'), busy = groupOf('44 more');
@@ -127,7 +130,7 @@ void main() {
       tester,
       screen: const Size(360, 800),
       textScale: 2,
-      chats: SampleHistory.heavyBare,
+      chats: ChatPreviewState()..history = SampleHistory.heavyBare,
       (tour) async {
         await tour.visit(const ['chats']);
         expect(

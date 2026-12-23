@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,10 +11,11 @@ import '../../data/task_feed.dart';
 import '../../domain/chat_answer.dart';
 import '../../domain/chat_attachment.dart';
 import '../../domain/chat_shelf.dart' show startsNewDay;
+import '../../domain/task_state.dart' show taskRunning;
+import '../../domain/thinking.dart';
 import '../../domain/wire_values.dart' show items;
 import '../../kit.dart';
 import '../../ui/cover_tint.dart';
-import '../../ui/shimmer.dart';
 import '../../ui/wp_glyph.dart';
 import '../chat/answer_text.dart';
 import '../chats/dock_line.dart';
@@ -22,8 +24,11 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../live/stage/kept.dart';
 import '../page_top.dart';
+import '../thinking/lead.dart';
+import '../thinking/words.dart';
 import 'chips.dart';
 import 'desk.dart';
+import 'place.dart';
 import 'sources.dart';
 
 class Turns extends StatefulWidget {
@@ -42,35 +47,102 @@ class Turns extends StatefulWidget {
   State<Turns> createState() => _TurnsState();
 }
 
+typedef _Turn = ({GlobalKey key, List<int> messages, bool newest});
+
 class _TurnsState extends State<Turns> {
-  late final scroll = ScrollController(initialScrollOffset: desk.spot);
+  late final scroll = ChatPlace(desk.spot, shifted: _shifted);
+  final keys = <String, GlobalKey>{};
+  final opened = <(GlobalKey, int)>{};
+  GlobalKey? arriving;
   double travel = 0;
   String? landing;
   bool waited = false;
   bool byHand = false;
+  late bool pinned = desk.answering;
   late final away = ValueNotifier(desk.spot > 420);
   ChatDesk get desk => widget.desk;
 
   @override
   void initState() {
     super.initState();
-    desk.sent.addListener(latest);
+    desk.sent.addListener(_sent);
   }
 
   @override
   void dispose() {
-    desk.sent.removeListener(latest);
+    desk.sent.removeListener(_sent);
     scroll.dispose();
     away.dispose();
     super.dispose();
   }
 
-  void latest() {
+  void _sent() {
+    final fresh = arriving == null;
+    pinned = true;
+    arriving ??= GlobalKey();
+    if (fresh && !MediaQuery.disableAnimationsOf(context)) {
+      scroll.enters(arriving!);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _glide(520, thinkingOpens);
+      });
+    } else {
+      latest();
+    }
+  }
+
+  void latest() => _glide(420, curve);
+
+  void _glide(int milliseconds, Curve along) {
     if (!scroll.hasClients) return;
     byHand = false;
+    scroll.follow();
     unawaited(
-      scroll.animateTo(0, duration: motion(context, 420), curve: curve),
+      scroll.animateTo(
+        0,
+        duration: motion(context, milliseconds),
+        curve: along,
+      ),
     );
+  }
+
+  void _shifted() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && scroll.hasClients) _far(scroll.offset);
+  });
+
+  void _far(double at) =>
+      away.value = at > 420 || at > 40 && scroll.gained > 40;
+
+  void _toggle(GlobalKey row, int answer, {required bool working}) {
+    final at = (row, answer);
+    final opens = !opened.contains(at);
+    final box = row.currentContext?.findRenderObject();
+    final whole = context.findRenderObject();
+    var seen = true;
+    if (box is RenderBox && whole is RenderBox) {
+      final line = lead(row, answer)?.findRenderObject();
+      if (line is RenderBox) {
+        seen =
+            line.localToGlobal(Offset.zero, ancestor: whole).dy >=
+            widget.top - 12;
+      }
+    }
+    setState(() => opens ? opened.add(at) : opened.remove(at));
+    scroll.toggles(row, opens: opens, seen: seen, working: working);
+  }
+
+  BuildContext? lead(GlobalKey row, int answer) {
+    BuildContext? found;
+    void look(Element element) {
+      if (found != null) return;
+      if (element.widget.key == ValueKey('thinking-$answer')) {
+        found = element;
+        return;
+      }
+      element.visitChildren(look);
+    }
+
+    (row.currentContext as Element?)?.visitChildren(look);
+    return found;
   }
 
   bool moved(ScrollNotification note) {
@@ -81,12 +153,15 @@ class _TurnsState extends State<Turns> {
     if (note is ScrollStartNotification) {
       byHand = note.dragDetails != null;
       travel = 0;
+    } else if (note is UserScrollNotification) {
+      if (note.direction != ScrollDirection.idle) byHand = true;
     } else if (note is ScrollUpdateNotification) {
       final delta = note.scrollDelta ?? 0;
       if (travel.sign != delta.sign) travel = 0;
       travel += delta;
       final at = note.metrics.pixels;
-      away.value = at > 420;
+      if (byHand) at > 24 ? scroll.hold() : scroll.follow();
+      _far(at);
       if (!byHand && note.dragDetails == null && travel.abs() < 90) {
         return false;
       }
@@ -104,6 +179,102 @@ class _TurnsState extends State<Turns> {
     return at != null && startsNewDay(before, at)
         ? DateTime.fromMillisecondsSinceEpoch(at)
         : null;
+  }
+
+  List<_Turn> _grouped({required bool unsent}) {
+    final messages = desk.chat.messages;
+    final groups = <List<int>>[];
+    for (final (i, message) in messages.indexed) {
+      if (groups.isEmpty || message['role'] == 'reader') groups.add([]);
+      groups.last.add(i);
+    }
+    if (unsent) {
+      arriving ??= GlobalKey();
+    } else if (arriving case final key? when groups.isNotEmpty) {
+      final id = messages[groups.last.first]['id'] as String;
+      keys.putIfAbsent(id, () => key);
+      arriving = null;
+    }
+    final turns = <_Turn>[
+      if (unsent) (key: arriving!, messages: const [], newest: true),
+      for (final (i, group) in groups.indexed.toList().reversed)
+        (
+          key: keys.putIfAbsent(
+            messages[group.first]['id'] as String,
+            GlobalKey.new,
+          ),
+          messages: group,
+          newest: i == groups.length - 1 && !unsent,
+        ),
+    ];
+    scroll.newest = turns.firstOrNull?.key;
+    return turns;
+  }
+
+  Widget _turn(
+    _Turn turn, {
+    required double room,
+    required Outgoing? out,
+    required ({String? task})? live,
+    required bool waiting,
+  }) {
+    final messages = desk.chat.messages;
+    var answer = 0;
+    final rows = <Widget>[
+      if (out != null) _Outgoing(desk, out),
+      for (final i in turn.messages)
+        if (messages[i]['role'] == 'reader')
+          ReaderWords(
+            day: _day(i),
+            bodyText(messages[i]),
+            quotes: [
+              for (final part in items(messages[i], 'context'))
+                if (part['quote'] case final String quote) quote,
+            ],
+          )
+        else
+          _reply(turn, answer++, message: messages[i], last: !waiting),
+      if (live != null) _reply(turn, answer, task: live.task),
+    ];
+    return ChatRow(
+      scroll,
+      turn.key,
+      key: turn.key,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: room),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: rows,
+        ),
+      ),
+    );
+  }
+
+  Widget _reply(
+    _Turn turn,
+    int answer, {
+    Json? message,
+    String? task,
+    bool last = false,
+  }) {
+    final messages = desk.chat.messages;
+    return _Reply(
+      desk,
+      key: ValueKey('answer-$answer'),
+      at: answer,
+      message: message,
+      task: task,
+      last: last && turn.newest && message == messages.last,
+      fresh: message != null && message['id'] == landing,
+      before: message == null
+          ? null
+          : questionBefore(messages, messages.indexOf(message)),
+      colors: widget.colors,
+      open: opened.contains((turn.key, answer)),
+      toggle: ({required working}) =>
+          _toggle(turn.key, answer, working: working),
+      begins: scroll.hold,
+    );
   }
 
   @override
@@ -125,63 +296,46 @@ class _TurnsState extends State<Turns> {
       landing = chat.messages.lastOrNull?['id'] as String?;
     }
     waited = waiting;
-    final rows = <Widget>[
-      if (waiting)
-        _Pending(
-          chat.feed,
-          live,
-          widget.colors,
-          key: const ValueKey('pending'),
-          refresh: chat,
-        ),
-      if (out != null && !landed)
-        _Outgoing(desk, out, key: const ValueKey('outgoing')),
-      for (var i = chat.messages.length - 1; i >= 0; i--)
-        KeyedSubtree(
-          key: ValueKey(chat.messages[i]['id']),
-          child: chat.messages[i]['role'] == 'reader'
-              ? ReaderWords(
-                  day: _day(i),
-                  bodyText(chat.messages[i]),
-                  quotes: [
-                    for (final part in items(chat.messages[i], 'context'))
-                      if (part['quote'] case final String quote) quote,
-                  ],
-                )
-              : Answer(
-                  desk,
-                  chat.messages[i],
-                  last: i == chat.messages.length - 1 && !waiting,
-                  fresh: chat.messages[i]['id'] == landing,
-                  before: questionBefore(chat.messages, i),
-                  colors: widget.colors,
-                ),
-        ),
-    ];
+    final unsent = out != null && !landed;
+    final turns = _grouped(unsent: unsent);
     return Stack(
       clipBehavior: Clip.none,
       children: [
         NotificationListener<ScrollNotification>(
           onNotification: moved,
-          child: ReachTop(
-            (context, status) => Align(
-              alignment: Alignment.topCenter,
-              child: ListView.builder(
-                controller: scroll,
-                reverse: true,
-                shrinkWrap: true,
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  widget.top + 14 + status,
-                  20,
-                  widget.bottom + 20,
+          child: LayoutBuilder(
+            builder: (context, box) => ReachTop((context, status) {
+              final top = widget.top + 14 + status;
+              final bottom = widget.bottom + 20;
+              final room = math.max(
+                0.0,
+                box.maxHeight - widget.top - 14 - bottom,
+              );
+              scroll.within(room);
+              return Align(
+                alignment: Alignment.topCenter,
+                child: ListView.builder(
+                  controller: scroll,
+                  reverse: true,
+                  shrinkWrap: true,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.fromLTRB(20, top, 20, bottom),
+                  itemCount: turns.length,
+                  findChildIndexCallback: (key) {
+                    final at = turns.indexWhere((turn) => turn.key == key);
+                    return at < 0 ? null : at;
+                  },
+                  itemBuilder: (_, i) => _turn(
+                    turns[i],
+                    room: i == 0 && pinned ? room : 0,
+                    out: i == 0 && unsent ? out : null,
+                    live: i == 0 && waiting ? (task: live) : null,
+                    waiting: waiting,
+                  ),
                 ),
-                itemCount: rows.length,
-                itemBuilder: (_, i) => rows[i],
-              ),
-            ),
+              );
+            }),
           ),
         ),
         ValueListenableBuilder(
@@ -302,7 +456,7 @@ class ReaderWords extends StatelessWidget {
 }
 
 class _Outgoing extends StatelessWidget {
-  const _Outgoing(this.desk, this.item, {super.key});
+  const _Outgoing(this.desk, this.item);
   final ChatDesk desk;
   final Outgoing item;
 
@@ -381,43 +535,62 @@ class _Outgoing extends StatelessWidget {
   }
 }
 
-class _Pending extends StatefulWidget {
-  const _Pending(
-    this.feed,
-    this.id,
-    this.colors, {
-    required this.refresh,
+class _Reply extends StatefulWidget {
+  const _Reply(
+    this.desk, {
+    required this.at,
+    required this.message,
+    required this.task,
+    required this.last,
+    required this.fresh,
+    required this.before,
+    required this.colors,
+    required this.open,
+    required this.toggle,
+    required this.begins,
     super.key,
   });
-  final String? id;
-  final TaskFeed? feed;
-  final Listenable refresh;
+  final ChatDesk desk;
+  final int at;
+  final Json? message;
+  final String? task, before;
+  final bool last, fresh, open;
   final CoverTint colors;
+  final void Function({required bool working}) toggle;
+  final VoidCallback begins;
 
   @override
-  State<_Pending> createState() => _PendingState();
+  State<_Reply> createState() => _ReplyState();
 }
 
-class _PendingState extends State<_Pending>
-    with SingleTickerProviderStateMixin {
-  late final Ticker ticker;
+class _ReplyState extends State<_Reply> with SingleTickerProviderStateMixin {
+  late final Ticker ticker = createTicker(advance);
   Duration last = Duration.zero;
   double shown = 0;
+  late bool worked = widget.message == null;
 
+  TaskFeed? get feed => widget.desk.chat.feed;
   String get full {
-    final id = widget.id;
-    final feed = widget.feed;
-    return id == null || feed == null ? '' : feed.state.answer(id);
+    final id = widget.task;
+    return id == null ? '' : feed?.state.answer(id) ?? '';
   }
 
   @override
   void initState() {
     super.initState();
-    ticker = createTicker(advance)..start().ignore();
+    _run();
+  }
+
+  void _run() {
+    if (widget.message == null) {
+      if (!ticker.isActive) ticker.start().ignore();
+    } else {
+      ticker.stop();
+    }
   }
 
   void advance(Duration now) {
-    final seconds = (now - last).inMicroseconds / 1e6;
+    final seconds = math.max(0, (now - last).inMicroseconds) / 1e6;
     last = now;
     final goal = full.length;
     if (shown >= goal) return;
@@ -430,9 +603,10 @@ class _PendingState extends State<_Pending>
   }
 
   @override
-  void didUpdateWidget(_Pending old) {
+  void didUpdateWidget(_Reply old) {
     super.didUpdateWidget(old);
-    if (old.id != widget.id && old.id != null) shown = 0;
+    if (old.task != widget.task && old.task != null) shown = 0;
+    _run();
   }
 
   @override
@@ -450,41 +624,91 @@ class _PendingState extends State<_Pending>
     return whole.substring(0, math.max(0, space));
   }
 
+  String? _instead(Thinking thinking) {
+    final words = context.words;
+    final desk = widget.desk, feed = this.feed;
+    if (desk.offline || feed != null && !feed.connected && feed.failures > 1) {
+      return words.composerReconnecting;
+    }
+    final task = feed?.state.tasks[widget.task];
+    if (task == null || !taskRunning(task)) return null;
+    if (task['status'] == 'queued') {
+      final free = (task['provider'] as Json?)?['free'] == true;
+      final line = free ? words.thinkingQueuedFree : words.thinkingQueued;
+      final ahead = (task['queue'] as Json?)?['position'] as int? ?? 0;
+      return ahead > 0 ? words.thinkingAhead(line, ahead) : line;
+    }
+    if (!thinking.empty) return null;
+    final step = items(task, 'steps').where((s) => s['endedAt'] == null);
+    return switch (step.lastOrNull) {
+      {'kind': 'waiting' || 'sending' || 'writing'} => null,
+      {'label': final String label} => words.said(label),
+      _ => null,
+    };
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([
-      widget.refresh,
-      if (widget.feed case final Listenable feed) feed,
+      widget.desk.chat,
+      if (widget.message == null) ?feed,
     ]),
     builder: (context, _) {
-      final body = _visible();
-      final id = widget.id;
-      final task = id == null || widget.feed == null
-          ? null
-          : widget.feed!.state.tasks[id];
-      final line = task == null
-          ? null
-          : stepsLine(task, DateTime.now().millisecondsSinceEpoch);
-      final label = (line ?? context.words.composerStarting).split(' · ').first;
-      return Padding(
-        padding: const EdgeInsets.only(top: 14),
-        child: AnimatedSize(
-          duration: motion(context, 180),
-          curve: curve,
-          alignment: Alignment.topLeft,
-          clipBehavior: Clip.none,
-          child: body.isEmpty
-              ? Semantics(
-                  liveRegion: true,
-                  label: label,
-                  excludeSemantics: true,
-                  child: Shimmer(text(label, 17, tracking: -.15)),
-                )
-              : SizedBox(
+      final message = widget.message;
+      final body = message == null ? _visible() : '';
+      final id = widget.task;
+      final live = id == null ? null : feed?.state.thinking(id);
+      final thinking = message != null
+          ? Thinking.saved(message)
+          : (live ?? Thinking.none).as(
+              body.isEmpty ? ThinkingState.working : ThinkingState.answering,
+            );
+      if (worked && !thinking.working && widget.open) widget.begins();
+      worked = thinking.working;
+      final leads = thinking.working || !thinking.empty;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (leads)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: ThinkingLead(
+                thinking,
+                key: ValueKey('thinking-${widget.at}'),
+                open: widget.open,
+                toggle: () => widget.toggle(working: thinking.working),
+                instead: thinking.working ? _instead(thinking) : null,
+                chapter: message == null
+                    ? widget.desk.chapter
+                    : (message['scope'] as Json?)?['upToChapter'] as int?,
+              ),
+            ),
+          if (message != null)
+            Answer(
+              widget.desk,
+              message,
+              last: widget.last,
+              fresh: widget.fresh,
+              before: widget.before,
+              colors: widget.colors,
+              led: leads,
+              stopped: thinking.stopped,
+            )
+          else if (body.isNotEmpty)
+            Padding(
+              padding: EdgeInsets.only(top: leads ? 4 : 14),
+              child: AnimatedSize(
+                duration: motion(context, 180),
+                curve: curve,
+                alignment: Alignment.topLeft,
+                clipBehavior: Clip.none,
+                child: SizedBox(
                   width: double.infinity,
                   child: AnswerText(body, 20, book: true),
                 ),
-        ),
+              ),
+            ),
+        ],
       );
     },
   );
@@ -498,12 +722,14 @@ class Answer extends StatelessWidget {
     required this.before,
     this.colors,
     this.fresh = false,
+    this.led = false,
+    this.stopped = false,
     super.key,
   });
   final CoverTint? colors;
   final ChatDesk desk;
   final Json message;
-  final bool last, fresh;
+  final bool last, fresh, led, stopped;
   final String? before;
 
   void quote(BuildContext context, String words) {
@@ -525,6 +751,7 @@ class Answer extends StatelessWidget {
     final pictures = keptPictures(message);
     final task = desk.chat.feed?.state.tasks[message['task']];
     final problem = problemText(message, task);
+    final unanswered = body.trim().isEmpty && problem != null;
     final next = last ? suggestions(message) : const <String>[];
     final tone = Tones.of(context);
     var chosen = '';
@@ -537,7 +764,13 @@ class Answer extends StatelessWidget {
       grow: false,
     );
     return Padding(
-      padding: const EdgeInsets.only(top: 14),
+      padding: EdgeInsets.only(
+        top: !led
+            ? 14
+            : unanswered
+            ? 0
+            : 4,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -564,9 +797,9 @@ class Answer extends StatelessWidget {
                 child: AnswerText(body, 20, book: true),
               ),
             ),
-          if (problem != null)
+          if (problem != null && !(led && stopped))
             Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: EdgeInsets.only(top: led && unanswered ? 0 : 8),
               child: text(problem, 15, color: muted),
             ),
           _Landing(
@@ -614,9 +847,13 @@ class Answer extends StatelessWidget {
                       ],
                     ),
                   ),
-                for (final question in next)
+                for (final (label, question) in [
+                  if (before case final again? when last && unanswered)
+                    (context.words.composerAskAgain, again),
+                  for (final question in next) (question, question),
+                ])
                   Press(
-                    question,
+                    label,
                     () => unawaited(desk.send(words: question)),
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 11),
@@ -624,7 +861,7 @@ class Answer extends StatelessWidget {
                         children: [
                           Expanded(
                             child: text(
-                              question,
+                              label,
                               17,
                               tracking: -.2,
                               color: tone.accent,

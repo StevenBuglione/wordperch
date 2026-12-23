@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -13,13 +14,9 @@ import 'covers.dart';
 import 'heavy.dart';
 import 'memory.dart';
 import 'stage/books.dart';
+import 'thinking/scripts.dart';
 
 enum SampleHistory { none, one, many, heavy, heavyLoose, heavyGone, heavyBare }
-
-abstract interface class PreviewAnswer {
-  Future<ScriptedAnswer> get written;
-  void stop();
-}
 
 class ChatPreviewState extends ChangeNotifier {
   SampleHistory _history = SampleHistory.many;
@@ -30,7 +27,7 @@ class ChatPreviewState extends ChangeNotifier {
     notifyListeners();
   }
 
-  PreviewAnswer? answer;
+  ThinkingReplay? replay;
   bool _offline = false, _connected = true, failNext = false, _slow = false;
   bool lateCovers = false;
   bool get offline => _offline;
@@ -384,6 +381,13 @@ class ChatPreviewClient extends http.BaseClient {
     }
   }
 
+  void hangUp() {
+    for (final listener in [..._listeners]) {
+      unawaited(listener.close());
+    }
+    _listeners.clear();
+  }
+
   http.StreamedResponse _reply(Object? body, [int status = 200]) =>
       http.StreamedResponse(
         Stream.value(utf8.encode(jsonEncode(body))),
@@ -621,18 +625,70 @@ class ChatPreviewClient extends http.BaseClient {
     return '${line.substring(0, line.lastIndexOf(' ', 34))}…';
   }
 
+  Future<void> _replay(String id, String task, ThinkingReplay replay) async {
+    final ThinkingReplay(:script, :until) = replay;
+    var now = 0;
+    Future<bool> reach(int at) async {
+      if (until != null && at <= until) return true;
+      while (until != null || now < at) {
+        if (_stopped.contains(task) || state.replay != replay) return false;
+        final step = until == null ? math.min(50, at - now) : 50;
+        await Future<void>.delayed(Duration(milliseconds: step));
+        now += step;
+      }
+      return true;
+    }
+
+    void stopped() => _finish(
+      id,
+      task,
+      'stopped',
+      '',
+      work: script.saved(until: until ?? now),
+      elapsed: until ?? now,
+      problem: script.problem,
+    );
+    final cut = script.stops;
+    for (final (:at, :part) in script.moments) {
+      if (cut != null && at > cut) break;
+      if (!await reach(at)) return stopped();
+      _tell(
+        part['type'] == 'reasoning'
+            ? {
+                'type': 'reasoning',
+                'id': task,
+                'delta': part['text'],
+                'source': part['source'],
+              }
+            : {'type': 'tool', 'id': task, 'call': part},
+      );
+    }
+    if (!await reach(cut ?? script.answers) || cut != null) return stopped();
+    for (final piece in RegExp(r'\S+\s*').allMatches(script.body)) {
+      if (_stopped.contains(task)) break;
+      _tell({'type': 'text', 'id': task, 'delta': piece.group(0)});
+      if (until == null) {
+        await Future<void>.delayed(const Duration(milliseconds: 46));
+      }
+    }
+    _finish(
+      id,
+      task,
+      'done',
+      script.body,
+      work: script.saved(),
+      cited: script.cited,
+      next: script.next,
+    );
+  }
+
   Future<void> _write(String id, String task, String words) async {
     final book = books
         .where((b) => b['id'] == _threads[id]?['book'])
         .firstOrNull;
     final script = scriptedAnswer(words, book);
     _tell({'type': 'task', 'task': _tasks[task]});
-    if (state.answer case final paced?) {
-      final done = await paced.written;
-      final status = _stopped.contains(task) ? 'stopped' : 'done';
-      _finish(id, task, status, done.body, cited: done.cited, next: done.next);
-      return;
-    }
+    if (state.replay case final replay?) return _replay(id, task, replay);
     for (final step in script.steps) {
       if (_stopped.contains(task)) return;
       final entry = {'kind': 'reading', 'label': step, 'at': _now};
@@ -673,6 +729,9 @@ class ChatPreviewClient extends http.BaseClient {
     String body, {
     String? cited,
     List<String> next = const [],
+    List<Json> work = const [],
+    int? elapsed,
+    ({String code, String text})? problem,
   }) {
     if (!_messages.containsKey(id)) return;
     final answer = _message(
@@ -683,6 +742,14 @@ class ChatPreviewClient extends http.BaseClient {
       next: next,
       task: task,
     );
+    answer['parts'] = [
+      ...work,
+      for (final part in (answer['parts'] as List).cast<Json>())
+        if (elapsed == null || part['text'] != '') part,
+      if (elapsed != null)
+        {'type': 'problem', 'code': problem?.code, 'text': problem?.text},
+    ];
+    if (elapsed != null) answer['elapsedMs'] = elapsed;
     _messages[id]!.add(answer);
     _tasks[task] = {..._tasks[task]!, 'status': status, 'finishedAt': _now};
     _threads[id] = {
@@ -735,7 +802,6 @@ class ChatPreviewClient extends http.BaseClient {
 
   Future<void> _stop(String task) async {
     _stopped.add(task);
-    state.answer?.stop();
     await Future<void>.delayed(const Duration(milliseconds: 120));
   }
 }

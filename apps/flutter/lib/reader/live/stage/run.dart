@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../domain/spoken_quote.dart';
 import '../../../domain/stage_event.dart';
+import '../../../domain/thinking.dart';
 import '../../../ui/a2ui/stage_show.dart';
 import '../../voice/conversation.dart';
 import '../../voice/deeds.dart';
@@ -26,7 +27,7 @@ class StageRun extends ChangeNotifier {
   VoiceDeed? deed, _deed;
   Timer? _telling;
   StageTouch? next;
-  bool opened = false;
+  bool opened = false, _watching = false;
   StagePicture? kept;
   static const _surely = 12;
   double _words = 0;
@@ -43,6 +44,24 @@ class StageRun extends ChangeNotifier {
   LiveCaption? get answer => talk.answering ? talk.state?.answer : null;
   bool get hearing =>
       (reader?.text.isNotEmpty ?? false) && answer == null && !speaking;
+  Thinking? get thinking {
+    final asked = reader?.text.isNotEmpty ?? false;
+    return asked && talk.phase == LivePhase.thinking && talk.problem == null
+        ? talk.state?.thinking
+        : null;
+  }
+
+  bool get watching => _watching && !(thinking?.empty ?? true);
+
+  void watch() {
+    _watching = !watching;
+    if (_watching) {
+      opened = true;
+      show.look(null);
+    }
+    talk.stageChanged();
+  }
+
   bool get asking => show.ask != null && !speaking && !hearing;
   bool get wordsOnly {
     final now = feed?.heard.answer;
@@ -92,6 +111,7 @@ class StageRun extends ChangeNotifier {
       _reel.cut(feed!.heard.answer);
       _reading = null;
     }
+    if (thinking == null) _watching = false;
     if (!speaking) {
       if (next case final waiting?) {
         next = null;
@@ -152,7 +172,7 @@ class StageRun extends ChangeNotifier {
     next = null;
     _telling?.cancel();
     deed = _deed = null;
-    opened = false;
+    opened = _watching = false;
     _words = 0;
     said.value = '';
     notifyListeners();

@@ -20,9 +20,9 @@ import 'reader/composer/extras.dart';
 import 'reader/device_style.dart';
 import 'reader/dock_scroll.dart';
 import 'reader/listen_view.dart';
-import 'reader/live/stage.dart';
 import 'reader/live/talk.dart';
 import 'reader/reading_spot.dart';
+import 'reader/thinking/lead.dart';
 import 'reader/voice/live.dart';
 import 'reader/voice/talk.dart';
 import 'reader/workspace_control.dart';
@@ -37,10 +37,7 @@ import 'studio/chat_preview/speech.dart';
 import 'studio/chat_preview/stage/books.dart';
 import 'studio/chat_preview/stage/scripts.dart';
 import 'studio/chat_preview/stage/voice.dart';
-import 'studio/chat_preview/thinking/chat.dart';
-import 'studio/chat_preview/thinking/player.dart';
 import 'studio/chat_preview/thinking/scripts.dart';
-import 'studio/chat_preview/thinking/voice.dart';
 import 'studio/library.dart';
 import 'studio/sample_chapter.dart';
 import 'studio/speech.dart';
@@ -162,16 +159,13 @@ class PreviewSteps {
   String? script;
   ReadingSpot? _spot;
 
-  TracePlayer? player;
-  GlobalKey<ThinkingChatState>? _thinking;
-  OverlayEntry? _over;
-
   static const names = {
     'think-thinking': 'Thinking',
     'think-refused': 'Thinking, a chapter stays closed',
     'think-summary': 'Thinking, only a summary',
     'think-steps': 'Thinking, only steps',
     'think-stopped': 'Thinking, stopped',
+    'think-failed': 'Thinking, then a problem',
     'think-thinking:lead': 'Thinking, later in a chat',
     'think-voice': 'Thinking, by voice',
     'think-picture': 'Thinking, by voice with a picture',
@@ -390,52 +384,47 @@ class PreviewSteps {
   Future<void> _think(List<String> parts) async {
     final [name, ...rest] = parts;
     final at = rest.isEmpty ? null : int.tryParse(rest.first);
-    final opened = rest.contains('open'), sheet = rest.contains('sheet');
-    final pictured = name == 'picture', spoken = pictured || name == 'voice';
-    final now = player = TracePlayer(
-      traceScripts[name] ?? traceScripts.values.first,
+    final opens = rest.contains('open');
+    final replay = ThinkingReplay(
+      thinkingScripts[name] ?? thinkingScripts.values.first,
+      until: at,
     );
-    final chat = desk, bar = dock;
+    final chat = desk;
+    if (chat == null) return;
+    if (name == 'picture' || name == 'voice') {
+      return _aloud(replay, opens: opens, drawn: name == 'picture');
+    }
+    workspace?.showChat();
+    if (chat.chat.responding) await chat.chat.stop();
+    chat.focus.unfocus();
     final host = _find((element) => element.widget is ChatStage, (e) => e);
-    if (chat == null || bar == null || host == null) return;
+    if (host == null) return;
     Navigator.of(host).popUntil((route) => route.isFirst);
-    if (spoken) {
-      return _aloud(now, at, opened: opened, sheet: sheet, drawn: pictured);
+    if (rest.contains('lead')) {
+      await chat.open('crossing', writing: false);
+    } else {
+      final book = chat.chat.book ?? await chat.session.catalog.book('test');
+      chat
+        ..clear()
+        ..begin(book);
     }
-    final book = chat.book ?? await chat.session.catalog.book('test');
-    final key = _thinking = GlobalKey<ThinkingChatState>();
-    if (!host.mounted) return;
-    unawaited(
-      Navigator.of(host, rootNavigator: true).push(
-        PageRouteBuilder<void>(
-          transitionDuration: Duration.zero,
-          pageBuilder: (_, _, _) => ThinkingChat(
-            chat.session,
-            book,
-            player: now,
-            server: server,
-            dock: bar,
-            sheet: sheet,
-            lead: rest.contains('lead'),
-            key: key,
-          ),
-        ),
-      ),
-    );
-    for (var i = 0; i < 40 && key.currentState == null; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 25));
-    }
-    await key.currentState?.begin(at: at, opened: opened);
-    if (at == null && !rest.contains('wait')) {
-      await _thinking?.currentState?.desk.send();
-    }
+    server.replay = replay;
+    if (rest.contains('wait')) return chat.write(replay.script.question);
+    chat.focus.unfocus();
+    await chat.send(words: replay.script.question);
+    if (!opens) return;
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    _find(
+      (element) =>
+          element.widget is ThinkingLead &&
+          (ModalRoute.of(element)?.isCurrent ?? false),
+      (element) => element.widget as ThinkingLead,
+    )?.toggle();
   }
 
   Future<void> _aloud(
-    TracePlayer now,
-    int? at, {
-    required bool opened,
-    required bool sheet,
+    ThinkingReplay replay, {
+    required bool opens,
     required bool drawn,
   }) async {
     if (talking case final old?) {
@@ -448,30 +437,20 @@ class PreviewSteps {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       }
       await Future<void>.delayed(const Duration(milliseconds: 3000));
-      staged?.staged.ask(1);
+      staged?.staged.ask(1, replay);
     } else {
-      await show('live-thinking');
+      await show('live-thinking', replay: replay);
     }
-    Element? found() =>
-        _find((element) => element.widget is LiveStage, (element) => element);
-    for (var i = 0; i < 60 && found() == null; i++) {
+    if (!opens) return;
+    for (var i = 0; i < 200; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
+      if (talking?.stage.thinking?.empty ?? true) continue;
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      return talking?.stage.watch();
     }
-    final live = talking, over = found();
-    if (live == null || over == null || !over.mounted) return;
-    final key = GlobalKey<ThinkingVoiceState>();
-    _over = OverlayEntry(
-      builder: (_) =>
-          ThinkingVoice(live, now, stage: found, sheet: sheet, key: key),
-    );
-    Overlay.of(over, rootOverlay: true).insert(_over!);
-    if (at == null) return;
-    await Future<void>.delayed(const Duration(milliseconds: 2600));
-    now.jump(at);
-    if (opened) key.currentState?.toggle();
   }
 
-  Future<void> show(String name) async {
+  Future<void> show(String name, {ThinkingReplay? replay}) async {
     if (name.startsWith('pace')) {
       timeDilation = double.parse(name.substring(4));
       return;
@@ -482,15 +461,14 @@ class PreviewSteps {
       return _perform(name.substring(6).split(':'));
     }
     script = null;
-    _over?.remove();
-    _over = null;
-    server.answer = null;
+    server.replay = talks.replay = null;
     if (name.startsWith('think-')) return _think(name.substring(6).split(':'));
     if (talking case final now?) {
       await now.end();
       now.gone();
     }
     talks
+      ..replay = replay
       ..hold = null
       ..opened = 0;
     if (name.startsWith('live-')) {
