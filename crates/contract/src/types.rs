@@ -6,6 +6,7 @@ mod books;
 mod capabilities;
 mod common;
 mod devices;
+mod diagnostics;
 mod display;
 mod editions;
 mod folders;
@@ -41,21 +42,23 @@ pub use admin::{
     AgentDownloadApproval, AgentImage, AgentRecipe, AgentRecipeOrigin, AgentRecipeProblem, AgentRecipeRegistry,
     AgentRecipeRegistryInput, AgentRecipes, AgentRun, AgentRunKind, AgentRunOutcome, AgentRuntimeStatus,
     AgentRuntimeStatusUpdates, ApiKey, ApiKeyCreated, ApiKeyInput, ApiKeyInputScopesItem, ApiKeyLibrary, ApiKeyList,
-    ApiKeyUse, Approval, BackupEffects, BackupOrigin, ContainerEngine, ContainerEngineKind, CuratorGrant,
-    CuratorGrantUpdate, EgressRefusalView, EgressView, EgressViewState, FeedbackChange, FeedbackChangeState,
-    FeedbackList, FeedbackReply, GroupPermission, HarnessCheck, HarnessCheckOutcome, HarnessInstall,
-    HarnessInstallPhase, HarnessReadiness, HarnessReadinessState, IdentitySetup, IdentitySetupChange, LibraryChange,
-    LibraryConfiguration, LibraryConfigured, LibraryKind, LibraryOrder, LocalProviderGrant, LocalProviderGrantUpdate,
-    Marketplace, MarketplaceCategory, MarketplaceGet, MarketplaceItem, MarketplaceProgram, MarketplaceProgress,
-    MarketplaceState, MarketplaceStep, MarketplaceStepName, MarketplaceStepState, MarketplaceUnread, MatchBook,
-    ModelOption, NewLibrary, PersonRole, PluginChange, PluginChangeHow, PluginContract, PluginData, PluginDeclaration,
-    PluginDeveloper, PluginDeveloperChange, PluginInfo, PluginList, PluginPayer, PluginProblem, PluginProgram,
-    PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput, PluginRegistryInstall,
-    PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginSignIn, PluginStatus, PluginUpdate,
-    PluginUpdateFailure, PluginUpdateKind, PluginUpdateLater, PluginUpdates, PluginUpdatesChange, PluginUpdatesStarted,
-    ProviderId, ReaderInvitation, ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem,
-    ReaderUsage, RestoreStatus, RestoreStatusState, SavedBackup, ServerAlert, ServerAlerts, ServerBackups,
-    ServerHealth, ServerInstall, ServerJob, ServerJobActionsItem, ServerJobState, ServerJobs, ServerSettings,
+    ApiKeyUse, Approval, BackupCopies, BackupCopy, BackupCopyRestore, BackupCopySearch, BackupEffects, BackupOrigin,
+    BackupStorage, BackupStorageChange, BackupStorageSaved, ContainerEngine, ContainerEngineKind, CopyFetch,
+    CopyProblem, CopyProgress, CuratorGrant, CuratorGrantUpdate, EgressRefusalView, EgressView, EgressViewState,
+    FeedbackChange, FeedbackChangeState, FeedbackList, FeedbackReply, GroupPermission, HarnessCheck,
+    HarnessCheckOutcome, HarnessInstall, HarnessInstallPhase, HarnessReadiness, HarnessReadinessState, IdentitySetup,
+    IdentitySetupChange, LibraryChange, LibraryConfiguration, LibraryConfigured, LibraryKind, LibraryOrder,
+    LocalProviderGrant, LocalProviderGrantUpdate, Marketplace, MarketplaceCategory, MarketplaceGet, MarketplaceItem,
+    MarketplaceProgram, MarketplaceProgress, MarketplaceState, MarketplaceStep, MarketplaceStepName,
+    MarketplaceStepState, MarketplaceUnread, MatchBook, ModelOption, NewLibrary, PersonRole, PluginChange,
+    PluginChangeHow, PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange, PluginInfo,
+    PluginList, PluginPayer, PluginProblem, PluginProgram, PluginRegistry, PluginRegistryEntry,
+    PluginRegistryEntryAction, PluginRegistryInput, PluginRegistryInstall, PluginRegistryKey, PluginRegistryList,
+    PluginRegistryListing, PluginSignIn, PluginStatus, PluginUpdate, PluginUpdateFailure, PluginUpdateKind,
+    PluginUpdateLater, PluginUpdates, PluginUpdatesChange, PluginUpdatesStarted, ProviderId, ReaderInvitation,
+    ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem, ReaderUsage, RecoveryKeyConfirmation,
+    RestoreStatus, RestoreStatusState, SavedBackup, SentCopy, ServerAlert, ServerAlerts, ServerBackups, ServerHealth,
+    ServerInstall, ServerJob, ServerJobActionsItem, ServerJobState, ServerJobs, ServerSettings,
     ServerSettingsReaderOpenCode, ServerUpdate, SettingInfo, SettingSpec, SettingType, SettingsChange, SetupChange,
     SetupFound, SetupProgress, SetupStep, SourceReplacementInput, SourceReplacementPreview,
     SourceReplacementPreviewArchived, SourceReplacementResult, TrustedAdminDevice, TrustedAdminDevices, UsageSpend,
@@ -84,6 +87,11 @@ pub use books::{
 pub use capabilities::Features;
 pub use common::{Error, PushMessage, PushMessageKind};
 pub use devices::{DisplayDevices, RemoteCommandInput, RemoteNow};
+pub use diagnostics::{
+    DevelopmentMode, DeviceActionKind, DeviceReport, DeviceReportApp, DeviceReportKind, DeviceReports,
+    DeviceReportsTaken, ProblemCode, ProblemStep, ReaderDiagnostics, ServerDiagnostics, ServerProblem,
+    ServerProblemDetail, ServerTiming, TelemetryCollector, TelemetryCollectorInput,
+};
 pub use display::{
     DisplayBookOpen, DisplayNowInput, DisplayNowReply, DisplayProgressSave, DisplayReading, DisplaySaveReply,
     DisplaySectionContent, DisplaySectionInfo, NoteDraft, RemoteCommand, StudyOperation,

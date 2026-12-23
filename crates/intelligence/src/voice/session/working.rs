@@ -10,6 +10,12 @@ impl Live<'_> {
             self.saver.showed(&frame);
             let kind = frame.get("type").and_then(|kind| kind.as_str());
             let work = matches!(kind, Some("thinking" | "step"));
+            let state = frame.pointer("/call/state").and_then(|state| state.as_str());
+            if kind == Some("thinking") {
+                self.task.signal.thinks();
+            } else if work && state == Some("running") {
+                self.task.signal.used_tool();
+            }
             if self.thinks || !work {
                 socket.text(&frame).await;
             }
@@ -45,6 +51,9 @@ impl Live<'_> {
     pub(super) async fn thought(&mut self, socket: &impl Wire, text: &str, last: bool) {
         if self.thinks || self.saver.saves() {
             let clean = self.thinking.heard(text, last);
+            if let Some(why) = self.thinking.held_back() {
+                self.task.signal.held_back(why);
+            }
             self.board.thought(&clean, self.thinking.summary());
             self.show(socket).await;
         }

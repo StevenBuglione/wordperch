@@ -5,11 +5,13 @@ mod support {
     pub(crate) mod router;
     pub(crate) mod shelf;
     pub(crate) mod store;
+    pub(crate) mod why;
 }
 
 mod opencode_harness {
     mod blank;
     mod image;
+    mod refusals;
     mod relay;
 }
 

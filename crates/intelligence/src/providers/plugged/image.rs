@@ -91,9 +91,13 @@ fn terminal(env: &Env, supplied: &Supplied, platform: &str) -> Option<Vec<u8>> {
     let folder = env(HELPERS_ENV).map(PathBuf::from).or_else(folder)?;
     let architecture = platform.rsplit('/').next()?;
     let helper = std::fs::read(folder.join(format!("terminal-linux-{architecture}")));
-    let missing = "this server was built without the terminal, so the program's voice stays unavailable";
     helper
-        .inspect_err(|_| tracing::warn!(program = supplied.supply.name, "{missing}"))
+        .inspect_err(|_| {
+            tracing::warn!(
+                program = supplied.supply.name,
+                "this server was built without the terminal, so the program's voice stays unavailable"
+            );
+        })
         .ok()
 }
 

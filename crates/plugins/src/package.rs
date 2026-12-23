@@ -3,7 +3,7 @@ use wasmtime::Engine;
 use wasmtime::component::Component;
 
 use crate::engine;
-use crate::manifest::{BACKGROUND_MUSIC, Manifest, MusicSpec, READING_ALOUD};
+use crate::manifest::{BACKGROUND_MUSIC, BACKUP_STORAGE, Manifest, MusicSpec, READING_ALOUD};
 
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
 pub const MAX_MANIFEST: usize = 64 * 1024;
@@ -24,6 +24,7 @@ pub const IMPORTS: &[&str] = &[
     "service",
     "media",
     "music-types",
+    "storage-service",
 ];
 pub const EXPORTS: &[&str] = &[
     "plugin",
@@ -175,6 +176,7 @@ fn check_provided(engine: &Engine, component: &Component, manifest: &Manifest) -
     for one in &manifest.provides {
         let interfaces = match one.contract.as_str() {
             READING_ALOUD => vec![SPEECH],
+            BACKUP_STORAGE => vec![BACKUP_STORAGE],
             BACKGROUND_MUSIC => manifest.music.iter().flat_map(MusicSpec::interfaces).collect(),
             other => {
                 return Err(invalid(format!(
@@ -310,5 +312,37 @@ mod tests {
             manifest(&with_manifest(COMPONENT, &big)).map(|_| ()),
             Err(invalid("The manifest is larger than 64 KiB."))
         );
+    }
+
+    #[test]
+    fn nothing_a_plugin_can_import_or_ask_for_reads_the_servers_records() {
+        assert_eq!(
+            IMPORTS,
+            [
+                "types",
+                "log",
+                "clock",
+                "settings",
+                "storage",
+                "reader-storage",
+                "http",
+                "library",
+                "service",
+                "media",
+                "music-types",
+                "storage-service",
+            ],
+            "a new import must not read the server's diagnostics"
+        );
+        for asked in [
+            "diagnostics",
+            "diagnostics:read",
+            "telemetry:read",
+            "logs:read",
+            "admin",
+            "events:problem",
+        ] {
+            assert!(!crate::manifest::known_permission(asked), "{asked}");
+        }
     }
 }

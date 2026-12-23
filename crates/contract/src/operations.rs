@@ -13,6 +13,7 @@ mod bookmarks;
 mod books;
 mod capabilities;
 mod devices;
+mod diagnostics;
 mod display;
 mod editions;
 mod highlights;
@@ -80,6 +81,7 @@ pub fn paths() -> Vec<&'static PathItem> {
         display::progress::PATHS,
         display::pages::PATHS,
         devices::PATHS,
+        diagnostics::PATHS,
         signed_in::PATHS,
         admin_access::PATHS,
         reader::PATHS,
@@ -88,6 +90,7 @@ pub fn paths() -> Vec<&'static PathItem> {
         books::xray::PATHS,
         admin::setup::PATHS,
         admin::upkeep::PATHS,
+        admin::copies::PATHS,
         admin::overview::PATHS,
         admin::recipes::PATHS,
         admin::readers::PATHS,

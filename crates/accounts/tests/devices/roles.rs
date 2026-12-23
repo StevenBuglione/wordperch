@@ -135,6 +135,8 @@ fn the_last_admin_who_can_sign_in_stays_an_admin() {
     assert_eq!(home.role(&home.adas, Role::Reader), Err("last_admin"));
     let alone = home.store.write(|tx| admin_trust::step_down(tx, Some(&home.ada), NOW));
     assert!(matches!(alone, Err(Error::Failure("last_admin"))));
+    let leaves = |who: &str| home.store.read(|db| admin_trust::may_leave(db, who)).is_ok();
+    assert_eq!((leaves(&home.adas), leaves(&home.bobs)), (false, true));
     home.role(&home.bobs, Role::Admin).unwrap();
     home.store
         .write(|tx| {

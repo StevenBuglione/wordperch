@@ -7,6 +7,9 @@ pub type Domains = wordperch_http::Ports<Wired>;
 
 impl wordperch_http::Services for Wired {
     type Jobs = wordperch_jobs::Jobs;
+    type Telemetry = wordperch_telemetry::Telemetry;
+    type TelemetryRecords = wordperch_telemetry::Kept;
+    type BackupStorage = wordperch_backup_storage::BackupStorage;
     type Study = wordperch_study::Study;
     type StudyBundle = wordperch_study::Study;
     type StudyEnrichments = wordperch_study::Study;

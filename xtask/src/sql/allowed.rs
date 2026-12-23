@@ -213,6 +213,11 @@ pub(crate) const BUILT: &[Allowed] = &[
     ),
     allow(
         "crates/store/src/snapshot/reset.rs",
+        "leave_out",
+        "a look and a `DELETE` per table in `NEVER_COPIED`, a list in the code",
+    ),
+    allow(
+        "crates/store/src/snapshot/reset.rs",
         "reset",
         "one `DELETE` per table in `CLEARED`, a list in the code",
     ),
@@ -250,6 +255,11 @@ pub(crate) const BUILT: &[Allowed] = &[
         "crates/study/src/enrichments.rs",
         "revision_row",
         "a fixed query and the ending each caller passes",
+    ),
+    allow(
+        "crates/telemetry/src/records.rs",
+        "prepared",
+        "crates/telemetry/schema.sql, which this check applies to its own database first",
     ),
 ];
 

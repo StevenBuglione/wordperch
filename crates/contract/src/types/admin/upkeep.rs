@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use super::copies::{BackupStorage, CopyFetch};
 use super::server::ServerJob;
 use crate::wire::Wire;
 
@@ -118,6 +119,16 @@ pub struct ServerBackups {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub restore: Option<RestoreStatus>,
+    #[wire(description = "Where encrypted copies of the backups go, once the owner has set it up")]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub storage: Option<BackupStorage>,
+    #[wire(
+        description = "The copy being fetched from the storage to restore it, or why the last one couldn't be. The restore itself follows in restore."
+    )]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub fetching: Option<CopyFetch>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -126,7 +137,7 @@ pub struct ServerAlert {
     #[wire(description = "Names this alert when snoozing it")]
     pub id: String,
     #[wire(
-        description = "backup_failed, backup_missing, disk_full, library_silent, approval_waiting or server_update; more kinds may follow"
+        description = "backup_failed, backup_missing, copy_failed, copy_gone, disk_full, library_silent, approval_waiting or server_update; more kinds may follow"
     )]
     pub kind: String,
     #[wire(description = "When the problem began, in Unix seconds")]

@@ -9,6 +9,7 @@ use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use wordperch_accounts_api::admin_trust::AdminTrust as _;
 use wordperch_accounts_api::owner::Owner as _;
+use wordperch_backup_storage_api::Choices as _;
 use wordperch_contract::types as t;
 use wordperch_jobs_api::Backup as _;
 use wordperch_jobs_api::alerts::{AlertKind, Alerts as _, Finding, SNOOZE};
@@ -170,14 +171,21 @@ async fn round<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<()> {
         let now = now();
         let config = &worker.config;
         let saved = S::Jobs::list_saved(&config.backups);
-        let (failed, release) =
-            store.read(|db| Ok::<_, wordperch_store::Error>((S::Jobs::failed_backup(db)?, S::Jobs::release(db)?)))?;
+        let (failed, release, copies) = store.read(|db| {
+            let found = (
+                S::Jobs::failed_backup(db)?,
+                S::Jobs::release(db)?,
+                S::BackupStorage::status(db)?,
+            );
+            Ok::<_, wordperch_store::Error>(found)
+        })?;
         let facts = Facts {
             now,
             nightly: config.upkeep.nightly_backups,
             running_for: watch::age(&config.state, worker.started, now),
             failed,
             newest: super::backups::newest(&saved),
+            copies,
             full: [&config.state, &config.assets, &config.backups]
                 .into_iter()
                 .filter_map(|folder| super::readers::disk(folder))

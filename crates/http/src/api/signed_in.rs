@@ -113,7 +113,7 @@ pub(super) fn session_token<S: Services>(parts: &Parts) -> Result<String, Stop> 
         .ok_or(Stop::Fail(Error::Failure("sign_in_required")))
 }
 
-fn person<S: Services>(db: &Connection, token: &str, now: i64) -> wordperch_store::Result<Grant> {
+pub(super) fn person<S: Services>(db: &Connection, token: &str, now: i64) -> wordperch_store::Result<Grant> {
     let grant = S::AccountsLocal::profile(db, Some(token), now)?;
     if grant.key || grant.display {
         return Err(Error::Failure("permission_denied"));

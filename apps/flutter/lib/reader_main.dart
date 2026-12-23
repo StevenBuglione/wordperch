@@ -12,6 +12,7 @@ import 'domain/ai_account.dart';
 import 'domain/setup_plan.dart';
 import 'reader/application.dart';
 import 'reader/device_style.dart';
+import 'reader/diagnostics/start.dart';
 import 'ui/steady_semantics.dart';
 
 Future<void> main() => startReader();
@@ -69,9 +70,15 @@ Future<void> startReader({Widget Function(Widget)? wrap}) async {
     );
   }
   SteadyBinding.ensureInitialized();
+  final reports = watchThisDevice();
   final style = DeviceStyle(await ReadingSettings.open(null));
   final reader = ReaderApplication(
-    Api(server, client: http.Client(), device: thisDevice(tv: false)),
+    Api(
+      server,
+      client: http.Client(),
+      device: thisDevice(tv: false),
+      watch: reports,
+    ),
     style: style,
     history: history,
     signInCode: result,

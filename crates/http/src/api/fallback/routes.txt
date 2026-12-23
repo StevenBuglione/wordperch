@@ -71,6 +71,8 @@ health
               (method:GET) *
               (method:PUT) *
               (method:DELETE) *
+            role
+              (method:PUT) *
             sign-in
               (method:PUT) *
               oidc
@@ -231,6 +233,30 @@ health
             (method:GET) *
             restore
               (method:POST) *
+        diagnostics
+          (method:GET) *
+          (method:DELETE) *
+          file
+            (method:GET) *
+          collector
+            (method:PUT) *
+            (method:DELETE) *
+          problems
+            {problem}
+              (method:GET) *
+        backup-storage
+          (method:PUT) *
+          (method:DELETE) *
+          recovery-key
+            (method:POST) *
+          confirm
+            (method:POST) *
+          copy
+            (method:POST) *
+          find
+            (method:POST) *
+          restore
+            (method:POST) *
         alerts
           (method:GET) *
           {id}
@@ -279,6 +305,16 @@ health
       me
         account
           (method:POST) *
+        diagnostics
+          (method:GET) *
+          (method:DELETE) *
+          reports
+            (method:POST) *
+          development
+            (method:PUT) *
+            (method:DELETE) *
+          file
+            (method:GET) *
         devices
           (method:GET) *
           sign-out-others
@@ -656,6 +692,9 @@ health
         intelligence
           (method:GET) *
         me
+          diagnostics
+            reports
+              (method:POST) *
           speech
             (method:GET) *
             {speaker}

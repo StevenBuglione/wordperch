@@ -1,3 +1,4 @@
+use crate::watched::Watched as _;
 use reqwest::StatusCode;
 
 use crate::catalog::id;
@@ -17,7 +18,7 @@ impl Kavita {
             .http
             .get(url)
             .header("x-api-key", key)
-            .send()
+            .asked("cover")
             .await
             .map_err(unavailable)?;
         match response.status() {

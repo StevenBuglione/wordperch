@@ -175,6 +175,8 @@ _Words _words(ReaderStrings w, ServerAlert alert) => switch (alert.kind) {
     title: w.careBackupMissing,
     note: w.careBackupFailedNote,
   ),
+  'copy_failed' => (title: w.careCopyFailed, note: w.careCopyFailedNote),
+  'copy_gone' => (title: w.careCopyGone, note: w.careCopyGoneNote),
   'disk_full' => (title: w.careDiskFull(alert.name), note: w.careDiskFullNote),
   'library_silent' => (
     title: w.careLibrarySilent(alert.name),

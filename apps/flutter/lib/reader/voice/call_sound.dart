@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../domain/voice_quality.dart';
 import 'audio.dart';
 
 class CallSound {
@@ -41,7 +42,7 @@ class CallSound {
   }
 }
 
-class _Part implements VoiceAudio {
+class _Part implements VoiceAudio, SoundRoutes {
   _Part(this._call, {required this.speaks});
   final CallSound _call;
   final bool speaks;
@@ -59,6 +60,12 @@ class _Part implements VoiceAudio {
 
   @override
   int get delay => _call._phone.delay;
+
+  @override
+  int get moves => switch (_call._phone) {
+    final SoundRoutes routes => routes.moves,
+    _ => 0,
+  };
 
   @override
   Future<Microphone> hear(ValueChanged<Uint8List> chunk, {Lost? lost}) async =>

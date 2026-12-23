@@ -55,6 +55,11 @@ impl wordperch_accounts_api::admin_trust::AdminTrust<Sqlite> for crate::Accounts
     }
 
     #[inline]
+    fn may_leave(db: &Connection, principal: &str) -> Result<()> {
+        super::may_leave(db, principal)
+    }
+
+    #[inline]
     fn step_down(tx: &Transaction<'_>, token: Option<&str>, now: i64) -> Result<()> {
         super::step_down(tx, token, now)
     }

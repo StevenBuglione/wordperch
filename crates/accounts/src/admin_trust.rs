@@ -11,7 +11,7 @@ use wordperch_store::{CachedReads as _, Store};
 pub(crate) use appointment::withdraw;
 pub use appointment::{Appointment, SignedInPhone, appoint, begin};
 pub use approval::{approvers, ask, decide, finish, waiting};
-pub use role::{change_role, step_down};
+pub use role::{change_role, may_leave, step_down};
 pub use wordperch_accounts_api::admin_trust::{
     APPOINTMENT_SECONDS, APPROVAL_SECONDS, Access, Approval, ApprovalState, Decision, Ended, LOCKED_SECONDS,
     MAX_FAILURES, NewAdmin, NewAdminGrounds, NewAdminRequest, OPEN_SECONDS, Opened, Proof, REFUSED_SECONDS, Trusted,

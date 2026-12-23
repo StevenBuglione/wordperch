@@ -17,9 +17,9 @@ use wordperch_core::utf16;
 use wordperch_crypto::aad;
 use wordperch_store::Error;
 
-use super::Api;
 use super::sign_in::READER_COOKIE;
 use super::support::{Cookie, cookie, error, failure, private, query};
+use super::{Api, diagnostics};
 use crate::Services;
 
 const BINDING: &str = "wordperch-oidc";
@@ -432,7 +432,7 @@ pub(crate) fn spawn_rounds<S: Services>(api: &Arc<Api<S>>) {
         loop {
             tokio::time::sleep(Duration::from_secs(60)).await;
             let Some(api) = Weak::upgrade(&api) else { return };
-            if let Err(e) = round(&api).await {
+            if let Err(e) = diagnostics::round("sign_in_provider", round(&api)).await {
                 tracing::warn!(error = %e, "the identity-provider session check failed");
             }
         }

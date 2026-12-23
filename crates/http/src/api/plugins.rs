@@ -74,7 +74,7 @@ impl<S: Services> Api<S> {
         match self.plugins.0.get_or_try_init(|| Box::pin(build(self))).await {
             Ok(plugins) => Some(plugins.clone()),
             Err(why) => {
-                tracing::warn!("the plugin host could not be built: {why}");
+                tracing::warn!(%why, "the plugin host could not be built");
                 None
             }
         }
@@ -103,7 +103,7 @@ async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins<S>, String> {
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())?;
     if let Err(why) = host.reconcile().await {
-        tracing::warn!("the plugins folder could not be read: {why}");
+        tracing::warn!(%why, "the plugins folder could not be read");
     }
     host.watch();
     let shelf = api.config.plugins.shelf.clone();
@@ -507,7 +507,7 @@ async fn source_text(call: &mut Call, maximum: usize) -> Result<String, Stop> {
 pub(super) async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, registry::Error<Error>> + Send + 'static,
 ) -> Result<T, Stop> {
-    tokio::task::spawn_blocking(work)
+    tokio::task::spawn_blocking(wordperch_signals::trace::database(work))
         .await
         .map_err(|_| Stop::Fail(Error::Internal("the request's database work failed")))?
         .map_err(registries::refused)

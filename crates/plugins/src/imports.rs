@@ -52,7 +52,7 @@ impl Services {
             store,
             http: Arc::new(crate::http::Reqwest::new()?),
             library: Arc::new(NoLibrary),
-            log: Arc::new(|line| tracing::info!(target: "wordperch_plugins", "{line}")),
+            log: Arc::new(|line| tracing::debug!(target: "wordperch_plugins", line, "a plugin wrote a line")),
             clock: Arc::new(|| {
                 SystemTime::now()
                     .duration_since(UNIX_EPOCH)
@@ -78,6 +78,7 @@ pub(crate) struct State {
     pub(crate) deadline: Instant,
     pub(crate) table: ResourceTable,
     pub(crate) open: usize,
+    pub(crate) backups: Option<crate::running::Turned>,
 }
 
 fn trap(message: impl Into<String>) -> wasmtime::Error {

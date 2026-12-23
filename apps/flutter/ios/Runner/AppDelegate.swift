@@ -34,6 +34,7 @@ import UIKit
   }
 
   private var biometrics: BiometricsBridge?
+  private var diagnostics: DiagnosticsBridge?
   private var lock: LockBridge?
   private var voice: VoiceBridge?
   private var speech: SpeechBridge?
@@ -74,6 +75,7 @@ import UIKit
     #endif
     alerts = AlertBridge(engineBridge.applicationRegistrar.messenger())
     biometrics = BiometricsBridge(engineBridge.applicationRegistrar.messenger())
+    diagnostics = DiagnosticsBridge(engineBridge.applicationRegistrar.messenger())
     lock = LockBridge(engineBridge.applicationRegistrar.messenger())
     voice = VoiceBridge(engineBridge.applicationRegistrar.messenger())
     speech = SpeechBridge(engineBridge.applicationRegistrar.messenger())

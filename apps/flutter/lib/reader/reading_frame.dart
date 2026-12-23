@@ -103,11 +103,16 @@ class ReadingFrame extends StatelessWidget {
       child: Focus(
         autofocus: !d.couch || r.focus,
         child: r.focus && d.mobile
-            ? MobileFocusCanvas(
-                session,
-                book,
-                playing: r.playing,
+            ? ListenableBuilder(
+                listenable: r.turns,
                 child: content,
+                builder: (_, child) => MobileFocusCanvas(
+                  session,
+                  book,
+                  playing: r.playing || r.turns.dark,
+                  turning: r.turns.active,
+                  child: child!,
+                ),
               )
             : r.focus && !r.playing
             ? BookLight(session, book, content, dim: .66)

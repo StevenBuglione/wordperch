@@ -212,15 +212,16 @@ impl OpenCodeProvider {
                 .runtime()
                 .map_err(|_| wordperch_agents::Error::refused(wordperch_agents::host::NO_ENGINE))?
                 .clone();
-            let image = self.hosting.verified(PROGRAM).await?.image;
+            let facts = self.hosting.verified(PROGRAM).await?;
             let relay = (self.relay)().await?;
             let proxy = self.hosting.proxy(PROVIDER).await?;
             let harness = self.hosting.harness(PROGRAM).await?;
-            Ok::<_, wordperch_agents::Error>((runtime, image, relay, proxy, harness))
+            Ok::<_, wordperch_agents::Error>((runtime, facts, relay, proxy, harness))
         };
         match built.await {
-            Ok((runtime, image, relay, proxy, harness)) => {
-                OpenCodeContainers::new(runtime, &image, &relay, &proxy, harness)
+            Ok((runtime, facts, relay, proxy, harness)) => {
+                OpenCodeContainers::new(runtime, &facts.image, &relay, &proxy, harness)
+                    .map(|containers| containers.of_version(facts.version))
                     .map_err(|f| Failure::with(Problem::Unavailable, f.detail))
             }
             Err(failure) => {

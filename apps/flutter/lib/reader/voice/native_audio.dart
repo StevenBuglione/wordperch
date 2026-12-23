@@ -2,9 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
+import '../../domain/voice_quality.dart';
 import 'audio.dart';
 
-class DeviceAudio implements VoiceAudio {
+class DeviceAudio implements VoiceAudio, SoundRoutes {
   DeviceAudio() {
     _owner?._taken();
     _owner = this;
@@ -21,9 +22,15 @@ class DeviceAudio implements VoiceAudio {
   bool _leaving = false;
   @override
   int delay = 0;
+  @override
+  int moves = 0;
 
   Future<void> _incoming(MethodCall call) async {
     if (_owner != this) return;
+    if (call.method == 'moved') {
+      moves++;
+      return;
+    }
     final args = call.arguments as Map;
     if (call.method == 'chunk' && args['id'] == _input) {
       _receive?.call(args['pcm'] as Uint8List);

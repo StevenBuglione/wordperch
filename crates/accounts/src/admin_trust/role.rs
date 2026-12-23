@@ -1,4 +1,4 @@
-use rusqlite::{OptionalExtension as _, Transaction, params};
+use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_permissions_api::Role;
 use wordperch_store::CachedReads as _;
 
@@ -6,6 +6,24 @@ use super::{admin, is_admin, withdraw};
 use crate::{Error, Result, owner};
 
 const SIGNS_IN: &str = "(r.active=1 OR EXISTS(SELECT 1 FROM reader_account p WHERE p.principal_id=r.id))";
+
+pub fn may_leave(db: &Connection, principal: &str) -> Result<()> {
+    let others = || {
+        db.query_row_cached(
+            &format!(
+                "SELECT EXISTS(SELECT 1 FROM admin_account a JOIN library_reader r ON r.id=a.principal_id
+                 WHERE a.principal_id<>? AND {SIGNS_IN})"
+            ),
+            [principal],
+            |row| row.get(0),
+        )
+    };
+    if !is_admin(db, principal)? || others()? {
+        Ok(())
+    } else {
+        Err(Error::Failure("last_admin"))
+    }
+}
 
 pub fn change_role(tx: &Transaction<'_>, principal: &str, role: Role, now: i64) -> Result<()> {
     let signs_in: bool = tx
@@ -28,17 +46,7 @@ pub fn change_role(tx: &Transaction<'_>, principal: &str, role: Role, now: i64) 
             owner::audit(tx, "admin-role-given", now)
         }
         (Role::Reader, true) => {
-            let others: bool = tx.query_row_cached(
-                &format!(
-                    "SELECT EXISTS(SELECT 1 FROM admin_account a JOIN library_reader r ON r.id=a.principal_id
-                     WHERE a.principal_id<>? AND {SIGNS_IN})"
-                ),
-                [principal],
-                |row| row.get(0),
-            )?;
-            if !others {
-                return Err(Error::Failure("last_admin"));
-            }
+            may_leave(tx, principal)?;
             tx.execute("DELETE FROM admin_account WHERE principal_id=?", [principal])?;
             owner::audit(tx, "admin-role-taken", now)
         }

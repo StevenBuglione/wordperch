@@ -1,3 +1,4 @@
+pub(super) mod copies;
 pub(super) mod curation;
 pub(super) mod folders;
 pub(super) mod libraries;

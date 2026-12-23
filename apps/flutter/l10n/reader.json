@@ -5138,5 +5138,301 @@
   "readerInviteTitle": {
     "en": "Invite a reader",
     "es": "Invitar a un lector"
+  },
+  "diagnosticsProblems": {
+    "en": "Problems",
+    "es": "Problemas"
+  },
+  "diagnosticsRecent": {
+    "en": "Last 14 days",
+    "es": "Últimos 14 días"
+  },
+  "diagnosticsServer": {
+    "en": "Your server",
+    "es": "Tu servidor"
+  },
+  "diagnosticsTimes": {
+    "en": "%1$s times",
+    "es": "%1$s veces"
+  },
+  "diagnosticsOnce": {
+    "en": "Once",
+    "es": "Una vez"
+  },
+  "diagnosticsShowAll": {
+    "en": "Show all %1$s",
+    "es": "Mostrar los %1$s"
+  },
+  "diagnosticsProblem": {
+    "en": "Problem",
+    "es": "Problema"
+  },
+  "diagnosticsProblemGone": {
+    "en": "This problem’s records were deleted.",
+    "es": "Ya no quedan datos de este problema."
+  },
+  "diagnosticsFirst": {
+    "en": "First",
+    "es": "Primera vez"
+  },
+  "diagnosticsLast": {
+    "en": "Last",
+    "es": "Última vez"
+  },
+  "diagnosticsHowOften": {
+    "en": "How often",
+    "es": "Frecuencia"
+  },
+  "diagnosticsWhere": {
+    "en": "Where",
+    "es": "Dónde"
+  },
+  "diagnosticsWhose": {
+    "en": "Used by",
+    "es": "Lo usa"
+  },
+  "diagnosticsCopyNote": {
+    "en": "Copies this page for whoever fixes it, without names. It holds no book text or titles.",
+    "es": "Copia esta página para quien lo arregle, sin nombres. No contiene texto ni títulos de libros."
+  },
+  "diagnosticsVersions": {
+    "en": "Versions",
+    "es": "Versiones"
+  },
+  "diagnosticsAppVersion": {
+    "en": "App",
+    "es": "Aplicación"
+  },
+  "diagnosticsServerVersion": {
+    "en": "Server",
+    "es": "Servidor"
+  },
+  "diagnosticsModel": {
+    "en": "Device",
+    "es": "Dispositivo"
+  },
+  "diagnosticsSystem": {
+    "en": "System",
+    "es": "Sistema"
+  },
+  "diagnosticsCodes": {
+    "en": "Technical code",
+    "es": "Código técnico"
+  },
+  "diagnosticsBefore": {
+    "en": "Just before",
+    "es": "Justo antes"
+  },
+  "diagnosticsBeforeNote": {
+    "en": "What everyday records hold from the half hour before.",
+    "es": "Lo que hay guardado de la media hora anterior."
+  },
+  "diagnosticsNone": {
+    "en": "No problems recorded",
+    "es": "Ningún problema registrado"
+  },
+  "diagnosticsNoneNote": {
+    "en": "Errors, crashes and slow moments from the last 14 days show here.",
+    "es": "Aquí aparecen los errores, los cierres inesperados y los momentos lentos de los últimos 14 días."
+  },
+  "diagnosticsPaused": {
+    "en": "Recording is paused",
+    "es": "Se ha pausado la recogida de datos"
+  },
+  "diagnosticsPausedNote": {
+    "en": "Your server’s disk is nearly full. Recording starts again when there’s space.",
+    "es": "El disco de tu servidor está casi lleno. La recogida continúa cuando haya espacio."
+  },
+  "diagnosticsOn": {
+    "en": "Development mode is on",
+    "es": "El modo de desarrollo está activado"
+  },
+  "diagnosticsOnNote": {
+    "en": "It records what these people do, read and ask. This page and its file never show that.",
+    "es": "Registra lo que estas personas hacen, leen y preguntan. Esta página y su archivo nunca lo muestran."
+  },
+  "diagnosticsSaveFile": {
+    "en": "Save a file",
+    "es": "Guardar un archivo"
+  },
+  "diagnosticsDeleteAll": {
+    "en": "Delete all records",
+    "es": "Eliminar todos los registros"
+  },
+  "diagnosticsKept": {
+    "en": "Kept on your server for up to 14 days. The file names no one, and holds no book text, notes, searches or questions.",
+    "es": "Se guardan en tu servidor hasta 14 días. El archivo no nombra a nadie ni contiene texto de libros, notas, búsquedas o preguntas."
+  },
+  "diagnosticsDeleteAllTitle": {
+    "en": "Delete all records?",
+    "es": "¿Eliminar todos los registros?"
+  },
+  "diagnosticsDeleteAllBody": {
+    "en": "This deletes the problems listed here and what development mode recorded for everyone. You can’t undo it.",
+    "es": "Se eliminan los problemas de esta lista y lo que registró el modo de desarrollo de todas las personas. No se puede deshacer."
+  },
+  "diagnosticsOff": {
+    "en": "Off",
+    "es": "No"
+  },
+  "diagnosticsCollector": {
+    "en": "Send a copy elsewhere",
+    "es": "Enviar una copia a otro sitio"
+  },
+  "diagnosticsCollectorOffer": {
+    "en": "Your server can send errors, times and failed requests to a program you run. It never sends what development mode records.",
+    "es": "Tu servidor puede enviar errores, tiempos y peticiones fallidas a un programa tuyo. Nunca envía lo que registra el modo de desarrollo."
+  },
+  "diagnosticsCollectorDetail": {
+    "en": "Your server sends errors, times and failed requests to a program you run. It never sends what development mode records.",
+    "es": "Tu servidor envía errores, tiempos y peticiones fallidas a un programa tuyo. Nunca envía lo que registra el modo de desarrollo."
+  },
+  "diagnosticsCollectorHint": {
+    "en": "The address of your OpenTelemetry collector. It starts with https, unless it’s on your own network.",
+    "es": "La dirección de tu recopilador de OpenTelemetry. Empieza por https, salvo que esté en tu propia red."
+  },
+  "diagnosticsCollectorKey": {
+    "en": "Key",
+    "es": "Clave"
+  },
+  "diagnosticsCollectorKeyHint": {
+    "en": "Leave this empty if it doesn’t need one.",
+    "es": "Déjalo vacío si no necesita ninguna."
+  },
+  "diagnosticsCollectorSent": {
+    "en": "Last sent: %1$s",
+    "es": "Último envío: %1$s"
+  },
+  "diagnosticsCollectorStop": {
+    "en": "Stop sending",
+    "es": "Dejar de enviar"
+  },
+  "diagnosticsCollectorHttps": {
+    "en": "That address is on the internet, so it must start with https.",
+    "es": "Esa dirección está en internet, así que debe empezar por https."
+  },
+  "diagnosticsCollectorMissing": {
+    "en": "Nothing answers to that address. Check the spelling.",
+    "es": "No se encuentra esa dirección. Revisa cómo está escrita."
+  },
+  "diagnosticsCollectorInvalid": {
+    "en": "Enter a full address, such as https://records.example.com.",
+    "es": "Escribe una dirección completa, como https://records.example.com."
+  },
+  "diagnosticsDevelopment": {
+    "en": "Development mode",
+    "es": "Modo de desarrollo"
+  },
+  "diagnosticsUntil": {
+    "en": "On until %1$s",
+    "es": "Activado hasta: %1$s"
+  },
+  "diagnosticsUntilToday": {
+    "en": "On until today, %1$s",
+    "es": "Activado hasta hoy, %1$s"
+  },
+  "diagnosticsUntilTomorrow": {
+    "en": "On until tomorrow, %1$s",
+    "es": "Activado hasta mañana, %1$s"
+  },
+  "diagnosticsFixed": {
+    "en": "Your server keeps this on",
+    "es": "Tu servidor lo mantiene activado"
+  },
+  "diagnosticsNote": {
+    "en": "Your devices tell your own server about errors, crashes, slow moments and failed requests. Its owner sees whose device it was, but not what you read, write or ask.",
+    "es": "Tus dispositivos informan a tu propio servidor de errores, cierres inesperados, momentos lentos y peticiones fallidas. Quien lo administra ve de quién es el dispositivo, pero no lo que lees, escribes o preguntas."
+  },
+  "diagnosticsNoteOn": {
+    "en": "Your server is recording what you do, read and ask on all your devices. Something secret you type into a chat may be kept. A small purple mark shows while this is on.",
+    "es": "Tu servidor registra lo que haces, lees y preguntas en todos tus dispositivos. Puede quedar guardado algo secreto que escribas en un chat. Mientras está activado, se ve una pequeña marca morada."
+  },
+  "diagnosticsTurnOnTitle": {
+    "en": "Turn on development mode?",
+    "es": "¿Activar el modo de desarrollo?"
+  },
+  "diagnosticsTurnOnLead": {
+    "en": "For 24 hours, your server also records what you do in WordPerch, so a problem can be found.",
+    "es": "Durante 24 horas, tu servidor también registra lo que haces en WordPerch, para poder encontrar un problema."
+  },
+  "diagnosticsRecords": {
+    "en": "What it records",
+    "es": "Qué registra"
+  },
+  "diagnosticsRecordsBody": {
+    "en": "What you tap and open, searches, chats and their answers, the thinking you’re shown, the book passages they use, and live voice as text. Never sound.",
+    "es": "Lo que tocas y abres, las búsquedas, los chats y sus respuestas, el razonamiento que se te muestra, los pasajes de libros que usan y la voz en directo como texto. Nunca sonido."
+  },
+  "diagnosticsSecrets": {
+    "en": "Passwords and secrets",
+    "es": "Contraseñas y secretos"
+  },
+  "diagnosticsSecretsBody": {
+    "en": "Only passwords and keys it can recognize are removed. Something secret you type into a chat may be kept.",
+    "es": "Solo se quitan las contraseñas y claves que puede reconocer. Puede quedar guardado algo secreto que escribas en un chat."
+  },
+  "diagnosticsWho": {
+    "en": "How long, and who can see it",
+    "es": "Cuánto tiempo y quién lo ve"
+  },
+  "diagnosticsWhoBody": {
+    "en": "Each record is deleted within 3 days. Your server’s owner can see that this is on. WordPerch doesn’t show them what it recorded.",
+    "es": "Todo se elimina en un plazo de 3 días. Quien administra el servidor puede ver que está activado. WordPerch no le muestra lo registrado."
+  },
+  "diagnosticsTurnOn": {
+    "en": "Turn On",
+    "es": "Activar"
+  },
+  "diagnosticsTurnOffTitle": {
+    "en": "Turn off development mode?",
+    "es": "¿Desactivar el modo de desarrollo?"
+  },
+  "diagnosticsTurnOffBody": {
+    "en": "You can delete what it recorded now. If you keep it, your server deletes it within 3 days.",
+    "es": "Puedes eliminar ahora lo que registró. Si lo conservas, tu servidor lo elimina en un plazo de 3 días."
+  },
+  "diagnosticsTurnOffDelete": {
+    "en": "Turn Off and Delete",
+    "es": "Desactivar y eliminar"
+  },
+  "diagnosticsTurnOffKeep": {
+    "en": "Turn Off and Keep",
+    "es": "Desactivar y conservar"
+  },
+  "diagnosticsSave": {
+    "en": "Save what was recorded",
+    "es": "Guardar lo registrado"
+  },
+  "diagnosticsDelete": {
+    "en": "Delete what was recorded",
+    "es": "Eliminar lo registrado"
+  },
+  "diagnosticsFileTitle": {
+    "en": "Save what was recorded?",
+    "es": "¿Guardar lo registrado?"
+  },
+  "diagnosticsFileBody": {
+    "en": "The file holds what you read, searched for and asked, and the answers. It may hold something secret you typed. Share it only with someone you trust.",
+    "es": "El archivo contiene lo que leíste, buscaste y preguntaste, y las respuestas. Puede contener algo secreto que escribiste. Compártelo solo con alguien de confianza."
+  },
+  "diagnosticsDeleteTitle": {
+    "en": "Delete what was recorded?",
+    "es": "¿Eliminar lo registrado?"
+  },
+  "diagnosticsDeleteBody": {
+    "en": "This deletes everything your server recorded about you and your devices. You can’t undo it.",
+    "es": "Se elimina todo lo que tu servidor registró sobre ti y tus dispositivos. No se puede deshacer."
+  },
+  "focusTurnFinish": {
+    "en": "Finish",
+    "es": "Terminar"
+  },
+  "focusTurnWait": {
+    "en": "Wait",
+    "es": "Esperar"
+  },
+  "focusTurnEnd": {
+    "en": "The End",
+    "es": "Fin"
   }
 }

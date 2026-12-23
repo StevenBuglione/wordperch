@@ -1,0 +1,25 @@
+[package]
+name = "wordperch-signals"
+description = "What the server may record about itself: declared events, trace ids, timings and the queue they wait in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "platform"
+
+[lints]
+workspace = true
+
+[dependencies]
+getrandom = "0.4"
+regex = "1"
+tokio = { version = "1", features = ["rt"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "fmt", "std"] }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

@@ -28,7 +28,7 @@ final class VoiceBridge {
     VoiceBridge(Activity activity, BinaryMessenger messenger) {
         this.activity = activity;
         channel = new MethodChannel(messenger, "wordperch/voice");
-        route = new VoiceRoute(activity, this::lose);
+        route = new VoiceRoute(activity, this::lose, () -> channel.invokeMethod("moved", idMap(turn)));
         speaker = new VoiceSpeaker(route::isOpen, id -> {
             settle();
             channel.invokeMethod("drained", idMap(id));

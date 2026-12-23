@@ -14,6 +14,7 @@ layer = "adapter"
 workspace = true
 
 [dependencies]
+wordperch-backup-storage-api = { path = "../backup-storage-api" }
 wordperch-folders-api = { path = "../folders-api" }
 # `ws`: the reader's voice WebSocket (M8, #268); tokio-tungstenite underneath, no TLS.
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
@@ -49,6 +50,7 @@ wordperch-crypto = { path = "../crypto" }
 wordperch-core = { path = "../core" }
 wordperch-jobs-api = { path = "../jobs-api" }
 wordperch-library-provider-api = { path = "../library-provider-api" }
+wordperch-signals = { path = "../signals" }
 wordperch-store = { path = "../store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 wordperch-net = { path = "../net" }
@@ -56,6 +58,7 @@ zeroize = "1.9"
 wordperch-music-api = { path = "../music-api" }
 wordperch-speech-api = { path = "../speech-api" }
 wordperch-voice-api = { path = "../voice-api" }
+wordperch-telemetry-api = { path = "../telemetry-api" }
 wordperch-study-api = { path = "../study-api" }
 wordperch-accounts-api = { path = "../accounts-api" }
 wordperch-intelligence-api = { path = "../intelligence-api" }
@@ -70,6 +73,7 @@ wordperch-permissions-api = { path = "../permissions-api" }
 wordperch-plugins-api = { path = "../plugins-api" }
 
 [dev-dependencies]
+wordperch-backup-storage = { path = "../backup-storage" }
 wordperch-folders = { path = "../folders" }
 wordperch-intelligence = { path = "../intelligence" }
 wordperch-mcp = { path = "../mcp" }
@@ -80,9 +84,11 @@ wordperch-notify = { path = "../notify" }
 wordperch-reading = { path = "../reading" }
 wordperch-library = { path = "../library" }
 tempfile = "3"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter"] }
 wordperch-jobs = { path = "../jobs" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 tower = { version = "0.5", features = ["util"] }
+wordperch-telemetry = { path = "../telemetry" }
 wordperch-study = { path = "../study" }
 wordperch-testkit = { path = "../testkit", features = ["clock"] }
 wordperch-accounts = { path = "../accounts" }

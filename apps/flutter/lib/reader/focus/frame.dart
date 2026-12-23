@@ -17,6 +17,7 @@ import '../page_timeline.dart';
 import '../reading_session.dart';
 import 'appearance.dart';
 import 'chapter_clock.dart';
+import 'chapter_turn.dart';
 import 'light.dart';
 import 'menu.dart';
 import 'palette.dart';
@@ -72,9 +73,14 @@ class _FocusFrameState extends State<FocusFrame> {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.r.turns,
+    builder: (context, _) => _frame(context),
+  );
+
+  Widget _frame(BuildContext context) {
     final r = widget.r, w = context.words;
-    final visible = !hidden && !r.playing;
+    final visible = !hidden && !r.playing && !r.turns.active;
     final style = StyleScope.of(context)?.settings.chrome;
     final accessible = !kIsWeb && MediaQuery.accessibleNavigationOf(context);
     final device = displayOf(context);
@@ -341,16 +347,20 @@ class _FocusFrameState extends State<FocusFrame> {
           return Stack(
             fit: StackFit.expand,
             children: [
-              FocusStage(
+              ChapterTurn(
                 r,
-                preview: preview,
-                toggle: () {
-                  if (hidden) {
-                    setState(() => hidden = false);
-                    return;
-                  }
-                  r.toggle();
-                },
+                ink: titleInk,
+                child: FocusStage(
+                  r,
+                  preview: preview,
+                  toggle: () {
+                    if (hidden) {
+                      setState(() => hidden = false);
+                      return;
+                    }
+                    r.toggle();
+                  },
+                ),
               ),
               IgnorePointer(
                 ignoring: !visible,
@@ -407,7 +417,14 @@ class _FocusFrameState extends State<FocusFrame> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (mobile && elapsed) ...[
-                          ChapterClock(chapterClock(w, r), progress),
+                          TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: 1),
+                            duration: motion(context, 340),
+                            curve: const Interval(.42, 1),
+                            child: ChapterClock(chapterClock(w, r), progress),
+                            builder: (_, shown, child) =>
+                                Opacity(opacity: shown, child: child),
+                          ),
                           gap(short ? 4 : 9),
                         ],
                         LinearProgressIndicator(
@@ -431,7 +448,7 @@ class _FocusFrameState extends State<FocusFrame> {
                   ),
                 ),
               ],
-              if (widget.busy)
+              if (widget.busy && !r.turns.active)
                 const Align(
                   alignment: Alignment.topCenter,
                   child: LinearProgressIndicator(),

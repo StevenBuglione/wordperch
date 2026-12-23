@@ -1,0 +1,42 @@
+# [derive (Clone , PartialEq , Eq)] pub struct Collector { pub address : String , pub sealed_key : Option < Vec < u8 > > , pub since : i64 , }
+# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub struct Held { pub everyday : u64 , pub development : u64 , pub bytes : u64 , pub oldest : Option < i64 > , pub paused : bool , }
+# [derive (Debug , Clone , Copy , Default)] pub struct Gauges { pub free : Option < u64 > , pub queued : Option < u32 > , }
+# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Erase < 'a > { Everything , Reader (& 'a str) , Development (& 'a str) , }
+# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Taken { New , Again , Full , Paused , }
+# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Mode { pub since : i64 , pub until : i64 , }
+# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Batch { pub traces : Vec < Vec < u8 > > , pub logs : Vec < Vec < u8 > > , pub metrics : Vec < Vec < u8 > > , }
+# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Named { pub readers : Vec < String > , pub threads : Vec < (String , String) > , }
+# [derive (Debug , Clone , PartialEq , Eq)] pub struct Before { pub at : i64 , pub text : String , pub code : String , }
+# [derive (Debug , Clone , PartialEq , Eq)] pub struct Detail { pub problem : Problem , pub codes : Vec < (String , u32) > , pub places : Vec < String > , pub app : Option < String > , pub system : Option < String > , pub model : Option < String > , pub server : String , pub before : Vec < Before > , }
+# [derive (Debug , Clone , PartialEq , Eq)] pub struct Problem { pub id : i64 , pub kind : String , pub text : String , pub severity : String , pub count : u32 , pub first : i64 , pub last : i64 , pub reader : Option < String > , pub device : Option < String > , }
+# [derive (Debug , Clone , PartialEq , Eq)] pub struct Timing { pub metric : String , pub what : String , pub count : u64 , pub failed : u64 , pub average_ms : u64 , pub longest_ms : u64 , }
+const DEVELOPMENT_LASTS: i64
+const FILE: & str
+contract::fn development_mode_ends_by_itself < D : Db , T : Settings < D > > (db : & D :: Conn , reader : & str) -> Result < () , String > where D :: Error : Debug ,
+contract::fn nothing_is_sent_until_a_collector_is_entered < D : Db , T : Settings < D > > (db : & D :: Conn) -> Result < () , String > where D :: Error : Debug ,
+impl Batch::fn parts (self) -> impl Iterator < Item = (& 'static str , Vec < u8 >) >
+impl Collector : fmt :: Debug
+impl Collector::fn fmt (& self , f : & mut fmt :: Formatter < '_ >) -> fmt :: Result
+macro settings_contract
+trait Records
+trait Records::fn collect (& self , now : i64 , gauges : Gauges) -> Result < Option < Batch > , Self :: Error >
+trait Records::fn erase (& self , what : Erase < '_ >) -> Result < () , Self :: Error >
+trait Records::fn file (& self , content_of : Option < & str > , only : Option < & str > , out : & mut dyn Write) -> Result < () , Self :: Error >
+trait Records::fn held (& self , reader : Option < & str >) -> Result < Held , Self :: Error >
+trait Records::fn named (& self) -> Result < Named , Self :: Error >
+trait Records::fn open (folder : & Path , version : & str) -> Result < Self , Self :: Error >
+trait Records::fn problem (& self , id : i64) -> Result < Option < Detail > , Self :: Error >
+trait Records::fn problems (& self , reader : Option < & str > , limit : u32) -> Result < Vec < Problem > , Self :: Error >
+trait Records::fn sweep (& self , now : i64) -> Result < () , Self :: Error >
+trait Records::fn take (& self , device : & str , batch : & str , entries : u32 , now : i64) -> Result < Taken , Self :: Error >
+trait Records::fn timings (& self) -> Result < Vec < Timing > , Self :: Error >
+trait Records::type type Error : fmt :: Display + fmt :: Debug + Send ;
+trait Settings< D : Db >
+trait Settings< D : Db >::fn collector (db : & D :: Conn) -> Result < Option < Collector > , D :: Error >
+trait Settings< D : Db >::fn drop_collector (db : & D :: Conn) -> Result < bool , D :: Error >
+trait Settings< D : Db >::fn gone (db : & D :: Conn , named : & Named) -> Result < Named , D :: Error >
+trait Settings< D : Db >::fn keep_collector (db : & D :: Conn , collector : & Collector) -> Result < () , D :: Error >
+trait Settings< D : Db >::fn mode (db : & D :: Conn , reader : & str , now : i64) -> Result < Option < Mode > , D :: Error >
+trait Settings< D : Db >::fn modes (db : & D :: Conn , now : i64) -> Result < Vec < (String , Mode) > , D :: Error >
+trait Settings< D : Db >::fn turn_off (db : & D :: Conn , reader : & str) -> Result < bool , D :: Error >
+trait Settings< D : Db >::fn turn_on (db : & D :: Conn , reader : & str , now : i64) -> Result < Mode , D :: Error >

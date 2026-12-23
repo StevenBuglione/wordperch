@@ -28,7 +28,16 @@ pub enum StoreError {
 
 impl StoreError {
     pub fn is_busy(&self) -> bool {
-        matches!(self, Self::Busy(_))
+        match self {
+            Self::Busy(_) => true,
+            Self::Open { source, .. } => {
+                matches!(
+                    source.sqlite_error_code(),
+                    Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked)
+                )
+            }
+            Self::Sqlite(_) | Self::Backup { .. } | Self::Schema(_) => false,
+        }
     }
 }
 

@@ -143,7 +143,7 @@ impl Threads {
         let mut stopped = stop.subscribe();
         let operation = asked.operation.clone();
         let started = std::time::Instant::now();
-        tokio::spawn(async move {
+        tokio::spawn(wordperch_signals::trace::carry(async move {
             let mut writing = answer(asked);
             let written = tokio::select! {
                 biased;
@@ -175,7 +175,7 @@ impl Threads {
                 })
                 .await,
             );
-        });
+        }));
     }
 
     async fn wind_down(&self, operation: &str, writing: &mut (impl Future<Output = Result<Answer>> + Send + Unpin)) {
