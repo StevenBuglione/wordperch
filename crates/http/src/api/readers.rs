@@ -404,12 +404,15 @@ struct Health {
     disk_total_bytes: Option<i64>,
 }
 
+pub(super) fn disk(folder: &Path) -> Option<(i64, i64)> {
+    let s = rustix::fs::statvfs(folder).ok()?;
+    let total = i64::try_from(s.f_blocks.checked_mul(s.f_frsize)?).ok()?;
+    let usable = i64::try_from(s.f_bavail.checked_mul(s.f_frsize)?).ok()?;
+    Some((total - usable, total))
+}
+
 fn health(state: &Path) -> Health {
-    let disk = rustix::fs::statvfs(state).ok().and_then(|s| {
-        let total = i64::try_from(s.f_blocks.checked_mul(s.f_frsize)?).ok()?;
-        let usable = i64::try_from(s.f_bavail.checked_mul(s.f_frsize)?).ok()?;
-        Some((total - usable, total))
-    });
+    let disk = disk(state);
     Health {
         cpu_percent: cpu_percent(),
         memory_percent: memory_percent(),

@@ -91,6 +91,17 @@ A sign-in through the provider lasts only while the provider keeps confirming it
 - **Refresh checks, within `WORDPERCH_OIDC_CHECK_MINUTES` plus a minute.** When the provider issues refresh tokens, WordPerch uses each sign-in's token on that interval. Some providers need the `offline_access` scope in `WORDPERCH_OIDC_SCOPES` for this. A refused token or a disabled account ends the sign-in. So does an account whose groups no longer grant a role. An administrator who is now only a reader loses the owner session and keeps reading. Refresh tokens are sealed with the installation key.
 - **The session window, within `WORDPERCH_OIDC_SESSION_HOURS`.** A sign-in the provider hasn't confirmed in that time ends, even if the provider can't be reached. Without refresh tokens, nothing renews a sign-in, so readers sign in again, and re-pair TVs, after that many hours.
 
+### Backups and updates
+
+The server backs itself up every night and checks once a day for a newer version. Neither needs setup. See [what it keeps and what it tells you](../docs/v2.0/WP-10-OPERATIONS.md).
+
+| Setting | Effect |
+|---|---|
+| `WORDPERCH_BACKUP_DIR` | Optional. Where backups go. Defaults to `backups` in the state folder. Another disk is safer. |
+| `WORDPERCH_NIGHTLY_BACKUPS` | Optional. Set to `off` if something else already backs this server up. |
+| `WORDPERCH_UPDATE_CHECK` | Optional. Set to `off` to never ask GitHub for newer versions. |
+| `WORDPERCH_UPDATE_URL` | Optional. Another address to ask, with GitHub's releases format. |
+
 ### Readers' automations
 
 Readers send highlights, notes and reading milestones elsewhere from **Settings → Automations**. See [Automations and hooks](../docs/v2.0/platform/automations.md). Webhooks and Readwise work without setup. Two settings change what readers can choose:

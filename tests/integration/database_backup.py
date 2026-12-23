@@ -24,12 +24,13 @@ ROOT = Path(__file__).resolve().parents[2]
 KIND = server_kind()
 # The installed commands: the server's own.
 CLI = rust_server()
-# What a restore clears or rewrites (DatabaseBackup.restore): sessions, devices, the job queue and pending work.
+# What a restore clears or rewrites (sessions, devices, the job queue and pending work), and what the server notices
+# about itself while it runs (its alerts and the newest version it saw).
 VOLATILE = {"admin_session", "bootstrap_challenge", "library_replacement_review", "shared_reading_receipt",
             "shared_reading", "voice_bookmark_turn", "display_command_receipt", "display_reader_session",
             "display_device", "display_pairing", "reading_evidence_writer", "reader_session", "local_provider_grant",
             "ai_operation", "ai_card_action", "ai_card_review", "metadata_schedule", "metadata_job", "server_job",
-            "study_prompt_job"}
+            "study_prompt_job", "server_alert", "server_release"}
 
 
 def run():
@@ -157,6 +158,7 @@ def jobs():
                "WORDPERCH_STATE_DIR": str(state), "WORDPERCH_ASSETS_DIR": str(assets),
                "WORDPERCH_PLUGINS_DIR": str(directory / "plugins"), "WORDPERCH_KEY_FILE": str(directory / "key"),
                "WORDPERCH_BACKUP_DIR": str(backups), "WORDPERCH_BIND_ADDRESS": "127.0.0.1",
+               "WORDPERCH_UPDATE_CHECK": "off", "WORDPERCH_NIGHTLY_BACKUPS": "off",
                "WORDPERCH_WEB_DIR": str(ROOT / "apps/flutter/build/reader"),
                "WORDPERCH_PORT": str(port), "WORDPERCH_LOCAL_PORT": str(port)}
 

@@ -141,14 +141,14 @@ impl<'a> Restoration<'a> {
 
     pub fn stage(&self, source: &Path) -> Result<Manifest, RestoreError> {
         self.discard()?;
-        let staged = self.prepare(source);
+        let staged = self.unpack(source);
         if staged.is_err() {
             drop(self.discard());
         }
         staged
     }
 
-    fn prepare(&self, source: &Path) -> Result<Manifest, RestoreError> {
+    fn unpack(&self, source: &Path) -> Result<Manifest, RestoreError> {
         let info = snapshot::verify(source)?;
         (self.passed)(Step::Checked);
         self.check_space(&info)?;
@@ -310,7 +310,7 @@ impl<'a> Restoration<'a> {
         record(self.state, &Status::new(backup, phase, reason))
     }
 
-    fn discard(&self) -> io::Result<()> {
+    pub fn discard(&self) -> io::Result<()> {
         let next = self.next();
         remove_if_present(&next.join(READY))?;
         if next.is_dir() {

@@ -12295,6 +12295,99 @@ final class RemoteNow {
   };
 }
 
+enum RestoreStatusState {
+  preparing('preparing'),
+  restarting('restarting'),
+  done('done'),
+  failed('failed');
+
+  const RestoreStatusState(this.wire);
+  final String wire;
+
+  static RestoreStatusState fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown RestoreStatusState: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class RestoreStatus {
+  const RestoreStatus({
+    required this.backup,
+    required this.state,
+    required this.at,
+    this.reason,
+    this.advice,
+  });
+
+  factory RestoreStatus.fromJson(Json json) => RestoreStatus(
+    backup: switch (json['backup']) { final v? => v as String, _ => throw const FormatException('backup') },
+    state: switch (json['state']) { final v? => RestoreStatusState.fromJson(v), _ => throw const FormatException('state') },
+    at: switch (json['at']) { final v? => (v as num).toInt(), _ => throw const FormatException('at') },
+    reason: switch (json['reason']) { null => null, final v => v as String },
+    advice: switch (json['advice']) { null => null, final v => v as String },
+  );
+
+  final String backup;
+  final RestoreStatusState state;
+  final int at;
+  final String? reason;
+  final String? advice;
+
+  Json toJson() => {
+    'backup': backup,
+    'state': state.toJson(),
+    'at': at,
+    if (reason != null) 'reason': reason!,
+    if (advice != null) 'advice': advice!,
+  };
+}
+
+enum SavedBackupOrigin {
+  manual('manual'),
+  nightly('nightly'),
+  beforeRestore('before-restore');
+
+  const SavedBackupOrigin(this.wire);
+  final String wire;
+
+  static SavedBackupOrigin fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown SavedBackupOrigin: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class SavedBackup {
+  const SavedBackup({
+    required this.name_,
+    required this.origin,
+    required this.at,
+    required this.bytes,
+  });
+
+  factory SavedBackup.fromJson(Json json) => SavedBackup(
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    origin: switch (json['origin']) { final v? => SavedBackupOrigin.fromJson(v), _ => throw const FormatException('origin') },
+    at: switch (json['at']) { final v? => (v as num).toInt(), _ => throw const FormatException('at') },
+    bytes: switch (json['bytes']) { final v? => (v as num).toInt(), _ => throw const FormatException('bytes') },
+  );
+
+  final String name_;
+  final SavedBackupOrigin origin;
+  final int at;
+  final int bytes;
+
+  Json toJson() => {
+    'name': name_,
+    'origin': origin.toJson(),
+    'at': at,
+    'bytes': bytes,
+  };
+}
+
 final class SavedParagraph {
   const SavedParagraph({
     required this.noteId,
@@ -12532,6 +12625,86 @@ final class SeriesGroups {
 
   Json toJson() => {
     'series': [for (final e in series) e.toJson()],
+  };
+}
+
+final class ServerAlert {
+  const ServerAlert({
+    required this.id,
+    required this.kind,
+    required this.since,
+    this.name_,
+    this.action,
+  });
+
+  factory ServerAlert.fromJson(Json json) => ServerAlert(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    kind: switch (json['kind']) { final v? => v as String, _ => throw const FormatException('kind') },
+    since: switch (json['since']) { final v? => (v as num).toInt(), _ => throw const FormatException('since') },
+    name_: switch (json['name']) { null => null, final v => v as String },
+    action: switch (json['action']) { null => null, final v => v as String },
+  );
+
+  final String id;
+  final String kind;
+  final int since;
+  final String? name_;
+  final String? action;
+
+  Json toJson() => {
+    'id': id,
+    'kind': kind,
+    'since': since,
+    if (name_ != null) 'name': name_!,
+    if (action != null) 'action': action!,
+  };
+}
+
+final class ServerAlerts {
+  const ServerAlerts({
+    required this.alerts,
+  });
+
+  factory ServerAlerts.fromJson(Json json) => ServerAlerts(
+    alerts: switch (json['alerts']) { final v? => [for (final e in v as List) ServerAlert.fromJson(e as Json)], _ => throw const FormatException('alerts') },
+  );
+
+  final List<ServerAlert> alerts;
+
+  Json toJson() => {
+    'alerts': [for (final e in alerts) e.toJson()],
+  };
+}
+
+final class ServerBackups {
+  const ServerBackups({
+    required this.backups,
+    this.running,
+    this.failed,
+    required this.nightly,
+    this.restore,
+  });
+
+  factory ServerBackups.fromJson(Json json) => ServerBackups(
+    backups: switch (json['backups']) { final v? => [for (final e in v as List) SavedBackup.fromJson(e as Json)], _ => throw const FormatException('backups') },
+    running: switch (json['running']) { null => null, final v => ServerJob.fromJson(v as Json) },
+    failed: switch (json['failed']) { null => null, final v => ServerJob.fromJson(v as Json) },
+    nightly: switch (json['nightly']) { final v? => v as bool, _ => throw const FormatException('nightly') },
+    restore: switch (json['restore']) { null => null, final v => RestoreStatus.fromJson(v as Json) },
+  );
+
+  final List<SavedBackup> backups;
+  final ServerJob? running;
+  final ServerJob? failed;
+  final bool nightly;
+  final RestoreStatus? restore;
+
+  Json toJson() => {
+    'backups': [for (final e in backups) e.toJson()],
+    if (running != null) 'running': running!.toJson(),
+    if (failed != null) 'failed': failed!.toJson(),
+    'nightly': nightly,
+    if (restore != null) 'restore': restore!.toJson(),
   };
 }
 
@@ -12789,6 +12962,62 @@ final class ServerSettings {
     if (codexOffered != null) 'codexOffered': codexOffered!,
     if (readerOpenCode != null) 'readerOpenCode': readerOpenCode!.toJson(),
     'codexVoice': codexVoice,
+  };
+}
+
+enum ServerUpdateInstall {
+  container('container'),
+  nix('nix'),
+  other('other');
+
+  const ServerUpdateInstall(this.wire);
+  final String wire;
+
+  static ServerUpdateInstall fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown ServerUpdateInstall: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class ServerUpdate {
+  const ServerUpdate({
+    required this.current,
+    this.latest,
+    required this.newer,
+    this.notes,
+    required this.checks,
+    this.checkedAt,
+    required this.install,
+  });
+
+  factory ServerUpdate.fromJson(Json json) => ServerUpdate(
+    current: switch (json['current']) { final v? => v as String, _ => throw const FormatException('current') },
+    latest: switch (json['latest']) { null => null, final v => v as String },
+    newer: switch (json['newer']) { final v? => v as bool, _ => throw const FormatException('newer') },
+    notes: switch (json['notes']) { null => null, final v => v as String },
+    checks: switch (json['checks']) { final v? => v as bool, _ => throw const FormatException('checks') },
+    checkedAt: switch (json['checkedAt']) { null => null, final v => (v as num).toInt() },
+    install: switch (json['install']) { final v? => ServerUpdateInstall.fromJson(v), _ => throw const FormatException('install') },
+  );
+
+  final String current;
+  final String? latest;
+  final bool newer;
+  final String? notes;
+  final bool checks;
+  final int? checkedAt;
+  final ServerUpdateInstall install;
+
+  Json toJson() => {
+    'current': current,
+    if (latest != null) 'latest': latest!,
+    'newer': newer,
+    if (notes != null) 'notes': notes!,
+    'checks': checks,
+    if (checkedAt != null) 'checkedAt': checkedAt!,
+    'install': install.toJson(),
   };
 }
 

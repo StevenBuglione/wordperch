@@ -260,11 +260,13 @@ Prefetching the next book and evicting originals within the owner's cap run afte
 A backup job or `backup create-with-originals` (`wordperch_store::snapshot`) writes:
 
 - into `WORDPERCH_BACKUP_DIR` (else `backups` in the state folder), owner-only, with abandoned staging folders removed first;
-- a new `wordperch-yyyyMMdd-HHmmss` folder in UTC, with `-2`, `-3` and so on when taken;
-- SQLite's online backup, then each original the editions name (up to 512 MiB, checked by digest);
+- a new `wordperch-yyyyMMdd-HHmmss` folder in UTC, with `-nightly` or `-before-restore` for those, then `-2`, `-3` and so on when taken;
+- SQLite's online backup, then each original the editions name (up to 512 MiB, checked by digest), hard-linked from an earlier backup when it is unchanged and copied when it can't be;
 - the integrity and foreign-key checks, the schema version and the manifest (`tests/fixtures/store/backup-manifest-*.json`), then one rename into place and a verification.
 
 Failures are `backup_write_failed`, `backup_check_failed` and `unexpected_error`. `backup restore` verifies the snapshot, stages a new folder, copies and checks the database and originals, refuses a snapshot newer than the build, clears sessions, devices, codes and grants, marks unfinished AI runs `unknown`, pauses metadata schedules, empties the job queue, runs the checks and moves the folder into place.
+
+A restore from the app (`wordperch_store::replace`, `crates/http/src/api/backups.rs`) stages the same verified copy inside the state folder, carries over today's sessions, displays, push devices and provider sign-ins, and records each step on disk. The server then stops serving, drops its runtime and starts again in the same process (`crates/server/src/main.rs`). The next start swaps the files before it opens the database, and keeps the previous ones until the restored database has migrated and opened. If it can't, they go back. [Restore from the app](../WP-10-OPERATIONS.md#restore-from-the-app) describes what the owner sees.
 
 ### OPDS
 

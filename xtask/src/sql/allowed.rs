@@ -187,6 +187,21 @@ pub(crate) const BUILT: &[Allowed] = &[
         "the migration files, which the migration itself runs",
     ),
     allow(
+        "crates/store/src/replace/carry.rs",
+        "today",
+        "one `DELETE` per table in `KEPT_TODAY`, a list in the code",
+    ),
+    allow(
+        "crates/store/src/replace/carry.rs",
+        "copy",
+        "a table from `KEPT_TODAY` and the columns both databases have for it",
+    ),
+    allow(
+        "crates/store/src/snapshot/reset.rs",
+        "reset",
+        "one `DELETE` per table in `CLEARED`, a list in the code",
+    ),
+    allow(
         "crates/store/src/writes/import.rs",
         "exists",
         "checks the parent table and key columns each kind names",

@@ -19,6 +19,10 @@ use crate::Services;
 
 static WAKE: Notify = Notify::const_new();
 
+pub(super) fn wake() {
+    WAKE.notify_one();
+}
+
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     Admin,
@@ -56,7 +60,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     Ok(finish(Private::After, result))
 }
 
-async fn registered<S: Services>(api: &Api<S>) -> Registered {
+pub(super) async fn registered<S: Services>(api: &Api<S>) -> Registered {
     Registered {
         library: api.serves_library().await,
         catalog_syncs: true,
@@ -185,12 +189,28 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
                 drop(api.db(|store| store.write(|tx| Ok(S::Jobs::prune(tx, now())?))).await);
                 pruned = Some(Instant::now());
             }
-            if *api.queue.started.borrow() {
-                run_waiting_backup(&api, share).await;
+            let started = *api.queue.started.borrow();
+            if started && work(&api, share).await == Next::Restart {
+                return;
             }
             let _ = tokio::time::timeout(Duration::from_secs(1), WAKE.notified()).await;
         }
     });
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Next {
+    Continue,
+    Restart,
+}
+
+async fn work<S: Services>(api: &Arc<Api<S>>, share: Share<'static>) -> Next {
+    if super::backups::run_waiting_restore(api).await {
+        return Next::Restart;
+    }
+    super::backups::queue_nightly(api).await;
+    run_waiting_backup(api, share).await;
+    Next::Continue
 }
 
 async fn run_waiting_backup<S: Services>(api: &Arc<Api<S>>, share: Share<'static>) {
@@ -216,7 +236,13 @@ async fn run_backup<S: Services>(api: &Arc<Api<S>>, run: Run) {
     let ended = api
         .db(move |store| {
             let mut broken = false;
-            let result = S::Jobs::run(store, &directory, &assets, &mut |done, total| {
+            let plan = backup::Plan {
+                directory: &directory,
+                assets: &assets,
+                origin: backup::Origin::of_subject(&progress_run.subject),
+                keep: None,
+            };
+            let result = S::Jobs::run(store, plan, &mut |done, total| {
                 let reported =
                     store.write(|tx| Ok::<_, Error>(S::Jobs::report(tx, &progress_run, done, Some(total), None)?));
                 broken |= reported.is_err();
@@ -250,4 +276,5 @@ async fn run_backup<S: Services>(api: &Arc<Api<S>>, run: Run) {
     if let Err(error) = written {
         tracing::warn!(%error, "A backup's end could not be recorded");
     }
+    api.alerts.look();
 }

@@ -593,7 +593,9 @@ def start(plans, processes, provider=None, owner=None, label=""):
     servers = []
     for index, (kind, state, port, run_env) in enumerate(plans):
         # Each server's own folder for readers' Markdown automations.
-        run_env = dict(run_env, WORDPERCH_AUTOMATION_EXPORT_DIR=str(state / "exports"))
+        # They never ask GitHub for a newer version, and make no backup of their own.
+        run_env = dict(run_env, WORDPERCH_AUTOMATION_EXPORT_DIR=str(state / "exports"),
+                       WORDPERCH_UPDATE_CHECK="off", WORDPERCH_NIGHTLY_BACKUPS="off")
         executable = rust_server()
         recovery = subprocess.check_output([executable, "admin", "recover"], env=run_env,
                                            stderr=subprocess.DEVNULL, text=True).strip()

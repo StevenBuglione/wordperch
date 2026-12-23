@@ -16,6 +16,7 @@ Browser and native clients keep session information and preferences. Offline boo
 
 - **Study and voice** · Core reading and source-based study work without an AI account. A configured model may receive a question and relevant passages. The personal account and live voice previews have separate controls and may send text or audio to the chosen provider. Review the [available features](docs/v2.0/intelligence/implementation.md) and [provider details](docs/v2.0/intelligence/providers.md) before use.
 - **Plugins and notifications** · Approved integrations can contact external services. Review requested plugin permissions and the [notification transport](deploy/README.md#alerts-while-wordperch-is-closed) for your device.
+- **Update check** · Once a day the server asks GitHub whether a newer WordPerch exists. It sends nothing about you, your readers or your books. GitHub sees the server's internet address, as any website does. [Turn it off](deploy/README.md#backups-and-updates) if you prefer.
 - **Exports and sharing** · A shared quote, screenshot, note export or backup may include reading material. Keep those files private unless you intend to share them.
 
 For questions about a particular deployment, contact the person operating that WordPerch server.
