@@ -16,8 +16,8 @@ use wordperch_store::{DATABASE_FILE, Migrator, Store, migrate, migrations, snaps
 const AFTER_SNAPSHOT: &[&str] = &[
     "UPDATE reading_checkpoint SET utf16_offset=200, revision=6, saved_at=1700002000, saved_by='phone' WHERE principal_id='alice'",
     "UPDATE confirmed_reading_range SET end_utf16=200 WHERE principal_id='alice'",
-    "INSERT INTO reader_note(id, principal_id, book_id, edition_id, href, start_offset, end_offset, quote, body, chapter, created_at, updated_at)
-        VALUES('note-9', 'bob', 'night', 'night-e', 'c2.xhtml', 6, 14, 'crossing', 'Who is waiting?', 2, 1700002001, 1700002001)",
+    "INSERT INTO reader_note(id, principal_id, book_id, edition_id, href, start_offset, end_offset, quote, body, chapter, created_at, updated_at, author)
+        VALUES('note-9', 'bob', 'night', 'night-e', 'c2.xhtml', 6, 14, 'crossing', 'Who is waiting?', 2, 1700002001, 1700002001, 'Desk helper')",
     "UPDATE reader_note SET body='Colder.', revision=2, updated_at=1700002002 WHERE id='note-2'",
     "UPDATE reader_note SET body='First light, gulls, then bells.', revision=3, updated_at=1700002003 WHERE id='note-1'",
     "DELETE FROM reader_note WHERE id='highlight-1'",
@@ -171,6 +171,10 @@ fn writes_after_a_snapshot_survive_a_rollback() {
         .get_mut("editions")
         .unwrap()
         .retain(|row| row[0].as_deref() != Some("storm-e"));
+    expected
+        .get_mut("which agent added a note")
+        .unwrap()
+        .retain(|row| row[0].as_deref() != Some("note-storm"));
     let revisions = "SELECT * FROM reader_note_revision ORDER BY 1, 2";
     assert_eq!(readers::rows(&promoted, revisions), readers::rows(&restored, revisions));
     for (name, rows) in &expected {
