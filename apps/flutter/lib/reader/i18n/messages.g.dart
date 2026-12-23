@@ -1760,6 +1760,9 @@ class ReaderStrings {
   String get finishAccountRow => _language == 'es' ? "Elige una contraseña y administra tu servidor desde este teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Çĥööšé å þåššŵöŕđ åñđ ŕûñ ýöûŕ šéŕʋéŕ ƒŕöɱ ţĥîš þĥöñé ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "Choose a password and run your server from this phone";
   String get finishAccountSaveFirst => _language == 'es' ? "Guarda antes tu código de recuperación" : kDebugMode && _language == 'en-XA' ? "⟦Šåʋé ýöûŕ ŕéçöʋéŕý çöđé ƒîŕšţ ŏñé ţŵŏ ţ⟧" : "Save your recovery code first";
   String get finishAccountTitle => _language == 'es' ? "Termina tu cuenta de WordPerch" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñîšĥ ýöûŕ ŴöŕđÞéŕçĥ åççöûñţ ŏñé ţŵŏ ţ⟧" : "Finish your WordPerch account";
+  String get focusTurnEnd => _language == 'es' ? "Fin" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé Éñđ ŏñ⟧" : "The End";
+  String get focusTurnFinish => _language == 'es' ? "Terminar" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñîšĥ ŏñ⟧" : "Finish";
+  String get focusTurnWait => _language == 'es' ? "Esperar" : kDebugMode && _language == 'en-XA' ? "⟦Ŵåîţ ŏ⟧" : "Wait";
   String get kitAllowOnce => _language == 'es' ? "Permitir una vez" : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ öñçé ŏñé⟧" : "Allow once";
   String kitBackTo(Object? v1) => _language == 'es' ? "Volver a $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķ ţö $v1 ŏñ⟧" : "Back to $v1";
   String get kitCancel => _language == 'es' ? "Cancelar" : kDebugMode && _language == 'en-XA' ? "⟦Çåñçéļ ŏñ⟧" : "Cancel";

@@ -4994,5 +4994,17 @@
   "thinkingDidNotWork": {
     "en": "That didn’t work",
     "es": "No funcionó"
+  },
+  "focusTurnFinish": {
+    "en": "Finish",
+    "es": "Terminar"
+  },
+  "focusTurnWait": {
+    "en": "Wait",
+    "es": "Esperar"
+  },
+  "focusTurnEnd": {
+    "en": "The End",
+    "es": "Fin"
   }
 }
