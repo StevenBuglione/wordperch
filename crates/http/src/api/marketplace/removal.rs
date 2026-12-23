@@ -72,18 +72,27 @@ async fn delete_sign_ins<S: Services>(api: &Arc<Api<S>>, programs: &Programs, pr
     let accounts = crate::api::ai_accounts::accounts(api).await?;
     let wanted = provider.to_owned();
     let entry = api.db(move |_| Ok(accounts.get(&wanted).ok())).await?;
+    let readers = api
+        .db(|store| store.read(|db| S::AccountsOwnerReaders::list(db, now())))
+        .await?;
+    let readers: Vec<String> = readers.readers.into_iter().map(|reader| reader.id).collect();
     if let Some(entry) = entry {
-        let readers = api
-            .db(|store| store.read(|db| S::AccountsOwnerReaders::list(db, now())))
-            .await?;
-        for reader in readers.readers {
-            if let Err(error) = entry.connections.disconnect(&reader.id).await {
+        for reader in &readers {
+            if let Err(error) = entry.connections.disconnect(reader).await {
                 tracing::warn!(%error, "a reader's AI sign-in could not be ended with its provider");
             }
         }
     }
-    let removed = runtime.remove_volumes_of(provider).await;
-    removed.map_err(|failure| engine_failure(&failure))?;
+    let removed = runtime.remove_volumes_of(provider, &readers).await;
+    let removed = removed.map_err(|failure| engine_failure(&failure))?;
+    if !removed.unclear.is_empty() {
+        tracing::warn!(
+            volumes = removed.unclear.join(" "),
+            "AI sign-ins from an earlier WordPerch version were left alone, because they belong to no reader here and \
+             may be another WordPerch server's. If no other WordPerch server uses this Podman, remove each with: \
+             podman volume rm <volume>"
+        );
+    }
     let provider = provider.to_owned();
     api.db(move |store| store.write(|tx| S::AccountsVault::remove_every(tx, AI, &provider, now())))
         .await?;

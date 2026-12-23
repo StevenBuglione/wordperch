@@ -13,7 +13,7 @@ use wordperch_agents::recipes::document::{Addresses, Document, MEDIA_TYPE};
 use wordperch_agents::recipes::fetch::Refreshed;
 use wordperch_agents::recipes::programs::{Program, program, provider_of};
 use wordperch_agents::runs::AgentRuns;
-use wordperch_agents::runtime::AgentRuntime;
+use wordperch_agents::runtime::{AgentRuntime, Installation};
 use wordperch_agents::service::Engines;
 use wordperch_intelligence::providers::hosting::Hosting;
 use wordperch_intelligence_api::providers::task::{Draft, TaskRequest};
@@ -315,7 +315,7 @@ async fn a_candidate_recipe_and_its_program_pass_every_check() {
         EngineStatus::Ready { facts, .. } => facts.version.clone(),
         EngineStatus::Unavailable(reason) => panic!("{reason}"),
     };
-    let runtime = AgentRuntime::new(status, &[7; 32]).unwrap();
+    let runtime = AgentRuntime::new(status, &[7; 32], &Installation::named("test").unwrap()).unwrap();
     let canary = setting("WORDPERCH_QUALIFY_CANARY");
     let canaries = [canary.clone(), IMAGE_USER.to_owned()];
     let helpers = PathBuf::from(setting("WORDPERCH_AGENT_HELPERS"));

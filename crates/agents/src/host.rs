@@ -14,13 +14,14 @@ use crate::recipes::document::AMD64;
 use crate::recipes::programs::provider_of;
 use crate::recipes::{self, EgressPlans};
 use crate::runs::AgentRuns;
-use crate::runtime::{AgentRuntime, LimitsFn, VOLUME_KEY, volume_key};
+use crate::runtime::{AgentRuntime, Installation, LimitsFn, VOLUME_KEY, volume_key};
 use crate::sandbox::Role;
 use crate::service::Engines;
 use crate::status::{HarnessesFn, Probe, ViewParts};
 use crate::supervisor::{Clock, EgressState, EgressSupervisor, ImageFn};
 use crate::updates::{HarnessPlan, ImageUpdates, PlansFn, RefreshFn, UpdateRecord};
 
+mod earlier;
 mod installing;
 mod settings;
 
@@ -336,21 +337,22 @@ impl AgentHost {
         if !matches!(status, EngineStatus::Ready { .. }) {
             return Ok(Self::unavailable(engines, schedule, recipes));
         }
-        let probe = Probe::new(engines.clone(), harnesses(&recipes));
+        let installation = Installation::open(state).map_err(|e| e.message().to_owned())?;
+        let probe = Probe::new(engines.clone(), harnesses(&recipes)).on_behalf_of(&installation);
         let ledger: Arc<dyn ImageLedger> = Arc::new(FileLedger::new(&state.join("agent-images.json")));
         let runs = Arc::new(AgentRuns::default());
         let clock: Clock = Arc::new(SystemTime::now);
         let sign_ins = SignIns::open(state);
         let key = volume_key(state).map_err(|e| e.message().to_owned())?;
-        let runtime = AgentRuntime::new(status.clone(), &key)
+        let runtime = AgentRuntime::new(status.clone(), &key, &installation)
             .map_err(|e| e.0)?
             .limited(limits(&recipes, &ledger));
         match runtime.sweep().await {
-            Ok(removed) => tracing::info!(removed, "containers left by the last start were removed"),
+            Ok(removed) => tracing::info!(removed, "containers left by this server's last start were removed"),
             Err(error) => tracing::warn!(error = error.message(), "the container sweep failed"),
         }
-        let images_runtime = AgentRuntime::new(status.clone(), &random_key()).map_err(|e| e.0)?;
-        let egress_runtime = AgentRuntime::new(status, &random_key()).map_err(|e| e.0)?;
+        let images_runtime = AgentRuntime::new(status.clone(), &random_key(), &installation).map_err(|e| e.0)?;
+        let egress_runtime = AgentRuntime::new(status, &random_key(), &installation).map_err(|e| e.0)?;
         let image = bundled_egress_image(&egress_runtime);
         let egress = Egress::supervised(
             egress_runtime,

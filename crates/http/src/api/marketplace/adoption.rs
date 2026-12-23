@@ -1,12 +1,14 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use wordperch_accounts_api::owner_readers::OwnerReaders as _;
 use wordperch_accounts_api::vault::Vault as _;
 use wordperch_agents::host::AgentHost;
 use wordperch_agents::images::FileLedger;
 use wordperch_agents::recipes::programs::PROGRAMS;
 use wordperch_intelligence_api::settings::{Providers, SettingsCalls as _};
 use wordperch_plugins_api::market::Market as _;
+use wordperch_store::now;
 
 use crate::Services;
 use crate::api::Api;
@@ -22,13 +24,31 @@ pub(in crate::api) async fn adopt_signed_in<S: Services>(api: &Arc<Api<S>>, host
     let (Some(runtime), Some(market)) = (&host.runtime, api.plugin_market().await) else {
         return;
     };
+    let readers = readers(api).await;
     let mut programs = Vec::new();
     for program in &PROGRAMS {
-        if runtime.has_volumes_of(&program.provider).await.unwrap_or(false) {
+        if runtime
+            .has_volumes_of(&program.provider, &readers)
+            .await
+            .unwrap_or(false)
+        {
             programs.push(program.id.to_string());
         }
     }
     take_over::<S>(&market, &programs).await;
+}
+
+pub(in crate::api) async fn readers<S: Services>(api: &Arc<Api<S>>) -> Vec<String> {
+    let listed = api
+        .db(|store| store.read(|db| S::AccountsOwnerReaders::list(db, now())))
+        .await;
+    match listed {
+        Ok(listed) => listed.readers.into_iter().map(|reader| reader.id).collect(),
+        Err(error) => {
+            tracing::warn!(%error, "the readers whose AI sign-ins are kept could not be listed");
+            Vec::new()
+        }
+    }
 }
 
 pub(in crate::api) fn connected_programs<S: Services>(market: &S::PluginMarket) -> Option<BTreeSet<String>> {

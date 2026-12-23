@@ -8,7 +8,7 @@ use tokio::io::AsyncReadExt as _;
 use wordperch_agents::discovery::EngineStatus;
 use wordperch_agents::host::Env;
 use wordperch_agents::process::ContainerProcess;
-use wordperch_agents::runtime::{AgentRuntime, ImageBuild};
+use wordperch_agents::runtime::{AgentRuntime, CLAIMED, Earlier, ImageBuild, Installation, Released};
 use wordperch_agents::sandbox::{Network, Role, Run};
 use wordperch_agents::service::Engines;
 use wordperch_agents::tar::{self, TarEntry};
@@ -32,7 +32,7 @@ fn live_env() -> Env {
     })
 }
 
-async fn image(runtime: &AgentRuntime) -> String {
+async fn image(runtime: &AgentRuntime, tag: &str, labels: &BTreeMap<String, String>) -> String {
     let shell = std::fs::read(setting("WORDPERCH_LIVE_BUSYBOX")).expect("a static busybox");
     let mut files = vec![TarEntry::new("bin", None, 0o755).expect("an entry")];
     for name in [
@@ -43,11 +43,11 @@ async fn image(runtime: &AgentRuntime) -> String {
     files.push(TarEntry::new("profile", None, 0o755).expect("an entry"));
     files.push(TarEntry::new("work", None, 0o755).expect("an entry"));
     let build = ImageBuild {
-        tag: "localhost/wordperch-live:1",
+        tag,
         files: &files,
         user: "1000:1000",
         entrypoint: &["/bin/sh".to_owned(), "-c".to_owned()],
-        labels: &BTreeMap::new(),
+        labels,
         from: "scratch",
     };
     runtime.build_image(build).await.expect("the image builds")
@@ -148,8 +148,8 @@ async fn a_private_podman_runs_a_sandboxed_program_and_keeps_its_sign_in() {
         panic!("{status:?}");
     };
     assert_eq!((facts.version.as_str(), facts.rootless), (wanted.as_str(), true));
-    let runtime = AgentRuntime::new(status, &[7; 32]).expect("a runtime");
-    let image = image(&runtime).await;
+    let runtime = AgentRuntime::new(status, &[7; 32], &Installation::named("test").expect("an id")).expect("a runtime");
+    let image = image(&runtime, "localhost/wordperch-live:1", &BTreeMap::new()).await;
 
     let said = run(&runtime, &image, &format!("read go; {PROBE}")).await;
     let lines: Vec<&str> = said.lines().collect();
@@ -197,7 +197,12 @@ async fn a_private_podman_runs_a_sandboxed_program_and_keeps_its_sign_in() {
     assert!(!socket.exists(), "the private socket is gone");
 
     let engines = Engines::system(&env, &identity).await;
-    let runtime = AgentRuntime::new(engines.detect().await, &[7; 32]).expect("a runtime");
+    let runtime = AgentRuntime::new(
+        engines.detect().await,
+        &[7; 32],
+        &Installation::named("test").expect("an id"),
+    )
+    .expect("a runtime");
     assert!(runtime.has_volume("claude", "alice").await.expect("an answer"));
     assert_eq!(run(&runtime, &image, "read go; cat /profile/token").await, "sign-in\n");
     assert_eq!(
@@ -209,4 +214,84 @@ async fn a_private_podman_runs_a_sandboxed_program_and_keeps_its_sign_in() {
     runtime.remove_volume("claude", "alice").await.expect("signed out");
     assert!(!runtime.has_volumes().await.expect("an answer"));
     engines.stop().await;
+}
+
+async fn earlier_version_left(image: &str, more: &[&str]) -> String {
+    let mut create = tokio::process::Command::new(setting("WORDPERCH_LIVE_PODMAN"));
+    create.args(["create", "--network=none", "--label=dev.wordperch.agent=agent"]);
+    create.arg("--label=dev.wordperch.agent.provider=claude");
+    let created = create.args(more).args([image, "sleep 60"]).output().await;
+    let created = created.expect("podman runs");
+    assert!(created.status.success(), "{created:?}");
+    String::from_utf8_lossy(&created.stdout)
+        .trim()
+        .chars()
+        .take(12)
+        .collect()
+}
+
+#[tokio::test]
+#[ignore = "needs a real Podman; run tests/integration/agent_engine.py"]
+async fn two_servers_on_one_podman_leave_each_other_alone() {
+    if std::env::var("WORDPERCH_LIVE_REFUSAL").is_ok() {
+        return;
+    }
+    let env = live_env();
+    let (first, second) = (
+        Engines::system(&env, &format!("first {}", std::process::id())).await,
+        Engines::system(&env, &format!("second {}", std::process::id())).await,
+    );
+    let named = |name: &str| Installation::named(name).expect("an id");
+    let ours = AgentRuntime::new(first.detect().await, &[1; 32], &named("first")).expect("a runtime");
+    let theirs = AgentRuntime::new(second.detect().await, &[2; 32], &named("second")).expect("a runtime");
+    let readers = ["ada".to_owned()];
+    let labels = BTreeMap::from([(CLAIMED.to_owned(), "1".to_owned())]);
+    let image = image(&ours, "localhost/wordperch-shared:1", &labels).await;
+    ours.claim(&image).await.expect("our claim");
+    theirs.claim(&image).await.expect("their claim");
+
+    let volume = ours.volume("claude", "ada", &image).await.expect("a volume");
+    let mut answer = Run::new(Role::Agent, &image, &["read go; echo finished"], "claude");
+    answer.environment.insert("PATH".to_owned(), "/bin".to_owned());
+    answer.volume = Some(volume.clone());
+    let answer = ours.start(&answer).await.expect("an answer starts");
+    let proxy = filtered_network(&ours, &image).await;
+    let provable = earlier_version_left(&image, &[&format!("--volume={volume}:/profile")]).await;
+    let unclear = earlier_version_left(&image, &[]).await;
+
+    let inside = theirs.internal_network("claude").await.expect("a network");
+    assert_ne!(inside, ours.internal_network("claude").await.expect("a network"));
+    assert_eq!(theirs.sweep().await.expect("a sweep"), 0);
+    let left = theirs.sweep_earlier(&readers).await.expect("a sweep");
+    assert_eq!(left.removed, 0);
+    assert!(
+        left.left.contains(&provable) && left.left.contains(&unclear),
+        "{left:?}"
+    );
+    assert_eq!(theirs.count("claude", Role::Agent).await.expect("a count"), 0);
+    let removed = theirs.remove_volumes_of("claude", &readers).await.expect("a removal");
+    assert_eq!(removed.own, Vec::<String>::new());
+    assert_eq!(
+        theirs.release(&image).await.expect("a release"),
+        Released::UsedElsewhere
+    );
+    second.stop().await;
+
+    answer.write(b"go\n").await.expect("the answer goes on");
+    answer.close_input().await;
+    let mut said = String::new();
+    let mut out = answer.stdout().expect("standard output");
+    out.read_to_string(&mut said).await.expect("the answer");
+    assert_eq!((answer.wait().await, said.as_str()), (0, "finished\n"));
+    assert!(proxy.is_alive());
+    assert_eq!(
+        ours.sweep_earlier(&readers).await.expect("a sweep"),
+        Earlier {
+            removed: 1,
+            left: vec![unclear]
+        }
+    );
+    assert_eq!(ours.release(&image).await.expect("a release"), Released::Busy);
+    assert_eq!(ours.sweep().await.expect("a sweep"), 1, "the proxy");
+    first.stop().await;
 }

@@ -46,6 +46,7 @@ struct State {
     connected: BTreeMap<String, Vec<String>>,
     scripts: BTreeMap<String, Transcript>,
     images: BTreeMap<String, Value>,
+    names: BTreeMap<String, String>,
     killed: Vec<String>,
     stopped: Vec<String>,
     next: u32,
@@ -104,7 +105,7 @@ impl FakeEngine {
     }
 
     pub fn image(&self, reference: &str, labels: Value) {
-        lock(&self.state).images.insert(reference.to_owned(), labels);
+        lock(&self.state).keep_image(reference, labels);
     }
 
     pub fn script(&self, image: &str, transcript: Transcript) {
@@ -156,6 +157,22 @@ impl FakeEngine {
         lock(&self.state).containers.len()
     }
 
+    pub fn container_ids(&self) -> Vec<String> {
+        lock(&self.state).containers.keys().cloned().collect()
+    }
+
+    pub fn networks(&self) -> Vec<String> {
+        lock(&self.state).networks.keys().cloned().collect()
+    }
+
+    pub fn image_names(&self, image: &str) -> Vec<String> {
+        lock(&self.state).names_of(image)
+    }
+
+    pub fn keep_container(&self, spec: &Value) -> String {
+        lock(&self.state).keep_container(spec)
+    }
+
     pub fn stopped(&self) -> Vec<String> {
         lock(&self.state).stopped.clone()
     }
@@ -169,6 +186,29 @@ impl Drop for FakeEngine {
     fn drop(&mut self) {
         drop(std::fs::remove_file(&self.socket));
         drop(UnixStream::connect(&self.socket));
+    }
+}
+
+impl State {
+    fn keep_image(&mut self, reference: &str, labels: Value) {
+        self.images.insert(reference.to_owned(), labels);
+        self.names.insert(reference.to_owned(), reference.to_owned());
+    }
+
+    fn names_of(&self, image: &str) -> Vec<String> {
+        let named = |reference: &String| reference == image || inspect::image_id(reference) == image;
+        self.names
+            .iter()
+            .filter(|(_, reference)| named(reference))
+            .map(|(name, _)| name.clone())
+            .collect()
+    }
+
+    fn keep_container(&mut self, spec: &Value) -> String {
+        self.next += 1;
+        let id = format!("c{}", self.next);
+        self.containers.insert(id.clone(), spec.clone());
+        id
     }
 }
 

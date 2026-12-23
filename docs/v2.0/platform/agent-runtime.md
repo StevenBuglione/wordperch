@@ -11,7 +11,7 @@
 | Engine checks (`discovery.rs`) | Before use, the socket must belong to the server's user, the engine must be Podman 4.9 or newer, and Podman's own API must report that it runs rootless. Docker and a rootful Podman are refused. macOS is described [below](#macos). The owner sees why there is no sandbox: "Needs Podman on your server", "Podman 4.3.1 is too old. WordPerch needs 4.9 or newer", "Podman couldn't start. The server needs a systemd user session" or "Podman is installed but isn't answering on your server". |
 | Sandbox shape and gate (`sandbox.rs`) | Builds the create request for three roles: agent, volume preparation and egress proxy. The gate refuses any request that is missing or weakens a setting before the container exists. |
 | Read-back | After the engine creates the container, its inspection must show every setting. A failed check removes the container unstarted. Podman's compatible API lists dropped capabilities by name rather than `ALL`, so the runtime reads the bounding and effective capability sets from Podman's own API. |
-| Runtime manager (`runtime.rs`) | Resolves local images, makes per-reader volumes, creates the internal and egress networks, and starts attached containers. It also sweeps leftover containers at startup. Nothing starts without an engine, and there is no host-process fallback. An attached container's input and output run at the same time over the engine socket, so a program that waits for its input before it prints anything, such as Claude's sign-in, still gets it (#175). |
+| Runtime manager (`runtime.rs`) | Resolves local images, makes per-reader volumes, creates the internal and egress networks, and starts attached containers. It also sweeps the containers this server's own last start left behind (see [Several servers on one Podman](#several-servers-on-one-podman)). Nothing starts without an engine, and there is no host-process fallback. An attached container's input and output run at the same time over the engine socket, so a program that waits for its input before it prints anything, such as Claude's sign-in, still gets it (#175). |
 | Local images (`AgentRuntime::build_image`, `tar.rs`) | Builds an image `FROM scratch` through the engine's `/build`, from files WordPerch hands it in a tar archive, with `pull=0`. Nothing is pulled. The tag must be under `localhost/`. |
 | Volume import (`AgentRuntime::import_volume`) | Fills a new reader volume from a tar archive. Unpacking runs inside an agent container, as the agent's user, with no network, by the volume helper under the name `/bin/tar`. It writes only new files and folders inside the volume. A failed import removes the volume. |
 | Egress proxy (`egress.rs`) | Starts the proxy as its own container and logs every request (see [Egress proxy](#egress-proxy)). |
@@ -40,6 +40,8 @@
 - a staged file and standard input arrived;
 - on the filtered network, the program had no default route, and the proxy container was on both networks;
 - after the service stopped and started again, the reader's volume still held the same file, and the sweep removed what was left behind, including a proxy that had kept running.
+
+On December 23, 2026 `agent_engine.py`'s two checks, now including two servers on one Podman, passed on Podman 5.0.3 and 6.2.1 in a NixOS virtual machine. Neither server could remove the other's running program, proxy, networks, sign-in or image.
 
 An earlier run, before the filtered-network step was added, also passed on 6.1.4 from a process with `NoNewPrivileges`, as the packaged server has.
 
@@ -74,10 +76,36 @@ Volume preparation is a separate container. It runs as root with only `CHOWN`, h
 
 A reader's volume is named `wp-agent-<provider>-<digest>`. The digest is an HMAC of the provider and reader under a server key, so the engine's lists never show who a volume belongs to. The server must keep that key stable, or readers lose their sign-ins. The volume holds the program's sign-in and nothing else. A disconnect removes it.
 
+### Several servers on one Podman
+
+Two WordPerch servers run by the same Linux user, such as an everyday one and a Preview, use the same Podman storage unless one is given its own. Neither may touch what the other uses.
+
+- **Installation id.** Each server makes a random id at its first start and keeps it in its state folder as `agent-installation.id`. It isn't secret and isn't derived from the volume key. Every container, volume and network carries it as `dev.wordperch.agent.installation`. If the file is damaged, AI programs stay off rather than run under a new id. A copy of a state folder that is run beside the original must delete `agent-installation.id` first, or both count as one server.
+- **Containers.** The sweep at startup and the count that makes an update wait look only at containers with the server's own id.
+- **Networks.** Each server has its own, so one server's proxy is never on another's network.
+- **Volumes.** Volume names already differ, because each server has its own volume key. Removing an AI with its sign-ins, and the checks for whether an AI was used before, now also skip volumes with another id.
+- **Images.** Identical images are shared. Each server names the images it uses `localhost/wordperch-in-use/<installation>:<digest>`, and removing one takes away only that server's name. The image itself goes with the last server's name. The owner's status doesn't show a program as installed when only another server uses its image.
+
+Versions before this one (December 23, 2026) put no id on anything, and remove every WordPerch container at startup, whoever started it. **Don't run one of them on the same Podman storage as another server.** Give the second server its own storage with `WORDPERCH_PODMAN`, pointing at a script that adds `--root`, `--runroot` and `--tmpdir`.
+
+After an upgrade, the server removes an old container only if it can prove it's its own, because the container mounts the volume of one of its readers. A normal stop already removes the rest, so there is usually nothing left. After a crash, an old proxy or tools bridge has no volume and nothing says who started it. The server leaves it alone and logs "AI containers from an earlier WordPerch version were left alone" with the container ids. In the same way, it keeps old sign-in volumes that belong to none of its readers, and AI program images built by an earlier version.
+
+To clear them, first make sure that no other WordPerch server uses this Podman. These commands list what has no installation id:
+
+```sh
+podman ps --all --filter label=dev.wordperch.agent --format '{{.ID}} {{.Names}} {{index .Labels "dev.wordperch.agent.installation"}}'
+podman volume ls --filter label=dev.wordperch.agent --format '{{.Name}} {{index .Labels "dev.wordperch.agent.installation"}}'
+podman images --filter label=dev.wordperch.harness
+```
+
+Remove a line that ends without an id with `podman rm --force <container>` or `podman volume rm <volume>`. Deleting a volume signs that reader out. Remove an unused image with `podman rmi <image>`; Podman refuses while a container uses it. The networks `wp-agent-<provider>-int` and `wp-agent-<provider>-out`, which have no id in their names, can go with `podman network rm` once nothing is on them.
+
+A server that is gone for good leaves its names on its images. Remove them with `podman rmi localhost/wordperch-in-use/<installation>:<digest>`.
+
 ### Networks
 
-- `wp-agent-<provider>-int` is created as an internal network. An agent on it has no route out.
-- `wp-agent-<provider>-out` is the egress network. Only the proxy joins it.
+- `wp-agent-<provider>-<installation>-int` is created as an internal network. An agent on it has no route out.
+- `wp-agent-<provider>-<installation>-out` is the egress network. Only the proxy joins it.
 
 An existing network with the wrong isolation is refused rather than reused.
 
@@ -114,7 +142,7 @@ Claude runs only through `ClaudeContainers` (`wordperch_intelligence::providers:
 
 - **Image.** The Claude recipe makes `localhost/wordperch-claude:<version>-<digest>` from scratch. It holds the verified binary at `/opt/claude/claude`, the glibc loader and libraries, the trust store and a `claude` user (`1000`, home `/tmp`). The image carries the binary's SHA-256 as a label. Before every run, `ClaudeContainers` checks that label against the verified install. An image name instead of a local image ID is refused.
 - **Sign-in.** Each reader's sign-in lives in their own volume at `/profile` (`CLAUDE_CONFIG_DIR`). A disconnect removes the volume only after Claude reports that it is signed out.
-- **Network.** Claude joins only `wp-agent-claude-int`. The way out is the proxy, which admits `anthropic.com`, `claude.ai` and `claude.com` and their subdomains.
+- **Network.** Claude joins only `wp-agent-claude-<installation>-int`. The way out is the proxy, which admits `anthropic.com`, `claude.ai` and `claude.com` and their subdomains.
 - **Limits.** Each run is a new agent container, with 2 GiB of memory and 256 processes.
 
 ### On the server
@@ -139,7 +167,7 @@ The server runs readers' Claude through its Claude provider ([#175](https://gith
 - **Recipe.** The approved versions are [recipe files](agent-recipes.md), bundled or fetched from a registry the owner trusts. The server turns a provider's `HarnessRecipe` into an `ImageRecipe` (`image_recipe`): the program, its version, the vendor's published SHA-256 and a revision. The revision is a digest of the whole recipe, so any change to it gives a new tag, `localhost/wordperch-<program>:<version>-<revision>`. A recipe that publishes only a signature is refused until WordPerch can check signatures.
 - **Source.** A `ProgramSource` supplies the program's bytes. A local source reads a program already installed on the server, such as the one Anthropic's installer placed. The vendor download is another source, used only for vendors the owner has [approved](agent-recipes.md#downloads). Whatever the source, the bytes must match the recipe's SHA-256, or nothing is built. The program is never modified.
 - **Build.** The image is built locally `FROM scratch`, or from an approved base pinned by digest that is already on the engine. Nothing is pulled. A recipe may name only a base on the approved list. WordPerch approves none yet, so every image is built from scratch, and a recipe that names a base fails its update with "The recipe's base image is not on the approved list". The program's layout supplies the files around it. Every image carries `dev.wordperch.harness`, `dev.wordperch.harness.version`, the recipe revision and the program's SHA-256, so the owner's status (#178) sees it.
-- **Update.** A candidate replaces the working image only after it passes the qualification smoke test that the caller supplies: a synthetic Explain, the canary files, a refused tool and the sign-in status. If it fails, the candidate is removed, the working image stays, and the reasons are returned for the owner. The removal retries for up to 10 seconds, because the container the smoke test ran in can hold the image for a moment after it stops. After a passing update, the image before is kept for rollback, and older images of the program are removed.
+- **Update.** A candidate replaces the working image only after it passes the qualification smoke test that the caller supplies: a synthetic Explain, the canary files, a refused tool and the sign-in status. If it fails, the candidate is removed, the working image stays, and the reasons are returned for the owner. The removal retries for up to 10 seconds, because the container the smoke test ran in can hold the image for a moment after it stops. After a passing update, the image before is kept for rollback, and older images of the program are removed unless [another server](#several-servers-on-one-podman) uses them.
 - **Ledger.** The image ledger records each program's current and previous image in one private file, replaced atomically. Each image is recorded by its content-addressed ID, together with the program, version, recipe revision and program SHA-256 it was built from. Entries written before these records existed are checked by their program label alone.
 - **Verified before use.** `verified(program)` hands out the current image only if two things hold. First, the engine still has that exact ID: an image is looked up by its ID, so a rebuilt or retagged image cannot stand in for it. Second, its labels still match the record. Otherwise it refuses with the reason, and `current` returns nothing. Agent launchers start from `verified`.
 - **Rollback.** It swaps the current and previous images after checking the previous one the same way. The image it ran is kept, so the owner can switch back.

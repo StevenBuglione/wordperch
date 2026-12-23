@@ -98,7 +98,10 @@ pub(super) fn inspect(spec: &Value, connected: Option<&Vec<String>>) -> Value {
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .map(|m| json!({"Type": m["Type"], "Destination": m["Target"], "RW": m["ReadOnly"] != json!(true)}))
+        .map(|m| {
+            json!({"Type": m["Type"], "Destination": m["Target"], "Name": m["Source"],
+            "RW": m["ReadOnly"] != json!(true)})
+        })
         .collect();
     json!({"HostConfig": host, "Config": {"User": spec["User"]}, "NetworkSettings": {"Networks": networks}, "Mounts": mounts})
 }
