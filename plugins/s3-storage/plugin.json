@@ -1,0 +1,19 @@
+{
+  "id": "s3-storage",
+  "name": "S3 storage",
+  "version": "1.0.0",
+  "api": 2,
+  "apiMinor": 3,
+  "description": "Keeps encrypted copies of the server's backups in S3 storage, Amazon's or any that speaks the same API.",
+  "author": "WordPerch",
+  "permissions": ["network:service"],
+  "provides": [{ "contract": "backup-storage", "version": 1 }],
+  "backupStorage": { "signs": "S3" },
+  "data": {
+    "sends": "Encrypted copies of the server's backups. Only your recovery key opens them",
+    "to": "The S3 storage the owner entered",
+    "kept": "Until WordPerch deletes an old copy",
+    "paidBy": "OWNER",
+    "signIn": "OWNER_KEY"
+  }
+}

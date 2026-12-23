@@ -7,6 +7,10 @@ pub const NIGHTLY_SUBJECT: &str = "nightly";
 pub const NIGHTLY_TITLE: &str = "Nightly backup";
 pub const NIGHTLY_REST: i64 = 6 * 3_600;
 
+const NIGHTLIES: usize = 7;
+const WEEKS: usize = 4;
+const BEFORE_RESTORES: usize = 3;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Ended {
     Failed(&'static str),
@@ -52,6 +56,26 @@ pub struct Saved {
     pub origin: Origin,
     pub at: i64,
     pub bytes: u64,
+}
+
+pub fn surplus(saved: &[Saved]) -> Vec<String> {
+    let of = |origin: Origin| saved.iter().filter(move |found| found.origin == origin);
+    let mut weeks = Vec::new();
+    let mut surplus = Vec::new();
+    for old in of(Origin::Nightly).skip(NIGHTLIES) {
+        let week = (old.at.div_euclid(86_400) + 3).div_euclid(7);
+        if weeks.len() < WEEKS && !weeks.contains(&week) {
+            weeks.push(week);
+        } else {
+            surplus.push(old.name.clone());
+        }
+    }
+    surplus.extend(
+        of(Origin::BeforeRestore)
+            .skip(BEFORE_RESTORES)
+            .map(|old| old.name.clone()),
+    );
+    surplus
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

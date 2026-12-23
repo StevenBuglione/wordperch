@@ -15,6 +15,7 @@ enum OwnerPlace {
   feedback('feedback'),
   settings('settings'),
   backups('backups'),
+  problems('problems'),
   advanced('advanced'),
   automations('automations'),
   customPlugins('custom-plugins'),
@@ -36,7 +37,15 @@ enum OwnerPlace {
     feedback,
     settings,
   ];
-  static const server = [readers, libraries, music, plugins, backups, advanced];
+  static const server = [
+    readers,
+    libraries,
+    music,
+    plugins,
+    backups,
+    problems,
+    advanced,
+  ];
   static const inAdvanced = [
     identity,
     keys,
@@ -150,6 +159,25 @@ enum AdminTask {
     'startBackupJob',
     'restoreServerBackup',
     'deleteServerBackup',
+  }),
+  problems(OwnerPlace.problems, {
+    'serverDiagnostics',
+    'deleteServerDiagnostics',
+    'serverDiagnosticsFile',
+    'serverProblem',
+  }),
+  collector(OwnerPlace.advanced, {
+    'setTelemetryCollector',
+    'removeTelemetryCollector',
+  }),
+  copyBackups(OwnerPlace.backups, {
+    'setBackupStorage',
+    'deleteBackupStorage',
+    'renewRecoveryKey',
+    'confirmRecoveryKey',
+    'copyBackupNow',
+    'findBackupCopies',
+    'restoreBackupCopy',
   }),
   serverVersion(OwnerPlace.overview, {'serverUpdate'}),
   alerts(OwnerPlace.overview, {'serverAlerts', 'snoozeServerAlert'}),

@@ -6,8 +6,8 @@ import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/reader_sheet.dart';
 import '../i18n/language.dart';
-import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
+import 'fixed_sheet.dart';
 
 class OwnerField {
   const OwnerField(
@@ -19,11 +19,12 @@ class OwnerField {
     this.optional = false,
     this.multiline = false,
     this.exact = false,
+    this.wraps = false,
     this.hint,
   });
   final String key, label, value;
   final String? hint;
-  final bool secret, optional, multiline, date, exact;
+  final bool secret, optional, multiline, date, exact, wraps;
 }
 
 Future<Map<String, String>?> ownerForm(
@@ -32,12 +33,14 @@ Future<Map<String, String>?> ownerForm(
   List<OwnerField> fields, {
   String? ok,
   String? detail,
+  Future<String?> Function(Map<String, String> values)? send,
 }) {
   final values = {for (final field in fields) field.key: field.value};
   final save = ok ?? context.words.commonSave;
   final cancel = context.words.commonCancel;
   final phone = displayOf(context).readerChrome;
-  String? expanded;
+  String? expanded, problem;
+  var busy = false;
   void assign(OwnerField field, DateTime date) {
     final day = date.toIso8601String().split('T').first;
     values[field.key] = day;
@@ -110,10 +113,16 @@ Future<Map<String, String>?> ownerForm(
               child: TextFormField(
                 key: ValueKey(f.key),
                 initialValue: f.value,
+                enabled: !busy,
                 obscureText: f.secret,
                 autocorrect: false,
                 enableSuggestions: !f.secret,
-                maxLines: f.multiline ? 5 : 1,
+                minLines: f.wraps ? 1 : null,
+                maxLines: f.multiline
+                    ? 5
+                    : f.wraps
+                    ? 3
+                    : 1,
                 textInputAction: f.multiline
                     ? TextInputAction.newline
                     : f == fields.last
@@ -122,7 +131,15 @@ Future<Map<String, String>?> ownerForm(
                 decoration: InputDecoration(
                   labelText: f.label,
                   helperText: f.hint,
-                  helperMaxLines: 4,
+                  helperMaxLines: phone ? 12 : 4,
+                  helperStyle: phone
+                      ? type(
+                          PhoneType.note,
+                          color: Tones.of(c).secondary,
+                          tracking: -.1,
+                          height: 1.25,
+                        )
+                      : null,
                   border: phone ? InputBorder.none : null,
                   filled: phone ? false : null,
                   contentPadding: phone ? EdgeInsets.zero : null,
@@ -132,17 +149,22 @@ Future<Map<String, String>?> ownerForm(
               ),
             ),
       ];
-      final action = FilledButton(
-        style: phone
-            ? FilledButton.styleFrom(
-                minimumSize: const Size(44, 50),
-                visualDensity: VisualDensity.standard,
-                textStyle: type(17, bold: true),
-              )
-            : null,
-        onPressed: ready ? () => Navigator.pop(c, values) : null,
-        child: Text(save, textAlign: TextAlign.center),
-      );
+      Future<void> finish() async {
+        if (send == null) return Navigator.pop(c, values);
+        FocusScope.of(c).unfocus();
+        rebuild(() {
+          busy = true;
+          problem = null;
+        });
+        final refusal = await send(values);
+        if (!c.mounted) return;
+        if (refusal == null) return Navigator.pop(c, values);
+        rebuild(() {
+          busy = false;
+          problem = refusal;
+        });
+      }
+
       if (!phone) {
         return AlertDialog(
           scrollable: true,
@@ -152,55 +174,44 @@ Future<Map<String, String>?> ownerForm(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [if (detail != null) Text(detail), ...controls],
+              children: [
+                if (detail != null) Text(detail),
+                ...controls,
+                if (problem case final said?) ...[gap(16), SheetProblem(said)],
+              ],
             ),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c), child: Text(cancel)),
-            action,
+            FilledButton(
+              onPressed: ready && !busy ? finish : null,
+              child: busy
+                  ? const SizedBox.square(
+                      dimension: 22,
+                      child: CircularProgressIndicator.adaptive(),
+                    )
+                  : Text(save, textAlign: TextAlign.center),
+            ),
           ],
         );
       }
-      return Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SheetGrip(),
-                SettingsHeading(
-                  title,
-                  leading: circle(
-                    cancel,
-                    Icons.close_rounded,
-                    () => Navigator.pop(c),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: PhoneGroup(controls, elevated: true, footer: detail),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: action,
-                ),
-              ],
-            ),
-          ),
-        ),
+      return FixedSheet(
+        title,
+        [
+          gap(18),
+          PhoneGroup(controls, elevated: true, footer: detail),
+          if (problem case final said?) SheetProblem(said),
+        ],
+        busy: busy,
+        main: (label: save, run: ready ? finish : null),
+        second: (label: cancel, run: () => Navigator.pop(c)),
       );
     },
   );
   if (!phone) return showDialog(context: context, builder: form);
-  return showReaderSheet<Map<String, String>>(
-    context: context,
-    backgroundColor: Tones.of(context).raised,
-    rounded: true,
+  return showFixedSheet<Map<String, String>>(
+    context,
+    Builder(builder: form),
     timing: SheetMotion.form,
-    builder: form,
   );
 }

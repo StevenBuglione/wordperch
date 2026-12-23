@@ -81,7 +81,10 @@ fn anything_sealed_is_found() {
         "INSERT INTO server_secret(name,ciphertext,updated_at) VALUES('speech.key',X'01',0)",
         "INSERT INTO automation(id,principal_id,target,label,events,config,created_at,updated_at,secret)
          VALUES('a','r','webhook','Hook','[]','{}',0,0,X'01')",
+        "INSERT INTO telemetry_collector VALUES(1,'https://collector.example.com',X'01',0)",
         "INSERT INTO server_setting(name,value) VALUES('push.vapid.private','AQ==')",
+        "INSERT INTO backup_storage(singleton,address,bucket,region,key_id,secret) VALUES(1,'a','b','r','k',X'01')",
+        "INSERT INTO backup_storage_former(set_id,set_key,since) VALUES('s',X'01',0)",
     ] {
         let (_dir, db) = database();
         db.execute(sealed, []).unwrap();
@@ -97,6 +100,7 @@ fn what_is_stored_unsealed_is_not_mistaken_for_it() {
         "INSERT INTO library_member(connection_id,key,name,provider,position,owner_link,added_at)
          VALUES('c','k','Shelf','folder',1,X'',0)",
         "INSERT INTO oidc_sign_in(id,issuer,subject,role,signed_in_at,checked_at) VALUES('s','i','u','reader',0,0)",
+        "INSERT INTO telemetry_collector VALUES(1,'https://collector.example.com',NULL,0)",
         "INSERT INTO server_setting(name,value) VALUES('push.vapid.public','AQ==')",
     ] {
         db.execute(plain, []).unwrap();

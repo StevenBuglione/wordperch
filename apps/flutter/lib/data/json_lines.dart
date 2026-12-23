@@ -65,6 +65,16 @@ extension JsonLines on Api {
       }
     }
 
+    final trace = watch?.trace();
+    if (trace != null) {
+      headers['traceparent'] = '00-${trace.trace}-${trace.span}-01';
+    }
+    final took = Stopwatch()..start();
+    void answered(int? status) {
+      if (trace == null) return;
+      watch!.answered(op, trace, took.elapsed, status: status, waits: true);
+    }
+
     _inFlight.add(abort);
     var read = 0;
     try {
@@ -85,6 +95,7 @@ extension JsonLines on Api {
           ? sent.timeout(timeout)
           : sent);
       check();
+      answered(response.statusCode);
       if (cookies != null) {
         final values = response.headersSplitValues['set-cookie'];
         if (values != null) await cookies.accept(uri, values);
@@ -127,8 +138,10 @@ extension JsonLines on Api {
       check();
     } on TimeoutException {
       expire();
+      answered(null);
       throw const ApiFailure(0, 'timeout');
     } on http.ClientException {
+      if (timedOut || !_closed && !abort.isCompleted) answered(null);
       if (timedOut) throw const ApiFailure(0, 'timeout');
       throw ApiFailure(
         0,

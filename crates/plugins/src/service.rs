@@ -119,7 +119,7 @@ pub(crate) fn check(
     Ok(reserved)
 }
 
-fn told(error: ServiceError) -> wit::ServiceError {
+pub(crate) fn told(error: ServiceError) -> wit::ServiceError {
     match error {
         ServiceError::Refused(reason) => wit::ServiceError::Refused(reason),
         ServiceError::KeyRejected => wit::ServiceError::KeyRejected,

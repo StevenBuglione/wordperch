@@ -2,12 +2,13 @@ use std::sync::Arc;
 
 use wordperch_harness_api::{ACTIONS, Conversation, Failure, Problem, Tools, VoiceFunction};
 use wordperch_intelligence_api::voice::session::{INTERNAL, Outgoing, Wire};
+use wordperch_signals::event::Outcome as Ending;
 use wordperch_store::Error;
 use wordperch_voice_api::{About, LiveTool, Payer};
 
 use super::{Talk, deny, helper};
 use crate::gate::{self, Record, Usage};
-use crate::tasks::model::{Sent, TaskKind, TaskProvider};
+use crate::tasks::model::{Sent, Status, TaskKind, TaskProvider};
 use crate::tasks::store::{Handle, Start};
 use crate::voice::board::Board;
 use crate::voice::stage::{self, Book};
@@ -190,4 +191,17 @@ pub(super) fn start_task(talk: &Talk) -> Option<Arc<Handle>> {
         destination: about.destination.clone(),
     });
     Some(handle)
+}
+
+pub(super) fn end_task(handle: &Handle, ending: &str, dropped: &'static str) {
+    match ending {
+        "turn_limit" => handle.signal.ending(Ending::TooManySteps),
+        "time_limit" => handle.signal.ending(Ending::OutOfTime),
+        _ => {}
+    }
+    match ending {
+        "stopped" => handle.end(Status::Stopped, None),
+        "dropped" => handle.end(Status::Failed, Some(dropped)),
+        _ => handle.end(Status::Done, None),
+    }
 }

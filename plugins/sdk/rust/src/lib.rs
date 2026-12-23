@@ -1,3 +1,4 @@
+pub mod backup_storage;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod contract;
 mod contributions;
@@ -79,6 +80,15 @@ macro_rules! export {
 
         #[cfg(not(target_arch = "wasm32"))]
         const _: fn() = || <__WordPerchExports as $crate::__private::Exports>::with(|_| ());
+    };
+    ($plugin:ty, backup_storage) => {
+        $crate::export!($plugin);
+
+        #[cfg(target_arch = "wasm32")]
+        $crate::backup_storage::bindings::export_part!(__WordPerchExports with_types_in $crate::backup_storage::bindings);
+
+        #[cfg(not(target_arch = "wasm32"))]
+        const _: fn() = || $crate::backup_storage::exported::<__WordPerchExports>();
     };
     ($plugin:ty, music $(, $capability:ident)*) => {
         $crate::export!($plugin);

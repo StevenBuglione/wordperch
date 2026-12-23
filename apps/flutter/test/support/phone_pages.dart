@@ -36,6 +36,7 @@ import 'package:wordperch_playground/reader/passkey_settings.dart';
 import 'package:wordperch_playground/reader/tab_settings.dart';
 import 'package:wordperch_playground/studio/music/replies.dart';
 
+import 'backup_pages.dart';
 import 'lock.dart';
 import 'music.dart';
 import 'phone_tour.dart';
@@ -589,6 +590,8 @@ final phonePages = <PhonePage>[
   _server('A plugin', 'plugins', ['ChatGPT']),
   _server('An installed plugin', 'plugins', ['Claude']),
   _server('Backups', '', ['Backups']),
+  _server('Problems', 'problems'),
+  _server('A problem', 'problems', ['The app closed unexpectedly']),
   _server('Server, Advanced', 'advanced'),
   _server('Company sign-in', 'sign-in'),
   _server('API keys', 'keys'),
@@ -603,6 +606,7 @@ final phonePages = <PhonePage>[
   _server('Server name', '', ['Server name']),
   _server('Server update', '', ['Updates']),
   _server('A backup', 'backups', ['Nightly · 1.2 GB']),
+  ...backupPages,
   _server('Messages', 'feedback'),
   _music('Music on the server', (t) => t.visit(['admin', 'music'])),
   _music('Add a music folder', (t) async {
@@ -650,7 +654,6 @@ const unopened = <String, String>{
   'CustomPluginsPage': _wide,
   'DeviceAccountRow': _device,
   'HomeSettings': _wide,
-  'OwnerField': 'The form it belongs to is Invite a reader',
   'ReadingSettingsPage': _wide,
   'SavedSettings': _device,
   'SettingsFrame': _wide,

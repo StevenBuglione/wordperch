@@ -6,6 +6,7 @@ import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
 import 'agent_program_row.dart';
 import 'common.dart';
+import 'copy_words.dart';
 
 String _people(ReaderStrings w, List<String> people) {
   final (:names, :more) = namedPeople(people);
@@ -26,8 +27,13 @@ List<String> restoreWarning(
     w.backupsPasswordsBeforeUnknown,
 ];
 
-String _finished(ReaderStrings w, RestoreWatch watch) => [
+String _finished(
+  ReaderStrings w,
+  RestoreWatch watch, {
+  required bool copying,
+}) => [
   w.backupsStageDoneNote,
+  if (watch.ofCopy && !copying) w.copiesSetUpAgain,
   if (watch.accessUnknown) w.backupsAccessUnknown,
   if (watch.changes.passkeys case final people?)
     if (people.isNotEmpty) w.backupsPasskeysAfter(_people(w, people)),
@@ -38,8 +44,14 @@ String _finished(ReaderStrings w, RestoreWatch watch) => [
 ].join('\n\n');
 
 class RestoreProgress extends StatelessWidget {
-  const RestoreProgress(this.watch, this.leave, {super.key});
+  const RestoreProgress(
+    this.watch,
+    this.leave, {
+    required this.copying,
+    super.key,
+  });
   final RestoreWatch watch;
+  final bool copying;
   final VoidCallback leave;
 
   @override
@@ -47,6 +59,7 @@ class RestoreProgress extends StatelessWidget {
     final w = context.words;
     final tones = ProgramTones(context);
     final (title, note) = switch (watch.stage) {
+      RestoreStage.fetching => (w.copiesFetching, w.copiesFetchingNote),
       RestoreStage.preparing => (
         w.backupsStagePreparing,
         w.backupsStagePreparingNote,
@@ -56,10 +69,19 @@ class RestoreProgress extends StatelessWidget {
         w.backupsStageRestartingNote,
       ),
       RestoreStage.slow => (w.backupsStageSlow, w.backupsStageSlowNote),
-      RestoreStage.done => (w.backupsStageDone, _finished(w, watch)),
+      RestoreStage.done => (
+        w.backupsStageDone,
+        _finished(w, watch, copying: copying),
+      ),
       RestoreStage.failed => (
         w.backupsStageFailed,
-        [w.backupsStageFailedNote, watch.advice].nonNulls.join('\n\n'),
+        [
+          w.backupsStageFailedNote,
+          if (watch.unfetched case final trouble?)
+            copyAdvice(w, trouble)
+          else
+            watch.advice,
+        ].nonNulls.join('\n\n'),
       ),
     };
     final mark = switch (watch.stage) {
@@ -73,6 +95,7 @@ class RestoreProgress extends StatelessWidget {
         size: 56,
         color: tones.bad,
       ),
+      RestoreStage.fetching ||
       RestoreStage.preparing ||
       RestoreStage.restarting ||
       RestoreStage.slow => const SizedBox.square(
@@ -106,6 +129,16 @@ class RestoreProgress extends StatelessWidget {
               ],
             ),
           ),
+          if (watch.stage == RestoreStage.fetching) ...[
+            gap(26),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: watch.fetched?.share,
+                minHeight: 6,
+              ),
+            ),
+          ],
           if (watch.ended) ...[
             gap(30),
             SizedBox(

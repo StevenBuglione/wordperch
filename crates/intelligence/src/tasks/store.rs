@@ -185,11 +185,14 @@ impl Tasks {
     pub async fn run<T>(&self, handle: &Arc<Handle>, work: impl Future<Output = Result<T>>) -> Result<T> {
         let mut stop = handle.stop_signal();
         handle.set_running(true);
-        let result = tokio::select! {
-            biased;
-            result = work => result,
-            _ = stop.wait_for(|stopped| *stopped) => Err(Error::Failure(STOPPED)),
+        let working = async {
+            tokio::select! {
+                biased;
+                result = work => result,
+                _ = stop.wait_for(|stopped| *stopped) => Err(Error::Failure(STOPPED)),
+            }
         };
+        let result = handle.signal.trace().clone().scope(working).await;
         handle.set_running(false);
         match result {
             Ok(value) => {
@@ -206,6 +209,7 @@ impl Tasks {
                 Err(Error::Failure(reason))
             }
             Err(other) => {
+                handle.signal.failed(&other.to_string());
                 handle.end(Status::Failed, Some("server_error"));
                 Err(other)
             }
@@ -417,6 +421,16 @@ fn write(store: &Store, task: &Task) -> Result<()> {
         )?;
         Ok(())
     })
+}
+
+const fn signalled(kind: TaskKind) -> &'static str {
+    match (kind, mode(kind)) {
+        (_, Some(mode)) => mode,
+        (TaskKind::PrepareBooks, None) => "prepare_books",
+        (TaskKind::HomeEdition, None) => "home_edition",
+        (TaskKind::Preview, None) => "preview",
+        (_, None) => "other",
+    }
 }
 
 pub const fn mode(kind: TaskKind) -> Option<&'static str> {

@@ -12,9 +12,9 @@ use wordperch_jobs_api::{
 };
 use wordperch_store::{Error, now};
 
-use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, owner, token, trusted, untrusted};
 use super::support::error;
+use super::{Api, diagnostics};
 use crate::Services;
 
 static WAKE: Notify = Notify::const_new();
@@ -233,32 +233,41 @@ async fn run_waiting_backup<S: Services>(api: &Arc<Api<S>>, share: Share<'static
 async fn run_backup<S: Services>(api: &Arc<Api<S>>, run: Run) {
     let (directory, assets) = (api.config.backups.clone(), api.config.assets.clone());
     let progress_run = run.clone();
-    let ended = api
-        .db(move |store| {
-            let mut broken = false;
-            let plan = backup::Plan {
-                directory: &directory,
-                assets: &assets,
-                origin: backup::Origin::of_subject(&progress_run.subject),
-                keep: None,
-            };
-            let result = S::Jobs::run(store, plan, &mut |done, total| {
-                let reported =
-                    store.write(|tx| Ok::<_, Error>(S::Jobs::report(tx, &progress_run, done, Some(total), None)?));
-                broken |= reported.is_err();
-                reported.unwrap_or(false)
-            });
-            Ok(match result {
-                Ok(_) => Ok(()),
-                Err(_) if broken => Err(backup::Ended::Failed("unexpected_error")),
-                Err(ended) => Err(ended),
-            })
+    let work = api.db(move |store| {
+        let mut broken = false;
+        let plan = backup::Plan {
+            directory: &directory,
+            assets: &assets,
+            origin: backup::Origin::of_subject(&progress_run.subject),
+            keep: None,
+        };
+        let result = S::Jobs::run(store, plan, &mut |done, total| {
+            let reported =
+                store.write(|tx| Ok::<_, Error>(S::Jobs::report(tx, &progress_run, done, Some(total), None)?));
+            broken |= reported.is_err();
+            reported.unwrap_or(false)
+        });
+        Ok(match result {
+            Ok(_) => Ok(()),
+            Err(_) if broken => Err(backup::Ended::Failed("unexpected_error")),
+            Err(ended) => Err(ended),
         })
-        .await
-        .unwrap_or(Err(backup::Ended::Failed("unexpected_error")));
-    if let Err(backup::Ended::Failed(reason)) = &ended {
-        tracing::warn!(job = %run.id, reason, "A backup failed");
-    }
+    });
+    let ended = diagnostics::job(
+        "backup",
+        async {
+            let ended = work.await.unwrap_or(Err(backup::Ended::Failed("unexpected_error")));
+            if let Err(backup::Ended::Failed(reason)) = &ended {
+                tracing::warn!(job = %run.id, reason, "A backup failed");
+            }
+            ended
+        },
+        |ended| match ended {
+            backup::Ended::Failed(reason) => Some(*reason),
+            backup::Ended::Superseded => Some("superseded"),
+        },
+    )
+    .await;
     let written = api
         .db(move |store| {
             store.write(|tx| {
@@ -277,4 +286,5 @@ async fn run_backup<S: Services>(api: &Arc<Api<S>>, run: Run) {
         tracing::warn!(%error, "A backup's end could not be recorded");
     }
     api.alerts.look();
+    api.copies.look();
 }

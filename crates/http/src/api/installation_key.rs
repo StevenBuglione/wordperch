@@ -1,13 +1,16 @@
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
+use std::time::Duration;
 
 use rusqlite::Connection;
 use serde::Serialize;
 use wordperch_crypto::tink::{self, FirstKey};
-use wordperch_store::StoreError;
+use wordperch_store::{Store, StoreError, StoreOptions};
 
 use super::ApiConfig;
+
+const PATIENCE: Duration = Duration::from_mins(2);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -46,14 +49,18 @@ pub(super) fn before_serving(config: &ApiConfig) {
     match prepare(&config.state, path) {
         Prepared::Kept => {}
         Prepared::Made => tracing::info!(
-            "made this server's encryption key at {shown}; keep a copy of it apart from your database backups"
+            path = %shown,
+            "made this server's encryption key; keep a copy of it apart from your database backups"
         ),
         Prepared::Lost => tracing::error!(
-            "the encryption key is missing from {shown}, and this server already holds sign-ins locked with it. \
+            path = %shown,
+            "the encryption key is missing, and this server already holds sign-ins locked with it. \
              WordPerch won't make a new one. Put the original key file back, then restart WordPerch"
         ),
         Prepared::Refused(reason) => tracing::error!(
-            "WordPerch couldn't save its encryption key at {shown}: {reason}. Let WordPerch write there, then \
+            path = %shown,
+            reason = %reason,
+            "WordPerch couldn't save its encryption key. Let WordPerch write there, then \
              restart it. Libraries and AI accounts can't be connected until then"
         ),
     }
@@ -71,19 +78,28 @@ fn prepare(state: &Path, path: &Path) -> Prepared {
     if !file.exists() || wordperch_store::upgrade_interrupted(state) {
         return Prepared::Refused("the database isn't ready".to_owned());
     }
-    let made = wordperch_store::Store::open(&file).and_then(|store| {
-        store.write(|tx| {
-            if missing(path) && wordperch_store::holds_sealed_data(tx)? {
-                return Ok::<_, StoreError>(Prepared::Lost);
-            }
-            Ok(match tink::make_first_key(path) {
-                Ok(FirstKey::Made) => Prepared::Made,
-                Ok(FirstKey::AlreadyThere) => Prepared::Kept,
-                Err(error) => Prepared::Refused(reason(path, &error)),
-            })
+    in_turn(&file, path, StoreOptions::default(), PATIENCE)
+}
+
+fn in_turn(file: &Path, path: &Path, options: StoreOptions, patience: Duration) -> Prepared {
+    wordperch_store::block_until_free(patience, || match make(file, path, options) {
+        Err(error) if error.is_busy() && !missing(path) => Ok(Prepared::Kept),
+        made => made,
+    })
+    .unwrap_or_else(|error| Prepared::Refused(error.to_string()))
+}
+
+fn make(file: &Path, path: &Path, options: StoreOptions) -> Result<Prepared, StoreError> {
+    Store::open_with(file, options)?.write(|tx| {
+        if missing(path) && wordperch_store::holds_sealed_data(tx)? {
+            return Ok(Prepared::Lost);
+        }
+        Ok(match tink::make_first_key(path) {
+            Ok(FirstKey::Made) => Prepared::Made,
+            Ok(FirstKey::AlreadyThere) => Prepared::Kept,
+            Err(error) => Prepared::Refused(reason(path, &error)),
         })
-    });
-    made.unwrap_or_else(|error| Prepared::Refused(error.to_string()))
+    })
 }
 
 fn reason(path: &Path, error: &wordperch_crypto::Error) -> String {

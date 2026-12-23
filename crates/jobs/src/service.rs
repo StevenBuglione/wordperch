@@ -17,6 +17,11 @@ impl Queue<Sqlite> for Jobs {
     }
 
     #[inline]
+    fn queued(db: &Connection) -> rusqlite::Result<u32> {
+        crate::queued(db)
+    }
+
+    #[inline]
     fn claim(db: &Connection, share: Share<'_>, token: &str, now: i64) -> rusqlite::Result<Option<Run>> {
         crate::claim(db, share, token, now)
     }
@@ -120,6 +125,11 @@ impl Backup<Sqlite> for Jobs {
     #[inline]
     fn remove(directory: &Path, name: &str) -> std::io::Result<bool> {
         crate::backup::remove(directory, name)
+    }
+
+    #[inline]
+    fn adopt(directory: &Path, folder: &Path, made_at: i64) -> std::io::Result<String> {
+        crate::backup::adopt(directory, folder, made_at)
     }
 
     #[inline]

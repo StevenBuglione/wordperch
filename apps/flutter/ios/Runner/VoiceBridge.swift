@@ -68,6 +68,8 @@ final class VoiceBridge {
         name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
     center.addObserver(self, selector: #selector(devicesChanged),
         name: .AVAudioEngineConfigurationChange, object: nil)
+    center.addObserver(self, selector: #selector(moved),
+        name: AVAudioSession.routeChangeNotification, object: nil)
   }
 
   private var allowed: Bool { AVAudioApplication.shared.recordPermission == .granted }
@@ -403,6 +405,16 @@ final class VoiceBridge {
     DispatchQueue.main.async { [weak self] in
       guard let self, self.engine != nil else { return }
       self.fail("reset")
+    }
+  }
+
+  @objc private func moved(_ notice: Notification) {
+    let reason = (notice.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt)
+      .flatMap(AVAudioSession.RouteChangeReason.init)
+    guard reason == .newDeviceAvailable || reason == .oldDeviceUnavailable else { return }
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.engine != nil else { return }
+      self.events.invokeMethod("moved", arguments: nil)
     }
   }
 

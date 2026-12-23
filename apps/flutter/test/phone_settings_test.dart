@@ -22,7 +22,7 @@ const pageFiles = {
   SettingsRow.intelligence: ['$settings/phone_ai.dart'],
   SettingsRow.notifications: ['$settings/phone_notifications.dart'],
   SettingsRow.library: ['$settings/phone_library.dart'],
-  SettingsRow.help: ['$settings/phone_help.dart'],
+  SettingsRow.help: ['$settings/phone_help.dart', '$settings/diagnostics.dart'],
 };
 
 const placeFiles = {
@@ -44,6 +44,7 @@ const placeFiles = {
     '$market/progress.dart',
   ],
   OwnerPlace.backups: ['$admin/backups.dart'],
+  OwnerPlace.problems: ['$admin/problems.dart'],
   OwnerPlace.advanced: ['$admin/advanced.dart'],
   OwnerPlace.identity: ['$admin/identity.dart'],
   OwnerPlace.keys: ['$admin/keys.dart'],
@@ -77,6 +78,7 @@ const plainFiles = [
   'lib/reader/intelligence/model_controls.dart',
   '$market/ai_to_add.dart',
   '$market/sign_in_after.dart',
+  '$admin/backup_copies.dart',
   '$admin/person_ai.dart',
   '$admin/permissions.dart',
   '$admin/folders.dart',

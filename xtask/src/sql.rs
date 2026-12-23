@@ -21,6 +21,9 @@ pub(crate) fn check() -> anyhow::Result<()> {
     let (state, assets) = (folder.path().join("state"), folder.path().join("assets"));
     wordperch_store::migrate(&state, &assets).context("migrating a fresh database")?;
     let db = Connection::open(state.join(wordperch_store::DATABASE_FILE))?;
+    let records = std::fs::read_to_string(root.join("crates/telemetry/schema.sql"))?;
+    db.execute_batch(&records)
+        .context("the diagnostics file's own schema")?;
     let mut problems = Vec::new();
     let mut used_unprepared = vec![false; allowed::UNPREPARED.len()];
     for statement in &found.statements {

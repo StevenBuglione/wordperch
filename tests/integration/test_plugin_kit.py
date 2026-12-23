@@ -87,7 +87,7 @@ class TemplatesBuild(unittest.TestCase):
         self.assertEqual(built.returncode, 0, built.stderr[-4000:])
         out = pathlib.Path(built.stdout.strip().splitlines()[-1])
         members = sorted(f"{name}.wasm" for kind in KINDS
-                         for name in (f"kit-{kind}", f"{kind[:2]}-abcdefghij-klmnopqrst-uvwxyzabcd-efgh"))
+                         for name in (f"kit-{kind}", f"{kind[0]}{kind[-1]}-abcdefghij-klmnopqrst-uvwxyzabcd-efgh"))
         self.assertEqual(sorted(p.name for p in (out / "member").iterdir()), members)
         self.assertEqual(sorted(p.name for p in (out / "alone").iterdir()), [f"alone-{kind}.wasm" for kind in KINDS])
         for package in out.glob("*/*.wasm"):

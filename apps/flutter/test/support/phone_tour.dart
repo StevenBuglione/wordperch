@@ -13,8 +13,10 @@ import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/biometrics.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/device_storage.dart';
+import 'package:wordperch_playground/data/diagnostics/reports.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/domain/store_build.dart';
+import 'package:wordperch_playground/reader/admin/fixed_sheet.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/device_style.dart';
@@ -86,6 +88,7 @@ class PhoneTour {
     bool store = storeBuild,
     Widget Function(Widget app, StudioLibrary library)? around,
     ChatPreviewState? chats,
+    DeviceReports? reports,
   }) async {
     final insets = const FakeViewPadding(top: 59, bottom: 34);
     tester.view
@@ -113,6 +116,7 @@ class PhoneTour {
       final api = library.open(
         tv: false,
         store: store,
+        watch: reports,
         wrap: (inner) => SampleReplies(
           talks = ChatPreviewClient(
             inner,
@@ -187,6 +191,11 @@ class PhoneTour {
 
   Future<void> panel(Widget content) async {
     start(showPanel<void>(context, content));
+    await settle();
+  }
+
+  Future<void> sheet(Widget content) async {
+    start(showFixedSheet<void>(context, content));
     await settle();
   }
 

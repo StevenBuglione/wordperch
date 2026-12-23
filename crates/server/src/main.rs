@@ -12,14 +12,16 @@ use std::io::Write as _;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, bail};
 use clap::{Parser, Subcommand};
 use tokio::sync::watch;
 use wordperch_http::api::{ApiConfig, Upkeep};
 use wordperch_http::{FrontDoor, Release};
-use wordperch_store::replace::{Outcome, Restoration};
+use wordperch_signals::event::{Job, Outcome as Went, Started};
+use wordperch_signals::{Label, Name, Trace};
+use wordperch_store::replace::{self, Outcome, Restoration};
 
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
@@ -159,6 +161,7 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
             shelf: wordperch_plugins::shelf::source(&raw),
         },
         upkeep: Upkeep::read(&raw, VERSION.trim()),
+        development_mode: var("WORDPERCH_DEVELOPMENT_MODE").as_deref() == Some("true"),
     })
 }
 
@@ -182,10 +185,9 @@ fn plugins_folder(set: Option<String>, state: &std::path::Path) -> PathBuf {
 fn main() -> anyhow::Result<ExitCode> {
     drop(wordperch_net::provider().install_default());
     let cli = Cli::parse();
-    tracing_subscriber::fmt()
-        .with_env_filter(tracing_subscriber::EnvFilter::try_from_env("WORDPERCH_LOG").unwrap_or_else(|_| "info".into()))
-        .with_writer(std::io::stderr)
-        .init();
+    wordperch_signals::log::start(
+        tracing_subscriber::EnvFilter::try_from_env("WORDPERCH_LOG").unwrap_or_else(|_| "info".into()),
+    );
     match cli.command {
         Some(Command::Line(args)) => Ok(commands::run(commands::Line::parse(&args))),
         Some(Command::Plugins {
@@ -203,6 +205,7 @@ enum Ended {
 fn run() -> anyhow::Result<ExitCode> {
     let mut stopping = None;
     loop {
+        let started = Instant::now();
         let settings = Settings::from_env()?;
         if let Err(problem) = migrate_store() {
             return Ok(commands::refused(&problem));
@@ -213,7 +216,7 @@ fn run() -> anyhow::Result<ExitCode> {
             None => stopping.insert(watch_signals()?).clone(),
         };
         let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
-        let ended = runtime.block_on(serve(settings, stop));
+        let ended = runtime.block_on(serve(settings, stop, started));
         runtime.shutdown_timeout(Duration::from_secs(10));
         match ended? {
             Ended::Stopped => return Ok(ExitCode::SUCCESS),
@@ -266,12 +269,26 @@ fn tell_restore(outcome: Outcome, state: &std::path::Path) {
         Outcome::Nothing => {}
         Outcome::Restored => {
             tracing::info!("the server now runs with the restored backup");
-            let effects = wordperch_store::replace::status(state).and_then(|found| found.effects);
+            let effects = replace::status(state).and_then(|found| found.effects);
             if effects.is_some_and(|effects| !effects.access_kept) {
                 tracing::warn!("what was revoked since that backup could not be read, so some access may be back");
             }
         }
-        Outcome::Failed(why) => tracing::warn!(why, "the backup was not restored; the server keeps what it had"),
+        Outcome::Failed(why) => Trace::fresh().within(|| {
+            tracing::warn!(why, "the backup was not restored; the server keeps what it had");
+            let told = replace::status(state).and_then(|found| found.reason);
+            let interrupted = told.as_deref() == Some(replace::INTERRUPTED);
+            wordperch_signals::send(Job {
+                job: Label::new("restore"),
+                outcome: Went::from_ok(false),
+                reason: Some(Label::new(if interrupted {
+                    replace::INTERRUPTED
+                } else {
+                    replace::NOT_STARTED
+                })),
+                took: Duration::ZERO,
+            });
+        }),
     }
 }
 
@@ -304,7 +321,7 @@ fn install_plugin(file: &std::path::Path, grants: &[String]) -> anyhow::Result<E
     Ok(ExitCode::SUCCESS)
 }
 
-async fn serve(settings: Settings, mut stop: watch::Receiver<bool>) -> anyhow::Result<Ended> {
+async fn serve(settings: Settings, mut stop: watch::Receiver<bool>, started: Instant) -> anyhow::Result<Ended> {
     let restart = settings.api.upkeep.restart.clone();
     let startup = wordperch_http::api::Startup::before_serving::<wordperch_server::Wired>(&settings.api);
     let listener = listening::listen(settings.bind)
@@ -329,6 +346,10 @@ async fn serve(settings: Settings, mut stop: watch::Receiver<bool>) -> anyhow::R
         startup,
     });
     tracing::info!(address = %settings.bind, "WordPerch is listening");
+    wordperch_signals::send(Started {
+        version: Name::of(VERSION.trim()),
+        took: started.elapsed(),
+    });
     commands::greet_first_owner(&reader);
     let (closing, mut told) = watch::channel(false);
     let server = axum::serve(listener, app).with_graceful_shutdown(async move {

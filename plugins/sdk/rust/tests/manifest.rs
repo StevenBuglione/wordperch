@@ -1,4 +1,5 @@
-use wordperch_plugin::manifest::{self, Manifest, check};
+use serde_json::json;
+use wordperch_plugin::manifest::{self, Manifest, Turn, check};
 
 fn problems(json: &str) -> Vec<String> {
     check(json).1.problems
@@ -68,7 +69,7 @@ fn the_kit_refuses_unknown_missing_and_mistyped_fields() {
     assert_eq!(
         check(unknown).1.problems,
         [
-            "unknown fields 'color', 'icon'; the fields are id, name, version, api, apiMinor, description, author, permissions, settings, provides, service, data, reads, harness, voice, music"
+            "unknown fields 'color', 'icon'; the fields are id, name, version, api, apiMinor, description, author, permissions, settings, provides, service, data, reads, harness, voice, music, backupStorage"
         ]
     );
     assert_eq!(
@@ -163,7 +164,6 @@ fn aloud(change: impl FnOnce(&mut serde_json::Value)) -> Vec<String> {
 
 #[test]
 fn a_plugin_says_which_contract_service_and_data_it_uses() {
-    use serde_json::json;
     assert_eq!(aloud(|_| {}), Vec::<String>::new());
     assert_eq!(
         aloud(|m| m["provides"] = json!([{"contract": "reading-aloud", "version": 9}])),
@@ -172,7 +172,7 @@ fn a_plugin_says_which_contract_service_and_data_it_uses() {
     assert_eq!(
         aloud(|m| m["provides"] = json!([{"contract": "singing", "version": 1}])),
         [
-            "unknown contract 'singing'; the contracts are library, agent-harness, reading-aloud, voice-agent, background-music"
+            "unknown contract 'singing'; the contracts are library, agent-harness, reading-aloud, voice-agent, background-music, backup-storage"
         ]
     );
     assert_eq!(
@@ -263,7 +263,6 @@ fn a_harness_names_its_program_and_messages_and_asks_for_nothing_else() {
 
 #[test]
 fn a_voice_plugin_names_its_path_and_messages_and_asks_for_nothing_else() {
-    use serde_json::json;
     let manifest = |change: fn(&mut serde_json::Value)| {
         let mut json = json!({"id": "home.voice", "name": "Home voice", "version": "1.0.0", "api": 2, "apiMinor": 1,
             "description": "Talks through your server.", "permissions": ["network:service", "text:read"],
@@ -313,7 +312,6 @@ fn a_voice_plugin_names_its_path_and_messages_and_asks_for_nothing_else() {
 
 #[test]
 fn a_music_plugin_can_ask_for_nothing_that_tells_what_is_read() {
-    use serde_json::json;
     let changed = |field: &str, value: serde_json::Value| {
         let sample = include_str!("../../../samples/hello-music/plugin.json");
         let mut json: serde_json::Value = serde_json::from_str(sample).expect("the sample");
@@ -341,5 +339,76 @@ fn a_music_plugin_can_ask_for_nothing_that_tells_what_is_read() {
     for contract in ["library", "agent-harness", "reading-aloud", "voice-agent"] {
         let both = json!([{"contract": "background-music", "version": 1}, {"contract": contract, "version": 1}]);
         assert!(changed("provides", both).iter().any(|one| one == refused), "{contract}");
+    }
+}
+
+#[test]
+fn a_storage_plugin_is_given_the_owners_storage_and_nothing_else() {
+    let sample = include_str!("../../../samples/hello-storage/plugin.json");
+    assert_eq!(problems(sample), Vec::<String>::new());
+    let changed = |field: &str, value: serde_json::Value| {
+        let mut json: serde_json::Value = serde_json::from_str(sample).expect("the sample");
+        json[field] = value;
+        problems(&json.to_string())
+    };
+    let refused = "a storage plugin asks for 'network:service' only, has no service section or settings and provides nothing else, because the owner enters the storage's address and key with the backups";
+    for (field, value) in [
+        ("permissions", json!([])),
+        ("permissions", json!(["network:service", "storage"])),
+        ("permissions", json!(["network:service", "network:elsewhere.example"])),
+        ("settings", json!([{"key": "region", "label": "Region"}])),
+        (
+            "provides",
+            json!([{"contract": "backup-storage", "version": 1}, {"contract": "library", "version": 1}]),
+        ),
+    ] {
+        assert!(changed(field, value).iter().any(|one| one == refused), "{field}");
+    }
+    assert_eq!(
+        changed("apiMinor", json!(2)),
+        ["backupStorage and 'backup-storage' need \"apiMinor\": 3"]
+    );
+    let unsaid = "backup-storage needs a backupStorage section that says how requests are signed".to_owned();
+    assert!(changed("backupStorage", json!(null)).contains(&unsaid));
+    let nothing = changed("provides", json!([]));
+    assert!(
+        nothing.contains(&"backupStorage needs 'backup-storage' in provides".to_owned()),
+        "{nothing:?}"
+    );
+}
+
+#[test]
+fn a_storage_plugin_may_only_touch_the_file_it_was_asked_about() {
+    const FILE: &str = "wordperch-backups/a/books/b";
+    for turn in [
+        Turn::Store,
+        Turn::Begin,
+        Turn::Add,
+        Turn::Finish,
+        Turn::Read,
+        Turn::GiveUp,
+        Turn::Delete,
+    ] {
+        for other in [
+            "",
+            "wordperch-backups/a/books/c",
+            "wordperch-backups/a/books/b/c",
+            "holiday.jpg",
+        ] {
+            for method in ["GET", "HEAD", "PUT", "POST", "DELETE"] {
+                assert!(turn.allows(FILE, method, other).is_err(), "{turn:?} {method} {other}");
+            }
+        }
+        let deletes = matches!(turn, Turn::Delete | Turn::GiveUp);
+        assert_eq!(turn.allows(FILE, "DELETE", FILE).is_ok(), deletes, "{turn:?}");
+        let writes = matches!(turn, Turn::Store | Turn::Begin | Turn::Add | Turn::Finish);
+        assert_eq!(turn.allows(FILE, "PUT", FILE).is_ok(), writes, "{turn:?}");
+        assert!(turn.allows("holiday.jpg", "GET", "holiday.jpg").is_err());
+    }
+    for turn in [Turn::List, Turn::Unfinished] {
+        assert!(turn.allows("wordperch-backups/a/", "GET", "").is_ok());
+        assert!(turn.allows("wordperch-backups/a/", "DELETE", "").is_err());
+        assert!(turn.allows("wordperch-backups/a/", "GET", FILE).is_err());
+        assert!(turn.allows("", "GET", "").is_err());
     }
 }

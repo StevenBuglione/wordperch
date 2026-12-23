@@ -42,6 +42,9 @@ impl Streamed {
     }
 
     fn thought(&self, clean: &str, summary: bool) {
+        if let Some(why) = self.guard.held_back() {
+            self.task.signal.held_back(why);
+        }
         if clean.is_empty() || self.task.stopped() {
             return;
         }

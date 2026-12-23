@@ -18,7 +18,7 @@ use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_mcp_api::json::Json;
 use wordperch_mcp_api::rpc::{Arguments, Bad, Call};
 use wordperch_mcp_api::tools::{CHAPTER_CHARS, MESSAGE_CHARS, PASSAGE_TOOL};
-use wordperch_mcp_api::turn::{Live, ToolEvent, TurnGrant, Unmet};
+use wordperch_mcp_api::turn::{Limit, Live, ToolEvent, TurnGrant, Unmet};
 use wordperch_store::Error;
 
 use super::super::super::Api;
@@ -67,7 +67,7 @@ impl From<Told> for Answer {
     }
 }
 
-pub(in super::super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> String {
+pub(super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> String {
     let id = grant.begin();
     let event = |state: &'static str, summary: Option<String>| ToolEvent {
         call_id: id.clone().unwrap_or_else(|| "over-budget".to_owned()),
@@ -77,7 +77,7 @@ pub(in super::super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnG
         summary,
         count: None,
         chars: 0,
-        spent: false,
+        spent: None,
     };
     let failed = |summary: &str| {
         let summary = utf16::take(sentence(summary), 120).into_owned();
@@ -85,7 +85,7 @@ pub(in super::super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnG
     };
     let unmet = |reason: &str, words: &str| match rule(reason) {
         Some(told) => grant.emit(ToolEvent {
-            spent: reason == SPENT,
+            spent: (reason == SPENT).then_some(if id.is_some() { Limit::Text } else { Limit::Steps }),
             ..event("refused", Some(told.to_owned()))
         }),
         None => failed(words),

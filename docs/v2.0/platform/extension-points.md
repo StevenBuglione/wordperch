@@ -63,6 +63,7 @@ These are versioned with the plugin API, but the server builds their implementat
 | Speech, transcription and image description | Speech, transcription and image description providers (`wordperch_testkit::provider::modality`), each declaring one task with exactly its modalities. Audio and images arrive only in a request built from the reader's own choice. | Declare another modality shape, make images, take live voice (that stays the conversation's), send what it doesn't support, or repeat text in a failure. Slots for #104 and #72; nothing registers them yet. | The modality contracts against their stand-ins (`wordperch_testkit::provider::modality`) |
 | [Voice agents](voice-agents.md) (`wordperch_voice_api::VoiceAgent`) | Hold a live conversation about one passage, through a harness's own voice, the owner's voice service or a `voice-agent` plugin. Declare languages, voices, typed questions and the actions they may propose. | Reach the network or see the service's key, write a message the manifest doesn't describe, hear anything outside a listening window, get a private book or an unread passage, have a stopped answer played, or carry out an action. Core takes an action only if it was offered, for a finished turn, once. | `voice_agent_checks!` for Codex Talk, the owner's service and `hello-talk` in `crates/server/tests/intelligence_voice`; the SDK's `wordperch_harness::checks` in each plugin |
 | [Background music](background-music.md) (`wordperch_music_api::Source`) | Stream music to a reader's device, or control another player, for readers the owner chose. Declare artwork, metadata, each control and destinations separately. | Learn what is being read, start music without that reader's action, move it to another destination, use one another reader holds, or be asked for something it didn't declare. | `music_contract!`, run for the owner's files (`crates/music/tests`) and for plugins (`crates/plugins/tests/music.rs`) |
+| [Backup storage](backup-storage.md) (`wordperch_backup_storage_api::Storage`) | Store, read, list and delete the encrypted files WordPerch asks about, whole or in parts. | See what is in a file, the owner's address, bucket or key, touch another file, decide when to copy or what to delete, or ask for any other permission. | `wordperch_backup_storage_api::contract`, run for the built-in S3 plugin and in memory; `backup_storage_contract!` in the SDK |
 
 ### Beside the plugin API
 
@@ -79,8 +80,9 @@ These are versioned with the plugin API, but the server builds their implementat
   it uses, and the SDK exports every interface with an empty answer for those a plugin doesn't write, so a plugin
   built for an older minor keeps loading. A plugin names the minor it needs in `apiMinor`, and an older server refuses
   it with a plain message (#110).
-- 2.3 is the first minor with [background music](background-music.md) (#113) and with
-  [shared thinking](harness-contract.md#showing-what-the-program-is-thinking) (#218). They ship together.
+- 2.3 is the first minor with [background music](background-music.md) (#113),
+  [shared thinking](harness-contract.md#showing-what-the-program-is-thinking) (#218) and
+  [backup storage](backup-storage.md) (#326). They ship together.
 - A new major keeps a shim for the previous major for one major, as #88 decided. Plugin API 1 had no shim: its Java
   plugins are not supported, and the host lists a leftover `.jar` as failed, with the reason.
 - Registries list each package's API range; a server installs only packages whose range includes its own version.
@@ -123,7 +125,7 @@ can't change what a reviewed app does. The rules and the checklist are in [App s
 |---|---|---|
 | Library and AI providers from plugins | #89, #96 | #209, #191: opening those contracts from plugin components. Their WIT worlds (`library-provider.wit`, `provider.wit`) are test-only today, run by the contract kits. |
 | A combined voice mode: speech recognition, any harness and a reading voice | #104, #311 | A speech recognition contract. The design is in [Voice agents](voice-agents.md#a-combined-mode-for-later). |
-| Sign-in (OIDC), search and embeddings, backup targets, notification channels, content sources | #106's list | A first plugin that needs one, then a contract with its own contract suite. |
+| Sign-in (OIDC), search and embeddings, notification channels, content sources | #106's list | A first plugin that needs one, then a contract with its own contract suite. |
 | Home rows from plugins | #99 | The household Home rows ([Home rows](home-rows.md)) and a view slot on phones. |
 | Selection actions, study activities, whole screens, themes | #106's list | Each needs a store review under #105. Themes would be tokens and fonts only. |
 | Data scopes (`notes:read`, `highlights:propose`, `history:read`) | #88 | A slot that reads or proposes those, with the spoiler fence's rule for it. |

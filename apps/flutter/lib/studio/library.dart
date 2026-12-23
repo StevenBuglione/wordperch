@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import '../data/api.dart';
+import '../data/request_watch.dart';
 import '../domain/reading_pace.dart';
 import '../domain/store_build.dart';
 import 'book_lists.dart';
@@ -21,6 +22,7 @@ import 'sample_accounts.dart';
 import 'sample_books.dart';
 import 'sample_chapter.dart';
 import 'sample_devices.dart';
+import 'sample_diagnostics.dart';
 import 'sample_talk.dart';
 import 'study.dart';
 
@@ -54,6 +56,7 @@ class StudioLibrary {
   late final chats = SampleChats(connected: state != 'noAccount');
   final _reading = SampleReadingActions();
   final _owner = SampleOwner();
+  final _diagnostics = SampleDiagnostics();
   late final _devices = SampleDevices(state);
   final study = SampleStudy();
   bool _signedOut;
@@ -149,7 +152,9 @@ class StudioLibrary {
     required bool tv,
     http.Client Function(http.Client)? wrap,
     bool store = storeBuild,
+    RequestWatch? watch,
   }) => fixture(
+    watch: watch,
     store: store,
     wrap: wrap,
     tv: tv,
@@ -317,6 +322,15 @@ class StudioLibrary {
       }
       if (path == 'me/admin/open') _administers = true;
       return result == true ? http.Response('', 204) : jsonReply(result);
+    }
+    if (!tv && !_signedOut && path.startsWith('me/diagnostics')) {
+      return _diagnostics.mine(r.method, path);
+    }
+    if (_administers &&
+        !tv &&
+        !_signedOut &&
+        path.startsWith('admin/diagnostics')) {
+      return _diagnostics.server(r.method, path, r.body);
     }
     if (path.startsWith('admin/') || path.startsWith('metadata/')) {
       if (!_administers || tv || _signedOut) {

@@ -11,7 +11,7 @@ use answers::Answers;
 use calls::Asked;
 use helper::{Helper, Told};
 use microphone::Microphone;
-use opening::{board, conversation, offered, receipt, refused, settle, start_task};
+use opening::{board, conversation, end_task, offered, receipt, refused, settle, start_task};
 use order::Order;
 use saver::Saver;
 use thinking::Thinking;
@@ -21,7 +21,7 @@ use super::board::Board;
 use super::stage::Touched;
 use super::{fault, parse, string};
 use crate::gate::Usage;
-use crate::tasks::model::{Status, StepKind};
+use crate::tasks::model::StepKind;
 use crate::tasks::store::Handle;
 pub use wordperch_intelligence_api::voice::session::{INTERNAL, NORMAL, POLICY};
 pub use wordperch_intelligence_api::voice::session::{Incoming, Limits, Outgoing, Reading, Wire};
@@ -95,10 +95,11 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
         settle(&talk, &receipt, &Usage::default());
         return socket.send(Outgoing::Close(INTERNAL, String::new())).await;
     };
+    handle.signal.known_as(&receipt);
     let about = talk.agent.about();
     let backing = talk.backing.clone().filter(|_| talk.agent.abilities().functions);
     let mut live = Live {
-        helper: backing.map(|backing| Helper::new(backing, Arc::clone(&board))),
+        helper: backing.map(|backing| Helper::new(backing, Arc::clone(&board), handle.signal.trace().clone())),
         about,
         typed: talk.agent.abilities().typed,
         task: Arc::clone(&handle),
@@ -129,11 +130,7 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
     }
     talking.close().await;
     settle(&talk, &receipt, &live.usage);
-    match ending {
-        "stopped" => handle.end(Status::Stopped, None),
-        "dropped" => handle.end(Status::Failed, Some(about.codes.dropped)),
-        _ => handle.end(Status::Done, None),
-    }
+    end_task(&handle, ending, about.codes.dropped);
     let seconds = started.elapsed().as_secs();
     socket.text(&live.ended(ending, seconds)).await;
     socket.send(Outgoing::Close(NORMAL, "ended".into())).await;

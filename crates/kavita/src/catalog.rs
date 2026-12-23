@@ -1,3 +1,4 @@
+use crate::watched::Watched as _;
 use std::marker::PhantomData;
 
 use serde::Deserialize;
@@ -224,7 +225,7 @@ impl Kavita {
             self.http
                 .get(self.endpoint("Account"))
                 .header("x-api-key", key)
-                .send()
+                .asked("linked")
                 .await,
         )
         .await?;
@@ -261,7 +262,7 @@ impl Kavita {
             self.http
                 .get(self.endpoint("Library/libraries"))
                 .header("x-api-key", key)
-                .send()
+                .asked("libraries")
                 .await,
         )
         .await?;
@@ -284,7 +285,7 @@ impl Kavita {
                 .header("x-api-key", key)
                 .header(reqwest::header::CONTENT_TYPE, "application/json")
                 .body(CATALOG_BODY)
-                .send()
+                .asked("catalog_page")
                 .await,
             "Pagination",
         )
@@ -312,7 +313,7 @@ impl Kavita {
             self.http
                 .get(format!("{}?seriesId={series}", self.endpoint("Series/metadata")))
                 .header("x-api-key", key)
-                .send()
+                .asked("series_total")
                 .await,
         )
         .await?;
@@ -325,7 +326,7 @@ impl Kavita {
             self.http
                 .get(format!("{}?seriesId={series}", self.endpoint("Series/series-detail")))
                 .header("x-api-key", key)
-                .send()
+                .asked("books")
                 .await,
         )
         .await?;
@@ -364,7 +365,7 @@ impl Kavita {
             self.http
                 .get(self.endpoint(&format!("Series/{series}")))
                 .header("x-api-key", key)
-                .send()
+                .asked("series")
                 .await,
         )
         .await?;
@@ -381,7 +382,7 @@ impl Kavita {
             self.http
                 .get(format!("{}?chapterId={chapter}", self.endpoint("Reader/get-progress")))
                 .header("x-api-key", key)
-                .send()
+                .asked("reader_progress")
                 .await,
         )
         .await

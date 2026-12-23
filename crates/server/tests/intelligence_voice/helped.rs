@@ -24,7 +24,10 @@ impl Backing for Desk {
     fn ask(&self, question: Question) -> BoxFuture<'static, Reply> {
         let (reply, answered) = oneshot::channel();
         drop(self.asked.send((question, reply)));
-        Box::pin(async move { answered.await.unwrap_or_else(|_| Err(String::new())) })
+        Box::pin(async move {
+            assert!(wordperch_signals::current().is_some(), "its records join the talk's");
+            answered.await.unwrap_or_else(|_| Err(String::new()))
+        })
     }
 
     fn stop(&self, id: &str) {

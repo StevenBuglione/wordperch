@@ -21,6 +21,7 @@ use wordperch_store::{Error, now};
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, ok};
+use super::diagnostics;
 use super::reading::signed_in;
 use super::support::error;
 use crate::Services;
@@ -323,7 +324,8 @@ pub(super) fn start<S: Services>(api: &Arc<Api<S>>) {
 
 async fn scan<S: Services>(api: &Arc<Api<S>>) -> Duration {
     let root = api.config.music.clone();
-    let scanned = api.db(move |store| S::Music::scan(store, &root, SCAN_FOR, now())).await;
+    let work = api.db(move |store| S::Music::scan(store, &root, SCAN_FOR, now()));
+    let scanned = diagnostics::round("music_scan", work).await;
     match scanned {
         Ok(report) if report.remaining > 0 => Duration::from_secs(1),
         Ok(_) => Duration::from_secs(60),

@@ -208,8 +208,7 @@ async fn too_many_lookups_end_the_turn_clearly_and_keep_its_steps() {
     assert!(!answer.to_string().contains("Look everywhere?"), "{answer}");
 }
 
-#[tokio::test]
-async fn too_much_text_ends_the_turn_clearly_and_keeps_its_steps() {
+pub(in crate::api) async fn reading_too_much() -> (World, String, Vec<Step>) {
     let world = World::new();
     world
         .db
@@ -232,6 +231,12 @@ async fn too_much_text_ends_the_turn_clearly_and_keeps_its_steps() {
     let mut asked: Vec<Step> = (0..31).map(|at| read((at % 3) * 12_000)).collect();
     asked.extend([read(34_550), read(0), read(0)]);
     asked.push(Step::Nothing);
+    (world, thread, asked)
+}
+
+#[tokio::test]
+async fn too_much_text_ends_the_turn_clearly_and_keeps_its_steps() {
+    let (world, thread, asked) = reading_too_much().await;
     let answer = world.ask(ANN, &thread, "Read it all?", asked).await;
     let kept = steps(&answer);
     let refused: Vec<_> = kept.iter().filter(|step| step["state"] == "refused").collect();

@@ -57,7 +57,7 @@ pub(in crate::api) async fn serve<S: Services>(
         Ok(response) => Ok(respond(&id, response.status, response.body.as_deref())),
         Err(CallError::Unavailable) => Err(not_found()),
         Err(CallError::Failed(why)) => {
-            tracing::info!(target: "wordperch_plugins", "plugin {id} endpoint failed: {why}");
+            tracing::info!(target: "wordperch_plugins", plugin = %id, why, "a plugin's endpoint failed");
             Err(Stop::Reply(error(StatusCode::BAD_GATEWAY, "plugin_failed")))
         }
         Err(CallError::Timeout) => {
@@ -98,7 +98,7 @@ fn respond(id: &str, status: u16, body: Option<&str>) -> Response {
     match serde_json::from_str::<Value>(body) {
         Ok(value) => private_json(status, &value),
         Err(why) => {
-            tracing::info!(target: "wordperch_plugins", "plugin {id} endpoint answered with a body that isn't JSON: {why}");
+            tracing::info!(target: "wordperch_plugins", plugin = %id, %why, "a plugin's endpoint answered with a body that isn't JSON");
             error(StatusCode::BAD_GATEWAY, "plugin_failed")
         }
     }

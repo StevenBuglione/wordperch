@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
+import '../../data/diagnostics/reports.dart';
 import '../../data/voice_agents.dart';
 import '../../data/voice_receipts.dart';
 import '../../domain/reader_citation.dart';
@@ -56,6 +57,15 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   final ListeningDock? listening;
   final ReadAt? read;
   final motion = LiveMotion();
+
+  @override
+  void notifyListeners() {
+    DeviceReports.of(desk.session.api)?.over = on.value && expanded
+        ? 'live_voice'
+        : null;
+    super.notifyListeners();
+  }
+
   late final stage = StageRun(this);
   final talkButton = GlobalKey();
   final writeButton = GlobalKey();
@@ -186,6 +196,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
             agent,
             language: language,
             deeds: deeds,
+            measured: DeviceReports.of(desk.session.api)?.talked,
           );
     _save = ChatExtras.of(context)?.saveTalk;
     final player = listening?.item?.player;
@@ -508,6 +519,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     _resume = false;
     desk.chat.removeListener(_look);
     gone();
+    DeviceReports.of(desk.session.api)?.over = null;
     _closed = true;
     stage.dispose();
     motion.dispose();

@@ -28,11 +28,12 @@ mimalloc.workspace = true
 serde_json.workspace = true
 tokio = { version = "1", features = ["macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "env-filter", "fmt", "std"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter"] }
 wordperch-accounts = { path = "../accounts" }
 wordperch-crypto = { path = "../crypto" }
 wordperch-core = { path = "../core" }
 wordperch-http = { path = "../http" }
+wordperch-backup-storage = { path = "../backup-storage" }
 wordperch-jobs = { path = "../jobs" }
 wordperch-intelligence = { path = "../intelligence" }
 wordperch-intelligence-api = { path = "../intelligence-api" }
@@ -43,6 +44,10 @@ wordperch-music = { path = "../music" }
 wordperch-speech = { path = "../speech" }
 wordperch-store = { path = "../store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
+flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs"] }
+wordperch-signals = { path = "../signals" }
+wordperch-telemetry = { path = "../telemetry" }
+wordperch-telemetry-api = { path = "../telemetry-api" }
 wordperch-study = { path = "../study" }
 wordperch-library = { path = "../library" }
 wordperch-reading = { path = "../reading" }
@@ -52,7 +57,6 @@ wordperch-agents = { path = "../agents" }
 
 [dev-dependencies]
 base64 = "0.23"
-flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs"] }
 regex = "1"
 rusqlite.workspace = true
 sha2 = "0.11"
