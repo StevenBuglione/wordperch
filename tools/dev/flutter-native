@@ -34,7 +34,8 @@ build=${WORDPERCH_BUILD_NUMBER:-201}
 case "$target" in
   android|tv-household|emulator*|tv-preview)
     if [[ -f /etc/NIXOS && -z ${WP_FLUTTER_JDK:-} ]]; then
-      if [[ ! -f build/android-sdk/libexec/android-sdk/platforms/android-37.0/android.jar ]]; then
+      if ! ANDROID_HOME="$PWD/build/android-sdk/libexec/android-sdk" \
+          python3 "$root/tools/dev/builder-setup" --check-android 2>/dev/null; then
         nix-build "$root/tools/android/flutter-sdk.nix" -o build/android-sdk
       fi
       export ANDROID_HOME="$(realpath build/android-sdk/libexec/android-sdk)"
@@ -45,6 +46,8 @@ case "$target" in
     if [[ -n ${WP_FLUTTER_JDK:-} ]]; then
       export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"
     fi
+    # Before anything starts: Flutter and Gradle would install what is missing, and accept its license, by themselves.
+    python3 "$root/tools/dev/builder-setup" --check-android
     platform=android ;;
   *)
     platform=ios
