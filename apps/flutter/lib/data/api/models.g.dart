@@ -8711,6 +8711,7 @@ final class ImportReport {
     this.goals,
     this.shelves,
     this.music,
+    this.pages,
     this.alreadyHere,
     this.missingBooks,
     this.unplaced,
@@ -8728,6 +8729,7 @@ final class ImportReport {
     goals: switch (json['goals']) { null => null, final v => (v as num).toInt() },
     shelves: switch (json['shelves']) { null => null, final v => (v as num).toInt() },
     music: switch (json['music']) { null => null, final v => (v as num).toInt() },
+    pages: switch (json['pages']) { null => null, final v => (v as num).toInt() },
     alreadyHere: switch (json['alreadyHere']) { null => null, final v => (v as num).toInt() },
     missingBooks: switch (json['missingBooks']) { null => null, final v => [for (final e in v as List) e as String] },
     unplaced: switch (json['unplaced']) { null => null, final v => [for (final e in v as List) e as String] },
@@ -8744,6 +8746,7 @@ final class ImportReport {
   final int? goals;
   final int? shelves;
   final int? music;
+  final int? pages;
   final int? alreadyHere;
   final List<String>? missingBooks;
   final List<String>? unplaced;
@@ -8760,6 +8763,7 @@ final class ImportReport {
     if (goals != null) 'goals': goals!,
     if (shelves != null) 'shelves': shelves!,
     if (music != null) 'music': music!,
+    if (pages != null) 'pages': pages!,
     if (alreadyHere != null) 'alreadyHere': alreadyHere!,
     if (missingBooks != null) 'missingBooks': missingBooks!,
     if (unplaced != null) 'unplaced': unplaced!,
