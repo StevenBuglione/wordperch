@@ -25,14 +25,7 @@ Future<String?> adminPassword(
   final form = await ownerForm(
     context,
     title ?? w.adminDoorPasswordTitle,
-    [
-      OwnerField(
-        'password',
-        title == null ? w.settingsPassword : w.adminDoorPasswordTitle,
-        secret: true,
-        exact: true,
-      ),
-    ],
+    [OwnerField('password', w.settingsPassword, secret: true, exact: true)],
     detail: detail,
     ok: ok ?? w.adminDoorContinue,
   );
