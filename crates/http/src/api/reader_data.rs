@@ -3,6 +3,7 @@ use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_intelligence_api::assistant::history::HistoryCalls as _;
 use wordperch_library_api::notes::Notes as _;
+use wordperch_notebook_api::Notebook as _;
 use wordperch_reading_api::edition::Edition as _;
 use wordperch_reading_api::forget::Forget as _;
 use wordperch_reading_api::restore::Restore as _;
@@ -154,7 +155,13 @@ async fn import<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
                     visible: &visible,
                     editions: &editions,
                 };
-                S::ReadingRestore::restore(tx, &g.id, &archive, &here, now)
+                let mut report = S::ReadingRestore::restore(tx, &g.id, &archive, &here, now)?;
+                if let Some(notebook) = &archive.notebook {
+                    let restored = S::Notebook::restore(tx, &g.id, notebook)?;
+                    report.pages = restored.added;
+                    report.already_here += restored.already_here;
+                }
+                Ok(report)
             })
         })
         .await?;

@@ -12,7 +12,7 @@ use crate::archive::{self, cell, int};
 use crate::text;
 
 use wordperch_reading_api::export::word_perch;
-pub use wordperch_reading_api::export::{File, Options};
+pub use wordperch_reading_api::export::{File, Notebook, Options};
 
 pub fn options_checked(this: &Options) -> Result<Options> {
     let book_ok = this
@@ -105,14 +105,16 @@ pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
     name: &str,
     now: i64,
     options: &Options,
+    notebook: Notebook,
 ) -> Result<File> {
     let o = options_checked(options)?;
     let mut names = archive::Names::new(db);
     let full = archive::archive::<L>(db, principal, now)?;
-    let archive = match &o.book {
+    let mut archive = match &o.book {
         Some(book) => full.only(book),
         None => full,
     };
+    archive.notebook = notebook.archived;
     let archive_json = archive::pretty(&archive).map_err(failed)?;
     let stem = match &o.book {
         Some(book) => format!(
@@ -130,7 +132,7 @@ pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
     }
     if o.format == "markdown" {
         return Ok(File {
-            bytes: markdown::markdown::<L>(db, principal, &o, now, &mut names)?,
+            bytes: markdown::markdown::<L>(db, principal, &o, now, &mut names, notebook.pages)?,
             name: format!("{stem}-markdown.zip"),
             zip: true,
         });
@@ -155,13 +157,21 @@ pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
         "Everything WordPerch can put back, with each note's exact place: import it on any WordPerch server from Settings, Your data.",
         archive_json,
     ));
-    let readme = readme::<L>(&o, now, &files, &mut names)?;
+    let mut listed: Vec<(&str, &str)> = files.iter().map(|(file, about, _)| (*file, *about)).collect();
+    if o.notes && !notebook.pages.is_empty() {
+        listed.push(("notebook/", "Your notebook's pages, one file each, linked by title."));
+    }
+    let readme = readme::<L>(&o, now, &listed, &mut names)?;
     let mut entries = vec![("README.txt".to_owned(), readme.into_bytes())];
     entries.extend(
         files
             .into_iter()
             .map(|(file, _, body)| (file.to_owned(), body.into_bytes())),
     );
+    if o.notes {
+        let pages = notebook.pages.into_iter();
+        entries.extend(pages.map(|(file, text)| (format!("notebook/{file}.md"), text.into_bytes())));
+    }
     Ok(File {
         bytes: wordperch_core::zip::write(&entries, now).map_err(|_| Error::Internal("the export is too large"))?,
         name: format!("{stem}.zip"),
@@ -204,17 +214,14 @@ fn reading_files<L: wordperch_reading_api::library::Library<wordperch_store::Sql
 fn readme<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     o: &Options,
     now: i64,
-    files: &[Listed],
+    files: &[(&str, &str)],
     names: &mut archive::Names<'_>,
 ) -> Result<String> {
     let book = match &o.book {
         Some(book) => format!(" for {}", names.title::<L>(book)?),
         None => String::new(),
     };
-    let listed: Vec<String> = files
-        .iter()
-        .map(|(file, about, _)| format!("{file:<15}{about}"))
-        .collect();
+    let listed: Vec<String> = files.iter().map(|(file, about)| format!("{file:<15}{about}")).collect();
     Ok(format!(
         "Your WordPerch data{book}, exported {}.\n\n{}\n\nEverything comes from your own server. WordPerch keeps no copy anywhere else.\n",
         java::instant(now),

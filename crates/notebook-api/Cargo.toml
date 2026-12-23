@@ -1,0 +1,25 @@
+[package]
+name = "wordperch-notebook-api"
+description = "The notebook contract: pages of blocks, the changes made to them and the calls it offers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "api"
+
+[lints]
+workspace = true
+
+[features]
+contract = []
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+wordperch-contract = { path = "../contract" }
+wordperch-core = { path = "../core" }
+wordperch-library-api = { path = "../library-api" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

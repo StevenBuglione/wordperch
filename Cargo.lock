@@ -6299,6 +6299,8 @@ dependencies = [
  "wordperch-music",
  "wordperch-music-api",
  "wordperch-net",
+ "wordperch-notebook",
+ "wordperch-notebook-api",
  "wordperch-notify",
  "wordperch-notify-api",
  "wordperch-plugins",
@@ -6546,6 +6548,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-notebook"
+version = "0.0.0"
+dependencies = [
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "wordperch-contract",
+ "wordperch-core",
+ "wordperch-library-api",
+ "wordperch-notebook-api",
+ "wordperch-store",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-notebook-api"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "wordperch-contract",
+ "wordperch-core",
+ "wordperch-library-api",
+ "workspace-hack",
+]
+
+[[package]]
 name = "wordperch-notify"
 version = "0.0.0"
 dependencies = [
@@ -6725,6 +6755,7 @@ dependencies = [
  "wordperch-mcp",
  "wordperch-music",
  "wordperch-net",
+ "wordperch-notebook",
  "wordperch-notify",
  "wordperch-plugins",
  "wordperch-plugins-api",

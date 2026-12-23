@@ -339,6 +339,22 @@ impl<S: Services> Api<S> {
         }
     }
 
+    fn pages_changed(&self, reader: &str, change: &str, pages: Vec<(String, i64)>) {
+        use wordperch_intelligence_api::tasks::store::Tasks as _;
+        use wordperch_intelligence_api::threads::Threads as _;
+        let Some(threads) = self.threads.get() else {
+            return;
+        };
+        for (page, revision) in pages {
+            let changed = wordperch_intelligence_api::tasks::model::Event::Notebook {
+                page,
+                revision,
+                change: change.to_owned(),
+            };
+            threads.tasks().announce(reader, changed);
+        }
+    }
+
     async fn db<T: Send + 'static>(
         self: &Arc<Self>,
         work: impl FnOnce(&Store) -> wordperch_store::Result<T> + Send + 'static,

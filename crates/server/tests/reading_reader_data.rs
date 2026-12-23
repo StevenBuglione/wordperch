@@ -74,6 +74,14 @@ fn seed(db: &Connection) -> rusqlite::Result<()> {
             [&n],
         )?;
     }
+    for (who, book) in [
+        ("ann", Some("lantern")),
+        ("ann", Some("harbour")),
+        ("ann", None),
+        ("bob", Some("lantern")),
+    ] {
+        notebook_page(db, who, book)?;
+    }
     for who in ["ann", "bob"] {
         db.execute(
             "INSERT INTO plugin_reader_choice(principal_id, plugin_id, turned_on_at) VALUES(?, 'fixture.greeter', 1)",
@@ -101,6 +109,53 @@ fn seed(db: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+fn notebook_page(db: &Connection, who: &str, book: Option<&str>) -> rusqlite::Result<()> {
+    let id = format!("page-{who}-{}", book.unwrap_or("loose"));
+    db.execute(
+        "INSERT INTO notebook_page(id, principal_id, book_id, kind, author, title, title_by, title_revision, title_change,
+            layout, layout_by, layout_change, revision, created_at, updated_at, state_change)
+         VALUES(?1, ?2, ?3, 'page', 'reader', 'Kept', 'reader', 1, ?1, 'plain', 'reader', ?1, 1, 1, 1, ?1)",
+        params![id, who, book],
+    )?;
+    db.execute(
+        "INSERT INTO notebook_block(page_id, id, sort, kind, text, author, revision, content_change, order_change)
+         VALUES(?1, 'b', 'i', 'paragraph', 'Kept words', 'reader', 1, ?1, ?1)",
+        [&id],
+    )?;
+    db.execute("INSERT INTO notebook_link VALUES(?1, 'b', ?1)", [&id])?;
+    db.execute("INSERT INTO notebook_source VALUES(?1, 'b', 0, 'note', 'n1', 1)", [&id])?;
+    db.execute(
+        "INSERT INTO notebook_change(id, principal_id, operation, request, origin, did, created_at)
+         VALUES(?1, ?2, ?1, 'r', 'reader', '{}', 1)",
+        [&id, who],
+    )?;
+    db.execute("INSERT INTO notebook_change_page VALUES(?1, ?1, 0, 1, '{}')", [&id])?;
+    Ok(())
+}
+
+const NOTEBOOK: [(&str, &str); 6] = [
+    ("notebook_page", "id"),
+    ("notebook_block", "page_id"),
+    ("notebook_link", "page_id"),
+    ("notebook_source", "page_id"),
+    ("notebook_change", "id"),
+    ("notebook_change_page", "page_id"),
+];
+
+fn notebooks(db: &Connection, page: &str) -> Vec<i64> {
+    NOTEBOOK
+        .iter()
+        .map(|(table, column)| count(db, &format!("SELECT count(*) FROM {table} WHERE {column}='{page}'")))
+        .chain([count(
+            db,
+            &format!(
+                "SELECT count(*) FROM notebook_block_search JOIN notebook_block b ON b.row=notebook_block_search.rowid
+                 WHERE notebook_block_search MATCH 'Kept' AND b.page_id='{page}'"
+            ),
+        )])
+        .collect()
+}
+
 fn count(db: &Connection, sql: &str) -> i64 {
     db.query_row(sql, [], |r| r.get(0)).unwrap()
 }
@@ -123,6 +178,10 @@ fn forgetting_a_book_keeps_the_rest() {
                 assert!(count(db, &format!("SELECT count(*) FROM {rows}")) > 0, "{rows}");
             }
             assert_eq!(count(db, "SELECT count(*) FROM reader_book_mark WHERE book_id='lantern'"), 1);
+            assert_eq!(notebooks(db, "page-ann-lantern"), [0; 7]);
+            for kept in ["page-ann-harbour", "page-ann-loose", "page-bob-lantern"] {
+                assert_eq!(notebooks(db, kept), [1; 7], "{kept}");
+            }
             let result: String = db.query_row("SELECT result FROM note_operation", [], |r| r.get(0))?;
             assert_eq!(
                 result,
@@ -173,6 +232,8 @@ fn deleting_a_profile_takes_every_personal_row() {
                 "ai_memory",
                 "plugin_reader_choice",
                 "note_operation",
+                "notebook_page",
+                "notebook_change",
             ] {
                 let mine = count(db, &format!("SELECT count(*) FROM {table} WHERE principal_id='ann'"));
                 assert_eq!(mine, 0, "{table}");
@@ -186,6 +247,10 @@ fn deleting_a_profile_takes_every_personal_row() {
                 1
             );
             assert_eq!(count(db, "SELECT count(*) FROM library_reader WHERE id='ann'"), 1);
+            for gone in ["page-ann-lantern", "page-ann-harbour", "page-ann-loose"] {
+                assert_eq!(notebooks(db, gone), [0; 7], "{gone}");
+            }
+            assert_eq!(notebooks(db, "page-bob-lantern"), [1; 7]);
             Ok::<_, Error>(())
         })
         .unwrap();

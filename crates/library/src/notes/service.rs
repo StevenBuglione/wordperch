@@ -1,10 +1,15 @@
-use super::{Connection, Draft, Input, Note, Place, ReaderEdition, Result, Review, Revisions};
+use super::{Connection, Draft, Input, Note, Noted, Place, ReaderEdition, Result, Review, Revisions};
 use wordperch_store::Sqlite;
 
 impl wordperch_library_api::notes::Notes<Sqlite> for crate::Library {
     #[inline]
     fn one(db: &Connection, principal: &str, id: &str) -> rusqlite::Result<Option<(Note, String)>> {
         super::one(db, principal, id)
+    }
+
+    #[inline]
+    fn noted_books(db: &Connection, principal: &str) -> rusqlite::Result<Vec<Noted>> {
+        super::noted_books(db, principal)
     }
 
     #[inline]

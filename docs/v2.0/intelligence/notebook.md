@@ -46,14 +46,51 @@ The existing highlights and notes, `reader_note`, stay as they are and remain th
 
 | Table | Holds |
 |---|---|
-| `notebook_page` | A page: its reader, title, kind (`page`, `idea`, `person`, `question`, `story`, `book`), book if it has one, layout, revision and times. A page needs no book. |
-| `notebook_block` | One block of a page: a stable id, its order, kind, text, fields, author (`reader` or `agent`), the scrap or passage it came from, and the furthest place it depends on |
+| `notebook_page` | A page: its reader, title, kind (`page`, `idea`, `person`, `question`, `story`, `book`), book if it has one, layout, earliest chapter, revision and times. A page needs no book. |
+| `notebook_block` | One block of a page: a stable id, its order, kind, text, depth, fields, sources, author (`reader` or `agent`) and the furthest places it depends on |
 | `notebook_link` | A link from a block to another page, so a page can list what links to it |
-| `notebook_change` | One change: who made it (`reader`, `talk`, `chat` or `tidy`), one line about it, what it did, how to undo it, and whether it was undone |
+| `notebook_source` | The highlights, notes, questions and passages a block was made from, so a scrap already used is found quickly |
+| `notebook_change` | One change: who made it (`reader`, `talk`, `chat` or `tidy`), one line about it, what it did and whether it was undone. `notice` is the one thing worth knowing, if the change found one. |
+| `notebook_change_page` | How to undo a change on each page it touched |
+
+`notebook_page_search` and `notebook_block_search` are indexes that triggers keep up to date. They match any three letters or more in a row, as chat search does.
 
 Block kinds match what the app's editor already has: paragraph, heading, list, numbered list, checklist, callout, divider, passage, link, person, table and question. A `picture` block holds one of [the live stage's pictures](live-stage.md) with its plain text, so what the agent drew while talking can stay on the page. An app that doesn't know a kind shows its text.
 
 **Changes, not whole pages.** The app and the agent send small operations (`insert`, `change`, `move`, `remove`, `title`, `layout`) with an operation id and the revision they started from. The server applies them all or none. Operations on blocks nobody else touched are accepted even if the page moved on. A block changed since is a conflict: the server returns the current one and the app keeps the reader's text. Sending the same operation id again changes nothing.
+
+A move counts as an edit of the block, so changing the words of a block that moved since is a conflict too. The layout is the exception: the last one chosen wins.
+
+**Undo.** Each part of a page remembers which change it is the result of. Undoing a change puts back only the parts that still are its result, on every page it touched, so later edits stay. The answer lists what it left alone. A page the change had made goes away if nothing was added since, and stays without the untouched blocks otherwise. Undoing twice is the same as undoing once. An undo raises the revision, so an app that missed it gets a conflict instead of overwriting it.
+
+**What an automatic change may not do.** The domain refuses a `tidy` change that edits, moves or removes a block the reader wrote or edited, renames a page they named, changes a layout they chose, or deletes a page with anything of theirs. The whole change is refused with `notebook_written_by_reader`. A block belongs to the reader from the moment they edit it.
+
+**Places.** A block an agent wrote about a book carries the furthest place it depends on, per book and edition, and a later agent edit can only move that forward. An agent's words on a book's page are refused without one (`notebook_place_required`). When a model reads a page it gets only blocks at or before the reader's current place. A [private book](book-space.md) gives a model nothing and takes nothing from it. The reader always sees the whole page.
+
+| Limit | Value |
+|---|---|
+| Pages for each reader | 10,000 |
+| Blocks on a page | 2,000, 500 when it is made |
+| Text on a page, and in a block | 2,000,000 and 20,000 characters |
+| Title | 200 characters |
+| Operations in a change | 200 |
+| Sources for a block | 20 |
+| Fields and spans of a block | 64 KB |
+| History | The newest 500 changes of a page |
+| A deleted page | Can be brought back for 30 days |
+
+**Backups and exports.** A backup and a restore keep pages, links and history as they are. The account export holds them in `wordperch.json`, with one Markdown file for each page, and an import puts back the pages that aren't there. Forgetting a book deletes the pages that belong to it, and deleting the account deletes them all. `backup export-since`, the [rollback tool](../WP-10-OPERATIONS.md), doesn't carry pages yet.
+
+### Inside the server
+
+[`wordperch-notebook-api`](../../../crates/notebook-api) is what later work builds on. Nothing calls it for a model yet.
+
+| Call | Does |
+|---|---|
+| `apply` | Applies one change across several pages, as `reader`, `talk`, `chat` or `tidy`: all of it or none |
+| `undo` | Undoes a change on every page it touched |
+| `scraps` | A book's highlights, notes and questions that no page uses yet, up to the reader's place |
+| `readable` | A page with only what a model may read now |
 
 Alternatives considered:
 
