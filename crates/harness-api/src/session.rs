@@ -169,6 +169,15 @@ pub enum Problem {
 pub struct Failure {
     pub problem: Problem,
     pub detail: Option<String>,
+    pub seen: Option<Box<Seen>>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Seen {
+    pub frame: Option<String>,
+    pub plugin: String,
+    pub version: String,
+    pub program: String,
 }
 
 impl Failure {
@@ -176,6 +185,7 @@ impl Failure {
         Self {
             problem,
             detail: Some(detail.into()),
+            seen: None,
         }
     }
 }
@@ -310,6 +320,7 @@ pub trait Harness: Send + Sync + Debug {
 pub struct Loaded {
     pub id: String,
     pub name: String,
+    pub version: String,
     pub spec: HarnessSpec,
     pub support: Support,
     pub harness: Arc<dyn Harness>,

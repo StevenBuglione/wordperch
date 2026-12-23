@@ -16,8 +16,20 @@ struct Cause {
 fn cause(row: &Row<'_>) -> Result<Cause> {
     let (kind, what, reason): (String, Option<String>, Option<String>) = (row.get(0)?, row.get(1)?, row.get(2)?);
     let severity = if row.get(3)? { "error" } else { "warn" };
+    let more = |at: usize| row.get::<_, Option<String>>(at);
+    let (why, frame) = (more(10)?, more(11)?);
+    let plugin = more(12)?.map(|version| format!("plugin {version}"));
+    let program = more(13)?.map(|version| format!("program {version}"));
     Ok(Cause {
-        code: words::code(&[Some(&kind), what.as_deref(), reason.as_deref()]),
+        code: words::code(&[
+            Some(&kind),
+            what.as_deref(),
+            reason.as_deref(),
+            why.as_deref(),
+            frame.as_deref(),
+            plugin.as_deref(),
+            program.as_deref(),
+        ]),
         problem: Problem {
             text: words::told((&kind, severity), what.as_deref(), reason.as_deref()),
             kind,
@@ -34,11 +46,14 @@ fn cause(row: &Row<'_>) -> Result<Cause> {
 
 fn causes(db: &Connection, reader: Option<&str>) -> Result<Vec<Cause>> {
     db.prepare(
-        "SELECT kind, what, reason, max(severity='error'), count(*), min(at), max(at), reader, device, max(id)
+        "SELECT kind, what, reason, max(severity='error'), count(*), min(at), max(at), reader, device, max(id),
+             fields->>'wordperch.ai.reason' AS why, fields->>'wordperch.ai.frame' AS frame,
+             fields->>'wordperch.ai.plugin.version' AS plugin,
+             fields->>'wordperch.ai.program.version' AS program
          FROM record WHERE trouble=1 AND (?1 IS NULL OR reader=?1)
              AND NOT (kind='log' AND severity='warn' AND ifnull(trace,'') IN
-                 (SELECT trace FROM record WHERE trouble=1 AND kind='job' AND trace IS NOT NULL))
-         GROUP BY kind, what, reason, reader, device ORDER BY max(at) DESC, max(id) DESC LIMIT ?2",
+                 (SELECT trace FROM record WHERE trouble=1 AND kind IN ('job','turn') AND trace IS NOT NULL))
+         GROUP BY kind, what, reason, reader, device, why, frame, plugin, program ORDER BY max(at) DESC, max(id) DESC LIMIT ?2",
     )?
     .query_map(params![reader, MOST_KINDS], cause)?
     .collect()

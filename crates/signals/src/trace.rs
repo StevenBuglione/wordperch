@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use crate::hub::Development;
 use crate::record::micros;
+use crate::why::{Kept, Why};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TraceId(u128);
@@ -103,6 +104,7 @@ struct About {
     reader: Option<Box<str>>,
     book: Option<Box<str>>,
     quiet: AtomicBool,
+    why: Kept,
 }
 
 #[derive(Debug)]
@@ -156,6 +158,7 @@ impl Trace {
             reader: reader.map(Into::into),
             book: book.map(Into::into),
             quiet: AtomicBool::new(false),
+            why: Kept::default(),
         }))
     }
 
@@ -202,6 +205,22 @@ impl Trace {
         if about.reader.as_deref() == Some(reader) && about.book.as_deref() == Some(book) {
             about.quiet.store(true, Ordering::Release);
         }
+    }
+
+    pub fn because(&self, why: Why) {
+        self.0.about.why.set(Some(why));
+    }
+
+    pub fn otherwise(&self, why: Why) {
+        self.0.about.why.fill(why);
+    }
+
+    pub fn starts_over(&self) {
+        self.0.about.why.set(None);
+    }
+
+    pub fn why(&self) -> Option<Why> {
+        self.0.about.why.get()
     }
 
     fn queried(&self, statements: u32, took: Duration) {

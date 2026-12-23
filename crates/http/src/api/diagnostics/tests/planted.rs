@@ -2,6 +2,10 @@ use axum::body::Body;
 use axum::http::{Request, header};
 use serde_json::{Value, json};
 use tracing_subscriber::EnvFilter;
+use wordperch_harness_api::{Failure, Problem, Seen};
+use wordperch_intelligence::harness::{form, supply, why};
+use wordperch_signals::event::Outcome;
+use wordperch_signals::turn::{Begun, Ended, Turn};
 use wordperch_signals::{Development, Trace, hub, log, record};
 use wordperch_telemetry_api::{Gauges, Records as _};
 
@@ -64,12 +68,15 @@ async fn sent(house: &House, (method, path): (&str, &str), named: (&str, &str), 
     reply.status().as_u16()
 }
 
-fn ada_develops(house: &House) -> Option<Development> {
-    let id: String = house
+fn reader_id(house: &House) -> String {
+    house
         .db
         .query_row("SELECT principal_id FROM reader_account", [], |row| row.get(0))
-        .unwrap();
-    hub::development(&id)
+        .unwrap()
+}
+
+fn ada_develops(house: &House) -> Option<Development> {
+    hub::development(&reader_id(house))
 }
 
 async fn storage_is_refused(house: &House, ada: &str) {
@@ -96,6 +103,45 @@ async fn storage_is_refused(house: &House, ada: &str) {
     }
 }
 
+fn an_answer_fails(reader: &str, text: &str, plain: &str) {
+    let lines = [
+        json!({ "type": plain, "item": { "type": text }, "text": text }).to_string(),
+        json!({ "type": "user", "message": { "content": [{ "type": text }, { "type": plain, "text": text }] } })
+            .to_string(),
+        json!({ "method": plain, "params": { "update": { "sessionUpdate": text } } }).to_string(),
+        text.to_owned(),
+    ];
+    for line in lines {
+        let turn = Turn::begin(Begun {
+            id: "planted",
+            reader: Some(reader),
+            task: "ask",
+            book: None,
+            thread: None,
+        });
+        let mut failure = Failure::new(
+            Problem::NotAllowed,
+            format!("used something other than a reply: {text}"),
+        );
+        failure.seen = Some(Box::new(Seen {
+            frame: Some(form(&line)),
+            plugin: plain.to_owned(),
+            version: plain.to_owned(),
+            program: text.to_owned(),
+        }));
+        turn.trace().because(why(&failure));
+        supply(turn.trace(), Some(text));
+        turn.ended(Ended {
+            provider: Some("claude"),
+            model: None,
+            outcome: Outcome::Failed,
+            problem: Some("claude_failed"),
+            passages: 1,
+            notes: 0,
+        });
+    }
+}
+
 async fn everything_goes_wrong(house: &House, ada: &str, id: &str, text: &str, plain: &str) {
     let mut planted = batch(id, &everywhere(text));
     for field in ["platform", "version", "system", "model"] {
@@ -114,6 +160,7 @@ async fn everything_goes_wrong(house: &House, ada: &str, id: &str, text: &str, p
     let login = json!({ "username": "ada", "password": text });
     sent(house, ("POST", "auth/wordperch"), ("x-planted", plain), "", &login).await;
     storage_is_refused(house, ada).await;
+    an_answer_fails(&reader_id(house), text, plain);
     let trace = Trace::fresh();
     if let Some(development) = ada_develops(house) {
         trace.develop(development);
@@ -168,6 +215,12 @@ async fn everyday_records_hold_no_words_of_the_reader_or_the_book() {
     for (place, whole) in places(&house, &ada).await {
         assert!(whole.contains("SIGSEGV") || place == "the owner's page", "{place}");
         let one_word = ["Ishmael", "captain", "harpooner", "haunt", "omens"];
+        if !["the owner's page", "the reader's file"].contains(&place) {
+            assert!(
+                whole.contains("not_a_reply"),
+                "{place} doesn't say why an answer failed"
+            );
+        }
         for text in WORDS.into_iter().chain(one_word) {
             assert!(!whole.contains(text), "{place} holds {text:?}");
         }

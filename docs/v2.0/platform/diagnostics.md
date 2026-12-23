@@ -55,6 +55,19 @@ An answer is recorded after the checks that decide what the reader may see, neve
 
 Each ending has its own result: `done`, `stopped`, `refused`, `blank`, `too_many_steps`, `too_much_text`, `out_of_time` or `failed`. Only `failed` counts as an error. The owner's page says the others in their own words.
 
+**Why an answer or a talk failed** is in the everyday record too, for Claude, ChatGPT, OpenCode, a plugin's own program and live voice:
+
+| Field | What it holds |
+| --- | --- |
+| `wordperch.ai.reason` | WordPerch's own name for the cause, such as `not_a_reply` or `unfinished` |
+| `wordperch.ai.frame` | the form of the program's last message, such as `user/text` or `item.completed/tool_call` |
+| `wordperch.ai.plugin`, `wordperch.ai.plugin.version` | the plugin that read the program's messages |
+| `wordperch.ai.program.version` | the vendor's program, when the server started it |
+
+A plugin gives its reason as a sentence, and a plugin isn't trusted to leave a reader's words out of it. So the sentence is never kept. The server looks it up in a declared list, [`reason.rs`](../../../crates/harness-api/src/reason.rs), and records the name it finds, or `other`. A filter wouldn't be enough here: one word of a book passes any filter. A test reads the shipped plugins and fails when one of their sentences has no name. To add a sentence, add it to the list with a name.
+
+The server works out the form itself from the message, so no plugin is asked for it. It takes only the values that say what kind a message is (`type`, `subtype`, `method` and the types inside), never its text. A value longer than 40 characters or with anything but letters, digits, `.`, `_` and `/` becomes `unnamed`.
+
 **Making a book private** deletes every development record about it for that reader, under every id the book goes by. The server also drops what a device sends about it later. An answer or a talk about the book that is still running records no more content, and only its everyday record remains.
 
 ## One id from tap to answer
@@ -109,7 +122,7 @@ A row opens a page for someone who has to fix it, from `GET /api/v2/admin/diagno
 
 - when it happened first and last, and how often
 - the device, its model and system, and the versions of the app and the server at the time
-- the technical codes, and the places in the code for a crash
+- the technical codes, and the places in the code for a crash. For an AI answer or a live talk that failed, the code also says why, the form of the message that ended it, and the versions of the plugin and its program
 - up to 12 everyday records from the half hour before, from the same device and account or the same trace.
 
 **Copy** puts the page on the clipboard without the reader's name or the device's name. The page is built from everyday records only, so it has no book text, titles, searches or questions, whatever development mode recorded.

@@ -6,6 +6,7 @@ use tokio::task::JoinHandle;
 use wordperch_harness_api::{Conversation, Failure, Input, Loaded, Operation, Outcome, Output, Problem};
 use wordperch_voice_api::{Line, VoiceFormat};
 
+use super::why::note;
 use super::{Program, Running};
 
 const WORDS: usize = 64;
@@ -64,7 +65,7 @@ impl Talk {
     ) -> Result<Self, Failure> {
         let beginning = async {
             let operation = Operation::Conversation(talk);
-            Running::dialled(format.harness.as_ref(), &format.spec.protocol, line.await?, operation).await
+            Running::dialled(format, line.await?, operation).await
         };
         Self::began(beginning, patience, &|_| {}).await
     }
@@ -77,7 +78,8 @@ impl Talk {
         let late = || Failure::new(Problem::OutcomeUnknown, "did not start the conversation in time");
         let (running, reply) = tokio::time::timeout(patience, async { opened(beginning.await?, question).await })
             .await
-            .unwrap_or_else(|_| Err(late()))?;
+            .unwrap_or_else(|_| Err(late()))
+            .inspect_err(note)?;
         let (say, said) = mpsc::channel(WORDS);
         let (tell, told) = mpsc::channel(ANSWERS);
         let running = tokio::spawn(carry(running, said, tell));
@@ -137,7 +139,7 @@ async fn opened(
                 Output::Started(reply) => return Ok((running, reply)),
                 Output::Ended(Outcome::Failed(failure)) => return Err(failure),
                 Output::Ended(Outcome::Finished(_)) => {
-                    return Err(Failure::new(Problem::Failed, "ended before the conversation"));
+                    return Err(running.saw(Failure::new(Problem::Failed, "ended before the conversation")));
                 }
                 Output::Question(passed) => question(passed),
                 Output::Write(_)
@@ -156,7 +158,7 @@ async fn opened(
                 | Output::Models(_) => {}
             }
         }
-        let input = running.heard().await?;
+        let input = running.heard().await.map_err(|failure| running.saw(failure))?;
         outputs = running.feed(input).await;
     }
 }
@@ -189,7 +191,7 @@ async fn carry(mut running: Running, mut said: mpsc::Receiver<Input>, tell: mpsc
         match input {
             Ok(input) => pending.extend(running.feed(input).await.into_iter().map(Told::Output)),
             Err(failure) => {
-                pending.push_back(Told::Output(Output::Ended(Outcome::Failed(failure))));
+                pending.push_back(Told::Output(Output::Ended(Outcome::Failed(running.saw(failure)))));
                 break;
             }
         }

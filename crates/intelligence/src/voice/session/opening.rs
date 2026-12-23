@@ -2,12 +2,15 @@ use std::sync::Arc;
 
 use wordperch_harness_api::{ACTIONS, Conversation, Failure, Problem, Tools, VoiceFunction};
 use wordperch_intelligence_api::voice::session::{INTERNAL, Outgoing, Wire};
+use wordperch_signals::Trace;
 use wordperch_signals::event::Outcome as Ending;
+use wordperch_signals::turn::{Begun, Ended, Turn};
 use wordperch_store::Error;
 use wordperch_voice_api::{About, LiveTool, Payer};
 
 use super::{Talk, deny, helper};
 use crate::gate::{self, Record, Usage};
+use crate::harness::why;
 use crate::tasks::model::{Sent, Status, TaskKind, TaskProvider};
 use crate::tasks::store::{Handle, Start};
 use crate::voice::board::Board;
@@ -123,9 +126,8 @@ pub(super) async fn receipt<C: crate::Config>(talk: &Talk, socket: &impl Wire) -
     }
 }
 
-pub(super) async fn refused(talk: &Talk, socket: &impl Wire, receipt: &str, failure: &Failure) {
+pub(super) async fn refused(talk: &Talk, socket: &impl Wire, receipt: &str, (failure, trace): (&Failure, Trace)) {
     let about = talk.agent.about();
-    tracing::warn!(voice = about.provider, problem = ?failure.problem, "a live talk did not start");
     let account = matches!(failure.problem, Problem::SignedOut | Problem::Account);
     let sign_in = about.sign_in.as_deref().filter(|_| account);
     let (reader, now) = (talk.reader.as_str(), wordperch_store::now());
@@ -136,10 +138,42 @@ pub(super) async fn refused(talk: &Talk, socket: &impl Wire, receipt: &str, fail
             gate::withdraw(tx, reader, receipt)
         }
     }));
+    unopened(talk, (failure, trace), sign_in.is_some());
     match sign_in {
         Some(words) => deny(socket, "signed_out", words).await,
         None => deny(socket, about.codes.unavailable, &unstarted(about, failure)).await,
     }
+}
+
+fn unopened(talk: &Talk, (failure, trace): (&Failure, Trace), signed_out: bool) {
+    let about = talk.agent.about();
+    trace.otherwise(why(failure));
+    let known = trace.why();
+    tracing::info!(voice = about.provider, problem = ?failure.problem, why = ?known, "a live talk did not start");
+    let turn = trace.within(|| {
+        Turn::begin(Begun {
+            id: &talk.id,
+            reader: Some(&talk.reader),
+            task: TaskKind::Talk.as_str(),
+            book: talk.book.as_deref(),
+            thread: talk.thread.as_deref(),
+        })
+    });
+    if let Some(known) = known {
+        turn.trace().because(known);
+    }
+    turn.ended(Ended {
+        provider: Some(&about.provider),
+        model: Some(&about.label),
+        outcome: if signed_out { Ending::Refused } else { Ending::Failed },
+        problem: Some(if signed_out {
+            "signed_out"
+        } else {
+            about.codes.unavailable
+        }),
+        passages: 0,
+        notes: 0,
+    });
 }
 
 fn unstarted(about: &About, failure: &Failure) -> String {

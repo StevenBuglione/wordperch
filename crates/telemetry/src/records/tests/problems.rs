@@ -1,3 +1,7 @@
+use wordperch_signals::Why;
+use wordperch_signals::event::Outcome;
+use wordperch_signals::turn::{Begun, Ended, Turn};
+
 use super::*;
 
 #[test]
@@ -18,6 +22,51 @@ fn problems_read_as_sentences_and_group() {
     );
     assert_eq!(lab.kept.problems(Some("ann"), 10).unwrap().len(), 1);
     assert_eq!(lab.kept.problems(Some("bo"), 10).unwrap(), []);
+}
+
+#[test]
+fn a_failed_answers_page_says_why_and_which_versions() {
+    let lab = lab();
+    let failed = |form: Option<&str>| {
+        let turn = Turn::begin(Begun {
+            id: "turn-1",
+            reader: Some("ann"),
+            task: "ask",
+            book: None,
+            thread: None,
+        });
+        turn.trace().because(Why {
+            frame: form.map(Name::of),
+            plugin: Some((Name::of("wordperch-claude"), Name::of("1.1.0"))),
+            program: Some(Name::of("2.1.337")),
+            ..Why::plain("not_a_reply")
+        });
+        turn.ended(Ended {
+            provider: Some("claude"),
+            model: None,
+            outcome: Outcome::Failed,
+            problem: Some("claude_failed"),
+            passages: 0,
+            notes: 0,
+        });
+    };
+    failed(Some("user/text"));
+    failed(Some("user/text"));
+    failed(None);
+    lab.collect();
+    let problems = lab.kept.problems(None, 10).unwrap();
+    assert_eq!(problems.len(), 1, "one sentence, one row: {problems:?}");
+    let mut codes = lab.kept.problem(problems[0].id).unwrap().unwrap().codes;
+    codes.sort_unstable();
+    let start = "turn · ask · claude_failed · not_a_reply";
+    let end = "plugin 1.1.0 · program 2.1.337";
+    assert_eq!(
+        codes,
+        [
+            (format!("{start} · {end}"), 1),
+            (format!("{start} · user/text · {end}"), 2),
+        ]
+    );
 }
 
 #[test]

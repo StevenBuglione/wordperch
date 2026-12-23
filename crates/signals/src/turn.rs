@@ -251,8 +251,9 @@ impl Turn {
         if let Some(first) = heard.first {
             crate::metric::observe("wordperch.ai.first_word", self.task, outcome, first);
         }
+        let why = ended.problem.and_then(|_| self.trace.why());
         let filled = |record: Record| {
-            record
+            let record = record
                 .of(&self.trace)
                 .with("gen_ai.operation.name", self.task)
                 .maybe("gen_ai.provider.name", ended.provider.map(Name::of))
@@ -267,7 +268,11 @@ impl Turn {
                 .with("wordperch.ai.passages", ended.passages)
                 .with("wordperch.ai.notes", ended.notes)
                 .severity(outcome.severity())
-                .span(took)
+                .span(took);
+            match why.clone() {
+                Some(why) => why.told(record),
+                None => record,
+            }
         };
         crate::send(filled(Record::everyday("turn")));
         let Some(development) = self.trace.development() else {
