@@ -24,7 +24,6 @@ pub(super) const KIND: &str = wordperch_jobs_api::kinds::NOTEBOOK_TIDY.id;
 const TITLE: &str = "Tidy notes";
 const FORM: &str = "tidied_notes";
 const POLL: Duration = Duration::from_mins(1);
-const LONGEST: Duration = Duration::from_mins(5);
 const QUIET: i64 = 15 * 60;
 const LATEST: i64 = 2 * 24 * 60 * 60;
 const SHARE: Share<'static> = Share { kind: KIND, prefix: "" };
@@ -273,9 +272,7 @@ async fn asked<S: Services>(
         passages: asking.passages,
         operation: packet.operation.clone(),
     };
-    let filled = tokio::time::timeout(LONGEST, S::AiModels::run_form::<Ports<S>>(&runner, &choice, form))
-        .await
-        .unwrap_or(Err(Error::Failure("tidy_took_too_long")))?;
+    let filled = S::AiModels::run_form::<Ports<S>>(&runner, &choice, form).await?;
     Ok(Some(filled.answer))
 }
 

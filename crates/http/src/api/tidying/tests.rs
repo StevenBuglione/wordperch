@@ -9,7 +9,7 @@ use wordperch_notebook_api::{Notebook as _, Search};
 use wordperch_store::{Error, now};
 
 use super::super::ai::space::tests::script::{Step, say};
-use super::super::ai::space::tests::world::{ANN, BOB, BOOK, OTHER_BOOK, World};
+use super::super::ai::space::tests::world::{ANN, BOB, BOOK, OTHER_BOOK, World, first_text};
 use super::super::jobs;
 use super::super::note_pages::tests::desk;
 use super::{KIND, QUIET, round, spawn};
@@ -29,6 +29,8 @@ impl Session {
 
     fn on(world: World) -> Self {
         let session = Self { world, at: now() };
+        let whole = i32::try_from(first_text()[0].1.len()).unwrap();
+        session.world.read(ANN, "e1", "one", whole);
         session.world.read(ANN, "e1", "two", 900);
         session.stopped(ANN, "e1", HOUR);
         session.highlight("n1", "one", "Mara walked past the stones", "She walks alone.");
@@ -93,11 +95,19 @@ fn note(title: &str, kind: &str, text: &str, scrap: &str, links: &[&str]) -> Val
         "quote": "", "links": links})
 }
 
+fn with_quote(mut note: Value, quote: &str) -> Value {
+    note["quote"] = quote.into();
+    note
+}
+
 fn answer() -> Value {
     json!({
         "about": "fiction",
         "notes": [
-            note("Mara", "person", "Mara walks alone past the stones.", "s1", &[]),
+            with_quote(
+                note("Mara", "person", "Mara walks alone past the stones.", "s1", &[]),
+                "Gate 3: today Jory Vale rang",
+            ),
             note("The ferry bell", "idea", "Jory Vale rings the bell while Mara walks.", "s2", &["n1"]),
         ],
         "story": {"title": "The story so far", "text": "Mara walks to the ferry, where Jory Vale rings the bell."},
@@ -114,6 +124,12 @@ async fn notes_are_filed_once_after_reading_stops_and_nothing_is_sent_without_ne
     assert_eq!((session.sent(), session.waiting().await), (1, 0));
     let asked = session.world.script.asked.lock().unwrap()[0].clone();
     assert_eq!(asked.names, Vec::<String>::new(), "tidying is offered no tools");
+    assert!(
+        asked
+            .whole
+            .contains("[1] (chapter 1) Step 1: Mara walked past the stones"),
+        "what was read is sent"
+    );
     assert!(asked.whole.contains("Jory Vale rang the ferry bell"));
     assert!(
         !asked.whole.contains("Corvane"),
@@ -149,6 +165,7 @@ async fn a_finished_tidying_shows_in_activity_under_the_readers_name_only() {
     session.passes(0).await;
     let shown = session.world.get(ANN, "me/ai/tasks").await.to_string();
     assert!(shown.contains("Tidy notes on"), "{shown}");
+    assert!(shown.contains("Sent 2 passages to"), "{shown}");
     assert!(
         !session
             .world
@@ -341,6 +358,22 @@ async fn a_tidying_stopped_from_activity_changes_nothing() {
     let ((), (status, body)) = tokio::join!(session.passes(0), stopping);
     assert_eq!(status, 200, "{body}");
     assert_eq!((session.titles().len(), session.jobs("failed")), (0, 0));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_model_that_never_answers_is_given_up_on() {
+    let session = Session::new();
+    session.will(vec![Step::Hang]);
+    session.passes(0).await;
+    assert_eq!(
+        (session.sent(), session.titles().len(), session.jobs("done")),
+        (1, 0, 1)
+    );
+    let open = "SELECT count(*) FROM ai_operation WHERE state='started'";
+    assert_eq!(session.world.count(open), 0, "its receipt is closed");
+    let tasks = session.world.get(ANN, "me/ai/tasks").await;
+    assert!(tasks["running"].as_array().is_none_or(Vec::is_empty), "{tasks}");
+    assert_eq!(session.waiting().await, 2);
 }
 
 #[tokio::test]

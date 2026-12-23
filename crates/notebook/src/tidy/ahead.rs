@@ -3,7 +3,7 @@ use std::collections::HashSet;
 const RUN: usize = 8;
 const SHORTEST_NAME: usize = 3;
 const NAMES_IN_A_HUNDRED: usize = 15;
-const ENOUGH_WORDS: usize = 200;
+const ENOUGH_NOUNS: usize = 20;
 
 #[derive(Default)]
 struct Told {
@@ -55,8 +55,8 @@ impl Told {
         }
     }
 
-    const fn raises_every_noun(&self) -> bool {
-        self.inside >= ENOUGH_WORDS && self.raised * 100 > self.inside * NAMES_IN_A_HUNDRED
+    fn raises_every_noun(&self) -> bool {
+        self.names.len() >= ENOUGH_NOUNS && self.raised * 100 > self.inside * NAMES_IN_A_HUNDRED
     }
 }
 
@@ -77,14 +77,16 @@ fn lowered(text: &str) -> Vec<String> {
 
 impl Ahead {
     pub(super) fn new<'a>(unread: &str, known: impl Iterator<Item = &'a str>) -> Self {
-        let mut told = Told::default();
+        let known: Vec<&str> = known.collect();
+        let (mut told, mut whole) = (Told::default(), Told::default());
         told.hear(unread);
-        let names = if told.raises_every_noun() {
+        known.iter().copied().chain([unread]).for_each(|text| whole.hear(text));
+        let names = if whole.raises_every_noun() {
             HashSet::new()
         } else {
             told.names.difference(&told.lower).cloned().collect()
         };
-        let known: Vec<String> = known.flat_map(lowered).collect();
+        let known: Vec<String> = known.into_iter().flat_map(lowered).collect();
         Self {
             unread: run(&lowered(unread)),
             known: run(&known),
@@ -128,6 +130,13 @@ mod tests {
     }
 
     #[test]
+    fn a_text_that_says_few_names_often_still_keeps_them_to_itself() {
+        let unread = "today Mara lost the lantern to Corvane. ".repeat(80);
+        let read = "today Jory Vale rang the bell for Mara. ".repeat(80);
+        assert!(Ahead::new(&unread, [read.as_str()].into_iter()).told("Corvane will take it."));
+    }
+
+    #[test]
     fn eight_words_in_a_row_from_unread_text_are_told_ahead() {
         let unread = "in the end the lamp was never lit again by anyone. The boat waited for the lamp and Mara lit it.";
         let ahead = Ahead::new(unread, [READ].into_iter());
@@ -137,9 +146,12 @@ mod tests {
 
     #[test]
     fn a_language_that_raises_every_noun_is_judged_by_its_runs_alone() {
-        let unread =
-            "dann nahm der Mann die Lampe und ging in das Haus mit dem Garten und der Freundschaft. ".repeat(20);
-        let ahead = Ahead::new(&unread, ["Mara wartet auf das Boot."].into_iter());
+        let read = "Mara wartet auf das Boot. Jeden Abend stellt sie die Lampe in das Fenster, legt das Brot auf den \
+            Tisch und hört den Wind im Schornstein. Der Nachbar bringt Holz, die Tante eine Decke und der Junge aus dem \
+            Dorf einen Brief. In dem Brief steht nichts von der Reise, nur ein Gruß und ein Wort über das Wetter. Sie \
+            faltet das Papier, nimmt den Schlüssel vom Haken und geht über die Brücke zum Hafen.";
+        let unread = "dann nahm der Mann die Lampe und ging in das Haus mit dem Garten und der Freundschaft.";
+        let ahead = Ahead::new(unread, [read].into_iter());
         assert!(!ahead.told("Es geht um Freundschaft."));
         assert!(ahead.told("Er nahm der Mann die Lampe und ging in das Haus."));
     }
