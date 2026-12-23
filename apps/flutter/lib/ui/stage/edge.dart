@@ -79,8 +79,9 @@ class _EdgePictureState extends State<EdgePicture>
     }
     started = true;
     _measure();
-    _aim(still: true, blank: !still);
-    if (still) {
+    final open = still || scope.settled;
+    _aim(still: true, blank: !open);
+    if (open) {
       filled = true;
       arrive.value = 1;
       return;

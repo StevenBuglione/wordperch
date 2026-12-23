@@ -31,16 +31,22 @@ class PassageType {
     page = lay(words, look.page(), wide);
     final found = quote.isEmpty ? -1 : words.indexOf(quote);
     final parts = quote.split(' ').where((w) => w.isNotEmpty).toList();
-    final room = echo == null ? size.height * .72 : size.height * .42;
-    final large = fitted(quoteSize(quote.length), room, (at) {
-      final probe = lay(quote, look.spoken(at), wide);
-      final tall = probe.height;
-      probe.dispose();
-      return tall;
-    });
+    final room = size.height * (echo == null ? .80 : .46);
+    final large = fitted(
+      echo == null ? heroSize(quote.length) : quoteSize(quote.length),
+      room,
+      (at) {
+        final probe = lay(quote, look.spoken(at), wide);
+        final tall = probe.minIntrinsicWidth > wide
+            ? double.infinity
+            : probe.height;
+        probe.dispose();
+        return tall;
+      },
+    );
     final set = lay(quote, look.spoken(large), wide);
     final top = echo == null
-        ? math.max(8, (size.height * .46) - set.height / 2).toDouble()
+        ? math.max(8, (size.height * .48) - set.height / 2).toDouble()
         : 26.0;
     final Rect anchor;
     if (found >= 0) {
@@ -74,7 +80,12 @@ class PassageType {
       this.words.add((
         text: part,
         small: small.isEmpty
-            ? anchor
+            ? Rect.fromLTWH(
+                StageLook.margin,
+                anchor.top + pageTop + shift,
+                0,
+                anchor.height,
+              )
             : small.first.toRect().shift(
                 Offset(StageLook.margin, pageTop + shift),
               ),
@@ -93,13 +104,13 @@ class PassageType {
     ratio = look.page().fontSize! / large;
     set.dispose();
     if (echo != null) {
-      this.echo = lay(echo, look.spoken(math.min(large, 28), look.first), wide);
+      this.echo = lay(echo, look.spoken(math.min(large, 36), look.first), wide);
       this.echoFrom = echoFrom == null
           ? null
           : lay(echoFrom, look.small(), wide);
       echoTop = math.min(
         size.height - this.echo!.height - 40,
-        size.height * .56,
+        size.height * .58,
       );
     }
   }
@@ -112,6 +123,22 @@ class PassageType {
   TextPainter? echo, echoFrom;
   late final double ratio, pageTop, shift;
   double echoTop = 0;
+
+  double pan(double Function(int word) marked) {
+    if (echo != null) return 0;
+    var sum = 0.0, middle = 0.0;
+    for (final (i, word) in words.indexed) {
+      final much = marked(i);
+      sum += much;
+      middle += much * (word.large.dy + word.type.height / 2);
+    }
+    if (sum <= .001) return 0;
+    final box = quoteAnchor.box;
+    final up = math.min(0.0, size.height - 8 - box.bottom);
+    final free = math.max(0.0, box.top - 8);
+    final wanted = size.height * .44 - middle / sum;
+    return wanted.clamp(math.min(up, -free), free) * math.min(1, sum);
+  }
 
   String? wordAt(Offset at, {required bool lifted}) {
     for (final word in words) {
@@ -167,10 +194,7 @@ class PassagePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final page = glide.of('page'), dim = glide.of('dim');
     final lift = glide.of('lift'), echo = glide.of('echo');
-    final whole = Offset.zero & size;
-    canvas
-      ..save()
-      ..clipRect(whole);
+    final whole = Rect.fromLTRB(0, -size.height, size.width, size.height * 2);
     final rest = page * (1 - .74 * dim) * (1 - lift);
     _faded(canvas, whole, rest, () {
       set.title.paint(
@@ -183,15 +207,19 @@ class PassagePainter extends CustomPainter {
       );
     });
     if (dim > 0 && !carried) {
+      final pan = set.pan((i) => glide.of((i,)));
       for (final (i, word) in set.words.indexed) {
         final lag = i / math.max(1, set.words.length) * .3;
         final own = ((lift - lag * (1 - lift)) / 1).clamp(0.0, 1.0);
-        final scale = set.ratio + (1 - set.ratio) * own;
+        final tight = word.small.width > 0 && word.type.width > 0
+            ? (word.small.width / word.type.width).clamp(.2, 1.0)
+            : set.ratio;
+        final scale = tight + (1 - tight) * own;
         final small = Offset(
           word.small.left,
-          word.small.center.dy - word.type.height * set.ratio / 2,
+          word.small.center.dy - word.type.height * tight / 2,
         );
-        final at = Offset.lerp(small, word.large, own)!;
+        final at = Offset.lerp(small, word.large.translate(0, pan), own)!;
         final strong = glide.of(i, 1), marked = glide.of((i,));
         final alpha = dim * (1 - lift * (1 - strong));
         final area = at & (word.type.size * scale);
@@ -223,7 +251,6 @@ class PassagePainter extends CustomPainter {
         other.paint(canvas, Offset(StageLook.margin, y));
       });
     }
-    canvas.restore();
   }
 
   @override

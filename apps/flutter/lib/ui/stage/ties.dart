@@ -1,13 +1,14 @@
-import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/ties.dart';
 import '../haptics.dart';
-import 'glide.dart';
 import 'look.dart';
+import 'ties_layout.dart';
 import 'ties_painter.dart';
-import 'ties_row.dart';
 
 class TiesPicture extends StatefulWidget {
   const TiesPicture({
@@ -32,87 +33,95 @@ class TiesPicture extends StatefulWidget {
 }
 
 class _TiesPictureState extends State<TiesPicture>
-    with TickerProviderStateMixin {
-  late final glide = Glide<Object>(this);
-  List<String> order = const [];
-  bool started = false;
+    with SingleTickerProviderStateMixin {
+  late final change = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1150),
+  );
+  TiesLayout? now, before;
+  Map<String, TieSeat> from = const {};
+  Set<String> hidden = const {}, was = const {};
   String? open;
+  bool started = false, fresh = true;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    now = null;
     if (started) return;
     started = true;
     open = widget.told;
-    _aim();
+    hidden = was = widget.blanks;
+    final scope = StageScope.of(context);
+    if (scope.still || scope.settled) {
+      change.value = 1;
+    } else {
+      change.forward().ignore();
+    }
   }
 
   @override
   void didUpdateWidget(TiesPicture old) {
     super.didUpdateWidget(old);
-    if (old.told != widget.told || old.focus != widget.focus) {
+    if (_alike(old, widget)) return;
+    if (old.told != widget.told ||
+        old.focus != widget.focus ||
+        !setEquals(old.lit, widget.lit)) {
       open = widget.told;
     }
-    _aim();
+    _turn();
   }
 
   @override
   void dispose() {
-    glide.dispose();
+    change.dispose();
     super.dispose();
   }
 
-  void _aim() {
-    final scope = StageScope.of(context);
-    final before = order.toSet();
-    order = tieOrder(widget.nodes, widget.focus, order, ring: widget.ring);
-    final next = <Object, double>{};
-    final entering = <Object, double>{};
-    final waits = <Object, double>{};
-    var fresh = 0;
-    for (final (row, id) in order.indexed) {
-      next[(id, 'row')] = row.toDouble();
-      next[(id, 'on')] = widget.lit.isEmpty || widget.lit.contains(id)
-          ? 1
-          : .56;
-      next[(id, 'told')] = id == open ? 1 : 0;
-      next[(id, 'big')] = id == widget.focus && !widget.ring ? 1 : 0;
-      next[(id, 'named')] = widget.blanks.contains(id) ? 0 : 1;
-      if (before.contains(id)) continue;
-      final carried = scope.carried == id;
-      entering[(id, 'on')] = carried ? 1 : 0;
-      if (carried) continue;
-      waits[(id, 'on')] = math.min(.5, .12 + fresh * .12);
-      fresh++;
+  static bool _alike(TiesPicture a, TiesPicture b) =>
+      listEquals(a.nodes, b.nodes) &&
+      listEquals(a.links, b.links) &&
+      a.focus == b.focus &&
+      a.title == b.title &&
+      a.told == b.told &&
+      a.ring == b.ring &&
+      setEquals(a.lit, b.lit) &&
+      setEquals(a.blanks, b.blanks);
+
+  void _turn() {
+    final last = now;
+    if (last == null) return;
+    from = {for (final id in last.seats.keys) id: _seat(last, id)};
+    was = hidden;
+    hidden = widget.blanks;
+    before = last;
+    now = null;
+    fresh = false;
+    if (StageScope.of(context).still) {
+      change.value = 1;
+    } else {
+      change.forward(from: 0).ignore();
     }
-    for (final link in widget.links) {
-      final near = widget.lit.isEmpty
-          ? widget.ring || link.from == widget.focus || link.to == widget.focus
-          : widget.lit.contains(link.from) && widget.lit.contains(link.to);
-      next[tieKey(link)] = 1;
-      entering[tieKey(link)] = 0;
-      next[(tieKey(link), 'near')] = near ? 1 : 0;
-      if (glide.goal(tieKey(link)) != 0) continue;
-      waits[tieKey(link)] = math.max(
-        waits[(link.from, 'on')] ?? 0,
-        waits[(link.to, 'on')] ?? 0,
-      );
-    }
-    glide.move(
-      next,
-      entering: entering,
-      waits: waits,
-      still: scope.still,
-      time: Duration(milliseconds: fresh > 0 ? 1300 : 950),
+  }
+
+  TieSeat _seat(TiesLayout layout, String id) {
+    final to = layout.seats[id]!;
+    final start = from[id];
+    if (start == null) return to;
+    final t = StageLook.settle.transform(change.value);
+    return (
+      box: Rect.lerp(start.box, to.box, t)!,
+      size: lerpDouble(start.size, to.size, t)!,
+      color: Color.lerp(start.color, to.color, t)!,
     );
   }
 
   void _touch(TieNode node, StageScope scope) {
     Haptics.select();
-    setState(
-      () => open = open == node.id || node.line.isEmpty ? null : node.id,
-    );
-    _aim();
+    if (node.line.isNotEmpty) {
+      open = open == node.id ? null : node.id;
+      setState(_turn);
+    }
     scope.touch(
       node.id,
       null,
@@ -120,17 +129,8 @@ class _TiesPictureState extends State<TiesPicture>
     );
   }
 
-  double _line(TieNode node, double wide, TextScaler scaler, StageLook look) {
-    if (node.line.isEmpty) return 0;
-    final painter = TextPainter(
-      text: TextSpan(text: '“${node.line}”', style: look.kept()),
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-    )..layout(maxWidth: wide);
-    final tall = painter.height + 18;
-    painter.dispose();
-    return tall;
-  }
+  double _past(double start, double end) =>
+      Interval(start, end, curve: Curves.easeOut).transform(change.value);
 
   @override
   Widget build(BuildContext context) {
@@ -138,84 +138,279 @@ class _TiesPictureState extends State<TiesPicture>
     final scaler = MediaQuery.textScalerOf(context);
     return LayoutBuilder(
       builder: (context, box) {
-        final wide = box.maxWidth - TiesPainter.gutter - StageLook.margin;
-        final lines = {
-          for (final node in widget.nodes)
-            node.id: _line(node, wide, scaler, scope.look),
-        };
+        final size = box.biggest;
+        final layout = now?.size == size
+            ? now!
+            : now = TiesLayout(
+                size: size,
+                scene: tieScene(
+                  widget.nodes,
+                  widget.links,
+                  widget.focus,
+                  lit: widget.lit,
+                  open: open,
+                  ring: widget.ring,
+                ),
+                nodes: widget.nodes,
+                links: widget.links,
+                open: open,
+                title: widget.title,
+                ring: widget.ring,
+                look: scope.look,
+                scaler: scaler,
+              );
+        for (final node in widget.nodes) {
+          final seat = layout.seats[node.id];
+          if (seat == null) continue;
+          scope.anchors.put(node.id, (
+            box: seat.box,
+            text: node.name,
+            style: scope.look.title(seat.color, seat.size),
+            wide: double.infinity,
+          ));
+        }
         return AnimatedBuilder(
-          animation: glide.clock,
-          builder: (context, _) {
-            final extra = {
-              for (final MapEntry(:key, :value) in lines.entries)
-                key: value * glide.of((key, 'told')),
-            };
-            final more = extra.values.fold(0.0, (sum, one) => sum + one);
-            final top = widget.title == null ? 0.0 : scaler.scale(32) + 32;
-            final count = math.max(1, order.length);
-            final least = scaler.scale(62) + 18;
-            final tall = math.max(
-              least,
-              math.min(168.0, (box.maxHeight - top - more) / count),
-            );
-            final rows = (top: top, tall: tall, extra: extra);
-            final whole = math.max(box.maxHeight, top + tall * count + more);
-            final picture = SizedBox(
-              height: whole,
-              child: Stack(
-                fit: StackFit.expand,
-                clipBehavior: Clip.none,
-                children: [
-                  if (widget.title case final title?)
-                    Positioned(
-                      left: StageLook.margin,
-                      right: StageLook.margin,
-                      top: 0,
-                      child: Text(title, style: scope.look.title()),
-                    ),
-                  RepaintBoundary(
-                    child: CustomPaint(
-                      painter: TiesPainter(
-                        links: widget.links,
-                        glide: glide,
-                        look: scope.look,
-                        rows: rows,
+          animation: change,
+          builder: (context, _) => _whole(scope, layout, scaler),
+        );
+      },
+    );
+  }
+
+  Widget _whole(StageScope scope, TiesLayout layout, TextScaler scaler) {
+    final t = StageLook.settle.transform(change.value);
+    final scene = layout.scene, last = before?.scene;
+    final order = [?scene.head, ...scene.beside, ...scene.resting];
+    final rank = {for (final (i, id) in order.indexed) id: i};
+    double shown(String id) {
+      if (from.containsKey(id) || scope.carried == id) return 1;
+      final late = fresh ? (rank[id]! * .1).clamp(0, .4).toDouble() : .2;
+      return _past(late, late + .45);
+    }
+
+    return Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
+      children: [
+        RepaintBoundary(
+          child: CustomPaint(
+            painter: TiesPainter(
+              threads: _threads(layout),
+              look: scope.look,
+              starts: lerpDouble(
+                before?.starts ?? layout.starts,
+                layout.starts,
+                t,
+              )!,
+              rests: layout.rests,
+              resting:
+                  scene.resting.isEmpty || scene.beside.isEmpty || widget.ring
+                  ? 0
+                  : last == null || last.resting.isEmpty || last.beside.isEmpty
+                  ? _past(.5, 1)
+                  : 1,
+            ),
+          ),
+        ),
+        for (final phrase in before?.phrases ?? const <TiePhrase>[])
+          if (_twin(phrase, layout) == null)
+            _phrase(phrase, phrase.box, 1 - _past(0, .22), leaving: true),
+        for (final phrase in layout.phrases)
+          if (_twin(phrase, before) case final old?)
+            _phrase(phrase, Rect.lerp(old.box, phrase.box, t)!, 1)
+          else
+            _phrase(
+              phrase,
+              phrase.box.translate(0, 12 * (1 - _past(.34, .9))),
+              _past(.34, .82),
+            ),
+        for (final node in widget.nodes)
+          if (layout.seats.containsKey(node.id))
+            _name(
+              scope,
+              node,
+              _seat(layout, node.id),
+              shown(node.id),
+              rank[node.id]!,
+              scaler,
+              layout,
+            ),
+      ],
+    );
+  }
+
+  List<TieThread> _threads(TiesLayout layout) {
+    final scene = layout.scene, last = before?.scene;
+    final all = <TieThread>[];
+    void add(
+      String a,
+      String b,
+      double grown,
+      double alpha, {
+      bool round = false,
+    }) {
+      final link = widget.links
+          .where(
+            (link) =>
+                link.from == a && link.to == b ||
+                link.to == a && link.from == b,
+          )
+          .firstOrNull;
+      if (link == null || layout.seats[a] == null || layout.seats[b] == null) {
+        return;
+      }
+      all.add((
+        from: _seat(layout, a).box,
+        to: _seat(layout, b).box,
+        grown: grown,
+        alpha: alpha,
+        cause: link.cause,
+        imagined: link.imagined,
+        round: round,
+      ));
+    }
+
+    List<(String, String, bool)> pairs(TieScene scene) {
+      final head = scene.head;
+      if (head == null || scene.beside.isEmpty) return const [];
+      if (!widget.ring) {
+        return [for (final id in scene.beside) (head, id, false)];
+      }
+      final round = [head, ...scene.beside];
+      return [
+        for (var i = 1; i < round.length; i++) (round[i - 1], round[i], false),
+        if (round.length > 2) (round.last, head, true),
+      ];
+    }
+
+    final wanted = pairs(scene);
+    final old = last == null ? const <(String, String, bool)>[] : pairs(last);
+    for (final (a, b, round) in old) {
+      if (wanted.contains((a, b, round))) continue;
+      add(a, b, 1, 1 - _past(0, .16), round: round);
+    }
+    for (final (i, (a, b, round)) in wanted.indexed) {
+      final kept = old.contains((a, b, round));
+      final late = .28 + (i * .1).clamp(0, .3);
+      add(
+        a,
+        b,
+        kept
+            ? 1
+            : Interval(
+                late,
+                1,
+                curve: Curves.easeInOut,
+              ).transform(change.value),
+        1,
+        round: round,
+      );
+    }
+    return all;
+  }
+
+  static TiePhrase? _twin(TiePhrase phrase, TiesLayout? among) => among?.phrases
+      .where(
+        (other) =>
+            other.of == phrase.of &&
+            other.words == phrase.words &&
+            other.style.fontSize == phrase.style.fontSize,
+      )
+      .firstOrNull;
+
+  Widget _phrase(
+    TiePhrase phrase,
+    Rect box,
+    double alpha, {
+    bool leaving = false,
+  }) => Positioned(
+    left: box.left,
+    top: box.top,
+    width: box.width,
+    child: IgnorePointer(
+      child: ExcludeSemantics(
+        excluding: !phrase.title || leaving,
+        child: Opacity(
+          opacity: alpha.clamp(0, 1),
+          child: Text(phrase.words, style: phrase.style),
+        ),
+      ),
+    ),
+  );
+
+  Widget _name(
+    StageScope scope,
+    TieNode node,
+    TieSeat seat,
+    double shown,
+    int rank,
+    TextScaler scaler,
+    TiesLayout layout,
+  ) {
+    const base = 40.0;
+    final veiled = hidden.contains(node.id);
+    final named = veiled
+        ? 0.0
+        : was.contains(node.id)
+        ? _past(0, .5)
+        : 1.0;
+    final reach = seat.box.height < 44 ? (44 - seat.box.height) / 2 : 0.0;
+    return Positioned.fromRect(
+      rect: seat.box.inflate(reach),
+      child: Semantics(
+        button: true,
+        sortKey: OrdinalSortKey(rank.toDouble()),
+        label: veiled
+            ? ''
+            : [
+                node.name,
+                for (final phrase in layout.phrases)
+                  if (phrase.of == node.id) phrase.words,
+              ].join('. '),
+        excludeSemantics: true,
+        onTap: () => _touch(node, scope),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _touch(node, scope),
+          child: Padding(
+            padding: EdgeInsets.all(reach),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                if (named < 1)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: seat.box.height * .2,
+                    child: Opacity(
+                      opacity: (1 - named) * shown,
+                      child: SizedBox(
+                        height: 2,
+                        child: ColoredBox(color: scope.look.quiet),
                       ),
                     ),
                   ),
-                  for (final node in widget.nodes)
-                    Positioned(
-                      key: ValueKey(node.id),
-                      left: TiesPainter.gutter,
-                      right: StageLook.margin,
-                      top: tieTop(glide, rows, node.id),
-                      height: tall + extra[node.id]!,
-                      child: TieRow(
-                        node: node,
-                        label: widget.ring || node.id == widget.focus
-                            ? node.detail
-                            : tieLabel(
-                                widget.links,
-                                widget.focus ?? '',
-                                node.id,
-                              ),
-                        focused: !widget.ring && node.id == widget.focus,
-                        on: glide.of((node.id, 'on')),
-                        named: glide.of((node.id, 'named')),
-                        big: glide.of((node.id, 'big')),
-                        told: glide.of((node.id, 'told')),
-                        touched: () => _touch(node, scope),
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  child: Transform.scale(
+                    alignment: Alignment.topLeft,
+                    scale: seat.size / base,
+                    child: Opacity(
+                      opacity: scope.carried == node.id ? 0 : shown * named,
+                      child: Text(
+                        node.name,
+                        softWrap: false,
+                        style: scope.look.title(seat.color, base),
                       ),
                     ),
-                ],
-              ),
-            );
-            return whole <= box.maxHeight + 1
-                ? picture
-                : SingleChildScrollView(child: picture);
-          },
-        );
-      },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

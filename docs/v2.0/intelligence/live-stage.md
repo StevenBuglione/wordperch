@@ -101,7 +101,7 @@ The catalog is `https://wordperch.app/a2ui/stage/1`. Every surface has one compo
 
 ### Passage
 
-The real page. One sentence lights, then lifts out of the page and is set large.
+The real page. One sentence lights, then lifts out of the page and is set as large as the screen allows. When `lit` changes, the sentence moves so that those words come to the middle.
 
 `heading`, `text` (paragraphs separated by a blank line), `quote` (exact words in `text`), `lifted` (boolean), `lit` (words inside the quote to dwell on, or empty), `echo` and `echoFrom` (optional: a second quote that answers the first, and where it's from).
 
@@ -113,7 +113,7 @@ The reader's own book, standing on its spine with its pages fanned out. The clos
 
 ### Ties
 
-Names in one column and the lines that join them. The name being talked about is on top, and each other name says what it is to that one. A follow-up brings another name to the top, and the same lines move with it. While the voice dwells on one tie, that line is bright and the others rest.
+The tie being talked about fills the screen. The person who leads it is large at the top, and a thread of light runs down to each other person, with what they are to each other above their name. Everyone else waits in small type at the bottom. A new `lit` or `focus` moves the same names: one comes up, the last one goes down to wait. With `lit` empty, the focus leads everyone. At most four people are joined to the leader at once and the rest wait below. Opening a person shows them alone with the book's own words about them. With `shape` set to `ring`, the names run in the order given and a line comes back round to the first.
 
 `nodes` (`{id, name, detail, line}`, where `line` is optional: the book's own words about them, shown at once when the reader taps the name), `links` (`{from, to, label, kind, source}`, where `kind` is `tie` or `cause`), `focus`, `shape` (`web` or `ring`, for a cause that comes back round), `blanks` (ids whose names are hidden until the reader says them), `lit` (the ids at both ends of the tie being talked about, or empty), `told` (the id whose `line` is open, or empty), `title` (optional).
 

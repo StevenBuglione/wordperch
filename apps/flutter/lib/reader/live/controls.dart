@@ -408,7 +408,9 @@ class LiveControlsState extends State<LiveControls>
     return Positioned.fromRect(
       rect: at,
       child: Opacity(
-        opacity: still ? unfold.value : (unfold.value * 9).clamp(0, 1),
+        opacity:
+            (still ? unfold.value : (unfold.value * 9).clamp(0, 1)) *
+            const Interval(.6, 1).transform(widget.lift.clamp(0, 1)),
         child: Listener(
           onPointerDown: (_) {
             held = true;

@@ -76,7 +76,9 @@ class _PassagePictureState extends State<PassagePicture>
       },
       entering: fresh ? const {'page': 0, 'dim': 0, 'lift': 0} : const {},
       waits: fresh ? const {'dim': .45} : const {},
-      still: StageScope.of(context).still,
+      still:
+          StageScope.of(context).still ||
+          fresh && StageScope.of(context).settled,
       time: Duration(milliseconds: fresh ? 1500 : 1050),
     );
   }
@@ -103,12 +105,19 @@ class _PassagePictureState extends State<PassagePicture>
                   echoFrom: widget.echoFrom,
                 );
               })();
-        scope.anchors.put('quote', ready.quoteAnchor);
+        final marked = markedWords(widget.quote.split(' '), widget.lit);
+        final pan = ready.pan((i) => marked.contains(i) ? 1 : 0);
+        scope.anchors.put('quote', (
+          box: ready.quoteAnchor.box.translate(0, pan),
+          text: ready.quoteAnchor.text,
+          style: ready.quoteAnchor.style,
+          wide: ready.quoteAnchor.wide,
+        ));
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapUp: (event) {
             final word = ready.wordAt(
-              event.localPosition,
+              event.localPosition.translate(0, widget.lifted ? -pan : 0),
               lifted: widget.lifted,
             );
             if (word == null) return;
@@ -168,6 +177,16 @@ double quoteSize(int length) => length <= 60
     : length <= 260
     ? 28
     : 24;
+
+double heroSize(int length) => length <= 40
+    ? 68
+    : length <= 100
+    ? 58
+    : length <= 170
+    ? 46
+    : length <= 260
+    ? 36
+    : 28;
 
 double balanced(double wide, double Function(double wide) tall) {
   final whole = tall(wide);

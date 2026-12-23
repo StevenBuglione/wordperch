@@ -67,6 +67,7 @@ class _LiveSceneState extends State<LiveScene>
 
   @override
   void dispose() {
+    widget.run.kept = now;
     widget.run.removeListener(_follow);
     carry.dispose();
     change.dispose();
@@ -116,8 +117,8 @@ class _LiveSceneState extends State<LiveScene>
           CurvedAnimation(
             parent: change,
             curve: leaving
-                ? const Interval(.08, .55, curve: Curves.easeOut)
-                : const Interval(.22, .8, curve: Curves.easeOut),
+                ? const Interval(0, .30, curve: Curves.easeOut)
+                : const Interval(.26, .8, curve: Curves.easeOut),
           ),
         );
     return Positioned.fill(
@@ -134,6 +135,7 @@ class _LiveSceneState extends State<LiveScene>
               still: still,
               carried: carried,
               leaving: leaving,
+              settled: widget.run.kept == picture,
               reading: leaving ? null : widget.run.reading,
               cover: widget.cover,
               book: show.moments.isEmpty ? widget.book : null,

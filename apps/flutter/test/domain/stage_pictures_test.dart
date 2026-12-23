@@ -118,13 +118,66 @@ void main() {
     expect(spoken(1500000), '1.5 million');
   });
 
-  test('the focus rises to the top and the rest keep their order', () {
+  group('ties', () {
     TieNode node(String id) => (id: id, name: id, detail: '', line: '');
-    final nodes = [node('a'), node('b'), node('c')];
-    final first = tieOrder(nodes, 'a', const [], ring: false);
-    expect(first, ['a', 'b', 'c']);
-    expect(tieOrder(nodes, 'c', first, ring: false), ['c', 'a', 'b']);
-    expect(tieOrder(nodes, 'c', first, ring: true), ['a', 'b', 'c']);
+    TieLink link(String from, String to, {bool cause = false}) =>
+        (from: from, to: to, label: '', cause: cause, imagined: false);
+    final nodes = [node('a'), node('b'), node('c'), node('d')];
+    final links = [link('a', 'b'), link('a', 'c'), link('a', 'd')];
+
+    test('the two being talked about stand out and the rest wait', () {
+      final scene = tieScene(nodes, links, 'a', lit: {'c', 'a'});
+      expect(scene.head, 'a');
+      expect(scene.beside, ['c']);
+      expect(scene.resting, ['b', 'd']);
+    });
+
+    test('with nobody singled out, the focus leads everyone', () {
+      final scene = tieScene(nodes, links, 'b');
+      expect(scene.head, 'b');
+      expect(scene.beside, ['a', 'c', 'd']);
+      expect(scene.resting, isEmpty);
+    });
+
+    test('a tie without the focus is led by whoever joins it most', () {
+      final more = [...links, link('b', 'c'), link('c', 'd')];
+      final scene = tieScene(nodes, more, 'a', lit: {'b', 'c', 'd'});
+      expect(scene.head, 'c');
+      expect(scene.beside, ['b', 'd']);
+    });
+
+    test('an opened person stands alone', () {
+      final scene = tieScene(nodes, links, 'a', lit: {'a', 'b'}, open: 'd');
+      expect(scene.head, 'd');
+      expect(scene.beside, isEmpty);
+      expect(scene.resting, ['a', 'b', 'c']);
+    });
+
+    test('a cause comes before what it leads to', () {
+      final round = [
+        link('a', 'b', cause: true),
+        link('b', 'c', cause: true),
+        link('c', 'a', cause: true),
+      ];
+      final scene = tieScene(nodes, round, null, lit: {'a', 'c'}, ring: true);
+      expect(scene.head, 'c');
+      expect(scene.beside, ['a']);
+    });
+
+    test('a large cast never crowds the screen, and nobody is lost', () {
+      final many = [for (var i = 0; i < 12; i++) node('$i')];
+      final scene = tieScene(many, const [], '3');
+      expect(scene.beside, hasLength(4));
+      expect(
+        {scene.head, ...scene.beside, ...scene.resting},
+        {for (final each in many) each.id},
+      );
+    });
+
+    test('unknown ids and an empty cast are harmless', () {
+      expect(tieScene(const [], links, 'a').head, isNull);
+      expect(tieScene(nodes, links, 'z', lit: {'y'}, open: 'x').head, 'a');
+    });
   });
 
   test('short openings stay with the sentence they lead into', () {
