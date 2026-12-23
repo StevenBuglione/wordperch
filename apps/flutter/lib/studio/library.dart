@@ -246,6 +246,7 @@ class StudioLibrary {
           'name': 'Alex',
           'role': 'reader',
           'wordPerchAccount': true,
+          'username': 'alex',
           'libraryAvailable': false,
         });
       }
@@ -348,6 +349,7 @@ class StudioLibrary {
         !_signedOut &&
         (path.startsWith('me/devices/') ||
             path.startsWith('me/admin') ||
+            path == 'me/password' ||
             _administers &&
                 (path == 'admin/link' ||
                     path.startsWith('admin/trusted-devices') ||
@@ -359,7 +361,7 @@ class StudioLibrary {
       );
       if (result == null) {
         return http.Response(
-          path == 'me/admin/open'
+          path == 'me/admin/open' || path == 'me/password'
               ? '{"code":"admin_proof_rejected"}'
               : '{"code":"admin_device_not_trusted"}',
           403,

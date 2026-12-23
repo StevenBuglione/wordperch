@@ -3,13 +3,12 @@ use wordperch_accounts_api::local::{Enrolled, Enrollment, Invitation, NewAccount
 use wordperch_crypto::{password, tokens::verifier};
 use wordperch_store::{CachedReads as _, Store};
 
-use super::ways::{self, Renewed};
+use super::new_password::{Replacement, SignedIn};
 use super::{SIGN_IN, adopt, by_digest, end_earlier, enrolled, open_session, profile};
-use crate::{Error, Result, owner, secret_token, token_shaped};
+use crate::{Error, Result, admin_trust, owner, secret_token, token_shaped};
 
 const INVALID_INVITE: Error = Error::Failure("invitation_invalid_or_expired");
 const INVALID_NAME: Error = Error::Failure("invalid_account_name");
-const ADMIN: Error = Error::Failure("admin_account_protected");
 const EXISTS: Error = Error::Failure("account_exists");
 
 pub(super) fn handle(username: &str) -> Result<&str> {
@@ -38,9 +37,7 @@ fn invited_name(tx: &Transaction<'_>, username: Option<&str>, existing: Option<&
             return Err(Error::Failure("reader_not_found"));
         }
         if let Some(kept) = super::username(tx, reader)? {
-            if crate::admin_trust::is_admin(tx, reader)? {
-                return Err(ADMIN);
-            }
+            admin_trust::not_the_admin(tx, reader)?;
             return Ok(kept);
         }
     }
@@ -134,16 +131,15 @@ pub fn enroll(store: &Store, request: Enrollment<'_>, now: i64) -> Result<Enroll
     store.write(|tx| {
         let Welcomed { principal, here } =
             redeem(tx, request.invitation, account.username, request.reader_session, now)?;
-        let token = if enrolled(tx, &principal)? {
-            account.replace(tx, &principal, now)?;
-            open_session(tx, &principal, now)?
+        let current = here.as_deref().map(verifier);
+        if enrolled(tx, &principal)? {
+            account.replace(tx, &principal, current.as_ref(), now)?;
         } else {
-            let current = here.as_deref().map(verifier);
             account.open(tx, &principal, current.as_ref(), now)?;
-            match here {
-                Some(token) => token,
-                None => open_session(tx, &principal, now)?,
-            }
+        }
+        let token = match here {
+            Some(token) => token,
+            None => open_session(tx, &principal, now)?,
         };
         Ok(Enrolled {
             token,
@@ -216,19 +212,13 @@ impl<'a> Prepared<'a> {
         end_earlier(tx, principal)
     }
 
-    fn replace(&self, tx: &Transaction<'_>, principal: &str, now: i64) -> Result<()> {
-        if crate::admin_trust::is_admin(tx, principal)? {
-            return Err(ADMIN);
+    fn replace(&self, tx: &Transaction<'_>, principal: &str, here: Option<&[u8; 32]>, now: i64) -> Result<()> {
+        admin_trust::not_the_admin(tx, principal)?;
+        Replacement {
+            password: &self.encoded,
+            recovery_code: &self.recovery_code,
         }
-        ways::renew(
-            tx,
-            principal,
-            &Renewed {
-                password: &self.encoded,
-                recovery_code: &self.recovery_code,
-            },
-            now,
-        )?;
+        .save(tx, principal, here.map_or(SignedIn::Nowhere, SignedIn::Only), now)?;
         owner::audit(tx, "reader-account-reset", now)
     }
 }

@@ -173,3 +173,16 @@ async fn a_foreign_origin_cannot_spend_an_invitation_or_set_a_session() {
         assert!(!reply.headers().contains_key(header::SET_COOKIE));
     }
 }
+
+#[tokio::test]
+async fn a_reader_with_no_library_deletes_their_profile() {
+    let house = House::new();
+    let session = house.enroll("ada", From::App("phone", "Old%20phone")).await;
+    assert_eq!(house.count("SELECT count(*) FROM library_active_source"), 0);
+    let gone = house.call("DELETE", "me", &session, Value::Null).await;
+    assert_eq!(gone.status, 204, "{}", gone.body);
+    assert!(gone.cookie.starts_with("wordperch-reader="), "{}", gone.cookie);
+    assert_eq!(house.count("SELECT count(*) FROM reader_session"), 0);
+    let after = house.call("DELETE", "me", &session, Value::Null).await;
+    assert_eq!(after.status, 401, "{}", after.body);
+}

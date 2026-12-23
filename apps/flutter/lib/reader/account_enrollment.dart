@@ -9,6 +9,7 @@ import '../data/wordperch_accounts.dart';
 import '../domain/account_rules.dart';
 import 'components.dart';
 import 'i18n/language.dart';
+import 'password_field.dart';
 import 'phone_sign_in.dart';
 import 'session_host.dart';
 import 'settings/phone_rows.dart';
@@ -92,7 +93,6 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
           : await accounts.enroll(username, password.text, proof);
       if (!mounted) return;
       TextInput.finishAutofillContext();
-      password.clear();
       code.clear();
       setState(() => recovery = made);
     } on Object catch (error) {
@@ -128,6 +128,7 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
     child: switch (recovery) {
       final made? => RecoveryReceipt(
         name.text.trim(),
+        password.text,
         made,
         saved: () => _leave(context),
       ),
@@ -186,17 +187,12 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
                 decoration: phoneCredential(context, proof),
                 onChanged: typed,
               ),
-            TextField(
-              controller: password,
+            PasswordField(
+              password,
+              label: w.newPassword,
               enabled: !busy,
-              obscureText: true,
-              autocorrect: false,
-              enableSuggestions: false,
-              autofillHints: const [AutofillHints.newPassword],
-              textInputAction: TextInputAction.go,
-              decoration: phoneCredential(context, w.newPassword),
               onChanged: typed,
-              onSubmitted: (_) => unawaited(submit()),
+              onSubmitted: () => unawaited(submit()),
             ),
           ], footer: w.setupPhonePasswordRule),
         ),

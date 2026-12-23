@@ -305,6 +305,8 @@ health
       me
         account
           (method:POST) *
+        password
+          (method:POST) *
         diagnostics
           (method:GET) *
           (method:DELETE) *

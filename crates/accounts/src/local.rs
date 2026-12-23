@@ -1,4 +1,5 @@
 mod enrollment;
+mod new_password;
 mod service;
 pub(crate) mod ways;
 
@@ -9,10 +10,12 @@ use wordperch_store::Store;
 
 pub(crate) use enrollment::Prepared;
 pub use enrollment::{enroll, finish, invite};
+pub use new_password::{choose_password, replace_password, resettable};
 
 use crate::reader::{self, Grant};
 use crate::{Error, Result, devices, provider_sessions, secret_token, token_shaped};
 use enrollment::{encode, handle};
+use new_password::{Replacement, SignedIn};
 
 const INVALID: &str = "invalid_account_credentials";
 const SIGN_IN: Error = Error::Failure("sign_in_required");
@@ -110,48 +113,11 @@ pub fn recover(store: &Store, username: &str, code: &str, password: &str, now: i
             )
             .optional()?
             .ok_or(Error::Failure(INVALID))?;
-        let renewed = ways::Renewed {
+        Replacement {
             password: &encoded,
             recovery_code: &replacement,
-        };
-        ways::renew(tx, &id, &renewed, now)?;
-        Ok(replacement)
-    })
-}
-
-pub fn resettable(db: &Connection, username: Option<&str>) -> Result<Option<String>> {
-    if let Some(username) = username {
-        return Ok(db
-            .query_row_cached(
-                "SELECT username FROM reader_account WHERE username=?",
-                [username.trim()],
-                |r| r.get(0),
-            )
-            .optional()?);
-    }
-    Ok(db
-        .query_row_cached(
-            "SELECT username FROM reader_account
-             WHERE (principal_id IN (SELECT principal_id FROM admin_account) AND (SELECT COUNT(*) FROM admin_account)=1)
-                OR (NOT EXISTS(SELECT 1 FROM admin_account) AND (SELECT COUNT(*) FROM reader_account)=1)",
-            [],
-            |r| r.get(0),
-        )
-        .optional()?)
-}
-
-pub fn replace_password(store: &Store, username: &str, password: &str, now: i64) -> Result<String> {
-    let encoded = encode(username, password)?;
-    let replacement = secret_token()?;
-    store.write(|tx| {
-        let changed = tx.execute(
-            "UPDATE reader_account SET password_hash=?,recovery_verifier=?,changed_at=? WHERE username=?",
-            params![encoded, verifier(&replacement).as_slice(), now, username],
-        )?;
-        if changed != 1 {
-            return Err(Error::Failure(INVALID));
         }
-        crate::owner::audit(tx, "account-password-replaced", now)?;
+        .save(tx, &id, SignedIn::Nowhere, now)?;
         Ok(replacement)
     })
 }

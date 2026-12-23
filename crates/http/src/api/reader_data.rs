@@ -20,7 +20,7 @@ use wordperch_store::Error;
 
 use super::Api;
 use super::account::{
-    Call, DRAIN, Private, Stop, act, drain, finish, id_in, no_content, ok, token, trusted, untrusted, upload,
+    Call, DRAIN, Private, Stop, act, drain, finish, id_in, no_content, ok, personal, token, trusted, untrusted, upload,
 };
 use super::book::with_book;
 use super::catalog::{Reader, reader};
@@ -86,19 +86,18 @@ async fn delete_profile<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result
     if !trusted(api, parts) {
         return Err(untrusted());
     }
-    let token = token(api, parts, false).await?;
-    let reader = act(api, token.clone(), false, false, |db, grant, _| {
+    let reader = personal(api, parts, false, false, |db, grant, _| {
         S::AccountsAdminTrust::may_leave(db, &grant.id)?;
         Ok(grant.id.clone())
     })
     .await?;
     forget_study(api, &reader, None).await?;
-    act(api, token, false, true, |db, grant, _| {
+    personal(api, parts, false, true, |db, grant, _| {
         S::AccountsAdminTrust::may_leave(db, &grant.id)?;
         S::ReadingForget::delete_profile(db, &grant.id)
     })
     .await?;
-    api.forget_records(Forget::Reader(reader.clone())).await;
+    api.forget_records(Forget::Reader(reader)).await;
     let origin = parts
         .headers
         .get(header::ORIGIN)

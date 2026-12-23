@@ -10,6 +10,7 @@ import '../../domain/account_rules.dart';
 import '../../ui/haptics.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../password_field.dart';
 import '../phone_sign_in.dart';
 import '../settings/phone_rows.dart';
 import '../settings/route.dart';
@@ -119,7 +120,6 @@ class _NewAccountPageState extends State<NewAccountPage> {
     if (already) return leave(NewAccountResult.made);
     if (code != null) {
       TextInput.finishAutofillContext();
-      password.clear();
       Haptics.commit();
     }
     setState(() {
@@ -148,7 +148,9 @@ class _NewAccountPageState extends State<NewAccountPage> {
     child: switch (recovery) {
       final code? => RecoveryReceipt(
         name.text.trim(),
+        password.text,
         code,
+        key: const ValueKey('receipt'),
         saved: () => leave(NewAccountResult.made),
       ),
       null => _form(context),
@@ -193,17 +195,12 @@ class _NewAccountPageState extends State<NewAccountPage> {
               decoration: phoneCredential(context, w.settingsUsername),
               onChanged: (_) => setState(() => problem = null),
             ),
-            TextField(
-              controller: password,
+            PasswordField(
+              password,
+              label: w.settingsPassword,
               enabled: !busy && !ended,
-              obscureText: true,
-              autocorrect: false,
-              enableSuggestions: false,
-              autofillHints: const [AutofillHints.newPassword],
-              textInputAction: TextInputAction.go,
-              decoration: phoneCredential(context, w.settingsPassword),
               onChanged: (_) => setState(() => problem = null),
-              onSubmitted: (_) => unawaited(submit()),
+              onSubmitted: () => unawaited(submit()),
             ),
           ], footer: w.setupPhonePasswordRule),
         ),

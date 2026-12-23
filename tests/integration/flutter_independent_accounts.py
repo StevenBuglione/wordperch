@@ -70,7 +70,7 @@ def check(browser, wp, invitation):
     with page.expect_response(lambda r: r.url.endswith("/auth/enroll")) as enrolled:
         click(page, "Continue")
     recovery = enrolled.value.json()["recoveryCode"]
-    click(page, "I’ve saved my code")
+    click(page, "I’ve saved them")
     button(page, "Open Notebook").wait_for()
     click(page, "Passkeys")
     enter(page, page.get_by_role("textbox", name="WordPerch password", exact=True), secret)
@@ -92,7 +92,7 @@ def check(browser, wp, invitation):
     with page.expect_response(lambda r: r.url.endswith("/auth/recover")) as recovered:
         click(page, "Continue")
     assert recovered.value.status == 200, recovered.value.status
-    click(page, "I’ve saved my code")
+    click(page, "I’ve saved them")
     button(page, "Use a passkey").wait_for()
     with page.expect_response(lambda r: r.url.endswith("/auth/passkeys/authenticate")) as gone:
         click(page, "Use a passkey")
@@ -142,7 +142,7 @@ def upgrade(browser):
             click(page, "Create account")
         assert made.value.request.post_data_json == {"username": "Rowan", "password": PASSPHRASE}, made.value.request.post_data_json
         assert made.value.status == 200 and made.value.json()["recoveryCode"]
-        click(page, "I’ve saved my code")
+        click(page, "I’ve saved them")
         button(page, "Library").wait_for()
         page.close()
         assert wp.request("me", session=original)[0]["id"] == profile["id"]

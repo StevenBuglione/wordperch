@@ -11343,6 +11343,30 @@ final class NewLibrary {
   };
 }
 
+final class NewPasswordRequest {
+  const NewPasswordRequest({
+    required this.newPassword,
+    this.password,
+    this.deviceSecret,
+  });
+
+  factory NewPasswordRequest.fromJson(Json json) => NewPasswordRequest(
+    newPassword: switch (json['newPassword']) { final v? => v as String, _ => throw const FormatException('newPassword') },
+    password: switch (json['password']) { null => null, final v => v as String },
+    deviceSecret: switch (json['deviceSecret']) { null => null, final v => v as String },
+  );
+
+  final String newPassword;
+  final String? password;
+  final String? deviceSecret;
+
+  Json toJson() => {
+    'newPassword': newPassword,
+    if (password != null) 'password': password!,
+    if (deviceSecret != null) 'deviceSecret': deviceSecret!,
+  };
+}
+
 final class NextIssue {
   const NextIssue({
     required this.book,

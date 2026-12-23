@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +7,7 @@ import '../../data/setup.dart';
 import '../../data/wordperch_accounts.dart';
 import '../../domain/account_rules.dart';
 import '../i18n/language.dart';
+import '../password_field.dart';
 import '../phone_sign_in.dart';
 import '../settings/phone_rows.dart';
 import 'problem.dart';
@@ -58,7 +61,6 @@ class _AccountStepState extends State<AccountStep> {
       final code = await accounts.enroll(username, password.text, invitation);
       if (!mounted) return;
       TextInput.finishAutofillContext();
-      password.clear();
       setState(() => recovery = code);
     } on Object catch (error) {
       if (mounted) {
@@ -73,7 +75,12 @@ class _AccountStepState extends State<AccountStep> {
   Widget build(BuildContext context) {
     final w = context.words;
     if (recovery case final code?) {
-      return RecoveryReceipt(name.text.trim(), code, saved: widget.done);
+      return RecoveryReceipt(
+        name.text.trim(),
+        password.text,
+        code,
+        saved: widget.done,
+      );
     }
     return SetupStepPage(
       title: w.setupPhoneAccount,
@@ -99,17 +106,12 @@ class _AccountStepState extends State<AccountStep> {
               decoration: phoneCredential(context, w.settingsUsername),
               onChanged: (_) => setState(() => problem = null),
             ),
-            TextField(
-              controller: password,
+            PasswordField(
+              password,
+              label: w.settingsPassword,
               enabled: !busy,
-              obscureText: true,
-              autocorrect: false,
-              enableSuggestions: false,
-              autofillHints: const [AutofillHints.newPassword],
-              textInputAction: TextInputAction.go,
-              decoration: phoneCredential(context, w.settingsPassword),
               onChanged: (_) => setState(() => problem = null),
-              onSubmitted: (_) => submit(),
+              onSubmitted: () => unawaited(submit()),
             ),
           ], footer: w.setupPhonePasswordRule),
         ),

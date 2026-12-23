@@ -18,6 +18,7 @@ pub(super) enum Route {
     SignIn(SignIn),
     SignedIn(signed_in::Route),
     AdminAccess(admin_access::Route),
+    NewPassword,
     Library(Library),
     Linked(Linked),
     Assisted(Assisted),
@@ -130,6 +131,7 @@ impl Route {
             | Self::SignIn(_)
             | Self::SignedIn(_)
             | Self::AdminAccess(_)
+            | Self::NewPassword
             | Self::Library(_)
             | Self::Linked(_)
             | Self::Assisted(
@@ -216,7 +218,7 @@ impl<S: Services> Api<S> {
         ) {
             Some(&self.sign_in)
         } else if matches!(route, Route::AdminAccess(action) if action.proves())
-            || matches!(route, Route::SignedIn(signed_in::Route::EndOthers))
+            || matches!(route, Route::NewPassword | Route::SignedIn(signed_in::Route::EndOthers))
         {
             Some(&self.admin_access)
         } else if route.opds() {
@@ -284,6 +286,7 @@ fn fixed(method: &Method, local: &str) -> Option<Route> {
         (&Method::GET, "setup/status") => Route::Setup(Setup::Status),
         (&Method::POST, "setup/claim") => Route::Setup(Setup::Claim),
         (&Method::GET, "me") => Route::Setup(Setup::Me),
+        (&Method::POST, "me/password") => Route::NewPassword,
         (&Method::POST, "auth/logout") => Route::Setup(Setup::Logout),
         (&Method::GET, "capabilities") => Route::Setup(Setup::Capabilities),
         (&Method::POST, "pairings") => Route::Devices(Devices::PairingCreate),

@@ -5,6 +5,44 @@ use crate::types as t;
 
 pub(super) const PATHS: &[PathItem] = &[
     PathItem {
+        path: "/api/v2/me/password",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Post,
+            id: "choosePassword",
+            summary: Some("Choose a new WordPerch password, keep this device signed in and sign the others out"),
+            description: None,
+            needs: Needs::Permission(Permission::ManageAccount),
+            parameters: &[],
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::NewPasswordRequest>(),
+                }],
+            }),
+            responses: &[
+                reply(
+                    "200",
+                    "The new recovery code; the earlier one stops working",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::AccountRecoveryCode>(),
+                    }],
+                ),
+                error("401"),
+                error("403"),
+                error("409"),
+                error("413"),
+                error("415"),
+                error("422"),
+                error("429"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/admin/account-invitations",
         parameters: &[],
         operations: &[Operation {

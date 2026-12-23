@@ -3327,6 +3327,30 @@
         }
       }
     },
+    "/api/v2/me/password": {
+      "post": {
+        "operationId": "choosePassword",
+        "summary": "Choose a new WordPerch password, keep this device signed in and sign the others out",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewPasswordRequest"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The new recovery code; the earlier one stops working",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccountRecoveryCode"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/account-invitations": {
       "post": {
         "operationId": "inviteAccount",
@@ -15223,6 +15247,21 @@
             "type": "boolean",
             "description": "Readers link their own accounts there. Only for a kind with accounts.",
             "default": false
+          }
+        }
+      },
+      "NewPasswordRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Exactly one of the current password and this device's administration secret proves who is asking",
+        "required": ["newPassword"],
+        "properties": {
+          "newPassword": {"type": "string", "format": "password", "minLength": 15},
+          "password": {"type": "string", "description": "The password in use until now", "format": "password"},
+          "deviceSecret": {
+            "type": "string",
+            "description": "The secret of a device trusted for administration, when the old password is forgotten",
+            "format": "password"
           }
         }
       },

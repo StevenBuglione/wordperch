@@ -58,10 +58,38 @@ With nothing but the server computer, run `wordperch admin recover` and enter th
 
 **Settings → Account** then shows the WordPerch username.
 
+## Choosing a new password
+
+Every page that makes or changes a password lets the person see it as they type. The next page shows the username, password and recovery code together and can copy each of them. The app never relies on a password manager offering to save them, because a self-hosted address can't be listed in the iPhone app's associated domains.
+
+**Settings → Account → Password** chooses a new password with one of two proofs:
+
+| Who | Proof |
+| --- | --- |
+| The admin, on a phone that opens **Your server** with Face ID or a fingerprint | The phone's own secret, released by its prompt. The old password isn't needed. |
+| Anyone signed in | Their current password |
+
+`POST /api/v2/me/password` takes `newPassword` with either `deviceSecret` or `password`. One transaction:
+
+- replaces the password and the recovery code
+- removes the account's passkeys and any code the admin made for it that hasn't been used
+- signs out the reader's other devices and paired TVs
+
+The device it was chosen on stays signed in and keeps its trust and its secret. The page says all this before the person continues.
+
+It refuses an untrusted device that sends a secret, a TV, an API key, an expired session and anyone signed out. Five wrong proofs lock that sign-in for 15 minutes, and all attempts on the server share a rate limit. The audit records `account-password-changed` and `account-password-refused` with the time only. The count for current passwords is kept in memory, so a restart clears it.
+
+### When the old password is forgotten
+
+1. **The recovery code.** **Forgot your password?** on the same page, or **Can’t sign in?** → **Reset your password** on the sign-in page.
+2. **A code from the admin.** In **Your server → People**, **New sign-in code** makes a code for one reader's username. It works once, for one hour. The reader enters it with a new password under **Can’t sign in?** → **Use a code from the admin**, or under **Forgot your password?** on a device that is still signed in, which then stays signed in. The admin never sees or chooses the password. The old password keeps working until the code is used. The audit records `reader-account-reset`.
+3. **The server computer.** `wordperch admin password` replaces the admin's password when there is no phone and no recovery code either. It keeps every device signed in.
+
+People never makes a code for an admin's account. `POST /api/v2/admin/account-invitations` answers `admin_account_protected`, so an administration session someone left open can't take over that account by itself. While there is more than one admin, one of them can [make another a reader](permissions.md#changing-a-role) first, and then make a code like for any reader.
+
 ## Recovery and boundaries
 
 - **Reset password** takes the username, the one-use recovery code and a new password. Save the new code. Recovery expires reader sessions, paired displays and registered passkeys. Sign in again. **Sign out everywhere** expires sessions and pairings without changing credentials.
-- A reader who lost the password and the recovery code asks the admin for a one-time code. It replaces the password, recovery code and passkeys and ends every session and pairing, like a recovery. It is refused for an admin's account, which only the server computer can recover.
 - If both the password and the recovery code are lost, run `wordperch admin password` on the server computer. It works only for someone who can already run commands and read the database there. It asks for the new password twice without showing it, replaces the recovery code and keeps every device signed in.
 - Use the separate installation owner recovery command for lost owner access. This invalidates old owner sessions, removes the role from every admin, and ends their trusted devices and pending invitations. It does not reveal personal recovery codes. On a phone, the code can then [make the account signed in there the admin](devices.md#the-code-as-the-proof). Keep backups secured. There is no email password reset.
 - Credentials and invitations travel only to the trusted WordPerch origin. The server persists salted Argon2id password hashes, random token verifiers and WebAuthn public credentials. Password work is bounded and performed outside the database writer. Challenges expire after three minutes, are single-use and require user verification. Registration is tied to the initiating session.
