@@ -107,6 +107,9 @@ fn place(route: &str) -> &'static str {
 fn work(job: &str) -> &'static str {
     match job {
         "backup" => "A backup",
+        "backup_copy" => "Copying a backup to your storage",
+        "backup_fetch" => "Fetching a backup from your storage",
+        "restore" => "Restoring a backup",
         "catalog_sync" => "Checking your library for changes",
         "prepare_book" => "Getting a book ready",
         "sign_in_provider" => "Checking the sign-in service",
@@ -121,8 +124,8 @@ fn work(job: &str) -> &'static str {
 
 fn cause(reason: &str) -> Option<&'static str> {
     Some(match reason {
-        "disk_full" | "backup_no_space" => "the disk is full",
-        "backup_write_failed" => "the file couldn’t be written",
+        "disk_full" | "backup_no_space" | "restore_no_space" => "the disk is full",
+        "backup_write_failed" | "restore_write_failed" => "the file couldn’t be written",
         "backup_check_failed" => "the file didn’t pass its check",
         "database_busy" => "the server was busy",
         "database_damaged" => "the database is damaged",
@@ -135,6 +138,22 @@ fn cause(reason: &str) -> Option<&'static str> {
         "out_of_memory" => "memory ran out",
         "superseded" => "a newer one took over",
         "library_unavailable" => "your library didn’t answer",
+        "storage_key_refused" => "the storage refused the key",
+        "storage_full" => "the storage is full",
+        "storage_busy" => "the storage was busy",
+        "storage_unreachable" => "the storage didn’t answer",
+        "storage_changed" => "what came back wasn’t what was sent",
+        "storage_failed" => "the storage couldn’t do it",
+        "copy_key_locked" => "the server couldn’t open its key",
+        "copy_unreadable" => "the backup couldn’t be read",
+        "copy_damaged" | "backup_damaged" => "the backup is damaged",
+        "copy_newer" | "backup_newer" => "it was made by a newer WordPerch",
+        "no_copies" => "no backups were found there",
+        "restore_key_not_added" => "the server’s key file couldn’t be changed",
+        "restore_backup_failed" => "what you have now couldn’t be backed up first",
+        "backup_not_upgraded" => "it couldn’t be brought up to date",
+        "restore_not_started" => "the server couldn’t start with it",
+        "restore_interrupted" => "the server stopped in the middle",
         _ => return None,
     })
 }

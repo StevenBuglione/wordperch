@@ -255,16 +255,19 @@ async fn run_backup<S: Services>(api: &Arc<Api<S>>, run: Run) {
     });
     let ended = diagnostics::job(
         "backup",
-        async { work.await.unwrap_or(Err(backup::Ended::Failed("unexpected_error"))) },
+        async {
+            let ended = work.await.unwrap_or(Err(backup::Ended::Failed("unexpected_error")));
+            if let Err(backup::Ended::Failed(reason)) = &ended {
+                tracing::warn!(job = %run.id, reason, "A backup failed");
+            }
+            ended
+        },
         |ended| match ended {
             backup::Ended::Failed(reason) => Some(*reason),
             backup::Ended::Superseded => Some("superseded"),
         },
     )
     .await;
-    if let Err(backup::Ended::Failed(reason)) = &ended {
-        tracing::warn!(job = %run.id, reason, "A backup failed");
-    }
     let written = api
         .db(move |store| {
             store.write(|tx| {

@@ -18,9 +18,9 @@ use clap::{Parser, Subcommand};
 use tokio::sync::watch;
 use wordperch_http::api::{ApiConfig, Upkeep};
 use wordperch_http::{FrontDoor, Release};
-use wordperch_signals::Name;
-use wordperch_signals::event::Started;
-use wordperch_store::replace::{Outcome, Restoration};
+use wordperch_signals::event::{Job, Outcome as Went, Started};
+use wordperch_signals::{Label, Name, Trace};
+use wordperch_store::replace::{self, Outcome, Restoration};
 
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
@@ -268,12 +268,26 @@ fn tell_restore(outcome: Outcome, state: &std::path::Path) {
         Outcome::Nothing => {}
         Outcome::Restored => {
             tracing::info!("the server now runs with the restored backup");
-            let effects = wordperch_store::replace::status(state).and_then(|found| found.effects);
+            let effects = replace::status(state).and_then(|found| found.effects);
             if effects.is_some_and(|effects| !effects.access_kept) {
                 tracing::warn!("what was revoked since that backup could not be read, so some access may be back");
             }
         }
-        Outcome::Failed(why) => tracing::warn!(why, "the backup was not restored; the server keeps what it had"),
+        Outcome::Failed(why) => Trace::fresh().within(|| {
+            tracing::warn!(why, "the backup was not restored; the server keeps what it had");
+            let told = replace::status(state).and_then(|found| found.reason);
+            let interrupted = told.as_deref() == Some(replace::INTERRUPTED);
+            wordperch_signals::send(Job {
+                job: Label::new("restore"),
+                outcome: Went::from_ok(false),
+                reason: Some(Label::new(if interrupted {
+                    replace::INTERRUPTED
+                } else {
+                    replace::NOT_STARTED
+                })),
+                took: Duration::ZERO,
+            });
+        }),
     }
 }
 

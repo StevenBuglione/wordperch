@@ -116,17 +116,17 @@ async fn filled(
         }
     }
     let (staging, manifest) = (staging.to_owned(), record.backup.to_text());
-    apart(move || {
+    let verified = apart(move || {
         let path = staging.join(MANIFEST_FILE);
         fs::write(&path, manifest).map_err(|_| Problem::NotWritten)?;
         fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).map_err(|_| Problem::NotWritten)?;
-        snapshot::verify(&staging).map_err(|error| {
-            tracing::warn!(%error, "A copy from the backup storage isn't a good backup");
-            Problem::Changed
-        })?;
-        Ok(())
+        Ok(snapshot::verify(&staging))
     })
-    .await
+    .await?;
+    verified.map(drop).map_err(|error| {
+        tracing::warn!(%error, "A copy from the backup storage isn't a good backup");
+        Problem::Changed
+    })
 }
 
 pub async fn fetch(

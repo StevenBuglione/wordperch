@@ -91,6 +91,53 @@ fn a_problems_page_has_the_codes_the_versions_and_what_came_before() {
 }
 
 #[test]
+fn a_warning_of_a_failed_job_is_not_a_second_problem() {
+    let lab = lab();
+    let warned = || {
+        hub::send(wordperch_signals::event::Logged {
+            severity: wordperch_signals::record::Severity::Warn,
+            file: "crates/somewhere.rs",
+            line: 7,
+            said: None,
+            fault: None,
+        });
+    };
+    let ended = |ok: bool| {
+        hub::send(Job {
+            job: Label::new("backup_copy"),
+            outcome: Outcome::from_ok(ok),
+            reason: (!ok).then(|| Label::new("storage_full")),
+            took: Duration::from_millis(5),
+        });
+    };
+    let texts = || {
+        lab.collect();
+        let mut texts: Vec<_> = lab
+            .kept
+            .problems(None, 10)
+            .unwrap()
+            .into_iter()
+            .map(|p| p.text)
+            .collect();
+        texts.sort_unstable();
+        texts
+    };
+    let failed = "Copying a backup to your storage didn’t finish: the storage is full";
+    let alone = "Something on your server went wrong";
+    Trace::fresh().within(|| {
+        warned();
+        ended(false);
+    });
+    assert_eq!(texts(), [failed]);
+    Trace::fresh().within(|| {
+        warned();
+        ended(true);
+    });
+    warned();
+    assert_eq!(texts(), [failed, alone]);
+}
+
+#[test]
 fn every_job_and_reason_has_words_without_a_code() {
     for (kind, what, reason, told) in [
         (
@@ -105,6 +152,24 @@ fn every_job_and_reason_has_words_without_a_code() {
             "catalog_sync",
             "slow",
             "Checking your library for changes took too long",
+        ),
+        (
+            "job",
+            "backup_copy",
+            "storage_key_refused",
+            "Copying a backup to your storage didn’t finish: the storage refused the key",
+        ),
+        (
+            "job",
+            "backup_fetch",
+            "copy_damaged",
+            "Fetching a backup from your storage didn’t finish: the backup is damaged",
+        ),
+        (
+            "job",
+            "restore",
+            "restore_not_started",
+            "Restoring a backup didn’t finish: the server couldn’t start with it",
         ),
         ("job", "something_new", "failed", "Work in the background didn’t finish"),
         (

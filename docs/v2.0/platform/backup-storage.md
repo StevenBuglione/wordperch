@@ -119,6 +119,7 @@ The owner finds this in **Settings → Backups → Copies elsewhere**. Only phon
 
 - **Copy backups to storage** asks for the address, bucket, region and key. The region may stay empty. The form stays open with what was typed if the storage refuses it.
 - **The recovery key** comes next, in groups that read on from line to line. **I've saved it** asks for its last four characters. Closing the sheet early loses nothing but the key: the page then says **Finish setting up copies**, which takes the four characters or makes a new key.
+- **What went wrong** is also a sentence in [**Your server › Problems**](diagnostics.md#the-problems-page). No record holds the storage's secret or the recovery key, in development mode either.
 - **The state** is the last copy that was checked, how far one is being sent, what went wrong, or that a copy is missing. **Back up now** becomes **Back up and copy now**.
 - **Storage** changes the details, makes a new recovery key, or stops copying.
 - **Restore from storage** needs only the recovery key on a server that copies, and the storage's details too on another. It lists the copies with their dates, asks once more, and shows the fetch and the restart.
@@ -137,7 +138,7 @@ The owner finds this in **Settings → Backups → Copies elsewhere**. Only phon
 
 ## What it was tried with
 
-The gate runs everything against a stand-in S3 server (`crates/testkit/src/s3.rs`), which checks signatures with its own code and can refuse, stall, fill up and cut off. In under a minute it also goes through two real, open-source servers from nixpkgs with `tests/integration/test_storage_servers.py`:
+The gate runs everything against a stand-in S3 server (`crates/testkit/src/s3.rs`), which checks signatures with its own code and can refuse, stall, fill up and cut off. It also goes through two real, open-source servers from nixpkgs with `tests/integration/test_storage_servers.py`, one test for each thing done on each server:
 
 | Server | Checked |
 |---|---|

@@ -36,6 +36,8 @@ fn causes(db: &Connection, reader: Option<&str>) -> Result<Vec<Cause>> {
     db.prepare(
         "SELECT kind, what, reason, max(severity='error'), count(*), min(at), max(at), reader, device, max(id)
          FROM record WHERE trouble=1 AND (?1 IS NULL OR reader=?1)
+             AND NOT (kind='log' AND severity='warn' AND ifnull(trace,'') IN
+                 (SELECT trace FROM record WHERE trouble=1 AND kind='job' AND trace IS NOT NULL))
          GROUP BY kind, what, reason, reader, device ORDER BY max(at) DESC, max(id) DESC LIMIT ?2",
     )?
     .query_map(params![reader, MOST_KINDS], cause)?

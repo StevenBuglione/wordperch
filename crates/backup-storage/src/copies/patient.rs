@@ -28,7 +28,7 @@ pub(super) struct Patient<'a> {
 }
 
 fn told(doing: &str, failure: &Failure) -> Problem {
-    tracing::warn!(%failure, doing, "The backup storage failed");
+    tracing::info!(%failure, doing, "The backup storage failed");
     Problem::from(failure)
 }
 

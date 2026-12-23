@@ -36,7 +36,7 @@ Privacy rests on types, not on care at each call site. [`wordperch-signals`](../
 
 - An event is a declared type with declared fields. A field holds a `Label` (text fixed in the source), a `Name` (a short identifier that passes a filter, or `other`), a number, a yes or no, a cleaned stack or an id. None of them takes free text.
 - Only `Content` holds free text, and making one takes a `Development` token. The hub gives that token only for an account whose development mode is on. The everyday level has no way to get one.
-- `Content` is cleaned when it is made. [`clean.rs`](../../../crates/signals/src/clean.rs) removes passwords, keys, tokens, cookies, codes, addresses with a sign-in in them and long random strings. It would rather remove an ordinary word than keep a secret.
+- `Content` is cleaned when it is made. [`clean.rs`](../../../crates/signals/src/clean.rs) removes passwords, keys, tokens, cookies, codes, addresses with a sign-in in them, the keys of a backup storage, recovery keys in any spelling, and long random strings. It would rather remove an ordinary word than keep a secret.
 - `Debug` for `Content` prints only its length.
 - A line from `tracing` is stored as its place, its fixed wording and a known kind of error. Its fields are kept only in development mode. Messages in the server's code are literals with fields, never text built from data.
 - A device's report is read field by field. Error types, stack lines, screens and routes are matched against what WordPerch knows, and anything else becomes `other` or is dropped. A device's own text is taken only in development mode.
@@ -102,6 +102,8 @@ A small purple mark shows at the top of the phone while development mode is on, 
 ## The Problems page
 
 **Your server › Problems** lists what went wrong in the last 14 days, in plain words without codes: "Opening a book took too long", "A backup didn't finish: the disk is full". Records with the same sentence, account and device make one row. [`words.rs`](../../../crates/telemetry/src/words.rs) holds the sentences.
+
+Making a backup, copying it to the owner's storage, fetching one back and restoring one are each recorded when they end, with the reason if they fail: "Copying a backup to your storage didn't finish: the storage refused the key". A warning the server logged while such a job failed belongs to that job, so it isn't listed as a problem of its own. It stays in the file and among the steps before.
 
 A row opens a page for someone who has to fix it, from `GET /api/v2/admin/diagnostics/problems/{problem}` (the owner only):
 

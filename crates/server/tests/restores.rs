@@ -20,6 +20,8 @@ mod copying;
 mod elsewhere;
 #[path = "restores/large.rs"]
 mod large;
+#[path = "restores/problems.rs"]
+mod problems;
 #[path = "../../store/tests/common/readers.rs"]
 mod readers;
 #[path = "restores/real.rs"]

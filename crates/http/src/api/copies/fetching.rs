@@ -9,10 +9,10 @@ use wordperch_crypto::copies::RecoveryKey;
 use wordperch_crypto::tink::Keyset;
 use wordperch_jobs_api::Backup as _;
 
-use super::super::Api;
 use super::super::account::{Call, Stop};
 use super::super::backups::{listed, refuse, signed_in_owner};
 use super::super::support::private_json;
+use super::super::{Api, diagnostics};
 use super::{Fetching, MOST, Moved, State, held, looked_in, typed};
 use crate::Services;
 
@@ -54,10 +54,14 @@ pub(super) async fn restore<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> 
     }
     let worker = Arc::clone(api);
     tokio::spawn(async move {
-        let ended = brought_in(&worker, &*storage, &key, &chosen.copy).await;
-        if let Err(problem) = ended {
-            tracing::warn!(reason = problem.name(), "A copy could not be restored; nothing changed");
-        }
+        let work = async {
+            brought_in(&worker, &*storage, &key, &chosen.copy)
+                .await
+                .inspect_err(|problem| {
+                    tracing::warn!(reason = problem.name(), "A copy could not be restored; nothing changed");
+                })
+        };
+        let ended = diagnostics::job("backup_fetch", work, |problem| Some(problem.name())).await;
         worker.copies.end_fetching(ended.err());
         super::super::jobs::wake();
     });

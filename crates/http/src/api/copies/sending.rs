@@ -9,7 +9,7 @@ use wordperch_jobs_api::Backup as _;
 use wordperch_jobs_api::backup::{Origin, Saved};
 use wordperch_store::now;
 
-use super::super::Api;
+use super::super::{Api, diagnostics};
 use super::Sends;
 use crate::Services;
 
@@ -57,7 +57,7 @@ struct Task {
     last: Option<Last>,
 }
 
-async fn wanted<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<Option<Task>> {
+async fn wanted<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<Option<Result<Task, Problem>>> {
     let (directory, keys) = (api.config.backups.clone(), api.installation_key());
     api.db(move |store| {
         let status = store.read(S::BackupStorage::status)?;
@@ -73,25 +73,46 @@ async fn wanted<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<Optio
         };
         match ready {
             Ready::Off => Ok(None),
-            Ready::On(opened) => Ok(Some(Task {
+            Ready::On(opened) => Ok(Some(Ok(Task {
                 opened,
                 newest,
                 last: status.last,
-            })),
-            Ready::Locked => {
-                store.write(|tx| S::BackupStorage::failed(tx, Problem::Locked, now()))?;
-                Ok(None)
-            }
+            }))),
+            Ready::Locked => Ok(Some(Err(Problem::Locked))),
         }
     })
     .await
 }
 
+async fn recorded<T>(work: impl Future<Output = Result<T, Problem>>) -> Result<T, Problem> {
+    let work = async {
+        work.await
+            .inspect_err(|problem| tracing::warn!(reason = problem.name(), "A backup could not be copied"))
+    };
+    diagnostics::job("backup_copy", work, |problem| Some(problem.name())).await
+}
+
+async fn failed<S: Services>(api: &Arc<Api<S>>, problem: Problem) -> wordperch_store::Result<()> {
+    api.db(move |store| store.write(|tx| S::BackupStorage::failed(tx, problem, now())))
+        .await?;
+    api.alerts.look();
+    Ok(())
+}
+
 async fn round<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<()> {
     let mut settings = api.copies.settings.subscribe();
     let version = *settings.borrow_and_update();
-    let Some(task) = wanted(api).await? else {
+    let Some(wanted) = wanted(api).await? else {
         return Ok(());
+    };
+    let task = match wanted {
+        Ok(task) => task,
+        Err(problem) => {
+            return match recorded(std::future::ready(Err(problem))).await {
+                Ok(()) => Ok(()),
+                Err(problem) => failed(api, problem).await,
+            };
+        }
     };
     let set = task.opened.set.id.clone();
     let begun = api
@@ -101,7 +122,7 @@ async fn round<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<()> {
         return Ok(());
     };
     let ended = tokio::select! {
-        ended = send(api, &task, number) => ended,
+        ended = recorded(send(api, &task, number)) => ended,
         _ = settings.changed() => {
             tracing::info!("Copying a backup stopped, because its storage changed");
             return Ok(());
@@ -109,11 +130,7 @@ async fn round<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<()> {
     };
     match ended {
         Ok(finished) => kept(api, &task.opened, finished, version, settings).await?,
-        Err(problem) => {
-            tracing::warn!(reason = problem.name(), "A backup could not be copied");
-            api.db(move |store| store.write(|tx| S::BackupStorage::failed(tx, problem, now())))
-                .await?;
-        }
+        Err(problem) => return failed(api, problem).await,
     }
     api.alerts.look();
     Ok(())

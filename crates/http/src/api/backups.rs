@@ -17,9 +17,9 @@ use wordperch_jobs_api::{Backup as _, Queue as _, ServerJob};
 use wordperch_store::replace::{self, Phase, Restoration, Status};
 use wordperch_store::{Error, Store, now};
 
-use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, owner, owner_session, trusted, untrusted};
 use super::support::{error, private_json};
+use super::{Api, diagnostics};
 use crate::Services;
 
 pub(super) use nightly::{back_up_now, queue as queue_nightly};
@@ -281,22 +281,25 @@ pub(super) async fn run_waiting_restore<S: Services>(api: &Arc<Api<S>>) -> bool 
     tracing::info!(backup = %name, "Restoring a backup");
     let worker = Arc::clone(api);
     let backup = name.clone();
-    let prepared = api.db(move |store| Ok(prepare(&worker, store, &backup))).await;
-    let reason = match prepared {
-        Ok(Ok(())) => {
-            tracing::info!(backup = %name, "The backup is ready; restarting to use it");
-            api.config.upkeep.restart.ask();
-            return true;
-        }
-        Ok(Err(reason)) => reason,
-        Err(_) => backup::RESTORE_BACKUP_FAILED,
+    let work = async {
+        let prepared = api.db(move |store| Ok(prepare(&worker, store, &backup))).await;
+        prepared
+            .unwrap_or(Err(backup::RESTORE_BACKUP_FAILED))
+            .inspect_err(|reason| {
+                tracing::warn!(backup = %name, reason, "The backup could not be restored; nothing changed");
+            })
     };
-    give_up(api, name, reason).await;
-    false
+    let prepared = diagnostics::job("restore", work, |reason| Some(*reason)).await;
+    if let Err(reason) = prepared {
+        give_up(api, name, reason).await;
+        return false;
+    }
+    tracing::info!(backup = %name, "The backup is ready; restarting to use it");
+    api.config.upkeep.restart.ask();
+    true
 }
 
 async fn give_up<S: Services>(api: &Arc<Api<S>>, name: String, reason: &'static str) {
-    tracing::warn!(backup = %name, reason, "The backup could not be restored; nothing changed");
     let worker = Arc::clone(api);
     let written = tokio::task::spawn_blocking(move || worker.backups.fail(&worker.config.state, name, reason)).await;
     if !matches!(written, Ok(Ok(()))) {

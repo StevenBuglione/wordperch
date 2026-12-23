@@ -244,7 +244,7 @@ async fn saved<S: Services>(api: &Arc<Api<S>>) -> Result<Option<Place>, Stop> {
 async fn storage<S: Services>(api: &Arc<Api<S>>, place: &Place) -> Result<Arc<dyn Storage>, Problem> {
     let host = api.plugin_host().await.ok_or(Problem::Failed)?;
     host.backup_storage(place).await.map_err(|failure| {
-        tracing::warn!(%failure, "The backup storage could not be opened");
+        tracing::info!(%failure, "The backup storage could not be opened");
         Problem::from(&failure)
     })
 }
