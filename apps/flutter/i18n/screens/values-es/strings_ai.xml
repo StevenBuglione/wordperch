@@ -292,6 +292,7 @@
     <string name="ai_book_forget_all_title">¿Olvidar todo sobre este libro?</string>
     <string name="ai_book_by_you">Corregido por ti</string>
     <string name="ai_book_known_later">Verás más a medida que avances.</string>
+    <string name="ai_book_known_only_later">WordPerch guarda algo de más adelante en este libro. Aparecerá aquí a medida que avances.</string>
     <string name="ai_book_marks">Subrayados y notas</string>
     <string name="ai_book_chapter">Capítulo %1$s</string>
     <string name="ai_book_forget_all_body">No se volverá a aprender de nada dicho hasta ahora en estos chats. Los chats se quedan, y las preguntas nuevas pueden enseñarle algo a WordPerch. No se puede deshacer.</string>

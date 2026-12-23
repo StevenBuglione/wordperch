@@ -2,7 +2,7 @@
 import re
 from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
-from flutter_reader import button, click, focus_field, open_reader, reading_server
+from flutter_reader import button, choose_tab, click, focus_field, open_reader, reading_server
 
 
 def verify(engine, width, height):
@@ -30,12 +30,12 @@ def verify(engine, width, height):
             page.keyboard.press("ControlOrMeta+Home")
             page.keyboard.type("Draft. ")
             expect(field).to_have_value("Draft. Jory promised to keep it lit until morning.")
-            click(page, "Practice")
+            choose_tab(page, "Practice")
             click(page, "Reveal answer")
             expect(page.get_by_text("Jory promised to keep it lit until morning.", exact=True)).to_be_visible()
             click(page, "Try again")
             assert not posts, posts
-            click(page, "Explain")
+            choose_tab(page, "Explain")
             expect(button(page, "Test myself")).to_be_visible()
             expect(button(page, "About this answer")).to_have_count(0)
             assert [op for op, _ in posts] == ["prepare", "run"]
@@ -59,7 +59,7 @@ def verify(engine, width, height):
             expect(button(page, "Next question")).to_be_visible()
             assert len(posts) == 7 and posts[6] == ("restore", posts[4][1])
             assert "Draft" not in str(posts)
-            click(page, "Note")
+            choose_tab(page, "Note")
             focus_field(page, field)
             expect(field).to_have_value("Draft. Jory promised to keep it lit until morning.")
             assert not errors, errors

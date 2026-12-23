@@ -16,14 +16,18 @@ import 'heading.dart';
 import 'memory.dart';
 
 class KnownPassage extends StatelessWidget {
-  const KnownPassage(this.known, this.open, {super.key});
+  const KnownPassage(this.known, this.open, {required this.later, super.key});
   final List<KnownLine> known;
+  final bool later;
   final VoidCallback open;
 
   @override
   Widget build(BuildContext context) {
+    if (known.isEmpty && !later) return const SizedBox(width: double.infinity);
     final w = context.words;
-    final passage = known.take(3).map((line) => line.words).join(' ');
+    final passage = known.isEmpty
+        ? w.aiBookKnownOnlyLater
+        : known.take(3).map((line) => line.words).join(' ');
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
       child: Press(
@@ -33,7 +37,10 @@ class KnownPassage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             IgnorePointer(child: ChatHeading(w.aiBookKnown, open: () {})),
-            text(passage, 20, book: true, height: 1.42),
+            if (known.isEmpty)
+              text(passage, 16, height: 1.36, color: muted)
+            else
+              text(passage, 20, book: true, height: 1.42),
           ],
         ),
         grow: false,
@@ -159,6 +166,7 @@ class _KnownState extends State<_Known> {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
+    final later = space?.knownLater ?? false;
     return ListView(
       controller: widget.scroll,
       padding: EdgeInsets.fromLTRB(
@@ -171,7 +179,11 @@ class _KnownState extends State<_Known> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: text(
-            known.isEmpty ? w.aiBookKnownNone : w.aiBookKnownNote,
+            later
+                ? w.aiBookKnownOnlyLater
+                : known.isEmpty
+                ? w.aiBookKnownNone
+                : w.aiBookKnownNote,
             16,
             height: 1.36,
             color: muted,
@@ -186,13 +198,12 @@ class _KnownState extends State<_Known> {
             alignment: Alignment.topCenter,
             child: _line(context, line),
           ),
-        if ((space?.laterKnown ?? 0) > 0)
+        if (!later && (space?.laterKnown ?? 0) > 0)
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
             child: text(w.aiBookKnownLater, 16, color: muted),
           ),
-        if (widget.book case final book?
-            when known.isNotEmpty || (space?.laterKnown ?? 0) > 0)
+        if (widget.book case final book? when known.isNotEmpty || later)
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: Press(

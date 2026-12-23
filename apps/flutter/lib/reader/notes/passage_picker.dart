@@ -7,6 +7,7 @@ import '../../domain/paragraphs.dart';
 import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
 
 typedef _Contents = ({Edition edition, List<String?> titles});
@@ -51,10 +52,9 @@ class _PassagePickerState extends State<PassagePicker> {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    return Subpage(
-      flows: true,
+    return Subpage.flowing(
       w.readerPlaceChoose,
-      _bounded(
+      (context) => _bounded(
         Pending(
           contents,
           (book) {
@@ -123,10 +123,9 @@ class _ParagraphsState extends State<_Paragraphs> {
   );
 
   @override
-  Widget build(BuildContext context) => Subpage(
-    flows: true,
+  Widget build(BuildContext context) => Subpage.flowing(
     widget.title,
-    _bounded(
+    (context) => _bounded(
       Pending(
         paragraphs,
         (found) => ListView.builder(
@@ -181,9 +180,11 @@ Widget _bounded(Widget child) => Center(
   ),
 );
 
-EdgeInsets _edges(BuildContext context) => EdgeInsets.fromLTRB(
-  18,
-  8,
-  18,
-  MediaQuery.viewPaddingOf(context).bottom + 24,
-);
+EdgeInsets _edges(BuildContext context) =>
+    HeadingRoom.inset(context) +
+    EdgeInsets.fromLTRB(
+      18,
+      8,
+      18,
+      MediaQuery.viewPaddingOf(context).bottom + 24,
+    );
