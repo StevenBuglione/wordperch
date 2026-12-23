@@ -63,6 +63,7 @@ pub trait Tasks<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'st
     fn new(store: Arc<D::Store>) -> Arc<Self>;
     fn now(&self) -> i64;
     fn store(&self) -> &Arc<D::Store>;
+    fn announce(&self, reader: &str, event: Event);
     fn running(&self, id: &str) -> Option<Arc<I::Handle>>;
     fn start(self: &Arc<Self>, start: Start) -> Result<Arc<I::Handle>, D::Failure>;
     fn run<T: Send>(

@@ -442,6 +442,12 @@ impl Accounts {
         }
     }
 
+    #[must_use]
+    pub fn adding(mut self, entry: Entry) -> Self {
+        self.listed.push(entry);
+        self
+    }
+
     pub fn voice(&self) -> Option<&CodexProvider> {
         self.voice.as_ref()
     }

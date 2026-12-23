@@ -113,6 +113,7 @@ pub struct Brief {
     pub question: String,
     pub previous: Option<String>,
     pub about: Option<String>,
+    pub known: Option<String>,
     pub excerpts: Vec<String>,
 }
 
@@ -370,6 +371,7 @@ fn pending(
             question: brief_question,
             previous: previous.map(str::to_owned),
             about: None,
+            known: None,
             excerpts: excerpts.iter().map(|e| string(e)).collect(),
         },
         base,

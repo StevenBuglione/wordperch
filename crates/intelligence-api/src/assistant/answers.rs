@@ -146,6 +146,9 @@ fn citation(label: String, at: Cited<'_>, n: Option<i32>) -> Part {
         start: Some(at.start),
         end: Some(at.end),
         n,
+        origin: None,
+        thread: None,
+        message_id: None,
     }
 }
 
@@ -163,6 +166,7 @@ fn opening(prose: &str) -> Option<String> {
 pub fn chat_parts(text: String) -> Answer {
     Answer {
         line: opening(&text),
+        depends: None,
         parts: vec![Part::Text { text }],
         scope: None,
     }
@@ -189,7 +193,12 @@ pub fn ask_parts(answer: &AskAnswer) -> Answer {
             ));
         }
         let line = opening(prose);
-        return Answer { parts, scope, line };
+        return Answer {
+            parts,
+            scope,
+            line,
+            depends: None,
+        };
     }
     let bare = |s: &str| utf16::trim(utf16::trim(s).strip_suffix('?').unwrap_or(utf16::trim(s))).to_owned();
     let asked = bare(&answer.question);
@@ -233,7 +242,12 @@ pub fn ask_parts(answer: &AskAnswer) -> Answer {
         .or(heading)
         .or_else(|| answer.facts.first().cloned())
         .or_else(|| answer.because.clone());
-    Answer { parts, scope, line }
+    Answer {
+        parts,
+        scope,
+        line,
+        depends: None,
+    }
 }
 
 fn same(a: &str, b: &str) -> bool {
@@ -324,6 +338,7 @@ pub fn word_parts(word: &WordLookup) -> Answer {
             up_to_chapter: word.up_to,
         }),
         line: Some(word.definition.clone().unwrap_or_else(|| word.word.clone())),
+        depends: None,
     }
 }
 

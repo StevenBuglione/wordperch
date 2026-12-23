@@ -20,6 +20,8 @@ pub struct Thread {
     pub preview: Option<String>,
     pub live_task: Option<String>,
     pub messages: i32,
+    pub later: bool,
+    pub found: Option<String>,
 }
 
 impl Wire for Thread {
@@ -38,6 +40,8 @@ impl Wire for Thread {
             .opt("preview", self.preview.as_deref())
             .opt("liveTask", self.live_task.as_deref())
             .def("messages", self.messages, self.messages == 0)
+            .def("later", self.later, !self.later)
+            .some("match", self.found.as_deref())
             .done()
     }
 }
@@ -150,6 +154,7 @@ pub enum Event {
     Ping,
     Thread(Box<Thread>),
     Message(Box<Message>),
+    Space(String),
 }
 
 impl Wire for Event {
@@ -179,6 +184,7 @@ impl Wire for Event {
             Self::Message(message) => Obj::typed(mode, "message")
                 .with("message", message.as_ref(), mode)
                 .done(),
+            Self::Space(book) => Obj::typed(mode, "space").put("book", book.as_str()).done(),
         }
     }
 }

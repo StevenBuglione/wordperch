@@ -1,4 +1,5 @@
 use crate::Hosts;
+use crate::spaces::Fence;
 use crate::tasks::model::Context;
 use crate::tasks::model::Message;
 use crate::tasks::model::ModelChoice;
@@ -20,6 +21,7 @@ pub struct Answer {
     pub parts: Vec<Part>,
     pub scope: Option<Scope>,
     pub line: Option<String>,
+    pub depends: Option<crate::spaces::Mark>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -64,6 +66,7 @@ pub struct Filter {
     pub mode: Option<String>,
     pub q: Option<String>,
     pub archived: bool,
+    pub fences: Option<Vec<Fence>>,
 }
 
 #[derive(Debug, Clone)]
