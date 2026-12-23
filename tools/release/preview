@@ -207,8 +207,8 @@ def check_badging(info, number):
 FRONT_DOOR = """#!/bin/sh
 # The Rust server. Written by tools/release/preview.
 release="$(cd "$(dirname "$0")/../.." && pwd -P)"
-# AI programs run only in the Preview's own Podman store. A starting server removes every WordPerch container it can
-# see, and the household's are in the user's shared store. Without the script beside this one there is no AI at all.
+# AI programs run only in the Preview's own Podman store. A household on a version without installation ids removes every
+# WordPerch container in the user's shared store when it starts. Without the script beside this one there is no AI.
 session="/run/user/$(id -u)"
 if [ -d "$session" ] && [ -x "$release/server/bin/podman" ]; then
   export XDG_RUNTIME_DIR="$session" WORDPERCH_PODMAN="$release/server/bin/podman"

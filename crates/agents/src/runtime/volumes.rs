@@ -195,7 +195,7 @@ impl AgentRuntime {
         files: &[(String, Vec<u8>)],
     ) -> Result<(), Error> {
         let volume = self.volume_name(provider, reader)?;
-        let folders: std::collections::BTreeSet<&str> = files
+        let folders: BTreeSet<&str> = files
             .iter()
             .flat_map(|(path, _)| path.match_indices('/').filter_map(|(end, _)| path.get(..end)))
             .collect();

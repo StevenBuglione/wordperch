@@ -11,8 +11,8 @@ fn told(booth: &Booth) -> Vec<serde_json::Value> {
     let calls = booth.calls();
     let told = calls
         .iter()
-        .map(|spec| serde_json::from_str::<serde_json::Value>(&command(spec)[0]).unwrap());
-    told.map(|told| told["answer"].clone()).collect()
+        .map(|spec| serde_json::from_str::<serde_json::Value>(command(spec).first().unwrap()).unwrap());
+    told.map(|told| told.get("answer").cloned().unwrap()).collect()
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

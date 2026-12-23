@@ -339,14 +339,13 @@ impl Registries {
             )
             .into());
         }
-        let info = host
-            .install(
-                download.package,
-                manifest.permissions.clone(),
-                self.wordperch.contains_key(&download.signed_by),
-                consent,
-            )
-            .await?;
+        let info = Box::pin(host.install(
+            download.package,
+            manifest.permissions.clone(),
+            self.wordperch.contains_key(&download.signed_by),
+            consent,
+        ))
+        .await?;
         let mut permissions = manifest.permissions;
         permissions.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
         let row = InstallRow {
