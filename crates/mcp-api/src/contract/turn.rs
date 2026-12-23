@@ -95,6 +95,7 @@ where
         calls: AtomicI32::new(0),
         whole: AtomicI32::new(0),
         chars: AtomicI32::new(0),
+        whole_chars: AtomicI32::new(0),
         revoked: AtomicBool::new(false),
     });
     tokens.grants().insert(turn_token_digest(expired), Arc::clone(&lapsed));
@@ -124,6 +125,7 @@ where
         chars: 1_000,
         seconds: 5,
         whole: 3,
+        whole_chars: 2_000,
     };
     let listener: Listener = Box::new(move |event: ToolEvent| {
         ear.lock().unwrap_or_else(PoisonError::into_inner).push(event);
@@ -147,7 +149,14 @@ where
     let events = heard.lock().unwrap_or_else(PoisonError::into_inner).clone();
     assert_eq!(events, [event("call-1", 400), event("call-2", 900)]);
     grant.renew();
-    assert_eq!(grant.chars_left(), 1_000);
+    assert_eq!(
+        grant.chars_left(),
+        600,
+        "the characters of every turn count toward the whole"
+    );
+    assert!(!grant.afford(601) && grant.afford(600));
+    grant.renew();
+    assert_eq!(grant.chars_left(), 0);
     assert_eq!(grant.begin(), None, "a new turn still counts toward the whole");
     let loud = held(
         "mint a turn whose listener fails",
@@ -162,7 +171,8 @@ where
             calls: 24,
             chars: 200_000,
             seconds: 180,
-            whole: 24
+            whole: 24,
+            whole_chars: 200_000
         }
     );
     Ok(())

@@ -340,6 +340,7 @@ async fn a_conversation_has_the_chats_tools_and_book_and_types_only_the_voice_co
         "it can draw and act like any other voice"
     );
     assert_eq!(booth.turns.closed(), [TOKEN]);
+    assert_eq!(booth.turns.renewed(), 1, "one question, one new budget");
 
     let [spec] = booth.calls().try_into().unwrap();
     assert_eq!(command(&spec)[1..], ["/opt/agent/program", "--sandbox"]);

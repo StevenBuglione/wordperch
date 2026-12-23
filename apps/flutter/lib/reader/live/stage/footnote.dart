@@ -175,25 +175,28 @@ class StageChoices extends StatelessWidget {
             runSpacing: 10,
             children: [
               for (final choice in ask.choices)
-                GlassSurface(
-                  radius: 23,
-                  child: Press(
-                    choice.text,
-                    () {
-                      Haptics.select();
-                      run.touch('answer', choice.id, choice.text);
-                    },
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 12,
-                      ),
-                      child: Text(choice.text, style: look.detail(look.ink)),
-                    ),
-                    grow: false,
+                if (!run.asks)
+                  Text(choice.text, style: look.detail(look.ink))
+                else
+                  GlassSurface(
                     radius: 23,
+                    child: Press(
+                      choice.text,
+                      () {
+                        Haptics.select();
+                        run.touch('answer', choice.id, choice.text);
+                      },
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 12,
+                        ),
+                        child: Text(choice.text, style: look.detail(look.ink)),
+                      ),
+                      grow: false,
+                      radius: 23,
+                    ),
                   ),
-                ),
             ],
           ),
           gap(6),

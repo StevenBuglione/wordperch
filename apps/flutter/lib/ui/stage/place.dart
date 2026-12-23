@@ -170,7 +170,7 @@ class _PlacePictureState extends State<PlacePicture>
                       width: 154,
                       height: 48,
                       child: Semantics(
-                        button: true,
+                        button: scope.asks,
                         label: [
                           spot.name,
                           for (final person in widget.people)
@@ -178,14 +178,16 @@ class _PlacePictureState extends State<PlacePicture>
                         ].join(', '),
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onTap: () {
-                            Haptics.select();
-                            scope.touch(
-                              spot.id,
-                              null,
-                              scope.copy.what(spot.name),
-                            );
-                          },
+                          onTap: !scope.asks
+                              ? null
+                              : () {
+                                  Haptics.select();
+                                  scope.touch(
+                                    spot.id,
+                                    null,
+                                    scope.copy.what(spot.name),
+                                  );
+                                },
                         ),
                       ),
                     ),

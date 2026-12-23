@@ -38,30 +38,9 @@ impl Answers {
     }
 }
 
-#[derive(Debug, Default)]
-pub(super) struct Questions(Option<u32>);
-
-impl Questions {
-    pub(super) fn ends(&mut self, turn: u32) -> bool {
-        let ends = self.0.is_none_or(|before| turn > before);
-        if ends {
-            self.0 = Some(turn);
-        }
-        ends
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn words_that_arrive_late_never_end_the_next_question() {
-        let mut questions = Questions::default();
-        assert!(questions.ends(0) && questions.ends(1));
-        assert!(!questions.ends(1) && !questions.ends(0));
-        assert!(questions.ends(2));
-    }
 
     #[test]
     fn a_stopped_answer_is_never_wanted_again() {

@@ -6,8 +6,6 @@ use serde_json::{Value, json};
 
 use crate::{AnswerAudio, HeardPiece, Input, Output, Problem, Replies};
 
-const UNHEARD: &str = "…";
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Spoken {
     Reader(String),
@@ -154,24 +152,24 @@ impl<T: Talker> Call<T> {
         }
     }
 
-    fn heard(&self, words: &str, replies: &mut Replies) {
+    fn heard(&self, words: &str, last: bool, replies: &mut Replies) {
         replies.push(Output::Heard(HeardPiece {
             turn: self.turn,
             text: words.to_owned(),
-            last: true,
+            last,
         }));
     }
 
     fn asks(&mut self, words: &str, replies: &mut Replies) {
         if std::mem::take(&mut self.unheard) {
-            return self.heard(words, replies);
+            return self.heard(words, true, replies);
         }
         if self.floor == Floor::Answering {
             self.whole(replies);
         }
         self.turn += 1;
         self.floor = Floor::Asked;
-        self.heard(words, replies);
+        self.heard(words, true, replies);
     }
 
     fn begins(&mut self) {
@@ -197,8 +195,7 @@ impl<T: Talker> Call<T> {
     }
 
     fn whole(&mut self, replies: &mut Replies) {
-        let said = if self.said.is_empty() { UNHEARD } else { &self.said };
-        replies.answer(self.answer, said, true);
+        replies.answer(self.answer, &self.said, true);
         self.floor = Floor::Answered;
     }
 
@@ -215,7 +212,7 @@ impl<T: Talker> Call<T> {
         if self.floor != Floor::Asked {
             self.turn += 1;
             self.unheard = true;
-            self.heard(UNHEARD, replies);
+            self.heard("", false, replies);
         }
         self.begins();
     }

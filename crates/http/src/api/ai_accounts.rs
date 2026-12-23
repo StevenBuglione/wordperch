@@ -101,7 +101,7 @@ pub(super) async fn accounts<S: Services>(api: &Arc<Api<S>>) -> Result<Arc<Accou
     let held = api
         .ai_accounts
         .0
-        .get_or_try_init(|| assemble(api, host.as_ref()))
+        .get_or_try_init(|| Box::pin(assemble(api, host.as_ref())))
         .await?;
     Ok(Arc::clone(held))
 }

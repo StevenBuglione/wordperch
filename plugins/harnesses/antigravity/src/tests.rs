@@ -264,12 +264,30 @@ fn words_that_come_late_join_the_turn_they_belong_to() {
     assert_eq!(
         words(&late),
         [
-            ('?', 1, "…", true),
-            ('!', 1, "…", true),
+            ('?', 1, "", false),
+            ('!', 1, "", true),
             ('?', 1, "Where is the key?", true),
             ('!', 1, "By the river.", true)
         ]
     );
+}
+
+#[test]
+fn noise_and_its_own_pauses_are_not_finished_questions() {
+    let mut bench = talking();
+    for line in [
+        wrote("USER_INPUT", "Where is the key?"),
+        speaking(true),
+        speaking(false),
+        speaking(true),
+        speaking(false),
+        speaking(true),
+        speaking(false),
+    ] {
+        bench.line(&line);
+    }
+    let finished = words(&bench).into_iter().filter(|one| one.0 == '?' && one.3).count();
+    assert_eq!(finished, 1, "{:?}", words(&bench));
 }
 
 #[test]

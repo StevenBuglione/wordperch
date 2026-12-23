@@ -39,7 +39,7 @@ impl Mouth {
             api: Arc::clone(api),
             about: about(),
             abilities: Abilities {
-                typed: true,
+                typed: !alone,
                 interrupts: true,
                 hands_off: !alone,
                 tools: alone,
@@ -176,12 +176,6 @@ impl Spoken {
         let world = World::new();
         world.read_into_the_second_chapter();
         Self::open(world, book, None).await
-    }
-
-    async fn alone(book: &str) -> Self {
-        let world = World::new();
-        world.read_into_the_second_chapter();
-        Self::with(world, Some(book), None, true).await
     }
 }
 
@@ -512,6 +506,7 @@ async fn a_conversation_about_no_book_has_no_book_no_pictures_and_no_actions() {
     assert_eq!(spoken.until("answer").await.pop().unwrap()["text"], "Hello.");
 }
 
+mod alone;
 mod remembering;
 mod saving;
 
@@ -541,31 +536,4 @@ impl World {
 
 fn line(role: &str, text: &str) -> (String, String) {
     (role.to_owned(), text.to_owned())
-}
-
-#[tokio::test]
-async fn a_voice_that_uses_the_tools_itself_reads_draws_and_acts_with_no_agent_behind_it() {
-    let mut spoken = Spoken::alone(LANTERN).await;
-    let told = &spoken.talk.instructions;
-    assert!(
-        told.contains("draw it with show") && told.contains("bookmark"),
-        "{told}"
-    );
-    assert_eq!(spoken.talk.work, "", "nothing is handed on");
-
-    spoken.reader_says("Show me how Jory Vale knows Mara.").await;
-    let read = spoken.calls("read_passage", &json!({})).await.unwrap();
-    assert_eq!(read["isError"], false, "{read}");
-    let shown = spoken.calls("show", &ties("rings for her"));
-    let picture = spoken.until("show").await.pop().unwrap();
-    assert_eq!(picture["type"], "show");
-    assert_eq!(shown.await.unwrap()["isError"], false);
-
-    spoken.reader_says("Could you take me to chapter one?").await;
-    let moving = spoken.calls("go_to_chapter", &json!({"chapter": 1}));
-    let action = spoken.until("action").await.pop().unwrap();
-    spoken
-        .app(json!({"type": "performed", "id": action["id"], "done": true, "href": "one", "offset": 0, "playing": false}))
-        .await;
-    assert_eq!(moving.await.unwrap()["structuredContent"]["state"], "done");
 }

@@ -123,6 +123,7 @@ class _TiesPictureState extends State<TiesPicture>
       open = open == node.id ? null : node.id;
       setState(_turn);
     }
+    if (!scope.asks) return;
     scope.touch(
       node.id,
       null,
@@ -391,11 +392,14 @@ class _TiesPictureState extends State<TiesPicture>
         : was.contains(node.id)
         ? _past(0, .5)
         : 1.0;
+    final taken = scope.asks || node.line.isNotEmpty
+        ? () => _touch(node, scope)
+        : null;
     final reach = seat.box.height < 44 ? (44 - seat.box.height) / 2 : 0.0;
     return Positioned.fromRect(
       rect: seat.box.inflate(reach),
       child: Semantics(
-        button: true,
+        button: taken != null,
         sortKey: OrdinalSortKey(rank.toDouble()),
         label: veiled
             ? ''
@@ -405,10 +409,10 @@ class _TiesPictureState extends State<TiesPicture>
                   if (phrase.of == node.id) phrase.words,
               ].join('. '),
         excludeSemantics: true,
-        onTap: () => _touch(node, scope),
+        onTap: taken,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => _touch(node, scope),
+          onTap: taken,
           child: AnimatedOpacity(
             opacity: scope.hearing && waits ? 0 : 1,
             duration: Duration(milliseconds: scope.still ? 0 : 240),

@@ -138,7 +138,7 @@ impl Board {
             if !working {
                 state.stage.look(None);
             }
-            if tells && state.working != working {
+            if tells && (working || state.working) {
                 state.frames.push(json!({"type": "working", "on": working}));
             }
             state.working = working;

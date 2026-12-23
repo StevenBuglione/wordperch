@@ -168,7 +168,7 @@ class PassagePainter extends CustomPainter {
     required this.hint,
   }) : super(repaint: glide.clock);
   final bool carried;
-  final String hint;
+  final String? hint;
   final PassageType set;
   final Glide<Object> glide;
   final StageLook look;

@@ -144,6 +144,9 @@ class Conversation extends ChangeNotifier implements StageFeed {
   bool get canInterrupt => agent.interrupts;
 
   @override
+  bool get canTouch => agent.typed;
+
+  @override
   StagePoint get heard {
     final last = lines.isEmpty || lines.last.reader ? '' : lines.last.text;
     final sounding = _clock.answer == _saying;
@@ -195,7 +198,8 @@ class Conversation extends ChangeNotifier implements StageFeed {
   }
 
   void _finished() {
-    if (!spoken || _clock.answer == _saying) _report(lines.last.text.length);
+    final said = lines.last.text.length;
+    if (said > 0 && (!spoken || _clock.answer == _saying)) _report(said);
     if (_live) _linger.keep(LivePhase.speaking, _pause, _publish);
     _rest();
   }
@@ -715,6 +719,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
 
   void _answered(String text, {required bool done}) {
     if (!answering && !(_live && _holding)) return;
+    if (!_partial && _unheard) lines.removeLast();
     final before = _partial ? lines.removeLast().text : '';
     final words = done && _partial ? before : before + text;
     lines.add((reader: false, text: _limit(words, 4000), stopped: false));
@@ -730,6 +735,9 @@ class Conversation extends ChangeNotifier implements StageFeed {
       _enter(TalkPhase.answering);
     }
   }
+
+  bool get _unheard =>
+      lines.isNotEmpty && !lines.last.reader && lines.last.text.isEmpty;
 
   void _disconnect() {
     _session++;

@@ -17,6 +17,7 @@ const BUDGET: TurnBudget = TurnBudget {
     chars: 400_000,
     seconds: 600,
     whole: 40,
+    whole_chars: 400_000,
 };
 
 const READS: &str = "get_chapter";
@@ -25,6 +26,7 @@ const TALK: TurnBudget = TurnBudget {
     chars: 400_000,
     seconds: 16 * 60,
     whole: 300,
+    whole_chars: 1_200_000,
 };
 
 fn live(tools: &Arc<dyn LiveTools>) -> Live {

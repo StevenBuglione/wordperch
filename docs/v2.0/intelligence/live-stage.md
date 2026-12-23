@@ -56,7 +56,7 @@ A picture travels as [A2UI](https://a2ui.org) 1.0 messages inside a cue. The cue
 | Show | `createSurface`, new id | The picture arrives. The one before it becomes a moment. |
 | Change | `createSurface`, same id | The same picture transforms in place. Everything unchanged stays where it is. |
 | Point | `createSurface`, same id, new `focus`, `open` or `lit` | One thing lights and the rest recedes. |
-| Ask | `createSurface`, same id, with `ask` | The agent holds back. Answers float over the picture to say or tap. |
+| Ask | `createSurface`, same id, with `ask` | The agent holds back. Answers float over the picture to say or tap. With a voice that takes no typed words they are plain text, to say. |
 | Fail | `"failed": true` | The words come back. `plain` is kept for the record. |
 | Leave | `deleteSurface` | The picture becomes a moment and the words return. |
 
@@ -95,6 +95,8 @@ The app sends one A2UI action, `touch`, with these fields:
 
 A voice agent that takes quiet context gets the touch as context. For any other voice the app sends `words` as an ordinary turn. If the voice can't be interrupted, the touch is marked "Next" and waits until it finishes. A control sends once the finger lifts, never while it moves.
 
+A voice without `typed`, such as Antigravity's, can take no words during a call, because its terminal accepts only the commands that start and stop it. The app doesn't offer it taps: names, words and places aren't buttons, and answers are plain text to say. What the picture does by itself still works, such as opening a line it already holds, turning the book's pages and moving a control. The voice learns the control's value from the result of its next `change`.
+
 ## The five kinds
 
 The catalog is `https://wordperch.app/a2ui/stage/1`. Every surface has one component with the id `root`, and every property is bound to the data model at a path of the same name.
@@ -115,7 +117,7 @@ The reader's own book, standing on its spine with its pages fanned out. The clos
 
 The tie being talked about fills the screen. The person who leads it is large at the top, and a thread of light runs down to each other person, with what they are to each other above their name. Everyone else waits in small type at the bottom. A new `lit` or `focus` moves the same names: one comes up. Ties already talked about stay on the thread, smaller, so the whole set is there by the end. With `lit` empty, the focus leads everyone. At most four people are joined to the leader at once and the rest wait below. Opening a person shows them alone with the book's own words about them. With `shape` set to `ring`, the names run in the order given and a line comes back round to the first.
 
-`nodes` (`{id, name, detail, line}`, where `line` is optional: the book's own words about them, shown at once when the reader taps the name), `links` (`{from, to, label, kind, source}`, where `kind` is `tie` or `cause`), `focus`, `shape` (`web` or `ring`, for a cause that comes back round), `blanks` (ids whose names are hidden until the reader says them), `lit` (the ids at both ends of the tie being talked about, or empty), `told` (the id whose `line` is open, or empty), `title` (optional).
+`nodes` (`{id, name, detail, line}`, where `line` is optional: the book's own words about them, shown at once when the reader taps the name, with any voice), `links` (`{from, to, label, kind, source}`, where `kind` is `tie` or `cause`), `focus`, `shape` (`web` or `ring`, for a cause that comes back round), `blanks` (ids whose names are hidden until the reader says them), `lit` (the ids at both ends of the tie being talked about, or empty), `told` (the id whose `line` is open, or empty), `title` (optional).
 
 ### Place
 

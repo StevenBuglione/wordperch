@@ -240,6 +240,44 @@ pub enum Output {
     Ended(Outcome),
 }
 
+impl Output {
+    pub fn question(&self) -> Option<u32> {
+        match self {
+            Self::Heard { turn, text, last: true } if spoken(text) => Some(*turn),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct Questions(Option<u32>);
+
+impl Questions {
+    pub fn ends(&mut self, turn: u32) -> bool {
+        let ends = self.0.is_none_or(|before| turn > before);
+        if ends {
+            self.0 = Some(turn);
+        }
+        ends
+    }
+
+    pub fn asks(&mut self, output: &Output) -> bool {
+        output.question().is_some_and(|turn| self.ends(turn))
+    }
+}
+
+fn spoken(text: &str) -> bool {
+    let mut inside = 0_u32;
+    text.chars().any(|letter| {
+        match letter {
+            '[' | '(' => inside += 1,
+            ']' | ')' => inside = inside.saturating_sub(1),
+            _ => {}
+        }
+        inside == 0 && letter.is_alphanumeric()
+    })
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum Fault {
     #[error("The harness plugin stopped working")]
@@ -308,5 +346,55 @@ pub trait Harnesses: Send + Sync + Debug {
 
     fn connected(&self) -> Option<Vec<String>> {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn heard(turn: u32, text: &str, last: bool) -> Output {
+        Output::Heard {
+            turn,
+            text: text.to_owned(),
+            last,
+        }
+    }
+
+    #[test]
+    fn words_that_arrive_late_never_end_the_next_question() {
+        let mut questions = Questions::default();
+        assert!(questions.ends(0) && questions.ends(1));
+        assert!(!questions.ends(1) && !questions.ends(0));
+        assert!(questions.ends(2));
+    }
+
+    #[test]
+    fn only_a_question_the_reader_said_counts_and_only_once() {
+        let mut questions = Questions::default();
+        let own = Output::Answer {
+            answer: 1,
+            text: "Mara climbs the tower.".to_owned(),
+            last: true,
+        };
+        for quiet in [
+            own,
+            Output::Started(None),
+            heard(1, "", true),
+            heard(1, " … ", true),
+            heard(1, "[noise] (coughs)", true),
+            heard(1, "Who is", false),
+        ] {
+            assert!(!questions.asks(&quiet), "{quiet:?}");
+        }
+        assert!(
+            questions.asks(&heard(1, "[laughs] Who is Mara?", true)),
+            "its words came late"
+        );
+        assert!(
+            !questions.asks(&heard(1, "Who is Mara, then?", true)),
+            "the same question again"
+        );
+        assert!(questions.asks(&heard(2, "玛拉是谁？", true)));
     }
 }

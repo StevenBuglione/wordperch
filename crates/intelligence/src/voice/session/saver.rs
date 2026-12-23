@@ -120,6 +120,9 @@ impl Said {
         if let Some((at, _)) = self.cut {
             return Some(at + PATIENCE);
         }
+        if self.text.is_empty() {
+            return self.last.map(|last| last + LONGEST_SILENCE);
+        }
         let ends = self.sound.map(|sound| sound.ends);
         self.last
             .map(|last| ends.map_or(last, |ends| ends.max(last)) + PATIENCE)

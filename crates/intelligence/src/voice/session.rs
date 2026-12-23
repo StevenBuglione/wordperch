@@ -3,11 +3,11 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, watch};
-use wordperch_harness_api::{Input, Outcome, Output, Problem, WorkState};
+use wordperch_harness_api::{Input, Outcome, Output, Problem, Questions, WorkState};
 use wordperch_voice_api::{About, Behind, Talking};
 
 use acting::Acting;
-use answers::{Answers, Questions};
+use answers::Answers;
 use calls::Asked;
 use helper::{Helper, Told};
 use microphone::Microphone;
@@ -96,6 +96,7 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
         shows: talk.shows,
         microphone: Microphone::new(talk.live, talk.agent.abilities().interrupts),
         questions: Questions::default(),
+        asked: able.tools.then(Questions::default),
         answers: Answers::default(),
         numbered: talk.numbered,
         spoken: talk.spoken,
@@ -137,6 +138,7 @@ struct Live<'a> {
     shows: bool,
     microphone: Microphone,
     questions: Questions,
+    asked: Option<Questions>,
     answers: Answers,
     numbered: bool,
     spoken: bool,
@@ -413,12 +415,19 @@ impl Live<'_> {
 
     async fn forward<C: crate::Config>(&mut self, socket: &impl Wire, output: Output) -> Option<&'static str> {
         match output {
-            Output::Heard { turn, text, last } => {
-                self.listened::<C>(socket, (turn, &text, last)).await;
+            Output::Heard { turn, ref text, last } => {
+                let asks = self.asked.as_mut().is_some_and(|asked| asked.asks(&output));
+                self.listened::<C>(socket, (turn, text, last)).await;
+                if asks {
+                    return self.works(socket, WorkState::Started).await;
+                }
             }
             Output::Answer { answer, text, last } => {
                 if self.answers.wanted(answer) {
                     self.answered(socket, answer, &text, last).await;
+                    if last && self.asked.is_some() {
+                        return self.works(socket, WorkState::Finished).await;
+                    }
                 }
             }
             Output::Audio { answer, pcm } => {
@@ -515,10 +524,14 @@ impl Live<'_> {
     }
 
     async fn worked(&mut self, socket: &impl Wire, state: WorkState) -> Option<&'static str> {
-        self.board.worked(state);
         if state == WorkState::Started {
             self.task.step(StepKind::Reading, "Looking it up", None);
         }
+        self.works(socket, state).await
+    }
+
+    async fn works(&mut self, socket: &impl Wire, state: WorkState) -> Option<&'static str> {
+        self.board.worked(state);
         self.show(socket).await;
         self.board.spent().then_some("turn_limit")
     }

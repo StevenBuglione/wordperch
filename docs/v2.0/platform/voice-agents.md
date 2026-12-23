@@ -54,8 +54,8 @@ A `voice-agent` plugin's manifest has a `voice` part:
 | `actions` | Actions it may propose, from the [fixed list](#spoken-actions). In `protocol`, `$action` stands for any of those names. |
 | `protocol` | The shape of every message it may write |
 
-The app shows only what the agent declares. Without `typed` there is no text field, and without voices there is no voice
-list. Stop is always there, because WordPerch silences an answer itself.
+The app shows only what the agent declares. Without `typed` there is no text field and pictures
+take no taps that would need words. Without voices there is no voice list. Stop is always there, because WordPerch silences an answer itself.
 
 An agent program that also talks, such as Codex, lists its voices in the `voices` field of its `harness` part. The picked
 voice's `id` takes the place of `$voice` in the `conversation` arguments. An argument group with `$voice` is left out when
@@ -120,7 +120,11 @@ is asked for twice, and its prompt tells the voice to pass requests on and never
 agent does. The agent's tools are opened with `Turn.spoken`, so the evidence is what the reader just said.
 
 A voice that uses WordPerch's tools itself, such as Antigravity's, says so in `Abilities.tools`. It gets the agent's own
-instructions instead, and WordPerch ignores its proposals too.
+instructions instead, and WordPerch ignores its proposals too. It reports no work of its own, so a question starts when
+the reader's words arrive and ends with the answer. Each question gets a fresh tool budget, and lets the voice draw again
+after a stop. Only words the reader said count: silence, noise, an unheard turn and the voice's own speech don't, and
+neither do more words for the same turn (`Questions` in `harness-api`).
+The whole call has limits no question resets: 300 tool calls and 1,200,000 characters.
 
 Both kinds are opened the same way: `VoiceAgent::open` takes a `Behind`, which holds the book, the chat, the talk's id and
 the live tools (pictures and questions). A sample or a connection test has no `Behind`.

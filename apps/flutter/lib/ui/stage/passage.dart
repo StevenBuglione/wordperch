@@ -139,18 +139,20 @@ class _PassagePictureState extends State<PassagePicture>
         ));
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapUp: (event) {
-            final word = ready.wordAt(
-              event.localPosition.translate(0, widget.lifted ? -pan : 0),
-              lifted: widget.lifted,
-            );
-            if (word == null) return;
-            final plain = word.replaceAll(
-              RegExp(r'[^\p{L}\p{N}’-]', unicode: true),
-              '',
-            );
-            scope.touch('word:$plain', plain, scope.copy.what(plain));
-          },
+          onTapUp: !scope.asks
+              ? null
+              : (event) {
+                  final word = ready.wordAt(
+                    event.localPosition.translate(0, widget.lifted ? -pan : 0),
+                    lifted: widget.lifted,
+                  );
+                  if (word == null) return;
+                  final plain = word.replaceAll(
+                    RegExp(r'[^\p{L}\p{N}’-]', unicode: true),
+                    '',
+                  );
+                  scope.touch('word:$plain', plain, scope.copy.what(plain));
+                },
           child: RepaintBoundary(
             child: CustomPaint(
               size: size,
@@ -159,7 +161,7 @@ class _PassagePictureState extends State<PassagePicture>
                 glide,
                 scope.look,
                 carried: scope.carried == 'quote',
-                hint: scope.copy.whatHappens,
+                hint: scope.asks ? scope.copy.whatHappens : null,
               ),
             ),
           ),

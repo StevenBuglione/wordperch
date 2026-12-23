@@ -21,8 +21,8 @@ pub use pages::{Checkbox, Page, VendorChoice, VendorLink, VendorQuestion};
 pub use protocol::{Guard, Protocol};
 pub use session::{
     AccountState, Conversation, EarlierMessage, Failure, Fault, Harness, Harnesses, Image, Input, Loaded, Model,
-    Opened, Operation, OperationKind, Outcome, Output, Pending, Problem, Session, Speaker, Supplied, Support, Task,
-    Tools, Usage, VoiceFunction, Voiced, WorkState,
+    Opened, Operation, OperationKind, Outcome, Output, Pending, Problem, Questions, Session, Speaker, Supplied,
+    Support, Task, Tools, Usage, VoiceFunction, Voiced, WorkState,
 };
 pub use supply::{Disclosure, LibrarySource, ProgramSignIn, Source, Supply, SupplyLimits};
 pub use terminal::{OwnerOnly, Phrases, StatusReport, Terminal};

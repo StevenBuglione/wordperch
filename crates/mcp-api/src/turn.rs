@@ -21,6 +21,7 @@ pub struct TurnBudget {
     pub chars: i32,
     pub seconds: u64,
     pub whole: i32,
+    pub whole_chars: i32,
 }
 
 impl Default for TurnBudget {
@@ -30,6 +31,7 @@ impl Default for TurnBudget {
             chars: 200_000,
             seconds: 180,
             whole: 24,
+            whole_chars: 200_000,
         }
     }
 }
@@ -106,6 +108,7 @@ pub struct TurnGrant {
     pub calls: AtomicI32,
     pub whole: AtomicI32,
     pub chars: AtomicI32,
+    pub whole_chars: AtomicI32,
     pub revoked: AtomicBool,
 }
 
@@ -123,7 +126,12 @@ impl TurnGrant {
     }
 
     pub fn chars_left(&self) -> i32 {
-        (self.budget.chars - self.chars.load(Ordering::Acquire)).max(0)
+        let turn = self.budget.chars.saturating_sub(self.chars.load(Ordering::Acquire));
+        let whole = self
+            .budget
+            .whole_chars
+            .saturating_sub(self.whole_chars.load(Ordering::Acquire));
+        turn.min(whole).max(0)
     }
 
     pub fn begin(&self) -> Option<String> {
@@ -143,13 +151,17 @@ impl TurnGrant {
 
     pub fn spend(&self, sent: i32) {
         self.chars.fetch_add(sent, Ordering::AcqRel);
+        self.whole_chars.fetch_add(sent, Ordering::AcqRel);
     }
 
     pub fn afford(&self, sent: i32) -> bool {
-        let before = self.chars.fetch_add(sent, Ordering::AcqRel);
-        let fits = before.saturating_add(sent) <= self.budget.chars;
+        let turn = self.chars.fetch_add(sent, Ordering::AcqRel);
+        let whole = self.whole_chars.fetch_add(sent, Ordering::AcqRel);
+        let fits =
+            turn.saturating_add(sent) <= self.budget.chars && whole.saturating_add(sent) <= self.budget.whole_chars;
         if !fits {
             self.chars.fetch_sub(sent, Ordering::AcqRel);
+            self.whole_chars.fetch_sub(sent, Ordering::AcqRel);
         }
         fits
     }
@@ -212,6 +224,7 @@ impl TurnTokens {
             calls: AtomicI32::new(0),
             whole: AtomicI32::new(0),
             chars: AtomicI32::new(0),
+            whole_chars: AtomicI32::new(0),
             revoked: AtomicBool::new(false),
         };
         let mut grants = self.grants();

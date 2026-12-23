@@ -218,7 +218,7 @@ class _EdgePictureState extends State<EdgePicture>
 
   void _release() {
     final at = held;
-    if (at == null) return;
+    if (at == null || !StageScope.of(context).asks) return;
     final chapter = layout.slices[at].chapter;
     final visible = widget.people.map((p) => p.id).toSet();
     final near = widget.moments

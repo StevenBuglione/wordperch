@@ -106,7 +106,7 @@ pub(in crate::voice) fn tools(spoken: bool) -> Vec<LiveTool> {
     let drawing = "Draws a new picture for the reader while you talk, only from what they have read.";
     let changing = "Changes a picture you drew. Give only what changes, and lists whole.";
     let pointing = "Lights one thing in a picture you drew, while you talk about it.";
-    let asking = "Asks the reader a question over a picture you drew, with answers to say or tap.";
+    let asking = "Asks the reader a question over a picture you drew, with short answers to choose from.";
     vec![
         tool("show", "Drew a picture", drawing, schema(&shown, &["picture", "kind"])),
         tool("change", "Changed the picture", changing, schema(&shown, &["picture"])),

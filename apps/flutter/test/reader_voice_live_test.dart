@@ -13,18 +13,19 @@ import 'support/voice.dart';
 const at = (bookId: 'book', href: 'chapter', offset: 4);
 const second = 48000;
 
-VoiceAgentInfo agent({bool interrupts = true}) => VoiceAgentInfo(
-  id: 'server',
-  name_: 'Home voice',
-  destination: 'voice.home',
-  paidBy: PluginPayer.owner,
-  languages: const [],
-  voices: const [SpeechVoice(id: 'bass', name_: 'Bass')],
-  voice: 'bass',
-  typed: true,
-  interrupts: interrupts,
-  actions: const [],
-);
+VoiceAgentInfo agent({bool interrupts = true, bool typed = true}) =>
+    VoiceAgentInfo(
+      id: 'server',
+      name_: 'Home voice',
+      destination: 'voice.home',
+      paidBy: PluginPayer.owner,
+      languages: const [],
+      voices: const [SpeechVoice(id: 'bass', name_: 'Bass')],
+      voice: 'bass',
+      typed: typed,
+      interrupts: interrupts,
+      actions: const [],
+    );
 
 void main() {
   late List<Socket> sockets;
@@ -634,6 +635,56 @@ void main() {
     ]);
     expect(said().last, 'you: Who is Mara?');
     expect(state().orb, OrbState.thinking);
+  });
+
+  live('a voice that takes no words is never offered a tap', (t) async {
+    expect(talk.canTouch, isTrue);
+    talk.dispose();
+    talk = holding(agent(typed: false));
+    expect(talk.canTouch, isFalse);
+    await began(t);
+    await asked(t, 1, 'Why?');
+    final sent = wire().sent.length;
+    talk.touched((
+      surface: 'agent-web',
+      thing: 'Mara',
+      value: null,
+      words: 'Who is Mara?',
+    ));
+    expect(wire().sent.length, sent);
+    expect(said(), ['you: Why?']);
+    talk.touched((
+      surface: 'agent-bells',
+      thing: 'control',
+      value: 5,
+      words: '',
+    ));
+    expect(wire().sent.last, containsPair('value', 5));
+  });
+
+  live('words that come late take the place of an unheard answer', (t) async {
+    await talk.start(at);
+    wire().say({
+      'type': 'connected',
+      'numbered': true,
+      'live': true,
+      'saves': true,
+    });
+    await t.pump();
+    await talk.speak();
+    await speech(t, 1, 0);
+    await answer(t, 1, '', sound: second);
+    now += 2000;
+    audio.drains.last();
+    await t.pump();
+    final reports = wire().sent.where(
+      (one) => one is Map && one['type'] == 'played',
+    );
+    expect(reports, isEmpty);
+    await heard(t, 1, 'Where is the key?');
+    await answer(t, 1, 'By the river.');
+    expect(said(), ['you: Where is the key?', 'voice: By the river.']);
+    expect(reports.single, containsPair('at', 13));
   });
 
   live('a conversation about no book names none', (t) async {

@@ -163,10 +163,13 @@ class StageRun extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool get asks => feed?.canTouch ?? false;
+
   void touch(String thing, Object? value, String words) {
     final feed = this.feed;
     final picture = show.shown;
     if (feed == null || picture == null) return;
+    if (value is! num && !feed.canTouch) return;
     final touch = (
       surface: picture.id,
       thing: thing,

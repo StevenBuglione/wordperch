@@ -38,11 +38,16 @@ class EdgeHeading extends StatelessWidget {
     };
     Widget name(EdgePerson person, Color color, {bool end = false}) =>
         Semantics(
-          button: true,
+          button: scope.asks,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () =>
-                scope.touch(person.id, null, scope.copy.tellMe(person.name)),
+            onTap: !scope.asks
+                ? null
+                : () => scope.touch(
+                    person.id,
+                    null,
+                    scope.copy.tellMe(person.name),
+                  ),
             child: Opacity(
               opacity: scope.carried == person.id ? 0 : 1,
               child: AnchorText(

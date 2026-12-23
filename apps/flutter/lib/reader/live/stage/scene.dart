@@ -144,6 +144,7 @@ class _LiveSceneState extends State<LiveScene>
               said: leaving ? null : widget.run.said,
               cover: widget.cover,
               book: show.moments.isEmpty ? widget.book : null,
+              asks: widget.run.asks,
               touch: widget.run.touch,
               copy: ReaderStageCopy(context.words),
               child: Semantics(

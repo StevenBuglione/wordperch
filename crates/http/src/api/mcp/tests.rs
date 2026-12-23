@@ -14,6 +14,7 @@ const PLENTY: TurnBudget = TurnBudget {
     chars: 200_000,
     seconds: 60,
     whole: 60,
+    whole_chars: 200_000,
 };
 
 struct World {
@@ -335,6 +336,7 @@ async fn a_turn_stops_at_its_budget_and_when_ai_loses_the_book() {
         chars: 4_000,
         seconds: 60,
         whole: 60,
+        whole_chars: 4_000,
     };
     let token = world.mint(Some(LANTERN), None, "small", small);
     let outline = world.told(&token, "get_chapter", json!({"chapter": 1})).await;
