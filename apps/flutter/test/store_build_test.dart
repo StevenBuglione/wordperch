@@ -347,7 +347,7 @@ void main() {
     }
     for (final place in OwnerPlace.values) {
       testWidgets('${place.name} on a tablet', (tester) async {
-        final page = PhonePage(place.name, (_) async {});
+        final page = PhonePage(place.name, (_) async {}, music: true);
         await _visit(tester, page, const Size(1180, 2400), (tour) async {
           await tour.visit(['admin', place.path]);
           await _offersNothing(tour);
@@ -391,6 +391,7 @@ Future<void> _visit(
   path: page.path,
   layout: page.layout,
   replies: {...everything, ...page.replies},
+  music: page.sampleMusic,
   store: store,
 );
 

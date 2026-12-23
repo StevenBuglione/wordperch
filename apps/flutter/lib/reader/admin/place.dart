@@ -23,6 +23,7 @@ extension OwnerPlaceLook on OwnerPlace {
     OwnerPlace.advanced => Icons.tune,
     OwnerPlace.automations => Icons.auto_awesome_outlined,
     OwnerPlace.customPlugins => Icons.extension_outlined,
+    OwnerPlace.music => Icons.music_note_outlined,
   };
 
   String title(ReaderStrings w, {bool phone = false}) => switch (this) {
@@ -41,6 +42,7 @@ extension OwnerPlaceLook on OwnerPlace {
     OwnerPlace.advanced => w.phoneAdvanced,
     OwnerPlace.automations => w.serverAutomaticTasks,
     OwnerPlace.customPlugins => w.marketCustom,
+    OwnerPlace.music => w.musicTitle,
   };
 
   ReaderLocation location(ReaderStrings w, {bool phone = false}) =>

@@ -1,209 +1,145 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
-import '../../reader/artwork.dart';
 import 'sample.dart';
 
-enum Art {
-  harbour(Color(0xff2f6d78)),
-  lanterns(Color(0xff8c2f24)),
-  window(Color(0xffb9a88c)),
-  rain(Color(0xff4a6078)),
-  moon(Color(0xff34344e)),
-  moss(Color(0xff44613f)),
-  ferry(Color(0xff6f93aa)),
-  field(Color(0xffb27a2c));
+enum Art { harbour, lanterns, window, rain, moon, moss, ferry, field }
 
-  const Art(this.light);
-  final Color light;
+Future<Uint8List> paintCover(Music music) async {
+  const side = 640;
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)..scale(side / 300);
+  _Cover(music.art!).paint(canvas, const Size.square(300));
+  _letter(canvas, music);
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(side, side);
+  final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+  image.dispose();
+  picture.dispose();
+  return bytes!.buffer.asUint8List();
 }
 
-class MusicCover extends StatelessWidget {
-  const MusicCover(this.music, this.side, {this.lifted = false, super.key});
-  final Music music;
-  final double side;
-  final bool lifted;
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular((side * .09).clamp(6.0, 14.0));
-    return ExcludeSemantics(
-      child: Container(
-        width: side,
-        height: side,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          boxShadow: [
-            if (lifted)
-              const BoxShadow(
-                color: Color(0x59000000),
-                blurRadius: 26,
-                offset: Offset(0, 12),
-              ),
-          ],
+void _letter(Canvas canvas, Music music) {
+  void words(
+    String value,
+    double size,
+    Color color,
+    Alignment at, {
+    double edge = 22,
+    bool book = false,
+    FontWeight weight = FontWeight.w600,
+    double tracking = 0,
+    TextAlign align = TextAlign.start,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: value,
+        style: type(
+          size,
+          book: book,
+          color: color,
+          weight: weight,
+          tracking: tracking,
+          height: 1.02,
+          optical: true,
         ),
-        foregroundDecoration: BoxDecoration(
-          borderRadius: radius,
-          border: Border.all(
-            color: Tones.of(context).ink.withValues(alpha: .1),
-            width: .6,
-          ),
-        ),
-        child: switch (music.art) {
-          final art? => FittedBox(
-            fit: BoxFit.cover,
-            child: SizedBox.square(
-              dimension: 300,
-              child: CustomPaint(
-                painter: _Cover(art),
-                child: _Lettering(art, music),
-              ),
-            ),
-          ),
-          null => PlainCover(music.title, side),
-        },
       ),
-    );
-  }
-}
-
-class _Lettering extends StatelessWidget {
-  const _Lettering(this.art, this.music);
-  final Art art;
-  final Music music;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget words(
-      String value,
-      double size,
-      Color color, {
-      bool book = false,
-      FontWeight weight = FontWeight.w600,
-      double tracking = 0,
-      TextAlign align = TextAlign.start,
-    }) => Text(
-      value,
       textAlign: align,
-      textScaler: TextScaler.noScaling,
-      style: type(
-        size,
-        book: book,
-        color: color,
-        weight: weight,
-        tracking: tracking,
-        height: 1.02,
-        optical: true,
-      ),
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: 300 - edge * 2);
+    painter.paint(
+      canvas,
+      at
+          .inscribe(
+            painter.size,
+            Rect.fromLTWH(edge, edge, 300 - edge * 2, 300 - edge * 2),
+          )
+          .topLeft,
     );
-    final title = music.title, artist = music.artist ?? '';
-    return switch (art) {
-      Art.harbour => Padding(
-        padding: const EdgeInsets.all(22),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            words(
-              title.replaceFirst(' ', '\n'),
-              46,
-              const Color(0xfffbe6cd),
-              book: true,
-              weight: FontWeight.w500,
-              tracking: -1,
-            ),
-            const Spacer(),
-            words(artist, 17, const Color(0xccfbe6cd)),
-          ],
-        ),
-      ),
-      Art.lanterns => Align(
-        alignment: const Alignment(0, .84),
-        child: words(
-          title,
-          31,
-          const Color(0xffffe3bd),
-          book: true,
-          weight: FontWeight.w500,
-        ),
-      ),
-      Art.window => Padding(
-        padding: const EdgeInsets.all(22),
-        child: Align(
-          alignment: Alignment.bottomLeft,
-          child: words(
-            '$title\n$artist',
-            20,
-            const Color(0xff4a4034),
-            weight: FontWeight.w500,
-          ),
-        ),
-      ),
-      Art.rain => Padding(
-        padding: const EdgeInsets.all(22),
-        child: Align(
-          alignment: Alignment.topRight,
-          child: words(
-            title.replaceAll(' ', '\n'),
-            40,
-            const Color(0xffe9f0f5),
-            weight: FontWeight.w300,
-            tracking: -1.4,
-            align: TextAlign.end,
-          ),
-        ),
-      ),
-      Art.moon => Align(
-        alignment: const Alignment(0, .78),
-        child: words(
-          title.toUpperCase(),
-          19,
-          const Color(0xffe8e2cf),
-          tracking: 6,
-          weight: FontWeight.w500,
-        ),
-      ),
-      Art.moss => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Align(
-          alignment: Alignment.topLeft,
-          child: words(
-            title,
-            30,
-            const Color(0xfff0efd8),
-            book: true,
-            weight: FontWeight.w500,
-          ),
-        ),
-      ),
-      Art.ferry => Padding(
-        padding: const EdgeInsets.all(22),
-        child: Align(
-          alignment: Alignment.topLeft,
-          child: words(
-            '$title\n$artist',
-            21,
-            const Color(0xff173447),
-            tracking: -.4,
-          ),
-        ),
-      ),
-      Art.field => Padding(
-        padding: const EdgeInsets.all(18),
-        child: Align(
-          alignment: Alignment.bottomLeft,
-          child: words(
-            title.replaceFirst(' ', '\n'),
-            64,
-            const Color(0xff2b1c0b),
-            weight: FontWeight.w800,
-            tracking: -3.4,
-          ),
-        ),
-      ),
-    };
+    painter.dispose();
+  }
+
+  final title = music.title, artist = music.artist ?? '';
+  switch (music.art!) {
+    case Art.harbour:
+      words(
+        title.replaceFirst(' ', '\n'),
+        46,
+        const Color(0xfffbe6cd),
+        Alignment.topLeft,
+        book: true,
+        weight: FontWeight.w500,
+        tracking: -1,
+      );
+      words(artist, 17, const Color(0xccfbe6cd), Alignment.bottomLeft);
+    case Art.lanterns:
+      words(
+        title,
+        31,
+        const Color(0xffffe3bd),
+        const Alignment(0, .98),
+        book: true,
+        weight: FontWeight.w500,
+      );
+    case Art.window:
+      words(
+        '$title\n$artist',
+        20,
+        const Color(0xff4a4034),
+        Alignment.bottomLeft,
+        weight: FontWeight.w500,
+      );
+    case Art.rain:
+      words(
+        title.replaceAll(' ', '\n'),
+        40,
+        const Color(0xffe9f0f5),
+        Alignment.topRight,
+        weight: FontWeight.w300,
+        tracking: -1.4,
+        align: TextAlign.end,
+      );
+    case Art.moon:
+      words(
+        title.toUpperCase(),
+        19,
+        const Color(0xffe8e2cf),
+        const Alignment(0, .9),
+        tracking: 6,
+        weight: FontWeight.w500,
+      );
+    case Art.moss:
+      words(
+        title,
+        30,
+        const Color(0xfff0efd8),
+        Alignment.topLeft,
+        edge: 20,
+        book: true,
+        weight: FontWeight.w500,
+      );
+    case Art.ferry:
+      words(
+        '$title\n$artist',
+        21,
+        const Color(0xff173447),
+        Alignment.topLeft,
+        tracking: -.4,
+      );
+    case Art.field:
+      words(
+        title.replaceFirst(' ', '\n'),
+        64,
+        const Color(0xff2b1c0b),
+        Alignment.bottomLeft,
+        edge: 18,
+        weight: FontWeight.w800,
+        tracking: -3.4,
+      );
   }
 }
 

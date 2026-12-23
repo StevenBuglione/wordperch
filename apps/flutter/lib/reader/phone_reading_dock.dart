@@ -16,6 +16,7 @@ class PhoneReadingDock extends StatelessWidget {
     required this.toggle,
     required this.dismiss,
     this.progress,
+    this.music,
   });
 
   static const _edge = 5.0, _row = 44.0;
@@ -26,12 +27,13 @@ class PhoneReadingDock extends StatelessWidget {
   final List<(String, IconData, ValueChanged<BuildContext>)> actions;
   final bool choosing;
   final VoidCallback toggle, dismiss;
-  final Widget? progress;
+  final Widget? progress, music;
+  int get _slots => actions.length + (music == null ? 0 : 1);
 
   @override
   Widget build(BuildContext context) {
     final large = MediaQuery.textScalerOf(context).scale(1) > 1.25;
-    final width = (large ? 120.0 : 90.0) + actions.length * 46;
+    final width = (large ? 120.0 : 90.0) + _slots * 46;
     return ConstrainedBox(
       constraints: BoxConstraints(
         maxWidth: width.clamp(progress == null ? 250 : 300, 390),
@@ -83,13 +85,10 @@ class PhoneReadingDock extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final available = box.maxWidth;
-        final minWidth = 44.0 * (actions.length + 1);
+        final minWidth = 44.0 * (_slots + 1);
         final width = available.clamp(minWidth, double.infinity);
-        final closed = (width - actions.length * 44).clamp(
-          44.0,
-          large ? 118.0 : 84.0,
-        );
-        final open = width / (actions.length + 1);
+        final closed = (width - _slots * 44).clamp(44.0, large ? 118.0 : 84.0);
+        final open = width / (_slots + 1);
         final showLabel = t < .35;
         return FittedBox(
           fit: BoxFit.scaleDown,
@@ -140,6 +139,7 @@ class PhoneReadingDock extends StatelessWidget {
                     builder: (anchor) =>
                         circle(name, icon, () => run(anchor), flat: true),
                   ),
+                ?music,
               ],
             ),
           ),

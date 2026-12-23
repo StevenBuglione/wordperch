@@ -23,6 +23,7 @@ class PhonePrintFrame extends StatelessWidget {
     required this.previous,
     required this.next,
     required this.child,
+    this.music,
     super.key,
   });
   final PrintController controller;
@@ -33,6 +34,7 @@ class PhonePrintFrame extends StatelessWidget {
   final VoidCallback? previous, next, fit;
   final ValueChanged<BuildContext>? settings;
   final Widget child;
+  final Widget? music;
 
   @override
   Widget build(BuildContext context) {
@@ -108,6 +110,7 @@ class PhonePrintFrame extends StatelessWidget {
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
+                                if (short) ?music,
                                 if (fit != null)
                                   button(
                                     p.fit ? w.clientFitWidth : w.clientFitPage,
@@ -161,24 +164,31 @@ class PhonePrintFrame extends StatelessWidget {
                     ],
                     if (!p.end && !short) ...[
                       gap(9),
-                      Semantics(
-                        header: true,
-                        label:
-                            '$title, ${w.readerOriginalPageOf(p.page + 1, pages)}',
-                        excludeSemantics: true,
-                        child: glass(
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 5,
-                            ),
-                            child: text(
-                              '${p.page + 1} / $pages',
-                              14,
-                              weight: FontWeight.w600,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 10,
+                        children: [
+                          if (music case final button?) glass(button),
+                          Semantics(
+                            header: true,
+                            label:
+                                '$title, ${w.readerOriginalPageOf(p.page + 1, pages)}',
+                            excludeSemantics: true,
+                            child: glass(
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 5,
+                                ),
+                                child: text(
+                                  '${p.page + 1} / $pages',
+                                  14,
+                                  weight: FontWeight.w600,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ),
                     ],
                   ],

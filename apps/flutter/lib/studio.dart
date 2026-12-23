@@ -11,12 +11,15 @@ import 'reader/application.dart';
 import 'reader/device_style.dart';
 import 'reader/voice/talk.dart';
 import 'speech/dictation.dart';
+import 'speech/music_output.dart';
 import 'speech/speaker.dart';
 import 'studio/catalog.dart';
 import 'studio/chat_preview/status.dart';
 import 'studio/components.dart';
 import 'studio/driver.dart';
 import 'studio/library.dart';
+import 'studio/music/output.dart';
+import 'studio/music/replies.dart';
 import 'studio/music/steps.dart';
 import 'studio/sample_plugins.dart';
 import 'studio/speech.dart';
@@ -34,6 +37,7 @@ Future<void> main() => runZoned(
     pickPluginPackage: SamplePlugins.pick,
     Speaker: SampleNarrator.new,
     Dictation: SampleDictation.new,
+    MusicOutput: SampleOutput.new,
   },
 );
 
@@ -69,6 +73,12 @@ Future<void> _start() async {
       query['state'] ?? 'standard',
       focusPractice: scene == 'focus' && active.value.mobile,
       signedOut: scene == 'signin',
+      music: musicScenes.contains(scene)
+          ? SampleMusic(
+              step: query['step'],
+              owner: scene == 'musicFolders' || query['step'] == 'emptyOwner',
+            )
+          : null,
       paired: scene == 'devices' && query['state'] != 'empty',
       layout: switch (scene) {
         'pdf' || 'comic' => scene,
@@ -139,7 +149,7 @@ Future<void> _start() async {
         accountMenu && query['state'] != 'loading') {
       try {
         await driver.prepare(scene);
-        if (canvas.currentContext case final root?
+        if (canvas.currentContext case final Element root
             when musicScenes.contains(scene) && root.mounted) {
           await showMusic(root, scene, query['step']);
         }

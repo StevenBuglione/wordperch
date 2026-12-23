@@ -25,6 +25,7 @@ import 'finished_book.dart';
 import 'i18n/language.dart';
 import 'landscape_dock.dart';
 import 'library_session.dart';
+import 'music/rows.dart';
 import 'nested_phone_bar.dart';
 import 'original_file.dart';
 import 'phone_book_panel.dart';
@@ -400,6 +401,12 @@ class _BookDetails extends State<BookDetails> {
                   providerId(id),
                 ),
         ),
+        if (v.canRead &&
+            v.book.loan == null &&
+            !session.offline &&
+            !session.api.isDisplay &&
+            displayOf(source).mobile)
+          BookMusicRow(session, v.book.id),
         if (!session.api.isDisplay &&
             !session.offline &&
             v.book.loan == null &&

@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../data/voice_agents.dart';
+import '../../speech/live_voice.dart';
 import '../library_session.dart';
 import 'audio.dart';
 import 'conversation.dart';
@@ -27,6 +29,30 @@ class VoiceScope extends InheritedWidget {
       old.audio != audio;
 }
 
-VoiceAudio voiceAudio(BuildContext context) =>
-    context.getInheritedWidgetOfExactType<VoiceScope>()?.audio?.call() ??
-    DeviceAudio();
+VoiceAudio voiceAudio(BuildContext context) => _OverMusic(
+  context.getInheritedWidgetOfExactType<VoiceScope>()?.audio?.call() ??
+      DeviceAudio(),
+);
+
+class _OverMusic implements VoiceAudio {
+  _OverMusic(this._audio);
+  final VoiceAudio _audio;
+  final _finish = liveVoice.begin();
+
+  @override
+  int get delay => _audio.delay;
+  @override
+  Future<bool> hear(ValueChanged<Uint8List> chunk, {VoidCallback? lost}) =>
+      _audio.hear(chunk, lost: lost);
+  @override
+  void stopHearing() => _audio.stopHearing();
+  @override
+  void play(Uint8List pcm, VoidCallback drained) => _audio.play(pcm, drained);
+  @override
+  void silence() => _audio.silence();
+  @override
+  void release() {
+    _audio.release();
+    _finish();
+  }
+}

@@ -1,11 +1,20 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/api.dart' show ApiFailure;
+import '../../data/music_shelf.dart';
+import '../../domain/music.dart';
 import '../../kit.dart';
-import '../../reader/settings/route.dart';
 import '../../ui/wp_glyph.dart';
-import 'art.dart';
+import '../components.dart';
+import '../i18n/language.dart';
+import '../library_session.dart';
+import '../settings/route.dart';
+import 'cover.dart';
+import 'desk.dart';
 import 'mark.dart';
-import 'sample.dart';
+import 'picker.dart';
 
 class MusicLine extends StatelessWidget {
   const MusicLine(
@@ -111,54 +120,111 @@ class MusicGlyph extends StatelessWidget {
   }
 }
 
-class PlaylistCover extends StatelessWidget {
-  const PlaylistCover(this.of, this.side, {super.key});
-  final List<Music> of;
-  final double side;
+class BookMusicRow extends StatefulWidget {
+  const BookMusicRow(this.session, this.book, {super.key});
+  final LibrarySession session;
+  final String book;
+
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: side,
-    child: Stack(
-      children: [
-        PositionedDirectional(
-          end: 0,
-          top: 0,
-          child: Opacity(opacity: .6, child: MusicCover(of.last, side * .74)),
-        ),
-        PositionedDirectional(
-          start: 0,
-          bottom: 0,
-          child: MusicCover(of.first, side * .82),
-        ),
-      ],
-    ),
-  );
+  State<BookMusicRow> createState() => _BookMusicRowState();
 }
 
-class BookMusicRow extends StatelessWidget {
-  const BookMusicRow(this.state, this.open, {super.key});
-  final MusicState state;
-  final VoidCallback open;
+class _BookMusicRowState extends State<BookMusicRow> {
+  MusicDesk get desk => widget.session.music;
+  late final choices = desk.choices(widget.book);
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(load());
+  }
+
+  Future<void> load() async {
+    await desk.ready();
+    if (!mounted || !desk.offered) return;
+    try {
+      await choices.load();
+    } on ApiFailure catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: state,
+    listenable: Listenable.merge([desk, choices]),
     builder: (context, _) {
-      final music = state.music;
-      return MusicLine(
-        'Music while you read',
-        detail: music == null
-            ? 'Choose something to play quietly'
-            : [music.title, if (state.on) ?music.artist else 'Off'].join(' · '),
-        leading: music == null
+      final music = choices.music;
+      if (!desk.offered || music == null) return const SizedBox.shrink();
+      final w = context.words, choice = music.book;
+      final chosen = plays(choice) ? choice : null;
+      Widget line(String? artist) => MusicLine(
+        w.musicWhileReading,
+        detail: chosen == null
+            ? w.musicChooseQuietly
+            : [
+                chosen.title ?? w.musicTitle,
+                if (!chosen.available)
+                  w.musicMissing
+                else if (music.on)
+                  ?artist
+                else
+                  w.musicOff,
+              ].join(' · '),
+        leading: chosen == null
             ? const MusicGlyph(Mark.note, 52)
-            : MusicCover(music, 52),
+            : MusicCover.of(desk, chosen, 52),
         trailing: const Forward(),
-        onTap: open,
+        onTap: () => openMusic(context, widget.session, choices),
         divider: false,
       );
+      return chosen == null
+          ? line(null)
+          : MusicFacts(desk, chosen, (_, item) => line(item?.details?.artist));
     },
   );
+}
+
+class MusicFacts extends StatefulWidget {
+  const MusicFacts(this.desk, this.choice, this.builder, {super.key});
+  final MusicDesk desk;
+  final MusicChoice choice;
+  final Widget Function(BuildContext context, MusicItem? item) builder;
+
+  @override
+  State<MusicFacts> createState() => _MusicFactsState();
+}
+
+class _MusicFactsState extends State<MusicFacts> {
+  late Future<MusicItem?> facts = _find();
+  Future<MusicItem?> _find() => widget.choice.available
+      ? widget.desk.shelf.known(widget.choice.source!, widget.choice.item!)
+      : Future.value();
+
+  @override
+  void didUpdateWidget(MusicFacts old) {
+    super.didUpdateWidget(old);
+    if (!sameMusic(old.choice, widget.choice)) facts = _find();
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: facts,
+    builder: (context, found) => widget.builder(context, found.data),
+  );
+}
+
+String musicError(BuildContext context, Object error) {
+  final w = context.words;
+  return switch (error is ApiFailure ? error.code : null) {
+    'music_destination_busy' => w.musicBusyPlace,
+    'music_destination_needed' => w.musicNeedsPlace,
+    'music_destination_gone' ||
+    'music_destination_not_found' ||
+    'music_unreachable' ||
+    'music_failed' ||
+    'music_busy' => w.musicSilent,
+    'music_not_found' => w.musicMissing,
+    'music_cannot_play' => w.musicCannotPlay,
+    _ => humanError(error),
+  };
 }
 
 Future<T?> openInside<T>(BuildContext context, Widget page) =>

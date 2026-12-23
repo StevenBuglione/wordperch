@@ -1,30 +1,41 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/api.dart';
+import '../../data/music_shelf.dart';
+import '../../domain/music.dart';
 import '../../kit.dart';
-import '../../reader/settings/heading.dart';
-import '../../reader/settings/route.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
-import 'art.dart';
+import '../components.dart';
+import '../i18n/language.dart';
+import '../library_session.dart';
+import '../settings/heading.dart';
+import '../settings/route.dart';
+import 'cover.dart';
+import 'desk.dart';
 import 'mark.dart';
 import 'picker.dart';
 import 'rows.dart';
-import 'sample.dart';
 
 class ChaptersPage extends StatefulWidget {
-  const ChaptersPage(this.state, {this.selecting = const {}, super.key});
-  final MusicState state;
-  final Set<int> selecting;
+  const ChaptersPage(this.session, this.choices, {super.key});
+  final LibrarySession session;
+  final BookChoices choices;
 
   @override
   State<ChaptersPage> createState() => _ChaptersPageState();
 }
 
 class _ChaptersPageState extends State<ChaptersPage> {
-  late final chosen = {...widget.selecting};
-  late bool selecting = chosen.isNotEmpty;
-  final rows = [for (final _ in bookChapters) GlobalKey()];
+  final chosen = <int>{};
+  bool selecting = false;
+  List<GlobalKey> rows = const [];
+  Object? failure;
+  BookChoices get choices => widget.choices;
+  MusicDesk get desk => widget.session.music;
   int? from;
   Set<int> before = {};
   bool adding = true;
@@ -67,32 +78,70 @@ class _ChaptersPageState extends State<ChaptersPage> {
     );
   }
 
-  Future<void> apply(Set<int> chapters, ChapterChoice choice) async {
-    void put(Music? music) => widget.state.change(() {
-      for (final i in chapters) {
-        if (choice == ChapterChoice.book) {
-          widget.state.chapters.remove(i);
-        } else {
-          widget.state.chapters[i] = (choice: choice, music: music);
-        }
-      }
-    });
-    if (choice == ChapterChoice.music) {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(load());
+  }
+
+  Future<void> load() async {
+    setState(() => failure = null);
+    try {
+      await choices.findChapters((edition) async {
+        final titles = <String, String>{};
+        try {
+          final details = await widget.session.catalog.details(choices.book);
+          for (final part
+              in (details['sections'] as List? ?? []).cast<Json>()) {
+            if (part['title'] case final String title) {
+              titles[part['href'] as String] = title;
+            }
+          }
+        } on ApiFailure catch (_) {}
+        return [
+          for (final href in edition.chapters)
+            (href: href, title: titles[href]),
+        ];
+      });
+    } on ApiFailure catch (e) {
+      if (mounted) setState(() => failure = e);
+    }
+  }
+
+  Future<void> give(
+    Set<int> chapters,
+    BookMusicSet set, {
+    MusicSource? source,
+    MusicItem? item,
+  }) => choices.give(
+    {for (final i in chapters) choices.chapters[i].href},
+    set,
+    source: source,
+    item: item,
+  );
+
+  Future<void> apply(Set<int> chapters, BookMusicSet set) async {
+    final w = context.words;
+    if (set == BookMusicSet.music) {
       await openInside<void>(
         context,
         MusicPicker(
-          widget.state,
+          widget.session,
+          choices,
           purpose: chapters.length == 1
-              ? 'Use for this chapter'
-              : 'Use for ${chapters.length} chapters',
-          chosen: (music) {
-            put(music);
-            Navigator.pop(context);
-          },
+              ? w.musicUseChapter
+              : w.musicUseChapters(chapters.length, chapters.length),
+          pick: (source, item) =>
+              give(chapters, set, source: source, item: item),
         ),
       );
     } else {
-      put(null);
+      try {
+        await give(chapters, set);
+      } on ApiFailure catch (e) {
+        if (mounted) toast(context, musicError(context, e));
+        return;
+      }
     }
     if (mounted) {
       setState(() {
@@ -102,17 +151,28 @@ class _ChaptersPageState extends State<ChaptersPage> {
     }
   }
 
+  MusicChoice? own(int i) => switch (choices.music) {
+    final music? => chapterChoice(music, choices.chapters[i].href),
+    null => null,
+  };
+
+  BookMusicSet setting(MusicChoice? own) => own == null
+      ? BookMusicSet.nothing
+      : plays(own)
+      ? BookMusicSet.music
+      : BookMusicSet.none;
+
   Future<void> choose(BuildContext anchor, int i) async {
-    final now = widget.state.chapters[i]?.choice ?? ChapterChoice.book;
-    final choice = await showGlassMenu<ChapterChoice>(
+    final now = setting(own(i)), w = context.words;
+    final choice = await showGlassMenu<BookMusicSet>(
       anchor,
       dismiss: MaterialLocalizations.of(anchor).modalBarrierDismissLabel,
       width: 262,
       items: [
-        for (final (value, label) in const [
-          (ChapterChoice.book, 'Same as the book'),
-          (ChapterChoice.music, 'Other music…'),
-          (ChapterChoice.silence, 'No music here'),
+        for (final (value, label) in [
+          (BookMusicSet.nothing, w.musicSameAsTheBook),
+          (BookMusicSet.music, w.musicOtherMenu),
+          (BookMusicSet.none, w.musicNoneHere),
         ])
           GlassMenuItem(value, label, null, checked: now == value),
       ],
@@ -122,7 +182,7 @@ class _ChaptersPageState extends State<ChaptersPage> {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.paddingOf(context).bottom;
+    final bottom = MediaQuery.paddingOf(context).bottom, w = context.words;
     return Scaffold(
       backgroundColor: preferenceBackground(context, sheet: true),
       body: Stack(
@@ -131,14 +191,14 @@ class _ChaptersPageState extends State<ChaptersPage> {
           UnderHeading(
             SettingsHeading(
               !selecting
-                  ? 'Chapters'
+                  ? w.musicChapters
                   : chosen.isEmpty
-                  ? 'Choose chapters'
-                  : '${chosen.length} chosen',
+                  ? w.musicChooseChapters
+                  : w.musicChosen(chosen.length, chosen.length),
               actions: [
                 GlassSurface(
                   child: Press(
-                    selecting ? 'Done' : 'Select',
+                    selecting ? w.commonDone : w.musicSelect,
                     () => setState(() {
                       selecting = !selecting;
                       chosen.clear();
@@ -150,7 +210,7 @@ class _ChaptersPageState extends State<ChaptersPage> {
                       child: MediaQuery.withClampedTextScaling(
                         maxScaleFactor: 1.35,
                         child: text(
-                          selecting ? 'Done' : 'Select',
+                          selecting ? w.commonDone : w.musicSelect,
                           16,
                           weight: FontWeight.w500,
                         ),
@@ -161,7 +221,7 @@ class _ChaptersPageState extends State<ChaptersPage> {
               ],
             ),
             ListenableBuilder(
-              listenable: widget.state,
+              listenable: choices,
               builder: (context, _) => CustomScrollView(
                 physics: const BouncingScrollPhysics(
                   parent: AlwaysScrollableScrollPhysics(),
@@ -193,65 +253,82 @@ class _ChaptersPageState extends State<ChaptersPage> {
     );
   }
 
-  Widget _list(BuildContext context) => Stack(
-    children: [
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(0, 4, 0, 12),
-            child: text(
-              selecting
-                  ? 'Tap chapters, or drag down the circles to take several.'
-                  : widget.state.music == null
-                  ? 'Tap a chapter to choose its music.'
-                  : 'Chapters play ${widget.state.music!.title} unless you '
-                        'tap one and choose something else.',
-              15,
-              color: muted,
-              height: 1.3,
-            ),
-          ),
-          for (final (i, title) in bookChapters.indexed)
-            Builder(
-              key: rows[i],
-              builder: (anchor) => _Chapter(
-                i + 1,
-                title,
-                widget.state.chapters[i],
-                selected: selecting ? chosen.contains(i) : null,
-                last: i == bookChapters.length - 1,
-                tap: () => selecting
-                    ? setState(
-                        () => chosen.contains(i)
-                            ? chosen.remove(i)
-                            : chosen.add(i),
-                      )
-                    : choose(anchor, i),
+  Widget _list(BuildContext context) {
+    final w = context.words, book = choices.music?.book;
+    final count = choices.chapters.length;
+    if (rows.length != count) {
+      rows = [for (var i = 0; i < count; i++) GlobalKey()];
+    }
+    if (failure case final problem?) {
+      return Notice(musicError(context, problem), retry: load);
+    }
+    if (choices.edition == null) {
+      return const Padding(
+        padding: EdgeInsets.only(top: 60),
+        child: Center(child: CircularProgressIndicator.adaptive()),
+      );
+    }
+    return Stack(
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, 4, 0, 12),
+              child: text(
+                selecting
+                    ? w.musicTakeSeveral
+                    : !plays(book)
+                    ? w.musicTapChapter
+                    : w.musicChaptersPlay(book!.title ?? w.musicTitle),
+                15,
+                color: muted,
+                height: 1.3,
               ),
             ),
-        ],
-      ),
-      if (selecting)
-        PositionedDirectional(
-          start: 0,
-          top: 0,
-          bottom: 0,
-          width: 40,
-          child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            excludeFromSemantics: true,
-            onVerticalDragStart: begin,
-            onVerticalDragUpdate: (e) => drag(e.globalPosition),
-            onVerticalDragEnd: (_) => from = null,
-          ),
+            for (final (i, chapter) in choices.chapters.indexed)
+              Builder(
+                key: rows[i],
+                builder: (anchor) => _Chapter(
+                  desk,
+                  i + 1,
+                  chapter.title ?? w.libraryChapter(i + 1),
+                  own(i),
+                  selected: selecting ? chosen.contains(i) : null,
+                  last: i == count - 1,
+                  tap: () => selecting
+                      ? setState(
+                          () => chosen.contains(i)
+                              ? chosen.remove(i)
+                              : chosen.add(i),
+                        )
+                      : choose(anchor, i),
+                ),
+              ),
+          ],
         ),
-    ],
-  );
+        if (selecting)
+          PositionedDirectional(
+            start: 0,
+            top: 0,
+            bottom: 0,
+            width: 40,
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              excludeFromSemantics: true,
+              onVerticalDragStart: begin,
+              onVerticalDragUpdate: (e) => drag(e.globalPosition),
+              onVerticalDragEnd: (_) => from = null,
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 class _Chapter extends StatelessWidget {
   const _Chapter(
+    this.desk,
     this.number,
     this.title,
     this.own, {
@@ -259,9 +336,10 @@ class _Chapter extends StatelessWidget {
     required this.last,
     required this.tap,
   });
+  final MusicDesk desk;
   final int number;
   final String title;
-  final ChapterMusic? own;
+  final MusicChoice? own;
   final bool? selected;
   final bool last;
   final VoidCallback tap;
@@ -269,24 +347,27 @@ class _Chapter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
-    final choice = own?.choice ?? ChapterChoice.book;
+    final w = context.words, own = this.own;
+    final other = plays(own) ? own : null;
     const side = 44.0;
     final line = MusicLine(
       title,
-      detail: switch (choice) {
-        ChapterChoice.book => 'Same as the book',
-        ChapterChoice.silence => 'No music',
-        ChapterChoice.music => own?.music?.title,
-      },
-      strong: choice != ChapterChoice.book,
-      leading: switch (choice) {
-        ChapterChoice.music => MusicCover(own!.music!, side),
-        ChapterChoice.silence => const MusicGlyph(Mark.noNote, side),
-        ChapterChoice.book => SizedBox.square(
-          dimension: side,
-          child: Center(child: text('$number', 17, color: muted)),
-        ),
-      },
+      detail: own == null
+          ? w.musicSameAsTheBook
+          : other == null
+          ? w.musicNoneShort
+          : !other.available
+          ? w.musicMissing
+          : other.title ?? w.musicTitle,
+      strong: own != null,
+      leading: other != null
+          ? MusicCover.of(desk, other, side)
+          : own != null
+          ? const MusicGlyph(Mark.noNote, side)
+          : SizedBox.square(
+              dimension: side,
+              child: Center(child: text('$number', 17, color: muted)),
+            ),
       trailing: selected == null
           ? WpGlyph(
               Icons.unfold_more,
@@ -346,7 +427,7 @@ class _Mark extends StatelessWidget {
 
 class _Choices extends StatelessWidget {
   const _Choices(this.apply);
-  final ValueChanged<ChapterChoice> apply;
+  final ValueChanged<BookMusicSet> apply;
   @override
   Widget build(BuildContext context) => GlassSurface(
     radius: 32,
@@ -354,13 +435,21 @@ class _Choices extends StatelessWidget {
       padding: const EdgeInsets.all(6),
       child: Row(
         children: [
-          for (final (value, label, icon) in const [
-            (ChapterChoice.music, 'Other music', MarkGlyph(Mark.note)),
-            (ChapterChoice.silence, 'No music', MarkGlyph(Mark.noNote)),
+          for (final (value, label, icon) in [
             (
-              ChapterChoice.book,
-              'Same as book',
-              WpGlyph(Icons.menu_book_outlined, size: 22),
+              BookMusicSet.music,
+              context.words.musicOtherShort,
+              const MarkGlyph(Mark.note),
+            ),
+            (
+              BookMusicSet.none,
+              context.words.musicNoneShort,
+              const MarkGlyph(Mark.noNote),
+            ),
+            (
+              BookMusicSet.nothing,
+              context.words.musicSameShort,
+              const WpGlyph(Icons.menu_book_outlined, size: 22),
             ),
           ])
             Expanded(

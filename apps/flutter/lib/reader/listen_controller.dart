@@ -95,7 +95,9 @@ class ListenController extends ChangeNotifier {
   }
 
   void _notify() {
-    if (!_closed) notifyListeners();
+    if (_closed) return;
+    r.speaking.value = canPause;
+    notifyListeners();
   }
 
   bool current(int turn) => !_closed && turn == _turn;
@@ -343,6 +345,7 @@ class ListenController extends ChangeNotifier {
     r.removeListener(_followReader);
     r.stopVoice = null;
     pause();
+    r.speaking.value = false;
     _surface?.dispose();
     _timer?.cancel();
     speaker.dispose();

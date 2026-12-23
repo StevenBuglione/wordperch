@@ -1,30 +1,52 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/discovery.dart';
-import '../../reader/book_material.dart';
-import '../../reader/details.dart';
-import '../../reader/original_file.dart';
-import '../../reader/page_controls.dart';
+import '../../kit.dart';
+import '../../reader/music/picker.dart';
 import '../../reader/phone_book_panel.dart';
-import '../../reader/phone_reading_dock.dart';
-import '../../reader/settings/heading.dart';
-import 'album.dart';
-import 'card.dart';
-import 'chapters.dart';
-import 'owner.dart';
-import 'picker.dart';
-import 'rows.dart';
-import 'sample.dart';
-import 'stage.dart';
 
 const musicScenes = {'music', 'musicBook', 'musicFolders'};
 
-Element? _find<W extends Widget>(Element root) {
+const _rows = {
+  'Different music for some chapters',
+  'High water',
+  'The far bank',
+  'Lamps out',
+};
+
+const _paths = <String, List<String>>{
+  'reading': [],
+  'card': ['Music'],
+  'speaker': ['Music'],
+  'bare': ['Music'],
+  'gone': ['Music'],
+  'places': ['Music', 'Playing on, Kitchen'],
+  'picker': ['Music', 'Choose other music'],
+  'search': ['Music', 'Choose other music', '?harb'],
+  'nothing': ['Music', 'Choose other music', '?zither'],
+  'album': ['Music', 'Choose other music', 'Paper Lanterns, The Quiet Hours'],
+  'chapters': [
+    'Music',
+    'Choose other music',
+    'Different music for some chapters',
+  ],
+  'select': [
+    'Music',
+    'Choose other music',
+    'Different music for some chapters',
+    'Select',
+    'High water',
+    'The far bank',
+    'Lamps out',
+  ],
+  'choose': ['More', 'Music while you read'],
+  'emptyReader': ['More', 'Music while you read'],
+  'emptyOwner': ['More', 'Music while you read'],
+};
+
+Element? _find(Element root, bool Function(Widget widget) wanted) {
   Element? found;
   void visit(Element node) {
-    if (node.widget is W) found = node;
+    if (wanted(node.widget)) found = node;
     node.visitChildElements(visit);
   }
 
@@ -32,134 +54,69 @@ Element? _find<W extends Widget>(Element root) {
   return found;
 }
 
-Future<BuildContext> _ready<W extends Widget>(BuildContext root) async {
-  for (var tries = 0; tries < 80; tries++) {
+Future<Element> _wait(Element root, bool Function(Widget widget) wanted) async {
+  for (var tries = 0; tries < 100; tries++) {
     if (root.mounted) {
-      if (_find<W>(root as Element) case final found?) return found;
+      if (_find(root, wanted) case final found?) return found;
     }
     await Future<void>.delayed(const Duration(milliseconds: 60));
   }
   throw StateError('The sample page did not open');
 }
 
-const _chapters = <int, ChapterMusic>{
-  2: (choice: ChapterChoice.music, music: winterFerry),
-  5: (choice: ChapterChoice.silence, music: null),
-  6: (choice: ChapterChoice.music, music: rainOnGlass),
+bool _named(Widget widget, String name) => switch (widget) {
+  Press() => widget.name == name || widget.name.startsWith('$name, '),
+  Semantics() =>
+    widget.properties.button == true && widget.properties.label == name,
+  _ => false,
 };
 
-Future<void> showMusic(BuildContext root, String scene, String? step) async {
-  if (scene == 'musicFolders') {
-    final page = await _ready<Scaffold>(root);
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    if (!page.mounted) return;
-    unawaited(
-      openPreference<void>(page, MusicFoldersPage(empty: step == 'none')),
-    );
-    if (step != 'add') return;
-    final folders = await _ready<MusicFoldersPage>(root);
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    if (folders.mounted) unawaited(chooseMusicFolder(folders));
-    return;
-  }
-  final state = MusicState(
-    music: switch (step) {
-      'bare' => untitledTape,
-      'emptyReader' || 'emptyOwner' || 'none' => null,
-      _ => slowHarbour,
-    },
-    empty: step == 'emptyReader' || step == 'emptyOwner',
-    owner: step == 'emptyOwner',
-    sparse: step == 'bare',
-    lost: step == 'gone',
-    place: switch (step) {
-      'speaker' || 'places' || 'gone' => 'Kitchen',
-      _ => phonePlace,
-    },
-    chapters: _chapters,
-  );
-  if (step == 'paused') state.playing = false;
-  if (scene == 'musicBook') {
-    await _book(root, state);
-    return;
-  }
-  final found = await _ready<PageControls>(root);
-  await Future<void>.delayed(const Duration(milliseconds: 520));
-  if (!found.mounted) return;
-  final page = found.widget as PageControls;
-  Future<void> stage([MusicCard? card]) =>
-      Navigator.of(found).push(musicStage(MusicStage(page, state, card: card)));
-  final card = switch (step) {
-    'speaker' || 'bare' || 'gone' || 'card' || null => MusicCard(state),
-    'places' => MusicCard(state, places: true),
-    _ => null,
-  };
-  unawaited(stage(card));
-  if (card != null || step == 'reading' || step == 'paused') return;
-  await _ready<MusicStage>(root);
-  if (!root.mounted) return;
-  final dock = await _ready<PhoneReadingDock>(root);
-  await Future<void>.delayed(const Duration(milliseconds: 200));
-  if (!dock.mounted) return;
-  switch (step) {
-    case 'search' || 'nothing':
-      unawaited(
-        openMusic(dock, state, query: step == 'search' ? 'harb' : 'zither'),
-      );
-    case 'album' || 'chapters' || 'select':
-      unawaited(openMusic(dock, state));
-      final picker = await _ready<MusicPicker>(root);
-      await Future<void>.delayed(const Duration(milliseconds: 460));
-      if (!picker.mounted) return;
-      unawaited(
-        openInside<void>(
-          picker,
-          step == 'album'
-              ? AlbumPage(
-                  state,
-                  paperLanterns,
-                  purpose: 'Use for this book',
-                  choose: (_) {},
-                )
-              : ChaptersPage(
-                  state,
-                  selecting: step == 'select' ? const {6, 7, 8} : const {},
-                ),
-        ),
-      );
-    default:
-      unawaited(openMusic(dock, state));
+Future<void> _press(Element root, String name) async {
+  final found = await _wait(root, (widget) => _named(widget, name));
+  await Future<void>.delayed(const Duration(milliseconds: 460));
+  switch (found.widget) {
+    case final Press press:
+      press.run();
+    case final Semantics semantics:
+      semantics.properties.onTap?.call();
   }
 }
 
-Future<void> _book(BuildContext root, MusicState state) async {
-  final found = await _ready<BookDetails>(root);
-  await Future<void>.delayed(const Duration(milliseconds: 700));
-  if (!found.mounted) return;
-  final page = found.widget as BookDetails;
-  final details = Details.fromJson(
-    await page.session.catalog.details(page.book.id),
+Future<void> showMusic(Element root, String scene, String? step) async {
+  if (scene == 'musicFolders') {
+    await _open(root, 'Music');
+    if (step == 'add') await _open(root, 'Add a folder');
+    return;
+  }
+  if (scene == 'musicBook') {
+    final found = await _wait(root, (widget) => widget is PhoneBookTools);
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    (found.widget as PhoneBookTools).info();
+    return;
+  }
+  for (final name in _paths[step ?? 'card'] ?? const <String>[]) {
+    if (!name.startsWith('?')) {
+      await (_rows.contains(name) ? _open : _press)(root, name);
+      continue;
+    }
+    final picker = await _wait(root, (widget) => widget is MusicPicker);
+    final field = _find(picker, (widget) => widget is TextField);
+    (field?.widget as TextField?)?.controller?.text = name.substring(1);
+  }
+}
+
+Future<void> _open(Element root, String name) async {
+  final row = await _wait(
+    root,
+    (widget) => widget is Text && widget.data == name,
   );
-  if (!found.mounted) return;
-  unawaited(
-    showBookPanel<void>(
-      found,
-      PhoneBookPanel(
-        page.session,
-        2,
-        () async => details,
-        (context, v, tab) => tab == 1
-            ? const SizedBox.shrink()
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 24,
-                children: [
-                  BookInformation(v, writer: (_) {}, series: null),
-                  BookMusicRow(state, () => openMusic(context, state)),
-                  OriginalFile(page.session.api, v.book),
-                ],
-              ),
-      ),
-    ),
-  );
+  await Future<void>.delayed(const Duration(milliseconds: 460));
+  if (!row.mounted) return;
+  row.visitAncestorElements((node) {
+    if (node.widget case InkWell(:final onTap?)) {
+      onTap();
+      return false;
+    }
+    return true;
+  });
 }

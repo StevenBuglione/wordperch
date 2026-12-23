@@ -21,6 +21,7 @@ import 'package:wordperch_playground/reader/settings/heading.dart';
 import 'package:wordperch_playground/reader/shelves.dart';
 import 'package:wordperch_playground/studio/chat_preview/server.dart';
 import 'package:wordperch_playground/studio/library.dart';
+import 'package:wordperch_playground/studio/music/replies.dart';
 
 import 'page_measure.dart';
 
@@ -76,6 +77,7 @@ class PhoneTour {
     List<String> path = const [],
     String? layout,
     Map<String, Object> replies = const {},
+    SampleMusic? music,
     Map<String, String> settings = const {},
     bool store = storeBuild,
   }) async {
@@ -99,6 +101,7 @@ class PhoneTour {
         state,
         signedOut: signedOut,
         layout: layout,
+        music: music,
       );
       final api = library.open(
         tv: false,

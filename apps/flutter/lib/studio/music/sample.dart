@@ -13,7 +13,7 @@ class Music {
   final Art? art;
   final List<Track> tracks;
 
-  int get minutes => (tracks.fold(0, (sum, t) => sum + t.seconds) / 60).round();
+  int get seconds => tracks.fold(0, (sum, track) => sum + track.seconds);
 }
 
 const slowHarbour = Music(
@@ -120,42 +120,3 @@ const bookChapters = [
   'Lamps out',
   'The river gate',
 ];
-
-enum ChapterChoice { book, music, silence }
-
-typedef ChapterMusic = ({ChapterChoice choice, Music? music});
-
-const phonePlace = 'This phone';
-const places = [
-  (name: phonePlace, busy: false),
-  (name: 'Kitchen', busy: false),
-  (name: 'Living room', busy: true),
-  (name: 'Study', busy: false),
-];
-
-class MusicState extends ChangeNotifier {
-  MusicState({
-    this.music = slowHarbour,
-    this.empty = false,
-    this.owner = false,
-    this.sparse = false,
-    this.lost = false,
-    this.place = phonePlace,
-    Map<int, ChapterMusic>? chapters,
-  }) : chapters = {...?chapters};
-
-  Music? music;
-  final bool empty, owner, sparse;
-  bool on = true, playing = true, lost;
-  double volume = .42;
-  String place;
-  final Map<int, ChapterMusic> chapters;
-
-  void change(VoidCallback edit) {
-    edit();
-    notifyListeners();
-  }
-}
-
-String clock(int seconds) =>
-    '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';

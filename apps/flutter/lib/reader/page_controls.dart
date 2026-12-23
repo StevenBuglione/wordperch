@@ -12,6 +12,7 @@ import 'display_options.dart';
 import 'focus/progress.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'music/picker.dart';
 import 'page_heading.dart';
 import 'page_icons.dart';
 import 'page_room.dart';
@@ -73,6 +74,12 @@ class PageControls extends StatelessWidget {
               toast(context, humanError(places.error!));
             }
           },
+        ),
+      if (r.music case final music? when music.offered)
+        (
+          Icons.music_note_outlined,
+          words.musicWhileReading,
+          () => openMusic(context, session, music.choices),
         ),
       if (notebook != null) (Icons.edit_note, words.readerNotebook, notebook!),
       if (about != null)

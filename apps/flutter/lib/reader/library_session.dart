@@ -10,6 +10,7 @@ import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/conversations.dart';
 import '../data/discovery.dart';
+import '../data/music_shelf.dart';
 import '../data/notebook.dart';
 import '../data/notes.dart';
 import '../data/offline/cards.dart';
@@ -27,6 +28,7 @@ import '../data/system_shelf.dart';
 import '../data/task_feed.dart';
 import '../data/wordperch_accounts.dart';
 import 'focus/profile.dart';
+import 'music/desk.dart';
 import 'reading_spot.dart';
 import 'ready_chapter.dart';
 import 'tv_link.dart';
@@ -107,6 +109,10 @@ class LibrarySession extends ChangeNotifier {
     );
   }
 
+  late final music = MusicDesk(
+    MusicShelf(api),
+    allowed: !offline && !api.isDisplay,
+  );
   late final account = ReaderAccount(api);
   late final alerts = DeviceAlerts(account, reader.id);
   late final shelves = ShelfRepository(api);
@@ -288,6 +294,7 @@ class LibrarySession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    music.dispose();
     _focusProfile?.dispose();
     readingSpot.dispose();
     alerts.dispose();
