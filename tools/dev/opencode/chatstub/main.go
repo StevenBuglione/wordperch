@@ -159,7 +159,7 @@ func (c *claudeSpeaker) message(role string, block object) {
 	if role == "assistant" {
 		message["model"] = c.model
 	}
-	c.write(object{"type": role, "message": message})
+	c.write(object{"type": role, "message": message, "parent_tool_use_id": nil})
 }
 
 func (c *claudeSpeaker) think(text string) {
@@ -184,7 +184,17 @@ func (c *claudeSpeaker) use(tool string, arguments object) {
 	c.message("user", object{"type": "tool_result", "tool_use_id": id, "content": result["content"], "is_error": failed})
 }
 
+// finish ends as Claude Code 2.1.337 did in the live chat: the model answers in words first, and the program then adds a
+// note of its own, marked synthetic, that asks for the answer in its form.
 func (c *claudeSpeaker) finish(answer string) {
+	c.stream(object{"type": "content_block_start", "index": 0, "content_block": object{"type": "text", "text": ""}})
+	c.stream(object{"type": "content_block_delta", "index": 0, "delta": object{"type": "text_delta", "text": answer}})
+	c.message("assistant", object{"type": "text", "text": answer})
+	c.stream(object{"type": "content_block_stop", "index": 0})
+	c.stream(object{"type": "message_delta", "delta": object{"stop_reason": "end_turn"}, "usage": object{"output_tokens": 77}})
+	c.stream(object{"type": "message_stop"})
+	c.write(object{"type": "user", "parent_tool_use_id": nil, "isSynthetic": true, "uuid": "u-note", "timestamp": "2026-12-23T00:00:00.000Z",
+		"message": object{"role": "user", "content": []any{object{"type": "text", "text": "Give the answer in its form now."}}}})
 	c.message("assistant", object{"type": "tool_use", "id": "toolu_answer", "name": "StructuredOutput", "input": object{"answer": answer}})
 	c.message("user", object{"type": "tool_result", "tool_use_id": "toolu_answer", "content": "Structured output provided successfully"})
 	c.write(object{"type": "result", "subtype": "success", "is_error": false, "permission_denials": []any{},
@@ -228,6 +238,7 @@ func claude(args []string, in *bufio.Reader, out io.Writer) error {
 		offered = append(offered, "mcp__wordperch__"+name)
 	}
 	cwd, _ := os.Getwd()
+	say.write(object{"type": "system", "subtype": "ui_invalidate"})
 	say.write(object{"type": "system", "subtype": "init", "cwd": cwd, "tools": offered,
 		"mcp_servers": []any{object{"name": "wordperch", "status": "connected"}}, "model": say.model,
 		"permissionMode": "dontAsk", "slash_commands": []any{}, "skills": []any{}, "apiKeySource": "none",
@@ -254,8 +265,12 @@ func (c *codexSpeaker) think(text string) {
 	c.item("item.completed", object{"id": c.next(), "type": "reasoning", "text": text})
 }
 
+// use calls a tool as Codex 0.180.0 does: its Code Mode runs a script, and the script makes the call.
 func (c *codexSpeaker) use(tool string, arguments object) {
 	time.Sleep(writing)
+	script := object{"id": c.next(), "type": "tool_call", "tool": "exec"}
+	c.item("item.started", script)
+	defer c.item("item.completed", script)
 	id := c.next()
 	c.item("item.started", object{"id": id, "type": "mcp_tool_call", "server": "wordperch", "tool": tool, "arguments": arguments, "result": nil, "error": nil, "status": "in_progress"})
 	result, failed := c.tools.call(tool, arguments)
@@ -264,7 +279,7 @@ func (c *codexSpeaker) use(tool string, arguments object) {
 }
 
 func (c *codexSpeaker) finish(answer string) {
-	c.item("item.completed", object{"id": c.next(), "type": "agent_message", "text": answer})
+	c.item("item.completed", object{"id": c.next(), "type": "agent_message", "text": answer, "phase": "final_answer"})
 	_ = c.out.Encode(object{"type": "turn.completed", "usage": object{"input_tokens": 2700, "cached_input_tokens": 0, "output_tokens": 120}})
 }
 
@@ -307,6 +322,7 @@ func codex(args []string, in *bufio.Reader, out io.Writer) error {
 	time.Sleep(400 * time.Millisecond)
 	_ = say.out.Encode(object{"type": "thread.started", "thread_id": "th_standin"})
 	_ = say.out.Encode(object{"type": "turn.started"})
+	say.item("item.completed", object{"id": say.next(), "type": "agent_message", "text": "I'll look in the book.", "phase": "commentary"})
 	return chat(asked(string(prompt)), say)
 }
 

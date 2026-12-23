@@ -23,10 +23,11 @@ COUNTS = re.compile(r"^[a-z_]*tokens[a-z_]*$")
 # What WordPerch's own adapters read (plugins/harnesses/claude/src/events.rs and codex/src/exec.rs).
 KNOWN = {
     "claude": {"system", "assistant", "user", "stream_event", "rate_limit_event", "result", "assistant/text",
-               "assistant/thinking", "assistant/redacted_thinking", "assistant/tool_use", "user/tool_result"},
+               "assistant/thinking", "assistant/redacted_thinking", "assistant/tool_use", "user/tool_result", "user/own note", "tool_progress"},
     "codex": {"thread.started", "turn.started", "turn.completed", "turn.failed", "error",
               *(f"item.{when}/{what}" for when in ("started", "updated", "completed")
-                for what in ("reasoning", "agent_message", "mcp_tool_call", "todo_list", "error"))},
+                for what in ("reasoning", "agent_message", "mcp_tool_call", "todo_list", "error")),
+              "item.started/tool_call/exec", "item.completed/tool_call/exec", "item.completed/tool_call/wait"},
 }
 
 
@@ -62,10 +63,15 @@ def kinds(program, frame):
     kind = str(frame.get("type"))
     if program == "claude" and kind in ("assistant", "user"):
         content = (frame.get("message") or {}).get("content")
+        if kind == "user" and frame.get("isSynthetic") is True and frame.get("parent_tool_use_id") is None \
+                and isinstance(content, list) and content and all(isinstance(one, dict) and one.get("type") == "text" for one in content):
+            return ["user/own note"]
         return [f"{kind}/{part.get('type')}" for part in content if isinstance(part, dict)] if isinstance(content, list) else [kind]
     if program == "codex" and kind.startswith("item."):
         item = frame.get("item") or {}
-        return [f"{kind}/{item.get('type') or item.get('item_type')}"]
+        what = item.get("type") or item.get("item_type")
+        tool = f"/{item.get('tool')}" if what == "tool_call" and OUR_TOOL.match(str(item.get("tool"))) else ""
+        return [f"{kind}/{what}{tool}"]
     return [kind]
 
 

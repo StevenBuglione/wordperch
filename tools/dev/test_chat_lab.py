@@ -115,6 +115,21 @@ class Forms(TestCase):
         self.assertTrue(told["programNamedTheSecret"])
         self.assertEqual(told["formsOurAdapterDoesntKnow"], ["item.started/command_execution"])
 
+    def test_the_forms_of_the_first_live_chats_are_known_and_their_near_misses_arent(self):
+        def unknown(program, *said):
+            frames = Frames(program, story.SECRET)
+            for frame in said:
+                frames.line(json.dumps(frame), 1)
+            return frames.unknown
+        note = {"type": "user", "isSynthetic": True, "parent_tool_use_id": None, "message": {"content": [{"type": "text", "text": "x"}]}}
+        self.assertEqual(unknown("claude", {"type": "system", "subtype": "ui_invalidate"}, note), [])
+        self.assertEqual(unknown("claude", note | {"isSynthetic": False}), ["user/text"])
+        self.assertEqual(unknown("claude", note | {"parent_tool_use_id": "t1"}), ["user/text"])
+        call = lambda when, tool: {"type": f"item.{when}", "item": {"id": "i1", "type": "tool_call", "tool": tool}}  # noqa: E731
+        self.assertEqual(unknown("codex", call("started", "exec"), call("completed", "exec"), call("completed", "wait")), [])
+        self.assertEqual(unknown("codex", call("started", "local_shell")), ["item.started/tool_call/local_shell"])
+        self.assertEqual(unknown("codex", call("started", "Her letter")), ["item.started/tool_call"])
+
 
 def turn(parts, order, stop=None, problem=None):
     tools = [{"tool": tool, "label": tool, "input": {}, "state": state, "result": ""} for tool, state in parts]
