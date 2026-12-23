@@ -267,13 +267,19 @@ class ChatPreviewClient extends http.BaseClient {
       };
       _messages[chat.id] = [
         for (final (i, turn) in chat.turns.indexed) ...[
-          _message(chat.id, 'reader', turn.ask, at: at + i * 60000),
+          _message(
+            chat.id,
+            'reader',
+            turn.ask,
+            at: at - (chat.turns.length - 1 - i) * chat.apart * 60000,
+          ),
           _message(
             chat.id,
             'assistant',
             turn.answer,
-            at: at + i * 60000 + 4000,
+            at: at - (chat.turns.length - 1 - i) * chat.apart * 60000 + 4000,
             cited: cited,
+            from: i == chat.turns.length - 1 ? chat.from : null,
           ),
         ],
       ];
@@ -300,6 +306,7 @@ class ChatPreviewClient extends http.BaseClient {
     String body, {
     int? at,
     String? cited,
+    SampleOrigin? from,
     List<Json> context = const [],
     List<String> next = const [],
     String? task,
@@ -318,6 +325,14 @@ class ChatPreviewClient extends http.BaseClient {
           'label': '${_threads[thread]?['bookTitle']}, chapter 1',
           'chapter': 1,
           'quote': cited,
+        },
+      if (from != null)
+        {
+          'type': 'citation',
+          'origin': 'chat',
+          'label': from.title,
+          'thread': from.thread,
+          'messageId': 'answer',
         },
       if (next.isNotEmpty) {'type': 'followups', 'items': next},
     ],

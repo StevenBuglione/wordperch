@@ -29,6 +29,14 @@ SavedChat chat(
 });
 
 void main() {
+  test('a conversation marks the day only when it changes', () {
+    int at(int day, int hour) =>
+        DateTime(2026, 12, day, hour).millisecondsSinceEpoch;
+    expect(startsNewDay(null, at(22, 9)), isFalse);
+    expect(startsNewDay(at(22, 1), at(22, 23)), isFalse);
+    expect(startsNewDay(at(21, 23), at(22, 0)), isTrue);
+  });
+
   test('the last thing said loses its mode label and formatting', () {
     expect(
       chat('1', preview: 'Ask · **Mostly** [Jory](x), `yes`').said,

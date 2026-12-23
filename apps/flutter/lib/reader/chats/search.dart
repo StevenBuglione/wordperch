@@ -321,6 +321,9 @@ class ChatTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
         spacing: 15,
+        crossAxisAlignment: large
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
         children: [
           SizedBox(
             width: width,

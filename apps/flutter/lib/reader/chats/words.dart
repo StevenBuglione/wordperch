@@ -35,6 +35,11 @@ String chatTime(BuildContext context, DateTime at, DateTime now) {
   return at.year == now.year ? short : '$short ${at.year}';
 }
 
+String chatDay(BuildContext context, DateTime at, DateTime now) =>
+    daysSince(at, now) <= 0
+    ? context.words.aiGroupToday
+    : chatTime(context, at, now);
+
 String bookLine(BuildContext context, List<ChatVolume> books) =>
     switch (books) {
       [] => '',

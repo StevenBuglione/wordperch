@@ -22,6 +22,7 @@ import 'reader/device_style.dart';
 import 'reader/dock_scroll.dart';
 import 'reader/listen_view.dart';
 import 'reader/live/talk.dart';
+import 'reader/reading_spot.dart';
 import 'reader/voice/live.dart';
 import 'reader/voice/talk.dart';
 import 'reader/workspace_control.dart';
@@ -56,7 +57,8 @@ Future<void> _start() async {
     WidgetsFlutterBinding.ensureInitialized();
     final style = DeviceStyle(await ReadingSettings.open(null));
     final library = StudioLibrary('standard');
-    final server = ChatPreviewState();
+    final server = ChatPreviewState()
+      ..change(slow: query['state'] == 'loading');
     late final ChatPreviewClient client;
     final look = PreviewLook(
       width: double.tryParse(query['w'] ?? '') ?? 402,
@@ -109,7 +111,9 @@ Future<void> _start() async {
       ),
     );
     await steps.settled();
-    if (query['state'] case final String name) await steps.show(name);
+    if (query['state'] case final String name when name != 'loading') {
+      await steps.show(name);
+    }
     final show = Zone.current.bindUnaryCallback<Future<void>, String>(
       steps.show,
     );
@@ -138,6 +142,7 @@ class PreviewSteps {
   final ChatPreviewState server;
   final DeviceStyle style;
   final PreviewLook look;
+  ReadingSpot? _spot;
 
   static const names = {
     'chats': 'Chats',
@@ -147,6 +152,9 @@ class PreviewSteps {
     'known': 'What I know',
     'search': 'Search chats',
     'one': 'One chat',
+    'idle': 'Chats, no book being read',
+    'long': 'A longer conversation',
+    'loading': 'Slow connection',
     'none': 'No chats yet',
     'project': 'A project',
     'new': 'New chat',
@@ -353,6 +361,9 @@ class PreviewSteps {
       'one' => SampleHistory.one,
       _ => SampleHistory.many,
     };
+    final session = chat.session;
+    _spot ??= session.readingSpot.value;
+    if (session.readingSpot.value == null) session.rememberReading(_spot);
     chat.clear();
     if (search?.open ?? false) search?.stop();
     _unfold();
@@ -388,6 +399,8 @@ class PreviewSteps {
       'known',
       'search',
       'one',
+      'idle',
+      'loading',
       'none',
       'project',
     }.contains(name);
@@ -405,8 +418,12 @@ class PreviewSteps {
       workspace?.stopListening();
     }
     switch (name) {
-      case 'chats' || 'return' || 'begun' || 'one' || 'none':
+      case 'chats' || 'return' || 'begun' || 'one' || 'none' || 'loading':
         break;
+      case 'idle':
+        chat.session.rememberReading(null);
+      case 'long':
+        await chat.open('estuary');
       case 'search':
         search
           ?..start()

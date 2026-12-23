@@ -78,7 +78,7 @@ class ChatsPageState extends State<ChatsPage> {
         children: [
           RoomLight(session, groups.firstOrNull?.books.firstOrNull?.id),
           if (empty)
-            FirstChat(rooms, ask: widget.ask)
+            FirstChat(rooms, scroll, ask: widget.ask)
           else
             NotificationListener<ScrollStartNotification>(
               onNotification: (_) {
@@ -164,7 +164,7 @@ class ChatsPageState extends State<ChatsPage> {
               ),
             ),
           ),
-          if (!empty) const DockEdge(),
+          const DockEdge(),
           UndoBar(rooms),
         ],
       );

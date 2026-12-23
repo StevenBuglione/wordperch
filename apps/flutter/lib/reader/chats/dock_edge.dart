@@ -90,6 +90,11 @@ class DockEdge extends StatelessWidget {
 
   static const reach = 28.0, rest = 40.0;
 
+  static Widget? within(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<DockLine>() == null
+      ? null
+      : const DockEdge();
+
   @override
   Widget build(BuildContext context) {
     final below = PhoneChrome.backgroundOf(context).bottom;

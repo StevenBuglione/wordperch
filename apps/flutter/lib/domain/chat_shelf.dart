@@ -135,6 +135,14 @@ List<ChatSpan> chatSpans(Iterable<SavedChat> chats, DateTime now) {
   return spans;
 }
 
+bool startsNewDay(int? before, int at) =>
+    before != null &&
+    daysSince(
+          DateTime.fromMillisecondsSinceEpoch(before),
+          DateTime.fromMillisecondsSinceEpoch(at),
+        ) >
+        0;
+
 int daysSince(DateTime at, DateTime now) => DateTime.utc(
   now.year,
   now.month,

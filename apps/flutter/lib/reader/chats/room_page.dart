@@ -49,6 +49,7 @@ class RoomPageState extends State<RoomPage> {
   BookSpaces? spaces;
   BookSpace? space;
   bool all = false;
+  String? placed;
   static const few = 5;
   ChatRooms get rooms => widget.rooms;
 
@@ -79,6 +80,8 @@ class RoomPageState extends State<RoomPage> {
       } on Object catch (_) {}
     }
   }
+
+  bool get ai => space?.ai ?? true;
 
   List<KnownLine> get known => switch (widget.room) {
     BookRoom() => space?.known ?? const [],
@@ -146,7 +149,9 @@ class RoomPageState extends State<RoomPage> {
                   SliverToBoxAdapter(
                     child: KnownPassage(known, showWhatIsKnown),
                   ),
-                if (chats.isEmpty && rooms.chats != null)
+                if (!ai)
+                  const SliverToBoxAdapter()
+                else if (chats.isEmpty && rooms.chats != null)
                   SliverToBoxAdapter(child: _none(context))
                 else
                   ..._list(context, chats, now),
@@ -297,10 +302,17 @@ class RoomPageState extends State<RoomPage> {
 
   String? _place(BuildContext context) {
     final book = rooms.desk.chat.book;
-    if (book == null || book.percent <= 0) return null;
-    final chapter = rooms.desk.chapter;
+    final here = switch (widget.room) {
+      BookRoom(:final id) => id,
+      ProjectRoom() => null,
+    };
+    if (book == null || book.id != here) return placed;
+    if (book.percent <= 0) return placed = null;
+    final spot = rooms.desk.session.readingSpot.value;
+    final chapter =
+        rooms.desk.chapter ?? (spot?.book.id == here ? spot?.chapter : null);
     final w = context.words;
-    return [
+    return placed = [
       if (chapter != null) w.aiBookChapter(chapter),
       w.libraryPercentRead(book.percent.round()),
     ].join(' · ');
@@ -366,16 +378,18 @@ class RoomPageState extends State<RoomPage> {
     void act(ChatAction action) => unawaited(desk.send(action: action));
     final due = space?.cardsDue ?? 0;
     final tools = [
-      (w.studyRecap, Icons.history, () => act(ChatAction.recap)),
-      (w.aiBookPeople, Icons.people_outline, () => act(ChatAction.people)),
-      (w.studyQuiz, Icons.help_outline, () => act(ChatAction.quiz)),
+      if (ai) ...[
+        (w.studyRecap, Icons.history, () => act(ChatAction.recap)),
+        (w.aiBookPeople, Icons.people_outline, () => act(ChatAction.people)),
+        (w.studyQuiz, Icons.help_outline, () => act(ChatAction.quiz)),
+      ],
       if (due > 0) (w.aiBookDue(due, due), Icons.style_outlined, _review),
     ];
     return AnimatedSize(
       duration: motion(context, 260),
       curve: curve,
       alignment: Alignment.topCenter,
-      child: !started
+      child: !started || tools.isEmpty
           ? const SizedBox(width: double.infinity, height: 4)
           : Padding(
               padding: const EdgeInsets.fromLTRB(12, 24, 12, 0),

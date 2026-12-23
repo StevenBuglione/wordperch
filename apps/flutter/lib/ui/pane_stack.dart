@@ -372,10 +372,11 @@ class SharedPiece extends StatefulWidget {
     this.flight,
     this.size = 0,
     this.lands = false,
+    this.fades = false,
     super.key,
   });
   final double size;
-  final bool lands;
+  final bool lands, fades;
   final Object tag;
   final Flight? flight;
   final Widget child;
@@ -450,9 +451,9 @@ class _SharedPieceState extends State<SharedPiece> {
   }
 }
 
-Rect? _between(Rect? from, Rect? to, double t) {
+Rect? _between(Rect? from, Rect? to, double t, {required bool fades}) {
   if (from == null || to == null) return null;
-  final rise = 1 - math.pow(1 - t, 3).toDouble();
+  final rise = fades ? (t < .4 ? 0.0 : 1.0) : 1 - math.pow(1 - t, 3).toDouble();
   final across = Rect.lerp(from, to, t)!;
   final center = Offset.lerp(from.center, to.center, rise)!;
   return Rect.fromCenter(
@@ -482,7 +483,8 @@ class _Flights extends StatelessWidget {
                   final from?,
                   final to?,
                 ))
-                  if (_between(from.place, to.place, t) case final rect?)
+                  if (_between(from.place, to.place, t, fades: to.widget.fades)
+                      case final rect?)
                     Positioned.fromRect(
                       rect: rect,
                       child: Material(

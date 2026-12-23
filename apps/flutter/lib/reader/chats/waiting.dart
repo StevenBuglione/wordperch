@@ -70,6 +70,7 @@ class WaitingChats extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 28),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 20,
                   children: [
                     Container(
@@ -84,6 +85,7 @@ class WaitingChats extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          gap(4),
                           _bar(context, .5, 11),
                           gap(14),
                           _bar(context, .92, 15),

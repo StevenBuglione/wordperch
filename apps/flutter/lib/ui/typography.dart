@@ -44,6 +44,9 @@ TextStyle type(
             ),
         ],
 );
+Widget dialogWords(String words) =>
+    Text(words, style: TextStyle(fontFamily: interfaceFamily(17)));
+
 Widget text(
   String title,
   double size, {

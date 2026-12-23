@@ -100,7 +100,9 @@ class ChatGroupView extends StatelessWidget {
                     gap(3),
                     WpGlyph(
                       Icons.chevron_right,
-                      size: 13,
+                      size: MediaQuery.textScalerOf(
+                        context,
+                      ).scale(13).clamp(13, 21),
                       color: Tones.of(context).coverCaption,
                     ),
                   ],

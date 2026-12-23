@@ -6,6 +6,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
         showCupertinoDialog;
 import 'package:material_ui/material_ui.dart';
 
+import '../../kit.dart';
 import '../i18n/language.dart';
 
 Future<String?> askForWords(
@@ -47,15 +48,19 @@ class _AskWordsState extends State<_AskWords> {
 
   @override
   Widget build(BuildContext context) => CupertinoAlertDialog(
-    title: Text(widget.title),
+    title: dialogWords(widget.title),
     content: Padding(
       padding: const EdgeInsets.only(top: 14),
       child: CupertinoTextField(
         controller: field,
         autofocus: true,
         maxLength: widget.limit,
-        maxLines: null,
-        padding: const EdgeInsets.all(10),
+        maxLines: 5,
+        minLines: 1,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        style: type(17, color: Tones.of(context).ink, height: 1.3),
+        cursorColor: Tones.of(context).accent,
+        decoration: pane(fill: Tones.of(context).control, radius: 12),
         textInputAction: TextInputAction.done,
         onSubmitted: (_) => save(),
       ),
@@ -63,12 +68,12 @@ class _AskWordsState extends State<_AskWords> {
     actions: [
       CupertinoDialogAction(
         onPressed: () => Navigator.pop(context),
-        child: Text(context.words.commonCancel),
+        child: dialogWords(context.words.commonCancel),
       ),
       CupertinoDialogAction(
         isDefaultAction: true,
         onPressed: save,
-        child: Text(context.words.commonSave),
+        child: dialogWords(context.words.commonSave),
       ),
     ],
   );

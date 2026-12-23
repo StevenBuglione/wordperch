@@ -1,4 +1,5 @@
 typedef SampleTurn = ({String ask, String answer});
+typedef SampleOrigin = ({String thread, String title});
 typedef SampleChat = ({
   String id,
   String title,
@@ -7,6 +8,8 @@ typedef SampleChat = ({
   List<SampleTurn> turns,
   bool pinned,
   bool unread,
+  int apart,
+  SampleOrigin? from,
 });
 
 const _hour = 60;
@@ -22,6 +25,8 @@ SampleChat _chat(
   List<SampleTurn> turns, {
   bool pinned = false,
   bool unread = false,
+  int apart = 1,
+  SampleOrigin? from,
 }) => (
   id: id,
   title: title,
@@ -30,6 +35,8 @@ SampleChat _chat(
   turns: turns,
   pinned: pinned,
   unread: unread,
+  apart: apart,
+  from: from,
 );
 
 SampleChat bridgeChat(String answer) => _chat(
@@ -290,7 +297,19 @@ final sampleChats = <SampleChat>[
     'Rivers that run backwards',
     ['v3'],
     66 * _day,
+    apart: _day + 95,
+    from: (thread: 'moon', title: 'Why there are two tides a day'),
     [
+      (
+        ask: 'What is a tidal bore?',
+        answer:
+            'A wave that travels up a river when the tide comes in. It needs a wide mouth that narrows quickly, a gentle slope and a large difference between high and low water.\n\nThe book’s example is the Severn, where the front of the tide is squeezed until it stands up and moves inland as one long step.',
+      ),
+      (
+        ask: 'How long does it last?',
+        answer:
+            'The front passes in seconds. Behind it the water keeps rising for about an hour, and it runs inland the whole time.\n\nThen the river wins again, and everything that was carried up comes back down.',
+      ),
       (
         ask: 'Can a river really run backwards?',
         answer:

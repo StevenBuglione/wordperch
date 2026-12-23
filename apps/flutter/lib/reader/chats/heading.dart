@@ -10,12 +10,14 @@ class ChatHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final heading = Semantics(
-      header: true,
-      child: text(label, 25, bold: true, tracking: -.6),
-    );
     final go = open;
-    if (go == null) return heading;
+    if (go == null) {
+      return Semantics(
+        header: true,
+        child: text(label, 25, bold: true, tracking: -.6),
+      );
+    }
+    final tone = Tones.of(context);
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: Press(
@@ -23,17 +25,32 @@ class ChatHeading extends StatelessWidget {
         go,
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 4,
-            children: [
-              Flexible(child: heading),
-              WpGlyph(
-                Icons.chevron_right,
-                size: 19,
-                color: Tones.of(context).secondary,
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Semantics(
+              header: true,
+              child: Text.rich(
+                TextSpan(
+                  text: '$label\u2060',
+                  children: [
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 4),
+                        child: WpGlyph(
+                          Icons.chevron_right,
+                          size: 19,
+                          color: tone.secondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                style: type(25, bold: true, tracking: -.6, color: tone.ink),
               ),
-            ],
+            ),
           ),
         ),
         radius: 10,

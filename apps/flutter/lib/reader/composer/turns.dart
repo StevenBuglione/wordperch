@@ -9,17 +9,19 @@ import '../../data/api.dart';
 import '../../data/task_feed.dart';
 import '../../domain/chat_answer.dart';
 import '../../domain/chat_attachment.dart';
+import '../../domain/chat_shelf.dart' show startsNewDay;
 import '../../domain/wire_values.dart' show items;
 import '../../kit.dart';
 import '../../ui/cover_tint.dart';
 import '../../ui/shimmer.dart';
 import '../../ui/wp_glyph.dart';
 import '../chat/answer_text.dart';
-import '../chat/phone_passage.dart';
+import '../chats/words.dart' show chatDay;
 import '../components.dart';
 import '../i18n/language.dart';
 import 'chips.dart';
 import 'desk.dart';
+import 'sources.dart';
 
 class Turns extends StatefulWidget {
   const Turns(
@@ -40,6 +42,8 @@ class Turns extends StatefulWidget {
 class _TurnsState extends State<Turns> {
   late final scroll = ScrollController(initialScrollOffset: desk.spot);
   double travel = 0;
+  String? landing;
+  bool waited = false;
   bool byHand = false;
   late final away = ValueNotifier(desk.spot > 420);
   ChatDesk get desk => widget.desk;
@@ -90,6 +94,15 @@ class _TurnsState extends State<Turns> {
     return false;
   }
 
+  DateTime? _day(int i) {
+    final messages = desk.chat.messages;
+    final at = messages[i]['createdAt'] as int?;
+    final before = i == 0 ? null : messages[i - 1]['createdAt'] as int?;
+    return at != null && startsNewDay(before, at)
+        ? DateTime.fromMillisecondsSinceEpoch(at)
+        : null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final chat = desk.chat;
@@ -105,6 +118,10 @@ class _TurnsState extends State<Turns> {
     final waiting =
         chat.responding || out != null && out.problem == null && chat.busy;
     final live = chat.thread?['liveTask'] as String?;
+    if (waited && !waiting && chat.messages.lastOrNull?['role'] != 'reader') {
+      landing = chat.messages.lastOrNull?['id'] as String?;
+    }
+    waited = waiting;
     final rows = <Widget>[
       if (waiting)
         _Pending(
@@ -121,6 +138,7 @@ class _TurnsState extends State<Turns> {
           key: ValueKey(chat.messages[i]['id']),
           child: chat.messages[i]['role'] == 'reader'
               ? ReaderWords(
+                  day: _day(i),
                   bodyText(chat.messages[i]),
                   quotes: [
                     for (final part in items(chat.messages[i], 'context'))
@@ -131,6 +149,7 @@ class _TurnsState extends State<Turns> {
                   desk,
                   chat.messages[i],
                   last: i == chat.messages.length - 1 && !waiting,
+                  fresh: chat.messages[i]['id'] == landing,
                   before: questionBefore(chat.messages, i),
                 ),
         ),
@@ -165,11 +184,18 @@ class _TurnsState extends State<Turns> {
             right: 0,
             child: IgnorePointer(
               ignoring: !far,
-              child: AnimatedScale(
-                scale: far ? 1 : .5,
-                duration: motion(context, 220),
-                curve: curve,
-                child: Visibility(visible: far, child: child!),
+              child: ExcludeSemantics(
+                excluding: !far,
+                child: AnimatedOpacity(
+                  opacity: far ? 1 : 0,
+                  duration: motion(context, 180),
+                  child: AnimatedScale(
+                    scale: far ? 1 : .7,
+                    duration: motion(context, 260),
+                    curve: curve,
+                    child: child,
+                  ),
+                ),
               ),
             ),
           ),
@@ -180,7 +206,7 @@ class _TurnsState extends State<Turns> {
                 Icons.arrow_downward,
                 latest,
                 flat: true,
-                size: 40,
+                size: 44,
               ),
             ),
           ),
@@ -191,7 +217,14 @@ class _TurnsState extends State<Turns> {
 }
 
 class ReaderWords extends StatelessWidget {
-  const ReaderWords(this.words, {this.quotes = const [], this.foot, super.key});
+  const ReaderWords(
+    this.words, {
+    this.quotes = const [],
+    this.day,
+    this.foot,
+    super.key,
+  });
+  final DateTime? day;
   final String words;
   final List<String> quotes;
   final Widget? foot;
@@ -206,6 +239,21 @@ class ReaderWords extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         spacing: 8,
         children: [
+          if (day case final day?)
+            SizedBox(
+              width: double.infinity,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 10, bottom: 14),
+                child: text(
+                  chatDay(context, day, DateTime.now()),
+                  14,
+                  color: muted,
+                  weight: FontWeight.w500,
+                  tracking: -.05,
+                  align: TextAlign.center,
+                ),
+              ),
+            ),
           for (final quote in quotes)
             Padding(
               padding: const EdgeInsetsDirectional.only(start: 56, end: 4),
@@ -409,6 +457,7 @@ class _PendingState extends State<_Pending>
           duration: motion(context, 180),
           curve: curve,
           alignment: Alignment.topLeft,
+          clipBehavior: Clip.none,
           child: body.isEmpty
               ? Semantics(
                   liveRegion: true,
@@ -432,11 +481,12 @@ class Answer extends StatelessWidget {
     this.message, {
     required this.last,
     required this.before,
+    this.fresh = false,
     super.key,
   });
   final ChatDesk desk;
   final Json message;
-  final bool last;
+  final bool last, fresh;
   final String? before;
 
   void quote(BuildContext context, String words) {
@@ -501,76 +551,95 @@ class Answer extends StatelessWidget {
               padding: const EdgeInsets.only(top: 8),
               child: text(problem, 15, color: muted),
             ),
-          if (cites.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Wrap(
-                spacing: 14,
-                children: [
-                  for (final cite in cites)
-                    PhoneAttribution(
-                      (cite['label'] as String).replaceAll(' · ', ', '),
-                      cite['quote'] as String?,
-                    ),
-                ],
-              ),
-            ),
-          if (last && body.trim().isNotEmpty)
-            Transform.translate(
-              offset: const Offset(-11, 0),
-              child: Row(
-                children: [
-                  tool(
-                    context.words.composerCopyAnswer,
-                    glyph(Icons.content_copy),
-                    () async {
-                      await Clipboard.setData(ClipboardData(text: body));
-                      if (context.mounted) {
-                        toast(context, context.words.composerCopied);
-                      }
-                    },
+          _Landing(
+            fresh,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (cites.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: AnswerSources(desk, cites),
                   ),
-                  if (before case final question?)
-                    tool(
-                      context.words.composerAskAgain,
-                      glyph(Icons.refresh),
-                      () => unawaited(desk.send(words: question)),
-                    ),
-                  tool(
-                    context.words.composerQuoteAnswer,
-                    QuoteMark(18, tone.secondary),
-                    () => quote(
-                      context,
-                      body.split('\n').firstWhere((s) => s.trim().isNotEmpty),
+                if (last && body.trim().isNotEmpty)
+                  Transform.translate(
+                    offset: const Offset(-11, 0),
+                    child: Row(
+                      children: [
+                        tool(
+                          context.words.composerCopyAnswer,
+                          glyph(Icons.content_copy),
+                          () async {
+                            await Clipboard.setData(ClipboardData(text: body));
+                            if (context.mounted) {
+                              toast(context, context.words.composerCopied);
+                            }
+                          },
+                        ),
+                        if (before case final question?)
+                          tool(
+                            context.words.composerAskAgain,
+                            glyph(Icons.refresh),
+                            () => unawaited(desk.send(words: question)),
+                          ),
+                        tool(
+                          context.words.composerQuoteAnswer,
+                          QuoteMark(18, tone.secondary),
+                          () => quote(
+                            context,
+                            body
+                                .split('\n')
+                                .firstWhere((s) => s.trim().isNotEmpty),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-            ),
-          for (final question in next)
-            Press(
-              question,
-              () => unawaited(desk.send(words: question)),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 11),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: text(
-                        question,
-                        17,
-                        tracking: -.2,
-                        color: tone.accent,
+                for (final question in next)
+                  Press(
+                    question,
+                    () => unawaited(desk.send(words: question)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: text(
+                              question,
+                              17,
+                              tracking: -.2,
+                              color: tone.accent,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
-              ),
-              grow: false,
-              radius: 10,
+                    grow: false,
+                    radius: 10,
+                  ),
+              ],
             ),
+          ),
         ],
       ),
     );
   }
+}
+
+class _Landing extends StatelessWidget {
+  const _Landing(this.fresh, this.child);
+  final bool fresh;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: fresh ? 0 : 1, end: 1),
+    duration: motion(context, 420),
+    curve: Curves.easeOut,
+    builder: (context, t, child) => Opacity(
+      opacity: t,
+      child: Transform.translate(offset: Offset(0, 8 * (1 - t)), child: child),
+    ),
+    child: child,
+  );
 }

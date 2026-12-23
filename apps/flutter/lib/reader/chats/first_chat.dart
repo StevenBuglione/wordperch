@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/discovery.dart';
@@ -8,7 +10,8 @@ import 'dock_edge.dart';
 import 'rooms.dart';
 
 class FirstChat extends StatefulWidget {
-  const FirstChat(this.rooms, {required this.ask, super.key});
+  const FirstChat(this.rooms, this.scroll, {required this.ask, super.key});
+  final ScrollController scroll;
   final ChatRooms rooms;
   final VoidCallback ask;
 
@@ -23,23 +26,34 @@ class _FirstChatState extends State<FirstChat> {
   Widget build(BuildContext context) {
     final w = context.words;
     final tone = Tones.of(context);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        36,
-        70,
-        36,
-        DockLine.topOf(context, composing: false) + 20,
-      ),
-      child: Center(
-        child: SingleChildScrollView(
-          clipBehavior: Clip.none,
+    final large = MediaQuery.textScalerOf(context).scale(17) > 26;
+    final side = large ? 24.0 : 36.0;
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        controller: widget.scroll,
+        clipBehavior: Clip.none,
+        padding: EdgeInsets.fromLTRB(
+          side,
+          70,
+          side,
+          DockLine.topOf(context, composing: false) + 20,
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: math.max(
+              0,
+              box.maxHeight - 90 - DockLine.topOf(context, composing: false),
+            ),
+          ),
           child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               FutureBuilder(
                 future: home,
-                builder: (context, found) => _Fan(widget.rooms, found.data),
+                builder: (context, found) =>
+                    _Fan(widget.rooms, found.data, large ? 62 : 118),
               ),
-              gap(34),
+              gap(large ? 22 : 34),
               text(
                 w.aiChatsFirstTitle,
                 25,
@@ -87,7 +101,8 @@ class _FirstChatState extends State<FirstChat> {
 }
 
 class _Fan extends StatelessWidget {
-  const _Fan(this.rooms, this.home);
+  const _Fan(this.rooms, this.home, this.width);
+  final double width;
   final ChatRooms rooms;
   final Discovery? home;
 
@@ -97,6 +112,6 @@ class _Fan extends StatelessWidget {
     return CoverSpread(rooms.desk.session, [
       for (final book in [?home?.askBook, ...?home?.reading, ...?home?.titles])
         if (seen.add(book.id)) (id: book.id, title: book.title),
-    ], 118);
+    ], width);
   }
 }

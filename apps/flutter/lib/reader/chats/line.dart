@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:material_ui/material_ui.dart';
@@ -31,6 +32,7 @@ class ChatTitle extends StatelessWidget {
   Widget build(BuildContext context) => SharedPiece(
     ('title', id),
     lands: lands,
+    fades: true,
     size: size,
     flight: (context, t, from, to) => LayoutBuilder(
       builder: (context, box) => OverflowBox(
@@ -39,7 +41,10 @@ class ChatTitle extends StatelessWidget {
         maxWidth: box.maxWidth + 48,
         minHeight: 0,
         maxHeight: double.infinity,
-        child: _words(lerpDouble(from, to, t)!, 1),
+        child: Opacity(
+          opacity: math.max(1 - t / .16, (t - .72) / .28).clamp(0.0, 1.0),
+          child: _words(lerpDouble(from, to, t)!, 1),
+        ),
       ),
     ),
     child: _words(size, lines),

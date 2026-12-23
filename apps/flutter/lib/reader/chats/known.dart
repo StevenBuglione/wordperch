@@ -8,6 +8,7 @@ import '../../ui/wp_glyph.dart';
 import '../account_controls.dart' show confirmChange;
 import '../chat/phone_sheet.dart';
 import '../components.dart' show humanError, toast;
+import '../composer/sources.dart';
 import '../i18n/language.dart';
 import 'ask_words.dart';
 import 'heading.dart';
@@ -301,35 +302,14 @@ class _KnownState extends State<_Known> {
   }
 
   Widget _source(BuildContext context, KnownSource source) {
-    final tone = Tones.of(context);
-    return Press(
-      context.words.aiBookFromChat(source.title),
-      () {
+    return Semantics(
+      label: context.words.aiBookFromChat(source.title),
+      button: true,
+      excludeSemantics: true,
+      child: ChatSource(source.title, () {
         Navigator.pop(context);
         widget.open(source.thread);
-      },
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 7,
-          children: [
-            WpGlyph(Icons.chat_bubble_outline, size: 16, color: tone.accent),
-            Flexible(
-              child: text(
-                source.title,
-                15,
-                color: tone.accent,
-                weight: FontWeight.w500,
-                lines: 1,
-              ),
-            ),
-            WpGlyph(Icons.chevron_right, size: 13, color: tone.accent),
-          ],
-        ),
-      ),
-      grow: false,
-      radius: 8,
+      }),
     );
   }
 }
