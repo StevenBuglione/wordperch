@@ -171,6 +171,6 @@ class _ModelsState extends State<_Models> {
               ? null
               : () => save(state, {'tasks': const <String, String>{}}),
         ),
-    ]);
+    ], footer: usable ? w.phoneModelNote : null);
   }
 }
