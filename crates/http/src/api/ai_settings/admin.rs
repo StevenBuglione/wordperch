@@ -50,10 +50,7 @@ fn conflict(code: &str) -> Stop {
     Stop::Reply(error(StatusCode::CONFLICT, code))
 }
 
-pub(in crate::api) async fn signed_in_reader<S: Services>(
-    api: &Arc<Api<S>>,
-    parts: &Parts,
-) -> Result<Option<String>, Stop> {
+async fn operator<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Option<String>, Stop> {
     if !api.serves_library().await {
         return Ok(None);
     }
@@ -78,7 +75,7 @@ async fn change_settings<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Res
         return Err(conflict("reader_keys_fixed"));
     }
     let reader = if body.codex_operator == Some(true) {
-        match signed_in_reader(api, &call.parts).await? {
+        match operator(api, &call.parts).await? {
             Some(reader) => Some(reader),
             None => return Err(conflict("codex_operator_reader_required")),
         }

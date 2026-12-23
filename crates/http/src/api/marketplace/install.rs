@@ -53,6 +53,38 @@ pub(super) async fn get<S: Services>(
     items::one(api, plugins, id).await
 }
 
+pub(in crate::api) async fn connect<S: Services>(
+    api: &Arc<Api<S>>,
+    program: &str,
+    reader: Option<String>,
+) -> Result<(), Stop> {
+    let Some(plugins) = api.running_plugins().await else {
+        return Ok(());
+    };
+    let connected = plugins.market.connectors().map_err(refused)?;
+    if connected.iter().any(|connector| connector.program == program) {
+        return Ok(());
+    }
+    let offers = plugins.market.offers().await.map_err(refused)?.offers;
+    let offer = offers
+        .into_iter()
+        .find(|offer| offer.program.as_deref() == Some(program) && offer.item.installed.is_none());
+    let Some(item) = offer.map(|offer| offer.item) else {
+        return Ok(());
+    };
+    let wanted = MarketplaceGet {
+        version: item.version,
+        permissions: item.permissions,
+        registry: item.registry,
+        terms: None,
+        allow: false,
+    };
+    let owner = PluginChangeHow::Owner;
+    plugins.market.get(&item.id, &wanted, owner).await.map_err(refused)?;
+    let provider = wordperch_agents::recipes::programs::provider_of(program);
+    switch_on(api, provider, reader.as_deref()).await
+}
+
 fn possible(programs: &Programs, program: &str, wanted: &MarketplaceGet) -> Result<(), Stop> {
     let known = programs.known(program).ok_or_else(not_found)?;
     if !programs.sandboxed() {

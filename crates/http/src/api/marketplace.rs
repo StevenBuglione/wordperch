@@ -22,7 +22,7 @@ use super::support::{error, private, private_json, query};
 use crate::Services;
 
 pub(super) use adoption::{adopt, adopt_signed_in, connected_programs, providers};
-pub(super) use install::claim;
+pub(super) use install::{claim, connect};
 pub(super) use updates::Updating;
 
 #[derive(Debug, Clone)]
@@ -121,7 +121,7 @@ async fn dispatch<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Route)
         Route::List => private_json(ok, &items::list(api, &plugins).await?),
         Route::Get(id) => {
             let wanted: MarketplaceGet = source_request(call, "invalid_plugin_request", 16_384).await?;
-            let reader = super::ai_settings::signed_in_reader(api, &call.parts).await?;
+            let reader = super::ai_accounts::reader(api, &call.parts, false).await.ok();
             private_json(
                 StatusCode::ACCEPTED,
                 &install::get(api, &plugins, &id, &wanted, reader).await?,

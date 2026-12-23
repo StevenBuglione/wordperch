@@ -67,6 +67,11 @@ pub(super) enum HostStart {
 pub(super) struct Agents(tokio::sync::OnceCell<Arc<AgentHost>>);
 
 impl Agents {
+    #[cfg(test)]
+    pub(super) fn holding(host: Arc<AgentHost>) -> Self {
+        Self(tokio::sync::OnceCell::new_with(Some(host)))
+    }
+
     pub(super) async fn close(&self) {
         if let Some(host) = self.0.get()
             && tokio::time::timeout(Duration::from_secs(20), host.close())
@@ -143,7 +148,12 @@ pub(super) async fn serve<S: Services>(
                     return Ok(not_found());
                 }
                 let approval: t::AgentDownloadApproval = call.json(4096, "invalid_approval").await?;
-                recipes(host.approve_download(&program, &approval).await)
+                let approved = host.approve_download(&program, &approval).await;
+                if approval.approved && approved.is_ok() {
+                    let reader = super::ai_accounts::reader(api, &call.parts, false).await.ok();
+                    super::marketplace::connect(api, &program, reader).await?;
+                }
+                recipes(approved)
             }
             Route::UseRegistry => {
                 sent_from_here(api, &call)?;

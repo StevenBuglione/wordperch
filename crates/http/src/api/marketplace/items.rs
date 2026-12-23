@@ -3,9 +3,9 @@ use std::sync::Arc;
 use wordperch_agents::host::AgentHost;
 use wordperch_agents::updates::{Outcome, UpdateRecord};
 use wordperch_contract::types::{
-    AgentRecipe, AgentRuntimeStatus, HarnessInstall, HarnessInstallPhase, HarnessReadiness, HarnessReadinessState,
-    Marketplace, MarketplaceItem, MarketplaceProgram, MarketplaceProgress, MarketplaceState, MarketplaceStep,
-    MarketplaceStepName, MarketplaceStepState,
+    AgentRecipe, AgentRuntimeStatus, HarnessInstall, HarnessInstallPhase, HarnessReadiness, Marketplace,
+    MarketplaceItem, MarketplaceProgram, MarketplaceProgress, MarketplaceState, MarketplaceStep, MarketplaceStepName,
+    MarketplaceStepState,
 };
 use wordperch_plugins_api::market::{Market as _, Offer, Setup, SetupState};
 
@@ -52,10 +52,11 @@ impl Known<'_> {
     }
 
     pub(super) fn updatable(&self) -> bool {
-        self.installed()
-            && self
-                .harness
-                .is_some_and(|harness| harness.state == HarnessReadinessState::UpdateAvailable)
+        self.installed() && !self.current()
+    }
+
+    fn current(&self) -> bool {
+        self.version().as_deref() == Some(self.recipe.version.as_str())
     }
 }
 
@@ -82,9 +83,8 @@ impl Programs {
 
     pub(super) fn ready(&self, program: &str) -> bool {
         self.known(program).is_some_and(|known| {
-            known
-                .harness
-                .is_some_and(|harness| harness.state == HarnessReadinessState::Ready && harness.installing.is_none())
+            let idle = known.harness.is_some_and(|harness| harness.installing.is_none());
+            idle && known.current()
         })
     }
 
