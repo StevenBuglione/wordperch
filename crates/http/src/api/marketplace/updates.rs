@@ -3,8 +3,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use wordperch_agents::updates::Outcome;
 use wordperch_contract::types::{
-    MarketplaceGet, PluginChangeHow, PluginUpdate, PluginUpdateFailure, PluginUpdateKind, PluginUpdates,
-    PluginUpdatesStarted,
+    MarketplaceGet, MarketplaceProgress, PluginChangeHow, PluginUpdate, PluginUpdateFailure, PluginUpdateKind,
+    PluginUpdates, PluginUpdatesStarted,
 };
 use wordperch_plugins_api::market::{Changed, Connector, Decision, Market as _};
 use wordperch_plugins_api::registry::Error as Refusal;
@@ -37,8 +37,12 @@ impl Updating {
         }
     }
 
-    fn of(&self, program: &str) -> Option<Option<String>> {
-        self.held().get(program).cloned()
+    fn progress(&self, program: &str) -> Option<MarketplaceProgress> {
+        let held = self.held();
+        Some(match held.get(program)? {
+            Some(problem) => items::stopped(Some(problem.clone())),
+            None => items::installing(None),
+        })
     }
 }
 
@@ -104,12 +108,9 @@ fn program_update<S: Services>(
         .map_err(refused)?;
     let rejected = decision == Some(Decision::Rejected);
     let phase = known.harness.and_then(|harness| harness.installing.as_ref());
-    let progress = match (api.updating.of(&recipe.id), phase) {
-        (_, Some(phase)) => Some(items::installing(Some(phase))),
-        (Some(None), None) => Some(items::installing(None)),
-        (Some(problem), None) => Some(items::stopped(problem)),
-        (None, None) => None,
-    };
+    let progress = phase
+        .map(|phase| items::installing(Some(phase)))
+        .or_else(|| api.updating.progress(&recipe.id));
     Ok(Some(PluginUpdate {
         kind,
         id: recipe.id.clone(),

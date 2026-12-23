@@ -74,7 +74,7 @@ async fn delete_sign_ins<S: Services>(api: &Arc<Api<S>>, programs: &Programs, pr
     let entry = api.db(move |_| Ok(accounts.get(&wanted).ok())).await?;
     if let Some(entry) = entry {
         let readers = api
-            .db(|store| store.read(|db| Ok(S::AccountsOwnerReaders::list(db, now())?)))
+            .db(|store| store.read(|db| S::AccountsOwnerReaders::list(db, now())))
             .await?;
         for reader in readers.readers {
             if let Err(error) = entry.connections.disconnect(&reader.id).await {

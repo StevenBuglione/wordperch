@@ -1,5 +1,4 @@
 #![allow(dead_code, reason = "each test file uses part of it")]
-#![expect(clippy::unwrap_used, reason = "the helpers fail the test the way a test would")]
 
 use std::path::Path;
 use std::sync::Arc;

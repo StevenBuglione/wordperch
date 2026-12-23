@@ -62,6 +62,12 @@ impl Home {
         let token = "a".repeat(43);
         db.execute("INSERT INTO installation VALUES(1,'installation','owner')", [])
             .unwrap();
+        db.execute_batch(
+            "INSERT INTO library_connection(id, generation, base_url) VALUES('shelf', NULL, 'folder:/srv/books');
+             INSERT INTO library_member(connection_id,key,name,provider,position,enabled,owner_link,added_at)
+                 VALUES('shelf', 'shelf', 'Shelf', 'folder', 1, 1, X'5E5E', 1700001600);",
+        )
+        .unwrap();
         db.execute(
             "INSERT INTO admin_session VALUES(?,?)",
             rusqlite::params![verifier(&token).as_slice(), now() + 3600],
@@ -74,12 +80,12 @@ impl Home {
         }
     }
 
-    fn server(&self, shelf: Option<PathBuf>, host: Option<Arc<AgentHost>>) -> Arc<Api<crate::Tested>> {
+    fn server(&self, stock: Option<PathBuf>, host: Option<Arc<AgentHost>>) -> Arc<Api<crate::Tested>> {
         let mut server = api(self.state.path(), true, Some("https://kavita.example.test/"));
         server.config.origins.push(ORIGIN.to_owned());
         server.config.plugins.folder = self.state.path().join("plugins");
         server.config.plugins.shelf = ShelfSource {
-            folder: shelf,
+            folder: stock,
             turned_on: Vec::new(),
         };
         if let Some(host) = host {

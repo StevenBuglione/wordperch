@@ -99,7 +99,7 @@ async fn a_program_that_fails_to_update_leaves_the_old_one_working() {
     let failed = world
         .once_updated(|updates| updates["available"][0]["progress"]["problem"].is_string())
         .await;
-    assert!(failed["recent"].as_array().unwrap().is_empty());
+    assert_eq!(failed["recent"], json!([]));
     let item = world.item(CLAUDE).await;
     assert_eq!(
         (state(&item), &item["program"]["installed"]),

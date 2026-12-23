@@ -8,6 +8,7 @@ mod updates;
 use std::sync::Arc;
 
 use axum::extract::Request;
+use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use wordperch_contract::types::{MarketplaceGet, PluginProblem, PluginUpdateKind, PluginUpdatesChange};
@@ -37,6 +38,7 @@ pub(super) enum Route {
     Update(PluginUpdateKind, String),
     Later(PluginUpdateKind, String),
     Back(PluginUpdateKind, String),
+    NoSuchKind,
 }
 
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
@@ -69,21 +71,22 @@ fn update_route(method: &Method, rest: &str) -> Option<Route> {
     }
     let mut parts = rest.strip_prefix('/')?.split('/');
     let kind = match parts.next()? {
-        "plugin" => PluginUpdateKind::Plugin,
-        "program" => PluginUpdateKind::Program,
-        _ => return None,
+        "plugin" => Some(PluginUpdateKind::Plugin),
+        "program" => Some(PluginUpdateKind::Program),
+        _ => None,
     };
     let id = super::segment(parts.next()?)?;
     let action = parts.next()?;
     if *method != Method::POST || parts.next().is_some() {
         return None;
     }
-    match action {
-        "update" => Some(Route::Update(kind, id)),
-        "later" => Some(Route::Later(kind, id)),
-        "back" => Some(Route::Back(kind, id)),
-        _ => None,
-    }
+    let to: fn(PluginUpdateKind, String) -> Route = match action {
+        "update" => Route::Update,
+        "later" => Route::Later,
+        "back" => Route::Back,
+        _ => return None,
+    };
+    Some(kind.map_or(Route::NoSuchKind, |kind| to(kind, id)))
 }
 
 pub(super) fn start<S: Services>(api: &Arc<Api<S>>) {
@@ -98,17 +101,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
 }
 
 async fn dispatch<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Route) -> Result<Response, Stop> {
-    match route {
-        Route::List | Route::Updates => owner_only(api, &call.parts).await?,
-        Route::Remove(_)
-        | Route::Get(_)
-        | Route::Cancel(_)
-        | Route::SetUpdates
-        | Route::UpdateAll
-        | Route::Update(..)
-        | Route::Later(..)
-        | Route::Back(..) => source_owner(api, &call.parts).await?,
-    }
+    allowed(api, &call.parts, &route).await?;
     let Some(plugins) = api.running_plugins().await else {
         return Err(problem(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -116,47 +109,87 @@ async fn dispatch<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Route)
             "Plugins can't run on this server right now.",
         ));
     };
+    match route {
+        Route::List | Route::Remove(_) | Route::Get(_) | Route::Cancel(_) => shop(api, &plugins, call, route).await,
+        _ => update(api, &plugins, call, route).await,
+    }
+}
+
+async fn allowed<S: Services>(api: &Arc<Api<S>>, parts: &Parts, route: &Route) -> Result<(), Stop> {
+    match route {
+        Route::List | Route::Updates => owner_only(api, parts).await,
+        Route::Remove(_)
+        | Route::Get(_)
+        | Route::Cancel(_)
+        | Route::SetUpdates
+        | Route::UpdateAll
+        | Route::Update(..)
+        | Route::Later(..)
+        | Route::Back(..)
+        | Route::NoSuchKind => source_owner(api, parts).await,
+    }
+}
+
+async fn shop<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins<S>,
+    call: &mut Call,
+    route: Route,
+) -> Result<Response, Stop> {
     let ok = StatusCode::OK;
     Ok(match route {
-        Route::List => private_json(ok, &items::list(api, &plugins).await?),
+        Route::List => private_json(ok, &items::list(api, plugins).await?),
         Route::Get(id) => {
             let wanted: MarketplaceGet = source_request(call, "invalid_plugin_request", 16_384).await?;
             let reader = super::ai_accounts::reader(api, &call.parts, false).await.ok();
             private_json(
                 StatusCode::ACCEPTED,
-                &install::get(api, &plugins, &id, &wanted, reader).await?,
+                &install::get(api, plugins, &id, &wanted, reader).await?,
             )
         }
-        Route::Cancel(id) => private_json(ok, &install::cancel(api, &plugins, &id).await?),
+        Route::Cancel(id) => private_json(ok, &install::cancel(api, plugins, &id).await?),
         Route::Remove(id) => {
             let sign_ins = query(&call.parts.uri, "signIns");
-            removal::remove(api, &plugins, &id, sign_ins.as_deref()).await?;
+            removal::remove(api, plugins, &id, sign_ins.as_deref()).await?;
             let mut reply = StatusCode::NO_CONTENT.into_response();
             private(reply.headers_mut());
             reply
         }
+        _ => return Err(not_found()),
+    })
+}
+
+async fn update<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins<S>,
+    call: &mut Call,
+    route: Route,
+) -> Result<Response, Stop> {
+    let ok = StatusCode::OK;
+    Ok(match route {
         Route::SetUpdates => {
             let change: PluginUpdatesChange = source_request(call, "invalid_plugin_request", 256).await?;
             plugins.market.set_automatic(change.automatic).map_err(refused)?;
-            private_json(ok, &updates::list(api, &plugins).await?)
+            private_json(ok, &updates::list(api, plugins).await?)
         }
-        Route::Updates => private_json(ok, &updates::list(api, &plugins).await?),
-        Route::UpdateAll => private_json(StatusCode::ACCEPTED, &updates::all(api, &plugins).await?),
+        Route::Updates => private_json(ok, &updates::list(api, plugins).await?),
+        Route::UpdateAll => private_json(StatusCode::ACCEPTED, &updates::all(api, plugins).await?),
         Route::Update(kind, id) => {
             let wanted: MarketplaceGet = source_request(call, "invalid_plugin_request", 16_384).await?;
-            updates::one(api, &plugins, kind, &id, &wanted).await?;
-            private_json(StatusCode::ACCEPTED, &updates::list(api, &plugins).await?)
+            updates::one(api, plugins, kind, &id, &wanted).await?;
+            private_json(StatusCode::ACCEPTED, &updates::list(api, plugins).await?)
         }
         Route::Later(kind, id) => {
             let later: wordperch_contract::types::PluginUpdateLater =
                 source_request(call, "invalid_plugin_request", 1024).await?;
-            updates::later(api, &plugins, kind, &id, &later.version).await?;
-            private_json(ok, &updates::list(api, &plugins).await?)
+            updates::later(api, plugins, kind, &id, &later.version).await?;
+            private_json(ok, &updates::list(api, plugins).await?)
         }
         Route::Back(kind, id) => {
-            updates::back(api, &plugins, kind, &id).await?;
-            private_json(ok, &updates::list(api, &plugins).await?)
+            updates::back(api, plugins, kind, &id).await?;
+            private_json(ok, &updates::list(api, plugins).await?)
         }
+        _ => return Err(not_found()),
     })
 }
 
@@ -184,4 +217,5 @@ fn engine_failure(failure: &wordperch_agents::Error) -> Stop {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "the tests seed and read the database directly")]
 mod tests;
