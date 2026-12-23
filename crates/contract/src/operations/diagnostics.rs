@@ -261,6 +261,43 @@ pub(super) const PATHS: &[PathItem] = &[
         ],
     },
     PathItem {
+        path: "/api/v2/admin/diagnostics/problems/{problem}",
+        parameters: &[Parameter {
+            name: "problem",
+            location: Location::Path,
+            required: Some(true),
+            description: Some("A problem's id from the list"),
+            deprecated: false,
+            schema: Schema::Json(r#"{"type": "integer", "format": "int64"}"#),
+        }],
+        operations: &[Operation {
+            method: Method::Get,
+            id: "serverProblem",
+            summary: None,
+            description: Some(
+                "What someone fixing a problem needs: its codes, the versions, the places in the code and what everyday records hold from just before. It holds no reading content.",
+            ),
+            public: false,
+            parameters: &[],
+            body: None,
+            responses: &[
+                reply(
+                    "200",
+                    "The problem",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::ServerProblemDetail>(),
+                    }],
+                ),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/admin/diagnostics/file",
         parameters: &[],
         operations: &[Operation {

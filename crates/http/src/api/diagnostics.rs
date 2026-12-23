@@ -31,6 +31,7 @@ pub(super) use work::{job, round};
 
 const BATCHES_A_MINUTE: u32 = 6;
 const DEVICES: usize = 10_000;
+const NO_PROBLEM: i64 = 0;
 
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Route {
@@ -42,6 +43,7 @@ pub(super) enum Route {
     MyFile,
     Server,
     DeleteServer,
+    Problem(i64),
     ServerFile,
     Collector,
     RemoveCollector,
@@ -61,8 +63,14 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::GET, "admin/diagnostics/file") => Route::ServerFile,
         (&Method::PUT, "admin/diagnostics/collector") => Route::Collector,
         (&Method::DELETE, "admin/diagnostics/collector") => Route::RemoveCollector,
+        (&Method::GET, _) => Route::Problem(one_problem(local)?),
         _ => return None,
     })
+}
+
+fn one_problem(local: &str) -> Option<i64> {
+    let id = local.strip_prefix("admin/diagnostics/problems/")?;
+    (!id.is_empty() && !id.contains('/')).then(|| id.parse().unwrap_or(NO_PROBLEM))
 }
 
 #[derive(Debug)]
@@ -164,6 +172,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::MyFile => mine::file(api, &call.parts).await,
         Route::Server => server::shown(api, &call.parts).await,
         Route::DeleteServer => server::delete(api, &call.parts).await,
+        Route::Problem(id) => server::problem(api, &call.parts, id).await,
         Route::ServerFile => server::file(api, &call.parts).await,
         Route::Collector => server::collect(api, &mut call).await,
         Route::RemoveCollector => server::stop(api, &call.parts).await,

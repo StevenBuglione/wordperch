@@ -87,8 +87,8 @@ pub use common::{Error, PushMessage, PushMessageKind};
 pub use devices::{DisplayDevices, RemoteCommandInput, RemoteNow};
 pub use diagnostics::{
     DevelopmentMode, DeviceActionKind, DeviceReport, DeviceReportApp, DeviceReportKind, DeviceReports,
-    DeviceReportsTaken, ReaderDiagnostics, ServerDiagnostics, ServerProblem, ServerTiming, TelemetryCollector,
-    TelemetryCollectorInput,
+    DeviceReportsTaken, ProblemCode, ProblemStep, ReaderDiagnostics, ServerDiagnostics, ServerProblem,
+    ServerProblemDetail, ServerTiming, TelemetryCollector, TelemetryCollectorInput,
 };
 pub use display::{
     DisplayBookOpen, DisplayNowInput, DisplayNowReply, DisplayProgressSave, DisplayReading, DisplaySaveReply,

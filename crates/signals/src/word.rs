@@ -45,6 +45,15 @@ impl Name {
         Self(if plain { text } else { "other" }.into())
     }
 
+    pub fn model(text: &str) -> Self {
+        let checked = Self::of(&text.replacen(',', ".", 1));
+        if checked.as_str() == "other" {
+            checked
+        } else {
+            Self(text.into())
+        }
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -93,6 +102,19 @@ impl fmt::Debug for Content {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_model_is_kept_and_a_sentence_or_a_key_is_not() {
+        for (text, kept) in [
+            ("iPhone17,1", "iPhone17,1"),
+            ("Pixel-9-Pro", "Pixel-9-Pro"),
+            ("a,b,c", "other"),
+            ("Mae's phone", "other"),
+            ("q7Jx0aVb3TzNcW5rYpLm8sKdHf2GuEi4oXy6BnAQwZt", "other"),
+        ] {
+            assert_eq!(Name::model(text).as_str(), kept);
+        }
+    }
 
     #[test]
     fn a_name_is_an_identifier_or_nothing() {

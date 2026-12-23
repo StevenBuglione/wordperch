@@ -9,9 +9,9 @@ use serde_json::{Map, Value};
 use wordperch_signals::hub::{self, Forget};
 use wordperch_signals::metric::{self, Histogram, Sample};
 use wordperch_signals::record::{Field, Level, Record};
-use wordperch_telemetry_api::{Batch, Erase, FILE, Gauges, Held, Named, Problem, Records, Taken, Timing};
+use wordperch_telemetry_api::{Batch, Detail, Erase, FILE, Gauges, Held, Named, Problem, Records, Taken, Timing};
 
-use crate::{file, otlp, words};
+use crate::{file, otlp, problems, words};
 
 pub(crate) const HOUR: i64 = 60 * 60 * 1000;
 const DAY: i64 = 24 * HOUR;
@@ -458,30 +458,13 @@ impl Records for Kept {
     }
 
     fn problems(&self, reader: Option<&str>, limit: u32) -> Result<Vec<Problem>> {
-        let db = self.reading()?;
-        let mut found = db.prepare(
-            "SELECT kind, what, reason, max(severity), count(*), min(at), max(at), reader, device FROM record
-             WHERE trouble=1 AND (?1 IS NULL OR reader=?1)
-             GROUP BY kind, what, reason, reader, device ORDER BY max(at) DESC LIMIT ?2",
-        )?;
-        let rows = found.query_map(params![reader, limit], |row| {
-            let (kind, what, reason): (String, Option<String>, Option<String>) =
-                (row.get(0)?, row.get(1)?, row.get(2)?);
-            let severity: String = row.get(3)?;
-            Ok(Problem {
-                text: words::told((&kind, &severity), what.as_deref(), reason.as_deref()),
-                kind,
-                what,
-                reason,
-                severity,
-                count: row.get(4)?,
-                first: row.get(5)?,
-                last: row.get(6)?,
-                reader: row.get(7)?,
-                device: row.get(8)?,
-            })
-        })?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        let mut found = problems::all(&self.reading()?, reader)?;
+        found.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
+        Ok(found)
+    }
+
+    fn problem(&self, id: i64) -> Result<Option<Detail>> {
+        Ok(problems::one(&self.reading()?, id, &self.version)?)
     }
 
     fn timings(&self) -> Result<Vec<Timing>> {

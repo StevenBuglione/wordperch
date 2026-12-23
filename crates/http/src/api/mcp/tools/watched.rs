@@ -60,7 +60,9 @@ pub(in super::super) async fn agent<S: Services>(
         .as_ref()
         .err()
         .map(ending)
-        .map_or((Outcome::Done, None), |(outcome, reason)| (outcome, Some(Label::new(reason))));
+        .map_or((Outcome::Done, None), |(outcome, reason)| {
+            (outcome, Some(Label::new(reason)))
+        });
     send(AgentTool {
         reader: &access.principal,
         tool: Label::new(call.tool.name),

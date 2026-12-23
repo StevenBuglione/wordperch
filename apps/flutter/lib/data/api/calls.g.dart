@@ -1410,6 +1410,11 @@ final class ApiCalls {
     await api.call(Operation.deleteServerDiagnostics, reader: reader);
   }
 
+  Future<ServerProblemDetail> serverProblem({required String problem, String? reader}) async {
+    final reply = await api.call(Operation.serverProblem, path: {'problem': problem}, reader: reader);
+    return _decode(() => ServerProblemDetail.fromJson(_json(reply) as Json));
+  }
+
   Future<Reply> serverDiagnosticsFile({String? reader}) async {
     return api.call(Operation.serverDiagnosticsFile, reader: reader);
   }
@@ -2711,6 +2716,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.startDevelopmentMode, 200) => ReaderDiagnostics.fromJson(json as Json),
     (Operation.endDevelopmentMode, 200) => ReaderDiagnostics.fromJson(json as Json),
     (Operation.serverDiagnostics, 200) => ServerDiagnostics.fromJson(json as Json),
+    (Operation.serverProblem, 200) => ServerProblemDetail.fromJson(json as Json),
     (Operation.setTelemetryCollector, 200) => ServerDiagnostics.fromJson(json as Json),
     (Operation.removeTelemetryCollector, 200) => ServerDiagnostics.fromJson(json as Json),
     (Operation.sessionState, 200) => SessionState.fromJson(json as Json),

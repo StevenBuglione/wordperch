@@ -52,9 +52,8 @@ pub trait Settings<D: Db> {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Problem {
+    pub id: i64,
     pub kind: String,
-    pub what: Option<String>,
-    pub reason: Option<String>,
     pub text: String,
     pub severity: String,
     pub count: u32,
@@ -62,6 +61,25 @@ pub struct Problem {
     pub last: i64,
     pub reader: Option<String>,
     pub device: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Before {
+    pub at: i64,
+    pub text: String,
+    pub code: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Detail {
+    pub problem: Problem,
+    pub codes: Vec<(String, u32)>,
+    pub places: Vec<String>,
+    pub app: Option<String>,
+    pub system: Option<String>,
+    pub model: Option<String>,
+    pub server: String,
+    pub before: Vec<Before>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -128,6 +146,7 @@ pub trait Records: fmt::Debug + Sized + Send + Sync + 'static {
     fn sweep(&self, now: i64) -> Result<(), Self::Error>;
     fn take(&self, device: &str, batch: &str, entries: u32, now: i64) -> Result<Taken, Self::Error>;
     fn problems(&self, reader: Option<&str>, limit: u32) -> Result<Vec<Problem>, Self::Error>;
+    fn problem(&self, id: i64) -> Result<Option<Detail>, Self::Error>;
     fn timings(&self) -> Result<Vec<Timing>, Self::Error>;
     fn held(&self, reader: Option<&str>) -> Result<Held, Self::Error>;
     fn named(&self) -> Result<Named, Self::Error>;

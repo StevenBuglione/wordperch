@@ -2,7 +2,7 @@
 
 Decision record for [#325](https://github.com/StevenBuglione/wordperch/issues/325). The server records how it and the readers' devices are doing: errors, crashes, timings and failed requests. The records stay on the reader's own server. Nothing is sent anywhere until the server's owner enters the address of a collector they run. No WordPerch address exists for this.
 
-The owner reads them on the phone in **Your server › Problems**, or from the [command line](#one-file). A reader finds development mode in **Settings › Help**.
+The owner reads them on the phone in [**Your server › Problems**](#the-problems-page), or from the [command line](#one-file). A reader finds development mode in **Settings › Help**.
 
 ## Two levels
 
@@ -19,6 +19,8 @@ The everyday level is always on. Development mode is off until a reader turns it
 | The error's own text, without secrets | No | Yes |
 | An AI answer: provider, model, [how it ended](#what-is-recorded-about-an-ai-answer), time to its first word, time in all, how many steps, stretches of thinking and passages it used | Yes | Yes |
 | The question, the prompt, the thinking the reader was shown, each tool's input and result, the passages in them, the answer | No | Yes |
+| A connected agent's calls: the tool's name and the result. A book it may not see is recorded as `book_not_found`, the same as one that doesn't exist | Yes | Yes |
+| What a connected agent asked for: arguments, shelf names, books | No | No |
 | A device's errors, crashes and hangs: the kind and the places in the code | Yes | Yes |
 | A device's frames, start, book opening and voice timings, app version, system and model | Yes | Yes |
 | Taps, screen changes, searches and book ids from a device | No | Yes |
@@ -46,7 +48,7 @@ What a cleaner can't do is recognise a secret that looks like ordinary prose wit
 An answer is recorded after the checks that decide what the reader may see, never before.
 
 - **The prompt** is recorded when the server sends it. A question that was refused before that isn't recorded.
-- **Thinking** is recorded as the reader was shown it. A sentence that tells something past their place, and everything after it, is in no record. A chat without a book shows only steps, so its thinking isn't recorded either. The record then says why something was held back, in `wordperch.ai.thinking.held_back`: `unread`, `no_book` or `private_book`.
+- **Thinking** is recorded as the reader was shown it. A sentence that tells something past their place, and everything after it, is in no record. A sentence with a name the book hasn't used is left out too, with the sentences after it that lean on it ("She…", "They…"). A chat without a book shows only steps, so its thinking isn't recorded either. The record then says why something was held back, in `wordperch.ai.thinking.held_back`: `unread`, `no_book` or `private_book`.
 - **The answer's words** are recorded only when the answer finished. For any other ending the record says that words were left out, in `wordperch.ai.answer.held_back`.
 - **A refused step** keeps its name and the reason, not what the model asked for.
 - **Live voice** follows the same rules. What was said and thought is recorded once it is saved in the chat, and its steps share the talk's trace.
@@ -95,7 +97,22 @@ One wrong field refuses the whole batch with 400. A time in the future counts as
 - **Android** gives the last run through its own exit reasons (Android 11 and newer). An uncaught exception also leaves its type and places in the app's own storage. See [`DiagnosticsBridge.kt`](../../../apps/flutter/android/app/src/main/kotlin/com/wordperch/app/DiagnosticsBridge.kt).
 - **iPhone** uses MetricKit, which delivers crashes and hangs at the next start or up to a day later. See [`DiagnosticsBridge.swift`](../../../apps/flutter/ios/Runner/DiagnosticsBridge.swift). No crash service is added on either.
 
-A small purple mark shows at the top of the phone while development mode is on, but never on the page of a book.
+A small purple mark shows at the top of the phone while development mode is on, but never on the page of a book. A screen reader says "Development mode is on" for it, and the note in **Settings › Help** explains it.
+
+## The Problems page
+
+**Your server › Problems** lists what went wrong in the last 14 days, in plain words without codes: "Opening a book took too long", "A backup didn't finish: the disk is full". Records with the same sentence, account and device make one row. [`words.rs`](../../../crates/telemetry/src/words.rs) holds the sentences.
+
+A row opens a page for someone who has to fix it, from `GET /api/v2/admin/diagnostics/problems/{problem}` (the owner only):
+
+- when it happened first and last, and how often
+- the device, its model and system, and the versions of the app and the server at the time
+- the technical codes, and the places in the code for a crash
+- up to 12 everyday records from the half hour before, from the same device and account or the same trace.
+
+**Copy** puts the page on the clipboard without the reader's name or the device's name. The page is built from everyday records only, so it has no book text, titles, searches or questions, whatever development mode recorded.
+
+Sending a copy to a collector is in **Your server › Advanced**, because few people run one.
 
 ## Development mode
 
@@ -137,6 +154,8 @@ From the command line, `wordperch diagnostics export <file.jsonl.gz>` writes the
 ## Checks
 
 - [`diagnostics/tests/planted.rs`](../../../crates/http/src/api/diagnostics/tests/planted.rs) plants book text, a note, a search, a chat message, thinking, a password, a key, a token, a cookie and codes in every kind of event and failure, then looks for them in the export, on the disk, in both files and on the owner's page.
+- [`diagnostics/tests.rs`](../../../crates/http/src/api/diagnostics/tests.rs) opens a problem as the owner does, and [`records/tests/problems.rs`](../../../crates/telemetry/src/records/tests/problems.rs) checks its codes, versions and steps, and that every sentence is free of codes.
+- [`mcp/tests/recorded.rs`](../../../crates/http/src/api/mcp/tests/recorded.rs) checks that a connected agent's calls leave only tool names and results, and that a private book looks like an unknown one.
 - [`question.rs`](../../../crates/http/src/api/diagnostics/tests/question.rs) follows one AI question from the tap to the answer, and checks that a second reader leaves no words behind.
 - [`answers.rs`](../../../crates/http/src/api/diagnostics/tests/answers.rs) checks what each ending of an answer leaves behind, and [`recorded.rs`](../../../crates/http/src/api/mcp/tests/spoken/recorded.rs) does the same for live voice.
 - [`sending.rs`](../../../crates/http/src/api/diagnostics/tests/sending.rs) runs a stand-in collector.

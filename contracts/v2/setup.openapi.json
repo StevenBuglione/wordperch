@@ -5947,6 +5947,31 @@
         }
       }
     },
+    "/api/v2/admin/diagnostics/problems/{problem}": {
+      "parameters": [
+        {
+          "name": "problem",
+          "in": "path",
+          "required": true,
+          "description": "A problem's id from the list",
+          "schema": {"type": "integer", "format": "int64"}
+        }
+      ],
+      "get": {
+        "operationId": "serverProblem",
+        "description": "What someone fixing a problem needs: its codes, the versions, the places in the code and what everyday records hold from just before. It holds no reading content.",
+        "responses": {
+          "200": {
+            "description": "The problem",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerProblemDetail"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/diagnostics/file": {
       "get": {
         "operationId": "serverDiagnosticsFile",
@@ -15479,6 +15504,26 @@
           }
         }
       },
+      "ProblemCode": {
+        "type": "object",
+        "required": ["code", "count"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The kind of record, what it was about and the reason, for whoever fixes it"
+          },
+          "count": {"type": "integer", "minimum": 1}
+        }
+      },
+      "ProblemStep": {
+        "type": "object",
+        "required": ["at", "text", "code"],
+        "properties": {
+          "at": {"type": "integer", "description": "In Unix milliseconds"},
+          "text": {"type": "string", "description": "What happened, in one plain English sentence without codes"},
+          "code": {"type": "string"}
+        }
+      },
       "ProviderDescriptor": {
         "type": "object",
         "required": ["id", "kind", "destination", "model", "profile", "ready", "tasks"],
@@ -16444,9 +16489,13 @@
       },
       "ServerProblem": {
         "type": "object",
-        "required": ["text", "kind", "severity", "count", "first", "last"],
+        "required": ["id", "text", "kind", "severity", "count", "first", "last"],
         "properties": {
-          "text": {"type": "string", "description": "What happened, in one English sentence"},
+          "id": {
+            "type": "integer",
+            "description": "Asks for the problem's detail; it changes when the problem happens again"
+          },
+          "text": {"type": "string", "description": "What happened, in one plain English sentence without codes"},
           "kind": {
             "type": "string",
             "description": "What kind of record it is, such as request, job, plugin, library, turn, panic, device_crash or device_error; more may follow"
@@ -16460,6 +16509,32 @@
             "description": "The device it happened on, or null for the server itself"
           },
           "reader": {"type": ["string", "null"], "description": "Whose device it is"}
+        }
+      },
+      "ServerProblemDetail": {
+        "type": "object",
+        "required": ["problem", "codes", "places", "serverVersion", "before"],
+        "properties": {
+          "problem": {"$ref": "#/components/schemas/ServerProblem"},
+          "codes": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/ProblemCode"},
+            "description": "Every technical code behind the sentence, the latest first"
+          },
+          "places": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The places in the code where it last happened, the innermost first"
+          },
+          "appVersion": {"type": ["string", "null"], "description": "The app's version when it last happened"},
+          "system": {"type": ["string", "null"], "description": "The device's system and its version"},
+          "model": {"type": ["string", "null"], "description": "The device's model"},
+          "serverVersion": {"type": "string", "description": "The server's version when it last happened"},
+          "before": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/ProblemStep"},
+            "description": "What everyday records hold from the half hour before it last happened, the oldest first. It holds no reading content."
+          }
         }
       },
       "ServerRelease": {

@@ -113,6 +113,11 @@ fn server(cx: &Context<'_>) -> anyhow::Result<()> {
         page.json()?.at("collector").is_null(),
         "a new server sends records away"
     );
+    refused(
+        &c.get(owner, &format!("{SERVER}/problems/0"))?,
+        404,
+        "problem_not_found",
+    )?;
     let file = c.unrecorded()?.get(owner, SERVER_FILE)?.expect(200)?;
     ensure!(file.raw.is_some_and(|(bytes, _)| bytes > 0), "the file is empty");
     for (address, code) in [

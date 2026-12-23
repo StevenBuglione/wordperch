@@ -53,8 +53,35 @@ async fn an_agents_calls_are_recorded_by_tool_and_result_alone() {
         assert_eq!(call["attributes"]["wordperch.outcome"], "done");
         assert_eq!(call["attributes"].as_object().unwrap().len(), 3, "{call}");
     }
-    for words in ["Lamps", "Winter evenings", "Lamp keeper", SHELF, BOOK, OTHER_BOOK, "Lantern", "Riverside"] {
+    for words in [
+        "Lamps",
+        "Winter evenings",
+        "Lamp keeper",
+        SHELF,
+        BOOK,
+        OTHER_BOOK,
+        "Lantern",
+        "Riverside",
+    ] {
         assert!(!all.contains(words), "{words:?} was recorded");
+    }
+}
+
+async fn ask_for_books_that_arent_there(agent: &Agent<'_>) {
+    for (tool, more) in [
+        ("get_book", json!({})),
+        ("get_reading_position", json!({})),
+        ("start_study_session", json!({})),
+        ("recap", json!({})),
+        ("add_to_collection", json!({"shelf_id": SHELF})),
+        ("add_bookmark", json!({"quote": "Zyra walked past"})),
+    ] {
+        for book in [OTHER_BOOK, "no-such-book"] {
+            let mut arguments = more.clone();
+            arguments["book_id"] = json!(book);
+            let told = agent.calls(tool, &arguments).await;
+            assert_eq!(told["isError"], true, "{tool}: {told}");
+        }
     }
 }
 
@@ -65,22 +92,7 @@ async fn an_agent_asking_for_a_private_book_is_recorded_as_asking_for_none() {
         let world = library();
         shelve(&world, ANN, SHELF, &[BOOK, OTHER_BOOK]);
         hide(&world, OTHER_BOOK);
-        let agent = Agent::new(&world);
-        for (tool, more) in [
-            ("get_book", json!({})),
-            ("get_reading_position", json!({})),
-            ("start_study_session", json!({})),
-            ("recap", json!({})),
-            ("add_to_collection", json!({"shelf_id": SHELF})),
-            ("add_bookmark", json!({"quote": "Zyra walked past"})),
-        ] {
-            for book in [OTHER_BOOK, "no-such-book"] {
-                let mut arguments = more.clone();
-                arguments["book_id"] = json!(book);
-                let told = agent.calls(tool, &arguments).await;
-                assert_eq!(told["isError"], true, "{tool}: {told}");
-            }
-        }
+        ask_for_books_that_arent_there(&Agent::new(&world)).await;
         let (kept, all) = kept(&world).await;
         assert_eq!(kept.len(), 12, "{kept:#?}");
         for pair in kept.chunks(2) {

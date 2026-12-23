@@ -197,7 +197,7 @@ fn app(sent: &t::DeviceReportApp) -> App {
         platform: device::platform(&sent.platform),
         version: Name::of(&sent.version),
         system: name(&sent.system),
-        model: name(&sent.model),
+        model: Name::model(sent.model.as_deref().unwrap_or("unknown")),
     }
 }
 

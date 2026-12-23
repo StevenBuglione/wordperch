@@ -2,6 +2,7 @@ use workspace_hack as _;
 
 mod file;
 mod otlp;
+mod problems;
 mod records;
 mod settings;
 mod words;

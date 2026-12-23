@@ -246,7 +246,9 @@ pub struct ReaderDiagnostics {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerProblem {
-    #[wire(description = "What happened, in one English sentence")]
+    #[wire(description = "Asks for the problem's detail; it changes when the problem happens again")]
+    pub id: i64,
+    #[wire(description = "What happened, in one plain English sentence without codes")]
     pub text: String,
     #[wire(
         description = "What kind of record it is, such as request, job, plugin, library, turn, panic, device_crash or device_error; more may follow"
@@ -270,6 +272,50 @@ pub struct ServerProblem {
     #[serde(default)]
     #[wire(optional, nullable, description = "Whose device it is")]
     pub reader: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct ProblemCode {
+    #[wire(description = "The kind of record, what it was about and the reason, for whoever fixes it")]
+    pub code: String,
+    #[wire(minimum = 1)]
+    pub count: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct ProblemStep {
+    #[wire(description = "In Unix milliseconds")]
+    pub at: i64,
+    #[wire(description = "What happened, in one plain English sentence without codes")]
+    pub text: String,
+    pub code: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerProblemDetail {
+    pub problem: ServerProblem,
+    #[wire(description = "Every technical code behind the sentence, the latest first")]
+    pub codes: Vec<ProblemCode>,
+    #[wire(description = "The places in the code where it last happened, the innermost first")]
+    pub places: Vec<String>,
+    #[serde(default)]
+    #[wire(optional, nullable, description = "The app's version when it last happened")]
+    pub app_version: Option<String>,
+    #[serde(default)]
+    #[wire(optional, nullable, description = "The device's system and its version")]
+    pub system: Option<String>,
+    #[serde(default)]
+    #[wire(optional, nullable, description = "The device's model")]
+    pub model: Option<String>,
+    #[wire(description = "The server's version when it last happened")]
+    pub server_version: String,
+    #[wire(
+        description = "What everyday records hold from the half hour before it last happened, the oldest first. It holds no reading content."
+    )]
+    pub before: Vec<ProblemStep>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]

@@ -107,6 +107,13 @@ async fn places(house: &House, ada: &str) -> Vec<(&'static str, String)> {
         .parts()
         .map(|(_, body)| String::from_utf8(body).unwrap())
         .collect();
+    let page = house.server_page().await;
+    let mut problems = String::new();
+    for problem in page["problems"].as_array().unwrap() {
+        problems += &house.problem(problem).await.to_string();
+    }
+    let none = page["problems"] == json!([]);
+    assert_eq!(problems.contains("\"before\""), !none, "{page}");
     vec![
         ("the export", exported),
         ("the disk", on_disk(&house.server.config.state)),
@@ -115,7 +122,8 @@ async fn places(house: &House, ada: &str) -> Vec<(&'static str, String)> {
             house.file("admin/diagnostics/file", &house.owner).await,
         ),
         ("the reader's file", house.file("me/diagnostics/file", ada).await),
-        ("the owner's page", house.server_page().await.to_string()),
+        ("the owner's page", page.to_string()),
+        ("the pages of its problems", problems),
     ]
 }
 

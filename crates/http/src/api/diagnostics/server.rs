@@ -10,6 +10,7 @@ use wordperch_accounts_api::owner_readers::OwnerReaders as _;
 use wordperch_contract::types as t;
 use wordperch_crypto::aad;
 use wordperch_net::service::{Entered, KeyHeader, Reach, Service};
+use wordperch_signals::event::AGENT;
 use wordperch_signals::record;
 use wordperch_store::{Error, now};
 use wordperch_telemetry_api::{Collector, Erase, Problem, Records as _, Settings as _};
@@ -52,10 +53,14 @@ impl Names {
             None => None,
         };
         let device = found.device.map(|id| {
+            if id == AGENT {
+                return "A connected agent".to_owned();
+            }
             let name = self.devices.get(&id).filter(|name| !name.is_empty());
             name.cloned().unwrap_or_else(|| "A device that signed out".to_owned())
         });
         Ok(t::ServerProblem {
+            id: found.id,
             text: found.text,
             kind: found.kind,
             severity: found.severity,
@@ -114,6 +119,45 @@ async fn told<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
 pub(super) async fn shown<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     owner_session(api, parts).await?;
     told(api).await
+}
+
+pub(super) async fn problem<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: i64) -> Result<Response, Stop> {
+    owner_session(api, parts).await?;
+    keep::collect(api, false).await?;
+    let handle = Arc::clone(api);
+    let shown = api
+        .db(move |store| {
+            let records = handle.records()?;
+            let found = records.problem(id).map_err(|error| unreadable(&error))?;
+            let found = found.ok_or(Error::Failure("problem_not_found"))?;
+            Ok::<_, Error>(t::ServerProblemDetail {
+                problem: store.read(|db| Names::default().told::<S>(db, found.problem))?,
+                codes: found
+                    .codes
+                    .into_iter()
+                    .map(|(code, count)| t::ProblemCode {
+                        code,
+                        count: count.into(),
+                    })
+                    .collect(),
+                places: found.places,
+                app_version: found.app,
+                system: found.system,
+                model: found.model,
+                server_version: found.server,
+                before: found
+                    .before
+                    .into_iter()
+                    .map(|step| t::ProblemStep {
+                        at: step.at,
+                        text: step.text,
+                        code: step.code,
+                    })
+                    .collect(),
+            })
+        })
+        .await?;
+    Ok(ok(&shown))
 }
 
 pub(super) async fn delete<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {

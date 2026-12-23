@@ -304,9 +304,10 @@ impl From<AgentTool<'_>> for Record {
             .with("gen_ai.tool.name", event.tool)
             .with("wordperch.outcome", event.outcome.label())
             .maybe("error.type", event.reason)
-            .severity(match event.outcome {
-                Outcome::Refused => Severity::Info,
-                outcome => outcome.severity(),
+            .severity(if event.outcome == Outcome::Refused {
+                Severity::Info
+            } else {
+                event.outcome.severity()
             })
             .span(event.took);
         record.stored =

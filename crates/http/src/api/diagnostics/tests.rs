@@ -101,6 +101,13 @@ impl House {
         page.body
     }
 
+    async fn problem(&self, listed: &Value) -> Value {
+        let path = format!("admin/diagnostics/problems/{}", listed["id"]);
+        let page = self.call("GET", &path, &self.owner, Value::Null).await;
+        assert_eq!(page.status, 200, "{}", page.body);
+        page.body
+    }
+
     async fn file(&self, path: &str, cookie: &str) -> String {
         let sent = Request::builder()
             .uri(format!("/api/v2/{path}"))
@@ -152,6 +159,63 @@ async fn an_error_a_slow_frame_and_a_failed_request_show_on_the_devices_own_serv
         assert_eq!(problem["count"], 1, "a batch sent again counts once");
         assert_eq!(problem["last"], yesterday);
     }
+}
+
+#[tokio::test]
+async fn a_problem_opens_with_what_someone_fixing_it_needs() {
+    let house = House::new();
+    let ada = house.enroll("ada", PHONE).await;
+    let bo = house.enroll("bob", From::App("tablet", "Bob's tablet")).await;
+    let at = record::now();
+    let entries = json!([
+        { "kind": "start", "at": at - 9_000, "durationMs": 700 },
+        { "kind": "book_open", "at": at - 5_000, "screen": "reader", "durationMs": 900 },
+        { "kind": "crash", "at": at, "screen": "reader", "errorType": "SIGSEGV",
+          "stack": ["#0      ReaderPage.build (package:wordperch/reader/page.dart:42:7)"] },
+    ]);
+    assert_eq!(house.report(&bo, "bobs-own-0001", &entries).await.status, 200);
+    assert_eq!(house.report(&ada, "adas-own-0001", &entries).await.status, 200);
+    let page = house.server_page().await;
+    let listed = page["problems"].as_array().unwrap();
+    let listed = listed.iter().find(|problem| problem["reader"] == "ada").unwrap();
+    assert_eq!(listed["text"], "The app closed unexpectedly");
+    let shown = house.problem(listed).await;
+    assert_eq!(&shown["problem"], listed);
+    assert_eq!(
+        shown["codes"],
+        json!([{ "code": "device_crash · SIGSEGV", "count": 1 }])
+    );
+    assert_eq!(
+        shown["places"],
+        json!(["ReaderPage.build package:wordperch/reader/page.dart:42:7"])
+    );
+    assert_eq!(shown["appVersion"], "0.9.0");
+    assert_eq!(
+        (&shown["system"], &shown["model"]),
+        (&json!("iOS 26.2"), &json!("iPhone17,1"))
+    );
+    assert_ne!(shown["serverVersion"].as_str().unwrap(), "");
+    let before: Vec<_> = shown["before"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|step| &step["text"])
+        .collect();
+    assert_eq!(
+        before,
+        ["The app started", "A book was opened"],
+        "only this device's own steps"
+    );
+    let path = format!("admin/diagnostics/problems/{}", listed["id"]);
+    let refused = house.call("GET", &path, &ada, Value::Null).await;
+    assert!(matches!(refused.status, 401 | 403), "{}", refused.status);
+    let missing = house
+        .call("GET", "admin/diagnostics/problems/0", &house.owner, Value::Null)
+        .await;
+    assert_eq!(
+        (missing.status, &missing.body["error"]),
+        (404, &json!("problem_not_found"))
+    );
 }
 
 #[tokio::test]

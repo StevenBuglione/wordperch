@@ -12626,6 +12626,50 @@ final class PreparedStudy {
   };
 }
 
+final class ProblemCode {
+  const ProblemCode({
+    required this.code,
+    required this.count,
+  });
+
+  factory ProblemCode.fromJson(Json json) => ProblemCode(
+    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
+    count: switch (json['count']) { final v? => (v as num).toInt(), _ => throw const FormatException('count') },
+  );
+
+  final String code;
+  final int count;
+
+  Json toJson() => {
+    'code': code,
+    'count': count,
+  };
+}
+
+final class ProblemStep {
+  const ProblemStep({
+    required this.at,
+    required this.text,
+    required this.code,
+  });
+
+  factory ProblemStep.fromJson(Json json) => ProblemStep(
+    at: switch (json['at']) { final v? => (v as num).toInt(), _ => throw const FormatException('at') },
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
+  );
+
+  final int at;
+  final String text;
+  final String code;
+
+  Json toJson() => {
+    'at': at,
+    'text': text,
+    'code': code,
+  };
+}
+
 final class ProviderDescriptor {
   const ProviderDescriptor({
     required this.id,
@@ -15306,6 +15350,7 @@ final class ServerJobs {
 
 final class ServerProblem {
   const ServerProblem({
+    required this.id,
     required this.text,
     required this.kind,
     required this.severity,
@@ -15317,6 +15362,7 @@ final class ServerProblem {
   });
 
   factory ServerProblem.fromJson(Json json) => ServerProblem(
+    id: switch (json['id']) { final v? => (v as num).toInt(), _ => throw const FormatException('id') },
     text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
     kind: switch (json['kind']) { final v? => v as String, _ => throw const FormatException('kind') },
     severity: switch (json['severity']) { final v? => v as String, _ => throw const FormatException('severity') },
@@ -15327,6 +15373,7 @@ final class ServerProblem {
     reader: switch (json['reader']) { null => null, final v => v as String },
   );
 
+  final int id;
   final String text;
   final String kind;
   final String severity;
@@ -15337,6 +15384,7 @@ final class ServerProblem {
   final String? reader;
 
   Json toJson() => {
+    'id': id,
     'text': text,
     'kind': kind,
     'severity': severity,
@@ -15345,6 +15393,50 @@ final class ServerProblem {
     'last': last,
     if (device != null) 'device': device!,
     if (reader != null) 'reader': reader!,
+  };
+}
+
+final class ServerProblemDetail {
+  const ServerProblemDetail({
+    required this.problem,
+    required this.codes,
+    required this.places,
+    this.appVersion,
+    this.system,
+    this.model,
+    required this.serverVersion,
+    required this.before,
+  });
+
+  factory ServerProblemDetail.fromJson(Json json) => ServerProblemDetail(
+    problem: switch (json['problem']) { final v? => ServerProblem.fromJson(v as Json), _ => throw const FormatException('problem') },
+    codes: switch (json['codes']) { final v? => [for (final e in v as List) ProblemCode.fromJson(e as Json)], _ => throw const FormatException('codes') },
+    places: switch (json['places']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('places') },
+    appVersion: switch (json['appVersion']) { null => null, final v => v as String },
+    system: switch (json['system']) { null => null, final v => v as String },
+    model: switch (json['model']) { null => null, final v => v as String },
+    serverVersion: switch (json['serverVersion']) { final v? => v as String, _ => throw const FormatException('serverVersion') },
+    before: switch (json['before']) { final v? => [for (final e in v as List) ProblemStep.fromJson(e as Json)], _ => throw const FormatException('before') },
+  );
+
+  final ServerProblem problem;
+  final List<ProblemCode> codes;
+  final List<String> places;
+  final String? appVersion;
+  final String? system;
+  final String? model;
+  final String serverVersion;
+  final List<ProblemStep> before;
+
+  Json toJson() => {
+    'problem': problem.toJson(),
+    'codes': [for (final e in codes) e.toJson()],
+    'places': places,
+    if (appVersion != null) 'appVersion': appVersion!,
+    if (system != null) 'system': system!,
+    if (model != null) 'model': model!,
+    'serverVersion': serverVersion,
+    'before': [for (final e in before) e.toJson()],
   };
 }
 

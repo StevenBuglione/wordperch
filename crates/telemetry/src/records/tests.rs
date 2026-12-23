@@ -9,6 +9,8 @@ use wordperch_signals::{Development, Label, Name, Trace, development};
 
 use super::*;
 
+mod problems;
+
 const IDLE: Gauges = Gauges {
     free: Some(1 << 40),
     queued: Some(0),
@@ -103,7 +105,7 @@ fn reported(reader: &str) -> Reported {
             platform: platform("ios"),
             version: Name::of("2.0.0"),
             system: Name::of("26.1"),
-            model: Name::of("iPhone17,1"),
+            model: Name::model("iPhone17,1"),
         },
         at: now(),
         trace: None,
@@ -426,12 +428,12 @@ fn an_answers_own_ending_is_never_told_as_the_servers_error() {
     assert_eq!(
         texts,
         [
-            ("error", "An AI answer failed (claude failed)."),
-            ("warn", "An AI answer ended because it looked things up too many times."),
-            ("warn", "An AI answer ended because it read too much text."),
-            ("warn", "An AI answer ended because it took too long."),
-            ("warn", "An AI model sent back a blank answer."),
-            ("warn", "An AI question was refused (intelligence limit daily)."),
+            ("error", "An AI answer didn’t finish"),
+            ("warn", "An AI answer came back empty"),
+            ("warn", "An AI answer stopped after looking up too much"),
+            ("warn", "An AI answer stopped after reading too much"),
+            ("warn", "An AI answer took too long"),
+            ("warn", "An AI question wasn’t answered"),
         ]
     );
     let timings = lab.kept.timings().unwrap();
@@ -441,29 +443,6 @@ fn an_answers_own_ending_is_never_told_as_the_servers_error() {
         .map(|timing| (timing.count, timing.failed))
         .collect();
     assert_eq!(answers, [(8, 1)], "only the one that failed counts as an error");
-}
-
-#[test]
-fn problems_read_as_sentences_and_group() {
-    let lab = lab();
-    for _ in 0..3 {
-        hub::send(request(&Trace::fresh(), 503));
-        hub::send(request(&Trace::fresh(), 200));
-    }
-    hub::send(reported("ann"));
-    lab.collect();
-    let problems = lab.kept.problems(None, 10).unwrap();
-    let mut texts: Vec<_> = problems.iter().map(|p| (p.text.as_str(), p.count)).collect();
-    texts.sort_unstable();
-    assert_eq!(
-        texts,
-        [
-            ("The app crashed (StateError).", 1),
-            ("The server couldn't answer /api/v2/search (503).", 3),
-        ]
-    );
-    assert_eq!(lab.kept.problems(Some("ann"), 10).unwrap().len(), 1);
-    assert_eq!(lab.kept.problems(Some("bo"), 10).unwrap(), []);
 }
 
 #[test]

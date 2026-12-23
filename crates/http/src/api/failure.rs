@@ -98,6 +98,7 @@ fn missing(code: &str) -> Option<u16> {
         | "suggestion_not_found"
         | "bookmark_not_found"
         | "feedback_not_found"
+        | "problem_not_found"
         | "push_device_not_found"
         | "credential_not_found"
         | "credential_slot_not_found"

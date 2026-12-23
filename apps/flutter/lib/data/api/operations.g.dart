@@ -291,6 +291,7 @@ enum Operation {
   readerDiagnosticsFile('GET', '/api/v2/me/diagnostics/file'),
   serverDiagnostics('GET', '/api/v2/admin/diagnostics'),
   deleteServerDiagnostics('DELETE', '/api/v2/admin/diagnostics'),
+  serverProblem('GET', '/api/v2/admin/diagnostics/problems/{problem}'),
   serverDiagnosticsFile('GET', '/api/v2/admin/diagnostics/file'),
   setTelemetryCollector('PUT', '/api/v2/admin/diagnostics/collector'),
   removeTelemetryCollector('DELETE', '/api/v2/admin/diagnostics/collector'),

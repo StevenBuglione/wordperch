@@ -46,6 +46,10 @@ fn limit(record: &Record) -> Option<String> {
 }
 
 pub(crate) fn trouble(record: &Record) -> Trouble {
+    let refused = named(record, "wordperch.outcome").as_deref() == Some("refused");
+    if refused && record.kind() == Label::new("agent_tool") {
+        return Trouble::default();
+    }
     let slow = record.took().is_some_and(|took| took >= SLOW);
     if limit(record).is_some() && named(record, "gen_ai.operation.name").as_deref() == Some("talk") {
         return Trouble::default();
@@ -71,48 +75,144 @@ pub(crate) fn trouble(record: &Record) -> Trouble {
     }
 }
 
-fn answer(severity: &str, reason: Option<&str>) -> Option<String> {
-    Some(match reason? {
-        "blank" => "An AI model sent back a blank answer.".to_owned(),
-        "too_many_steps" => "An AI answer ended because it looked things up too many times.".to_owned(),
-        "too_much_text" => "An AI answer ended because it read too much text.".to_owned(),
-        "out_of_time" => "An AI answer ended because it took too long.".to_owned(),
-        reason if severity == "warn" => format!("An AI question was refused ({}).", reason.replace('_', " ")),
+fn place(route: &str) -> &'static str {
+    let local = route.strip_prefix("/api/v2/").unwrap_or(route);
+    let local = local.strip_prefix("display/").unwrap_or(local);
+    let mut parts = local.trim_start_matches('/').split('/');
+    let first = parts.next().unwrap_or_default();
+    let area = if first == "me" {
+        parts.next().unwrap_or("me")
+    } else {
+        first
+    };
+    match (area, parts.next()) {
+        ("search", _) | ("notes", Some("search")) => "A search",
+        ("home" | "up-next" | "showcase", _) => "Loading Home",
+        ("books", None) | ("libraries" | "authors" | "series" | "lists" | "shelves" | "covers", _) => {
+            "Loading the library"
+        }
+        ("books" | "editions" | "reading" | "loans", _) => "Loading a book",
+        ("notes" | "note-drafts" | "notebook" | "highlights" | "bookmarks", _) => "Loading or saving a note",
+        ("ai" | "intelligence" | "assistant" | "ask-history", _) => "An AI request",
+        ("voice", _) => "Live voice",
+        ("speech", _) => "Reading aloud",
+        ("music", _) => "Music",
+        ("auth" | "setup" | "pairings" | "sign-in" | "session", _) => "Signing in",
+        ("admin", _) => "A page of Your server",
+        ("reader", _) => "Loading the web reader",
+        _ => "A request to your server",
+    }
+}
+
+fn work(job: &str) -> &'static str {
+    match job {
+        "backup" => "A backup",
+        "catalog_sync" => "Checking your library for changes",
+        "prepare_book" => "Getting a book ready",
+        "sign_in_provider" => "Checking the sign-in service",
+        "home_edition" => "Preparing Home",
+        "push" => "Sending notifications",
+        "music_scan" => "Looking for music",
+        "study_sweep" => "Tidying up study cards",
+        "automations" => "Running automations",
+        _ => "Work in the background",
+    }
+}
+
+fn cause(reason: &str) -> Option<&'static str> {
+    Some(match reason {
+        "disk_full" | "backup_no_space" => "the disk is full",
+        "backup_write_failed" => "the file couldn’t be written",
+        "backup_check_failed" => "the file didn’t pass its check",
+        "database_busy" => "the server was busy",
+        "database_damaged" => "the database is damaged",
+        "timed_out" => "it took too long",
+        "connection_refused" | "connection_lost" | "name_not_found" | "unreachable" => "it couldn’t connect",
+        "certificate_refused" => "the connection wasn’t secure",
+        "permission_denied" => "it wasn’t allowed to",
+        "unauthorized" => "the sign-in or key was refused",
+        "rate_limited" => "it was asked for too often",
+        "out_of_memory" => "memory ran out",
+        "superseded" => "a newer one took over",
+        "library_unavailable" => "your library didn’t answer",
         _ => return None,
     })
 }
 
-pub(crate) fn told((kind, severity): (&str, &str), what: Option<&str>, reason: Option<&str>) -> String {
-    let what = what.unwrap_or("something");
-    let slow = reason == Some("slow");
-    let because = |text: String| match reason {
-        Some(reason) => format!("{text} ({}).", reason.replace('_', " ")),
-        None => format!("{text}."),
-    };
-    match kind {
-        "request" if slow => format!("The server took more than two seconds to answer {what}."),
-        "request" => because(format!("The server couldn't answer {what}")),
-        "job" if slow => format!("The {what} job took a long time."),
-        "job" => because(format!("The {what} job failed")),
-        "plugin" if slow => format!("The plugin {what} was slow."),
-        "plugin" => because(format!("The plugin {what} failed")),
-        "library" if slow => format!("Your library was slow to answer ({what})."),
-        "library" => because(format!("Your library didn't answer ({what})")),
-        "turn" => answer(severity, reason).unwrap_or_else(|| because("An AI answer failed".to_owned())),
-        "tool" if slow => format!("The AI's {what} step was slow."),
-        "tool" => because(format!("The AI's {what} step failed")),
-        "panic" => format!("The server hit a fault at {what}."),
-        "log" => because(format!("The server logged a warning at {what}")),
-        "device_error" => format!("The app hit an error ({what})."),
-        "device_crash" => format!("The app crashed ({what})."),
-        "device_hang" => "The app stopped responding.".to_owned(),
-        "device_memory" => "The device closed the app because it ran out of memory.".to_owned(),
-        "device_frames" => "Scrolling or an animation wasn't smooth.".to_owned(),
-        "device_request" if slow => format!("The app waited a long time for {what}."),
-        "device_request" => because(format!("The app couldn't reach {what}")),
-        "device_start" => "The app was slow to start.".to_owned(),
-        "device_book" => "A book was slow to open.".to_owned(),
-        "device_voice" => "Live voice cut out.".to_owned(),
-        _ => because(format!("Something went wrong ({what})")),
+fn answer(severity: &str, reason: Option<&str>) -> &'static str {
+    match reason {
+        Some("blank") => "An AI answer came back empty",
+        Some("too_many_steps") => "An AI answer stopped after looking up too much",
+        Some("too_much_text") => "An AI answer stopped after reading too much",
+        Some("out_of_time" | "slow") => "An AI answer took too long",
+        _ if severity == "warn" => "An AI question wasn’t answered",
+        _ => "An AI answer didn’t finish",
     }
+}
+
+fn device(kind: &str) -> &'static str {
+    match kind {
+        "device_crash" => "The app closed unexpectedly",
+        "device_hang" => "The app stopped responding",
+        "device_memory" => "The app closed because the device ran out of memory",
+        "device_frames" => "Scrolling wasn’t smooth",
+        "device_start" => "The app took too long to start",
+        "device_book" => "Opening a book took too long",
+        "device_voice" => "Live voice cut out",
+        _ => "Something went wrong in the app",
+    }
+}
+
+pub(crate) fn told((kind, severity): (&str, &str), what: Option<&str>, reason: Option<&str>) -> String {
+    let slow = reason == Some("slow");
+    let ended = |who: &str, failed: &str| {
+        if slow {
+            return format!("{who} took too long");
+        }
+        match reason.and_then(cause) {
+            Some(cause) => format!("{who} {failed}: {cause}"),
+            None => format!("{who} {failed}"),
+        }
+    };
+    let what = what.unwrap_or_default();
+    match kind {
+        "request" | "device_request" => ended(place(what), "didn’t work"),
+        "job" => ended(work(what), "didn’t finish"),
+        "plugin" => ended("A plugin", "didn’t work"),
+        "library" => ended("Your library", "didn’t answer"),
+        "turn" => answer(severity, reason).to_owned(),
+        "tool" => ended("A step of an AI answer", "didn’t work"),
+        "agent_tool" => ended("A request from a connected agent", "didn’t work"),
+        "panic" => "Your server ran into a fault".to_owned(),
+        "log" => ended("Something on your server", "went wrong"),
+        kind if kind.starts_with("device_") => device(kind).to_owned(),
+        _ => "Something went wrong".to_owned(),
+    }
+}
+
+pub(crate) fn step(kind: &str) -> &'static str {
+    match kind {
+        "started" => "Your server started",
+        "device_start" => "The app started",
+        "device_book" => "A book was opened",
+        "device_frames" => "The app was in use",
+        "device_voice" => "Live voice was used",
+        "turn" => "AI answered a question",
+        "agent_tool" => "A connected agent asked for something",
+        _ => "Your server did some work",
+    }
+}
+
+pub(crate) fn system(name: String) -> String {
+    match name.as_str() {
+        "ios" => "iOS".to_owned(),
+        "android" => "Android".to_owned(),
+        "web" => "Browser".to_owned(),
+        _ => name,
+    }
+}
+
+pub(crate) fn code(parts: &[Option<&str>]) -> String {
+    let parts: Vec<&str> = parts.iter().flatten().copied().collect();
+    parts.join(" · ")
 }
