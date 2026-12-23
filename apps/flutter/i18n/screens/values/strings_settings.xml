@@ -721,11 +721,11 @@
     <string name="settings_agent_name_hint">Name, such as Desk assistant</string>
     <string name="settings_make_token">Make token</string>
     <string name="settings_allow_changes">Allow changes</string>
-    <string name="settings_allow_changes_new">Lets the new agent add notes and bookmarks. Off, it can only read.</string>
+    <string name="settings_allow_changes_new">Lets the new agent add notes, bookmarks and collections, and start quizzes. Off, it can only read.</string>
     <string name="settings_your_agents_list">Your agents</string>
     <string name="settings_agents_empty">Each agent you add appears here with what it quoted and changed.</string>
     <string name="settings_token_summary">Token ending %1$s · %2$s · %3$s</string>
-    <string name="settings_allow_changes_note">Adds notes and bookmarks to your books. Off, it can only read.</string>
+    <string name="settings_allow_changes_note">Adds notes, bookmarks and collections, and starts quizzes. Off, it can only read.</string>
     <string name="settings_revoke_token">Revoke token</string>
     <string name="settings_revoke_token_body">That agent can't reach your library after this. You can make a new token any time.</string>
     <string name="settings_revoked_group">Revoked</string>
