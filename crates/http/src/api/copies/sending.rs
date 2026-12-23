@@ -197,7 +197,7 @@ mod tests {
             last: sent.map(|made_at| Last {
                 number: 1,
                 copy: "copy".to_owned(),
-                name: "backup".to_owned(),
+                name: format!("backup-{made_at}"),
                 made_at,
                 sent_at: made_at,
                 bytes: 1,
@@ -211,7 +211,7 @@ mod tests {
     #[test]
     fn a_backup_is_copied_once_and_a_failed_copy_waits() {
         let newest = Saved {
-            name: "backup".to_owned(),
+            name: format!("backup-{}", NOW - 60),
             origin: Origin::Nightly,
             at: NOW - 60,
             bytes: 1,
