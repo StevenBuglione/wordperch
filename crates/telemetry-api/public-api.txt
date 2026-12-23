@@ -1,11 +1,11 @@
 # [derive (Clone , PartialEq , Eq)] pub struct Collector { pub address : String , pub sealed_key : Option < Vec < u8 > > , pub since : i64 , }
 # [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub struct Held { pub everyday : u64 , pub development : u64 , pub bytes : u64 , pub oldest : Option < i64 > , pub paused : bool , }
+# [derive (Debug , Clone , Copy , Default)] pub struct Gauges { pub free : Option < u64 > , pub queued : Option < u32 > , }
 # [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Erase < 'a > { Everything , Reader (& 'a str) , Development (& 'a str) , }
 # [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Taken { New , Again , Full , Paused , }
 # [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Mode { pub since : i64 , pub until : i64 , }
-# [derive (Debug , Clone , Copy)] pub struct Gauges { pub free : Option < u64 > , pub queued : Option < u32 > , }
 # [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Batch { pub traces : Vec < Vec < u8 > > , pub logs : Vec < Vec < u8 > > , pub metrics : Vec < Vec < u8 > > , }
-# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Named { pub readers : Vec < String > , pub threads : Vec < String > , }
+# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Named { pub readers : Vec < String > , pub threads : Vec < (String , String) > , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Problem { pub kind : String , pub what : Option < String > , pub reason : Option < String > , pub text : String , pub severity : String , pub count : u32 , pub first : i64 , pub last : i64 , pub reader : Option < String > , pub device : Option < String > , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Timing { pub metric : String , pub what : String , pub count : u64 , pub failed : u64 , pub average_ms : u64 , pub longest_ms : u64 , }
 const DEVELOPMENT_LASTS: i64

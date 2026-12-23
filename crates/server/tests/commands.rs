@@ -5,7 +5,11 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use wordperch_signals::event::{Failed, Panicked};
+use wordperch_signals::{hub, record};
 use wordperch_store::rusqlite::Connection;
+use wordperch_telemetry::Kept;
+use wordperch_telemetry_api::{Gauges, Records as _};
 
 const FAILED: &str = "WordPerch could not start or run the command: ";
 
@@ -71,7 +75,7 @@ fn an_unknown_command_line_is_refused_and_touches_nothing() {
     let usage = "Usage: wordperch [relay|admin claim|admin recover|admin init-key|agents check|backup create \
                  <directory>|backup create-with-originals <directory>|backup verify <directory>|backup restore \
                  <snapshot> <new-state-directory>|backup export-since <snapshot> <writes.json>|backup import-writes \
-                 <writes.json>]";
+                 <writes.json>|diagnostics export <file.jsonl.gz>|diagnostics delete]";
     for line in [
         &["backup", "unknown", "snapshot"][..],
         &["admin", "claim", "now"],
@@ -247,7 +251,18 @@ fn writes_since_a_snapshot_run_here() {
 #[test]
 fn the_servers_own_records_are_written_to_one_private_file_and_deleted() {
     let install = Install::new();
+    install.refused(&["diagnostics", "delete"], "this server has recorded nothing yet");
     fs::create_dir_all(install.state()).unwrap();
+    hub::develop([("r1".to_owned(), i64::MAX)]);
+    let development = hub::development("r1").unwrap();
+    let kept = Kept::open(&install.state(), "2.0.0").unwrap();
+    wordperch_signals::send(Panicked {
+        file: "crates/library/src/lib.rs",
+        line: 7,
+    });
+    wordperch_signals::send(Failed::of(&development, "ai", "the lighthouse chapter"));
+    kept.collect(record::now(), Gauges::default()).unwrap();
+    drop(kept);
     let file = install.root.join("problems.jsonl.gz");
     let name = file.to_str().unwrap();
     install.ok(&["diagnostics", "export", name]);
@@ -260,10 +275,14 @@ fn the_servers_own_records_are_written_to_one_private_file_and_deleted() {
     .unwrap();
     let first: serde_json::Value = serde_json::from_str(text.lines().next().unwrap()).unwrap();
     assert_eq!(first["holds_reading_content"], false);
+    assert!(text.contains("crates/library/src/lib.rs") && !text.contains("lighthouse"));
     assert_ne!(
         install.run(&["diagnostics", "export", name], None).code,
         0,
         "it never writes over a file"
     );
     install.ok(&["diagnostics", "delete"]);
+    let after = install.root.join("after.jsonl.gz");
+    install.ok(&["diagnostics", "export", after.to_str().unwrap()]);
+    assert!(fs::metadata(&after).unwrap().len() < fs::metadata(&file).unwrap().len());
 }
