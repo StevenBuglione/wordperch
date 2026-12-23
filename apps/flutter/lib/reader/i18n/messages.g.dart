@@ -1930,6 +1930,8 @@ class ReaderStrings {
   String languageDeviceDetail(Object? v1) => _language == 'es' ? "Sigue a este dispositivo: $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ƒöļļöŵš ţĥîš đéʋîçé: $v1 ŏñé ţŵ⟧" : "Follows this device: $v1";
   String get languageNote => _language == 'es' ? "Tus libros, notas y respuestas de IA se quedan en su propio idioma." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ƀööķš, ñöţéš åñđ ÅÎ åñšŵéŕš šţåý îñ ţĥéîŕ öŵñ ļåñĝûåĝé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Your books, notes and AI answers stay in their own language.";
   String get languageTitle => _language == 'es' ? "Idioma" : kDebugMode && _language == 'en-XA' ? "⟦Ļåñĝûåĝé ŏñ⟧" : "Language";
+  String get libraryAddBooks => _language == 'es' ? "Añadir libros" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ ƀööķš ŏñé⟧" : "Add books";
+  String get libraryAddBooksNote => _language == 'es' ? "Añade una biblioteca y sus libros aparecerán aquí para todas las personas con quienes la compartas." : kDebugMode && _language == 'en-XA' ? "⟦Åđđ å ļîƀŕåŕý åñđ îţš ƀööķš åþþéåŕ ĥéŕé ƒöŕ éʋéŕýöñé ýöû šĥåŕé îţ ŵîţĥ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧" : "Add a library and its books appear here for everyone you share it with.";
   String get libraryAsk => _language == 'es' ? "Preguntar" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ ŏ⟧" : "Ask";
   String libraryAuthorAsk(Object? v1) => _language == 'es' ? "Preguntar sobre $v1" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ åƀöûţ $v1 ŏñé⟧" : "Ask about $v1";
   String get libraryAuthorAskHeading => _language == 'es' ? "Pregunta sobre sus libros" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ åƀöûţ ţĥéîŕ ƀööķš ŏñé ţŵ⟧" : "Ask about their books";

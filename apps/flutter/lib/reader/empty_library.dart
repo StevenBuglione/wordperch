@@ -4,6 +4,7 @@ import '../data/access.dart';
 import '../data/catalog.dart';
 import '../data/vault.dart';
 import '../data/wordperch_accounts.dart';
+import '../domain/owner_place.dart';
 import '../kit.dart';
 import 'components.dart';
 import 'connections/credentials.dart';
@@ -176,11 +177,15 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                   ],
                   if (owner) ...[
                     action(
-                      'Administration',
-                      Icons.settings_outlined,
+                      context.words.libraryAddBooks,
+                      Icons.add,
                       () => showPage<void>(
                         context,
-                        OwnerPage(widget.access, reader: true),
+                        OwnerPage(
+                          widget.access,
+                          reader: true,
+                          initial: OwnerPlace.libraries.path,
+                        ),
                         location: ReaderLocation.admin,
                       ),
                       primary: !phone,

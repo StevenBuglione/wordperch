@@ -17,6 +17,7 @@ import '../domain/ai_account.dart';
 import '../domain/device_report.dart' show screenName;
 import '../kit.dart';
 import '../ui/clock_ink.dart';
+import '../ui/ground.dart';
 import 'access_page.dart';
 import 'climb.dart';
 import 'components.dart';
@@ -24,6 +25,7 @@ import 'device_style.dart';
 import 'devices/approval_watch.dart';
 import 'diagnostics/mark.dart';
 import 'empty_library.dart';
+import 'home_outline.dart';
 import 'i18n/language.dart';
 import 'offline_home.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
@@ -148,7 +150,10 @@ class _ReaderApplication extends State<ReaderApplication> {
       return (reader: null, entrance: null, offline: offline);
     }
     _belongs(identity?.id);
-    if (identity == null) unawaited(const SystemShelf().clear());
+    if (identity == null) {
+      unawaited(const SystemShelf().clear());
+      widget.style?.settings.rememberHome(null);
+    }
     return (
       reader: identity,
       offline: null,
@@ -273,6 +278,14 @@ class _ReaderApplication extends State<ReaderApplication> {
     );
   }
 
+  Widget? _opening() {
+    if (widget.api.isDisplay || !HomeOutline.fits(context)) return null;
+    final shape = widget.style?.settings.homeShape;
+    return shape == null || link.key != 'home'
+        ? const OpeningMark()
+        : ToneGround(tones.navigationCanvas, child: HomeOutline(shape));
+  }
+
   Widget _screen(double safeBottom, EdgeInsets? phoneInsets) {
     final phone = phoneInsets != null;
     Widget inside(Widget page, {required bool kept}) => SafeArea(
@@ -395,6 +408,7 @@ class _ReaderApplication extends State<ReaderApplication> {
           ),
           retry: reset,
           alternative: widget.changeServer,
+          waiting: _opening(),
         ),
       ),
     );
