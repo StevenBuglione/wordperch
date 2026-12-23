@@ -19,7 +19,7 @@ const MOST_MISSING: i64 = 10_000;
 enum Change<'a> {
     Added(&'a str, &'a str),
     Moved(&'a str, &'a str),
-    Touched(&'a str, &'a str),
+    Touched(&'a str),
     Back(&'a str),
     Gone(&'a str),
 }
@@ -27,14 +27,14 @@ enum Change<'a> {
 fn changes<'a>(known: &'a [Known], songs: &'a BTreeMap<String, String>) -> Vec<Change<'a>> {
     let mut changes = Vec::new();
     let by_path: HashMap<&str, &Known> = known.iter().map(|track| (track.path.as_str(), track)).collect();
-    let mut gone: HashMap<&str, &Known> = HashMap::new();
+    let mut gone: HashMap<&str, Vec<&Known>> = HashMap::new();
     for track in known {
         match songs.get(&track.path) {
-            Some(stamp) if *stamp != track.stamp => changes.push(Change::Touched(&track.id, stamp)),
+            Some(stamp) if *stamp != track.stamp => changes.push(Change::Touched(&track.id)),
             Some(_) if track.missing => changes.push(Change::Back(&track.id)),
             Some(_) => {}
             None => {
-                gone.insert(&track.stamp, track);
+                gone.entry(files::before_moving(&track.stamp)).or_default().push(track);
             }
         }
     }
@@ -43,7 +43,7 @@ fn changes<'a>(known: &'a [Known], songs: &'a BTreeMap<String, String>) -> Vec<C
         if by_path.contains_key(path.as_str()) {
             continue;
         }
-        if let Some(track) = gone.remove(stamp.as_str()) {
+        if let Some(track) = gone.get_mut(files::before_moving(stamp)).and_then(Vec::pop) {
             kept.push(track.id.as_str());
             changes.push(Change::Moved(&track.id, path));
         } else {
@@ -88,10 +88,10 @@ fn apply(tx: &Transaction<'_>, folder: &str, changes: &[Change<'_>]) -> Result<(
                     [path, id],
                 )?;
             }
-            Change::Touched(id, stamp) => {
+            Change::Touched(id) => {
                 tx.execute(
-                    "UPDATE music_track SET stamp=?, state=iif(state IN ('ready', 'changed'), 'changed', 'new') WHERE id=?",
-                    [stamp, id],
+                    "UPDATE music_track SET state=iif(state IN ('ready', 'changed'), 'changed', 'new') WHERE id=?",
+                    [id],
                 )?;
             }
             Change::Back(id) => {

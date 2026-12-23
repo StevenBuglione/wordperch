@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::fs::{File, Metadata};
+use std::fs::File;
 use std::os::fd::AsRawFd as _;
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
@@ -86,16 +86,12 @@ pub(crate) fn folder(path: &Path, directory: &str) -> Option<File> {
     directory.split('/').try_fold(top, |parent, name| enter(&parent, name))
 }
 
-fn owned(meta: &Metadata) -> bool {
-    meta.is_file() && meta.nlink() == 1
-}
-
 fn leaf(dir: &File, name: &str) -> Option<File> {
     if !plain(name) {
         return None;
     }
     let file = File::from(fs::openat(dir, name, READ, Mode::empty()).ok()?);
-    owned(&file.metadata().ok()?).then_some(file)
+    file.metadata().ok()?.is_file().then_some(file)
 }
 
 pub(crate) fn open(folder: &File, path: &str) -> Option<File> {
@@ -115,19 +111,26 @@ pub(crate) fn open(folder: &File, path: &str) -> Option<File> {
 pub(crate) fn stamp(file: &File) -> Option<String> {
     let meta = file.metadata().ok()?;
     Some(format!(
-        "{}:{}:{}:{}",
+        "{}:{}:{}:{}.{}/{}.{}",
+        meta.dev(),
         meta.ino(),
         meta.len(),
         meta.mtime(),
-        meta.mtime_nsec()
+        meta.mtime_nsec(),
+        meta.ctime(),
+        meta.ctime_nsec()
     ))
+}
+
+pub(crate) fn before_moving(stamp: &str) -> &str {
+    stamp.split_once('/').map_or(stamp, |(same, _)| same)
 }
 
 pub(crate) fn shared(file: &File) -> PathBuf {
     PathBuf::from(format!("/proc/{}/fd/{}", std::process::id(), file.as_raw_fd()))
 }
 
-fn names(dir: &File, found: &mut Found) -> Result<Vec<(String, FileType, bool)>, Trouble> {
+fn names(dir: &File, found: &mut Found) -> Result<Vec<(String, FileType)>, Trouble> {
     let mut names = Vec::new();
     for entry in fs::Dir::read_from(dir).map_err(|_| Trouble::Unavailable)? {
         let entry = entry.map_err(|_| Trouble::Unavailable)?;
@@ -147,14 +150,14 @@ fn names(dir: &File, found: &mut Found) -> Result<Vec<(String, FileType, bool)>,
             continue;
         };
         let kind = FileType::from_raw_mode(stat.st_mode);
-        names.push((name.to_owned(), kind, stat.st_nlink == 1));
+        names.push((name.to_owned(), kind));
     }
     names.sort_by(|a, b| a.0.cmp(&b.0));
     Ok(names)
 }
 
 fn walk(dir: &File, prefix: &str, depth: usize, found: &mut Found) -> Result<(), Trouble> {
-    for (name, kind, single) in names(dir, found)? {
+    for (name, kind) in names(dir, found)? {
         let path = format!("{prefix}{name}");
         if kind == FileType::Directory {
             if depth >= DEEPEST || path.len() > LONGEST_PATH {
@@ -170,7 +173,7 @@ fn walk(dir: &File, prefix: &str, depth: usize, found: &mut Found) -> Result<(),
             found.skipped += usize::from(kind == FileType::Symlink);
             continue;
         };
-        let plain = kind == FileType::RegularFile && single && path.len() <= LONGEST_PATH;
+        let plain = kind == FileType::RegularFile && path.len() <= LONGEST_PATH;
         let stamp = if plain {
             leaf(dir, &name).as_ref().and_then(stamp)
         } else {
@@ -200,8 +203,8 @@ pub(crate) fn everything(folder: &File) -> Result<Found, Trouble> {
 pub(crate) fn directories(path: &Path) -> Option<Vec<String>> {
     let top = root(path)?;
     let names = names(&top, &mut Found::default()).ok()?;
-    let inner = names.into_iter().filter(|(_, kind, _)| *kind == FileType::Directory);
-    Some(inner.map(|(name, ..)| name).collect())
+    let inner = names.into_iter().filter(|(_, kind)| *kind == FileType::Directory);
+    Some(inner.map(|(name, _)| name).collect())
 }
 
 pub(crate) fn picture_beside(folder: &File, song: &str) -> Option<File> {
@@ -213,7 +216,7 @@ pub(crate) fn picture_beside(folder: &File, song: &str) -> Option<File> {
     };
     let names = names(&dir, &mut Found::default()).ok()?;
     COVERS.iter().find_map(|wanted| {
-        let (name, ..) = names.iter().find(|(name, kind, _)| {
+        let (name, _) = names.iter().find(|(name, kind)| {
             let name = name.to_lowercase();
             let picture = name
                 .rsplit_once('.')
@@ -252,7 +255,7 @@ mod tests {
         symlink(dir.path().join("secret.mp3"), root.join("Quiet/link.mp3")).unwrap();
         symlink(dir.path(), root.join("Quiet/up")).unwrap();
         std::fs::hard_link(dir.path().join("secret.mp3"), root.join("Quiet/hard.mp3")).unwrap();
-        for path in ["a.mp3", "deep/b.FLAC"] {
+        for path in ["a.mp3", "deep/b.FLAC", "hard.mp3"] {
             assert!(open(&quiet, path).is_some(), "{path}");
         }
         for path in [
@@ -265,7 +268,6 @@ mod tests {
             "/etc/passwd",
             "link.mp3",
             "up/secret.mp3",
-            "hard.mp3",
             "deep",
             "a.mp3/",
             "a.mp3\0",
@@ -273,8 +275,11 @@ mod tests {
             assert!(open(&quiet, path).is_none(), "{path:?}");
         }
         let found = everything(&quiet).unwrap();
-        assert_eq!(found.songs.keys().collect::<Vec<_>>(), ["a.mp3", "deep/b.FLAC"]);
-        assert_eq!(found.skipped, 3);
+        assert_eq!(
+            found.songs.keys().collect::<Vec<_>>(),
+            ["a.mp3", "deep/b.FLAC", "hard.mp3"]
+        );
+        assert_eq!(found.skipped, 2);
     }
 
     #[test]

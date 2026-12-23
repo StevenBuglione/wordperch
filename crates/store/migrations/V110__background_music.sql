@@ -1,8 +1,8 @@
 -- Background music while reading (#113). The owner's own files are read in place and never changed: these tables hold
--- only what a scan found. A folder is a path under the music root, and '' is the root itself. skipped counts links and
--- names the server never opens. A track keeps its id when its file moves inside the folder. A 'changed' track is still
--- listed until its tags are read again. album is a hash of the folder, the album's artist and its title, or NULL. words
--- is what a search looks in, in lower case.
+-- only what a scan found. A folder is a path under the music root, and '' is the root itself. skipped counts
+-- symbolic links and names the server never opens. A track keeps its id when its file moves inside the folder. stamp is
+-- the file whose tags were read, and only that file plays: a 'changed' track is listed but waits to be read again. album
+-- is a hash of the folder, the album's artist and its title, or NULL. words is what a search looks in, in lower case.
 CREATE TABLE music_folder (
     id TEXT PRIMARY KEY,
     directory TEXT NOT NULL UNIQUE,

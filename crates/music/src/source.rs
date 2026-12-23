@@ -90,12 +90,11 @@ impl OwnMusic {
                 let known = known.ok_or(Failure::NotFound)?;
                 let folder = files::folder(root, &known.directory).ok_or(Failure::Unreachable)?;
                 let file = files::open(&folder, &known.path).ok_or(Failure::NotFound)?;
-                let stamp = files::stamp(&file).ok_or(Failure::NotFound)?;
-                if stamp != known.stamp {
+                if !as_read(&file, &known) {
                     return Err(Failure::Busy(Some(60)));
                 }
                 let length = file.metadata().map_err(|_| Failure::NotFound)?.len();
-                let version = wordperch_content::blocks::hex(&Sha256::digest(stamp));
+                let version = wordperch_content::blocks::hex(&Sha256::digest(known.stamp));
                 let info = Info {
                     format: known.format.ok_or(Failure::CannotPlay)?,
                     length,
@@ -109,6 +108,10 @@ impl OwnMusic {
         file.seek(start).await.map_err(|_| Failure::NotFound)?;
         Ok(Playing { file, info })
     }
+}
+
+fn as_read(file: &std::fs::File, known: &index::File) -> bool {
+    files::stamp(file).is_some_and(|stamp| stamp == known.stamp)
 }
 
 fn draw(
@@ -125,8 +128,9 @@ fn draw(
     let songs = store.read(read).map_err(|error| told(&error))?;
     let bytes = songs.iter().find_map(|song| {
         let folder = files::folder(root, &song.directory)?;
-        let inside =
-            files::open(&folder, &song.path).and_then(|file| reader.cover(CoverIn::Song(files::shared(&file)), size));
+        let inside = files::open(&folder, &song.path)
+            .filter(|file| as_read(file, song))
+            .and_then(|file| reader.cover(CoverIn::Song(files::shared(&file)), size));
         inside.or_else(|| {
             let beside = files::picture_beside(&folder, &song.path)?;
             reader.cover(CoverIn::Picture(files::shared(&beside)), size)

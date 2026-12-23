@@ -146,7 +146,9 @@ pub(crate) fn files(db: &Connection, item: &Item, most: u32) -> Result<Vec<File>
 
 const ALBUMS: &str = "SELECT album AS id, 'album' AS kind, min(album_title) AS title
      FROM music_track WHERE album IS NOT NULL AND state IN ('ready', 'changed') GROUP BY album";
-const PLAYLISTS: &str = "SELECT id, 'playlist' AS kind, title, lower(title) AS words FROM music_playlist";
+const PLAYLISTS: &str = "SELECT id, 'playlist' AS kind, title, lower(title) AS words FROM music_playlist p WHERE EXISTS
+    (SELECT 1 FROM music_playlist_entry e JOIN music_track t ON t.folder_id=p.folder_id AND t.path=e.path
+     WHERE e.playlist_id=p.id AND state IN ('ready', 'changed'))";
 const TRACKS: &str = "SELECT id, 'track' AS kind, title, words FROM music_track WHERE state IN ('ready', 'changed')";
 
 fn item_of(row: &Row<'_>) -> rusqlite::Result<Item> {
@@ -167,7 +169,7 @@ pub(crate) fn find(db: &Connection, id: &str) -> Result<Option<Item>> {
         Some("t-") => db.prepare_cached(
             "SELECT id, 'track', title FROM music_track WHERE id=? AND state IN ('ready', 'changed')",
         )?,
-        Some("p-") => db.prepare_cached("SELECT id, 'playlist', title FROM music_playlist WHERE id=?")?,
+        Some("p-") => db.prepare_cached(&format!("SELECT id, kind, title FROM ({PLAYLISTS}) WHERE id=?"))?,
         Some("a-") => db.prepare_cached(
             "SELECT album, 'album', min(album_title) FROM music_track
              WHERE album=? AND album IS NOT NULL AND state IN ('ready', 'changed') GROUP BY album",

@@ -73,7 +73,9 @@ they are: nothing is converted. Not every device plays every format, and the API
 folder. A round reads for at most 30 seconds, and the next one follows a second later while work is left.
 
 - A scan first lists names, sizes and dates, then reads the tags of what is new or changed. A track keeps its id when
-  its file moves within the folder, so a reader's choice still works.
+  its file moves within the folder, so a reader's choice still works. A changed file stays in the lists but doesn't play
+  until it has been read again.
+- A playlist is listed once a song in it can be played.
 - A folder that is unreachable or suddenly empty keeps what was known, and the owner sees why. An unplugged disk doesn't
   empty the library.
 - A damaged file is counted as unplayable and isn't tried again until it changes.
@@ -91,10 +93,20 @@ unmaintained, so `cargo deny` refuses it. Symphonia drops the tags of a WAV file
 `crates/content-helper/src/audio/wave.rs` reads its `INFO` list. An ID3 tag inside a WAV file isn't read.
 
 **Staying inside the folder.** Every open starts from the chosen folder and goes down one name at a time, and refuses a
-link at each step. The server does this again when a track is played, on the open file, so a file swapped after
-the scan isn't sent. Hidden names, control characters, devices and pipes are skipped. So is a file with **more than one
-hard link**: a hard link can point at any file on the same disk and looks like an ordinary file, so there is no way to
-tell. Someone who keeps their music hard-linked, as some download programs do, will find those files counted as skipped.
+symbolic link at each step. Hidden names, control characters, devices and pipes are skipped.
+
+**Hard links are read like any other file**, because many download programs keep music that way. A hard link can point at
+any file on the same disk and nothing about it says so. Three things make that safe: the owner chooses the folder, the
+mount is read-only, and a file is listed and sent only once the helper has read that very file as audio.
+
+- The scan keeps the device, inode, size, date and change time of the file the helper read. Each time a track is played
+  the server opens the file and compares all of them. If one differs, the answer is 429 `music_busy` until the next scan
+  has read it. The change time can't be set by hand, so a file made to look like the old one is caught too.
+- A file that isn't audio is counted as unplayable, whatever its name. Only the count is shown.
+- A playlist's own text is never sent, and one that names no playable song isn't listed. A `cover`, `folder` or `front`
+  picture is only ever sent as the helper redraws it.
+- Making another hard link to a song changes its change time, and a disk can get another device number after a restart.
+  The next scan then reads those files again.
 
 | Limit | Value |
 | --- | --- |
@@ -205,7 +217,7 @@ file from any byte without holding it in the plugin's memory. There is no comman
 
 - `music_contract!` runs on the owner's files with real generated files, and on plugins with none of the capabilities,
   with each one alone and with all of them.
-- `crates/music/src/tests` covers links, hard links, swapped files, damaged files, odd names, copies, playlists and
+- `crates/music/src/tests` covers symbolic links, hard links, swapped files, damaged files, odd names, copies, playlists and
   20,000 tracks. `crates/content-helper/tests/audio.rs` reads every format.
 - `crates/http/src/api/music/tests` covers access, ranges, dropped listeners, destinations and chapter changes.
 - The conformance suite does the same against a running server with the real helper, and with the controlling sample.
