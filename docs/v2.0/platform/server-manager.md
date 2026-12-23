@@ -15,7 +15,7 @@ A bundle is one uncompressed tar file, `wordperch-<version>-<build>-linux-<proce
 
 Signing the manifest signs the whole bundle, because the manifest names every other byte. A link, a file the manifest doesn't list or a path outside the release folder is refused.
 
-`tools/release/bundle` builds one from a commit. Times, owners and order in both archives are fixed, so the same commit gives the same bytes.
+`tools/release/bundle` builds one from a commit. Times, owners and order in both archives are fixed, so the same commit gives the same bytes. The packing itself is a hidden subcommand of the manager, `bundle pack`, so the code that writes the format is the code that reads it.
 
 ### Running without Nix
 
@@ -31,6 +31,8 @@ pdfium from nixpkgs is built against a newer glibc than any stable distribution 
 
 The agent programs are static Go for both processors. The server has Mozilla's root certificates built in. AI sandbox images copy a certificate file from the host, and its place differs between distributions, so the bundle carries one and the manager names it. The bundle also carries the time-zone database, as the Nix package does.
 
+Sizes on December 23, 2026: the x86-64 bundle is 86 MB and the ARM one 82 MB. Unpacked, the x86-64 one is about 276 MB: 94 MB of server, 78 MB of web reader, 62 MB of pdfium and its libraries (more than half of it Unicode data), 31 MB of agent programs and small files. The private pdfium closure is the price of using the exact pdfium the PDF tests were recorded with. The programs need nothing newer than `GLIBC_2.28`.
+
 ### Signatures
 
 The check is the one plugins and agent recipes use: a cosign bundle with a P-256 key, verified offline by `crates/artifacts`. WordPerch's own public keys are built in, and there are none until the owner makes the release key. `install --key FILE` also trusts a key of your own, for people who build or mirror WordPerch, and records it.
@@ -38,15 +40,17 @@ The check is the one plugins and agent recipes use: a cosign bundle with a P-256
 - A bundle with no signature is refused unless `--unsigned` is given each time. `wordperch status`, the server's log and `GET /api/v2/release` then say it is a local build.
 - A bundle with a signature that doesn't check is always refused. `--unsigned` doesn't change that.
 
+To sign one, sign the manifest's digest as cosign signs an image: push `manifest.json` to a registry as an artifact, run `cosign sign` with the key and an offline signing configuration as [plugin publishing](plugin-publishing.md) describes, and save the cosign bundle. `wordperch-manager bundle sign --file <bundle> --signature <cosign bundle> --output <signed bundle>` puts it in. [#347](https://github.com/StevenBuglione/wordperch/issues/347) makes this part of a release. The key is the owner's and never enters the repository.
+
 ## Two programs, one command name
 
 The manager is `wordperch-manager`, a different program from the server it replaces. In a managed installation, `~/.local/bin/wordperch` is the manager.
 
 - `install`, `update`, `rollback`, `status`, `start`, `stop`, `uninstall` and `schema` are its own.
-- `admin`, `backup`, `plugins`, `agents` and `relay` go to the installed server's own `wordperch`, unchanged, with the installation's folders set. `wordperch admin password` works without naming a folder. While an update runs, these wait their turn like any other change.
+- `admin`, `backup`, `plugins`, `agents` and `relay` go to the installed server's own `wordperch`, unchanged, with the installation's folders set. `wordperch admin password` works without naming a folder. While an update runs, all but `relay` answer that WordPerch is busy, and an update doesn't start until they end.
 - The server's program keeps its name inside the release, `bin/wordperch`. The household's `./start admin password`, the container image and `nix build .#wordperch-server` don't change.
 
-The manager lives in its own folder and only moves forward. An update finishes with the manager that began it. The new release's manager then takes over if it can read the installation's records. A rollback keeps the newer manager, so it can always read what it wrote.
+The manager lives in its own folder and only moves forward. An update finishes with the manager that began it. The new release's manager then takes over if it can read the installation's records, which it is asked to do before the link moves. A rollback keeps the newer manager, so it can always read what it wrote.
 
 ## What an installation holds
 
@@ -64,7 +68,7 @@ Everything is in one folder, `~/.local/share/wordperch`, readable only by its ow
 | `kept/` | What was written after a backup that the server went back to |
 | `settings.env` | Optional `WORDPERCH_*` settings, one per line |
 
-Two user units run it: `wordperch.service` is the server, and `wordperch-update.service` carries out a change. A user service needs lingering to start with the computer. The manager turns it on, which most distributions allow without a password. If not, the result says so and gives the command.
+Two user units run it: `wordperch.service` is the server, and `wordperch-update.service` carries out a change. Their first line names the installation's folder, and the manager never writes over or removes a unit without it. A user service needs lingering to start with the computer. The manager turns it on, which most distributions allow without a password. If not, the result says so and gives the command.
 
 ## An update
 
@@ -82,15 +86,19 @@ The command checks the bundle, writes down what it will do and starts `wordperch
 | `ready` | It answers as the new build, is ready and serves the reader's own files | Goes back |
 | `keep` | The previous release and its backup are recorded, older ones removed | Finished next time |
 
+If the server was stopped before an update, it is stopped again afterwards. The two newest backups stay.
+
 The rule after an interruption is short: before `switch` the update is undone, after it the update goes on from where it was. Writes may have been made on the new version by then, so going on loses nothing. Each step is written to disk before it begins, and doing a step twice gives the same result as doing it once.
 
 Three things pick up an interrupted change:
 
 - systemd restarts `wordperch-update.service` if it is killed.
-- After a power cut, `wordperch.service` starts through the manager. It puts files in order before the server opens the data, then starts the update service.
+- After a power cut, `wordperch.service` starts through the manager. If a change is unfinished and nobody is working on it, the manager starts the update service instead of the server and ends. The update service undoes or finishes the change, then starts the server.
 - Any `wordperch` command that changes something finishes an interrupted change first.
 
-**The rehearsal** sets `WORDPERCH_REHEARSAL=1`, with an empty `PATH` and no session folder. The server then upgrades and serves as usual but starts none of its background work, so a copy never syncs a library, sends a notification or touches the AI sandboxes of the server beside it. A network namespace would be stronger, but Ubuntu doesn't let ordinary users make one.
+If the same change fails five times, for example because the disk is full, the update service stops trying, starts the server as it is and records what is wrong as `server_down`.
+
+**The rehearsal** sets `WORDPERCH_REHEARSAL=1`, with an empty `PATH` and no session folder. The server then upgrades and serves as usual but starts none of its background work, so a copy never syncs a library, sends a notification or touches the AI sandboxes of the server beside it. A network namespace would be stronger, but Ubuntu doesn't let ordinary users make one. The rehearsal also compares the upgraded copy with the original through `backup export-since`. A version that would lose something readers wrote fails here, before it touches the real data.
 
 **The backup** is the server's own snapshot plus the key and plugin packages. Originals never change once stored, so the backup links to them instead of copying.
 
@@ -105,7 +113,9 @@ If the older release can open the database, only the program changes and everyth
 3. The whole newer database moves to `kept/<time>/` too, because the writes file doesn't cover everything, such as chats.
 4. The older database takes its place in one rename.
 
-`wordperch backup import-writes <file>` adds the saved writes to the older version. The manager suggests it and never does it by itself. If the newer server can't run steps 1 and 2, the backup is put back as it was and the whole newer database is still kept.
+`wordperch backup import-writes <file>` adds the saved writes to the older version. The manager suggests it and never does it by itself. If the newer server can't run steps 1 and 2, the older one is asked. If neither can, the backup is put back as it was and the whole newer database is still kept.
+
+If the older version doesn't become ready, the rollback is undone: the newer database comes back from `kept/` and the newer version runs again. After a rollback that worked, the newer release is removed and there is nothing further to go back to.
 
 The version gone back from is recorded, so an automatic update won't choose it again.
 

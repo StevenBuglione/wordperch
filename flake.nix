@@ -33,6 +33,13 @@
         extensions = [ "rustfmt" "clippy" ];
         targets = [ "wasm32-wasip2" ];
       };
+      # The programs of a bundle (#343), for both processors, from one x86-64 or ARM builder.
+      bundleToolchain = pkgs: pkgs.rust-bin.stable."1.100.1".minimal.override {
+        targets = map (cpu: "${cpu}-unknown-linux-gnu") bundleProcessors;
+      };
+      bundleProcessors = [ "x86_64" "aarch64" ];
+      # The oldest glibc a bundle's programs start on: Debian 10, Ubuntu 20.04, RHEL 8 and everything since.
+      bundleGlibc = "2.28";
 
       # pdfium (Apache-2.0, BSD-3-Clause and MIT) for the content helper's PDF jobs (#266). The helper binds it at run
       # time from WORDPERCH_PDFIUM_LIBRARY; the build bakes this store path in as its default, which also keeps it in
@@ -329,43 +336,44 @@
           cp -rL ${src}/shelf $out
         '';
 
+      # What the Rust builds below compile from.
+      serverSources = pkgs: pkgs.lib.fileset.toSource {
+        root = ./.;
+        fileset = pkgs.lib.fileset.unions [
+          ./Cargo.toml
+          ./Cargo.lock
+          ./.cargo/config.toml
+          ./crates
+          ./tools/board
+          ./xtask
+          # wordperch-plugins generates its host bindings from the plugin API's WIT at build time.
+          ./plugins/wit
+          ./plugins/kavita/wordperch-kavita.wasm
+          ./plugins/voice-agents/realtime/wordperch-realtime.wasm
+          ./plugins/fixtures/SHA256SUMS
+          ./plugins/shelf/blocked.json
+          # The host and the SDK read one definition of what a plugin declares.
+          ./plugins/sdk/rust/src/manifest/declared.rs
+          ./plugins/sdk/rust/src/manifest/harness.rs
+          ./plugins/sdk/rust/src/manifest/music.rs
+          ./plugins/sdk/rust/src/manifest/pages.rs
+          ./plugins/sdk/rust/src/manifest/protocol.rs
+          ./plugins/sdk/rust/src/manifest/supply.rs
+          ./plugins/sdk/rust/src/manifest/terminal.rs
+          ./plugins/sdk/rust/src/manifest/thinking.rs
+          ./plugins/sdk/rust/src/manifest/voice.rs
+          ./plugins/sdk/harness/src/checks.rs
+          ./plugins/voice-agents/realtime/src/service.rs
+          ./VERSION
+          (pkgs.lib.fileset.maybeMissing ./CHANGELOG.md)
+        ];
+      };
+
       server = pkgs:
         let
           craneLib = (crane.mkLib pkgs).overrideToolchain (_: shipToolchain pkgs);
-          root = ./.;
-          src = pkgs.lib.fileset.toSource {
-            inherit root;
-            fileset = pkgs.lib.fileset.unions [
-              ./Cargo.toml
-              ./Cargo.lock
-              ./.cargo/config.toml
-              ./crates
-              ./tools/board
-              ./xtask
-              # wordperch-plugins generates its host bindings from the plugin API's WIT at build time.
-              ./plugins/wit
-              ./plugins/kavita/wordperch-kavita.wasm
-              ./plugins/voice-agents/realtime/wordperch-realtime.wasm
-              ./plugins/fixtures/SHA256SUMS
-              ./plugins/shelf/blocked.json
-              # The host and the SDK read one definition of what a plugin declares.
-              ./plugins/sdk/rust/src/manifest/declared.rs
-              ./plugins/sdk/rust/src/manifest/harness.rs
-              ./plugins/sdk/rust/src/manifest/music.rs
-              ./plugins/sdk/rust/src/manifest/pages.rs
-              ./plugins/sdk/rust/src/manifest/protocol.rs
-              ./plugins/sdk/rust/src/manifest/supply.rs
-              ./plugins/sdk/rust/src/manifest/terminal.rs
-              ./plugins/sdk/rust/src/manifest/thinking.rs
-              ./plugins/sdk/rust/src/manifest/voice.rs
-              ./plugins/sdk/harness/src/checks.rs
-              ./plugins/voice-agents/realtime/src/service.rs
-              ./VERSION
-              (pkgs.lib.fileset.maybeMissing ./CHANGELOG.md)
-            ];
-          };
           common = {
-            inherit src;
+            src = serverSources pkgs;
             pname = "wordperch-server";
             version = pkgs.lib.trim (builtins.readFile ./VERSION);
             strictDeps = true;
@@ -391,6 +399,94 @@
           '';
           meta.mainProgram = "wordperch";
         });
+
+      # A bundle's programs (#343): the server, its content helper and the manager as ordinary Linux programs that use the
+      # host's own glibc, 2.28 or newer, instead of the Nix store's. zig brings the old glibc's symbols and links C++
+      # statically, and builds for either processor. docs/v2.0/platform/server-manager.md records why.
+      bundlePrograms = pkgs: cpu:
+        let
+          craneLib = (crane.mkLib pkgs).overrideToolchain (_: bundleToolchain pkgs);
+          target = "${cpu}-unknown-linux-gnu";
+          build = "cargo zigbuild --release --locked --target ${target}.${bundleGlibc} "
+            + "--package wordperch-server --package wordperch-content-helper --package wordperch-manager-cli";
+          common = {
+            src = serverSources pkgs;
+            pname = "wordperch-bundle-programs-${cpu}";
+            version = pkgs.lib.trim (builtins.readFile ./VERSION);
+            strictDeps = true;
+            doCheck = false;
+            nativeBuildInputs = [ pkgs.cargo-zigbuild pkgs.zig ];
+            CARGO_PROFILE_RELEASE_STRIP = "symbols";
+            # UnRAR asks which processor it runs on through a symbol of the compiler's runtime, which zig's own lacks.
+            RUSTFLAGS = pkgs.lib.optionalString (cpu == "x86_64")
+              "-C link-arg=${pkgs.llvmPackages.compiler-rt}/lib/linux/libclang_rt.builtins-x86_64.a";
+            preBuild = "export HOME=$TMPDIR ZIG_GLOBAL_CACHE_DIR=$TMPDIR/zig ZIG_LOCAL_CACHE_DIR=$TMPDIR/zig";
+          };
+        in
+        craneLib.mkCargoDerivation (common // {
+          cargoArtifacts = craneLib.buildDepsOnly (common // { buildPhaseCargoCommand = build; });
+          buildPhaseCargoCommand = build;
+          doInstallCargoArtifacts = false;
+          dontFixup = true;
+          installPhaseCommand = ''
+            install -Dm755 -t $out/bin target/${target}/release/wordperch
+            install -Dm755 -t $out/libexec/wordperch \
+              target/${target}/release/wordperch-content-helper target/${target}/release/wordperch-manager
+          '';
+        });
+
+      # pdfium and every library it needs, with the glibc and loader they were built against, in one flat folder. The
+      # content helper runs through that loader, so the host's libraries never matter to it.
+      bundlePdfium = pkgs: cpu:
+        let target = nixpkgs.legacyPackages."${cpu}-linux";
+        in pkgs.runCommand "wordperch-bundle-pdfium-${cpu}" { nativeBuildInputs = [ pkgs.patchelf ]; } ''
+          mkdir -p $out
+          take() {
+            local name=''${1##*/} needed dir
+            [[ -e $out/$name ]] && return
+            cp -L "$1" "$out/$name" && chmod 755 "$out/$name"
+            for needed in $(patchelf --print-needed "$1"); do
+              for dir in ''${1%/*} $(patchelf --print-rpath "$1" | tr : ' ') ${target.glibc}/lib ${target.stdenv.cc.cc.lib}/lib; do
+                [[ -e $dir/$needed ]] && { take "$dir/$needed"; continue 2; }
+              done
+              echo "$name needs $needed, which isn't in its closure" >&2
+              exit 1
+            done
+          }
+          take ${target.pdfium}/lib/libpdfium.so
+          for name in libdl.so.2 libpthread.so.0 librt.so.1; do take ${target.glibc}/lib/$name; done
+          for file in $out/*; do
+            case ''${file##*/} in ld-linux-*) ;; *) patchelf --remove-rpath "$file" ;; esac
+          done
+        '';
+
+      # A bundle's files as one plain folder without links, laid out as the package above so the server finds everything
+      # beside itself. The web reader goes in web/ from `tools/dev/flutter-reader`; tools/release/bundle adds it and
+      # packs. The helper's launcher uses only the shell's own words: the server starts it with an empty environment.
+      bundleTree = pkgs: cpu:
+        let
+          loader = { x86_64 = "ld-linux-x86-64.so.2"; aarch64 = "ld-linux-aarch64.so.1"; }.${cpu};
+          engine = { x86_64 = "amd64"; aarch64 = "arm64"; }.${cpu};
+        in pkgs.runCommand "wordperch-bundle-tree-${cpu}" { } ''
+          mkdir -p $out/bin $out/lib $out/libexec/wordperch/agent $out/share/wordperch
+          cp ${bundlePrograms pkgs cpu}/bin/wordperch $out/bin/
+          cp ${bundlePrograms pkgs cpu}/libexec/wordperch/wordperch-content-helper $out/libexec/wordperch/
+          cp ${agentHelpers pkgs}/libexec/wordperch/agent/*-linux-${engine} $out/libexec/wordperch/agent/
+          cp -rL ${bundlePdfium pkgs cpu} $out/lib/pdfium
+          cp -rL ${pluginShelf pkgs} $out/share/wordperch/shelf
+          cp -rL ${zoneinfo pkgs} $out/share/wordperch/zoneinfo
+          chmod -R u+w $out
+          rm -rf $out/share/wordperch/zoneinfo/{posix,right}
+          cp ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt $out/share/wordperch/ca-certificates.crt
+          cat > $out/bin/wordperch-content-helper <<'EOF'
+          #!/bin/sh
+          here=''${0%/*}/..
+          export WORDPERCH_PDFIUM_LIBRARY="$here/lib/pdfium/libpdfium.so"
+          exec "$here/lib/pdfium/${loader}" --library-path "$here/lib/pdfium" "$here/libexec/wordperch/wordperch-content-helper" "$@"
+          EOF
+          chmod 755 $out/bin/wordperch-content-helper
+          test -z "$(find $out -type l)"
+        '';
 
       # The server's container image (#270, M10 decision D10): the package above as the service user 10001 with its
       # state, assets and secrets folders, the CA bundle, the time zones and a small shell for operators' commands,
@@ -433,6 +529,12 @@
         wordperch-agent-helpers = agentHelpers pkgs;
         wordperch-plugin-shelf = pluginShelf pkgs;
         wordperch-image = image pkgs;
+        wordperch-bundle-programs-x86_64 = bundlePrograms pkgs "x86_64";
+        wordperch-bundle-programs-aarch64 = bundlePrograms pkgs "aarch64";
+        wordperch-bundle-tree-x86_64 = bundleTree pkgs "x86_64";
+        wordperch-bundle-tree-aarch64 = bundleTree pkgs "aarch64";
+        wordperch-bundle-pdfium-x86_64 = bundlePdfium pkgs "x86_64";
+        wordperch-bundle-pdfium-aarch64 = bundlePdfium pkgs "aarch64";
         # Plain nixpkgs, without this flake's overlays: its rustc and LLD are the ones the fixtures were always built with.
         plugin-fixtures = pluginFixtures nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
         guest-libraries = guestLibraries nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};

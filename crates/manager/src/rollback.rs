@@ -1,0 +1,53 @@
+use wordperch_manager_api::{Change, Code, Kind, Outcome, Problem, Service, Watch};
+
+use crate::operation::Operation;
+use crate::{Host, Installer, SERVICE};
+
+impl<H: Host> Installer<H> {
+    pub(crate) fn roll_back(&self, dry_run: bool, watch: &dyn Watch) -> Result<Change, Problem> {
+        self.installed()?;
+        self.host.check_services()?;
+        let lock = if dry_run { None } else { Some(self.alone(watch)?) };
+        let record = self.installed()?;
+        let current = self.current(&record)?;
+        let previous = record.previous.clone().ok_or_else(|| {
+            Problem::new(
+                Code::NothingToGoBackTo,
+                format!("{} is the only version here.", current.words()),
+            )
+        })?;
+        let opens = self.manifest(&previous.release)?.opens(self.database()?);
+        if !opens && previous.backup.is_none() {
+            return Err(Problem::new(
+                Code::NothingToGoBackTo,
+                format!(
+                    "{} can't open your data, and there is no backup from before the update.",
+                    previous.release.words()
+                ),
+            ));
+        }
+        if dry_run {
+            let mut change = self.change(Outcome::Planned, Some(previous.release.clone()));
+            change.plan.push(format!("Stop {}", current.words()));
+            if !opens {
+                change.plan.push(
+                    "Save what was written since the update to a file, then put back the data from just before it"
+                        .to_owned(),
+                );
+            }
+            change.plan.push(format!("Start {}", previous.release.words()));
+            change.from = Some(current);
+            return Ok(change);
+        }
+        self.write_units()?;
+        let mut operation = Operation::new(Kind::Rollback, current, previous.release)?;
+        operation.backup = previous.backup;
+        operation.was_running = matches!(
+            self.host.state(SERVICE),
+            Service::Running | Service::Starting | Service::Failed
+        );
+        self.note_down(&operation)?;
+        drop(lock);
+        self.outcome(&self.hand_over(&operation.id, watch)?, Outcome::WentBack)
+    }
+}

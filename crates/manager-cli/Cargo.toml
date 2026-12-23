@@ -1,0 +1,29 @@
+[package]
+name = "wordperch-manager-cli"
+description = "The `wordperch-manager` program, which people and agents run as `wordperch`: arguments, words and exit statuses."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "root"
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "wordperch-manager"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+serde_json.workspace = true
+wordperch-manager = { path = "../manager" }
+wordperch-manager-api = { path = "../manager-api" }
+wordperch-net = { path = "../net" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+tempfile = "3"

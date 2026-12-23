@@ -184,8 +184,8 @@ fn the_release_build_copies_every_plugin_file_the_server_includes() {
     let read = |file: &str| std::fs::read_to_string(root.join(file)).expect("a build file");
     let (flake, copied) = (read("flake.nix"), read("tools/dev/rust-flake"));
     let server = copied.split("$kind == plugins").next().expect("the server's files");
-    let (_, sources) = flake.split_once("server = pkgs:").expect("the server's derivation");
-    let (sources, _) = sources.split_once("common = {").expect("the server's sources");
+    let (_, sources) = flake.split_once("serverSources = pkgs:").expect("the server's sources");
+    let (sources, _) = sources.split_once("server = pkgs:").expect("the server's derivation");
     let included: BTreeSet<String> = tracked_rust_files(&root)
         .iter()
         .map(|path| path.to_string_lossy().into_owned())

@@ -1,0 +1,527 @@
+{
+  "anyOf": [
+    {
+      "$ref": "#/$defs/Answer"
+    },
+    {
+      "$ref": "#/$defs/Progress"
+    }
+  ],
+  "title": "What wordperch prints with --json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Answer": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "command": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Result"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Problem"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "format",
+        "command",
+        "ok"
+      ]
+    },
+    "Result": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Status"
+        },
+        {
+          "$ref": "#/$defs/Change"
+        }
+      ]
+    },
+    "Status": {
+      "type": "object",
+      "properties": {
+        "installed": {
+          "type": "boolean"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "address": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "release": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Release"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "service": {
+          "$ref": "#/$defs/Service"
+        },
+        "ready": {
+          "type": "boolean"
+        },
+        "startsWithComputer": {
+          "type": "boolean"
+        },
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Release"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wentBackFrom": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Release"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "operation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Operation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Note"
+          }
+        }
+      },
+      "required": [
+        "installed",
+        "folder",
+        "service",
+        "ready",
+        "startsWithComputer",
+        "notes"
+      ]
+    },
+    "Release": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "build": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "commit": {
+          "type": "string"
+        },
+        "localBuild": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "build",
+        "commit",
+        "localBuild"
+      ]
+    },
+    "Service": {
+      "type": "string",
+      "enum": [
+        "running",
+        "starting",
+        "stopped",
+        "failed",
+        "missing"
+      ]
+    },
+    "Operation": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "step": {
+          "$ref": "#/$defs/Step"
+        },
+        "finished": {
+          "type": "boolean"
+        },
+        "from": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Release"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "to": {
+          "$ref": "#/$defs/Release"
+        },
+        "startedAt": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Problem"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "step",
+        "finished",
+        "to",
+        "startedAt"
+      ]
+    },
+    "Kind": {
+      "type": "string",
+      "enum": [
+        "install",
+        "update",
+        "rollback"
+      ]
+    },
+    "Step": {
+      "type": "string",
+      "enum": [
+        "check",
+        "unpack",
+        "rehearse",
+        "stop",
+        "backup",
+        "switch",
+        "start",
+        "ready",
+        "keep",
+        "undo",
+        "goBack",
+        "done"
+      ]
+    },
+    "Problem": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/Code"
+        },
+        "message": {
+          "type": "string"
+        },
+        "cause": {
+          "type": "string"
+        },
+        "fix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "safeToRetry": {
+          "type": "boolean"
+        },
+        "needsPerson": {
+          "type": "boolean"
+        },
+        "details": {
+          "$ref": "#/$defs/Details"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "cause",
+        "safeToRetry",
+        "needsPerson",
+        "details"
+      ]
+    },
+    "Code": {
+      "type": "string",
+      "enum": [
+        "bad_arguments",
+        "bundle_missing",
+        "bundle_damaged",
+        "bundle_unsigned",
+        "bundle_signature_unknown",
+        "bundle_for_another_computer",
+        "bundle_too_new",
+        "bundle_older",
+        "bundle_cant_open_data",
+        "key_unreadable",
+        "not_installed",
+        "other_version_installed",
+        "nothing_to_go_back_to",
+        "no_user_services",
+        "port_in_use",
+        "disk_space",
+        "folder_refused",
+        "unexpected_files",
+        "confirmation_needed",
+        "running_as_root",
+        "busy",
+        "rehearsal_failed",
+        "update_went_back",
+        "interrupted",
+        "rollback_undone",
+        "server_not_ready",
+        "server_down",
+        "backup_failed",
+        "record_unreadable",
+        "failed"
+      ]
+    },
+    "Details": {
+      "type": "object",
+      "properties": {
+        "step": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Step"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "running": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Release"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kept": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KeptWrites"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "files"
+      ]
+    },
+    "KeptWrites": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string"
+        },
+        "file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "writes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "addBack": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "folder"
+      ]
+    },
+    "Note": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "fix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "needsPerson": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "message",
+        "needsPerson"
+      ]
+    },
+    "Change": {
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "$ref": "#/$defs/Outcome"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "address": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "from": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Release"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Release"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kept": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KeptWrites"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "plan": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Note"
+          }
+        }
+      },
+      "required": [
+        "outcome",
+        "folder",
+        "plan",
+        "notes"
+      ]
+    },
+    "Outcome": {
+      "type": "string",
+      "enum": [
+        "installed",
+        "alreadyInstalled",
+        "updated",
+        "alreadyCurrent",
+        "wentBack",
+        "started",
+        "alreadyRunning",
+        "stopped",
+        "alreadyStopped",
+        "uninstalled",
+        "nothingInstalled",
+        "planned"
+      ]
+    },
+    "Progress": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "step": {
+          "$ref": "#/$defs/Step"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "step",
+        "message"
+      ]
+    }
+  },
+  "description": "An Answer is the one document on standard output. Progress goes to standard error, one document per line."
+}

@@ -1,0 +1,197 @@
+use std::ffi::OsString;
+use std::path::PathBuf;
+
+use clap::{Args, Parser, Subcommand};
+
+const VERSION: &str = include_str!("../../../VERSION");
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "wordperch",
+    version = VERSION.trim(),
+    about = "Install, update and look after WordPerch on this computer",
+    after_help = "The server's own commands work here too: admin, backup, plugins, agents and relay.",
+    disable_help_subcommand = true,
+    arg_required_else_help = true
+)]
+pub(crate) struct Line {
+    #[arg(
+        long,
+        global = true,
+        value_name = "FOLDER",
+        help = "The installation's folder, when it isn't the usual one"
+    )]
+    pub(crate) folder: Option<PathBuf>,
+    #[arg(long, global = true, help = "Answer with one JSON document")]
+    pub(crate) json: bool,
+    #[command(subcommand)]
+    pub(crate) command: Command,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct Source {
+    #[arg(
+        long,
+        value_name = "BUNDLE",
+        help = "The WordPerch bundle, a .tar file on this computer"
+    )]
+    pub(crate) file: PathBuf,
+    #[arg(long, help = "Accept a bundle nobody signed, such as one you built yourself")]
+    pub(crate) unsigned: bool,
+    #[arg(long, help = "Check everything and say what would happen, without doing it")]
+    pub(crate) dry_run: bool,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct Plan {
+    #[arg(long, help = "Say what would happen, without doing it")]
+    pub(crate) dry_run: bool,
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum Command {
+    #[command(about = "Install WordPerch for you, without administrator rights")]
+    Install {
+        #[command(flatten)]
+        source: Source,
+        #[arg(long, value_parser = clap::value_parser!(u16).range(1024..), help = "The port it answers on, 8785 unless you choose another")]
+        port: Option<u16>,
+        #[arg(
+            long,
+            value_name = "FILE",
+            help = "Also trust bundles signed with this cosign public key"
+        )]
+        key: Option<PathBuf>,
+        #[arg(long, help = "Install without starting the server")]
+        no_start: bool,
+    },
+    #[command(about = "Move to a newer version, and go back by itself if it doesn't work")]
+    Update {
+        #[command(flatten)]
+        source: Source,
+    },
+    #[command(about = "Return to the version before the last update")]
+    Rollback {
+        #[command(flatten)]
+        plan: Plan,
+    },
+    #[command(about = "Show what is installed and whether it works")]
+    Status,
+    #[command(about = "Start the server")]
+    Start {
+        #[command(flatten)]
+        plan: Plan,
+    },
+    #[command(about = "Stop the server")]
+    Stop {
+        #[command(flatten)]
+        plan: Plan,
+    },
+    #[command(about = "Remove WordPerch and keep your books and data")]
+    Uninstall {
+        #[arg(long, help = "Delete the books, data and backups too")]
+        delete_data: bool,
+        #[arg(
+            long,
+            value_name = "NAME",
+            requires = "delete_data",
+            help = "The folder's name, to confirm deleting the data"
+        )]
+        confirm: Option<String>,
+        #[command(flatten)]
+        plan: Plan,
+    },
+    #[command(about = "Print the JSON Schema of every --json answer")]
+    Schema,
+    #[command(about = "Run one of the server's own commands", hide = true)]
+    Server {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<OsString>,
+    },
+    #[command(hide = true)]
+    Serve,
+    #[command(hide = true)]
+    Resume,
+    #[command(hide = true)]
+    Bundle {
+        #[command(subcommand)]
+        work: Work,
+    },
+    #[command(external_subcommand)]
+    Own(Vec<OsString>),
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum Work {
+    Pack {
+        #[arg(long)]
+        tree: PathBuf,
+        #[arg(long)]
+        manager: PathBuf,
+        #[arg(long)]
+        build: u32,
+        #[arg(long)]
+        commit: String,
+        #[arg(long)]
+        processor: String,
+        #[arg(long)]
+        glibc: String,
+        #[arg(long)]
+        output: PathBuf,
+    },
+    Sign {
+        #[arg(long)]
+        file: PathBuf,
+        #[arg(long)]
+        signature: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+    },
+}
+
+impl Command {
+    pub(crate) fn name(&self) -> &'static str {
+        match self {
+            Self::Install { .. } => "install",
+            Self::Update { .. } => "update",
+            Self::Rollback { .. } => "rollback",
+            Self::Status => "status",
+            Self::Start { .. } => "start",
+            Self::Stop { .. } => "stop",
+            Self::Uninstall { .. } => "uninstall",
+            Self::Schema => "schema",
+            Self::Server { .. } | Self::Own(_) => "server",
+            Self::Serve => "serve",
+            Self::Resume => "resume",
+            Self::Bundle { .. } => "bundle",
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::CommandFactory as _;
+
+    use super::*;
+
+    #[test]
+    fn the_command_line_is_sound() {
+        Line::command().debug_assert();
+    }
+
+    #[test]
+    fn the_servers_own_commands_pass_through_untouched() {
+        let line = Line::try_parse_from(["wordperch", "admin", "password", "ada"]).unwrap();
+        let Command::Own(args) = line.command else {
+            panic!("admin belongs to the server");
+        };
+        assert_eq!(args, ["admin", "password", "ada"]);
+    }
+
+    #[test]
+    fn deleting_data_is_never_confirmed_by_accident() {
+        assert!(Line::try_parse_from(["wordperch", "uninstall", "--confirm", "wordperch"]).is_err());
+        assert!(Line::try_parse_from(["wordperch", "install"]).is_err());
+        assert!(Line::try_parse_from(["wordperch", "install", "--file", "x", "--port", "80"]).is_err());
+    }
+}

@@ -12,10 +12,10 @@ Every crate declares its layer in `[package.metadata.wordperch] layer = "..."`.
 | `api` | One crate per domain, `crates/<domain>-api`: its traits, value types and failures, plus a `contract` feature with the tests every implementation must pass | other api crates and `core`. Never an IO crate: rusqlite, tokio, reqwest, hyper, axum, wasmtime, bollard or `store` |
 | `domain` | The implementation, `crates/<domain>` | its own api crate, other api crates and platform crates. Never another domain crate |
 | `adapter` | `http`, the way in | api and platform crates. Never a domain crate, except in its own tests |
-| `root` | `server`: `lib.rs` names the implementation of every trait in one `Wired` type, and `main.rs` is the command line | anything. Nothing depends on it |
+| `root` | `server`: `lib.rs` names the implementation of every trait in one `Wired` type, and `main.rs` is the command line. `manager-cli`: the command line of [the server manager](../v2.0/platform/server-manager.md) | anything. Nothing depends on it |
 | `tooling` | `testkit`, `conformance`, `architecture`, `xtask` and [`tools/board`](board.md) | anything, as dev-dependencies. Never shipped |
 
-A domain's tests may use `testkit` and `store`'s testing support, but never another domain. Third-party crates are confined too: axum to the adapters and the root, wasmtime to `plugins`, bollard to `agents`, pdfium and unrar to the content helper, and rmcp to `mcp`, the domain that serves the WordPerch MCP tools.
+A domain's tests may use `testkit` and `store`'s testing support, but never another domain. Third-party crates are confined too: axum to the adapters and the root, wasmtime to `plugins`, bollard to `agents`, pdfium and unrar to the content helper, rmcp to `mcp`, the domain that serves the WordPerch MCP tools, and tar and zstd to `manager`.
 
 ## The service pattern
 
@@ -40,7 +40,8 @@ Async trait methods return `impl Future<Output = ...> + Send`. `async-trait` is 
 - **Layers and boundaries** (`tests/boundaries.rs`, `tests/rules.rs`, `tests/confinement.rs`): a dependency that crosses the table above, a member without a layer, workspace lint settings or edition 2024, and a banned crate (`async-trait`, `lazy_static`, `once_cell`, `openssl`).
 - **Contracts** (`tests/public_api.rs`): every api crate's public surface is snapshotted in `public-api.txt`, and a change fails until the snapshot is updated with `UPDATE_PUBLIC_API=1`. Every api crate that has an implementation ships a `contract` feature, and the implementation runs it in `tests/contract.rs`.
 - **Comments** (`cargo xtask comments`): none in Rust, Dart, Kotlin or Swift.
-- **Sources** (`tests/sources.rs`): no file over 600 lines; no `pub use` glob; no process launcher outside the content helper; no SQL in `http` except in its test modules, enforced by `crates/http/clippy.toml`.
+- **Sources** (`tests/sources.rs`): no file over 600 lines; no `pub use` glob; no process launcher outside the content helper, the Podman service and the server manager's `host.rs`; no SQL in `http` except in its test modules, enforced by `crates/http/clippy.toml`.
+- **The server manager** (`tests/manager.rs`): `manager` and `manager-api` print nothing, read no terminal and never exit. `manager-cli` does.
 - **Lints** (`cargo xtask lints`): the workspace lint set, with `pedantic` and the restriction lints in `Cargo.toml`. A lint is silenced only by `#[expect(lint, reason = "...")]`, which fails once nothing needs it. `tests/sources.rs` refuses an inner `#![allow]`, which clippy's `allow_attributes` does not check, except `dead_code` in a test support module that several test files share.
 
 ### Plugins and the SDK

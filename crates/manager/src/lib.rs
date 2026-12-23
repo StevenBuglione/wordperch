@@ -1,0 +1,105 @@
+use workspace_hack as _;
+
+mod back;
+pub mod bundle;
+mod files;
+mod health;
+pub mod host;
+mod install;
+mod keys;
+mod layout;
+mod lock;
+mod operation;
+mod record;
+mod remove;
+mod rollback;
+mod run;
+mod settings;
+mod status;
+mod steps;
+mod uninstall;
+mod units;
+mod update;
+
+use std::io;
+use std::path::PathBuf;
+
+use wordperch_manager_api::{Bundle, Change, Code, Install, Manager, Problem, Removal, Status, Trust, Watch};
+
+pub use health::Expected;
+pub use host::{Host, Run, System};
+pub use keys::read_key;
+pub use layout::{COMMAND, MANAGER_PROGRAM, Place, SERVER_PROGRAM, SERVICE, UPDATER};
+pub use lock::Lock;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Outside {
+    pub units: PathBuf,
+    pub commands: PathBuf,
+}
+
+#[derive(Debug)]
+pub struct Installer<H> {
+    pub(crate) place: Place,
+    pub(crate) outside: Outside,
+    pub(crate) host: H,
+}
+
+impl<H: Host> Installer<H> {
+    pub fn new(place: Place, outside: Outside, host: H) -> Self {
+        Self { place, outside, host }
+    }
+
+    pub fn place(&self) -> &Place {
+        &self.place
+    }
+}
+
+impl<H: Host> Manager for Installer<H> {
+    fn install(&self, request: &Install, watch: &dyn Watch) -> Result<Change, Problem> {
+        self.install_bundle(request, watch)
+    }
+
+    fn update(&self, bundle: &Bundle, watch: &dyn Watch) -> Result<Change, Problem> {
+        self.update_from(bundle, watch)
+    }
+
+    fn rollback(&self, dry_run: bool, watch: &dyn Watch) -> Result<Change, Problem> {
+        self.roll_back(dry_run, watch)
+    }
+
+    fn start(&self, dry_run: bool) -> Result<Change, Problem> {
+        self.start_server(dry_run)
+    }
+
+    fn stop(&self, dry_run: bool) -> Result<Change, Problem> {
+        self.stop_server(dry_run)
+    }
+
+    fn uninstall(&self, removal: &Removal) -> Result<Change, Problem> {
+        self.remove_everything(removal)
+    }
+
+    fn status(&self) -> Result<Status, Problem> {
+        self.look()
+    }
+}
+
+pub(crate) fn failed(what: &str, error: &io::Error) -> Problem {
+    let code = if error.kind() == io::ErrorKind::StorageFull {
+        Code::DiskSpace
+    } else {
+        Code::Failed
+    };
+    Problem::new(code, format!("WordPerch couldn't {what}: {error}."))
+}
+
+pub(crate) fn now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(i64::MAX))
+}
+
+pub(crate) fn unsigned(trust: Trust) -> bool {
+    trust == Trust::Unsigned
+}

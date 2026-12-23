@@ -94,10 +94,11 @@ const LAUNCHES: &[&str] = &[
     "crates/content/src/helper.rs",
     "crates/agents/src/service.rs",
     "crates/architecture/src/lib.rs",
+    "crates/manager/src/host.rs",
 ];
 
 #[test]
-fn only_the_helper_the_podman_service_and_the_architecture_tests_start_host_processes() {
+fn only_named_places_start_host_processes() {
     let workspace = Workspace::load().expect("cargo metadata");
     let shipped: Vec<String> = tracked_rust_files(&workspace.root)
         .into_iter()
