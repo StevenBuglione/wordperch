@@ -1,3 +1,5 @@
+import 'package:characters/characters.dart';
+
 import '../data/api/models.g.dart' as wire;
 import 'wire_values.dart';
 
@@ -14,12 +16,14 @@ class AiAccount {
       lastUsed = v.lastUsedAt,
       harness = v.harness,
       monogram = v.monogram,
+      disclosure = v.disclosure,
       tasks = v.tasks ?? const [] {
     if (!validProvider(id)) throw const ApiFailure(502, 'invalid_provider');
   }
   final String id, label, domain, state, method;
   final String? reason, cost, privacy, harness, monogram;
   final List<String> tasks;
+  final wire.AiDisclosure? disclosure;
   final int? lastUsed;
   bool get key => method == 'api_key';
   bool get linked => state == 'connected' || state == 'other_account';
@@ -31,13 +35,21 @@ class AiAccount {
         'connected',
       }.contains(state) &&
       const {'device_code', 'paste_code', 'api_key'}.contains(method);
+  Uri? get manageAt {
+    final page = Uri.tryParse(disclosure?.manage ?? '');
+    return page != null && page.scheme == 'https' && page.host.isNotEmpty
+        ? page
+        : null;
+  }
+
   bool get canStart => available && (state != 'connected' || key);
   String get badge =>
       monogram ??
       switch (id) {
         'claude' => 'CL',
         'openrouter' => 'OR',
-        _ => 'CG',
+        'codex' || 'chatgpt' => 'CG',
+        _ => label.trim().characters.take(2).toUpperCase().string,
       };
   String get status => switch (state) {
     'connected' => 'Connected',
@@ -76,13 +88,17 @@ class AiAccount {
 bool validProvider(String v) => RegExp(r'^[a-z0-9-]{1,40}$').hasMatch(v);
 
 Iterable<AiAccount> chatAccounts(List<AiAccount> accounts) sync* {
-  for (final ids in const [
+  const order = [
     {'claude'},
     {'chatgpt', 'codex', 'openai'},
     {'openrouter'},
-  ]) {
+  ];
+  for (final ids in order) {
     yield* accounts.where((a) => ids.contains(a.id));
   }
+  yield* accounts.where(
+    (a) => a.tasks.contains('ask') && !order.any((ids) => ids.contains(a.id)),
+  );
 }
 
 class SignInLink {

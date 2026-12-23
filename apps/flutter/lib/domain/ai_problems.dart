@@ -66,6 +66,10 @@ String? aiProblem(String code) {
       '$name is still working on your last request. Try again in a moment.',
     'unsupported' => '$name can’t do this in WordPerch. Choose another model.',
     'cancelled' => 'Stopped. Nothing more will be sent.',
+    'agreement_required' || 'agreement_changed' =>
+      'Before $name can answer, read what it keeps and agree to it in Settings, under Intelligence. Nothing was sent.',
+    'adults_only' =>
+      '$name is only for people who are 18 or older. Choose another model.',
     'operator_only' =>
       'Only your server’s owner can use $name here. Choose another model.',
     _ => null,

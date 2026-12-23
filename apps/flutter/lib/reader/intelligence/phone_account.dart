@@ -36,7 +36,9 @@ class PhoneAccountPage extends StatelessWidget {
     final w = context.words;
     final a = account;
     final here = list.personal && a.available;
-    final removable = a.linked || a.key && a.state == 'needs_sign_in';
+    final removable =
+        a.linked ||
+        (a.key || a.disclosure != null) && a.state == 'needs_sign_in';
     final starts = here && a.canStart && !a.linked;
     return PhoneSettingsPage(a.label, [
       _Summary(a),
@@ -104,14 +106,15 @@ class PhoneAccountPage extends StatelessWidget {
               onTap: busy ? null : connect,
             ),
           PhoneRow(
-            w.connectManageAt(a.domain),
+            w.connectManageAt((a.manageAt ?? Uri.https(a.domain)).host),
             disclosure: false,
             trailing: WpGlyph(
               Icons.open_in_new,
               size: 20,
               color: Tones.of(context).secondary,
             ),
-            onTap: () => openProvider(context, Uri.https(a.domain)),
+            onTap: () =>
+                openProvider(context, a.manageAt ?? Uri.https(a.domain)),
           ),
         ]),
       if (here && removable)

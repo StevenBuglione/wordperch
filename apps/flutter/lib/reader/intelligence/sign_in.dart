@@ -11,6 +11,7 @@ import '../../ui/scan_code.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import 'account_terms.dart';
 import 'connect_sheet.dart';
 import 'sign_in_controller.dart';
 import 'sign_in_problem.dart';
@@ -158,6 +159,8 @@ class _AccountSignInState extends State<AccountSignIn> {
         ? 'Connected'
         : qr
         ? 'Scan to sign in'
+        : step == ConnectionStep.terms
+        ? context.words.connectTermsTitle(a.label)
         : a.key
         ? '${a.action} · ${a.label}'
         : 'Sign in to ${a.label}';
@@ -178,7 +181,9 @@ class _AccountSignInState extends State<AccountSignIn> {
               onPressed: () => flow.start(),
               child: Text(context.words.optionsDepartureChangeServerAction),
             ),
-          ] else if (step == ConnectionStep.starting)
+          ] else if (step == ConnectionStep.terms)
+            AccountTerms(flow)
+          else if (step == ConnectionStep.starting)
             const Center(child: CircularProgressIndicator.adaptive())
           else if (done) ...[
             const WpGlyph(Icons.check_circle_outline, size: 48),

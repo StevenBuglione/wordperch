@@ -11,6 +11,7 @@ import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../settings/form_sheet.dart';
+import 'account_terms.dart';
 import 'provider_tile.dart';
 import 'sign_in.dart';
 import 'sign_in_controller.dart';
@@ -90,6 +91,7 @@ class _ConnectSheetState extends State<ConnectSheet> {
     return switch (flow.step) {
       ConnectionStep.connected => w.optionsAiConnected,
       ConnectionStep.qr => w.optionsAiScanTitle,
+      ConnectionStep.terms => w.connectTermsTitle(account.label),
       _ => w.optionsAiConnect(account.label),
     };
   }
@@ -174,6 +176,7 @@ class _ConnectSheetState extends State<ConnectSheet> {
           child: Text(w.optionsAiContinue),
         ),
       ],
+      ConnectionStep.terms => [AccountTerms(flow)],
       ConnectionStep.connected => [
         Semantics(
           liveRegion: true,

@@ -37,6 +37,43 @@ const sampleAccounts = [
   },
 ];
 
+class SampleAgreement {
+  bool given = false;
+
+  List<Map<String, Object?>> get accounts => [
+    ...sampleAccounts,
+    {
+      'provider': 'sample-antigravity',
+      'label': 'Antigravity',
+      'method': 'paste_code',
+      'state': 'signed_out',
+      'domain': 'google.example.test',
+      'harness': 'wordperch-antigravity',
+      'cost': 'Uses your own Google account and its limits.',
+      'dataHandling':
+          'Your conversation and the passages it needs go to Google.',
+      'tasks': ['explain', 'ask'],
+      'disclosure': {
+        'version': 'sample',
+        'adultsOnly': true,
+        'points': [
+          'Google stores your prompts and the answers. People at Google may review them, and Google states no retention period. To delete them, contact Google.',
+          'Signing out in WordPerch removes only the sign-in on your server. To revoke access fully, remove Antigravity in your Google Account under Connections.',
+          'Requests use your Antigravity (Gemini) quota, which you share with your own Antigravity use. One short explanation used about 1% of a weekly allowance in testing.',
+          'WordPerch sends your conversation, the passages it needs and what WordPerch’s own tools look up in your books. It never sends a whole book.',
+        ],
+        'manage': 'https://google.example.test/connections',
+        'agreed': given,
+      },
+    },
+  ];
+
+  http.Response agree() {
+    given = true;
+    return http.Response('', 204);
+  }
+}
+
 http.Response sampleSignIn(String method, String path) {
   final provider = path.split('/')[2];
   final body = switch (method) {
@@ -45,7 +82,7 @@ http.Response sampleSignIn(String method, String path) {
       'flow': 'sample-sign-in-flow-0001',
       'domain': '$provider.example.test',
       'authorizeUrl': 'https://$provider.example.test/device',
-      'userCode': 'WREN-4821',
+      if (provider != 'sample-antigravity') 'userCode': 'WREN-4821',
       'expiresAt':
           DateTime.now()
               .add(const Duration(minutes: 10))

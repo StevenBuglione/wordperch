@@ -1424,6 +1424,11 @@ class ReaderStrings {
   String get connectOpenAgain => _language == 'es' ? "Abrir la página de nuevo" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ ţĥé þåĝé åĝåîñ ŏñé ţŵ⟧" : "Open the page again";
   String get connectOtherDevice => _language == 'es' ? "Usar otro dispositivo" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé åñöţĥéŕ đéʋîçé ŏñé ţ⟧" : "Use another device";
   String get connectPasteCode => _language == 'es' ? "Inicia sesión y vuelve aquí para pegar el código que recibas." : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñ îñ, ţĥéñ çöɱé ƀåçķ åñđ þåšţé ţĥé çöđé ýöû’ŕé ĝîʋéñ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "Sign in, then come back and paste the code you’re given.";
+  String get connectTermsAdults => _language == 'es' ? "Esta cuenta es solo para personas de 18 años o más." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš åççöûñţ îš öñļý ƒöŕ þéöþļé ŵĥö åŕé 18 öŕ öļđéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "This account is only for people who are 18 or older.";
+  String get connectTermsAgree => _language == 'es' ? "Acepto" : kDebugMode && _language == 'en-XA' ? "⟦Î åĝŕéé ŏñ⟧" : "I agree";
+  String get connectTermsAgreeAdult => _language == 'es' ? "Tengo 18 años o más y acepto" : kDebugMode && _language == 'en-XA' ? "⟦Î’ɱ 18 öŕ öļđéŕ åñđ Î åĝŕéé ŏñé ţŵŏ⟧" : "I’m 18 or older and I agree";
+  String get connectTermsChanged => _language == 'es' ? "Esto ha cambiado desde que lo abriste. Vuelve a leerlo antes de aceptar." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ĥåš çĥåñĝéđ šîñçé ýöû öþéñéđ îţ. Ŕéåđ îţ åĝåîñ ƀéƒöŕé ýöû åĝŕéé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧" : "This has changed since you opened it. Read it again before you agree.";
+  String connectTermsTitle(Object? v1) => _language == 'es' ? "Antes de conectar $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ɓéƒöŕé ýöû çöññéçţ $v1 ŏñé ţŵ⟧" : "Before you connect $v1";
   String dateDayMonth(Object? v1, Object? v2) => _language == 'es' ? "$v2 $v1" : kDebugMode && _language == 'en-XA' ? "⟦$v1 $v2 ŏ⟧" : "$v1 $v2";
   String dateDayMonthYear(Object? v1, Object? v2, Object? v3) => _language == 'es' ? "$v2 $v1 $v3" : kDebugMode && _language == 'en-XA' ? "⟦$v1 $v2, $v3 ŏ⟧" : "$v1 $v2, $v3";
   String get kitAllowOnce => _language == 'es' ? "Permitir una vez" : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ öñçé ŏñé⟧" : "Allow once";

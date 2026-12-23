@@ -7,6 +7,7 @@ import '../../data/api.dart' show ApiFailure;
 
 enum ConnectionStep {
   confirm,
+  terms,
   starting,
   device,
   paste,
@@ -34,7 +35,7 @@ class SignInController extends ChangeNotifier {
     }
   }
   final AiAccounts accounts;
-  final AiAccount account;
+  AiAccount account;
   final String surface;
   final bool qrOnly;
   String? _reference;
@@ -51,6 +52,40 @@ class SignInController extends ChangeNotifier {
     _timer?.cancel();
     step = next;
     notifyListeners();
+  }
+
+  bool get mustAgree => account.disclosure?.agreed == false;
+
+  Future<void> agree() async {
+    final shown = account.disclosure;
+    if (_closed || saving || shown == null || step != ConnectionStep.terms) {
+      return;
+    }
+    saving = true;
+    problem = null;
+    notifyListeners();
+    try {
+      await accounts.agree(account, shown);
+      final now = await accounts.read(account.id);
+      if (now != null) account = now;
+    } on Object catch (e) {
+      _explain(e);
+      problem ??= 'unreachable';
+      try {
+        final now = await accounts.read(account.id);
+        if (now != null) account = now;
+      } on Object catch (_) {}
+    } finally {
+      saving = false;
+    }
+    if (_closed) return;
+    if (problem != null || mustAgree) {
+      notifyListeners();
+    } else if (account.state == 'connected') {
+      _show(ConnectionStep.connected);
+    } else {
+      await start();
+    }
   }
 
   void _explain(Object error) => problem = error is! ApiFailure
@@ -84,6 +119,8 @@ class SignInController extends ChangeNotifier {
         qr = handoff.url;
         _show(ConnectionStep.qr);
         _poll(version, handoff.expires);
+      } else if (mustAgree) {
+        _show(ConnectionStep.terms);
       } else if (account.key) {
         _show(ConnectionStep.key);
       } else {
