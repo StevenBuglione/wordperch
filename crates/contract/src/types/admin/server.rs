@@ -315,6 +315,13 @@ pub struct SetupProgress {
     )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ai: Option<serde_json::Value>,
+    #[wire(
+        optional,
+        description = "The server's encryption key: ready, unavailable because it can't be saved or read, or lost while saved sign-ins still need it.",
+        schema = r#"{"enum": ["ready", "unavailable", "lost"]}"#
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<serde_json::Value>,
     #[serde(default)]
     #[wire(optional, nullable)]
     pub found: Option<SetupFound>,

@@ -31,7 +31,6 @@ def verify(browser, width, height):
         def admin(task):
             return subprocess.check_output([server, "admin", task], env=env, text=True,
                                            stderr=subprocess.DEVNULL).strip()
-        admin("init-key")
         claim = admin("claim")
         process = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         page = browser.new_page(viewport={"width": width, "height": height})
@@ -91,7 +90,7 @@ def verify_phone(browser, screens=None, text=1):
     with fixture_server() as (tmp, _, server, _, env, wp):
         env.pop("WORDPERCH_KAVITA_URL")
         env.pop("WORDPERCH_ALLOW_READER_ADMISSION")
-        subprocess.run([server, "admin", "init-key"], env=env, check=True, stderr=subprocess.DEVNULL)
+        key = Path(env["WORDPERCH_KEY_FILE"])
         log = tmp / "server.log"
         with log.open("w") as output:
             process = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=output)
@@ -125,6 +124,7 @@ def verify_phone(browser, screens=None, text=1):
         try:
             wait_for_server(wp, process)
             link, code = printed_link(log, process)
+            assert key.stat().st_mode & 0o777 == 0o600, "the first start made no private key"
             page.goto(wp.origin + "/reader/")
             accessible(page)
             heading("Set up your server")
@@ -206,6 +206,59 @@ def verify_phone(browser, screens=None, text=1):
             stop(process)
 
 
+def verify_missing_key(browser, screens=None):
+    """A server that can't save its key says so in setup, and works once the folder is there."""
+    with fixture_server() as (tmp, _, server, _, env, wp):
+        env.pop("WORDPERCH_KAVITA_URL")
+        folder = tmp / "secrets"
+        env["WORDPERCH_KEY_FILE"] = str(folder / "key")
+        log = tmp / "server.log"
+
+        def start():
+            with log.open("a") as output:
+                started = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=output)
+            wait_for_server(wp, started)
+            return started
+        process = start()
+        context = browser.new_context(viewport={"width": 402, "height": 874}, device_scale_factor=2, has_touch=True)
+        page = context.new_page()
+        page.set_default_timeout(15000)
+        try:
+            link, _ = printed_link(log, process)
+            assert "doesn't exist" in log.read_text() and not folder.exists()
+            page.goto(wp.origin + "/reader/" + link[link.index("#"):])
+            accessible(page)
+            click(page, "Continue")
+            page.get_by_role("heading", name="Create your account", exact=True).wait_for()
+            for label, value in (("Username", "Alex"), ("Password", " synthetic words only")):
+                focus_field(page, page.get_by_role("textbox", name=label, exact=True))
+                page.keyboard.insert_text(value)
+                page.wait_for_timeout(180)
+            click(page, "Continue")
+            click(page, "I’ve saved my code")
+            page.get_by_text("couldn’t save the key").first.wait_for()
+            if screens:
+                page.wait_for_timeout(500)
+                page.screenshot(path=screens / "key-not-saved.png")
+            stop(process)
+            folder.mkdir(mode=0o700)
+            process = start()
+            assert (folder / "key").stat().st_mode & 0o777 == 0o600
+            page.reload()
+            accessible(page)
+            click(page, "Continue setup" if button(page, "Continue setup").count() else "Continue")
+            page.get_by_role("heading", name="Find your books", exact=True).wait_for()
+            assert page.get_by_text("couldn’t save the key").count() == 0
+            print(browser.browser_type.name, "setup explains a key it can't save and recovers", flush=True)
+        except Exception:
+            if screens:
+                page.screenshot(path=screens / "failed.png")
+            raise
+        finally:
+            context.close()
+            stop(process)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screens", type=Path, help="Save a screenshot of every phone step here")
@@ -218,6 +271,7 @@ if __name__ == "__main__":
         with pw.chromium.launch() as chrome:
             verify_phone(chrome, args.screens)
             verify_phone(chrome, large, text=2)
+            verify_missing_key(chrome, args.screens)
             if not args.phone_only:
                 verify(chrome, 1440, 900)
         if not args.phone_only:
