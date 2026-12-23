@@ -128,6 +128,10 @@ A voice that hands its work to an agent says so in `Abilities.hands_off`. WordPe
 is asked for twice, and its prompt tells the voice to pass requests on and never to say something is done before the
 agent does. The agent's tools are opened with `Turn.spoken`, so the evidence is what the reader just said.
 
+For Codex, the agent's instructions and the brief about the reader's place go once, in `baseInstructions`. Its
+`realtimeStartInstructions` holds one short sentence, because Codex refuses a call when that field passes about 32 KB,
+which a brief in Cyrillic or Japanese could.
+
 A voice that uses WordPerch's tools itself, such as Antigravity's, says so in `Abilities.tools`. It gets the agent's own
 instructions instead, and WordPerch ignores its proposals too. It reports no work of its own, so a question starts when
 the reader's words arrive and ends with the answer. Each question gets a fresh tool budget, and lets the voice draw again

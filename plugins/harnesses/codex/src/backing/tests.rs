@@ -113,6 +113,18 @@ fn sent(bench: &Bench<Codex>, method: &str) -> Vec<Value> {
 }
 
 #[test]
+fn a_long_brief_in_any_script_never_goes_where_the_program_limits_its_length() {
+    let brief = "\u{65e5}".repeat(20_000);
+    let mut talk = asked();
+    talk.work.clone_from(&brief);
+    let bench = opened(talk);
+    assert_eq!(sent(&bench, "thread/start")[0]["baseInstructions"], brief.as_str());
+    let start = sent(&bench, "thread/realtime/start")[0].to_string();
+    assert!(!start.contains('\u{65e5}'));
+    assert!(start.len() < 8_192);
+}
+
+#[test]
 fn the_voice_opens_on_the_chats_own_agent_and_its_past() {
     let bench = opened(asked());
     let thread = &sent(&bench, "thread/start")[0];
@@ -122,7 +134,7 @@ fn the_voice_opens_on_the_chats_own_agent_and_its_past() {
     assert_eq!(start["clientManagedHandoffs"], false);
     assert_eq!(start["codexResponseHandoffMode"], "commentary");
     assert_eq!(start["delegationAckFiller"], true);
-    assert_eq!(start["realtimeStartInstructions"], "Use WordPerch's tools.");
+    assert_eq!(start["realtimeStartInstructions"], super::LIVE);
     let past = &sent(&bench, "thread/inject_items")[0]["items"];
     let roles: Vec<&str> = past
         .as_array()

@@ -100,10 +100,8 @@ fn the_agent_was_asked_as_the_reader(world: &World) {
         (&start["clientManagedHandoffs"], &start["codexResponseHandoffMode"]),
         (&json!(false), &json!("commentary"))
     );
-    assert_eq!(
-        start["realtimeStartInstructions"],
-        voice::work(true, true, None, Some(BRIEF))
-    );
+    let told = start["realtimeStartInstructions"].as_str().unwrap();
+    assert!(!told.contains(BRIEF) && told.contains("follow them"));
     assert_eq!(
         params("thread/start")[0]["baseInstructions"],
         voice::work(true, true, None, Some(BRIEF))

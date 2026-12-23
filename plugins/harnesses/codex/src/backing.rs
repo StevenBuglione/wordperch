@@ -8,6 +8,8 @@ const PAST: &str =
 const DID: &str = "What the reader just did on the screen, for you to know. Don't answer it: ";
 const NOW: &str = "That was the past. What the reader says from here on is new.";
 
+const LIVE: &str = "The reader is now talking with you aloud, and a voice says your answers for you. Your own instructions already hold everything about this conversation: follow them.";
+
 type Wrong = (Problem, &'static str);
 
 #[derive(Debug, Default)]
@@ -34,7 +36,6 @@ pub(crate) struct Told {
 #[derive(Debug)]
 pub(crate) struct Backing {
     tools: Tools,
-    work: String,
     earlier: Vec<EarlierMessage>,
     turn: Option<Turn>,
     spent: Spent,
@@ -57,7 +58,6 @@ impl Backing {
     pub(crate) fn new(asked: &Conversation) -> Self {
         Self {
             tools: asked.tools.clone(),
-            work: asked.work.clone(),
             earlier: asked.earlier.clone(),
             turn: None,
             spent: Spent::default(),
@@ -76,7 +76,7 @@ impl Backing {
     pub(crate) fn hand_off(&self) -> Value {
         if self.works() {
             json!({"clientManagedHandoffs": false, "codexResponseHandoffMode": "commentary",
-                "delegationAckFiller": true, "realtimeStartInstructions": self.work})
+                "delegationAckFiller": true, "realtimeStartInstructions": LIVE})
         } else {
             json!({"clientManagedHandoffs": true, "delegationAckFiller": false})
         }
