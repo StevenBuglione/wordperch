@@ -62,8 +62,8 @@ class ChatPage extends StatelessWidget {
           children: [
             Positioned(
               top: -edge.top,
-              left: 0,
-              right: 0,
+              left: -edge.left,
+              right: -edge.right,
               bottom: -edge.bottom,
               child: IgnorePointer(
                 child: Stack(

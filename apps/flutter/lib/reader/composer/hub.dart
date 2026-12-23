@@ -279,6 +279,8 @@ class _ChatRouteState extends State<ChatRoute> {
           status: edge.top,
           backgroundInsets: EdgeInsets.only(
             top: edge.top,
+            left: edge.left,
+            right: edge.right,
             bottom: math.max(10, edge.bottom),
           ),
           child: Stack(
