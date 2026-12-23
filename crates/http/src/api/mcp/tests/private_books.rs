@@ -361,17 +361,21 @@ async fn a_running_turn_loses_its_book_at_the_next_call_of_any_tool() {
     assert!(told.to_string().contains("Zyra"), "{told}");
     hide(&world, OTHER_BOOK);
     let never = mint(&world, Some("never-was"), &thread, "never");
-    for tool in every_turn_tool() {
-        for arguments in turns_ways(tool) {
-            let told = turn_calls(&world, &token, tool, &arguments).await;
-            tells_nothing(tool, &told.to_string());
-            if ["read_passage", "read_conversation"].contains(&tool) {
-                assert_eq!(told["structuredContent"]["error"], "book_not_found", "{tool}: {told}");
-            } else {
-                let expected = turn_calls(&world, &never, tool, &arguments).await;
-                assert_eq!(told, expected, "{tool} {arguments}");
-            }
-        }
+    let ways = every_turn_tool()
+        .into_iter()
+        .flat_map(|tool| turns_ways(tool).into_iter().map(move |way| (tool, way)));
+    let own = ["read_passage", "read_conversation"];
+    let (own, others): (Vec<_>, Vec<_>) = ways.partition(|(tool, _)| own.contains(tool));
+    for (tool, arguments) in own {
+        let told = turn_calls(&world, &token, tool, &arguments).await;
+        assert_eq!(told["structuredContent"]["error"], "book_not_found", "{tool}: {told}");
+        tells_nothing(tool, &told.to_string());
+    }
+    for (tool, arguments) in others {
+        let told = turn_calls(&world, &token, tool, &arguments).await;
+        let expected = turn_calls(&world, &never, tool, &arguments).await;
+        assert_eq!(told, expected, "{tool} {arguments}");
+        tells_nothing(tool, &told.to_string());
     }
 }
 
