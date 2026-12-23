@@ -87,6 +87,21 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "the notebook search indexes, kept from the pages by triggers",
+        &[
+            "notebook_block_search",
+            "notebook_block_search_config",
+            "notebook_block_search_data",
+            "notebook_block_search_docsize",
+            "notebook_block_search_idx",
+            "notebook_page_search",
+            "notebook_page_search_config",
+            "notebook_page_search_data",
+            "notebook_page_search_docsize",
+            "notebook_page_search_idx",
+        ],
+    ),
+    (
         "a receipt that answers a retried request, not the data it wrote",
         &[
             "reading_checkpoint_receipt",

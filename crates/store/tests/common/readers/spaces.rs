@@ -31,4 +31,34 @@ pub(crate) const FACTS: &[Fact] = &[
         since: 104,
         sql: Sql::Same("SELECT * FROM ai_place ORDER BY subject, subject_id, edition_id"),
     },
+    Fact {
+        name: "notebook pages",
+        since: 122,
+        sql: Sql::Same("SELECT * FROM notebook_page ORDER BY id"),
+    },
+    Fact {
+        name: "what notebook pages say",
+        since: 122,
+        sql: Sql::Same("SELECT * FROM notebook_block ORDER BY page_id, id"),
+    },
+    Fact {
+        name: "links between notebook pages",
+        since: 122,
+        sql: Sql::Same("SELECT * FROM notebook_link ORDER BY page_id, block_id, target_id"),
+    },
+    Fact {
+        name: "where a notebook block came from",
+        since: 122,
+        sql: Sql::Same("SELECT * FROM notebook_source ORDER BY page_id, block_id, position"),
+    },
+    Fact {
+        name: "changes to the notebook",
+        since: 122,
+        sql: Sql::Same("SELECT * FROM notebook_change ORDER BY id"),
+    },
+    Fact {
+        name: "how to undo each change to the notebook",
+        since: 122,
+        sql: Sql::Same("SELECT * FROM notebook_change_page ORDER BY change_id, page_id"),
+    },
 ];

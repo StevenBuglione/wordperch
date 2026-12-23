@@ -1,0 +1,101 @@
+use workspace_hack as _;
+
+mod apply;
+mod archive;
+mod check;
+mod fence;
+mod journal;
+mod markdown;
+mod model;
+mod order;
+mod plan;
+mod read;
+mod record;
+mod undo;
+
+use serde_json::Value;
+use wordperch_contract::types::{
+    BookJournal, NotePage, NotePageChanged, NotePageHistory, NotePageUndone, NotePages, NoteScrap, NotebookHome,
+};
+use wordperch_notebook_api::{Applied, Edits, Markdown, Outcome, Ports, Restored, Search};
+use wordperch_store::{Connection, Result, Sqlite};
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Notebook;
+
+impl wordperch_notebook_api::Notebook<Sqlite> for Notebook {
+    #[inline]
+    fn home<P: Ports<Sqlite>>(db: &Connection, reader: &str, now: i64) -> Result<NotebookHome> {
+        journal::home::<P>(db, reader, now)
+    }
+
+    #[inline]
+    fn pages<P: Ports<Sqlite>>(db: &Connection, reader: &str, search: &Search) -> Result<NotePages> {
+        read::pages::<P>(db, reader, search)
+    }
+
+    #[inline]
+    fn page(db: &Connection, reader: &str, page: &str) -> Result<NotePage> {
+        read::page(db, reader, page)
+    }
+
+    #[inline]
+    fn history(db: &Connection, reader: &str, page: &str, before: Option<i64>) -> Result<NotePageHistory> {
+        record::history(db, reader, page, before)
+    }
+
+    #[inline]
+    fn journal<P: Ports<Sqlite>>(
+        db: &Connection,
+        reader: &str,
+        book: &str,
+        before: Option<&str>,
+    ) -> Result<BookJournal> {
+        journal::journal::<P>(db, reader, book, before)
+    }
+
+    #[inline]
+    fn markdown<P: Ports<Sqlite>>(db: &Connection, reader: &str, page: &str) -> Result<Markdown> {
+        markdown::one::<P>(db, reader, page)
+    }
+
+    #[inline]
+    fn apply<P: Ports<Sqlite>>(db: &Connection, reader: &str, edits: &Edits, now: i64) -> Result<Outcome> {
+        apply::apply::<P>(db, reader, edits, now)
+    }
+
+    #[inline]
+    fn answer(db: &Connection, reader: &str, applied: &Applied) -> Result<NotePageChanged> {
+        apply::answer(db, reader, applied)
+    }
+
+    #[inline]
+    fn undo(db: &Connection, reader: &str, change: &str, now: i64) -> Result<NotePageUndone> {
+        undo::undo(db, reader, change, now)
+    }
+
+    #[inline]
+    fn readable<P: Ports<Sqlite>>(db: &Connection, reader: &str, page: &str) -> Result<NotePage> {
+        fence::readable::<P>(db, reader, page)
+    }
+
+    #[inline]
+    fn scraps<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str) -> Result<Vec<NoteScrap>> {
+        journal::scraps::<P>(db, reader, book)
+    }
+
+    #[inline]
+    fn export<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: Option<&str>) -> Result<Value> {
+        archive::export::<P>(db, reader, book)
+    }
+
+    #[inline]
+    fn restore(db: &Connection, reader: &str, exported: &Value) -> Result<Restored> {
+        archive::restore(db, reader, exported)
+    }
+
+    #[inline]
+    fn exported_markdown<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: Option<&str>) -> Result<Vec<Markdown>> {
+        markdown::every::<P>(db, reader, book)
+    }
+}
