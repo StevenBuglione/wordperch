@@ -65,6 +65,12 @@ Set `PAGE_PICTURES` to a folder to save each page at rest, scrolled and at its e
 
 A cover that is loading or missing shows the book's title on a plain cover. On a phone those words are part of the picture, so they keep their size at large text. The title beside the cover grows instead.
 
+## Answers and models on a phone
+
+- **Tables:** `AnswerText` keeps a table on a phone when its header and first row fit the width at the reader's text size. Otherwise it draws a list: the first column is a heading, and each other cell is a line labelled with its column ([`answer_table.dart`](../../apps/flutter/lib/domain/answer_table.dart)). An empty first cell continues the group above. Only the first row decides, so a table never changes shape while its answer arrives, and an unfinished table waits until that row is whole. Other displays keep the table in a sideways scroller.
+- **Models:** the first view of the model list holds up to five models: the one in use, those used lately and the first of each other service. They stay in the services' own order, so a choice never moves a row. **More from** opens everything a service has ([`model_words.dart`](../../apps/flutter/lib/domain/model_words.dart)).
+- **What a model is for:** the line under a name comes from words in the service's own description, such as "fastest" or "complex tasks". A model with no description, or with other words, shows its name alone. Don't add names of models to these rules.
+
 ## Screen readers behind a sheet
 
 Flutter 3.50.3 and 3.50.4 can throw `Null check operator used on a null value` in `PipelineOwner.flushSemantics` when a sheet, dialog or menu covers a page. It involves a button scrolled out of sight on the covered page, and depends on what else on that page changes in the same frames, so it comes and goes with timing. Only a phone with a screen reader or another accessibility service on runs that code. That frame's news for the screen reader is then lost. Flutter fixed it in [flutter/flutter#192724](https://github.com/flutter/flutter/pull/192724), which isn't in a stable release yet.

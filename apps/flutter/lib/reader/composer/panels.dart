@@ -20,6 +20,7 @@ import '../i18n/language.dart';
 import 'chips.dart';
 import 'desk.dart';
 import 'extras.dart';
+import 'model_picker.dart' show modelPurpose;
 
 class ComposerPanels extends StatelessWidget {
   const ComposerPanels(
@@ -132,7 +133,7 @@ class ComposerPanels extends StatelessWidget {
           for (final model in found)
             PanelLine(
               title: model.label,
-              note: model.description,
+              note: modelPurpose(context.words, model),
               leading: DefaultTextStyle(
                 style: TextStyle(color: Tones.of(context).ink),
                 child:
