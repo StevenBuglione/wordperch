@@ -21,6 +21,8 @@ Spacing, margins and alignment are in the book's **Aa** menu only.
 
 The first line says **Everything's running**, or a card names each problem the server found, with the fix and **Not now**. **Not now** puts a card away for three days; until then the page says **1 thing set aside**, which opens it again. What setup left comes next, with **I'm done**. Below it are People, Libraries, Plugins, Backups, Updates, the server's name and Advanced. **Updates** is about WordPerch on the server; plugins have their own **Plugin updates** page, inside Plugins.
 
+**Backups** also has **Copies elsewhere**: [encrypted copies in S3 storage](backup-storage.md#on-the-phone).
+
 | Before | On a phone now |
 | --- | --- |
 | Readers and devices | **People**. Each person has a switch for AI. |

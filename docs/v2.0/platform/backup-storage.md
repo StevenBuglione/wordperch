@@ -113,6 +113,16 @@ To restore, on the same server or a new, empty one, **`POST /find`** takes the s
 
 On a new server, people sign in again with the passwords they had. The owner is whoever set the new server up.
 
+## On the phone
+
+The owner finds this in **Settings → Backups → Copies elsewhere**. Only phones show it so far.
+
+- **Copy backups to storage** asks for the address, bucket, region and key. The region may stay empty. The form stays open with what was typed if the storage refuses it.
+- **The recovery key** comes next, in groups that read on from line to line. **I've saved it** asks for its last four characters. Closing the sheet early loses nothing but the key: the page then says **Finish setting up copies**, which takes the four characters or makes a new key.
+- **The state** is the last copy that was checked, how far one is being sent, what went wrong, or that a copy is missing. **Back up now** becomes **Back up and copy now**.
+- **Storage** changes the details, makes a new recovery key, or stops copying.
+- **Restore from storage** needs only the recovery key on a server that copies, and the storage's details too on another. It lists the copies with their dates, asks once more, and shows the fetch and the restart.
+
 ## Where the code is
 
 | Part | Where |
@@ -123,6 +133,7 @@ On a new server, people sign in again with the passwords they had. The owner is 
 | Signing, and the limits on a plugin's requests | `crates/net/src/service/signing.rs`, `crates/plugins/src/host/storages.rs` |
 | Routes, and the loop that copies after a backup | `crates/http/src/api/copies.rs` |
 | Tables | `V116__backup_storage.sql` |
+| The phone's page | `apps/flutter/lib/reader/admin/backup_copies.dart`, `copy_storage.dart` and `recovery_key.dart` |
 
 ## What it was tried with
 

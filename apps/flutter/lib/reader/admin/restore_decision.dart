@@ -5,8 +5,9 @@ import '../settings/phone_rows.dart';
 import 'common.dart';
 
 class RestoreDecision extends StatelessWidget {
-  const RestoreDecision(this.warning, {super.key});
+  const RestoreDecision(this.warning, {this.title, super.key});
   final List<String> warning;
+  final String? title;
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +17,7 @@ class RestoreDecision extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: text(w.backupsRestoreTitle, 23, bold: true),
+          child: text(title ?? w.backupsRestoreTitle, 23, bold: true),
         ),
         for (final part in warning) ...[
           gap(14),
