@@ -67,10 +67,19 @@ class ChatHub {
 
   Future<void> connect() async {
     desk.focus.unfocus();
+    final w = context.words;
+    final reason = desk.unconnected
+        ? '${w.composerNeedsAccount} ${w.composerWithoutAccount}'
+        : null;
     await showChatSheet<void>(
       context,
-      context.words.composerConnect,
-      (_) => IntelligenceAccounts(session, fromChat: true, embedded: true),
+      w.composerConnect,
+      (_) => IntelligenceAccounts(
+        session,
+        fromChat: true,
+        embedded: true,
+        reason: reason,
+      ),
     );
     await desk.chat.refreshModels();
   }

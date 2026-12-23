@@ -192,7 +192,7 @@ Three things need work outside the app before they are real. Photos and files ne
 
 The book-specific `#/ask/<book>` route is separate from saved threads. Without an ID, use the featured book only if it has reading progress, then the first book in Continue Reading. Open the library when there is no reading context. A question supplied in a URL remains an unsent draft and is left out of the public history entry. This differs from the older automatic submission of arbitrary link text.
 
-The route opens a new chat with the book attached. Recaps, quizzes, charts and tables are answers in that chat, written by the chosen model.
+The route opens a new chat with the book attached. Recaps, quizzes, charts and tables are answers in that chat, written by the chosen model. Without an AI account, the chat says that recaps, quizzes and answers need one and offers to connect it. Nothing built in stands in for them. Notes, highlights and review cards work without an account.
 
 ### System speech prompt and TV notes
 
@@ -274,7 +274,7 @@ Reading a citation leaves a one-hop return in memory. The client reloads the exa
 
 Run `tests/integration/flutter_study.py` after building the release reader. It opens a saved synthetic flashcard, types a draft, rotates, cancels closing and then discards the draft. It practices, explains and returns from citations in the explanation and graded quiz. It verifies both restore payloads and that the draft never reached a request or the saved note. `tests/integration/flutter_contract.py` checks source-only explanation, recap and restoration, plus quiz grading through the paired API. The 12-size widget checks in `test/study_interaction_test.dart` also mount the scoped recap directly. They do not establish production entry-point parity, physical TV navigation, installed speech support or live provider behavior.
 
-Run `tests/integration/flutter_citation.py` and `tests/integration/flutter_evidence.py` with the same release build, a packaged server, Chromium and WebKit. Both scripts use isolated synthetic libraries. The first opens saved answers on a second device and checks that the existing checkpoint, notes and study state survive. The second checks that returning from Timeline and People restores the passage, keyboard focus and paused word through window rotation. It uses a silent speech fixture and refuses a network-only voice. Opening a passage by itself must leave progress unchanged. A subsequent reading action still saves normally.
+Run `tests/integration/flutter_citation.py` and `tests/integration/flutter_evidence.py` with the same release build, a packaged server, Chromium and WebKit. Both scripts use isolated synthetic libraries. The first opens saved answers on a second device and checks that the existing checkpoint, notes and study state survive. The second checks that Recap asks for an AI account when none is connected, and that returning from Timeline and People in a note's Explain tab restores the passage, keyboard focus and paused word through window rotation. It uses a silent speech fixture and refuses a network-only voice. Opening a passage by itself must leave progress unchanged. A subsequent reading action still saves normally.
 
 ### Earlier servers
 

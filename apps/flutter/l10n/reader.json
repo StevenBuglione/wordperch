@@ -659,10 +659,6 @@
     "en": "No bookmarks yet.",
     "es": "Aún no hay marcadores."
   },
-  "clientNoConnectedModelIsAvailableForThis": {
-    "en": "No connected model is available for this account.",
-    "es": "No hay ningún modelo conectado disponible para esta cuenta."
-  },
   "clientNoDatesYet": {
     "en": "No dates yet.",
     "es": "Aún no hay fechas."
@@ -2894,6 +2890,14 @@
   "composerConnect": {
     "en": "Connect an AI account",
     "es": "Conectar una cuenta de IA"
+  },
+  "composerNeedsAccount": {
+    "en": "Recaps, quizzes and answers need an AI account.",
+    "es": "Los resúmenes, los cuestionarios y las respuestas necesitan una cuenta de IA."
+  },
+  "composerWithoutAccount": {
+    "en": "Your notes, highlights and review cards work without one.",
+    "es": "Tus notas, subrayados y tarjetas de repaso funcionan sin ella."
   },
   "composerPasted": {
     "en": "Pasted text",
