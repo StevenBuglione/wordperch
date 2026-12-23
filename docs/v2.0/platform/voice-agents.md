@@ -398,6 +398,22 @@ voices of the service in use and every other service the reader can use. Swiping
 moves between the voices. The pick is saved on leaving the page, ending the call or leaving the app, and the page says
 when saving failed. The call goes on with the same conversation, and an unchanged voice doesn't reopen it.
 
+### Writing on a page
+
+An app that sends `pages` in `open`, together with `live`, can show what the agent writes in the
+[notebook](../intelligence/notebook.md#the-agents-tools) (#329). The server answers `pages` in `connected`. `open` can name
+the page and the block the reader has chosen.
+
+| Message | From | Meaning |
+| --- | --- | --- |
+| `page` | App | The page that is open now, and the chosen block. Without a page, the reader has left it. |
+| `wrote` | Server | The agent changed a page or undid a change: its `number`, the `page`, the `change` and the page's `revision` |
+| `painted` | App | That `wrote`, and every one before it, is on screen |
+
+The tool answers the agent after `painted`, so the agent can't say something is written before the reader sees it. If the
+page isn't open, or `painted` doesn't come in time, the tool says that the page was changed but isn't on screen. An app that
+doesn't send `pages` gets the same messages as before.
+
 ### For the screen
 
 [`Conversation.state`](../../../apps/flutter/lib/reader/voice/live.dart) is all a live screen needs to show. It is a

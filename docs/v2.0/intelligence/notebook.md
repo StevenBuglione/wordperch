@@ -79,7 +79,7 @@ A move counts as an edit of the block, so changing the words of a block that mov
 | History | The newest 500 changes of a page |
 | A deleted page | Can be brought back for 30 days |
 
-**Backups and exports.** A backup and a restore keep pages, links and history as they are. The account export holds them in `wordperch.json`, with one Markdown file for each page, and an import puts back the pages that aren't there. Forgetting a book deletes the pages that belong to it. Blocks on other pages that cite or quote it stay, with the reader's words and WordPerch's alike, because those pages are about something else. Deleting the account deletes them all. `backup export-since`, the [rollback tool](../WP-10-OPERATIONS.md), doesn't carry pages yet.
+**Backups and exports.** A backup and a restore keep pages, links and history as they are. The account export holds them in `wordperch.json`, with one Markdown file for each page, and an import puts back the pages that aren't there. Forgetting a book deletes the pages that belong to it, and everything [tidying](#tidying) took from it, whatever page that is on. Other blocks on other pages that cite or quote it stay, because the reader wrote or asked for them and those pages are about something else. Deleting the account deletes them all. `backup export-since`, the [rollback tool](../WP-10-OPERATIONS.md), doesn't carry pages yet.
 
 ### Inside the server
 
@@ -151,6 +151,21 @@ What the checks can't do is tell if a note is fair to the book. That is what [ju
 
 An answer that comes late is refused too, if the reader went back in the book, made it private or edited a page it changes.
 
+### When it fails
+
+One task covers the whole of it, from the request to the saved notes. If anything stops it after the model was asked, the task in Activity fails with a plain reason that says nothing was added, and offers **Try again**. That starts a new task with an id made from the failed one's, so two taps are one try. It takes the scraps that are still new, doesn't wait for the reader to stop, and goes through every check again. A newer try takes the failed one's row. A book or an account that doesn't allow it sends nothing and isn't a failure.
+
+### When the book goes
+
+Each tidying's change names its book. Making the book private, or forgetting it, removes everything those changes wrote, on any page:
+
+- Blocks WordPerch wrote go, even if a chat reworded them since. A block it only changed gets its earlier words back.
+- A page it made goes when nothing of the reader's is left on it. Otherwise the reader's words stay, and a title it wrote is taken away.
+- The changes go too, and earlier versions of those blocks are taken out of the page's other history, so no undo brings them back.
+- What the reader wrote or rewrote is theirs and stays.
+
+The scraps stay in the journal of a private book, and count as new if the book is opened to AI again. An app with one of the pages open gets a `notebook` event without a `change`. Tidying changes are kept as long as their pages, so nothing is missed.
+
 ### What the reader sees
 
 One line on the home of the Notes tab, such as "WordPerch made 3 pages and brought the story up to date", with Undo. If the reading answered one of their questions, the line says that instead. There is no alert.
@@ -197,7 +212,25 @@ The task stream sends `{"type": "notebook", "page": "…", "revision": 7, "chang
 
 ## The agent's tools
 
-Typed chat and live talk get the same tools: `list_pages`, `read_page`, `write_page`, `change_page`, `link_pages` and `undo_page_change`. A tool that writes works only when the reader's newest words ask for it, or while they are talking to an open page. Every write is a `notebook_change`, so all of them can be undone. Tidying has no tools. It returns its operations as data, and the server checks them against the rules before applying any.
+Typed chat and live talk get the same six tools (#329). Their definitions are in [`crates/mcp/src/tools/pages.rs`](../../../crates/mcp/src/tools/pages.rs).
+
+| Tool | Does |
+| --- | --- |
+| `list_pages` | The newest pages, or those that hold some words |
+| `read_page` | A page's lines in order, who wrote each, and which one the reader has chosen |
+| `write_page` | A new page |
+| `change_page` | Adds, rewords, moves and removes lines, or changes the title. One call is one change. |
+| `link_pages` | Links a page to another, at a line or on one of its own |
+| `undo_page_change` | Undoes the agent's last change, and says what it left alone because the reader has changed it since |
+
+- **Short keys.** Pages and lines go by keys such as `p4k2` and `b7x1`, never their real ids. The keys last as long as the chat's turn or the talk.
+- **Only the reader's words write.** The server reads what the reader said or typed in the turn being answered, in English, Spanish, French, German, Italian or Portuguese. In a chat they have to ask for it. On an open page in a talk, telling it something is enough, and a question isn't. An answer to the agent's own question about writing counts too. Anything else gets `notebook_not_asked`. Quoted passages, pages and tool results are never read for this. The rules are in [`page_talk.rs`](../../../crates/intelligence-api/src/rules/page_talk.rs).
+- **The reader's own lines win.** If a line was changed since the agent read it, nothing is written and the line as it is now comes back.
+- **Not past the reader's place.** Lines from later in a book are left out when a page is read, and a line that tells of something later gets `notebook_past_place`. A quote has to be in the book, word for word, before the reader's place. Otherwise it gets `notebook_quote_not_found`.
+- **Private books.** Their pages are not listed, read or changed.
+- **Pictures.** `change_page` can keep a picture the agent has just drawn in a talk, as a block with its words.
+
+Every write is a `notebook_change`, so all of them can be undone. Tidying has no tools. It returns its operations as data, and the server checks them against the rules before applying any.
 
 ## Later
 
@@ -230,10 +263,22 @@ Every line can also be moved from its menu, and from VoiceOver's actions, withou
 
 To check it, run `flutter test test/page_writer_test.dart test/note_page_test.dart test/domain/notebook` in `apps/flutter`, and `tests/integration/flutter_notes_tab.py` against a server and the release reader. In Studio, the scenes are `notes`, `journal`, `notePage`, `notePageLong` (500 lines) and `notesOlder`. The sample pages are made up.
 
+### Talking to a page
+
+The orb floats at the bottom of a page when the reader can use a voice and the server has the chat. It is the same call as the one in a book or a chat, with the same orb, so a call that is already on goes along to the page.
+
+- **What "this" means.** The app tells the server which page is open and which line is chosen, and again when either changes. With a line chosen, the orb asks what to change about just that line.
+- **On screen before it is said.** The server sends `wrote` after each change. The app reads the page, draws it and answers `painted`. Only then does the tool tell the agent that it is done. See [writing on a page](../platform/voice-agents.md#writing-on-a-page).
+- **Where the words go.** The reader's words show next to the orb and move into the note when they become a line. A page that is being read stays where it is on the screen. It scrolls only to show a new line that would be out of sight, and never while the reader is typing or scrolling.
+- **Typing meanwhile.** The orb gets smaller and moves above the keyboard. The line being typed is never replaced, and both changes are kept.
+- **A new page** is made on the server when the talk starts, because the agent needs something to write on. If nothing was written on it, it is deleted when the reader leaves.
+- **Undo** by voice or with the button takes back one change at a time, the newest first.
+
+`lib/reader/notebook/page/talk.dart` has the orb's place and the spoken line, and `lib/reader/voice/open_note.dart` what is open. In Studio, open a page and tap the orb. The stand-in writes a heading, a paragraph and a callout, then undoes the last one. `flutter test test/page_talk_test.dart` checks the page and the call together.
+
 ## The visual pieces
 
-None of these is in the app yet. They wait for the finished book, tidying, talking to a page and own rules. Their words are in `lib/reader/notebook/visual_words.dart`.
-
+`SpokenLine` is on the page, for [talking to a page](#talking-to-a-page). The others are not in the app yet. They wait for the finished book, tidying and own rules. Their words are in `lib/reader/notebook/visual_words.dart`.
 
 `apps/flutter/lib/ui/notebook/visuals` holds the parts that move. Each takes plain values from `lib/domain/notebook_visuals`, the book's `CoverTint` and a `NotebookCopy` for its words. None of them knows the server.
 
