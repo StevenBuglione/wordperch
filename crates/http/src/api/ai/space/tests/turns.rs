@@ -101,7 +101,7 @@ async fn a_refused_lookup_is_streamed_and_saved_as_refused_with_its_reason() {
         Step::Call("search_book", json!({"query": "lantern"})),
         say(&["I can't see that yet."]),
     ];
-    world.begin(ANN, &thread, "What happens in chapter 3?", asked).await;
+    world.ask(ANN, &thread, "What happens in chapter 3?", asked).await;
     let events = live.await;
     let refused: Vec<(&str, &str)> = events
         .iter()
