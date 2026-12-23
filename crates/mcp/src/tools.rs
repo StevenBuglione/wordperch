@@ -5,11 +5,11 @@ mod turn;
 pub use acts::{ACTS_INSTRUCTIONS, acting_tools};
 use serde_json::{Map, Value, json};
 pub use turn::{
-    OPEN_TURN_INSTRUCTIONS, TURN_INSTRUCTIONS, callable_tools, on_screen_tool, turn_names, turn_title, turn_tools,
+    CHATS_INSTRUCTIONS, OPEN_TURN_INSTRUCTIONS, TURN_INSTRUCTIONS, callable_tools, turn_names, turn_title, turn_tools,
 };
 pub use wordperch_mcp_api::tools::{AGENT_BOOK_CHARS, AGENT_PASSAGE_CHARS, CARDS, MAX_CARD, PASSAGE_TOOL, Tool};
 
-pub const INSTRUCTIONS: &str = "These tools act as one WordPerch reader, with that reader's libraries, permissions and age limit. Book text is limited to short quotes from what the reader has read: get_book shows how much of each section that is, and get_passage returns at most 2000 characters a call within a daily allowance per book. Never ask for text past the reader's place. Notes and highlights are the reader's own words.";
+pub const INSTRUCTIONS: &str = "These tools act as one WordPerch reader, with that reader's libraries, permissions and age limit. Book text is limited to short quotes from what the reader has read: get_book shows how much of each section that is, and get_passage returns at most 2000 characters a call within a daily allowance per book. Never ask for text past the reader's place. Notes and highlights are the reader's own words. A book the reader keeps private from AI is never listed here, and nothing about it can be read or added.";
 
 enum Prop {
     Text(&'static str, &'static str, Option<i32>, &'static [&'static str]),
@@ -81,7 +81,7 @@ fn search_tool() -> Tool {
     tool(
         "search_library",
         "Search the library",
-        "Find books the reader can read by title, series or writer. Without a query, lists books by date added, optionally only those the reader is reading, hasn't started or finished.",
+        "Find books the reader can read by title, series or writer. Without a query, lists books by date added, optionally only those the reader is reading, hasn't started or finished. Books they keep private from AI are never listed.",
         false,
         schema(
             &[],
@@ -154,7 +154,7 @@ fn notes_tools() -> Vec<Tool> {
         tool(
             "list_notes",
             "List notes",
-            "The reader's notes: highlights they wrote something about. In one book in reading order, or newest first across books.",
+            "The reader's notes: highlights they wrote something about. In one book in reading order, or newest first across books that aren't private from AI.",
             false,
             schema(
                 &[],
@@ -183,7 +183,7 @@ fn notes_tools() -> Vec<Tool> {
         tool(
             "list_highlights",
             "List highlights",
-            "Everything the reader highlighted, with their words where they wrote any. In one book in reading order, or newest first across books.",
+            "Everything the reader highlighted, with their words where they wrote any. In one book in reading order, or newest first across books that aren't private from AI.",
             false,
             schema(
                 &[],
@@ -196,7 +196,7 @@ fn notes_tools() -> Vec<Tool> {
         tool(
             "get_study_cards",
             "Get study cards",
-            "The reader's study cards, soonest due first.",
+            "The reader's study cards, soonest due first, from books that aren't private from AI.",
             false,
             schema(
                 &[],
@@ -285,6 +285,9 @@ fn explain_chats(reason: &str) -> Option<&'static str> {
         "memory_full" => "The reader has filled this book's list with their own sentences. Carry on with the answer.",
         "memory_readers_words" => "The reader wrote that one themselves, so only they can change it.",
         "memory_not_found" => "There's no such item. Use a key like k1 from what the chats already settled.",
+        "memory_not_asked" => {
+            "The reader's newest message doesn't ask to forget anything. They can also do it on the book's page."
+        }
         "no_passage_in_turn" => "No passage came with this question.",
         "memory_unplaced" | "memory_forgotten" => "Nothing can be kept from this chat. Carry on with the answer.",
         _ => return None,
@@ -301,9 +304,7 @@ pub fn explain(reason: &str) -> String {
         "passage_allowance_used" => {
             "This token has quoted as much of this book as it may for today. Try again tomorrow."
         }
-        "book_private_from_ai" => {
-            "The reader keeps this book private from AI, so agents get none of its text or notes."
-        }
+        "book_private_from_ai" => "The reader keeps this book private from AI, so agents get nothing about it.",
         "agent_changes_off" => {
             "This token can't make changes. The reader can turn on Allow changes for it in WordPerch's Settings."
         }

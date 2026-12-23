@@ -11,7 +11,8 @@ import 'reader_hands.dart';
 export '../../domain/voice_deed.dart';
 
 class VoiceDeeds extends ChangeNotifier {
-  VoiceDeeds(this.hands, this.receipts, {this.until});
+  VoiceDeeds(this.hands, this.receipts, {this.until, this.able = can});
+  final List<String> able;
   final ReaderHands hands;
   final VoiceReceipts receipts;
   final int? until;

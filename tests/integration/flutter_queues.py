@@ -15,7 +15,7 @@ def grade(page):
     click(page, "Back")
     click(page, "Notebook")
     click(page, "Notebook tools")
-    page.get_by_role("menuitem", name="Review cards").click()
+    click(page, "Review cards")
     click(page, "Show answer")
     attempts = []
 
@@ -78,8 +78,8 @@ def compare_edits(page, wp, book):
     expect(field).to_have_value(re.compile("On this device"))
     page.context.set_offline(True)
     click(page, "Save")
-    expect(page.get_by_text("Waiting to sync", exact=True)).to_be_visible()
-    expect(page.get_by_text("1 note waiting to sync", exact=True)).to_be_visible()
+    expect(page.locator("flt-semantics-host").get_by_text("Waiting to sync", exact=True)).to_be_visible()
+    expect(page.locator("flt-semantics-host").get_by_text("1 note waiting to sync", exact=True)).to_be_visible()
     # The selected edit must stay visible as the list and detail panes
     # collapse into a single phone view and return to a split workspace.
     initial = page.viewport_size
@@ -87,7 +87,7 @@ def compare_edits(page, wp, book):
         page.set_viewport_size({"width": width, "height": height})
         split = width >= 845 and height >= 525
         expect(page.get_by_role("button", name="Back to notes", exact=True)).to_have_count(0 if split else 1)
-        expect(page.get_by_text("Waiting to sync", exact=True)).to_be_in_viewport()
+        expect(page.locator("flt-semantics-host").get_by_text("Waiting to sync", exact=True)).to_be_in_viewport()
         expect(page.get_by_text(re.compile("On this device")).last).to_be_in_viewport()
     page.set_viewport_size(initial)
     prefix = "wordperch.notes.waiting."

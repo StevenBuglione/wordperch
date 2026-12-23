@@ -11,7 +11,9 @@ import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../phone_chrome.dart';
 import '../reading_page.dart';
+import '../settings/heading.dart';
 import 'layout.dart';
 import 'note_answer.dart';
 import 'place.dart';
@@ -505,7 +507,7 @@ class _StudySurfaceState extends State<StudySurface> {
     final spread = d.sidePanels && widget.note == null;
     final body = StudyMotion(content(d.couch));
     return LayoutBuilder(
-      builder: (_, bounds) {
+      builder: (context, bounds) {
         final margin = d.couch ? 32.0 : 16.0;
         if (d.couch && widget.note == null && bounds.hasBoundedHeight) {
           final quiz = request['mode'] == 'quiz';
@@ -536,7 +538,14 @@ class _StudySurfaceState extends State<StudySurface> {
             : margin;
         return SingleChildScrollView(
           controller: scroll,
-          padding: EdgeInsets.fromLTRB(margin, inset, margin, margin),
+          padding:
+              EdgeInsets.fromLTRB(
+                margin,
+                inset,
+                margin,
+                margin + PhoneChrome.clearanceOf(context),
+              ) +
+              HeadingRoom.inset(context),
           child: Align(
             alignment: Alignment.topCenter,
             child: SizedBox(

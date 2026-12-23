@@ -1,5 +1,6 @@
 use std::pin::Pin;
 
+use crate::live::Behind;
 use wordperch_harness_api::{Conversation, Failure, Input, Output, VoiceName, VoiceSpec};
 
 pub const SAMPLE_RATE: u32 = 24_000;
@@ -62,13 +63,19 @@ impl About {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is one independent thing a voice can do"
+)]
 pub struct Abilities {
     pub languages: Vec<String>,
     pub voices: Vec<VoiceName>,
     pub typed: bool,
     pub interrupts: bool,
+    pub functions: bool,
     pub actions: Vec<String>,
     pub hands_off: bool,
+    pub tools: bool,
 }
 
 impl From<&VoiceSpec> for Abilities {
@@ -78,8 +85,10 @@ impl From<&VoiceSpec> for Abilities {
             voices: spec.voices.clone(),
             typed: spec.typed,
             interrupts: spec.interrupts,
+            functions: spec.functions,
             actions: spec.actions.clone(),
             hands_off: false,
+            tools: false,
         }
     }
 }
@@ -120,9 +129,5 @@ pub trait VoiceAgent: std::fmt::Debug + Send + Sync {
     fn about(&self) -> &About;
     fn abilities(&self) -> &Abilities;
     fn refusal<'a>(&'a self, reader: &'a str) -> Pending<'a, Option<Refusal>>;
-    fn open<'a>(&'a self, reader: &'a str, talk: Conversation) -> Pending<'a, Opened>;
-
-    fn open_in<'a>(&'a self, reader: &'a str, _book: &'a str, talk: Conversation) -> Pending<'a, Opened> {
-        self.open(reader, talk)
-    }
+    fn open<'a>(&'a self, reader: &'a str, talk: Conversation, behind: Option<Behind>) -> Pending<'a, Opened>;
 }

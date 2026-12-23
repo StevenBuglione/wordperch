@@ -16,30 +16,48 @@ use super::super::super::super::ai_turns::Desk;
 use crate::Tested;
 
 #[derive(Debug, Clone)]
-pub(super) enum Step {
+pub(in crate::api) enum Step {
     Call(&'static str, Value),
     Say(Vec<&'static str>),
 }
 
-pub(super) fn say(pieces: &[&'static str]) -> Step {
+pub(in crate::api) fn say(pieces: &[&'static str]) -> Step {
     Step::Say(pieces.to_vec())
 }
 
-pub(super) fn keep(text: &str) -> Step {
+pub(in crate::api) fn keep(text: &str) -> Step {
     Step::Call("remember", json!({"text": text, "kind": "view"}))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Asked {
-    pub(super) known: Option<String>,
-    pub(super) names: Vec<String>,
+pub(in crate::api) struct Asked {
+    pub(in crate::api) known: Option<String>,
+    pub(in crate::api) earlier: Vec<String>,
+    pub(in crate::api) names: Vec<String>,
+    pub(in crate::api) whole: String,
+}
+
+fn whole(request: &TaskRequest) -> String {
+    let texts = [
+        &request.locator,
+        &request.question,
+        &request.about,
+        &request.known,
+        &request.book,
+        &request.subject,
+        &request.word,
+    ];
+    format!(
+        "{texts:?} {:?} {:?} {:?}",
+        request.passages, request.earlier, request.study
+    )
 }
 
 #[derive(Debug, Default)]
-pub(super) struct Script {
-    pub(super) steps: Mutex<VecDeque<Step>>,
-    pub(super) asked: Mutex<Vec<Asked>>,
-    pub(super) told: Mutex<Vec<Value>>,
+pub(in crate::api) struct Script {
+    pub(in crate::api) steps: Mutex<VecDeque<Step>>,
+    pub(in crate::api) asked: Mutex<Vec<Asked>>,
+    pub(in crate::api) told: Mutex<Vec<Value>>,
 }
 
 struct Scripted {
@@ -93,7 +111,9 @@ impl AccountProvider for Scripted {
             let opened = Desk(Weak::clone(&self.api)).open(request.turn(), Arc::clone(&request.on_tool));
             self.script.asked.lock().unwrap().push(Asked {
                 known: request.known.clone(),
+                earlier: request.earlier.iter().map(|turn| turn.text.clone()).collect(),
                 names: opened.names.clone(),
+                whole: whole(&request),
             });
             let mut text = String::new();
             let steps: Vec<Step> = self.script.steps.lock().unwrap().drain(..).collect();
@@ -139,7 +159,7 @@ fn draft(request: &TaskRequest, text: String) -> Draft {
     }
 }
 
-pub(super) fn entry(id: &'static str, prose: bool, script: &Arc<Script>, api: Weak<Api<Tested>>) -> Entry {
+pub(in crate::api) fn entry(id: &'static str, prose: bool, script: &Arc<Script>, api: Weak<Api<Tested>>) -> Entry {
     let capability = |task| Capability { task, prose };
     let provider = Scripted {
         declaration: Declaration {

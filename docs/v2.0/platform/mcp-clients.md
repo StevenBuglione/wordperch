@@ -70,7 +70,7 @@ Clients that support only stdio can use the same `mcp-remote` bridge as Claude D
 | `get_passage` | A short passage from what you've read |
 | `create_note`, `add_bookmark` | With Allow changes on: a note or bookmark on what you've read |
 
-An agent can't read past your place, and it can quote at most 2,000 characters at a time and 12,000 characters of a book a day. A book you've marked private from AI is closed to agents. They can't delete or change anything you made.
+An agent can't read past your place, and it can quote at most 2,000 characters at a time and 12,000 characters of a book a day. A book you keep private from AI doesn't exist for agents: they can't find it, and they learn nothing about it, not even its title. They can't delete or change anything you made.
 
 ## If it doesn't connect
 

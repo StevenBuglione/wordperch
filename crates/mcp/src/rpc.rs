@@ -68,7 +68,7 @@ pub fn library_unavailable() -> String {
     )
 }
 
-pub fn handle(version: Option<&str>, too_large: bool, body: &Parsed, caller: Caller) -> Outcome {
+pub fn handle(version: Option<&str>, too_large: bool, body: &Parsed, caller: Caller<'_>) -> Outcome {
     if let Some(version) = version.filter(|v| !versions(caller).contains(v)) {
         let message = format!("Unsupported MCP protocol version {version}.");
         return Outcome::Reply(Reply::new(400, failure(None, INVALID_REQUEST, &message)));
@@ -127,22 +127,22 @@ enum Dispatch {
     Call(Tool, Vec<(String, Json)>),
 }
 
-fn dispatch(caller: Caller, method: &str, params: &Json) -> Result<Dispatch, (i32, String)> {
+fn dispatch(caller: Caller<'_>, method: &str, params: &Json) -> Result<Dispatch, (i32, String)> {
     match method {
         "initialize" => {
             let asked = params.get("protocolVersion").and_then(Json::content);
             let version = asked.filter(|v| versions(caller).contains(v)).unwrap_or(VERSIONS[0]);
             let instructions = match caller {
                 Caller::Agent { .. } => tools::INSTRUCTIONS.to_owned(),
-                Caller::Turn {
-                    book: true, acts: true, ..
-                } => [tools::TURN_INSTRUCTIONS, tools::ACTS_INSTRUCTIONS].concat(),
-                Caller::Turn {
-                    book: true,
-                    acts: false,
-                    ..
-                } => tools::TURN_INSTRUCTIONS.to_owned(),
-                Caller::Turn { book: false, .. } => tools::OPEN_TURN_INSTRUCTIONS.to_owned(),
+                Caller::Turn { offers, .. } if offers.book => {
+                    let more = [
+                        (offers.chats, tools::CHATS_INSTRUCTIONS),
+                        (offers.acts, tools::ACTS_INSTRUCTIONS),
+                    ];
+                    let more = more.into_iter().filter_map(|(on, words)| on.then_some(words));
+                    std::iter::once(tools::TURN_INSTRUCTIONS).chain(more).collect()
+                }
+                Caller::Turn { .. } => tools::OPEN_TURN_INSTRUCTIONS.to_owned(),
             };
             let result = json!({
                 "protocolVersion": version,
@@ -173,25 +173,27 @@ fn dispatch(caller: Caller, method: &str, params: &Json) -> Result<Dispatch, (i3
     }
 }
 
-fn offered(caller: Caller) -> Vec<Tool> {
+fn offered(caller: Caller<'_>) -> Vec<Tool> {
     match caller {
         Caller::Agent { allow_changes } => tools::agent_tools(allow_changes),
-        Caller::Turn { book, passage, acts } => {
-            let mut offered = tools::turn_tools(book, acts);
-            offered.extend(passage.then(tools::on_screen_tool));
-            offered
-        }
+        Caller::Turn { offers, live } => tools::turn_tools(offers)
+            .into_iter()
+            .chain(live.iter().cloned())
+            .collect(),
     }
 }
 
-fn callable(caller: Caller) -> Vec<Tool> {
+fn callable(caller: Caller<'_>) -> Vec<Tool> {
     match caller {
         Caller::Agent { .. } => offered(caller),
-        Caller::Turn { acts, .. } => tools::callable_tools(acts),
+        Caller::Turn { offers, live } => tools::callable_tools(offers)
+            .into_iter()
+            .chain(live.iter().cloned())
+            .collect(),
     }
 }
 
-const fn versions(caller: Caller) -> &'static [&'static str] {
+const fn versions(caller: Caller<'_>) -> &'static [&'static str] {
     match caller {
         Caller::Agent { .. } => &VERSIONS,
         Caller::Turn { .. } => &TURN_VERSIONS,

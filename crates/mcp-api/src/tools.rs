@@ -17,7 +17,7 @@ pub const PASSAGE_TOOL: &str = "read_passage";
 
 pub const MAX_CARD: usize = 16 * 1024;
 
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tool {
     pub name: &'static str,
     pub title: &'static str,
@@ -52,10 +52,22 @@ impl Tool {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is one independent thing the turn may use"
+)]
+pub struct Offers {
+    pub book: bool,
+    pub acts: bool,
+    pub chats: bool,
+    pub passage: bool,
+}
+
 pub trait Tools<D: Db> {
     fn explain(reason: &str) -> String;
 
-    fn turn_names(book: bool, acts: bool) -> Vec<&'static str>;
+    fn turn_names(offers: Offers) -> Vec<&'static str>;
 
     fn turn_title(name: &str) -> &'static str;
 }

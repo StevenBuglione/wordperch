@@ -82,7 +82,8 @@ class _AccountPanel<T> extends State<AccountPanel<T>> {
   late Future<T> request = widget.fetch();
   T? snapshot;
   bool saving = false, refreshing = false;
-  bool get pull => widget.pullToRefresh && displayOf(context).mobile;
+  bool get phone => displayOf(context).mobile;
+  bool get pull => widget.pullToRefresh && phone;
   Future<void> refresh() => update(widget.fetch, pulling: true);
   Future<void> update(
     Future<T> Function() operation, {
@@ -132,7 +133,7 @@ class _AccountPanel<T> extends State<AccountPanel<T>> {
         ),
         child: Column(
           children: [
-            if (!pull)
+            if (!phone)
               SizedBox(
                 height: 4,
                 child: saving && ModalRoute.isCurrentOf(context) != false
@@ -144,11 +145,13 @@ class _AccountPanel<T> extends State<AccountPanel<T>> {
                 request,
                 (v) => AbsorbPointer(
                   absorbing: saving,
-                  child: widget.content(
-                    context,
-                    snapshot ?? v,
-                    update,
-                    pull ? refresh : null,
+                  child: Builder(
+                    builder: (context) => widget.content(
+                      context,
+                      snapshot ?? v,
+                      update,
+                      pull ? refresh : null,
+                    ),
                   ),
                 ),
                 waiting: pull
@@ -161,10 +164,10 @@ class _AccountPanel<T> extends State<AccountPanel<T>> {
         ),
       ),
     ),
-    underHeader: pull,
+    underHeader: phone,
     actions: [
-      if (displayOf(context).mobile) ...[
-        if (pull && saving && !refreshing)
+      if (phone) ...[
+        if (saving && !refreshing)
           const SizedBox.square(
             dimension: 44,
             child: Center(child: CupertinoActivityIndicator()),

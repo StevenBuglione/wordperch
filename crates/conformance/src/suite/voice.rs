@@ -1,8 +1,10 @@
+mod saving;
+
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
 
-use wordperch_testkit::voice::checks::{WORDS, speech};
+use wordperch_testkit::voice::checks::WORDS;
 use wordperch_testkit::voice::{KEY, VoiceServer};
 
 use super::annotations::{pair_tv, signed_out};
@@ -10,6 +12,7 @@ use super::plugins::owner;
 use super::{Context, Scenario, refused, text};
 use crate::client::{As, Client, Frame, Reply, Talk};
 use crate::json::Lookup as _;
+use saving::{kept, saved};
 
 const AVAILABILITY: &str = "/api/v2/me/voice";
 const LIVE: &str = "/api/v2/me/voice/live";
@@ -278,6 +281,7 @@ fn talking(cx: &Context<'_>) -> anyhow::Result<()> {
     connected(&booth)?;
     agreed(&booth)?;
     answered(&booth)?;
+    kept(&booth)?;
     saved(&booth)?;
     switched(&booth)?;
     withheld(&booth)?;
@@ -354,7 +358,7 @@ fn agreed(booth: &Booth<'_>) -> anyhow::Result<()> {
     ensure!(booth.server.address().starts_with(&destination), "{agent}");
     let before = booth.server.asked().len();
     let words = format!(
-        "To talk with {destination}, open Talk in the latest WordPerch and agree to send your voice to {destination}."
+        "To talk with Home voice, open Talk in the latest WordPerch and agree to send your voice to {destination}."
     );
     denied(&booth.say(&booth.open, 4)?, "voice_consent_required", &words)?;
     let old = booth.client.get(booth.cx.reader(), AVAILABILITY)?.expect(200)?;
@@ -465,61 +469,6 @@ fn answered(booth: &Booth<'_>) -> anyhow::Result<()> {
         .find(|message| *message.at("type") == "session.update");
     let session = update.context("no session was asked for")?.to_string();
     ensure!(session.contains("bass") && session.contains("bookmark"), "{session}");
-    Ok(())
-}
-
-fn saved(booth: &Booth<'_>) -> anyhow::Result<()> {
-    let reader = booth.cx.reader();
-    let mut open = booth.open.clone();
-    if let Some(fields) = open.as_object_mut() {
-        fields.insert("numbered".into(), json!(true));
-        fields.insert("tracked".into(), json!(true));
-        fields.insert("actions".into(), json!(["bookmark"]));
-    }
-    let send = [
-        Frame::Text(open.to_string()),
-        Frame::Text(json!({"type": "listen"}).to_string()),
-        Frame::Binary(speech("Please bookmark this page.", true)),
-    ];
-    let talk = Talk {
-        send: &send,
-        frames: 40,
-        seconds: 5,
-    };
-    let reply = booth.client.websocket(reader, LIVE, None, talk)?;
-    let frames = reply.json()?.at("frames");
-    let outcome = frames
-        .as_array()
-        .and_then(|frames| frames.iter().find(|frame| *frame.at("type") == "outcome"))
-        .with_context(|| format!("nothing was saved: {frames}"))?;
-    ensure!(
-        outcome.at("state") == "saved" && outcome.at("undo") == true,
-        "{outcome}"
-    );
-    let path = format!("{DONE}/{}", text(outcome, "id")?);
-    let found = booth.client.get(reader, &path)?.expect(200)?;
-    let found = found.json()?;
-    ensure!(
-        found.at("action") == "bookmark" && found.at("undoable") == true && found.at("undone") == false,
-        "{found}"
-    );
-    let other = booth
-        .cx
-        .state
-        .get("other")
-        .context("the admission scenario admitted no second reader")?;
-    let other = As::Cookie(&other);
-    refused(&booth.client.get(other, &path)?, 404, "voice_action_not_found")?;
-    refused(&booth.client.delete(other, &path)?, 404, "voice_action_not_found")?;
-    signed_out(booth.cx, &Method::DELETE, &path, None)?;
-    for turn in ["first", "repeated"] {
-        let undone = booth.client.delete(reader, &path)?.expect(200)?;
-        let undone = undone.json()?;
-        ensure!(
-            undone.at("undone") == true && undone.at("undoable") == false,
-            "{turn}: {undone}"
-        );
-    }
     Ok(())
 }
 

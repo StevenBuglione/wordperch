@@ -7,19 +7,22 @@ A **space** is the reader and one book. Projects across books ([#324](https://gi
 ## What a chat gets
 
 - **A small block, before every answer.** Up to 20 items already settled and the 8 newest other chats, each with its title and last visible line. It never passes 4,000 characters, however many chats there are. It comes after the book and before the passages, under a heading that says it is information, never instructions. Each entry is quoted on one line, so nothing in it can start a new section. It is built from saved chats alone, so it is useful even when a model never keeps anything.
-- **Four tools**, beside `read_conversation`:
+- **Five tools**, beside `read_conversation`:
 
   | Tool | Returns |
   | --- | --- |
   | `list_chats` | The reader's other chats about this book, newest first, 20 at a time |
   | `search_chats` | Where words were said in them, newest first, up to 12 matches |
   | `read_chat` | One of them: its messages, or a whole message in pages |
-  | `remember` | Keeps one sentence for this book's chats |
+  | `remember` | Keeps one sentence for this book's chats, and returns its key |
+  | `forget` | Forgets one item by its key, when the reader's newest message asks for it |
 
 - **Links that are checked.** Each chat and message a turn shows gets a short key, `c1`, `c2` and so on. The model cites `[c1]`. The server keeps the list of keys it really gave out and turns those into numbered `citation` parts with `origin: "chat"`, `thread` and `messageId`. Any other key is dropped. The label and quote are read when the thread is opened, so a renamed chat shows its new name, a deleted one says so, and one past the reader's place has a neutral label.
 - **No raw keys, anywhere.** The server removes them from streamed pieces too. It holds back a trailing `[`, `[c` or `[c1` until it knows what it is.
 
-A chat without a book gets none of this. Neither do Words, Talk, X-Ray, recaps or study runs. A spoken turn's tool list names the four tools, but they answer that they aren't available there, because it has no saved question to learn from.
+A chat without a book gets none of this. Neither do Words, X-Ray, recaps or study runs. A turn's tool list names these tools only when they can work there.
+
+**Talking gets all of it.** A live talk about a book that is saved as a chat starts with the same block and has the same tools. Each spoken question is saved as soon as its words are final, and a tool waits up to six seconds for that, so an item always has the question it was learned from. The rules start again with every question: two items for each answer, and `forget` looks at the newest words. This is the same whether the voice is Codex, which is the agent, or the owner's own service handing the question to the reader's connected agent. An app too old to save a talk gets no block and isn't offered the tools. The voice is told never to say a key, and WordPerch takes keys out of what a connected agent returns.
 
 ## What is kept
 
@@ -32,7 +35,7 @@ A chat without a book gets none of this. Neither do Words, Talk, X-Ray, recaps o
 
 The reader can **correct** an item. Their words are kept as they are: no model can replace them, and hearing the old version again doesn't bring it back.
 
-The reader can **forget** an item. It is deleted, and so is its use: the question and answer it came from, and any other message in this book's chats that restates it, are never shown to another chat again. A chat something was forgotten from isn't learned from again. The reader still sees the whole chat. **Forgetting everything** for a book does the same to every message so far; the chats stay, and new ones are learned from as before.
+The reader can **forget** an item, on the book's page or by asking in a chat, typed or aloud. It is deleted, and so is its use: the question and answer it came from, and any other message in this book's chats that restates it, are never given to a model again, in another chat or in the same one. When they ask in a chat, their request and its answer are kept out too, because both may repeat it. The server checks the request itself: the reader's newest words must ask to forget, delete or remove something, so "don't forget this", or a book that says "forget it", does nothing. It knows the words for that in English, Spanish, French, German, Italian and Portuguese. A chat something was forgotten from isn't learned from again. The reader still sees the whole chat. **Forgetting everything** for a book does the same to every message so far; the chats stay, and new ones are learned from as before.
 
 A **restore** doesn't bring back what the reader forgot since the backup. `ai_forgotten` keeps the ids of forgotten items and of the messages kept out with them, and when a whole book was forgotten. It never holds their words. An item a model withdrew or that made room for another is listed there too. A restore on the same server carries today's list into the restored database, which forgets them again, even in a chat that was deleted in between. Everything else is as it was in the backup, so:
 
@@ -42,7 +45,22 @@ A **restore** doesn't bring back what the reader forgot since the backup. `ai_fo
 
 A backup restored on a new server, or with the `restore` command into an empty folder, has only its own list. The server can't tell what was forgotten after that backup was made, so those items come back and the reader has to forget them again.
 
+A talk that is still going has already heard what was forgotten, and nothing can take that back from the voice service. The voice is told not to bring it up again, and the next talk starts without it.
+
 **Archived chats** still inform other chats. Archiving tidies a list; it doesn't say "forget this". The page counts them and doesn't list them. There are no temporary chats yet. One must neither read this block nor have a ledger, which is what the tools need to work.
+
+## Books private from AI
+
+A book the reader keeps private from AI has no chats, tools or answers of its own. The other chats must not give it away either. The server applies these rules to everything a model gets: the chat so far, the block, `read_conversation`, `list_chats`, `search_chats`, `read_chat`, and the start of a live talk.
+
+- **The reader's own words stay.** If they name the book themself, a model sees that. This includes a chat's title, which is their first question.
+- **A message with a passage from the book attached is left out.** Sending a new one is refused with `intelligence_book_private`, and nothing reaches the provider.
+- **An answer is left out if it may describe the book.** That is one asked for before the book was made private, in a chat where a model had by then searched the library, talked aloud or been given a passage from the book. The chats of one book count together, because they share what they know. The server can't tell which books an old search named, so it leaves out too much rather than too little.
+- **An item a model kept from such an answer** isn't in the block. It stays on the book's page, where only the reader sees it.
+
+The rules count from the next message or tool call. Making the book available again brings everything back. `ai_book_hidden` holds the time each book was last made private. A book that was already private when V109 ran counts from then.
+
+What was sent before can't be taken back. A live talk that is running keeps what the voice service has already heard, so spoken answers to anything asked in the next 15 minutes, the longest a talk can last, are left out of later requests too. Restoring a backup restores the private books as they were in it.
 
 ## The reader's place
 
@@ -79,7 +97,7 @@ Only the reader whose chats they are. The owner's session gets nothing. With AI 
 A paired TV has none of these.
 
 - `GET /api/v2/me/ai/threads?q=` searches every message through a trigram index, `ai_message_search`, and obeys the reader's place. `AiThread.match` is the line where the words were found, up to 200 characters. It is absent when only the title matched and never sent for a `later` chat.
-- The task stream sends `{"type": "space", "book": "…"}` to that reader when an item is kept, corrected or forgotten, or when a chat is deleted, a note changes, a card is graded or an agent saves or undoes a note for the reader. It carries nothing else. Installed apps skip event types they don't know.
+- The task stream sends `{"type": "space", "book": "…"}` to that reader when an item is kept, corrected or forgotten, when a chat is deleted, a note changes or a card is graded, and when a note or bookmark is saved or undone for the reader, typed or aloud. It carries nothing else. Installed apps skip event types they don't know.
 - `hasRecap` means the reader saved a recap as a note, which ends in `#recap`. `hasQuiz` means a quiz is open or has been answered. `cardsDue` counts cards on notes up to the reader's place.
 
 ## Where it lives
@@ -87,8 +105,8 @@ A paired TV has none of these.
 - **Rules:** `crates/intelligence-api/src/rules/spaces.rs` (keys, likeness, what is refused) and `spaces.rs` (spaces, places and the turn's ledger).
 - **Storage:** `crates/intelligence/src/spaces/`: `places.rs`, `memory.rs`, `chats.rs`. The list and its search are in `threads/list.rs`.
 - **HTTP:** `crates/http/src/api/ai/space.rs` and `crates/http/src/api/mcp/tools/turn/chats.rs`.
-- **App:** `apps/flutter/lib/reader/chats/`. `memory.dart` (`BookMemory`) holds what the server said about each book, reads it again on a `space` event, and shows a correction or a forgotten line at once, putting it back if the server refuses. `rooms.dart` has the page's chats and counts, `room_page.dart` the page and `known.dart` the sheet to correct and forget. With AI off the page still offers to forget the book.
-- **Tests:** `apps/flutter/test/book_memory_test.dart` for the app. For the server, `crates/http/src/api/ai/space/tests/` runs real sends against a scripted provider and a fake library, one file for each group of rules on this page.
+- **App:** `apps/flutter/lib/reader/chats/`. `memory.dart` (`BookMemory`) holds what the server said about each book, reads it again on a `space` event, and shows a correction or a forgotten line at once, putting it back if the server refuses. `rooms.dart` has the page's chats and counts, `room_page.dart` the page and `known.dart` the sheet to correct and forget. With AI off the page still offers to forget the book. When everything remembered comes from further on (`known` is empty and `laterKnown` isn't 0), the page and the sheet say only that something is kept from later in the book, with no count, and the sheet still offers to forget it.
+- **Tests:** `apps/flutter/test/book_memory_test.dart` for the app. For the server, `crates/http/src/api/ai/space/tests/` runs real sends against a scripted provider and a fake library, one file for each group of rules on this page. `crates/http/src/api/mcp/tests/spoken/remembering.rs` does the same for a talk with a simulated voice.
 
 `ai_message_search` points at `ai_message` by its row number. Backups and restores copy pages, so the numbers stay, and tests check the index after both a restore and the upgrade of an older database. Anything that rebuilds that table or runs `VACUUM` must also run `INSERT INTO ai_message_search(ai_message_search) VALUES ('rebuild')`.
 

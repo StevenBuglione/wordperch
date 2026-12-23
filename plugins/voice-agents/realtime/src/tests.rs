@@ -1,7 +1,10 @@
 use serde_json::{Value, json};
 use wordperch_harness::bench::Bench;
 use wordperch_harness::rehearsal::{Rehearsal, Rehearsed, now};
-use wordperch_harness::{Conversation, Input, Operation, Output, Problem, VoiceSpec, checks};
+use wordperch_harness::{
+    Conversation, FunctionCall, FunctionResult, Input, Operation, Output, Problem, Tools, VoiceFunction, VoiceSpec,
+    checks,
+};
 
 use crate::Realtime;
 use crate::service::{Voices, greeting};
@@ -28,6 +31,15 @@ fn conversation(voice: Option<&str>) -> Operation {
         voice: voice.map(str::to_owned),
         offer: None,
         actions: Vec::new(),
+        functions: Vec::new(),
+        tools: Tools {
+            server: "wordperch".into(),
+            url: String::new(),
+            token: String::new(),
+            names: Vec::new(),
+        },
+        work: String::new(),
+        earlier: Vec::new(),
     })
 }
 
@@ -57,6 +69,8 @@ fn numbers(bench: &Bench<Realtime>) -> Vec<u32> {
     });
     sounds.collect()
 }
+
+mod handing_on;
 
 mod live_voice {
     use super::*;
@@ -341,4 +355,173 @@ fn refusals_become_wordperchs_categories_without_the_services_words() {
     let mut talk = talking();
     talk.line(&json!({"type": "error", "error": {"code": "response_cancel_not_active"}}));
     assert!(talk.is_open(), "a harmless error doesn't end the talk");
+}
+
+const SCHEMA: &str = r#"{"type":"object","properties":{"words":{"type":"string"}}}"#;
+
+fn showing(session: &Value) -> Bench<Realtime> {
+    let tool = |name: &str, waits| VoiceFunction {
+        name: name.into(),
+        description: "Puts a picture up.".into(),
+        parameters: SCHEMA.into(),
+        waits,
+    };
+    let asked = Conversation {
+        instructions: "Answer from the passage.".into(),
+        context: "Jory keeps the key.".into(),
+        language: "en".into(),
+        actions: vec!["bookmark".into()],
+        functions: vec![tool("show", false), tool("change", false), tool("ask_agent", true)],
+        ..conversation_defaults()
+    };
+    let mut bench = greeted(Operation::Conversation(asked), session);
+    bench.line(&json!({"type": "session.updated"}));
+    bench.outputs.clear();
+    bench
+}
+
+fn conversation_defaults() -> Conversation {
+    Conversation {
+        instructions: String::new(),
+        context: String::new(),
+        language: String::new(),
+        model: None,
+        voice: None,
+        offer: None,
+        actions: Vec::new(),
+        functions: Vec::new(),
+        tools: Tools {
+            server: "wordperch".into(),
+            url: String::new(),
+            token: String::new(),
+            names: Vec::new(),
+        },
+        work: String::new(),
+        earlier: Vec::new(),
+    }
+}
+
+fn called(response: &str, name: &str, arguments: &str) -> Value {
+    json!({"type": "response.output_item.done", "response_id": response, "item": {"type": "function_call",
+        "name": name, "call_id": "call-9", "arguments": arguments}})
+}
+
+fn said(response: &str, words: &str) -> Value {
+    json!({"type": "response.output_audio_transcript.delta", "response_id": response, "delta": words})
+}
+
+fn over(response: &str) -> Value {
+    json!({"type": "response.done", "response": {"id": response, "status": "completed"}})
+}
+
+fn pictures(bench: &Bench<Realtime>) -> Vec<FunctionCall> {
+    let shown = bench.outputs.iter().filter_map(|output| {
+        if let Output::Called(picture) = output {
+            Some(picture.clone())
+        } else {
+            None
+        }
+    });
+    shown.collect()
+}
+
+fn follow_ups(bench: &Bench<Realtime>) -> usize {
+    kinds(bench).iter().filter(|kind| **kind == "response.create").count()
+}
+
+#[test]
+fn the_show_functions_reach_the_service_as_wordperch_wrote_them() {
+    let older = json!({"type": "session.created", "session": {"modalities": ["text", "audio"]}});
+    for session in [greeting(), older] {
+        let talk = showing(&session);
+        assert_eq!(talk.refused, Vec::<String>::new());
+        let tools = talk.written.first().and_then(|line| line.pointer("/session/tools"));
+        let names: Vec<_> = tools
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|tool| tool["name"].as_str())
+            .collect();
+        assert_eq!(names, ["bookmark", "show", "change", "ask_agent"]);
+        let schema: Value = serde_json::from_str(SCHEMA).unwrap_or_default();
+        assert_eq!(tools.and_then(|tools| tools.pointer("/1/parameters")), Some(&schema));
+    }
+}
+
+#[test]
+fn a_picture_shown_while_talking_needs_no_second_reply() {
+    let mut talk = showing(&greeting());
+    asked(&mut talk, "i", "a");
+    let arguments = r#"{"words":"keeps the key"}"#;
+    talk.line(&said("a", "Jory keeps the key."));
+    talk.line(&json!({"type": "response.function_call_arguments.delta", "response_id": "a", "delta": "{\"wor"}));
+    assert_eq!(pictures(&talk), [], "half a picture is never passed on");
+    talk.line(&called("a", "show", arguments));
+    talk.line(&over("a"));
+    assert_eq!(
+        pictures(&talk),
+        [FunctionCall {
+            answer: 1,
+            call: "call-9".into(),
+            name: "show".into(),
+            arguments: arguments.into()
+        }]
+    );
+    assert_eq!(follow_ups(&talk), 0, "the agent would say it all again");
+    assert!(matches!(talk.outputs.last(), Some(Output::Answer(whole)) if whole.last));
+    assert_eq!(talk.refused, Vec::<String>::new());
+}
+
+#[test]
+fn a_picture_without_a_word_is_followed_by_the_words_a_few_times_at_most() {
+    let mut talk = showing(&greeting());
+    asked(&mut talk, "i", "a");
+    for response in ["a", "b", "c", "d"] {
+        talk.line(&created(response));
+        talk.line(&called(response, "show", "{}"));
+        talk.line(&over(response));
+    }
+    assert_eq!(follow_ups(&talk), 3);
+    let mut talk = showing(&greeting());
+    asked(&mut talk, "i", "a");
+    talk.line(&called("a", "show", "{}"));
+    talk.line(&over("a"));
+    talk.line(&created("b"));
+    talk.line(&said("b", "Jory keeps it."));
+    talk.line(&over("b"));
+    assert_eq!(follow_ups(&talk), 1);
+    assert!(
+        matches!(talk.outputs.last(), Some(Output::Answer(whole)) if whole.last && whole.answer == 1),
+        "the picture and its words are one answer"
+    );
+}
+
+#[test]
+fn a_picture_of_an_answer_talked_over_is_dropped_and_a_bookmark_still_asks() {
+    let mut talk = showing(&greeting());
+    asked(&mut talk, "i", "a");
+    talk.line(&delta("a", 960));
+    talk.line(&started("j"));
+    talk.line(&called("a", "show", "{}"));
+    assert_eq!(pictures(&talk), []);
+    let mut talk = showing(&greeting());
+    asked(&mut talk, "i", "a");
+    talk.line(&called("a", "bookmark", "{}"));
+    talk.line(&over("a"));
+    assert!(talk.outputs.iter().any(|output| matches!(output, Output::Proposed(_))));
+    assert_eq!(follow_ups(&talk), 1);
+}
+
+#[test]
+fn what_the_reader_touched_is_told_quietly() {
+    let mut talk = showing(&greeting());
+    let before = talk.written.len();
+    talk.handle(Input::Noticed("The reader tapped Jory.".into()));
+    let told: Vec<_> = talk.written.iter().skip(before).collect();
+    assert!(
+        matches!(told.as_slice(), [one] if one["type"] == "conversation.item.create"
+            && one["item"]["content"][0]["text"] == "The reader tapped Jory."),
+        "one note and no request for an answer: {told:?}"
+    );
+    assert_eq!(talk.refused, Vec::<String>::new());
 }

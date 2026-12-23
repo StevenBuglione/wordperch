@@ -1,5 +1,32 @@
 enum EntryFormat { note, reflection, flashcard }
 
+typedef NoteWords = ({String front, String back});
+
+final _marker = RegExp(r'\n\s*#(?:explanation|recap|reflection|flashcard)\s*$');
+final _rule = RegExp(r'^[ \t]*---[ \t]*$', multiLine: true);
+
+String _readable(String value) =>
+    value.replaceAll(_rule, '').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
+
+NoteWords noteWords(String body) {
+  final entry = StudyEntry.parse(body.trimRight());
+  return entry.format == EntryFormat.note
+      ? (front: _readable(entry.front.replaceFirst(_marker, '')), back: '')
+      : (front: _readable(entry.front), back: _readable(entry.back));
+}
+
+String noteText(String body) {
+  final words = noteWords(body);
+  return [
+    words.front,
+    words.back,
+  ].where((part) => part.isNotEmpty).join('\n\n');
+}
+
+String withoutGaps(String text) => text.replaceAll(RegExp(r'\s*\n\s*'), '\n');
+
+String notePiece(String body) => withoutGaps(noteText(body));
+
 class StudyEntry {
   const StudyEntry(this.format, this.front, {this.back = '', this.suffix = ''});
   final EntryFormat format;

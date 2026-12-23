@@ -56,6 +56,7 @@ const _skip = {
   'after',
   'before',
 };
+final _openEnd = RegExp(r'\n\s*---\s*$');
 const _markers = {'flashcard', 'reflection', 'explanation', 'recap'};
 
 Set<String> noteTags(String body) {
@@ -103,7 +104,8 @@ class NoteFacts {
 
   late final tags = noteTags(body);
   late final entry = StudyEntry.parse(body);
-  late final prose = readingCopy(body);
+  late final prose = readingCopy(body).replaceFirst(_openEnd, '');
+  late final brief = withoutGaps(readingCopy(noteText(headline)));
   late final category = _category();
   NoteCategory _category() {
     if (note['kind'] == 'highlight') return NoteCategory.highlight;

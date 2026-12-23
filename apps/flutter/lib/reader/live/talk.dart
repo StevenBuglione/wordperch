@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../data/voice_agents.dart';
+import '../../data/voice_receipts.dart';
+import '../../domain/reader_citation.dart';
+import '../../domain/stage_event.dart';
 import '../composer/desk.dart';
 import '../composer/extras.dart';
 import '../i18n/language.dart';
@@ -11,14 +14,21 @@ import '../listening_dock.dart';
 import '../voice/conversation.dart';
 import '../voice/deeds.dart';
 import '../voice/live.dart';
+import '../voice/reader_hands.dart';
 import '../voice/scope.dart';
 import '../voice/status.dart';
 import '../voice/talk.dart';
 import 'motion.dart';
 import 'place.dart';
-import 'slots.dart';
 import 'stage.dart';
+import 'stage/run.dart';
 
+typedef ReadAt =
+    Future<void> Function(
+      CatalogBook book, [
+      String? href,
+      ReaderCitation? citation,
+    ]);
 typedef _Face = ({
   LivePhase phase,
   LiveProblem? problem,
@@ -27,23 +37,21 @@ typedef _Face = ({
   LiveCaption? answer,
   int lines,
   bool playing,
+  int? chapter,
+  Cited? cited,
+  String? thread,
 });
 
 class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
-  LiveTalk(
-    this.desk, {
-    this.listening,
-    this.read,
-    this.slots = const LiveSlots(),
-  }) {
+  LiveTalk(this.desk, {this.listening, this.read}) {
     desk.chat.addListener(_look);
     unawaited(findVoices());
   }
   final ChatDesk desk;
   final ListeningDock? listening;
-  final ValueChanged<CatalogBook>? read;
-  final LiveSlots slots;
+  final ReadAt? read;
   final motion = LiveMotion();
+  late final stage = StageRun(this);
   final talkButton = GlobalKey();
   final writeButton = GlobalKey();
   final buttonShown = ValueNotifier(false), writeShown = ValueNotifier(false);
@@ -57,17 +65,24 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   CatalogBook? book;
   OverlayEntry? _entry;
   Conversation Function(VoiceAgentInfo, VoiceDeeds?)? _create;
+  VoiceDeeds? deeds;
   SaveTalk? _save;
   _Face? _face;
   String? _thread, _from;
-  bool expanded = false, captions = true, leaving = false, asking = false;
+  bool expanded = false, leaving = false, asking = false;
+  bool captions = false;
   bool lost = false;
+  VoiceAgentInfo? _joined;
+  int _opening = 0;
+  bool _saved = false;
   bool _resume = false, _spoken = false, _wasOpen = false, _closed = false;
 
   bool get active => on.value && !leaving;
   bool get ready =>
       on.value ||
-      voices?.offer.current != null && subject != null && !desk.offline;
+      voices?.offer.current != null &&
+          !desk.offline &&
+          (subject != null || desk.chat.thread?['book'] is! String);
   CatalogBook? get subject {
     if (desk.chat.thread?['book'] case final String id) {
       return desk.chat.book?.id == id ? desk.chat.book : _known[id];
@@ -91,7 +106,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  VoiceAgentInfo? get agent => talk?.agent ?? voices?.offer.current;
+  VoiceAgentInfo? get agent => talk?.agent ?? _joined ?? voices?.offer.current;
   LiveVoice? get state => talk?.state.value;
   bool get muted => _spoken && !(talk?.microphoneOpen ?? false);
   bool get canType => !leaving && (talk?.canType ?? false);
@@ -138,18 +153,19 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     if (on.value) return expand();
     final offer = voices?.offer.current;
     book = subject;
-    if (offer == null || book == null) return;
+    if (offer == null || !ready) return;
     desk.focus.unfocus();
     final language = Localizations.localeOf(context).toLanguageTag();
     final made = context.getInheritedWidgetOfExactType<VoiceScope>()?.create;
     final audio = made == null ? voiceAudio(context) : null;
     _create =
         made ??
-        (agent, _) => Conversation(
+        (agent, deeds) => Conversation(
           desk.session.api.openReaderVoice,
           audio!,
           agent,
           language: language,
+          deeds: deeds,
         );
     _save = ChatExtras.of(context)?.saveTalk;
     final player = listening?.item?.player;
@@ -158,7 +174,8 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     _thread = desk.chat.thread?['id'] as String?;
     _from = desk.place;
     _past.clear();
-    leaving = lost = _spoken = false;
+    leaving = lost = _spoken = _saved = false;
+    _joined = null;
     expanded = on.value = true;
     asking = offer.allowed == false;
     WidgetsBinding.instance.addObserver(this);
@@ -171,28 +188,49 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _open(VoiceAgentInfo agent) async {
     _drop();
     _spoken = lost = false;
-    final now = talk = _create!(agent, null);
-    now
-      ..addListener(_changed)
-      ..state.addListener(_changed);
+    final mine = ++_opening;
+    _joined = agent;
     notifyListeners();
     try {
-      final place = await talkPlace(desk, book!.id);
-      if (now == talk) await now.start(place);
+      final about = book;
+      final place = about == null ? null : await talkPlace(desk, about.id);
+      if (mine != _opening || leaving || !on.value) return;
+      deeds = place == null
+          ? null
+          : VoiceDeeds(
+              CallHands((
+                href: place.href,
+                offset: place.offset,
+              ), () => desk.session.pageOf(place.bookId)),
+              VoiceReceipts(desk.session.api),
+              able: const ['bookmark', 'note', 'undo'],
+            );
+      deeds?.addListener(notifyListeners);
+      final now = talk = _create!(agent, deeds);
+      now
+        ..addListener(_changed)
+        ..state.addListener(_changed);
+      notifyListeners();
+      await now.start(place, thread: _thread);
     } on Object catch (_) {
-      if (now == talk) _broke();
+      if (mine == _opening && !leaving) _broke();
     }
   }
 
   void _drop() {
+    _opening++;
     final now = talk;
     if (now == null) return;
+    _thread = now.state.value.thread ?? _thread;
+    _saved |= now.state.value.saves;
     _past.addAll(now.lines);
     now
       ..removeListener(_changed)
       ..state.removeListener(_changed)
       ..dispose();
     talk = null;
+    deeds?.removeListener(notifyListeners);
+    deeds = null;
   }
 
   void _changed() {
@@ -220,6 +258,9 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
       answer: shown.answer,
       lines: now.lines.length,
       playing: now.playing,
+      chapter: shown.chapter,
+      cited: shown.cited,
+      thread: shown.thread,
     );
     if (face == _face) return;
     _face = face;
@@ -316,33 +357,36 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  void readBook() {
-    final open = book;
+  Future<void> readSource(StageEvent source) async {
+    final (open, place) = (book, source.place);
+    if (open == null || place == null) return;
+    final anchor = '${place.href}#${place.start}';
+    final quote = source.quote;
     minimise();
-    if (open != null) read?.call(open);
+    await read?.call(
+      open,
+      anchor,
+      quote == null
+          ? null
+          : ReaderCitation(open.id, anchor, quote, end: place.end),
+    );
+    if (!_closed && active && !expanded) expand();
   }
 
   Future<void> end() async {
     if (!on.value || leaving) return;
     leaving = true;
+    final moments = [
+      for (final event in stage.show.kept()) event.toKept(by: agent?.name_),
+    ];
     _drop();
     notifyListeners();
-    final said = [
-      for (final line in _past)
-        if (line.text.trim().isNotEmpty) line,
-    ];
-    if (said.isNotEmpty) {
-      try {
-        final thread = await _save?.call(
-          thread: _thread,
-          book: book?.id,
-          lines: said,
-        );
-        if (thread != null && !desk.chat.busy && desk.place == _from) {
-          await desk.open(thread, writing: false);
-        }
-      } on Object catch (_) {}
-    }
+    try {
+      final thread = _saved ? _thread : await _keep(moments);
+      if (thread != null && !desk.chat.busy && desk.place == _from) {
+        await desk.open(thread, writing: false);
+      }
+    } on Object catch (_) {}
     if (expanded) {
       await Future<void>.delayed(const Duration(milliseconds: 260));
     }
@@ -353,6 +397,20 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
       expanded = false;
       notifyListeners();
     }
+  }
+
+  Future<String?> _keep(List<Map<String, Object?>> moments) async {
+    final said = [
+      for (final line in _past)
+        if (line.text.trim().isNotEmpty) line,
+    ];
+    if (said.isEmpty) return null;
+    return _save?.call(
+      thread: _thread,
+      book: book?.id,
+      lines: said,
+      moments: moments,
+    );
   }
 
   void gone() {
@@ -378,6 +436,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     desk.chat.removeListener(_look);
     gone();
     _closed = true;
+    stage.dispose();
     motion.dispose();
     buttonShown.dispose();
     writeShown.dispose();

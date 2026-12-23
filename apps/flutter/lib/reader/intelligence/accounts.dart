@@ -35,11 +35,13 @@ class IntelligenceAccounts extends StatefulWidget {
     this.session, {
     this.fromChat = false,
     this.embedded = false,
+    this.reason,
     this.link,
     super.key,
   });
   final LibrarySession session;
   final bool fromChat, embedded;
+  final String? reason;
   final SignInLink? link;
   @override
   State<IntelligenceAccounts> createState() => _IntelligenceAccountsState();
@@ -122,7 +124,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
         : displayOf(context).mobile
         ? context.words.phoneAiAccounts
         : 'Intelligence';
-    final body = Pending(request, (list) {
+    Widget body(BuildContext context) => Pending(request, (list) {
       final accounts = chat ? chatAccounts(list.all).toList() : list.all;
       final mobile = displayOf(context).mobile;
       final offers = mobile && !widget.session.api.isDisplay
@@ -139,7 +141,9 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
             )
           : null;
       if (accounts.isEmpty && chat && offers == null) {
-        return Notice(context.words.aiConnectNone);
+        return Notice(
+          [?widget.reason, context.words.aiConnectNone].join('\n\n'),
+        );
       }
       final phone = !chat && displayOf(context).mobile;
       final local = remote.api.personal;
@@ -179,6 +183,11 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
           ),
         ),
         children: [
+          if (widget.reason case final reason?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 18),
+              child: text(reason, 16, color: muted, height: 1.4),
+            ),
           if (!chat && !phone) models,
           if (!chat &&
               (!phone || entries.isEmpty) &&
@@ -218,7 +227,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
         ],
       );
     }, retry: reload);
-    if (chat && widget.embedded) return body;
+    if (chat && widget.embedded) return body(context);
     if (chat) {
       return Column(
         children: [
@@ -237,17 +246,17 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
               ),
             ],
           ),
-          Expanded(child: body),
+          Expanded(child: body(context)),
         ],
       );
     }
-    return PreferencePage(
+    return PreferencePage.flowing(
       title,
-      Align(
+      (context) => Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: tv ? 1220 : 720),
-          child: body,
+          child: body(context),
         ),
       ),
     );

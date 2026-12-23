@@ -14,6 +14,10 @@ const forbidden = <String, List<String>>{
   'lib/ui/': ['lib/reader/', 'lib/data/', 'lib/native/'],
   'lib/': ['review/', 'test/', 'tool/'],
 };
+const drawnBy = <String, List<String>>{
+  'package:a2ui_': ['lib/ui/a2ui/', 'lib/studio/a2ui/'],
+  'package:json_schema_builder/': ['lib/ui/a2ui/'],
+};
 const shipping = ['lib/reader_main.dart', 'lib/native_main.dart'];
 
 final directive = RegExp(
@@ -60,6 +64,11 @@ void main() {
     final links = graph[path] = dependencies(path, code).toSet();
     for (final target in links) {
       if (target == 'lib/data/api/models.g.dart') continue;
+      for (final owner in drawnBy.entries) {
+        if (target.startsWith(owner.key) && !owner.value.any(path.startsWith)) {
+          errors.add('$path -> $target');
+        }
+      }
       for (final layer in forbidden.entries) {
         if (path.startsWith(layer.key) && layer.value.any(target.startsWith)) {
           errors.add('$path -> $target');

@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/voice_agents.dart';
+import 'package:wordperch_playground/domain/stage_event.dart';
+import 'package:wordperch_playground/domain/voice_playback.dart';
 import 'package:wordperch_playground/reader/voice/conversation.dart';
 import 'package:wordperch_playground/reader/voice/live.dart';
 
@@ -11,18 +13,19 @@ import 'support/voice.dart';
 const at = (bookId: 'book', href: 'chapter', offset: 4);
 const second = 48000;
 
-VoiceAgentInfo agent({bool interrupts = true}) => VoiceAgentInfo(
-  id: 'server',
-  name_: 'Home voice',
-  destination: 'voice.home',
-  paidBy: PluginPayer.owner,
-  languages: const [],
-  voices: const [SpeechVoice(id: 'bass', name_: 'Bass')],
-  voice: 'bass',
-  typed: true,
-  interrupts: interrupts,
-  actions: const [],
-);
+VoiceAgentInfo agent({bool interrupts = true, bool typed = true}) =>
+    VoiceAgentInfo(
+      id: 'server',
+      name_: 'Home voice',
+      destination: 'voice.home',
+      paidBy: PluginPayer.owner,
+      languages: const [],
+      voices: const [SpeechVoice(id: 'bass', name_: 'Bass')],
+      voice: 'bass',
+      typed: typed,
+      interrupts: interrupts,
+      actions: const [],
+    );
 
 void main() {
   late List<Socket> sockets;
@@ -95,6 +98,14 @@ void main() {
     await t.pump();
   }
 
+  Future<void> settled(WidgetTester t) =>
+      t.pump(const Duration(milliseconds: 600));
+
+  Future<void> working(WidgetTester t, {bool on = true, int? chapter}) async {
+    wire().say({'type': 'working', 'on': on, 'chapter': ?chapter});
+    await t.pump();
+  }
+
   Future<void> asked(WidgetTester t, int turn, String question) async {
     await speech(t, turn, turn - 1);
     await heard(t, turn, question);
@@ -124,6 +135,7 @@ void main() {
       expect(state().phase, LivePhase.speaking);
       now += 1000;
       audio.drains.last();
+      await settled(t);
       audio.capture!(Uint8List(4));
     }
     expect(state().phase, LivePhase.listening);
@@ -274,6 +286,7 @@ void main() {
     expect(audio.silences, silences);
     now += 1000;
     audio.drains.last();
+    await settled(t);
     expect(state().phase, LivePhase.muted);
     await talk.speak();
     expect(wire().sent.last, {'type': 'listen'});
@@ -334,6 +347,7 @@ void main() {
     expect(said().last, 'voice: Mara left (stopped)');
     await heard(t, 2, 'Who?');
     await answer(t, 2, 'Jory.');
+    await settled(t);
     expect(state().phase, LivePhase.listening);
   });
 
@@ -411,5 +425,371 @@ void main() {
     audio.drains.last();
     expect(state().output, 0);
     expect(changes, greaterThan(3));
+  });
+
+  live('a short pause between answers never looks like listening', (t) async {
+    await began(t);
+    await asked(t, 1, 'Why?');
+    final seen = <OrbState>[];
+    talk.state.addListener(() {
+      final orb = state().orb;
+      if (seen.isEmpty || seen.last != orb) seen.add(orb);
+    });
+    for (var piece = 1; piece <= 3; piece++) {
+      await answer(t, piece, 'Part $piece.', sound: second);
+      now += 1000;
+      audio.drains.last();
+      now += 400;
+      await t.pump(const Duration(milliseconds: 400));
+    }
+    expect(seen, [OrbState.speaking]);
+    await settled(t);
+    expect(seen, [OrbState.speaking, OrbState.listening]);
+  });
+
+  live('the reader talking or muting ends the pause at once', (t) async {
+    await began(t);
+    await asked(t, 1, 'Why?');
+    await answer(t, 1, 'Because.', sound: second);
+    now += 1000;
+    audio.drains.last();
+    expect(state().orb, OrbState.speaking);
+    await speech(t, 2, 1);
+    expect(state().orb, OrbState.listening);
+    await heard(t, 2, 'And?');
+    await answer(t, 2, 'So.', sound: second);
+    now += 1000;
+    audio.drains.last();
+    talk.mute();
+    expect(state().orb, OrbState.muted);
+  });
+
+  live('the agent at work is thinking, then reading a chapter', (t) async {
+    await began(t);
+    await asked(t, 1, 'Why?');
+    await answer(t, 1, 'Let me look.', sound: second);
+    await working(t);
+    expect(state().orb, OrbState.speaking);
+    now += 1000;
+    audio.drains.last();
+    await settled(t);
+    expect((state().orb, state().chapter), (OrbState.thinking, null));
+    await working(t, chapter: 6);
+    expect((state().orb, state().chapter), (OrbState.reading, 6));
+    talk.mute();
+    expect((state().orb, state().muted), (OrbState.reading, true));
+    await talk.speak();
+    await working(t, on: false);
+    expect((state().orb, state().chapter), (OrbState.thinking, null));
+    await answer(t, 2, 'She left it.', sound: second);
+    expect(state().orb, OrbState.speaking);
+  });
+
+  live('stopping ends the work and what it had still to say', (t) async {
+    await began(t);
+    await asked(t, 1, 'Why?');
+    await answer(t, 1, 'Let me look.', sound: second);
+    now += 1000;
+    audio.drains.last();
+    await working(t, chapter: 6);
+    talk.interrupt();
+    expect(wire().sent.last, {'type': 'cancel'});
+    expect(state().orb, OrbState.listening);
+    await working(t, chapter: 7);
+    expect(state().orb, OrbState.listening);
+    await working(t, on: false);
+    wire().say({'type': 'stopped', 'answer': 1});
+    await t.pump();
+    expect(state().orb, OrbState.listening);
+  });
+
+  live('a lost or refused talk has failed and an ended one has not', (t) async {
+    await began(t);
+    wire().emit('dropped');
+    await t.pump();
+    expect(
+      (state().orb, state().problem),
+      (OrbState.failed, LiveProblem.dropped),
+    );
+    talk.resume();
+    expect(state().orb, OrbState.reconnecting);
+    await t.pump();
+    wire().emit('denied');
+    await t.pump();
+    expect(
+      (state().orb, state().problem),
+      (OrbState.failed, LiveProblem.refused),
+    );
+    final other = holding(agent());
+    expect(other.state.value.orb, OrbState.ended);
+    other.dispose();
+  });
+
+  live('both levels move 25 times a second with what is heard', (t) async {
+    await began(t);
+    Uint8List rising(int steps) {
+      final pcm = ByteData(steps * meterStep * 48);
+      for (var i = 0; i < pcm.lengthInBytes; i += 2) {
+        final step = i ~/ (meterStep * 48) + 1;
+        pcm.setInt16(i, 30 * (1 << step), Endian.little);
+      }
+      return pcm.buffer.asUint8List();
+    }
+
+    Future<List<double>> levels(double Function() read) async {
+      final seen = <double>[];
+      for (var step = 0; step < 8; step++) {
+        seen.add(read());
+        now += meterStep;
+        await t.pump(const Duration(milliseconds: meterStep));
+      }
+      return seen;
+    }
+
+    audio.capture!(rising(8));
+    final spoken = await levels(() => state().input);
+    expect(spoken.toSet(), hasLength(8), reason: '25 values a second');
+    expect(spoken, [...spoken]..sort());
+
+    await asked(t, 1, 'Why?');
+    audio.delay = 200;
+    wire().say({'type': 'speaking', 'answer': 1});
+    wire().incoming.add(rising(8));
+    await t.pump();
+    expect(state().output, 0, reason: 'it has arrived but nobody hears it');
+    now += 200;
+    await t.pump(const Duration(milliseconds: meterStep));
+    final played = await levels(() => state().output);
+    expect(played.toSet(), hasLength(8));
+    expect(played, [...played]..sort());
+
+    audio.capture!(rising(8));
+    expect(state().input, greaterThan(0));
+    talk.mute();
+    expect(state().input, 0);
+    audio.capture!(rising(8));
+    await t.pump(const Duration(milliseconds: meterStep));
+    expect(state().input, 0);
+  });
+
+  live('pictures arrive with how much of the answer was heard', (t) async {
+    await began(t);
+    final events = <StageEvent>[];
+    final following = talk.events.listen(events.add);
+    await asked(t, 1, 'Why?');
+    audio.delay = 100;
+    await answer(t, 1, 'Mara left the key.', sound: 2 * second);
+    wire().say({
+      'type': 'show',
+      'answer': 1,
+      'at': 10,
+      'surface': 'known-1',
+      'plain': 'Mara',
+      'messages': <Object>[],
+    });
+    await t.pump();
+    expect((events.single.answer, events.single.at), (1, 10));
+    expect(events.single.searching, isFalse);
+    now += 1100;
+    expect(talk.heard, (answer: 1, at: 9, sound: 1000, finished: false));
+    now += 1000;
+    audio.drains.last();
+    expect(talk.heard, (answer: 1, at: 18, sound: 2000, finished: true));
+    talk.interrupt();
+    unawaited(following.cancel());
+  });
+
+  live('a touch is the next question and a control is only a value', (t) async {
+    await began(t);
+    await asked(t, 1, 'Why?');
+    await answer(t, 1, 'Because.', sound: second);
+    talk.touched((
+      surface: 'agent-bells',
+      thing: 'control',
+      value: 5,
+      words: '',
+    ));
+    expect(wire().sent.last, {
+      'type': 'touch',
+      'surface': 'agent-bells',
+      'thing': 'control',
+      'value': 5,
+    });
+    expect(state().orb, OrbState.speaking);
+    expect(said(), ['you: Why?', 'voice: Because.']);
+    now += 1000;
+    talk.touched((
+      surface: 'agent-web',
+      thing: 'Mara',
+      value: null,
+      words: 'Who is Mara?',
+    ));
+    expect(wire().sent.sublist(wire().sent.length - 2), [
+      {'type': 'cancel'},
+      {
+        'type': 'touch',
+        'surface': 'agent-web',
+        'thing': 'Mara',
+        'words': 'Who is Mara?',
+      },
+    ]);
+    expect(said().last, 'you: Who is Mara?');
+    expect(state().orb, OrbState.thinking);
+  });
+
+  live('a voice that takes no words is never offered a tap', (t) async {
+    expect(talk.canTouch, isTrue);
+    talk.dispose();
+    talk = holding(agent(typed: false));
+    expect(talk.canTouch, isFalse);
+    await began(t);
+    await asked(t, 1, 'Why?');
+    final sent = wire().sent.length;
+    talk.touched((
+      surface: 'agent-web',
+      thing: 'Mara',
+      value: null,
+      words: 'Who is Mara?',
+    ));
+    expect(wire().sent.length, sent);
+    expect(said(), ['you: Why?']);
+    talk.touched((
+      surface: 'agent-bells',
+      thing: 'control',
+      value: 5,
+      words: '',
+    ));
+    expect(wire().sent.last, containsPair('value', 5));
+  });
+
+  live('words that come late take the place of an unheard answer', (t) async {
+    await talk.start(at);
+    wire().say({
+      'type': 'connected',
+      'numbered': true,
+      'live': true,
+      'saves': true,
+    });
+    await t.pump();
+    await talk.speak();
+    await speech(t, 1, 0);
+    await answer(t, 1, '', sound: second);
+    now += 2000;
+    audio.drains.last();
+    await t.pump();
+    final reports = wire().sent.where(
+      (one) => one is Map && one['type'] == 'played',
+    );
+    expect(reports, isEmpty);
+    await heard(t, 1, 'Where is the key?');
+    await answer(t, 1, 'By the river.');
+    expect(said(), ['you: Where is the key?', 'voice: By the river.']);
+    expect(reports.single, containsPair('at', 13));
+  });
+
+  live('a conversation about no book names none', (t) async {
+    await talk.start(null);
+    final open = wire().sent.single as Map;
+    expect(open.containsKey('bookId') || open.containsKey('href'), isFalse);
+    expect((open['live'], open['shows']), (true, true));
+  });
+
+  List<Object> played() => [
+    for (final sent in wire().sent)
+      if (sent case {'type': 'played'}) sent,
+  ];
+
+  live('the server learns how much of each answer was heard', (t) async {
+    await began(t);
+    wire().say({
+      'type': 'connected',
+      'numbered': true,
+      'live': true,
+      'saves': true,
+    });
+    await asked(t, 1, 'Why?');
+    await answer(t, 1, 'Because.', sound: second);
+    expect(played(), isEmpty);
+    now += 1000;
+    audio.drains.last();
+    expect(played(), [
+      {'type': 'played', 'answer': 1, 'at': 8},
+    ], reason: 'an answer that played out was heard to its last word');
+    await asked(t, 2, 'And?');
+    await answer(t, 2, 'Mara left the key.', sound: 2 * second);
+    now += 1000;
+    await speech(t, 3, 2);
+    expect(played().last, {'type': 'played', 'answer': 2, 'at': 9});
+    await heard(t, 3, 'So?');
+    await answer(t, 3, 'Nobody heard this.');
+    expect(played(), hasLength(2), reason: 'its sound may still come');
+    talk.end();
+    expect(wire().sent.last, {'type': 'end'});
+  });
+
+  live('ending mid-answer says what was heard before it says goodbye', (
+    t,
+  ) async {
+    await began(t);
+    wire().say({
+      'type': 'connected',
+      'numbered': true,
+      'live': true,
+      'saves': true,
+    });
+    await asked(t, 1, 'Why?');
+    await answer(t, 1, 'Mara left the key.', sound: 2 * second);
+    now += 1000;
+    final sent = wire().sent;
+    talk.end();
+    expect(sent.sublist(sent.length - 2), [
+      {'type': 'played', 'answer': 1, 'at': 9},
+      {'type': 'end'},
+    ]);
+  });
+
+  live('a talk names its chat and goes on in it after a lost line', (t) async {
+    await talk.start((bookId: 'b', href: 'c', offset: 1), thread: 'chat-1');
+    expect((wire().sent.single as Map)['thread'], 'chat-1');
+    talk.end();
+    await began(t);
+    expect((wire().sent.first as Map).containsKey('thread'), isFalse);
+    wire().say({'type': 'saved', 'thread': 'chat-2'});
+    await t.pump();
+    expect(state().thread, 'chat-2');
+    wire().emit('dropped');
+    await t.pump();
+    talk.resume();
+    await t.pump();
+    expect((wire().sent.first as Map)['thread'], 'chat-2');
+  });
+
+  live('the cited passage is the newest one the reader has reached', (t) async {
+    await began(t);
+    await asked(t, 1, 'Why?');
+    await answer(t, 1, 'Mara left the key.', sound: 2 * second);
+    void cites(int at, String source, String quote) => wire().say({
+      'type': 'show',
+      'answer': 1,
+      'at': at,
+      'surface': quote,
+      'plain': quote,
+      'source': source,
+      'chapter': 3,
+      'quote': quote,
+      'place': {'href': 'c3', 'start': 4, 'end': 9},
+      'messages': <Object>[],
+    });
+    cites(0, 'quoted', 'first');
+    cites(0, 'known', 'only drawn');
+    cites(12, 'quoted', 'second');
+    await t.pump();
+    now += 1000;
+    await t.pump(const Duration(milliseconds: meterStep));
+    expect(state().cited?.quote, 'first');
+    expect(state().cited?.place, (href: 'c3', start: 4, end: 9));
+    now += 900;
+    await t.pump(const Duration(milliseconds: meterStep));
+    expect(state().cited?.quote, 'second');
   });
 }

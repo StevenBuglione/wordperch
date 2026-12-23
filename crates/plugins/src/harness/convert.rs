@@ -26,6 +26,34 @@ pub(super) fn support(support: wit::Support) -> api::Support {
     }
 }
 
+fn tools(tools: api::Tools) -> wit::Tools {
+    wit::Tools {
+        server: tools.server,
+        url: tools.url,
+        token: tools.token,
+        names: tools.names,
+    }
+}
+
+fn earlier(message: api::EarlierMessage) -> wit::EarlierMessage {
+    wit::EarlierMessage {
+        speaker: match message.speaker {
+            api::Speaker::Reader => wit::Speaker::Reader,
+            api::Speaker::Agent => wit::Speaker::Agent,
+        },
+        text: message.text,
+    }
+}
+
+const fn work(state: wit::WorkState) -> api::WorkState {
+    match state {
+        wit::WorkState::Started => api::WorkState::Started,
+        wit::WorkState::Finished => api::WorkState::Finished,
+        wit::WorkState::Stopped => api::WorkState::Stopped,
+        wit::WorkState::Failed => api::WorkState::Failed,
+    }
+}
+
 pub(super) fn operation(operation: api::Operation) -> wit::Operation {
     match operation {
         api::Operation::Account => wit::Operation::Account,
@@ -45,12 +73,7 @@ pub(super) fn operation(operation: api::Operation) -> wit::Operation {
             schema: task.schema,
             model: task.model,
             program_version: task.program_version,
-            tools: wit::Tools {
-                server: task.tools.server,
-                url: task.tools.url,
-                token: task.tools.token,
-                names: task.tools.names,
-            },
+            tools: tools(task.tools),
         }),
         api::Operation::Conversation(talk) => wit::Operation::Conversation(wit::Conversation {
             instructions: talk.instructions,
@@ -60,6 +83,19 @@ pub(super) fn operation(operation: api::Operation) -> wit::Operation {
             voice: talk.voice,
             offer: talk.offer,
             actions: talk.actions,
+            functions: talk
+                .functions
+                .into_iter()
+                .map(|tool| wit::VoiceFunction {
+                    name: tool.name,
+                    description: tool.description,
+                    parameters: tool.parameters,
+                    waits: tool.waits,
+                })
+                .collect(),
+            tools: tools(talk.tools),
+            work: talk.work,
+            earlier: talk.earlier.into_iter().map(earlier).collect(),
         }),
     }
 }
@@ -70,6 +106,8 @@ pub(super) fn input(input: api::Input) -> wit::Input {
         api::Input::Exited(code) => wit::Input::Exited(code),
         api::Input::Audio(pcm) => wit::Input::Audio(pcm),
         api::Input::Text(text) => wit::Input::Text(text),
+        api::Input::Noticed(what) => wit::Input::Noticed(what),
+        api::Input::Returned { call, text } => wit::Input::Returned(wit::FunctionResult { call, text }),
         api::Input::Interrupt => wit::Input::Interrupt,
         api::Input::Stop => wit::Input::Stop,
     }
@@ -146,6 +184,16 @@ pub(super) fn output(output: wit::Output) -> api::Output {
         wit::Output::Proposed(proposal) => api::Output::Proposed {
             action: proposal.action,
             turn: proposal.turn,
+        },
+        wit::Output::Called(called) => api::Output::Called {
+            answer: called.answer,
+            call: called.call,
+            name: called.name,
+            arguments: called.arguments,
+        },
+        wit::Output::Work(done) => api::Output::Work {
+            id: done.id,
+            state: work(done.state),
         },
         wit::Output::UsedTool(name) => api::Output::UsedTool(name),
         wit::Output::Usage(usage) => api::Output::Usage(api::Usage {

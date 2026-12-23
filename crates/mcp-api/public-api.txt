@@ -27,7 +27,7 @@ json::impl Json::fn write (& self , out : & mut String) -> Result < () , String 
 json::trait JsonCalls< D : Db >
 json::trait JsonCalls< D : Db >::fn parse (bytes : & [u8]) -> Parsed
 macro mcp_contract
-rpc::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Caller { Agent { allow_changes : bool } , Turn { book : bool , passage : bool , acts : bool } , }
+rpc::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Caller < 'a > { Agent { allow_changes : bool } , Turn { offers : Offers , live : & 'a [Tool] } , }
 rpc::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Bad { Arguments (String) , }
 rpc::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Reply { pub status : u16 , pub body : Option < String > , }
 rpc::# [derive (Debug)] pub enum Outcome { Reply (Reply) , Call (Call) , }
@@ -50,7 +50,7 @@ rpc::impl < 'a >Arguments < 'a >::fn string (& self , name : & str , max : usize
 rpc::impl Reply::const fn new (status : u16 , body : String) -> Self
 rpc::trait Rpc< D : Db >
 rpc::trait Rpc< D : Db >::fn answered (call : & Call , result : & str) -> Reply
-rpc::trait Rpc< D : Db >::fn handle (version : Option < & str > , too_large : bool , body : & Parsed , caller : Caller) -> Outcome
+rpc::trait Rpc< D : Db >::fn handle (version : Option < & str > , too_large : bool , body : & Parsed , caller : Caller < '_ >) -> Outcome
 rpc::trait Rpc< D : Db >::fn library_unavailable () -> String
 rpc::trait Rpc< D : Db >::fn refused (reason : & str) -> String
 rpc::trait Rpc< D : Db >::fn result (structured : & str) -> String
@@ -66,7 +66,8 @@ tokens::trait Tokens< D : Db >::fn authenticate (db : & D :: Conn , token : & st
 tokens::trait Tokens< D : Db >::fn log (db : & D :: Conn , access : & AgentAccess , activity : Activity < '_ > , now : i64) -> Result < () , D :: Failure >
 tokens::trait Tokens< D : Db >::fn quoted (db : & D :: Conn , token : & str , book : & str , since : i64) -> Result < i32 , D :: Failure >
 tokens::trait Tokens< D : Db >::fn turn_bearer (header : & str) -> Option < & str >
-tools::# [derive (Debug)] pub struct Tool { pub name : & 'static str , pub title : & 'static str , pub description : String , pub write : bool , pub schema : Value , pub idempotent : bool , }
+tools::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] # [expect (clippy :: struct_excessive_bools , reason = "each flag is one independent thing the turn may use")] pub struct Offers { pub book : bool , pub acts : bool , pub chats : bool , pub passage : bool , }
+tools::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Tool { pub name : & 'static str , pub title : & 'static str , pub description : String , pub write : bool , pub schema : Value , pub idempotent : bool , }
 tools::const AGENT_BOOK_CHARS: i32
 tools::const AGENT_PASSAGE_CHARS: i32
 tools::const CARDS: [& str ; 5]
@@ -79,13 +80,18 @@ tools::impl Tool::fn listed (& self) -> Value
 tools::impl Tool::fn properties (& self) -> Vec < & str >
 tools::trait Tools< D : Db >
 tools::trait Tools< D : Db >::fn explain (reason : & str) -> String
-tools::trait Tools< D : Db >::fn turn_names (book : bool , acts : bool) -> Vec < & 'static str >
+tools::trait Tools< D : Db >::fn turn_names (offers : Offers) -> Vec < & 'static str >
 tools::trait Tools< D : Db >::fn turn_title (name : & str) -> & 'static str
-turn::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct TurnBudget { pub calls : i32 , pub chars : i32 , pub seconds : u64 , }
+turn::# [derive (Clone)] pub struct Live { pub tools : Vec < Tool > , pub call : LiveCall , pub question : LiveQuestion , }
+turn::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct TurnBudget { pub calls : i32 , pub chars : i32 , pub seconds : u64 , pub whole : i32 , pub whole_chars : i32 , }
+turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Asked { pub thread : String , pub message : String , }
 turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ToolEvent { pub call_id : String , pub tool : String , pub args : Vec < (String , Json) > , pub state : & 'static str , pub summary : Option < String > , pub count : Option < i32 > , pub chars : i32 , pub card : Option < Json > , }
-turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct TurnFor { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub turn : String , pub passage : Option < String > , pub spoken : bool , pub acts : bool , }
+turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Unmet { pub reason : & 'static str , pub words : String , }
+turn::# [derive (Debug , Clone)] pub struct TurnFor { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub turn : String , pub live : Option < Live > , pub passage : Option < String > , pub spoken : bool , pub acts : bool , pub chats : bool , }
 turn::# [derive (Debug , Default)] pub struct TurnTokens { pub grants : Mutex < HashMap < String , Arc < TurnGrant > > > , }
 turn::const GRACE_SECONDS: u64
+turn::impl Live : std :: fmt :: Debug
+turn::impl Live::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 turn::impl TurnBudget : Default
 turn::impl TurnBudget::fn default () -> Self
 turn::impl TurnGrant : std :: fmt :: Debug
@@ -95,11 +101,15 @@ turn::impl TurnGrant::fn chars_left (& self) -> i32
 turn::impl TurnGrant::fn emit (& self , event : ToolEvent)
 turn::impl TurnGrant::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 turn::impl TurnGrant::fn live (& self) -> bool
+turn::impl TurnGrant::fn live_tools (& self) -> & [Tool]
+turn::impl TurnGrant::fn renew (& self)
 turn::impl TurnGrant::fn revoke (& self)
 turn::impl TurnGrant::fn spend (& self , sent : i32)
 turn::impl TurnTokens::fn grant (& self , secret : & str) -> Option < Arc < TurnGrant > >
 turn::impl TurnTokens::fn grants (& self) -> std :: sync :: MutexGuard < '_ , HashMap < String , Arc < TurnGrant > > >
 turn::impl TurnTokens::fn mint (& self , turn : TurnFor , budget : TurnBudget , listener : Listener ,) -> Result < String , wordperch_crypto :: Error >
 turn::impl TurnTokens::fn revoke (& self , turn : & str)
-turn::pub struct TurnGrant { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub turn : String , pub passage : Option < String > , pub spoken : bool , pub acts : bool , pub budget : TurnBudget , pub listener : Listener , pub expires : Instant , pub calls : AtomicI32 , pub chars : AtomicI32 , pub revoked : AtomicBool , }
+turn::pub struct TurnGrant { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub turn : String , pub live : Option < Live > , pub passage : Option < String > , pub spoken : bool , pub acts : bool , pub chats : bool , pub budget : TurnBudget , pub listener : Listener , pub expires : Instant , pub calls : AtomicI32 , pub whole : AtomicI32 , pub chars : AtomicI32 , pub whole_chars : AtomicI32 , pub revoked : AtomicBool , }
 turn::pub type Listener = Box < dyn Fn (ToolEvent) + Send + Sync > ;
+turn::pub type LiveCall = Arc < dyn Fn (& str , & str) -> Result < String , Unmet > + Send + Sync > ;
+turn::pub type LiveQuestion = Arc < dyn Fn () -> Pin < Box < dyn Future < Output = Option < Asked > > + Send > > + Send + Sync > ;

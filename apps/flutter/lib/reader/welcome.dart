@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/reading_settings.dart';
 import '../kit.dart';
+import '../ui/adaptive.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
 
@@ -16,6 +19,44 @@ class Welcome extends StatelessWidget {
         ? 'Welcome to WordPerch'
         : 'Welcome, ${first.characters.first.toUpperCase()}${first.characters.skip(1).string}';
     final style = StyleScope.of(context)!;
+    final start = FilledButton(
+      style: FilledButton.styleFrom(minimumSize: const Size(56, 50)),
+      onPressed: () => style.change((s) => s.welcome()),
+      child: Text(context.words.libraryStartReading),
+    );
+    if (displayOf(context).mobile) {
+      final edge = MediaQuery.paddingOf(context);
+      final room = EdgeInsets.fromLTRB(
+        24,
+        edge.top + (short ? 12 : 32),
+        24,
+        edge.bottom + (short ? 12 : 32),
+      );
+      return LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          padding: room,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: math.max(0, box.maxHeight - room.vertical),
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ..._choices(context, label, short),
+                    gap(16),
+                    start,
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -37,37 +78,12 @@ class Welcome extends StatelessWidget {
                 child: SingleChildScrollView(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: text(
-                          label,
-                          short ? 28 : 40,
-                          book: true,
-                          height: 1.1,
-                        ),
-                      ),
-                      if (!short) ...[
-                        gap(10),
-                        text(
-                          context.words.setupWelcomeBody,
-                          17,
-                          color: muted,
-                          height: 1.45,
-                        ),
-                      ],
-                      gap(short ? 16 : 24),
-                      const ReadingChoices(),
-                    ],
+                    children: _choices(context, label, short),
                   ),
                 ),
               ),
               gap(16),
-              FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(56, 50)),
-                onPressed: () => style.change((s) => s.welcome()),
-                child: Text(context.words.libraryStartReading),
-              ),
+              start,
             ],
           ),
         ),
@@ -75,6 +91,19 @@ class Welcome extends StatelessWidget {
     );
   }
 }
+
+List<Widget> _choices(BuildContext context, String label, bool short) => [
+  Semantics(
+    header: true,
+    child: text(label, short ? 28 : 40, book: true, height: 1.1),
+  ),
+  if (!short) ...[
+    gap(10),
+    text(context.words.setupWelcomeBody, 17, color: muted, height: 1.45),
+  ],
+  gap(short ? 16 : 24),
+  const ReadingChoices(),
+];
 
 class ReadingChoices extends StatelessWidget {
   const ReadingChoices({super.key});

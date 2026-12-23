@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import '../live/orb.dart';
+import '../live/stage.dart';
 import '../live/talk.dart';
-import '../live/voice_mark.dart';
+import 'book_tint.dart';
 import 'desk.dart';
 
 class WriteButton extends StatelessWidget {
@@ -20,9 +22,15 @@ class WriteButton extends StatelessWidget {
       final ink = Tones.of(context).ink;
       return switch (live) {
         final talk? when talk.active => Press(
-          context.words.composerExpand,
+          '${liveStatus(context.words, talk)}. ${context.words.composerExpand}',
           talk.expand,
-          Center(child: VoiceMark(talk.motion, ink)),
+          Center(
+            child: BookTint(
+              desk.session,
+              talk.book?.id,
+              (context, tint) => LiveOrb(talk.motion, tint: tint, size: 27),
+            ),
+          ),
           grow: false,
         ),
         _ => Press(

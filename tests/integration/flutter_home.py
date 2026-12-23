@@ -11,7 +11,7 @@ import shutil
 
 from playwright.sync_api import expect, sync_playwright
 
-from flutter_reader import accessible, button, reading_server
+from flutter_reader import accessible, button, reading_modes, reading_server
 
 SIZES = {
     "phone": (402, 874), "small": (360, 800), "landscape": (874, 402),
@@ -30,8 +30,7 @@ def inspect_controls(page, folder, preset, width, height, phone):
     expect(button(page, "More")).to_be_in_viewport()
     expect(button(page, "X-Ray")).to_be_in_viewport()
     expect(page.get_by_role("button", name="Focus", exact=True)).to_have_count(0)
-    button(page, "Reading mode").click()
-    page.wait_for_timeout(350)
+    reading_modes(page)
     positions = []
     for name in ("Focus", "Listen", "Page"):
         control = page.get_by_role("button", name=name, exact=True)
@@ -64,7 +63,7 @@ def inspect_focus(page, folder, preset, width, height, phone, *, enter, play):
         expect(button(page, "Display")).to_be_in_viewport(timeout=15000)
         page.wait_for_timeout(650)
         pointer(width / 2, height * .4)
-        button(page, "Reading mode").click()
+        reading_modes(page)
         mode = page.get_by_role("button", name="Focus", exact=True)
         expect(mode).to_be_in_viewport()
         page.wait_for_timeout(350)
@@ -125,7 +124,8 @@ def inspect(browser, folder, *, phone, details, library, reader, search, noteboo
                 continue
             if search:
                 expect(button(page, "The Lantern")).to_be_in_viewport(timeout=15000)
-                expect(page.get_by_text("Top result", exact=True)).to_be_attached()
+                top = button(page, "Top results") if phone and width < height else page.get_by_role("heading", name="Top result", exact=True)
+                expect(top).to_be_attached()
                 page.wait_for_timeout(550)
                 assert not errors, errors
                 page.screenshot(path=folder / f"{preset}.png")

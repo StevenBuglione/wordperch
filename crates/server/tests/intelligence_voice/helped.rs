@@ -1,0 +1,326 @@
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use tokio::sync::{mpsc, oneshot};
+use wordperch_harness_api::{Conversation, EarlierMessage, Input, Output, Speaker};
+use wordperch_intelligence_api::providers::BoxFuture;
+use wordperch_intelligence_api::voice::session::{Backing, Question};
+use wordperch_testkit::voice::{KEY, VoiceServer};
+use wordperch_voice_api::{Abilities, About, Behind, Codes, Opened, Payer, Pending, Refusal, Talking, VoiceAgent};
+
+use crate::actions::{library, reading};
+use crate::agents::endpoint;
+use crate::world::{Device, run};
+
+type Reply = Result<String, String>;
+
+struct Desk {
+    asked: mpsc::UnboundedSender<(Question, oneshot::Sender<Reply>)>,
+    stopped: Mutex<Vec<String>>,
+}
+
+impl Backing for Desk {
+    fn ask(&self, question: Question) -> BoxFuture<'static, Reply> {
+        let (reply, answered) = oneshot::channel();
+        drop(self.asked.send((question, reply)));
+        Box::pin(async move { answered.await.unwrap_or_else(|_| Err(String::new())) })
+    }
+
+    fn stop(&self, id: &str) {
+        self.stopped.lock().unwrap().push(id.to_owned());
+    }
+}
+
+#[derive(Debug)]
+struct Voice {
+    about: About,
+    abilities: Abilities,
+    lines: Mutex<Option<mpsc::UnboundedReceiver<Output>>>,
+    said: mpsc::UnboundedSender<Input>,
+    opened: mpsc::UnboundedSender<Conversation>,
+}
+
+#[derive(Debug)]
+struct Lines(mpsc::UnboundedReceiver<Output>, mpsc::UnboundedSender<Input>);
+
+impl Talking for Lines {
+    fn say(&mut self, input: Input) -> Pending<'_, ()> {
+        drop(self.1.send(input));
+        Box::pin(async {})
+    }
+
+    fn heard(&mut self) -> Pending<'_, Option<Output>> {
+        Box::pin(self.0.recv())
+    }
+
+    fn close(self: Box<Self>) -> Pending<'static, ()> {
+        Box::pin(async {})
+    }
+}
+
+impl VoiceAgent for Voice {
+    fn about(&self) -> &About {
+        &self.about
+    }
+
+    fn abilities(&self) -> &Abilities {
+        &self.abilities
+    }
+
+    fn refusal<'a>(&'a self, _: &'a str) -> Pending<'a, Option<Refusal>> {
+        Box::pin(async { None })
+    }
+
+    fn open<'a>(&'a self, _: &'a str, talk: Conversation, _: Option<Behind>) -> Pending<'a, Opened> {
+        drop(self.opened.send(talk));
+        let lines = self.lines.lock().unwrap().take().unwrap();
+        let talking: Box<dyn Talking> = Box::new(Lines(lines, self.said.clone()));
+        Box::pin(async move { Ok(talking) })
+    }
+}
+
+struct Scene {
+    device: Device,
+    desk: Arc<Desk>,
+    asked: mpsc::UnboundedReceiver<(Question, oneshot::Sender<Reply>)>,
+    voice: mpsc::UnboundedSender<Output>,
+    said: mpsc::UnboundedReceiver<Input>,
+    offered: Conversation,
+    _world: crate::world::World,
+}
+
+fn about() -> About {
+    let named = |name: &str| name.to_owned();
+    About {
+        id: named("server"),
+        name: named("Server"),
+        label: named("Server voice"),
+        monogram: named("S"),
+        destination: named("nowhere"),
+        supplier: None,
+        connects: None,
+        kept: None,
+        payer: Payer::Nobody,
+        asks: false,
+        route: named("server"),
+        provider: named("server"),
+        account: None,
+        sign_in: None,
+        codes: Codes::default(),
+    }
+}
+
+impl Scene {
+    async fn begin() -> Self {
+        let world = library().await;
+        run(
+            &world.store,
+            "UPDATE reading_resource SET text='Chapter One' || char(10) || 'Mara rowed to the lighthouse' WHERE href='c1.xhtml';
+             UPDATE reading_block SET end_utf16=40 WHERE id='p2';
+             DELETE FROM reading_block WHERE id='p3';
+             UPDATE confirmed_reading_range SET end_utf16=40 WHERE href='c1.xhtml';",
+        );
+        let (voice, lines) = mpsc::unbounded_channel();
+        let (say, said) = mpsc::unbounded_channel();
+        let (open, mut opened) = mpsc::unbounded_channel();
+        let (ask, asked) = mpsc::unbounded_channel();
+        let desk = Arc::new(Desk {
+            asked: ask,
+            stopped: Mutex::default(),
+        });
+        let agent = Arc::new(Voice {
+            about: about(),
+            abilities: Abilities {
+                typed: true,
+                interrupts: true,
+                functions: true,
+                actions: vec!["bookmark".into()],
+                ..Abilities::default()
+            },
+            lines: Mutex::new(Some(lines)),
+            said: say,
+            opened: open,
+        });
+        let mut device = world.helped(agent, Arc::<Desk>::clone(&desk), reading(0));
+        let offered = opened.recv().await.unwrap();
+        assert_eq!(device.json().await["type"], "connected");
+        Self {
+            device,
+            desk,
+            asked,
+            voice,
+            said,
+            offered,
+            _world: world,
+        }
+    }
+
+    fn hears(&self, turn: u32, words: &str) {
+        let (text, last) = (words.to_owned(), !words.is_empty());
+        self.voice.send(Output::Heard { turn, text, last }).unwrap();
+    }
+
+    fn calls(&self, answer: u32, call: &str, arguments: &Value) {
+        let called = Output::Called {
+            answer,
+            call: call.into(),
+            name: "ask_agent".into(),
+            arguments: arguments.to_string(),
+        };
+        self.voice.send(called).unwrap();
+    }
+
+    async fn asks(&mut self, turn: u32, words: &str) -> (Question, oneshot::Sender<Reply>) {
+        self.hears(turn, "");
+        self.hears(turn, words);
+        self.calls(turn, &format!("call-{turn}"), &json!({"question": words}));
+        while self.until("working").await["on"] != true {}
+        self.asked.recv().await.unwrap()
+    }
+
+    async fn until(&mut self, kind: &str) -> Value {
+        loop {
+            let frame = self.device.json().await;
+            if frame["type"] == kind {
+                return frame;
+            }
+        }
+    }
+
+    async fn returned(&mut self) -> (String, String) {
+        loop {
+            let said = tokio::time::timeout(Duration::from_secs(10), self.said.recv()).await;
+            if let Input::Returned { call, text } = said.unwrap().unwrap() {
+                return (call, text);
+            }
+        }
+    }
+}
+
+fn picture(quote: &str) -> String {
+    json!({"picture": "page", "kind": "passage", "quote": quote}).to_string()
+}
+
+#[tokio::test]
+async fn the_owners_voice_asks_the_readers_agent_and_says_its_answer() {
+    let mut scene = Scene::begin().await;
+    let functions: Vec<_> = scene
+        .offered
+        .functions
+        .iter()
+        .map(|one| (one.name.as_str(), one.waits))
+        .collect();
+    assert_eq!(functions, [("ask_agent", true)], "the agent draws, not the voice");
+    assert_eq!(scene.offered.actions, ["bookmark"]);
+    assert!(scene.offered.instructions.contains("ask_agent") && scene.offered.instructions.contains("bookmark"));
+
+    let (question, reply) = scene.asks(1, "Where did Mara row?").await;
+    assert_eq!(question.text, "Where did Mara row?");
+    assert!(question.aloud.guide.contains("aloud"), "{}", question.aloud.guide);
+    let tools: Vec<_> = question
+        .aloud
+        .tools
+        .offered()
+        .into_iter()
+        .map(|tool| tool.name)
+        .collect();
+    assert_eq!(tools, ["show", "change", "point", "ask"]);
+    question
+        .aloud
+        .tools
+        .call("show", &picture("Mara rowed to the lighthouse"))
+        .unwrap();
+    reply.send(Ok("To the lighthouse.".into())).unwrap();
+    let (call, text) = scene.returned().await;
+    assert_eq!(call, "call-1");
+    assert!(text.ends_with("To the lighthouse."), "{text}");
+    assert_eq!(scene.until("working").await["on"], false);
+    let late = question
+        .aloud
+        .tools
+        .call("show", &picture("Mara rowed to the lighthouse"));
+    assert_eq!(late.unwrap_err().reason, "stopped", "a finished turn can't draw");
+}
+
+#[tokio::test]
+async fn talking_over_the_wait_stops_the_agent_and_its_answer_is_never_said() {
+    let mut scene = Scene::begin().await;
+    let (first, reply) = scene.asks(1, "Where did Mara row?").await;
+    let (second, answer) = scene.asks(2, "No, who is Jory?").await;
+    assert_eq!(*scene.desk.stopped.lock().unwrap(), std::slice::from_ref(&first.id));
+    assert!(first.over.load(std::sync::atomic::Ordering::Acquire));
+    let drawn = first.aloud.tools.call("show", &picture("Mara rowed to the lighthouse"));
+    assert_eq!(drawn.unwrap_err().reason, "stopped");
+    drop(reply.send(Ok("To the lighthouse.".into())));
+    answer.send(Ok("The keeper.".into())).unwrap();
+    let (call, text) = scene.returned().await;
+    assert_eq!(call, "call-2");
+    assert!(text.ends_with("The keeper."), "{text}");
+
+    let (third, _reply) = scene.asks(3, "And Mara?").await;
+    scene.device.say(json!({"type": "cancel"})).await;
+    scene.until("stopped").await;
+    assert_eq!(*scene.desk.stopped.lock().unwrap(), [first.id, third.id.clone()]);
+    let (last, _reply) = scene.asks(4, "Once more.").await;
+    scene.device.say(json!({"type": "end"})).await;
+    scene.until("ended").await;
+    assert_eq!(
+        scene.desk.stopped.lock().unwrap().last(),
+        Some(&last.id),
+        "{}",
+        second.id
+    );
+}
+
+#[tokio::test]
+async fn an_agent_that_cant_answer_is_admitted_and_never_guessed() {
+    let mut scene = Scene::begin().await;
+    let (_, reply) = scene.asks(1, "Where did Mara row?").await;
+    reply.send(Err(String::new())).unwrap();
+    let (_, text) = scene.returned().await;
+    assert!(
+        text.contains("couldn't answer") && text.contains("don't guess"),
+        "{text}"
+    );
+    scene.hears(2, "");
+    scene.hears(2, "Hm");
+    scene.calls(2, "call-2", &json!({"question": "  "}));
+    let (call, text) = scene.returned().await;
+    assert!(call == "call-2" && text.contains("empty"), "{text}");
+    assert!(scene.asked.try_recv().is_err(), "nothing was asked");
+}
+
+#[tokio::test]
+async fn the_owners_real_voice_goes_on_with_the_chat_and_the_agent_behind_it() {
+    let world = library().await;
+    let server = VoiceServer::realtime().await.unwrap();
+    let past = |speaker, text: &str| EarlierMessage {
+        speaker,
+        text: text.into(),
+    };
+    let earlier = || {
+        vec![
+            past(Speaker::Reader, "Who has the \"key\"?"),
+            past(Speaker::Agent, "Jory.\n\nHe keeps it."),
+        ]
+    };
+    let (asked, _asks) = mpsc::unbounded_channel();
+    let desk: Arc<dyn Backing> = Arc::new(Desk {
+        asked,
+        stopped: Mutex::default(),
+    });
+    for (earlier, backing) in [
+        (earlier(), None),
+        (Vec::new(), Some(Arc::clone(&desk))),
+        (earlier(), Some(desk)),
+    ] {
+        let agent = endpoint(&server, Some(KEY)).await;
+        let mut device = world.goes_on(agent, earlier, backing);
+        assert_eq!(device.json().await["type"], "connected");
+        device.say(json!({"type": "end"})).await;
+        device.ended("ended").await;
+    }
+    let heard = server.heard().iter().map(ToString::to_string).collect::<String>();
+    assert!(heard.contains("He keeps it.") && heard.contains("ask_agent"), "{heard}");
+}

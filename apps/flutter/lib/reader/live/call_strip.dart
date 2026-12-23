@@ -6,13 +6,15 @@ import '../../kit.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
+import '../composer/book_tint.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../portrait_dock.dart';
 import '../shelf_player.dart';
+import 'controls.dart';
+import 'orb.dart';
 import 'stage.dart';
 import 'talk.dart';
-import 'voice_mark.dart';
 
 class CallStrip extends ShelfPlayer {
   const CallStrip(this.session, this.live, {this.collapse = 0, super.key});
@@ -30,7 +32,6 @@ class CallStrip extends ShelfPlayer {
     ListenableBuilder(
       listenable: live,
       builder: (context, _) {
-        final tone = Tones.of(context);
         final book = live.book;
         final status = liveStatus(context.words, live);
         return GlassSurface.dock(
@@ -48,7 +49,12 @@ class CallStrip extends ShelfPlayer {
                         spacing: 10,
                         children: [
                           if (book != null) BookCover(session, book, 35),
-                          VoiceMark(live.motion, tone.ink, size: 27),
+                          BookTint(
+                            session,
+                            book?.id,
+                            (context, tint) =>
+                                LiveOrb(live.motion, tint: tint, size: 34),
+                          ),
                           Expanded(
                             child: text(
                               status,

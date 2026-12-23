@@ -40,6 +40,8 @@ impl Turns for NoTurns {
         Opened::default()
     }
 
+    fn renew(&self, _: &str) {}
+
     fn close(&self, _token: &str) {}
 
     fn answer(&self, _authorization: String, _body: String) -> BoxFuture<(u16, String)> {

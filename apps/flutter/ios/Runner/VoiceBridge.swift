@@ -35,6 +35,8 @@ final class VoiceBridge {
           return
         }
         self.play(id, data.data)
+        reply(Self.delay())
+        return
       case "silence": self.silence()
       case "release": self.stop()
       default: reply(FlutterMethodNotImplemented); return
@@ -166,6 +168,11 @@ final class VoiceBridge {
     } catch {
       fail()
     }
+  }
+
+  private static func delay() -> Int {
+    let session = AVAudioSession.sharedInstance()
+    return Int((session.outputLatency + session.ioBufferDuration) * 1000)
   }
 
   private static func frames(_ pcm: Data) -> AVAudioPCMBuffer? {

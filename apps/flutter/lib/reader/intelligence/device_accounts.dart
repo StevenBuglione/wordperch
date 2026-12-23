@@ -46,14 +46,14 @@ class _DeviceAccountRowState extends State<DeviceAccountRow> {
     );
     await showPage<void>(
       context,
-      Subpage(
+      Subpage.flowing(
         widget.provider.label,
-        Align(
+        (context) => Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: ListView(
-              padding: const EdgeInsets.all(18),
+              padding: flowInsets(context, const EdgeInsets.all(18)),
               children: [
                 if (!c.chat)
                   ListTile(

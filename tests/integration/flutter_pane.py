@@ -33,7 +33,7 @@ def verify(engine, width, height):
             expect(field).to_have_value(draft)
             click(page, "Minimize")
             expect(button(page, "Minimize")).to_have_count(0)
-            click(page, "Open")
+            click(page, "Ask about The Lantern")
             page.set_viewport_size(dict(width=1194, height=834) if width < 840 else dict(width=402, height=874))
             focus_field(page, field)
             expect(field).to_have_value(draft)

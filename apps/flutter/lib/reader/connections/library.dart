@@ -38,14 +38,15 @@ class LibraryConnections extends StatelessWidget {
       description,
       GrantPage(api, kind, agents: agents),
     );
-    return PreferencePage(
+    return PreferencePage.flowing(
       context.words.settingsSectionLibrary,
-      Align(
+      (context) => Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
           child: ListView(
-            padding: accountInsets(context, other: 18),
+            padding:
+                accountInsets(context, other: 18) + HeadingRoom.inset(context),
             children: [
               AccountGroup(context.words.settingsConnection, [
                 SettingsItem(
@@ -133,7 +134,7 @@ class PluginList extends StatelessWidget {
         : context.words.settingsPlugins,
     plugins.load,
     (c, list, change) => ListView(
-      padding: flowInsets(context, const EdgeInsets.all(18)),
+      padding: flowInsets(c, const EdgeInsets.all(18)),
       children: [
         if (displayOf(context).mobile && list.isNotEmpty)
           PhoneGroup([

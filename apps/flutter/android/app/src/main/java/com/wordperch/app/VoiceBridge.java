@@ -58,7 +58,10 @@ final class VoiceBridge {
                 }
                 return;
             case "stopHearing": stopHearing(); break;
-            case "play": speaker.write(call.argument("id"), call.argument("pcm")); break;
+            case "play":
+                speaker.write(call.argument("id"), call.argument("pcm"));
+                result.success(speaker.delay());
+                return;
             case "silence": speaker.stop(); settle(); break;
             case "release": stop(); break;
             default: result.notImplemented(); return;

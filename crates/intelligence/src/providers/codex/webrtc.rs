@@ -126,12 +126,7 @@ impl PendingWebRtc {
         &self.offer
     }
 
-    pub(crate) async fn connect(
-        mut self,
-        answer_sdp: &str,
-        actions: Vec<String>,
-        patience: Duration,
-    ) -> Result<WebRtcSession, Failure> {
+    pub(crate) async fn connect(mut self, answer_sdp: &str, patience: Duration) -> Result<WebRtcSession, Failure> {
         let answer = SdpAnswer::from_sdp_string(answer_sdp)
             .map_err(|_| Failure::new(Problem::Failed, "returned an invalid voice answer"))?;
         self.rtc
@@ -152,7 +147,6 @@ impl PendingWebRtc {
             local_addr: self.local_addr,
             mid: self.mid,
             expected_channel: self.channel,
-            actions,
             encoder,
             decoder,
             cmd: cmd_rx,

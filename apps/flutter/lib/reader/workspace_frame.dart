@@ -74,8 +74,11 @@ class WorkspaceFrame extends StatelessWidget {
         visible &&
         (browse ||
             selected == Destination.notebook ||
+            selected == Destination.authors ||
+            selected == Destination.series ||
             chatBar != null && selected == Destination.ask);
-    final underlap = underBar ? safeBottom : 0.0;
+    final alone = d.mobile && expandedNote && !keyboard;
+    final underlap = underBar || alone ? safeBottom : 0.0;
     final bottom = keyboard || !visible
         ? 0.0
         : d.mobile
@@ -176,12 +179,14 @@ class WorkspaceFrame extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               Positioned.fill(
-                bottom: !tv && (browse || underBar) ? -underlap : bottom,
+                bottom: !tv && (browse || underBar || alone)
+                    ? -underlap
+                    : bottom,
                 child: DockScroll.content(
                   PhoneChrome(
                     button: d.mobile ? account : null,
                     homeActions: d.mobile ? actions : null,
-                    clearance: underBar ? bottom + underlap : 0,
+                    clearance: underBar || alone ? bottom + underlap : 0,
                     status: statusHeight,
                     backgroundInsets: d.mobile && selected == Destination.ask
                         ? EdgeInsets.only(

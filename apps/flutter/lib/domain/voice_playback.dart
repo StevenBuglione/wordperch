@@ -2,12 +2,27 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 const _bytesInAMillisecond = 48;
+const meterStep = 40;
+
+typedef _Heard = ({int from, int until, double level});
+
+const _Heard _nothing = (from: 0, until: 0, level: 0);
 
 class PlayClock {
-  final _loudness = <({int until, double level})>[];
+  PlayClock({this.holds = 0, this.behind});
+  final int holds;
+  final int? behind;
+  final _loudness = <_Heard>[];
+  _Heard _last = _nothing;
   int _answer = 0, _began = 0, _ends = 0, _length = 0;
 
+  int get answer => _answer;
+
   void add(int answer, Uint8List pcm, int now) {
+    if (behind case final most? when _ends > now + most) {
+      _loudness.clear();
+      _ends = now;
+    }
     final begins = math.max(_ends, now);
     if (answer != _answer) {
       _answer = answer;
@@ -18,19 +33,42 @@ class PlayClock {
     _began += begins - _ends > 0 && _length > 0 ? begins - _ends : 0;
     _ends = begins + length;
     _length += length;
-    _loudness.add((until: _ends, level: loudness(pcm)));
+    _measure(pcm, begins);
   }
 
-  double heard(int now) =>
-      _length == 0 ? 0 : ((now - _began) / _length).clamp(0, 1).toDouble();
+  void _measure(Uint8List pcm, int begins) {
+    const step = meterStep * _bytesInAMillisecond;
+    for (var at = 0; at < pcm.length; at += step) {
+      final end = math.min(at + step, pcm.length);
+      _loudness.add((
+        from: begins + at ~/ _bytesInAMillisecond,
+        until: begins + end ~/ _bytesInAMillisecond,
+        level: loudness(Uint8List.sublistView(pcm, at, end)),
+      ));
+    }
+  }
+
+  double heard(int now) => _length == 0 ? 0 : milliseconds(now) / _length;
+
+  int milliseconds(int now) => (now - _began).clamp(0, _length);
 
   double level(int now) {
-    _loudness.removeWhere((piece) => piece.until <= now);
-    return _loudness.isEmpty ? 0 : _loudness.first.level;
+    while (_loudness.isNotEmpty && _loudness.first.until <= now) {
+      _last = _loudness.removeAt(0);
+    }
+    if (_loudness.isNotEmpty && _loudness.first.from <= now) {
+      return _loudness.first.level;
+    }
+    return now < _last.until + holds ? _last.level : 0;
   }
+
+  bool quiet(int now) => _loudness.isEmpty || _loudness.last.until <= now;
+
+  void stop(int now) => _loudness.removeWhere((piece) => piece.from >= now);
 
   void clear() {
     _answer = _began = _ends = _length = 0;
+    _last = _nothing;
     _loudness.clear();
   }
 }

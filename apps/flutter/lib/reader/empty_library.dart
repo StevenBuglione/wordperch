@@ -12,7 +12,9 @@ import 'library_session.dart';
 import 'linked_libraries.dart';
 import 'notebook.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
+import 'page_top.dart';
 import 'passkey_settings.dart';
+import 'phone_chrome.dart';
 import 'provider_sign_in.dart';
 import 'reader_exit.dart';
 import 'session_host.dart';
@@ -75,9 +77,10 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
     void reset() => SessionHost.finish(context);
+    final edge = MediaQuery.paddingOf(context);
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.fromLTRB(24, 24 + edge.top, 24, 24 + edge.bottom),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 430),
           child: FutureBuilder<bool>(
@@ -189,10 +192,12 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                     Icons.edit_note_rounded,
                     () => showPage<void>(
                       context,
-                      Scaffold(
-                        appBar: AppBar(title: const Text('Notebook')),
-                        body: SafeArea(child: NotebookPage(session)),
-                      ),
+                      phone
+                          ? _OwnNotebook(session)
+                          : Scaffold(
+                              appBar: AppBar(title: const Text('Notebook')),
+                              body: SafeArea(child: NotebookPage(session)),
+                            ),
                     ),
                     primary: !owner,
                   ),
@@ -225,6 +230,54 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                 ],
               );
             },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OwnNotebook extends StatelessWidget {
+  const _OwnNotebook(this.session);
+  final LibrarySession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final edge = MediaQuery.paddingOf(context);
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: PhoneChrome(
+          button: null,
+          clearance: edge.bottom,
+          status: edge.top,
+          child: PageTop(
+            heading: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                spacing: 12,
+                children: [
+                  GlassSurface(
+                    child: circle(
+                      context.words.commonBack,
+                      Icons.arrow_back_ios_new,
+                      () => Navigator.maybePop(context),
+                      flat: true,
+                    ),
+                  ),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: PhoneTitle(
+                        context.words.appTabNotes,
+                        landscape: displayOf(context).short,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            child: NotebookPage(session),
           ),
         ),
       ),

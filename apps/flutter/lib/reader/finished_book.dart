@@ -7,6 +7,7 @@ import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
 import '../domain/reading_pace.dart';
+import '../domain/study_entry.dart';
 import '../kit.dart';
 import 'artwork.dart';
 import 'components.dart';
@@ -100,14 +101,22 @@ class _FinishedBook extends State<FinishedBook> {
           widget.session,
           book,
           SafeArea(
+            top: !d.mobile,
+            bottom: !d.mobile,
             child: Stack(
               children: [
                 Positioned.fill(
                   child: SingleChildScrollView(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: d.mobile ? 20 : 40,
-                      vertical: tv ? 64 : 52,
-                    ),
+                    padding:
+                        EdgeInsets.symmetric(
+                          horizontal: d.mobile ? 20 : 40,
+                          vertical: tv ? 64 : 52,
+                        ) +
+                        (d.mobile
+                            ? MediaQuery.paddingOf(
+                                context,
+                              ).copyWith(left: 0, right: 0)
+                            : EdgeInsets.zero),
                     child: Center(
                       child: ConstrainedBox(
                         constraints: BoxConstraints(maxWidth: tv ? 1040 : 700),
@@ -274,7 +283,7 @@ class _FinishedBook extends State<FinishedBook> {
                 if (!tv)
                   Positioned(
                     left: 14,
-                    top: 6,
+                    top: 6 + (d.mobile ? MediaQuery.paddingOf(context).top : 0),
                     child: circle(
                       context.words.commonClose,
                       Icons.close,
@@ -312,7 +321,7 @@ class _Kept extends StatelessWidget {
   final Json note;
   @override
   Widget build(BuildContext context) {
-    final body = (note['body'] as String?) ?? '',
+    final body = notePiece((note['body'] as String?) ?? ''),
         quote = (note['quote'] as String?) ?? '';
     final tv = displayOf(context).couch;
     return Container(

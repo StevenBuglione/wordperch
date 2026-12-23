@@ -9,6 +9,8 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../notes/strip.dart';
+import '../phone_chrome.dart';
+import '../settings/heading.dart';
 import 'layout.dart';
 import 'surface.dart';
 
@@ -18,6 +20,7 @@ class NoteTabs extends StatefulWidget {
     this.item,
     this.child, {
     this.inset,
+    this.heading,
     this.reading = false,
     super.key,
   });
@@ -25,6 +28,7 @@ class NoteTabs extends StatefulWidget {
   final Json item;
   final Widget child;
   final double? inset;
+  final Widget? heading;
   final bool reading;
   @override
   State<NoteTabs> createState() => _NoteTabsState();
@@ -56,61 +60,61 @@ class _NoteTabsState extends State<NoteTabs> {
       'Practice': w.notesTabPractice,
     };
     final segments = widget.reading && displayOf(context).mobile;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            widget.inset ?? (tv ? 38 : 16),
-            8,
-            widget.inset ?? (tv ? 38 : 16),
-            6,
-          ),
-          child: segments
-              ? Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 440),
-                    child: GlassSurface(
-                      child: ReaderSegments<String>(
-                        values: labels,
-                        selected: active,
-                        choose: choose,
-                      ),
-                    ),
+    final strip = Padding(
+      padding: EdgeInsets.fromLTRB(
+        widget.inset ?? (tv ? 38 : 16),
+        8,
+        widget.inset ?? (tv ? 38 : 16),
+        6,
+      ),
+      child: segments
+          ? Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: GlassSurface(
+                  child: ReaderSegments<String>(
+                    tabs: true,
+                    values: labels,
+                    selected: active,
+                    choose: choose,
                   ),
-                )
-              : NoteStrip(
-                  labels.values.toList(),
-                  labels.keys.toList().indexOf(active),
-                  (i) => choose(labels.keys.elementAt(i)),
-                ),
-        ),
-        Expanded(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Offstage(
-                offstage: active != 'Note',
-                child: ExcludeFocus(
-                  excluding: active != 'Note',
-                  child: widget.child,
                 ),
               ),
-              if (active == 'Practice') _Practice(n),
-              if (active == 'Explain')
-                StudySurface(
-                  widget.session,
-                  book!,
-                  n['bookTitle'] as String,
-                  {'mode': 'explain', 'noteId': n['id']},
-                  note: n,
-                  key: ValueKey((n['id'], n['revision'])),
-                  onClose: () => choose('Note'),
-                ),
-            ],
-          ),
+            )
+          : NoteStrip(
+              labels.values.toList(),
+              labels.keys.toList().indexOf(active),
+              (i) => choose(labels.keys.elementAt(i)),
+            ),
+    );
+    final pages = Stack(
+      fit: StackFit.expand,
+      children: [
+        Offstage(
+          offstage: active != 'Note',
+          child: ExcludeFocus(excluding: active != 'Note', child: widget.child),
         ),
+        if (active == 'Practice') _Practice(n),
+        if (active == 'Explain')
+          StudySurface(
+            widget.session,
+            book!,
+            n['bookTitle'] as String,
+            {'mode': 'explain', 'noteId': n['id']},
+            note: n,
+            key: ValueKey((n['id'], n['revision'])),
+            onClose: () => choose('Note'),
+          ),
       ],
+    );
+    return UnderFloating(
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [?widget.heading, strip],
+      ),
+      pages,
+      floats: widget.heading != null && displayOf(context).mobile,
     );
   }
 }
@@ -182,11 +186,12 @@ class _PracticeState extends State<_Practice> {
       child: SingleChildScrollView(
         padding: phone
             ? EdgeInsets.fromLTRB(
-                20,
-                displayOf(context).short ? 12 : 48,
-                20,
-                32,
-              )
+                    20,
+                    displayOf(context).short ? 12 : 48,
+                    20,
+                    32 + PhoneChrome.clearanceOf(context),
+                  ) +
+                  HeadingRoom.inset(context)
             : EdgeInsets.all(tv ? 42 : 22),
         child: StudyMotion(
           Column(

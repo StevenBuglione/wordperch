@@ -58,16 +58,19 @@ class _PluginSurfaceState extends State<PluginSurface> {
                   trailing: const WpGlyph(Icons.chevron_right),
                   onTap: () => showPage<void>(
                     context,
-                    Subpage(
+                    Subpage.flowing(
                       v.title,
-                      Align(
+                      (context) => Align(
                         alignment: Alignment.topCenter,
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
                             maxWidth: displayOf(context).couch ? 880 : 720,
                           ),
                           child: SingleChildScrollView(
-                            padding: const EdgeInsets.all(20),
+                            padding: flowInsets(
+                              context,
+                              const EdgeInsets.all(20),
+                            ),
                             child: _PluginCard(widget.views, v),
                           ),
                         ),

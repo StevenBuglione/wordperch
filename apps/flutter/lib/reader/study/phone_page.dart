@@ -3,11 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../kit.dart';
 import '../../ui/reader_segments.dart';
+import '../../ui/riding_title.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../settings/heading.dart';
 
 Widget studyPage(
   BuildContext context,
@@ -22,6 +24,63 @@ Widget studyPage(
   if (!d.readerChrome && !tv) return Subpage(title, child);
   final bookInHeader = quiet && d.mobile && !d.short;
   final backSize = tv ? 68.0 : 44.0;
+  final status = d.mobile ? MediaQuery.paddingOf(context).top : 0.0;
+  final header = Padding(
+    padding: tv
+        ? const EdgeInsets.fromLTRB(32, 18, 32, 0)
+        : EdgeInsets.fromLTRB(16, status + 5, 16, 6),
+    child: Row(
+      children: [
+        if (Navigator.canPop(context))
+          GlassSurface(
+            child: circle(
+              context.words.commonBack,
+              Icons.arrow_back_ios_new,
+              () => Navigator.maybePop(context),
+              flat: true,
+              size: backSize,
+            ),
+          )
+        else
+          SizedBox(width: backSize),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: RidingTitle(
+              Semantics(
+                header: true,
+                child: bookInHeader
+                    ? Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          ExcludeSemantics(child: BookCover(session, book, 36)),
+                          gap(10),
+                          Flexible(
+                            child: text(
+                              book.title,
+                              17,
+                              weight: FontWeight.w600,
+                              lines: 2,
+                            ),
+                          ),
+                        ],
+                      )
+                    : text(
+                        title,
+                        tv ? 29 : 17,
+                        weight: FontWeight.w600,
+                        lines: 2,
+                        align: TextAlign.center,
+                      ),
+              ),
+            ),
+          ),
+        ),
+        SizedBox(width: backSize),
+      ],
+    ),
+  );
+  final content = _StudyContext(bookInHeader, child: child);
   return Scaffold(
     backgroundColor: Tones.of(context).canvas,
     body: BookLight(
@@ -34,66 +93,9 @@ Widget studyPage(
           : .16,
       immersive: tv,
       SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: tv
-                  ? const EdgeInsets.fromLTRB(32, 18, 32, 0)
-                  : const EdgeInsets.fromLTRB(16, 5, 16, 6),
-              child: Row(
-                children: [
-                  if (Navigator.canPop(context))
-                    GlassSurface(
-                      child: circle(
-                        context.words.commonBack,
-                        Icons.arrow_back_ios_new,
-                        () => Navigator.maybePop(context),
-                        flat: true,
-                        size: backSize,
-                      ),
-                    )
-                  else
-                    SizedBox(width: backSize),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Semantics(
-                        header: true,
-                        child: bookInHeader
-                            ? Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  ExcludeSemantics(
-                                    child: BookCover(session, book, 36),
-                                  ),
-                                  gap(10),
-                                  Flexible(
-                                    child: text(
-                                      book.title,
-                                      17,
-                                      weight: FontWeight.w600,
-                                      lines: 2,
-                                    ),
-                                  ),
-                                ],
-                              )
-                            : text(
-                                title,
-                                tv ? 29 : 17,
-                                weight: FontWeight.w600,
-                                lines: 2,
-                                align: TextAlign.center,
-                              ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(width: backSize),
-                ],
-              ),
-            ),
-            Expanded(child: _StudyContext(bookInHeader, child: child)),
-          ],
-        ),
+        top: !d.mobile,
+        bottom: !d.mobile,
+        child: UnderFloating(header, content, floats: d.mobile),
       ),
     ),
   );

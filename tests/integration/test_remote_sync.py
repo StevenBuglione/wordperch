@@ -6,8 +6,10 @@ import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no key
 import importlib.machinery
 import importlib.util
 from pathlib import Path
+import socket
 import subprocess
 import tempfile
+import time
 import unittest
 
 TOOL = Path(__file__).resolve().parents[2] / "tools/dev/remote"
@@ -89,6 +91,60 @@ class Forget(unittest.TestCase):
         (self.there / self.remote.MANIFEST).write_bytes(b"../outside.txt\0/abs.txt")
         self.sync("keep.txt")
         self.assertTrue(outside.exists())
+
+
+class Relay(unittest.TestCase):
+    """The download relay for machines without internet belongs to one job and ends with it."""
+
+    def run_check(self, check):
+        quick = check.replace("seq 75", "seq 3")
+        return subprocess.run(["bash", "-c", quick + "echo started"], capture_output=True, text=True, timeout=30)
+
+    def test_a_job_starts_once_its_own_relay_answers(self):
+        remote = load()
+        forward = remote.relayed({"relay": True, "relay_port": 18999})
+        check = forward[1].split("export https_proxy")[0]
+        # There is no ssh here, so the check asks the relay's own port.
+        done = self.run_check(check.replace("/18999 ", f"/{forward[0].rsplit(':', 1)[1]} "))
+        self.assertEqual((done.returncode, done.stdout), (0, "started\n"), done.stderr)
+
+    def test_a_job_refuses_another_jobs_relay_and_a_dead_one(self):
+        remote = load()
+        other = remote.relayed({"relay": True, "relay_port": 18999})[0].rsplit(":", 1)[1]
+        mine = remote.relayed({"relay": True, "relay_port": 18999})
+        check = mine[1].split("export https_proxy")[0]
+        dead = socket.socket()
+        self.addCleanup(dead.close)
+        dead.bind(("127.0.0.1", 0))
+        for port in (other, str(dead.getsockname()[1])):
+            done = self.run_check(check.replace("/18999 ", f"/{port} "))
+            self.assertEqual((done.returncode, done.stdout), (97, ""), done.stderr)
+            self.assertIn("relay didn't come up", done.stderr)
+
+    def test_the_forward_ends_when_the_job_is_killed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake, pid = Path(tmp) / "ssh", Path(tmp) / "pid"
+            # Stands in for ssh: the forward runs its last word (`cat`), the job itself waits.
+            fake.write_text(f'#!/bin/sh\nfor last; do :; done\n[ "$last" = cat ] || exec sleep 60\necho $$ > {pid}.new\n'
+                            f'mv {pid}.new {pid}\nexec cat\n')
+            fake.chmod(0o755)
+            code = (f"import sys; sys.path.insert(0, {str(Path(__file__).parent)!r}); import test_remote_sync as t; r = t.load(); "
+                    f"import contextlib; r.SSH = [{str(fake)!r}]; r.LOCK.held = lambda *a: contextlib.nullcontext(); "
+                    f"r.execute('there', {{'ssh': 'there', 'relay': True, 'slots': 1}}, 'true')")
+            job = subprocess.Popen([sys.executable, "-c", code])
+            self.addCleanup(job.kill)
+            self.wait(pid.exists)
+            forward = int(pid.read_text())
+            job.kill()
+            job.wait()
+            self.wait(lambda: not Path(f"/proc/{forward}").exists())
+
+    def wait(self, met):
+        for _ in range(100):
+            if met():
+                return
+            time.sleep(0.1)
+        self.fail("it didn't happen in 10 seconds")
 
 
 if __name__ == "__main__":

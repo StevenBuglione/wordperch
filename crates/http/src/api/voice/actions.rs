@@ -34,8 +34,10 @@ pub(super) async fn undo<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: Stri
         return Err(untrusted());
     }
     let reader = reader(api, parts).await?;
+    let who = reader.clone();
     let undone = api
-        .db(move |store| store.write(|tx| S::AiVoice::undo::<Ports<S>>(tx, &reader, &id, now())))
+        .db(move |store| store.write(|tx| S::AiVoice::undo::<Ports<S>>(tx, &who, &id, now())))
         .await?;
+    api.space_changed(&reader, &undone.book);
     Ok(ok(&shown(undone)))
 }

@@ -221,13 +221,19 @@ class _ReaderApplication extends State<ReaderApplication> {
   }
 
   Widget _screen(double safeBottom, EdgeInsets? phoneInsets) {
-    final phoneOwner =
-        phoneInsets != null && widget.startPath.firstOrNull == 'admin';
+    final phone = phoneInsets != null;
+    Widget inside(Widget page, {required bool kept}) => SafeArea(
+      left: kept,
+      top: kept,
+      right: kept,
+      bottom: kept,
+      minimum: EdgeInsets.only(bottom: kept ? safeBottom : 0),
+      child: page,
+    );
     return Scaffold(
-      body: SafeArea(
-        bottom: !phoneOwner,
-        minimum: EdgeInsets.only(bottom: phoneOwner ? 0 : safeBottom),
-        child: Pending(
+      body: inside(
+        kept: !phone,
+        Pending(
           start,
           (s) => Builder(
             builder: (context) {
@@ -291,23 +297,26 @@ class _ReaderApplication extends State<ReaderApplication> {
                 }
                 entered = true;
                 widget.api.onUnauthorized = reset;
-                return MediaQuery(
-                  data: MediaQuery.of(
-                    context,
-                  ).copyWith(viewInsets: phoneInsets),
-                  child: ApprovalWatch(
-                    widget.api,
-                    child: Workspace(
-                      access,
-                      reader,
-                      reset,
-                      safeBottom: safeBottom,
-                      initial: link,
-                      takeHandoff: widget.browser ? widget.takeHandoff : null,
-                      takePair: widget.browser ? widget.takePair : null,
+                final workspace = Builder(
+                  builder: (context) => MediaQuery(
+                    data: MediaQuery.of(
+                      context,
+                    ).copyWith(viewInsets: phoneInsets),
+                    child: ApprovalWatch(
+                      widget.api,
+                      child: Workspace(
+                        access,
+                        reader,
+                        reset,
+                        safeBottom: safeBottom,
+                        initial: link,
+                        takeHandoff: widget.browser ? widget.takeHandoff : null,
+                        takePair: widget.browser ? widget.takePair : null,
+                      ),
                     ),
                   ),
                 );
+                return inside(workspace, kept: phone);
               }
               if (widget.api.isDisplay) {
                 return PairScreen(widget.api, reset, widget.changeServer);

@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use wordperch_intelligence_api::tasks::store::Tasks as _;
 use wordperch_intelligence_api::threads::{Filter, NewThread, Outgoing, Question, ThreadChange, Threads as _};
+use wordperch_library_api::events::Events as _;
 
 use axum::http::StatusCode;
 use axum::http::request::Parts;
@@ -17,6 +18,7 @@ use wordperch_store::Error;
 
 use super::super::Api;
 use super::super::account::{Call, Stop, id_in};
+use super::super::ask::Turned;
 use super::super::reading::param;
 use super::super::support::private;
 use super::connected::connected;
@@ -218,20 +220,44 @@ fn quote_of(message: &Message) -> Option<&str> {
         .find_map(|c| c.quote.as_deref().filter(|q| !utf16::is_blank(q)))
 }
 
+async fn quotes_no_private_book<S: Services>(api: &Arc<Api<S>>, reader: &str, message: &Message) -> Result<(), Stop> {
+    let quoted: Vec<String> = message.context.iter().filter_map(|c| c.book.clone()).collect();
+    if quoted.is_empty() {
+        return Ok(());
+    }
+    let reader = reader.to_owned();
+    let private = api.db(move |store| {
+        store.read(|db| {
+            let asked = quoted
+                .iter()
+                .map(|book| S::LibraryEvents::private_book(db, &reader, book));
+            Ok::<_, Error>(asked.collect::<Result<Vec<bool>, _>>()?)
+        })
+    });
+    if private.await?.contains(&true) {
+        return Err(Stop::Fail(Error::Failure("intelligence_book_private")));
+    }
+    Ok(())
+}
+
 async fn open_answer<S: Services>(
     api: &Arc<Api<S>>,
-    token: Option<String>,
-    display: bool,
+    reader: &super::super::catalog::Reader,
     question: Question,
 ) -> Result<wordperch_intelligence_api::threads::Answer, Stop> {
-    let reader = super::super::catalog::reader(api, token, display).await?;
     let chat = Chat {
         title: utf16::take(&text_of(&question.message), 300).into_owned(),
         question: message_text(&question.message),
         history: history(&question.earlier),
         ..Chat::default()
     };
-    let written = Box::pin(super::super::ask::talk(api, &reader, chat, &question)).await?;
+    let turned = Turned {
+        choice: &question.choice,
+        operation: &question.operation,
+        link: Some(&question.link),
+        over: None,
+    };
+    let written = Box::pin(super::super::ask::talk(api, reader, chat, turned)).await?;
     Ok(answers::chat_parts(written.text))
 }
 
@@ -241,14 +267,15 @@ async fn thread_answer<S: Services>(
     display: bool,
     question: Question,
 ) -> Result<wordperch_intelligence_api::threads::Answer, Stop> {
-    let Some(book) = question.thread.book.clone() else {
-        return open_answer(api, token, display, question).await;
-    };
     let reader = super::super::catalog::reader(api, token, display).await?;
     let id = reader.grant.id.clone();
+    Box::pin(quotes_no_private_book(api, &id, &question.message)).await?;
+    let Some(book) = question.thread.book.clone() else {
+        return Box::pin(open_answer(api, &reader, question)).await;
+    };
     space::begin(api, &id, &book).await?;
     let opened = api.ledgers.open(&id, &question.thread.id, &question.operation);
-    let answered = book_answer(api, &reader, &book, display, &question, &opened.ledger).await;
+    let answered = Box::pin(book_answer(api, &reader, &book, display, &question, &opened.ledger)).await;
     let depends = space::finish(api, &id, &book).await?;
     let answer = with_sources(answered?, &open(&opened.ledger));
     Ok(wordperch_intelligence_api::threads::Answer { depends, ..answer })

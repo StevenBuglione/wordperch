@@ -109,10 +109,9 @@ class _ModelControlsState extends State<ModelControls> {
   Future<void> features() async {
     await showPage<void>(
       context,
-      Subpage(
-        flows: true,
+      Subpage.flowing(
         context.words.settingsByFeature,
-        Align(
+        (context) => Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),

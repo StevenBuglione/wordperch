@@ -102,6 +102,21 @@ impl SpacesCalls<Sqlite, crate::Intelligence> for crate::Intelligence {
         spaces::forget(db, reader, item, now)
     }
     #[inline]
+    fn forget_asked(db: &Connection, ledger: &Ledger, key: &str, now: i64) -> Result<Told> {
+        spaces::forget_asked(db, ledger, key, now)
+    }
+
+    #[inline]
+    fn kept_out(db: &Connection, thread: &str) -> Result<std::collections::HashSet<String>> {
+        spaces::kept_out(db, thread)
+    }
+
+    #[inline]
+    fn private_since(db: &Connection, reader: &str) -> Result<Option<i64>> {
+        spaces::private_since(db, reader)
+    }
+
+    #[inline]
     fn forget_all(db: &Connection, reader: &str, space: &Space, now: i64) -> Result<()> {
         spaces::forget_all(db, reader, space, now)
     }

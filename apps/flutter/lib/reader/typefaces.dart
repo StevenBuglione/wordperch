@@ -13,6 +13,7 @@ import 'components.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
 import 'settings/form_sheet.dart';
+import 'settings/heading.dart';
 import 'settings/item.dart';
 import 'settings/phone_rows.dart';
 
@@ -102,17 +103,17 @@ class _Typefaces extends State<Typefaces> {
   @override
   Widget build(BuildContext context) {
     final tv = widget.fonts.api.isDisplay || displayOf(context).couch;
-    return Subpage(
-      flows: true,
+    return Subpage.flowing(
       context.words.settingsYourFonts,
-      Pending(
+      (context) => Pending(
         result,
         (data) => Center(
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: tv ? 960 : 680),
             child: displayOf(context).mobile
                 ? ListView(
-                    padding: accountInsets(context),
+                    padding:
+                        accountInsets(context) + HeadingRoom.inset(context),
                     children: phoneGroups(data),
                   )
                 : ListView(
@@ -267,13 +268,17 @@ class _FamilyState extends State<_Family> {
       PhoneGroup([
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: TextField(
-            controller: label,
-            enabled: !busy,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => update(faces.first),
-            style: type(17, color: Tones.of(context).ink),
-            decoration: preferenceInput(context, w.settingsTypefaceName),
+          child: Semantics(
+            container: true,
+            label: w.settingsTypefaceName,
+            child: TextField(
+              controller: label,
+              enabled: !busy,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => update(faces.first),
+              style: type(17, color: Tones.of(context).ink),
+              decoration: preferenceInput(context, w.settingsTypefaceName),
+            ),
           ),
         ),
         SettingsItem(
@@ -309,20 +314,18 @@ class _FamilyState extends State<_Family> {
         'font:$name';
     final han = faces.any((f) => f.scripts.contains('Han'));
     if (displayOf(context).mobile) {
-      return Subpage(
-        flows: true,
+      return Subpage.flowing(
         name,
-        ListView(
-          padding: accountInsets(context),
+        (context) => ListView(
+          padding: accountInsets(context) + HeadingRoom.inset(context),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: phoneGroups(style, catalog, faces, chosen, han),
         ),
       );
     }
-    return Subpage(
-      flows: true,
+    return Subpage.flowing(
       name,
-      Center(
+      (context) => Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: tv ? 960 : 680),
           child: ListView(

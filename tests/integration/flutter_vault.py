@@ -47,6 +47,7 @@ def verify(engine, width, height):
         account()
         click(page, "Remove")
         click(page, "Cancel")
+        expect(page.get_by_role("alertdialog")).to_have_count(0)
         assert wp.request("me/credentials", session=peer)[0]["credentials"]
         assert calls == ["PUT"]
         click(page, "Remove")

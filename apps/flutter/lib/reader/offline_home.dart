@@ -92,7 +92,12 @@ class _OfflineHome extends State<OfflineHome> {
     child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 680),
       child: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
+        padding: EdgeInsets.fromLTRB(
+          24,
+          48 + MediaQuery.paddingOf(context).top,
+          24,
+          48 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           const WpGlyph(Icons.cloud_off, size: 42),
           const SizedBox(height: 16),

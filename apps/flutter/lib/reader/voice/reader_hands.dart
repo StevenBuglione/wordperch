@@ -84,3 +84,33 @@ class SessionHands implements ReaderHands {
     await Future.wait([places.refresh(), reader.refreshMarks()]);
   }
 }
+
+class CallHands implements ReaderHands {
+  CallHands(this._opened, this._page);
+  final ReaderPlace _opened;
+  final ReaderPlace? Function() _page;
+
+  @override
+  ReaderPlace get place => _page() ?? _opened;
+
+  @override
+  int get chapter => 0;
+
+  @override
+  int? chapterAt(String href) => null;
+
+  @override
+  bool get playing => false;
+
+  @override
+  Future<bool> go(ReaderPlace to) async => false;
+
+  @override
+  Future<bool> play() async => false;
+
+  @override
+  void pause() {}
+
+  @override
+  Future<void> refreshMarks() async {}
+}

@@ -7,6 +7,7 @@ import '../../kit.dart';
 import '../../ui/haptics.dart';
 import '../i18n/language.dart';
 import '../phone_sign_in.dart';
+import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
 import 'mark.dart';
 
@@ -90,7 +91,9 @@ class PasswordEntryState extends State<PasswordEntry> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, bounds) {
-      final wide = bounds.maxWidth > bounds.maxHeight && bounds.maxWidth >= 520;
+      final room = HeadingRoom.inset(context);
+      final height = math.max(0.0, bounds.maxHeight - room.top);
+      final wide = bounds.maxWidth > height && bounds.maxWidth >= 520;
       final intro = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -102,18 +105,17 @@ class PasswordEntryState extends State<PasswordEntry> {
       final controls = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (widget.code) _pad(context, bounds) else _text(context),
+          if (widget.code) _pad(context, height) else _text(context),
           gap(8),
           ...widget.links,
         ],
       );
       return SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        padding:
+            const EdgeInsets.symmetric(horizontal: 24, vertical: 16) + room,
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: math.max(0, bounds.maxHeight - 32),
-          ),
+          constraints: BoxConstraints(minHeight: math.max(0, height - 32)),
           child: Center(
             child: wide
                 ? Row(
@@ -197,8 +199,8 @@ class PasswordEntryState extends State<PasswordEntry> {
     );
   }
 
-  Widget _pad(BuildContext context, BoxConstraints bounds) {
-    final short = bounds.maxHeight < 600;
+  Widget _pad(BuildContext context, double height) {
+    final short = height < 600;
     final size = short ? 62.0 : 76.0, space = short ? 10.0 : 16.0;
     Widget key(String value) => _PadButton(
       value,

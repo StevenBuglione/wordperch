@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use wordperch_voice_api::LiveTools;
+
 use super::BoxFuture;
 use crate::tasks::model::ToolCall;
 
@@ -7,12 +9,13 @@ pub const SERVER: &str = "wordperch";
 
 pub type ToolFn = Arc<dyn Fn(ToolCall) + Send + Sync>;
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default)]
 pub struct Turn {
     pub reader: String,
     pub book: Option<String>,
     pub thread: Option<String>,
     pub id: String,
+    pub live: Option<Arc<dyn LiveTools>>,
     pub passage: Option<String>,
     pub spoken: bool,
 }
@@ -31,6 +34,7 @@ impl std::fmt::Debug for Opened {
 
 pub trait Turns: Send + Sync {
     fn open(&self, turn: Turn, used: ToolFn) -> Opened;
+    fn renew(&self, token: &str);
     fn close(&self, token: &str);
     fn answer(&self, authorization: String, body: String) -> BoxFuture<'static, (u16, String)>;
 }

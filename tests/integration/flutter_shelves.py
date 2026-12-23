@@ -9,7 +9,7 @@ def exercise(page, name):
     click(page, "Back")
     click(page, "Library")
     click(page, "More filters")
-    page.get_by_role("menuitem", name="Shelves", exact=True).click()
+    page.get_by_role("checkbox", name="Shelves", exact=True).click()
     click(page, "New smart shelf")
 
     def enter(field, text):

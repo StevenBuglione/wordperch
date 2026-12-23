@@ -2,7 +2,6 @@ use crate::Services;
 use rusqlite::Connection;
 use serde_json::json;
 use wordperch_core::utf16;
-use wordperch_library_api::events::Events as _;
 use wordperch_library_api::notes::Notes as _;
 use wordperch_mcp_api::tokens::Tokens as _;
 use wordperch_reading_api::evidence::Evidence as _;
@@ -12,7 +11,7 @@ use wordperch_mcp_api::tokens::{Activity, AgentAccess};
 use wordperch_mcp_api::tools::AGENT_BOOK_CHARS;
 use wordperch_store::Error;
 
-use super::Ask;
+use super::{Ask, open_to_ai};
 
 #[derive(Clone, Copy)]
 pub(super) struct Quoted<'a> {
@@ -29,9 +28,7 @@ pub(super) fn quote<S: Services>(
     now: i64,
 ) -> wordperch_store::Result<String> {
     let Quoted { book, title } = quoted;
-    if S::LibraryEvents::private_book(db, principal, book)? {
-        return Err(Error::Failure("book_private_from_ai"));
-    }
+    open_to_ai::<S>(db, principal, book)?;
     let edition = S::LibraryNotes::edition_for(db, principal, book)?.ok_or(Error::Failure("passage_not_read"))?;
     let hrefs = S::ReadingPosition::section_hrefs(db, &edition)?;
     let href = usize::try_from(ask.section)

@@ -205,7 +205,7 @@ impl CodexProvider {
             .collect()
     }
 
-    async fn step(&self, reader: &str, arguments: &[String]) -> Result<Step, Failure> {
+    async fn step(&self, reader: &str, arguments: &[String], reach: Option<&str>) -> Result<Step, Failure> {
         let stored = self
             .0
             .vault
@@ -213,6 +213,10 @@ impl CodexProvider {
             .await
             .map_err(|reason| Failure::with(Problem::SignedOut, reason))?;
         let containers = self.0.pinned().await.map_err(|f| failure(&f))?;
+        let containers = match reach {
+            Some(address) => containers.reaching(address),
+            None => containers,
+        };
         let guard = self.0.claim(reader)?;
         let mut step = Step::new(Arc::clone(&self.0), containers, reader, stored, guard);
         match step.launch(arguments).await {

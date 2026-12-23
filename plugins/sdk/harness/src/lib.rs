@@ -29,8 +29,9 @@ pub mod bindings {
 }
 
 pub use bindings::exports::wordperch::plugin::harness::{
-    AccountState, AnswerAudio, AnswerPiece, Conversation, Failure, HeardPiece, Image, Input, Model, Operation,
-    OperationKind, Outcome, Output, Piece, Problem, ProposedAction, Support, Task, Tools, Usage,
+    AccountState, AgentWork, AnswerAudio, AnswerPiece, Conversation, EarlierMessage, Failure, FunctionCall,
+    FunctionResult, HeardPiece, Image, Input, Model, Operation, OperationKind, Outcome, Output, Piece, Problem,
+    ProposedAction, Speaker, Support, Task, Tools, Usage, VoiceFunction, WorkState,
 };
 pub use translator::{REVISION, Replies, Translator};
 #[cfg(not(target_arch = "wasm32"))]

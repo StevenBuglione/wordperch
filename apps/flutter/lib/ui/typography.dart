@@ -83,12 +83,13 @@ Widget text(
 );
 
 class BarTitle extends StatelessWidget {
-  const BarTitle(this.child, {super.key});
+  const BarTitle(this.child, {this.most = 1.35, super.key});
   final Widget child;
+  final double most;
 
   @override
   Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
-    maxScaleFactor: 1.35,
+    maxScaleFactor: most,
     child: Semantics(header: true, child: child),
   );
 }

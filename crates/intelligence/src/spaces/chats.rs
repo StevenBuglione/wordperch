@@ -8,7 +8,7 @@ use wordperch_intelligence_api::spaces::{Fence, Ledger, Reading, Space};
 use wordperch_store::{CachedReads as _, Error, Result};
 
 use super::memory::shelf;
-use super::{SAID, TITLED, VISIBLE, book_of};
+use super::{SAID, TELLS_PRIVATE, TITLED, VISIBLE, book_of, private_items};
 use crate::tasks::model::{Message, Part};
 use crate::threads::messages_where;
 
@@ -62,7 +62,7 @@ fn others(
     let mut statement = db.prepare_cached(&format!(
         "SELECT t.id, CASE WHEN {TITLED} AND NOT {FORGOTTEN_START} THEN t.title END,
             l.id, substr(l.text,1,400), l.role, l.created_at FROM ai_thread t
-            JOIN ai_message l ON l.id=(SELECT m.id FROM ai_message m WHERE m.thread_id=t.id AND {SAID} AND {VISIBLE}
+            JOIN ai_message l ON l.id=(SELECT m.id FROM ai_message m WHERE m.thread_id=t.id AND {SAID} AND NOT ({TELLS_PRIVATE}) AND {VISIBLE}
                 ORDER BY m.seq DESC LIMIT 1)
             WHERE t.principal_id=:reader AND t.book_id=:book AND t.id<>:thread AND (:before IS NULL OR l.created_at<:before)
             ORDER BY l.created_at DESC, t.id LIMIT :most"
@@ -88,7 +88,9 @@ pub fn brief(
     let Some(at) = at else {
         return Ok(None);
     };
-    let known = shelf(db, &ledger.reader, space, Some(at))?.known;
+    let mut known = shelf(db, &ledger.reader, space, Some(at))?.known;
+    let private = private_items(db, &ledger.reader, space)?;
+    known.retain(|item| !private.contains(&item.id));
     let mut room = BRIEF_CHARS;
     let mut fits = |line: &str| {
         let size = utf16::utf16_len(line) + 1;
@@ -153,7 +155,7 @@ pub fn brief(
 
 fn heard(db: &Connection, message: &str) -> Result<bool> {
     Ok(db.query_row_cached(
-        "SELECT EXISTS (SELECT 1 FROM ai_message WHERE id=? AND kept_out=0)",
+        &format!("SELECT EXISTS (SELECT 1 FROM ai_message m WHERE m.id=? AND m.kept_out=0 AND NOT ({TELLS_PRIVATE}))"),
         [message],
         |r| r.get(0),
     )?)
@@ -242,7 +244,7 @@ pub fn search_chats(db: &Connection, space: &Space, at: &Fence, ledger: &mut Led
             m.id, m.text, m.role, m.created_at FROM ai_message_search
             JOIN ai_message m ON m.rowid=ai_message_search.rowid JOIN ai_thread t ON t.id=m.thread_id
             WHERE ai_message_search MATCH :words AND t.principal_id=:reader AND t.book_id=:book AND t.id<>:thread
-            AND {SAID} AND {VISIBLE} ORDER BY m.created_at DESC, m.seq DESC LIMIT :most"
+            AND {SAID} AND NOT ({TELLS_PRIVATE}) AND {VISIBLE} ORDER BY m.created_at DESC, m.seq DESC LIMIT :most"
     ))?;
     let mut found = Vec::new();
     for joined in [" AND ", " OR "] {
@@ -272,7 +274,7 @@ pub fn search_chats(db: &Connection, space: &Space, at: &Fence, ledger: &mut Led
 fn visible(db: &Connection, space: &Space, at: &Fence, reader: &str, thread: &str) -> Result<Vec<Message>> {
     let mut statement = db.prepare_cached(&format!(
         "SELECT m.id FROM ai_message m JOIN ai_thread t ON t.id=m.thread_id
-            WHERE t.id=:thread AND t.principal_id=:reader AND t.book_id=:book AND {SAID} AND {VISIBLE}"
+            WHERE t.id=:thread AND t.principal_id=:reader AND t.book_id=:book AND {SAID} AND NOT ({TELLS_PRIVATE}) AND {VISIBLE}"
     ))?;
     let ids: Vec<String> = statement
         .query_map(

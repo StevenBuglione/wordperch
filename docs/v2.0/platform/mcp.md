@@ -32,7 +32,11 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
 - **The spoiler fence.** Book text reaches an agent only from the reader's confirmed reading: the same [`confirmed_reach`](../../../crates/reading/src/evidence.rs) prefix that limits Ask and study.
   - `get_passage` refuses an offset past that prefix and cuts at the reader's place.
   - A note's quote and a bookmark's quote must be found in read text. A bookmark without a quote goes at the reader's saved place.
-  - A book the reader marked private from AI gives agents no text, no notes and no writes. Its sections show 0 characters read.
+- **Books private from AI.** For an agent, a book the reader keeps private from AI doesn't exist.
+  - `search_library`, `list_notes`, `list_highlights` and `get_study_cards` leave it out, and no answer says that something was left out. The tools' own descriptions say that private books are never listed.
+  - Any tool given its id answers `book_private_from_ai`, with no title or other detail. `get_note` answers `note_not_found` for a note in it. Nothing is written to it.
+  - The check runs before every tool that takes a `book_id`, under every id the book goes by when the reader has joined two copies. It counts from the next call after the reader changes the switch.
+  - Chats follow the same rule: see [what a chat leaves out](../intelligence/book-space.md#books-private-from-ai).
 - **No full-book export.** `get_passage` returns at most 2,000 characters a call. Each token may quote at most 12,000 characters of one book in 24 hours. After that it gets `passage_allowance_used`. Each quote is logged against the token with its length, so the reader sees what was quoted. Notes, highlights and metadata are the reader's own data and have no allowance.
 - **Writes.** `create_note` adds a note on a read passage. The reader sees it with their own notes, and study can use it. `add_bookmark` bookmarks a read quote or the reader's place. Each change is recorded under the token that made it: tool, book, a one-line summary and the time.
 - **Limits.** All agent calls, including refused ones, share one server-wide limit of 300 a minute. Request bodies are capped at 64 KB. Answers carry `Cache-Control: no-store`. A browser page from another site is refused: its `Origin` must match the server's own host.
@@ -54,17 +58,18 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   | `search_book` | Where words appear in read text, whole words only: as a phrase, or else passages holding all of them. Each match has its chapter, offset and a snippet. |
   | `xray` | A person or place as of the reader's place: mentions per chapter, who they appear with, and moments |
   | `recap` | Material for a recap of a chapter range: how each chapter opens and leaves off, and who is in it. The agent writes the recap. |
-  | `search_library` | Books in the reader's library, by title, author or series |
+  | `search_library` | Books in the reader's library, by title, author or series, without those private from AI |
   | `read_conversation` | Earlier messages of this chat, listed or whole |
   | `list_notes` | The reader's notes in the book |
   | `list_chats`, `search_chats`, `read_chat` | The reader's other chats about the book, up to their place |
   | `remember` | Keeps one sentence for this book's chats |
+  | `forget` | Forgets one of those sentences when the reader asks |
 
-  The last four work only while the reader's own question is being answered. [A book's chats share what they know](../intelligence/book-space.md) has their rules.
+  The last five are listed only while a saved question of the reader's is being answered, typed or aloud. [A book's chats share what they know](../intelligence/book-space.md) has their rules.
 
   A chat without a book gets `search_library` and `read_conversation` only. `render_card` still exists but isn't listed, because the app can't draw a card a model made.
 
-  Of these, only `remember` writes, and only its one sentence, which the reader sees and can correct or forget. Every
+  Of these, only `remember` and `forget` write. `remember` keeps its one sentence, which the reader sees and can correct or forget. `forget` works only when the reader's newest words ask for it. Every
   other change stays behind the reader's **Allow changes** and their own tokens, or
   [acts for the reader](#acting-for-the-reader).
 - **The fence, in the tools.** Every call rebuilds the reader's Ask scope (`crates/http/src/api/mcp/tools.rs`). That is the same `ask_scope` and `confirmed_reach` place that Ask, X-Ray and recaps use. So a call:
@@ -168,7 +173,7 @@ The words are matched in English and Spanish. A request in another language gets
 1. A reader makes, labels and revokes tokens in Settings. Each secret is shown once and stored hashed. A token opens only `/mcp`, and the reader's other credentials don't.
 2. An MCP client connects over Streamable HTTP and lists the eight read tools. It lists the two write tools only when the token's Allow changes is on.
 3. Every tool keeps to the reader's libraries, owner narrowing and age limit, and never shows another reader's data. When the owner turns AI off for the reader, their agents stop.
-4. Book text comes only from confirmed reading: at most 2,000 characters a call and 12,000 per token per book a day, and none from a book marked private from AI.
+4. Book text comes only from confirmed reading: at most 2,000 characters a call and 12,000 per token per book a day, and nothing at all about a book marked private from AI.
 5. Notes and bookmarks are created only from read text, only with Allow changes on, and each is logged under the token.
 6. A page explains how to connect Claude Desktop and other clients.
 
@@ -180,10 +185,12 @@ The conformance suite's MCP scenarios ([`suite/mcp.rs`](../../../crates/conforma
 - the tool list with and without Allow changes;
 - library and age narrowing;
 - the passage fence, the per-call limit and the daily allowance;
-- books private from AI;
+- books private from AI: every tool refuses the book's id, and no list or search shows it;
 - notes, highlights, study cards, writes and their log;
 - the owner's AI switch;
 - protocol versions, notifications, batches, parse errors, `Origin`, `GET` and `DELETE`, body size and `no-store`.
+
+[`mcp/tests/private_books.rs`](../../../crates/http/src/api/mcp/tests/private_books.rs) makes a book private and calls every tool an agent or a chat has, and reads everything a provider receives, looking for the book's title, author, id, text and notes. It takes the tools from the server's own list, so a new tool fails the test until someone says how it could be asked about a private book.
 
 The Settings routes are in the [HTTP contract](../../../contracts/v2/setup.openapi.json), which `cargo xtask contract` writes from the server's own types.
 

@@ -4,11 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../data/book_privacy.dart';
+import '../../ui/adaptive.dart';
 import '../i18n/language.dart';
+import '../settings/phone_rows.dart';
 
 class BookPrivacySwitch extends StatefulWidget {
-  const BookPrivacySwitch(this.store, {super.key});
+  const BookPrivacySwitch(this.store, {this.grouped = false, super.key});
   final BookPrivacy store;
+  final bool grouped;
   @override
   State<BookPrivacySwitch> createState() => _BookPrivacySwitchState();
 }
@@ -62,51 +65,76 @@ class _BookPrivacySwitchState extends State<BookPrivacySwitch> {
     }
   }
 
+  Widget _toggle(
+    BuildContext context,
+    PrivacyState current, {
+    required bool phone,
+  }) {
+    final w = context.words;
+    final note = confirm
+        ? w.optionsPrivacyConfirm
+        : current.blocked
+        ? w.optionsPrivacyOnNote
+        : w.optionsPrivacyOffNote;
+    void choose(bool blocked) {
+      if (blocked) {
+        unawaited(update());
+      } else {
+        setState(() => confirm = true);
+      }
+    }
+
+    final change = busy || confirm ? null : choose;
+    return phone
+        ? PhoneToggle(
+            w.optionsPrivacyKeepPrivate,
+            current.blocked,
+            change,
+            subtitle: note,
+          )
+        : SwitchListTile(
+            title: Text(w.optionsPrivacyKeepPrivate),
+            value: current.blocked,
+            onChanged: change,
+            subtitle: Text(note),
+          );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.store.api.isDisplay) return const SizedBox.shrink();
     final current = policy;
-    return Semantics(
+    final phone = displayOf(context).mobile;
+    Widget aside(Widget child) => phone
+        ? Padding(
+            padding: EdgeInsets.fromLTRB(20, current == null ? 14 : 0, 20, 14),
+            child: child,
+          )
+        : child;
+    final choice = Semantics(
       container: true,
       explicitChildNodes: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (current != null) ...[
-            SwitchListTile(
-              title: Text(context.words.optionsPrivacyKeepPrivate),
-              value: current.blocked,
-              onChanged: busy || confirm
-                  ? null
-                  : (blocked) {
-                      if (blocked) {
-                        unawaited(update());
-                      } else {
-                        setState(() => confirm = true);
-                      }
-                    },
-              subtitle: Text(
-                confirm
-                    ? context.words.optionsPrivacyConfirm
-                    : current.blocked
-                    ? context.words.optionsPrivacyOnNote
-                    : context.words.optionsPrivacyOffNote,
-              ),
-            ),
+            _toggle(context, current, phone: phone),
             if (confirm)
-              Wrap(
-                spacing: 10,
-                children: [
-                  OutlinedButton(
-                    autofocus: true,
-                    onPressed: () => setState(() => confirm = false),
-                    child: Text(context.words.commonCancel),
-                  ),
-                  OutlinedButton(
-                    onPressed: update,
-                    child: Text(context.words.optionsPrivacyUseUsual),
-                  ),
-                ],
+              aside(
+                Wrap(
+                  spacing: 10,
+                  children: [
+                    OutlinedButton(
+                      autofocus: true,
+                      onPressed: () => setState(() => confirm = false),
+                      child: Text(context.words.commonCancel),
+                    ),
+                    OutlinedButton(
+                      onPressed: update,
+                      child: Text(context.words.optionsPrivacyUseUsual),
+                    ),
+                  ],
+                ),
               ),
           ] else if (!busy && !profileChanged)
             TextButton(
@@ -116,12 +144,13 @@ class _BookPrivacySwitchState extends State<BookPrivacySwitch> {
           if (busy || message != null)
             Semantics(
               liveRegion: true,
-              child: Text(
-                busy ? context.words.optionsPrivacyChecking : message!,
+              child: aside(
+                Text(busy ? context.words.optionsPrivacyChecking : message!),
               ),
             ),
         ],
       ),
     );
+    return phone && widget.grouped ? PhoneGroup([choice]) : choice;
   }
 }

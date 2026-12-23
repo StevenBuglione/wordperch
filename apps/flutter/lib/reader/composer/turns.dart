@@ -20,6 +20,7 @@ import '../chats/dock_line.dart';
 import '../chats/words.dart' show chatDay;
 import '../components.dart';
 import '../i18n/language.dart';
+import '../live/stage/kept.dart';
 import '../page_top.dart';
 import 'chips.dart';
 import 'desk.dart';
@@ -153,6 +154,7 @@ class _TurnsState extends State<Turns> {
                   last: i == chat.messages.length - 1 && !waiting,
                   fresh: chat.messages[i]['id'] == landing,
                   before: questionBefore(chat.messages, i),
+                  colors: widget.colors,
                 ),
         ),
     ];
@@ -494,9 +496,11 @@ class Answer extends StatelessWidget {
     this.message, {
     required this.last,
     required this.before,
+    this.colors,
     this.fresh = false,
     super.key,
   });
+  final CoverTint? colors;
   final ChatDesk desk;
   final Json message;
   final bool last, fresh;
@@ -518,6 +522,7 @@ class Answer extends StatelessWidget {
   Widget build(BuildContext context) {
     final body = bodyText(message);
     final cites = parts(message, 'citation').toList();
+    final pictures = keptPictures(message);
     final task = desk.chat.feed?.state.tasks[message['task']];
     final problem = problemText(message, task);
     final next = last ? suggestions(message) : const <String>[];
@@ -569,6 +574,7 @@ class Answer extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (pictures.isNotEmpty) KeptMoments(pictures, colors),
                 if (cites.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),

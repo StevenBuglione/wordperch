@@ -100,6 +100,8 @@ async fn run(
                 | Output::Heard { .. }
                 | Output::Audio { .. }
                 | Output::Proposed { .. }
+                | Output::Called { .. }
+                | Output::Work { .. }
                 | Output::Question(_) => {}
             }
         }

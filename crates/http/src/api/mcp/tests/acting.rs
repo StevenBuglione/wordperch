@@ -43,6 +43,8 @@ fn acting(world: &World, thread: Option<&str>, spoken: bool, budget: TurnBudget)
         passage: None,
         spoken,
         acts: true,
+        chats: false,
+        live: None,
     };
     let listener = Box::new(move |event| events.lock().unwrap().push(event));
     world.api.turns.mint(asked, budget, listener).unwrap()

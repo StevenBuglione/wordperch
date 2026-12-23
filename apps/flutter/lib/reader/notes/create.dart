@@ -12,7 +12,6 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../notebook_index.dart';
 import '../search/result_tiles.dart';
-import '../settings/heading.dart';
 
 class CreateNote extends StatefulWidget {
   const CreateNote(
@@ -127,11 +126,11 @@ class _CreateNote extends State<CreateNote> {
           }
           final at = snapshot.data;
           if (at == null) {
-            return Subpage(
+            return Subpage.flowing(
               w.notesChoosePassage,
-              Center(
+              (context) => Center(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
+                  padding: flowInsets(context, const EdgeInsets.all(20)),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     spacing: 12,
@@ -168,10 +167,9 @@ class _CreateNote extends State<CreateNote> {
         },
       );
     }
-    return Subpage(
-      flows: true,
+    return Subpage.flowing(
       w.notesChooseBook,
-      Center(
+      (context) => Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 700),
           child: ListView(
@@ -180,7 +178,6 @@ class _CreateNote extends State<CreateNote> {
               const EdgeInsets.fromLTRB(20, 0, 20, 20),
             ),
             children: [
-              const HeadingRoom(),
               if (!displayOf(context).short) ...[
                 text(w.notesChooseBookIntro, 16, color: muted),
                 gap(14),

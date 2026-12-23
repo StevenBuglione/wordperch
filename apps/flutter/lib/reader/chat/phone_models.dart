@@ -237,7 +237,7 @@ class _PhoneModelsState extends State<PhoneModels> {
 
   Widget _catalog(ChatModels data) {
     if (data.accounts.isEmpty) {
-      return _NoAccounts(widget.scroll, connect: widget.connect);
+      return NoAccounts(scroll: widget.scroll, connect: widget.connect);
     }
     final current = widget.current ?? data.forThread(null)?.id;
     final lines = data.lines(current, query, opened, phone: true);
@@ -277,9 +277,9 @@ class _PhoneModelsState extends State<PhoneModels> {
   }
 }
 
-class _NoAccounts extends StatelessWidget {
-  const _NoAccounts(this.scroll, {this.connect});
-  final ScrollController scroll;
+class NoAccounts extends StatelessWidget {
+  const NoAccounts({this.scroll, this.connect, super.key});
+  final ScrollController? scroll;
   final VoidCallback? connect;
   @override
   Widget build(BuildContext context) => Center(
@@ -290,7 +290,7 @@ class _NoAccounts extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           text(
-            context.words.clientNoConnectedModelIsAvailableForThis,
+            context.words.composerNeedsAccount,
             PhoneType.row,
             color: muted,
             align: TextAlign.center,

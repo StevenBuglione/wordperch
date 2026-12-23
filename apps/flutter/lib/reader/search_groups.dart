@@ -1,12 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/browse.dart';
+import '../ui/typography.dart';
 import '../ui/wp_glyph.dart';
 import 'collection_chrome.dart';
 import 'collection_page.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'page_top.dart';
+import 'phone_chrome.dart';
 import 'settings/heading.dart';
 import 'shelves.dart';
 
@@ -78,7 +81,11 @@ class _GroupIndex extends State<GroupIndex> {
   String query = '';
   @override
   Widget build(BuildContext context) {
-    final body = Align(
+    final title = widget.type == GroupType.author
+        ? context.words.appTabAuthors
+        : context.words.appTabSeries;
+    final heading = widget.tab && displayOf(context).mobile;
+    Widget body(BuildContext context, double status) => Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 840),
@@ -94,6 +101,27 @@ class _GroupIndex extends State<GroupIndex> {
             return CustomScrollView(
               slivers: [
                 const SliverToBoxAdapter(child: HeadingRoom()),
+                if (status > 0) StatusRoom(status),
+                if (heading)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 7, 20, 0),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Semantics(
+                              header: true,
+                              child: PhoneTitle(
+                                title,
+                                landscape: displayOf(context).short,
+                              ),
+                            ),
+                          ),
+                          ?PhoneChrome.accountOf(context),
+                        ],
+                      ),
+                    ),
+                  ),
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -118,7 +146,11 @@ class _GroupIndex extends State<GroupIndex> {
                     itemBuilder: (_, i) =>
                         GroupRow(widget.session, widget.open, visible[i]),
                   ),
-                if (!widget.tab)
+                if (widget.tab)
+                  SliverToBoxAdapter(
+                    child: SizedBox(height: PhoneChrome.clearanceOf(context)),
+                  )
+                else
                   const SliverToBoxAdapter(child: CollectionClearance()),
               ],
             );
@@ -129,13 +161,7 @@ class _GroupIndex extends State<GroupIndex> {
         ),
       ),
     );
-    if (widget.tab) return body;
-    return Subpage(
-      widget.type == GroupType.author
-          ? context.words.appTabAuthors
-          : context.words.appTabSeries,
-      body,
-      flows: true,
-    );
+    if (widget.tab) return ReachTop(body);
+    return Subpage.flowing(title, (context) => body(context, 0));
   }
 }

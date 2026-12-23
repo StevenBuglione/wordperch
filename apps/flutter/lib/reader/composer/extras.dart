@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../data/api.dart' show Json;
 import '../../domain/chat_attachment.dart';
 import '../voice/conversation.dart';
 import 'desk.dart';
@@ -10,6 +11,7 @@ typedef SaveTalk =
       required String? thread,
       required String? book,
       required List<VoiceLine> lines,
+      List<Json> moments,
     });
 
 class ChatExtras extends InheritedWidget {

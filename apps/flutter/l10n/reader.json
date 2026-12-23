@@ -659,10 +659,6 @@
     "en": "No bookmarks yet.",
     "es": "Aún no hay marcadores."
   },
-  "clientNoConnectedModelIsAvailableForThis": {
-    "en": "No connected model is available for this account.",
-    "es": "No hay ningún modelo conectado disponible para esta cuenta."
-  },
   "clientNoDatesYet": {
     "en": "No dates yet.",
     "es": "Aún no hay fechas."
@@ -1432,8 +1428,12 @@
     "es": "Toca el micrófono para hablar.\nAl terminar, el chat se borra."
   },
   "voiceLivePrivacy": {
-    "en": "The mic stays on until you mute or end.\nEnding clears this chat.",
-    "es": "El micrófono sigue activo hasta que lo silencies o termines.\nAl terminar, el chat se borra."
+    "en": "The mic stays on until you mute or end.\nWhat you both say is saved in this chat. The audio isn’t.",
+    "es": "El micrófono sigue activo hasta que lo silencies o termines.\nTodo lo que se diga se guarda en este chat. El audio, no."
+  },
+  "voiceSavedHere": {
+    "en": "What you both say is saved in this chat.",
+    "es": "Todo lo que se diga se guarda en este chat."
   },
   "voiceAnsweringLive": {
     "en": "Answering. Talk to interrupt.",
@@ -2016,8 +2016,8 @@
     "es": "Pagas por el tiempo que hables."
   },
   "voiceNeverKept": {
-    "en": "WordPerch never keeps the audio, and private books are never sent.",
-    "es": "WordPerch nunca guarda el audio y los libros privados nunca se envían."
+    "en": "What you both say is saved in your chat. The voice also gets that chat’s earlier messages and what your chats about this book have settled. WordPerch never keeps the audio, and private books are never sent.",
+    "es": "Todo lo que se diga se guarda en tu chat. La voz también recibe los mensajes anteriores de ese chat y lo que ya quedó claro en tus chats sobre este libro. WordPerch nunca guarda el audio y los libros privados nunca se envían."
   },
   "voiceAllow": {
     "en": "Allow and talk",
@@ -2890,6 +2890,14 @@
   "composerConnect": {
     "en": "Connect an AI account",
     "es": "Conectar una cuenta de IA"
+  },
+  "composerNeedsAccount": {
+    "en": "Recaps, quizzes and answers need an AI account.",
+    "es": "Los resúmenes, los cuestionarios y las respuestas necesitan una cuenta de IA."
+  },
+  "composerWithoutAccount": {
+    "en": "Your notes, highlights and review cards work without one.",
+    "es": "Tus notas, subrayados y tarjetas de repaso funcionan sin ella."
   },
   "composerPasted": {
     "en": "Pasted text",
@@ -4486,5 +4494,133 @@
   "marketCustomListed": {
     "en": "Custom plugins never update themselves. Once you allow one, it’s listed under Plugins.",
     "es": "Los complementos propios nunca se actualizan solos. Cuando permites uno, aparece en Complementos."
+  },
+  "liveHere": {
+    "en": "You’re here",
+    "es": "Estás aquí"
+  },
+  "liveBarely": {
+    "en": "Barely named so far",
+    "es": "Apenas se ha nombrado"
+  },
+  "liveNever": {
+    "en": "Never in the same chapter so far",
+    "es": "Nunca en el mismo capítulo hasta ahora"
+  },
+  "liveBothOne": {
+    "en": "Both in 1 chapter",
+    "es": "Ambos en 1 capítulo"
+  },
+  "liveBothMany": {
+    "en": "Both in %1$s chapters",
+    "es": "Ambos en %1$s capítulos"
+  },
+  "liveAlways": {
+    "en": "In every chapter so far",
+    "es": "En todos los capítulos hasta ahora"
+  },
+  "liveWhatHappens": {
+    "en": "What is happening here?",
+    "es": "¿Qué está pasando aquí?"
+  },
+  "liveReadOne": {
+    "en": "You’ve read 1 chapter",
+    "es": "Has leído 1 capítulo"
+  },
+  "liveReadMany": {
+    "en": "You’ve read %1$s chapters",
+    "es": "Has leído %1$s capítulos"
+  },
+  "liveSome": {
+    "en": "In %1$s of the %2$s chapters so far",
+    "es": "En %1$s de los %2$s capítulos hasta ahora"
+  },
+  "liveTogetherOne": {
+    "en": "Together in 1 chapter",
+    "es": "Juntos en 1 capítulo"
+  },
+  "liveTogetherMany": {
+    "en": "Together in %1$s chapters",
+    "es": "Juntos en %1$s capítulos"
+  },
+  "liveChapter": {
+    "en": "Chapter %1$s",
+    "es": "Capítulo %1$s"
+  },
+  "liveInChapter": {
+    "en": "What happens in chapter %1$s?",
+    "es": "¿Qué pasa en el capítulo %1$s?"
+  },
+  "liveTellMe": {
+    "en": "Tell me about %1$s",
+    "es": "Háblame de %1$s"
+  },
+  "liveWho": {
+    "en": "Who is %1$s?",
+    "es": "¿Quién es %1$s?"
+  },
+  "liveWhat": {
+    "en": "What about “%1$s”?",
+    "es": "¿Y «%1$s»?"
+  },
+  "liveOnePoint": {
+    "en": "Each point is one %1$s",
+    "es": "Cada punto es: %1$s"
+  },
+  "liveManyPoint": {
+    "en": "Each point is %1$s %2$s",
+    "es": "Cada punto son %1$s %2$s"
+  },
+  "liveLeftOf": {
+    "en": "left of %1$s %2$s",
+    "es": "quedan de %1$s %2$s"
+  },
+  "liveMillion": {
+    "en": "%1$s million",
+    "es": "%1$s millones"
+  },
+  "liveBillion": {
+    "en": "%1$s billion",
+    "es": "%1$s mil millones"
+  },
+  "liveAfter": {
+    "en": "%1$s after %2$s %3$s",
+    "es": "%1$s tras %2$s %3$s"
+  },
+  "liveSetTo": {
+    "en": "%1$s: %2$s",
+    "es": "%1$s: %2$s"
+  },
+  "liveBackToNow": {
+    "en": "Back to now",
+    "es": "Volver al presente"
+  },
+  "liveWhatIf": {
+    "en": "What if, not in the book",
+    "es": "¿Y si…? No está en el libro"
+  },
+  "liveReading": {
+    "en": "Reading chapter %1$s",
+    "es": "Leyendo el capítulo %1$s"
+  },
+  "liveFrom": {
+    "en": "From %1$s, not the book",
+    "es": "De %1$s, no del libro"
+  },
+  "liveBasedOn": {
+    "en": "Based on chapter %1$s",
+    "es": "Según el capítulo %1$s"
+  },
+  "liveNext": {
+    "en": "Next: %1$s",
+    "es": "Después: %1$s"
+  },
+  "liveControls": {
+    "en": "Controls",
+    "es": "Controles"
+  },
+  "liveFoldControls": {
+    "en": "Close controls",
+    "es": "Cerrar los controles"
   }
 }

@@ -5,5 +5,5 @@ mod music;
 mod page;
 mod places;
 mod restores;
-mod script;
-mod world;
+pub(in crate::api) mod script;
+pub(in crate::api) mod world;

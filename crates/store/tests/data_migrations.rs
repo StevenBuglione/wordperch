@@ -350,3 +350,33 @@ fn chats_kept_before_search_existed_are_indexed_by_their_own_rows() {
     assert_eq!(rows(&db, "SELECT count(*) FROM ai_message WHERE kept_out=1"), [[i(0)]]);
     sound(&db);
 }
+
+#[test]
+fn a_book_already_private_from_ai_counts_under_every_id_it_goes_by() {
+    let (_dir, db) = upgraded(
+        "108",
+        "INSERT INTO library_connection(id, generation, base_url) VALUES('fixture', 1, 'https://fixture.test');
+         INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('ada','fixture',1,'Ada',X'00',1);
+         INSERT INTO library_series(id) VALUES('river'),('open'),('later');
+         INSERT INTO work_alias VALUES('river-copy','river');
+         INSERT INTO ai_book_policy VALUES('ada','river',1,3),('ada','open',0,2);",
+    );
+    let listed = "SELECT book_id FROM ai_private_book WHERE principal_id='ada' ORDER BY book_id";
+    assert_eq!(rows(&db, listed), [[t("river")], [t("river-copy")]]);
+    let recent = "SELECT count(*) FROM ai_private_book WHERE abs(since - unixepoch() * 1000) < 600000";
+    assert_eq!(rows(&db, recent), [[i(2)]]);
+    db.execute_batch(
+        "UPDATE ai_book_hidden SET since=5;
+         UPDATE ai_book_policy SET revision=4 WHERE book_id='river';
+         INSERT INTO ai_book_policy VALUES('ada','later',1,1);",
+    )
+    .unwrap();
+    let old = "SELECT DISTINCT since FROM ai_private_book WHERE book_id IN ('river','river-copy')";
+    assert_eq!(rows(&db, old), [[i(5)]]);
+    db.execute_batch("UPDATE ai_book_policy SET private=0").unwrap();
+    assert_eq!(rows(&db, listed), Vec::<Vec<Value>>::new());
+    db.execute_batch("UPDATE ai_book_policy SET private=1 WHERE book_id='river'")
+        .unwrap();
+    assert_eq!(rows(&db, recent), [[i(2)]]);
+    sound(&db);
+}

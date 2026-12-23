@@ -3,7 +3,9 @@ use wordperch_harness::bench::Bench;
 use wordperch_harness::contract::{self, Said, StandIn};
 use wordperch_harness::manifest::Manifest;
 use wordperch_harness::rehearsal::{Rehearsal, Rehearsed, now};
-use wordperch_harness::{AccountState, Conversation, HarnessSpec, Input, Operation, Output, Problem, Task, checks};
+use wordperch_harness::{
+    AccountState, Conversation, HarnessSpec, Input, Operation, Output, Problem, Task, Tools, checks,
+};
 
 use crate::Antigravity;
 use crate::booth::{Booth, speaking, state, wrote};
@@ -177,6 +179,15 @@ fn talk() -> Operation {
         voice: None,
         offer: None,
         actions: Vec::new(),
+        functions: Vec::new(),
+        tools: Tools {
+            server: String::new(),
+            url: String::new(),
+            token: String::new(),
+            names: Vec::new(),
+        },
+        work: String::new(),
+        earlier: Vec::new(),
     })
 }
 
@@ -253,12 +264,30 @@ fn words_that_come_late_join_the_turn_they_belong_to() {
     assert_eq!(
         words(&late),
         [
-            ('?', 1, "…", true),
-            ('!', 1, "…", true),
+            ('?', 1, "", false),
+            ('!', 1, "", true),
             ('?', 1, "Where is the key?", true),
             ('!', 1, "By the river.", true)
         ]
     );
+}
+
+#[test]
+fn noise_and_its_own_pauses_are_not_finished_questions() {
+    let mut bench = talking();
+    for line in [
+        wrote("USER_INPUT", "Where is the key?"),
+        speaking(true),
+        speaking(false),
+        speaking(true),
+        speaking(false),
+        speaking(true),
+        speaking(false),
+    ] {
+        bench.line(&line);
+    }
+    let finished = words(&bench).into_iter().filter(|one| one.0 == '?' && one.3).count();
+    assert_eq!(finished, 1, "{:?}", words(&bench));
 }
 
 #[test]
@@ -351,8 +380,9 @@ fn googles_question_starts_as_its_page_words_it() {
 fn voice_is_for_the_owner_alone_and_has_the_chats_tools_and_limits() {
     let spec = spec();
     let owner = spec.owner_only.unwrap();
-    assert_eq!(owner.points.len(), 3);
-    assert!(owner.points[1].contains("suspend"));
+    assert_eq!(owner.points.len(), 4);
+    assert!(owner.points[0].contains("your voice goes to Google"));
+    assert!(owner.points[2].contains("suspend"));
     let usual = spec.supply.unwrap().files;
     let tools = wordperch_harness::ToolServer {
         url: "http://10.88.0.2:8090/mcp",

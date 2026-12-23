@@ -5,6 +5,7 @@ import '../../../data/note_changes.dart';
 import '../../../domain/note_facts.dart';
 import '../../../domain/proposal/local.dart';
 import '../../../domain/proposal/validation.dart';
+import '../../../domain/study_entry.dart';
 import '../../../kit.dart';
 import '../../../ui/wp_glyph.dart';
 import '../../components.dart';
@@ -145,11 +146,12 @@ class _Review extends State<ProposalPage> {
     final notes = widget.selection.notes;
     final n = notes.length;
     final result = proposal;
+    final phone = displayOf(context).mobile;
     return PopScope(
       canPop: !busy,
-      child: Subpage(
+      child: Subpage.flowing(
         w.notesSuggestChanges,
-        Center(
+        (context) => Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 940),
             child: Padding(
@@ -159,7 +161,10 @@ class _Review extends State<ProposalPage> {
                 children: [
                   Expanded(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      padding: flowInsets(
+                        context,
+                        const EdgeInsets.symmetric(vertical: 16),
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: 14,
@@ -278,14 +283,16 @@ class _Review extends State<ProposalPage> {
                                   text(w.denied(reason), 14, color: muted),
                               ],
                             ],
+                          if (phone) footer(w),
                         ],
                       ),
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: footer(w),
-                  ),
+                  if (!phone)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: footer(w),
+                    ),
                 ],
               ),
             ),
@@ -324,7 +331,8 @@ class _Selected extends StatelessWidget {
             13,
             color: muted,
           ),
-          if (n.prose.isNotEmpty) text(n.prose, 16, lines: 4, height: 1.4),
+          if (n.prose.isNotEmpty)
+            text(notePiece(n.prose), 16, lines: 4, height: 1.4),
           if (n.quote.trim().isNotEmpty)
             text(n.quote, 15, color: muted, book: true, lines: 3, height: 1.4),
           if (n.note['href'] != null)

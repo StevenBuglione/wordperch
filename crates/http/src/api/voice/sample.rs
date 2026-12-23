@@ -98,7 +98,7 @@ fn withheld(picked: &Picked, off: bool) -> Option<Stop> {
         } else {
             StatusCode::FORBIDDEN
         };
-        (refusal(&picked.found)?.0, status)
+        (refusal(&picked.found, false)?.0, status)
     };
     Some(Stop::Reply(error(status, code)))
 }

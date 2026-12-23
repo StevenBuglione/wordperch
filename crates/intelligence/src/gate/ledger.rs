@@ -130,14 +130,12 @@ pub fn privacy(db: &Connection, reader: &str, book: Option<&str>) -> Result<(i64
     let Some(book) = book else {
         return Ok((0, false));
     };
-    Ok(db
-        .query_row(
-            "SELECT revision,private FROM ai_book_policy WHERE principal_id=? AND book_id=?",
-            [reader, book],
-            |r| Ok((r.get(0)?, r.get::<_, i64>(1)? != 0)),
-        )
-        .optional()?
-        .unwrap_or((0, false)))
+    Ok(db.query_row(
+        "SELECT coalesce((SELECT revision FROM ai_book_policy WHERE principal_id=?1 AND book_id=?2),0),
+            EXISTS (SELECT 1 FROM ai_private_book WHERE principal_id=?1 AND book_id=?2)",
+        [reader, book],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?)
 }
 
 pub fn check(db: &Connection, reader: &str, book: Option<&str>, choice: &Choice) -> Result<()> {

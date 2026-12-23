@@ -39,9 +39,9 @@ class _ConnectedAccountsState extends State<ConnectedAccounts> {
   @override
   Widget build(BuildContext context) {
     final tv = vault.api.isDisplay || displayOf(context).couch;
-    return PreferencePage(
+    return PreferencePage.flowing(
       context.words.settingsSectionAccounts,
-      Pending(request, (list) {
+      (context) => Pending(request, (list) {
         final note = tv
             ? context.words.settingsManageElsewhere
             : 'Your server keeps these encrypted and never shows them again, to you or its owner.${widget.session.reader.canAsk ? ' AI accounts have their own page in Settings.' : ''}';
@@ -71,7 +71,7 @@ class _ConnectedAccountsState extends State<ConnectedAccounts> {
             ),
         ];
         return ListView(
-          padding: accountInsets(context),
+          padding: accountInsets(context) + HeadingRoom.inset(context),
           children: displayOf(context).mobile
               ? [
                   PhoneGroup(
@@ -259,10 +259,10 @@ class _DetailState extends State<_Detail> {
     ];
     return PopScope(
       canPop: !busy,
-      child: PreferencePage(
+      child: PreferencePage.flowing(
         entry.title,
-        ListView(
-          padding: accountInsets(context),
+        (context) => ListView(
+          padding: accountInsets(context) + HeadingRoom.inset(context),
           children: [
             if (phone) ...[
               PhoneGroup(details, footer: detail),

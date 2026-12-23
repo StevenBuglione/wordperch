@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -13,6 +14,7 @@ import '../intelligence/accounts.dart';
 import '../library_session.dart';
 import '../listening_dock.dart';
 import '../live/talk.dart';
+import '../phone_chrome.dart';
 import 'desk.dart';
 import 'dock.dart';
 import 'extras.dart';
@@ -35,7 +37,7 @@ class ChatHub {
   final LibrarySession session;
   final ValueChanged<String>? opened;
   final ListeningDock? listening;
-  final ValueChanged<CatalogBook>? read;
+  final ReadAt? read;
   String? _last;
   late final desk = ChatDesk(
     session,
@@ -65,10 +67,19 @@ class ChatHub {
 
   Future<void> connect() async {
     desk.focus.unfocus();
+    final w = context.words;
+    final reason = desk.unconnected
+        ? '${w.composerNeedsAccount} ${w.composerWithoutAccount}'
+        : null;
     await showChatSheet<void>(
       context,
-      context.words.composerConnect,
-      (_) => IntelligenceAccounts(session, fromChat: true, embedded: true),
+      w.composerConnect,
+      (_) => IntelligenceAccounts(
+        session,
+        fromChat: true,
+        embedded: true,
+        reason: reason,
+      ),
     );
     await desk.chat.refreshModels();
   }
@@ -162,35 +173,47 @@ class _ChatRouteState extends State<ChatRoute> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Tones.of(context).navigationCanvas,
-    body: SafeArea(
-      minimum: const EdgeInsets.only(bottom: 10),
-      child: Stack(
-        fit: StackFit.expand,
-        clipBehavior: Clip.none,
-        children: [
-          ChatPage(
-            hub.desk,
-            active: true,
-            history: false,
-            toggleHistory: null,
-            back: () => Navigator.maybePop(context),
-            models: () => unawaited(hub.models()),
-            safeBottom: 0,
+  Widget build(BuildContext context) {
+    final edge = MediaQuery.paddingOf(context);
+    return Scaffold(
+      backgroundColor: Tones.of(context).navigationCanvas,
+      body: SafeArea(
+        minimum: const EdgeInsets.only(bottom: 10),
+        child: PhoneChrome(
+          button: null,
+          clearance: 0,
+          status: edge.top,
+          backgroundInsets: EdgeInsets.only(
+            top: edge.top,
+            bottom: math.max(10, edge.bottom),
           ),
-          ChatDock(
-            hub.desk,
-            active: true,
-            tabs: const [],
-            labels: false,
-            safeBottom: 0,
-            dock: (_, _) => null,
-            talk: hub.talk,
-            live: hub.live,
+          child: Stack(
+            fit: StackFit.expand,
+            clipBehavior: Clip.none,
+            children: [
+              ChatPage(
+                hub.desk,
+                active: true,
+                history: false,
+                toggleHistory: null,
+                back: () => Navigator.maybePop(context),
+                models: () => unawaited(hub.models()),
+                safeBottom: 0,
+              ),
+              ChatDock(
+                hub.desk,
+                active: true,
+                tabs: const [],
+                labels: false,
+                safeBottom: 0,
+                dock: (_, _) => null,
+                talk: hub.talk,
+                live: hub.live,
+              ),
+            ],
           ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

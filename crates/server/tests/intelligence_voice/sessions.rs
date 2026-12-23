@@ -74,8 +74,7 @@ async fn an_endpoint_talk_numbers_its_answers_and_keeps_only_a_receipt() {
     device.session.await.unwrap();
 
     let (task, model, state, charge) = world.operation();
-    let host = server.address().split(':').next().unwrap();
-    assert!(model.starts_with(host), "{model}");
+    assert_eq!(model, "Home voice", "the service's address isn't its name");
     assert_eq!(
         (task.as_str(), state.as_str(), charge.as_str()),
         ("voice", "completed", "none")
@@ -182,7 +181,7 @@ async fn a_refused_key_or_address_starts_nothing_and_shows_no_secret() {
     server.refuses(Some(500));
     let failure = endpoint(&server, None)
         .await
-        .open("ann", Conversation::default())
+        .open("ann", Conversation::default(), None)
         .await
         .unwrap_err();
     assert_eq!(failure.problem, Problem::Unavailable);
@@ -259,7 +258,7 @@ async fn turning_a_plugin_off_ends_its_talk() {
     assert_eq!(device.json().await["code"], "voice_dropped");
     assert!(host.voices().is_empty());
     assert!(
-        agent.open("ann", Conversation::default()).await.is_err(),
+        agent.open("ann", Conversation::default(), None).await.is_err(),
         "an old handle is no way in"
     );
 

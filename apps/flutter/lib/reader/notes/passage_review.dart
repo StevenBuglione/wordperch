@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../data/notebook.dart';
+import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
 import 'passage_picker.dart';
 
@@ -61,21 +63,22 @@ class _PassageReview extends State<PassageReview> {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    return Subpage(
-      flows: true,
+    return Subpage.flowing(
       w.clientReviewPassages,
-      Center(
+      (context) => Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 790),
           child: Pending(waiting, (items) {
             if (items.isEmpty) return Notice(w.readerPlaceNoneWaiting);
             return ListView(
-              padding: EdgeInsets.fromLTRB(
-                18,
-                8,
-                18,
-                MediaQuery.viewPaddingOf(context).bottom + 24,
-              ),
+              padding:
+                  HeadingRoom.inset(context) +
+                  EdgeInsets.fromLTRB(
+                    18,
+                    8,
+                    18,
+                    MediaQuery.viewPaddingOf(context).bottom + 24,
+                  ),
               children: [
                 Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 18, 22),
@@ -120,10 +123,7 @@ class _Waiting extends StatelessWidget {
     final w = context.words;
     final note = item['note'] as Json;
     final spot = item['spot'] as Json?;
-    final body = (note['body'] as String? ?? '').trim().replaceAll(
-      RegExp(r'\s*\n\s*'),
-      '\n',
-    );
+    final body = notePiece(note['body'] as String? ?? '');
     final chapter = spot?['chapter'];
     final accent = Tones.of(context).accent;
     return PhoneGroup([

@@ -125,9 +125,11 @@ class RoomPageState extends State<RoomPage> {
                       duration: motion(context, 260),
                       curve: curve,
                       alignment: Alignment.topCenter,
-                      child: known.isEmpty
-                          ? const SizedBox(width: double.infinity)
-                          : KnownPassage(known, showWhatIsKnown),
+                      child: KnownPassage(
+                        known,
+                        showWhatIsKnown,
+                        later: ai && (space?.knownLater ?? false),
+                      ),
                     ),
                   ),
                   if (!ai || rooms.chats == null && rooms.problem != null)

@@ -7,6 +7,7 @@ use wordperch_store::{Error, Result};
 
 use super::acting::{Acting, Last};
 use super::frames::{FAILED, code, failed, outcome, unclear};
+use crate::tasks::model::Event;
 use crate::voice::commands::{Kept, Unclear};
 use crate::voice::places;
 use crate::voice::receipts::{self, Saving};
@@ -83,6 +84,7 @@ impl Acting<'_> {
             return Err(Error::Failure(FAILED));
         }
         if made {
+            self.changed();
             self.last = Some(Last::Saved {
                 id: id.to_owned(),
                 kind,
@@ -90,6 +92,10 @@ impl Acting<'_> {
         }
         let state = if made { "saved" } else { "already" };
         Ok(outcome(id, kind.name(), state, json!({"undo": made})))
+    }
+
+    fn changed(&self) {
+        self.tasks.announce(self.reader, Event::Space(self.book.to_owned()));
     }
 
     pub(super) fn undo<C: crate::Config>(&mut self, id: &str, wanted: Option<Kept>) -> Value {
@@ -102,6 +108,7 @@ impl Acting<'_> {
         match undone {
             Ok(_) => {
                 self.last = None;
+                self.changed();
                 outcome(&saved, kind.name(), "undone", Value::Null)
             }
             Err(error) => failed(&saved, "undo", code(&error)),

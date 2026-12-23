@@ -44,10 +44,11 @@ class _Round extends State<PracticeNotes> {
     final w = context.words, tv = displayOf(context).couch;
     final size = widget.entries.length, step = size - queue.length + 1;
     if (queue.isEmpty) {
-      return Subpage(
+      return Subpage.flowing(
         w.notesReview,
-        Center(
+        (context) => Center(
           child: SingleChildScrollView(
+            padding: flowInsets(context, const EdgeInsets.all(24)),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               spacing: 16,
@@ -79,12 +80,12 @@ class _Round extends State<PracticeNotes> {
         : prompt.contains('_____')
         ? w.notesRevealWord
         : w.notesRevealPassage;
-    return Subpage(
+    return Subpage.flowing(
       w.notesReview,
-      Center(
+      (context) => Center(
         child: SingleChildScrollView(
           key: ValueKey((card.id, step)),
-          padding: const EdgeInsets.all(24),
+          padding: flowInsets(context, const EdgeInsets.all(24)),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: tv ? 1120 : 730),
             child: Column(

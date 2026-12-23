@@ -11,6 +11,7 @@ import 'cards.dart';
 import 'chats.dart';
 import 'covers.dart';
 import 'memory.dart';
+import 'stage/books.dart';
 
 enum SampleHistory { none, one, many }
 
@@ -368,10 +369,13 @@ class ChatPreviewClient extends http.BaseClient {
     if (path.endsWith('/sample') && path.startsWith('me/voice/')) {
       return http.StreamedResponse(Stream.value(List.filled(148000, 0)), 200);
     }
+    if (await stageCover(path) case final cover?) {
+      return http.StreamedResponse(Stream.value(cover), 200);
+    }
     if (path == 'notebook' || path == 'notebook/review') {
       return _notebook(request);
     }
-    if (!path.startsWith('me/ai/')) return inner.send(request);
+    if (!path.startsWith('me/ai/')) return inner.send(standIn(request));
     if (state.offline) throw http.ClientException('offline', request.url);
     final raw = request is http.Request && request.body.isNotEmpty
         ? jsonDecode(request.body)
@@ -650,6 +654,7 @@ class ChatPreviewClient extends http.BaseClient {
     required String? thread,
     required String? book,
     required List<VoiceLine> lines,
+    List<Json> moments = const [],
   }) async {
     final about = books.where((b) => b['id'] == book).firstOrNull;
     final id = thread ?? 'chat-${++_sequence}';
@@ -665,6 +670,14 @@ class ChatPreviewClient extends http.BaseClient {
     };
     for (final line in lines) {
       rows.add(_message(id, line.reader ? 'reader' : 'assistant', line.text));
+    }
+    if (moments.isNotEmpty) {
+      rows.add({
+        ..._message(id, 'assistant', ''),
+        'parts': [
+          {'type': 'moments', 'items': moments},
+        ],
+      });
     }
     _threads[id] = {
       ..._threads[id]!,

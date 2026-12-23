@@ -1,3 +1,4 @@
+use wordperch_mcp_api::tools::Offers;
 use wordperch_store::Sqlite;
 
 impl wordperch_mcp_api::tools::Tools<Sqlite> for crate::Mcp {
@@ -7,8 +8,8 @@ impl wordperch_mcp_api::tools::Tools<Sqlite> for crate::Mcp {
     }
 
     #[inline]
-    fn turn_names(book: bool, acts: bool) -> Vec<&'static str> {
-        super::turn_names(book, acts)
+    fn turn_names(offers: Offers) -> Vec<&'static str> {
+        super::turn_names(offers)
     }
 
     #[inline]

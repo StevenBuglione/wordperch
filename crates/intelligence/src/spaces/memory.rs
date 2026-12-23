@@ -1,14 +1,18 @@
+use std::collections::HashSet;
+
 use rusqlite::{Connection, OptionalExtension as _, named_params, params};
 use serde_json::json;
 use wordperch_intelligence_api::rules::book_tools::Told;
-use wordperch_intelligence_api::rules::spaces::{LATER_TITLE, Likeness, lesson, likeness, plain, restates};
+use wordperch_intelligence_api::rules::spaces::{
+    LATER_TITLE, Likeness, asks_to_forget, lesson, likeness, plain, restates,
+};
 use wordperch_intelligence_api::spaces::{
     Fence, ITEMS_PER_ANSWER, ITEMS_PER_BOOK, Known, Ledger, Lesson, Shelf, Source, Space, Subject,
 };
 use wordperch_store::{CachedReads as _, Error, Result};
 
 use super::places::{fence, here, place_of};
-use super::{TITLED, book_of};
+use super::{TELLS_PRIVATE, TITLED, book_of};
 
 type Spot = (i32, i32);
 
@@ -302,8 +306,9 @@ pub fn remember<C: crate::Config>(
         ledger.items.push(if there { item } else { kept.clone() });
     }
     ledger.kept += 1;
+    let key = ledger.item(&kept);
     Ok(Told {
-        json: json!({"kept": true}),
+        json: json!({"kept": true, "key": key}),
         count: 1,
         summary: "Kept for this book's chats".to_owned(),
     })
@@ -377,6 +382,64 @@ pub fn forget(db: &Connection, reader: &str, item: &str, now: i64) -> Result<()>
         params![item, now],
     )?;
     drop_for_good(db, reader, item, now)
+}
+
+pub fn forget_asked(db: &Connection, ledger: &Ledger, key: &str, now: i64) -> Result<Told> {
+    let missing = || Error::Failure("memory_not_found");
+    let item = ledger.known(key).ok_or_else(missing)?;
+    let asked: Option<String> = db
+        .query_row_cached(
+            "SELECT text FROM ai_message WHERE id=? AND principal_id=? AND role='reader'",
+            [ledger.question.as_str(), ledger.reader.as_str()],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if !asked.is_some_and(|asked| asks_to_forget(&asked)) {
+        return Err(Error::Failure("memory_not_asked"));
+    }
+    let text: Option<String> = db
+        .query_row_cached(
+            "SELECT text FROM ai_memory WHERE id=? AND principal_id=?",
+            [item, ledger.reader.as_str()],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let text = text.ok_or_else(missing)?;
+    forget(db, &ledger.reader, item, now)?;
+    keep_out(db, &ledger.reader, &ledger.question, now)?;
+    Ok(Told {
+        json: json!({"forgotten": text, "note": "It is gone for good. Tell the reader, and don't bring it up again."}),
+        count: 1,
+        summary: "Forgotten for this book's chats".to_owned(),
+    })
+}
+
+fn keep_out(db: &Connection, reader: &str, message: &str, now: i64) -> Result<()> {
+    db.execute(
+        "INSERT OR REPLACE INTO ai_forgotten(principal_id,subject,subject_id,forgotten_at) VALUES(?,'message',?,?)",
+        params![reader, message, now],
+    )?;
+    Ok(())
+}
+
+pub(super) fn follow(db: &Connection, question: &str, answer: &str, now: i64) -> Result<()> {
+    let reader: Option<String> = db
+        .query_row_cached(
+            "SELECT principal_id FROM ai_message WHERE id=? AND kept_out=1",
+            [question],
+            |r| r.get(0),
+        )
+        .optional()?;
+    reader.map_or(Ok(()), |reader| keep_out(db, &reader, answer, now))
+}
+
+pub fn kept_out(db: &Connection, thread: &str) -> Result<HashSet<String>> {
+    Ok(db
+        .prepare_cached(&format!(
+            "SELECT m.id FROM ai_message m WHERE m.thread_id=? AND (m.kept_out=1 OR {TELLS_PRIVATE})"
+        ))?
+        .query_map([thread], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
 }
 
 pub fn forget_all(db: &Connection, reader: &str, space: &Space, now: i64) -> Result<()> {

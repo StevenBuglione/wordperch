@@ -13,6 +13,8 @@ const PLENTY: TurnBudget = TurnBudget {
     calls: 60,
     chars: 200_000,
     seconds: 60,
+    whole: 60,
+    whole_chars: 200_000,
 };
 
 struct World {
@@ -153,9 +155,11 @@ impl World {
             book: book.map(str::to_owned),
             thread: thread.map(str::to_owned),
             turn: turn.into(),
+            live: None,
             passage: None,
             spoken: false,
             acts: false,
+            chats: false,
         };
         self.minted(asked, budget)
     }
@@ -235,7 +239,7 @@ async fn only_a_live_turns_token_speaks_mcp() {
         let tools = body["result"]["tools"].as_array().unwrap();
         tools.iter().map(|t| t["name"].as_str().unwrap().to_owned()).collect()
     };
-    assert_eq!(names(&world.rpc(&token, &list).await.1).len(), 12);
+    assert_eq!(names(&world.rpc(&token, &list).await.1).len(), 8);
     let open = world.mint(None, None, "b", PLENTY);
     assert_eq!(
         names(&world.rpc(&open, &list).await.1),
@@ -331,6 +335,8 @@ async fn a_turn_stops_at_its_budget_and_when_ai_loses_the_book() {
         calls: 2,
         chars: 4_000,
         seconds: 60,
+        whole: 60,
+        whole_chars: 4_000,
     };
     let token = world.mint(Some(LANTERN), None, "small", small);
     let outline = world.told(&token, "get_chapter", json!({"chapter": 1})).await;
@@ -374,9 +380,11 @@ async fn a_conversation_reads_the_passage_it_began_on() {
         book: Some(LANTERN.into()),
         thread: None,
         turn: "talk".into(),
+        live: None,
         passage: Some("The key hung by the river.".into()),
         spoken: true,
         acts: false,
+        chats: false,
     };
     let talk = world.minted(asked, PLENTY);
     let list = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"});
@@ -460,3 +468,5 @@ async fn a_chat_without_a_book_sees_the_library_and_only_its_own_messages() {
 
 #[path = "tests/acting.rs"]
 mod acting;
+mod private_books;
+mod spoken;

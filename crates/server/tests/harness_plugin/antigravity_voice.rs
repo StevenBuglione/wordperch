@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use wordperch_agents::sha256;
-use wordperch_harness_api::{Conversation, Input, Outcome, Output, Problem};
+use wordperch_harness_api::{Conversation, Input, Outcome, Output, Problem, Tools};
 use wordperch_intelligence::gate::{self, Receipt};
 use wordperch_intelligence::providers::accounts::{Accounts, Wiring};
 use wordperch_intelligence::providers::plugged::voice::{OFF, OWNER_ONLY};
@@ -14,7 +14,7 @@ use wordperch_intelligence::tasks::store::{Handle, Start, Tasks};
 use wordperch_store::{Error, Store};
 use wordperch_testkit::engine::{Program, Reaction, Transcript};
 use wordperch_testkit::turns::{ADDRESS, OneTurn, TOKEN};
-use wordperch_voice_api::{Talking, VoiceAgent};
+use wordperch_voice_api::{Behind, LiveTool, LiveTools, Talking, Unmet, VoiceAgent};
 
 use super::antigravity::{Antigravity, First, antigravity};
 use super::common::{ANN, BOB};
@@ -37,6 +37,8 @@ impl Receipt<wordperch_store::Sqlite, wordperch_intelligence::Intelligence> for 
 }
 
 pub(super) const BOOK: &str = "b1";
+const THREAD: &str = "t1";
+const TALK: &str = "talk-1";
 const QUESTION: &str = "Where is the key?";
 const ANSWER: &str = "By the river.";
 
@@ -117,6 +119,34 @@ pub(super) fn talk() -> Conversation {
         voice: None,
         offer: None,
         actions: Vec::new(),
+        functions: Vec::new(),
+        work: String::new(),
+        earlier: Vec::new(),
+        tools: Tools::default(),
+    }
+}
+
+#[derive(Debug)]
+struct Screen;
+
+impl LiveTools for Screen {
+    fn offered(&self) -> Vec<LiveTool> {
+        Vec::new()
+    }
+
+    fn call(&self, _name: &str, _arguments: &str) -> Result<String, Unmet> {
+        Ok(String::new())
+    }
+
+    fn opened(&self, _chapter: i64) {}
+}
+
+pub(super) fn behind() -> Behind {
+    Behind {
+        book: Some(BOOK.into()),
+        thread: Some(THREAD.into()),
+        id: TALK.into(),
+        tools: Arc::new(Screen),
     }
 }
 
@@ -213,7 +243,7 @@ impl Booth {
 }
 
 pub(super) async fn problem(voice: &Arc<dyn VoiceAgent>, reader: &str) -> Problem {
-    voice.open_in(reader, BOOK, talk()).await.unwrap_err().problem
+    voice.open(reader, talk(), Some(behind())).await.unwrap_err().problem
 }
 
 async fn ended(live: &mut Box<dyn Talking>) -> Problem {
@@ -238,7 +268,7 @@ async fn voice_is_off_until_the_owner_agrees_and_then_theirs_alone() {
     assert_eq!(problem(&voice, ANN).await, Problem::NotAllowed);
 
     let [shown] = booth.accounts.owner_voices().unwrap().try_into().unwrap();
-    assert_eq!((shown.reader, shown.points.len()), (None, 3));
+    assert_eq!((shown.reader, shown.points.len()), (None, 4));
     let allow = |reader: &str, version: &str| booth.accounts.allow_owner_voice(&booth.id, reader, version);
     assert_eq!(code(allow(ANN, "")), "voice_agreement_changed");
     assert_eq!(
@@ -275,7 +305,7 @@ async fn a_conversation_has_the_chats_tools_and_book_and_types_only_the_voice_co
     let unpacker = format!("sha256:{}", sha256(b"prepare"));
     booth.agy.world.engine.program(&unpacker, Arc::new(UnpacksLines));
     let voice = booth.on().await;
-    let mut live = voice.open_in(ANN, BOOK, talk()).await.unwrap();
+    let mut live = voice.open(ANN, talk(), Some(behind())).await.unwrap();
     assert_eq!(
         problem(&voice, ANN).await,
         Problem::Unavailable,
@@ -303,8 +333,14 @@ async fn a_conversation_has_the_chats_tools_and_book_and_types_only_the_voice_co
 
     let [turn] = booth.turns.opened().try_into().unwrap();
     assert_eq!((turn.reader.as_str(), turn.book.as_deref()), (ANN, Some(BOOK)));
+    assert_eq!((turn.thread.as_deref(), turn.id.as_str()), (Some(THREAD), TALK));
     assert_eq!(turn.passage.as_deref(), Some(PASSAGE));
+    assert!(
+        turn.live.is_some() && turn.spoken,
+        "it can draw and act like any other voice"
+    );
     assert_eq!(booth.turns.closed(), [TOKEN]);
+    assert_eq!(booth.turns.renewed(), 1, "one question, one new budget");
 
     let [spec] = booth.calls().try_into().unwrap();
     assert_eq!(command(&spec)[1..], ["/opt/agent/program", "--sandbox"]);
@@ -362,7 +398,7 @@ async fn turning_voice_off_ends_the_conversation_that_is_running() {
     let booth = booth().await;
     let voice = booth.on().await;
     let before = booth.agy.world.engine.containers();
-    let mut live = voice.open_in(ANN, BOOK, talk()).await.unwrap();
+    let mut live = voice.open(ANN, talk(), Some(behind())).await.unwrap();
     booth.accounts.end_owner_voice(&booth.id).unwrap();
     assert_eq!(ended(&mut live).await, Problem::NotAllowed);
     assert!(live.heard().await.is_none());
@@ -404,7 +440,7 @@ async fn a_chat_waits_its_turn_and_signing_out_ends_the_conversation() {
         connections.run(ANN, asked, &plain)
     };
     asked().await.unwrap();
-    let mut live = voice.open_in(ANN, BOOK, talk()).await.unwrap();
+    let mut live = voice.open(ANN, talk(), Some(behind())).await.unwrap();
     assert!(asked().await.is_err(), "the account is in a conversation");
     let leaves = Arc::clone(&connections);
     let leaving = tokio::spawn(async move { leaves.disconnect(ANN).await });

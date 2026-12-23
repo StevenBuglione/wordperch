@@ -133,9 +133,6 @@ pub(super) async fn act<S: Services>(
     };
     let call = Call { command, plays, typed };
     let answer = api.floor.call(&grant.reader, book, call).await.map_err(failure)?;
-    if matches!(answer.get("state").and_then(Value::as_str), Some("saved" | "undone")) {
-        api.space_changed(&grant.reader, book);
-    }
     Ok(Answer {
         summary: told(&answer),
         json: answer.to_string(),

@@ -63,6 +63,7 @@ class NotebookPageState extends State<NotebookPage> {
   final search = TextEditingController();
   final find = FocusNode(debugLabel: 'Find notes');
   String? selected;
+  ({String id, GlobalKey tabs}) reading = (id: '', tabs: GlobalKey());
   bool hideList = false;
   bool browsing = false;
   bool _inspect = false, _busy = false;
@@ -599,6 +600,7 @@ class NotebookPageState extends State<NotebookPage> {
 
   Widget preview(Json item) {
     final facts = index.catalog.byId[item['id']]!;
+    if (reading.id != facts.id) reading = (id: facts.id, tabs: GlobalKey());
     final editable =
         !display &&
         !displayOf(context).couch &&
@@ -626,6 +628,7 @@ class NotebookPageState extends State<NotebookPage> {
           : null,
       tag: tag,
       related: link,
+      tabs: reading.tabs,
     );
   }
 }

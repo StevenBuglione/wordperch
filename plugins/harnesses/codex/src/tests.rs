@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 use wordperch_harness::bench::Bench;
-use wordperch_harness::{Conversation, HarnessSpec, Input, Operation, Output};
+use wordperch_harness::{Conversation, HarnessSpec, Input, Operation, Output, Tools};
 
 use crate::Codex;
 
@@ -21,6 +21,15 @@ fn everything_live_voice_sends_is_in_the_manifest() {
         voice: None,
         offer: None,
         actions: Vec::new(),
+        functions: Vec::new(),
+        tools: Tools {
+            server: "wordperch".into(),
+            url: String::new(),
+            token: String::new(),
+            names: Vec::new(),
+        },
+        work: String::new(),
+        earlier: Vec::new(),
     };
     let mut bench = Bench::<Codex>::open(&spec(), Operation::Conversation(talk));
     for (id, result) in [
@@ -54,6 +63,15 @@ fn everything_live_voice_sends_is_in_the_manifest() {
         voice: None,
         offer: Some("v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n".into()),
         actions: Vec::new(),
+        functions: Vec::new(),
+        tools: Tools {
+            server: "wordperch".into(),
+            url: String::new(),
+            token: String::new(),
+            names: Vec::new(),
+        },
+        work: String::new(),
+        earlier: Vec::new(),
     };
     let mut bench = Bench::<Codex>::open(&spec(), Operation::Conversation(webrtc));
     for (id, result) in [
@@ -115,7 +133,7 @@ mod live_voice {
 
     fn agent() -> impl checks::Agent {
         Rehearsed {
-            actions: vec!["bookmark".into()],
+            actions: Vec::new(),
             typed: true,
             open: |operation| {
                 let bench = Bench::<crate::Codex>::open(&super::spec(), operation);

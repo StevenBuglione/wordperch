@@ -200,7 +200,7 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>> {
       ],
     );
     if (!widget.items.any((item) => item?.submenu != null)) return content;
-    return PopScope<T>(
+    return PopScope<Object?>(
       canPop: current == null,
       onPopInvokedWithResult: (popped, _) {
         if (!popped && mounted && parents.isNotEmpty) {

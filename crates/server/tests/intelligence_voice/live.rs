@@ -35,8 +35,13 @@ impl VoiceAgent for Polite {
         self.agent.refusal(reader)
     }
 
-    fn open<'a>(&'a self, reader: &'a str, talk: wordperch_harness_api::Conversation) -> Pending<'a, Opened> {
-        self.agent.open(reader, talk)
+    fn open<'a>(
+        &'a self,
+        reader: &'a str,
+        talk: wordperch_harness_api::Conversation,
+        behind: Option<wordperch_voice_api::Behind>,
+    ) -> Pending<'a, Opened> {
+        self.agent.open(reader, talk, behind)
     }
 }
 

@@ -225,7 +225,7 @@ class ReadingLog extends StatelessWidget {
       }
       if (displayOf(context).mobile) {
         return ListView(
-          padding: accountInsets(context),
+          padding: accountInsets(context) + HeadingRoom.inset(context),
           children: [
             for (final entry in entries)
               PhoneGroup([

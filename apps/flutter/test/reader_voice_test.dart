@@ -80,6 +80,8 @@ void main() {
         'replies': 'spoken',
         'numbered': true,
         'live': true,
+        'shows': true,
+        'saves': true,
       },
     ]);
     wire().emit('connected');

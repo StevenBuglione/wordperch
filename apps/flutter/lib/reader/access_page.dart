@@ -468,7 +468,8 @@ class _AccessPage extends State<AccessPage> {
       return CoverWall(
         widget.access.api,
         PhoneSignIn(heading: heading, fields: fields),
-        artHeight: PhoneSignIn.topInset(context),
+        artHeight:
+            PhoneSignIn.topInset(context) + MediaQuery.paddingOf(context).top,
       );
     }
     return CoverWall(

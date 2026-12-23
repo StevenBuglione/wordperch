@@ -4,14 +4,15 @@ use std::time::Duration;
 use wordperch_harness_api::{Conversation, Failure, Input, Output, Problem, VoiceName};
 use wordperch_net::service::{Entered, Message, Service, ServiceError, Session};
 use wordperch_voice_api::{
-    Abilities, About, Codes, Connect, Dial, Line, Opened, Payer, Pending, Plugged, Refusal, Service as Chosen, Talking,
-    VoiceAgent, VoiceFormat,
+    Abilities, About, Behind, Codes, Connect, Dial, Line, Opened, Payer, Pending, Plugged, Refusal, Service as Chosen,
+    Talking, VoiceAgent, VoiceFormat,
 };
 
 use crate::Intelligence;
 use crate::harness::Talk;
 
 pub const SERVER: &str = "server";
+const UNNAMED: &str = "Home voice";
 const REPLY: Duration = Duration::from_secs(30);
 const MONOGRAM: &str = "V";
 
@@ -86,7 +87,7 @@ impl VoiceAgent for Remote {
         Box::pin(std::future::ready(None))
     }
 
-    fn open<'a>(&'a self, _: &'a str, talk: Conversation) -> Pending<'a, Opened> {
+    fn open<'a>(&'a self, _: &'a str, talk: Conversation, _: Option<Behind>) -> Pending<'a, Opened> {
         Box::pin(async move {
             let talk = Talk::over(&self.format, self.dial.dial(), talk, REPLY).await?;
             let live: Box<dyn Talking> = Box::new(Live(talk));
@@ -148,10 +149,9 @@ impl Connect for Intelligence {
             };
             abilities.voices = chosen.voices.iter().map(named).collect();
         }
-        let host = service.host();
         let payer = if key.is_some() { Payer::Owner } else { Payer::Nobody };
         Ok(Arc::new(Remote {
-            about: about(SERVER, host.clone(), host, None, payer),
+            about: about(SERVER, UNNAMED.to_owned(), service.host(), None, payer),
             abilities,
             format: format.clone(),
             dial: Arc::new(Entrance {
