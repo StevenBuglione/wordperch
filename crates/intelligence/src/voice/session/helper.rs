@@ -134,7 +134,7 @@ impl Helper {
                 id: id.clone(),
                 text,
                 aloud: Aloud {
-                    guide: work(false, self.board.shows(), None),
+                    guide: work(false, self.board.shows(), None, None),
                     tools: Arc::<Turn>::clone(&turn),
                 },
                 over: Arc::clone(&turn.over),

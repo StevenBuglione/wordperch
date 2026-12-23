@@ -16,6 +16,17 @@ impl wordperch_intelligence_api::voice::VoiceCalls<wordperch_store::Sqlite, crat
     }
 
     #[inline]
+    fn near<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
+        db: &Connection,
+        edition: &str,
+        href: &str,
+        offset: i32,
+        scope: &wordperch_intelligence_api::rules::scope::Scope,
+    ) -> Result<Option<wordperch_intelligence_api::rules::brief::Near>> {
+        crate::voice::near::<C>(db, edition, href, offset, scope)
+    }
+
+    #[inline]
     fn ahead<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
         db: &Connection,
         reader: &str,

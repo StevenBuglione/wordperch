@@ -249,6 +249,19 @@ keeps the one-question windows above.
 | `speech` | Server | The reader started turn `turn`. Every answer up to `answer` is over. |
 | `heard` | Server | Carries its `turn`, because the words of one turn can arrive after the next has started. An empty last one is a false start. |
 
+### Ready before the call
+
+ChatGPT's voice runs in a sandbox with a home folder of its own, made fresh for each call. Making it takes close to half of the opening, and it depends on nothing in the call. So the server makes it a little early:
+
+- when the app offers Talk in a chat (`POST /api/v2/me/voice/ready`), and
+- as soon as a call's connection has been checked, while its place and chat are looked up.
+
+What is made early is the empty home, the network, the proxy and the tools bridge. The program doesn't start. The home holds no sign-in, no tools token is made, nothing is sent to OpenAI, and none of the reader's allowance is used. Those still wait for the call.
+
+Nothing is made for a reader who couldn't call right now: Talk is off, they haven't agreed, the voice is the owner's alone, it is switched off, or they are signed out. There is at most one home per reader. One call uses it, and it goes with that call. An unused one goes after two minutes, or at once when the reader signs out or starts another Codex task that takes it. If it can't be filled, the call makes another.
+
+The log has one line for each opening, `a call with ChatGPT opened`, with the time spent on the tools, the container, the program and the sound.
+
 ### Talking over an answer
 
 1. The agent reports that the reader started talking.
@@ -473,6 +486,7 @@ Changes only add. Apps that don't ask for numbers get the same messages as befor
 | Route | For |
 | --- | --- |
 | `GET /api/v2/me/voice/agents`, `PUT /api/v2/me/voice/agents/{agent}` | The reader's agents, their agreement, choice and voice |
+| `POST /api/v2/me/voice/ready` | Says that a talk may start soon, so the server can [get ready](#ready-before-the-call). It always answers 204 and never says whether anything was made. |
 | `GET /api/v2/me/voice/live` | The talk itself. `open` may name an `agent`, a `language` and `actions`, ask for `numbered` answers and `tracked` actions, and give the end of a selection in `until`. |
 | `GET /api/v2/me/voice/actions/{id}` | Whether a spoken note or bookmark was saved |
 | `DELETE /api/v2/me/voice/actions/{id}` | Undoes that one. Repeating it is safe. |

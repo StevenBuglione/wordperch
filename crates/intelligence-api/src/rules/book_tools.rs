@@ -7,7 +7,7 @@ use super::names::NameIndex;
 use super::recap::chapter_title;
 use super::scope::{Passage, Scope};
 use super::text::{int, is_space, string};
-use super::xray::{tally, xray_person};
+use super::xray::{person_in, tally};
 use wordperch_core::reading::{Failure, at};
 use wordperch_core::utf16;
 
@@ -217,7 +217,7 @@ pub fn xray(scope: &Scope, name: &str) -> Result<Told, Failure> {
             .filter(|(full, _)| full.split(' ').any(|word| word.to_lowercase() == wanted))
             .max_by_key(|(_, mentions)| *mentions)
     });
-    let person = xray_person(scope, found.map_or_else(|| utf16::trim(name), |(full, _)| full));
+    let person = person_in(scope, &index, found.map_or_else(|| utf16::trim(name), |(full, _)| full));
     let mut json = serde_json::to_value(&person).map_err(|_| Failure("server_error"))?;
     put(&mut json, "untrusted", UNTRUSTED.into());
     Ok(Told {

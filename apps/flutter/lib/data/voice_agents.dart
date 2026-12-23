@@ -114,6 +114,15 @@ class VoiceDesk {
     );
   }
 
+  Future<void> standBy() async {
+    if (!switches) return;
+    try {
+      await api.call(Operation.readyMeVoice, reader: reader);
+    } on Object catch (_) {
+      return;
+    }
+  }
+
   Future<Uint8List> sample(
     VoiceAgentInfo agent,
     String? voice,

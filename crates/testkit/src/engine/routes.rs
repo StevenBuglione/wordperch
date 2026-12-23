@@ -89,8 +89,8 @@ fn containers(request: &Request, segments: &[&str], state: &mut State) -> Reply 
             None => reply(404, json!({"message": "no such container"})),
         },
         ("GET", ["v4.0.0", "libpod", "containers", id, "json"]) => found(state.containers.get(*id).map(libpod_inspect)),
-        ("POST", ["containers", id, "attach"]) => match state.containers.get(*id) {
-            Some(spec) => attach(state, id, spec),
+        ("POST", ["containers", id, "attach"]) => match state.containers.get(*id).cloned() {
+            Some(spec) => attach(state, id, &spec),
             None => reply(404, json!({"message": "no such container"})),
         },
         ("POST", ["containers", id, "wait"])
@@ -114,7 +114,14 @@ fn containers(request: &Request, segments: &[&str], state: &mut State) -> Reply 
             }
             empty(204)
         }
-        ("POST", ["containers", id, "start" | "kill" | "stop"]) => {
+        ("POST", ["containers", id, "start"]) => match state.containers.get(*id).cloned() {
+            Some(spec) => {
+                begin(state, id, &spec);
+                empty(204)
+            }
+            None => empty(404),
+        },
+        ("POST", ["containers", id, "kill" | "stop"]) => {
             empty(if state.containers.contains_key(*id) { 204 } else { 404 })
         }
         ("PUT", ["containers", id, "archive"]) => empty(if state.containers.contains_key(*id) { 200 } else { 404 }),
@@ -134,6 +141,13 @@ fn containers(request: &Request, segments: &[&str], state: &mut State) -> Reply 
 fn create(state: &mut State, request: &Request) -> Reply {
     let spec = request.json().unwrap_or(Value::Null);
     let id = state.keep_container(&spec);
+    reply(201, json!({"Id": id, "Warnings": []}))
+}
+
+fn begin(state: &mut State, id: &str, spec: &Value) {
+    if state.assigned.contains_key(id) {
+        return;
+    }
     let image = spec.get("Image").and_then(Value::as_str).unwrap_or_default().to_owned();
     let queued = state
         .queues
@@ -141,13 +155,13 @@ fn create(state: &mut State, request: &Request) -> Reply {
         .and_then(std::collections::VecDeque::pop_front);
     let program = state.programs.0.get(&image).cloned();
     let assigned = queued
-        .or_else(|| program.and_then(|p| p.start(&spec)))
+        .or_else(|| program.and_then(|p| p.start(spec)))
         .unwrap_or_else(|| state.scripts.get(&image).cloned().unwrap_or_default());
-    state.assigned.insert(id.clone(), assigned);
-    reply(201, json!({"Id": id, "Warnings": []}))
+    state.assigned.insert(id.to_owned(), assigned);
 }
 
-fn attach(state: &State, id: &str, spec: &Value) -> Reply {
+fn attach(state: &mut State, id: &str, spec: &Value) -> Reply {
+    begin(state, id, spec);
     let script = transcript(state, id, spec);
     let command = spec["Cmd"]
         .as_array()

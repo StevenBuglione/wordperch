@@ -215,8 +215,30 @@ impl AgentRuntime {
         started.claim()
     }
 
+    pub async fn start_once(
+        &self,
+        run: &Run,
+        ready: impl Future<Output = Result<(), Error>> + Send + 'static,
+    ) -> Result<ContainerProcess, Error> {
+        let (runtime, run) = (self.clone(), run.clone());
+        let started = finished(async move {
+            let (made, ready) = tokio::join!(runtime.create(&run), ready);
+            let id = made?;
+            if let Err(failure) = ready {
+                runtime.discard(&id).await;
+                return Err(failure);
+            }
+            runtime.launched(id).await.map(Unclaimed::new)
+        });
+        started.await?.claim()
+    }
+
     async fn launch(&self, run: &Run) -> Result<ContainerProcess, Error> {
         let id = self.create(run).await?;
+        self.launched(id).await
+    }
+
+    async fn launched(&self, id: String) -> Result<ContainerProcess, Error> {
         let started = async {
             let api = self.api()?;
             let attached = api.attach(&id).await?;

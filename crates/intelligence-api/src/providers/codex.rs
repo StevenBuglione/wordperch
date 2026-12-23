@@ -9,6 +9,7 @@ pub struct Times {
     pub sign_in: Duration,
     pub run: Duration,
     pub disconnect: Duration,
+    pub unused: Duration,
 }
 
 impl Default for Times {
@@ -18,6 +19,7 @@ impl Default for Times {
             sign_in: Duration::from_mins(15),
             run: Duration::from_secs(240),
             disconnect: Duration::from_secs(30),
+            unused: Duration::from_mins(2),
         }
     }
 }

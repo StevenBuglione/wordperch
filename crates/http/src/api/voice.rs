@@ -4,6 +4,7 @@ pub(super) mod chat;
 pub(super) mod helper;
 mod owner;
 mod private;
+mod ready;
 mod sample;
 mod socket;
 
@@ -12,6 +13,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
+use wordperch_intelligence_api::rules::brief::{Near, brief};
 use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_intelligence_api::tasks::store::Tasks as _;
 use wordperch_intelligence_api::threads::Threads as _;
@@ -34,6 +36,7 @@ use wordperch_intelligence_api::voice::session::Incoming;
 use wordperch_intelligence_api::voice::session::Outgoing;
 
 use wordperch_store::{Error, now};
+use wordperch_voice_api::VoiceAgent;
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, trusted};
@@ -51,6 +54,7 @@ pub(super) enum Route {
     Availability,
     Live,
     Agents,
+    Ready,
     Change(String),
     Sample(String),
     Receipt(String),
@@ -68,6 +72,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::GET, "me/voice") => Some(Route::Availability),
         (&Method::GET, "me/voice/live") => Some(Route::Live),
         (&Method::GET, "me/voice/agents") => Some(Route::Agents),
+        (&Method::POST, "me/voice/ready") => Some(Route::Ready),
         (&Method::GET, "admin/voice") => Some(Route::Service),
         (&Method::PUT, "admin/voice") => Some(Route::Connect),
         (&Method::DELETE, "admin/voice") => Some(Route::Disconnect),
@@ -94,6 +99,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Live => return Ok(live(api, call).await),
         Route::Availability => availability(api, &call.parts).await,
         Route::Agents => agents::agents(api, &call.parts).await,
+        Route::Ready => ready::ready(api, &call.parts).await,
         Route::Change(agent) => agents::change(api, &mut call, agent).await,
         Route::Sample(agent) => sample::sample(api, &mut call, agent).await,
         Route::Receipt(id) => actions::receipt(api, &call.parts, id).await,
@@ -181,6 +187,7 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
     let Some(picked) = chosen(api, &reader, &open, socket).await else {
         return;
     };
+    picked.found.agent.stand_by(&reader);
     let held = token.clone();
     let found = match fence(api, token, &open).await {
         Ok(found) => found,
@@ -193,6 +200,7 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         Ok(threads) => Arc::clone(threads.tasks()),
         Err(_) => return failed(socket, "the tasks").await,
     };
+    let brief = briefed(&found, picked.found.agent.as_ref());
     let place = found.read.as_ref().and_then(|read| read.up_to);
     let past = match chat::past(api, &reader, &open, place, picked.found.agent.as_ref()).await {
         Ok(past) => past,
@@ -219,6 +227,7 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         title: found.title,
         passage: found.passage,
         read: found.read,
+        brief: brief.await,
         ahead: found.ahead,
         saves: past.saves,
         thread: open.thread,
@@ -237,6 +246,18 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         limits: voice::session::Limits::default(),
     };
     S::AiVoiceSession::talk::<Ports<S>>(talk, socket).await;
+}
+
+pub(in crate::api) fn briefed(
+    found: &About,
+    agent: &dyn VoiceAgent,
+) -> impl Future<Output = Option<String>> + Send + use<> {
+    let able = agent.abilities();
+    let known = found.read.clone().zip(found.near);
+    let known = known.filter(|_| able.hands_off || able.tools);
+    let title = found.title.clone();
+    let writing = known.map(|(read, near)| tokio::task::spawn_blocking(move || brief(&read, near, &title)));
+    async move { writing?.await.ok().flatten() }
 }
 
 async fn failed(socket: &Socket, part: &str) {
@@ -351,10 +372,11 @@ enum Fence {
 }
 
 #[derive(Default)]
-struct About {
-    title: String,
+pub(in crate::api) struct About {
+    pub(in crate::api) title: String,
     passage: String,
     read: Option<Scope>,
+    near: Option<Near>,
     ahead: Ahead,
 }
 
@@ -376,27 +398,42 @@ async fn fence<S: Services>(api: &Arc<Api<S>>, token: String, open: &voice::Open
     } else {
         None
     };
-    let shown = edition.clone().filter(|_| open.shows);
-    let (id, href, offset) = (reader.grant.id.clone(), open.href.clone(), open.offset);
-    let (passage, read, ahead) = api
-        .db(move |store| {
-            store.read(|db| {
-                let passage = S::AiVoice::passage::<Ports<S>>(db, &id, &book, &href, offset)?;
-                let read = edition.map(|edition| S::AiScope::read_scope::<Ports<S>>(db, &id, &edition, &book));
-                let read = read.transpose()?;
-                let ahead = match &shown {
-                    Some(edition) => S::AiVoice::ahead::<Ports<S>>(db, &id, edition)?,
-                    None => Ahead::default(),
-                };
-                Ok((passage, read, ahead))
-            })
-        })
+    let (id, open) = (reader.grant.id.clone(), open.clone());
+    let about = api
+        .db(move |store| store.read(|db| about::<S>(db, &id, (&book, edition.as_deref()), &open)))
         .await
         .map_err(|e| thrown(Stop::Fail(e)))?;
     Ok(About {
         title: wordperch_core::utf16::take(&title, 200).into_owned(),
+        ..about
+    })
+}
+
+pub(in crate::api) fn about<S: Services>(
+    db: &rusqlite::Connection,
+    reader: &str,
+    (book, edition): (&str, Option<&str>),
+    open: &voice::Open,
+) -> wordperch_store::Result<About> {
+    let passage = S::AiVoice::passage::<Ports<S>>(db, reader, book, &open.href, open.offset)?;
+    let Some(edition) = edition else {
+        return Ok(About {
+            passage,
+            ..About::default()
+        });
+    };
+    let read = S::AiScope::read_scope::<Ports<S>>(db, reader, edition, book)?;
+    let (near, ahead) = if open.shows {
+        let near = S::AiVoice::near::<Ports<S>>(db, edition, &open.href, open.offset, &read)?;
+        (near, S::AiVoice::ahead::<Ports<S>>(db, reader, edition)?)
+    } else {
+        (None, Ahead::default())
+    };
+    Ok(About {
+        title: String::new(),
         passage,
-        read,
+        read: Some(read),
+        near,
         ahead,
     })
 }

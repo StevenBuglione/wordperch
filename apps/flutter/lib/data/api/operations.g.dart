@@ -468,6 +468,7 @@ enum Operation {
   setMeVoiceAgent('PUT', '/api/v2/me/voice/agents/{agent}'),
   getMeVoiceAction('GET', '/api/v2/me/voice/actions/{id}'),
   undoMeVoiceAction('DELETE', '/api/v2/me/voice/actions/{id}'),
+  readyMeVoice('POST', '/api/v2/me/voice/ready'),
   sampleMeVoiceAgent('POST', '/api/v2/me/voice/agents/{agent}/sample'),
   release('GET', '/api/v2/release'),
   readerJobs('GET', '/api/v2/jobs'),

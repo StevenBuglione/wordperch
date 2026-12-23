@@ -17,14 +17,20 @@ mod asking;
 mod behind;
 #[path = "intelligence_voice/delay.rs"]
 mod delay;
+#[path = "intelligence_voice/early.rs"]
+mod early;
 #[path = "../../../plugins/samples/hello-talk/src/service.rs"]
 mod hello_talk;
 #[path = "intelligence_voice/helped.rs"]
 mod helped;
 #[path = "intelligence_voice/keeping.rs"]
 mod keeping;
+#[path = "intelligence_voice/large_book.rs"]
+mod large_book;
 #[path = "intelligence_voice/live.rs"]
 mod live;
+#[path = "intelligence_voice/real_containers.rs"]
+mod real_containers;
 #[path = "intelligence_voice/samples.rs"]
 mod samples;
 #[path = "intelligence_voice/sessions.rs"]

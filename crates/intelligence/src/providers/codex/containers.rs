@@ -8,6 +8,7 @@ use wordperch_agents::process::ContainerProcess;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::sandbox::{Network, Role, Run};
 use wordperch_agents::tar::{self, TarEntry};
+use zeroize::Zeroizing;
 
 use super::{AUTH, BINARY, CodexFailure, CodexProblem, MAX_AUTH, MAX_MODELS, MODELS, PROVIDER, SCHEMA, stream};
 use crate::providers::pattern::Pattern;
@@ -60,6 +61,29 @@ impl From<Error> for CodexFailure {
     fn from(failure: Error) -> Self {
         Self::new(CodexProblem::Sandbox, failure.message())
     }
+}
+
+type Archive = Zeroizing<Vec<u8>>;
+
+pub struct Home<'a> {
+    pub made: bool,
+    pub auth: &'a [u8],
+    pub schema: Option<&'a str>,
+}
+
+impl std::fmt::Debug for Home<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Home(redacted)")
+    }
+}
+
+fn archive(auth: &[u8], schema: Option<&str>) -> Result<Archive, CodexFailure> {
+    let files = std::iter::once((AUTH, auth)).chain(schema.map(|schema| (SCHEMA, schema.as_bytes())));
+    let entries: Vec<TarEntry> = files
+        .map(|(name, bytes)| TarEntry::new(name, Some(bytes.to_vec()), 0x180))
+        .collect::<Result<_, _>>()
+        .map_err(|e| CodexFailure::new(CodexProblem::Sandbox, e.0))?;
+    Ok(Zeroizing::new(tar::write(&entries)))
 }
 
 #[derive(Clone)]
@@ -124,18 +148,34 @@ impl CodexContainers {
             .map_err(CodexFailure::from)
     }
 
-    pub async fn volume_with(&self, reader: &str, auth: &[u8], schema: Option<&str>) -> Result<String, CodexFailure> {
-        self.clear(reader).await.map_err(CodexFailure::from)?;
-        let files = std::iter::once((AUTH, auth)).chain(schema.map(|schema| (SCHEMA, schema.as_bytes())));
-        let entries: Vec<TarEntry> = files
-            .map(|(name, bytes)| TarEntry::new(name, Some(bytes.to_vec()), 0x180))
-            .collect::<Result<_, _>>()
+    pub async fn launch(
+        &self,
+        reader: &str,
+        home: Home<'_>,
+        arguments: &[String],
+    ) -> Result<ContainerProcess, CodexFailure> {
+        let archive = archive(home.auth, home.schema)?;
+        let volume = self
+            .runtime
+            .volume_name(PROVIDER, reader)
             .map_err(|e| CodexFailure::new(CodexProblem::Sandbox, e.0))?;
-        let archive = zeroize::Zeroizing::new(tar::write(&entries));
-        self.runtime
-            .import_volume(PROVIDER, reader, &self.prepare_image, &archive)
-            .await
-            .map_err(CodexFailure::from)
+        if !home.made {
+            let (made, run) = tokio::join!(self.fresh_volume(reader), self.checked_run(&volume, arguments));
+            made?;
+            return self.start_filled(reader, &run?, archive).await;
+        }
+        let run = self.checked_run(&volume, arguments).await?;
+        if let Ok(process) = self.start_filled(reader, &run, archive.clone()).await {
+            return Ok(process);
+        }
+        self.fresh_volume(reader).await?;
+        self.start_filled(reader, &run, archive).await
+    }
+
+    async fn start_filled(&self, reader: &str, run: &Run, archive: Archive) -> Result<ContainerProcess, CodexFailure> {
+        let (runtime, reader, image) = (self.runtime.clone(), reader.to_owned(), self.prepare_image.clone());
+        let filled = async move { runtime.fill_volume(PROVIDER, &reader, &image, &archive).await };
+        self.runtime.start_once(run, filled).await.map_err(CodexFailure::from)
     }
 
     pub async fn read_auth(&self, reader: &str) -> Result<Option<Vec<u8>>, CodexFailure> {
@@ -175,15 +215,28 @@ impl CodexContainers {
         Ok(run)
     }
 
-    pub async fn start(&self, volume: &str, arguments: &[String]) -> Result<ContainerProcess, CodexFailure> {
-        let labels = self.runtime.labels(&self.image).await.map_err(CodexFailure::from)?;
-        if labels.get(PROGRAM_LABEL).map(String::as_str) != Some(PROVIDER) {
+    async fn checked_run(&self, volume: &str, arguments: &[String]) -> Result<Run, CodexFailure> {
+        let (labels, run) = tokio::join!(self.runtime.labels(&self.image), self.sandbox_run(volume, arguments));
+        if labels?.get(PROGRAM_LABEL).map(String::as_str) != Some(PROVIDER) {
             return Err(CodexFailure::new(
                 CodexProblem::Sandbox,
                 "The image is not a Codex recipe image",
             ));
         }
-        let run = self.sandbox_run(volume, arguments).await?;
+        run
+    }
+
+    pub async fn start(&self, volume: &str, arguments: &[String]) -> Result<ContainerProcess, CodexFailure> {
+        let run = self.checked_run(volume, arguments).await?;
         self.runtime.start(&run).await.map_err(CodexFailure::from)
+    }
+
+    pub async fn stand_by(&self, reader: &str) -> Result<(), CodexFailure> {
+        let ways_out = async {
+            self.runtime.internal_network(PROVIDER).await?;
+            (self.proxy)(PROVIDER.to_owned()).await
+        };
+        let (made, _) = tokio::join!(self.fresh_volume(reader), ways_out);
+        made.map(|_| ())
     }
 }

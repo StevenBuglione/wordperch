@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use sha2::Digest as _;
 use tokio::sync::mpsc;
 use wordperch_agents::discovery::{EngineSocket, EngineStatus};
+use wordperch_agents::host::ProxyFn;
 use wordperch_agents::images::ImageFacts;
 use wordperch_agents::runs::AgentRuns;
 use wordperch_agents::runtime::{AgentRuntime, Installation};
@@ -43,6 +44,7 @@ use wordperch_testkit::engine::{FakeEngine, Transcript};
 use wordperch_testkit::turns::OneTurn;
 use wordperch_voice_api::VoiceAgent;
 
+pub(crate) const BRIEF: &str = "The Lighthouse\nThey are at chapter 1, of 1 chapters.";
 pub(crate) const PASSAGE: &str = "Jory keeps the key to the lighthouse, and nobody else knows where it hangs.";
 pub(crate) const THREAD: &str = "thread-voice";
 
@@ -114,7 +116,19 @@ fn migrated(path: &std::path::Path) {
     db.close().unwrap();
 }
 
+pub(crate) struct Machine {
+    pub(crate) runtime: AgentRuntime,
+    pub(crate) image: String,
+    pub(crate) prepare: String,
+    pub(crate) proxy: ProxyFn,
+    pub(crate) unused: Duration,
+}
+
 pub(crate) async fn world() -> World {
+    forgetful(Duration::from_secs(30)).await
+}
+
+pub(crate) async fn forgetful(unused: Duration) -> World {
     let dir = tempfile::tempdir().unwrap();
     let engine = FakeEngine::start(dir.path()).unwrap();
     let status = Engines::at(vec![EngineSocket::private(engine.socket())]).detect().await;
@@ -122,7 +136,24 @@ pub(crate) async fn world() -> World {
     let runtime = AgentRuntime::new(status, &[7u8; 32], &Installation::named("test").unwrap()).unwrap();
     engine.image("wp/codex:test", json!({"dev.wordperch.harness": "codex"}));
     engine.image("wp/prepare:test", json!({}));
-    let (image, prepare) = (id("wp/codex:test"), id("wp/prepare:test"));
+    let machine = Machine {
+        runtime,
+        image: id("wp/codex:test"),
+        prepare: id("wp/prepare:test"),
+        proxy: Arc::new(|_| Box::pin(async { Ok("http://10.89.0.2:3128".to_owned()) })),
+        unused,
+    };
+    world_on(machine, dir, engine)
+}
+
+pub(crate) fn world_on(machine: Machine, dir: tempfile::TempDir, engine: FakeEngine) -> World {
+    let Machine {
+        runtime,
+        image,
+        prepare,
+        proxy,
+        unused,
+    } = machine;
     let store = database(dir.path());
     let aead = Arc::new(wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap());
     let vault = Vault::new(
@@ -149,7 +180,7 @@ pub(crate) async fn world() -> World {
             let facts = facts.clone();
             Box::pin(async move { Ok(facts) })
         }),
-        proxy: Arc::new(|_| Box::pin(async { Ok("http://10.89.0.2:3128".to_owned()) })),
+        proxy,
         prepare: Arc::new(move || {
             let prepare = prepare.clone();
             Box::pin(async move { Ok(prepare) })
@@ -162,6 +193,7 @@ pub(crate) async fn world() -> World {
         sign_in: Duration::from_secs(5),
         run: Duration::from_secs(5),
         disconnect: Duration::from_secs(2),
+        unused,
     };
     let provider = CodexProvider::new(hosting, vault.clone(), None, times);
     let tasks = Tasks::new(Arc::clone(&store));
@@ -338,6 +370,7 @@ impl World {
         let (read, ahead) = self.store.read(read).unwrap();
         Talk {
             read: Some(read),
+            brief: Some(BRIEF.into()),
             ahead,
             shows: true,
             thinks: true,
@@ -364,6 +397,7 @@ impl World {
             title: "The Lighthouse".into(),
             passage: PASSAGE.into(),
             read: None,
+            brief: None,
             ahead: Ahead::default(),
             saves: None,
             thread: None,

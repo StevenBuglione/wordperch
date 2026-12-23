@@ -40,7 +40,7 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
     let mut said = if asks {
         asks_for(&offered)
     } else if able.tools {
-        work(acts, shows, talk.known.as_deref())
+        work(acts, shows, talk.known.as_deref(), talk.brief.as_deref())
     } else {
         instructions(&offered, able.hands_off)
     };
@@ -57,7 +57,7 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
             Vec::new()
         },
         work: if able.hands_off {
-            work(acts, shows, talk.known.as_deref())
+            work(acts, shows, talk.known.as_deref(), talk.brief.as_deref())
         } else {
             String::new()
         },
