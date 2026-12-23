@@ -20,6 +20,10 @@ import 'book_route.dart';
 import 'chat/ask_workspace.dart';
 import 'collection_chrome.dart';
 import 'components.dart';
+import 'composer/dock.dart';
+import 'composer/hub.dart';
+import 'composer/page.dart';
+import 'composer/switch.dart';
 import 'desktop_escape.dart';
 import 'destinations.dart';
 import 'details.dart';
@@ -116,7 +120,14 @@ class _Workspace extends State<Workspace> {
   final dockKey = GlobalKey();
   Destination? searchOrigin;
   bool sidebar = false;
+  ChatHub? _hub;
+  ChatHub get hub => _hub ??= ChatHub(context, session, rememberChat);
+
   void selectTab(Destination next) {
+    if (newChat && next == Destination.ask && selected == next) {
+      hub.desk.writing.value = true;
+      return;
+    }
     if (next == Destination.library && search.searching) {
       selectLink(const ReaderLocation(['library'], 'Library'));
     } else {
@@ -326,6 +337,29 @@ class _Workspace extends State<Workspace> {
     bool askNow = false,
   }) async {
     if (!widget.reader.canAsk) return;
+    if (newChatOn(context)) {
+      final location = id == null
+          ? ReaderLocation(['ask', ?book?.id], 'Ask')
+          : ReaderLocation(['chats', id], 'Chats');
+      if (Navigator.of(context).canPop()) {
+        await showPage<void>(
+          context,
+          ChatRoute(
+            session,
+            thread: id,
+            book: book,
+            question: question,
+            askNow: askNow,
+          ),
+          location: location,
+        );
+        return;
+      }
+      if (showingHistory) showHistory(false);
+      tab(Destination.ask);
+      await hub.start(id, book: book, question: question, askNow: askNow);
+      return;
+    }
     await showPage<void>(
       context,
       Scaffold(
@@ -453,6 +487,7 @@ class _Workspace extends State<Workspace> {
     if (_android) _inbox.setMethodCallHandler(null);
     routes?.visit = null;
     session.readingSpot.removeListener(changedSpot);
+    _hub?.dispose();
     listening.dispose();
     session.dispose();
     super.dispose();
@@ -854,6 +889,14 @@ class _Workspace extends State<Workspace> {
         person,
       ),
     ),
+    Destination.ask when newChatOn(context) => ChatPage(
+      hub.desk,
+      active: selected == Destination.ask,
+      history: showingHistory,
+      toggleHistory: showHistory,
+      models: () => unawaited(hub.models()),
+      safeBottom: widget.safeBottom,
+    ),
     Destination.ask => AskWorkspace(
       session,
       active: selected == Destination.ask,
@@ -987,6 +1030,35 @@ class _Workspace extends State<Workspace> {
       toggleSidebar: () => setState(() => sidebar = !sidebar),
       player: player?.atCollapse,
       back: back,
+      chatBar: chats && newChatOn(context)
+          ? (dock) => ChatDock(
+              hub.desk,
+              active: selected == Destination.ask,
+              labels: prefs.enabled('labels'),
+              safeBottom: widget.safeBottom,
+              dock: dock,
+              talk: hub.talk,
+              tabs: [
+                for (final item in Destination.visible(
+                  prefs,
+                  phone: true,
+                  chats: chats,
+                ))
+                  (
+                    title: item.title(context.words),
+                    icon: item.icon,
+                    open: () => selectTab(item),
+                    selected: item == Destination.ask,
+                  ),
+                (
+                  title: context.words.appTabSearch,
+                  icon: Icons.search,
+                  open: findBooks,
+                  selected: false,
+                ),
+              ],
+            )
+          : null,
     );
     if (!d.browserTools) return frame;
     return DesktopEscape(
