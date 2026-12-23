@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/adaptive.dart';
+import 'composer/chips.dart';
 import 'i18n/language.dart';
 
 typedef PassageAction = (String, IconData, VoidCallback);
@@ -26,10 +27,7 @@ class PassageTools extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Builder(
     builder: (c) {
-      final controls = [
-        ...actions,
-        (c.words.readerCloseSelection, Icons.close, () {}),
-      ];
+      final close = (c.words.readerCloseSelection, Icons.close, () {});
       final phone = displayOf(c).mobile;
       final tone = ink.computeLuminance() < .5 ? Tones.paper : Tones.of(c);
       Widget control(String title, IconData icon, VoidCallback run) {
@@ -47,10 +45,14 @@ class PassageTools extends StatelessWidget {
           Container(
             alignment: Alignment.center,
             constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-            padding: const EdgeInsets.symmetric(horizontal: 9),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
             child: text(
-              icon == Icons.chat_bubble_outline ? c.words.aiFeatureAsk : title,
-              16,
+              switch (icon) {
+                Icons.chat_bubble_outline => c.words.aiFeatureAsk,
+                Icons.edit_note => c.words.readerNote,
+                _ => title,
+              },
+              15,
               weight: FontWeight.w500,
               color: ink,
               lines: 1,
@@ -60,32 +62,35 @@ class PassageTools extends StatelessWidget {
         );
       }
 
-      final row = Row(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          for (final (title, icon, run) in controls)
-            Tooltip(
-              message: title,
-              excludeFromSemantics: true,
-              child: control(title, icon, run),
-            ),
-        ],
+      Widget named(PassageAction action) => Tooltip(
+        message: action.$1,
+        excludeFromSemantics: true,
+        child: control(action.$1, action.$2, action.$3),
       );
-      final strip = SizedBox(
+      Widget strip(List<PassageAction> shown) => SizedBox(
         height: 44,
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          child: row,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [for (final action in shown) named(action)],
+          ),
         ),
       );
-      if (!phone) return strip;
+      if (!phone) return strip([...actions, close]);
       return ToneScope(
         tone,
         child: GlassSurface(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-            child: strip,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(child: SideFade(strip(actions))),
+                named(close),
+              ],
+            ),
           ),
         ),
       );
