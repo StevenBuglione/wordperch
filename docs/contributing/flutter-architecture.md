@@ -49,6 +49,12 @@ The open book keeps its fade above the reading timeline, because the print there
 
 Set `PAGE_PICTURES` to a folder to save each page at rest, scrolled and at its end. Set `PAGE_APPEARANCE=PAPER` for the light appearance.
 
+## Screen readers behind a sheet
+
+Flutter 3.50.3 and 3.50.4 can throw `Null check operator used on a null value` in `PipelineOwner.flushSemantics` when a sheet, dialog or menu covers a page. It involves a button scrolled out of sight on the covered page, and depends on what else on that page changes in the same frames, so it comes and goes with timing. Only a phone with a screen reader or another accessibility service on runs that code. That frame's news for the screen reader is then lost. Flutter fixed it in [flutter/flutter#192724](https://github.com/flutter/flutter/pull/192724), which isn't in a stable release yet.
+
+`SteadySemantics` in `lib/ui/steady_semantics.dart` finishes such a frame straight away, for every sheet, dialog and menu. It keeps the identity of each item, so a screen reader stays where it was. Every entry point of the reader starts with `SteadyBinding.ensureInitialized()`. `test/steady_semantics_test.dart` opens two sheets that set it off. It also fails once Flutter no longer needs the help. Delete `SteadySemantics` then.
+
 Playwright's WebKit on Linux shows each WebGL frame only when the next one is drawn. With Reduce Motion on, a page that changes in a single frame therefore looks stale there until the next input. A plain WebGL page without Flutter does the same, so draw another frame before a WebKit screenshot, as `study_home.py` does.
 
 ## Reproduce

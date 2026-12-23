@@ -39,6 +39,7 @@ import 'studio/chat_preview/stage/voice.dart';
 import 'studio/library.dart';
 import 'studio/sample_chapter.dart';
 import 'studio/speech.dart';
+import 'ui/steady_semantics.dart';
 
 @JS('wpPreview')
 external set _drive(JSFunction command);
@@ -57,7 +58,7 @@ Future<void> _start() async {
     if (query['theme'] case final theme?) 'mode': theme.toUpperCase(),
   });
   await storage.isolate(() async {
-    WidgetsFlutterBinding.ensureInitialized();
+    SteadyBinding.ensureInitialized();
     final style = DeviceStyle(await ReadingSettings.open(null));
     final library = StudioLibrary('standard');
     final server = ChatPreviewState()

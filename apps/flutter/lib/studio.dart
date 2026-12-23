@@ -19,6 +19,7 @@ import 'studio/sample_plugins.dart';
 import 'studio/speech.dart';
 import 'studio/voice.dart';
 import 'ui/adaptive.dart';
+import 'ui/steady_semantics.dart';
 
 @JS('wpStudio')
 external set _drive(JSFunction callback);
@@ -51,7 +52,7 @@ Future<void> _start() async {
     if (query['theme'] == 'contrast') 'mode': 'CONTRAST',
   });
   await storage.isolate(() async {
-    WidgetsFlutterBinding.ensureInitialized();
+    SteadyBinding.ensureInitialized();
     final style = DeviceStyle(await ReadingSettings.open(null));
     final active = ValueNotifier(preset(query['display']));
     final canvas = GlobalKey();
