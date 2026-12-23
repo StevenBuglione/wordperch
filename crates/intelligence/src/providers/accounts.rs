@@ -560,7 +560,7 @@ impl Accounts {
                 }
                 id => match self.program(id) {
                     Some(provider) => routes::plugged(entry, &provider),
-                    None => continue,
+                    None => routes::plain(entry),
                 },
             };
             routes.push(Arc::new(route));

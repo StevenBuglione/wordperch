@@ -286,13 +286,17 @@ pub fn open_router(entry: Entry, model: String) -> AccountRoute {
     }
 }
 
-pub fn plugged(entry: Entry, provider: &PluggedProvider) -> AccountRoute {
+pub fn plain(entry: Entry) -> AccountRoute {
     let model = entry.label.to_string();
     let charge = if entry.connections.declaration().payer == super::plugged::READER_PAYS {
         "allowance"
     } else {
         "none"
     };
+    route(entry, model, charge)
+}
+
+pub fn plugged(entry: Entry, provider: &PluggedProvider) -> AccountRoute {
     let (picks, menu, learning) = (provider.clone(), provider.clone(), provider.clone());
     AccountRoute {
         chooses_model: provider.chooses_model(),
@@ -302,7 +306,7 @@ pub fn plugged(entry: Entry, provider: &PluggedProvider) -> AccountRoute {
             let (provider, reader) = (learning.clone(), reader.to_owned());
             Box::pin(async move { provider.learn_models(&reader).await })
         }),
-        ..route(entry, model, charge)
+        ..plain(entry)
     }
 }
 
