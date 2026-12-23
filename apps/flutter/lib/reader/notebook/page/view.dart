@@ -113,7 +113,7 @@ class NotePageViewState extends State<NotePageView>
   final _landing = <String, WordsArrival?>{};
   String? asked;
   NotePage? _shown;
-  late int _arrivals = writer.arrivals;
+  late int _arrivals;
   Completer<void>? _settling;
   Timer? _still;
   DateTime _scrolled = DateTime(0);
@@ -132,6 +132,7 @@ class NotePageViewState extends State<NotePageView>
   @override
   void initState() {
     super.initState();
+    _arrivals = writer.arrivals;
     WidgetsBinding.instance.addObserver(this);
     writer.addListener(_changed);
     focus.addListener(_focused);
