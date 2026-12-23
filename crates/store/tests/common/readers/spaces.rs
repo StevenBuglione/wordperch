@@ -2,6 +2,11 @@ use super::{Fact, Sql};
 
 pub(crate) const FACTS: &[Fact] = &[
     Fact {
+        name: "which agent added a note",
+        since: 115,
+        sql: Sql::Same("SELECT id, author FROM reader_note ORDER BY id"),
+    },
+    Fact {
         name: "books kept private from AI, and since when",
         since: 109,
         sql: Sql::Same("SELECT principal_id, book_id, since > 0 FROM ai_book_hidden ORDER BY 1, 2"),

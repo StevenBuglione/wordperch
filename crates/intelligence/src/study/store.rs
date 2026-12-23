@@ -189,6 +189,7 @@ pub fn save_paragraph<C: crate::Config>(
         body,
         chapter: Some(source.chapter),
         id: None,
+        author: None,
     };
     <C::Notes as notes::Notes<wordperch_store::Sqlite>>::validate(&input)?;
     Ok(<C::Notes as notes::Notes<wordperch_store::Sqlite>>::insert(db, reader, book, edition, &input, now)?.id)

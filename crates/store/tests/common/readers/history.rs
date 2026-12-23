@@ -460,4 +460,5 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
         108,
         &["INSERT INTO voice_consent VALUES('bob','server','talk.test:9000',1700003500,1)"],
     ),
+    (115, &["UPDATE reader_note SET author='Desk helper' WHERE id='note-2'"]),
 ];

@@ -34,6 +34,9 @@ pub(super) fn agent_note(note: &notes::Note, title: Option<String>) -> Value {
     }
     out.insert("quote".into(), note.quote.clone().into());
     out.insert("note".into(), note.body.clone().into());
+    if let Some(author) = &note.author {
+        out.insert("author".into(), author.clone().into());
+    }
     out.insert("createdAt".into(), note.created_at.into());
     out.insert("updatedAt".into(), note.updated_at.into());
     Value::Object(out)

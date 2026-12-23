@@ -127,6 +127,7 @@ fn note(db: &Connection, book: &str, edition: &str, href: &str, start: i32, quot
         quote: quote.into(),
         body: "Kept".into(),
         chapter: None,
+        author: None,
     };
     notes::insert(db, "ann", book, edition, &input, NOW).unwrap().id
 }

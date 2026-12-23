@@ -201,6 +201,7 @@ fn restore_notes<L: wordperch_reading_api::library::Library<wordperch_store::Sql
             body: n.body.clone(),
             chapter: n.chapter,
             id: exists.is_none().then(|| n.id.clone()),
+            author: n.author.clone(),
         };
         if L::validate_note(&input).is_err() {
             tally.unplaced(&n.quote);

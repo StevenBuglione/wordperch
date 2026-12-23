@@ -306,7 +306,7 @@ pub fn note_counts(db: &Connection, principal: &str, book: &str) -> Result<Vec<(
 pub fn recent_notes(db: &Connection, principal: &str, limit: i32) -> Result<Vec<Note>> {
     Ok(db
         .prepare_cached(
-            "SELECT id, book_id, chapter, quote, body, created_at, updated_at FROM reader_note WHERE principal_id=?1
+            "SELECT id, book_id, chapter, quote, body, created_at, updated_at, author FROM reader_note WHERE principal_id=?1
              AND book_id NOT IN (SELECT book_id FROM ai_private_book WHERE principal_id=?1)
              ORDER BY updated_at DESC, id LIMIT ?2",
         )?
@@ -324,6 +324,7 @@ pub fn recent_notes(db: &Connection, principal: &str, limit: i32) -> Result<Vec<
                 updated_at: r.get(6)?,
                 placement: None,
                 revision: 1,
+                author: r.get(7)?,
             })
         })?
         .collect::<rusqlite::Result<_>>()?)

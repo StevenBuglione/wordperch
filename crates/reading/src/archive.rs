@@ -49,6 +49,8 @@ pub struct Note {
     pub tags: Vec<String>,
     pub created_at: i64,
     pub updated_at: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -309,7 +311,7 @@ fn notes<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     principal: &str,
 ) -> rusqlite::Result<Vec<Note>> {
     let mut statement = db.prepare_cached(
-        "SELECT id, book_id, edition_id, href, start_offset, end_offset, quote, body, chapter, created_at, updated_at
+        "SELECT id, book_id, edition_id, href, start_offset, end_offset, quote, body, chapter, created_at, updated_at, author
          FROM reader_note WHERE principal_id=? ORDER BY book_id, href, start_offset",
     )?;
     let mut rows = statement.query([principal])?;
@@ -327,6 +329,7 @@ fn notes<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
             chapter: r.get::<_, Option<i64>>(8)?.map(int),
             created_at: r.get(9)?,
             updated_at: r.get(10)?,
+            author: r.get(11)?,
         });
     }
     Ok(out)

@@ -35,6 +35,14 @@ fn passage(start: i32, quote: &str, body: &str, id: Option<&str>) -> notes::Inpu
         body: body.to_owned(),
         chapter: Some(1),
         id: id.map(str::to_owned),
+        author: None,
+    }
+}
+
+fn by(author: &str, input: notes::Input) -> notes::Input {
+    notes::Input {
+        author: Some(author.to_owned()),
+        ..input
     }
 }
 
@@ -121,6 +129,13 @@ where
         <L as Notes<D>>::validate(&passage(0, "The lantern", "", Some("not-a-note"))),
         "invalid_note",
     )?;
+    for author in ["", "   ", "Desk\nhelper", &"a".repeat(61)] {
+        refused(
+            "an author without a name",
+            <L as Notes<D>>::validate(&by(author, passage(0, "The lantern", "", None))),
+            "invalid_note",
+        )?;
+    }
     held(
         "validate",
         <L as Notes<D>>::validate(&passage(0, "The lantern", "", Some(DRAFT))),
@@ -172,7 +187,7 @@ where
         <L as Notes<D>>::insert(db, READER, BOOK, EDITION, &input, NOW + 1),
     )?;
     assert_eq!((note.id.as_str(), note.revision), (DRAFT, 1));
-    assert_eq!(note.body, "Why does it stay lit?");
+    assert_eq!((note.body.as_str(), &note.author), ("Why does it stay lit?", &None));
     nothing("drafts after the insert", <L as Notes<D>>::drafts(db, READER))?;
     let replayed = held(
         "insert the same id",
@@ -222,10 +237,11 @@ where
             READER,
             BOOK,
             EDITION,
-            &passage(4, "lantern", "First thought.", None),
+            &by("Desk helper", passage(4, "lantern", "First thought.", None)),
             NOW,
         ),
     )?;
+    assert_eq!(note.author.as_deref(), Some("Desk helper"));
     let first = held("first revisions", <L as Notes<D>>::revisions(db, READER, &note.id))?.revisions;
     assert_eq!(
         first.iter().map(|r| (r.revision, r.current)).collect::<Vec<_>>(),
@@ -236,6 +252,7 @@ where
         <L as Notes<D>>::change(db, READER, &note.id, "  Second thought.  ", NOW + 1, Some(1)),
     )?;
     assert_eq!((edited.revision, edited.body.as_str()), (2, "Second thought."));
+    assert_eq!(edited.author, note.author);
     let unchanged = held(
         "edit to the same body",
         <L as Notes<D>>::change(db, READER, &note.id, "Second thought.", NOW + 2, Some(1)),
@@ -271,6 +288,7 @@ where
     )?;
     let restored = held("restore", <L as Notes<D>>::restore(db, READER, &note.id, 1, 2, NOW + 3))?;
     assert_eq!((restored.revision, restored.body.as_str()), (3, "First thought."));
+    assert_eq!(restored.author, note.author);
     let after = held(
         "history after the restore",
         <L as Notes<D>>::revisions(db, READER, &note.id),

@@ -12277,6 +12277,11 @@
             "type": ["string", "null"],
             "enum": ["review", "left", null],
             "description": "A reader's note whose passage isn't in the edition they read: review while it is anchored to another edition (#188), left once they kept it without a place."
+          },
+          "author": {
+            "type": "string",
+            "description": "The name the reader gave the AI agent that added this note. Absent when the reader wrote it.",
+            "maxLength": 60
           }
         }
       },
@@ -14576,7 +14581,12 @@
           "createdAt": {"type": "integer"},
           "updatedAt": {"type": "integer"},
           "placement": {"type": ["string", "null"]},
-          "revision": {"type": "integer"}
+          "revision": {"type": "integer"},
+          "author": {
+            "type": "string",
+            "description": "The name the reader gave the AI agent that added this note. Absent when the reader wrote it.",
+            "maxLength": 60
+          }
         }
       },
       "ReaderNoteChange": {
