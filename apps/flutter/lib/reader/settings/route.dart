@@ -74,7 +74,7 @@ class SettingsDetail<T> extends CupertinoPageRoute<T> {
       children: [
         FadeTransition(
           opacity: animation,
-          child: const ColoredBox(color: Colors.black),
+          child: const ToneGround(Colors.black),
         ),
         content,
       ],
