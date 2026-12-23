@@ -203,7 +203,7 @@ fn list_books<S: Services>(
     let mut books = Vec::new();
     for work in works {
         if let Some(book) = S::LibraryCatalogQuery::book(db, connection, &work)?
-            && S::LibraryCatalogQuery::view_allows(shown, &book)
+            && S::LibraryCatalogQuery::view_allows(shown, db, &book)?
         {
             books.push(shelf_book(&book, libraries, states.get(&book.id)));
         }

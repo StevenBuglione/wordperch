@@ -4,7 +4,7 @@ Decision record for [#100](https://github.com/StevenBuglione/wordperch/issues/10
 
 ## Decision
 
-- **What can be lent.** A reader can lend any book they open through their own access to another active reader of the same server. The borrower must be unable to open it themselves (`borrower_has_book`), and it must be within the borrower's own age limit (`loan_age_limit`). Books a reader has borrowed can't be lent on.
+- **What can be lent.** A reader can lend any book they open through their own access to another active reader of the same server. The borrower must be unable to open it themselves (`borrower_has_book`), and it must be within the borrower's own age limit (`loan_age_limit`), judged by [the library's rule and the book's own rating](library-identity.md#age-limits). Books a reader has borrowed can't be lent on.
 - **How long.** A loan lasts **21 days**. The borrower can renew it **once**, for 21 more days from its due date (`loan_renewed` after that). A reader can have at most 20 loans out at once (`loan_limit`), and a book can be lent to a borrower only once at a time (`loan_exists`).
 - **How the borrower reads it.** The server opens the book through the **lender's** library account, as it does for the lender. The borrower never holds the lender's key or credentials. The borrower's own account is still checked on every open: a signed-out, deactivated or removed borrower gets nothing, and their own age limit applies.
 - **No copies.** A borrowed book can't be downloaded as an original (`download_denied`) or kept on a device, and the server keeps no offline access for it. An ended loan removes the borrower's offline access to the book.

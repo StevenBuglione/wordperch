@@ -125,6 +125,21 @@ Code moves from `library_series`'s upstream columns to `library_copy` in the sam
 - **Unavailable books** stay in Notes, Home's history and Search for the reader who read them, with their notes. Their book page says the library that had them is gone and offers any other copy. They don't appear in browsing lists.
 - A reader sees a copy only if their account on that library can see it, and the owner's per-reader permissions also allow it. A work that is visible through any one of its copies is visible.
 
+## Age limits
+
+A reader with an age limit never sees more in WordPerch than their library service shows them. Two rules apply, and a book must pass both:
+
+- **The library's rule.** Kavita judges a whole series: it hides a series whose rating is above the limit and, when unknown ratings aren't allowed, one without a rating. WordPerch doesn't copy that rule. Each reader's sync lists the series as that reader, and a limited reader sees only books whose series was in their own last listing. The listing keeps the limit it was made under (`catalog_sync.age_rating` and `include_unrated`, V113). When the limit changes, the listing no longer counts: the library is asked directly until the next one is in, and that sync starts at once.
+- **The book's own rating.** A book rated above the limit stays hidden in a series the library does show. So does an unrated book when unknown ratings aren't allowed. WordPerch is stricter than Kavita here.
+
+Both rules are applied in one place, `crates/library/src/catalog/query/visible.rs`. The shelf, series, authors, search, Home, Up next, shelves, the inbox, automations, reading apps and AI tools all read through it. Opening a book, its cover, its text, reading aloud and AI answers also ask Kavita about its series each time. A reader without a limit pays nothing for this.
+
+- **Books from folders** have no library account, so only their own rating counts.
+- **Loans.** The borrower usually has no access to the lender's library, so their own listing can't answer. The highest rating among the series' books stands in for the series' rating, as Kavita works it out. If the borrower can see that library and Kavita left the series out, the book can't be lent to them. The message that a book was lent stays in the borrower's inbox, without a link, if their limit later rules the book out. A rating an owner set by hand on a series, above all its books, isn't known to WordPerch for a library the borrower has no access to.
+- **A rating raised in Kavita** reaches titles and covers with the reader's next refresh, at most 15 minutes of use later. Opening the book is refused at once.
+- **In the middle of a book.** The words already on screen stay until the app asks for more. The next passage, saved place or answer is refused as `book_not_found`, and the copy kept for when Kavita is away is given up. The book leaves Home with the next refresh, or at once when the reader's own limit changed. Their place, notes and highlights are kept, and the book returns with them if the limit allows it again.
+- **Kavita out of reach.** A reader keeps the books they opened in the last 30 days, and a limit changed meanwhile isn't known until Kavita answers.
+
 ## What depends on #91
 
 [Independent accounts](independent-accounts.md) keep the existing reader ID stable. A reader can now have no upstream connection. A connected reader may have one primary Kavita link and additional member accounts. Source credentials grant library access separately from personal sign-in. The following first-library design describes the compatibility path for existing installations.
@@ -146,7 +161,7 @@ Code moves from `library_series`'s upstream columns to `library_copy` in the sam
    - **Reader accounts.** V79 records the external account on each reader link. V88 includes its creation time so reusing the same upstream ID cannot silently grant access as a different account. Remote connections require individual reader credentials.
      - **Linking.** A reader links their account in **Settings → Library and server → Your libraries** (`/api/v2/me/libraries`). The library checks the key first. The key goes into the reader's vault slot `library/member-<key>` ([credential vault](credential-vault.md#other-libraries-accounts)), never into a route's answer.
      - **What each reader sees.** That library's sections, catalog sync and books go through the reader's own link, so the library enforces its own access, narrowed by the owner's permissions as well. A reader who hasn't linked sees none of its books and can't open one by ID. Lending (#100) follows: a borrower reads through the lender's link, and a loan ends when the lender loses access.
-     - **Age limits.** The catalog keeps one age rating per book, so the strictest of a reader's limits applies to everything they browse. An account with an age limit on any library they link narrows the rest. A library that refuses a reader's key marks it **Needs relinking** and shows them nothing until they link again.
+     - **Age limits.** The catalog keeps one age rating per book, so the strictest of a reader's limits applies to everything they browse. An account with an age limit on any library they link narrows the rest. A library may also judge a whole series; see [Age limits](#age-limits). A library that refuses a reader's key marks it **Needs relinking** and shows them nothing until they link again.
      - **Unlinking** deletes the link and the vault slot only. The reader's places and notes are kept on works, and come back if they link again. Turning the switch off, disabling or removing the library keeps every reader's link.
    - **Slices.** The schema, IDs, queries and routing came first, tested with two synthetic libraries, then the owner's list, then readers' own accounts. No kind with accounts is installed yet: the tests use the in-memory library.
 4. **Matching and decisions.** Identifier and hash linking, title-and-author suggestions, confirm, split and merge, with the admin list.

@@ -14,6 +14,7 @@ use wordperch_library_api::home::editions::Editions as _;
 use axum::extract::Request;
 use axum::http::Method;
 use axum::response::Response;
+use wordperch_library_api::catalog::query::Shown;
 use wordperch_library_api::home::books::Book;
 use wordperch_library_api::home::date::Date;
 use wordperch_library_api::home::shelves;
@@ -72,6 +73,7 @@ struct Inputs {
     catalog: u64,
     libraries: Vec<String>,
     age: Option<(i32, bool)>,
+    shown: Shown,
     day: Date,
     hour: i64,
     wpm: Option<i64>,
@@ -80,7 +82,7 @@ struct Inputs {
     missing_notes: bool,
 }
 
-type SetKey = (Vec<String>, Option<(i32, bool)>);
+type SetKey = (Vec<String>, Option<(i32, bool)>, Shown);
 
 type Curated = Arc<Vec<(shelves::Row, Vec<Book>)>>;
 

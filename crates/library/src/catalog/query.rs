@@ -4,6 +4,7 @@ mod rules;
 mod service;
 mod terms;
 mod totals;
+mod visible;
 
 use std::collections::HashMap;
 use wordperch_store::CachedReads as _;
@@ -11,15 +12,17 @@ use wordperch_store::CachedReads as _;
 use rusqlite::{Connection, Row};
 use wordperch_core::utf16;
 
-use super::sync::sql_list;
 use super::text;
 pub use lookup::{book, book_by_copy, series_of, writers_of};
 use order::{COPY, Direction, Part, Sql, key_read, order_of};
 pub use rules::rule_condition;
 pub use terms::{fts_query, search_terms, surname_key};
 pub use totals::{keep_series_total, series_total};
-pub use wordperch_library_api::catalog::query::{Author, Book, Condition, Key, Page, Query, Series, SeriesTotal, View};
-use wordperch_library_api::catalog::query::{Scope, resolve, scoped, section};
+pub use visible::{view_allows, view_borrows, view_permits, view_shown, view_visible, view_visible_books};
+pub use wordperch_library_api::catalog::query::{
+    Author, Book, Condition, Key, Page, Query, Series, SeriesTotal, Shown, View,
+};
+use wordperch_library_api::catalog::query::{resolve, scoped, section};
 
 pub fn qualify(id: &str) -> String {
     scoped("", id)
@@ -30,64 +33,6 @@ pub fn parse(id: &str) -> Option<&str> {
         return Some(id);
     }
     id.strip_prefix("@/").filter(|rest| !rest.is_empty())
-}
-
-pub fn view_visible(this: &View) -> String {
-    if this.sources.is_empty() {
-        return "0".to_owned();
-    }
-    let clauses = this.sources.iter().map(scope_visible).collect::<Vec<_>>();
-    format!("({})", clauses.join(" OR "))
-}
-
-fn scope_visible(this: &Scope) -> String {
-    let libraries = if this.sections.is_empty() {
-        "0".to_owned()
-    } else {
-        format!(
-            "((b.connection_id={} AND s.library_id IN ({})))",
-            sql_list(std::slice::from_ref(&this.connection)),
-            sql_list(&this.sections)
-        )
-    };
-    match this.age.filter(|a| a.rating > 0) {
-        None => libraries,
-        Some(age) => format!(
-            "{libraries} AND (b.age_rating BETWEEN 1 AND {}{})",
-            age.rating,
-            if age.include_unrated {
-                " OR b.age_rating <= 0"
-            } else {
-                ""
-            }
-        ),
-    }
-}
-
-pub fn view_visible_books(this: &View, db: &Connection, ids: &[String]) -> rusqlite::Result<Vec<String>> {
-    let mut distinct: Vec<&String> = Vec::new();
-    for id in ids {
-        if !distinct.contains(&id) {
-            distinct.push(id);
-        }
-    }
-    let mut seen = Vec::new();
-    for chunk in distinct.chunks(400) {
-        let marks = vec!["?"; chunk.len()].join(",");
-        let sql = format!(
-            "SELECT b.book_id {JOINED} WHERE {} AND b.book_id IN ({marks})",
-            view_visible(this)
-        );
-        let mut statement = db.prepare_cached(&sql)?;
-        let rows = statement.query_map(rusqlite::params_from_iter(chunk.iter()), |r| r.get::<_, String>(0))?;
-        for row in rows {
-            let id = row?;
-            if !seen.contains(&id) {
-                seen.push(id);
-            }
-        }
-    }
-    Ok(seen)
 }
 
 pub(super) const JOINED: &str =
@@ -432,22 +377,6 @@ pub(super) fn view_authors_of(
         .collect::<rusqlite::Result<_>>()?;
     authors.sort_by_cached_key(|a| (surname_key(&a.name), a.name.to_lowercase()));
     Ok(authors)
-}
-
-pub fn view_allows(this: &View, book: &Book) -> bool {
-    let Some(this) = this.sources.iter().find(|source| {
-        source
-            .sections
-            .iter()
-            .any(|id| section(&source.connection, id) == book.library_id)
-    }) else {
-        return false;
-    };
-    match this.age.filter(|a| a.rating > 0) {
-        None => true,
-        Some(age) if book.age_rating <= 0 => age.include_unrated,
-        Some(age) => book.age_rating <= i64::from(age.rating),
-    }
 }
 
 #[cfg(test)]

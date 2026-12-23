@@ -13,6 +13,8 @@ use serde_json::{Value, json};
 use wordperch_store::BUSY_TIMEOUT;
 use wordperch_testkit::large::Library;
 
+#[path = "large_library/ages.rs"]
+mod ages;
 #[path = "large_library/server.rs"]
 mod server;
 
@@ -260,7 +262,7 @@ fn search_keeps_to_each_readers_libraries_and_age_limit() {
 
     let secret = places
         .iter()
-        .find(|(id, p)| !may_see(id) && p.title.is_ascii())
+        .find(|(id, p)| !may_see(id) && p.title.is_ascii() && p.title.len() < 60)
         .unwrap();
     let exact = |reader| ids(&found(&server, reader, &secret.1.title)["books"]);
     assert!(exact(0).contains(secret.0));

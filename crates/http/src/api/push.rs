@@ -4,7 +4,6 @@ use std::time::Duration;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
-use wordperch_library_api::loans::Loans as _;
 use wordperch_notify_api::push::Push as _;
 use wordperch_notify_api::sender::Sender as _;
 use wordperch_notify_api::vapid::Vapid as _;
@@ -27,7 +26,7 @@ use wordperch_store::{Error, now};
 
 use super::Api;
 use super::account::{Call, Private, Stop, act, finish, no_content, ok, token, trusted, untrusted};
-use super::catalog::{Reader, scheduled, with_upstream};
+use super::catalog::{Reader, borrowed_books, scheduled, with_upstream};
 use crate::Services;
 
 #[derive(Debug, Clone)]
@@ -338,10 +337,7 @@ async fn reach<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Reach,
                     return Ok(None);
                 }
                 let Grant { id, .. } = grant;
-                let borrowed: HashSet<String> = S::LibraryLoans::borrowed(tx, &id, now)?
-                    .into_iter()
-                    .map(|l| l.book)
-                    .collect();
+                let borrowed = borrowed_books::<S>(tx, &id, &view, &connection, now)?;
                 S::ReadingInbox::inbox(tx, &id, now, &mut |ids: &[String]| {
                     let mut seen: HashSet<String> = S::LibraryCatalogQuery::view_visible_books(&view, tx, ids)?
                         .into_iter()

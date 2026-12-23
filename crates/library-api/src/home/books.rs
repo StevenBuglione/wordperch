@@ -1,4 +1,4 @@
-use crate::catalog::query::View;
+use crate::catalog::query::{Shown, View};
 use std::collections::HashMap;
 use wordperch_core::db::Db;
 use wordperch_core::reading::kavita::KavitaProgress;
@@ -26,15 +26,10 @@ impl Book {
         self.writers.first().map(|(_, name)| name.as_str())
     }
 
-    pub fn allowed(&self, libraries: &[String], age: Option<AgeLimit>) -> bool {
-        if !libraries.contains(&self.library_id) {
-            return false;
-        }
-        match age.filter(|a| a.rating > 0) {
-            None => true,
-            Some(age) if self.age_rating <= 0 => age.include_unrated,
-            Some(age) => self.age_rating <= i64::from(age.rating),
-        }
+    pub fn allowed(&self, libraries: &[String], age: Option<AgeLimit>, shown: &Shown) -> bool {
+        libraries.contains(&self.library_id)
+            && age.is_none_or(|age| age.allows(self.age_rating))
+            && shown.shows(&self.connection, &self.upstream_series)
     }
 }
 

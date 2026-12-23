@@ -13,6 +13,16 @@ pub struct AgeLimit {
     pub include_unrated: bool,
 }
 
+impl AgeLimit {
+    pub fn allows(self, rating: i64) -> bool {
+        if rating <= 0 {
+            self.include_unrated
+        } else {
+            rating <= i64::from(self.rating)
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LinkedAccount {
     pub id: String,

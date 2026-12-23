@@ -33,14 +33,17 @@ pub(super) fn every<S: Services>(state: &State, db: &Connection, keeps: bool) ->
 
 fn book_set(state: &State, every: &[Book], ask: &Ask, version: u64) -> Arc<BookSet> {
     let libraries = ask.library_ids();
-    let key = (libraries, age_key(ask.age));
+    let key = (libraries, age_key(ask.age), ask.shown.clone());
     if ask.keeps
         && let Some((at, kept)) = lock(&state.sets).get(&key)
         && *at == version
     {
         return Arc::clone(kept);
     }
-    let mut all: Vec<&Book> = every.iter().filter(|b| b.allowed(&key.0, ask.age)).collect();
+    let mut all: Vec<&Book> = every
+        .iter()
+        .filter(|b| b.allowed(&key.0, ask.age, &ask.shown))
+        .collect();
     all.sort_by_key(|b| key.0.iter().position(|id| *id == b.library_id));
     let mut seen = HashSet::new();
     all.retain(|b| seen.insert(b.id.as_str()));
@@ -161,6 +164,7 @@ pub(super) fn rows<S: Services>(
         catalog: version,
         libraries,
         age: age_key(ask.age),
+        shown: ask.shown.clone(),
         day: ask.day,
         hour: now / 3600,
         wpm: ask.wpm,

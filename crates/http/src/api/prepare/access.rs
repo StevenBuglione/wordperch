@@ -3,7 +3,6 @@ use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::loans::Loans as _;
 
 use wordperch_kavita_api::Failure;
-use wordperch_library_api::catalog::query;
 use wordperch_library_api::loans::{Loan, Reason};
 use wordperch_library_api::offline;
 use wordperch_store::{Error, now};
@@ -108,25 +107,13 @@ pub(in crate::api) async fn lent_copy<S: Services>(
     reader: &Reader,
     loan: &Loan,
 ) -> Result<(Own<S::KavitaClient>, Order, Reader), Stop> {
-    let age = with_upstream(api, reader).await?.age;
+    let view = with_upstream(api, reader).await?.view();
     let (b, c) = (loan.book.clone(), reader.connection.clone());
-    let listed = api
-        .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::book(db, &c, &b)?)))
+    let allowed = api
+        .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::view_borrows(&view, db, &c, &b)?)))
         .await?;
-    if let Some(listed) = &listed {
-        let view = query::View {
-            sources: vec![query::Scope {
-                connection: reader.connection.clone(),
-                sections: vec![
-                    query::resolve(&reader.connection, &listed.library_id)
-                        .map_or(String::new(), |(_, id)| id.to_owned()),
-                ],
-                age,
-            }],
-        };
-        if !S::LibraryCatalogQuery::view_allows(&view, listed) {
-            return Err(refused("book_not_found"));
-        }
+    if !allowed {
+        return Err(refused("book_not_found"));
     }
     let lender = match scheduled(api, &loan.lender).await {
         Ok(lender) => lender,

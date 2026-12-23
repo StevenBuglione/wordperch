@@ -213,7 +213,7 @@ fn account_routes(request: &Request, account: &Account, visible: &[Series]) -> O
             json(&json!({
                 "id": account.id, "username": account.name, "kavitaVersion": format!("v{}", data::VERSION),
                 "createdUtc": account.created, "roles": roles,
-                "ageRestriction": {"ageRating": account.age_limit.unwrap_or(0), "includeUnknowns": true},
+                "ageRestriction": {"ageRating": account.age_limit.unwrap_or(-1), "includeUnknowns": true},
             }))
         }
         "Server/server-info-slim" if account.administrator => json(&json!({ "installId": data::INSTALL_ID })),

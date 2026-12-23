@@ -431,6 +431,7 @@ mod tests {
             series_total: total,
             series_done: 3,
             failure: None,
+            limit: None,
         };
         assert_eq!(syncing(Some(state(None, 8))), Some(json!({"done": 3, "total": 8})));
         assert_eq!(syncing(Some(state(None, 0))), None);
