@@ -43,6 +43,7 @@ enum SettingsRow {
 enum PhoneSetting {
   profile(SettingsRow.account),
   providerSignIn(SettingsRow.account),
+  password(SettingsRow.account),
   passkeys(SettingsRow.account),
   addSignIn(SettingsRow.account),
   appLock(SettingsRow.account),
@@ -96,6 +97,7 @@ enum PhoneSetting {
 
   contactAdmin(SettingsRow.help),
   version(SettingsRow.help),
+  development(SettingsRow.help),
   licenses(SettingsRow.help);
 
   const PhoneSetting(this.row, {this.kept = false});

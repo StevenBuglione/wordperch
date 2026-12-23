@@ -21,7 +21,6 @@ import 'package:wordperch_playground/reader/composer/hub.dart';
 import 'package:wordperch_playground/reader/connections/library.dart';
 import 'package:wordperch_playground/reader/cover_grid.dart';
 import 'package:wordperch_playground/reader/debrief.dart';
-import 'package:wordperch_playground/reader/focus/next.dart';
 import 'package:wordperch_playground/reader/forget_book.dart';
 import 'package:wordperch_playground/reader/inbox.dart';
 import 'package:wordperch_playground/reader/lock/app_lock_page.dart';
@@ -36,6 +35,7 @@ import 'package:wordperch_playground/reader/passkey_settings.dart';
 import 'package:wordperch_playground/reader/tab_settings.dart';
 import 'package:wordperch_playground/studio/music/replies.dart';
 
+import 'backup_pages.dart';
 import 'lock.dart';
 import 'music.dart';
 import 'phone_tour.dart';
@@ -60,6 +60,20 @@ class PhonePage {
   final String? layout;
   final Map<String, Object> replies;
   final Future<void> Function(PhoneTour tour) open;
+}
+
+Future<void> finishFocusChapter(PhoneTour tour) async {
+  await tour.visit(['reader', 'test']);
+  await tour.steps(['Reading mode', 'Focus']);
+  final r = tour.focused;
+  r.seek(r.text.trimRight().lastIndexOf(' ') + 1);
+  r.start();
+  for (var i = 0; i < 40 && !r.turns.active; i++) {
+    await tour.tester.pump(const Duration(milliseconds: 100));
+  }
+  await tour.tester.pump();
+  await tour.tester.pump(const Duration(milliseconds: 2100));
+  await tour.tester.pump(const Duration(milliseconds: 50));
 }
 
 PhonePage _link(
@@ -449,10 +463,8 @@ final phonePages = <PhonePage>[
   ),
   _link('Focus', ['reader', 'test'], then: ['Reading mode', 'Focus']),
   PhonePage('End of a chapter in Focus', (t) async {
-    showGeneralDialog<NextChoice>(
-      context: t.context,
-      pageBuilder: (_, _, _) => const FocusNext(1, review: true, tv: false),
-    ).ignore();
+    await finishFocusChapter(t);
+    await t.tester.tapAt(const Offset(200, 300));
     await t.settle();
   }),
   PhonePage('A passage', (t) async {
@@ -507,6 +519,25 @@ final phonePages = <PhonePage>[
     await t.tap('Create account');
   }, state: 'appointed'),
   _settings('Account', ['Account']),
+  PhonePage('A new password with Face ID', (t) async {
+    await t.visit(['settings']);
+    await t.steps(['Account', 'Password']);
+  }, state: 'facePhone'),
+  PhonePage('Save the new password', (t) async {
+    await t.visit(['settings']);
+    await t.steps(['Account', 'Password']);
+    await t.tester.enterText(find.byType(TextField).last, 'river lamp barge 9');
+    await t.tester.pump();
+    await t.tap('Continue with your face');
+  }, state: 'facePhone'),
+  PhonePage('A new password with the current one', (t) async {
+    await t.visit(['settings']);
+    await t.steps(['Account', 'Password']);
+  }, state: 'trustedPhone'),
+  PhonePage('A forgotten password', (t) async {
+    await t.visit(['settings']);
+    await t.steps(['Account', 'Password', 'Forgot your password?']);
+  }, state: 'account'),
   _settings('Your data', ['Account', 'Your data']),
   _settings('Account, Advanced', ['Account', 'Advanced']),
   _settings('Automations', [
@@ -625,6 +656,8 @@ final phonePages = <PhonePage>[
   _server('A plugin', 'plugins', ['ChatGPT']),
   _server('An installed plugin', 'plugins', ['Claude']),
   _server('Backups', '', ['Backups']),
+  _server('Problems', 'problems'),
+  _server('A problem', 'problems', ['The app closed unexpectedly']),
   _server('Server, Advanced', 'advanced'),
   _server('Company sign-in', 'sign-in'),
   _server('API keys', 'keys'),
@@ -639,6 +672,7 @@ final phonePages = <PhonePage>[
   _server('Server name', '', ['Server name']),
   _server('Server update', '', ['Updates']),
   _server('A backup', 'backups', ['Nightly · 1.2 GB']),
+  ...backupPages,
   _server('Messages', 'feedback'),
   _music('Music on the server', (t) => t.visit(['admin', 'music'])),
   _music('Add a music folder', (t) async {
@@ -687,7 +721,6 @@ const unopened = <String, String>{
   'CustomPluginsPage': _wide,
   'DeviceAccountRow': _device,
   'HomeSettings': _wide,
-  'OwnerField': 'The form it belongs to is Invite a reader',
   'ReadingSettingsPage': _wide,
   'SavedSettings': _device,
   'SettingsFrame': _wide,

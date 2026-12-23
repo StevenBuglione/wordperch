@@ -30,6 +30,12 @@ pub fn waiting(db: &Connection, share: Share<'_>) -> rusqlite::Result<bool> {
         .is_some())
 }
 
+pub fn queued(db: &Connection) -> rusqlite::Result<u32> {
+    db.query_row("SELECT count(*) FROM server_job WHERE state='queued'", [], |row| {
+        row.get(0)
+    })
+}
+
 pub fn claim(db: &Connection, share: Share<'_>, token: &str, now: i64) -> rusqlite::Result<Option<Run>> {
     let row = db
         .query_row(

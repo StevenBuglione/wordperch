@@ -37,7 +37,7 @@ mod proto {
         pub(super) key: Vec<Key>,
     }
 
-    #[derive(Clone, prost::Message)]
+    #[derive(Clone, PartialEq, prost::Message)]
     #[prost(skip_debug)]
     pub(super) struct Key {
         #[prost(message, optional, tag = "1")]
@@ -50,7 +50,7 @@ mod proto {
         pub(super) output_prefix_type: i32,
     }
 
-    #[derive(Clone, prost::Message)]
+    #[derive(Clone, PartialEq, prost::Message)]
     #[prost(skip_debug)]
     pub(super) struct KeyData {
         #[prost(string, tag = "1")]
@@ -152,6 +152,34 @@ impl Keyset {
         self.proto.primary_key_id
     }
 
+    pub fn also_opening(&self, other: &Self) -> Result<Self, Error> {
+        let mut proto = self.proto.clone();
+        for key in &other.proto.key {
+            let known = proto.key.iter().find(|own| own.id == key.id);
+            match known {
+                Some(own) if own == key => {}
+                Some(_) => return Err(Error::Keyset("two different keys share a number")),
+                None => proto.key.push(key.clone()),
+            }
+        }
+        let keyset = Self { proto };
+        keyset.aead()?;
+        if u64::try_from(keyset.to_bytes().len()).map_or(true, |length| length > MAX_KEY_FILE) {
+            return Err(Error::Keyset("the keyset has too many keys"));
+        }
+        Ok(keyset)
+    }
+
+    pub fn replace(&self, path: &Path) -> Result<(), Error> {
+        let folder = folder_of(path);
+        let draft = Draft::beside(path)?;
+        self.write_new(&draft.0)?;
+        Self::read(&draft.0)?;
+        fs::rename(&draft.0, path)?;
+        fs::File::open(folder)?.sync_all()?;
+        Ok(())
+    }
+
     pub fn read(path: &Path) -> Result<Self, Error> {
         let metadata = fs::symlink_metadata(path).map_err(|_| Error::KeyFile)?;
         if !metadata.file_type().is_file()
@@ -225,14 +253,9 @@ fn place_first_key(path: &Path, link: impl Fn(&Path, &Path) -> io::Result<()>) -
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
         Err(error) => return Err(error.into()),
     }
-    let folder = match path.parent() {
-        Some(folder) if !folder.as_os_str().is_empty() => folder,
-        _ => Path::new("."),
-    };
+    let folder = folder_of(path);
     let keyset = Keyset::generate()?;
-    let mut suffix = [0; 8];
-    crate::random(&mut suffix)?;
-    let draft = Draft(folder.join(format!(".wordperch-key-{}", crate::tokens::to_hex(&suffix))));
+    let draft = Draft::beside(path)?;
     keyset.write_new(&draft.0)?;
     Keyset::read(&draft.0)?;
     let placed = match link(&draft.0, path) {
@@ -265,7 +288,23 @@ fn private_file(path: &Path) -> io::Result<fs::File> {
         .open(path)
 }
 
+fn folder_of(path: &Path) -> &Path {
+    match path.parent() {
+        Some(folder) if !folder.as_os_str().is_empty() => folder,
+        _ => Path::new("."),
+    }
+}
+
 struct Draft(PathBuf);
+
+impl Draft {
+    fn beside(path: &Path) -> Result<Self, Error> {
+        let mut suffix = [0; 8];
+        crate::random(&mut suffix)?;
+        let name = format!(".wordperch-key-{}", crate::tokens::to_hex(&suffix));
+        Ok(Self(folder_of(path).join(name)))
+    }
+}
 
 impl Drop for Draft {
     fn drop(&mut self) {
@@ -397,6 +436,28 @@ mod tests {
         assert_eq!(names(dir.path()), ["key"]);
         assert_eq!(place_first_key(&path, unsupported).unwrap(), FirstKey::AlreadyThere);
         assert_eq!(fs::read(&path).unwrap(), made);
+    }
+
+    #[test]
+    fn a_restored_servers_key_opens_things_but_seals_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("key");
+        let (own, older) = (Keyset::generate().unwrap(), Keyset::generate().unwrap());
+        own.write_new(&path).unwrap();
+        let sealed = older.aead().unwrap().encrypt(b"secret", b"place").unwrap();
+        let both = own.also_opening(&older).unwrap();
+        both.replace(&path).unwrap();
+        assert_eq!(names(dir.path()), ["key"]);
+        let aead = read_key(&path).unwrap();
+        assert_eq!(aead.primary_key_id(), own.primary_key_id());
+        assert_eq!(aead.decrypt(&sealed, b"place").unwrap(), b"secret");
+        let fresh = aead.encrypt(b"new", b"place").unwrap();
+        assert_eq!(own.aead().unwrap().decrypt(&fresh, b"place").unwrap(), b"new");
+        assert_eq!(both.also_opening(&older).unwrap().to_bytes(), both.to_bytes());
+        let mut impostor = Keyset::generate().unwrap();
+        impostor.proto.primary_key_id = own.primary_key_id();
+        impostor.proto.key[0].id = own.primary_key_id();
+        assert!(own.also_opening(&impostor).is_err());
     }
 
     #[test]

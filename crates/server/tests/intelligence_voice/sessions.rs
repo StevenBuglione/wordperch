@@ -12,6 +12,7 @@ use wordperch_voice_api::{Connect as _, Service};
 
 use crate::agents::{endpoint, format, host, install};
 use crate::hello_talk::TalkServer;
+use crate::why::{everyday_turn, why};
 use crate::world::{Device, World, base64, world};
 
 async fn talk(world: &World, server: &VoiceServer, limits: Limits) -> Device {
@@ -151,7 +152,18 @@ async fn a_lost_connection_is_named_and_a_time_limit_ends_the_talk() {
     );
     assert!(dropped["reason"].as_str().unwrap().contains("Reconnect"));
     device.ended("dropped").await;
+    device.session.await.unwrap();
     assert_eq!(world.task().2.as_deref(), Some("voice_dropped"));
+    let turn = everyday_turn();
+    assert_eq!(
+        why(&turn)[..4],
+        [
+            Some("voice_dropped"),
+            Some("connection_closed"),
+            Some("session.updated"),
+            Some("wordperch-realtime")
+        ]
+    );
 
     let limits = Limits {
         max: 1,
@@ -178,6 +190,10 @@ async fn a_refused_key_or_address_starts_nothing_and_shows_no_secret() {
         (&json!("denied"), &json!("voice_unavailable"))
     );
     assert!(!denied.to_string().contains("key-"), "{denied}");
+    device.session.await.unwrap();
+    let turn = everyday_turn();
+    assert_eq!(turn["gen_ai.operation.name"], "talk");
+    assert_eq!(why(&turn)[..3], [Some("voice_unavailable"), Some("key_refused"), None]);
     server.refuses(Some(500));
     let failure = endpoint(&server, None)
         .await

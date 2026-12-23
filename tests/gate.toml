@@ -32,7 +32,7 @@ files = ["plugins/**"]
 
 [[elsewhere]]
 by = "tools/dev/rust-gate, on a builder with Nix"
-files = ["tests/integration/test_plugin_kit.py"]
+files = ["tests/integration/test_plugin_kit.py", "tests/integration/test_storage_servers.py"]
 
 [[elsewhere]]
 by = "tools/dev/rust-gate large-run"

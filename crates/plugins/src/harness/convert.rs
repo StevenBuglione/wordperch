@@ -153,6 +153,7 @@ fn outcome(outcome: wit::Outcome) -> api::Outcome {
         wit::Outcome::Failed(failure) => api::Outcome::Failed(api::Failure {
             problem: problem(failure.problem),
             detail: failure.detail.map(|detail| detail.chars().take(DETAIL).collect()),
+            seen: None,
         }),
     }
 }

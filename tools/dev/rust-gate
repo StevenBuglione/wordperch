@@ -170,6 +170,10 @@ if [[ ${WORDPERCH_RUST:-} != rustup ]]; then
     step plugin-kit;     python3 -m unittest discover -s tests/integration -p test_plugin_kit.py
   fi
 fi
+# Backup copies go to two real S3-compatible servers from nixpkgs and come back (#326).
+if [[ ${WORDPERCH_RUST:-} != rustup ]]; then
+  step storage-servers; python3 -m unittest discover -s tests/integration -p test_storage_servers.py
+fi
 step workspace-hack; cargo hakari verify
 # `tools/dev/rust-gate check` stops here: task lanes leave the shipping build (several minutes) to the main gate,
 # which runs it beside these checks as `tools/dev/rust-gate ship`.

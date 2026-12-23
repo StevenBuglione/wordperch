@@ -48,7 +48,9 @@ pub(super) async fn serve<S: Services>(
                     fields: fields(candidate),
                 })),
                 Err(CallError::Unavailable) => {}
-                Err(why) => tracing::info!(target: "wordperch_plugins", "plugin {} lookup failed: {why}", running.id()),
+                Err(why) => {
+                    tracing::info!(target: "wordperch_plugins", plugin = running.id(), %why, "a plugin's lookup failed");
+                }
             }
         }
     }

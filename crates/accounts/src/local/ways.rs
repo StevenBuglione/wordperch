@@ -1,9 +1,8 @@
-use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
+use rusqlite::{Connection, OptionalExtension as _};
 use wordperch_accounts_api::local::Way;
-use wordperch_crypto::tokens::verifier;
 use wordperch_store::CachedReads as _;
 
-use crate::{Error, Result, passkeys};
+use crate::{Error, Result};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Ways {
@@ -55,25 +54,6 @@ pub(crate) fn password(db: &Connection, principal: &str) -> Result<Option<String
             |row| row.get(0),
         )
         .optional()?)
-}
-
-pub(crate) struct Renewed<'a> {
-    pub password: &'a str,
-    pub recovery_code: &'a str,
-}
-
-pub(crate) fn renew(tx: &Transaction<'_>, principal: &str, renewed: &Renewed<'_>, now: i64) -> Result<()> {
-    tx.execute(
-        "UPDATE reader_account SET password_hash=?,recovery_verifier=?,changed_at=? WHERE principal_id=?",
-        params![
-            renewed.password,
-            verifier(renewed.recovery_code).as_slice(),
-            now,
-            principal
-        ],
-    )?;
-    passkeys::remove_all(tx, principal, now)?;
-    super::terminate(tx, principal)
 }
 
 #[cfg(test)]

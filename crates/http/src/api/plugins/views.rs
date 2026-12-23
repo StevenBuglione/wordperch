@@ -12,7 +12,7 @@ use wordperch_plugins_api::types::{Access, BookQuery, View, ViewAction, ViewRequ
 use wordperch_plugins_api::view::{ViewNode, ViewOut};
 use wordperch_store::Error;
 
-use super::{Plugins, Who, caller, source_request, trusted_mutation};
+use super::{Plugins, Who, caller, signed_in_reader, source_request, trusted_mutation};
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Stop};
@@ -25,6 +25,31 @@ fn slot(name: Option<&str>) -> Option<ViewSlot> {
         "settings" => Some(ViewSlot::Settings),
         "reader" => Some(ViewSlot::Reader),
         _ => None,
+    }
+}
+
+fn about_a_book(slot: ViewSlot) -> bool {
+    matches!(slot, ViewSlot::BookDetail | ViewSlot::Reader)
+}
+
+struct Viewer {
+    who: Who,
+    owner: bool,
+}
+
+impl Viewer {
+    async fn of<S: Services>(api: &Arc<Api<S>>, parts: &Parts, slot: ViewSlot, who: Who) -> Result<Self, Stop> {
+        let owner = matches!(who, Who::Owner);
+        let who = if owner && about_a_book(slot) {
+            signed_in_reader(api, parts).await?
+        } else {
+            who
+        };
+        Ok(Self { who, owner })
+    }
+
+    fn may_see(&self, view: &View) -> bool {
+        self.owner || view.access != Access::Owner
     }
 }
 
@@ -44,10 +69,11 @@ pub(super) async fn list<S: Services>(
             "invalid_view_slot",
         )));
     };
-    let who = caller(api, parts).await?;
+    let viewer = Viewer::of(api, parts, slot, caller(api, parts).await?).await?;
+    let who = &viewer.who;
     let book_id = query(&parts.uri, "book");
     let href = query(&parts.uri, "href").filter(|h| slot == ViewSlot::Reader && utf16_len(h) <= 512);
-    let book = view_book(api, plugins, slot, &who, book_id.as_deref()).await?;
+    let book = view_book(api, plugins, slot, who, book_id.as_deref()).await?;
     let gate = who.gate(plugins).await?;
     let mut views = Vec::new();
     for running in plugins.host.running() {
@@ -55,7 +81,7 @@ pub(super) async fn list<S: Services>(
             continue;
         }
         for view in &running.contributions().views {
-            if view.slot != slot || (view.access == Access::Owner && !matches!(who, Who::Owner)) {
+            if view.slot != slot || !viewer.may_see(view) {
                 continue;
             }
             let request = ViewRequest {
@@ -64,7 +90,7 @@ pub(super) async fn list<S: Services>(
                 book_id: book_id.clone(),
                 href: href.clone(),
             };
-            if let Some(shown) = render(&*running, &who, view, request).await {
+            if let Some(shown) = render(&*running, who, view, request).await {
                 views.push(shown);
             }
         }
@@ -78,21 +104,21 @@ async fn render(running: &impl Running, who: &Who, view: &View, request: ViewReq
         Ok(tree) => tree?,
         Err(CallError::Unavailable | CallError::Timeout) => return None,
         Err(CallError::Failed(why)) => {
-            tracing::info!(target: "wordperch_plugins", "plugin {id} view failed: {why}");
+            tracing::info!(target: "wordperch_plugins", plugin = %id, why, "a plugin's view failed");
             return None;
         }
     };
     let node = match ViewNode::from_json(&tree) {
         Ok(node) => node,
         Err(why) => {
-            tracing::info!(target: "wordperch_plugins", "plugin {id} view {} dropped: {why}", view.id);
+            tracing::info!(target: "wordperch_plugins", plugin = %id, view = view.id, %why, "a plugin's view was dropped");
             return None;
         }
     };
     let problems = node.problems(&view.actions);
     if !problems.is_empty() {
         let first: Vec<&str> = problems.iter().take(3).map(String::as_str).collect();
-        tracing::info!(target: "wordperch_plugins", "plugin {id} view {} dropped: {}", view.id, first.join("; "));
+        tracing::info!(target: "wordperch_plugins", plugin = %id, view = view.id, problems = first.join("; "), "a plugin's view was dropped");
         return None;
     }
     Some(ViewOut {
@@ -114,7 +140,7 @@ async fn view_book<S: Services>(
     who: &Who,
     book: Option<&str>,
 ) -> Result<Option<BookQuery>, Stop> {
-    if slot != ViewSlot::BookDetail && slot != ViewSlot::Reader {
+    if !about_a_book(slot) {
         return Ok(None);
     }
     let failure = |code| Stop::Fail(Error::Failure(code));
@@ -178,6 +204,8 @@ pub(super) async fn act<S: Services>(
             "invalid_view_action",
         )));
     };
+    let viewer = Viewer::of(api, &call.parts, slot, who).await?;
+    let who = &viewer.who;
     let gate = who.gate(plugins).await?;
     let found = plugins
         .host
@@ -195,8 +223,8 @@ pub(super) async fn act<S: Services>(
     let Some((running, view)) = found else {
         return Err(Stop::Reply(error(StatusCode::NOT_FOUND, "plugin_view_not_found")));
     };
-    let book = view_book(api, plugins, slot, &who, input.book.as_deref()).await?;
-    if view.access == Access::Owner && !matches!(who, Who::Owner) {
+    let book = view_book(api, plugins, slot, who, input.book.as_deref()).await?;
+    if !viewer.may_see(&view) {
         return Ok(twice(error(StatusCode::FORBIDDEN, "owner_required")));
     }
     if !view.actions.contains(&input.action) {
@@ -229,7 +257,7 @@ fn acted(running: &impl Running, view: &View, answer: Result<Option<String>, Cal
         Err(CallError::Unavailable) => return error(StatusCode::NOT_FOUND, "plugin_view_not_found"),
         Err(CallError::Timeout) => return twice(error(StatusCode::GATEWAY_TIMEOUT, "plugin_timeout")),
         Err(CallError::Failed(why)) => {
-            tracing::info!(target: "wordperch_plugins", "plugin {id} action failed: {why}");
+            tracing::info!(target: "wordperch_plugins", plugin = %id, why, "a plugin's action failed");
             return error(StatusCode::BAD_GATEWAY, "plugin_failed");
         }
     };
@@ -246,7 +274,9 @@ fn acted(running: &impl Running, view: &View, answer: Result<Option<String>, Cal
         _ => {
             tracing::info!(
                 target: "wordperch_plugins",
-                "plugin {id} view {} answered with a view outside the catalog's limits", view.id
+                plugin = %id,
+                view = view.id,
+                "a plugin's view is outside the catalog's limits"
             );
             twice(error(StatusCode::BAD_GATEWAY, "plugin_failed"))
         }

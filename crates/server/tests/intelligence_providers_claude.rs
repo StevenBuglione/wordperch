@@ -3,10 +3,12 @@
 mod support {
     pub(crate) mod shelf;
     pub(crate) mod store;
+    pub(crate) mod why;
 }
 
 mod claude_harness {
     mod image;
+    mod refusals;
     mod sign_in;
     mod thinking;
 }

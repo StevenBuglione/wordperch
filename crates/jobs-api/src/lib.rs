@@ -83,6 +83,7 @@ pub struct ServerJobs {
 
 pub trait Queue<D: Db> {
     fn waiting(db: &D::Conn, share: Share<'_>) -> Result<bool, D::Error>;
+    fn queued(db: &D::Conn) -> Result<u32, D::Error>;
     fn claim(db: &D::Conn, share: Share<'_>, token: &str, now: i64) -> Result<Option<Run>, D::Error>;
     fn report(
         db: &D::Conn,
@@ -133,5 +134,6 @@ pub trait Backup<D: Db> {
     ) -> Result<Self::Manifest, backup::Ended>;
     fn list_saved(directory: &std::path::Path) -> Vec<backup::Saved>;
     fn remove(directory: &std::path::Path, name: &str) -> std::io::Result<bool>;
+    fn adopt(directory: &std::path::Path, folder: &std::path::Path, made_at: i64) -> std::io::Result<String>;
     fn due(saved: &[backup::Saved], clock: backup::Clock) -> bool;
 }

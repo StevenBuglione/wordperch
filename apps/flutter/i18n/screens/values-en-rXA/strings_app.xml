@@ -503,9 +503,9 @@
     <string name="setup_phone_password_short">⟦Çĥööšé å ļöñĝéŕ þåššŵöŕđ, ŵîţĥ åţ ļéåšţ 15 çĥåŕåçţéŕš. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧</string>
     <string name="setup_phone_name_rule">⟦Ûšé 3 ţö 64 ļéţţéŕš, ñûɱƀéŕš, þéŕîöđš, ûñđéŕšçöŕéš öŕ ĥýþĥéñš, ŵîţĥ ñö šþåçéš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
     <string name="setup_phone_name_taken">⟦Ţĥåţ ûšéŕñåɱé îš ţåķéñ. Çĥööšé åñöţĥéŕ. ŏñé ţŵŏ ţĥŕé⟧</string>
-    <string name="setup_phone_save_code">⟦Šåʋé ýöûŕ ŕéçöʋéŕý çöđé ŏñé ţŵŏ⟧</string>
-    <string name="setup_phone_save_code_about">⟦Ýöû’ļļ ñééđ îţ îƒ ýöû ƒöŕĝéţ ýöûŕ þåššŵöŕđ. Îţ ŵöñ’ţ ƀé šĥöŵñ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
-    <string name="setup_phone_saved_code">⟦Î’ʋé šåʋéđ ɱý çöđé ŏñé ţ⟧</string>
+    <string name="setup_phone_save_code">⟦Šåʋé ýöûŕ þåššŵöŕđ åñđ çöđé ŏñé ţŵŏ⟧</string>
+    <string name="setup_phone_save_code_about">⟦Ķééþ ţĥéɱ šöɱéŵĥéŕé šåƒé. Ţĥé çöđé ĝéţš ýöû ƀåçķ îñ îƒ ýöû ƒöŕĝéţ ţĥé þåššŵöŕđ. Ţĥéý ŵöñ’ţ ƀé šĥöŵñ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋé⟧</string>
+    <string name="setup_phone_saved_code">⟦Î’ʋé šåʋéđ ţĥéɱ ŏñé⟧</string>
     <string name="setup_phone_books">⟦Ƒîñđ ýöûŕ ƀööķš ŏñé⟧</string>
     <string name="setup_phone_books_about">⟦Ŵĥéŕé åŕé ýöûŕ ƀööķš ñöŵ? Ýöû çåñ åđđ ɱöŕé þļåçéš ļåţéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
     <string name="setup_phone_books_device">⟦Åđđ ƒŕöɱ ţĥîš đéʋîçé ŏñé ţŵ⟧</string>

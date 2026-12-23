@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/domain/backup_storage.dart';
 import 'package:wordperch_playground/domain/server_backups.dart';
 import 'package:wordperch_playground/domain/server_care.dart';
 import 'package:wordperch_playground/domain/wire_values.dart';
@@ -199,5 +200,78 @@ void main() {
       [for (final install in ServerInstall.values) install.command != null],
       [true, false, false],
     );
+  });
+
+  Json copy(String made, {Json? fetching, int at = 5}) => {
+    'backups': <Json>[],
+    'nightly': true,
+    'fetching': fetching,
+    'restore': {'backup': made, 'state': 'preparing', 'at': at},
+  };
+
+  void look(RestoreWatch watch, Json data) {
+    final found = ServerBackups.from(data);
+    watch
+      ..fetching(found)
+      ..heard(found.restore);
+  }
+
+  test('a copy is followed from the storage to the finished restore', () {
+    final before = copy('older');
+    final watch = RestoreWatch.ofCopy(before['restore'] as Json, start);
+    look(watch, copy('older', fetching: {'done': 1, 'total': 4}));
+    expect((watch.stage, watch.fetched?.share), (RestoreStage.fetching, .25));
+    look(watch, copy(name, at: 9));
+    expect((watch.stage, watch.backup), (RestoreStage.preparing, name));
+    expect(watch.missed(const ApiFailure(502, 'x'), start), isTrue);
+    look(watch, {
+      ...copy(name, at: 9),
+      'restore': {...restore('done'), 'at': 12},
+    });
+    expect((watch.stage, watch.ofCopy), (RestoreStage.done, true));
+  });
+
+  test('a copy that never arrived says why and leaves the server alone', () {
+    RestoreWatch ended(Json? fetching) {
+      final before = copy('older');
+      final watch = RestoreWatch.ofCopy(before['restore'] as Json, start);
+      look(watch, copy('older', fetching: fetching));
+      return watch;
+    }
+
+    final damaged = ended({'done': 4, 'total': 4, 'reason': 'copy_damaged'});
+    expect(
+      (damaged.stage, damaged.unfetched?.reason),
+      (RestoreStage.failed, 'copy_damaged'),
+    );
+    expect(ended(null).unfetched?.reason, 'restore_interrupted');
+  });
+
+  test('servers before the storage came have no copies to show', () {
+    final old = ServerBackups.from({'backups': <Json>[], 'nightly': true});
+    expect((old.copies, old.storage, old.busy), (false, null, false));
+    final off = ServerBackups.from({...copy('a'), 'storage': null});
+    expect((off.copies, off.storage), (true, null));
+    final on = ServerBackups.from({
+      ...copy('a'),
+      'storage': {
+        'address': 'https://s3.example.com',
+        'bucket': 'home',
+        'on': true,
+        'unconfirmed': false,
+        'sending': {'done': 0, 'total': 0},
+        'goneAt': 1000,
+      },
+    });
+    expect((on.busy, on.storage?.sending?.share), (true, null));
+    DateTime at(int seconds) =>
+        DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+    expect(on.storage?.lostOne(at(1000 + 6 * 86400)), isTrue);
+    expect(on.storage?.lostOne(at(1000 + 8 * 86400)), isFalse);
+  });
+
+  test('a recovery key reads on from line to line', () {
+    expect(recoveryKeyLines('3A-4C-6D-7E', beside: 2), ['3A-4C-', '6D-7E']);
+    expect(recoveryKeyLines('3A-4C', beside: 1), ['3A-', '4C']);
   });
 }

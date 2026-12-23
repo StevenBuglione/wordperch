@@ -6,7 +6,7 @@ use wordperch_store::{CachedReads as _, Store};
 use super::{LOCKED_SECONDS, MAX_FAILURES, NOT_TRUSTED, Person, Proof, trusted_admin};
 use crate::{Error, Result, local, token_shaped};
 
-pub(super) const WRONG: Error = Error::Failure("admin_proof_rejected");
+pub(crate) const WRONG: Error = Error::Failure("admin_proof_rejected");
 
 #[derive(PartialEq)]
 struct Known {
@@ -70,7 +70,7 @@ fn holds(proof: Proof<'_>, known: &Known, person: &Person) -> bool {
     }
 }
 
-pub(super) fn checked<T>(
+pub(crate) fn checked<T>(
     store: &Store,
     token: Option<&str>,
     proof: Proof<'_>,

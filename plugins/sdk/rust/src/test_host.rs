@@ -1,3 +1,4 @@
+pub(crate) mod backups;
 mod http;
 pub(crate) mod imports;
 pub(crate) mod media;
@@ -8,6 +9,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+pub use backups::{Keeper, StandIn};
 pub use http::{Recorded, Sent};
 pub use music::Listener;
 pub use service::{ServiceAnswer, ServiceFault, ServiceSent, ServiceSession};
@@ -44,6 +46,7 @@ pub(crate) struct State {
     pub(crate) logs: Vec<Logged>,
     pub(crate) sleeps: Vec<u32>,
     service: service::Recordings,
+    backups: backups::Backups,
     destination: String,
 }
 
@@ -125,6 +128,7 @@ impl<P: Plugin + Default> TestHost<P> {
             logs: Vec::new(),
             sleeps: Vec::new(),
             service: service::Recordings::default(),
+            backups: backups::Backups::default(),
             destination: String::new(),
         };
         Self {

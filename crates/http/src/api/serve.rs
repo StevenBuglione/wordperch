@@ -8,9 +8,10 @@ use super::routes::{Assisted, Devices, Keys, Library, Linked, Route, Setup, Sign
 use super::table::admits;
 use super::{
     Api, Respelled, account, admin_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant,
-    automations, backups, books, catalog, compress, covers, detail, display, home, jobs, keys, library_setup, limit,
-    marketplace, mcp, metadata, music, oidc, opds, owner, plugins, push, readers, reading, reading_apps, script_keys,
-    sessions, setup, setup_progress, sign_in, signed_in, speech, study, study_ops, updates, voice,
+    automations, backups, books, catalog, compress, copies, covers, detail, diagnostics, display, home, jobs, keys,
+    library_setup, limit, marketplace, mcp, metadata, music, new_password, oidc, opds, owner, plugins, push, readers,
+    reading, reading_apps, script_keys, sessions, setup, setup_progress, sign_in, signed_in, speech, study, study_ops,
+    updates, voice,
 };
 use crate::Services;
 
@@ -79,6 +80,7 @@ impl<S: Services> Api<S> {
             Route::SignIn(route) => Ok(Box::pin(self.sign_in(request, route)).await),
             Route::SignedIn(route) => Ok(Box::pin(signed_in::serve(self, request, route)).await),
             Route::AdminAccess(route) => Ok(Box::pin(admin_access::serve(self, request, route)).await),
+            Route::NewPassword => Ok(Box::pin(new_password::serve(self, request)).await),
             Route::Library(route) => Box::pin(self.library(request, route)).await,
             Route::Linked(route) => Box::pin(self.linked(request, route)).await,
             Route::Assisted(route) => Box::pin(self.assisted(request, route)).await,
@@ -170,6 +172,8 @@ impl<S: Services> Api<S> {
             Linked::Speech(route) => speech::serve(self, request, route).await,
             Linked::Music(route) => Box::pin(music::serve(self, request, route)).await,
             Linked::Backups(route) => backups::serve(self, request, route).await,
+            Linked::Diagnostics(route) => diagnostics::serve(self, request, route).await,
+            Linked::Copies(route) => Box::pin(copies::serve(self, request, route)).await,
             Linked::Alerts(route) => alerts::serve(self, request, route).await,
             Linked::Update(updates::Route) => updates::serve(self, request).await,
         }

@@ -66,7 +66,20 @@ class BackupRunning extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = context.words;
     final waiting = backups.running?['state'] != 'running';
-    final share = waiting ? null : backups.share;
+    return ProgressRow(
+      waiting ? w.backupsWaiting : w.backupsRunning,
+      waiting ? null : backups.share,
+    );
+  }
+}
+
+class ProgressRow extends StatelessWidget {
+  const ProgressRow(this.title, this.share, {super.key});
+  final String title;
+  final double? share;
+
+  @override
+  Widget build(BuildContext context) {
     return Semantics(
       container: true,
       liveRegion: true,
@@ -75,11 +88,7 @@ class BackupRunning extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            text(
-              waiting ? w.backupsWaiting : w.backupsRunning,
-              PhoneType.row,
-              tracking: -.12,
-            ),
+            text(title, PhoneType.row, tracking: -.12),
             gap(10),
             ClipRRect(
               borderRadius: BorderRadius.circular(3),
@@ -87,7 +96,7 @@ class BackupRunning extends StatelessWidget {
             ),
             gap(8),
             text(
-              w.backupsRunningNote,
+              context.words.backupsRunningNote,
               PhoneType.detail,
               color: muted,
               tracking: -.1,

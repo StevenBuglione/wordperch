@@ -15,6 +15,8 @@ pub trait Dial: std::fmt::Debug + Send + Sync {
 
 #[derive(Debug, Clone)]
 pub struct VoiceFormat {
+    pub plugin: String,
+    pub version: String,
     pub harness: Arc<dyn Harness>,
     pub spec: VoiceSpec,
 }

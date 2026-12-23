@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../data/reading_settings.dart';
 import '../../domain/focus_line.dart';
+import '../../domain/focus_turn.dart';
 import '../../speech/native_speaker.dart'
     if (dart.library.js_interop) '../../speech/web_speaker.dart';
 import '../../speech/speaker.dart';
@@ -26,7 +27,8 @@ class FocusPlayback {
   FocusLine _line = FocusLine('');
   int _index = 0;
   bool sentences = false;
-  bool mobilePace = false;
+  bool mobilePace = false, easesIn = false;
+  int _shown = 0;
   int get speed => mobilePace ? settings.phoneSpeed : settings.speed;
   int? previewPace;
   bool get playing => _timer != null || _speaker != null;
@@ -50,6 +52,13 @@ class FocusPlayback {
   }
 
   String get word => _line.sample(_index, count);
+  ({int start, int end, String text})? get place => _line.length == 0
+      ? null
+      : (
+          start: position,
+          end: _line[(_index + count).clamp(1, _line.length) - 1].end,
+          text: _line.text,
+        );
   String get context => _line.context(_index);
   String contextAt(double? preview) => preview == null
       ? context
@@ -97,21 +106,25 @@ class FocusPlayback {
       _speaker = _engine();
       unawaited(_speak(_generation, _speaker!));
     } else {
+      _shown = 0;
       _schedule();
     }
   }
 
   void _schedule() {
     final end = (_index + count).clamp(0, _line.length);
-    _timer = Timer(
-      _line.delay(_index, end, previewPace ?? speed, linger: settings.linger),
-      () {
-        if (_advance(end)) {
-          _schedule();
-          changed();
-        }
-      },
+    final delay = _line.delay(
+      _index,
+      end,
+      previewPace ?? speed,
+      linger: settings.linger,
     );
+    _timer = Timer(easesIn ? delay * focusEase(_shown++) : delay, () {
+      if (_advance(end)) {
+        _schedule();
+        changed();
+      }
+    });
   }
 
   bool _advance(int end) {

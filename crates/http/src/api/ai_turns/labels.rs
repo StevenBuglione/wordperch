@@ -76,7 +76,7 @@ mod tests {
             summary: None,
             count: None,
             chars: 0,
-            spent: false,
+            spent: None,
         })
     }
 

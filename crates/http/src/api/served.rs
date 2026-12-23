@@ -123,6 +123,7 @@ pub(super) mod tests {
             plugins: crate::api::Plugins::default(),
             music: state.join("music-files"),
             upkeep: crate::api::Upkeep::default(),
+            development_mode: false,
         };
         Api::<crate::Tested>::new(config, String::new(), Startup::default())
     }

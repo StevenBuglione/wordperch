@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import '../data/api.dart';
+import '../data/request_watch.dart';
 import '../domain/reading_pace.dart';
 import '../domain/store_build.dart';
 import 'book_lists.dart';
@@ -21,6 +22,8 @@ import 'sample_accounts.dart';
 import 'sample_books.dart';
 import 'sample_chapter.dart';
 import 'sample_devices.dart';
+import 'sample_diagnostics.dart';
+import 'sample_novel.dart';
 import 'sample_talk.dart';
 import 'study.dart';
 
@@ -40,10 +43,12 @@ class StudioLibrary {
     bool signedOut = false,
     bool paired = false,
     this.music,
+    this.novel,
   }) : _signedOut = signedOut,
        _display = SampleDisplay(paired);
   final SampleDisplay _display;
   final SampleMusic? music;
+  final SampleNovel? novel;
   final String? layout;
   final bool focusPractice;
   final printed = PrintedSamples();
@@ -56,6 +61,7 @@ class StudioLibrary {
   late final chats = SampleChats(connected: state != 'noAccount');
   final _reading = SampleReadingActions();
   final _owner = SampleOwner();
+  final _diagnostics = SampleDiagnostics();
   late final _devices = SampleDevices(state);
   final study = SampleStudy();
   bool _signedOut;
@@ -71,6 +77,7 @@ class StudioLibrary {
 
   late final _places = <String, Json>{
     if (state == 'edition') 'test': {'href': 'b', 'offset': 0, 'revision': 1},
+    'test': ?novel?.place,
   };
   final _talk = SampleTalk();
   final _agreement = SampleAgreement();
@@ -87,14 +94,17 @@ class StudioLibrary {
     return focusPractice && index == 0 ? '$line $focusPassage' : line;
   }
 
-  late final titles = music?.chapters ?? chapters;
+  late final titles = music?.chapters ?? novel?.titles ?? chapters;
+  String _text(String title, int index) => index == 0 && novel != null
+      ? novel!.text(title)
+      : sampleChapter(title, _line(index));
   static const _refs = 'abcdefghij';
-  static final _wordCounts = <(int, bool, int), List<int>>{};
+  final _wordCounts = <(int, bool, int), List<int>>{};
   List<int> _chapterWords(int index) => _wordCounts.putIfAbsent(
     (index, focusPractice && index == 0, titles.length),
     () => [
       for (final title in titles)
-        RegExp(r'\S+').allMatches(sampleChapter(title, _line(index))).length,
+        RegExp(r'\S+').allMatches(_text(title, index)).length,
     ],
   );
   static String id(int i) => i == 0 ? 'test' : 'v$i';
@@ -152,7 +162,9 @@ class StudioLibrary {
     required bool tv,
     http.Client Function(http.Client)? wrap,
     bool store = storeBuild,
+    RequestWatch? watch,
   }) => fixture(
+    watch: watch,
     store: store,
     wrap: wrap,
     tv: tv,
@@ -234,6 +246,7 @@ class StudioLibrary {
           'name': 'Alex',
           'role': 'reader',
           'wordPerchAccount': true,
+          'username': 'alex',
           'libraryAvailable': false,
         });
       }
@@ -336,6 +349,7 @@ class StudioLibrary {
         !_signedOut &&
         (path.startsWith('me/devices/') ||
             path.startsWith('me/admin') ||
+            path == 'me/password' ||
             _administers &&
                 (path == 'admin/link' ||
                     path.startsWith('admin/trusted-devices') ||
@@ -347,7 +361,7 @@ class StudioLibrary {
       );
       if (result == null) {
         return http.Response(
-          path == 'me/admin/open'
+          path == 'me/admin/open' || path == 'me/password'
               ? '{"code":"admin_proof_rejected"}'
               : '{"code":"admin_device_not_trusted"}',
           403,
@@ -355,6 +369,15 @@ class StudioLibrary {
       }
       if (path == 'me/admin/open') _administers = true;
       return result == true ? http.Response('', 204) : jsonReply(result);
+    }
+    if (!tv && !_signedOut && path.startsWith('me/diagnostics')) {
+      return _diagnostics.mine(r.method, path);
+    }
+    if (_administers &&
+        !tv &&
+        !_signedOut &&
+        path.startsWith('admin/diagnostics')) {
+      return _diagnostics.server(r.method, path, r.body);
     }
     if (path.startsWith('admin/') || path.startsWith('metadata/')) {
       if (!_administers || tv || _signedOut) {
@@ -938,9 +961,7 @@ class StudioLibrary {
         'expiresAt': 4102444800,
       });
     }
-    final texts = [
-      for (final chapter in titles) sampleChapter(chapter, _line(i)),
-    ];
+    final texts = [for (final chapter in titles) _text(chapter, i)];
     if (path.endsWith('/read-ranges/reach')) {
       return jsonReply({
         'href': 'a',

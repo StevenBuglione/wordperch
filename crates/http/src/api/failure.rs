@@ -99,6 +99,7 @@ fn missing(code: &str) -> Option<u16> {
         | "suggestion_not_found"
         | "bookmark_not_found"
         | "feedback_not_found"
+        | "problem_not_found"
         | "push_device_not_found"
         | "credential_not_found"
         | "credential_slot_not_found"
@@ -205,6 +206,7 @@ fn admin_conflicts(code: &str) -> Option<u16> {
     matches!(
         code,
         "admin_linked_elsewhere"
+            | "admin_account_protected"
             | "admin_needs_password"
             | "admin_code_needed"
             | "admin_not_appointed"
@@ -358,6 +360,7 @@ fn refused_requests(code: &str) -> Option<u16> {
 fn unavailable(code: &str) -> Option<u16> {
     Some(match code {
         "display_pairing_limit"
+        | "diagnostics_unavailable"
         | "local_provider_busy"
         | "too_many_bookmarks"
         | "too_many_push_devices"

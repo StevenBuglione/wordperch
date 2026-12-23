@@ -5,6 +5,7 @@ pub mod bench;
 pub mod checks;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod contract;
+mod form;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod rehearsal;
 pub mod terminal;
@@ -33,6 +34,7 @@ pub use bindings::exports::wordperch::plugin::harness::{
     FunctionResult, HeardPiece, Image, Input, Model, Operation, OperationKind, Outcome, Output, Piece, Problem,
     ProposedAction, Speaker, Support, Task, Tools, Usage, VoiceFunction, WorkState,
 };
+pub use form::form;
 pub use translator::{REVISION, Replies, Translator};
 #[cfg(not(target_arch = "wasm32"))]
 pub use wordperch_plugin::manifest::{

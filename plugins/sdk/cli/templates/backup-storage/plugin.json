@@ -1,0 +1,19 @@
+{
+  "id": "__name__",
+  "name": "__label__",
+  "version": "0.1.0",
+  "api": 2,
+  "apiMinor": 3,
+  "description": "Keeps encrypted copies of the server's backups on a file server you run.",
+  "author": "",
+  "permissions": ["network:service"],
+  "provides": [{ "contract": "backup-storage", "version": 1 }],
+  "backupStorage": { "signs": "KEY" },
+  "data": {
+    "sends": "Encrypted copies of the server's backups. Only your recovery key opens them",
+    "to": "The file server the owner entered",
+    "kept": "Until WordPerch deletes an old copy",
+    "paidBy": "OWNER",
+    "signIn": "OWNER_KEY"
+  }
+}

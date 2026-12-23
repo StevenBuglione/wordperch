@@ -32,6 +32,7 @@ A password is the last resort, and it is labelled as one in Settings.
 - **A restore opens with the same key file.** With another key, every secret reads as missing (`credential_required`) and each reader links again. Nothing is half-readable.
 - **A server never replaces a lost key by itself.** It [makes its first key](household-setup.md#the-encryption-key) only when the database holds nothing sealed.
 - **Deleting a profile deletes the reader's data key and secrets.** The audit stays. Copies of their ciphertext in later backups can no longer be opened, even with the installation key. Backups taken before the deletion still hold the old wrapped key; the operations guide covers retention.
+- **An encrypted [backup copy](backup-storage.md) holds the installation key**, inside a record only the owner's recovery key opens. Without it a new server couldn't read anyone's secrets.
 - **Rotating the installation key** is future work. Only the per-reader data keys need rewrapping, not every secret.
 
 ## Alternatives considered

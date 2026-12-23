@@ -9,9 +9,12 @@ import 'package:material_ui/material_ui.dart';
 import '../data/access.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
+import '../data/diagnostics/reports.dart';
+import '../data/offline/storage.dart' show ownerKey;
 import '../data/reader_account.dart';
 import '../data/system_shelf.dart';
 import '../domain/ai_account.dart';
+import '../domain/device_report.dart' show screenName;
 import '../kit.dart';
 import '../ui/clock_ink.dart';
 import 'access_page.dart';
@@ -19,6 +22,7 @@ import 'climb.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'devices/approval_watch.dart';
+import 'diagnostics/mark.dart';
 import 'empty_library.dart';
 import 'finish_account.dart';
 import 'i18n/language.dart';
@@ -27,6 +31,7 @@ import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'pair_screen.dart';
 import 'session_host.dart';
 import 'setup_page.dart';
+import 'signed_in_check.dart';
 import 'television.dart';
 import 'welcome.dart';
 import 'workspace.dart';
@@ -83,14 +88,41 @@ class _ReaderApplication extends State<ReaderApplication> {
   );
   late Future<_Start> start;
   int generation = 0;
-  late ReaderNavigation routes = ReaderNavigation(widget.history);
+  late ReaderNavigation routes = _navigation();
+  late final reports = DeviceReports.of(widget.api);
   late ReaderLocation link = ReaderLocation(widget.startPath);
   bool entered = false, setupLater = false, finishAsked = false;
+  SignedInCheck? _check;
   @override
   void initState() {
     super.initState();
     widget.style?.addListener(_restyle);
     start = _restore();
+  }
+
+  ReaderNavigation _navigation() =>
+      ReaderNavigation(widget.history)..shown = reports == null ? null : _shown;
+
+  void _shown(ReaderLocation place) => scheduleMicrotask(
+    () => reports?.shows(
+      screenName(place.parts, tv: widget.api.isDisplay),
+      book: const {'book', 'reader'}.contains(place.key) ? place.id : null,
+    ),
+  );
+
+  void _belongs(String? reader) {
+    final reports = this.reports;
+    if (reports == null) return;
+    final api = widget.api;
+    unawaited(
+      reader == null
+          ? reports.signedOut()
+          : reports.signedIn(
+              api,
+              ownerKey(api.server, reader, display: api.isDisplay),
+            ),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => reports.started());
   }
 
   void _language(int version) {
@@ -113,8 +145,10 @@ class _ReaderApplication extends State<ReaderApplication> {
       if (!e.unavailable || link.key == 'admin' || link.key == 'setup') rethrow;
       final offline = await offlineLibrary(widget.api);
       if (offline == null) rethrow;
+      _belongs(offline.reader);
       return (reader: null, entrance: null, offline: offline);
     }
+    _belongs(identity?.id);
     if (identity == null) unawaited(const SystemShelf().clear());
     return (
       reader: identity,
@@ -126,18 +160,21 @@ class _ReaderApplication extends State<ReaderApplication> {
   }
 
   void reset([ReaderIdentity? identity]) {
-    widget.api.onUnauthorized = null;
+    _unwatch();
     if (!mounted) return;
     PaintingBinding.instance.imageCache.clear();
     PaintingBinding.instance.imageCache.clearLiveImages();
     setState(() {
       generation++;
-      if (identity != null) _language(generation);
+      if (identity != null) {
+        _belongs(identity.id);
+        _language(generation);
+      }
       if (entered || const {'setup', 'admin', 'signin'}.contains(link.key)) {
         link = ReaderLocation.home;
       }
       routes.close();
-      routes = ReaderNavigation(widget.history);
+      routes = _navigation();
       start = identity == null
           ? _restore()
           : Future.value((reader: identity, entrance: null, offline: null));
@@ -158,6 +195,20 @@ class _ReaderApplication extends State<ReaderApplication> {
         child: child,
       );
 
+  void _watch(ReaderIdentity reader) {
+    if (_check?.reader.id != reader.id) {
+      _check?.close();
+      _check = SignedInCheck(reader, ask: access.restore, left: reset);
+    }
+    widget.api.onUnauthorized = _check!.refused;
+  }
+
+  void _unwatch() {
+    widget.api.onUnauthorized = null;
+    _check?.close();
+    _check = null;
+  }
+
   void postponeSetup() {
     setupLater = true;
     reset();
@@ -165,7 +216,7 @@ class _ReaderApplication extends State<ReaderApplication> {
 
   @override
   void dispose() {
-    widget.api.onUnauthorized = null;
+    _unwatch();
     routes.close();
     widget.style?.removeListener(_restyle);
     widget.api.close();
@@ -210,7 +261,9 @@ class _ReaderApplication extends State<ReaderApplication> {
                         ? Brightness.dark
                         : Brightness.light,
                     show: ClockInk.onSystem,
-                    child: ClockTap(child: child!),
+                    child: ClockTap(
+                      child: DevelopmentMark(widget.api, child: child!),
+                    ),
                   ),
           ),
         ),
@@ -297,7 +350,7 @@ class _ReaderApplication extends State<ReaderApplication> {
               if (s.reader case final reader?) {
                 if (!reader.libraryAvailable && !widget.api.isDisplay) {
                   entered = true;
-                  widget.api.onUnauthorized = reset;
+                  _watch(reader);
                   return _finishing(reader, EmptyLibrary(access, reader));
                 }
                 final style = StyleScope.of(context);
@@ -307,7 +360,7 @@ class _ReaderApplication extends State<ReaderApplication> {
                   return Welcome(reader.name);
                 }
                 entered = true;
-                widget.api.onUnauthorized = reset;
+                _watch(reader);
                 final workspace = Builder(
                   builder: (context) => MediaQuery(
                     data: MediaQuery.of(

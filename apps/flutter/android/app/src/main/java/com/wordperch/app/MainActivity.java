@@ -24,6 +24,7 @@ public class MainActivity extends FlutterActivity {
         super.onActivityResult(request, result, data);
     }
     private BiometricsBridge biometrics;
+    private DiagnosticsBridge diagnostics;
     private LockBridge lock;
     private VoiceBridge voice;
     private AlertBridge alerts;
@@ -81,6 +82,8 @@ public class MainActivity extends FlutterActivity {
         paragraphs = null;
         if (lock != null) lock.dispose();
         lock = null;
+        if (diagnostics != null) diagnostics.dispose();
+        diagnostics = null;
         if (biometrics != null) biometrics.dispose();
         biometrics = null;
         if (voice != null) voice.dispose();
@@ -101,6 +104,8 @@ public class MainActivity extends FlutterActivity {
     @Override
     public void configureFlutterEngine(@NonNull FlutterEngine engine) {
         super.configureFlutterEngine(engine);
+        DiagnosticsBridge.watch(getApplicationContext());
+        diagnostics = new DiagnosticsBridge(getApplicationContext(), engine.getDartExecutor().getBinaryMessenger());
         detachAccounts = AccountPreview.attach(getApplicationContext(), engine.getDartExecutor().getBinaryMessenger());
         dictation = new DictationBridge(this, engine.getDartExecutor().getBinaryMessenger());
         alerts = new AlertBridge(this, engine.getDartExecutor().getBinaryMessenger());

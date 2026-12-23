@@ -42,6 +42,11 @@ admin_trust::trait AdminTrust< D : Db >::fn redeemer (db : & D :: Conn , token :
 admin_trust::trait AdminTrust< D : Db >::fn trusted (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Vec < Trusted > , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn unlink (tx : & D :: Tx < '_ > , now : i64) -> Result < () , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn waiting (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Vec < Waiting > , D :: Failure >
+attempts::# [derive (Default)] pub struct Attempts (Mutex < HashMap < [u8 ; 32] , Tried > >) ;
+attempts::impl Attempts : fmt :: Debug
+attempts::impl Attempts::fn begin (& self , session : [u8 ; 32] , now : i64) -> bool
+attempts::impl Attempts::fn fmt (& self , f : & mut fmt :: Formatter < '_ >) -> fmt :: Result
+attempts::impl Attempts::fn proved (& self , session : & [u8 ; 32])
 contract::const CODE: & str
 contract::devices::fn a_device_is_listed_renamed_and_signed_out_by_its_reader < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Devices < D > + OutsideIdentity < D > ,
 contract::devices::fn only_the_linked_reader_can_ask_a_trusted_device < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : AdminTrust < D > + Devices < D > + OutsideIdentity < D > + Owner < D > ,
@@ -178,8 +183,10 @@ keys::trait Keys< D : Db >::fn log_use (db : & D :: Conn , access : & Access , m
 keys::trait Keys< D : Db >::fn revoke (db : & D :: Tx < '_ > , principal : Option < & str > , id : & str , now : i64) -> Result < () , D :: Failure >
 keys::trait Keys< D : Db >::fn scope_for (method : & str , path : & str) -> Option < & 'static str >
 keys::trait Keys< D : Db >::fn token_shaped (token : & str) -> bool
+local::# [derive (Clone , Copy)] pub enum OwnProof < 'a > { Password (& 'a str) , TrustedDevice (& 'a str) , }
 local::# [derive (Clone , Copy)] pub struct Enrollment < 'a > { pub username : & 'a str , pub password : & 'a str , pub invitation : & 'a str , pub reader_session : Option < & 'a str > , }
 local::# [derive (Clone , Copy)] pub struct NewAccount < 'a > { pub token : & 'a str , pub username : & 'a str , pub password : & 'a str , }
+local::# [derive (Clone , Copy)] pub struct NewPassword < 'a > { pub token : & 'a str , pub proof : OwnProof < 'a > , pub password : & 'a str , }
 local::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Way { Passkey , Outside , }
 local::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct Invitation { pub code : String , pub username : String , pub expires_at : i64 , }
 local::impl Enrolled : std :: fmt :: Debug
@@ -188,8 +195,16 @@ local::impl Enrollment < '_ > : std :: fmt :: Debug
 local::impl Enrollment < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 local::impl NewAccount < '_ > : std :: fmt :: Debug
 local::impl NewAccount < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+local::impl NewPassword < '_ > : std :: fmt :: Debug
+local::impl NewPassword < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+local::impl OwnProof < '_ > : std :: fmt :: Debug
+local::impl OwnProof < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+local::impl Renewed : std :: fmt :: Debug
+local::impl Renewed::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 local::pub struct Enrolled { pub token : String , pub recovery_code : String , }
+local::pub struct Renewed { pub principal : String , pub recovery_code : String , pub ended : Vec < [u8 ; 32] > , }
 local::trait Local< D : Db >
+local::trait Local< D : Db >::fn choose_password (store : & D :: Store , request : NewPassword < '_ > , now : i64) -> Result < Renewed , D :: Failure >
 local::trait Local< D : Db >::fn end_replaced_sessions (tx : & D :: Tx < '_ >) -> Result < usize , D :: Failure >
 local::trait Local< D : Db >::fn enroll (store : & D :: Store , request : Enrollment < '_ > , now : i64) -> Result < Enrolled , D :: Failure >
 local::trait Local< D : Db >::fn enrolled (db : & D :: Conn , reader : & str) -> Result < bool , D :: Failure >

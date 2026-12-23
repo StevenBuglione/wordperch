@@ -8,7 +8,7 @@ An admin sees ten rows. Everyone else sees nine, without Your server.
 
 | Row | What it holds |
 | --- | --- |
-| Account | Profile, sign-in, passkeys, [App lock](app-lock.md), **Your data**, sign out. **Advanced** has the reader's own automations and scripts. |
+| Account | Profile, sign-in, password, passkeys, [App lock](app-lock.md), **Your data**, sign out. **Advanced** has the reader's own automations and scripts. |
 | Inbox | New books, guides, replies and sign-in notices, with the number not read yet. |
 | Reading activity | Time read, streaks, finished books and goals. |
 | Theme & text | App theme, text size, font, the reader's own fonts, Focus theme, language, and switches for what the device can't tell us. |
@@ -31,6 +31,8 @@ After the code, the phone asks **Make Sam the admin of this server?** One tap li
 ## Your server
 
 The first line says **Everything's running**, or a card names each problem the server found, with the fix and **Not now**. **Not now** puts a card away for three days; until then the page says **1 thing set aside**, which opens it again. What setup left comes next, with **I'm done**. Below it are People, Libraries, Plugins, Backups, Updates, the server's name and Advanced. **Updates** is about WordPerch on the server; plugins have their own **Plugin updates** page, inside Plugins.
+
+**Backups** also has **Copies elsewhere**: [encrypted copies in S3 storage](backup-storage.md#on-the-phone).
 
 | Before | On a phone now |
 | --- | --- |

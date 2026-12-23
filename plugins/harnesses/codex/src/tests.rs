@@ -88,6 +88,15 @@ fn everything_live_voice_sends_is_in_the_manifest() {
     assert_eq!(bench.refused, Vec::<String>::new());
 }
 
+const OFF: [&str; 6] = [
+    "shell_tool",
+    "view_image",
+    "apps",
+    "plugins",
+    "goals",
+    "image_generation",
+];
+
 #[test]
 fn the_command_line_offers_only_wordperchs_tools() {
     let values = wordperch_harness::Values {
@@ -102,7 +111,9 @@ fn the_command_line_offers_only_wordperchs_tools() {
     assert_eq!(arguments.first().map(String::as_str), Some("exec"));
     assert_eq!(arguments.last().map(String::as_str), Some("-"));
     assert!(arguments.windows(2).any(|pair| pair == ["-m", "gpt-first"]));
-    assert!(arguments.contains(&"features.shell_tool=false".to_owned()));
+    for unused in OFF {
+        assert!(arguments.contains(&format!("features.{unused}=false")), "{unused}");
+    }
     assert!(arguments.contains(&"mcp_servers.wordperch.url=\"http://10.88.0.2:8090/mcp\"".to_owned()));
     let talk = |voice| {
         let values = wordperch_harness::Values {
@@ -112,6 +123,9 @@ fn the_command_line_offers_only_wordperchs_tools() {
         spec().conversation.unwrap().arguments(values).unwrap()
     };
     let own = talk(None);
+    for unused in OFF {
+        assert!(own.contains(&format!("features.{unused}=false")), "{unused} in a talk");
+    }
     assert_eq!(own.last().map(String::as_str), Some("stdio://"));
     assert!(own.iter().all(|argument| !argument.contains("realtime.voice")));
     let voices = spec().voices;

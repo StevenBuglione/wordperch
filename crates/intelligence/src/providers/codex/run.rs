@@ -158,7 +158,10 @@ impl Inner {
         let step = Step::new(Arc::clone(&self), containers, &reader, stored, claim);
         let (_stop, stopped) = tokio::sync::oneshot::channel::<()>();
         let limit = request.patience(self.times.run);
-        let ran = tokio::spawn(async move { stepped(step, harness, arguments, asked, limit, stopped).await }).await;
+        let ran = tokio::spawn(wordperch_signals::carry(stepped(
+            step, harness, arguments, asked, limit, stopped,
+        )))
+        .await;
         let answer = ran.unwrap_or_else(|_| Err(CodexFailure::new(CodexProblem::Failed, "the step ended")));
         let answer = answer.map_err(|f| failure(&f))?;
         Ok(TaskResult {

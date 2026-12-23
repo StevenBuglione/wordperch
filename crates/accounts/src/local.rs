@@ -1,4 +1,5 @@
 mod enrollment;
+mod new_password;
 mod service;
 pub(crate) mod ways;
 
@@ -9,10 +10,12 @@ use wordperch_store::Store;
 
 pub(crate) use enrollment::Prepared;
 pub use enrollment::{enroll, finish, invite};
+pub use new_password::{choose_password, replace_password, resettable};
 
 use crate::reader::{self, Grant};
 use crate::{Error, Result, devices, provider_sessions, secret_token, token_shaped};
 use enrollment::{encode, handle};
+use new_password::{Replacement, SignedIn};
 
 const INVALID: &str = "invalid_account_credentials";
 const SIGN_IN: Error = Error::Failure("sign_in_required");
@@ -110,11 +113,11 @@ pub fn recover(store: &Store, username: &str, code: &str, password: &str, now: i
             )
             .optional()?
             .ok_or(Error::Failure(INVALID))?;
-        let renewed = ways::Renewed {
+        Replacement {
             password: &encoded,
             recovery_code: &replacement,
-        };
-        ways::renew(tx, &id, &renewed, now)?;
+        }
+        .save(tx, &id, SignedIn::Nowhere, now)?;
         Ok(replacement)
     })
 }

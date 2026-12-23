@@ -80,7 +80,8 @@ Rules the server enforces:
 - An API key, a plugin, a TV or an account that isn't linked can never open, ask, approve or link.
 - Every change checks the request's origin.
 - Five wrong proofs lock a device for 15 minutes. All attempts on the server share a rate limit.
-- Signing out a device, changing or recovering the password, and signing out everywhere end its trust and any administration it has open.
+- Signing out a device, recovering the password and signing out everywhere end its trust and any administration it has open. [Choosing a new password](independent-accounts.md#choosing-a-new-password) keeps the device it was chosen on and ends the others.
+- The same secret can choose a new account password when the old one is forgotten. It shares the lock on wrong proofs above.
 - Recovering the installation with a server code removes the linked account and every trusted device.
 - The app lock never counts as a confirmation, whether it was opened with its password or with Face ID.
 

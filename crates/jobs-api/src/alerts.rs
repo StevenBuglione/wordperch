@@ -6,6 +6,8 @@ pub const SNOOZE: i64 = 3 * 86_400;
 pub enum AlertKind {
     BackupFailed,
     BackupMissing,
+    CopyFailed,
+    CopyGone,
     DiskFull,
     LibrarySilent,
     ApprovalWaiting,
@@ -13,9 +15,11 @@ pub enum AlertKind {
 }
 
 impl AlertKind {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 8] = [
         Self::BackupFailed,
         Self::BackupMissing,
+        Self::CopyFailed,
+        Self::CopyGone,
         Self::DiskFull,
         Self::LibrarySilent,
         Self::ApprovalWaiting,
@@ -26,6 +30,8 @@ impl AlertKind {
         match self {
             Self::BackupFailed => "backup_failed",
             Self::BackupMissing => "backup_missing",
+            Self::CopyFailed => "copy_failed",
+            Self::CopyGone => "copy_gone",
             Self::DiskFull => "disk_full",
             Self::LibrarySilent => "library_silent",
             Self::ApprovalWaiting => "approval_waiting",
@@ -36,7 +42,7 @@ impl AlertKind {
     pub const fn action(self) -> Option<&'static str> {
         match self {
             Self::BackupFailed | Self::BackupMissing => Some("back_up"),
-            Self::DiskFull => Some("open_backups"),
+            Self::CopyFailed | Self::CopyGone | Self::DiskFull => Some("open_backups"),
             Self::LibrarySilent => Some("open_libraries"),
             Self::ApprovalWaiting => Some("open_plugins"),
             Self::ServerUpdate => Some("open_update"),

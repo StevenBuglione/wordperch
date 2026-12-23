@@ -63,6 +63,7 @@ pub(crate) async fn loaded(
     Ok(Arc::new(Loaded {
         id: manifest.id,
         name: manifest.name,
+        version: manifest.version,
         spec,
         support,
         harness: Arc::new(translator),
@@ -125,6 +126,8 @@ fn format() -> Option<VoiceFormat> {
     }
     let translator = Translator::of(engine, &package.component, Bounds::default()).ok()?;
     Some(VoiceFormat {
+        plugin: package.manifest.id,
+        version: package.manifest.version,
         harness: Arc::new(translator),
         spec,
     })

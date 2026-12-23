@@ -3,8 +3,9 @@ use axum::http::Method;
 use super::table::{intelligence, pages, segment};
 use super::{
     Api, account, admin_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant, automations,
-    backups, books, catalog, covers, detail, home, jobs, library_setup, limit, marketplace, mcp, metadata, music, opds,
-    owner, plugins, push, readers, reading, reading_apps, signed_in, speech, study, study_ops, updates, voice,
+    backups, books, catalog, copies, covers, detail, diagnostics, home, jobs, library_setup, limit, marketplace, mcp,
+    metadata, music, opds, owner, plugins, push, readers, reading, reading_apps, signed_in, speech, study, study_ops,
+    updates, voice,
 };
 use crate::Services;
 
@@ -16,6 +17,7 @@ pub(super) enum Route {
     SignIn(SignIn),
     SignedIn(signed_in::Route),
     AdminAccess(admin_access::Route),
+    NewPassword,
     Library(Library),
     Linked(Linked),
     Assisted(Assisted),
@@ -101,7 +103,9 @@ pub(super) enum Linked {
     Speech(speech::Route),
     Music(music::Route),
     Backups(backups::Route),
+    Copies(copies::Route),
     Alerts(alerts::Route),
+    Diagnostics(diagnostics::Route),
     Update(updates::Route),
 }
 
@@ -126,6 +130,7 @@ impl Route {
             | Self::SignIn(_)
             | Self::SignedIn(_)
             | Self::AdminAccess(_)
+            | Self::NewPassword
             | Self::Library(_)
             | Self::Linked(_)
             | Self::Assisted(
@@ -200,7 +205,7 @@ impl<S: Services> Api<S> {
         ) {
             Some(&self.sign_in)
         } else if matches!(route, Route::AdminAccess(action) if action.proves())
-            || matches!(route, Route::SignedIn(signed_in::Route::EndOthers))
+            || matches!(route, Route::NewPassword | Route::SignedIn(signed_in::Route::EndOthers))
         {
             Some(&self.admin_access)
         } else if route.opds() {
@@ -268,6 +273,7 @@ fn fixed(method: &Method, local: &str) -> Option<Route> {
         (&Method::GET, "setup/status") => Route::Setup(Setup::Status),
         (&Method::POST, "setup/claim") => Route::Setup(Setup::Claim),
         (&Method::GET, "me") => Route::Setup(Setup::Me),
+        (&Method::POST, "me/password") => Route::NewPassword,
         (&Method::POST, "auth/logout") => Route::Setup(Setup::Logout),
         (&Method::GET, "capabilities") => Route::Setup(Setup::Capabilities),
         (&Method::POST, "pairings") => Route::Devices(Devices::PairingCreate),
@@ -373,8 +379,18 @@ fn administered(method: &Method, local: &str) -> Found {
     if local.starts_with("admin/jobs") || local == "jobs" || local == "display/jobs" {
         return Found::of(jobs::route(method, local).map(|route| Route::Library(Library::Jobs(route))));
     }
+    if local.starts_with("admin/backup-storage") {
+        return Found::of(copies::route(method, local).map(|route| Route::Linked(Linked::Copies(route))));
+    }
     if local.starts_with("admin/backups") {
         return Found::of(backups::route(method, local).map(|route| Route::Linked(Linked::Backups(route))));
+    }
+    if ["admin/", "me/", "display/me/"].iter().any(|owner| {
+        local
+            .strip_prefix(owner)
+            .is_some_and(|rest| rest.starts_with("diagnostics"))
+    }) {
+        return Found::of(diagnostics::route(method, local).map(|route| Route::Linked(Linked::Diagnostics(route))));
     }
     if local.starts_with("admin/alerts") {
         return Found::of(alerts::route(method, local).map(|route| Route::Linked(Linked::Alerts(route))));

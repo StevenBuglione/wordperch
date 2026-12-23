@@ -9,10 +9,12 @@ import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
 import '../settings/route.dart';
 import 'agent_program_row.dart';
+import 'backup_copies.dart';
 import 'backup_details.dart';
 import 'common.dart';
+import 'copy_words.dart';
+import 'decision_sheet.dart';
 import 'phone_style.dart';
-import 'restore_decision.dart';
 import 'restore_progress.dart';
 
 class BackupsPage extends StatefulWidget {
@@ -68,7 +70,7 @@ class _BackupsPageState extends State<BackupsPage> {
       setState(() => _missed(e));
     }
     final following = _watch != null && !_watch!.ended;
-    if (following || _found?.running != null) _timer = Timer(_pause, _look);
+    if (following || (_found?.busy ?? false)) _timer = Timer(_pause, _look);
   }
 
   void _take(Json data) {
@@ -76,15 +78,49 @@ class _BackupsPageState extends State<BackupsPage> {
     if (_watch == null && found.restoring) {
       _watch = RestoreWatch(found.restore!['backup'] as String, DateTime.now());
     }
+    if (_watch == null && found.bringing) {
+      _watch = RestoreWatch.ofCopy(found.restore, DateTime.now());
+    }
     _found = found;
     _failure = null;
-    _watch?.heard(found.restore);
+    _watch
+      ?..fetching(found)
+      ..heard(found.restore);
   }
 
   void _missed(Object failure) {
     if (_watch?.missed(failure, DateTime.now()) ?? false) return;
     _watch = null;
     _failure = humanError(failure);
+  }
+
+  Future<void> _bringBack(Json chosen) async {
+    _timer?.cancel();
+    _turn++;
+    setState(() => _busy = true);
+    final earlier = _found?.restore;
+    try {
+      final reply = await widget.api.call(
+        Operation.restoreBackupCopy,
+        body: chosen,
+      );
+      if (!mounted) return;
+      setState(() {
+        _watch = RestoreWatch.ofCopy(earlier, DateTime.now());
+        _take(reply.object);
+      });
+    } on Object catch (e) {
+      if (mounted) toast(context, copyRefusal(context.words, e));
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    await _look();
+  }
+
+  void _changed(Json data) {
+    if (!mounted) return;
+    setState(() => _take(data));
+    unawaited(_look());
   }
 
   Future<void> _send(
@@ -139,11 +175,13 @@ class _BackupsPageState extends State<BackupsPage> {
       case BackupChoice.restore:
         final changes = await _changes(backup);
         if (!mounted) return;
-        final agreed = await showPanel<bool>(
+        final agreed = await showDecision(
           context,
-          RestoreDecision(restoreWarning(w, date, changes)),
+          w.backupsRestoreTitle,
+          restoreWarning(w, date, changes),
+          w.backupsRestoreConfirm,
         );
-        if (agreed == true && mounted) {
+        if (agreed && mounted) {
           await _send(Operation.restoreServerBackup, backup: backup);
         }
       case BackupChoice.delete:
@@ -167,7 +205,7 @@ class _BackupsPageState extends State<BackupsPage> {
         RestoreProgress(watch, () {
           setState(() => _watch = null);
           unawaited(_look());
-        }),
+        }, copying: _found?.storage != null),
       ];
     }
     final found = _found;
@@ -184,13 +222,25 @@ class _BackupsPageState extends State<BackupsPage> {
           ),
       ];
     }
-    return [_summary(found), if (found.saved.isNotEmpty) _saved(found)];
+    return [
+      _summary(found),
+      if (found.copies && displayOf(context).mobile)
+        BackupCopiesGroup(
+          widget.api,
+          found,
+          busy: _busy,
+          changed: _changed,
+          restore: _bringBack,
+        ),
+      if (found.saved.isNotEmpty) _saved(found),
+    ];
   }
 
   Widget _summary(ServerBackups found) {
     final w = context.words;
     final accent = Tones.of(context).accent;
     final last = found.last;
+    final copying = found.storage?.on == true && displayOf(context).mobile;
     return PhoneGroup([
       if (_failure case final failure?) PhoneRow(failure, onTap: _look),
       PhoneRow(
@@ -221,7 +271,7 @@ class _BackupsPageState extends State<BackupsPage> {
         BackupRunning(found)
       else
         PhoneRow(
-          w.backupsNow,
+          copying ? w.copiesNow : w.backupsNow,
           leading: WpGlyph(
             Icons.download_outlined,
             size: 23,
@@ -231,7 +281,10 @@ class _BackupsPageState extends State<BackupsPage> {
           disclosure: false,
           onTap: _busy
               ? null
-              : () => _send(Operation.startBackupJob, answers: false),
+              : () => _send(
+                  copying ? Operation.copyBackupNow : Operation.startBackupJob,
+                  answers: false,
+                ),
         ),
     ], footer: found.nightly ? w.backupsNightlyNote : w.backupsNoNightlyNote);
   }

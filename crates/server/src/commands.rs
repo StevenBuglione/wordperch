@@ -7,11 +7,13 @@ use std::process::ExitCode;
 use wordperch_accounts::owner::{self, FirstStart};
 use wordperch_store::snapshot::{self, SnapshotError};
 use wordperch_store::{DATABASE_FILE, Folders, Store};
+use wordperch_telemetry::Kept;
+use wordperch_telemetry_api::{Erase, Records as _};
 
-pub(crate) const USAGE: &str = "Usage: wordperch [relay|admin claim|admin recover|admin appoint [<reader>] [<phone>]|admin init-key|agents check|\
+pub(crate) const USAGE: &str = "Usage: wordperch [relay|admin claim|admin recover|admin appoint [<reader>] [<phone>]|admin password [<username>]|admin init-key|agents check|\
 backup create <directory>|backup create-with-originals <directory>|backup verify <directory>|\
 backup restore <snapshot> <new-state-directory>|backup export-since <snapshot> <writes.json>|\
-backup import-writes <writes.json>]";
+backup import-writes <writes.json>|diagnostics export <file.jsonl.gz>|diagnostics delete]";
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Line {
@@ -23,10 +25,13 @@ pub(crate) enum Line {
     Claim,
     Recover,
     Appoint(Option<String>, Option<String>),
+    Password(Option<String>),
     InitKey,
     AgentsCheck,
     ExportSince(PathBuf, PathBuf),
     ImportWrites(PathBuf),
+    Diagnostics(PathBuf),
+    ForgetDiagnostics,
     Usage,
 }
 
@@ -41,6 +46,8 @@ impl Line {
                 Self::ExportSince(snapshot.into(), target.into())
             }
             (["backup", "import-writes", _], [_, _, file]) => Self::ImportWrites(file.into()),
+            (["diagnostics", "export", _], [_, _, file]) => Self::Diagnostics(file.into()),
+            (["diagnostics", "delete"], _) => Self::ForgetDiagnostics,
             (["backup", "create", _], [_, _, target]) => Self::Create(target.into()),
             (["backup", "create-with-originals", _], [_, _, target]) => Self::CreateWithOriginals(target.into()),
             (["admin", "claim"], _) => Self::Claim,
@@ -50,6 +57,8 @@ impl Line {
             (["admin", "appoint", reader, phone], _) if name(reader) && name(phone) => {
                 Self::Appoint(Some((*reader).to_owned()), Some((*phone).to_owned()))
             }
+            (["admin", "password"], _) => Self::Password(None),
+            (["admin", "password", username], _) if name(username) => Self::Password(Some((*username).to_owned())),
             (["admin", "init-key"], _) => Self::InitKey,
             (["agents", "check"], _) => Self::AgentsCheck,
             _ => Self::Usage,
@@ -67,6 +76,8 @@ pub(crate) fn run(line: Line) -> ExitCode {
         Line::AgentsCheck => agents_check(),
         Line::ExportSince(snapshot, target) => export_since(&snapshot, &target),
         Line::ImportWrites(file) => import_writes(&file),
+        Line::Diagnostics(file) => diagnostics(&file),
+        Line::ForgetDiagnostics => forget_diagnostics(),
         Line::Usage => Err(USAGE.to_owned()),
         Line::Verify(source) => snapshot::verify(&source).map(|m| Some(m.to_line())).map_err(said),
         Line::Restore(source, target) => snapshot::restore(&source, &target, wordperch_store::migrations())
@@ -77,6 +88,7 @@ pub(crate) fn run(line: Line) -> ExitCode {
         Line::Claim => issue(false),
         Line::Recover => issue(true),
         Line::Appoint(reader, phone) => crate::appoint::command(reader.as_deref(), phone.as_deref()),
+        Line::Password(username) => crate::password::command(username.as_deref()),
         Line::InitKey => init_key(std::env::var_os("WORDPERCH_KEY_FILE")).map(|()| None),
     };
     finish(answer)
@@ -141,6 +153,38 @@ fn import_writes(file: &Path) -> Result<Option<String>, String> {
     let (store, _) = store()?;
     let imported = wordperch_store::writes::import_writes(&store, file).map_err(|e| e.to_string())?;
     Ok(Some(imported.to_json()))
+}
+
+fn records() -> Result<Kept, String> {
+    let folders = Folders::from_env().map_err(|e| e.to_string())?;
+    if !folders.state.join(wordperch_telemetry_api::FILE).exists() {
+        return Err("this server has recorded nothing yet".to_owned());
+    }
+    Kept::open(&folders.state, crate::VERSION.trim()).map_err(|e| e.to_string())
+}
+
+fn diagnostics(target: &Path) -> Result<Option<String>, String> {
+    let records = records()?;
+    let file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(target)
+        .map_err(|error| file_error(target, &error))?;
+    let mut packed = flate2::write::GzEncoder::new(file, flate2::Compression::default());
+    records.file(None, None, &mut packed).map_err(|e| e.to_string())?;
+    packed.finish().map_err(|error| file_error(target, &error))?;
+    Ok(Some(format!(
+        "Wrote {}. It holds errors, timings and device details, and no books, notes, searches or chats.",
+        target.display()
+    )))
+}
+
+fn forget_diagnostics() -> Result<Option<String>, String> {
+    records()?.erase(Erase::Everything).map_err(|e| e.to_string())?;
+    Ok(Some(
+        "Deleted what this server recorded about itself and its devices.".to_owned(),
+    ))
 }
 
 fn now() -> String {

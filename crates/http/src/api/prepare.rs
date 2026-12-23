@@ -38,12 +38,13 @@ pub(in crate::api) async fn comic_issue<S: Services>(
     })
 }
 
-use super::Api;
 use super::account::Stop;
 use super::book::{WHOLE_SERIES, refused};
 use super::catalog::Reader;
+use super::{Api, diagnostics};
 use crate::Services;
 use access::Readable;
+pub(super) use copies::prepare_within;
 use copies::{offline_copy, prefetch};
 use eviction::evict;
 use format::Unread;
@@ -140,7 +141,16 @@ pub(in crate::api) async fn prepare<S: Services>(
     book: &str,
     next: bool,
 ) -> Result<ReadingCopy, Stop> {
-    let (staged, selected, source) = match Box::pin(stage(api, reader, book)).await {
+    let (staged, selected, source) = match Box::pin(diagnostics::job(
+        "prepare_book",
+        stage(api, reader, book),
+        |stop| match stop {
+            Stop::Library(code) | Stop::Fail(Error::Failure(code)) => Some(*code),
+            Stop::Fail(_) | Stop::Reply(_) => None,
+        },
+    ))
+    .await
+    {
         Err(Stop::Library(code)) if offline::DOWN.contains(&code) => {
             return Box::pin(offline_copy(api, reader, book))
                 .await?

@@ -2,6 +2,7 @@ mod answer;
 mod listening;
 mod socket;
 mod talk;
+mod why;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -10,15 +11,16 @@ use tokio::sync::mpsc;
 use wordperch_agents::process::ContainerProcess;
 use wordperch_harness_api::{
     Failure, Fault, Guard, Harness, Input, Launch, Loaded, Model, Operation, OperationKind, Outcome, Output, Problem,
-    Protocol, Session,
+    Seen, Session,
 };
-use wordperch_voice_api::Line;
+use wordperch_voice_api::{Line, VoiceFormat};
 use zeroize::Zeroizing;
 
 use crate::providers::lines::{Lines, Stop};
 pub use answer::{Answer, Listener, Quiet, account, answer, listed};
 pub use listening::Listening;
 pub use talk::Talk;
+pub use why::{form, supply, why};
 
 pub const MOST_LINE: usize = 1 << 20;
 const WAITING: usize = 64;
@@ -35,6 +37,7 @@ enum Heard {
 pub struct Program {
     pub process: Arc<ContainerProcess>,
     pub secrets: Vec<Zeroizing<String>>,
+    pub version: String,
 }
 
 impl std::fmt::Debug for Program {
@@ -91,6 +94,8 @@ pub struct Running {
     session: Box<dyn Session>,
     guard: Guard,
     lines: mpsc::Receiver<Heard>,
+    last: Option<String>,
+    maker: Seen,
     ended: bool,
 }
 
@@ -141,6 +146,12 @@ impl Running {
         let Some(Launch { protocol, .. }) = launch else {
             return Err(Failure::new(Problem::Unsupported, "has no command for this"));
         };
+        let maker = Seen {
+            frame: None,
+            plugin: loaded.id.clone(),
+            version: loaded.version.clone(),
+            program: program.version.clone(),
+        };
         drop(program.process.stderr());
         let (send, lines) = mpsc::channel(WAITING);
         tokio::spawn(pump(Arc::clone(&program.process), send));
@@ -152,30 +163,48 @@ impl Running {
                 .with_functions(talk.functions.iter().map(|tool| tool.parameters.as_str())),
             Operation::Account | Operation::Models(_) => guard,
         };
-        Self::begin(loaded.harness.as_ref(), guard, Pipe::Program(program), lines, operation).await
+        Self::begin(
+            (loaded.harness.as_ref(), maker),
+            guard,
+            Pipe::Program(program),
+            lines,
+            operation,
+        )
+        .await
     }
 
     pub async fn dialled(
-        harness: &dyn Harness,
-        protocol: &Protocol,
+        format: &VoiceFormat,
         line: Box<dyn Line>,
         operation: Operation,
     ) -> Result<(Self, Vec<Output>), Failure> {
+        let maker = Seen {
+            plugin: format.plugin.clone(),
+            version: format.version.clone(),
+            ..Seen::default()
+        };
         let (heard, lines) = mpsc::channel(WAITING);
         let (out, outgoing) = mpsc::channel(WAITING);
         tokio::spawn(socket::carry(line, outgoing, heard));
-        let guard = Guard::new(protocol.clone(), String::new());
+        let guard = Guard::new(format.spec.protocol.clone(), String::new());
         let guard = match &operation {
             Operation::Conversation(talk) => guard
                 .with_tools(&talk.tools.url, &talk.tools.token)
                 .with_functions(talk.functions.iter().map(|tool| tool.parameters.as_str())),
             Operation::Account | Operation::Models(_) | Operation::Task(_) => guard,
         };
-        Self::begin(harness, guard, Pipe::Socket(Some(out)), lines, operation).await
+        Self::begin(
+            (format.harness.as_ref(), maker),
+            guard,
+            Pipe::Socket(Some(out)),
+            lines,
+            operation,
+        )
+        .await
     }
 
     async fn begin(
-        harness: &dyn Harness,
+        (harness, maker): (&dyn Harness, Seen),
         guard: Guard,
         pipe: Pipe,
         lines: mpsc::Receiver<Heard>,
@@ -187,6 +216,8 @@ impl Running {
             session,
             guard,
             lines,
+            last: None,
+            maker,
             ended: false,
         };
         let outputs = running.carry_out(outputs).await;
@@ -216,6 +247,7 @@ impl Running {
         }
         let exited = matches!(input, Input::Exited(_));
         if let Input::Line(line) = &input {
+            self.last = Some(line.clone());
             if self.pipe.shows_secret(line) {
                 return self.end(Failure::new(Problem::NotAllowed, "showed a saved sign-in"));
             }
@@ -236,7 +268,20 @@ impl Running {
 
     fn end(&mut self, failure: Failure) -> Vec<Output> {
         self.ended = true;
-        vec![Output::Ended(Outcome::Failed(failure))]
+        vec![Output::Ended(Outcome::Failed(self.saw(failure)))]
+    }
+
+    pub fn saw(&self, failure: Failure) -> Failure {
+        let seen = || {
+            Box::new(Seen {
+                frame: self.last.as_deref().map(form),
+                ..self.maker.clone()
+            })
+        };
+        Failure {
+            seen: Some(failure.seen.unwrap_or_else(seen)),
+            ..failure
+        }
     }
 
     async fn write(&mut self, text: &str) -> bool {
@@ -258,7 +303,8 @@ impl Running {
                 }
                 Output::Write(_) => {}
                 Output::CloseInput => self.pipe.close_input().await,
-                Output::Ended(_) => {
+                Output::Ended(Outcome::Failed(failure)) => kept.extend(self.end(failure)),
+                Output::Ended(Outcome::Finished(_)) => {
                     self.ended = true;
                     kept.push(output);
                 }

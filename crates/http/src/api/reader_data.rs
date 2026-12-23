@@ -14,6 +14,7 @@ use axum::http::{Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use wordperch_core::utf16;
 use wordperch_reading_api::restore::{Here, Incoming, Unpacked};
+use wordperch_signals::hub::Forget;
 use wordperch_store::Error;
 
 use super::Api;
@@ -71,10 +72,12 @@ async fn forget_book<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String
     let reader = reader(api, token.clone(), false).await?;
     with_book(api, &reader, &book).await?;
     forget_study(api, &reader.grant.id, Some(&book)).await?;
+    let named = book.clone();
     act(api, token, false, true, move |db, grant, _| {
         S::ReadingForget::forget_book(db, &grant.id, &book)
     })
     .await?;
+    api.forget_records_of_book(&reader.grant.id, named).await;
     Ok(no_content())
 }
 
@@ -88,6 +91,7 @@ async fn delete_profile<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result
         S::ReadingForget::delete_profile(db, &grant.id)
     })
     .await?;
+    api.forget_records(Forget::Reader(reader)).await;
     let origin = parts
         .headers
         .get(header::ORIGIN)

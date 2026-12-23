@@ -8,6 +8,7 @@ mod harness;
 mod pages;
 #[path = "../../../plugins/sdk/rust/src/manifest/protocol.rs"]
 mod protocol;
+mod reason;
 mod session;
 #[path = "../../../plugins/sdk/rust/src/manifest/supply.rs"]
 mod supply;
@@ -21,9 +22,10 @@ mod voice;
 pub use harness::{Argument, HarnessSpec, Launch, ToolServer, Values};
 pub use pages::{Checkbox, Page, VendorChoice, VendorLink, VendorQuestion};
 pub use protocol::{Guard, Protocol};
+pub use reason::{REASONS, SETTINGS, UNKNOWN, reason, setting};
 pub use session::{
     AccountState, Conversation, EarlierMessage, Failure, Fault, Harness, Harnesses, Image, Input, Loaded, Model,
-    Opened, Operation, OperationKind, Outcome, Output, Pending, Problem, Questions, Session, Speaker, Supplied,
+    Opened, Operation, OperationKind, Outcome, Output, Pending, Problem, Questions, Seen, Session, Speaker, Supplied,
     Support, Task, Tools, Usage, VoiceFunction, Voiced, WorkState,
 };
 pub use supply::{Disclosure, LibrarySource, ProgramSignIn, Source, Supply, SupplyLimits};

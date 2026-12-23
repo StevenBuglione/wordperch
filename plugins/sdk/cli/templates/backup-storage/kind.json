@@ -1,0 +1,9 @@
+{
+  "title": "backup-storage",
+  "about": "keeps WordPerch's encrypted backup copies on a storage service",
+  "sdk": "wordperch-plugin",
+  "dependencies": [
+    "serde",
+    "serde_json"
+  ]
+}

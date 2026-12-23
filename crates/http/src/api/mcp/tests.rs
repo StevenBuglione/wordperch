@@ -9,6 +9,8 @@ use wordperch_testkit::library::data::READER;
 use super::*;
 use crate::api::served::tests::{api, migrated};
 
+mod book_page;
+
 const LANTERN: &str = "work-lantern";
 const PLENTY: TurnBudget = TurnBudget {
     calls: 60,
@@ -22,7 +24,7 @@ struct World {
     api: Arc<Api<crate::Tested>>,
     db: rusqlite::Connection,
     events: Arc<Mutex<Vec<ToolEvent>>>,
-    _kavita: FakeKavita,
+    kavita: FakeKavita,
     _state: tempfile::TempDir,
 }
 
@@ -133,7 +135,7 @@ impl World {
             api: Arc::new(server),
             db,
             events: Arc::default(),
-            _kavita: kavita,
+            kavita,
             _state: state,
         }
     }
@@ -514,6 +516,7 @@ async fn a_chat_without_a_book_sees_the_library_and_only_its_own_messages() {
 mod acting;
 mod opening;
 mod private_books;
+mod recorded;
 mod shelves;
 mod spoken;
 mod study;

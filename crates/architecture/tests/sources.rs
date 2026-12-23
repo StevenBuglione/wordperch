@@ -152,3 +152,47 @@ fn lints_are_silenced_only_by_expectations() {
         "silence a lint with #![expect(lint, reason = \"...\")], which fails once nothing needs it; only a shared test support module may allow dead_code: {wrong:#?}"
     );
 }
+
+fn log_calls(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    ["trace", "debug", "info", "warn", "error"]
+        .into_iter()
+        .flat_map(move |level| {
+            let opening = format!("tracing::{level}!(");
+            let starts: Vec<usize> = text
+                .match_indices(&opening)
+                .map(|(at, found)| at + found.len())
+                .collect();
+            starts.into_iter().filter_map(move |start| {
+                let rest = text.get(start..)?;
+                let end = rest
+                    .find(");\n")
+                    .into_iter()
+                    .chain(rest.find("),\n"))
+                    .min()
+                    .unwrap_or(rest.len());
+                Some((text.get(..start)?.lines().count(), rest.get(..end)?))
+            })
+        })
+}
+
+#[test]
+fn a_log_messages_wording_is_fixed_and_its_data_stays_in_fields() {
+    let workspace = Workspace::load().expect("cargo metadata");
+    let mut built = Vec::new();
+    for path in tracked_rust_files(&workspace.root) {
+        if !path.starts_with("crates") || !path.components().any(|part| part.as_os_str() == "src") {
+            continue;
+        }
+        let text = std::fs::read_to_string(workspace.root.join(&path)).unwrap_or_default();
+        for (line, call) in log_calls(&text) {
+            let quoted = call.split('"').skip(1).step_by(2);
+            if quoted.into_iter().any(|literal| literal.contains('{')) {
+                built.push(format!("{}:{line}", path.display()));
+            }
+        }
+    }
+    assert!(
+        built.is_empty(),
+        "the server keeps a message's wording at every level, so put its data in fields: {built:#?}"
+    );
+}

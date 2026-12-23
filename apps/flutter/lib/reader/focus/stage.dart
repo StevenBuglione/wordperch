@@ -102,6 +102,11 @@ class _FocusStageState extends State<FocusStage> {
     final scaler = MediaQuery.textScalerOf(context);
     final p = r.playback;
     final phone = PhoneFocusStyle.of(context);
+    final sentence =
+        StyleScope.of(
+          context,
+        )?.settings.chrome.enabled('sentence', fallback: false) ??
+        false;
     return LayoutBuilder(
       builder: (c, box) {
         final wide = box.maxWidth > box.maxHeight && box.maxHeight < 560;
@@ -225,6 +230,9 @@ class _FocusStageState extends State<FocusStage> {
                         defaultSerif: serif,
                         phrase: p.count > 1,
                         landscape: wide,
+                        resting:
+                            fraction == null && !r.playing && !r.turns.active,
+                        place: sentence ? null : p.place,
                       );
                     }
                     final word = Align(
