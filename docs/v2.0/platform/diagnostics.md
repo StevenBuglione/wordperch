@@ -91,7 +91,7 @@ The oldest go first. Deleted records are overwritten on disk.
 
 ## Sending to the owner's collector
 
-`PUT /api/v2/admin/diagnostics/collector` takes an address and an optional key. The server then posts OTLP as JSON to `/v1/traces`, `/v1/logs` and `/v1/metrics` there. The key is sealed with the installation key and never shown again. Development records are never sent. If the collector is down, 32 waiting batches are kept, each is tried 4 times, and the page says what is wrong in plain words.
+`PUT /api/v2/admin/diagnostics/collector` takes an address and an optional key. The server then posts OTLP as JSON to `/v1/traces`, `/v1/logs` and `/v1/metrics` there. The key is sealed with the installation key and never shown again. An `http` address is accepted, since most home collectors have no certificate, but then the key and the records cross the home network unencrypted. Redirects are not followed. Development records are never sent. If the collector is down, 32 waiting batches are kept, each is tried 4 times, and the page says what is wrong in plain words.
 
 ## One file
 
