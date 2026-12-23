@@ -12,7 +12,7 @@ class NotesShelf extends ChangeNotifier {
   NotesShelf(this.session) : cards = NotebookIndex(session.notebook) {
     desk.addListener(_stale);
     session.addListener(_stale);
-    cards.addListener(_told);
+    cards.addListener(_counted);
   }
   final LibrarySession session;
   final NotebookIndex cards;
@@ -26,7 +26,18 @@ class NotesShelf extends ChangeNotifier {
 
   NotebookHome? get home => desk.lastHome;
   Journal? journal(String book) => desk.lastJournal(book);
-  List<Json> get due => cards.due;
+  List<Json> due = const [];
+  bool settled = false;
+  Timer? _patience;
+
+  void _counted() {
+    if (_closed) return;
+    if (!cards.loading) {
+      due = cards.due;
+      settled = true;
+    }
+    notifyListeners();
+  }
 
   void _told() {
     if (!_closed) notifyListeners();
@@ -50,11 +61,19 @@ class NotesShelf extends ChangeNotifier {
     }
     _reading = true;
     _late = false;
+    cards.reset();
+    unawaited(cards.load(all: true));
+    if (!settled) {
+      _patience ??= Timer(const Duration(milliseconds: 1500), () {
+        settled = true;
+        _told();
+      });
+    }
     try {
       await desk.home();
       unread = false;
     } on ApiFailure catch (_) {
-      unread = true;
+      unread = settled = true;
     }
     _told();
     if (_closed) return;
@@ -62,7 +81,6 @@ class NotesShelf extends ChangeNotifier {
       await _read(book);
       if (_closed) return;
     }
-    cards.reset();
     _reading = false;
     if (_wanted) {
       _wanted = false;
@@ -90,10 +108,11 @@ class NotesShelf extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    _patience?.cancel();
     desk.removeListener(_stale);
     session.removeListener(_stale);
     cards
-      ..removeListener(_told)
+      ..removeListener(_counted)
       ..dispose();
     super.dispose();
   }

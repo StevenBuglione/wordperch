@@ -4,10 +4,11 @@ import '../../../domain/notebook/block.dart';
 import '../../../kit.dart';
 import '../../../ui/cover_tint.dart';
 import '../../../ui/notebook/pen.dart';
+import '../../../ui/notebook/visuals/look.dart' show readableOn;
 import '../../i18n/language.dart';
 
 class PageLook {
-  const PageLook(this.tone, this.tint, this.words, {required this.bold});
+  PageLook(this.tone, this.tint, this.words, {required this.bold});
   final Tones tone;
   final CoverTint tint;
   final ReaderStrings words;
@@ -20,7 +21,8 @@ class PageLook {
     bold: MediaQuery.boldTextOf(context),
   );
 
-  Color get accent => tone == Tones.contrast ? tone.accent : tint.start;
+  Color get glow => tone == Tones.contrast ? tone.accent : tint.start;
+  late final Color accent = readableOn(tone.navigationCanvas, glow, ratio: 5.4);
   Color get second => tone == Tones.contrast ? tone.ink : tint.end;
   Color get soft => tone.coverCaption;
   Color get hint => tone.ink.withValues(alpha: tone == Tones.paper ? .5 : .52);

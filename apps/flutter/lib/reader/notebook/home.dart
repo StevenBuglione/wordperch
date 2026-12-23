@@ -123,7 +123,7 @@ class _NotesHomeState extends State<NotesHome> {
                         page: widget.page,
                         note: widget.note,
                       )
-                    else if (home == null)
+                    else if (home == null || !shelf.settled)
                       _waiting(context)
                     else if (empty && book == null)
                       _empty(context)
@@ -205,18 +205,26 @@ class _NotesHomeState extends State<NotesHome> {
                   writeLabel: w.pagesWrite,
                 ),
               ),
-            if (due > 0)
-              NotesRow(
-                name: w.pagesWorth,
-                detail: due == 1 ? w.pagesWorthOne : w.pagesWorthMany(due),
-                icon: Icons.history,
-                run: () => unawaited(
-                  showPage<void>(
-                    context,
-                    CardRound(session.notebook, shelf.due),
-                  ),
-                ),
-              ),
+            AnimatedSize(
+              duration: motion(context, 260),
+              curve: curve,
+              alignment: Alignment.topCenter,
+              child: due == 0
+                  ? const SizedBox(width: double.infinity)
+                  : NotesRow(
+                      name: w.pagesWorth,
+                      detail: due == 1
+                          ? w.pagesWorthOne
+                          : w.pagesWorthMany(due),
+                      icon: Icons.history,
+                      run: () => unawaited(
+                        showPage<void>(
+                          context,
+                          CardRound(session.notebook, shelf.due),
+                        ),
+                      ),
+                    ),
+            ),
             if (!empty)
               NotesRow(
                 name: w.pagesAll,

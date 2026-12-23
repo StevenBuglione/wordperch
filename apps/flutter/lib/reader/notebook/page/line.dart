@@ -272,7 +272,7 @@ class PageLine extends StatelessWidget {
                 end: const Alignment(1, .7),
                 colors: [
                   look.second.withValues(alpha: look.paper ? .2 : .3),
-                  look.accent.withValues(alpha: look.paper ? .18 : .26),
+                  look.glow.withValues(alpha: look.paper ? .18 : .26),
                 ],
               ),
         border: Border.all(
