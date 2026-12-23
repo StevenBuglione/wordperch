@@ -54,6 +54,7 @@ struct State {
     inputs: Vec<Input>,
     files: BTreeMap<String, Vec<u8>>,
     programs: Programs,
+    creating: Option<std::time::Duration>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -145,6 +146,10 @@ impl FakeEngine {
 
     pub fn volumes(&self) -> Vec<String> {
         lock(&self.state).volumes.keys().cloned().collect()
+    }
+
+    pub fn slow_to_create(&self, delay: std::time::Duration) {
+        lock(&self.state).creating = Some(delay);
     }
 
     pub fn containers(&self) -> usize {
