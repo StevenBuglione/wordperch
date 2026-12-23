@@ -18,10 +18,12 @@ export 'api/models.g.dart'
         VoiceEnded,
         VoiceHeard,
         VoiceListen,
+        VoiceMute,
         VoiceOpen,
         VoiceReplies,
         VoiceServerMessage,
         VoiceSpeaking,
+        VoiceSpeech,
         VoiceStopped,
         VoiceText;
 

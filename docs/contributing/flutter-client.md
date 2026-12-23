@@ -163,9 +163,11 @@ The existing browser and Android one-shot speech prompt is independent of provid
 
 The reader checks the existing server’s voice availability when an eligible reader opens Page mode. A paired TV, an offline book and a reader without Ask have no Talk action. Opening Talk connects to the same WordPerch origin. The opening frame contains the book ID, chapter link, visible UTF-16 offset and reply mode. The server resolves the passage. No provider credential crosses this socket.
 
-Only Speak requests microphone access. A listening window expires after eight seconds, and waiting for an answer expires after twenty. The reader can type if microphone access is denied. Backgrounding interrupts the turn, and a lost connection needs an explicit reconnect. Leaving the sheet stops the audio and discards the transcript. Audio is in-memory mono PCM16 at 24 kHz.
+Only Speak requests microphone access. The microphone then stays open until Mute, End, leaving, the background or a lost connection, and the reader can talk over an answer. The reader can type if microphone access is denied. A lost connection needs an explicit reconnect, and the microphone stays closed until the next Speak. Leaving the sheet stops the audio and discards the transcript. Audio is in-memory mono PCM16 at 24 kHz. With a server that has no live conversations, Speak opens one window of eight seconds and waiting for an answer expires after twenty.
 
-Run `tests/integration/flutter_voice.py` against the isolated release build. The browser check uses an intercepted WordPerch socket and synthetic Web Audio input and output. The Flutter tests cover the state transitions, all display presets, and a loopback native WebSocket upgrade with synthetic cookies. These checks do not establish real hardware audio quality or qualify a provider.
+`Conversation` in `lib/reader/voice/conversation.dart` holds the session. A screen reads `Conversation.state`. See [a live conversation](../v2.0/platform/voice-agents.md#a-live-conversation) for its fields and the messages.
+
+Run `tests/integration/flutter_voice.py` against the isolated release build. The browser check uses an intercepted WordPerch socket and synthetic Web Audio input and output. A second run uses Chromium's own capture and playback with a tone in place of the microphone. The Flutter tests cover the state transitions, all display presets, and a loopback native WebSocket upgrade with synthetic cookies. These checks do not establish real hardware audio quality or qualify a provider.
 
 ## Activity and book privacy
 

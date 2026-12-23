@@ -15369,6 +15369,7 @@ sealed class VoiceClientMessage {
     'listen' => VoiceListen.fromJson(json),
     'text' => VoiceText.fromJson(json),
     'cancel' => VoiceCancel.fromJson(json),
+    'mute' => VoiceMute.fromJson(json),
     'replies' => VoiceChooseReplies.fromJson(json),
     'end' => VoiceEnd.fromJson(json),
     final v => throw FormatException('Unknown VoiceClientMessage: $v'),
@@ -15381,6 +15382,7 @@ final class VoiceConnected extends VoiceServerMessage {
   const VoiceConnected({
     this.numbered,
     this.actions,
+    this.live,
   });
 
   factory VoiceConnected.fromJson(Json json) => json['type'] != 'connected'
@@ -15388,16 +15390,19 @@ final class VoiceConnected extends VoiceServerMessage {
       : VoiceConnected(
     numbered: switch (json['numbered']) { null => null, final v => v as bool },
     actions: switch (json['actions']) { null => null, final v => [for (final e in v as List) e as String] },
+    live: switch (json['live']) { null => null, final v => v as bool },
   );
 
   final bool? numbered;
   final List<String>? actions;
+  final bool? live;
 
   @override
   Json toJson() => {
     'type': 'connected',
     if (numbered != null) 'numbered': numbered!,
     if (actions != null) 'actions': actions!,
+    if (live != null) 'live': live!,
   };
 }
 
@@ -15508,6 +15513,7 @@ final class VoiceHeard extends VoiceServerMessage {
   const VoiceHeard({
     required this.text,
     required this.final_,
+    this.turn,
   });
 
   factory VoiceHeard.fromJson(Json json) => json['type'] != 'heard'
@@ -15515,16 +15521,19 @@ final class VoiceHeard extends VoiceServerMessage {
       : VoiceHeard(
     text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
     final_: switch (json['final']) { final v? => v as bool, _ => throw const FormatException('final') },
+    turn: switch (json['turn']) { null => null, final v => (v as num).toInt() },
   );
 
   final String text;
   final bool final_;
+  final int? turn;
 
   @override
   Json toJson() => {
     'type': 'heard',
     'text': text,
     'final': final_,
+    if (turn != null) 'turn': turn!,
   };
 }
 
@@ -15543,6 +15552,21 @@ final class VoiceListen extends VoiceClientMessage {
   };
 }
 
+final class VoiceMute extends VoiceClientMessage {
+  const VoiceMute();
+
+  factory VoiceMute.fromJson(Json json) => json['type'] != 'mute'
+      ? throw const FormatException('type')
+      : VoiceMute(
+  );
+
+
+  @override
+  Json toJson() => {
+    'type': 'mute',
+  };
+}
+
 final class VoiceOpen extends VoiceClientMessage {
   const VoiceOpen({
     required this.bookId,
@@ -15553,6 +15577,7 @@ final class VoiceOpen extends VoiceClientMessage {
     this.language,
     this.actions,
     this.numbered,
+    this.live,
   });
 
   factory VoiceOpen.fromJson(Json json) => json['type'] != 'open'
@@ -15566,6 +15591,7 @@ final class VoiceOpen extends VoiceClientMessage {
     language: switch (json['language']) { null => null, final v => v as String },
     actions: switch (json['actions']) { null => null, final v => [for (final e in v as List) e as String] },
     numbered: switch (json['numbered']) { null => null, final v => v as bool },
+    live: switch (json['live']) { null => null, final v => v as bool },
   );
 
   final String bookId;
@@ -15576,6 +15602,7 @@ final class VoiceOpen extends VoiceClientMessage {
   final String? language;
   final List<String>? actions;
   final bool? numbered;
+  final bool? live;
 
   @override
   Json toJson() => {
@@ -15588,6 +15615,7 @@ final class VoiceOpen extends VoiceClientMessage {
     if (language != null) 'language': language!,
     if (actions != null) 'actions': actions!,
     if (numbered != null) 'numbered': numbered!,
+    if (live != null) 'live': live!,
   };
 }
 
@@ -15652,6 +15680,7 @@ sealed class VoiceServerMessage {
     'answer' => VoiceAnswer.fromJson(json),
     'speaking' => VoiceSpeaking.fromJson(json),
     'stopped' => VoiceStopped.fromJson(json),
+    'speech' => VoiceSpeech.fromJson(json),
     'action' => VoiceAction.fromJson(json),
     'dropped' => VoiceDropped.fromJson(json),
     'denied' => VoiceDenied.fromJson(json),
@@ -15750,6 +15779,30 @@ final class VoiceSpeaking extends VoiceServerMessage {
   @override
   Json toJson() => {
     'type': 'speaking',
+    'answer': answer,
+  };
+}
+
+final class VoiceSpeech extends VoiceServerMessage {
+  const VoiceSpeech({
+    required this.turn,
+    required this.answer,
+  });
+
+  factory VoiceSpeech.fromJson(Json json) => json['type'] != 'speech'
+      ? throw const FormatException('type')
+      : VoiceSpeech(
+    turn: switch (json['turn']) { final v? => (v as num).toInt(), _ => throw const FormatException('turn') },
+    answer: switch (json['answer']) { final v? => (v as num).toInt(), _ => throw const FormatException('answer') },
+  );
+
+  final int turn;
+  final int answer;
+
+  @override
+  Json toJson() => {
+    'type': 'speech',
+    'turn': turn,
     'answer': answer,
   };
 }
