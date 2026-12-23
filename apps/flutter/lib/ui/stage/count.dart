@@ -47,8 +47,12 @@ class CountPicture extends StatefulWidget {
 }
 
 class _CountPictureState extends State<CountPicture>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final Ticker ticker = createTicker(_tick);
+  late final turn = AnimationController(
+    vsync: this,
+    duration: const Duration(minutes: 4),
+  );
   Duration last = Duration.zero;
   late double each = widget.control?.value ?? 2;
   double time = 0, pace = 0;
@@ -71,6 +75,9 @@ class _CountPictureState extends State<CountPicture>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!StageScope.of(context).still && !turn.isAnimating) {
+      turn.repeat().ignore();
+    }
     _wake();
   }
 
@@ -84,6 +91,7 @@ class _CountPictureState extends State<CountPicture>
   @override
   void dispose() {
     ticker.dispose();
+    turn.dispose();
     super.dispose();
   }
 
@@ -198,6 +206,7 @@ class _CountPictureState extends State<CountPicture>
                   left: left,
                   veil: veil,
                   look: look,
+                  turn: turn,
                 ),
               ),
             ),

@@ -129,7 +129,15 @@ Cue _chart(
   Map<String, Object?> data, {
   StageSource source = StageSource.reading,
   String? from,
-}) => cue('place', 'Place', plain, data, source: source, from: from);
+}) => cue(
+  'place',
+  'Place',
+  plain,
+  data,
+  source: source,
+  chapter: source == StageSource.reading ? 1 : null,
+  from: from,
+);
 
 final crossingScript = StageScript(
   title: 'The crossing',
@@ -176,6 +184,27 @@ final crossingScript = StageScript(
       '[[imagined]]Then there’s no ferry, no waiting for the tide, and no door under the steps. She’d have walked straight past all of it.',
       asked: 'What if the bridge were still there?',
       think: 1500,
+    ),
+  ],
+);
+
+final slowScript = StageScript(
+  title: 'A picture that’s late',
+  book: 'test',
+  turns: true,
+  cues: crossingScript.cues,
+  beats: const [
+    Beat(
+      '[[expect]]Mara has a map her mother drew, and it shows a bridge right by the ferry steps. She has walked it in her head for years. [[late 2600 before]]There. That’s the river as the map has it.',
+      asked: 'Where’s the bridge meant to be?',
+      free: false,
+      think: 700,
+    ),
+    Beat(
+      '[[fail after]]Now it’s gone, and the water is wider than she remembers. She’s on this bank, at the steps, and the lamp house is on the other one.',
+      asked: 'And now?',
+      free: false,
+      think: 700,
     ),
   ],
 );

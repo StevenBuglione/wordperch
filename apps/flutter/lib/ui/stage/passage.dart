@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/spoken_echo.dart';
 import 'glide.dart';
 import 'look.dart';
 import 'passage_painter.dart';
@@ -30,12 +32,19 @@ class _PassagePictureState extends State<PassagePicture>
   late final glide = Glide<Object>(this);
   PassageType? set;
   bool started = false;
+  ValueListenable<String>? said;
+  Set<int> marked = const {};
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     set?.dispose();
     set = null;
+    final now = StageScope.of(context).said;
+    if (now != said) {
+      said?.removeListener(_hear);
+      said = now?..addListener(_hear);
+    }
     if (started) return;
     started = true;
     _aim(fresh: true);
@@ -55,14 +64,24 @@ class _PassagePictureState extends State<PassagePicture>
 
   @override
   void dispose() {
+    said?.removeListener(_hear);
     set?.dispose();
     glide.dispose();
     super.dispose();
   }
 
-  void _aim({bool fresh = false}) {
+  void _hear() {
+    if (!widget.lifted || widget.lit.isNotEmpty || widget.quote.isEmpty) return;
+    final next = spokenEcho(widget.quote, said?.value ?? '');
+    if (setEquals(next, marked)) return;
+    setState(() => _aim(heard: true));
+  }
+
+  void _aim({bool fresh = false, bool heard = false}) {
     final words = widget.quote.split(' ');
-    final marked = markedWords(words, widget.lit);
+    marked = widget.lit.isNotEmpty || !widget.lifted
+        ? markedWords(words, widget.lit)
+        : spokenEcho(widget.quote, said?.value ?? '');
     glide.move(
       {
         'page': 1,
@@ -79,7 +98,13 @@ class _PassagePictureState extends State<PassagePicture>
       still:
           StageScope.of(context).still ||
           fresh && StageScope.of(context).settled,
-      time: Duration(milliseconds: fresh ? 1500 : 1050),
+      time: Duration(
+        milliseconds: fresh
+            ? 1500
+            : heard
+            ? 620
+            : 1050,
+      ),
     );
   }
 
@@ -105,7 +130,6 @@ class _PassagePictureState extends State<PassagePicture>
                   echoFrom: widget.echoFrom,
                 );
               })();
-        final marked = markedWords(widget.quote.split(' '), widget.lit);
         final pan = ready.pan((i) => marked.contains(i) ? 1 : 0);
         scope.anchors.put('quote', (
           box: ready.quoteAnchor.box.translate(0, pan),

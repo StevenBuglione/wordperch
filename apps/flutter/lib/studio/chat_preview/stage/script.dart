@@ -59,9 +59,11 @@ class StageScript {
     required this.beats,
     this.known = const {},
     this.turns = false,
+    this.reached = const {},
   });
   final String title, book;
   final bool turns;
+  final Map<String, Object?> reached;
   final Map<String, Cue> cues;
   final List<Beat> beats;
   final Map<String, (String, Cue)> known;

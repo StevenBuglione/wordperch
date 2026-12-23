@@ -33,8 +33,8 @@ class LiveArea extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         Positioned(
-          left: 32,
-          right: 32,
+          left: StageLook.margin,
+          right: StageLook.margin,
           top: room.orb.bottom + 34,
           child: IgnorePointer(
             child: AnimatedOpacity(
@@ -94,7 +94,7 @@ class LiveArea extends StatelessWidget {
       optical: true,
     );
     if (asked.isNotEmpty) {
-      return SettlingText(asked, style: style, align: WrapAlignment.center);
+      return SettlingText(asked, style: style);
     }
     return Text(
       title == null

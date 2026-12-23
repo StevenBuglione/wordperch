@@ -193,6 +193,7 @@ Map<String, Object?> _web(
 final orchardScript = StageScript(
   title: 'Who’s Tomas?',
   book: 'v2',
+  reached: const {'chapter': 9, 'progressPercent': 56},
   cues: {
     'edge': cue(
       'edge',
@@ -215,6 +216,7 @@ final orchardScript = StageScript(
       'Tomas works for Ruth, who owns the orchard.',
       _web(['tomas', 'ruth'], 'tomas', lit: ['tomas', 'ruth']),
       source: StageSource.reading,
+      chapter: 4,
       from: 'tomas',
     ),
     'nell': cue(
@@ -223,6 +225,7 @@ final orchardScript = StageScript(
       'Tomas works for Ruth, and taught her daughter Nell.',
       _web(['tomas', 'ruth', 'nell'], 'tomas', lit: ['tomas', 'nell']),
       source: StageSource.reading,
+      chapter: 3,
     ),
     'three': cue(
       'ties',
@@ -234,6 +237,7 @@ final orchardScript = StageScript(
         lit: ['tomas', 'idris'],
       ),
       source: StageSource.reading,
+      chapter: 5,
     ),
     'idris': cue(
       'ties',
@@ -245,6 +249,7 @@ final orchardScript = StageScript(
         lit: ['tomas', 'idris'],
       ),
       source: StageSource.reading,
+      chapter: 5,
     ),
     'family': cue(
       'ties',
@@ -256,6 +261,7 @@ final orchardScript = StageScript(
         lit: ['idris', 'nell', 'ruth'],
       ),
       source: StageSource.reading,
+      chapter: 5,
     ),
     'told': cue(
       'ties',

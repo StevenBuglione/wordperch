@@ -14,10 +14,12 @@ class CountPainter extends CustomPainter {
     required this.left,
     required this.veil,
     required this.look,
-  });
+    required this.turn,
+  }) : super(repaint: turn);
   final Growth growth;
   final double count, left, veil;
   final StageLook look;
+  final Animation<double> turn;
 
   static final Float32List _places = _scatter(crowdMost.round() + 1);
 
@@ -34,7 +36,7 @@ class CountPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (count < .5 || size.isEmpty) return;
+    if (count < .02 || size.isEmpty) return;
     final whole = math.min(size.width - 20, size.height) / 2;
     final fewer = left < count * .999;
     final gone = fewer
@@ -42,7 +44,8 @@ class CountPainter extends CustomPainter {
         : 0.0;
     canvas
       ..save()
-      ..translate(size.width / 2, size.height / 2);
+      ..translate(size.width / 2, size.height / 2)
+      ..rotate(turn.value * math.pi * 2);
     _glow(canvas, whole * crowdReach(count), 1 - gone * .7);
     _crowd(canvas, count, whole, 1 - gone * .80);
     if (fewer && left >= .5) {
@@ -83,8 +86,13 @@ class CountPainter extends CustomPainter {
     double strength,
   ) {
     final ends = growth.bands(many);
-    final shown = math.min(crowdMost.round(), (many / unit).round());
-    if (shown == 0) return;
+    final few = unit == 1 && many < 400;
+    final shown = math.min(
+      crowdMost.round(),
+      few ? (many + .001).floor() : (many / unit).round(),
+    );
+    final coming = few ? (many - shown).clamp(0.0, 1.0) : 0.0;
+    if (shown == 0 && coming < .02) return;
     final scale = reach / math.sqrt(math.max(1, many / unit));
     final wide = (scale * 1.12).clamp(1.3, 30.0);
     final paint = Paint()
@@ -95,13 +103,22 @@ class CountPainter extends CustomPainter {
       ..scale(scale);
     if (shown < 40) {
       var x = 0.0, y = 0.0;
-      for (var i = 0; i < shown; i++) {
-        x += _places[i * 2] / shown;
-        y += _places[i * 2 + 1] / shown;
+      final all = shown + coming;
+      for (var i = 0; i <= shown; i++) {
+        final part = (i < shown ? 1 : coming) / all;
+        x += _places[i * 2] * part;
+        y += _places[i * 2 + 1] * part;
       }
       canvas.translate(-x, -y);
     }
     final young = look.paper ? look.second : look.glowSecond;
+    if (coming > .02) {
+      canvas.drawCircle(
+        Offset(_places[shown * 2], _places[shown * 2 + 1]),
+        wide / scale / 2 * coming,
+        Paint()..color = young.withValues(alpha: strength),
+      );
+    }
     var from = 0;
     for (final (band, end) in ends.indexed) {
       final until = band == ends.length - 1

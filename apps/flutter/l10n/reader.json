@@ -3100,16 +3100,20 @@
     "es": "Volver al presente"
   },
   "liveWhatIf": {
-    "en": "What if",
-    "es": "¿Y si…?"
+    "en": "What if, not in the book",
+    "es": "¿Y si…? No está en el libro"
   },
   "liveReading": {
     "en": "Reading chapter %1$s",
     "es": "Leyendo el capítulo %1$s"
   },
-  "liveReadingOf": {
-    "en": "%1$s’s reading",
-    "es": "Lectura de %1$s"
+  "liveFrom": {
+    "en": "From %1$s, not the book",
+    "es": "De %1$s, no del libro"
+  },
+  "liveBasedOn": {
+    "en": "Based on chapter %1$s",
+    "es": "Según el capítulo %1$s"
   },
   "liveNext": {
     "en": "Next: %1$s",

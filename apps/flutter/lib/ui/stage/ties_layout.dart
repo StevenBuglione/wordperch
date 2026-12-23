@@ -52,8 +52,19 @@ class TiesLayout {
     final quote = open == head ? leader.line : '';
     final inner = left + indent;
     var ease = 1.0;
-    late double first, other, told, between, whole, own, said;
-    late List<double> tells;
+    late double first, between, whole, own, said;
+    late List<double> tells, others, tolds;
+    final bright = many - scene.past.length;
+    double other(int i) => scene.past.contains(scene.beside[i])
+        ? 28
+        : many == 1
+        ? 56
+        : const [0.0, 46.0, 40.0, 33.0, 28.0][math.min(bright, 4)];
+    double told(int i) => scene.past.contains(scene.beside[i])
+        ? 18
+        : many == 1
+        ? 32
+        : const [0.0, 28.0, 24.0, 21.0, 19.0][math.min(bright, 4)];
     final beside = [for (final id in scene.beside) named[id]!];
     String tie(int i) =>
         tieLabel(links, ring && i > 0 ? beside[i - 1].id : head, beside[i].id);
@@ -69,10 +80,8 @@ class TiesLayout {
               ? 50
               : 42) *
           ease;
-      other =
-          (many == 1 ? 56 : const [0, 0, 40, 33, 28][math.min(many, 4)]) * ease;
-      told =
-          (many == 1 ? 32 : const [0, 0, 24, 21, 19][math.min(many, 4)]) * ease;
+      others = [for (var i = 0; i < many; i++) other(i) * ease];
+      tolds = [for (var i = 0; i < many; i++) math.max(17.0, told(i) * ease)];
       own =
           _name(leader.name, first, wide).height +
           (leader.detail.isEmpty
@@ -83,11 +92,12 @@ class TiesLayout {
         for (var i = 0; i < many; i++)
           tie(i).isEmpty
               ? 0
-              : _tall(tie(i), look.spoken(math.max(17, told)), wide - indent),
+              : _tall(tie(i), look.spoken(tolds[i]), wide - indent),
       ];
       whole = own + said;
       for (var i = 0; i < many; i++) {
-        whole += _name(beside[i].name, other, wide - indent).height + tells[i];
+        whole +=
+            _name(beside[i].name, others[i], wide - indent).height + tells[i];
       }
       between = many == 0
           ? 0
@@ -130,7 +140,8 @@ class TiesLayout {
       y += between;
       final words = tie(i);
       if (words.isNotEmpty) {
-        final style = look.spoken(math.max(17, told));
+        final past = scene.past.contains(beside[i].id);
+        final style = look.spoken(tolds[i], past ? look.quiet : look.ink);
         final set = balanced(
           wide - indent,
           (wide) => _tall(words, style, wide),
@@ -144,7 +155,15 @@ class TiesLayout {
         ));
         y += tells[i] + near;
       }
-      y = _place(beside[i], other, Offset(inner, y), wide - indent, look.ink);
+      y = _place(
+        beside[i],
+        others[i],
+        Offset(inner, y),
+        wide - indent,
+        scene.past.contains(beside[i].id)
+            ? Color.lerp(look.quiet, look.ink, .45)!
+            : look.ink,
+      );
     }
   }
 

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../cover_tint.dart';
@@ -125,6 +126,7 @@ class StageScope extends InheritedWidget {
     this.settled = false,
     this.asking = false,
     this.reading,
+    this.said,
     this.cover,
     this.book,
     super.key,
@@ -135,6 +137,7 @@ class StageScope extends InheritedWidget {
   final String? carried;
   final bool leaving, settled, asking;
   final int? reading;
+  final ValueListenable<String>? said;
   final ImageProvider? cover;
   final Rect? book;
   final void Function(String thing, Object? value, String words) touch;

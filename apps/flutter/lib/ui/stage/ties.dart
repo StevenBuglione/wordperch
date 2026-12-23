@@ -42,6 +42,7 @@ class _TiesPictureState extends State<TiesPicture>
   Map<String, TieSeat> from = const {};
   Set<String> hidden = const {}, was = const {};
   String? open;
+  final seen = <(String, String)>[];
   bool started = false, fresh = true;
 
   @override
@@ -129,6 +130,16 @@ class _TiesPictureState extends State<TiesPicture>
     );
   }
 
+  void _remember(TieScene scene) {
+    final head = scene.head;
+    if (head == null || widget.lit.isEmpty) return;
+    for (final id in scene.beside) {
+      if (!seen.contains((head, id)) && !seen.contains((id, head))) {
+        seen.add((head, id));
+      }
+    }
+  }
+
   double _past(double start, double end) =>
       Interval(start, end, curve: Curves.easeOut).transform(change.value);
 
@@ -150,6 +161,7 @@ class _TiesPictureState extends State<TiesPicture>
                   lit: widget.lit,
                   open: open,
                   ring: widget.ring,
+                  seen: seen,
                 ),
                 nodes: widget.nodes,
                 links: widget.links,
@@ -159,6 +171,7 @@ class _TiesPictureState extends State<TiesPicture>
                 look: scope.look,
                 scaler: scaler,
               );
+        _remember(layout.scene);
         for (final node in widget.nodes) {
           final seat = layout.seats[node.id];
           if (seat == null) continue;
@@ -302,7 +315,7 @@ class _TiesPictureState extends State<TiesPicture>
                 1,
                 curve: Curves.easeInOut,
               ).transform(change.value),
-        1,
+        scene.past.contains(b) ? .5 : 1,
         round: round,
       );
     }
