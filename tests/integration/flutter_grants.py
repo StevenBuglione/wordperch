@@ -22,9 +22,10 @@ def verify(engine, width, height):
                 row("Library and server").click()
                 row(title).click()
                 return
-            for step in {"Reading apps": ["Library & downloads", "Reading apps"],
+            for step in {"Reading apps": ["Library & downloads", "Other reading apps"],
                          "AI agents": ["AI & voice", "Other AI apps"],
-                         "API keys": ["Account", "Advanced", "Your scripts"]}[title]:
+                         "API keys": ["Account", "Advanced", "Your scripts"],
+                         "Plugins": ["Library & downloads", "Plugins"]}[title]:
                 row(step).click()
 
         for title, end, field, label in [
@@ -66,8 +67,7 @@ def verify(engine, width, height):
             assert revoked.value.status == 204
             expect(row("Revoke " + field)).to_have_count(0)
             print(engine.name, title, "created, dismissed, refreshed and revoked", flush=True)
-        settings()
-        row("Plugins").click()
+        settings("Plugins")
         expect(page.get_by_text("None yet", exact=False).first).to_be_attached()
         assert not errors, errors
 

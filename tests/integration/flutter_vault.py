@@ -52,7 +52,7 @@ def verify(engine, width, height):
         click(page, "Remove")
         with page.expect_response(lambda r: r.url.endswith("/credentials/" + key["handle"])
                                   and r.request.method == "DELETE") as removed:
-            page.get_by_role("button", name="Remove", exact=True).last.click()
+            page.get_by_role("alertdialog").get_by_role("button", name="Remove", exact=True).click()
         assert removed.value.status == 204
         key_choice(page)
         assert calls == ["PUT", "DELETE"]

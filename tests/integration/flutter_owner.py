@@ -34,7 +34,8 @@ def verify(browser, width, height):
                 click(page, "Server settings" if section == "Settings" else section)
                 see(label)
                 return
-            inner = button(page, advanced.get(section, places.get(section, section)))
+            name = advanced.get(section, places.get(section, section))
+            inner = page.get_by_role("button", name=re.compile(f"^{re.escape(name)}( [0-9]|$)")).first
             for _ in range(3):
                 if inner.count():
                     break
@@ -43,10 +44,11 @@ def verify(browser, width, height):
                     break
                 click(page, "Back")
                 page.wait_for_timeout(600)
-            click(page, advanced.get(section, places.get(section, section)))
+            inner.click()
+            page.wait_for_timeout(350)
             see(label)
 
-        see("Everything’s running" if phone else "System health")
+        see("People" if phone else "System health")
         visit("Libraries", "Review new library")
         visit("Readers and devices", "Invite a WordPerch reader")
         click(page, "Permissions")
@@ -82,6 +84,9 @@ def verify(browser, width, height):
         visit("API keys", "Make key")
         if phone:
             visit("Settings", "System health")
+            visit("Readers and devices", "Messages from readers")
+            click(page, "Messages from readers")
+            see("No feedback yet.")
         else:
             visit("Feedback", "No feedback yet.")
             visit("Settings", "Offline copies")

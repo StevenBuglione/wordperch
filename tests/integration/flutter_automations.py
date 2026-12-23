@@ -35,6 +35,9 @@ def verify(engine, width, height):
             row("Automations").click()
             row("Markdown folder").click()
             field = page.get_by_role("textbox", name=re.compile("Folder"))
+            page.mouse.move(width / 2, height / 2)
+            page.mouse.wheel(0, 2000)
+            page.wait_for_timeout(700)
             focus_field(page, field)
             page.keyboard.type("Stories")
             with page.expect_response(lambda r: r.request.method == "POST" and r.url == path) as add:

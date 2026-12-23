@@ -50,7 +50,11 @@ def upload(browser, wp, owner, width, height, errors):
         page.goto(wp.origin + "/reader/")
         accessible(page)
         administration(page)
-        click(page, "Plugins")
+        if width < 600:
+            click(page, "Advanced")
+            click(page, "Custom plugins")
+        else:
+            click(page, "Plugins")
         expect(button(page, "Install plugin")).to_be_visible()
 
         def send(name, data):

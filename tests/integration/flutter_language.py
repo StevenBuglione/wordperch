@@ -10,7 +10,8 @@ def verify(engine, width, height):
         page = open_reader(browser, wp.origin, width, height, errors)
 
         def choose(label):
-            page.get_by_role("button", name=re.compile(label)).first.click()
+            name = re.compile(label)
+            page.get_by_role("button", name=name).or_(page.get_by_role("checkbox", name=name)).first.click()
 
         def select(language, tag):
             with page.expect_response(lambda r: r.url.endswith("/me/preferences") and
@@ -29,6 +30,7 @@ def verify(engine, width, height):
             assert page.evaluate("localStorage.getItem('wordperch.ui.language')") == "es"
             if width < 600:
                 click(page, "Atrás")
+                click(page, "Cerrar")
             click(page, "Inicio")
             expect(button(page, "Inicio")).to_be_visible()
             expect(button(page, "Cuaderno")).to_be_visible()

@@ -204,11 +204,11 @@ def verify():
             click(page, "Settings")
             page.get_by_role("button", name=re.compile("^Notifications( Inbox)?$")).first.click()
             if page == first:
+                expect(page.get_by_role("switch", name=re.compile("^New books"))).to_be_attached()
+                expect(page.get_by_role("switch", name=re.compile("^Quiet hours"))).to_have_count(0)
+            else:
                 click(page, "Quiet hours 10 PM to 7 AM")
                 click(page, "9 PM to 7 AM")
-            if page.viewport_size["width"] < 600:
-                expect(page.get_by_role("switch", name=re.compile("^Quiet hours 9 PM to 7 AM"))).to_be_checked()
-            else:
                 expect(button(page, "Quiet hours 9 PM to 7 AM")).to_be_attached()
             if page.viewport_size["width"] < 600:
                 click(page, "Back")

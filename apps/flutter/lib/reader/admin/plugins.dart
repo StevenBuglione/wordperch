@@ -134,6 +134,10 @@ class OwnerPlugins extends StatelessWidget {
                     page.send(Operation.setPluginDeveloper, body: {'on': on}),
               ),
             ]),
+          if (part == PluginPart.custom)
+            for (final plugin in plugins)
+              if (plugin['status'] == 'AWAITING_APPROVAL')
+                _Plugin(plugin, page, key: ValueKey(plugin['id'])),
           if (installed) ...[
             if (!phone) section(context.words.adminInstalled),
             if (plugins.isEmpty) empty(context.words.clientNoPluginsInstalled),
