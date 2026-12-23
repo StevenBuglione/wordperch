@@ -215,11 +215,11 @@ On December 23, 2026 it read 20,000 generated tracks (491 MiB, three in four wit
 
 | Measured | Result |
 | --- | --- |
-| Every tag read, from choosing the folder | 4.4 s |
-| The server's memory | 163 MiB before, 195 MiB at most |
+| Every tag read, from choosing the folder | 2.1 s |
+| The server's memory | 166 MiB before, 178 MiB at most |
 | One helper's memory | 8 MiB at most |
-| A scan that finds nothing new | 0.11 s |
-| First page of tracks, albums, search | 0.5 ms, 3.4 ms, 12 ms |
+| A scan that finds nothing new | 0.10 s |
+| First page of tracks, albums, search | 0.4 ms, 2.7 ms, 10 ms |
 
 The files had just been written, so they came from the disk's cache. A slow disk or a network share will take longer.
 
