@@ -4,6 +4,7 @@ pub(crate) fn failure_status(code: &str) -> Option<u16> {
     refusals(code)
         .or_else(|| missing(code))
         .or_else(|| conflicts(code))
+        .or_else(|| admin_conflicts(code))
         .or_else(|| voice_conflicts(code))
         .or_else(|| provider_conflicts(code))
         .or_else(|| refused_input(code))
@@ -126,14 +127,6 @@ fn missing(code: &str) -> Option<u16> {
 fn conflicts(code: &str) -> Option<u16> {
     Some(match code {
         "account_exists"
-        | "admin_linked_elsewhere"
-        | "admin_needs_password"
-        | "admin_code_needed"
-        | "admin_device_already_trusted"
-        | "admin_no_trusted_device"
-        | "admin_approval_waiting"
-        | "admin_approval_refused"
-        | "admin_approval_expired"
         | "device_notifications_off"
         | "invitation_limit"
         | "display_pairing_pending"
@@ -204,6 +197,22 @@ fn conflicts(code: &str) -> Option<u16> {
         | "borrower_has_book" => 409,
         _ => return None,
     })
+}
+
+fn admin_conflicts(code: &str) -> Option<u16> {
+    matches!(
+        code,
+        "admin_linked_elsewhere"
+            | "admin_needs_password"
+            | "admin_code_needed"
+            | "admin_not_appointed"
+            | "admin_device_already_trusted"
+            | "admin_no_trusted_device"
+            | "admin_approval_waiting"
+            | "admin_approval_refused"
+            | "admin_approval_expired"
+    )
+    .then_some(409)
 }
 
 fn voice_conflicts(code: &str) -> Option<u16> {

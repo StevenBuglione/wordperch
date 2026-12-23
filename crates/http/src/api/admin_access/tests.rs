@@ -1,4 +1,5 @@
 mod after_code;
+mod appointed;
 
 use serde_json::{Value, json};
 use wordperch_store::now;
@@ -85,6 +86,7 @@ async fn administration_stays_closed_to_everyone_else() {
     }
     for (method, path) in [
         ("GET", "me/admin"),
+        ("POST", "me/admin/account"),
         ("POST", "me/admin/open"),
         ("POST", "me/admin/passkey/challenge"),
         ("POST", "me/admin/passkey/open"),

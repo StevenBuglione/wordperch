@@ -22,7 +22,7 @@ mod voice;
 pub use harness::{Argument, HarnessSpec, Launch, ToolServer, Values};
 pub use pages::{Checkbox, Page, VendorChoice, VendorLink, VendorQuestion};
 pub use protocol::{Guard, Protocol};
-pub use reason::{REASONS, UNKNOWN, reason};
+pub use reason::{REASONS, SETTINGS, UNKNOWN, reason, setting};
 pub use session::{
     AccountState, Conversation, EarlierMessage, Failure, Fault, Harness, Harnesses, Image, Input, Loaded, Model,
     Opened, Operation, OperationKind, Outcome, Output, Pending, Problem, Questions, Seen, Session, Speaker, Supplied,

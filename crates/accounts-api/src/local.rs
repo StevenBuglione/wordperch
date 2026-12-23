@@ -29,6 +29,7 @@ pub trait Local<D: Db> {
     fn recover(store: &D::Store, username: &str, code: &str, password: &str, now: i64) -> Result<String, D::Failure>;
     fn revoke(tx: &D::Tx<'_>, token: &str, now: i64) -> Result<String, D::Failure>;
     fn enrolled(db: &D::Conn, reader: &str) -> Result<bool, D::Failure>;
+    fn username(db: &D::Conn, reader: &str) -> Result<Option<String>, D::Failure>;
     fn profile(db: &D::Conn, token: Option<&str>, now: i64) -> Result<Grant, D::Failure>;
 }
 

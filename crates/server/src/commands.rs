@@ -10,7 +10,7 @@ use wordperch_store::{DATABASE_FILE, Folders, Store};
 use wordperch_telemetry::Kept;
 use wordperch_telemetry_api::{Erase, Records as _};
 
-pub(crate) const USAGE: &str = "Usage: wordperch [relay|admin claim|admin recover|admin init-key|agents check|\
+pub(crate) const USAGE: &str = "Usage: wordperch [relay|admin claim|admin recover|admin appoint [<reader>] [<phone>]|admin init-key|agents check|\
 backup create <directory>|backup create-with-originals <directory>|backup verify <directory>|\
 backup restore <snapshot> <new-state-directory>|backup export-since <snapshot> <writes.json>|\
 backup import-writes <writes.json>|diagnostics export <file.jsonl.gz>|diagnostics delete]";
@@ -24,6 +24,7 @@ pub(crate) enum Line {
     CreateWithOriginals(PathBuf),
     Claim,
     Recover,
+    Appoint(Option<String>, Option<String>),
     InitKey,
     AgentsCheck,
     ExportSince(PathBuf, PathBuf),
@@ -50,11 +51,20 @@ impl Line {
             (["backup", "create-with-originals", _], [_, _, target]) => Self::CreateWithOriginals(target.into()),
             (["admin", "claim"], _) => Self::Claim,
             (["admin", "recover"], _) => Self::Recover,
+            (["admin", "appoint"], _) => Self::Appoint(None, None),
+            (["admin", "appoint", reader], _) if name(reader) => Self::Appoint(Some((*reader).to_owned()), None),
+            (["admin", "appoint", reader, phone], _) if name(reader) && name(phone) => {
+                Self::Appoint(Some((*reader).to_owned()), Some((*phone).to_owned()))
+            }
             (["admin", "init-key"], _) => Self::InitKey,
             (["agents", "check"], _) => Self::AgentsCheck,
             _ => Self::Usage,
         }
     }
+}
+
+fn name(word: &str) -> bool {
+    !word.trim().is_empty() && !word.starts_with('-') && !word.contains('\0')
 }
 
 pub(crate) fn run(line: Line) -> ExitCode {
@@ -74,6 +84,7 @@ pub(crate) fn run(line: Line) -> ExitCode {
         Line::CreateWithOriginals(target) => backup(&target, true),
         Line::Claim => issue(false),
         Line::Recover => issue(true),
+        Line::Appoint(reader, phone) => crate::appoint::command(reader.as_deref(), phone.as_deref()),
         Line::InitKey => init_key(std::env::var_os("WORDPERCH_KEY_FILE")).map(|()| None),
     };
     finish(answer)
@@ -113,7 +124,7 @@ fn agents_check() -> Result<Option<String>, String> {
         .map(Some)
 }
 
-fn store() -> Result<(Store, Folders), String> {
+pub(crate) fn store() -> Result<(Store, Folders), String> {
     let folders = Folders::from_env().map_err(|e| e.to_string())?;
     wordperch_store::migrate(&folders.state, &folders.assets).map_err(|e| e.to_string())?;
     let store = Store::open(folders.state.join(DATABASE_FILE)).map_err(|e| e.to_string())?;
@@ -273,6 +284,15 @@ mod tests {
         assert_eq!(line(&["admin", "claim"]), Line::Claim);
         assert_eq!(line(&["admin", "recover"]), Line::Recover);
         assert_eq!(line(&["admin", "init-key"]), Line::InitKey);
+        let words = |reader: Option<&str>, phone: Option<&str>| {
+            Line::Appoint(reader.map(str::to_owned), phone.map(str::to_owned))
+        };
+        assert_eq!(line(&["admin", "appoint"]), words(None, None));
+        assert_eq!(line(&["admin", "appoint", "Ada"]), words(Some("Ada"), None));
+        assert_eq!(
+            line(&["admin", "appoint", "Ada", "Ada's iPhone"]),
+            words(Some("Ada"), Some("Ada's iPhone"))
+        );
         assert_eq!(line(&["agents", "check"]), Line::AgentsCheck);
         assert_eq!(line(&["relay"]), Line::Relay);
         assert_eq!(
@@ -295,6 +315,9 @@ mod tests {
             &["admin"],
             &["admin", "claim", "now"],
             &["admin", "Claim"],
+            &["admin", "appoint", "--help"],
+            &["admin", "appoint", ""],
+            &["admin", "appoint", "Ada", "phone", "now"],
             &["agents", "check", "now"],
             &["relay", "now"],
             &["help"],

@@ -136,6 +136,7 @@ final class AdminAccess {
     required this.canLink,
     this.afterCode,
     this.unclaimed,
+    this.appointedUntil,
     required this.canAsk,
     required this.password,
     required this.passkey,
@@ -150,6 +151,7 @@ final class AdminAccess {
     canLink: switch (json['canLink']) { final v? => v as bool, _ => throw const FormatException('canLink') },
     afterCode: switch (json['afterCode']) { null => null, final v => v as bool },
     unclaimed: switch (json['unclaimed']) { null => null, final v => v as bool },
+    appointedUntil: switch (json['appointedUntil']) { null => null, final v => (v as num).toInt() },
     canAsk: switch (json['canAsk']) { final v? => v as bool, _ => throw const FormatException('canAsk') },
     password: switch (json['password']) { final v? => v as bool, _ => throw const FormatException('password') },
     passkey: switch (json['passkey']) { final v? => v as bool, _ => throw const FormatException('passkey') },
@@ -163,6 +165,7 @@ final class AdminAccess {
   final bool canLink;
   final bool? afterCode;
   final bool? unclaimed;
+  final int? appointedUntil;
   final bool canAsk;
   final bool password;
   final bool passkey;
@@ -176,11 +179,60 @@ final class AdminAccess {
     'canLink': canLink,
     if (afterCode != null) 'afterCode': afterCode!,
     if (unclaimed != null) 'unclaimed': unclaimed!,
+    if (appointedUntil != null) 'appointedUntil': appointedUntil!,
     'canAsk': canAsk,
     'password': password,
     'passkey': passkey,
     'deviceSecret': deviceSecret,
     if (approval != null) 'approval': approval!.toJson(),
+  };
+}
+
+final class AdminAccountCreated {
+  const AdminAccountCreated({
+    required this.recoveryCode,
+    this.deviceSecret,
+  });
+
+  factory AdminAccountCreated.fromJson(Json json) => AdminAccountCreated(
+    recoveryCode: switch (json['recoveryCode']) { final v? => v as String, _ => throw const FormatException('recoveryCode') },
+    deviceSecret: switch (json['deviceSecret']) { null => null, final v => v as String },
+  );
+
+  final String recoveryCode;
+  final String? deviceSecret;
+
+  Json toJson() => {
+    'recoveryCode': recoveryCode,
+    if (deviceSecret != null) 'deviceSecret': deviceSecret!,
+  };
+}
+
+final class AdminAccountRequest {
+  const AdminAccountRequest({
+    required this.username,
+    required this.password,
+    this.afterCode,
+    required this.deviceSecret,
+  });
+
+  factory AdminAccountRequest.fromJson(Json json) => AdminAccountRequest(
+    username: switch (json['username']) { final v? => v as String, _ => throw const FormatException('username') },
+    password: switch (json['password']) { final v? => v as String, _ => throw const FormatException('password') },
+    afterCode: switch (json['afterCode']) { null => null, final v => v as bool },
+    deviceSecret: switch (json['deviceSecret']) { final v? => v as bool, _ => throw const FormatException('deviceSecret') },
+  );
+
+  final String username;
+  final String password;
+  final bool? afterCode;
+  final bool deviceSecret;
+
+  Json toJson() => {
+    'username': username,
+    'password': password,
+    if (afterCode != null) 'afterCode': afterCode!,
+    'deviceSecret': deviceSecret,
   };
 }
 
@@ -13308,6 +13360,7 @@ final class Reader {
     this.permissions,
     this.libraryAvailable,
     this.wordPerchAccount,
+    this.username,
   });
 
   factory Reader.fromJson(Json json) => Reader(
@@ -13317,6 +13370,7 @@ final class Reader {
     permissions: switch (json['permissions']) { null => null, final v => ReaderPermissions.fromJson(v as Json) },
     libraryAvailable: switch (json['libraryAvailable']) { null => null, final v => v as bool },
     wordPerchAccount: switch (json['wordPerchAccount']) { null => null, final v => v as bool },
+    username: switch (json['username']) { null => null, final v => v as String },
   );
 
   final String id;
@@ -13325,6 +13379,7 @@ final class Reader {
   final ReaderPermissions? permissions;
   final bool? libraryAvailable;
   final bool? wordPerchAccount;
+  final String? username;
 
   Json toJson() => {
     'id': id,
@@ -13333,6 +13388,7 @@ final class Reader {
     if (permissions != null) 'permissions': permissions!.toJson(),
     if (libraryAvailable != null) 'libraryAvailable': libraryAvailable!,
     if (wordPerchAccount != null) 'wordPerchAccount': wordPerchAccount!,
+    if (username != null) 'username': username!,
   };
 }
 

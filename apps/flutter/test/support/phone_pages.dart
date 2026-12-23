@@ -98,6 +98,13 @@ PhonePage _settings(
   await tour.steps(steps);
 }, replies: replies);
 
+Future<void> _enterCode(PhoneTour t) async {
+  await t.visit(['settings']);
+  await t.tap('I run this server');
+  await t.tester.enterText(find.byType(TextField), 'c' * 43);
+  await t.tap('Sign in as owner');
+}
+
 PhonePage _music(String name, Future<void> Function(PhoneTour tour) open) =>
     PhonePage(name, open, music: true);
 
@@ -476,12 +483,30 @@ final phonePages = <PhonePage>[
     await t.visit(['settings']);
     await t.tap('I run this server');
   }, state: 'newOwner'),
-  PhonePage('After the server code', (t) async {
+  const PhonePage(
+    'New account after the server code',
+    _enterCode,
+    state: 'newOwner',
+  ),
+  const PhonePage(
+    'New admin after the server code',
+    _enterCode,
+    state: 'newOwner',
+    replies: {
+      'auth/methods': {'kavita': true},
+    },
+  ),
+  PhonePage('Finish your WordPerch account', (t) async {
     await t.visit(['settings']);
-    await t.tap('I run this server');
-    await t.tester.enterText(find.byType(TextField), 'c' * 43);
-    await t.tap('Sign in as owner');
-  }, state: 'newOwner'),
+    await t.tap('Finish your WordPerch account');
+  }, state: 'appointed'),
+  PhonePage('Save the recovery code', (t) async {
+    await t.visit(['settings']);
+    await t.tap('Finish your WordPerch account');
+    await t.tester.enterText(find.byType(TextField).last, 'river lamp barge 9');
+    await t.tester.pump();
+    await t.tap('Create account');
+  }, state: 'appointed'),
   _settings('Account', ['Account']),
   _settings('Your data', ['Account', 'Your data']),
   _settings('Account, Advanced', ['Account', 'Advanced']),

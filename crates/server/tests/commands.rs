@@ -72,7 +72,7 @@ impl Install {
 #[test]
 fn an_unknown_command_line_is_refused_and_touches_nothing() {
     let install = Install::new();
-    let usage = "Usage: wordperch [relay|admin claim|admin recover|admin init-key|agents check|backup create \
+    let usage = "Usage: wordperch [relay|admin claim|admin recover|admin appoint [<reader>] [<phone>]|admin init-key|agents check|backup create \
                  <directory>|backup create-with-originals <directory>|backup verify <directory>|backup restore \
                  <snapshot> <new-state-directory>|backup export-since <snapshot> <writes.json>|backup import-writes \
                  <writes.json>|diagnostics export <file.jsonl.gz>|diagnostics delete]";
@@ -136,6 +136,48 @@ fn claim_and_recover_print_a_code_for_the_state_they_fit() {
         .collect::<Result<_, _>>()
         .unwrap();
     assert_eq!(audit, ["claim-issued", "recovery-issued"]);
+}
+
+#[test]
+fn appoint_opens_one_phone_and_prints_nothing_secret() {
+    let install = Install::new();
+    let appoint = &["admin", "appoint"];
+    install.refused(appoint, "This installation has no owner. Use admin claim.");
+    let db = Connection::open(install.state().join("wordperch.sqlite3")).unwrap();
+    db.execute("UPDATE installation SET owner='Fixture Owner'", []).unwrap();
+    install.refused(
+        appoint,
+        "Nobody reads here yet. Sign in to the WordPerch app on a phone, then run this again.",
+    );
+    db.execute_batch(
+        "INSERT INTO library_reader(id,name,key_ciphertext,active,key_in_vault) VALUES('r1','Ada',x'01',1,1);
+         INSERT INTO reader_session VALUES(zeroblob(32),'r1',99999999999);
+         UPDATE session_device SET id='p1',kind='phone',reported_name='Pocket',last_active_at=unixepoch();",
+    )
+    .unwrap();
+    let said = install.ok(appoint);
+    assert!(
+        said.starts_with("Ada can now become the admin on Pocket (used just now).\n"),
+        "{said}"
+    );
+    let stored: String = db
+        .query_row("SELECT id FROM admin_approval WHERE state='approved'", [], |r| r.get(0))
+        .unwrap();
+    assert!(!said.contains(&stored));
+    let snapshot = install.root.join("snapshot");
+    install.ok(&["backup", "create", snapshot.to_str().unwrap()]);
+    let restored = install.root.join("restored");
+    install.ok(&[
+        "backup",
+        "restore",
+        snapshot.to_str().unwrap(),
+        restored.to_str().unwrap(),
+    ]);
+    let kept: i64 = Connection::open(restored.join("wordperch.sqlite3"))
+        .unwrap()
+        .query_row("SELECT count(*) FROM admin_approval", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(kept, 0, "a restored backup has no open appointment");
 }
 
 #[test]

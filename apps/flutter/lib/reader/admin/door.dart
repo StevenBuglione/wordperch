@@ -6,6 +6,7 @@ import '../../data/access.dart';
 import '../../data/admin_door.dart';
 import '../../data/api.dart' show ApiFailure;
 import '../../data/biometrics.dart';
+import '../../data/wordperch_accounts.dart';
 import '../../kit.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
@@ -17,6 +18,7 @@ import '../lock/scope.dart';
 import '../phone_sign_in.dart';
 import '../settings/item.dart';
 import '../settings/phone_rows.dart';
+import 'new_account.dart';
 import 'new_admin.dart';
 import 'owner_sign_in.dart';
 
@@ -138,17 +140,31 @@ class _AdminEntrance extends State<AdminEntrance> {
   Future<void> redeemed() async {
     String? name;
     AdminAccess? latest;
+    var accounts = false;
     if (displayOf(context).mobile) {
       try {
         latest = await door.access();
         if (latest?.afterCode == true) {
           name = (await widget.access.restore())?.name;
+          accounts =
+              !latest!.password &&
+              await WordPerchAccounts(widget.access.api).supported();
         }
       } on Object catch (_) {}
     }
     if (!mounted) return;
     if (name == null) {
       widget.entered();
+      return;
+    }
+    if (accounts) {
+      final result = await openNewAccount(context, door, name, afterCode: true);
+      if (!mounted) return;
+      if (result == NewAccountResult.newCode) {
+        setState(() => code = true);
+      } else {
+        widget.entered();
+      }
       return;
     }
     setState(() {

@@ -1,6 +1,6 @@
-use wordperch_signals::Why;
 use wordperch_signals::event::Outcome;
 use wordperch_signals::turn::{Begun, Ended, Turn};
+use wordperch_signals::{Label, Why};
 
 use super::*;
 
@@ -27,7 +27,7 @@ fn problems_read_as_sentences_and_group() {
 #[test]
 fn a_failed_answers_page_says_why_and_which_versions() {
     let lab = lab();
-    let failed = |form: Option<&str>| {
+    let failed = |form: Option<&str>, setting: Option<&'static str>| {
         let turn = Turn::begin(Begun {
             id: "turn-1",
             reader: Some("ann"),
@@ -36,6 +36,7 @@ fn a_failed_answers_page_says_why_and_which_versions() {
             thread: None,
         });
         turn.trace().because(Why {
+            setting: setting.map(Label::new),
             frame: form.map(Name::of),
             plugin: Some((Name::of("wordperch-claude"), Name::of("1.1.0"))),
             program: Some(Name::of("2.1.337")),
@@ -50,9 +51,11 @@ fn a_failed_answers_page_says_why_and_which_versions() {
             notes: 0,
         });
     };
-    failed(Some("user/text"));
-    failed(Some("user/text"));
-    failed(None);
+    failed(Some("user/text"), None);
+    failed(Some("user/text"), None);
+    failed(None, None);
+    failed(None, Some("skills"));
+    failed(None, Some("tools"));
     lab.collect();
     let problems = lab.kept.problems(None, 10).unwrap();
     assert_eq!(problems.len(), 1, "one sentence, one row: {problems:?}");
@@ -64,6 +67,8 @@ fn a_failed_answers_page_says_why_and_which_versions() {
         codes,
         [
             (format!("{start} · {end}"), 1),
+            (format!("{start} · skills · {end}"), 1),
+            (format!("{start} · tools · {end}"), 1),
             (format!("{start} · user/text · {end}"), 2),
         ]
     );

@@ -111,7 +111,11 @@ fn an_answer_fails(reader: &str, text: &str, plain: &str) {
         json!({ "method": plain, "params": { "update": { "sessionUpdate": text } } }).to_string(),
         text.to_owned(),
     ];
-    for line in lines {
+    let sentences = [
+        "used something other than a reply",
+        "started with more than WordPerch allows",
+    ];
+    for (line, sentence) in lines.iter().zip(sentences.into_iter().cycle()) {
         let turn = Turn::begin(Begun {
             id: "planted",
             reader: Some(reader),
@@ -119,12 +123,9 @@ fn an_answer_fails(reader: &str, text: &str, plain: &str) {
             book: None,
             thread: None,
         });
-        let mut failure = Failure::new(
-            Problem::NotAllowed,
-            format!("used something other than a reply: {text}"),
-        );
+        let mut failure = Failure::new(Problem::NotAllowed, format!("{sentence}: {text}"));
         failure.seen = Some(Box::new(Seen {
-            frame: Some(form(&line)),
+            frame: Some(form(line)),
             plugin: plain.to_owned(),
             version: plain.to_owned(),
             program: text.to_owned(),

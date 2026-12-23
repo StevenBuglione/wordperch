@@ -1,5 +1,5 @@
 use serde_json::{Map, Value};
-use wordperch_harness_api::{Failure, reason};
+use wordperch_harness_api::{Failure, reason, setting};
 use wordperch_signals::{Label, Name, Trace, Why, current};
 
 const LONGEST: usize = 40;
@@ -53,16 +53,24 @@ pub fn form(line: &str) -> String {
     }
 }
 
+fn plain(detail: Option<&str>) -> Why {
+    let detail = detail.unwrap_or_default();
+    Why {
+        setting: setting(detail).map(Label::new),
+        ..Why::plain(reason(detail))
+    }
+}
+
 pub fn why(failure: &Failure) -> Why {
-    let reason = Label::new(reason(failure.detail.as_deref().unwrap_or_default()));
+    let told = plain(failure.detail.as_deref());
     let Some(seen) = &failure.seen else {
-        return Why::plain(reason.as_str());
+        return told;
     };
     Why {
-        reason,
         frame: seen.frame.as_deref().map(Name::of),
         plugin: (!seen.plugin.is_empty()).then(|| (Name::of(&seen.plugin), Name::of(&seen.version))),
         program: (!seen.program.is_empty()).then(|| Name::of(&seen.program)),
+        ..told
     }
 }
 
@@ -73,7 +81,7 @@ pub(super) fn note(failure: &Failure) {
 }
 
 pub fn supply(trace: &Trace, detail: Option<&str>) {
-    trace.otherwise(Why::plain(reason(detail.unwrap_or_default())));
+    trace.otherwise(plain(detail));
 }
 
 #[cfg(test)]

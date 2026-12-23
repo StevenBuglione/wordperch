@@ -343,6 +343,42 @@ void main() {
       expect(phone.secrets[door.secretName], 'new');
     });
 
+    test('a new account sends one request and keeps its secret', () async {
+      final sent = <(String, Json)>[];
+      final phone = _Phone();
+      AdminDoor door(Biometrics phone) => AdminDoor(
+        serve((method, path, body) {
+          sent.add(('$method $path', body));
+          return {
+            'recoveryCode': 'saved',
+            if (body['deviceSecret'] == true) 'deviceSecret': 'new',
+          };
+        }),
+        biometrics: phone,
+      );
+      final here = door(phone);
+      expect(
+        await here.createAccount('ada', 'words', afterCode: false),
+        'saved',
+      );
+      expect(phone.secrets[here.secretName], 'new');
+      expect(sent.single.$1, endsWith('me/admin/account'));
+      expect(sent.single.$2, {
+        'username': 'ada',
+        'password': 'words',
+        'deviceSecret': true,
+      });
+      final full = door(_Phone()..full = true);
+      expect(
+        await full.createAccount('ada', 'words', afterCode: true),
+        'saved',
+      );
+      expect(sent.last.$2['afterCode'], isTrue);
+      final plain = door(_Phone(BiometricKind.none));
+      await plain.createAccount('ada', 'words', afterCode: false);
+      expect(sent.last.$2['deviceSecret'], isFalse);
+    });
+
     test('a phone that can’t keep a secret never strands the owner', () async {
       final asked = <String>[];
       AdminDoor door(Biometrics phone) => AdminDoor(
@@ -391,6 +427,17 @@ void main() {
         {...held, 'linked': false, 'trusted': false, 'unclaimed': true},
       );
       expect((fresh.manages, fresh.invited), (false, true));
+      final chosen = await standing(
+        (403, 'owner_required'),
+        {
+          ...held,
+          'linked': false,
+          'trusted': false,
+          'unclaimed': true,
+          'appointedUntil': 1,
+        },
+      );
+      expect((chosen.finishes, chosen.invited), (true, false));
       final open = await standing(<String, dynamic>{}, (503, 'busy'));
       expect((open.manages, open.linked), (true, false));
       final unknown = await standing((503, 'busy'), (503, 'busy'));

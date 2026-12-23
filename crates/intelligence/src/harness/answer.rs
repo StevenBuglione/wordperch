@@ -40,7 +40,14 @@ pub async fn answer(
     limit: Duration,
     listener: &dyn Listener,
 ) -> Result<Answer, Failure> {
-    run(loaded, program, Operation::Task(task), limit, listener).await
+    let answered = run(loaded, program, Operation::Task(task), limit, listener).await;
+    if let Err(failure) = &answered
+        && failure.problem != Problem::Cancelled
+    {
+        let detail = failure.detail.as_deref().unwrap_or_default();
+        tracing::warn!(program = loaded.spec.program, problem = ?failure.problem, detail, "an answer ended early");
+    }
+    answered
 }
 
 pub async fn account(loaded: &Loaded, program: Program, limit: Duration) -> Result<AccountState, Failure> {

@@ -61,7 +61,15 @@ class PhoneAccountPage extends StatelessWidget {
             ExcludeSemantics(child: AccountPortrait(name, 86)),
             const SizedBox(height: 10),
             text(name, 27, bold: true, tracking: -.5, align: TextAlign.center),
-            text(w.clientReadingAccount, 18, color: muted),
+            text(
+              switch (session.reader.username) {
+                final username? => w.accountSignsInAs(username),
+                null => w.clientReadingAccount,
+              },
+              18,
+              color: muted,
+              align: TextAlign.center,
+            ),
           ],
         ),
       ),

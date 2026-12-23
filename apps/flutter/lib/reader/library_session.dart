@@ -34,7 +34,7 @@ import 'ready_chapter.dart';
 import 'tv_link.dart';
 
 class LibrarySession extends ChangeNotifier {
-  LibrarySession(this.access, this.reader, {this.offline = false});
+  LibrarySession(this.access, this._reader, {this.offline = false});
   final bool offline;
   Downloads? downloads;
   TvLink? tv;
@@ -93,7 +93,18 @@ class LibrarySession extends ChangeNotifier {
   }
 
   final Access access;
-  final ReaderIdentity reader;
+  ReaderIdentity _reader;
+  ReaderIdentity get reader => _reader;
+
+  Future<void> refreshReader() async {
+    try {
+      final found = await access.restore();
+      if (_disposed || found == null || found.id != _reader.id) return;
+      _reader = found;
+      notifyListeners();
+    } on Object catch (_) {}
+  }
+
   Api get api => access.api;
   FocusProfile? _focusProfile;
   FocusProfile get focusProfile => _focusProfile ??= FocusProfile(fonts);

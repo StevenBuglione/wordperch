@@ -1,4 +1,7 @@
-use super::{Access, Approval, Connection, Decision, Opened, Proof, Result, Store, Transaction, Trusted, Waiting};
+use super::{
+    Access, Approval, Connection, Decision, NewAdmin, NewAdminRequest, Opened, Proof, Result, Store, Transaction,
+    Trusted, Waiting,
+};
 use wordperch_accounts_api::passkeys::Confirmed;
 use wordperch_store::Sqlite;
 
@@ -38,6 +41,11 @@ impl wordperch_accounts_api::admin_trust::AdminTrust<Sqlite> for crate::Accounts
     #[inline]
     fn redeemer(db: &Connection, token: Option<&str>, now: i64) -> Result<Option<Confirmed>> {
         super::redeemer(db, token, now)
+    }
+
+    #[inline]
+    fn begin(store: &Store, request: NewAdminRequest<'_>, now: i64) -> Result<NewAdmin> {
+        super::begin(store, request, now)
     }
 
     #[inline]

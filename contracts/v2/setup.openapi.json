@@ -6164,6 +6164,30 @@
         }
       }
     },
+    "/api/v2/me/admin/account": {
+      "post": {
+        "operationId": "createAdminAccount",
+        "summary": "Give the reader signed in here a WordPerch account, make it the admin and trust this device",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminAccountRequest"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The same sign-in, now a WordPerch account, with its cookie renewed",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminAccountCreated"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/me/admin/open": {
       "post": {
         "operationId": "openAdmin",
@@ -10770,6 +10794,11 @@
             "description": "Whether a server code entered in this sign-in moments ago can link it without a password"
           },
           "unclaimed": {"type": "boolean", "description": "Whether no reading account is the admin yet"},
+          "appointedUntil": {
+            "type": "integer",
+            "description": "Until when this sign-in can become the admin with a new WordPerch account, as the server computer allowed",
+            "format": "int64"
+          },
           "canAsk": {"type": "boolean", "description": "Whether another trusted device can approve this one"},
           "password": {"type": "boolean", "description": "Whether the account has a WordPerch password to confirm with"},
           "passkey": {"type": "boolean", "description": "Whether the account has a passkey to confirm with"},
@@ -10777,6 +10806,35 @@
           "approval": {
             "oneOf": [{"$ref": "#/components/schemas/AdminApproval"}, {"type": "null"}],
             "description": "This device's own request to be trusted"
+          }
+        }
+      },
+      "AdminAccountCreated": {
+        "type": "object",
+        "required": ["recoveryCode"],
+        "properties": {
+          "recoveryCode": {"type": "string", "description": "Shown once. It resets the password if it is forgotten."},
+          "deviceSecret": {
+            "type": ["string", "null"],
+            "description": "Shown once. The server keeps only its verifier.",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          }
+        }
+      },
+      "AdminAccountRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["username", "password", "deviceSecret"],
+        "properties": {
+          "username": {"type": "string", "maxLength": 64},
+          "password": {"type": "string", "format": "password", "maxLength": 1024},
+          "afterCode": {
+            "type": "boolean",
+            "description": "Use the server code entered in this sign-in within the last five minutes, once, instead of an appointment"
+          },
+          "deviceSecret": {
+            "type": "boolean",
+            "description": "Ask for a secret to keep in the device's secure storage behind Face ID or a fingerprint."
           }
         }
       },
@@ -15954,7 +16012,8 @@
             "type": "boolean",
             "description": "False if a reader has signed in without a usable library link"
           },
-          "wordPerchAccount": {"type": "boolean"}
+          "wordPerchAccount": {"type": "boolean"},
+          "username": {"type": "string", "description": "The name this reader signs in to WordPerch with"}
         }
       },
       "ReaderBookmark": {

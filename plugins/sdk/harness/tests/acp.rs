@@ -127,13 +127,22 @@ fn tools_and_files_are_refused() {
         &json!({"id": 7, "method": "session/request_permission", "params": {"options": [
         {"optionId": "yes", "kind": "allow_once"}, {"optionId": "no", "kind": "reject_once"}]}}),
     );
-    assert_eq!(failed(&bench), (Problem::NotAllowed, "asked for a tool or a file"));
+    assert_eq!(
+        failed(&bench),
+        (
+            Problem::NotAllowed,
+            "asked for a tool or a file: session/request_permission"
+        )
+    );
     let refusal = json!({"jsonrpc": "2.0", "id": 7, "result": {"outcome": {"outcome": "selected", "optionId": "no"}}});
     assert_eq!(bench.written.last(), Some(&refusal));
 
     let mut bench = prompted();
     bench.line(&json!({"id": 8, "method": "fs/read_text_file", "params": {"path": "/etc/passwd"}}));
-    assert_eq!(failed(&bench).0, Problem::NotAllowed);
+    assert_eq!(
+        failed(&bench),
+        (Problem::NotAllowed, "asked for a tool or a file: fs/read_text_file")
+    );
     assert_eq!(bench.written.last().unwrap()["error"]["code"], -32601);
 }
 

@@ -4255,6 +4255,34 @@
     "en": "Takes a new server code. Then this account opens Your server without one.",
     "es": "Necesita un código nuevo del servidor. Después, esta cuenta abrirá Tu servidor sin código."
   },
+  "finishAccountTitle": {
+    "en": "Finish your WordPerch account",
+    "es": "Termina tu cuenta de WordPerch"
+  },
+  "finishAccountRow": {
+    "en": "Choose a password and run your server from this phone",
+    "es": "Elige una contraseña y administra tu servidor desde este teléfono"
+  },
+  "finishAccountAbout": {
+    "en": "Choose how you’ll sign in. Your books, notes and reading progress stay as they are, and you’ll be the admin of this server.",
+    "es": "Elige cómo iniciarás sesión. Tus libros, notas y progreso de lectura se quedan como están, y administrarás este servidor."
+  },
+  "finishAccountCreate": {
+    "en": "Create account",
+    "es": "Crear cuenta"
+  },
+  "finishAccountEnded": {
+    "en": "This took too long, so nothing changed. Start it again on the server computer.",
+    "es": "Ha pasado demasiado tiempo y no ha cambiado nada. Vuelve a empezar en el equipo del servidor."
+  },
+  "finishAccountSaveFirst": {
+    "en": "Save your recovery code first",
+    "es": "Guarda antes tu código de recuperación"
+  },
+  "accountSignsInAs": {
+    "en": "WordPerch account: %1$s",
+    "es": "Cuenta de WordPerch: %1$s"
+  },
   "adminTrustedDevices": {
     "en": "Devices that open Your server",
     "es": "Dispositivos que abren Tu servidor"

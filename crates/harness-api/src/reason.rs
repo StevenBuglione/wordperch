@@ -2,8 +2,23 @@ pub const UNKNOWN: &str = "other";
 
 const SKIPPED: usize = 4;
 
+const OPEN: &str = "open";
+
+pub const SETTINGS: [&str; 10] = [
+    "claude_code_version",
+    "tools",
+    "mcp_servers",
+    "slash_commands",
+    "skills",
+    "apiKeySource",
+    "permissionMode",
+    "cwd",
+    "additional_directories",
+    "plugins",
+];
+
 pub const REASONS: [(&str, &str); 106] = [
-    ("started with more than WordPerch allows", "open"),
+    ("started with more than WordPerch allows", OPEN),
     ("sent something WordPerch doesn't know", "unknown_form"),
     ("sent something before it said how it started", "too_early"),
     ("tried something WordPerch doesn't allow", "denied"),
@@ -142,6 +157,12 @@ pub fn reason(detail: &str) -> &'static str {
     std::iter::once(detail).chain(later).find_map(named).unwrap_or(UNKNOWN)
 }
 
+pub fn setting(detail: &str) -> Option<&'static str> {
+    let (_, told) = detail.split_once(": ").filter(|_| reason(detail) == OPEN)?;
+    let known = SETTINGS.into_iter().find(|name| *name == told);
+    Some(known.unwrap_or(UNKNOWN))
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::{Path, PathBuf};
@@ -163,6 +184,37 @@ mod tests {
         ] {
             assert_eq!(reason(detail), name, "{detail}");
         }
+    }
+
+    #[test]
+    fn a_setting_is_named_only_from_the_list() {
+        let open = "started with more than WordPerch allows";
+        for (detail, name) in [
+            (format!("{open}: skills"), Some("skills")),
+            (format!("Claude {open}: apiKeySource"), Some("apiKeySource")),
+            (format!("{open}: Elinor"), Some(UNKNOWN)),
+            (format!("{open}: skills: Elinor"), Some(UNKNOWN)),
+            (open.to_owned(), None),
+            ("used something other than a reply: skills".to_owned(), None),
+            ("Elinor walked: skills".to_owned(), None),
+        ] {
+            assert_eq!(setting(&detail), name, "{detail}");
+        }
+    }
+
+    #[test]
+    fn every_setting_claude_is_checked_for_is_listed() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let source = std::fs::read_to_string(root.join("plugins/harnesses/claude/src/events.rs")).unwrap();
+        let (_, checks) = source.split_once("let checks = [").unwrap();
+        let (checks, _) = checks.split_once("];").unwrap();
+        let mut checked: Vec<&str> = checks
+            .split('(')
+            .filter_map(|check| check.trim_start().strip_prefix('"')?.split_once("\","))
+            .map(|(name, _)| name)
+            .collect();
+        checked.dedup();
+        assert_eq!(checked, SETTINGS);
     }
 
     #[test]

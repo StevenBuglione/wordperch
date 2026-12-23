@@ -60,11 +60,12 @@ Each ending has its own result: `done`, `stopped`, `refused`, `blank`, `too_many
 | Field | What it holds |
 | --- | --- |
 | `wordperch.ai.reason` | WordPerch's own name for the cause, such as `not_a_reply` or `unfinished` |
+| `wordperch.ai.setting` | the setting that was wrong when a program started with more than WordPerch allows (`open`), such as `skills` or `tools` |
 | `wordperch.ai.frame` | the form of the program's last message, such as `user/text` or `item.completed/tool_call` |
 | `wordperch.ai.plugin`, `wordperch.ai.plugin.version` | the plugin that read the program's messages |
 | `wordperch.ai.program.version` | the vendor's program, when the server started it |
 
-A plugin gives its reason as a sentence, and a plugin isn't trusted to leave a reader's words out of it. So the sentence is never kept. The server looks it up in a declared list, [`reason.rs`](../../../crates/harness-api/src/reason.rs), and records the name it finds, or `other`. A filter wouldn't be enough here: one word of a book passes any filter. A test reads the shipped plugins and fails when one of their sentences has no name. To add a sentence, add it to the list with a name.
+A plugin gives its reason as a sentence, and a plugin isn't trusted to leave a reader's words out of it. So the sentence is never kept. The server looks it up in a declared list, [`reason.rs`](../../../crates/harness-api/src/reason.rs), and records the name it finds, or `other`. A filter wouldn't be enough here: one word of a book passes any filter. A test reads the shipped plugins and fails when one of their sentences has no name. To add a sentence, add it to the list with a name. What follows the colon in a sentence is dropped, except the setting of `open`: that is looked up in a second list there, and a setting that isn't listed is `other`.
 
 The server works out the form itself from the message, so no plugin is asked for it. It takes only the values that say what kind a message is (`type`, `subtype`, `method` and the types inside), never its text. A value longer than 40 characters or with anything but letters, digits, `.`, `_` and `/` becomes `unnamed`.
 

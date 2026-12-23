@@ -22,6 +22,7 @@ This page describes how the server behaves and why. For how to build and check i
 | --- | --- |
 | `admin init-key` | Writes a new installation key to `WORDPERCH_KEY_FILE`. A new server makes its own, so this is only for replacing a key that is lost for good |
 | `admin claim`, `admin recover` | Issues the owner's 43-character claim or recovery code (15 minutes), with its audit row |
+| `admin appoint [<reader>] [<phone>]` | Lets a reader's signed-in phone [become the admin](devices.md#becoming-the-admin-with-a-new-account) within an hour. It prints whom it chose and no secret |
 | `backup create <dir>`, `backup create-with-originals <dir>` | Writes a snapshot and prints its manifest as one line of JSON |
 | `backup verify <dir>`, `backup restore <dir> <dest>` | Checks a snapshot; restores it into a new folder |
 | `backup export-since <snapshot> <writes.json>`, `backup import-writes <writes.json>` | Carries a reader's writes made after a snapshot onto a restored database |
@@ -30,7 +31,7 @@ This page describes how the server behaves and why. For how to build and check i
 | `diagnostics export <file.jsonl.gz>`, `diagnostics delete` | Writes the server's [records of its own errors and timings](diagnostics.md) to a new file, without reading content; deletes them all |
 | `relay` | Runs the push relay for Apple devices (see [Push](#push)) |
 
-Commands read only what they need: the state and assets folders (`WORDPERCH_STATE_DIR`, `WORDPERCH_ASSETS_DIR`), and `WORDPERCH_KEY_FILE` for `init-key`. Each failure prints "WordPerch could not start or run the command: …" and exits 1. `claim`, `recover`, `backup create*`, `import-writes` and `plugins install` migrate the database first. `verify`, `restore` and `export-since` never open the live database for writing.
+Commands read only what they need: the state and assets folders (`WORDPERCH_STATE_DIR`, `WORDPERCH_ASSETS_DIR`), and `WORDPERCH_KEY_FILE` for `init-key`. Each failure prints "WordPerch could not start or run the command: …" and exits 1. `claim`, `recover`, `appoint`, `backup create*`, `import-writes` and `plugins install` migrate the database first. `verify`, `restore` and `export-since` never open the live database for writing.
 
 ### Settings
 

@@ -4,6 +4,7 @@ use crate::devices::Kind;
 use crate::passkeys::Confirmed;
 
 pub const OPEN_SECONDS: i64 = 60 * 60;
+pub const APPOINTMENT_SECONDS: i64 = 60 * 60;
 pub const APPROVAL_SECONDS: i64 = 5 * 60;
 pub const REFUSED_SECONDS: i64 = 15 * 60;
 pub const LOCKED_SECONDS: i64 = 15 * 60;
@@ -51,6 +52,7 @@ pub struct Access {
     pub device_secret: bool,
     pub can_ask: bool,
     pub approval: Option<Approval>,
+    pub appointed_until: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,6 +73,50 @@ pub struct Trusted {
     pub trusted_at: i64,
     pub last_active_at: Option<i64>,
     pub current: bool,
+}
+
+#[derive(Clone, Copy)]
+pub enum NewAdminGrounds<'a> {
+    Appointed,
+    Code {
+        owner: Option<&'a str>,
+        confirmed: &'a Confirmed,
+    },
+}
+
+#[derive(Clone, Copy)]
+pub struct NewAdminRequest<'a> {
+    pub token: &'a str,
+    pub grounds: NewAdminGrounds<'a>,
+    pub username: &'a str,
+    pub password: &'a str,
+    pub with_secret: bool,
+}
+
+impl std::fmt::Debug for NewAdminRequest<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NewAdminRequest").finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for NewAdminGrounds<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Appointed => "Appointed",
+            Self::Code { .. } => "Code",
+        })
+    }
+}
+
+pub struct NewAdmin {
+    pub recovery_code: String,
+    pub device_secret: Option<String>,
+}
+
+impl std::fmt::Debug for NewAdmin {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NewAdmin").finish_non_exhaustive()
+    }
 }
 
 pub struct Opened {
@@ -110,6 +156,7 @@ pub trait AdminTrust<D: Db> {
         now: i64,
     ) -> Result<Confirmed, D::Failure>;
     fn redeemer(db: &D::Conn, token: Option<&str>, now: i64) -> Result<Option<Confirmed>, D::Failure>;
+    fn begin(store: &D::Store, request: NewAdminRequest<'_>, now: i64) -> Result<NewAdmin, D::Failure>;
     fn unlink(tx: &D::Tx<'_>, now: i64) -> Result<(), D::Failure>;
     fn open(
         store: &D::Store,

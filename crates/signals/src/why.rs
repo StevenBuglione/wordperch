@@ -6,6 +6,7 @@ use crate::word::{Label, Name};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Why {
     pub reason: Label,
+    pub setting: Option<Label>,
     pub frame: Option<Name>,
     pub plugin: Option<(Name, Name)>,
     pub program: Option<Name>,
@@ -15,6 +16,7 @@ impl Why {
     pub const fn plain(reason: &'static str) -> Self {
         Self {
             reason: Label::new(reason),
+            setting: None,
             frame: None,
             plugin: None,
             program: None,
@@ -25,6 +27,7 @@ impl Why {
         let (plugin, version) = self.plugin.unzip();
         record
             .with("wordperch.ai.reason", self.reason)
+            .maybe("wordperch.ai.setting", self.setting)
             .maybe("wordperch.ai.frame", self.frame)
             .maybe("wordperch.ai.plugin", plugin)
             .maybe("wordperch.ai.plugin.version", version)
