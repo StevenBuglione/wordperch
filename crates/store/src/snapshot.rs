@@ -231,6 +231,11 @@ fn reset(file: &Path) -> Result<(), SnapshotError> {
             .is_some())
     };
     for name in [
+        "admin_session_device",
+        "admin_approval",
+        "admin_trusted_device",
+        "admin_account",
+        "session_device",
         "admin_session",
         "bootstrap_challenge",
         "library_replacement_review",

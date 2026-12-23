@@ -38,6 +38,17 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
             "oidc_sign_in",
             "oidc_sign_in_display",
             "oidc_logout_token",
+            "session_device",
+            "signed_out_session",
+        ],
+    ),
+    (
+        "which sign-ins may open administration; a restore ends them and the owner links again",
+        &[
+            "admin_account",
+            "admin_trusted_device",
+            "admin_approval",
+            "admin_session_device",
         ],
     ),
     ("the schema history the walk itself reads", &["flyway_schema_history"]),
