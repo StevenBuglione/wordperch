@@ -22,6 +22,7 @@ import 'climb.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'devices/approval_watch.dart';
+import 'diagnostics/mark.dart';
 import 'empty_library.dart';
 import 'i18n/language.dart';
 import 'offline_home.dart';
@@ -229,7 +230,9 @@ class _ReaderApplication extends State<ReaderApplication> {
                         ? Brightness.dark
                         : Brightness.light,
                     show: ClockInk.onSystem,
-                    child: ClockTap(child: child!),
+                    child: ClockTap(
+                      child: DevelopmentMark(widget.api, child: child!),
+                    ),
                   ),
           ),
         ),

@@ -563,6 +563,7 @@ final phonePages = <PhonePage>[
   _server('A plugin', 'plugins', ['ChatGPT']),
   _server('An installed plugin', 'plugins', ['Claude']),
   _server('Backups', '', ['Backups']),
+  _server('Problems', 'problems'),
   _server('Server, Advanced', 'advanced'),
   _server('Company sign-in', 'sign-in'),
   _server('API keys', 'keys'),

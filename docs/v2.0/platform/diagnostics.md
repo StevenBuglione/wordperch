@@ -1,8 +1,8 @@
 # Diagnostics
 
-Decision record for [#325](https://github.com/StevenBuglione/wordperch/issues/325), server half. The server records how it and the readers' devices are doing: errors, crashes, timings and failed requests. The records stay on the reader's own server. Nothing is sent anywhere until the server's owner enters the address of a collector they run. No WordPerch address exists for this.
+Decision record for [#325](https://github.com/StevenBuglione/wordperch/issues/325). The server records how it and the readers' devices are doing: errors, crashes, timings and failed requests. The records stay on the reader's own server. Nothing is sent anywhere until the server's owner enters the address of a collector they run. No WordPerch address exists for this.
 
-The apps don't report yet, and no page shows the records yet. Until then the owner reads them through the API or the [command line](#one-file).
+The owner reads them on the phone in **Your server › Problems**, or from the [command line](#one-file). A reader finds development mode in **Settings › Help**.
 
 ## Two levels
 
@@ -72,9 +72,30 @@ A trace id follows the work. The app sends the W3C `traceparent` header, and the
 
 One wrong field refuses the whole batch with 400. A time in the future counts as now, and one older than 14 days as 14 days ago. A batch id counts once, so sending it again is harmless.
 
-- **The server is offline.** The device keeps a small queue, drops the oldest entry first, and sends the batch again with the same id. This is the app's half and isn't built yet.
+- **The server is offline.** The device keeps a small queue, drops the oldest entry first, and sends the batch again with the same id. See [what the app does](#what-the-app-does).
 - **The disk is nearly full** (less than 512 MB free). Recording pauses, development records are deleted, and the reply says `recorded: false`. The device drops the batch.
 - **The server is busy.** Records wait in a queue of 4,096 records or 8 MB. When it is full the oldest go, and a counter says how many. A request never waits for a record.
+
+## What the app does
+
+[`DeviceReports`](../../../apps/flutter/lib/data/diagnostics/reports.dart) collects and sends. [`ReportHooks`](../../../apps/flutter/lib/reader/diagnostics/hooks.dart) listens to Flutter.
+
+| Always | Only while the server says development mode is on |
+| --- | --- |
+| Flutter errors: the type and the places in the code | The error's own text |
+| Crashes, hangs and memory stops from the last run | Taps, by the name of the control |
+| A frame summary for each screen | Screens and books opened |
+| Requests that failed or took over 3 seconds | Searches |
+| Start and book-opening times, voice quality | |
+
+- **When it sends.** 5 seconds after start, every 3 minutes while open, and on going to the background. It waits while a finger is down, a page is turning or a list is moving.
+- **The queue** holds 500 entries or 256 KB (64 KB in a browser) and drops the oldest first. It belongs to one server and account, survives a killed app, and is erased on sign-out.
+- **Answers.** An unanswered batch goes again with the same id. A refused one (400, 413, 422) is dropped. A server too old to know the route (404, 405) isn't asked again for a day, and nothing is kept for it.
+- **Trace ids.** Every request carries `traceparent`, with a new trace for each tap.
+- **Android** gives the last run through its own exit reasons (Android 11 and newer). An uncaught exception also leaves its type and places in the app's own storage. See [`DiagnosticsBridge.kt`](../../../apps/flutter/android/app/src/main/kotlin/com/wordperch/app/DiagnosticsBridge.kt).
+- **iPhone** uses MetricKit, which delivers crashes and hangs at the next start or up to a day later. See [`DiagnosticsBridge.swift`](../../../apps/flutter/ios/Runner/DiagnosticsBridge.swift). No crash service is added on either.
+
+A small purple mark shows at the top of the phone while development mode is on, but never on the page of a book.
 
 ## Development mode
 
@@ -84,7 +105,7 @@ One wrong field refuses the whole batch with 400. A time in the future counts as
 
 `WORDPERCH_DEVELOPMENT_MODE=true` keeps it on for the owner's own reader accounts, with no end, for a development install. The app then shows it as `fixed`, and it can't be switched off there.
 
-The owner sees which accounts have it on, never what it recorded: the owner's file and page hold the content of the owner's own account only.
+The owner sees which accounts have it on, never what it recorded. The owner's file and page hold everyday records only.
 
 ## Storage
 
@@ -119,9 +140,10 @@ From the command line, `wordperch diagnostics export <file.jsonl.gz>` writes the
 - [`question.rs`](../../../crates/http/src/api/diagnostics/tests/question.rs) follows one AI question from the tap to the answer, and checks that a second reader leaves no words behind.
 - [`answers.rs`](../../../crates/http/src/api/diagnostics/tests/answers.rs) checks what each ending of an answer leaves behind, and [`recorded.rs`](../../../crates/http/src/api/mcp/tests/spoken/recorded.rs) does the same for live voice.
 - [`sending.rs`](../../../crates/http/src/api/diagnostics/tests/sending.rs) runs a stand-in collector.
+- [`device_reports_test.dart`](../../../apps/flutter/test/device_reports_test.dart), [`report_hooks_test.dart`](../../../apps/flutter/test/report_hooks_test.dart) and [`diagnostics_pages_test.dart`](../../../apps/flutter/test/diagnostics_pages_test.dart) check the app's half. Set `PAGE_PICTURES` to a folder to save pictures of the pages.
 - [`crates/telemetry`](../../../crates/telemetry) checks the limits over a long run, the nearly full disk and deletion from the disk.
 
 ## Not built yet
 
-- The apps' half: collecting, the offline queue, native crash and hang reports, and the pages.
+- The two pages on tablets, computers and TVs. Those devices do send reports.
 - Spans for each database statement. Each request carries its number of statements and the time its database work took. Timing every read on its own cost more than everything else the records do, so reads are timed by the piece of work they belong to, and each write is timed.

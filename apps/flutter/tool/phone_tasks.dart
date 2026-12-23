@@ -24,11 +24,6 @@ const withoutScreen = {
   'removeAdminMusicFolder': _music,
   'scanAdminMusic': _music,
   'setAdminMusicReaders': _music,
-  'serverDiagnostics': _diagnostics,
-  'deleteServerDiagnostics': _diagnostics,
-  'serverDiagnosticsFile': _diagnostics,
-  'setTelemetryCollector': _diagnostics,
-  'removeTelemetryCollector': _diagnostics,
 };
 const _passkey =
     'no app asks for it: phones open Your server with Face ID or a fingerprint, browsers with the password';
@@ -38,8 +33,6 @@ const _automatic =
     'the only AI work without a reader is chapter summaries, which Automatic tasks shows and stops';
 const _music =
     'music has no screens yet; the owner sees pictures of them first (#113)';
-const _diagnostics =
-    'the server half of #325 came first; the owner sees pictures of its page first';
 const _curators =
     'lets a reader share summaries with everyone, which no app offers yet';
 const notOnPhones = {

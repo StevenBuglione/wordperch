@@ -4,33 +4,30 @@ import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
 import 'common.dart';
 
-class RestoreDecision extends StatelessWidget {
-  const RestoreDecision(this.warning, {super.key});
-  final List<String> warning;
+class DecisionSheet extends StatelessWidget {
+  const DecisionSheet(this.title, this.parts, this.confirm, {super.key});
+  final String title, confirm;
+  final List<String> parts;
 
   @override
   Widget build(BuildContext context) {
-    final w = context.words;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          header: true,
-          child: text(w.backupsRestoreTitle, 23, bold: true),
-        ),
-        for (final part in warning) ...[
+        Semantics(header: true, child: text(title, 23, bold: true)),
+        for (final part in parts) ...[
           gap(14),
           text(part, PhoneType.row, tracking: -.12, height: 1.35),
         ],
         gap(26),
         FilledButton(
           onPressed: () => Navigator.pop(context, true),
-          child: Text(w.backupsRestoreConfirm),
+          child: Text(confirm),
         ),
         gap(8),
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: Text(w.commonCancel),
+          child: Text(context.words.commonCancel),
         ),
       ],
     );
