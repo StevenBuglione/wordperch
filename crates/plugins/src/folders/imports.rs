@@ -72,7 +72,10 @@ impl State {
         let Some(directory) = found.map_err(failed)? else {
             return Ok(Err(wit::FolderFailure::NotFound));
         };
-        Ok(files::folder(services.folders.root(), &directory).ok_or(wit::FolderFailure::Unavailable))
+        Ok(services
+            .folders
+            .folder(&directory)
+            .ok_or(wit::FolderFailure::Unavailable))
     }
 
     fn room(&self) -> Result<(), wit::FolderFailure> {

@@ -20,16 +20,17 @@ use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use serde::de::DeserializeOwned;
+use wordperch_plugins_api::folders::Lent;
 use wordperch_plugins_api::host::{Host as _, HostError};
 use wordperch_plugins_api::library::{Caller, Library};
 use wordperch_plugins_api::market::Market as _;
 use wordperch_plugins_api::registry::{self, Gate, Registries as _};
 use wordperch_store::Error;
 
-use super::Api;
 use super::account::{Call, Private, Stop, finish, trusted, untrusted};
 use super::catalog::Reader;
 use super::support::{cookie, error, internal, is_json};
+use super::{Api, ApiConfig};
 use crate::Services;
 
 const READER_COOKIE: &str = "wordperch-reader";
@@ -93,11 +94,24 @@ impl<S: Services> Api<S> {
     }
 }
 
+pub(super) fn lent(config: &ApiConfig) -> Lent {
+    let mut never = vec![
+        config.state.clone(),
+        config.backups.clone(),
+        config.plugins.folder.clone(),
+    ];
+    never.extend(config.key_file.clone());
+    Lent {
+        root: config.shared.clone(),
+        never,
+    }
+}
+
 async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins<S>, String> {
     let store = api.store().map_err(|e| e.to_string())?;
     let books = Arc::new(library::Books::new::<S>(Arc::clone(&store)));
     let library: Arc<dyn Library> = Arc::<library::Books>::clone(&books);
-    let services = S::PluginHost::services(Arc::clone(&store), Some(library), api.config.shared.clone())?;
+    let services = S::PluginHost::services(Arc::clone(&store), Some(library), lent(&api.config))?;
     let registries = S::PluginRegistries::new(Arc::clone(&store)).map_err(|failure| failure.detail)?;
     let folder = api.config.plugins.folder.clone();
     let host = tokio::task::spawn_blocking(move || S::PluginHost::open(folder, services))
@@ -130,13 +144,13 @@ pub(super) async fn folders<S: Services>(
 }
 
 pub async fn install_stopped<S: Services>(
-    config: &super::ApiConfig,
+    config: &ApiConfig,
     bytes: Vec<u8>,
     grants: &[String],
 ) -> Result<String, String> {
     let store = wordperch_store::Store::open(config.state.join(wordperch_store::DATABASE_FILE))
         .map_err(|e| format!("the database: {e}"))?;
-    let services = S::PluginHost::services(Arc::new(store), None, config.shared.clone())?;
+    let services = S::PluginHost::services(Arc::new(store), None, lent(config))?;
     let folder = config.plugins.folder.clone();
     let host = tokio::task::spawn_blocking(move || S::PluginHost::open(folder, services))
         .await

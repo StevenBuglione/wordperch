@@ -9,7 +9,7 @@ use wordperch_contract::types::{
     MarketplaceGet, PluginChange, PluginChangeHow, PluginDeveloper, PluginInfo, PluginNeed, PluginUpdate,
     PluginUpdateKind,
 };
-use wordperch_plugins_api::folders::Overview;
+use wordperch_plugins_api::folders::{Lent, Overview};
 use wordperch_plugins_api::host::{Inspected, Plugged, PluginPlayer, PluginSpeaker, VoiceFormat};
 use wordperch_plugins_api::library::{Caller, Library};
 use wordperch_plugins_api::market::{Changed, Connector, Decision, Offers, Setup, ShelfSource};
@@ -91,12 +91,12 @@ impl wordperch_plugins_api::host::Host<Sqlite> for Host {
     }
     type Services = Services;
 
-    fn services(store: Arc<Store>, library: Option<Arc<dyn Library>>, folders: PathBuf) -> Result<Services, String> {
+    fn services(store: Arc<Store>, library: Option<Arc<dyn Library>>, folders: Lent) -> Result<Services, String> {
         let mut services = Services::new(store).map_err(|e| e.to_string())?;
         if let Some(library) = library {
             services.library = library;
         }
-        services.folders = Arc::new(Shared::new(folders));
+        services.folders = Arc::new(Shared::new(folders.root).never_lending(folders.never));
         Ok(services)
     }
 

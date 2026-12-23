@@ -134,6 +134,9 @@ The manifest says what the owner chooses. The app draws the page from it, so the
   exist for another.
 - **Staying inside.** Every open starts from the chosen folder and goes down one name at a time, and refuses a symbolic
   link at each step. Hidden names, control characters, devices and pipes are skipped.
+- **Never the server's own files.** A folder that holds the server's state, backups, plugins or key isn't offered and can't
+  be read, even if `WORDPERCH_SHARED_DIR` names a folder around them. `music-files` in the state folder is the exception
+  the server makes for itself, and nothing else in the state folder is.
 - **The file must still be the same.** Each file has a stamp made of its device, inode, size, date and change time.
   Reading compares all of them, and again while it reads. The change time can't be set by hand, so a file made to look
   like the old one is caught too.

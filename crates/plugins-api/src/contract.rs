@@ -11,6 +11,7 @@ use std::sync::Arc;
 use wordperch_contract::types::PluginInfo;
 use wordperch_core::db::Db;
 
+use crate::folders::Lent;
 use crate::host::{Host, HostError};
 
 pub const READER: &str = "reader";
@@ -73,7 +74,7 @@ fn opened<D: Db, H: Host<D>>(bench: &Bench<D::Store>) -> Result<H, String>
 where
     D::Failure: Debug,
 {
-    let services = held("services", H::services(Arc::clone(&bench.store), None, PathBuf::new()))?;
+    let services = held("services", H::services(Arc::clone(&bench.store), None, Lent::default()))?;
     held("open", H::open(bench.folder.clone(), services))
 }
 
