@@ -47,6 +47,25 @@ What the reader does goes back as something they said or did, never as an instru
 | Saving the words | [`voice/session/saver.rs`](../../../crates/intelligence/src/voice/session/saver.rs) |
 | Tests | `crates/server/tests/intelligence_voice/{behind,helped}.rs` with stand-in services, and `crates/http/src/api/mcp/tests/spoken.rs` with the real tools, saving and memory |
 
+## The live check
+
+A manual check with the owner's own ChatGPT account, on WordPerch Preview only and with their yes for each run. It takes under ten minutes and uses their plan.
+
+Before it: Preview runs a build with this work, the plan's voice switch is on in Admin › AI and X-Ray, a book is open past its first chapters, and AI isn't blocked for it.
+
+1. Open a chat about the book and type a question. Wait for the answer.
+2. Tap Talk, read what is said about saving, and agree. It should name where the voice goes and say that the words are saved.
+3. Ask "What did I just ask you?" The voice should know the typed question.
+4. Ask something only the book answers. A known picture or passage should appear first, then the answer. Time the first word.
+5. Ask "Show me how the two of them are connected." The agent's own picture should replace the first one.
+6. Ask for something long and talk over it. The voice should stop, and no picture from the old answer should appear.
+7. Say "Bookmark this page", then "Undo that". Each is confirmed only after the app did it.
+8. Say something worth remembering and "Remember that", then open the book's page. It should be there without reloading. Ask aloud to forget it.
+9. End the call. The chat should hold what was said and nothing that wasn't heard. Type a follow-up to it.
+10. Look at Activity and the plan's usage for the number of agent turns.
+
+If a step fails, stop and note the step and the time. Never copy the words into an issue.
+
 ## Limits
 
 - **Nothing here has run with a real account.** Only a live check can say how the voice words what the agent found, when it says it is looking, whether the tools connect while it talks, and how quickly it stops.
