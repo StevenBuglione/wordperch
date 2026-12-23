@@ -22,6 +22,16 @@ const withoutScreen = {
       'the server-wide AI task list has no screen anywhere yet',
   'getAdminCuratorGrants': 'curator access has no screen anywhere yet',
   'putAdminCuratorGrantsId': 'curator access has no screen anywhere yet',
+  'serverDiagnostics':
+      'the server half of #325 came first; its page is still to be designed',
+  'deleteServerDiagnostics':
+      'the server half of #325 came first; its page is still to be designed',
+  'serverDiagnosticsFile':
+      'the server half of #325 came first; its page is still to be designed',
+  'setTelemetryCollector':
+      'the server half of #325 came first; its page is still to be designed',
+  'removeTelemetryCollector':
+      'the server half of #325 came first; its page is still to be designed',
 };
 const notOnPhones = {
   'watchBooks': 'dropping files on a window needs a mouse; Choose books works',

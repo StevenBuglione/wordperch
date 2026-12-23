@@ -5846,6 +5846,29 @@
         "x-wordperch-display": "displayReportDiagnostics"
       }
     },
+    "/api/v2/display/me/diagnostics/reports": {
+      "post": {
+        "operationId": "displayReportDiagnostics",
+        "description": "Takes a paired TV's queued errors, crashes and timings, with reportDiagnostics's limits.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DeviceReports"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Taken",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DeviceReportsTaken"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/me/diagnostics/development": {
       "put": {
         "operationId": "startDevelopmentMode",

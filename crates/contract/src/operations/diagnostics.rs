@@ -85,6 +85,45 @@ pub(super) const PATHS: &[PathItem] = &[
         }],
     },
     PathItem {
+        path: "/api/v2/display/me/diagnostics/reports",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Post,
+            id: "displayReportDiagnostics",
+            summary: None,
+            description: Some(
+                "Takes a paired TV's queued errors, crashes and timings, with reportDiagnostics's limits.",
+            ),
+            public: false,
+            parameters: &[],
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::DeviceReports>(),
+                }],
+            }),
+            responses: &[
+                reply(
+                    "200",
+                    "Taken",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::DeviceReportsTaken>(),
+                    }],
+                ),
+                error("400"),
+                error("401"),
+                error("403"),
+                error("413"),
+                error("415"),
+                error("429"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/me/diagnostics/development",
         parameters: &[],
         operations: &[
