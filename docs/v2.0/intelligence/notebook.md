@@ -34,7 +34,7 @@ There is nothing to set up, file or tag.
 2. **Tidy, then say so.** Tidying needs no approval. It leaves one line saying what it did, and one Undo puts everything back. Scraps are never deleted by tidying. This replaces the older plan in #111, where every change waited for approval.
 3. **Later edits survive an undo.** Undo restores what a change touched, except blocks edited since. It says which ones it left alone.
 4. **No spoilers.** Every block written by AI has the furthest place in the book it depends on. A model is given a block only while that place is at or before the reader's current place.
-5. **Quotes are checked.** A quote must be found in the text the reader has read. Anything else is dropped.
+5. **Quotes are checked.** A quote must be found in the text the reader has read. One that isn't refuses [everything the model returned](#what-is-checked).
 6. **Private books stay private.** A book kept from AI still collects scraps and can be written about by hand. It is never tidied, and no model sees its notes.
 7. **It spends little.** Tidying uses the reader's own connected account. It runs once after they stop reading, only when there are new scraps, within the limits already set for that account. It appears in Activity and can be stopped. With no account connected, or AI off, scraps still collect and pages can be written by hand.
 8. **Book text is never an instruction.** Quotes, notes and rules a reader writes go to the model as data, in their own marked section. Rules can change how notes are kept and nothing else.
@@ -83,7 +83,7 @@ A move counts as an edit of the block, so changing the words of a block that mov
 
 ### Inside the server
 
-[`wordperch-notebook-api`](../../../crates/notebook-api) is what later work builds on. Nothing calls it for a model yet.
+[`wordperch-notebook-api`](../../../crates/notebook-api) is what later work builds on. [Tidying](#tidying) is the first part of it that calls a model.
 
 | Call | Does |
 |---|---|
@@ -91,12 +91,86 @@ A move counts as an edit of the block, so changing the words of a block that mov
 | `undo` | Undoes a change on every page it touched |
 | `scraps` | A book's highlights, notes and questions that no page uses yet, up to the reader's place |
 | `readable` | A page with only what a model may read now |
+| `new_scraps` | The scraps no tidying has looked at yet |
+| `packet`, `asking` | What one tidying may see, and the request made from it |
+| `judged` | Checks a model's answer against that packet and turns it into edits, or says why not |
+| `tidy` | Applies those edits, if the book, the reader's place and the pages still allow it |
 
 Alternatives considered:
 
 - **One document per page, saved whole.** Simpler, but typing while the agent writes would lose one side, and there would be no author for each block.
 - **A CRDT.** It would merge offline edits from several devices without conflicts. It adds a large dependency on both sides, for a notebook one person writes in. The operations above leave room for it.
 - **Turning every existing note into a page.** It risks old notes and breaks installed apps, and scraps are useful as they are.
+
+## Tidying
+
+[#330](https://github.com/StevenBuglione/wordperch/issues/330) turns a session's scraps into notes. It is **off** until the owner has seen what it costs. `WORDPERCH_NOTEBOOK_TIDYING=on` turns it on for a whole server. No screen shows this setting.
+
+### When it runs
+
+A loop looks once a minute for readers who have stopped. A reader has stopped when none of their books has moved for 15 minutes and they have left no scrap in that time. A book they read in the last two days, with scraps no tidying has looked at, gets one `notebook_tidy` job. A stop gets one job at most, whatever came of it.
+
+The job checks everything again before it sends anything. It ends quietly, with the scraps still waiting, when:
+
+- the reader has started reading again
+- the book is private, or AI is off for the reader
+- no account is connected, or the reader chose answers from the book only
+- the account's limit is reached, or its terms or approval are missing.
+
+The request's id is made from the reader, the book and the scraps. The receipt for that id is written before the request leaves, so a restart half way through can't send the same scraps twice. They go with the next session's instead. The notes and the end of the job are saved together, so a restart afterwards files nothing more.
+
+A scrap is new until a tidying has looked at it, for up to 21 days. Undoing the notes leaves their scraps in the journal, and they aren't sent again. Up to 40 scraps go at once, oldest first, and the rest wait for the next session.
+
+### What is sent
+
+| Part | Limit |
+|---|---|
+| New scraps the reader has reached | 40, each with up to 500 characters of the book and 500 of the reader's |
+| Passages from what they have read: around the scraps, for the open questions, then since the story was last told | 16, up to 700 characters each |
+| Pages of this book's notes that a model may read | 60 titles, and up to 6,000 characters of their blocks |
+| Open questions | 6 |
+| The story so far | 1,800 characters |
+| The reader's own rules | Empty until [#332](https://github.com/StevenBuglione/wordperch/issues/332) |
+
+It uses the reader's default account, or the first connected one if they chose none. It goes through the same gate as a question they ask: the same limits, privacy checks and receipt. It shows in Activity as "Tidy notes on" and the book's title, and can be stopped there. The model gets no tools, and a tool it asks for anyway is refused. Its answer may be 6,000 tokens at most and take five minutes.
+
+### What is checked
+
+The server checks the answer before anything is saved:
+
+- It has exactly the fields asked for.
+- Every quote is in the text the reader has read, or in a scrap they left.
+- No note uses a name, or eight words in a row, that only the unread text has. The name check is skipped for languages that write every noun with a capital.
+- A note is one paragraph of at most four sentences and 420 characters.
+- Every page, scrap, question and link it names was in the request or is made by the same answer.
+- It replaces only blocks WordPerch wrote and the reader hasn't edited.
+
+**One broken rule refuses the whole answer.** Dropping only the bad note was the other choice. These checks can't see everything, so an answer that breaks one is not trusted for the rest. The notes also link to each other, and one line describes them all. Without one of them, a link could lead nowhere and the line would be untrue. A refusal costs the reader nothing they had: the scraps stay and are tried again with the next session's.
+
+What the checks can't do is tell if a note is fair to the book. That is what [judging](#what-it-costs) is for.
+
+An answer that comes late is refused too, if the reader went back in the book, made it private or edited a page it changes.
+
+### What the reader sees
+
+One line on the home of the Notes tab, such as "WordPerch made 3 pages and brought the story up to date", with Undo. If the reading answered one of their questions, the line says that instead. There is no alert.
+
+A question the reader wrote is answered underneath and their words stay as they are. It then leaves the list of open questions. Now and then WordPerch leaves one short question of its own, never while another of its questions is open and at most once in three days. If the reader rewrote the story so far, what is new goes below their words.
+
+### What it costs
+
+`tools/dev/notebook-tidy` measures and judges it on four made-up books in [`tests/fixtures/notebook-tidy`](../../../tests/fixtures/notebook-tidy): two stories and two books of ideas. It calls no model. Each session has a written answer that stands in for one. For books of ordinary length:
+
+| Session | Scraps | Request | Answer | Notes |
+|---|---:|---:|---:|---:|
+| Short | 3 or 4 | about 2,900 to 3,000 tokens | about 260 to 320 | 3 or 4 |
+| Medium | 11 | about 3,400 | about 600 | 8 or 9 |
+| Long | 24 to 26 | about 4,100 | about 800 to 900 | 11 to 13 |
+| The largest the limits allow | 40 | about 17,800 | 6,000 at most | |
+
+The request includes the form the model fills in. Tokens are estimated at four bytes each, because no provider's counter was used. The numbers leave out what an account's own program adds around a request and what a model spends thinking. A live trial has to measure both.
+
+The tool also judges the notes: what each session must mention, what it must not say because it is invented or not read yet, and which pages must be linked. It can write the requests out and judge the answers a model gave. A live trial with Claude or ChatGPT needs the owner's approval each time, and none has been run.
 
 ## API
 
