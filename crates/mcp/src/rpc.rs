@@ -134,15 +134,15 @@ fn dispatch(caller: Caller<'_>, method: &str, params: &Json) -> Result<Dispatch,
             let version = asked.filter(|v| versions(caller).contains(v)).unwrap_or(VERSIONS[0]);
             let instructions = match caller {
                 Caller::Agent { .. } => tools::INSTRUCTIONS.to_owned(),
-                Caller::Turn {
-                    book: true, acts: true, ..
-                } => [tools::TURN_INSTRUCTIONS, tools::ACTS_INSTRUCTIONS].concat(),
-                Caller::Turn {
-                    book: true,
-                    acts: false,
-                    ..
-                } => tools::TURN_INSTRUCTIONS.to_owned(),
-                Caller::Turn { book: false, .. } => tools::OPEN_TURN_INSTRUCTIONS.to_owned(),
+                Caller::Turn { offers, .. } if offers.book => {
+                    let more = [
+                        (offers.chats, tools::CHATS_INSTRUCTIONS),
+                        (offers.acts, tools::ACTS_INSTRUCTIONS),
+                    ];
+                    let more = more.into_iter().filter_map(|(on, words)| on.then_some(words));
+                    std::iter::once(tools::TURN_INSTRUCTIONS).chain(more).collect()
+                }
+                Caller::Turn { .. } => tools::OPEN_TURN_INSTRUCTIONS.to_owned(),
             };
             let result = json!({
                 "protocolVersion": version,
@@ -176,7 +176,7 @@ fn dispatch(caller: Caller<'_>, method: &str, params: &Json) -> Result<Dispatch,
 fn offered(caller: Caller<'_>) -> Vec<Tool> {
     match caller {
         Caller::Agent { allow_changes } => tools::agent_tools(allow_changes),
-        Caller::Turn { book, acts, live } => tools::turn_tools(book, acts)
+        Caller::Turn { offers, live } => tools::turn_tools(offers)
             .into_iter()
             .chain(live.iter().cloned())
             .collect(),
@@ -186,7 +186,7 @@ fn offered(caller: Caller<'_>) -> Vec<Tool> {
 fn callable(caller: Caller<'_>) -> Vec<Tool> {
     match caller {
         Caller::Agent { .. } => offered(caller),
-        Caller::Turn { acts, live, .. } => tools::callable_tools(acts)
+        Caller::Turn { offers, live } => tools::callable_tools(offers)
             .into_iter()
             .chain(live.iter().cloned())
             .collect(),

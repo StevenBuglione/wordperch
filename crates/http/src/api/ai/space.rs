@@ -82,7 +82,7 @@ pub(super) fn name_sources<S: Services>(
     })
 }
 
-pub(super) async fn begin<S: Services>(api: &Arc<Api<S>>, reader: &str, book: &str) -> Result<(), Stop> {
+pub(in crate::api) async fn begin<S: Services>(api: &Arc<Api<S>>, reader: &str, book: &str) -> Result<(), Stop> {
     let (reader, book) = (reader.to_owned(), book.to_owned());
     Ok(api.db(move |store| settle::<S>(store, &reader, &book, None)).await?)
 }
@@ -291,4 +291,4 @@ pub(super) async fn forget_all_route<S: Services>(
 
 #[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
-mod tests;
+pub(in crate::api) mod tests;

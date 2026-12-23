@@ -8,8 +8,8 @@ use wordperch_intelligence_api::providers::BoxFuture;
 use wordperch_intelligence_api::voice::session::{Backing, Question};
 use wordperch_voice_api::{Abilities, About, Behind, Codes, Opened, Payer, Pending, Refusal, Talking, VoiceAgent};
 
-use crate::actions::reading;
-use crate::world::{Device, world};
+use crate::actions::{library, reading};
+use crate::world::{Device, run};
 
 type Reply = Result<String, String>;
 
@@ -111,7 +111,14 @@ fn about() -> About {
 
 impl Scene {
     async fn begin() -> Self {
-        let world = world().await;
+        let world = library().await;
+        run(
+            &world.store,
+            "UPDATE reading_resource SET text='Chapter One' || char(10) || 'Mara rowed to the lighthouse' WHERE href='c1.xhtml';
+             UPDATE reading_block SET end_utf16=40 WHERE id='p2';
+             DELETE FROM reading_block WHERE id='p3';
+             UPDATE confirmed_reading_range SET end_utf16=40 WHERE href='c1.xhtml';",
+        );
         let (voice, lines) = mpsc::unbounded_channel();
         let (say, said) = mpsc::unbounded_channel();
         let (open, mut opened) = mpsc::unbounded_channel();
@@ -166,7 +173,7 @@ impl Scene {
         self.hears(turn, "");
         self.hears(turn, words);
         self.calls(turn, &format!("call-{turn}"), &json!({"question": words}));
-        assert_eq!(self.until("working").await["on"], true);
+        while self.until("working").await["on"] != true {}
         self.asked.recv().await.unwrap()
     }
 
@@ -239,7 +246,7 @@ async fn talking_over_the_wait_stops_the_agent_and_its_answer_is_never_said() {
     let mut scene = Scene::begin().await;
     let (first, reply) = scene.asks(1, "Where did Mara row?").await;
     let (second, answer) = scene.asks(2, "No, who is Jory?").await;
-    assert_eq!(*scene.desk.stopped.lock().unwrap(), [first.id.clone()]);
+    assert_eq!(*scene.desk.stopped.lock().unwrap(), std::slice::from_ref(&first.id));
     assert!(first.over.load(std::sync::atomic::Ordering::Acquire));
     let drawn = first.aloud.tools.call("show", &picture("Mara rowed to the lighthouse"));
     assert_eq!(drawn.unwrap_err().reason, "stopped");

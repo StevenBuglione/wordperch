@@ -2020,8 +2020,8 @@
     "es": "Pagas por el tiempo que hables."
   },
   "voiceNeverKept": {
-    "en": "What you both say is saved in your chat. WordPerch never keeps the audio, and private books are never sent.",
-    "es": "Todo lo que se diga se guarda en tu chat. WordPerch nunca guarda el audio y los libros privados nunca se envían."
+    "en": "What you both say is saved in your chat. The voice also gets that chat’s earlier messages and what your chats about this book have settled. WordPerch never keeps the audio, and private books are never sent.",
+    "es": "Todo lo que se diga se guarda en tu chat. La voz también recibe los mensajes anteriores de ese chat y lo que ya quedó claro en tus chats sobre este libro. WordPerch nunca guarda el audio y los libros privados nunca se envían."
   },
   "voiceAllow": {
     "en": "Allow and talk",

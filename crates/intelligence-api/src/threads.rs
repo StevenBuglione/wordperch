@@ -86,6 +86,8 @@ pub struct Spoken {
     pub book_title: Option<String>,
     pub choice: Option<ModelChoice>,
     pub message: Message,
+    pub answers: Option<String>,
+    pub depends: Option<crate::spaces::Mark>,
 }
 
 pub const ACCOUNT_PREFIX: &str = "account:";
@@ -166,4 +168,5 @@ pub trait ReaderAccounts<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::De
 pub trait ThreadsCalls<D: Db, I: Hosts<D>> {
     fn chosen(db: &D::Conn, reader: &str) -> Result<Vec<(String, ModelChoice)>, D::Failure>;
     fn recent(db: &D::Conn, reader: &str) -> Result<Vec<ModelChoice>, D::Failure>;
+    fn messages(db: &D::Conn, thread: &str) -> Result<Vec<Message>, D::Failure>;
 }

@@ -7,7 +7,7 @@ use wordperch_core::utf16;
 use wordperch_harness_api::{Input, VoiceFunction, WorkState};
 use wordperch_intelligence_api::providers::task::Aloud;
 use wordperch_intelligence_api::voice::session::{Backing, Question};
-use wordperch_voice_api::{LiveTool, LiveTools, Unmet};
+use wordperch_voice_api::{Asked, LiveTool, LiveTools, Pending, Unmet};
 
 use crate::voice::board::Board;
 use crate::voice::work;
@@ -41,6 +41,13 @@ impl LiveTools for Turn {
             });
         }
         self.board.call(name, arguments)
+    }
+
+    fn question(&self) -> Pending<'static, Option<Asked>> {
+        if self.over.load(Ordering::Acquire) {
+            return Box::pin(async { None });
+        }
+        self.board.question()
     }
 
     fn opened(&self, chapter: i64) {
@@ -115,7 +122,7 @@ impl Helper {
                 id: id.clone(),
                 text,
                 aloud: Aloud {
-                    guide: work(false, self.board.shows()),
+                    guide: work(false, self.board.shows(), None),
                     tools: Arc::<Turn>::clone(&turn),
                 },
                 over: Arc::clone(&turn.over),

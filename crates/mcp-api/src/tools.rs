@@ -50,10 +50,17 @@ impl Tool {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Offers {
+    pub book: bool,
+    pub acts: bool,
+    pub chats: bool,
+}
+
 pub trait Tools<D: Db> {
     fn explain(reason: &str) -> String;
 
-    fn turn_names(book: bool, acts: bool) -> Vec<&'static str>;
+    fn turn_names(offers: Offers) -> Vec<&'static str>;
 
     fn turn_title(name: &str) -> &'static str;
 }

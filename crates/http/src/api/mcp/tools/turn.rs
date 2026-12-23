@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
+use wordperch_intelligence_api::spaces::SpacesCalls as _;
 use wordperch_intelligence_api::threads::{ReaderAccounts as _, Threads as _};
 use wordperch_library_api::events::Events as _;
 use wordperch_library_api::notes::Notes as _;
@@ -214,7 +215,7 @@ async fn book_tool<S: Services>(
             let limit = args.int("limit", 1, 100)?.unwrap_or(30);
             in_book(api, grant, book, move |b| notes::<S>(&b, limit, left)).await
         }
-        "list_chats" | "search_chats" | "read_chat" | "remember" => {
+        "list_chats" | "search_chats" | "read_chat" | "remember" | "forget" => {
             chats::chat_tool(api, grant, book, name, args).await
         }
         _ => Err(Fail::Stop(super::super::super::account::misrouted())),
@@ -335,6 +336,8 @@ async fn conversation<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, args: &
                 let accounts = |db: &Connection| ReaderAccounts::<S>::read(db, &reader, Vec::new());
                 let mut chat = threads.page(db, &reader, &thread, &accounts)?;
                 allowed::<S>(db, &reader, chat.thread.book.as_deref())?;
+                let gone = S::AiSpaces::kept_out(db, &thread)?;
+                chat.messages.retain(|message| !gone.contains(&message.id));
                 for message in &mut chat.messages {
                     unquote_private::<S>(db, &reader, message)?;
                 }

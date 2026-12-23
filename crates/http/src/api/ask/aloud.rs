@@ -5,6 +5,7 @@ use wordperch_intelligence_api::assistant::models::{Chat, Choice as _, ModelsCal
 use wordperch_intelligence_api::gate::ledger::LedgerCalls as _;
 use wordperch_intelligence_api::rules::ask as asking;
 use wordperch_intelligence_api::rules::history::{self, History};
+use wordperch_intelligence_api::rules::spaces::KeyFilter;
 use wordperch_intelligence_api::tasks::store::{Start, Tasks as _};
 use wordperch_intelligence_api::voice::session::Question;
 
@@ -14,12 +15,14 @@ use crate::api::Api;
 use crate::api::account::Stop;
 use crate::api::catalog::Reader;
 use crate::api::running::{self, Calls};
+use crate::api::voice::chat;
+use crate::api::voice::helper::About;
 use crate::{Ports, Services};
 
 pub(in crate::api) async fn aloud<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
-    book: Option<&str>,
+    about: &About,
     asked: (Question, History),
     turned: Turned<'_>,
 ) -> Result<String, Stop> {
@@ -30,19 +33,28 @@ pub(in crate::api) async fn aloud<S: Services>(
         question: question.text,
         history,
         about: None,
+        known: None,
         passages: Vec::new(),
         aloud: Some(question.aloud),
     };
-    let Some(book) = book else {
+    let Some(book) = about.book.as_deref() else {
         return Ok(talk(api, reader, chat, turned).await?.text);
     };
     let (name, edition, scope) = scope_of(api, reader, book).await?;
     let (account, model) = (Some(turned.choice.account.clone()), turned.choice.model.as_deref());
     let choice = choose(api, reader, Some(book), "ask", account, model).await?;
-    let choice = choice.filter(|choice| choice.prose());
+    let choice = choice.filter(wordperch_intelligence_api::assistant::models::Choice::prose);
     let choice = choice.ok_or_else(|| refused("ai_model_required"))?;
     chat.about = Some(history::about(&name, &scope));
     chat.passages = asking::for_model(&scope, &title, None).brief.excerpts;
+    let space = if about.saves {
+        let thread = about.thread.as_deref();
+        chat::space(api, &reader.grant.id, book, thread, turned.operation).await
+    } else {
+        None
+    };
+    let (_ledger, known) = space.unzip();
+    chat.known = known.flatten();
     let tasks = running::tasks(api)?;
     let calls = Calls {
         api: Arc::clone(api),
@@ -72,5 +84,7 @@ pub(in crate::api) async fn aloud<S: Services>(
         })
         .await?;
     super::checked(&calls.api, calls, Some(choice)).await?;
-    Ok(written.text)
+    let mut keys = KeyFilter::default();
+    let said = keys.push(&written.text);
+    Ok(said + &keys.finish())
 }

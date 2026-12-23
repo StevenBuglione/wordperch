@@ -1,12 +1,14 @@
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use serde_json::{Map, Value, json};
-use tokio::sync::Notify;
+use tokio::sync::{Notify, watch};
 use wordperch_harness_api::WorkState;
-use wordperch_voice_api::{LiveTool, LiveTools, Unmet};
+use wordperch_voice_api::{Asked, LiveTool, LiveTools, Pending, Unmet};
 
 use super::stage::{self, Book, Stage, Touched};
 
+const SAVING: Duration = Duration::from_secs(6);
 const MOST_TURNS: u32 = 60;
 
 #[derive(Debug)]
@@ -24,6 +26,7 @@ pub(super) struct Board {
     state: Mutex<State>,
     ready: Notify,
     tells: bool,
+    asked: watch::Sender<Option<Asked>>,
 }
 
 fn refused(reason: &'static str, words: &str) -> Unmet {
@@ -46,6 +49,7 @@ impl Board {
             }),
             ready: Notify::new(),
             tells,
+            asked: watch::Sender::new(None),
         }
     }
 
@@ -80,6 +84,10 @@ impl Board {
 
     pub(super) fn turns(&self) -> u32 {
         self.state().turns
+    }
+
+    pub(super) fn saved(&self, saved: Option<Asked>) {
+        self.asked.send_replace(saved);
     }
 
     pub(super) fn heard(&self, turn: u32) {
@@ -171,6 +179,15 @@ impl LiveTools for Board {
                 ));
             }
             state.stage.call(name, arguments)
+        })
+    }
+
+    fn question(&self) -> Pending<'static, Option<Asked>> {
+        let mut asked = self.asked.subscribe();
+        Box::pin(async move {
+            let saved = asked.wait_for(Option::is_some);
+            let saved = tokio::time::timeout(SAVING, saved).await.ok()?;
+            saved.ok()?.clone()
         })
     }
 

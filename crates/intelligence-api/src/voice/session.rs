@@ -98,6 +98,8 @@ pub trait Backing: Send + Sync {
     reason = "each flag is one independent thing the app asked for"
 )]
 pub struct Talk<D: Db, I: Hosts<D>> {
+    pub id: String,
+    pub known: Option<String>,
     pub saves: Option<Saves<D, I>>,
     pub tasks: std::sync::Arc<I::Tasks>,
     pub agent: std::sync::Arc<dyn VoiceAgent>,

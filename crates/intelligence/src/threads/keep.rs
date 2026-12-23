@@ -3,6 +3,7 @@ use wordperch_core::utf16;
 use wordperch_store::{Error, Result};
 
 use super::{AccountsOf, Spoken, Threads, UNTITLED, choice_text, clean_title, insert, usable};
+use crate::spaces;
 use crate::tasks::model::{Event, Message, Part, Role, Thread};
 
 const MODE: &str = "ask";
@@ -26,6 +27,8 @@ impl Threads {
             book_title,
             choice,
             mut message,
+            answers,
+            depends,
         } = said;
         let words = own_words(&message).to_owned();
         let title = clean_title(&words).ok().filter(|_| message.role == Role::Reader);
@@ -59,6 +62,10 @@ impl Threads {
             let titled: Option<String> = tx.query_row(own, [&id, reader], |row| row.get(0)).optional()?;
             let titled = titled.ok_or(Error::Failure("ai_thread_not_found"))?;
             insert(tx, reader, &message)?;
+            if let Some(question) = &answers {
+                spaces::copy_places(tx, question, &message.id)?;
+            }
+            spaces::raise(tx, &message.id, depends.as_ref())?;
             tx.execute(
                 "UPDATE ai_thread SET updated_at=?, title=?, last_line=coalesce(?,last_line) WHERE id=?",
                 rusqlite::params![at, title.filter(|_| titled == UNTITLED).unwrap_or(titled), line, id],

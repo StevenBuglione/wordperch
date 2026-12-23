@@ -164,8 +164,8 @@ The talk stays about the passage it opened with, even after a move.
 - **Ending** a conversation without a command never changes the reading position.
 
 An app must send `tracked: true` in `open` to get all this. Older apps are offered only `bookmark`, which they save
-themselves, and tools can't act in them. **Codex Talk proposes nothing.** It is meant to act through the agent behind it,
-once its hand-off is on ([#247](https://github.com/StevenBuglione/wordperch/issues/247)).
+themselves, and tools can't act in them. **Codex Talk proposes nothing.** It acts through
+[the agent behind it](../intelligence/live-show.md).
 
 ## Consent
 
@@ -315,7 +315,7 @@ read, searched, continued by typing, exported and deleted like any other chat. T
 - **Pictures.** Up to 6 pictures that were reached are saved with the answer, as `card` parts of kind `picture`. `data` is
   the `show` event, so the [live stage](../intelligence/live-stage.md) can draw it again. A picture with a quote from the
   book also adds a `citation`.
-- **What the agent knows.** An agent with a chat behind it gets that chat's messages, at most 16,000 characters, marked as
+- **What the agent knows.** The voice, or [the agent behind it](../intelligence/live-show.md), gets that chat's messages, at most 16,000 characters, marked as
   the past. Answers from further in the book than the reader is now are left out with their questions. Codex gets them again
   after it shortens its own memory.
 - **Consent.** The app says that the words are saved and sends `saves` in `open`. An agreement given before that isn't
@@ -369,8 +369,9 @@ Changes only add. Apps that don't ask for numbers get the same messages as befor
 - **Nothing here has run against a real service.** Every test uses stand-ins and synthetic audio. The realtime
   translator accepts both common spellings of the events, but each service needs its own check.
 - **Text messages only.** A service that sends audio as binary WebSocket messages isn't supported.
-- **Codex isn't told to stop.** Its protocol has no message for it, so after Stop it goes on generating an answer nobody
-  hears. It hears the reader talk over it and stops by itself.
+- **Codex's voice isn't told to stop.** Its protocol has no message for it, so after Stop it goes on generating an answer
+  nobody hears. It hears the reader talk over it and stops by itself. The agent behind it is stopped, with
+  `turn/interrupt`.
 - **Codex says late that the reader is talking.** The first sign is the first words of its transcript, so an answer goes
   on a little longer than with a service that reports the start of speech.
 - **OpenAI's Live API isn't supported as a service.** GPT-Live has its own message format, different from the realtime

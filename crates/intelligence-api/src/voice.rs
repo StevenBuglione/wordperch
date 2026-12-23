@@ -15,6 +15,7 @@ pub struct Place {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Receipt {
     pub id: String,
+    pub book: String,
     pub kind: String,
     pub target: String,
     pub undone: bool,

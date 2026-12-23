@@ -1,13 +1,18 @@
 use std::collections::VecDeque;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use wordperch_core::utf16;
 use wordperch_intelligence_api::rules::conversation::PICTURE;
+use wordperch_intelligence_api::spaces::Mark;
 use wordperch_intelligence_api::threads::Spoken;
 use wordperch_store::Error;
+use wordperch_voice_api::Asked;
 
+use super::super::board::Board;
 use super::{Saves, Talk, provider};
+use crate::spaces;
 use crate::tasks::model::{Message, Part, Role, Scope};
 
 const BYTES_IN_A_MILLISECOND: usize = 48;
@@ -56,6 +61,8 @@ pub(super) struct Saver<'a> {
     over: u32,
     sounding: Option<Instant>,
     told: bool,
+    asked: Option<String>,
+    board: Arc<Board>,
 }
 
 const fn wordy(c: char) -> bool {
@@ -166,11 +173,14 @@ fn citation(picture: &Value) -> Option<Part> {
         start: number(&place["start"]),
         end: number(&place["end"]),
         n: None,
+        origin: None,
+        thread: None,
+        message_id: None,
     })
 }
 
 impl<'a> Saver<'a> {
-    pub(super) fn new(talk: &'a Talk, from: String) -> Self {
+    pub(super) fn new(talk: &'a Talk, from: String, board: Arc<Board>) -> Self {
         Self {
             talk,
             saves: talk.saves.as_ref().filter(|_| talk.live),
@@ -180,6 +190,8 @@ impl<'a> Saver<'a> {
             over: 0,
             sounding: None,
             told: false,
+            asked: None,
+            board,
         }
     }
 
@@ -191,6 +203,7 @@ impl<'a> Saver<'a> {
         if self.saves.is_none() {
             return;
         }
+        self.board.saved(None);
         self.lines.push_back(Line::Reader(Turn {
             number: turn,
             words: None,
@@ -213,11 +226,14 @@ impl<'a> Saver<'a> {
                 open.due = due;
                 open.words = words;
             }
-            None if last => self.lines.push_back(Line::Reader(Turn {
-                number: turn,
-                words,
-                due,
-            })),
+            None if last => {
+                self.board.saved(None);
+                self.lines.push_back(Line::Reader(Turn {
+                    number: turn,
+                    words,
+                    due,
+                }));
+            }
             None => {}
         }
     }
@@ -226,6 +242,7 @@ impl<'a> Saver<'a> {
         if self.saves.is_none() {
             return;
         }
+        self.board.saved(None);
         self.lines.push_back(Line::Reader(Turn {
             number: 0,
             words: Some(words.to_owned()),
@@ -310,7 +327,7 @@ impl<'a> Saver<'a> {
         due.map(|due| due.saturating_duration_since(now))
     }
 
-    pub(super) fn settle(&mut self, now: Instant) -> Option<Value> {
+    pub(super) fn settle<C: crate::Config>(&mut self, now: Instant) -> Option<Value> {
         while let Some(line) = self.lines.front() {
             let ready = match line {
                 Line::Reader(turn) => turn.words.is_some() || turn.due <= now,
@@ -319,15 +336,15 @@ impl<'a> Saver<'a> {
             if !ready {
                 break;
             }
-            self.save_first();
+            self.save_first::<C>();
         }
         self.tells()
     }
 
-    pub(super) fn finish(&mut self, now: Instant) -> Option<Value> {
+    pub(super) fn finish<C: crate::Config>(&mut self, now: Instant) -> Option<Value> {
         self.cut(u32::MAX, now);
         while !self.lines.is_empty() {
-            self.save_first();
+            self.save_first::<C>();
         }
         self.tells()
     }
@@ -338,7 +355,7 @@ impl<'a> Saver<'a> {
         Some(json!({"type": "saved", "thread": thread}))
     }
 
-    fn save_first(&mut self) {
+    fn save_first<C: crate::Config>(&mut self) {
         let Some(line) = self.lines.pop_front() else { return };
         let (role, parts) = match line {
             Line::Reader(turn) => {
@@ -356,11 +373,32 @@ impl<'a> Saver<'a> {
             }
         };
         if !parts.is_empty() {
-            self.save(role, parts);
+            self.save::<C>(role, parts);
         }
     }
 
-    fn save(&mut self, role: Role, parts: Vec<Part>) {
+    fn depends<C: crate::Config>(&self) -> Option<Mark> {
+        let book = self.talk.book.as_deref()?;
+        let furthest = |db: &rusqlite::Connection| spaces::furthest::<C>(db, &self.talk.reader, book);
+        self.talk.tasks.store().read(furthest).ok().flatten()
+    }
+
+    fn place<C: crate::Config>(&self) {
+        let Some(book) = self.talk.book.as_deref() else {
+            return;
+        };
+        if spaces::place_new::<C>(self.talk.tasks.store(), &self.talk.reader, book).is_err() {
+            tracing::warn!("words from a live talk have no place in the book yet");
+        }
+    }
+
+    fn answering(&self, thread: String, message: String) {
+        if !self.lines.iter().any(|line| matches!(line, Line::Reader(_))) {
+            self.board.saved(Some(Asked { thread, message }));
+        }
+    }
+
+    fn save<C: crate::Config>(&mut self, role: Role, parts: Vec<Part>) {
         let (Some(saves), Ok(id)) = (self.saves, wordperch_store::uuid()) else {
             return;
         };
@@ -377,7 +415,7 @@ impl<'a> Saver<'a> {
             sent: None,
             elapsed_ms: None,
             scope: (voice && self.talk.book.is_some()).then_some(Scope { up_to_chapter }),
-            created_at: wordperch_store::now(),
+            created_at: self.talk.tasks.now(),
         };
         let said = Spoken {
             thread: self.thread.clone(),
@@ -385,12 +423,19 @@ impl<'a> Saver<'a> {
             book_title: self.talk.book.as_ref().map(|_| self.talk.title.clone()),
             choice: saves.choice.clone(),
             message,
+            answers: self.asked.clone().filter(|_| voice),
+            depends: self.depends::<C>().filter(|_| voice),
         };
-        let first = self.thread.is_none();
+        let (first, id) = (self.thread.is_none(), said.message.id.clone());
         match saves.threads.keep(&self.talk.reader, said, saves.accounts.as_ref()) {
             Ok(kept) => {
                 self.told |= first;
-                self.thread = Some(kept.id);
+                self.thread = Some(kept.id.clone());
+                self.place::<C>();
+                if !voice {
+                    self.asked = Some(id.clone());
+                    self.answering(kept.id, id);
+                }
             }
             Err(Error::Failure("ai_thread_not_found")) => self.saves = None,
             Err(_) => tracing::warn!("words from a live talk could not be saved"),

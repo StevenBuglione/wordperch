@@ -13,6 +13,7 @@ mod tests {
             live: None,
             spoken: false,
             acts: false,
+            chats: false,
         }
     }
 

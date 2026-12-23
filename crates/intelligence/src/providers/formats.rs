@@ -6,7 +6,8 @@ use super::task::{Citation, Draft, StudyItem, StudySpec, TaskRequest};
 
 mod conversation;
 
-use conversation::{CHAT_CHARS, CONVERSATION, KNOWN, chats, conversation, numbered, tools};
+pub(crate) use conversation::KNOWN;
+use conversation::{CHAT_CHARS, CONVERSATION, chats, conversation, numbered, tools};
 
 pub const SINGLE: i64 = 600;
 const TEXT: usize = 1200;

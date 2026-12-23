@@ -362,6 +362,14 @@ pub fn put_places(db: &Connection, marks: &[Mark]) -> Result<()> {
     Ok(())
 }
 
+pub fn place_new<C: crate::Config>(store: &wordperch_store::Store, reader: &str, book: &str) -> Result<()> {
+    let marks = store.read(|db| unplaced::<C>(db, reader, book, None))?;
+    if marks.is_empty() {
+        return Ok(());
+    }
+    store.write(|tx| put_places(tx, &marks))
+}
+
 pub(super) fn here<C: crate::Config>(db: &Connection, reader: &str, book: &str) -> Result<(String, Spot)> {
     let edition = C::Notes::edition_for(db, reader, book)?.ok_or(Error::Failure("passage_not_read"))?;
     let spot = Pages::open::<C>(db, &edition)?.furthest::<C>(reader)?;
@@ -412,7 +420,7 @@ pub fn copy_places(db: &Connection, from: &str, to: &str) -> Result<()> {
             SELECT subject,?2,edition_id,section,utf16_offset,own FROM ai_place WHERE subject='message' AND subject_id=?1",
         [from, to],
     )?;
-    Ok(())
+    super::memory::follow(db, from, to, now_ms())
 }
 
 pub fn retitled(db: &Connection, thread: &str) -> Result<()> {

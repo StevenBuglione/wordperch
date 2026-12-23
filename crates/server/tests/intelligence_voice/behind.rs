@@ -79,8 +79,11 @@ fn the_agent_was_asked_as_the_reader(world: &World) {
         (&start["clientManagedHandoffs"], &start["codexResponseHandoffMode"]),
         (&json!(false), &json!("commentary"))
     );
-    assert_eq!(start["realtimeStartInstructions"], voice::work(true, true));
-    assert_eq!(params("thread/start")[0]["baseInstructions"], voice::work(true, true));
+    assert_eq!(start["realtimeStartInstructions"], voice::work(true, true, None));
+    assert_eq!(
+        params("thread/start")[0]["baseInstructions"],
+        voice::work(true, true, None)
+    );
     let command = world
         .engine
         .created()

@@ -1,6 +1,6 @@
 use crate::json::Json;
 use crate::json::Parsed;
-use crate::tools::Tool;
+use crate::tools::{Offers, Tool};
 use wordperch_core::db::Db;
 
 pub const REALM: &str = "Bearer realm=\"WordPerch agents\"";
@@ -36,7 +36,7 @@ impl Reply {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Caller<'a> {
     Agent { allow_changes: bool },
-    Turn { book: bool, acts: bool, live: &'a [Tool] },
+    Turn { offers: Offers, live: &'a [Tool] },
 }
 
 #[derive(Debug)]

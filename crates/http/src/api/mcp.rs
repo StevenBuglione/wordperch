@@ -6,6 +6,7 @@ use wordperch_accounts_api::reader::Reader as _;
 use wordperch_mcp_api::json::JsonCalls as _;
 use wordperch_mcp_api::rpc::Rpc as _;
 use wordperch_mcp_api::tokens::Tokens as _;
+use wordperch_mcp_api::tools::Offers;
 
 use axum::body::{Body, Bytes, to_bytes};
 use axum::extract::Request;
@@ -132,9 +133,12 @@ async fn turn_reply<S: Services>(
     parsed: &Parsed,
 ) -> Reply {
     let caller = Caller::Turn {
-        book: grant.book.is_some(),
+        offers: Offers {
+            book: grant.book.is_some(),
+            acts: grant.acts,
+            chats: grant.chats,
+        },
         live: grant.live_tools(),
-        acts: grant.acts,
     };
     match S::McpRpc::handle(version, too_large, parsed, caller) {
         Outcome::Reply(reply) => reply,

@@ -61,6 +61,7 @@ pub(super) enum Last {
 pub(super) struct Acting<'a> {
     pub(super) gate: ActionGate,
     pub(super) store: &'a Store,
+    pub(super) tasks: &'a crate::tasks::store::Tasks,
     pub(super) reader: &'a str,
     pub(super) book: &'a str,
     talk: String,
@@ -87,6 +88,7 @@ impl<'a> Acting<'a> {
         Self {
             gate: ActionGate::new(offered),
             store,
+            tasks: talk.tasks.as_ref(),
             reader: &talk.reader,
             book,
             talk: id,

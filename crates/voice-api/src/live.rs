@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use crate::agent::Pending;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiveTool {
     pub name: &'static str,
@@ -15,10 +17,19 @@ pub struct Unmet {
     pub words: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Asked {
+    pub thread: String,
+    pub message: String,
+}
+
 pub trait LiveTools: std::fmt::Debug + Send + Sync {
     fn offered(&self) -> Vec<LiveTool>;
     fn call(&self, name: &str, arguments: &str) -> Result<String, Unmet>;
     fn opened(&self, chapter: i64);
+    fn question(&self) -> Pending<'static, Option<Asked>> {
+        Box::pin(async { None })
+    }
 }
 
 #[derive(Debug, Clone)]

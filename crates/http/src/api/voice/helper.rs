@@ -5,9 +5,11 @@ use wordperch_intelligence_api::assistant::models::Choice as _;
 use wordperch_intelligence_api::providers::BoxFuture;
 use wordperch_intelligence_api::providers::routes::AccountRoute as _;
 use wordperch_intelligence_api::providers::task::Turn;
-use wordperch_intelligence_api::rules::history::History;
+use wordperch_intelligence_api::rules::history::{History, recalled};
+use wordperch_intelligence_api::spaces::SpacesCalls as _;
 use wordperch_intelligence_api::tasks::model::ModelChoice;
 use wordperch_intelligence_api::tasks::store::Tasks as _;
+use wordperch_intelligence_api::threads::ThreadsCalls as _;
 use wordperch_intelligence_api::voice::session::{Backing, Question};
 use wordperch_store::Error;
 
@@ -19,13 +21,25 @@ use crate::api::{catalog, running};
 
 const MOST_SAID: usize = 12;
 
+pub(in crate::api) struct About {
+    pub(in crate::api) book: Option<String>,
+    pub(in crate::api) thread: Option<String>,
+    pub(in crate::api) saves: bool,
+}
+
+struct Said {
+    turns: Vec<Turn>,
+    thread: Option<String>,
+    gone: usize,
+}
+
 struct Asking<S: Services> {
     api: Weak<Api<S>>,
     token: String,
     reader: String,
-    book: Option<String>,
+    about: About,
     choice: ModelChoice,
-    said: tokio::sync::Mutex<Vec<Turn>>,
+    said: tokio::sync::Mutex<Said>,
 }
 
 pub(in crate::api) struct Helper<S: Services>(Arc<Asking<S>>);
@@ -58,7 +72,7 @@ fn why(stop: &Stop) -> String {
 pub(in crate::api) async fn helper<S: Services>(
     api: &Arc<Api<S>>,
     token: &str,
-    book: Option<&str>,
+    about: About,
     picks: Vec<ModelChoice>,
     earlier: &[EarlierMessage],
 ) -> Option<Arc<dyn Backing>> {
@@ -72,18 +86,23 @@ pub(in crate::api) async fn helper<S: Services>(
         }
         tried.push(choice.account.clone());
         let account = Some(choice.account.clone());
-        let chosen = choose(api, &reader, book, "ask", account, None).await;
+        let chosen = choose(api, &reader, about.book.as_deref(), "ask", account, None).await;
         if chosen.is_ok_and(|chosen| chosen.is_some_and(|chosen| chosen.prose())) {
             let said = earlier
                 .iter()
                 .map(|message| turn(message.speaker == Speaker::Reader, message.text.clone()));
+            let said = Said {
+                turns: said.collect(),
+                thread: about.thread.clone(),
+                gone: 0,
+            };
             return Some(Arc::new(Helper(Arc::new(Asking {
                 api: Arc::downgrade(api),
                 token: token.to_owned(),
                 reader: reader.grant.id.clone(),
-                book: book.map(str::to_owned),
+                about,
                 choice,
-                said: tokio::sync::Mutex::new(said.collect()),
+                said: tokio::sync::Mutex::new(said),
             }))));
         }
     }
@@ -91,15 +110,40 @@ pub(in crate::api) async fn helper<S: Services>(
 }
 
 impl<S: Services> Asking<S> {
+    async fn without_forgotten(&self, api: &Arc<Api<S>>, said: &mut Said) {
+        let Some(thread) = said.thread.clone().filter(|_| self.about.saves) else {
+            return;
+        };
+        let before = said.gone;
+        let read = api.db(move |store| {
+            store.read(|db| {
+                let gone = S::AiSpaces::kept_out(db, &thread)?;
+                let mut messages = S::AiThreads::messages(db, &thread)?;
+                messages.retain(|message| !gone.contains(&message.id));
+                Ok::<_, Error>((gone.len(), messages))
+            })
+        });
+        match read.await {
+            Ok((gone, _)) if gone == before => {}
+            Ok((gone, messages)) => {
+                said.gone = gone;
+                said.turns = recalled(&messages, false, None);
+            }
+            Err(_) => said.turns.clear(),
+        }
+    }
+
     async fn ask(&self, question: Question) -> Result<String, String> {
         let mut said = self.said.lock().await;
         let api = self.api.upgrade().ok_or_else(String::new)?;
         let reader = catalog::reader(&api, Some(self.token.clone()), false).await;
         let reader = reader.map_err(|stop| why(&stop))?;
+        self.without_forgotten(&api, &mut said).await;
+        let tools = Arc::clone(&question.aloud.tools);
         let (id, text, over) = (question.id.clone(), question.text.clone(), Arc::clone(&question.over));
-        let left_out = said.len().saturating_sub(MOST_SAID);
+        let left_out = said.turns.len().saturating_sub(MOST_SAID);
         let history = History {
-            turns: said.iter().skip(left_out).cloned().collect(),
+            turns: said.turns.iter().skip(left_out).cloned().collect(),
             left_out,
         };
         let turned = Turned {
@@ -108,9 +152,12 @@ impl<S: Services> Asking<S> {
             link: None,
             over: Some(&over),
         };
-        let answer = aloud(&api, &reader, self.book.as_deref(), (question, history), turned).await;
+        let answer = aloud(&api, &reader, &self.about, (question, history), turned).await;
         let answer = answer.map_err(|stop| why(&stop))?;
-        said.extend([turn(true, text), turn(false, answer.clone())]);
+        if said.thread.is_none() && self.about.saves {
+            said.thread = tools.question().await.map(|asked| asked.thread);
+        }
+        said.turns.extend([turn(true, text), turn(false, answer.clone())]);
         Ok(answer)
     }
 }

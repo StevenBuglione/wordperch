@@ -7,7 +7,7 @@ use crate::rpc::{
     AI_OFF, Arguments, Bad, CROSS_SITE, Call, Caller, MAX_BODY, Outcome, POST_ONLY, REALM, Reply, Rpc, SERVER_VERSION,
     UNAUTHORIZED,
 };
-use crate::tools::{Tool, Tools};
+use crate::tools::{Offers, Tool, Tools};
 
 const PARSE_ERROR: i64 = -32_700;
 const INVALID_REQUEST: i64 = -32_600;
@@ -15,13 +15,19 @@ const METHOD_NOT_FOUND: i64 = -32_601;
 const INVALID_PARAMS: i64 = -32_602;
 const NOT_JSON_RPC: &str = "Not a JSON-RPC 2.0 message.";
 const TURN: Caller<'_> = Caller::Turn {
-    book: true,
-    acts: false,
+    offers: Offers {
+        book: true,
+        acts: false,
+        chats: false,
+    },
     live: &[],
 };
 const OPEN_TURN: Caller<'_> = Caller::Turn {
-    book: false,
-    acts: false,
+    offers: Offers {
+        book: false,
+        acts: false,
+        chats: false,
+    },
     live: &[],
 };
 const READER: Caller<'_> = Caller::Agent { allow_changes: false };

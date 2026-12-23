@@ -6,6 +6,7 @@ use tokio::task::JoinHandle;
 use wordperch_harness_api::{Conversation, Input, Output, WorkState};
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::providers::turns::{ToolFn, Turn, Turns as _};
+use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_intelligence_api::voice::session::{Incoming, Limits, Outgoing, Reading, SessionCalls as _, Wire};
 use wordperch_intelligence_api::voice::{self, Opening};
 use wordperch_voice_api::{Abilities, About, Behind, Codes, Opened, Payer, Pending, Refusal, Talking, VoiceAgent};
@@ -120,8 +121,23 @@ impl Wire for App {
     }
 }
 
-struct Spoken {
-    world: World,
+trait Stage {
+    fn api(&self) -> &Arc<Api<Tested>>;
+    fn db(&self) -> &rusqlite::Connection;
+}
+
+impl Stage for World {
+    fn api(&self) -> &Arc<Api<Tested>> {
+        &self.api
+    }
+
+    fn db(&self) -> &rusqlite::Connection {
+        &self.db
+    }
+}
+
+struct Spoken<W = World> {
+    world: W,
     token: String,
     talk: Conversation,
     voice: mpsc::UnboundedSender<Output>,
@@ -158,8 +174,14 @@ impl Spoken {
         world.read_into_the_second_chapter();
         Self::open(world, book, None).await
     }
+}
 
-    async fn saving(world: World, thread: Option<&str>) -> Self {
+fn scope(db: &rusqlite::Connection, book: &str) -> Scope {
+    <Tested as Services>::AiScope::read_scope::<crate::Ports<Tested>>(db, "r1", "e1", book).unwrap()
+}
+
+impl<W: Stage> Spoken<W> {
+    async fn saving(world: W, thread: Option<&str>) -> Self {
         let mut asked = json!({"type": "open", "bookId": LANTERN, "numbered": true, "live": true, "saves": true});
         asked["thread"] = json!(thread);
         let Opening::Open(asked) = voice::opening(Some(&asked.to_string())) else {
@@ -168,26 +190,25 @@ impl Spoken {
         Self::open(world, Some(LANTERN), Some(asked)).await
     }
 
-    async fn open(world: World, book: Option<&str>, asked: Option<voice::Open>) -> Self {
+    async fn open(world: W, book: Option<&str>, asked: Option<voice::Open>) -> Self {
         let (voice, lines) = mpsc::unbounded_channel();
         let (say, said) = mpsc::unbounded_channel();
         let (open, mut opened) = mpsc::unbounded_channel();
-        let agent = Mouth::new(&world.api, lines, say, open);
-        let read = book.map(|book| {
-            let read = |db: &rusqlite::Connection| {
-                <Tested as Services>::AiScope::read_scope::<crate::Ports<Tested>>(db, "r1", "e1", book)
-            };
-            read(&world.db).unwrap()
-        });
+        let agent = Mouth::new(world.api(), lines, say, open);
+        let read = book.map(|book| scope(world.db(), book));
         let place = read.as_ref().and_then(|read| read.up_to);
         let past = match &asked {
-            Some(asked) => Some(chat::past(&world.api, "r1", asked, place, &agent).await.ok().unwrap()),
+            Some(asked) => Some(chat::past(world.api(), "r1", asked, place, &agent).await.ok().unwrap()),
             None => None,
         };
         let (saves, earlier, model) = past.map_or_default(|past| (past.saves, past.earlier, past.model));
-        let talk = Talk::<Tested> {
+        let remembers = book.is_some() && asked.as_ref().is_some_and(|asked| asked.saves);
+        let thread = asked.and_then(|asked| asked.thread);
+        let mut talk = Talk::<Tested> {
+            id: wordperch_store::uuid().unwrap(),
+            known: None,
             backing: None,
-            tasks: Arc::clone(world.api.threads().ok().unwrap().tasks()),
+            tasks: Arc::clone(world.api().threads().ok().unwrap().tasks()),
             agent: Arc::new(agent),
             reader: "r1".into(),
             book: book.map(str::to_owned),
@@ -195,7 +216,7 @@ impl Spoken {
             passage: String::new(),
             read,
             saves,
-            thread: asked.and_then(|asked| asked.thread),
+            thread,
             earlier,
             model,
             shows: true,
@@ -203,7 +224,7 @@ impl Spoken {
             language: "en".into(),
             voice: None,
             actions: wordperch_harness_api::ACTIONS.map(str::to_owned).to_vec(),
-            floor: world.api.floor.clone(),
+            floor: world.api().floor.clone(),
             numbered: true,
             reading: Reading {
                 href: "two".into(),
@@ -217,8 +238,16 @@ impl Spoken {
         };
         let (to, incoming) = mpsc::channel(16);
         let (outgoing, from) = mpsc::unbounded_channel();
+        let api = Arc::clone(world.api());
         tokio::spawn(async move {
             let mut app = App { incoming, outgoing };
+            let space = if remembers {
+                chat::space(&api, "r1", LANTERN, talk.thread.as_deref(), &talk.id).await
+            } else {
+                None
+            };
+            let (_ledger, known) = space.unzip();
+            talk.known = known.flatten();
             <Tested as Services>::AiVoiceSession::talk::<crate::Ports<Tested>>(talk, &mut app).await;
         });
         let (token, talk) = opened.recv().await.unwrap();
@@ -286,7 +315,7 @@ impl Spoken {
     }
 
     fn calls(&self, tool: &'static str, arguments: &Value) -> JoinHandle<Value> {
-        let (api, bearer) = (Arc::clone(&self.world.api), format!("Bearer {}", self.token));
+        let (api, bearer) = (Arc::clone(self.world.api()), format!("Bearer {}", self.token));
         let params = json!({"name": tool, "arguments": arguments});
         let message = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}).to_string();
         tokio::spawn(async move {
@@ -469,6 +498,8 @@ async fn a_conversation_about_no_book_has_no_book_no_pictures_and_no_actions() {
     spoken.answers("Hello.", true);
     assert_eq!(spoken.until("answer").await.pop().unwrap()["text"], "Hello.");
 }
+
+mod remembering;
 
 impl World {
     fn reading() -> Self {

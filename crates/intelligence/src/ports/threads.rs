@@ -103,4 +103,8 @@ impl wordperch_intelligence_api::threads::ThreadsCalls<wordperch_store::Sqlite, 
     fn recent(db: &Connection, reader: &str) -> Result<Vec<ModelChoice>> {
         crate::threads::recent(db, reader)
     }
+    #[inline]
+    fn messages(db: &Connection, thread: &str) -> Result<Vec<crate::tasks::model::Message>> {
+        crate::threads::messages(db, thread)
+    }
 }

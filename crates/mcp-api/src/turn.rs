@@ -2,6 +2,7 @@ use crate::json::Json;
 use crate::tokens::turn_shaped;
 use crate::tools::Tool;
 use std::collections::HashMap;
+use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::PoisonError;
@@ -49,6 +50,14 @@ pub type Listener = Box<dyn Fn(ToolEvent) + Send + Sync>;
 
 pub type LiveCall = Arc<dyn Fn(&str, &str) -> Result<String, Unmet> + Send + Sync>;
 
+pub type LiveQuestion = Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Option<Asked>> + Send>> + Send + Sync>;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Asked {
+    pub thread: String,
+    pub message: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unmet {
     pub reason: &'static str,
@@ -59,6 +68,7 @@ pub struct Unmet {
 pub struct Live {
     pub tools: Vec<Tool>,
     pub call: LiveCall,
+    pub question: LiveQuestion,
 }
 
 impl std::fmt::Debug for Live {
@@ -76,6 +86,7 @@ pub struct TurnFor {
     pub live: Option<Live>,
     pub spoken: bool,
     pub acts: bool,
+    pub chats: bool,
 }
 
 pub struct TurnGrant {
@@ -86,6 +97,7 @@ pub struct TurnGrant {
     pub live: Option<Live>,
     pub spoken: bool,
     pub acts: bool,
+    pub chats: bool,
     pub budget: TurnBudget,
     pub listener: Listener,
     pub expires: Instant,
@@ -177,6 +189,7 @@ impl TurnTokens {
             live,
             spoken,
             acts,
+            chats,
         } = turn;
         assert!(!turn.trim().is_empty() && turn.chars().count() <= 100, "turn");
         let secret = prefixed_secret(TURN_TOKEN_PREFIX)?;
@@ -188,6 +201,7 @@ impl TurnTokens {
             live,
             spoken,
             acts,
+            chats,
             budget,
             listener,
             expires: Instant::now() + Duration::from_secs(budget.seconds + GRACE_SECONDS),

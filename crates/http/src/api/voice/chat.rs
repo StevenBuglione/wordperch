@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use wordperch_harness_api::{EarlierMessage, Speaker};
 use wordperch_intelligence_api::rules::history::recalled;
+use wordperch_intelligence_api::spaces::{Opened, SpacesCalls as _};
 use wordperch_intelligence_api::tasks::model::ModelChoice;
 use wordperch_intelligence_api::threads::{ACCOUNT_PREFIX, Threads as _, ThreadsCalls as _};
 use wordperch_intelligence_api::voice::Open;
@@ -11,8 +12,36 @@ use wordperch_voice_api::VoiceAgent;
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::Stop;
-use crate::api::ai::{account_ids, accounts};
+use crate::api::ai::{account_ids, accounts, space};
 use crate::hosts::{Saves, SharedAccounts};
+
+pub(in crate::api) async fn space<'a, S: Services>(
+    api: &'a Arc<Api<S>>,
+    reader: &str,
+    book: &str,
+    thread: Option<&str>,
+    talk: &str,
+) -> Option<(Opened<'a>, Option<String>)> {
+    space::begin(api, reader, book).await.ok()?;
+    let opened = api.ledgers.open(reader, thread.unwrap_or_default(), talk);
+    let ledger = Arc::clone(&opened.ledger);
+    let (reader, book) = (reader.to_owned(), book.to_owned());
+    let known = api
+        .db(move |store| store.read(|db| space::brief::<S>(db, &reader, &book, &ledger)))
+        .await;
+    Some((opened, known.ok().flatten()))
+}
+
+pub(in crate::api) async fn remembered<'a, S: Services>(
+    api: &'a Arc<Api<S>>,
+    reader: &str,
+    open: &Open,
+    saves: bool,
+    talk: &str,
+) -> Option<(Opened<'a>, Option<String>)> {
+    let book = open.book.as_deref().filter(|_| saves)?;
+    space(api, reader, book, open.thread.as_deref(), talk).await
+}
 
 pub(in crate::api) struct Past<S: Services> {
     pub(in crate::api) saves: Option<Saves<S>>,
@@ -42,10 +71,12 @@ pub(in crate::api) async fn past<S: Services>(
                 let Some(thread) = wanted else {
                     return Ok((None, Vec::new(), recent));
                 };
-                let page = reading.page(db, &who, &thread, known.as_ref())?;
+                let mut page = reading.page(db, &who, &thread, known.as_ref())?;
                 if page.thread.book != book {
                     return Err(Error::Failure("ai_thread_not_found"));
                 }
+                let gone = S::AiSpaces::kept_out(db, &thread)?;
+                page.messages.retain(|message| !gone.contains(&message.id));
                 let earlier = recalled(&page.messages, book.is_some(), place);
                 Ok((page.thread.choice, earlier, recent))
             })

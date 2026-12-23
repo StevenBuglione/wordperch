@@ -11,6 +11,7 @@ use serde_json::Value;
 use wordperch_mcp::json::{Parsed, parse};
 use wordperch_mcp::rpc::{self, Caller, Outcome, Reply};
 use wordperch_mcp::tools;
+use wordperch_mcp_api::tools::Offers;
 
 fn vectors() -> Value {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/intelligence/mcp.json");
@@ -23,8 +24,8 @@ fn tool_lists_match_the_vectors() {
     let lists = &v["lists"];
     let reader = tools::tool_list(&tools::agent_tools(false));
     let changes = tools::tool_list(&tools::agent_tools(true));
-    let turn = tools::tool_list(&tools::turn_tools(true, false));
-    let open = tools::tool_list(&tools::turn_tools(false, false));
+    let turn = tools::tool_list(&tools::turn_tools(CHATS));
+    let open = tools::tool_list(&tools::turn_tools(Offers::default()));
     assert_eq!(reader.to_string(), lists["reader"].to_string());
     assert_eq!(changes.to_string(), lists["allowChanges"].to_string());
     assert_eq!(turn.to_string(), lists["turn"].to_string());
@@ -57,6 +58,15 @@ fn body(request: &Value) -> Vec<u8> {
         .into_bytes()
 }
 
+const BOOK: Offers = Offers {
+    book: true,
+    acts: false,
+    chats: false,
+};
+const CHATS: Offers = Offers { chats: true, ..BOOK };
+const ACTS: Offers = Offers { acts: true, ..BOOK };
+const ALL: Offers = Offers { acts: true, ..CHATS };
+
 fn header<'a>(request: &'a Value, name: &str) -> Option<&'a str> {
     request["headers"]
         .as_array()?
@@ -81,8 +91,7 @@ fn served(name: &str, request: &Value) -> (u16, String) {
         Some("Bearer <reader token>") => Caller::Agent { allow_changes: false },
         Some("Bearer <changes token>") => Caller::Agent { allow_changes: true },
         Some("Bearer <turn token>") => Caller::Turn {
-            book: true,
-            acts: false,
+            offers: CHATS,
             live: &[],
         },
         _ => return (401, rpc::UNAUTHORIZED.into()),
@@ -116,10 +125,12 @@ fn replies_match_the_vectors() {
 fn the_tool_list_is_valid_mcp() {
     for (offered, count) in [
         (tools::agent_tools(true), 10),
-        (tools::turn_tools(true, false), 12),
-        (tools::turn_tools(true, true), 21),
-        (tools::turn_tools(false, false), 2),
-        (tools::turn_tools(false, true), 2),
+        (tools::turn_tools(BOOK), 8),
+        (tools::turn_tools(CHATS), 13),
+        (tools::turn_tools(ACTS), 17),
+        (tools::turn_tools(ALL), 22),
+        (tools::turn_tools(Offers::default()), 2),
+        (tools::turn_tools(Offers { book: false, ..ALL }), 2),
     ] {
         let list = tools::tool_list(&offered);
         let parsed: rmcp::model::ListToolsResult = serde_json::from_value(list).expect("MCP's ListToolsResult");
@@ -129,14 +140,17 @@ fn the_tool_list_is_valid_mcp() {
 
 #[test]
 fn a_turns_tools_are_named_and_titled_without_cards() {
-    assert_eq!(tools::turn_names(true, false).len(), 12);
+    assert_eq!(tools::turn_names(CHATS).len(), 13);
     assert!(
-        tools::turn_tools(true, false)
+        tools::turn_tools(CHATS)
             .iter()
-            .all(|tool| tool.write == (tool.name == "remember"))
+            .all(|tool| tool.write == ["remember", "forget"].contains(&tool.name))
     );
-    assert_eq!(tools::turn_names(false, false), ["search_library", "read_conversation"]);
-    assert!(!tools::turn_names(true, true).contains(&"render_card"));
+    assert_eq!(
+        tools::turn_names(Offers::default()),
+        ["search_library", "read_conversation"]
+    );
+    assert!(!tools::turn_names(ALL).contains(&"render_card"));
     assert_eq!(tools::turn_title("search_book"), "Search the book");
     assert_eq!(tools::turn_title("elsewhere"), "Looked it up");
 }
@@ -154,10 +168,10 @@ fn an_agent_is_offered_actions_only_while_the_reader_can_be_moved() {
         "write_note",
         "undo_last",
     ];
-    let offered = tools::turn_names(true, true);
-    assert_eq!(offered.get(12..), Some(&acts[..]));
-    for tool in tools::turn_tools(true, true) {
-        let writes = acts.contains(&tool.name) || tool.name == "remember";
+    let offered = tools::turn_names(ALL);
+    assert_eq!(offered.get(13..), Some(&acts[..]));
+    for tool in tools::turn_tools(ALL) {
+        let writes = acts.contains(&tool.name) || ["remember", "forget"].contains(&tool.name);
         assert_eq!(tool.write, writes, "{}", tool.name);
         assert_eq!(tool.schema["additionalProperties"], false, "{}", tool.name);
     }
@@ -168,8 +182,7 @@ fn an_agent_is_offered_actions_only_while_the_reader_can_be_moved() {
             false,
             &parse(call.as_bytes()),
             Caller::Turn {
-                book: true,
-                acts,
+                offers: Offers { acts, ..CHATS },
                 live: &[],
             },
         )

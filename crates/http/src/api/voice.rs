@@ -194,18 +194,16 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         }
         Err(_) => return,
     };
-    let able = picked.found.agent.abilities();
-    let backing = if able.functions && !able.hands_off {
-        helper::helper(api, &held, open.book.as_deref(), past.picks, &past.earlier).await
-    } else {
-        None
+    let Ok(id) = wordperch_store::uuid() else {
+        return;
     };
-    let (store, who) = (Arc::clone(tasks.store()), reader.clone());
-    let signed_in = move || {
-        let grant = S::AccountsReader::signed_in(&store, Some(&held), false, now());
-        grant.is_ok_and(|grant| grant.id == who)
-    };
+    let saves = past.saves.is_some();
+    let (_ledger, known) = chat::remembered(api, &reader, &open, saves, &id).await.unzip();
+    let backing = backing(api, &held, &open, &picked, &past).await;
+    let reading = reading::<S>(tasks.store(), held, &reader, &open);
     let talk = Talk::<S> {
+        id,
+        known: known.flatten(),
         tasks,
         agent: picked.found.agent,
         backing,
@@ -225,17 +223,50 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         actions: open.actions,
         floor: api.floor.clone(),
         numbered: open.numbered,
-        reading: voice::session::Reading {
-            href: open.href,
-            offset: open.offset,
-            until: open.until,
-            tracked: open.tracked,
-            signed_in: Arc::new(signed_in),
-        },
+        reading,
         live: open.live,
         limits: voice::session::Limits::default(),
     };
     S::AiVoiceSession::talk::<Ports<S>>(talk, socket).await;
+}
+
+async fn backing<S: Services>(
+    api: &Arc<Api<S>>,
+    token: &str,
+    open: &voice::Open,
+    picked: &Picked,
+    past: &chat::Past<S>,
+) -> Option<Arc<dyn voice::session::Backing>> {
+    let able = picked.found.agent.abilities();
+    if !able.functions || able.hands_off {
+        return None;
+    }
+    let about = helper::About {
+        book: open.book.clone(),
+        thread: open.thread.clone(),
+        saves: past.saves.is_some(),
+    };
+    helper::helper(api, token, about, past.picks.clone(), &past.earlier).await
+}
+
+fn reading<S: Services>(
+    store: &Arc<wordperch_store::Store>,
+    token: String,
+    reader: &str,
+    open: &voice::Open,
+) -> voice::session::Reading {
+    let (store, who) = (Arc::clone(store), reader.to_owned());
+    let signed_in = move || {
+        let grant = S::AccountsReader::signed_in(&store, Some(&token), false, now());
+        grant.is_ok_and(|grant| grant.id == who)
+    };
+    voice::session::Reading {
+        href: open.href.clone(),
+        offset: open.offset,
+        until: open.until,
+        tracked: open.tracked,
+        signed_in: Arc::new(signed_in),
+    }
 }
 
 async fn asked<S: Services>(socket: &mut Socket) -> Option<voice::Open> {

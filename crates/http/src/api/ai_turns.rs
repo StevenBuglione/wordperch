@@ -4,8 +4,8 @@ use wordperch_intelligence_api::providers::BoxFuture;
 use wordperch_intelligence_api::providers::turns::{Opened, ToolFn, Turn, Turns};
 use wordperch_intelligence_api::tasks::model::{ToolCall, ToolState};
 use wordperch_mcp_api::json::Json;
-use wordperch_mcp_api::tools::{Tool, Tools as _};
-use wordperch_mcp_api::turn::{Live, ToolEvent, TurnBudget, TurnFor, Unmet};
+use wordperch_mcp_api::tools::{Offers, Tool, Tools as _};
+use wordperch_mcp_api::turn::{Asked, Live, ToolEvent, TurnBudget, TurnFor, Unmet};
 use wordperch_voice_api::LiveTools;
 
 use super::Api;
@@ -36,7 +36,7 @@ fn live(tools: &Arc<dyn LiveTools>) -> Live {
         schema: serde_json::from_str(&tool.schema).unwrap_or_default(),
         idempotent: !tool.changes,
     });
-    let asked = Arc::clone(tools);
+    let (asked, asking) = (Arc::clone(tools), Arc::clone(tools));
     Live {
         tools: listed.collect(),
         call: Arc::new(move |name, arguments| {
@@ -45,6 +45,15 @@ fn live(tools: &Arc<dyn LiveTools>) -> Live {
                 words: unmet.words,
             })?;
             Ok(serde_json::json!({ "message": told }).to_string())
+        }),
+        question: Arc::new(move || {
+            let saved = asking.question();
+            Box::pin(async move {
+                saved.await.map(|saved| Asked {
+                    thread: saved.thread,
+                    message: saved.message,
+                })
+            })
         }),
     }
 }
@@ -67,7 +76,7 @@ fn chapter(event: &ToolEvent) -> Option<i64> {
 fn shown<S: Services>(event: ToolEvent) -> ToolCall {
     let told = |name: &str| match event.tool.as_str() {
         "remember" => name == "text" && event.state == "done",
-        "list_chats" | "read_chat" => false,
+        "list_chats" | "read_chat" | "forget" => false,
         _ => true,
     };
     let args = event.args.iter().filter(|(name, _)| told(name));
@@ -99,7 +108,12 @@ impl<S: Services> Turns for Desk<S> {
         let tools = turn.live;
         let reaches = |book: &str| api.floor.reaches(&turn.reader, book);
         let acts = may_act && turn.book.as_deref().is_some_and(reaches);
-        let mut names = S::McpTools::turn_names(turn.book.is_some(), acts);
+        let chats = turn.book.is_some() && api.ledgers.of(&turn.reader, &turn.id).is_some();
+        let mut names = S::McpTools::turn_names(Offers {
+            book: turn.book.is_some(),
+            acts,
+            chats,
+        });
         names.extend(live.iter().flat_map(|live| live.tools.iter().map(|tool| tool.name)));
         let budget = if turn.spoken { TALK } else { BUDGET };
         let asked = TurnFor {
@@ -110,6 +124,7 @@ impl<S: Services> Turns for Desk<S> {
             live,
             spoken: turn.spoken,
             acts,
+            chats,
         };
         let listener = Box::new(move |event: ToolEvent| {
             if let Some((tools, chapter)) = tools.as_ref().zip(chapter(&event)) {

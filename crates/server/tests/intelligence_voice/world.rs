@@ -323,6 +323,8 @@ impl World {
         reading: Reading,
     ) -> Talk {
         Talk {
+            id: wordperch_store::uuid().unwrap(),
+            known: None,
             backing: None,
             tasks: Arc::clone(&self.tasks),
             agent,

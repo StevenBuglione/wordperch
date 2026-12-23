@@ -1,9 +1,12 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 use wordperch_harness_api::{ACTIONS, Conversation, Input, Output};
+use wordperch_intelligence::tasks::model::Event;
+use wordperch_intelligence::tasks::store::Subscription;
 use wordperch_intelligence::voice::session::{Limits, Reading};
 use wordperch_intelligence::voice::{Incoming, Outgoing};
 use wordperch_voice_api::checks::speech;
@@ -439,6 +442,27 @@ async fn a_signed_out_reader_a_newer_talk_or_another_edition_stops_every_action(
     );
     assert_eq!(newer.asks("Go back.", "back").await["reason"], "voice_book_changed");
     assert_eq!(kept(&world), (0, 1, 1));
+}
+
+async fn changed(feed: &mut Subscription) -> String {
+    loop {
+        let event = tokio::time::timeout(Duration::from_secs(5), feed.next()).await;
+        if let Some(Event::Space(book)) = event.unwrap() {
+            return book;
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_bookmark_made_or_undone_aloud_refreshes_the_books_page() {
+    let world = library().await;
+    let mut feed = world.tasks.subscribe("ann").unwrap();
+    let mut talk = Session::open(&world, "ann", reading(14)).await;
+    assert_eq!(talk.asks("Bookmark this.", "bookmark").await["state"], "saved");
+    assert_eq!(changed(&mut feed).await, "b1");
+    assert_eq!(talk.asks("Undo that.", "undo").await["state"], "undone");
+    assert_eq!(changed(&mut feed).await, "b1");
+    assert_eq!(kept(&world), (0, 0, 1));
 }
 
 #[tokio::test]
