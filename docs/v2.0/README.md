@@ -10,6 +10,7 @@ WordPerch brings a household’s Kavita library to the screens people read on. E
 | --- | --- | --- |
 | [Reading experience](../tv-redesign/ux-lockdown-handoff.md) | One Flutter UI across touch, keyboard and remote, the browser reader included. | Check real touch, directional focus, screen readers and reduced motion on target devices. |
 | [WordPerch accounts](platform/independent-accounts.md) | Invitations, recovery, local credentials, browser passkeys and linked OIDC. | Test keychains and handoff on target devices. |
+| [Roles and permissions](platform/permissions.md) | One account with an Admin or Reader role, decided by Cedar policies in one check. | Moving every handler to the one check and changing a role from the phone. |
 | [Phone app lock](platform/app-lock.md) | An optional password, Face ID or fingerprint before the phone app opens. | Test Face ID, Touch ID, fingerprints and the app switcher on real phones. |
 | [Server and library](../contributing/rust.md#server-map) | The Rust server authenticates each reader, consults Kavita, prepares editions and owns durable reading data. | Exercise disconnection, access changes and recovery with two readers. |
 | [Study and Intelligence](11-intelligence.md) | Source-based study is available without a model. Provider and voice previews are isolated. | Follow [account and task qualification](intelligence/qualification.md) before enabling any new provider. |

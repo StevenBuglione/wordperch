@@ -306,6 +306,7 @@ fn install_plugin(file: &std::path::Path, grants: &[String]) -> anyhow::Result<E
 
 async fn serve(settings: Settings, mut stop: watch::Receiver<bool>) -> anyhow::Result<Ended> {
     let restart = settings.api.upkeep.restart.clone();
+    wordperch_http::api::permissions_ready::<wordperch_server::Wired>().map_err(anyhow::Error::msg)?;
     let startup = wordperch_http::api::Startup::before_serving::<wordperch_server::Wired>(&settings.api);
     let listener = listening::listen(settings.bind)
         .await

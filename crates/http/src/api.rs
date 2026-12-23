@@ -129,6 +129,11 @@ pub struct Startup {
     pub ai_swept: bool,
 }
 
+pub fn permissions_ready<S: Services>() -> Result<(), String> {
+    use wordperch_permissions_api::Permissions as _;
+    S::Permissions::ready().map_err(|problem| format!("the permission policies can't be used: {problem}"))
+}
+
 impl Startup {
     pub fn before_serving<S: Services>(config: &ApiConfig) -> Self {
         installation_key::before_serving(config);

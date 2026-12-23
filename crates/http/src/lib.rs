@@ -169,6 +169,7 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type AccountsOutside: wordperch_accounts_api::outside::OutsideIdentity<wordperch_store::Sqlite>;
     type AccountsOwner: wordperch_accounts_api::owner::Owner<wordperch_store::Sqlite>;
     type AccountsOwnerReaders: wordperch_accounts_api::owner_readers::OwnerReaders<wordperch_store::Sqlite>;
+    type Permissions: wordperch_permissions_api::Permissions + Send + Sync + 'static;
     type AccountsPermissions: wordperch_accounts_api::permissions::Permissions<wordperch_store::Sqlite>;
     type AccountsProviderSessions: wordperch_accounts_api::provider_sessions::ProviderSessions<wordperch_store::Sqlite>;
     type AccountsReader: wordperch_accounts_api::reader::Reader<wordperch_store::Sqlite>;
@@ -332,6 +333,7 @@ impl Services for Tested {
     type AccountsOutside = wordperch_accounts::Accounts;
     type AccountsOwner = wordperch_accounts::Accounts;
     type AccountsOwnerReaders = wordperch_accounts::Accounts;
+    type Permissions = wordperch_permissions::Permissions;
     type AccountsPermissions = wordperch_accounts::Accounts;
     type AccountsProviderSessions = wordperch_accounts::Accounts;
     type AccountsReader = wordperch_accounts::Accounts;

@@ -1,0 +1,98 @@
+# Roles and permissions
+
+[Platform roadmap #87](https://github.com/StevenBuglione/wordperch/issues/87) · [Roles #341](https://github.com/StevenBuglione/wordperch/issues/341) · [WordPerch accounts](independent-accounts.md) · [Devices and administration](devices.md)
+
+One person has one account, one sign-in and one role. A **Reader** reads. An **Admin** is a reader who can also manage the server. Opening administration confirms that the person holding the phone is still that admin. It never makes them someone else and never takes a reader's access away.
+
+There is no policy editor. Your server → Readers shows Admin or Reader next to the switches a person already has.
+
+## The question every request asks
+
+One function answers "may this person do this to this": `Permissions::allows` in `crates/permissions-api`. `crates/permissions` implements it with [Cedar](https://www.cedarpolicy.com/), embedded in the server. Cedar's types stay inside that crate.
+
+| Part | What it is |
+| --- | --- |
+| Who | `SignedIn`: the person with their role, switches and libraries, how they signed in, and whether administration is open. The person is missing only for the server's own code and the server's own API keys |
+| Permission | One of the names below |
+| Of | The server, a person whose data it is, or a library |
+| Scope | The API key scope the operation is open to, if any |
+
+Everything not allowed by a policy is refused. So is a question Cedar can't evaluate.
+
+## Permissions
+
+| Permission | Reader | Admin, closed | Admin, open | Turned off by |
+| --- | --- | --- | --- | --- |
+| `ReadLibrary` | yes | yes | yes | the libraries a person sees |
+| `ReadOwn`, `ChangeOwn` | own only | own only | own only | |
+| `ManageAccount` | own only | own only | own only | |
+| `UsePlugins` | yes | yes | yes | |
+| `Download` | yes | yes | yes | Download |
+| `Upload` | yes | yes | yes | Upload |
+| `EditDetails` | yes | yes | yes | Edit book details |
+| `UseAi` | yes | yes | yes | Use AI |
+| `OpenAdministration` | no | yes | yes | |
+| `ManagePeople`, `ManageLibraries`, `ManageServer` | no | no | yes | |
+
+`own only` holds for admins too: notes, chats, progress and private books belong to the person who made them.
+
+A test in `crates/permissions-api/src/contract.rs` writes this table out for every role, every way of signing in and every switch.
+
+## How each caller feeds the decision
+
+| Caller | What it is to the policies |
+| --- | --- |
+| The app | A person. The role comes from `admin_account`, the switches from `reader_permission`, both read again for each request |
+| Open administration | `Confirmed`, for an admin whose administration session was opened from the reader session making the request and hasn't expired. A session opened from another sign-in counts for nothing |
+| The code from the server computer | `ServerCode`. It manages the server, with or without a person signed in. It reads nobody's data |
+| A paired TV | The person, through a TV: reading, their own things, plugins and AI. Never the account and never administration |
+| A reader's API key | The person, through a key. The operation must be open to one of the key's scopes |
+| The server's API key | No person. Only operations open to the `admin` scope |
+| A reading app (OPDS) | The person, through a reading app: `ReadLibrary` and `Download` |
+| An MCP client or an AI turn | The person, through an agent: `UseAi`. What a tool reads is then limited by the rules for that tool |
+| A plugin endpoint or view | `UsePlugins`. One the plugin declares for admins needs `ManageServer` as well. The plugin is told the person's reader ID and whether administration is open |
+
+## Declaring a permission
+
+Each operation in `crates/contract/src/operations` says what it needs:
+
+```rust
+needs: Needs::Permission(Permission::ReadLibrary),
+key: Some(Scope::LibraryRead),
+```
+
+or `Needs::Nobody("...")` with the reason it is open to someone who isn't signed in. The field has no default, so an operation that says neither doesn't compile. WebSockets have the same field. `Api::serve` finds the operation for the request, asks once and refuses before the handler runs. A request that reaches a handler without a declared operation is refused and logged.
+
+A handler that shows more to an admin asks the same function through `signed_in(parts).may(...)`. An architecture test rejects reading the administration cookie or an administration session anywhere else.
+
+## What stays in SQL
+
+Cedar answers one question at a time. Lists filter in SQL with the same facts: `reader_permission.libraries` for libraries, and `principal_id` for everything personal. A test compares the libraries SQL shows a person with the ones the decision allows. Private books stay in SQL as well, because they belong to rows rather than requests.
+
+Rules about state stay in the domain that owns it: the last admin can't be removed, a passkey challenge expires, an approval is used once.
+
+## Remembered answers
+
+The policies compare identities and never look at who someone is. So `crates/permissions` first reduces a question to its situation: role, switches, how they signed in, administration, permission, scope, and whether the thing is theirs or a library they were given. Cedar decides each situation once and the server remembers the answer until it restarts. The facts are never remembered, so a changed role or switch applies to the next request. A policy that names one person or one library wouldn't work, and isn't wanted.
+
+## Adding a permission
+
+1. Add it to `Permission` in `crates/core/src/permission.rs`, with its name.
+2. Add an action of the same name to `crates/permissions/policies/wordperch.cedarschema`, and a policy to the file for the people it is for.
+3. Add it to the table in `crates/permissions-api/src/contract.rs` and to the one above.
+4. Declare it on the operations that need it.
+5. Run `tools/dev/cargo nextest run -p wordperch-permissions`. It checks the policies against the schema, strictly and with warnings refused, and every role against every permission.
+
+The server checks its policies when it starts and refuses to start if they don't fit the schema.
+
+## What Cedar costs
+
+Measured on December 23, 2026 with `cedar-policy` 4.16.0, without its default features, on a 32-core Linux builder.
+
+| | |
+| --- | --- |
+| Loading and checking the policies at startup | 3 to 5 ms |
+| Cedar deciding a new situation | about 30 µs, 65 µs with 50 libraries before questions were reduced to situations |
+| A remembered answer | 0.06 µs |
+| Server binary, stripped `gate` profile | 89.8 MB, 4.4 MB more than without Cedar |
+| Added packages | 43, all under licences `deny.toml` already allowed |
