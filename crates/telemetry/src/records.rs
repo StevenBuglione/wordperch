@@ -246,9 +246,12 @@ fn alphanumeric(text: &str) -> String {
 
 const LEAST_MENTION: usize = 12;
 
-fn mentions(tx: &Transaction<'_>, reader: &str, text: &str) -> rusqlite::Result<()> {
-    let sought = alphanumeric(text);
-    if sought.chars().count() < LEAST_MENTION {
+fn mentions(tx: &Transaction<'_>, reader: &str, texts: &[String]) -> rusqlite::Result<()> {
+    let mut sought: Vec<String> = texts.iter().map(|text| alphanumeric(text)).collect();
+    sought.retain(|text| text.chars().count() >= LEAST_MENTION);
+    sought.sort_unstable();
+    sought.dedup();
+    if sought.is_empty() {
         return Ok(());
     }
     let mut found = Vec::new();
@@ -257,7 +260,8 @@ fn mentions(tx: &Transaction<'_>, reader: &str, text: &str) -> rusqlite::Result<
     while let Some(row) = rows.next()? {
         let fields: String = row.get(2)?;
         let plain = fields.replace("\\\\n", " ").replace("\\n", " ");
-        if alphanumeric(&plain).contains(&sought) {
+        let plain = alphanumeric(&plain);
+        if sought.iter().any(|text| plain.contains(text)) {
             found.push((row.get::<_, i64>(0)?, row.get::<_, Option<String>>(1)?));
         }
     }
@@ -280,7 +284,7 @@ fn forget(tx: &Transaction<'_>, what: &Forget) -> rusqlite::Result<()> {
                 [reader, thread],
             )?;
         }
-        Forget::Mention { reader, text } => mentions(tx, reader, text)?,
+        Forget::Mention { reader, texts } => mentions(tx, reader, texts)?,
     }
     Ok(())
 }

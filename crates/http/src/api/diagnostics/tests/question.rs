@@ -157,15 +157,18 @@ async fn deleting_a_note_deletes_what_was_recorded_about_it() {
     wordperch_signals::send(Failed::of(&development, "tool", "nothing about the note"));
     keep::collect(&world.api, true).await.unwrap();
     assert!(on_disk(&world.api.config.state).contains(NOTE));
-    let sent = Request::builder()
-        .method("DELETE")
-        .uri(format!("/api/v2/notes/{ID}"))
-        .header(header::COOKIE, format!("wordperch-reader={}", "A".repeat(43)))
-        .header(header::ORIGIN, "https://books.test")
-        .body(Body::empty())
-        .unwrap();
-    let gone = Box::pin(world.api.serve(sent)).await.unwrap();
-    assert_eq!(gone.status(), 204);
+    let note = |method: &str, body: Body| {
+        let sent = Request::builder()
+            .method(method)
+            .uri(format!("/api/v2/notes/{ID}"))
+            .header(header::COOKIE, format!("wordperch-reader={}", "A".repeat(43)))
+            .header(header::ORIGIN, "https://books.test")
+            .header(header::CONTENT_TYPE, "application/json");
+        Box::pin(world.api.serve(sent.body(body).unwrap()))
+    };
+    let edited = Body::from(json!({ "body": "Someone else entirely" }).to_string());
+    assert_eq!(note("PATCH", edited).await.unwrap().status(), 200);
+    assert_eq!(note("DELETE", Body::empty()).await.unwrap().status(), 204);
     keep::collect(&world.api, true).await.unwrap();
     let left = on_disk(&world.api.config.state);
     assert!(!left.contains(NOTE) && left.contains("nothing about the note"));

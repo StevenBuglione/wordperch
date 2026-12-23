@@ -41,7 +41,7 @@ impl Development {
 pub enum Forget {
     Reader(String),
     Thread { reader: String, thread: String },
-    Mention { reader: String, text: String },
+    Mention { reader: String, texts: Vec<String> },
 }
 
 #[derive(Debug, Default)]

@@ -74,7 +74,7 @@ async fn forget_book<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String
     forget_study(api, &reader.grant.id, Some(&book)).await?;
     let named = Forget::Mention {
         reader: reader.grant.id.clone(),
-        text: book.clone(),
+        texts: vec![book.clone()],
     };
     act(api, token, false, true, move |db, grant, _| {
         S::ReadingForget::forget_book(db, &grant.id, &book)

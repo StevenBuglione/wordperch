@@ -244,7 +244,7 @@ fn what_is_deleted_is_gone_from_the_disk() {
     lab.collect();
     hub::forget(Forget::Mention {
         reader: "ann".to_owned(),
-        text: "A note about the white whale".to_owned(),
+        texts: vec!["short".to_owned(), "A note about the white whale".to_owned()],
     });
     hub::forget(Forget::Thread {
         reader: "ann".to_owned(),
@@ -382,8 +382,8 @@ fn problems_read_as_sentences_and_group() {
 fn timings_add_up_across_collections() {
     let lab = lab();
     for _ in 0..2 {
-        metric::request(Label::new("/api/v2/search"), 200, Duration::from_millis(30));
-        metric::request(Label::new("/api/v2/search"), 500, Duration::from_millis(90));
+        metric::Route::named(Label::new("/api/v2/search")).answered(200, Duration::from_millis(30));
+        metric::Route::named(Label::new("/api/v2/search")).answered(500, Duration::from_millis(90));
         lab.collect();
     }
     let timings = lab.kept.timings().unwrap();

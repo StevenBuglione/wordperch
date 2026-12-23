@@ -257,19 +257,23 @@ async fn delete_note<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) 
         expected: expected(parts, "X-WordPerch-Reader"),
         ..Gate::default()
     };
-    let (reader, note) = act(api, token, false, gate, true, move |db, g, _| {
+    let (reader, note, mut texts) = act(api, token, false, gate, true, move |db, g, _| {
         let note = S::LibraryNotes::one(db, &g.id, &id)?.map(|(note, _)| note);
+        let mut wordings = Vec::new();
+        if note.is_some() {
+            let kept = S::LibraryNotes::revisions(db, &g.id, &id)?.revisions;
+            wordings.extend(kept.into_iter().map(|revision| revision.body));
+        }
         S::LibraryNotes::delete(db, &g.id, &id)?;
-        Ok((g.id.clone(), note))
+        Ok((g.id.clone(), note, wordings))
     })
     .await?;
     if let Some(note) = note {
-        for text in [note.id, note.body] {
-            wordperch_signals::hub::forget(Forget::Mention {
-                reader: reader.clone(),
-                text,
-            });
-        }
+        texts.extend([note.id, note.body]);
+        wordperch_signals::hub::forget(Forget::Mention {
+            reader: reader.clone(),
+            texts,
+        });
         let book = note.book_id;
         api.space_changed(&reader, &book);
     }
