@@ -5,6 +5,7 @@ pub mod device;
 pub mod event;
 pub mod fault;
 pub mod hub;
+pub mod log;
 pub mod metric;
 pub mod record;
 pub mod trace;

@@ -6572,6 +6572,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-signals"
+version = "0.0.0"
+dependencies = [
+ "getrandom 0.4.4",
+ "regex",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "workspace-hack",
+]
+
+[[package]]
 name = "wordperch-speech"
 version = "0.0.0"
 dependencies = [
@@ -6637,6 +6649,28 @@ name = "wordperch-study-api"
 version = "0.0.0"
 dependencies = [
  "serde",
+ "wordperch-core",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-telemetry"
+version = "0.0.0"
+dependencies = [
+ "rusqlite",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "wordperch-signals",
+ "wordperch-store",
+ "wordperch-telemetry-api",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-telemetry-api"
+version = "0.0.0"
+dependencies = [
  "wordperch-core",
  "workspace-hack",
 ]
@@ -6771,6 +6805,7 @@ dependencies = [
  "tokio-util",
  "tower",
  "tracing",
+ "tracing-subscriber",
  "typenum",
  "unicode-normalization",
  "url",

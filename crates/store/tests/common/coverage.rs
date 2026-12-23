@@ -52,6 +52,14 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
         "an answer to an AI's vendor, which goes with the sign-in; a restore ends that and the reader is asked again",
         &["reader_ai_answer"],
     ),
+    (
+        "development mode, which ends by itself within a day; a restore turns it off",
+        &["development_mode"],
+    ),
+    (
+        "where the owner sends the server's records; a restore keeps today's, so an old backup never starts sending again",
+        &["telemetry_collector"],
+    ),
     ("the schema history the walk itself reads", &["flyway_schema_history"]),
     (
         "text taken from the original EPUB, made again from the book",
