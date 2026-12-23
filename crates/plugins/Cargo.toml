@@ -37,6 +37,7 @@ webpki-roots.workspace = true
 wordperch-artifacts = { path = "../artifacts" }
 wordperch-contract = { path = "../contract" }
 wordperch-crypto = { path = "../crypto" }
+wordperch-signals = { path = "../signals" }
 wordperch-core = { path = "../core" }
 # The test-only library-plugin world behind the library contract (#269; nothing serves it until #209).
 wordperch-library-provider-api = { path = "../library-provider-api" }

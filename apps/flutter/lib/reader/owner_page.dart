@@ -23,6 +23,7 @@ import 'admin/phone_overview.dart';
 import 'admin/phone_style.dart';
 import 'admin/place.dart';
 import 'admin/plugins.dart';
+import 'admin/problems.dart';
 import 'admin/readers.dart';
 import 'admin/server_home.dart';
 import 'admin/settings.dart';
@@ -191,6 +192,7 @@ class _OwnerPage extends State<OwnerPage> {
       OwnerPlace.settings => OwnerSettings(api),
       OwnerPlace.feedback => OwnerFeedback(api),
       OwnerPlace.backups => BackupsPage(api, framed: false),
+      OwnerPlace.problems => OwnerProblems(api),
       OwnerPlace.advanced => OwnerAdvanced(api, openPhone),
       OwnerPlace.automations => MetadataJobs(api),
       OwnerPlace.customPlugins => CustomPluginsBody(api),

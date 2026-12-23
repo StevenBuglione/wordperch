@@ -46,14 +46,18 @@ pub(super) fn before_serving(config: &ApiConfig) {
     match prepare(&config.state, path) {
         Prepared::Kept => {}
         Prepared::Made => tracing::info!(
-            "made this server's encryption key at {shown}; keep a copy of it apart from your database backups"
+            path = %shown,
+            "made this server's encryption key; keep a copy of it apart from your database backups"
         ),
         Prepared::Lost => tracing::error!(
-            "the encryption key is missing from {shown}, and this server already holds sign-ins locked with it. \
+            path = %shown,
+            "the encryption key is missing, and this server already holds sign-ins locked with it. \
              WordPerch won't make a new one. Put the original key file back, then restart WordPerch"
         ),
         Prepared::Refused(reason) => tracing::error!(
-            "WordPerch couldn't save its encryption key at {shown}: {reason}. Let WordPerch write there, then \
+            path = %shown,
+            reason = %reason,
+            "WordPerch couldn't save its encryption key. Let WordPerch write there, then \
              restart it. Libraries and AI accounts can't be connected until then"
         ),
     }

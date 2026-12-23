@@ -1,6 +1,7 @@
 pub mod bridge;
 mod browse;
 mod catalog;
+mod watched;
 pub use bridge::LibraryClient;
 mod client;
 mod cover;
@@ -13,6 +14,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::watched::Watched as _;
 use reqwest::{Client, StatusCode, redirect};
 use rustls::pki_types::CertificateDer;
 use rustls::pki_types::pem::PemObject as _;
@@ -121,7 +123,7 @@ impl Kavita {
             self.http
                 .get(self.endpoint("Account"))
                 .header("x-api-key", key)
-                .send()
+                .asked("checked_account")
                 .await,
         )
         .await?;
@@ -145,7 +147,7 @@ impl Kavita {
             .http
             .post(self.endpoint("Account/login"))
             .json(&LoginBody { username, password })
-            .send()
+            .asked("login")
             .await;
         let login: Login = reply(sent).await.map_err(|e| {
             if e.0 == "upstream_key_rejected" {

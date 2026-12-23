@@ -21,6 +21,8 @@ use work::Work;
 mod said;
 mod work;
 
+mod told;
+
 const BYTES_IN_A_MILLISECOND: usize = 48;
 
 #[derive(Debug)]
@@ -346,10 +348,12 @@ impl<'a> Saver<'a> {
             depends: self.depends::<C>().filter(|_| voice),
         };
         let (first, id) = (self.thread.is_none(), said.message.id.clone());
+        let words = told::words(&said.message.parts, self.talk.agent.abilities().thinking.has_words());
         match saves.threads.keep(&self.talk.reader, said, saves.accounts.as_ref()) {
             Ok(kept) => {
                 self.told |= first;
                 self.thread = Some(kept.id.clone());
+                told::tell(&self.talk.reader, &self.task, &kept.id, role, &words);
                 self.place::<C>();
                 if !voice {
                     self.asked = Some(id.clone());

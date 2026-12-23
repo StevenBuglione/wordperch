@@ -81,9 +81,10 @@ tools::trait Tools< D : Db >::fn explain (reason : & str) -> String
 tools::trait Tools< D : Db >::fn turn_names (offers : Offers) -> Vec < & 'static str >
 tools::trait Tools< D : Db >::fn turn_title (name : & str) -> & 'static str
 turn::# [derive (Clone)] pub struct Live { pub tools : Vec < Tool > , pub call : LiveCall , pub question : LiveQuestion , }
+turn::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Limit { Steps , Text , }
 turn::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct TurnBudget { pub calls : i32 , pub chars : i32 , pub seconds : u64 , pub whole : i32 , pub whole_chars : i32 , }
 turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Asked { pub thread : String , pub message : String , }
-turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ToolEvent { pub call_id : String , pub tool : String , pub args : Vec < (String , Json) > , pub state : & 'static str , pub summary : Option < String > , pub count : Option < i32 > , pub chars : i32 , pub spent : bool , }
+turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ToolEvent { pub call_id : String , pub tool : String , pub args : Vec < (String , Json) > , pub state : & 'static str , pub summary : Option < String > , pub count : Option < i32 > , pub chars : i32 , pub spent : Option < Limit > , }
 turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Unmet { pub reason : & 'static str , pub words : String , }
 turn::# [derive (Debug , Clone)] pub struct TurnFor { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub turn : String , pub live : Option < Live > , pub passage : Option < String > , pub spoken : bool , pub acts : bool , pub chats : bool , }
 turn::# [derive (Debug , Default)] pub struct TurnTokens { pub grants : Mutex < HashMap < String , Arc < TurnGrant > > > , }

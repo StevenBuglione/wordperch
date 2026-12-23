@@ -83,6 +83,7 @@ pub struct ServerJobs {
 
 pub trait Queue<D: Db> {
     fn waiting(db: &D::Conn, share: Share<'_>) -> Result<bool, D::Error>;
+    fn queued(db: &D::Conn) -> Result<u32, D::Error>;
     fn claim(db: &D::Conn, share: Share<'_>, token: &str, now: i64) -> Result<Option<Run>, D::Error>;
     fn report(
         db: &D::Conn,

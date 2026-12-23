@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../i18n/language.dart';
 import '../settings/item.dart';
 import '../settings/phone_rows.dart';
+import 'collector.dart';
 import 'common.dart';
 import 'place.dart';
 import 'server_home.dart';
@@ -22,6 +23,7 @@ class OwnerAdvanced extends StatelessWidget {
             PlaceRow(place, open),
       ], indent: 62),
       _UsualHome(api),
+      RecordsCollector(api),
     ],
   );
 }

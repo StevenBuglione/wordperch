@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, watch};
 use wordperch_harness_api::{Input, Outcome, Output, Problem, Questions, WorkState};
+use wordperch_signals::event::Outcome as Ending;
 use wordperch_voice_api::{About, Behind, Talking};
 
 use acting::Acting;
@@ -90,10 +91,11 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
         settle(&talk, &receipt, &Usage::default());
         return socket.send(Outgoing::Close(INTERNAL, String::new())).await;
     };
+    handle.signal.known_as(&receipt);
     let about = talk.agent.about();
     let backing = talk.backing.clone().filter(|_| talk.agent.abilities().functions);
     let mut live = Live {
-        helper: backing.map(|backing| Helper::new(backing, Arc::clone(&board))),
+        helper: backing.map(|backing| Helper::new(backing, Arc::clone(&board), handle.signal.trace().clone())),
         about,
         typed: talk.agent.abilities().typed,
         task: Arc::clone(&handle),
@@ -122,6 +124,11 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
     }
     talking.close().await;
     settle(&talk, &receipt, &live.usage);
+    match ending {
+        "turn_limit" => handle.signal.ending(Ending::TooManySteps),
+        "time_limit" => handle.signal.ending(Ending::OutOfTime),
+        _ => {}
+    }
     match ending {
         "stopped" => handle.end(Status::Stopped, None),
         "dropped" => handle.end(Status::Failed, Some(about.codes.dropped)),

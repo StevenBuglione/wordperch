@@ -5798,6 +5798,228 @@
         }
       }
     },
+    "/api/v2/me/diagnostics": {
+      "get": {
+        "operationId": "readerDiagnostics",
+        "description": "What this server has recorded for the account and its devices, and whether development mode is on. Everything stays on this server.",
+        "responses": {
+          "200": {
+            "description": "What is recorded",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderDiagnostics"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "deleteReaderDiagnostics",
+        "description": "Deletes everything recorded for the account and its devices. Development mode stays as it is.",
+        "responses": {
+          "204": {"description": "Deleted"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/diagnostics/reports": {
+      "post": {
+        "operationId": "reportDiagnostics",
+        "description": "Takes a device's queued errors, crashes and timings. The server knows the device by its sign-in, never by what the batch says. At most 256 KB and 200 entries in a batch, six batches a minute and 5,000 entries a day for each device. A batch that is refused is dropped, not sent again; one that got no answer is kept and sent again with the same id.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DeviceReports"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Taken",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DeviceReportsTaken"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayReportDiagnostics"
+      }
+    },
+    "/api/v2/display/me/diagnostics/reports": {
+      "post": {
+        "operationId": "displayReportDiagnostics",
+        "description": "Takes a paired TV's queued errors, crashes and timings, with reportDiagnostics's limits.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DeviceReports"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Taken",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DeviceReportsTaken"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/diagnostics/development": {
+      "put": {
+        "operationId": "startDevelopmentMode",
+        "description": "Turns development mode on for the account, on every device it uses, for 24 hours from now. While it is on, the server also records what the account searches, asks, reads through the AI and is told, without secrets. No other account is touched.",
+        "responses": {
+          "200": {
+            "description": "What is recorded",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderDiagnostics"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "endDevelopmentMode",
+        "description": "Turns development mode off. With delete=true, everything it recorded for the account goes too.",
+        "parameters": [
+          {
+            "name": "delete",
+            "in": "query",
+            "required": false,
+            "description": "Whether to delete what development mode recorded",
+            "schema": {"type": "boolean", "default": false}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What is recorded",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderDiagnostics"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/diagnostics/file": {
+      "get": {
+        "operationId": "readerDiagnosticsFile",
+        "description": "The account's own records as one file, with what development mode recorded. It holds reading content when development mode was used.",
+        "responses": {
+          "200": {
+            "description": "The records, one JSON object on each line, compressed with gzip",
+            "content": {"application/gzip": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/diagnostics": {
+      "get": {
+        "operationId": "serverDiagnostics",
+        "description": "The recent problems of the server and of every device, where the time goes, and whether records are sent to the owner's collector. It holds no reading content.",
+        "responses": {
+          "200": {
+            "description": "The server's health",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerDiagnostics"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "deleteServerDiagnostics",
+        "description": "Deletes every record this server holds, from every device and in development mode too.",
+        "responses": {
+          "204": {"description": "Deleted"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/diagnostics/problems/{problem}": {
+      "parameters": [
+        {
+          "name": "problem",
+          "in": "path",
+          "required": true,
+          "description": "A problem's id from the list",
+          "schema": {"type": "integer", "format": "int64"}
+        }
+      ],
+      "get": {
+        "operationId": "serverProblem",
+        "description": "What someone fixing a problem needs: its codes, the versions, the places in the code and what everyday records hold from just before. It holds no reading content.",
+        "responses": {
+          "200": {
+            "description": "The problem",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerProblemDetail"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/diagnostics/file": {
+      "get": {
+        "operationId": "serverDiagnosticsFile",
+        "description": "The server's records as one file to share, with readers and devices numbered instead of named. It holds no reading content.",
+        "responses": {
+          "200": {
+            "description": "The records, one JSON object on each line, compressed with gzip",
+            "content": {"application/gzip": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/diagnostics/collector": {
+      "put": {
+        "operationId": "setTelemetryCollector",
+        "description": "Sends the everyday records on to the owner's own OpenTelemetry collector from now on. Development mode's records are never sent.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TelemetryCollectorInput"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The server's health",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerDiagnostics"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "removeTelemetryCollector",
+        "description": "Stops sending records to the collector.",
+        "responses": {
+          "200": {
+            "description": "The server's health",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerDiagnostics"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/auth/session": {
       "get": {
         "operationId": "sessionState",
@@ -12756,11 +12978,155 @@
           "activeJobs": {"type": "array", "items": {"$ref": "#/components/schemas/MetadataJobSummary"}}
         }
       },
+      "DevelopmentMode": {
+        "type": "object",
+        "required": ["on", "fixed"],
+        "properties": {
+          "on": {"type": "boolean"},
+          "until": {
+            "type": ["integer", "null"],
+            "description": "When it ends by itself, in Unix milliseconds; null while it is off or has no end"
+          },
+          "fixed": {
+            "type": "boolean",
+            "description": "Whether the server's own start-up setting keeps it on, so an app can't turn it off"
+          }
+        }
+      },
+      "DeviceActionKind": {"type": "string", "enum": ["opened", "closed", "tapped", "requested", "searched", "spoke"]},
       "DeviceName": {
         "type": "object",
         "additionalProperties": false,
         "required": ["name"],
         "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 60}}
+      },
+      "DeviceReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "at"],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/DeviceReportKind",
+            "description": "error, crash and hang need errorType or stack; frames needs shown, slow, frozen and longestMs; request needs route and durationMs, and status when there was an answer; start and bookOpen need durationMs; action needs action and is kept only in development mode"
+          },
+          "at": {"type": "integer", "description": "When it happened, in Unix milliseconds", "minimum": 0},
+          "trace": {
+            "type": ["string", "null"],
+            "description": "The trace id the app sent in traceparent, 32 lower-case hexadecimal digits",
+            "maxLength": 32
+          },
+          "span": {"type": ["string", "null"], "description": "The app's own span in that trace", "maxLength": 16},
+          "screen": {
+            "type": ["string", "null"],
+            "description": "One of WordPerch's screen names, such as reader or library; anything else is kept as other",
+            "maxLength": 40
+          },
+          "errorType": {
+            "type": ["string", "null"],
+            "description": "The error's type, such as StateError or SIGSEGV. Never its message.",
+            "maxLength": 120
+          },
+          "stack": {
+            "type": ["array", "null"],
+            "items": {"type": "string"},
+            "description": "Stack frames, the innermost first. Lines that aren't code places are dropped.",
+            "maxItems": 64
+          },
+          "durationMs": {"type": ["integer", "null"], "minimum": 0},
+          "shown": {"type": ["integer", "null"], "description": "Frames shown", "minimum": 0},
+          "slow": {"type": ["integer", "null"], "description": "Frames that missed their time", "minimum": 0},
+          "frozen": {"type": ["integer", "null"], "description": "Frames that took 700 ms or longer", "minimum": 0},
+          "longestMs": {"type": ["integer", "null"], "minimum": 0},
+          "route": {
+            "type": ["string", "null"],
+            "description": "The route's template, such as /api/v2/books/{id}, never the address with its ids",
+            "maxLength": 200
+          },
+          "status": {"type": ["integer", "null"], "minimum": 100, "maximum": 599},
+          "connectMs": {
+            "type": ["integer", "null"],
+            "description": "Live voice: how long connecting took",
+            "minimum": 0
+          },
+          "firstSoundMs": {
+            "type": ["integer", "null"],
+            "description": "Live voice: how long until the first sound",
+            "minimum": 0
+          },
+          "dropouts": {"type": ["integer", "null"], "description": "Live voice: times the sound ran out", "minimum": 0},
+          "routeChanges": {
+            "type": ["integer", "null"],
+            "description": "Live voice: times the sound moved to another speaker or headset",
+            "minimum": 0
+          },
+          "action": {
+            "oneOf": [{"$ref": "#/components/schemas/DeviceActionKind"}, {"type": "null"}],
+            "description": "Development mode only"
+          },
+          "target": {
+            "type": ["string", "null"],
+            "description": "Development mode only: the control's name in the code",
+            "maxLength": 80
+          },
+          "book": {"type": ["string", "null"], "description": "Development mode only", "maxLength": 64},
+          "text": {
+            "type": ["string", "null"],
+            "description": "Development mode only: the error's message, what was searched for or what was said",
+            "maxLength": 16384
+          }
+        }
+      },
+      "DeviceReportApp": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["platform", "version"],
+        "properties": {
+          "platform": {
+            "type": "string",
+            "description": "ios, android, web, tv, macos, linux or windows",
+            "maxLength": 20
+          },
+          "version": {"type": "string", "maxLength": 40},
+          "system": {"type": ["string", "null"], "description": "The system's version", "maxLength": 40},
+          "model": {
+            "type": ["string", "null"],
+            "description": "The model's identifier, such as iPhone17,1. Never the name its owner gave it.",
+            "maxLength": 40
+          }
+        }
+      },
+      "DeviceReportKind": {
+        "type": "string",
+        "enum": ["error", "crash", "hang", "memory_stop", "frames", "request", "start", "book_open", "voice", "action"]
+      },
+      "DeviceReports": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["batch", "app", "entries"],
+        "properties": {
+          "batch": {
+            "type": "string",
+            "description": "A random id for this batch. Sending the same batch again records nothing new.",
+            "minLength": 8,
+            "maxLength": 64
+          },
+          "app": {"$ref": "#/components/schemas/DeviceReportApp"},
+          "entries": {"type": "array", "items": {"$ref": "#/components/schemas/DeviceReport"}, "maxItems": 200}
+        }
+      },
+      "DeviceReportsTaken": {
+        "type": "object",
+        "required": ["recorded", "development"],
+        "properties": {
+          "recorded": {
+            "type": "boolean",
+            "description": "False when the server is short of disk space or the device has sent its share for the day. The device drops the batch either way."
+          },
+          "development": {
+            "type": "boolean",
+            "description": "Whether this account is in development mode, so the device may send the detail"
+          }
+        }
       },
       "DisplayApproval": {
         "type": "object",
@@ -15138,6 +15504,26 @@
           }
         }
       },
+      "ProblemCode": {
+        "type": "object",
+        "required": ["code", "count"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The kind of record, what it was about and the reason, for whoever fixes it"
+          },
+          "count": {"type": "integer", "minimum": 1}
+        }
+      },
+      "ProblemStep": {
+        "type": "object",
+        "required": ["at", "text", "code"],
+        "properties": {
+          "at": {"type": "integer", "description": "In Unix milliseconds"},
+          "text": {"type": "string", "description": "What happened, in one plain English sentence without codes"},
+          "code": {"type": "string"}
+        }
+      },
       "ProviderDescriptor": {
         "type": "object",
         "required": ["id", "kind", "destination", "model", "profile", "ready", "tasks"],
@@ -15291,6 +15677,24 @@
           "highlights": {"type": "integer"},
           "asks": {"type": "integer"},
           "askKeepDays": {"type": "integer"}
+        }
+      },
+      "ReaderDiagnostics": {
+        "type": "object",
+        "required": ["development", "everydayRecords", "developmentRecords"],
+        "properties": {
+          "development": {"$ref": "#/components/schemas/DevelopmentMode"},
+          "everydayRecords": {
+            "type": "integer",
+            "description": "Records from this account's devices, which hold no reading content",
+            "minimum": 0
+          },
+          "developmentRecords": {
+            "type": "integer",
+            "description": "Records from development mode, which hold what the account read, asked and was told",
+            "minimum": 0
+          },
+          "oldest": {"type": ["integer", "null"], "description": "The oldest record, in Unix milliseconds"}
         }
       },
       "ReaderFont": {
@@ -16012,6 +16416,34 @@
           }
         }
       },
+      "ServerDiagnostics": {
+        "type": "object",
+        "required": ["problems", "timings", "records", "bytes", "paused", "developmentReaders"],
+        "properties": {
+          "problems": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/ServerProblem"},
+            "description": "The newest first"
+          },
+          "timings": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/ServerTiming"},
+            "description": "Where the time goes, the most first"
+          },
+          "records": {"type": "integer", "minimum": 0},
+          "bytes": {"type": "integer", "minimum": 0},
+          "paused": {"type": "boolean", "description": "Whether recording waits because the disk is nearly full"},
+          "developmentReaders": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The names of the readers whose account is in development mode"
+          },
+          "collector": {
+            "oneOf": [{"$ref": "#/components/schemas/TelemetryCollector"}, {"type": "null"}],
+            "description": "The owner's own OpenTelemetry collector; null while nothing is sent anywhere"
+          }
+        }
+      },
       "ServerHealth": {
         "type": "object",
         "additionalProperties": false,
@@ -16054,6 +16486,56 @@
         "additionalProperties": false,
         "required": ["jobs"],
         "properties": {"jobs": {"type": "array", "items": {"$ref": "#/components/schemas/ServerJob"}}}
+      },
+      "ServerProblem": {
+        "type": "object",
+        "required": ["id", "text", "kind", "severity", "count", "first", "last"],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Asks for the problem's detail; it changes when the problem happens again"
+          },
+          "text": {"type": "string", "description": "What happened, in one plain English sentence without codes"},
+          "kind": {
+            "type": "string",
+            "description": "What kind of record it is, such as request, job, plugin, library, turn, panic, device_crash or device_error; more may follow"
+          },
+          "severity": {"type": "string", "description": "warn, error or info"},
+          "count": {"type": "integer", "minimum": 1},
+          "first": {"type": "integer", "description": "In Unix milliseconds"},
+          "last": {"type": "integer", "description": "In Unix milliseconds"},
+          "device": {
+            "type": ["string", "null"],
+            "description": "The device it happened on, or null for the server itself"
+          },
+          "reader": {"type": ["string", "null"], "description": "Whose device it is"}
+        }
+      },
+      "ServerProblemDetail": {
+        "type": "object",
+        "required": ["problem", "codes", "places", "serverVersion", "before"],
+        "properties": {
+          "problem": {"$ref": "#/components/schemas/ServerProblem"},
+          "codes": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/ProblemCode"},
+            "description": "Every technical code behind the sentence, the latest first"
+          },
+          "places": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The places in the code where it last happened, the innermost first"
+          },
+          "appVersion": {"type": ["string", "null"], "description": "The app's version when it last happened"},
+          "system": {"type": ["string", "null"], "description": "The device's system and its version"},
+          "model": {"type": ["string", "null"], "description": "The device's model"},
+          "serverVersion": {"type": "string", "description": "The server's version when it last happened"},
+          "before": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/ProblemStep"},
+            "description": "What everyday records hold from the half hour before it last happened, the oldest first. It holds no reading content."
+          }
+        }
       },
       "ServerRelease": {
         "type": "object",
@@ -16146,6 +16628,18 @@
             "description": "The operator's ChatGPT voice through Codex (#170). Needs codexOperator on; turning codexOperator off turns this off too. Only the operator may talk with it.",
             "default": false
           }
+        }
+      },
+      "ServerTiming": {
+        "type": "object",
+        "required": ["metric", "what", "count", "failed", "averageMs", "longestMs"],
+        "properties": {
+          "metric": {"type": "string", "description": "What was timed, by its OpenTelemetry name"},
+          "what": {"type": "string", "description": "Which route, job, plugin call or AI task"},
+          "count": {"type": "integer", "minimum": 0},
+          "failed": {"type": "integer", "minimum": 0},
+          "averageMs": {"type": "integer", "minimum": 0},
+          "longestMs": {"type": "integer", "minimum": 0}
         }
       },
       "ServerUpdate": {
@@ -16965,6 +17459,33 @@
           "changed": {"type": "array", "items": {"$ref": "#/components/schemas/ReaderNote"}},
           "removed": {"type": "array", "items": {"type": "string"}},
           "stale": {"type": "array", "items": {"type": "string"}}
+        }
+      },
+      "TelemetryCollector": {
+        "type": "object",
+        "required": ["address", "hasKey"],
+        "properties": {
+          "address": {"type": "string"},
+          "hasKey": {"type": "boolean"},
+          "sentAt": {
+            "type": ["integer", "null"],
+            "description": "When it last took what the server sent, in Unix milliseconds"
+          },
+          "problem": {"type": ["string", "null"], "description": "Why the last try failed, or null when it worked"}
+        }
+      },
+      "TelemetryCollectorInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["address"],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "The base address of an OpenTelemetry collector that takes OTLP over HTTP as JSON. Plain http works only on the home network.",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "key": {"type": ["string", "null"], "description": "Sent as a bearer token when set", "maxLength": 4096}
         }
       },
       "TextBlock": {

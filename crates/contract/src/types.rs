@@ -6,6 +6,7 @@ mod books;
 mod capabilities;
 mod common;
 mod devices;
+mod diagnostics;
 mod display;
 mod editions;
 mod folders;
@@ -84,6 +85,11 @@ pub use books::{
 pub use capabilities::Features;
 pub use common::{Error, PushMessage, PushMessageKind};
 pub use devices::{DisplayDevices, RemoteCommandInput, RemoteNow};
+pub use diagnostics::{
+    DevelopmentMode, DeviceActionKind, DeviceReport, DeviceReportApp, DeviceReportKind, DeviceReports,
+    DeviceReportsTaken, ProblemCode, ProblemStep, ReaderDiagnostics, ServerDiagnostics, ServerProblem,
+    ServerProblemDetail, ServerTiming, TelemetryCollector, TelemetryCollectorInput,
+};
 pub use display::{
     DisplayBookOpen, DisplayNowInput, DisplayNowReply, DisplayProgressSave, DisplayReading, DisplaySaveReply,
     DisplaySectionContent, DisplaySectionInfo, NoteDraft, RemoteCommand, StudyOperation,

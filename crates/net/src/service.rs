@@ -1,5 +1,6 @@
 use std::fmt;
 use std::net::{IpAddr, SocketAddr};
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -66,6 +67,7 @@ impl fmt::Debug for Entered<'_> {
 pub struct Service {
     client: Client,
     base: Url,
+    lookup: Lookup,
     key: Option<(HeaderName, HeaderValue)>,
 }
 
@@ -86,13 +88,21 @@ pub struct Request<'a> {
     pub body: Vec<u8>,
 }
 
+type Found = Pin<Box<dyn Future<Output = std::io::Result<Vec<SocketAddr>>> + Send>>;
+type Lookup = fn(String) -> Found;
+
+fn system(name: String) -> Found {
+    Box::pin(async move { Ok(tokio::net::lookup_host((name, 0)).await?.collect()) })
+}
+
 #[derive(Debug)]
-struct HomeOnly;
+struct HomeOnly(Lookup);
 
 impl Resolve for HomeOnly {
     fn resolve(&self, name: Name) -> Resolving {
+        let looking = (self.0)(name.as_str().to_owned());
         Box::pin(async move {
-            let found: Vec<SocketAddr> = tokio::net::lookup_host((name.as_str(), 0)).await?.collect();
+            let found = looking.await?;
             if found.is_empty() || !found.iter().all(|address| crate::private(address.ip())) {
                 return Err("plain http is only for the home network".into());
             }
@@ -100,6 +110,18 @@ impl Resolve for HomeOnly {
             Ok(addresses)
         })
     }
+}
+
+fn home_name(name: &str) -> bool {
+    let name = name.trim_end_matches('.');
+    !name.contains('.') || name.to_ascii_lowercase().ends_with(".local")
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reach {
+    Fine,
+    OnTheInternet,
+    NotFound,
 }
 
 fn base(address: &str) -> Result<Url, ServiceError> {
@@ -168,6 +190,10 @@ fn header(header: KeyHeader, key: &str) -> Result<(HeaderName, HeaderValue), Ser
 
 impl Service {
     pub fn new(entered: &Entered<'_>) -> Result<Self, ServiceError> {
+        Self::found_by(entered, system)
+    }
+
+    fn found_by(entered: &Entered<'_>, lookup: Lookup) -> Result<Self, ServiceError> {
         let base = base(entered.address)?;
         let mut builder = Client::builder()
             .tls_backend_preconfigured(tls(entered.ca)?)
@@ -178,7 +204,7 @@ impl Service {
             .connect_timeout(CONNECT)
             .read_timeout(IDLE);
         if base.scheme() == "http" {
-            builder = builder.dns_resolver(Arc::new(HomeOnly));
+            builder = builder.dns_resolver(Arc::new(HomeOnly(lookup)));
         }
         Ok(Self {
             client: builder
@@ -190,7 +216,31 @@ impl Service {
                 .map(|key| header(entered.header, key))
                 .transpose()?,
             base,
+            lookup,
         })
+    }
+
+    pub async fn reach(&self) -> Reach {
+        let name = self
+            .base
+            .host_str()
+            .unwrap_or_default()
+            .trim_matches(['[', ']'])
+            .to_owned();
+        if self.base.scheme() == "https" || name.parse::<IpAddr>().is_ok() {
+            return Reach::Fine;
+        }
+        let at_home = home_name(&name);
+        let found = timeout(CONNECT, (self.lookup)(name)).await;
+        let found = found.ok().and_then(Result::ok).unwrap_or_default();
+        if found.is_empty() {
+            return if at_home { Reach::Fine } else { Reach::NotFound };
+        }
+        if found.iter().all(|address| crate::private(address.ip())) {
+            Reach::Fine
+        } else {
+            Reach::OnTheInternet
+        }
     }
 
     pub fn host(&self) -> String {
@@ -400,5 +450,85 @@ impl Incoming {
             body.extend(part);
         }
         String::from_utf8(body).map_err(|_| ServiceError::Failed("The answer isn't text.".into()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use super::*;
+
+    fn at(addresses: &'static [&'static str]) -> Found {
+        Box::pin(async move {
+            Ok(addresses
+                .iter()
+                .map(|ip| SocketAddr::new(ip.parse().unwrap(), 0))
+                .collect())
+        })
+    }
+
+    #[expect(clippy::needless_pass_by_value, reason = "a lookup owns the name it looks for")]
+    fn answers(name: String) -> Found {
+        match name.as_str() {
+            "nas" | "nas.local" | "otel.home.example" => at(&["192.168.1.20"]),
+            "loop" => at(&["127.0.0.1", "::1"]),
+            "link.local" => at(&["169.254.7.7", "fe80::1"]),
+            "liar.local" | "liar" | "otel.example.com" => at(&["8.8.8.8"]),
+            "both.example.com" => at(&["192.168.1.20", "8.8.8.8"]),
+            _ => at(&[]),
+        }
+    }
+
+    fn entered(address: &str, lookup: Lookup) -> Service {
+        let entered = Entered {
+            address,
+            ..Entered::default()
+        };
+        Service::found_by(&entered, lookup).unwrap()
+    }
+
+    #[tokio::test]
+    async fn plain_http_is_only_for_names_that_lead_to_the_home_network() {
+        for (address, reach) in [
+            ("http://nas:4318", Reach::Fine),
+            ("http://nas.local:4318", Reach::Fine),
+            ("http://otel.home.example", Reach::Fine),
+            ("http://loop", Reach::Fine),
+            ("http://link.local", Reach::Fine),
+            ("http://asleep", Reach::Fine),
+            ("http://asleep.local", Reach::Fine),
+            ("http://192.168.1.20", Reach::Fine),
+            ("http://[::1]:4318", Reach::Fine),
+            ("https://otel.example.com", Reach::Fine),
+            ("http://liar.local", Reach::OnTheInternet),
+            ("http://liar", Reach::OnTheInternet),
+            ("http://otel.example.com", Reach::OnTheInternet),
+            ("http://both.example.com", Reach::OnTheInternet),
+            ("http://nowhere.example.com", Reach::NotFound),
+        ] {
+            assert_eq!(entered(address, answers).reach().await, reach, "{address}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_name_that_moves_to_the_internet_later_is_refused_when_connecting() {
+        static ASKED: AtomicUsize = AtomicUsize::new(0);
+        fn moving(_: String) -> Found {
+            at(match ASKED.fetch_add(1, Ordering::Relaxed) {
+                0 => &["127.0.0.1"],
+                _ => &["8.8.8.8"],
+            })
+        }
+        let service = entered("http://collector.home.example:9", moving);
+        assert_eq!(service.reach().await, Reach::Fine);
+        let request = Request {
+            method: "POST",
+            path: "v1/logs",
+            ..Request::default()
+        };
+        let refused = service.send(request).await.unwrap_err();
+        assert!(matches!(refused, ServiceError::Refused(_)), "{refused:?}");
+        assert_eq!(ASKED.load(Ordering::Relaxed), 2);
     }
 }

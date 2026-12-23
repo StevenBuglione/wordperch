@@ -251,6 +251,11 @@ pub(crate) const BUILT: &[Allowed] = &[
         "revision_row",
         "a fixed query and the ending each caller passes",
     ),
+    allow(
+        "crates/telemetry/src/records.rs",
+        "prepared",
+        "crates/telemetry/schema.sql, which this check applies to its own database first",
+    ),
 ];
 
 pub(crate) const UNPREPARED: &[Allowed] = &[

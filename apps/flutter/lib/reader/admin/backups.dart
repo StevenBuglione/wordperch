@@ -11,8 +11,8 @@ import '../settings/route.dart';
 import 'agent_program_row.dart';
 import 'backup_details.dart';
 import 'common.dart';
+import 'decision_sheet.dart';
 import 'phone_style.dart';
-import 'restore_decision.dart';
 import 'restore_progress.dart';
 
 class BackupsPage extends StatefulWidget {
@@ -139,11 +139,13 @@ class _BackupsPageState extends State<BackupsPage> {
       case BackupChoice.restore:
         final changes = await _changes(backup);
         if (!mounted) return;
-        final agreed = await showPanel<bool>(
+        final agreed = await showDecision(
           context,
-          RestoreDecision(restoreWarning(w, date, changes)),
+          w.backupsRestoreTitle,
+          restoreWarning(w, date, changes),
+          w.backupsRestoreConfirm,
         );
-        if (agreed == true && mounted) {
+        if (agreed && mounted) {
           await _send(Operation.restoreServerBackup, backup: backup);
         }
       case BackupChoice.delete:

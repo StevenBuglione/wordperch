@@ -262,9 +262,11 @@ async fn on_threads<S: Services, T: Send + 'static>(
     work: impl FnOnce(&Arc<Threads<S>>) -> wordperch_store::Result<T> + Send + 'static,
 ) -> Result<T, Stop> {
     let threads = api.threads()?;
-    Ok(tokio::task::spawn_blocking(move || work(&threads))
-        .await
-        .unwrap_or_else(|_| Err(Error::Internal("the request's database work failed")))?)
+    Ok(
+        tokio::task::spawn_blocking(wordperch_signals::trace::database(move || work(&threads)))
+            .await
+            .unwrap_or_else(|_| Err(Error::Internal("the request's database work failed")))?,
+    )
 }
 
 pub(super) fn accounts<S: Services>(

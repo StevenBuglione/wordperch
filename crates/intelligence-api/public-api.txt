@@ -299,8 +299,9 @@ providers::trait SignIn::fn prepare (& self , pasted : & str) -> Result < String
 providers::trait SignIn::fn submit (& self , code : String) -> BoxFuture < '_ , Result < AccountStatus , Failure > >
 providers::trait SignIn::fn user_code (& self) -> Option < & str >
 providers::turns::# [derive (Clone , Default , PartialEq , Eq)] pub struct Opened { pub token : String , pub names : Vec < String > , }
+providers::turns::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Limit { Steps , Text , }
 providers::turns::# [derive (Debug , Clone , Default)] pub struct Turn { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub id : String , pub live : Option < Arc < dyn LiveTools > > , pub passage : Option < String > , pub spoken : bool , }
-providers::turns::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Used { pub call : ToolCall , pub spent : bool , }
+providers::turns::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Used { pub call : ToolCall , pub spent : Option < Limit > , }
 providers::turns::const SERVER: & str
 providers::turns::const TURN_SECONDS: u64
 providers::turns::impl Opened : std :: fmt :: Debug

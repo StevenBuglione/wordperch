@@ -17,6 +17,11 @@ impl Queue<Sqlite> for Jobs {
     }
 
     #[inline]
+    fn queued(db: &Connection) -> rusqlite::Result<u32> {
+        crate::queued(db)
+    }
+
+    #[inline]
     fn claim(db: &Connection, share: Share<'_>, token: &str, now: i64) -> rusqlite::Result<Option<Run>> {
         crate::claim(db, share, token, now)
     }

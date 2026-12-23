@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import '../data/api.dart';
+import '../data/request_watch.dart';
 import '../domain/store_build.dart';
 
 Api fixture({
@@ -17,6 +18,7 @@ Api fixture({
   bool store = storeBuild,
   List<Json> entries = const [],
   http.Client Function(http.Client)? wrap,
+  RequestWatch? watch,
 }) {
   final preferences = {
     'notify.newBooks': 'inbox',
@@ -75,6 +77,7 @@ Api fixture({
             {...block, 'id': 'b$i', 'href': 'abcd'[i], 'spineIndex': i},
         ];
   return Api(
+    watch: watch,
     Uri.parse('https://example.test'),
     isDisplay: tv,
     powers: PluginPowers(store: store),

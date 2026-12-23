@@ -22,9 +22,14 @@ String? dateAt(BuildContext context, int? seconds) {
   final at = DateTime.fromMillisecondsSinceEpoch(seconds * 1000).toLocal();
   final local = MaterialLocalizations.of(context);
   final time = local.formatTimeOfDay(TimeOfDay.fromDateTime(at));
-  return DateUtils.isSameDay(at, DateTime.now())
-      ? '${context.words.adminHomeToday}, $time'
-      : '${local.formatShortDate(at)}, $time';
+  final now = DateTime.now();
+  if (DateUtils.isSameDay(at, now)) {
+    return '${context.words.adminHomeToday}, $time';
+  }
+  final near =
+      at.year == now.year || at.difference(now).abs() < const Duration(days: 7);
+  final day = near ? local.formatShortMonthDay(at) : local.formatShortDate(at);
+  return '$day, $time';
 }
 
 Widget empty(String message) => Builder(

@@ -71,6 +71,7 @@ trait Queue< D : Db >::fn for_reader (db : & D :: Conn , principal : & str , reg
 trait Queue< D : Db >::fn list (db : & D :: Conn , registered : Registered , now : i64) -> Result < Vec < ServerJob > , D :: Error >
 trait Queue< D : Db >::fn open_state (db : & D :: Conn , kind : & str , subject : & str) -> Result < Option < String > , D :: Error >
 trait Queue< D : Db >::fn prune (db : & D :: Conn , now : i64) -> Result < usize , D :: Error >
+trait Queue< D : Db >::fn queued (db : & D :: Conn) -> Result < u32 , D :: Error >
 trait Queue< D : Db >::fn recover (db : & D :: Conn , now : i64) -> Result < usize , D :: Error >
 trait Queue< D : Db >::fn release (db : & D :: Conn , run : & Run) -> Result < () , D :: Error >
 trait Queue< D : Db >::fn report (db : & D :: Conn , run : & Run , done : i64 , total : Option < i64 > , checkpoint : Option < & str > ,) -> Result < bool , D :: Error >

@@ -45,6 +45,7 @@ pub struct Closer<S: Services>(Arc<api::Api<S>>);
 impl<S: Services> Closer<S> {
     pub async fn close(self) {
         tokio::join!(self.0.close_plugins(), self.0.close_agents());
+        self.0.close_records().await;
     }
 }
 
@@ -70,9 +71,13 @@ struct Shared<S: Services> {
 }
 
 async fn serve<S: Services>(State(state): State<Arc<Shared<S>>>, request: Request) -> Response {
+    api::watched(&state.api, request, |request| answer(&state, request)).await
+}
+
+async fn answer<S: Services>(state: &Shared<S>, request: Request) -> Response {
     let api = &state.api;
     let request = api.respell(request);
-    let request = match fixed(&state, request).await {
+    let request = match fixed(state, request).await {
         Ok(response) => return response,
         Err(request) => *request,
     };
@@ -146,6 +151,8 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
         + Send
         + Sync
         + 'static;
+    type Telemetry: wordperch_telemetry_api::Settings<wordperch_store::Sqlite>;
+    type TelemetryRecords: wordperch_telemetry_api::Records;
     type Study: wordperch_study_api::Common<wordperch_store::Sqlite>;
     type StudyBundle: wordperch_study_api::bundle::Bundle<wordperch_store::Sqlite>;
     type StudyEnrichments: wordperch_study_api::enrichments::Enrichments<wordperch_store::Sqlite>;
@@ -309,6 +316,8 @@ pub(crate) struct Tested;
 #[cfg(test)]
 impl Services for Tested {
     type Jobs = wordperch_jobs::Jobs;
+    type Telemetry = wordperch_telemetry::Telemetry;
+    type TelemetryRecords = wordperch_telemetry::Kept;
     type Study = wordperch_study::Study;
     type StudyBundle = wordperch_study::Study;
     type StudyEnrichments = wordperch_study::Study;

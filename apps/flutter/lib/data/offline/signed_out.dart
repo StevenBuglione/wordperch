@@ -2,6 +2,7 @@ import '../admin_door.dart';
 import '../api.dart';
 import '../api/calls.g.dart';
 import '../api/models.g.dart' show SessionStatus;
+import '../diagnostics/reports.dart';
 import 'book_files.dart';
 import 'platform_store.dart';
 import 'saved_books.dart';
@@ -24,6 +25,9 @@ Future<bool> leaveIfSignedOutRemotely(
   try {
     if (store() case final saved?) {
       if (await lastReader(saved, api.server) case final reader?) {
+        await DeviceReports.of(
+          api,
+        )?.erase(ownerKey(api.server, reader, display: false));
         await SavedBooks(
           saved,
           files(),

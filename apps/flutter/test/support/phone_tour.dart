@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/device_storage.dart';
+import 'package:wordperch_playground/data/diagnostics/reports.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/domain/store_build.dart';
 import 'package:wordperch_playground/reader/application.dart';
@@ -78,6 +79,7 @@ class PhoneTour {
     Map<String, Object> replies = const {},
     Map<String, String> settings = const {},
     bool store = storeBuild,
+    DeviceReports? reports,
   }) async {
     final insets = const FakeViewPadding(top: 59, bottom: 34);
     tester.view
@@ -103,6 +105,7 @@ class PhoneTour {
       final api = library.open(
         tv: false,
         store: store,
+        watch: reports,
         wrap: (inner) => SampleReplies(
           ChatPreviewClient(inner, ChatPreviewState(), library.books),
           replies,

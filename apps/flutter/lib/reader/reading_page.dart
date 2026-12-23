@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/bookmarks.dart';
 import '../data/catalog.dart';
+import '../data/diagnostics/reports.dart';
 import '../data/reading_settings.dart';
 import '../data/voice_agents.dart';
 import '../domain/reader_citation.dart';
@@ -191,6 +192,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   }
 
   Future<ReadingSession> open() async {
+    final took = Stopwatch()..start();
     final r =
         returning?.r ??
         await ReadingSession.open(
@@ -232,6 +234,11 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       );
       if (widget.session.api.isDisplay) {
         tvPlaces = TvPlaces(r, active, () => offerFurther(context, r));
+      }
+      if (returning == null) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => DeviceReports.of(widget.session.api)?.bookOpened(took.elapsed),
+        );
       }
       setState(() {
         reader = r;

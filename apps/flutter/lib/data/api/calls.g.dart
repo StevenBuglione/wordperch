@@ -1368,6 +1368,67 @@ final class ApiCalls {
     await api.call(Operation.postDevicesIdCommands, path: {'id': id}, body: body.toJson(), reader: reader);
   }
 
+  Future<ReaderDiagnostics> readerDiagnostics({String? reader}) async {
+    final reply = await api.call(Operation.readerDiagnostics, reader: reader);
+    return _decode(() => ReaderDiagnostics.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> deleteReaderDiagnostics({String? reader}) async {
+    await api.call(Operation.deleteReaderDiagnostics, reader: reader);
+  }
+
+  Future<DeviceReportsTaken> reportDiagnostics({required DeviceReports body, String? reader}) async {
+    final reply = await api.call(Operation.reportDiagnostics, body: body.toJson(), reader: reader);
+    return _decode(() => DeviceReportsTaken.fromJson(_json(reply) as Json));
+  }
+
+  Future<DeviceReportsTaken> displayReportDiagnostics({required DeviceReports body, String? reader}) async {
+    final reply = await api.call(Operation.displayReportDiagnostics, body: body.toJson(), reader: reader);
+    return _decode(() => DeviceReportsTaken.fromJson(_json(reply) as Json));
+  }
+
+  Future<ReaderDiagnostics> startDevelopmentMode({String? reader}) async {
+    final reply = await api.call(Operation.startDevelopmentMode, reader: reader);
+    return _decode(() => ReaderDiagnostics.fromJson(_json(reply) as Json));
+  }
+
+  Future<ReaderDiagnostics> endDevelopmentMode({String? delete, String? reader}) async {
+    final reply = await api.call(Operation.endDevelopmentMode, query: {'delete': ?delete}, reader: reader);
+    return _decode(() => ReaderDiagnostics.fromJson(_json(reply) as Json));
+  }
+
+  Future<Reply> readerDiagnosticsFile({String? reader}) async {
+    return api.call(Operation.readerDiagnosticsFile, reader: reader);
+  }
+
+  Future<ServerDiagnostics> serverDiagnostics({String? reader}) async {
+    final reply = await api.call(Operation.serverDiagnostics, reader: reader);
+    return _decode(() => ServerDiagnostics.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> deleteServerDiagnostics({String? reader}) async {
+    await api.call(Operation.deleteServerDiagnostics, reader: reader);
+  }
+
+  Future<ServerProblemDetail> serverProblem({required String problem, String? reader}) async {
+    final reply = await api.call(Operation.serverProblem, path: {'problem': problem}, reader: reader);
+    return _decode(() => ServerProblemDetail.fromJson(_json(reply) as Json));
+  }
+
+  Future<Reply> serverDiagnosticsFile({String? reader}) async {
+    return api.call(Operation.serverDiagnosticsFile, reader: reader);
+  }
+
+  Future<ServerDiagnostics> setTelemetryCollector({required TelemetryCollectorInput body, String? reader}) async {
+    final reply = await api.call(Operation.setTelemetryCollector, body: body.toJson(), reader: reader);
+    return _decode(() => ServerDiagnostics.fromJson(_json(reply) as Json));
+  }
+
+  Future<ServerDiagnostics> removeTelemetryCollector({String? reader}) async {
+    final reply = await api.call(Operation.removeTelemetryCollector, reader: reader);
+    return _decode(() => ServerDiagnostics.fromJson(_json(reply) as Json));
+  }
+
   Future<SessionState> sessionState({String? reader}) async {
     final reply = await api.call(Operation.sessionState, reader: reader);
     return _decode(() => SessionState.fromJson(_json(reply) as Json));
@@ -2649,6 +2710,15 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.displayReaderChapterMarkup, 200) => ChapterMarkup.fromJson(json as Json),
     (Operation.listDisplays, 200) => DisplayDevices.fromJson(json),
     (Operation.getDevicesIdNow, 200) => RemoteNow.fromJson(json as Json),
+    (Operation.readerDiagnostics, 200) => ReaderDiagnostics.fromJson(json as Json),
+    (Operation.reportDiagnostics, 200) => DeviceReportsTaken.fromJson(json as Json),
+    (Operation.displayReportDiagnostics, 200) => DeviceReportsTaken.fromJson(json as Json),
+    (Operation.startDevelopmentMode, 200) => ReaderDiagnostics.fromJson(json as Json),
+    (Operation.endDevelopmentMode, 200) => ReaderDiagnostics.fromJson(json as Json),
+    (Operation.serverDiagnostics, 200) => ServerDiagnostics.fromJson(json as Json),
+    (Operation.serverProblem, 200) => ServerProblemDetail.fromJson(json as Json),
+    (Operation.setTelemetryCollector, 200) => ServerDiagnostics.fromJson(json as Json),
+    (Operation.removeTelemetryCollector, 200) => ServerDiagnostics.fromJson(json as Json),
     (Operation.sessionState, 200) => SessionState.fromJson(json as Json),
     (Operation.listMyDevices, 200) => SignedInDevices.fromJson(json as Json),
     (Operation.testMyDevice, 200) => PushTestResult.fromJson(json as Json),

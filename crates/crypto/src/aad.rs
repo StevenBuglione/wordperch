@@ -22,6 +22,8 @@ pub const SPEECH_SERVICE_KEY: &[u8] = b"wordperch.server-secret/v1/speech.key";
 
 pub const VOICE_SERVICE_KEY: &[u8] = b"wordperch.server-secret/v1/voice.key";
 
+pub const TELEMETRY_COLLECTOR_KEY: &[u8] = b"wordperch.server-secret/v1/telemetry.collector";
+
 pub const PUSH_VAPID_PRIVATE_KEY: &[u8] = b"wordperch.push.vapid";
 
 pub fn kavita_key(connection: &str, reader: &str, upstream: &str) -> Vec<u8> {

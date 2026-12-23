@@ -58,6 +58,7 @@ async fn change_privacy<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: S
     same_reader(expected(&call.parts).as_deref(), &who.grant.id)?;
     with_book(api, &who, &book).await?;
     let id = who.grant.id.clone();
+    let hidden = change.private.then(|| (id.clone(), book.clone()));
     let privacy = act(api, token, false, true, move |db, g, _| {
         if g.id != id {
             return Err(Error::Failure("sign_in_required"));
@@ -65,6 +66,9 @@ async fn change_privacy<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: S
         S::AiUsage::set_privacy(db, &g.id, &book, &change)
     })
     .await?;
+    if let Some((reader, book)) = hidden {
+        api.forget_records_of_book(&reader, book).await;
+    }
     Ok(ok(&privacy))
 }
 

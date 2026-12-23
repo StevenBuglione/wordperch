@@ -27,13 +27,14 @@ This page describes how the server behaves and why. For how to build and check i
 | `backup export-since <snapshot> <writes.json>`, `backup import-writes <writes.json>` | Carries a reader's writes made after a snapshot onto a restored database |
 | `plugins install FILE --grant P,Q` | Installs a plugin package into a stopped server and approves exactly those permissions |
 | `agents check` | Reports whether this host can run the configured agent programs, as one JSON line |
+| `diagnostics export <file.jsonl.gz>`, `diagnostics delete` | Writes the server's [records of its own errors and timings](diagnostics.md) to a new file, without reading content; deletes them all |
 | `relay` | Runs the push relay for Apple devices (see [Push](#push)) |
 
 Commands read only what they need: the state and assets folders (`WORDPERCH_STATE_DIR`, `WORDPERCH_ASSETS_DIR`), and `WORDPERCH_KEY_FILE` for `init-key`. Each failure prints "WordPerch could not start or run the command: …" and exits 1. `claim`, `recover`, `backup create*`, `import-writes` and `plugins install` migrate the database first. `verify`, `restore` and `export-since` never open the live database for writing.
 
 ### Settings
 
-The server reads `WORDPERCH_*` environment variables: the bind address and port, `WORDPERCH_BASE_PATH`, `WORDPERCH_PUBLIC_ORIGIN`, `WORDPERCH_WEB_DIR` (the Flutter web reader), the state, assets, backup and plugins folders, the owner's [music](background-music.md) (`WORDPERCH_MUSIC_DIR`), the [plugin shelf](plugin-marketplace.md#the-shelf) (`WORDPERCH_SHELF_DIR`, and `WORDPERCH_SHELF_ENABLED` for items that are off by default), the key file, `WORDPERCH_KAVITA_URL` and `WORDPERCH_KAVITA_CA_FILE`, `WORDPERCH_CATALOG_PAGE_SIZE` (1 to 100, default 30), and the AI settings (`WORDPERCH_AI_PROVIDERS`, `WORDPERCH_OPENROUTER_BASE`, `WORDPERCH_MODEL_COMPARISON` and the agent settings). [Household setup](household-setup.md) and [deploy](../../../deploy/README.md) list what an install sets.
+The server reads `WORDPERCH_*` environment variables: the bind address and port, `WORDPERCH_BASE_PATH`, `WORDPERCH_PUBLIC_ORIGIN`, `WORDPERCH_WEB_DIR` (the Flutter web reader), the state, assets, backup and plugins folders, the owner's [music](background-music.md) (`WORDPERCH_MUSIC_DIR`), the [plugin shelf](plugin-marketplace.md#the-shelf) (`WORDPERCH_SHELF_DIR`, and `WORDPERCH_SHELF_ENABLED` for items that are off by default), the key file, `WORDPERCH_KAVITA_URL` and `WORDPERCH_KAVITA_CA_FILE`, `WORDPERCH_CATALOG_PAGE_SIZE` (1 to 100, default 30), `WORDPERCH_DEVELOPMENT_MODE` ([development mode](diagnostics.md#development-mode) for the owner's own accounts, on a development install), and the AI settings (`WORDPERCH_AI_PROVIDERS`, `WORDPERCH_OPENROUTER_BASE`, `WORDPERCH_MODEL_COMPARISON` and the agent settings). [Household setup](household-setup.md) and [deploy](../../../deploy/README.md) list what an install sets.
 
 ### Start-up
 
@@ -448,6 +449,8 @@ The device-side desktop connector is retired ([#171](https://github.com/StevenBu
 | `wordperch-http` | axum routers, extractors, error mapping, rate limits, static reader files, streams |
 | `wordperch-core` | Pure rules: anchors, coverage, edition maps, the spoiler fence, shelves, statistics, study, UTF-16 text, the JSON reader, time zones. No IO. |
 | `wordperch-store` | SQLite pool, transactions, the migration runner, backups |
+| `wordperch-signals` | What the server may record about itself, by type, and the ids that tie it together. No text without development mode. |
+| `wordperch-telemetry` | The records' own file, its limits and the export to the owner's collector |
 | `wordperch-crypto` | Tink-format AEAD, vault keys, token verifiers, signatures, Web Push |
 | `wordperch-content` | Book formats and fonts. Synchronous, no database. |
 | `wordperch-content-helper` | The program that runs one format job (pdfium, UnRAR, music tags) outside the server, under resource limits |

@@ -8,10 +8,13 @@ import 'package:wordperch_playground/data/device_storage.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/device_style.dart';
+import 'package:wordperch_playground/reader/diagnostics/start.dart';
 import 'package:wordperch_playground/reader/player_pull.dart';
 import 'package:wordperch_playground/studio/catalog.dart';
 import 'package:wordperch_playground/studio/driver.dart';
 import 'package:wordperch_playground/studio/library.dart';
+
+const _reports = String.fromEnvironment('REPORTS');
 
 Future<void> main() async {
   final storage = DeviceStorage({
@@ -25,6 +28,7 @@ Future<void> main() async {
     final file = File('${folder.path}/frames.json');
     if (await file.exists()) await file.delete();
     final results = <String, Object>{};
+    final reports = _reports.isEmpty ? null : watchThisDevice();
     final frames = <ui.FrameTiming>[];
     final style = DeviceStyle(await ReadingSettings.open(null));
     final collect = frames.addAll;
@@ -51,7 +55,7 @@ Future<void> main() async {
         }
         runApp(
           ReaderApplication(
-            library.open(tv: false),
+            library.open(tv: false, watch: reports),
             key: key,
             style: style,
             startPath: scenes[scene]!.$3,
@@ -59,6 +63,7 @@ Future<void> main() async {
           ),
         );
         await Future<void>.delayed(const Duration(milliseconds: 1800));
+        reports?.developing(on: _reports == 'development');
         if (scene == 'home') {
           final driver = Driver(key, () => 'phone', (_) {});
           for (final (name, action, expected) in [

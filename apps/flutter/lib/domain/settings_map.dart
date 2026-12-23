@@ -70,6 +70,7 @@ enum PhoneSetting {
 
   contactAdmin(SettingsRow.help),
   version(SettingsRow.help),
+  development(SettingsRow.help),
   licenses(SettingsRow.help);
 
   const PhoneSetting(this.row, {this.kept = false});

@@ -6287,6 +6287,49 @@ final class DeletedScheduleView {
   };
 }
 
+final class DevelopmentMode {
+  const DevelopmentMode({
+    required this.on,
+    this.until,
+    required this.fixed,
+  });
+
+  factory DevelopmentMode.fromJson(Json json) => DevelopmentMode(
+    on: switch (json['on']) { final v? => v as bool, _ => throw const FormatException('on') },
+    until: switch (json['until']) { null => null, final v => (v as num).toInt() },
+    fixed: switch (json['fixed']) { final v? => v as bool, _ => throw const FormatException('fixed') },
+  );
+
+  final bool on;
+  final int? until;
+  final bool fixed;
+
+  Json toJson() => {
+    'on': on,
+    if (until != null) 'until': until!,
+    'fixed': fixed,
+  };
+}
+
+enum DeviceActionKind {
+  opened('opened'),
+  closed('closed'),
+  tapped('tapped'),
+  requested('requested'),
+  searched('searched'),
+  spoke('spoke');
+
+  const DeviceActionKind(this.wire);
+  final String wire;
+
+  static DeviceActionKind fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown DeviceActionKind: $value'),
+  );
+
+  String toJson() => wire;
+}
+
 final class DeviceName {
   const DeviceName({
     required this.name_,
@@ -6300,6 +6343,201 @@ final class DeviceName {
 
   Json toJson() => {
     'name': name_,
+  };
+}
+
+final class DeviceReport {
+  const DeviceReport({
+    required this.kind,
+    required this.at,
+    this.trace,
+    this.span,
+    this.screen,
+    this.errorType,
+    this.stack,
+    this.durationMs,
+    this.shown,
+    this.slow,
+    this.frozen,
+    this.longestMs,
+    this.route,
+    this.status,
+    this.connectMs,
+    this.firstSoundMs,
+    this.dropouts,
+    this.routeChanges,
+    this.action,
+    this.target,
+    this.book,
+    this.text,
+  });
+
+  factory DeviceReport.fromJson(Json json) => DeviceReport(
+    kind: switch (json['kind']) { final v? => DeviceReportKind.fromJson(v), _ => throw const FormatException('kind') },
+    at: switch (json['at']) { final v? => (v as num).toInt(), _ => throw const FormatException('at') },
+    trace: switch (json['trace']) { null => null, final v => v as String },
+    span: switch (json['span']) { null => null, final v => v as String },
+    screen: switch (json['screen']) { null => null, final v => v as String },
+    errorType: switch (json['errorType']) { null => null, final v => v as String },
+    stack: switch (json['stack']) { null => null, final v => [for (final e in v as List) e as String] },
+    durationMs: switch (json['durationMs']) { null => null, final v => (v as num).toInt() },
+    shown: switch (json['shown']) { null => null, final v => (v as num).toInt() },
+    slow: switch (json['slow']) { null => null, final v => (v as num).toInt() },
+    frozen: switch (json['frozen']) { null => null, final v => (v as num).toInt() },
+    longestMs: switch (json['longestMs']) { null => null, final v => (v as num).toInt() },
+    route: switch (json['route']) { null => null, final v => v as String },
+    status: switch (json['status']) { null => null, final v => (v as num).toInt() },
+    connectMs: switch (json['connectMs']) { null => null, final v => (v as num).toInt() },
+    firstSoundMs: switch (json['firstSoundMs']) { null => null, final v => (v as num).toInt() },
+    dropouts: switch (json['dropouts']) { null => null, final v => (v as num).toInt() },
+    routeChanges: switch (json['routeChanges']) { null => null, final v => (v as num).toInt() },
+    action: switch (json['action']) { null => null, final v => DeviceActionKind.fromJson(v) },
+    target: switch (json['target']) { null => null, final v => v as String },
+    book: switch (json['book']) { null => null, final v => v as String },
+    text: switch (json['text']) { null => null, final v => v as String },
+  );
+
+  final DeviceReportKind kind;
+  final int at;
+  final String? trace;
+  final String? span;
+  final String? screen;
+  final String? errorType;
+  final List<String>? stack;
+  final int? durationMs;
+  final int? shown;
+  final int? slow;
+  final int? frozen;
+  final int? longestMs;
+  final String? route;
+  final int? status;
+  final int? connectMs;
+  final int? firstSoundMs;
+  final int? dropouts;
+  final int? routeChanges;
+  final DeviceActionKind? action;
+  final String? target;
+  final String? book;
+  final String? text;
+
+  Json toJson() => {
+    'kind': kind.toJson(),
+    'at': at,
+    if (trace != null) 'trace': trace!,
+    if (span != null) 'span': span!,
+    if (screen != null) 'screen': screen!,
+    if (errorType != null) 'errorType': errorType!,
+    if (stack != null) 'stack': stack!,
+    if (durationMs != null) 'durationMs': durationMs!,
+    if (shown != null) 'shown': shown!,
+    if (slow != null) 'slow': slow!,
+    if (frozen != null) 'frozen': frozen!,
+    if (longestMs != null) 'longestMs': longestMs!,
+    if (route != null) 'route': route!,
+    if (status != null) 'status': status!,
+    if (connectMs != null) 'connectMs': connectMs!,
+    if (firstSoundMs != null) 'firstSoundMs': firstSoundMs!,
+    if (dropouts != null) 'dropouts': dropouts!,
+    if (routeChanges != null) 'routeChanges': routeChanges!,
+    if (action != null) 'action': action!.toJson(),
+    if (target != null) 'target': target!,
+    if (book != null) 'book': book!,
+    if (text != null) 'text': text!,
+  };
+}
+
+final class DeviceReportApp {
+  const DeviceReportApp({
+    required this.platform,
+    required this.version,
+    this.system,
+    this.model,
+  });
+
+  factory DeviceReportApp.fromJson(Json json) => DeviceReportApp(
+    platform: switch (json['platform']) { final v? => v as String, _ => throw const FormatException('platform') },
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+    system: switch (json['system']) { null => null, final v => v as String },
+    model: switch (json['model']) { null => null, final v => v as String },
+  );
+
+  final String platform;
+  final String version;
+  final String? system;
+  final String? model;
+
+  Json toJson() => {
+    'platform': platform,
+    'version': version,
+    if (system != null) 'system': system!,
+    if (model != null) 'model': model!,
+  };
+}
+
+enum DeviceReportKind {
+  error('error'),
+  crash('crash'),
+  hang('hang'),
+  memoryStop('memory_stop'),
+  frames('frames'),
+  request('request'),
+  start('start'),
+  bookOpen('book_open'),
+  voice('voice'),
+  action('action');
+
+  const DeviceReportKind(this.wire);
+  final String wire;
+
+  static DeviceReportKind fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown DeviceReportKind: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class DeviceReports {
+  const DeviceReports({
+    required this.batch,
+    required this.app,
+    required this.entries,
+  });
+
+  factory DeviceReports.fromJson(Json json) => DeviceReports(
+    batch: switch (json['batch']) { final v? => v as String, _ => throw const FormatException('batch') },
+    app: switch (json['app']) { final v? => DeviceReportApp.fromJson(v as Json), _ => throw const FormatException('app') },
+    entries: switch (json['entries']) { final v? => [for (final e in v as List) DeviceReport.fromJson(e as Json)], _ => throw const FormatException('entries') },
+  );
+
+  final String batch;
+  final DeviceReportApp app;
+  final List<DeviceReport> entries;
+
+  Json toJson() => {
+    'batch': batch,
+    'app': app.toJson(),
+    'entries': [for (final e in entries) e.toJson()],
+  };
+}
+
+final class DeviceReportsTaken {
+  const DeviceReportsTaken({
+    required this.recorded,
+    required this.development,
+  });
+
+  factory DeviceReportsTaken.fromJson(Json json) => DeviceReportsTaken(
+    recorded: switch (json['recorded']) { final v? => v as bool, _ => throw const FormatException('recorded') },
+    development: switch (json['development']) { final v? => v as bool, _ => throw const FormatException('development') },
+  );
+
+  final bool recorded;
+  final bool development;
+
+  Json toJson() => {
+    'recorded': recorded,
+    'development': development,
   };
 }
 
@@ -12388,6 +12626,50 @@ final class PreparedStudy {
   };
 }
 
+final class ProblemCode {
+  const ProblemCode({
+    required this.code,
+    required this.count,
+  });
+
+  factory ProblemCode.fromJson(Json json) => ProblemCode(
+    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
+    count: switch (json['count']) { final v? => (v as num).toInt(), _ => throw const FormatException('count') },
+  );
+
+  final String code;
+  final int count;
+
+  Json toJson() => {
+    'code': code,
+    'count': count,
+  };
+}
+
+final class ProblemStep {
+  const ProblemStep({
+    required this.at,
+    required this.text,
+    required this.code,
+  });
+
+  factory ProblemStep.fromJson(Json json) => ProblemStep(
+    at: switch (json['at']) { final v? => (v as num).toInt(), _ => throw const FormatException('at') },
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
+  );
+
+  final int at;
+  final String text;
+  final String code;
+
+  Json toJson() => {
+    'at': at,
+    'text': text,
+    'code': code,
+  };
+}
+
 final class ProviderDescriptor {
   const ProviderDescriptor({
     required this.id,
@@ -12856,6 +13138,34 @@ final class ReaderData {
     'highlights': highlights,
     'asks': asks,
     'askKeepDays': askKeepDays,
+  };
+}
+
+final class ReaderDiagnostics {
+  const ReaderDiagnostics({
+    required this.development,
+    required this.everydayRecords,
+    required this.developmentRecords,
+    this.oldest,
+  });
+
+  factory ReaderDiagnostics.fromJson(Json json) => ReaderDiagnostics(
+    development: switch (json['development']) { final v? => DevelopmentMode.fromJson(v as Json), _ => throw const FormatException('development') },
+    everydayRecords: switch (json['everydayRecords']) { final v? => (v as num).toInt(), _ => throw const FormatException('everydayRecords') },
+    developmentRecords: switch (json['developmentRecords']) { final v? => (v as num).toInt(), _ => throw const FormatException('developmentRecords') },
+    oldest: switch (json['oldest']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final DevelopmentMode development;
+  final int everydayRecords;
+  final int developmentRecords;
+  final int? oldest;
+
+  Json toJson() => {
+    'development': development.toJson(),
+    'everydayRecords': everydayRecords,
+    'developmentRecords': developmentRecords,
+    if (oldest != null) 'oldest': oldest!,
   };
 }
 
@@ -14845,6 +15155,46 @@ final class ServerBackups {
   };
 }
 
+final class ServerDiagnostics {
+  const ServerDiagnostics({
+    required this.problems,
+    required this.timings,
+    required this.records,
+    required this.bytes,
+    required this.paused,
+    required this.developmentReaders,
+    this.collector,
+  });
+
+  factory ServerDiagnostics.fromJson(Json json) => ServerDiagnostics(
+    problems: switch (json['problems']) { final v? => [for (final e in v as List) ServerProblem.fromJson(e as Json)], _ => throw const FormatException('problems') },
+    timings: switch (json['timings']) { final v? => [for (final e in v as List) ServerTiming.fromJson(e as Json)], _ => throw const FormatException('timings') },
+    records: switch (json['records']) { final v? => (v as num).toInt(), _ => throw const FormatException('records') },
+    bytes: switch (json['bytes']) { final v? => (v as num).toInt(), _ => throw const FormatException('bytes') },
+    paused: switch (json['paused']) { final v? => v as bool, _ => throw const FormatException('paused') },
+    developmentReaders: switch (json['developmentReaders']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('developmentReaders') },
+    collector: switch (json['collector']) { null => null, final v => TelemetryCollector.fromJson(v as Json) },
+  );
+
+  final List<ServerProblem> problems;
+  final List<ServerTiming> timings;
+  final int records;
+  final int bytes;
+  final bool paused;
+  final List<String> developmentReaders;
+  final TelemetryCollector? collector;
+
+  Json toJson() => {
+    'problems': [for (final e in problems) e.toJson()],
+    'timings': [for (final e in timings) e.toJson()],
+    'records': records,
+    'bytes': bytes,
+    'paused': paused,
+    'developmentReaders': developmentReaders,
+    if (collector != null) 'collector': collector!.toJson(),
+  };
+}
+
 final class ServerHealth {
   const ServerHealth({
     required this.cpuPercent,
@@ -14998,6 +15348,98 @@ final class ServerJobs {
   };
 }
 
+final class ServerProblem {
+  const ServerProblem({
+    required this.id,
+    required this.text,
+    required this.kind,
+    required this.severity,
+    required this.count,
+    required this.first,
+    required this.last,
+    this.device,
+    this.reader,
+  });
+
+  factory ServerProblem.fromJson(Json json) => ServerProblem(
+    id: switch (json['id']) { final v? => (v as num).toInt(), _ => throw const FormatException('id') },
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+    kind: switch (json['kind']) { final v? => v as String, _ => throw const FormatException('kind') },
+    severity: switch (json['severity']) { final v? => v as String, _ => throw const FormatException('severity') },
+    count: switch (json['count']) { final v? => (v as num).toInt(), _ => throw const FormatException('count') },
+    first: switch (json['first']) { final v? => (v as num).toInt(), _ => throw const FormatException('first') },
+    last: switch (json['last']) { final v? => (v as num).toInt(), _ => throw const FormatException('last') },
+    device: switch (json['device']) { null => null, final v => v as String },
+    reader: switch (json['reader']) { null => null, final v => v as String },
+  );
+
+  final int id;
+  final String text;
+  final String kind;
+  final String severity;
+  final int count;
+  final int first;
+  final int last;
+  final String? device;
+  final String? reader;
+
+  Json toJson() => {
+    'id': id,
+    'text': text,
+    'kind': kind,
+    'severity': severity,
+    'count': count,
+    'first': first,
+    'last': last,
+    if (device != null) 'device': device!,
+    if (reader != null) 'reader': reader!,
+  };
+}
+
+final class ServerProblemDetail {
+  const ServerProblemDetail({
+    required this.problem,
+    required this.codes,
+    required this.places,
+    this.appVersion,
+    this.system,
+    this.model,
+    required this.serverVersion,
+    required this.before,
+  });
+
+  factory ServerProblemDetail.fromJson(Json json) => ServerProblemDetail(
+    problem: switch (json['problem']) { final v? => ServerProblem.fromJson(v as Json), _ => throw const FormatException('problem') },
+    codes: switch (json['codes']) { final v? => [for (final e in v as List) ProblemCode.fromJson(e as Json)], _ => throw const FormatException('codes') },
+    places: switch (json['places']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('places') },
+    appVersion: switch (json['appVersion']) { null => null, final v => v as String },
+    system: switch (json['system']) { null => null, final v => v as String },
+    model: switch (json['model']) { null => null, final v => v as String },
+    serverVersion: switch (json['serverVersion']) { final v? => v as String, _ => throw const FormatException('serverVersion') },
+    before: switch (json['before']) { final v? => [for (final e in v as List) ProblemStep.fromJson(e as Json)], _ => throw const FormatException('before') },
+  );
+
+  final ServerProblem problem;
+  final List<ProblemCode> codes;
+  final List<String> places;
+  final String? appVersion;
+  final String? system;
+  final String? model;
+  final String serverVersion;
+  final List<ProblemStep> before;
+
+  Json toJson() => {
+    'problem': problem.toJson(),
+    'codes': [for (final e in codes) e.toJson()],
+    'places': places,
+    if (appVersion != null) 'appVersion': appVersion!,
+    if (system != null) 'system': system!,
+    if (model != null) 'model': model!,
+    'serverVersion': serverVersion,
+    'before': [for (final e in before) e.toJson()],
+  };
+}
+
 final class ServerRelease {
   const ServerRelease({
     required this.version,
@@ -15099,6 +15541,42 @@ final class ServerSettings {
     if (codexOffered != null) 'codexOffered': codexOffered!,
     if (readerOpenCode != null) 'readerOpenCode': readerOpenCode!.toJson(),
     'codexVoice': codexVoice,
+  };
+}
+
+final class ServerTiming {
+  const ServerTiming({
+    required this.metric,
+    required this.what,
+    required this.count,
+    required this.failed,
+    required this.averageMs,
+    required this.longestMs,
+  });
+
+  factory ServerTiming.fromJson(Json json) => ServerTiming(
+    metric: switch (json['metric']) { final v? => v as String, _ => throw const FormatException('metric') },
+    what: switch (json['what']) { final v? => v as String, _ => throw const FormatException('what') },
+    count: switch (json['count']) { final v? => (v as num).toInt(), _ => throw const FormatException('count') },
+    failed: switch (json['failed']) { final v? => (v as num).toInt(), _ => throw const FormatException('failed') },
+    averageMs: switch (json['averageMs']) { final v? => (v as num).toInt(), _ => throw const FormatException('averageMs') },
+    longestMs: switch (json['longestMs']) { final v? => (v as num).toInt(), _ => throw const FormatException('longestMs') },
+  );
+
+  final String metric;
+  final String what;
+  final int count;
+  final int failed;
+  final int averageMs;
+  final int longestMs;
+
+  Json toJson() => {
+    'metric': metric,
+    'what': what,
+    'count': count,
+    'failed': failed,
+    'averageMs': averageMs,
+    'longestMs': longestMs,
   };
 }
 
@@ -17306,6 +17784,54 @@ final class SuggestionsAccepted {
     'changed': [for (final e in changed) e.toJson()],
     if (removed != null) 'removed': removed!,
     if (stale != null) 'stale': stale!,
+  };
+}
+
+final class TelemetryCollector {
+  const TelemetryCollector({
+    required this.address,
+    required this.hasKey,
+    this.sentAt,
+    this.problem,
+  });
+
+  factory TelemetryCollector.fromJson(Json json) => TelemetryCollector(
+    address: switch (json['address']) { final v? => v as String, _ => throw const FormatException('address') },
+    hasKey: switch (json['hasKey']) { final v? => v as bool, _ => throw const FormatException('hasKey') },
+    sentAt: switch (json['sentAt']) { null => null, final v => (v as num).toInt() },
+    problem: switch (json['problem']) { null => null, final v => v as String },
+  );
+
+  final String address;
+  final bool hasKey;
+  final int? sentAt;
+  final String? problem;
+
+  Json toJson() => {
+    'address': address,
+    'hasKey': hasKey,
+    if (sentAt != null) 'sentAt': sentAt!,
+    if (problem != null) 'problem': problem!,
+  };
+}
+
+final class TelemetryCollectorInput {
+  const TelemetryCollectorInput({
+    required this.address,
+    this.key,
+  });
+
+  factory TelemetryCollectorInput.fromJson(Json json) => TelemetryCollectorInput(
+    address: switch (json['address']) { final v? => v as String, _ => throw const FormatException('address') },
+    key: switch (json['key']) { null => null, final v => v as String },
+  );
+
+  final String address;
+  final String? key;
+
+  Json toJson() => {
+    'address': address,
+    if (key != null) 'key': key!,
   };
 }
 

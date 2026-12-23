@@ -53,6 +53,14 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
         &["reader_ai_answer"],
     ),
     (
+        "development mode, which ends by itself within a day; a restore turns it off",
+        &["development_mode"],
+    ),
+    (
+        "where the owner sends the server's records; a restore keeps today's, so an old backup never starts sending again",
+        &["telemetry_collector"],
+    ),
+    (
         "what a scan found in the owner's music folders, read again from the files",
         &["music_track", "music_playlist", "music_playlist_entry"],
     ),
