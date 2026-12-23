@@ -84,7 +84,7 @@ class _ReadingDock extends State<ReadingDock> {
         child: PageModes(r, dismiss),
       );
     }
-    if (d.mobile && !d.short && !r.listening) {
+    if (d.mobile && !r.listening && (!d.short || widget.progress != null)) {
       return TapRegion(
         groupId: r,
         onTapOutside: choosing ? (_) => toggle() : null,

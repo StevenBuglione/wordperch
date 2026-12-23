@@ -258,7 +258,7 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
               constraints: BoxConstraints(
                 maxWidth: math.max(0, room.maxWidth - _oneMore),
               ),
-              child: _title(),
+              child: PageTitle(widget.title),
             ),
           ),
           trailing: Row(
@@ -282,23 +282,6 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
       ),
     );
   }
-
-  Widget _title() => GlassSurface(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 44),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Center(
-          widthFactor: 1,
-          heightFactor: 1,
-          child: MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1.35,
-            child: text(widget.title, 16, lines: 1, bold: true),
-          ),
-        ),
-      ),
-    ),
-  );
 
   Widget _dock(BuildContext context, double safeBottom) {
     final r = widget.r, margin = displayOf(context).w < 380 ? 12.0 : 24.0;
@@ -392,6 +375,28 @@ class _FloatingProgress extends StatelessWidget {
               weight: FontWeight.w500,
               lines: 1,
             ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class PageTitle extends StatelessWidget {
+  const PageTitle(this.title, {super.key});
+  final String title;
+  @override
+  Widget build(BuildContext context) => GlassSurface(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.35,
+            child: text(title, 16, lines: 1, bold: true),
           ),
         ),
       ),

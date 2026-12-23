@@ -19,6 +19,7 @@ import 'page_heading.dart';
 import 'page_icons.dart';
 import 'page_room.dart';
 import 'page_timeline.dart';
+import 'page_tone.dart';
 import 'page_turn.dart';
 import 'phone_reading_page.dart';
 import 'places.dart';
@@ -216,13 +217,16 @@ class PageControls extends StatelessWidget {
         ? paper
         : Tones.of(context).canvas;
     final docked =
+        d.short ||
         !d.couch &&
-        (!short || d.w >= 650) &&
-        (portrait || MediaQuery.textScalerOf(context).scale(1) <= 1.25) &&
-        d.w >= 360;
+            (!short || d.w >= 650) &&
+            (portrait || MediaQuery.textScalerOf(context).scale(1) <= 1.25) &&
+            d.w >= 360;
+    final tint = d.short ? ink : Colors.white;
     final dockInset = docked && d.w < 380 ? 12.0 : margin;
-    final actions = ReadingDock(
+    ReadingDock actions([Widget? progress]) => ReadingDock(
       r,
+      progress: progress,
       contents: () => open(contents),
       display: docked
           ? (_) => open(() => ReadingTools(session, book, r).display(context))
@@ -244,6 +248,21 @@ class PageControls extends StatelessWidget {
     final fade = (1 - fadeDepth / d.h).clamp(.36, .67);
     final solid = (1 - solidDepth / d.h).clamp(.60, .83);
     final timelineWidth = pageTimelineWidth(context);
+    Widget timeline(VoidCallback toggle, VoidCallback hideInfo) =>
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: timelineWidth),
+          child: TapRegion(
+            groupId: r,
+            child: PageTimeline(
+              r,
+              foreground: tint,
+              docked: d.short,
+              showLabel: progress,
+              toggleInfo: toggle,
+              hideInfo: hideInfo,
+            ),
+          ),
+        );
     final panel = Padding(
       padding: EdgeInsets.fromLTRB(
         dockInset,
@@ -284,28 +303,24 @@ class PageControls extends StatelessWidget {
                       display(),
                     ],
                   ),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: d.short ? 470 : timelineWidth,
-                  ),
-                  child: TapRegion(
-                    groupId: r,
-                    child: PageTimeline(
-                      r,
-                      showLabel: progress,
-                      toggleInfo: toggle,
-                      hideInfo: hideInfo,
+                if (d.short)
+                  actions(
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: timeline(toggle, hideInfo),
                     ),
+                  )
+                else ...[
+                  timeline(toggle, hideInfo),
+                  gap(
+                    slim
+                        ? 4
+                        : portrait
+                        ? 0
+                        : 10,
                   ),
-                ),
-                gap(
-                  slim
-                      ? 4
-                      : portrait
-                      ? 0
-                      : 10,
-                ),
-                actions,
+                  actions(),
+                ],
               ],
             ),
           ),
@@ -358,7 +373,9 @@ class PageControls extends StatelessWidget {
         ),
         if (expanded)
           _RevealControls(
-            tones: Tones.of(context),
+            tones: d.short
+                ? pageControlsTone(context, paper)
+                : Tones.of(context),
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -371,40 +388,44 @@ class PageControls extends StatelessWidget {
                       : (v) {
                           if ((v.primaryVelocity ?? 0) > 125) hide();
                         },
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          background,
-                          background.withValues(alpha: .95),
-                          background.withValues(alpha: 0),
-                          background.withValues(alpha: 0),
-                          background.withValues(alpha: portrait ? 1 : .97),
-                          background,
-                        ],
-                        stops: [
-                          0,
-                          docked ? upper * .55 : upper,
-                          docked ? upper : upper * 1.6,
-                          docked
-                              ? portrait
-                                    ? fade
-                                    : .67
-                              : .44,
-                          docked
-                              ? portrait
-                                    ? solid
-                                    : .88
-                              : compact && !slim
-                              ? 0.68
-                              : 0.76,
-                          1,
-                        ],
-                      ),
-                    ),
-                  ),
+                  child: d.short
+                      ? null
+                      : DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                background,
+                                background.withValues(alpha: .95),
+                                background.withValues(alpha: 0),
+                                background.withValues(alpha: 0),
+                                background.withValues(
+                                  alpha: portrait ? 1 : .97,
+                                ),
+                                background,
+                              ],
+                              stops: [
+                                0,
+                                docked ? upper * .55 : upper,
+                                docked ? upper : upper * 1.6,
+                                docked
+                                    ? portrait
+                                          ? fade
+                                          : .67
+                                    : .44,
+                                docked
+                                    ? portrait
+                                          ? solid
+                                          : .88
+                                    : compact && !slim
+                                    ? 0.68
+                                    : 0.76,
+                                1,
+                              ],
+                            ),
+                          ),
+                        ),
                 ),
                 if (d.readerChrome && r.look.paged)
                   PageSwipe(
@@ -443,21 +464,27 @@ class PageControls extends StatelessWidget {
                               words.clientCloseBook,
                               PageIcon.chevronLeft,
                               back,
+                              tint: tint,
                             ),
                           ),
                           SizedBox(
-                            width: portrait && question == null ? 62 : 10,
+                            width: d.readerChrome && question == null ? 62 : 10,
                           ),
                           Expanded(
                             child:
                                 question ??
-                                text(
-                                  book.title,
-                                  16,
-                                  lines: 1,
-                                  bold: true,
-                                  align: TextAlign.center,
-                                ),
+                                (d.short
+                                    ? Center(
+                                        heightFactor: 1,
+                                        child: PageTitle(book.title),
+                                      )
+                                    : text(
+                                        book.title,
+                                        16,
+                                        lines: 1,
+                                        bold: true,
+                                        align: TextAlign.center,
+                                      )),
                           ),
                           gap(10),
                           GlassSurface(child: BookmarkButton(places, r)),
@@ -468,6 +495,7 @@ class PageControls extends StatelessWidget {
                                 words.readerChromeMore,
                                 PageIcon.ellipsis,
                                 () => more(anchor, hasBookmark: true),
+                                tint: tint,
                               ),
                             ),
                           ),
