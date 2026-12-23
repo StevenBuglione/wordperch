@@ -35,7 +35,15 @@ class PlatformSystem implements DeviceSystem {
   }
 
   @override
-  Future<void> taken() async {
-    if (_hosted) await _channel.invokeMethod<void>('taken');
+  Future<void> taken(int count) async {
+    if (_hosted) await _channel.invokeMethod<void>('taken', count);
+  }
+
+  @override
+  void watch(void Function() more) {
+    if (!_hosted) return;
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'more') more();
+    });
   }
 }

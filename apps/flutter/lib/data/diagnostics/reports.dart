@@ -26,6 +26,7 @@ class DeviceReports implements RequestWatch {
   static const patience = Duration(seconds: 2),
       slowRequest = Duration(seconds: 3);
   static const _apart = Duration(seconds: 12), _inARow = 3;
+  static const _longestStart = Duration(seconds: 30);
   static bool _always() => true;
 
   static DeviceReports? of(Api api) => switch (api.watch) {
@@ -47,6 +48,8 @@ class DeviceReports implements RequestWatch {
   final _frames = <String, FrameTally>{};
   Duration frameBudget = const Duration(microseconds: 16667);
   LastRun? _last;
+  Duration _before = Duration.zero;
+  int _untaken = 0;
   _Owner? _owner;
   Timer? _timer;
   DateTime? _sent;
@@ -103,14 +106,12 @@ class DeviceReports implements RequestWatch {
   void started() {
     if (_started) return;
     _started = true;
-    final before = _last?.sinceStart;
     _add(
       DeviceReport(
         kind: DeviceReportKind.start,
         at: _at,
         screen: _here,
-        durationMs:
-            (_opened.elapsed + (before ?? Duration.zero)).inMilliseconds,
+        durationMs: (_opened.elapsed + _before).inMilliseconds,
       ),
     );
   }
@@ -219,10 +220,15 @@ class DeviceReports implements RequestWatch {
   Future<void> findLastRun() async {
     try {
       final last = _last = await system.lastRun();
-      if (last == null || last.reports.isEmpty) return;
-      for (final one in last.reports) {
+      if (last == null) return;
+      final before = (last.sinceStart ?? Duration.zero) - _opened.elapsed;
+      if (!_started && !before.isNegative && before < _longestStart) {
+        _before = before;
+      }
+      for (final one in last.reports.skip(_untaken)) {
         _add(DeviceReport.fromJson(one));
       }
+      _untaken = last.reports.length;
     } on Object catch (_) {}
   }
 
@@ -319,22 +325,17 @@ class DeviceReports implements RequestWatch {
     final key = _owner?.key;
     if (key == null || !_unsaved) return;
     _unsaved = false;
+    final count = _untaken;
     final written = await _write(
       key,
       _queue.isEmpty ? null : jsonEncode(_queue.toJson()),
     );
     if (!written) {
       _unsaved = true;
-    } else if (_last?.reports.isNotEmpty ?? false) {
-      final last = _last!;
-      _last = (
-        system: last.system,
-        model: last.model,
-        sinceStart: last.sinceStart,
-        reports: const [],
-      );
+    } else if (count > 0) {
+      _untaken -= count;
       try {
-        await system.taken();
+        await system.taken(count);
       } on Object catch (_) {}
     }
   }

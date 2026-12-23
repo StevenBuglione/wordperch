@@ -20,7 +20,9 @@ class _Quiet implements DeviceSystem {
   @override
   Future<LastRun?> lastRun() async => null;
   @override
-  Future<void> taken() async {}
+  Future<void> taken(int count) async {}
+  @override
+  void watch(void Function() more) {}
 }
 
 class CoverCard extends StatelessWidget {

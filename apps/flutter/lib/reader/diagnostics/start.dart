@@ -21,6 +21,7 @@ DeviceReports watchThisDevice({bool Function() tv = _phone}) {
     queue: ReportQueue(mostBytes: kept.mostKept),
   );
   hooks = ReportHooks(reports)..attach();
+  reports.system.watch(() => unawaited(reports.findLastRun()));
   unawaited(reports.findLastRun());
   return reports;
 }

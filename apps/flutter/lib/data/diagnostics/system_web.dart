@@ -19,5 +19,8 @@ class PlatformSystem implements DeviceSystem {
   );
 
   @override
-  Future<void> taken() async {}
+  Future<void> taken(int count) async {}
+
+  @override
+  void watch(void Function() more) {}
 }

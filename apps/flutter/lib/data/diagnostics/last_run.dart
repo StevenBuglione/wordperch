@@ -10,5 +10,6 @@ typedef LastRun = ({
 abstract interface class DeviceSystem {
   String get platform;
   Future<LastRun?> lastRun();
-  Future<void> taken();
+  Future<void> taken(int count);
+  void watch(void Function() more);
 }
