@@ -242,7 +242,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "getOriginalEpub",
             summary: None,
             description: None,
-            needs: Needs::Permission(Permission::ReadLibrary),
+            needs: Needs::Ticketed(Permission::ReadLibrary, None),
             parameters: &[
                 Parameter {
                     name: "edition",

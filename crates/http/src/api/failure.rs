@@ -60,7 +60,6 @@ fn refusals(code: &str) -> Option<u16> {
         | "agent_changes_off"
         | "passage_not_read"
         | "voice_owner_only"
-        | "ai_sign_in_on_tv"
         | "intelligence_book_private" => 403,
         _ => return None,
     })

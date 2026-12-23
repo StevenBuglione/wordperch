@@ -10641,7 +10641,8 @@
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "same"
       },
       "post": {
         "operationId": "pluginEndpointPost",
@@ -10692,7 +10693,8 @@
           "413": {"$ref": "#/components/responses/Error"},
           "415": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "same"
       },
       "delete": {
         "operationId": "pluginEndpointDelete",
@@ -10713,7 +10715,8 @@
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "same"
       }
     }
   },

@@ -140,6 +140,7 @@ fn every_route_declares_what_it_needs() {
     let mut asked = 0;
     let mut silent = Vec::new();
     for leaf in leaves() {
+        let open_ended = leaf.pieces.iter().any(|piece| matches!(piece, Piece::Tailcard));
         let path: String = leaf
             .pieces
             .iter()
@@ -158,6 +159,12 @@ fn every_route_declares_what_it_needs() {
         asked += 1;
         if !crate::api::access::known(&leaf.method, &path) {
             silent.push(format!("{} {path} {route:?}", leaf.method));
+        }
+        for longer in [format!("{path}/y"), format!("{path}/")] {
+            let answered = open_ended && api.route(&leaf.method, &longer).is_some();
+            if answered && !crate::api::access::known(&leaf.method, &longer) {
+                silent.push(format!("{} {longer} {route:?}", leaf.method));
+            }
         }
     }
     assert!(asked > 400, "only {asked} routes were asked for");

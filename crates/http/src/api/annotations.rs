@@ -490,10 +490,10 @@ async fn export_link<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<
 async fn export<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     early(library(api).await)?;
     let query = Query::of(parts);
-    let ticket = query.get("ticket").filter(|t| utf16::utf16_len(t) == 43);
+    let ticket = super::access::ticket(&parts.uri);
     let (bytes, name) = if let Some(ticket) = ticket {
         let (principal, expires, request) = tickets()
-            .remove(ticket)
+            .remove(&ticket)
             .ok_or(Stop::Fail(Error::Failure("sign_in_required")))?;
         let now = wordperch_store::now();
         if expires < now {

@@ -550,7 +550,10 @@ Operation forDisplay(Operation operation) {
     Operation.release ||
     Operation.pluginViews ||
     Operation.pluginViewAction ||
-    Operation.pluginEndpointPost => operation,
+    Operation.pluginEndpointGet ||
+    Operation.pluginEndpointPost ||
+    Operation.pluginEndpointPut ||
+    Operation.pluginEndpointDelete => operation,
     Operation.readerIntelligence => Operation.displayIntelligence,
     Operation.listReaderAiTasks => Operation.listDisplayAiTasks,
     Operation.followReaderAiTasks => Operation.followDisplayAiTasks,

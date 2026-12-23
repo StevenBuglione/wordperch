@@ -541,7 +541,7 @@ async fn content<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String)
         Stop::Fail(e) => Stop::Reply(crate::api::support::failure(&e)),
         other @ (Stop::Reply(_) | Stop::Library(_)) => other,
     })?;
-    let ticket = param(parts, "ticket").filter(|t| utf16::utf16_len(t) == 43);
+    let ticket = crate::api::access::ticket(&parts.uri);
     let original = if let Some(ticket) = ticket {
         let taken = lock(&api.prepare.tickets).remove(&ticket);
         let (reader, wanted, expires) = taken.ok_or_else(|| refused("sign_in_required"))?;

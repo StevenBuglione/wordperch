@@ -308,7 +308,9 @@ impl<S: Services> Api<S> {
         if !Self::keyed(&request) {
             return Ok(request);
         }
-        script_keys::check(self, request).await.map(|(request, _)| request)
+        let (_, key) = script_keys::check(self, request).await?;
+        let refusal = support::error(crate::StatusCode::FORBIDDEN, "api_key_scope");
+        Err(script_keys::logged(self, key, refusal))
     }
 
     pub(crate) fn keyed(request: &Request) -> bool {

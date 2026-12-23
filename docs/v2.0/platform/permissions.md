@@ -63,7 +63,9 @@ needs: Needs::Scoped(Permission::ReadLibrary, Scope::LibraryRead),
 
 The second form is also open to an API key with that scope. `Needs::Nobody("...")` gives the reason an operation is open to someone who isn't signed in, and a test lists all of those. The field has no default, so an operation that says neither doesn't compile. WebSockets have the same field. `Api::serve` finds the operation for the request, asks once and refuses before the handler runs. A request that reaches a handler without a declared operation is refused and logged.
 
-The check comes before the request is read, so someone who may not make a request learns nothing about what was wrong with it. A refusal still counts towards the limit on attempts.
+Three downloads also work from a one-use link: a book's original file, a reader's export and a highlights export. The app asks for the link while signed in, and the browser or share sheet then opens it without a sign-in. These are declared with `Needs::Ticketed`. A request without a ticket is decided like any other. One that carries a ticket goes to the handler, which spends the ticket or answers 401. A ticket works once, for five minutes, only for the person and the file it was made for, and never together with an API key. A test requires every operation with a `ticket` parameter to be declared this way, and no others.
+
+The check comes before the request is read, so someone who may not make a request learns nothing about what was wrong with it. A refusal still counts towards the limit on attempts. The rest of a refused upload is still received, up to 64 MB, so the sender gets the answer instead of a broken connection.
 
 | Refused | Answer |
 | --- | --- |

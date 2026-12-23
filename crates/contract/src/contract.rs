@@ -29,6 +29,7 @@ pub enum Needs {
     Nobody(&'static str),
     Permission(Permission),
     Scoped(Permission, Scope),
+    Ticketed(Permission, Option<Scope>),
 }
 
 impl Needs {
@@ -36,7 +37,9 @@ impl Needs {
     pub const fn permission(self) -> Option<Permission> {
         match self {
             Self::Nobody(_) => None,
-            Self::Permission(permission) | Self::Scoped(permission, _) => Some(permission),
+            Self::Permission(permission) | Self::Scoped(permission, _) | Self::Ticketed(permission, _) => {
+                Some(permission)
+            }
         }
     }
 
@@ -45,6 +48,7 @@ impl Needs {
         match self {
             Self::Nobody(_) | Self::Permission(_) => None,
             Self::Scoped(_, scope) => Some(scope),
+            Self::Ticketed(_, scope) => scope,
         }
     }
 }

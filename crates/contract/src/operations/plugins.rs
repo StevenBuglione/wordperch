@@ -47,7 +47,7 @@ pub(super) const PATHS: &[PathItem] = &[PathItem {
                 error("404"),
                 error("503"),
             ],
-            display: Display::No,
+            display: Display::Same,
         },
         Operation {
             method: Method::Post,
@@ -151,7 +151,7 @@ pub(super) const PATHS: &[PathItem] = &[PathItem {
                 error("415"),
                 error("503"),
             ],
-            display: Display::No,
+            display: Display::Same,
         },
         Operation {
             method: Method::Delete,
@@ -194,7 +194,7 @@ pub(super) const PATHS: &[PathItem] = &[PathItem {
                 error("404"),
                 error("503"),
             ],
-            display: Display::No,
+            display: Display::Same,
         },
     ],
 }];

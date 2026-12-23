@@ -82,6 +82,62 @@ async fn a_live_talk_opens_only_for_someone_signed_in_who_may_use_ai() {
     }
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_download_link_works_once_without_a_sign_in_and_nothing_else_does() {
+    const EXPORTS: [&str; 2] = ["/api/v2/me/export", "/api/v2/highlights/export"];
+    let world = standing_world(named("reader"));
+    let made_up = "z".repeat(43);
+    for export in EXPORTS {
+        let link = format!("{export}-link");
+        let body = json!({ "format": if export.contains("me/") { "json" } else { "markdown" } });
+        assert_eq!(sent(&world, "POST", &link, &[], &body).await.0, 401, "{link}");
+        let (status, made) = sent(&world, "POST", &link, &SIGNED_IN, &body).await;
+        assert_eq!(status, 200, "{link}: {made}");
+        let made: Value = serde_json::from_str(&made).unwrap();
+        let path = format!("/{}", text_at(&made, "path"));
+        assert_eq!(
+            sent(&world, "GET", &path, &WITH_THE_KEY, &Value::Null).await.0,
+            403,
+            "{export}"
+        );
+        assert_eq!(sent(&world, "GET", &path, &[], &Value::Null).await.0, 200, "{export}");
+        assert_eq!(sent(&world, "GET", &path, &[], &Value::Null).await.0, 401, "{export}");
+    }
+    for path in [EXPORTS[0], EXPORTS[1], "/api/v2/editions/e1/content"] {
+        for query in ["", "?ticket=", "?ticket=short", &format!("?ticket={made_up}")] {
+            let (status, said) = sent(&world, "GET", &format!("{path}{query}"), &[], &Value::Null).await;
+            assert!(
+                status == 401 && said.contains("sign_in_required"),
+                "{path}{query}: {status} {said}"
+            );
+        }
+    }
+    let elsewhere = format!("/api/v2/books?ticket={made_up}");
+    assert_eq!(sent(&world, "GET", &elsewhere, &[], &Value::Null).await.0, 401);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_key_in_the_reader_cookie_signs_nobody_in() {
+    let world = standing_world(named("key-library"));
+    let key = WITH_THE_KEY[0].1.strip_prefix("Bearer ").unwrap();
+    let cookie = format!("wordperch-reader={key}");
+    let in_the_cookie = [("cookie", cookie.as_str())];
+    for path in [
+        "/api/v2/me",
+        "/api/v2/books",
+        "/api/v2/highlights",
+        "/api/v2/me/plugins",
+    ] {
+        let (status, said) = sent(&world, "GET", path, &in_the_cookie, &Value::Null).await;
+        assert!(
+            status == 401 && said.contains("sign_in_required"),
+            "{path}: {status} {said}"
+        );
+    }
+    let books = sent(&world, "GET", "/api/v2/books", &WITH_THE_KEY, &Value::Null).await;
+    assert_ne!(books.0, 401, "{}", books.1);
+}
+
 async fn read_with(world: &World, login: &str, secret: &str, path: &str) -> (u16, String) {
     let password = STANDARD.encode(format!("{login}:{secret}"));
     let asked = axum::http::Request::builder()

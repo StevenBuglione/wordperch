@@ -170,8 +170,8 @@ fn home(cx: &Context<'_>) -> anyhow::Result<()> {
     let long = "a".repeat(101);
     refused(
         &cx.client.get(As::Nobody, &format!("/api/v2/home?query={long}"))?,
-        422,
-        "invalid_catalog_query",
+        401,
+        "sign_in_required",
     )?;
     refused(
         &cx.client.get(As::Cookie(&me), &format!("/api/v2/home?query={long}"))?,

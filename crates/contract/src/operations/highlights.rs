@@ -129,7 +129,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "readerHighlightExport",
             summary: None,
             description: None,
-            needs: Needs::Scoped(Permission::ReadOwn, Scope::NotesRead),
+            needs: Needs::Ticketed(Permission::ReadOwn, Some(Scope::NotesRead)),
             parameters: &[
                 Parameter {
                     name: "format",

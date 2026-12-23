@@ -261,6 +261,27 @@ async fn answer(world: &World, verb: Verb, path: &str, headers: Headers) -> Stri
     format!("{status} {code}")
 }
 
+async fn sent(world: &World, method: &str, path: &str, headers: &[(&str, &str)], body: &Value) -> (u16, String) {
+    let mut asked = axum::http::Request::builder()
+        .method(method)
+        .uri(path)
+        .header("origin", ORIGIN)
+        .header("content-type", "application/json");
+    for (name, value) in headers {
+        asked = asked.header(*name, *value);
+    }
+    let sent = asked.body(Body::from(body.to_string())).unwrap();
+    let reply = Box::pin(world.api.serve(sent));
+    let Ok(Ok(reply)) = tokio::time::timeout(Duration::from_secs(8), reply).await else {
+        return (0, String::new());
+    };
+    let status = reply.status().as_u16();
+    let read = to_bytes(reply.into_body(), 1 << 22);
+    let bytes = tokio::time::timeout(Duration::from_secs(2), read).await;
+    let bytes = bytes.ok().and_then(Result::ok).unwrap_or_default();
+    (status, String::from_utf8_lossy(&bytes).into_owned())
+}
+
 type Said = Vec<(&'static str, &'static Operation, String)>;
 
 fn in_parts<T: Send>(ask: impl Fn(&[&'static PathItem]) -> T + Sync) -> Vec<T> {
@@ -498,6 +519,9 @@ fn a_tv_reaches_only_what_is_for_tvs() {
     for (path, operation, said) in answers(named("tv")) {
         let for_tvs = operation.display == Display::Same || path.starts_with("/api/v2/display");
         if operation.needs.permission().is_some() && !for_tvs && !refused(&said) {
+            wrong.push(format!("{} {path}: {said}", operation.id));
+        }
+        if operation.id.starts_with("pluginEndpoint") && said != "404 plugin_endpoint_not_found" {
             wrong.push(format!("{} {path}: {said}", operation.id));
         }
     }

@@ -18,7 +18,7 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             run: reader_key,
         },
         Scenario {
-            name: "a reader's key in the reader cookie",
+            name: "a key in the reader cookie signs nobody in",
             run: cookie_key,
         },
         Scenario {
@@ -219,16 +219,15 @@ fn cookie_key(cx: &Context<'_>) -> anyhow::Result<()> {
     let (id, secret) = made(cx, cx.reader(), MINE, "In the cookie", &["library:read"])?;
     let jar = format!("wordperch-reader={secret}");
     let key = As::Cookie(&jar);
-    let me = cx.client.get(key, "/api/v2/me")?.expect(200)?;
-    ensure!(
-        me.json()?.at("role") == "reader",
-        "the key isn't its reader: {}",
-        me.json()?
-    );
-    cx.client.get(key, "/api/v2/books")?.expect(200)?;
-    cx.client.get(key, "/api/v2/highlights")?.expect(200)?;
-    cx.client.wait_for(key, MINE, 10, |r| r.status == 200)?;
-    cx.client.get(key, "/api/v2/me/sign-in")?.expect(200)?;
+    for path in [
+        "/api/v2/me",
+        "/api/v2/books",
+        "/api/v2/highlights",
+        MINE,
+        "/api/v2/me/sign-in",
+    ] {
+        refused(&cx.client.get(key, path)?, 401, "sign_in_required")?;
+    }
     for header in ["Basic d3A6eA==", "Bearer wpk_short", "Bearer wpa_not-a-key"] {
         cx.client
             .send(

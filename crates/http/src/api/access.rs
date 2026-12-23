@@ -6,23 +6,26 @@ use std::sync::Arc;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
-use axum::http::{Extensions, HeaderMap, StatusCode};
+use axum::http::{Extensions, HeaderMap, StatusCode, Uri};
 use axum::response::Response;
 use rusqlite::Connection;
 use wordperch_accounts_api::standing::{Caller, Standing as _};
 use wordperch_contract::contract::Needs;
+use wordperch_core::utf16::utf16_len;
 use wordperch_intelligence_api::voice::session::Lost;
 use wordperch_permissions_api::{Administration, Ask, Permission, Permissions as _, Scope, SignedIn, Through};
 use wordperch_store::Error;
 
+use super::account::{DRAIN, drain};
 use super::script_keys::KeyUse;
-use super::support::{cookie, error, failure};
+use super::support::{cookie, error, failure, query};
 use super::{Api, script_keys};
 use crate::Services;
 
 pub(super) const READER_COOKIE: &str = "wordperch-reader";
 pub(super) const DISPLAY_COOKIE: &str = "wordperch-display";
 pub(super) const OWNER_COOKIE: &str = "wordperch-owner";
+const TICKET: usize = 43;
 
 #[derive(Debug, Clone)]
 enum Shown {
@@ -242,9 +245,12 @@ pub(super) async fn admit<S: Services>(
         return Err(error(StatusCode::FORBIDDEN, "permission_denied"));
     };
     let shown = shown(request.headers(), key, path, declared.from_a_tv_too);
+    let with_a_ticket =
+        key.is_none() && matches!(declared.needs, Needs::Ticketed(..)) && ticket(request.uri()).is_some();
     let asked = declared
         .needs
         .permission()
+        .filter(|_| !with_a_ticket)
         .map(|needed| (needed, declared.needs.scope()));
     let facts = shown.clone();
     let who = api
@@ -260,6 +266,7 @@ pub(super) async fn admit<S: Services>(
     if let Some(code) = refused
         && (manner == Manner::Request || matches!(shown, Shown::Key { .. }))
     {
+        drain(request.into_body(), DRAIN).await;
         return Err(reply(code));
     }
     request.extensions_mut().insert(Admitted {
@@ -269,6 +276,10 @@ pub(super) async fn admit<S: Services>(
         refused,
     });
     Ok(request)
+}
+
+pub(super) fn ticket(uri: &Uri) -> Option<String> {
+    query(uri, "ticket").filter(|ticket| utf16_len(ticket) == TICKET)
 }
 
 #[cfg(test)]

@@ -112,6 +112,19 @@ const OPEN_TO_ANYONE: [&str; 22] = [
 ];
 
 #[test]
+fn an_operation_that_takes_a_ticket_says_so() {
+    for operation in operations::paths().iter().flat_map(|item| item.operations) {
+        let takes = operation.parameters.iter().any(|parameter| parameter.name == "ticket");
+        assert_eq!(
+            matches!(operation.needs, Needs::Ticketed(..)),
+            takes,
+            "{}",
+            operation.id
+        );
+    }
+}
+
+#[test]
 fn only_these_operations_are_open_to_anyone() {
     let mut open: Vec<&str> = operations::paths()
         .iter()

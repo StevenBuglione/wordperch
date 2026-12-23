@@ -162,14 +162,6 @@ pub(super) async fn reader<S: Services>(api: &Arc<Api<S>>, parts: &Parts, displa
 }
 
 async fn signer<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(String, Surface), Stop> {
-    if cookie(&parts.headers, READER_COOKIE).is_none() {
-        let (status, code) = if cookie(&parts.headers, DISPLAY_COOKIE).is_some() {
-            (StatusCode::FORBIDDEN, "ai_sign_in_on_tv")
-        } else {
-            (StatusCode::UNAUTHORIZED, "sign_in_required")
-        };
-        return Err(Stop::Reply(error(status, code)));
-    }
     Ok((reader(api, parts, false).await?, surface(parts)))
 }
 

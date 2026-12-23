@@ -12,7 +12,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerExport",
             summary: None,
             description: None,
-            needs: Needs::Permission(Permission::ReadOwn),
+            needs: Needs::Ticketed(Permission::ReadOwn, None),
             parameters: &[Parameter {
                 name: "ticket",
                 location: Location::Query,

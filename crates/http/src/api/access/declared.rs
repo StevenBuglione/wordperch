@@ -59,8 +59,17 @@ fn plugin_endpoint(path: &str) -> Option<&str> {
     (whole && !plugin.is_empty() && !plugin.contains('/')).then_some("/api/v2/plugins/{id}/api/{path}")
 }
 
+fn enrichment_field(path: &str) -> Option<&str> {
+    let (edition, _) = path.strip_prefix("/api/v2/editions/")?.split_once("/enrichments/")?;
+    (!edition.is_empty() && !edition.contains('/')).then_some("/api/v2/editions/{edition}/enrichments/{field}")
+}
+
+fn open_ended(path: &str) -> &str {
+    plugin_endpoint(path).or_else(|| enrichment_field(path)).unwrap_or(path)
+}
+
 pub(super) fn declared(method: &Method, path: &str) -> Option<Declared> {
-    let path = plugin_endpoint(path).unwrap_or(path);
+    let path = open_ended(path);
     let method = if *method == Method::HEAD {
         Method::GET
     } else {
