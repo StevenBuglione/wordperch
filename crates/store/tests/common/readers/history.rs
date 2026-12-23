@@ -457,7 +457,7 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
         ],
     ),
     (
-        109,
+        110,
         &[
             "INSERT INTO music_folder VALUES('folder-1','Quiet',1700004000,1700004100,0,NULL)",
             "INSERT INTO music_track(id, folder_id, path, stamp, state, title, words) VALUES('t-1','folder-1','tide.flac','1:2:3','ready','Tide','tide')",
