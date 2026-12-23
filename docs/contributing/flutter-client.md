@@ -196,9 +196,9 @@ The route opens a new chat with the book attached. Recaps, quizzes, charts and t
 
 ### System speech prompt and TV notes
 
-The existing browser and Android one-shot speech prompt is independent of provider voice. Ask shows the mic with an empty field on supported devices. A successful transcript submits one question. A denial, cancellation or late event cannot send a second one. TV search accepts the same one-shot system input. A paired display can dictate a note, review it and choose Save note or Finish on my phone. Without recognition the handoff is still available. A retry reuses the original note ID.
+The existing browser and Android one-shot speech prompt is independent of provider voice. The message box shows the mic on supported devices: Android, and browsers that can recognize speech. The iPhone app has no mic of its own, so its readers use the one on the keyboard. What was heard goes into the box, and only Send asks it. On a phone, Done ends the listening and keeps what was said. Cancel or leaving the page drops it. A denial or a late event changes nothing. TV search accepts the same one-shot system input. A paired display can dictate a note, review it and choose Save note or Finish on my phone. Without recognition the handoff is still available. A retry reuses the original note ID.
 
-`tests/integration/flutter_dictation.py` supplies synthetic browser recognition events and does not open a microphone. `test/tv_dictation_test.dart` exercises saving, retry, Back during delivery, cancelling, handoff and the unavailable state. Physical system recognizers and acoustic quality need device testing.
+`tests/integration/flutter_dictation.py` supplies synthetic browser recognition events and does not open a microphone. It covers Chats, a book's chat and the reading page on a phone, and a book's chat on a wide screen. `test/tv_dictation_test.dart` exercises saving, retry, Back during delivery, cancelling, handoff and the unavailable state. Physical system recognizers and acoustic quality need device testing.
 
 ## Talk about this passage
 

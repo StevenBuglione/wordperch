@@ -15,6 +15,9 @@ class SampleDictation implements Dictation {
   }
 
   @override
+  void stop() {}
+
+  @override
   void cancel() => _cancelled = true;
 }
 

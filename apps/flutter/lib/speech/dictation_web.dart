@@ -66,6 +66,15 @@ class _SpeechPrompt implements Dictation {
   }
 
   @override
+  void stop() {
+    try {
+      _current?.stop();
+    } on Object catch (_) {
+      cancel();
+    }
+  }
+
+  @override
   void cancel() {
     final active = _current;
     _current = null;
