@@ -92,7 +92,7 @@ Readers reach it only when the operator lists it, and only for the features they
 | Provider | Server-side status |
 | --- | --- |
 | Claude | Qualified for each reader's own plan, Explain only ([#69](providers.md#claude-subscription)). Behind the contract. |
-| Antigravity | Owner decision for each adult reader's own account, Explain only ([#156](https://github.com/StevenBuglione/wordperch/issues/156)). No server code yet. |
+| Antigravity | Owner decision for each adult reader's own account. Built as a [plugin](providers.md#antigravity-plugin) ([#320](https://github.com/StevenBuglione/wordperch/issues/320)), off by default and [not yet qualified](qualification.md#antigravity-plugin). |
 | ChatGPT and Codex | The [terms reading](providers.md#chatgpt-and-codex-on-the-household-server) for the server ([#170](https://github.com/StevenBuglione/wordperch/issues/170)) defers Sign in with ChatGPT for readers. `CodexProvider` (a harness recipe with vault-held tokens) serves the server's operator only, behind the owner's switch, and so does Talk, the operator's live voice. The server has no OpenAI API key provider. |
 | OpenRouter | Each reader's own key from their vault, with [#68](https://github.com/StevenBuglione/wordperch/issues/68)'s guarantees: [the OpenRouter route](#openrouter-in-process-provider) (#172) and OpenCode for the tasks (#157). [#17](https://github.com/StevenBuglione/wordperch/issues/17) verified it live on a free route. Disabling a key at OpenRouter stays the reader's manual step. |
 | Ollama | Retired with local models ([#271](https://github.com/StevenBuglione/wordperch/issues/271), [local models retired](implementation.md#local-models-retired)). |
@@ -117,7 +117,7 @@ Readers reach it only when the operator lists it, and only for the features they
 | Provider | Today | Next |
 | --- | --- | --- |
 | Claude | `ClaudeProvider` in [`providers/claude.rs`](../../../crates/intelligence/src/providers/claude.rs), behind the contract. | Routes and Settings ([#155](https://github.com/StevenBuglione/wordperch/issues/155)); the managed image from the recipe ([#154](https://github.com/StevenBuglione/wordperch/issues/154)). |
-| Antigravity | Developer lab only. | A built-in provider with an ACP recipe ([#156](https://github.com/StevenBuglione/wordperch/issues/156)). |
+| Antigravity | A [harness plugin](providers.md#antigravity-plugin) that brings its own pinned program ([#320](https://github.com/StevenBuglione/wordperch/issues/320)). | The [live checks](qualification.md#antigravity-plugin). |
 | OpenRouter | The key route in `router.rs` and the tasks through OpenCode ([`opencode.rs`](../../../crates/intelligence/src/providers/opencode.rs)). Registered on the study routes when the operator lists it ([#191](implementation.md#reader-accounts-on-the-study-routes)). | Settings ([#155](https://github.com/StevenBuglione/wordperch/issues/155)). See [route per task](#route-per-task). |
 | ChatGPT and Codex | `CodexProvider` in [`providers/codex.rs`](../../../crates/intelligence/src/providers/codex.rs), for the operator ([#241](https://github.com/StevenBuglione/wordperch/issues/241)). The device-side runtime was retired in [#260](https://github.com/StevenBuglione/wordperch/issues/260). | Readers' own plans stay off until qualified ([#170](https://github.com/StevenBuglione/wordperch/issues/170)). The Android and iOS account previews stay ([#171](https://github.com/StevenBuglione/wordperch/issues/171)). |
 

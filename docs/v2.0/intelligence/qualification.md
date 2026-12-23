@@ -611,6 +611,33 @@ These install results still hold, because they concern the binary, not a run:
 | Install | Anthropic's installer ran with its own `HOME` in a separate `0700` lab folder and a temporary Claude profile. The owner's `~/.local/bin`, `~/.claude` and `PATH` were unchanged. The 2.1.337 Linux x64 binary matched the SHA-256 in Anthropic's release manifest (`e102f575…e282`, 428,306,920 bytes). |
 | Modified builds | The nixpkgs `claude` launcher was refused as “a launcher script that wraps Claude”. The binary behind it was refused as “changed after Anthropic published it”, because Nix rewrote its loader. Anthropic's own install was accepted. |
 
+### Antigravity plugin
+
+[#320](https://github.com/StevenBuglione/wordperch/issues/320), December 22, 2026. The [route](providers.md#antigravity-plugin) is built and off by default. **Leave it off for readers until the live rows pass.** None of the checks #156 set has been dropped.
+
+| Check | State | Evidence |
+| --- | --- | --- |
+| Command line, `initialize` answer and flags of CLI 1.5.29 | Seen in the real program | Bubblewrap, no network, empty home, no account. The copy inspected was the Nix package. Google's own 1.5.29 archive is a different build and hasn't been run. |
+| Download address and checksum | From Google | [Release manifest](https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.29/manifest.json), SHA-512, both processors. Never downloaded here. |
+| Sign-in with a pasted code, wrong code, status, sign-out and deleted volume | Stand-in only | `each_reader_signs_in_with_a_pasted_code_and_signs_out_alone` |
+| Model names and choice | Stand-in only | `a_chat_answers_with_wordperchs_tools_and_the_chosen_model` |
+| Only WordPerch's tools | Stand-in only | `a_tool_that_is_not_wordperchs_ends_the_answer`, and the plugin's own tests |
+| Cancellation, dropped connection, revoked account | Stand-in only | `stopping_an_answer_ends_the_container`, `a_dropped_connection_is_not_an_answer`, `a_revoked_or_signed_out_account_asks_for_a_sign_in` |
+| Container limits, hosts and settings files | Stand-in engine only | `the_sandbox_reaches_only_the_declared_hosts`, `the_programs_settings_are_written_before_it_starts` |
+| Agreement before anything is sent | Enforced and tested | `nothing_connects_or_answers_before_an_adult_agrees` |
+| Live voice | [Not possible headlessly](providers.md#why-antigravity-has-no-live-voice), so not declared | `live_voice_is_not_offered` |
+
+Still to do, each with the owner's approval and account:
+
+1. Build the image from Google's archive on each processor, and run the canary, probe and tool-refusal checks in it.
+2. Sign in, list models, answer one synthetic passage and one chat that uses a WordPerch tool. Check the names the program gives WordPerch's tools and that they load at once. If either is wrong, every answer that needs a tool fails.
+3. Watch which hosts are asked for. The four allowed ones are those 1.5.21 used in #70, not ones seen with this version. Confirm that telemetry stays silent over ACP.
+4. Sign out, and check whether 1.5.29 ends access at Google. Until then, assume it doesn't.
+5. Use up a quota, or find its error, so readers are told about a limit instead of a failure. Google doesn't document the code.
+6. Check `agy login --status` without a network. It may report signed out when it only can't reach Google.
+7. Look at what the program saves in the reader's volume. It may keep conversations there until sign-out.
+8. Ask Google about "raw model proxy", which chat and tools make more pressing than Explain did.
+
 ## Rehearse upgrades and voice interruptions
 
 *The connector upgrade steps were retired in #260 and run only at [`a2e35485`](https://github.com/StevenBuglione/wordperch/tree/a2e354856097140e75bdc07bf6218595fe7a29bf). The voice-bookmark lab and its tools were retired with local models and run only at [`1d93e258`](https://github.com/StevenBuglione/wordperch/tree/1d93e258). What follows is the record of what they checked.*
