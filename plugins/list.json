@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "name": "WordPerch",
+  "plugins": [
+    "open-library/openlibrary.wasm",
+    "stump/wordperch-stump.wasm"
+  ]
+}

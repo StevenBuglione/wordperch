@@ -21,6 +21,7 @@ pub mod reviewed;
 pub mod running;
 mod service;
 pub mod shelf;
+mod signed;
 pub mod state;
 pub mod versions;
 

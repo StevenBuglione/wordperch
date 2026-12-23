@@ -1,13 +1,14 @@
 use serde::{Deserialize, Serialize};
 use wordperch_artifacts::sha256;
-use wordperch_artifacts::signing::{self, Keys};
+use wordperch_artifacts::signing;
 use wordperch_plugins_api::registry::Failure;
 use wordperch_store::rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_store::{Store, StoreError};
 
 use crate::package::Package;
-use crate::registry::Error;
+use crate::registry::{Error, Pinned};
 use crate::shelf::Blocked;
+use crate::signed::{self, Kind, Signed};
 
 pub const WORDPERCH: &str = "wordperch";
 const FORMAT: u32 = 1;
@@ -23,6 +24,12 @@ pub struct BlockList {
     packages: Vec<BlockedPackage>,
     #[serde(default)]
     versions: Vec<BlockedVersion>,
+}
+
+impl BlockList {
+    fn blocks(&self, key: &str) -> bool {
+        self.keys.iter().any(|one| one.id == key)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -78,7 +85,48 @@ pub(crate) fn blocked(reason: &str) -> Failure {
     Failure::new("plugin_blocked", 409, reason)
 }
 
+#[derive(Clone, Copy)]
+struct Signer<'a> {
+    key: &'a str,
+    pinned: &'a Pinned,
+}
+
+impl Signer<'_> {
+    fn takes_over(&self, db: &Connection, list: &BlockList, kept: Option<&str>) -> Result<bool, Error> {
+        let kept = kept.map(|body| parse(body.as_bytes())).transpose()?;
+        if kept.is_some_and(|kept| kept.blocks(self.key)) {
+            return Err(refuse("The block list is signed by a key WordPerch has blocked.").into());
+        }
+        if list.keys.iter().any(|one| self.pinned.outranks(&one.id, self.key)) {
+            return Err(refuse("A signing key can't block the one that takes over from it.").into());
+        }
+        let newest = signed::newest(db, Kind::Blocked, WORDPERCH)?;
+        Ok(newest.is_some_and(|newest| {
+            self.pinned.outranks(self.key, &newest.key) && (!self.pinned.has(&newest.key) || list.blocks(&newest.key))
+        }))
+    }
+}
+
 pub fn accept(store: &Store, source: &str, body: &[u8], now: i64) -> Result<bool, Error> {
+    take(store, source, body, now, None)
+}
+
+pub(crate) fn accept_signed(
+    store: &Store,
+    source: &str,
+    body: &[u8],
+    now: i64,
+    key: &str,
+    pinned: &Pinned,
+) -> Result<bool, Error> {
+    if pinned.has(key) {
+        take(store, WORDPERCH, body, now, Some(Signer { key, pinned }))
+    } else {
+        take(store, source, body, now, None)
+    }
+}
+
+fn take(store: &Store, source: &str, body: &[u8], now: i64, by: Option<Signer<'_>>) -> Result<bool, Error> {
     let list = parse(body)?;
     let text = String::from_utf8(body.to_vec()).map_err(|_| refuse("The block list isn't readable."))?;
     store.write(|db| {
@@ -89,7 +137,9 @@ pub fn accept(store: &Store, source: &str, body: &[u8], now: i64) -> Result<bool
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .optional()?;
-        if let Some((serial, kept)) = seen {
+        let kept = seen.as_ref().map(|(_, kept)| kept.as_str());
+        let takes_over = by.map_or(Ok(false), |by| by.takes_over(db, &list, kept))?;
+        if let Some((serial, kept)) = seen.filter(|_| !takes_over) {
             if list.serial < serial {
                 return Err(refuse("The block list is older than the one this server already has.").into());
             }
@@ -105,20 +155,30 @@ pub fn accept(store: &Store, source: &str, body: &[u8], now: i64) -> Result<bool
              ON CONFLICT(source) DO UPDATE SET serial = excluded.serial, body = excluded.body, seen_at = excluded.seen_at",
             params![source, list.serial, text, now],
         )?;
+        signed::forget(db, Kind::Blocked, source)?;
+        if let Some(by) = by {
+            let taken = Signed {
+                serial: list.serial,
+                digest: format!("sha256:{}", sha256(body)),
+                key: by.key.to_owned(),
+            };
+            signed::keep(db, Kind::Blocked, source, &taken, now)?;
+        }
         Ok(true)
     })
 }
 
-pub(crate) fn from_shelf(store: &Store, found: &Blocked, keys: &Keys, now: i64) -> Result<bool, Error> {
+pub(crate) fn from_shelf(store: &Store, found: &Blocked, pinned: &Pinned, now: i64) -> Result<bool, Error> {
     let digest = format!("sha256:{}", sha256(&found.body));
     let signed = found
         .signature
         .as_deref()
-        .is_some_and(|bundle| signing::signer(bundle, &digest, keys).is_some());
-    if !found.build && !signed {
-        return Err(refuse("The block list on the shelf isn't signed by WordPerch.").into());
+        .and_then(|bundle| signing::signer(bundle, &digest, &pinned.keys));
+    match signed {
+        Some(key) => accept_signed(store, WORDPERCH, &found.body, now, &key, pinned),
+        None if found.build => accept(store, WORDPERCH, &found.body, now),
+        None => Err(refuse("The block list on the shelf isn't signed by WordPerch.").into()),
     }
-    accept(store, WORDPERCH, &found.body, now)
 }
 
 fn read(db: &Connection) -> Result<Blocks, StoreError> {

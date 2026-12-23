@@ -60,7 +60,7 @@ impl Gate {
 pub trait Registries<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
     type Host;
 
-    fn new(store: Arc<D::Store>) -> Result<Self, Failure>;
+    fn new(store: Arc<D::Store>, listed: bool) -> Result<Self, Failure>;
 
     fn registries(&self) -> Result<RegistryList, Error<D::Failure>>;
 

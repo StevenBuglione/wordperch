@@ -13819,7 +13819,7 @@
           "unread": {
             "type": "array",
             "items": {"$ref": "#/components/schemas/MarketplaceUnread"},
-            "description": "Registries the owner added that couldn't be read just now, and why"
+            "description": "Lists that couldn't be read just now, and why: WordPerch's own, or a registry the owner added"
           }
         }
       },
@@ -13836,7 +13836,11 @@
             "description": "The permissions the owner saw and allows",
             "maxItems": 50
           },
-          "registry": {"type": "string", "description": "The added registry the item came from", "maxLength": 40},
+          "registry": {
+            "type": "string",
+            "description": "The list the item came from, as the item named it",
+            "maxLength": 40
+          },
           "terms": {
             "type": "string",
             "description": "The vendor terms the owner accepted. Needed for an AI program, and must be its current ones.",
@@ -13899,7 +13903,7 @@
           },
           "registry": {
             "type": "string",
-            "description": "The added registry it comes from. Absent for what ships with WordPerch."
+            "description": "The list it comes from: `wordperch` for WordPerch's own, or an added registry. Absent for what ships with WordPerch."
           },
           "program": {
             "$ref": "#/components/schemas/MarketplaceProgram",

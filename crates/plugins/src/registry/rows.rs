@@ -4,6 +4,7 @@ use wordperch_store::rusqlite::{self, Connection, OptionalExtension as _, params
 
 use super::Origin;
 use super::wire::{RegistryKeyOut, RegistryOut};
+use crate::signed::{self, Kind};
 
 pub(super) fn registries(db: &Connection) -> rusqlite::Result<Vec<RegistryOut>> {
     let mut keys: BTreeMap<String, Vec<RegistryKeyOut>> = BTreeMap::new();
@@ -68,6 +69,7 @@ pub(super) fn insert_registry(
 }
 
 pub(super) fn remove_registry(db: &Connection, id: &str) -> rusqlite::Result<bool> {
+    signed::forget(db, Kind::Catalog, id)?;
     Ok(db.execute("DELETE FROM plugin_registry WHERE id=?", [id])? > 0)
 }
 

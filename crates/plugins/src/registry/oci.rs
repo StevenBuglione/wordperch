@@ -7,6 +7,8 @@ use super::{Failure, MAX_PACKAGE};
 
 pub const CATALOG: &str = "application/vnd.wordperch.plugin.catalog.v1+json";
 pub const BLOCKED: &str = "application/vnd.wordperch.plugin.blocked.v1+json";
+pub(super) const UNSIGNED: &str = "registry_unsigned";
+pub(super) const PACKAGE_UNSIGNED: &str = "package_unsigned";
 const BLOCKED_TAG: &str = "blocked";
 const WASM: &str = "application/wasm";
 const WASM_CONFIG: &str = "application/vnd.wasm.config.v0+json";
@@ -19,6 +21,7 @@ pub(super) struct Oci(Registry);
 #[derive(Debug)]
 pub(super) struct Opened {
     pub catalog: Catalog,
+    pub digest: String,
     pub signed_by: String,
 }
 
@@ -38,6 +41,10 @@ pub(super) struct BlockedList {
 impl Oci {
     pub(super) fn new() -> Result<Self, Failure> {
         Registry::new(MAX_PACKAGE).map(Self).map_err(failure)
+    }
+
+    pub(super) fn keeping_to(hosts: &'static [&'static str]) -> Result<Self, Failure> {
+        Registry::keeping_to(MAX_PACKAGE, hosts).map(Self).map_err(failure)
     }
 
     #[must_use]
@@ -62,7 +69,7 @@ impl Oci {
         let artifact = self.0.open(&at).await.map_err(failure)?;
         let signed_by = artifact.signer(keys).await.map_err(failure)?.ok_or_else(|| {
             Failure::new(
-                "registry_unsigned",
+                UNSIGNED,
                 422,
                 "The registry's catalog isn't signed by a key you trust for it.",
             )
@@ -78,7 +85,11 @@ impl Oci {
         if catalog.plugins.len() > MAX_ENTRIES {
             return Err(refuse("The registry lists more than 500 packages."));
         }
-        Ok(Opened { catalog, signed_by })
+        Ok(Opened {
+            digest: artifact.digest().to_owned(),
+            catalog,
+            signed_by,
+        })
     }
 
     pub(super) async fn blocked(&self, address: &str, keys: &Keys) -> Result<Option<BlockedList>, Failure> {
@@ -111,7 +122,7 @@ impl Oci {
         let artifact = self.0.open(&at).await.map_err(failure)?;
         let signed_by = artifact.signer(keys).await.map_err(failure)?.ok_or_else(|| {
             Failure::new(
-                "package_unsigned",
+                PACKAGE_UNSIGNED,
                 422,
                 "The package isn't signed by a key you trust for this registry. Nothing was installed.",
             )
@@ -140,6 +151,7 @@ impl Oci {
 fn failure(problem: Problem) -> Failure {
     let (code, status) = match problem {
         Problem::NoAnswer | Problem::Answered(_) | Problem::SignIn => ("registry_unreachable", 502),
+        Problem::Elsewhere => ("registry_moved", 502),
         Problem::TooLarge => ("registry_too_large", 502),
         Problem::Unreadable => ("invalid_registry_index", 502),
         Problem::Tampered => {

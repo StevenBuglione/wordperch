@@ -129,6 +129,7 @@ cosign sign --yes --key publisher.key --signing-config offline.json ghcr.io/exam
 - `pluginApi` is the range of WordPerch plugin API versions the package works with, as `major.minor`. A server outside the range lists the package as unavailable. The command takes `min` from your manifest. Add `max` by hand only if a later minor breaks the plugin.
 - List several versions of a plugin if you like. Owners see each one, with any new permissions marked.
 - Keep the catalog under 1 MB and 500 entries.
+- Add a `"serial"` number to the catalog and raise it with every change, if you like. A server that has read one refuses an older catalog, or a changed one with the same number.
 
 To release an update, push and sign the new package, write the catalog again with every version you still offer, then push and sign the catalog. Owners see the update the next time they browse.
 

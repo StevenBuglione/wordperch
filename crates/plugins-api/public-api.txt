@@ -75,7 +75,7 @@ macro plugins_contract
 manifest::const LIBRARY_READ: & str
 market::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Decision { Rejected , Later , }
 market::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum SetupState { Running , Stopped , Ready , }
-market::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct ShelfSource { pub folder : Option < PathBuf > , pub turned_on : Vec < String > , }
+market::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct ShelfSource { pub folder : Option < PathBuf > , pub turned_on : Vec < String > , pub listed : bool , }
 market::# [derive (Debug , Clone , Default , PartialEq)] pub struct Offers { pub offers : Vec < Offer > , pub unread : Vec < MarketplaceUnread > , }
 market::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Changed { pub kind : PluginUpdateKind , pub id : String , pub name : String , pub from : Option < String > , pub to : String , pub how : PluginChangeHow , }
 market::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Connector { pub plugin : String , pub program : String , pub name : String , pub icon : String , }
@@ -119,7 +119,7 @@ registry::trait Registries< D : Db >::fn for_reader (& self , reader : & str , h
 registry::trait Registries< D : Db >::fn gate (& self , owner : bool , reader : Option < & str >) -> Result < Gate , Error < D :: Failure > >
 registry::trait Registries< D : Db >::fn install (& self , id : & str , request : & InstallRequest , host : & Self :: Host ,) -> impl Future < Output = Result < PluginInfo , Error < D :: Failure > > > + Send
 registry::trait Registries< D : Db >::fn listing (& self , id : & str , host : & Self :: Host) -> impl Future < Output = Result < Listing , Error < D :: Failure > > > + Send
-registry::trait Registries< D : Db >::fn new (store : Arc < D :: Store >) -> Result < Self , Failure >
+registry::trait Registries< D : Db >::fn new (store : Arc < D :: Store > , listed : bool) -> Result < Self , Failure >
 registry::trait Registries< D : Db >::fn registries (& self) -> Result < RegistryList , Error < D :: Failure > >
 registry::trait Registries< D : Db >::fn remove (& self , id : & str) -> Result < bool , Error < D :: Failure > >
 registry::trait Registries< D : Db >::fn uninstalled (& self , plugin : & str , delete_data : bool) -> Result < () , Error < D :: Failure > >
@@ -129,7 +129,7 @@ registry::wire::# [derive (Debug , Clone , Deserialize)] # [serde (deny_unknown_
 registry::wire::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct RegistryInput { pub label : String , pub url : String , pub public_keys : Vec < String > , }
 registry::wire::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase")] pub struct CatalogEntry { pub id : String , pub name : String , pub version : String , # [serde (default)] pub description : String , # [serde (default)] pub publisher : String , pub plugin_api : ApiRange , # [serde (default)] pub permissions : Vec < String > , pub package : CatalogPackage , }
 registry::wire::# [derive (Debug , Clone , Deserialize)] pub struct ApiRange { pub min : String , # [serde (default)] pub max : Option < String > , }
-registry::wire::# [derive (Debug , Clone , Deserialize)] pub struct Catalog { # [serde (default)] pub name : Option < String > , # [serde (default)] pub plugins : Vec < CatalogEntry > , }
+registry::wire::# [derive (Debug , Clone , Deserialize)] pub struct Catalog { # [serde (default)] pub name : Option < String > , # [serde (default)] pub serial : Option < i64 > , # [serde (default)] pub plugins : Vec < CatalogEntry > , }
 registry::wire::# [derive (Debug , Clone , Deserialize)] pub struct CatalogPackage { pub repository : String , pub digest : String , pub size : i64 , }
 registry::wire::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct ListingEntry { pub id : String , pub name : String , pub version : String , pub description : String , pub publisher : String , pub permissions : Vec < String > , pub new_permissions : Vec < String > , pub signed_by : Option < String > , pub compatible : bool , pub installed : Option < String > , pub action : String , pub problem : Option < String > , }
 registry::wire::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct RegistryKeyOut { pub id : String , pub added_at : i64 , }

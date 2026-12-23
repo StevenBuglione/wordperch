@@ -5,6 +5,8 @@ pub struct Catalog {
     #[serde(default)]
     pub name: Option<String>,
     #[serde(default)]
+    pub serial: Option<i64>,
+    #[serde(default)]
     pub plugins: Vec<CatalogEntry>,
 }
 

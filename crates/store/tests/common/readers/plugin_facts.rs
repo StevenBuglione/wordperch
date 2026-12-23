@@ -27,6 +27,11 @@ pub(crate) const PLUGIN_FACTS: &[Fact] = &[
         sql: Sql::Same("SELECT * FROM plugin_block_list ORDER BY source"),
     },
     Fact {
+        name: "the newest signed plugin lists",
+        since: 120,
+        sql: Sql::Same("SELECT * FROM plugin_signed_list ORDER BY kind, source"),
+    },
+    Fact {
         name: "what a reader agreed to before connecting an AI program",
         since: 103,
         sql: Sql::Same("SELECT * FROM reader_ai_agreement ORDER BY principal_id, provider"),

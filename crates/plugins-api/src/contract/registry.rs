@@ -97,7 +97,7 @@ where
     H: Host<D>,
     R: Registries<D, Host = H>,
 {
-    let plain = held("registries", R::new(Arc::clone(&bench.store)))?;
+    let plain = held("registries", R::new(Arc::clone(&bench.store), false))?;
     empty("list", &held("list", plain.registries())?.registries);
     let key = bench.registry.key.as_str();
     let mut http = input(bench, "Stand-in", &[key]);

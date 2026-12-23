@@ -113,6 +113,7 @@ class Server {
   final PluginPowers powers;
   final owner = SampleOwner();
   final asked = <String>[];
+  final unread = <Json>[];
   late final api = Api(
     Uri.parse('https://example.test/books/'),
     powers: powers,
@@ -131,7 +132,10 @@ class Server {
               path,
               request.body.isEmpty ? null : jsonDecode(request.body),
             );
-      return http.Response.bytes(utf8.encode(jsonEncode(answer ?? {})), 200);
+      final told = path == 'admin/marketplace' && answer is Json
+          ? {...answer, 'unread': unread}
+          : answer;
+      return http.Response.bytes(utf8.encode(jsonEncode(told ?? {})), 200);
     }),
   );
 }
@@ -140,8 +144,9 @@ Future<Server> show(
   WidgetTester t,
   Widget Function(Api api) page, {
   PluginPowers? powers,
+  List<Json> unread = const [],
 }) async {
-  final server = Server(powers);
+  final server = Server(powers)..unread.addAll(unread);
   addTearDown(server.api.close);
   t.view
     ..physicalSize = const Size(402, 3200)
@@ -264,6 +269,30 @@ void main() {
       }
     },
   );
+
+  testWidgets('a store build says nothing about a list it left out', (t) async {
+    const unread = [
+      {
+        'registry': 'wordperch',
+        'label': 'WordPerch',
+        'problem': 'The registry didn’t answer.',
+      },
+    ];
+    final said = find.text(words.marketUnread('WordPerch'));
+    await show(
+      t,
+      (api) => body(PluginsBody(api)),
+      powers: store,
+      unread: unread,
+    );
+    expect(said, findsNothing);
+    await show(
+      t,
+      (api) => body(PluginsBody(api, key: UniqueKey())),
+      unread: unread,
+    );
+    expect(said, findsOneWidget);
+  });
 
   testWidgets('any other build browses, installs and updates', (t) async {
     await show(t, (api) => body(PluginsBody(api)));

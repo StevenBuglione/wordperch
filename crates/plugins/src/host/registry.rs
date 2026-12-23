@@ -65,6 +65,7 @@ impl registry::Host for Host {
             .map(|info| Installed {
                 active: info.status == PluginStatus::Active,
                 granted: info.granted.unwrap_or_default(),
+                reviewed: info.reviewed == Some(true),
                 id: info.id,
                 name: info.name,
                 version: info.version,

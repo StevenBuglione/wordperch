@@ -94,6 +94,7 @@ impl FakeHost {
             description: String::new(),
             granted: permissions.clone(),
             active: true,
+            reviewed: false,
         };
         self.installs.lock().unwrap().push((installed.id.clone(), permissions));
         let mut plugins = self.plugins.lock().unwrap();
@@ -321,7 +322,7 @@ async fn a_listing_says_what_may_be_installed_and_why_not() {
                 "unavailable",
                 true,
                 false,
-                Some("Made for plugin API 1.0 to 1.9; this server has 2.0.")
+                Some("Made for plugin API 1.0 to 1.9; this server has 2.3.")
             ),
             (
                 "Fixture.Bad",

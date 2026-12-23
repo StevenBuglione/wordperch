@@ -26,6 +26,7 @@ const TOKEN_ORIGINS: &[(&str, &str)] = &[("registry.gitlab.com", "https://gitlab
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Problem {
     NoAnswer,
+    Elsewhere,
     Answered(u16),
     SignIn,
     TooLarge,
@@ -37,6 +38,7 @@ impl Problem {
     pub fn message(self) -> String {
         match self {
             Self::NoAnswer => "The registry didn't answer.".to_owned(),
+            Self::Elsewhere => "The registry sent this server to an address it doesn't trust.".to_owned(),
             Self::Answered(code) => format!("The registry answered {code}."),
             Self::SignIn => "The registry asked for a sign-in. Only public registries can be added.".to_owned(),
             Self::TooLarge => "The registry sent more than it listed.".to_owned(),
@@ -51,8 +53,20 @@ pub struct Registry {
     following: reqwest::Client,
     direct: reqwest::Client,
     largest: u64,
+    hosts: Option<&'static [&'static str]>,
     loopback_http: bool,
 }
+
+#[derive(Debug)]
+struct Moved;
+
+impl std::fmt::Display for Moved {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the registry points somewhere else")
+    }
+}
+
+impl std::error::Error for Moved {}
 
 pub struct Artifact {
     client: oci_client::Client,
@@ -69,6 +83,21 @@ impl std::fmt::Debug for Artifact {
 
 impl Registry {
     pub fn new(largest: u64) -> Result<Self, Problem> {
+        Self::reaching(largest, None)
+    }
+
+    pub fn keeping_to(largest: u64, hosts: &'static [&'static str]) -> Result<Self, Problem> {
+        Self::reaching(largest, Some(hosts))
+    }
+
+    fn reaching(largest: u64, hosts: Option<&'static [&'static str]>) -> Result<Self, Problem> {
+        let policy = redirect::Policy::custom(move |attempt| {
+            if within(hosts, attempt.url()) {
+                follow(attempt)
+            } else {
+                attempt.error(Moved)
+            }
+        });
         let build = |policy| {
             reqwest::Client::builder()
                 .tls_backend_preconfigured(wordperch_net::tls())
@@ -80,9 +109,10 @@ impl Registry {
                 .map_err(|_| Problem::NoAnswer)
         };
         Ok(Self {
-            following: build(redirect::Policy::custom(follow))?,
+            following: build(policy)?,
             direct: build(redirect::Policy::none())?,
             largest,
+            hosts,
             loopback_http: false,
         })
     }
@@ -149,6 +179,9 @@ impl Registry {
             &self.following
         };
         let request = reqwest::Request::try_from(request)?;
+        if !within(self.hosts, request.url()) {
+            return Err(Moved.into());
+        }
         if !self.allowed(request.url()) {
             return Err("only https registries are reached".into());
         }
@@ -157,7 +190,7 @@ impl Registry {
         } else {
             MAX_METADATA
         };
-        let response = http.execute(request).await?;
+        let response = http.execute(request).await.map_err(moved)?;
         let from = response.url().as_str().parse();
         let mut response = http::Response::from(response).map(|body| Body::wrap(Limited::new(body, limit)));
         if let Ok(from) = from {
@@ -212,6 +245,15 @@ impl Artifact {
     pub async fn blob(&self, layer: &OciDescriptor, limit: u64) -> Result<Vec<u8>, Problem> {
         blob(&self.client, &self.at, layer, limit).await
     }
+}
+
+fn within(hosts: Option<&[&str]>, url: &Url) -> bool {
+    hosts.is_none_or(|hosts| url.host_str().is_some_and(|host| hosts.contains(&host)))
+}
+
+fn moved(error: reqwest::Error) -> BoxError {
+    let elsewhere = std::error::Error::source(&error).is_some_and(<dyn std::error::Error>::is::<Moved>);
+    if elsewhere { Moved.into() } else { error.into() }
 }
 
 pub(crate) fn follow(attempt: redirect::Attempt<'_>) -> redirect::Action {
@@ -308,6 +350,11 @@ fn failed(error: &OciDistributionError) -> Problem {
     {
         return Problem::TooLarge;
     }
+    if let OciDistributionError::TransportError(source) = error
+        && source.is::<Moved>()
+    {
+        return Problem::Elsewhere;
+    }
     Problem::NoAnswer
 }
 
@@ -351,6 +398,25 @@ mod tests {
         let registry = registry.allowing_loopback_http_for_tests();
         assert!(registry.allowed(&url("http://127.0.0.1:9/v2/")));
         assert!(!registry.allowed(&url("http://192.0.2.1/v2/")), "never another host");
+    }
+
+    #[test]
+    fn a_registry_kept_to_its_hosts_reaches_no_other() {
+        let hosts: &[&str] = &["ghcr.io", "pkg-containers.githubusercontent.com"];
+        let url = |text: &str| Url::parse(text).expect("a url");
+        assert!(within(Some(hosts), &url("https://ghcr.io/v2/")));
+        assert!(within(
+            Some(hosts),
+            &url("https://pkg-containers.githubusercontent.com/ghcr1/blobs/x?sig=1")
+        ));
+        for bad in [
+            "https://ghcr.io.example/v2/",
+            "https://example.org/ghcr.io",
+            "https://user@example.org/",
+        ] {
+            assert!(!within(Some(hosts), &url(bad)), "{bad}");
+        }
+        assert!(within(None, &url("https://example.org/")));
     }
 
     #[test]

@@ -36,6 +36,7 @@ pub enum Serving {
     Exact,
     Tampered,
     Redirect,
+    Elsewhere,
     Missing,
     Mislabelled,
 }
@@ -103,12 +104,14 @@ pub struct Artifact {
 #[derive(Debug)]
 pub struct Registry {
     address: SocketAddr,
-    key: EcdsaKeyPair,
+    key: Arc<EcdsaKeyPair>,
     state: Arc<Mutex<State>>,
 }
 
 #[derive(Debug, Default)]
 struct State {
+    signer: Option<Arc<EcdsaKeyPair>>,
+    serial: Option<i64>,
     objects: HashMap<String, Answer>,
     entries: Vec<Entry>,
     artifacts: Vec<Artifact>,
@@ -130,7 +133,7 @@ impl Registry {
         let address = listener.local_addr()?;
         let registry = Self {
             address,
-            key,
+            key: Arc::new(key),
             state: Arc::new(Mutex::new(State {
                 entries,
                 ..State::default()
@@ -194,6 +197,16 @@ impl Registry {
         self.publish();
     }
 
+    pub fn sign_as(&self, other: &Self) {
+        lock(&self.state).signer = Some(Arc::clone(&other.key));
+        self.publish();
+    }
+
+    pub fn number(&self, serial: i64) {
+        lock(&self.state).serial = Some(serial);
+        self.publish();
+    }
+
     pub fn sign_catalog(&self, signing: Signing) {
         lock(&self.state).catalog_signing = Some(signing);
         self.publish();
@@ -210,13 +223,16 @@ impl Registry {
     fn publish(&self) {
         let mut state = lock(&self.state);
         let mut objects = HashMap::new();
+        let signer = Arc::clone(state.signer.as_ref().unwrap_or(&self.key));
         for (n, entry) in state.entries.iter().enumerate() {
-            self.push_package(&mut objects, &format!("{REPOSITORY}/{n}"), entry);
+            let repository = format!("{REPOSITORY}/{n}");
+            let how = (&*signer, entry.signing, entry.serving);
+            self.push_content(&mut objects, &repository, &entry.manifest(), &entry.bytes, how);
         }
         let catalog = state
             .catalog
             .clone()
-            .unwrap_or_else(|| catalog(&state.entries).to_string().into_bytes());
+            .unwrap_or_else(|| catalog(&state.entries, state.serial).to_string().into_bytes());
         let manifest = manifest(EMPTY, CATALOG, &catalog, None);
         push(&mut objects, REPOSITORY, &manifest, &catalog);
         objects.insert(
@@ -224,27 +240,22 @@ impl Registry {
             found(MANIFEST, manifest.clone()),
         );
         let signing = state.catalog_signing.unwrap_or(Signing::Registry);
-        self.push_signature(&mut objects, REPOSITORY, &digest(&manifest), signing);
-        self.push_artifacts(&mut objects, &state.artifacts);
+        push_signature(&mut objects, REPOSITORY, &digest(&manifest), &signer, signing);
+        self.push_artifacts(&mut objects, &state.artifacts, &signer);
         for (path, bytes) in &state.files {
             objects.insert(path.clone(), found("application/octet-stream", bytes.clone()));
         }
         state.objects = objects;
     }
 
-    fn push_artifacts(&self, objects: &mut HashMap<String, Answer>, artifacts: &[Artifact]) {
+    fn push_artifacts(&self, objects: &mut HashMap<String, Answer>, artifacts: &[Artifact], signer: &EcdsaKeyPair) {
         for artifact in artifacts {
-            let how = (artifact.signing, artifact.serving);
+            let how = (signer, artifact.signing, artifact.serving);
             let manifest = manifest(EMPTY, &artifact.media, &artifact.bytes, None);
             self.push_content(objects, &artifact.repository, &manifest, &artifact.bytes, how);
             let tagged = format!("/v2/{}/manifests/{}", artifact.repository, artifact.tag);
             objects.insert(tagged, found(MANIFEST, manifest));
         }
-    }
-
-    fn push_package(&self, objects: &mut HashMap<String, Answer>, repository: &str, entry: &Entry) {
-        let how = (entry.signing, entry.serving);
-        self.push_content(objects, repository, &entry.manifest(), &entry.bytes, how);
     }
 
     fn push_content(
@@ -253,7 +264,7 @@ impl Registry {
         repository: &str,
         manifest: &[u8],
         content: &[u8],
-        (signing, serving): (Signing, Serving),
+        (signer, signing, serving): (&EcdsaKeyPair, Signing, Serving),
     ) {
         push(objects, repository, manifest, content);
         let blob = format!("/v2/{repository}/blobs/{}", digest(content));
@@ -266,9 +277,14 @@ impl Registry {
                 }
                 objects.insert(blob, found("application/octet-stream", bytes));
             }
-            Serving::Redirect => {
+            Serving::Redirect | Serving::Elsewhere => {
                 let moved = format!("/moved/{repository}");
-                let location = format!("http://{}{moved}", self.address);
+                let host = if serving == Serving::Redirect {
+                    "127.0.0.1"
+                } else {
+                    "localhost"
+                };
+                let location = format!("http://{host}:{}{moved}", self.address.port());
                 objects.insert(moved, found("application/octet-stream", content.to_vec()));
                 objects.insert(blob, (307, Vec::new(), vec![("Location", location)]));
             }
@@ -276,33 +292,39 @@ impl Registry {
                 objects.remove(&blob);
             }
         }
-        self.push_signature(objects, repository, &digest(manifest), signing);
+        push_signature(objects, repository, &digest(manifest), signer, signing);
     }
+}
 
-    fn push_signature(&self, objects: &mut HashMap<String, Answer>, repository: &str, about: &str, signing: Signing) {
-        let subject = if signing == Signing::Another {
-            digest(b"another package")
-        } else {
-            about.to_owned()
-        };
-        let bundle = match signing {
-            Signing::Registry | Signing::Another => bundle(&self.key, &subject, false),
-            Signing::Flipped => bundle(&self.key, &subject, true),
-            Signing::Foreign => key_pair().and_then(|key| bundle(&key, &subject, false)),
-            Signing::Unsigned => None,
-        };
-        let Some(bundle) = bundle else { return };
-        let manifest = manifest(EMPTY, BUNDLE, &bundle, Some(about));
-        push(objects, repository, &manifest, &bundle);
-        let index = json!({"schemaVersion": 2, "mediaType": INDEX, "manifests": [{
-            "mediaType": MANIFEST, "size": manifest.len(), "digest": digest(&manifest), "artifactType": BUNDLE,
-        }]});
-        let tag = about.replace(':', "-");
-        objects.insert(
-            format!("/v2/{repository}/manifests/{tag}"),
-            found(INDEX, index.to_string().into_bytes()),
-        );
-    }
+fn push_signature(
+    objects: &mut HashMap<String, Answer>,
+    repository: &str,
+    about: &str,
+    signer: &EcdsaKeyPair,
+    signing: Signing,
+) {
+    let subject = if signing == Signing::Another {
+        digest(b"another package")
+    } else {
+        about.to_owned()
+    };
+    let bundle = match signing {
+        Signing::Registry | Signing::Another => bundle(signer, &subject, false),
+        Signing::Flipped => bundle(signer, &subject, true),
+        Signing::Foreign => key_pair().and_then(|key| bundle(&key, &subject, false)),
+        Signing::Unsigned => None,
+    };
+    let Some(bundle) = bundle else { return };
+    let manifest = manifest(EMPTY, BUNDLE, &bundle, Some(about));
+    push(objects, repository, &manifest, &bundle);
+    let index = json!({"schemaVersion": 2, "mediaType": INDEX, "manifests": [{
+        "mediaType": MANIFEST, "size": manifest.len(), "digest": digest(&manifest), "artifactType": BUNDLE,
+    }]});
+    let tag = about.replace(':', "-");
+    objects.insert(
+        format!("/v2/{repository}/manifests/{tag}"),
+        found(INDEX, index.to_string().into_bytes()),
+    );
 }
 
 impl Drop for Registry {
@@ -344,7 +366,7 @@ fn manifest(config: &str, media: &str, layer: &[u8], subject: Option<&str>) -> V
     manifest.to_string().into_bytes()
 }
 
-fn catalog(entries: &[Entry]) -> Value {
+fn catalog(entries: &[Entry], serial: Option<i64>) -> Value {
     let plugins: Vec<Value> = entries
         .iter()
         .enumerate()
@@ -362,7 +384,7 @@ fn catalog(entries: &[Entry]) -> Value {
             })
         })
         .collect();
-    json!({"name": "Stand-in Registry", "plugins": plugins})
+    json!({"name": "Stand-in Registry", "serial": serial, "plugins": plugins})
 }
 
 fn key_pair() -> Option<EcdsaKeyPair> {

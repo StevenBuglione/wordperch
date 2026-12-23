@@ -99,6 +99,7 @@ impl Home {
         server.config.plugins.shelf = ShelfSource {
             folder: stock,
             turned_on: turned_on.iter().map(|id| (*id).to_owned()).collect(),
+            listed: false,
         };
         if let Some(host) = host {
             server.agent_host = crate::api::agents::Agents::holding(host);

@@ -5,7 +5,7 @@ use wordperch_contract::types::MarketplaceUnread;
 
 use super::assess::{Check, Context, assess};
 use super::wire::{CatalogEntry, RegistryOut};
-use super::{Error, Failure, Host, Installed, Registries, registry_and_keys, rows};
+use super::{Error, Failure, Host, Installed, Pinned, Registries, added, rows};
 use crate::blocks::{self, Blocks, Subject, WORDPERCH};
 use wordperch_artifacts::signing::Keys;
 
@@ -33,9 +33,12 @@ fn plain(error: Error) -> Result<Failure, Error> {
 
 impl Registries {
     pub(super) async fn trusted(&self, id: &str) -> Result<(RegistryOut, Keys), Error> {
+        let wordperch = self.wordperch.keys.clone();
+        if let Some(official) = self.official().filter(|_| id == WORDPERCH) {
+            return Ok((official, wordperch));
+        }
         let id = id.to_owned();
-        let wordperch = self.wordperch.clone();
-        self.blocking(move |db| registry_and_keys(db, &id, wordperch)).await
+        self.blocking(move |db| added(db, &id, wordperch)).await
     }
 
     pub(super) async fn blocks(&self) -> Result<Blocks, Error> {
@@ -44,13 +47,13 @@ impl Registries {
         Ok(read.map_err(|_| Failure::new("storage_unavailable", 503, "The database didn't answer."))??)
     }
 
-    pub(crate) fn keys(&self) -> &Keys {
+    pub(crate) fn wordperch(&self) -> &Pinned {
         &self.wordperch
     }
 
     pub(crate) async fn offered(&self, host: &impl Host) -> Result<AllOffered, Error> {
         let mut all = AllOffered::default();
-        let registries = self.registries()?.registries;
+        let registries = self.sources()?;
         if registries.is_empty() {
             return Ok(all);
         }
@@ -58,11 +61,7 @@ impl Registries {
         let installed: HashMap<String, Installed> = host.plugins().into_iter().map(|p| (p.id.clone(), p)).collect();
         let origins = self.blocking(|db| Ok(rows::installs(db)?)).await?;
         for registry in registries {
-            let read = async {
-                let (_, keys) = self.trusted(&registry.id).await?;
-                Ok::<_, Error>(self.oci.catalog(&registry.url, &keys).await?)
-            };
-            let opened = match read.await {
+            let opened = match self.browsed(&registry).await {
                 Ok(opened) => opened,
                 Err(error) => {
                     all.unread.push(MarketplaceUnread {
@@ -73,14 +72,14 @@ impl Registries {
                     continue;
                 }
             };
-            let reviewed = self.wordperch.contains_key(&opened.signed_by);
-            for entry in opened.catalog.plugins {
+            let reviewed = self.wordperch.has(&opened.signed_by);
+            for entry in &opened.catalog.plugins {
                 let context = Context {
                     installed: installed.get(&entry.id),
                     origin: origins.get(&entry.id),
                     registry: &registry.id,
                 };
-                let Check { action, problem, .. } = assess(&entry, &context, |fields| host.listing_problems(fields));
+                let Check { action, problem, .. } = assess(entry, &context, |fields| host.listing_problems(fields));
                 let blocked = blocks.why(&Subject {
                     id: &entry.id,
                     version: &entry.version,
@@ -90,7 +89,7 @@ impl Registries {
                 });
                 all.offered.push(Offered {
                     registry: registry.clone(),
-                    entry,
+                    entry: entry.clone(),
                     action,
                     problem,
                     blocked,
@@ -103,9 +102,9 @@ impl Registries {
 
     pub(crate) async fn refresh_blocks(&self) -> Result<bool, Error> {
         let mut changed = false;
-        for registry in self.registries()?.registries {
+        for registry in self.sources()? {
             let (_, keys) = self.trusted(&registry.id).await?;
-            let found = match self.oci.blocked(&registry.url, &keys).await {
+            let found = match self.oci(&registry.id).blocked(&registry.url, &keys).await {
                 Ok(Some(found)) => found,
                 Ok(None) => continue,
                 Err(failure) => {
@@ -117,14 +116,12 @@ impl Registries {
                     continue;
                 }
             };
-            let source = if self.wordperch.contains_key(&found.signed_by) {
-                WORDPERCH.to_owned()
-            } else {
-                registry.id.clone()
-            };
-            let store = Arc::clone(&self.store);
-            let now = (self.now)();
-            let kept = tokio::task::spawn_blocking(move || blocks::accept(&store, &source, &found.body, now)).await;
+            let pinned = self.wordperch.clone();
+            let (store, source, now) = (Arc::clone(&self.store), registry.id.clone(), (self.now)());
+            let kept = tokio::task::spawn_blocking(move || {
+                blocks::accept_signed(&store, &source, &found.body, now, &found.signed_by, &pinned)
+            })
+            .await;
             match kept.map_err(|_| Failure::new("storage_unavailable", 503, "The database didn't answer."))? {
                 Ok(new) => changed |= new,
                 Err(error) => {

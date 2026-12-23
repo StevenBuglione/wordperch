@@ -4,6 +4,7 @@ use wordperch_core::utf16;
 
 use super::wire::{ApiRange, CatalogEntry};
 use super::{API, Installed, ListingFields, Origin};
+use crate::blocks::WORDPERCH;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Check {
@@ -62,8 +63,9 @@ pub(super) fn assess(
         return ok("install", None);
     };
     let origin = match cx.origin {
-        Some(origin) if origin.registry == cx.registry => origin,
+        Some(origin) if origin.registry == cx.registry => Some(origin),
         Some(_) => return refuse("plugin_id_taken", "Installed from another registry.".into()),
+        None if installed.reviewed && cx.registry == WORDPERCH => None,
         None => {
             return refuse(
                 "plugin_id_taken",
@@ -79,8 +81,7 @@ pub(super) fn assess(
         Ordering::Greater => ok("update", None),
         Ordering::Equal
             if origin
-                .digest
-                .as_ref()
+                .and_then(|origin| origin.digest.as_ref())
                 .is_some_and(|digest| *digest != entry.package.digest) =>
         {
             refuse(
@@ -164,10 +165,11 @@ mod tests {
     #[test]
     fn the_api_range_must_include_this_servers_api() {
         assert!(compatible(&range("2.0", None)));
-        assert!(compatible(&range("2.0", Some("2.0"))));
+        assert!(compatible(&range("2.3", None)));
+        assert!(compatible(&range("2.0", Some("2.3"))));
         assert!(compatible(&range("2.0", Some("3.5"))));
         assert!(!compatible(&range("1.0", None)), "another major");
-        assert!(!compatible(&range("2.1", None)), "a newer minor");
+        assert!(!compatible(&range("2.4", None)), "a newer minor");
         assert!(!compatible(&range("2.0", Some("x"))), "an unreadable max");
         assert!(!compatible(&range("2", None)));
         assert!(!compatible(&range("2.00000", None)), "five digits");
@@ -179,11 +181,11 @@ mod tests {
     fn the_mismatch_sentence_names_the_range() {
         assert_eq!(
             mismatch(&range("1.0", None)),
-            "Made for plugin API 1.0 and later; this server has 2.0."
+            "Made for plugin API 1.0 and later; this server has 2.3."
         );
         assert_eq!(
             mismatch(&range("1.0", Some("1.9"))),
-            "Made for plugin API 1.0 to 1.9; this server has 2.0."
+            "Made for plugin API 1.0 to 1.9; this server has 2.3."
         );
     }
 }

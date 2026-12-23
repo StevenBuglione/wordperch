@@ -1,10 +1,11 @@
 {
   "id": "wordperch-stump",
   "name": "Stump",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "api": 2,
   "apiMinor": 1,
   "description": "Read a Stump 0.1.16 library with a personal API key.",
+  "author": "WordPerch",
   "permissions": ["library:provide"],
   "provides": [{ "contract": "library", "version": 1 }],
   "reads": ["api/graphql", "api/v2/version"]

@@ -260,6 +260,7 @@ async fn readers_turn_registry_plugins_on_and_the_gate_follows() {
         description: String::new(),
         granted: Vec::new(),
         active: true,
+        reviewed: false,
     };
     let w = world(vec![entry("fixture.greeter", "1.0.0", &["storage"])]);
     let host = FakeHost::with(direct);

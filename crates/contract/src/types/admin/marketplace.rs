@@ -7,7 +7,9 @@ use crate::wire::Wire;
 #[serde(rename_all = "camelCase")]
 pub struct Marketplace {
     pub items: Vec<MarketplaceItem>,
-    #[wire(description = "Registries the owner added that couldn't be read just now, and why")]
+    #[wire(
+        description = "Lists that couldn't be read just now, and why: WordPerch's own, or a registry the owner added"
+    )]
     pub unread: Vec<MarketplaceUnread>,
 }
 
@@ -55,7 +57,7 @@ pub struct MarketplaceItem {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(
         optional,
-        description = "The added registry it comes from. Absent for what ships with WordPerch."
+        description = "The list it comes from: `wordperch` for WordPerch's own, or an added registry. Absent for what ships with WordPerch."
     )]
     pub registry: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -184,7 +186,11 @@ pub struct MarketplaceGet {
     #[wire(max_items = 50)]
     pub permissions: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, max_length = 40, description = "The added registry the item came from")]
+    #[wire(
+        optional,
+        max_length = 40,
+        description = "The list the item came from, as the item named it"
+    )]
     pub registry: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(

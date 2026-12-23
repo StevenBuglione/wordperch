@@ -31,7 +31,7 @@ pub(super) const CLEARED: [&str; 24] = [
     "music_destination",
 ];
 
-pub(crate) const KEPT_TODAY: [&str; 15] = [
+pub(crate) const KEPT_TODAY: [&str; 16] = [
     "reader_session",
     "session_device",
     "account_session",
@@ -47,6 +47,7 @@ pub(crate) const KEPT_TODAY: [&str; 15] = [
     "server_release",
     "push_device",
     "plugin_block_list",
+    "plugin_signed_list",
 ];
 
 pub(crate) const ADDED_TODAY: [&str; 2] = ["signed_out_session", "ai_forgotten"];

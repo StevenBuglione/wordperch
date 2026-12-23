@@ -472,4 +472,8 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
         ],
     ),
     (115, &["UPDATE reader_note SET author='Desk helper' WHERE id='note-2'"]),
+    (
+        120,
+        &["INSERT INTO plugin_signed_list VALUES('CATALOG','wordperch',4,'sha256:00','0123456789abcdef',1700004700)"],
+    ),
 ];

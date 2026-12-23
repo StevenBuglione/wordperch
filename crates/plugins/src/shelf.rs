@@ -11,6 +11,7 @@ use crate::manifest::Manifest;
 use crate::{package, reviewed};
 
 pub const FOLDER_ENV: &str = "WORDPERCH_SHELF_DIR";
+pub const LIST_ENV: &str = "WORDPERCH_PLUGIN_LIST";
 pub const TURNED_ON_ENV: &str = "WORDPERCH_SHELF_ENABLED";
 pub const CATALOG_FILE: &str = "shelf.json";
 pub const BLOCKED_FILE: &str = "blocked.json";
@@ -84,6 +85,7 @@ pub fn source(var: &impl Fn(&str) -> Option<String>) -> ShelfSource {
             .filter(|id| !id.is_empty())
             .map(str::to_owned)
             .collect(),
+        listed: var(LIST_ENV).is_none_or(|choice| choice != "off"),
     }
 }
 

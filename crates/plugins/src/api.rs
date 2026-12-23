@@ -254,8 +254,13 @@ impl wordperch_plugins_api::registry::Registries<Sqlite> for Registries {
     type Host = Host;
 
     #[inline]
-    fn new(store: Arc<Store>) -> Result<Self, Failure> {
-        Self::new(store)
+    fn new(store: Arc<Store>, listed: bool) -> Result<Self, Failure> {
+        let registries = Self::new(store)?;
+        if listed {
+            registries.browsing_wordperch()
+        } else {
+            Ok(registries)
+        }
     }
 
     #[inline]

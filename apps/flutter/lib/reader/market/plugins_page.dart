@@ -108,15 +108,16 @@ class PluginsBody extends StatelessWidget {
               title: categoryName(w, entry.key),
               indent: large ? 20 : 74,
             ),
-          for (final source in shown.shop.unread)
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 18, 20),
-              child: text(
-                w.marketUnread(source.label),
-                PhoneType.note,
-                color: muted,
+          if (powers.browse)
+            for (final source in shown.shop.unread)
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 18, 20),
+                child: text(
+                  w.marketUnread(source.label),
+                  PhoneType.note,
+                  color: muted,
+                ),
               ),
-            ),
           if (!powers.browse)
             PhoneGroup([
               PhoneRow(

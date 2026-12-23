@@ -24,7 +24,7 @@ to the server's owner.
 A build for a store is made with `--dart-define=WORDPERCH_STORE_BUILD=true`. That is the only setting, read by one constant (`storeBuild` in [`store_build.dart`](../../../apps/flutter/lib/domain/store_build.dart)). In such a build:
 
 - Plugins lists what is installed, and an admin can still turn one off or remove it;
-- there is no list of plugins to install, no Get, Update, Go back, Allow or upload, and no developer switch. No page offers a registry, for plugins or for AI programs, and Settings → Intelligence offers no AI to install;
+- there is no list of plugins to install, no Get, Update, Go back, Allow or upload, and no developer switch. [WordPerch's own list](plugin-list.md) isn't mentioned, even when a server couldn't read it. No page offers a registry, for plugins or for AI programs, and Settings → Intelligence offers no AI to install;
 - **Open in browser** opens the Plugins page of the owner's own server. It names no plugin and no price;
 - the app's connection to the server refuses every request in [`store_rules.dart`](../../../apps/flutter/lib/data/store_rules.dart) before sending anything. The list covers installing, updating, approving, registries and the developer switch.
 

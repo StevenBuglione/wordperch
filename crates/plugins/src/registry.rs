@@ -1,6 +1,7 @@
 mod assess;
 mod oci;
 mod offers;
+mod official;
 mod rows;
 
 use std::collections::{HashMap, HashSet};
@@ -20,15 +21,19 @@ use assess::{Check, Context, assess};
 use oci::Oci;
 pub use oci::{BLOCKED, CATALOG};
 pub(crate) use offers::Offered;
+use official::Official;
+pub(crate) use official::Pinned;
+pub use official::{WORDPERCH_LIST, WORDPERCH_LIST_HOSTS};
 use wire::{
     CatalogEntry, InstallRequest, Listing, ListingEntry, ReaderPluginOut, ReaderPlugins, RegistryInput, RegistryList,
     RegistryOut,
 };
 pub use wordperch_plugins_api::registry::{Failure, Gate, wire};
 
-use crate::blocks::{Blocks, Subject, blocked};
+use crate::blocks::{Blocks, Subject, WORDPERCH, blocked};
+use crate::manifest::{API_MAJOR, API_MINOR};
 
-pub const API: (u32, u32) = (2, 0);
+pub const API: (u32, u32) = (API_MAJOR.unsigned_abs(), API_MINOR.unsigned_abs());
 pub const MAX_PACKAGE: u64 = 64 * 1024 * 1024;
 pub const DEFAULT_REGISTRY_KEYS: &[&str] = signing::WORDPERCH_KEYS;
 
@@ -60,6 +65,7 @@ pub struct Installed {
     pub description: String,
     pub granted: Vec<String>,
     pub active: bool,
+    pub reviewed: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -110,6 +116,12 @@ pub(crate) struct Origin {
     pub digest: Option<String>,
 }
 
+impl Origin {
+    fn chosen_by_readers(&self) -> bool {
+        self.registry != WORDPERCH
+    }
+}
+
 type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
 
 #[derive(Clone)]
@@ -117,7 +129,8 @@ pub struct Registries {
     store: Arc<Store>,
     oci: Oci,
     now: Clock,
-    wordperch: Keys,
+    wordperch: Pinned,
+    official: Option<Official>,
 }
 
 impl std::fmt::Debug for Registries {
@@ -155,7 +168,8 @@ impl Registries {
         Ok(Self {
             store,
             oci: Oci::new()?,
-            wordperch: signing::wordperch_keys(),
+            wordperch: Pinned::of(DEFAULT_REGISTRY_KEYS),
+            official: None,
             now: Arc::new(|| {
                 SystemTime::now()
                     .duration_since(UNIX_EPOCH)
@@ -180,8 +194,32 @@ impl Registries {
     #[doc(hidden)]
     #[must_use]
     pub fn trusting_for_tests(mut self, wordperch: Keys) -> Self {
-        self.wordperch = wordperch;
+        self.wordperch = Pinned::unordered(wordperch);
         self
+    }
+
+    #[doc(hidden)]
+    pub fn pinning_for_tests(
+        mut self,
+        list: &str,
+        hosts: &'static [&'static str],
+        keys: &[&str],
+    ) -> Result<Self, Failure> {
+        self.wordperch = Pinned::of(keys);
+        let oci = Oci::keeping_to(hosts)?.allowing_loopback_http_for_tests();
+        self.official = self.pinned().then(|| Official::new(list, oci));
+        Ok(self)
+    }
+
+    fn pinned(&self) -> bool {
+        !self.wordperch.order.is_empty()
+    }
+
+    pub fn browsing_wordperch(mut self) -> Result<Self, Failure> {
+        if self.pinned() {
+            self.official = Some(Official::new(WORDPERCH_LIST, Oci::keeping_to(WORDPERCH_LIST_HOSTS)?));
+        }
+        Ok(self)
     }
 
     pub fn registries(&self) -> Result<RegistryList, Error> {
@@ -254,7 +292,7 @@ impl Registries {
 
     pub async fn listing(&self, id: &str, host: &impl Host) -> Result<Listing, Error> {
         let (registry, keys) = self.trusted(id).await?;
-        let opened = self.oci.catalog(&registry.url, &keys).await?;
+        let opened = self.opened(&registry, &keys).await?;
         let installed: HashMap<String, Installed> = host.plugins().into_iter().map(|p| (p.id.clone(), p)).collect();
         let origins = self.blocking(|db| Ok(rows::installs(db)?)).await?;
         let plugins = opened
@@ -302,7 +340,8 @@ impl Registries {
         consent: Consent,
     ) -> Result<H::Info, Error> {
         let (registry, keys) = self.trusted(id).await?;
-        let opened = self.oci.catalog(&registry.url, &keys).await?;
+        self.look_again(id);
+        let opened = self.opened(&registry, &keys).await?;
         let entry = asked_for(&opened.catalog.plugins, request)?;
         let blocks = self.blocks().await?;
         refuse_blocked(&blocks, &registry.id, entry, &opened.signed_by, None)?;
@@ -320,7 +359,7 @@ impl Registries {
         if !matches!(check.action, "install" | "update") {
             return Err(refusal(&check).into());
         }
-        let download = self.oci.package(&registry.url, entry, &keys).await?;
+        let download = self.package(&registry, entry, &keys).await?;
         refuse_blocked(
             &blocks,
             &registry.id,
@@ -342,7 +381,7 @@ impl Registries {
         let info = Box::pin(host.install(
             download.package,
             manifest.permissions.clone(),
-            self.wordperch.contains_key(&download.signed_by),
+            self.wordperch.has(&download.signed_by),
             consent,
         ))
         .await?;
@@ -379,7 +418,7 @@ impl Registries {
             .into_iter()
             .filter(|plugin| plugin.active)
             .filter_map(|plugin| {
-                let origin = origins.get(&plugin.id)?;
+                let origin = origins.get(&plugin.id).filter(|origin| origin.chosen_by_readers())?;
                 Some(ReaderPluginOut {
                     on: on.contains(&plugin.id),
                     publisher: origin.publisher.clone(),
@@ -410,7 +449,10 @@ impl Registries {
 
     pub fn gate(&self, owner: bool, reader: Option<&str>) -> Result<Gate, Error> {
         self.store.read(|db| -> Result<_, Error> {
-            let registry: HashSet<String> = rows::installs(db)?.into_keys().collect();
+            let registry: HashSet<String> = rows::installs(db)?
+                .into_iter()
+                .filter_map(|(plugin, origin)| origin.chosen_by_readers().then_some(plugin))
+                .collect();
             let everything = registry.is_empty() || owner;
             let on = match reader {
                 Some(reader) if !everything => rows::choices(db, reader)?,
@@ -494,7 +536,7 @@ fn refuse_blocked(
     blocks.why(&subject).map_or(Ok(()), |why| Err(blocked(&why)))
 }
 
-fn registry_and_keys(db: &Connection, id: &str, mut keys: Keys) -> Result<(RegistryOut, Keys), Error> {
+fn added(db: &Connection, id: &str, mut keys: Keys) -> Result<(RegistryOut, Keys), Error> {
     let registry = rows::registries(db)?
         .into_iter()
         .find(|registry| registry.id == id)

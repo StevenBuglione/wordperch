@@ -14,6 +14,7 @@ use crate::registry::Error;
 pub struct ShelfSource {
     pub folder: Option<PathBuf>,
     pub turned_on: Vec<String>,
+    pub listed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]

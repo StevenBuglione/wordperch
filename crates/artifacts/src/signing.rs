@@ -8,6 +8,7 @@ use serde::Deserialize;
 pub const BUNDLE: &str = "application/vnd.dev.sigstore.bundle.v0.3+json";
 pub const KEY_BYTES: usize = 65;
 pub const WORDPERCH_KEYS: &[&str] = &[];
+const _: () = assert!(WORDPERCH_KEYS.len() <= 2, "one key in use and one ready to take over");
 
 const PAYLOAD: &str = "application/vnd.in-toto+json";
 const STATEMENT: &str = "https://in-toto.io/Statement/v1";

@@ -7,7 +7,7 @@ use wordperch_contract::types::{
 use wordperch_plugins_api::market::{Decision, Offer, Offers};
 
 use super::{Market, blocked, mark};
-use crate::blocks::Blocks;
+use crate::blocks::{Blocks, WORDPERCH};
 use crate::host::data;
 use crate::host::registry::failure;
 use crate::manifest::{AGENT_HARNESS, Manifest, VOICE_AGENT};
@@ -201,11 +201,30 @@ impl Market {
         Ok(())
     }
 
+    fn improve(&self, item: &mut MarketplaceItem, info: Option<&PluginInfo>, offered: &Offered) -> Result<(), Error> {
+        let entry = &offered.entry;
+        let ready = matches!(offered.action, "install" | "update") && offered.blocked.is_none();
+        let newer = compare_versions(&entry.version, &item.version).is_gt();
+        if offered.registry.id != WORDPERCH || !ready || !newer {
+            return Ok(());
+        }
+        item.version.clone_from(&entry.version);
+        item.permissions.clone_from(&entry.permissions);
+        item.size = entry.package.size;
+        item.registry = Some(offered.registry.id.clone());
+        if let Some(info) = info {
+            return self.overlay_listed(item, info, offered);
+        }
+        (item.state, item.problem) = (MarketplaceState::Get, None);
+        Ok(())
+    }
+
     pub async fn offers(&self) -> Result<Offers, Error> {
         let blocks = Blocks::of(&self.store)?;
         let stock = self.shelved().await;
         let mut installed = self.installed()?;
         let mut offers = Vec::new();
+        let mut on_shelf = BTreeMap::new();
         for shelved in &stock {
             let mut item = shelf_item(shelved);
             let blocked = blocked(&blocks, shelved);
@@ -214,6 +233,7 @@ impl Market {
                 let newer = Some(shelved).filter(|shelved| blocked.is_none() && newer(shelved, &info));
                 self.overlay(&mut item, &info, newer)?;
                 program = program.or_else(|| self.host.program_of(&item.id));
+                on_shelf.insert(item.id.clone(), info);
             } else if let Some(why) = blocked {
                 (item.state, item.problem) = (MarketplaceState::Blocked, Some(why));
             }
@@ -221,6 +241,12 @@ impl Market {
         }
         let known: Vec<String> = offers.iter().map(|offer| offer.item.id.clone()).collect();
         let all = self.registries.offered(&self.host).await?;
+        for offered in &all.offered {
+            let shelved = offers.iter_mut().find(|offer| offer.item.id == offered.entry.id);
+            if let Some(Offer { item, .. }) = shelved {
+                self.improve(item, on_shelf.get(&offered.entry.id), offered)?;
+            }
+        }
         for offered in all.offered.iter().filter(|offered| !known.contains(&offered.entry.id)) {
             let mut item = listed(offered);
             let mut program = None;

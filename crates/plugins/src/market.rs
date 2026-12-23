@@ -184,7 +184,9 @@ impl Market {
         let info = self.host.go_back(id).await.map_err(failure)?;
         if let Some((version, sha256)) = left.and_then(|left| Some((left.version, left.sha256?))) {
             let key = format!("{version}@{}", &sha256[..12]);
-            self.choose(PluginUpdateKind::Plugin, id, &key, Some(Choice::Rejected))?;
+            for key in [version, key] {
+                self.choose(PluginUpdateKind::Plugin, id, &key, Some(Choice::Rejected))?;
+            }
         }
         Ok(info)
     }
@@ -290,9 +292,9 @@ impl Market {
     pub async fn refresh_blocks(&self) -> Result<(), Error> {
         let stock = Arc::clone(&self.shelf);
         let store = Arc::clone(&self.store);
-        let keys = self.registries.keys().clone();
+        let pinned = self.registries.wordperch().clone();
         let seen = tokio::task::spawn_blocking(move || match stock.blocked() {
-            Some(found) => blocks::from_shelf(&store, &found, &keys, now()),
+            Some(found) => blocks::from_shelf(&store, &found, &pinned, now()),
             None => Ok(false),
         })
         .await;

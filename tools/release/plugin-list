@@ -1,0 +1,708 @@
+#!/usr/bin/env python3
+"""WordPerch's public plugin list: prepare it, sign it and publish it (#313).
+
+    tools/release/plugin-list key [--spare]      make a signing key, once
+    tools/release/plugin-list prepare [--first]  build the packages and show exactly what would be published
+    tools/release/plugin-list sign               sign what was prepared, with the owner's key
+    tools/release/plugin-list publish            put what was signed on GitHub, after the owner says so
+    tools/release/plugin-list check              read the public list back without an account, as a server does
+    tools/release/plugin-list block ...          prepare a block list: a version, a package or a stolen key
+    tools/release/plugin-list rehearse           all of it on this computer, with a key that is thrown away
+
+Only `publish` changes anything outside this computer. cosign asks for the key's password itself: this script never
+reads the key or the password. The owner's steps are in docs/v2.0/platform/plugin-list.md.
+"""
+import argparse
+import base64
+from contextlib import contextmanager
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[2]
+TOOLS = {"cosign": "cosign", "oras": "oras", "registry": "distribution"}
+ADDRESS_SOURCE = "crates/plugins/src/registry/official.rs"
+KEYS_SOURCE = "crates/artifacts/src/signing.rs"
+LIST = "plugins/list.json"
+BUILT_BLOCKS = "plugins/shelf/blocked.json"
+CATALOG = "application/vnd.wordperch.plugin.catalog.v1+json"
+BLOCKED = "application/vnd.wordperch.plugin.blocked.v1+json"
+WASM = "application/wasm"
+WASM_CONFIG = "application/vnd.wasm.config.v0+json"
+WHEN = "org.opencontainers.image.created=1970-01-01T00:00:00Z"
+PAGE = "org.opencontainers.image.source=https://github.com/StevenBuglione/wordperch"
+SENSIBLE = 1_000_000
+KEY_NAMES = {False: "wordperch-list", True: "wordperch-list-spare"}
+P256 = bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d030107034200")
+EXPORTED = ("flake.nix", "flake.lock", "VERSION", "clippy.toml", "rustfmt.toml", "plugins", "tools/dev")
+
+
+class Refused(Exception):
+    pass
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def key_id(pem):
+    der = base64.b64decode("".join(line for line in pem.split("\n") if "-----" not in line))
+    if not der.startswith(P256) or len(der) != len(P256) + 65:
+        raise Refused("That isn't a public key this list can use")
+    return sha256(der)[:16]
+
+
+def source(name):
+    return (ROOT / name).read_text()
+
+
+def public_address():
+    return re.search(r'WORDPERCH_LIST: &str = "([^"]+)"', source(ADDRESS_SOURCE)).group(1)
+
+
+def pinned_keys():
+    body = re.search(r"WORDPERCH_KEYS: &\[&str\] = &\[(.*?)\];", source(KEYS_SOURCE), re.S).group(1)
+    keys = [base64.b64decode(text) for text in re.findall(r'"([^"]+)"', body)]
+    return [pem_of(der) for der in keys]
+
+
+def pem_of(der):
+    text = base64.b64encode(der).decode()
+    lines = "\n".join(text[at:at + 64] for at in range(0, len(text), 64))
+    return f"-----BEGIN PUBLIC KEY-----\n{lines}\n-----END PUBLIC KEY-----\n"
+
+
+def clean(home, **more):
+    """A tool gets no password, token or sign-in from this process's own environment."""
+    kept = {name: os.environ[name] for name in ("PATH", "TERM", "SSL_CERT_FILE", "NIX_SSL_CERT_FILE") if name in os.environ}
+    return kept | {"HOME": str(home), "DOCKER_CONFIG": str(Path(home) / "docker")} | more
+
+
+def run(*command, env, cwd=None, given=None):
+    done = subprocess.run([str(part) for part in command], env=env, cwd=cwd, input=given, capture_output=True, text=True)
+    if done.returncode:
+        raise Refused(f"{command[0]} {command[1]} failed: {(done.stderr or done.stdout).strip()[-600:]}")
+    return done.stdout
+
+
+def git(*command):
+    return run("git", "-C", ROOT, *command, env=os.environ)
+
+
+class Place:
+    """One repository on a registry, reached without an account unless a sign-in is given."""
+
+    def __init__(self, address, home, plain=False, signed_in=None):
+        self.address, self.plain, self.home = address, plain, Path(home)
+        self.env = clean(home) | ({"DOCKER_CONFIG": str(signed_in)} if signed_in else {})
+
+    @property
+    def flag(self):
+        return ["--plain-http"] if self.plain else []
+
+    def manifest(self, reference):
+        joined = "@" if reference.startswith("sha256:") else ":"
+        return json.loads(run("oras", "manifest", "fetch", *self.flag, f"{self.address}{joined}{reference}", env=self.env))
+
+    def digest(self, tag):
+        said = run("oras", "manifest", "fetch", *self.flag, "--descriptor", f"{self.address}:{tag}", env=self.env)
+        return json.loads(said)["digest"]
+
+    def content(self, tag):
+        [layer] = self.manifest(tag)["layers"]
+        body = subprocess.run(["oras", "blob", "fetch", *self.flag, "--output", "-", f"{self.address}@{layer['digest']}"],
+                              env=self.env, capture_output=True)
+        if body.returncode or f"sha256:{sha256(body.stdout)}" != layer["digest"]:
+            raise Refused(f"{self.address}:{tag} couldn't be read whole")
+        return layer["mediaType"], body.stdout
+
+    def push(self, file, media, tag, config=None):
+        kind = ["--config", f"{config.name}:{WASM_CONFIG}"] if config else ["--artifact-type", media]
+        run("oras", "push", *self.flag, *kind, "--annotation", WHEN, "--annotation", PAGE, f"{self.address}:{tag}",
+            f"{file.name}:{media}", env=self.env, cwd=file.parent)
+        return self.digest(tag)
+
+    def signed_by(self, digest, keys):
+        """The first of `keys` that signed `digest`, or None."""
+        for pem in keys:
+            file = self.home / f"{key_id(pem)}.pub"
+            file.write_text(pem)
+            insecure = ["--allow-http-registry"] if self.plain else []
+            done = subprocess.run(["cosign", "verify", "--key", file, "--insecure-ignore-tlog=true", *insecure,
+                                   f"{self.address}@{digest}"], env=self.env, capture_output=True)
+            if done.returncode == 0:
+                return pem
+        return None
+
+
+def copy(origin, target, tag):
+    env = target.env
+    flags = [*(["--from-plain-http"] if origin.plain else []), *(["--to-plain-http"] if target.plain else [])]
+    run("oras", "cp", "--recursive", *flags, f"{origin.address}:{tag}", f"{target.address}:{tag}", env=env)
+
+
+@contextmanager
+def local_registry(storage, home):
+    """A registry on this computer only, for as long as a step runs."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    config = Path(home) / f"registry-{port}.yml"
+    config.write_text(json.dumps({
+        "version": 0.1, "log": {"level": "error"}, "http": {"addr": f"127.0.0.1:{port}"},
+        "storage": {"filesystem": {"rootdirectory": str(storage)}},
+    }))
+    server = subprocess.Popen(["registry", "serve", config], env=clean(home), stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(200):
+            try:
+                urllib.request.urlopen(f"http://127.0.0.1:{port}/v2/", timeout=1).close()
+                break
+            except OSError:
+                time.sleep(0.05)
+        else:
+            raise Refused("The registry on this computer didn't start")
+        yield f"127.0.0.1:{port}"
+    finally:
+        server.terminate()
+        server.wait()
+
+
+class Desk:
+    """What was prepared, kept between steps."""
+
+    def __init__(self, folder, address, keys, plain=False):
+        self.folder, self.address, self.keys, self.plain = Path(folder), address, keys, plain
+
+    @property
+    def facts(self):
+        return self.folder / "prepared.json"
+
+    def read(self):
+        if not self.facts.exists():
+            raise Refused("Nothing is prepared. Run: tools/release/plugin-list prepare")
+        return json.loads(self.facts.read_text())
+
+    def clear(self):
+        if self.folder.exists():
+            shutil.rmtree(self.folder)
+        self.folder.mkdir(parents=True, mode=0o700)
+
+    @contextmanager
+    def open(self):
+        with tempfile.TemporaryDirectory() as home, local_registry(self.folder / "registry", home) as host:
+            path = self.address.split("/", 1)[1]
+            yield Place(f"{host}/{path}", home, plain=True), Place(self.address, home, plain=self.plain)
+
+
+def signed_state(public, keys, tag, what):
+    """What is public at `tag` and the id of the key that signed it."""
+    digest = public.digest(tag)
+    signer = public.signed_by(digest, keys)
+    if not signer:
+        raise Refused(f"The public {what} isn't signed by a key in this copy of WordPerch. Stop and find out why")
+    return json.loads(public.content(tag)[1]), key_id(signer)
+
+
+def public_list(public, keys, first):
+    """The public list, or None before the first one is published. A list a stolen key signed counts for nothing."""
+    try:
+        public.digest("latest")
+    except Refused as error:
+        if first:
+            return None
+        raise Refused(f"The public list couldn't be read. If none was ever published, add --first.\n{error}") from None
+    if first:
+        raise Refused("A public list is already there. Leave out --first")
+    blocks, _ = public_blocks(public, keys)
+    stolen = [one["id"] for one in blocks["keys"]]
+    now, signer = signed_state(public, sorted(keys, key=lambda pem: key_id(pem) in stolen), "latest", "list")
+    if signer in stolen:
+        return {"serial": now["serial"] if now["serial"] < SENSIBLE else 0, "plugins": [], "stolen": True}
+    return now
+
+
+def public_blocks(public, keys):
+    """The public block list and its signer. Before the first one, the empty list and None."""
+    try:
+        public.digest("blocked")
+    except Refused as error:
+        if "not found" in str(error):
+            return {"format": 1, "serial": 0, "keys": [], "packages": [], "versions": []}, None
+        raise Refused(f"The public block list couldn't be read, so it isn't known what it already says.\n{error}") from None
+    return signed_state(public, keys, "blocked", "block list")
+
+
+def exported(commit, folder):
+    """The packages as they are at `commit`, rebuilt from source there and compared byte for byte."""
+    archive = subprocess.run(["git", "-C", str(ROOT), "archive", commit, *EXPORTED], capture_output=True, check=True)
+    subprocess.run(["tar", "-x", "-C", str(folder)], input=archive.stdout, check=True)
+    print("Building the packages again from that commit. This can take several minutes.", flush=True)
+    env = os.environ | {"RUST_BUILD_ROOT": str(folder / "cache"), "XDG_CONFIG_HOME": str(folder / "no-config")}
+    done = subprocess.run([folder / "plugins/fixtures/build", "--check"], env=env, capture_output=True, text=True)
+    if done.returncode:
+        raise Refused(f"The packages built from {commit[:9]} differ from the ones in it:\n{(done.stdout + done.stderr)[-1500:]}")
+    return folder / "plugins"
+
+
+def manifest_of(package):
+    """The `wordperch-plugin` section's JSON, which `wordperch-plugin pack` writes last in the package."""
+    marker = b"wordperch-plugin{"
+    at = package.rfind(marker)
+    if at < 0:
+        raise Refused("A package has no manifest")
+    return json.loads(package[at + len(marker) - 1:])
+
+
+def allowed(manifest):
+    """Only WordPerch's own code that brings no other company's program."""
+    if manifest.get("author") != "WordPerch":
+        raise Refused(f"{manifest['id']} doesn't name WordPerch as its author")
+    if "harness" in manifest:
+        raise Refused(f"{manifest['id']} connects another company's program, so it stays off the list")
+
+
+def entry_for(manifest, repository, digest, size):
+    return {
+        "id": manifest["id"], "name": manifest["name"], "version": manifest["version"],
+        "description": manifest.get("description", ""), "publisher": manifest["author"],
+        "pluginApi": {"min": f"{manifest['api']}.{manifest.get('apiMinor', 0)}"},
+        "permissions": manifest.get("permissions", []),
+        "package": {"repository": repository, "digest": digest, "size": size},
+    }
+
+
+def older(version, than):
+    def parts(text):
+        return [int(part) for part in text.split("-")[0].split(".")]
+    return parts(version) < parts(than)
+
+
+def against(entry, public):
+    """What changes for `entry`, refusing a changed package under an old number and a step back."""
+    known = next((one for one in (public or {}).get("plugins", []) if one["id"] == entry["id"]), None)
+    if not known:
+        return "new"
+    if known["version"] == entry["version"]:
+        if known["package"]["digest"] != entry["package"]["digest"]:
+            raise Refused(f"{entry['id']} {entry['version']} changed since it was published. Give it a new version")
+        return "unchanged"
+    if older(entry["version"], known["version"]):
+        raise Refused(f"{entry['id']} {entry['version']} is older than the published {known['version']}")
+    return f"was {known['version']}"
+
+
+def prepare(desk, commit, first, build=exported):
+    commit = git("rev-parse", "--verify", f"{commit}^{{commit}}").strip()
+    if not desk.plain:
+        if subprocess.run(["git", "-C", str(ROOT), "merge-base", "--is-ancestor", commit, "origin/main"]).returncode:
+            raise Refused(f"{commit[:9]} isn't on origin/main. Only published code goes on the list")
+    listed = json.loads(git("show", f"{commit}:{LIST}"))
+    desk.clear()
+    with tempfile.TemporaryDirectory() as temporary, desk.open() as (staged, public):
+        now = public_list(public, desk.keys, first)
+        folder = build(commit, Path(temporary))
+        work = desk.folder / "files"
+        work.mkdir()
+        (work / "config.json").write_text("{}")
+        entries, rows = [], []
+        for name in listed["plugins"]:
+            package = (Path(folder) / name).read_bytes()
+            manifest = manifest_of(package)
+            allowed(manifest)
+            file = work / f"{manifest['id']}.wasm"
+            file.write_bytes(package)
+            tag = f"{manifest['id']}-{manifest['version']}"
+            digest = staged.push(file, WASM, tag, work / "config.json")
+            entry = entry_for(manifest, desk.address.split("/", 1)[1], digest, len(package))
+            change = against(entry, now)
+            if change == "unchanged":
+                copy(public, staged, tag)
+            entries.append(entry)
+            rows.append({"tag": tag, "name": f"{manifest['name']} {manifest['version']}", "digest": digest, "change": change, "sha256": sha256(package)})
+        catalog = {"name": listed["name"], "serial": (now or {}).get("serial", 0) + 1, "plugins": entries}
+        file = work / "list.json"
+        file.write_text(json.dumps(catalog, indent=2) + "\n")
+        digest = staged.push(file, CATALOG, "latest")
+        desk.facts.write_text(json.dumps({
+            "kind": "list", "commit": commit, "address": desk.address, "first": first, "serial": catalog["serial"],
+            "artifacts": [*rows, {"tag": "latest", "name": "the list", "digest": digest, "change": "new"}],
+        }, indent=2) + "\n")
+    show(desk)
+    waits()
+
+
+def show(desk):
+    facts = desk.read()
+    body = json.loads((desk.folder / "files/list.json").read_text())
+    print(f"\nThis would be published at {facts['address']}, as number {facts['serial']}:\n")
+    if facts["kind"] == "block":
+        print(json.dumps(body, indent=2))
+    for row, entry in zip(facts["artifacts"], body.get("plugins", [])):
+        print(f"  {entry['name']} {entry['version']}  ({row['change']})")
+        print(f"    id           {entry['id']}")
+        print(f"    size         {entry['package']['size']:,} bytes")
+        print(f"    may          {', '.join(entry['permissions']) or 'nothing beyond its own work'}")
+        print(f"    package      sha256:{row['sha256']}")
+        print(f"    listed as    {row['digest']}\n")
+    print(f"  The {'block list' if facts['kind'] == 'block' else 'list'} itself: {facts['artifacts'][-1]['digest']}")
+    if facts.get("commit"):
+        print(f"  Built from commit {facts['commit']}")
+
+
+def waits():
+    print("\nNothing has been published. Next: tools/release/plugin-list sign")
+
+
+def block(desk, reason, version=None, package=None, key=None):
+    if not reason.strip():
+        raise Refused("Say why, in words a server's owner will read")
+    if key and key not in [key_id(pem) for pem in desk.keys]:
+        print(f"Note: {key} isn't one of WordPerch's own keys in this copy.")
+    with tempfile.TemporaryDirectory() as home:
+        public = Place(desk.address, home, plain=desk.plain)
+        public.digest("latest")
+        body, signer = public_blocks(public, desk.keys)
+    if key and key == signer:
+        serial, public_body, body = body["serial"], body, json.loads(source(BUILT_BLOCKS))
+        print(f"The stolen key signed the public block list, so this starts again from {BUILT_BLOCKS}.")
+        left = [one for part in ("keys", "packages", "versions") for one in public_body[part] if one not in body[part]]
+        if left:
+            print("It leaves out these. Block each one again afterwards if it was yours:")
+        for one in left:
+            print(f"  {json.dumps(one)}")
+        body["serial"] = max(body["serial"], serial if serial < SENSIBLE else 0)
+    body["serial"] += 1
+    if version:
+        body["versions"].append({"plugin": version[0], "version": version[1], "reason": reason})
+    if package:
+        body["packages"].append({"sha256": package, "reason": reason})
+    if key:
+        body["keys"].append({"id": key, "reason": reason})
+    desk.clear()
+    with desk.open() as (staged, _):
+        work = desk.folder / "files"
+        work.mkdir()
+        file = work / "list.json"
+        file.write_text(json.dumps(body, indent=2) + "\n")
+        digest = staged.push(file, BLOCKED, "blocked")
+        desk.facts.write_text(json.dumps({
+            "kind": "block", "address": desk.address, "first": False, "serial": body["serial"],
+            "blocks": [one["id"] for one in body["keys"]],
+            "artifacts": [{"tag": "blocked", "name": "the block list", "digest": digest, "change": "new"}],
+        }, indent=2) + "\n")
+    show(desk)
+    waits()
+
+
+def own_public_key(private):
+    beside = private.with_suffix(".pub")
+    if not beside.exists():
+        raise Refused(f"{beside} isn't there. Keep the .pub file beside the .key file")
+    return beside.read_text()
+
+
+def sign(desk, private, spoken=None):
+    """`spoken` is only for the rehearsal's throwaway password. The owner types theirs to cosign itself."""
+    private = Path(private).expanduser()
+    if not private.exists():
+        raise Refused(f"No key at {private}. If it's on a USB stick, plug that in and add --key and where it is")
+    pem = own_public_key(private)
+    if key_id(pem) not in [key_id(one) for one in desk.keys]:
+        raise Refused("That key isn't one WordPerch trusts yet. Its public half has to be in this copy of WordPerch first")
+    if spoken is None and not sys.stdin.isatty():
+        raise Refused("Run this in a terminal, so cosign can ask for the password itself")
+    facts = desk.read()
+    if key_id(pem) in facts.get("blocks", []):
+        raise Refused("A key can't sign the list that blocks it. Use the spare key")
+    with desk.open() as (staged, _):
+        config = staged.home / "offline.json"
+        run("cosign", "signing-config", "create", "--out", config, env=staged.env)
+        waiting = [row for row in facts["artifacts"] if not staged.signed_by(row["digest"], [pem])]
+        for at, row in enumerate(waiting, 1):
+            print(f"\n{at} of {len(waiting)}: {row['name']}. Type the key's password. Nothing shows while you type.", flush=True)
+            command = ["cosign", "sign", "--yes", "--key", str(private), "--signing-config", str(config),
+                       "--allow-http-registry", f"{staged.address}@{row['digest']}"]
+            done = subprocess.run(command, env=staged.env, input=spoken, capture_output=spoken is not None)
+            if done.returncode or not staged.signed_by(row["digest"], [pem]):
+                raise Refused("It wasn't signed. If the password was wrong, run this again")
+    print("\nSigned. Nothing has been published. Next: tools/release/plugin-list publish")
+
+
+def ready(desk, staged, public):
+    """Every reason not to publish, checked just before it."""
+    facts = desk.read()
+    if facts["address"] != desk.address:
+        raise Refused("What was prepared is for another address. Prepare it again")
+    if not desk.keys:
+        raise Refused("No key is in this copy of WordPerch yet, so no server would accept the list")
+    for row in facts["artifacts"]:
+        if staged.digest(row["tag"]) != row["digest"]:
+            raise Refused(f"{row['tag']} changed since it was prepared. Prepare it again")
+        signer = staged.signed_by(row["digest"], desk.keys)
+        if not signer:
+            raise Refused(f"{row['tag']} isn't signed. Run: tools/release/plugin-list sign")
+        if key_id(signer) in facts.get("blocks", []):
+            raise Refused("The block list is signed by a key it blocks. Sign it with the spare key")
+    if facts["kind"] == "block":
+        now, signer = public_blocks(public, desk.keys)
+        stolen = signer in facts["blocks"]
+    else:
+        now = public_list(public, desk.keys, facts["first"])
+        stolen = bool(now and now.get("stolen"))
+    if now and not stolen and now["serial"] >= facts["serial"]:
+        raise Refused(f"What is public is already at number {now['serial']}. Prepare it again")
+    return facts
+
+
+def confirmed(facts):
+    if not sys.stdin.isatty():
+        raise Refused("Publishing needs a person at a terminal to say yes")
+    print(f"\nThis puts number {facts['serial']} at {facts['address']}, where anyone can read it.")
+    return input("Type publish and press Enter to go ahead, or just press Enter to stop: ").strip().lower() == "publish"
+
+
+@contextmanager
+def github_sign_in(address):
+    """GitHub's own command-line tool signs in to its registry, for as long as this step runs."""
+    if not shutil.which("gh"):
+        raise Refused("GitHub's gh command isn't installed")
+    status = subprocess.run(["gh", "auth", "status", "--hostname", "github.com"], capture_output=True, text=True)
+    if status.returncode or "write:packages" not in status.stdout + status.stderr:
+        raise Refused("GitHub hasn't been asked to let this computer publish yet. Run this, follow it in the browser, then "
+                      "publish again:\n\n    gh auth refresh --hostname github.com --scopes write:packages")
+    private = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir())
+    with tempfile.TemporaryDirectory(dir=private) as folder:
+        user = run("gh", "api", "user", "--jq", ".login", env=os.environ).strip()
+        token = run("gh", "auth", "token", "--hostname", "github.com", env=os.environ)
+        run("oras", "login", address.split("/")[0], "--username", user, "--password-stdin",
+            env=clean(folder, DOCKER_CONFIG=folder), given=token)
+        yield folder
+
+
+def publish(desk, ask=confirmed, sign_in=github_sign_in):
+    show(desk)
+    with desk.open() as (staged, public):
+        facts = ready(desk, staged, public)
+        if not ask(facts):
+            raise Refused("Stopped. Nothing was published")
+        with sign_in(desk.address) as signed_in:
+            target = Place(desk.address, staged.home, plain=desk.plain, signed_in=signed_in)
+            for row in facts["artifacts"]:
+                copy(staged, target, row["tag"])
+                print(f"  published {row['tag']}", flush=True)
+    owner, name = desk.address.split("/")[1:3]
+    print("\nPublished.")
+    if facts["first"] and facts["kind"] == "list" and not desk.plain:
+        print("GitHub keeps a new package private. To make it public, open this page, choose Change visibility and then "
+              f"Public:\n\n    https://github.com/users/{owner}/packages/container/{name}/settings\n")
+    if facts["kind"] == "block":
+        print("For the next release, copy this file over plugins/shelf/blocked.json and commit it, so new servers start "
+              f"with it:\n\n    {desk.folder / 'files/list.json'}\n")
+    print("Next: tools/release/plugin-list check")
+
+
+def check(more=None, expected="", quiet=False):
+    """The server's own code reads the list, checks every signature and installs each plugin in a throwaway folder."""
+    with tempfile.TemporaryDirectory() as folder:
+        result = Path(folder) / "result.json"
+        env = {name: value for name, value in os.environ.items() if name != "DOCKER_CONFIG"}
+        env |= {"WORDPERCH_LIST_RESULT": str(result)} | (more or {})
+        done = subprocess.run([ROOT / "tools/dev/cargo", "nextest", "run", "-p", "wordperch-plugins", "--test",
+                               "wordperch_list_live", "--run-ignored", "only"], cwd=ROOT, env=env, capture_output=True,
+                              text=True)
+        if not result.exists():
+            raise Refused(f"The check didn't run:\n{(done.stdout + done.stderr)[-3000:]}")
+        said = json.loads(result.read_text())
+    if said.get("refused", "") != expected:
+        raise Refused(f"A server says: {said.get('detail') or 'the list is fine'} ({said.get('refused') or 'accepted'})")
+    odd = [one for one in said["plugins"] if one["said"] not in ("installed", "plugin_blocked")]
+    if odd:
+        raise Refused(f"A server couldn't install {odd[0]['id']}: {odd[0]['said']}")
+    if not quiet:
+        for one in said["plugins"]:
+            print(f"  {one['id']} {one['version']}: {one['said']}")
+        print("A server reads the list without an account, and accepts it." if not expected else f"Refused: {expected}")
+    return said
+
+
+def make_key(spare, folder):
+    folder = Path(folder).expanduser().resolve()
+    name = KEY_NAMES[spare]
+    private, public = folder / f"{name}.key", folder / f"{name}.pub"
+    if ROOT in [folder, *folder.parents]:
+        raise Refused("Keep the key outside WordPerch's own folder, so it can never be published by mistake")
+    if private.exists() or public.exists():
+        raise Refused(f"There is already a key at {private}. It was left alone")
+    if not sys.stdin.isatty():
+        raise Refused("Run this in a terminal, so cosign can ask for the password itself")
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    print("Choose a password for the key and type it twice. Nothing shows while you type.\n"
+          "Keep the password somewhere safe: nobody can reset it.\n", flush=True)
+    with tempfile.TemporaryDirectory() as home:
+        made = subprocess.run(["cosign", "generate-key-pair", "--output-key-prefix", str(folder / name)], env=clean(home))
+    if made.returncode or not private.exists():
+        raise Refused("No key was made. Run this again")
+    private.chmod(0o600)
+    pem = public.read_text()
+    print(f"\nYour key is this file. Never send it to anyone:\n\n    {private}\n\n"
+          f"Now copy both files in {folder} to somewhere else, such as a USB stick you keep in a drawer.\n"
+          "If this computer breaks and there is no copy, WordPerch needs a new key and a new release.\n")
+    while input("Type copied when you have done that: ").strip().lower() != "copied":
+        pass
+    der = "".join(line for line in pem.splitlines() if "-----" not in line)
+    print(f"\nThis is the public half. It's safe to share. Send this line to whoever works on WordPerch:\n\n"
+          f"    {'spare ' if spare else ''}key {key_id(pem)}: {der}\n")
+
+
+def rehearse(built):
+    """Everything above with a throwaway key, between two registries on this computer. The check is the server's own."""
+    build = exported if built else lambda commit, folder: ROOT / "plugins"
+    with tempfile.TemporaryDirectory() as temporary:
+        folder = Path(temporary)
+        spoken = secrets.token_urlsafe(16).encode()
+        keys = {}
+        for name in ("first", "spare", "stranger"):
+            made = subprocess.run(["cosign", "generate-key-pair", "--output-key-prefix", str(folder / name)],
+                                  env=clean(folder), input=spoken, capture_output=True)
+            if made.returncode:
+                raise Refused(f"No throwaway key was made: {made.stderr.decode()}")
+            keys[name] = (folder / f"{name}.pub").read_text()
+        trusted = [keys["first"], keys["spare"]]
+        with local_registry(folder / "public", folder) as host:
+            address = f"{host}/example/wordperch-plugins"
+            desk = Desk(folder / "desk", address, trusted, plain=True)
+
+            @contextmanager
+            def nobody(_):
+                yield folder / "docker"
+
+            def yes(_):
+                return True
+
+            def server(expected="", pinned=trusted):
+                return check({"WORDPERCH_LIST_ADDRESS": address, "WORDPERCH_LIST_KEYS": json.dumps(pinned)}, expected)
+
+            def refuses(what, step):
+                try:
+                    step()
+                except Refused as error:
+                    print(f"  refused as it should be, {what}: {str(error).splitlines()[0]}", flush=True)
+                    return
+                raise Refused(f"The rehearsal went on although {what}")
+
+            print("1. Prepare", flush=True)
+            prepare(desk, "HEAD", True, build)
+            refuses("nothing is signed", lambda: publish(desk, yes, nobody))
+            print("\n2. Sign", flush=True)
+            refuses("the key isn't WordPerch's", lambda: sign(desk, folder / "stranger.key", spoken))
+            sign(desk, folder / "first.key", spoken)
+            refuses("nobody said yes", lambda: publish(desk, lambda _: False, nobody))
+            print("\n3. Publish", flush=True)
+            publish(desk, yes, nobody)
+            refuses("that number is already public", lambda: publish(desk, yes, nobody))
+            print("\n4. Check, as a server reads it", flush=True)
+            said = server()
+            server("registry_unsigned", [keys["stranger"]])
+            print("\n5. Block a version", flush=True)
+            gone = said["plugins"][0]
+            block(desk, "Only a rehearsal.", version=(gone["id"], gone["version"]))
+            sign(desk, folder / "first.key", spoken)
+            publish(desk, yes, nobody)
+            if server()["plugins"][0]["said"] != "plugin_blocked":
+                raise Refused("The blocked version was still offered")
+            print("\n6. The first key is stolen, and the spare takes over", flush=True)
+            block(desk, "Only a rehearsal.", key=key_id(keys["first"]))
+            refuses("a key can't block itself", lambda: sign(desk, folder / "first.key", spoken))
+            sign(desk, folder / "spare.key", spoken)
+            publish(desk, yes, nobody)
+            if {one["said"] for one in server()["plugins"]} != {"plugin_blocked"}:
+                raise Refused("The stolen key still worked")
+            prepare(desk, "HEAD", False, build)
+            sign(desk, folder / "spare.key", spoken)
+            publish(desk, yes, nobody)
+            after = server()["plugins"]
+            if {one["said"] for one in after} != {"installed"}:
+                raise Refused(f"After the spare key took over, a server said {after}")
+    print("\nThe rehearsal passed. Its keys and its lists are gone, and nothing left this computer.")
+
+
+def with_tools(argv):
+    """Runs this command again with the pinned tools when they aren't installed."""
+    if all(shutil.which(tool) for tool in TOOLS):
+        return
+    if os.environ.get("WORDPERCH_LIST_TOOLS") or not shutil.which("nix"):
+        raise Refused(f"These are needed: {', '.join(TOOLS)}")
+    packages = [f"nixpkgs#{package}" for package in TOOLS.values()]
+    os.environ["WORDPERCH_LIST_TOOLS"] = "1"
+    os.execvp("nix", ["nix", "shell", "--inputs-from", f"path:{shell_flake()}", *packages, "--command", sys.executable,
+                      __file__, *argv])
+
+
+def shell_flake():
+    said = run(ROOT / "tools/dev/rust-flake", "shell", env=os.environ).strip()
+    return said.removeprefix("path:")
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    home = Path("~/wordperch-signing")
+    one = commands.add_parser("key", help="make a signing key")
+    one.add_argument("--spare", action="store_true", help="make the one kept ready to take over")
+    one.add_argument("--folder", type=Path, default=home)
+    one = commands.add_parser("prepare", help="build the packages and show what would be published")
+    one.add_argument("--first", action="store_true", help="nothing was ever published")
+    one.add_argument("--commit", default="origin/main")
+    one = commands.add_parser("sign", help="sign what was prepared")
+    one.add_argument("--key", type=Path, help="where the .key file is")
+    one.add_argument("--spare", action="store_true", help="use the spare key, when the first is stolen or lost")
+    commands.add_parser("publish", help="publish what was signed")
+    commands.add_parser("check", help="read the public list as a server does")
+    one = commands.add_parser("block", help="prepare a block list")
+    what = one.add_mutually_exclusive_group(required=True)
+    what.add_argument("--version", nargs=2, metavar=("PLUGIN", "VERSION"))
+    what.add_argument("--package", metavar="SHA256")
+    what.add_argument("--stolen-key", metavar="KEY")
+    one.add_argument("--reason", required=True, help="a server's owner reads this")
+    one = commands.add_parser("rehearse", help="do everything here with a throwaway key")
+    one.add_argument("--committed", action="store_true", help="use the packages as committed instead of building them")
+    args = parser.parse_args(argv)
+    if args.command != "check":
+        with_tools(argv)
+    state = Path(os.environ.get("XDG_STATE_HOME") or "~/.local/state").expanduser() / "wordperch/plugin-list"
+    if args.command == "key":
+        return make_key(args.spare, args.folder)
+    if args.command == "rehearse":
+        return rehearse(not args.committed)
+    if not pinned_keys():
+        raise Refused("No key is in this copy of WordPerch yet. Make one with: tools/release/plugin-list key")
+    if args.command == "check":
+        return check()
+    desk = Desk(state, public_address(), pinned_keys())
+    if args.command == "prepare":
+        git("fetch", "--quiet", "origin", "main")
+        return prepare(desk, args.commit, args.first)
+    if args.command == "block":
+        return block(desk, args.reason, args.version, args.package, args.stolen_key)
+    if args.command == "sign":
+        return sign(desk, args.key or home / f"{KEY_NAMES[args.spare]}.key")
+    return publish(desk)
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except (Refused, KeyboardInterrupt, EOFError) as error:
+        sys.exit(f"\n{error or 'Stopped'}")

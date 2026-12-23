@@ -95,7 +95,8 @@ async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins<S>, String> {
     let books = Arc::new(library::Books::new::<S>(Arc::clone(&store)));
     let library: Arc<dyn Library> = Arc::<library::Books>::clone(&books);
     let services = S::PluginHost::services(Arc::clone(&store), Some(library))?;
-    let registries = S::PluginRegistries::new(Arc::clone(&store)).map_err(|failure| failure.detail)?;
+    let registries = S::PluginRegistries::new(Arc::clone(&store), api.config.plugins.shelf.listed)
+        .map_err(|failure| failure.detail)?;
     let folder = api.config.plugins.folder.clone();
     let host = tokio::task::spawn_blocking(move || S::PluginHost::open(folder, services))
         .await
