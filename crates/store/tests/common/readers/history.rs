@@ -413,4 +413,17 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             "INSERT INTO voice_choice VALUES('alice','server','alto',1700002100)",
         ],
     ),
+    (
+        97,
+        &[
+            "INSERT INTO plugin_previous VALUES('plugin.example','0.9.0','0000000000000000000000000000000000000000000000000000000000000000','[]',NULL,NULL,1700002200)",
+            "INSERT INTO plugin_version_choice VALUES('plugin','plugin.example','1.1.0','rejected',1700002201)",
+            "INSERT INTO plugin_change VALUES(1,'plugin','plugin.example','Example','0.9.0','1.0.0','owner',1700002202)",
+            "INSERT INTO plugin_setup VALUES('plugin.example','claude','alice','stopped','No connection',1700002203)",
+        ],
+    ),
+    (
+        98,
+        &["INSERT INTO plugin_block_list VALUES('wordperch',3,'{}',1700002300)"],
+    ),
 ];
