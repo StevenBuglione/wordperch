@@ -128,6 +128,7 @@ class _SwipeRowState extends State<SwipeRow>
             final x = shift.value;
             final bare = x <= .5;
             return Stack(
+              clipBehavior: Clip.none,
               children: [
                 if (!bare)
                   Positioned.fill(
@@ -141,9 +142,13 @@ class _SwipeRowState extends State<SwipeRow>
                       ),
                     ),
                   ),
-                Transform.translate(
-                  offset: Offset(bare ? 0 : -x, 0),
-                  child: IgnorePointer(ignoring: !bare, child: child),
+                ClipRect(
+                  clipper: const _Column(),
+                  clipBehavior: bare ? Clip.none : Clip.hardEdge,
+                  child: Transform.translate(
+                    offset: Offset(bare ? 0 : -x, 0),
+                    child: IgnorePointer(ignoring: !bare, child: child),
+                  ),
                 ),
                 if (!bare)
                   Positioned(
@@ -200,4 +205,15 @@ class _SwipeRowState extends State<SwipeRow>
       ),
     );
   }
+}
+
+class _Column extends CustomClipper<Rect> {
+  const _Column();
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(-14, -8, size.width + 14, size.height + 8);
+
+  @override
+  bool shouldReclip(_Column oldClipper) => false;
 }
