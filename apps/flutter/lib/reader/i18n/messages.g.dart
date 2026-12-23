@@ -1475,7 +1475,7 @@ class ReaderStrings {
   String get composerNoModel => _language == 'es' ? "Ningún modelo coincide" : kDebugMode && _language == 'en-XA' ? "⟦Ñö ɱöđéļ ɱåţçĥéš ţĥåţ ŏñé ţŵ⟧" : "No model matches that";
   String get composerNothingMarked => _language == 'es' ? "Aún no hay nada marcado en este libro" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţĥîñĝ ɱåŕķéđ îñ ţĥîš ƀööķ ýéţ ŏñé ţŵŏ ţ⟧" : "Nothing marked in this book yet";
   String get composerOffline => _language == 'es' ? "Sin conexión" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû’ŕé öƒƒļîñé ŏñé⟧" : "You’re offline";
-  String get composerOfflineKept => _language == 'es' ? "Sin conexión. Tu pregunta se guarda aquí." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû’ŕé öƒƒļîñé. Ýöûŕ ǫûéšţîöñ îš šåʋéđ ĥéŕé. ŏñé ţŵŏ ţĥŕéé⟧" : "You’re offline. Your question is saved here.";
+  String get composerOfflineKept => _language == 'es' ? "Se guarda hasta que haya conexión" : kDebugMode && _language == 'en-XA' ? "⟦Šåʋéđ ûñţîļ ýöû’ŕé öñļîñé ŏñé ţŵŏ⟧" : "Saved until you’re online";
   String get composerPassage => _language == 'es' ? "Un pasaje" : kDebugMode && _language == 'en-XA' ? "⟦Å þåššåĝé ŏñé⟧" : "A passage";
   String get composerPassageHint => _language == 'es' ? "De la página en la que estás" : kDebugMode && _language == 'en-XA' ? "⟦Ƒŕöɱ ţĥé þåĝé ýöû’ŕé öñ ŏñé ţŵŏ⟧" : "From the page you’re on";
   String get composerPasted => _language == 'es' ? "Texto pegado" : kDebugMode && _language == 'en-XA' ? "⟦Þåšţéđ ţéхţ ŏñé⟧" : "Pasted text";

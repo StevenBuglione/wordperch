@@ -387,7 +387,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
         (keyboard > 0
                 ? size.height * .13
                 : open || roomy
-                ? size.height * .34
+                ? size.height * (talk.asking ? .27 : .34)
                 : large
                 ? size.height * .17
                 : size.height * .245)

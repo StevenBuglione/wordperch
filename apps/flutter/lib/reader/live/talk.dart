@@ -198,7 +198,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     if (now == null || leaving) return;
     if (now.phase == TalkPhase.ready && !_spoken) {
       _spoken = true;
-        if (now.canSpeak) {
+      if (now.canSpeak) {
         unawaited(now.speak());
         return;
       }
@@ -274,7 +274,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     if (wanted == null) return;
     if (asking || changed) {
       asking = false;
-        unawaited(_open(wanted));
+      unawaited(_open(wanted));
     } else if (_wasOpen && (talk?.canSpeak ?? false)) {
       unawaited(talk!.speak());
     }

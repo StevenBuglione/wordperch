@@ -110,7 +110,7 @@ class ChatPage extends StatelessWidget {
                 top: -edge.top,
                 left: 0,
                 right: 0,
-                height: edge.top + header + 14,
+                height: edge.top + header + 22,
                 child: _HeaderFade(tone.navigationCanvas),
               ),
             Positioned(
@@ -186,10 +186,10 @@ class _HeaderFade extends StatelessWidget {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            for (final cover in const [1.0, .96, .8, .42, .12, 0.0])
+            for (final cover in const [1.0, 1.0, .74, .3, .08, 0.0])
               page.withValues(alpha: cover),
           ],
-          stops: const [0, .5, .66, .82, .93, 1],
+          stops: const [0, .78, .85, .91, .96, 1],
         ),
       ),
     ),

@@ -2988,8 +2988,8 @@
     "es": "Pregunta sobre un libro\no sobre todos"
   },
   "composerOfflineKept": {
-    "en": "You’re offline. Your question is saved here.",
-    "es": "Sin conexión. Tu pregunta se guarda aquí."
+    "en": "Saved until you’re online",
+    "es": "Se guarda hasta que haya conexión"
   },
   "composerSayRecap": {
     "en": "Catch me up on the story so far.",
