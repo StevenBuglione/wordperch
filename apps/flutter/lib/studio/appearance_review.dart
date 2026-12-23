@@ -46,7 +46,7 @@ const appearanceReview = [
     'row:Typeface',
     'displayLayout',
   ),
-  ('done', 'Return to the page', 'Done', 'Display', 'kit:reader'),
+  ('done', 'Return to the page', 'Done', 'More', 'kit:reader'),
   ('open', 'Reopen display', 'Display', 'Page layout', 'display'),
 ];
 

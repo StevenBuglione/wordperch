@@ -28,6 +28,7 @@ import '../reader/mini_player.dart';
 import '../reader/note_list.dart';
 import '../reader/notes/detail.dart';
 import '../reader/page_body.dart';
+import '../reader/page_controls.dart';
 import '../reader/phone_print_frame.dart';
 import '../reader/player_pull.dart';
 import '../reader/printed_reader.dart';
@@ -140,6 +141,7 @@ class Driver {
         if (w.talk.canType) found['@voiceTurn${w.talk.lines.length}'] = e;
       }
       if (w is ChatRoute) found['@bookChat'] = e;
+      if (w is PageControls && w.expanded) found['@bars'] = e;
       if (w is LiveStage) found['@call'] = e;
       if (w is AnnotationEditor) found['@annotation'] = e;
       if (w is ManuscriptView) found['@manuscript'] = e;
@@ -803,7 +805,7 @@ class Driver {
           }
         }
       case '@center'
-          when controls.containsKey('@page') && controls.containsKey(expect):
+          when controls.containsKey('@bars') && controls.containsKey(expect):
         break;
       case '@center':
         await _tap('@focus|@page');
