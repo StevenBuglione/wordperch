@@ -5,13 +5,15 @@ import 'package:flutter/widgets.dart';
 
 class SettlePlaces {
   final _tops = <Object, double>{};
-  int _turn = 0;
+  int _turn = 0, _holds = 0;
   bool _quiet = false;
 
   void stir({bool quiet = false}) {
     _turn++;
     _quiet = quiet;
   }
+
+  void hold() => _holds++;
 }
 
 class Settle extends StatefulWidget {
@@ -104,6 +106,7 @@ class _RenderSettle extends RenderProxyBox {
   VoidCallback go;
   bool still;
   int _seen;
+  late int _held = places._holds;
   double _shift = 0;
   bool _waiting = false;
 
@@ -136,6 +139,10 @@ class _RenderSettle extends RenderProxyBox {
   @override
   void paint(PaintingContext context, Offset offset) {
     final top = _top;
+    if (_held != places._holds) {
+      _held = places._holds;
+      _shift = 0;
+    }
     if (top != null) {
       final last = places._tops[id];
       if (_seen != places._turn && last != null && !still) {

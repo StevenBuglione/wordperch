@@ -47,7 +47,10 @@ class PageWriter extends ChangeNotifier {
   Future<void>? _keeping, _sending;
   bool _dirty = false;
   String? _arrived;
-  final _mine = <String>{};
+  int _arrivals = 0, _awaited = 0;
+  Future<void>? _arriving;
+  bool _bare = false;
+  final _mine = <String>{}, _passed = <String>[];
   List<PastChange> _earlier = const [];
 
   String get id => _id;
@@ -56,8 +59,13 @@ class PageWriter extends ChangeNotifier {
   bool get born => _born;
   bool get unsent => _draft?.unsent ?? false;
   bool get busy => _busy || _keeping != null;
+  int get arrivals => _arrivals;
+  bool get bare => _bare && _born && !unsent && (page?.empty ?? true);
   bool get canUndo =>
-      _arrived != null || (_draft?.canUndo ?? false) || _earlier.isNotEmpty;
+      _arrived != null ||
+      (_draft?.canUndo ?? false) ||
+      _passed.isNotEmpty ||
+      _earlier.isNotEmpty;
   bool get canRedo => _draft?.canRedo ?? false;
 
   void begin(PageCard card) {
@@ -84,7 +92,7 @@ class PageWriter extends ChangeNotifier {
     _pump();
   }
 
-  Future<void> refresh() async {
+  Future<void> refresh({bool arrives = false}) async {
     try {
       final page = await remote.read(_id);
       if (_closed) return;
@@ -95,6 +103,7 @@ class PageWriter extends ChangeNotifier {
         draft.receive(page);
       }
       state = PageState.ready;
+      if (arrives) _arrivals++;
     } on ApiFailure catch (error) {
       if (_closed) return;
       if (error.status == 404) {
@@ -117,6 +126,7 @@ class PageWriter extends ChangeNotifier {
           if (!change.undone &&
               !change.madePage &&
               !_mine.contains(change.id) &&
+              !_passed.contains(change.id) &&
               change.id != _arrived)
             change,
       ];
@@ -128,16 +138,63 @@ class PageWriter extends ChangeNotifier {
     if (_draft == null || !_born) return;
     if (change != null && _mine.contains(change)) return;
     if (revision != null && revision <= _draft!.base.revision) return;
+    if (change != null && change != _arrived) {
+      _pass();
+      _arrived = change;
+    }
     if (_busy) {
       _again = true;
       return;
     }
-    _arrived = change;
-    await refresh();
+    final coming = _arriving;
+    if (coming != null && revision != null && revision <= _awaited) {
+      return coming;
+    }
+    _awaited = revision ?? _awaited;
+    final next = _arriving = refresh(arrives: true);
+    await next;
+    if (identical(_arriving, next)) _arriving = null;
+  }
+
+  Future<bool> reach(int revision, String? change) async {
+    for (var tries = 0; tries < 4 && !_closed; tries++) {
+      if ((_draft?.base.revision ?? 0) >= revision) return true;
+      if (_busy) {
+        await _sending;
+      } else {
+        await arrived(revision, change);
+      }
+    }
+    return !_closed && (_draft?.base.revision ?? 0) >= revision;
+  }
+
+  Future<bool> bear() async {
+    if (_busy) await _sending;
+    final draft = _draft;
+    if (draft == null || _closed) return false;
+    if (!_born) {
+      _next?.cancel();
+      _bare = true;
+      _busy = true;
+      final bearing = _bear(draft).whenComplete(() => _busy = false);
+      _sending = bearing.catchError((Object _) {});
+      try {
+        await bearing;
+      } on ApiFailure catch (_) {
+        return false;
+      }
+    }
+    await sent();
+    return _born && !_closed;
+  }
+
+  void _pass() {
+    if (_arrived case final change?) _passed.add(change);
+    _arrived = null;
   }
 
   void _changed() {
-    _arrived = null;
+    _pass();
     notifyListeners();
     unawaited(_keep());
     _later(calm);
@@ -180,13 +237,14 @@ class PageWriter extends ChangeNotifier {
         Undone.nothing => UndoResult.nothing,
       };
     }
-    final change = arrived ?? _earlier.firstOrNull?.id;
+    final change = arrived ?? _passed.lastOrNull ?? _earlier.firstOrNull?.id;
     if (change == null) return UndoResult.nothing;
     try {
       final undone = await remote.undo(change);
       if (_closed) return UndoResult.all;
       _mine.add(change);
       if (_arrived == change) _arrived = null;
+      _passed.remove(change);
       _earlier = [
         for (final past in _earlier)
           if (past.id != change) past,
@@ -197,6 +255,7 @@ class PageWriter extends ChangeNotifier {
     } on ApiFailure catch (error) {
       if (!error.unavailable) {
         _arrived = null;
+        _passed.remove(change);
         _earlier = [
           for (final past in _earlier)
             if (past.id != change) past,
@@ -290,7 +349,7 @@ class PageWriter extends ChangeNotifier {
         if (_closed) return;
         if (_again) {
           _again = false;
-          unawaited(refresh());
+          unawaited(refresh(arrives: true));
         }
         if (!unsent) saved?.call();
       }),
@@ -373,6 +432,7 @@ class PageWriter extends ChangeNotifier {
     _born = _stored = false;
     _keptBase = null;
     _earlier = const [];
+    _passed.clear();
     final held = draft.held;
     final card = PageCard.fresh(
       _id,

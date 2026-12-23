@@ -280,7 +280,8 @@ class _LiveStageState extends State<LiveStage>
       if (home != null || talk.leaving) return const SizedBox.shrink();
       return _pill(context, tint, size, rest);
     }
-    final side = math.min(rest.shortestSide, corner);
+    final round = home != null && (home.width - home.height).abs() < 1;
+    final side = math.min(rest.shortestSide, round ? pageOrb : corner);
     final seat = Rect.fromCenter(
       center: rest.center,
       width: side,

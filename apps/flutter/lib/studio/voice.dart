@@ -15,6 +15,7 @@ import '../reader/voice/conversation.dart';
 import '../reader/voice/deeds.dart';
 import '../reader/voice/panel.dart';
 import '../reader/voice/phone_talk.dart';
+import 'page_voice.dart';
 import 'sample_chapter.dart';
 
 VoidCallback? sampleBookTalk(
@@ -87,6 +88,7 @@ class _Voice implements VoiceWire {
   _Voice({required this.acts});
   final bool acts;
   int _turns = 0;
+  PageVoice? _page;
   String _href = '';
   int _offset = 0;
   final _frames = StreamController<Object>();
@@ -94,6 +96,7 @@ class _Voice implements VoiceWire {
   @override
   Stream<Object> get frames => _frames.stream;
   void _cancel() {
+    _page?.stop();
     for (final timer in _pending) {
       timer.cancel();
     }
@@ -173,6 +176,12 @@ class _Voice implements VoiceWire {
     if (message is! String) return;
     final sent = jsonDecode(message) as Json;
     final type = sent['type'];
+    if (type == 'open' && sent['page'] is String) {
+      _page = PageVoice((frame) {
+        if (!_frames.isClosed) _frames.add(frame);
+      });
+    }
+    if (_page case final page?) return page.send(sent);
     switch (type) {
       case 'open':
         _href = '${sent['href']}';

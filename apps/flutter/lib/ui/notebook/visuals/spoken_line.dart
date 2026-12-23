@@ -31,6 +31,7 @@ class SpokenLine extends StatefulWidget {
     required this.tint,
     this.arrival,
     this.style,
+    this.strut,
     this.onSettled,
     super.key,
   });
@@ -38,6 +39,7 @@ class SpokenLine extends StatefulWidget {
   final CoverTint tint;
   final WordsArrival? arrival;
   final TextStyle? style;
+  final StrutStyle? strut;
   final VoidCallback? onSettled;
 
   @override
@@ -91,6 +93,7 @@ class _SpokenLineState extends State<SpokenLine>
       arrival: arrival,
       words: widget.words,
       style: widget.style ?? look.line,
+      strut: widget.strut,
       hot: look.hot,
       scaler: MediaQuery.textScalerOf(context),
       direction: Directionality.of(context),
@@ -115,7 +118,7 @@ class _SpokenLineState extends State<SpokenLine>
   Widget build(BuildContext context) {
     final look = NotebookLook.of(context, widget.tint);
     final style = widget.style ?? look.line;
-    final text = Text(widget.words, style: style);
+    final text = Text(widget.words, style: style, strutStyle: widget.strut);
     final moving = flight;
     if (moving == null) {
       return clock.isCompleted
@@ -153,6 +156,7 @@ class _Sheet {
     required TextDirection direction,
     required TextAlign align,
     required double density,
+    StrutStyle? strut,
   }) {
     final painter = TextPainter(
       text: TextSpan(
@@ -162,6 +166,7 @@ class _Sheet {
       textScaler: scaler,
       textDirection: direction,
       textAlign: align,
+      strutStyle: strut,
     )..layout(minWidth: width, maxWidth: width);
     height = painter.height;
     size = scaler.scale(style.fontSize ?? 16);
@@ -263,6 +268,7 @@ class _Flight {
     required this.scaler,
     required this.direction,
     required this.density,
+    this.strut,
   });
   final AnimationController clock;
   final SpokenScore score;
@@ -273,6 +279,7 @@ class _Flight {
   final TextScaler scaler;
   final TextDirection direction;
   final double density;
+  final StrutStyle? strut;
   _Sheet? _note, _said;
   double _width = -1;
 
@@ -291,6 +298,7 @@ class _Flight {
         direction: direction,
         align: TextAlign.start,
         density: density,
+        strut: strut,
       );
     }
     return _note!;

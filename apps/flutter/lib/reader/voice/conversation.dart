@@ -15,6 +15,7 @@ import 'audio.dart';
 import 'deeds.dart';
 import 'linger.dart';
 import 'live.dart';
+import 'open_note.dart';
 import 'tones.dart';
 
 enum TalkPhase {
@@ -95,6 +96,10 @@ class Conversation extends ChangeNotifier implements StageFeed {
   int _finishedAt = 0;
   bool working = false, saves = false;
   bool watchesWork = false, sharesWork = false;
+  OpenNote? _note;
+  NoteSpot? _toldNote;
+  bool _followsNote = false;
+  Future<void> _painting = Future.value();
   Thinking thinking = Thinking.none;
   ThinkingLog _work = ThinkingLog();
   int? chapter;
@@ -187,6 +192,31 @@ class Conversation extends ChangeNotifier implements StageFeed {
     return null;
   }
 
+  set note(OpenNote? next) {
+    _note?.removeListener(_turned);
+    _note = next?..addListener(_turned);
+  }
+
+  void _turned() {
+    final at = _note?.at;
+    if (!_followsNote || _wire == null || at == _toldNote) return;
+    _toldNote = at;
+    _send(VoicePage(page: at?.page, block: at?.block));
+  }
+
+  void _paint(VoiceWrote wrote) {
+    final mine = _session;
+    _painting = _painting.then((_) async {
+      var shown = false;
+      try {
+        shown =
+            await _note?.shows(wrote.page, wrote.change, wrote.revision) ??
+            false;
+      } on Object catch (_) {}
+      if (shown && mine == _session) _send(VoicePainted(number: wrote.number));
+    });
+  }
+
   void _report(int at) {
     if (!saves || _wire == null || _saying <= _reported) return;
     _reported = _saying;
@@ -266,7 +296,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
     _numbered = _live = _talkedOver = _begun = saves = false;
     _rang = microphoneFailed = false;
     _ringing = 0;
-    sharesWork = false;
+    sharesWork = _followsNote = false;
     _wonder();
     _quoted.clear();
     _starts.clear();
@@ -298,6 +328,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
         },
         cancelOnError: true,
       );
+      final note = _toldNote = _note?.at;
       _send(
         VoiceOpen(
           bookId: at?.bookId,
@@ -315,6 +346,9 @@ class Conversation extends ChangeNotifier implements StageFeed {
           thinks: watchesWork ? true : null,
           saves: true,
           thread: thread,
+          pages: _note == null ? null : true,
+          page: note?.page,
+          block: note?.block,
         ),
       );
     } on Object {
@@ -729,12 +763,14 @@ class Conversation extends ChangeNotifier implements StageFeed {
         :final live,
         saves: final keeps,
         :final thinks,
+        :final pages,
       ):
         _quality?.connects(_now());
         _numbered = numbered == true;
         _live = _numbered && live == true;
         saves = keeps == true;
         sharesWork = _live && watchesWork && thinks == true;
+        _followsNote = pages == true;
         _again = false;
         _offered = {...?actions};
         if (_at case final at?) {
@@ -744,6 +780,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
           ), quiet: quiet);
         }
         if (!_live) _ring();
+        _turned();
         if (phase == TalkPhase.connecting) _enter(TalkPhase.ready);
       case VoiceDenied(:final code):
         refusal = code;
@@ -767,6 +804,8 @@ class Conversation extends ChangeNotifier implements StageFeed {
         deeds?.became(outcome);
       case VoiceShow():
         _shown(frame);
+      case final VoiceWrote wrote:
+        _paint(wrote);
       case final VoiceWorking now:
         _worked(now);
       case VoiceThinking(:final text, :final source):
@@ -890,6 +929,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
 
   @override
   void dispose() {
+    note = null;
     end();
     unawaited(_shows.close());
     _state.dispose();

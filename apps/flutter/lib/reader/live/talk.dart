@@ -17,6 +17,7 @@ import '../voice/call_sound.dart';
 import '../voice/conversation.dart';
 import '../voice/deeds.dart';
 import '../voice/live.dart';
+import '../voice/open_note.dart';
 import '../voice/reader_hands.dart';
 import '../voice/scope.dart';
 import '../voice/status.dart';
@@ -67,6 +68,10 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   late final stage = StageRun(this);
+  late final note = OpenNote(
+    (page, change, revision) =>
+        desk.session.pages.reach(page, change, revision),
+  );
   final talkButton = GlobalKey();
   final writeButton = GlobalKey();
   final buttonShown = ValueNotifier(false), writeShown = ValueNotifier(false);
@@ -97,13 +102,13 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _goodbye = Future.value();
   bool _saved = false;
   bool _resume = false, _spoken = false, _wasOpen = false, _closed = false;
+  bool _onPage = false;
 
   bool get active => on.value && !leaving;
+  bool get reachable => voices?.offer.current != null && !desk.offline;
   bool get ready =>
       on.value ||
-      voices?.offer.current != null &&
-          !desk.offline &&
-          (subject != null || desk.chat.thread?['book'] is! String);
+      reachable && (subject != null || desk.chat.thread?['book'] is! String);
   CatalogBook? get subject {
     if (desk.chat.thread?['book'] case final String id) {
       return desk.chat.book?.id == id ? desk.chat.book : _known[id];
@@ -181,9 +186,27 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
 
   void start(BuildContext context) {
     if (on.value) return expand();
+    if (!ready) return;
+    _begin(context, subject, desk.chat.thread?['id'] as String?);
+  }
+
+  void startOnPage(BuildContext context, CatalogBook? about) {
+    if (on.value || !reachable) return;
+    final now = desk.chat.thread;
+    final same = now?['book'] == about?.id;
+    _begin(context, about, same ? (now?['id'] as String?) : null, onPage: true);
+  }
+
+  void _begin(
+    BuildContext context,
+    CatalogBook? about,
+    String? thread, {
+    bool onPage = false,
+  }) {
     final offer = voices?.offer.current;
-    book = subject;
-    if (offer == null || !ready) return;
+    if (offer == null) return;
+    book = about;
+    _onPage = onPage;
     desk.focus.unfocus();
     final language = Localizations.localeOf(context).toLanguageTag();
     final made = context.getInheritedWidgetOfExactType<VoiceScope>()?.create;
@@ -202,13 +225,14 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     final player = listening?.item?.player;
     _resume = player?.canPause ?? false;
     if (_resume) player!.pause();
-    _thread = desk.chat.thread?['id'] as String?;
+    _thread = thread;
     _from = desk.place;
     _past.clear();
     leaving = lost = _spoken = _saved = false;
     _joined = null;
-    expanded = on.value = true;
+    on.value = true;
     asking = offer.allowed == false;
+    expanded = asking || !onPage;
     if (asking) choice = VoiceChoice(voices!);
     WidgetsBinding.instance.addObserver(this);
     final entry = _entry = OverlayEntry(builder: (_) => LiveStage(this));
@@ -238,7 +262,9 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
               able: const ['bookmark', 'note', 'undo'],
             );
       deeds?.addListener(notifyListeners);
-      final now = talk = _create!(agent, deeds)..watchesWork = true;
+      final now = talk = _create!(agent, deeds)
+        ..watchesWork = true
+        ..note = note;
       now
         ..addListener(_changed)
         ..state.addListener(_changed);
@@ -368,6 +394,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     final wanted = voices?.offer.current;
     if (_closed || leaving || !on.value || wanted == null) return;
     if (asking || changed) {
+      if (asking && _onPage) expanded = false;
       asking = false;
       unawaited(_open(wanted));
     } else if (_wasOpen && (talk?.canSpeak ?? false)) {
@@ -523,6 +550,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     _closed = true;
     stage.dispose();
     motion.dispose();
+    note.dispose();
     buttonShown.dispose();
     writeShown.dispose();
     on.dispose();

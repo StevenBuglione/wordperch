@@ -1,6 +1,7 @@
 import '../../data/api.dart';
 import '../../data/catalog.dart';
 import '../library_session.dart';
+import '../live/talk.dart';
 
 class NotesDoors {
   const NotesDoors({
@@ -8,11 +9,13 @@ class NotesDoors {
     required this.visit,
     required this.ask,
     required this.library,
+    this.live,
   });
   final LibrarySession session;
   final void Function(CatalogBook book, String href, String? quote) visit;
   final void Function(CatalogBook? book, String? question)? ask;
   final void Function() library;
+  final LiveTalk? live;
 
   Future<CatalogBook?> book(String id) async {
     try {

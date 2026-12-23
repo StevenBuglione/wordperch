@@ -3529,6 +3529,7 @@ class ReaderStrings {
   String get pagesItalic => _language == 'es' ? "Cursiva" : kDebugMode && _language == 'en-XA' ? "⟦Îţåļîç ŏñ⟧" : "Italic";
   String pagesJournal(Object? v1) => _language == 'es' ? "$v1, diario" : kDebugMode && _language == 'en-XA' ? "⟦$v1, ĵöûŕñåļ ŏñé⟧" : "$v1, journal";
   String get pagesJournalEmpty => _language == 'es' ? "Resalta algo en este libro o escribe una página. Todo se reúne aquí, capítulo a capítulo." : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţ šöɱéţĥîñĝ îñ ţĥîš ƀööķ, öŕ ŵŕîţé å þåĝé. Îţ åļļ ĝåţĥéŕš ĥéŕé, çĥåþţéŕ ƀý çĥåþţéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "Highlight something in this book, or write a page. It all gathers here, chapter by chapter.";
+  String get pagesJustThisLine => _language == 'es' ? "Solo esta línea. ¿Qué cambio?" : kDebugMode && _language == 'en-XA' ? "⟦Ĵûšţ ţĥîš ļîñé. Ŵĥåţ šĥöûļđ Î çĥåñĝé? ŏñé ţŵŏ ţĥŕ⟧" : "Just this line. What should I change?";
   String get pagesKindCallout => _language == 'es' ? "Recuadro" : kDebugMode && _language == 'en-XA' ? "⟦Ɓöх ŏ⟧" : "Box";
   String get pagesKindChecklist => _language == 'es' ? "Lista de tareas" : kDebugMode && _language == 'en-XA' ? "⟦Çĥéçķļîšţ ŏñé⟧" : "Checklist";
   String get pagesKindHeading => _language == 'es' ? "Título de sección" : kDebugMode && _language == 'en-XA' ? "⟦Ĥéåđîñĝ ŏñ⟧" : "Heading";
@@ -3580,6 +3581,7 @@ class ReaderStrings {
   String get pagesSearch => _language == 'es' ? "Buscar en tu cuaderno" : kDebugMode && _language == 'en-XA' ? "⟦Šéåŕçĥ ýöûŕ ñöţéƀööķ ŏñé ţŵ⟧" : "Search your notebook";
   String get pagesTalk => _language == 'es' ? "Hablar de esto" : kDebugMode && _language == 'en-XA' ? "⟦Ţåļķ åƀöûţ îţ ŏñé⟧" : "Talk about it";
   String pagesTalkAbout(Object? v1) => _language == 'es' ? "Hablemos de mis notas sobre «$v1»." : kDebugMode && _language == 'en-XA' ? "⟦Ļéţ’š ţåļķ åƀöûţ ɱý ñöţéš öñ “$v1”. ŏñé ţŵŏ ţĥ⟧" : "Let’s talk about my notes on “$v1”.";
+  String get pagesTalkHere => _language == 'es' ? "Hablar de esta página" : kDebugMode && _language == 'en-XA' ? "⟦Ţåļķ åƀöûţ ţĥîš þåĝé ŏñé ţŵ⟧" : "Talk about this page";
   String get pagesToday => _language == 'es' ? "Hoy" : kDebugMode && _language == 'en-XA' ? "⟦Ţöđåý ŏñ⟧" : "Today";
   String get pagesToolQuestion => _language == 'es' ? "Añadir una pregunta" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ å ǫûéšţîöñ ŏñé⟧" : "Add a question";
   String get pagesToolQuote => _language == 'es' ? "Añadir una línea del libro" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ å ļîñé ƒŕöɱ ţĥé ƀööķ ŏñé ţŵŏ⟧" : "Add a line from the book";

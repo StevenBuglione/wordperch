@@ -23,6 +23,7 @@ class PageLine extends StatelessWidget {
     required this.check,
     required this.answer,
     this.pen,
+    this.landing,
     this.tap,
     this.visit,
     super.key,
@@ -31,7 +32,7 @@ class PageLine extends StatelessWidget {
   final NotePage page;
   final int index;
   final PageLook look;
-  final Widget? pen;
+  final Widget? pen, landing;
   final Color link;
   final void Function(int offset, String? href)? tap;
   final VoidCallback check, answer;
@@ -63,6 +64,7 @@ class PageLine extends StatelessWidget {
 
   Widget _words() =>
       pen ??
+      landing ??
       StillWords(
         block.text,
         block.marks,

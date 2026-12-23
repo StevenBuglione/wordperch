@@ -77,13 +77,30 @@ class PageDesk extends ChangeNotifier {
 
   void close(PageWriter writer) {
     _open.remove(writer);
-    if (!writer.born && (writer.page?.empty ?? true)) {
+    if (writer.bare) {
+      unawaited(_clear(writer));
+    } else if (!writer.born && (writer.page?.empty ?? true)) {
       writer.discard();
     } else {
       writer.hold(null);
       unawaited(writer.flush());
     }
     _trim();
+  }
+
+  Future<void> _clear(PageWriter writer) async {
+    await writer.refresh();
+    if (_closed || _open.contains(writer) || !writer.bare) return;
+    try {
+      await delete(writer);
+    } on ApiFailure catch (_) {}
+  }
+
+  Future<bool> reach(String page, String change, int revision) async {
+    final writer = _writers[page];
+    return writer != null &&
+        _open.contains(writer) &&
+        await writer.reach(revision, change);
   }
 
   void _trim() {

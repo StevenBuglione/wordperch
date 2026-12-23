@@ -1,0 +1,202 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../../domain/notebook/spoken_tail.dart';
+import '../../../kit.dart';
+import '../../../ui/cover_tint.dart';
+import '../../../ui/notebook/visuals/spoken_line.dart' show WordsArrival;
+import '../../i18n/language.dart';
+import '../../live/call_strip.dart';
+import '../../live/orb.dart';
+import '../../live/stage.dart';
+import '../../live/talk.dart';
+import '../../voice/live.dart';
+
+class PageTalk extends StatefulWidget {
+  const PageTalk(
+    this.live, {
+    required this.tint,
+    required this.tap,
+    required this.keys,
+    required this.safe,
+    required this.typing,
+    required this.tools,
+    required this.chosen,
+    super.key,
+  });
+  final LiveTalk live;
+  final CoverTint tint;
+  final VoidCallback tap;
+  final double keys, safe;
+  final bool typing, tools, chosen;
+
+  @override
+  State<PageTalk> createState() => PageTalkState();
+}
+
+typedef _Said = ({String text, bool reader});
+
+class PageTalkState extends State<PageTalk> {
+  final _heard = GlobalKey();
+  String? _landed;
+
+  LiveTalk get live => widget.live;
+
+  TextStyle _style(BuildContext context) => type(
+    17,
+    weight: FontWeight.w600,
+    height: 1.32,
+    tracking: -.3,
+    color: Tones.of(context).ink,
+  );
+
+  _Said? get _said {
+    final now = live.state;
+    if (now == null || live.phase == LivePhase.connecting) return null;
+    final reader = !live.answering;
+    final text = spokenTail((reader ? now.reader : now.answer)?.text ?? '');
+    if (text.isEmpty || reader && text == _landed) return null;
+    return (text: text, reader: reader);
+  }
+
+  WordsArrival? lift() {
+    final said = _said;
+    final box = _heard.currentContext?.findRenderObject();
+    if (said == null || !said.reader || box is! RenderBox || !box.hasSize) {
+      return null;
+    }
+    return WordsArrival(
+      said: said.text,
+      from: box.localToGlobal(Offset.zero) & box.size,
+      style: _style(context),
+    );
+  }
+
+  void landed(WordsArrival words) => setState(() => _landed = words.said);
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: live,
+    builder: (context, _) {
+      final on = live.active;
+      final typing = widget.typing;
+      final keys = widget.keys;
+      final low = keys > 0
+          ? keys + 8
+          : math.max<double>(widget.safe, 10) + (widget.tools ? 8 : 14);
+      return AnimatedPositioned(
+        duration: motion(context, 320),
+        curve: curve,
+        left: 16,
+        right: 16,
+        bottom: low + (widget.tools ? 66 : 0),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: motion(context, 240),
+                transitionBuilder: (child, shown) => FadeTransition(
+                  opacity: shown,
+                  child: ScaleTransition(
+                    scale: Tween(begin: .94, end: 1.0).animate(shown),
+                    alignment: Alignment.centerRight,
+                    child: child,
+                  ),
+                ),
+                child: on && !typing && !live.expanded
+                    ? _words(context)
+                    : const SizedBox(width: double.infinity),
+              ),
+            ),
+            gap(12),
+            _orb(context, on: on),
+          ],
+        ),
+      );
+    },
+  );
+
+  Widget _orb(BuildContext context, {required bool on}) {
+    final w = context.words;
+    return TextFieldTapRegion(
+      child: AnimatedScale(
+        scale: widget.typing ? .66 : 1,
+        alignment: Alignment.bottomRight,
+        duration: motion(context, 320),
+        curve: curve,
+        child: Press(
+          on ? '${liveStatus(w, live)}. ${w.composerExpand}' : w.pagesTalkHere,
+          widget.tap,
+          OrbHome(
+            live,
+            AnimatedOpacity(
+              opacity: on && live.expanded ? 0 : 1,
+              duration: motion(context, 200),
+              child: LiveOrb(live.motion, tint: widget.tint, size: pageOrb),
+            ),
+          ),
+          grow: false,
+        ),
+      ),
+    );
+  }
+
+  Widget _words(BuildContext context) {
+    final w = context.words;
+    final said = _said;
+    final status = liveStatus(w, live);
+    final waiting = widget.chosen && !live.answering && live.problem == null;
+    final text = waiting && said == null
+        ? w.pagesJustThisLine
+        : live.problem != null
+        ? status
+        : said?.text ?? status;
+    return MediaQuery.withClampedTextScaling(
+      key: const ValueKey('said'),
+      maxScaleFactor: 1.5,
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: GlassSurface(
+          radius: 28,
+          overArtwork: true,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Press(
+                  '$text. ${w.composerExpand}',
+                  live.expand,
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      18,
+                      13,
+                      2,
+                      13,
+                    ),
+                    child: AnimatedSize(
+                      duration: motion(context, 180),
+                      curve: curve,
+                      alignment: Alignment.topLeft,
+                      child: Text(
+                        text,
+                        key: _heard,
+                        style: _style(context),
+                        maxLines: 5,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  grow: false,
+                  radius: 28,
+                ),
+              ),
+              EndCall(live),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

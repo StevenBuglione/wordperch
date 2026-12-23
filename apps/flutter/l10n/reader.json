@@ -5451,6 +5451,14 @@
     "en": "Talk about it",
     "es": "Hablar de esto"
   },
+  "pagesTalkHere": {
+    "en": "Talk about this page",
+    "es": "Hablar de esta página"
+  },
+  "pagesJustThisLine": {
+    "en": "Just this line. What should I change?",
+    "es": "Solo esta línea. ¿Qué cambio?"
+  },
   "pagesTalkAbout": {
     "en": "Let’s talk about my notes on “%1$s”.",
     "es": "Hablemos de mis notas sobre «%1$s»."

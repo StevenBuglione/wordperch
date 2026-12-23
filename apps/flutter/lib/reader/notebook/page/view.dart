@@ -10,15 +10,18 @@ import '../../../domain/notebook/editing.dart';
 import '../../../domain/notebook/marks.dart';
 import '../../../domain/notebook/note_page.dart';
 import '../../../domain/notebook/steps.dart';
+import '../../../domain/notebook_visuals/spoken_words.dart';
 import '../../../kit.dart';
 import '../../../ui/glass_menu.dart';
 import '../../../ui/haptics.dart';
 import '../../../ui/notebook/pen.dart';
 import '../../../ui/notebook/settle.dart';
+import '../../../ui/notebook/visuals/spoken_line.dart';
 import '../../../ui/wp_glyph.dart';
 import '../../components.dart';
 import '../../composer/book_tint.dart';
 import '../../i18n/language.dart';
+import '../../live/talk.dart';
 import '../doors.dart';
 import '../light.dart';
 import '../titles.dart';
@@ -26,6 +29,7 @@ import 'line.dart';
 import 'look.dart';
 import 'page_picker.dart';
 import 'quote_picker.dart';
+import 'talk.dart';
 import 'tools.dart';
 import 'words_sheet.dart';
 
@@ -105,7 +109,17 @@ class NotePageViewState extends State<NotePageView>
   final places = SettlePlaces();
   String? current, carried;
   bool drawn = false;
+  final talking = GlobalKey<PageTalkState>();
+  final _landing = <String, WordsArrival?>{};
+  String? asked;
+  NotePage? _shown;
+  late int _arrivals = writer.arrivals;
+  Completer<void>? _settling;
+  Timer? _still;
+  DateTime _scrolled = DateTime(0);
+  bool _calling = false;
 
+  LiveTalk? get live => widget.doors.live;
   PageWriter get writer => widget.writer;
   NotePage? get page => writer.page;
   PageBlock? get block => switch (current) {
@@ -121,6 +135,8 @@ class NotePageViewState extends State<NotePageView>
     WidgetsBinding.instance.addObserver(this);
     writer.addListener(_changed);
     focus.addListener(_focused);
+    _shown = page;
+    live?.getReady();
     if (!writer.born) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _writeTitle();
@@ -131,6 +147,9 @@ class NotePageViewState extends State<NotePageView>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    live?.note.leave(writer.id);
+    _still?.cancel();
+    _settled();
     writer.removeListener(_changed);
     scroll.dispose();
     pen.dispose();
@@ -154,6 +173,11 @@ class NotePageViewState extends State<NotePageView>
   void _changed() {
     if (!mounted) return;
     final now = page;
+    if (writer.arrivals != _arrivals) {
+      _arrivals = writer.arrivals;
+      if ((_shown, now) case (final was?, final next?)) _arrive(was, next);
+    }
+    _shown = now;
     final order = [for (final block in now?.blocks ?? <PageBlock>[]) block.id];
     if (!_same(order, _order)) {
       if (_order.isNotEmpty) places.stir(quiet: carried != null);
@@ -174,6 +198,165 @@ class NotePageViewState extends State<NotePageView>
       }
     }
     setState(() {});
+  }
+
+  void _arrive(NotePage was, NotePage next) {
+    final fresh = [
+      for (final block in next.blocks)
+        if (was.block(block.id) case final old
+            when old == null || !block.says(old))
+          block,
+    ];
+    asked = null;
+    final watches = !typing && !_reading;
+    final words = watches ? talking.currentState?.lift() : null;
+    final home = words == null ? null : _written(words.said, was, fresh);
+    if (home != null) talking.currentState?.landed(words!);
+    for (final block in fresh) {
+      _landing[block.id] = block.id == home ? words : null;
+    }
+    _still?.cancel();
+    _still = Timer(const Duration(seconds: 5), () {
+      if (mounted) setState(_landing.clear);
+    });
+    _settled();
+    _settling = Completer<void>();
+    final anchor = _anchor(next);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (mounted && anchor != null) _steady(anchor);
+      if (mounted && watches && fresh.isNotEmpty) await _bring(fresh.first.id);
+      _settled();
+    });
+  }
+
+  void _settled() {
+    final settling = _settling;
+    _settling = null;
+    if (settling != null && !settling.isCompleted) settling.complete();
+  }
+
+  bool get _reading =>
+      scroll.hasClients && scroll.position.isScrollingNotifier.value ||
+      DateTime.now().difference(_scrolled) < const Duration(seconds: 2);
+
+  static String? _written(String said, NotePage was, List<PageBlock> fresh) {
+    String? best;
+    var most = 1;
+    for (final block in fresh) {
+      if (!block.typed || was.block(block.id) != null) continue;
+      final score = SpokenScore.of(said, block.text);
+      final shared = score.flights.length;
+      if (shared <= most || shared * 4 < score.note.length) continue;
+      most = shared;
+      best = block.id;
+    }
+    return best;
+  }
+
+  RenderBox? _boxOf(String id) =>
+      switch (_keys[id]?.currentContext?.findRenderObject()) {
+        final RenderBox box when box.hasSize => box,
+        _ => null,
+      };
+
+  ({String id, double top})? _anchor(NotePage next) {
+    if (!scroll.hasClients || scroll.offset < 40 && !typing) return null;
+    final edge = MediaQuery.paddingOf(context).top + 60;
+    final order = [
+      if (typing) ?current,
+      for (final block in _shown?.blocks ?? <PageBlock>[]) block.id,
+    ];
+    for (final id in order) {
+      if (next.at(id) < 0) continue;
+      final box = _boxOf(id);
+      if (box == null) continue;
+      final top = box.localToGlobal(Offset.zero).dy;
+      if (top + box.size.height > edge) return (id: id, top: top);
+    }
+    return null;
+  }
+
+  void _steady(({String id, double top}) anchor) {
+    final box = _boxOf(anchor.id);
+    if (box == null || !scroll.hasClients) return;
+    if (scroll.position.isScrollingNotifier.value) return;
+    final moved = box.localToGlobal(Offset.zero).dy - anchor.top;
+    if (moved.abs() < 1) return;
+    places.hold();
+    scroll.jumpTo(
+      (scroll.offset + moved).clamp(0, scroll.position.maxScrollExtent),
+    );
+  }
+
+  Future<void> _bring(String id) async {
+    final now = page;
+    if (now == null || !scroll.hasClients) return;
+    if (_boxOf(id) == null) {
+      final part = now.at(id) / math.max(1, now.blocks.length);
+      await scroll.animateTo(
+        scroll.position.maxScrollExtent * part,
+        duration: const Duration(milliseconds: 320),
+        curve: curve,
+      );
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (!mounted) return;
+    final box = _boxOf(id);
+    final line = _keys[id]?.currentContext;
+    if (box == null || line == null || !line.mounted) return;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final view = MediaQuery.of(context);
+    final low = view.size.height - view.viewPadding.bottom - 200;
+    if (top > view.padding.top + 60 && top < low) return;
+    await Scrollable.ensureVisible(
+      line,
+      alignment: .4,
+      duration: motion(context, 380),
+      curve: curve,
+    );
+  }
+
+  void _turnNote() {
+    final note = live?.note;
+    if (note == null || !mounted) return;
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    note
+      ..settled = (() => _settling?.future ?? Future<void>.value())
+      ..turn(
+        writer.born && page != null
+            ? (page: writer.id, block: block?.id ?? asked)
+            : null,
+      );
+  }
+
+  Future<void> _talk() async {
+    final live = this.live;
+    if (live == null) return;
+    Haptics.press();
+    final line = switch (block) {
+      final held? when held.typed && held.text.trim().isEmpty => null,
+      final held => held?.id,
+    };
+    if (typing) _done();
+    if (line != null) setState(() => asked = line);
+    if (live.active) {
+      if (line == null) live.expand();
+      return;
+    }
+    if (_calling) return;
+    _calling = true;
+    try {
+      final there = await writer.bear();
+      if (!mounted) return;
+      if (!there) return toast(context, context.words.composerLost);
+      final about = page?.card.book;
+      final book = about == null ? null : await widget.doors.book(about);
+      if (!mounted) return;
+      _turnNote();
+      live.startOnPage(context, book);
+    } finally {
+      _calling = false;
+    }
   }
 
   static bool _same(List<String> a, List<String> b) {
@@ -208,6 +391,7 @@ class NotePageViewState extends State<NotePageView>
   void _write(String id, [int? caret]) {
     final next = page?.block(id);
     if (next == null) return;
+    asked = null;
     if (current != id) _sweep(id);
     writer.hold(next.typed ? id : null);
     if (next.typed) {
@@ -521,7 +705,10 @@ class NotePageViewState extends State<NotePageView>
     if (!opened && mounted) toast(context, context.words.pagesPassageAway);
   }
 
-  Future<void> _open(String id) => openNotePage(context, widget.doors, id: id);
+  Future<void> _open(String id) async {
+    await openNotePage(context, widget.doors, id: id);
+    _turnNote();
+  }
 
   void _tapped(PageBlock held, int offset, String? href) {
     if (href != null && !typing) {
@@ -742,7 +929,8 @@ class NotePageViewState extends State<NotePageView>
   Widget _line(BuildContext context, PageLook look, int index) {
     final now = page!;
     final held = now.blocks[index];
-    final chosen = current == held.id;
+    final chosen = current == held.id || asked == held.id;
+    final writing = current == held.id;
     final lit = !typing || chosen;
     final prompt = held.kind == LineKind.prompt;
     final w = context.words;
@@ -752,8 +940,9 @@ class NotePageViewState extends State<NotePageView>
       index: index,
       look: look,
       link: look.accent,
-      pen: chosen && held.typed ? _pen(look, held.kind) : null,
-      tap: chosen && held.typed
+      pen: writing && held.typed ? _pen(look, held.kind) : null,
+      landing: _land(held, look),
+      tap: writing && held.typed
           ? null
           : (offset, href) => _tapped(held, offset, href),
       check: () {
@@ -812,7 +1001,7 @@ class NotePageViewState extends State<NotePageView>
                     }, 6),
               child: line,
             ),
-            if (chosen)
+            if (writing)
               PositionedDirectional(
                 end: prompt ? 2 : 0,
                 top: 0,
@@ -855,13 +1044,36 @@ class NotePageViewState extends State<NotePageView>
         CustomSemanticsAction(label: w.pagesDeleteLine): () =>
             _do(_Move.delete, held.id),
       },
-      child: Settle(places, held.id, child: dressed),
+      child: Settle(
+        places,
+        held.id,
+        child: _landing.containsKey(held.id) && _landing[held.id] == null
+            ? _Appear(key: ValueKey(held.text), child: dressed)
+            : dressed,
+      ),
     );
     return KeyedSubtree(
       key: ValueKey(held.id),
-      child: chosen
+      child: writing
           ? acting
           : ReorderableDelayedDragStartListener(index: index, child: acting),
+    );
+  }
+
+  Widget? _land(PageBlock held, PageLook look) {
+    final words = _landing[held.id];
+    if (words == null) return null;
+    final style = look.pen(held.kind).style;
+    return Padding(
+      padding: const EdgeInsets.only(right: penEnd),
+      child: SpokenLine(
+        held.text,
+        tint: look.tint,
+        arrival: words,
+        style: style,
+        strut: penStrut(style),
+        onSettled: () => setState(() => _landing.remove(held.id)),
+      ),
     );
   }
 
@@ -962,6 +1174,7 @@ class NotePageViewState extends State<NotePageView>
     final w = context.words;
     pen.link = look.accent;
     final top = edge.top + 8;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _turnNote());
     return PopScope(
       onPopInvokedWithResult: (left, _) {
         if (left) focus.unfocus();
@@ -985,56 +1198,67 @@ class NotePageViewState extends State<NotePageView>
                 GestureDetector(
                   behavior: HitTestBehavior.translucent,
                   onTap: _below,
-                  child: CustomScrollView(
-                    controller: scroll,
-                    physics: const AlwaysScrollableScrollPhysics(
-                      parent: BouncingScrollPhysics(),
-                    ),
-                    slivers: [
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(76, top, 124, 0),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 44),
-                            child: BookPlace(widget.doors, now.card),
+                  child: NotificationListener<UserScrollNotification>(
+                    onNotification: (_) {
+                      _scrolled = DateTime.now();
+                      return false;
+                    },
+                    child: CustomScrollView(
+                      controller: scroll,
+                      physics: const AlwaysScrollableScrollPhysics(
+                        parent: BouncingScrollPhysics(),
+                      ),
+                      slivers: [
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(76, top, 124, 0),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 44),
+                              child: BookPlace(widget.doors, now.card),
+                            ),
                           ),
                         ),
-                      ),
-                      SliverToBoxAdapter(child: _titleLine(context, look, now)),
-                      if (writer.trouble case final trouble?)
                         SliverToBoxAdapter(
-                          child: _trouble(context, look, trouble),
+                          child: _titleLine(context, look, now),
                         ),
-                      if (now.blocks.isEmpty)
-                        SliverToBoxAdapter(child: _firstLine(look))
-                      else
-                        SliverReorderableList(
-                          itemCount: now.blocks.length,
-                          findChildIndexCallback: (key) {
-                            return switch (key) {
-                              GlobalObjectKey(
-                                value: ValueKey<String>(value: final id),
-                              ) ||
-                              ValueKey<String>(
-                                value: final id,
-                              ) => now.at(id) < 0 ? null : now.at(id),
-                              _ => null,
-                            };
-                          },
-                          itemBuilder: (context, i) => _line(context, look, i),
-                          proxyDecorator: _lift,
-                          onReorderStart: _start,
-                          onReorderItem: _drop,
-                          onReorderEnd: _end,
+                        if (writer.trouble case final trouble?)
+                          SliverToBoxAdapter(
+                            child: _trouble(context, look, trouble),
+                          ),
+                        if (now.blocks.isEmpty)
+                          SliverToBoxAdapter(child: _firstLine(look))
+                        else
+                          SliverReorderableList(
+                            itemCount: now.blocks.length,
+                            findChildIndexCallback: (key) {
+                              return switch (key) {
+                                GlobalObjectKey(
+                                  value: ValueKey<String>(value: final id),
+                                ) ||
+                                ValueKey<String>(
+                                  value: final id,
+                                ) => now.at(id) < 0 ? null : now.at(id),
+                                _ => null,
+                              };
+                            },
+                            itemBuilder: (context, i) =>
+                                _line(context, look, i),
+                            proxyDecorator: _lift,
+                            onReorderStart: _start,
+                            onReorderItem: _drop,
+                            onReorderEnd: _end,
+                          ),
+                        if (now.linkedFrom.isNotEmpty && !typing)
+                          SliverToBoxAdapter(
+                            child: _linked(context, look, now),
+                          ),
+                        SliverToBoxAdapter(
+                          child: SizedBox(
+                            height: math.max(keys, edge.bottom) + 180,
+                          ),
                         ),
-                      if (now.linkedFrom.isNotEmpty && !typing)
-                        SliverToBoxAdapter(child: _linked(context, look, now)),
-                      SliverToBoxAdapter(
-                        child: SizedBox(
-                          height: math.max(keys, edge.bottom) + 180,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1088,6 +1312,21 @@ class NotePageViewState extends State<NotePageView>
                 ),
               ),
             if (now != null) _toolbar(context, keys, edge.bottom),
+            if (live case final live? when now != null && live.reachable)
+              _ordered(
+                4,
+                PageTalk(
+                  live,
+                  key: talking,
+                  tint: look.tint,
+                  tap: () => unawaited(_talk()),
+                  keys: keys,
+                  safe: edge.bottom,
+                  typing: typing,
+                  tools: typing && current != _title,
+                  chosen: asked != null,
+                ),
+              ),
           ],
         ),
       ),
@@ -1328,6 +1567,23 @@ class NotePageViewState extends State<NotePageView>
       ),
     );
   }
+}
+
+class _Appear extends StatelessWidget {
+  const _Appear({required this.child, super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: motion(context, 480),
+    curve: curve,
+    child: child,
+    builder: (context, t, child) => Opacity(
+      opacity: t,
+      child: Transform.translate(offset: Offset(0, 10 * (1 - t)), child: child),
+    ),
+  );
 }
 
 class _Grip extends StatelessWidget {

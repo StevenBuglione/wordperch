@@ -1054,6 +1054,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
                       )
                     : null,
                 library: () => tab(Destination.library),
+                live: widget.reader.canAsk && newChatOn(context)
+                    ? hub.live
+                    : null,
               ),
               active: selected == Destination.notebook,
               older: olderNotes || highlights,

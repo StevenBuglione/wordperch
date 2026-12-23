@@ -5,8 +5,10 @@ typedef PagesReply = ({Object body, int status});
 
 class SamplePages {
   SamplePages(this.empty, this.sources) {
+    latest = this;
     if (!empty) _fill();
   }
+  static SamplePages? latest;
   final bool empty;
   final List<Json> Function(String book) sources;
 
@@ -15,6 +17,7 @@ class SamplePages {
   final _pages = <String, Json>{};
   final _blocks = <String, List<Json>>{};
   final _gone = <String, (Json, List<Json>)>{};
+  final _before = <String, (Json, List<Json>)>{};
   int _turn = 0;
 
   static Json _block(
@@ -578,9 +581,10 @@ class SamplePages {
           _pages[page['id'] as String] = page;
           _blocks[page['id'] as String] = blocks;
         }
+        final back = undo(change);
         return _ok({
           'change': _change('', 'undo-$change'),
-          'pages': <Object>[],
+          'pages': [if (back != null) _card(back.page)],
           'removed': <Object>[],
           'kept': <Object>[],
         });
@@ -626,7 +630,35 @@ class SamplePages {
     );
   }
 
-  PagesReply _edit(String id, Json input) {
+  List<Json> lines(String id) => _blocks[id] ?? const [];
+
+  ({String page, String change, int revision})? write(
+    String id,
+    List<Json> operations,
+  ) {
+    final page = _pages[id];
+    if (page == null) return null;
+    final change = 'talk-${_turn++}';
+    _before[change] = (page, _blocks[id]!);
+    _edit(id, {
+      'operationId': change,
+      'revision': page['revision'],
+      'operations': operations,
+    }, author: 'agent');
+    return (page: id, change: change, revision: _pages[id]!['revision'] as int);
+  }
+
+  ({String page, String change, int revision})? undo(String change) {
+    final kept = _before.remove(change);
+    final id = kept?.$1['id'] as String?;
+    if (kept == null || id == null || !_pages.containsKey(id)) return null;
+    final revision = (_pages[id]!['revision'] as int) + 1;
+    _pages[id] = {...kept.$1, 'revision': revision};
+    _blocks[id] = kept.$2;
+    return (page: id, change: 'undo-$change', revision: revision);
+  }
+
+  PagesReply _edit(String id, Json input, {String author = 'reader'}) {
     final page = _pages[id]!;
     if (input['revision'] != page['revision']) {
       return (body: {'code': 'notebook_changed', ..._whole(id)}, status: 409);
@@ -656,7 +688,7 @@ class SamplePages {
             'spans': <Object>[],
             'sources': <Object>[],
             ...block,
-            'author': 'reader',
+            'author': author,
             'revision': revision,
           });
         case 'change' when at >= 0:
@@ -666,7 +698,7 @@ class SamplePages {
             for (final entry in op.entries)
               if (entry.key != 'type' && entry.key != 'block')
                 entry.key: entry.value,
-            'author': 'reader',
+            'author': author,
             'revision': revision,
           };
         case 'move' when at >= 0:
