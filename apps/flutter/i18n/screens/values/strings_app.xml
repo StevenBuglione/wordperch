@@ -39,12 +39,7 @@
     <string name="app_alerts_kind_new_books">New books on your server</string>
     <string name="app_alerts_kind_xray">X-Ray guides ready</string>
     <string name="app_alerts_kind_admin">Replies from your admin</string>
-    <string name="app_alerts_route_every">Every screen</string>
-    <string name="app_alerts_route_phone">Phones only</string>
-    <string name="app_alerts_route_inbox">Inbox only</string>
-    <string name="app_alerts_off">Off</string>
     <string name="app_alerts_quiet_21_7">9 PM to 7 AM</string>
-    <string name="app_alerts_quiet_22_7">10 PM to 7 AM</string>
     <string name="app_alerts_quiet_23_8">11 PM to 8 AM</string>
     <string name="app_alerts_reminder_19">7 PM</string>
     <string name="app_alerts_reminder_20">8 PM</string>
@@ -63,8 +58,7 @@
     <string name="app_alerts_closed_unavailable_hint">Alerts reach this %1$s only while WordPerch is open. %2$s</string>
     <string name="app_alerts_closed_unavailable">Alerts reach this %1$s only while WordPerch is open.</string>
     <string name="app_alerts_closed_failed">Couldn't reach your server to set up alerts while WordPerch is closed. They work while it's open.</string>
-    <string name="app_alerts_closed_none_phone">No kind of news is set to alert on this %1$s. Choose Every screen or Phones only above.</string>
-    <string name="app_alerts_closed_none">No kind of news is set to alert on this %1$s. Choose Every screen above.</string>
+    <string name="app_alerts_closed_none_phone">Turn on a kind of news above to get alerts on this %1$s.</string>
     <string name="app_alerts_closed_off">Alerts are off on this %1$s. News still waits in your Inbox.</string>
 
     <!-- Navigation -->

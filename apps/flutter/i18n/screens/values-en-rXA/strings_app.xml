@@ -36,12 +36,7 @@
     <string name="app_alerts_kind_new_books">⟦Ñéŵ ƀööķš öñ ýöûŕ šéŕʋéŕ ŏñé ţŵŏ⟧</string>
     <string name="app_alerts_kind_xray">⟦Х-Ŕåý ĝûîđéš ŕéåđý ŏñé ţ⟧</string>
     <string name="app_alerts_kind_admin">⟦Ŕéþļîéš ƒŕöɱ ýöûŕ åđɱîñ ŏñé ţŵŏ⟧</string>
-    <string name="app_alerts_route_every">⟦Éʋéŕý šçŕééñ ŏñé⟧</string>
-    <string name="app_alerts_route_phone">⟦Þĥöñéš öñļý ŏñé⟧</string>
-    <string name="app_alerts_route_inbox">⟦Îñƀöх öñļý ŏñé⟧</string>
-    <string name="app_alerts_off">⟦Öƒƒ ŏ⟧</string>
     <string name="app_alerts_quiet_21_7">⟦9 ÞṀ ţö 7 ÅṀ ŏñé⟧</string>
-    <string name="app_alerts_quiet_22_7">⟦10 ÞṀ ţö 7 ÅṀ ŏñé⟧</string>
     <string name="app_alerts_quiet_23_8">⟦11 ÞṀ ţö 8 ÅṀ ŏñé⟧</string>
     <string name="app_alerts_reminder_19">⟦7 ÞṀ ŏ⟧</string>
     <string name="app_alerts_reminder_20">⟦8 ÞṀ ŏ⟧</string>
@@ -56,8 +51,7 @@
     <string name="app_alerts_closed_unavailable_hint">⟦Åļéŕţš ŕéåçĥ ţĥîš %1$s öñļý ŵĥîļé ŴöŕđÞéŕçĥ îš öþéñ. %2$s ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
     <string name="app_alerts_closed_unavailable">⟦Åļéŕţš ŕéåçĥ ţĥîš %1$s öñļý ŵĥîļé ŴöŕđÞéŕçĥ îš öþéñ. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="app_alerts_closed_failed">⟦Çöûļđñ'ţ ŕéåçĥ ýöûŕ šéŕʋéŕ ţö šéţ ûþ åļéŕţš ŵĥîļé ŴöŕđÞéŕçĥ îš çļöšéđ. Ţĥéý ŵöŕķ ŵĥîļé îţ'š öþéñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх š⟧</string>
-    <string name="app_alerts_closed_none_phone">⟦Ñö ķîñđ öƒ ñéŵš îš šéţ ţö åļéŕţ öñ ţĥîš %1$s. Çĥööšé Éʋéŕý šçŕééñ öŕ Þĥöñéš öñļý åƀöʋé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧</string>
-    <string name="app_alerts_closed_none">⟦Ñö ķîñđ öƒ ñéŵš îš šéţ ţö åļéŕţ öñ ţĥîš %1$s. Çĥööšé Éʋéŕý šçŕééñ åƀöʋé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
+    <string name="app_alerts_closed_none_phone">⟦Ţûŕñ öñ å ķîñđ öƒ ñéŵš åƀöʋé ţö ĝéţ åļéŕţš öñ ţĥîš %1$s. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧</string>
     <string name="app_alerts_closed_off">⟦Åļéŕţš åŕé öƒƒ öñ ţĥîš %1$s. Ñéŵš šţîļļ ŵåîţš îñ ýöûŕ Îñƀöх. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
     <string name="app_tab_home">⟦Ĥöɱé ŏ⟧</string>
     <string name="app_tab_library">⟦Ļîƀŕåŕý ŏñ⟧</string>

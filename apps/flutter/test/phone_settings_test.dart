@@ -280,10 +280,7 @@ void main() {
     };
     Future<ReadingSettings> open() => ReadingSettings.open(
       null,
-      read: (keys) async => {
-        for (final key in keys)
-          if (stored[key] case final value?) key: value,
-      },
+      read: (keys) async => {for (final key in keys) key: ?stored[key]},
       write: (changes) async => changes.forEach((key, value) {
         if (value == null) {
           stored.remove(key);

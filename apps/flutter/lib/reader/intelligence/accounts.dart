@@ -144,6 +144,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
       ];
       final models = ModelControls(
         ReadingModels(remote.api, remote.reader),
+        overview: !phone,
         key: ObjectKey(list),
       );
       return ListView(

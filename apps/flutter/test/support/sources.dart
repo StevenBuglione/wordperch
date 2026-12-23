@@ -37,7 +37,6 @@ Map<String, String> shownText(String path) {
   return {
     for (final literal in _literal.allMatches(code))
       if (literal[1]!.contains(' ')) literal[1]!: literal[1]!,
-    for (final word in _words.allMatches(code))
-      if (_messages[word[1]!] case final text?) word[1]!: text,
+    for (final word in _words.allMatches(code)) word[1]!: ?_messages[word[1]!],
   };
 }

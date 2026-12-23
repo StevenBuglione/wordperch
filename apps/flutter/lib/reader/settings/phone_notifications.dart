@@ -4,6 +4,7 @@ import '../../data/reader_account.dart';
 import '../../domain/settings_map.dart';
 import '../account_controls.dart';
 import '../alert_controls.dart';
+import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import 'phone_rows.dart';
@@ -25,8 +26,10 @@ class PhoneNotificationsPage extends StatelessWidget {
               final changed = await account.change(key, next);
               if (alerting &&
                   session.alerts.device != null &&
-                  !session.alerts.enabled) {
-                await session.alerts.enable(true);
+                  !session.alerts.enabled &&
+                  !await session.alerts.enable(true) &&
+                  context.mounted) {
+                toast(context, w.settingsAlertsBlocked(w.settingsThisPhone));
               }
               await session.alerts.changed(changed);
               return changed;

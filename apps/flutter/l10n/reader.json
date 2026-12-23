@@ -159,14 +159,6 @@
     "en": "Chapter %1$d% · %2$s left",
     "es": "Capítulo %1$d % · Quedan %2$s"
   },
-  "clientFocusProgress": {
-    "en": "Chapter progress in Focus",
-    "es": "Progreso del capítulo en Enfoque"
-  },
-  "clientPageProgress": {
-    "en": "Chapter progress in Page",
-    "es": "Progreso del capítulo en Página"
-  },
   "clientChapterProgress": {
     "en": "Chapter progress",
     "es": "Progreso del capítulo"
@@ -326,10 +318,6 @@
   "clientDeleteThisSmartShelf": {
     "en": "Delete this smart shelf?",
     "es": "¿Eliminar esta estantería inteligente?"
-  },
-  "clientDeliveryNote": {
-    "en": "“Inbox only” keeps updates here without an alert. Choose Off to stop receiving them.",
-    "es": "«Solo bandeja de entrada» guarda las novedades aquí sin avisarte. Elige Desactivado para dejar de recibirlas."
   },
   "clientDiscardThisDraft": {
     "en": "Discard this draft?",
@@ -1071,14 +1059,6 @@
     "en": "Sign in as the owner to manage this server.",
     "es": "Inicia sesión como propietario para administrar este servidor."
   },
-  "clientSilenceReading": {
-    "en": "Silence while reading",
-    "es": "Silenciar al leer"
-  },
-  "clientSilenceReadingNote": {
-    "en": "Pause alerts on all devices until you stop reading.",
-    "es": "Pausa los avisos en todos tus dispositivos hasta que dejes de leer."
-  },
   "clientSlower": {
     "en": "Slower",
     "es": "Más despacio"
@@ -1490,10 +1470,6 @@
   "accessRejected": {
     "en": "Check your details and try again.",
     "es": "Revisa tus datos e inténtalo de nuevo."
-  },
-  "rsvpAppearance": {
-    "en": "Focus Appearance",
-    "es": "Apariencia de Enfoque"
   },
   "rsvpThemes": {
     "en": "Themes & Settings",
