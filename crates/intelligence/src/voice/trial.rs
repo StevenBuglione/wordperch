@@ -16,7 +16,7 @@ pub async fn trial(agent: &dyn VoiceAgent, ask: bool) -> Result<Trial, Failure> 
         language: "en".to_owned(),
         ..Conversation::default()
     };
-    let mut talking = agent.open("", talk).await?;
+    let mut talking = agent.open("", talk, None).await?;
     let started = Instant::now();
     let mut found = Trial {
         answer: String::new(),
@@ -57,6 +57,8 @@ async fn answered(talking: &mut dyn Talking, found: &mut Trial) -> Result<(), Fa
                 | Output::Reasoning { .. }
                 | Output::Heard { .. }
                 | Output::Proposed { .. }
+                | Output::Called { .. }
+                | Output::Work { .. }
                 | Output::UsedTool(_)
                 | Output::Usage(_)
                 | Output::Account(_)

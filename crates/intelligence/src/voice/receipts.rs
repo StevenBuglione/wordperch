@@ -48,13 +48,14 @@ pub fn record(db: &Connection, saving: &Saving<'_>, now: i64) -> Result<()> {
 
 fn stored(db: &Connection, reader: &str, id: &str, now: i64) -> Result<Stored> {
     db.query_row(
-        "SELECT kind,target_id,made,undone_at IS NOT NULL,undo_until FROM voice_action WHERE id=? AND principal_id=?",
+        "SELECT kind,target_id,made,undone_at IS NOT NULL,undo_until,book_id FROM voice_action WHERE id=? AND principal_id=?",
         [id, reader],
         |r| {
             let (made, undone, undo_until): (bool, bool, i64) = (r.get(2)?, r.get(3)?, r.get(4)?);
             Ok(Stored {
                 receipt: Receipt {
                     id: id.to_owned(),
+                    book: r.get(5)?,
                     kind: r.get(0)?,
                     target: r.get(1)?,
                     undone,

@@ -206,7 +206,7 @@ impl Session {
                 self.muted = true;
             }
             Input::Audio(_) | Input::Text(_) => self.muted = false,
-            Input::Line(_) | Input::Exited(_) | Input::Stop => {}
+            Input::Line(_) | Input::Noticed(_) | Input::Returned { .. } | Input::Exited(_) | Input::Stop => {}
         }
         arm(&mut live.store, self.bounds)?;
         let guest = live.plugin.wordperch_plugin_harness();
@@ -241,7 +241,8 @@ impl Session {
     }
 
     fn wanted(&mut self, output: &Output) -> bool {
-        let (Output::Answer { answer, .. } | Output::Audio { answer, .. }) = output else {
+        let (Output::Answer { answer, .. } | Output::Audio { answer, .. } | Output::Called { answer, .. }) = output
+        else {
             return true;
         };
         self.newest = self.newest.max(*answer);
@@ -289,6 +290,10 @@ fn size(output: &Output) -> usize {
             | Output::Heard { text, .. } => text.len(),
             Output::Audio { pcm, .. } => pcm.len(),
             Output::Proposed { action, .. } => action.len(),
+            Output::Called {
+                call, name, arguments, ..
+            } => call.len() + name.len() + arguments.len(),
+            Output::Work { id, .. } => id.len(),
             Output::Usage(usage) => usage.model.as_ref().map_or(0, String::len),
             Output::Models(models) => models.iter().map(model_size).sum(),
             Output::Ended(Outcome::Failed(failure)) => failure.detail.as_ref().map_or(0, String::len),

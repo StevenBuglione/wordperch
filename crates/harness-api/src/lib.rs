@@ -15,8 +15,9 @@ mod voice;
 pub use harness::{Argument, HarnessSpec, Launch, ToolServer, Values};
 pub use protocol::{Guard, Protocol};
 pub use session::{
-    AccountState, Conversation, Failure, Fault, Harness, Harnesses, Image, Input, Loaded, Model, Opened, Operation,
-    OperationKind, Outcome, Output, Pending, Problem, Session, Supplied, Support, Task, Tools, Usage,
+    AccountState, Conversation, EarlierMessage, Failure, Fault, Harness, Harnesses, Image, Input, Loaded, Model,
+    Opened, Operation, OperationKind, Outcome, Output, Pending, Problem, Session, Speaker, Supplied, Support, Task,
+    Tools, Usage, VoiceFunction, WorkState,
 };
 pub use supply::{LibrarySource, ProgramSignIn, Source, Supply, SupplyLimits};
 pub use voice::{ACTIONS, MODEL_SETTING, VoiceName, VoiceSpec};

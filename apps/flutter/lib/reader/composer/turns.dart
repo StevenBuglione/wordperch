@@ -456,6 +456,7 @@ class Answer extends StatelessWidget {
   Widget build(BuildContext context) {
     final body = bodyText(message);
     final cites = parts(message, 'citation').toList();
+    final pictures = keptPictures(message);
     final task = desk.chat.feed?.state.tasks[message['task']];
     final problem = problemText(message, task);
     final next = last ? suggestions(message) : const <String>[];
@@ -502,8 +503,7 @@ class Answer extends StatelessWidget {
               padding: const EdgeInsets.only(top: 8),
               child: text(problem, 15, color: muted),
             ),
-          for (final page in parts(message, 'moments'))
-            KeptMoments(items(page, 'items').toList(), colors),
+          if (pictures.isNotEmpty) KeptMoments(pictures, colors),
           if (cites.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),

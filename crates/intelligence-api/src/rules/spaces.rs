@@ -94,6 +94,51 @@ pub fn lesson(text: &str) -> Result<String, Failure> {
     Ok(text)
 }
 
+const FORGETS: [&str; 24] = [
+    "forget",
+    "unlearn",
+    "erase",
+    "delete",
+    "remove",
+    "olvida",
+    "olvide",
+    "olvídalo",
+    "olvidar",
+    "borra",
+    "borrar",
+    "elimina",
+    "eliminar",
+    "oublie",
+    "oubliez",
+    "oublier",
+    "efface",
+    "vergiss",
+    "vergesst",
+    "lösche",
+    "dimentica",
+    "cancella",
+    "esquece",
+    "apaga",
+];
+const UNSAID: [&str; 18] = [
+    "not", "never", "no", "nunca", "pas", "jamais", "nicht", "non", "mai", "não", "ne", "i", "we", "they", "people",
+    "always", "nie", "ni",
+];
+
+pub fn asks_to_forget(said: &str) -> bool {
+    let said = said.to_lowercase().replace(['’', '\''], "");
+    let said: Vec<&str> = said
+        .split(|c: char| !utf16::is_letter_or_digit(c))
+        .filter(|word| !word.is_empty())
+        .collect();
+    let refused = |word: &&str| UNSAID.contains(word) || word.len() > 3 && word.ends_with("nt");
+    said.iter().enumerate().any(|(at, word)| {
+        let before = said.get(at.saturating_sub(1)..at).unwrap_or_default();
+        let after = said.get(at + 1).filter(|word| ["pas", "nicht"].contains(word));
+        FORGETS.contains(word) && !before.iter().any(refused) && after.is_none()
+    })
+}
+
 const FILLER: [&str; 22] = [
     "a", "an", "the", "is", "are", "was", "were", "be", "that", "this", "of", "to", "reader", "readers", "they",
     "their", "you", "your", "and", "very", "really", "still",
@@ -277,6 +322,28 @@ mod tests {
             "Thinks the war of 1914 shaped Mara.",
         ] {
             assert!(lesson(text).is_ok(), "{text}");
+        }
+    }
+
+    #[test]
+    fn only_a_request_to_forget_forgets() {
+        for said in [
+            "Please forget that.",
+            "Can you forget I suspected Mara?",
+            "Actually, delete what you kept about the ferry",
+            "Olvídalo, por favor",
+        ] {
+            assert!(asks_to_forget(said), "{said}");
+        }
+        for said in [
+            "Don't forget that I like Jory",
+            "I forget who Jory is",
+            "Never forget this",
+            "No olvides esto",
+            "N'oublie pas la lampe",
+            "Who lit the lamp?",
+        ] {
+            assert!(!asks_to_forget(said), "{said}");
         }
     }
 

@@ -35,6 +35,8 @@ impl Turns for OneTurn {
         }
     }
 
+    fn renew(&self, _token: &str) {}
+
     fn close(&self, token: &str) {
         let mut closed = self.closed.lock().unwrap_or_else(PoisonError::into_inner);
         closed.push(token.to_owned());

@@ -79,7 +79,7 @@ macro agent_harness_contract
 macro translator
 macro voice_agent_checks
 macro voice_agent_contract
-pub use bindings :: exports :: wordperch :: plugin :: harness :: { AccountState , AnswerAudio , AnswerPiece , Conversation , Failure , HeardPiece , Image , Input , Model , Operation , OperationKind , Outcome , Output , Piece , Problem , ProposedAction , Support , Task , Tools , Usage , } ;
+pub use bindings :: exports :: wordperch :: plugin :: harness :: { AccountState , AgentWork , AnswerAudio , AnswerPiece , Conversation , EarlierMessage , Failure , FunctionCall , FunctionResult , HeardPiece , Image , Input , Model , Operation , OperationKind , Outcome , Output , Piece , Problem , ProposedAction , Speaker , Support , Task , Tools , Usage , VoiceFunction , WorkState , } ;
 pub use translator :: { REVISION , Replies , Translator } ;
 rehearsal::# [derive (Debug)] pub struct Rehearsal < T , S > { bench : Bench < T > , service : S , wire : VecDeque < Value > , asked : usize , told : usize , }
 rehearsal::# [derive (Debug)] pub struct Rehearsed < F > { pub actions : Vec < String > , pub typed : bool , pub open : F , }

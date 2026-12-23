@@ -27,6 +27,20 @@ pub struct Turn {
     pub text: String,
 }
 
+#[derive(Debug, Clone)]
+pub struct Aloud {
+    pub guide: String,
+    pub tools: Arc<dyn wordperch_voice_api::LiveTools>,
+}
+
+impl PartialEq for Aloud {
+    fn eq(&self, other: &Self) -> bool {
+        self.guide == other.guide && Arc::ptr_eq(&self.tools, &other.tools)
+    }
+}
+
+impl Eq for Aloud {}
+
 #[derive(Clone)]
 pub struct TaskRequest {
     pub reader: String,
@@ -50,6 +64,7 @@ pub struct TaskRequest {
     pub study: Option<StudySpec>,
     pub max_cost: Option<i64>,
     pub prose: bool,
+    pub aloud: Option<Aloud>,
     pub on_reference: TextFn,
     pub on_text: TextFn,
     pub on_reasoning: ReasoningFn,
@@ -87,6 +102,7 @@ impl TaskRequest {
             study: None,
             max_cost: None,
             prose: false,
+            aloud: None,
             on_reference: Arc::new(|_| {}),
             on_text: Arc::new(|_| {}),
             on_reasoning: Arc::new(|_, _| {}),
@@ -101,6 +117,7 @@ impl TaskRequest {
             book: self.book.clone(),
             thread: self.thread.clone(),
             id: self.turn.clone(),
+            live: self.aloud.as_ref().map(|aloud| Arc::clone(&aloud.tools)),
             spoken: false,
         }
     }

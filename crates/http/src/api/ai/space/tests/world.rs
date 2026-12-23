@@ -19,16 +19,16 @@ use super::super::super::{route, serve};
 use super::script::{Script, Step, entry};
 use crate::{Services as _, Tested};
 
-pub(super) const BOOK: &str = "work-lantern";
-pub(super) const OTHER_BOOK: &str = "work-river";
-pub(super) const ANN: &str = "r1";
-pub(super) const BOB: &str = "r2";
+pub(in crate::api) const BOOK: &str = "work-lantern";
+pub(in crate::api) const OTHER_BOOK: &str = "work-river";
+pub(in crate::api) const ANN: &str = "r1";
+pub(in crate::api) const BOB: &str = "r2";
 const ORIGIN: &str = "https://books.test";
 
-pub(super) struct World {
-    pub(super) api: Arc<Api<Tested>>,
-    pub(super) db: Connection,
-    pub(super) script: Arc<Script>,
+pub(in crate::api) struct World {
+    pub(in crate::api) api: Arc<Api<Tested>>,
+    pub(in crate::api) db: Connection,
+    pub(in crate::api) script: Arc<Script>,
     _kavita: FakeKavita,
     _state: tempfile::TempDir,
 }
@@ -37,12 +37,12 @@ fn cookie_of(reader: &str) -> String {
     if reader == ANN { "A" } else { "B" }.repeat(43)
 }
 
-pub(super) fn lines(line: &str, times: usize) -> String {
+pub(in crate::api) fn lines(line: &str, times: usize) -> String {
     let lines: Vec<String> = (1..=times).map(|n| line.replace('#', &n.to_string())).collect();
     lines.join("\n\n")
 }
 
-pub(super) fn first_text() -> [(&'static str, String); 3] {
+pub(in crate::api) fn first_text() -> [(&'static str, String); 3] {
     [
         (
             "one",
@@ -77,7 +77,7 @@ fn seed(db: &Connection, base: &str, keys: [(&str, i64, &[u8]); 2]) {
 }
 
 impl World {
-    pub(super) fn new() -> Self {
+    pub(in crate::api) fn new() -> Self {
         let state = tempfile::tempdir().unwrap();
         wordperch_store::migrate(state.path(), &state.path().join("assets")).unwrap();
         let db = Connection::open(state.path().join(wordperch_store::DATABASE_FILE)).unwrap();
@@ -132,7 +132,7 @@ impl World {
         world
     }
 
-    pub(super) fn edition(&self, id: &str, book: &str, sections: &[(&str, String)]) {
+    pub(in crate::api) fn edition(&self, id: &str, book: &str, sections: &[(&str, String)]) {
         self.db
             .execute(
                 "INSERT INTO reading_edition(id,series_id,source_sha256,text_version) VALUES(?1,?2,?1,'v')",
@@ -160,7 +160,7 @@ impl World {
         }
     }
 
-    pub(super) fn open_at(&self, reader: &str, edition: &str, href: &str, offset: i32) {
+    pub(in crate::api) fn open_at(&self, reader: &str, edition: &str, href: &str, offset: i32) {
         self.db
             .execute(
                 "INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision) VALUES(?,?,?,?,1)
@@ -170,7 +170,7 @@ impl World {
             .unwrap();
     }
 
-    pub(super) fn read(&self, reader: &str, edition: &str, href: &str, end: i32) {
+    pub(in crate::api) fn read(&self, reader: &str, edition: &str, href: &str, end: i32) {
         self.db
             .execute(
                 "INSERT OR REPLACE INTO confirmed_reading_range VALUES(?,?,?,0,?)",
@@ -180,7 +180,13 @@ impl World {
         self.open_at(reader, edition, href, end);
     }
 
-    pub(super) async fn send(&self, reader: &str, method: Method, path: &str, body: Option<&Value>) -> (u16, Value) {
+    pub(in crate::api) async fn send(
+        &self,
+        reader: &str,
+        method: Method,
+        path: &str,
+        body: Option<&Value>,
+    ) -> (u16, Value) {
         let local = path.split('?').next().unwrap();
         let request = Request::builder()
             .method(method.clone())
@@ -197,17 +203,17 @@ impl World {
         (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
     }
 
-    pub(super) async fn get(&self, reader: &str, path: &str) -> Value {
+    pub(in crate::api) async fn get(&self, reader: &str, path: &str) -> Value {
         let (status, body) = self.send(reader, Method::GET, path, None).await;
         assert_eq!(status, 200, "{path}: {body}");
         body
     }
 
-    pub(super) async fn space(&self, reader: &str) -> Value {
+    pub(in crate::api) async fn space(&self, reader: &str) -> Value {
         self.get(reader, &format!("me/ai/books/{BOOK}/space")).await
     }
 
-    pub(super) async fn chat_about(&self, reader: &str, book: Option<&str>) -> String {
+    pub(in crate::api) async fn chat_about(&self, reader: &str, book: Option<&str>) -> String {
         let (status, made) = self
             .send(
                 reader,
@@ -220,11 +226,11 @@ impl World {
         made["id"].as_str().unwrap().to_owned()
     }
 
-    pub(super) async fn chat(&self, reader: &str) -> String {
+    pub(in crate::api) async fn chat(&self, reader: &str) -> String {
         self.chat_about(reader, Some(BOOK)).await
     }
 
-    pub(super) async fn ask_model(
+    pub(in crate::api) async fn ask_model(
         &self,
         model: &str,
         reader: &str,
@@ -237,7 +243,7 @@ impl World {
             .await
     }
 
-    pub(super) async fn ask_with(
+    pub(in crate::api) async fn ask_with(
         &self,
         reader: &str,
         thread: &str,
@@ -273,11 +279,11 @@ impl World {
         panic!("the answer never came");
     }
 
-    pub(super) async fn ask(&self, reader: &str, thread: &str, text: &str, steps: Vec<Step>) -> Value {
+    pub(in crate::api) async fn ask(&self, reader: &str, thread: &str, text: &str, steps: Vec<Step>) -> Value {
         self.ask_model("small", reader, thread, text, steps).await
     }
 
-    pub(super) async fn told(&self, reader: &str, tool: &'static str, arguments: Value) -> Value {
+    pub(in crate::api) async fn told(&self, reader: &str, tool: &'static str, arguments: Value) -> Value {
         let thread = self.chat(reader).await;
         self.ask(
             reader,
@@ -289,23 +295,23 @@ impl World {
         self.last_told()
     }
 
-    pub(super) fn last_told(&self) -> Value {
+    pub(in crate::api) fn last_told(&self) -> Value {
         self.script.told.lock().unwrap().last().cloned().unwrap_or_default()
     }
 
-    pub(super) fn known(&self) -> Option<String> {
+    pub(in crate::api) fn known(&self) -> Option<String> {
         self.script.asked.lock().unwrap().last().unwrap().known.clone()
     }
 
-    pub(super) fn requests(&self) -> usize {
+    pub(in crate::api) fn requests(&self) -> usize {
         self.script.asked.lock().unwrap().len()
     }
 
-    pub(super) fn count(&self, sql: &str) -> i64 {
+    pub(in crate::api) fn count(&self, sql: &str) -> i64 {
         self.db.query_row(sql, [], |r| r.get(0)).unwrap()
     }
 
-    pub(super) fn old_chat(&self, reader: &str, id: &str, question: &str, answer: &str) {
+    pub(in crate::api) fn old_chat(&self, reader: &str, id: &str, question: &str, answer: &str) {
         self.db
             .execute(
                 "INSERT INTO ai_thread(id,principal_id,title,mode,book_id,book_title,created_at,updated_at,last_line)
@@ -332,7 +338,7 @@ impl World {
         }
     }
 
-    pub(super) fn unanswered(&self, reader: &str, id: &str, question: &str, at: i64) {
+    pub(in crate::api) fn unanswered(&self, reader: &str, id: &str, question: &str, at: i64) {
         self.db
             .execute(
                 "INSERT OR IGNORE INTO ai_thread(id,principal_id,title,mode,book_id,book_title,created_at,updated_at)
@@ -355,7 +361,7 @@ impl World {
             .unwrap();
     }
 
-    pub(super) fn many_chats(&self, reader: &str, count: i64) {
+    pub(in crate::api) fn many_chats(&self, reader: &str, count: i64) {
         self.db.execute_batch("BEGIN").unwrap();
         for n in 1..=count {
             let id = format!("many-{n:03}");
@@ -375,7 +381,7 @@ impl World {
         self.db.execute_batch("COMMIT").unwrap();
     }
 
-    pub(super) fn many_items(&self, reader: &str, count: i64) {
+    pub(in crate::api) fn many_items(&self, reader: &str, count: i64) {
         self.db.execute_batch("BEGIN").unwrap();
         for n in 1..=count {
             self.db
@@ -399,11 +405,11 @@ impl World {
         self.db.execute_batch("COMMIT").unwrap();
     }
 
-    pub(super) fn ledgers(&self) -> &Ledgers {
+    pub(in crate::api) fn ledgers(&self) -> &Ledgers {
         &self.api.ledgers
     }
 
-    pub(super) fn follow(&self, reader: &str) -> impl Future<Output = Vec<Value>> {
+    pub(in crate::api) fn follow(&self, reader: &str) -> impl Future<Output = Vec<Value>> {
         let mut feed = self.api.threads().unwrap().tasks().subscribe(reader).unwrap();
         async move {
             use wordperch_intelligence_api::tasks::wire::{Mode, Wire as _};
@@ -416,7 +422,7 @@ impl World {
     }
 }
 
-pub(super) fn text_of(message: &Value) -> String {
+pub(in crate::api) fn text_of(message: &Value) -> String {
     let parts = message["parts"].as_array().unwrap().iter();
     let texts = parts.filter(|part| part["type"] == "text");
     texts
@@ -425,7 +431,7 @@ pub(super) fn text_of(message: &Value) -> String {
         .join("\n")
 }
 
-pub(super) fn citations(message: &Value) -> Vec<Value> {
+pub(in crate::api) fn citations(message: &Value) -> Vec<Value> {
     let parts = message["parts"].as_array().unwrap().iter();
     parts.filter(|part| part["origin"] == "chat").cloned().collect()
 }

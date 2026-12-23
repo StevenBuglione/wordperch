@@ -30,7 +30,6 @@ pub(super) struct Driver {
     pub(super) local_addr: SocketAddr,
     pub(super) mid: Mid,
     pub(super) expected_channel: ChannelId,
-    pub(super) actions: Vec<String>,
     pub(super) encoder: Box<OpusEncoder>,
     pub(super) decoder: Box<OpusDecoder>,
     pub(super) cmd: mpsc::Receiver<Command>,
@@ -276,10 +275,6 @@ impl Driver {
                 true
             }
             "turn.done" => self.handle_turn_done(&value).await,
-            "delegation.created" => {
-                self.handle_delegation(&value).await;
-                true
-            }
             "session.ended" => {
                 self.flush_audio().await;
                 self.fail(Failure::new(Problem::Unavailable, "closed the voice")).await;
@@ -314,25 +309,6 @@ impl Driver {
             _ => {}
         }
         true
-    }
-
-    async fn handle_delegation(&mut self, value: &Value) {
-        if nested_str(value, &["item", "target"]) != Some("client") {
-            return;
-        }
-        let asked = nested_str(value, &["item", "input_transcript"])
-            .or_else(|| nested_str(value, &["item", "text"]))
-            .map(str::trim);
-        let Some(asked) = asked else {
-            return;
-        };
-        let Some(action) = self.actions.iter().find(|action| action.as_str() == asked).cloned() else {
-            return;
-        };
-        let Some(turn) = self.turns.finished.take() else {
-            return;
-        };
-        drop(self.out.send(Output::Proposed { action, turn }).await);
     }
 
     async fn emit_heard(&mut self, text: &str, last: bool) {

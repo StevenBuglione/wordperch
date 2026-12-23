@@ -1,0 +1,77 @@
+# The agent behind the voice
+
+In a live conversation the voice is the mouth and ears of the same agent that answers typed messages ([#247](https://github.com/StevenBuglione/wordperch/issues/247)). It has the same chat, model, tools, book and limits. While it talks it can draw on [the live stage](live-stage.md), act in the app and remember. [Voice agents](../platform/voice-agents.md) describes the conversation itself.
+
+## Who does what
+
+| | Codex (ChatGPT) | The owner's own voice service |
+| --- | --- | --- |
+| Talks | The realtime voice of Codex | The service's model |
+| Answers questions about the book | The Codex agent of the same thread. The voice hands over by itself. | The reader's connected agent, through one function, `ask_agent`. Without one, the service's own model. |
+| Draws | The Codex agent, with WordPerch's MCP tools | The connected agent, with the same tools. Without one, the service calls them as functions. |
+| Acts in the app | The Codex agent, with [WordPerch's tools](../platform/mcp.md#acting-for-the-reader) | The voice proposes one of nine actions, and WordPerch reads the target from the reader's words |
+| Remembers and forgets | The Codex agent | The connected agent |
+
+The voice answers small talk itself. Anything about the book, any picture and any action goes to the agent.
+
+**With Codex**, WordPerch starts one thread for the call and gives it the chat's model, WordPerch's tools and the chat so far. It is a new thread each time, because no program resumes a session of its own: the chat belongs to WordPerch. The hand-off options are in the plugin's manifest, tied to the pinned version. WordPerch leaves hand-offs to Codex instead of making them itself. Codex starts the agent's turn before it tells anyone, so a hand-off made by the client would run a second turn for the same question.
+
+**With the owner's service**, WordPerch picks the model the chat last used, then one the reader used recently, then any connected account that can answer in prose. The question runs as an ordinary chat turn, with the same checks, limits and receipt as typing it. The voice waits for the answer and says it in its own words. If the agent can't answer, the voice is told why in plain words and told not to guess.
+
+## What the reader sees while waiting
+
+1. **At once, without AI.** WordPerch matches names in the spoken words with what the reader has read, and shows a passage or where a name appears. It never says what kind of name it is or how two names are related.
+2. **Then the agent's own picture.** `show`, `change`, `point` and `ask` are MCP tools on WordPerch's server, so any agent that speaks MCP can use them. The picture grows out of the first one.
+
+A picture is tied to the words of its answer. It is dropped when the reader has moved on, and never shown for words that weren't heard. Every update carries the whole picture, so an app that missed the first event ends up with the same stage. A picture is at most 24 KB.
+
+What the reader does goes back as something they said or did, never as an instruction with extra rights. A control they moved is noted silently, and later pictures keep their value. Anything else they tap becomes their next question, at most 200 characters.
+
+## What the server checks
+
+- A picture has one of five kinds, with limits on its size and its words. Quotes are looked up in the book. A quote that isn't there word for word is refused.
+- Nothing past the reader's place, in a quote or a name. A capitalised word the reader hasn't met is refused.
+- Every picture has a plain sentence for screen readers. One that fails a check is dropped, and the words go on.
+- An action needs the reader's own words. See [spoken actions](../platform/voice-agents.md#spoken-actions).
+- One agent turn at a time. A call stops at 60 turns (`turn_limit`). `ended` carries the number of turns.
+- Talking over an answer, Stop, typing and ending the call all stop the agent's turn. From then on its pictures and actions are refused. An action already done stays done, and the agent is told so.
+- The agent runs in its container and reaches only WordPerch's tools, as in a typed chat.
+
+## Where it lives
+
+| What | Where |
+| --- | --- |
+| The Codex hand-off | [`plugins/harnesses/codex`](../../../plugins/harnesses/codex): `backing.rs`, and `voice.connections` in `plugin.json` |
+| The owner's service | [`voice/session/helper.rs`](../../../crates/intelligence/src/voice/session/helper.rs) and [`api/voice/helper.rs`](../../../crates/http/src/api/voice/helper.rs) |
+| The stage and its checks | [`crates/intelligence/src/voice/stage`](../../../crates/intelligence/src/voice/stage) and `board.rs` |
+| Saving the words | [`voice/session/saver.rs`](../../../crates/intelligence/src/voice/session/saver.rs) |
+| Tests | `crates/server/tests/intelligence_voice/{behind,helped}.rs` with stand-in services, and `crates/http/src/api/mcp/tests/spoken.rs` with the real tools, saving and memory |
+
+## The live check
+
+A manual check with the owner's own ChatGPT account, on WordPerch Preview only and with their yes for each run. It takes under ten minutes and uses their plan.
+
+Before it: Preview runs a build with this work, the plan's voice switch is on in Admin › AI and X-Ray, a book is open past its first chapters, and AI isn't blocked for it.
+
+1. Open a chat about the book and type a question. Wait for the answer.
+2. Tap Talk, read what is said about saving, and agree. It should name where the voice goes and say that the words are saved.
+3. Ask "What did I just ask you?" The voice should know the typed question.
+4. Ask something only the book answers. A known picture or passage should appear first, then the answer. Time the first word.
+5. Ask "Show me how the two of them are connected." The agent's own picture should replace the first one.
+6. Ask for something long and talk over it. The voice should stop, and no picture from the old answer should appear.
+7. Say "Bookmark this page", then "Undo that". Each is confirmed only after the app did it.
+8. Say something worth remembering and "Remember that", then open the book's page. It should be there without reloading. Ask aloud to forget it.
+9. End the call. The chat should hold what was said and nothing that wasn't heard. Type a follow-up to it.
+10. Look at Activity and the plan's usage for the number of agent turns.
+
+If a step fails, stop and note the step and the time. Never copy the words into an issue.
+
+## Limits
+
+- **Nothing here has run with a real account.** Only a live check can say how the voice words what the agent found, when it says it is looking, whether the tools connect while it talks, and how quickly it stops.
+- A voice says no times for single words, so a picture's moment is estimated from the share of the sound that was heard.
+- Names are found by their capital letter. German nouns can be mistaken for names, names in Chinese, Japanese and Korean aren't found, and a spoiler written in lower case isn't caught.
+- Very early in a book most names are still new to WordPerch, so more pictures are refused.
+- A control the reader moved keeps their value, even if they later ask aloud for another.
+- A conversation about no book has no pictures, no actions and no book tools.
+- The chat so far, the tools and what other chats settled add to what a call uses of the reader's plan.

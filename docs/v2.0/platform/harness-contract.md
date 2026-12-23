@@ -70,6 +70,9 @@ Since contract revision 2, two things are required of every agent harness:
   message and the newest ones. The prompt says how many are left out, and `read_conversation` reads them.
   A chat about a book also gets [what the reader's other chats about it settled](../intelligence/book-space.md).
 
+A program with a voice can have the agent of the same thread work [behind it](../intelligence/live-show.md). It then gets
+the same tools and the conversation so far, and must stop the agent's turn when WordPerch says the reader interrupted.
+
 The contract tests in the SDK check both, for WordPerch's own Claude, Codex and OpenCode plugins too.
 
 The program reaches the tools through a small bridge container on its own internal network. The bridge passes each call to

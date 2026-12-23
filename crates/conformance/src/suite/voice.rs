@@ -263,6 +263,7 @@ fn talking(cx: &Context<'_>) -> anyhow::Result<()> {
     connected(&booth)?;
     agreed(&booth)?;
     answered(&booth)?;
+    kept(&booth)?;
     saved(&booth)?;
     switched(&booth)?;
     withheld(&booth)?;
@@ -450,6 +451,51 @@ fn answered(booth: &Booth<'_>) -> anyhow::Result<()> {
         .find(|message| *message.at("type") == "session.update");
     let session = update.context("no session was asked for")?.to_string();
     ensure!(session.contains("bass") && session.contains("bookmark"), "{session}");
+    Ok(())
+}
+
+fn kept(booth: &Booth<'_>) -> anyhow::Result<()> {
+    let reader = booth.cx.reader();
+    let agent = booth.agent()?;
+    ensure!(agent.at("allowed") == true && agent.at("saves") == false, "{agent}");
+    let mut open = booth.open.clone();
+    let mut set = |name: &str, value: Value| {
+        if let Some(fields) = open.as_object_mut() {
+            fields.insert(name.to_owned(), value);
+        }
+        open.clone()
+    };
+    set("numbered", json!(true));
+    set("live", json!(true));
+    let asked = set("saves", json!(true));
+    let first = booth.say(&asked, 4)?.json()?.at("frames").at(0).clone();
+    ensure!(
+        first.at("code") == "voice_consent_required",
+        "an agreement from before anything was saved was used: {first}"
+    );
+    let destination = text(&agent, "destination")?;
+    let told = json!({"allowed": true, "destination": destination, "chosen": true, "voice": "bass", "saves": true});
+    booth.change(&told)?.expect(200)?;
+    ensure!(booth.agent()?.at("saves") == true, "the agreement wasn't kept");
+    let talk = booth.say(&asked, 2)?;
+    let frames = talk.json()?.at("frames");
+    ensure!(frames.at(0).at("saves") == true, "{frames}");
+    ensure!(frames.at(1).at("type") == "saved", "{frames}");
+    let thread = text(frames.at(1), "thread")?;
+    let chat = format!("/api/v2/me/ai/threads/{thread}");
+    let page = booth.client.get(reader, &chat)?.expect(200)?;
+    let line = page.json()?.at("messages").at(0);
+    ensure!(
+        line.at("role") == "reader" && line.at("parts").at(0).at("text") == WORDS,
+        "{line}"
+    );
+    let again = booth.say(&set("thread", json!(thread)), 1)?;
+    let first = again.json()?.at("frames").at(0);
+    ensure!(first.at("type") == "connected", "{first}");
+    let lost = booth.say(&set("thread", json!("nobody")), 4)?;
+    let first = lost.json()?.at("frames").at(0);
+    ensure!(first.at("code") == "ai_thread_not_found", "{first}");
+    booth.client.delete(reader, &chat)?.expect(204)?;
     Ok(())
 }
 

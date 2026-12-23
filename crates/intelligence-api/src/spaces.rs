@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::Value;
@@ -186,6 +186,15 @@ impl Ledger {
         numbered(key, 'c').and_then(|n| self.cites.get(n))
     }
 
+    pub fn asks(&mut self, thread: &str, question: &str) {
+        if self.question != question {
+            thread.clone_into(&mut self.thread);
+            question.clone_into(&mut self.question);
+            self.kept = 0;
+            self.used.clear();
+        }
+    }
+
     pub fn item(&mut self, id: &str) -> String {
         let at = self.items.iter().position(|i| i == id).unwrap_or_else(|| {
             self.items.push(id.to_owned());
@@ -324,6 +333,8 @@ pub trait SpacesCalls<D: Db, I: Hosts<D>> {
     fn correct<C: Config<D>>(db: &D::Conn, reader: &str, item: &str, text: &str, now: i64)
     -> Result<Known, D::Failure>;
     fn forget(db: &D::Conn, reader: &str, item: &str, now: i64) -> Result<(), D::Failure>;
+    fn forget_asked(db: &D::Conn, ledger: &Ledger, key: &str, now: i64) -> Result<Told, D::Failure>;
+    fn kept_out(db: &D::Conn, thread: &str) -> Result<HashSet<String>, D::Failure>;
     fn forget_all(db: &D::Conn, reader: &str, space: &Space, now: i64) -> Result<(), D::Failure>;
     fn name_sources(
         db: &D::Conn,

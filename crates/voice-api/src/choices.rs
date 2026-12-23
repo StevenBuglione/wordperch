@@ -31,12 +31,21 @@ pub struct Chosen {
     pub voice: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Consent<'a> {
+    pub principal: &'a str,
+    pub agent: &'a str,
+    pub destination: &'a str,
+    pub saves: bool,
+}
+
 pub trait Choices<D: Db> {
     fn service(db: &D::Conn) -> Result<Option<Saved>, D::Failure>;
     fn save(db: &D::Conn, service: &Service, key: KeyChange<'_>, now: i64) -> Result<(), D::Failure>;
     fn forget(db: &D::Conn) -> Result<(), D::Failure>;
     fn allowed(db: &D::Conn, principal: &str, agent: &str, destination: &str) -> Result<bool, D::Failure>;
-    fn allow(db: &D::Conn, principal: &str, agent: &str, destination: &str, now: i64) -> Result<(), D::Failure>;
+    fn saves(db: &D::Conn, principal: &str, agent: &str, destination: &str) -> Result<bool, D::Failure>;
+    fn allow(db: &D::Conn, given: &Consent<'_>, now: i64) -> Result<(), D::Failure>;
     fn withdraw(db: &D::Conn, principal: &str, agent: &str) -> Result<(), D::Failure>;
     fn chosen(db: &D::Conn, principal: &str) -> Result<Option<Chosen>, D::Failure>;
     fn choose(db: &D::Conn, principal: &str, chosen: &Chosen, now: i64) -> Result<(), D::Failure>;

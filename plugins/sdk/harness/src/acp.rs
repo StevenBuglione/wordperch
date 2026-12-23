@@ -123,7 +123,7 @@ impl Translator for Acp {
                     None => replies.fail(Problem::Cancelled.because("was stopped")),
                 }
             }
-            Input::Audio(_) | Input::Text(_) | Input::Interrupt => {}
+            Input::Audio(_) | Input::Text(_) | Input::Noticed(_) | Input::Returned(_) | Input::Interrupt => {}
         }
     }
 }

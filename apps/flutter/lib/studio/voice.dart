@@ -58,6 +58,8 @@ Conversation sampleConversation(VoiceAgentInfo agent, VoiceDeeds? deeds) =>
     );
 
 class SampleAudio implements VoiceAudio {
+  @override
+  int get delay => 0;
   Timer? _playing;
   @override
   Future<bool> hear(

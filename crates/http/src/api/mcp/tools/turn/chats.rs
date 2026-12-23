@@ -69,6 +69,15 @@ pub(super) async fn chat_tool<S: Services>(
             })
             .await
         }
+        "forget" => {
+            let item = args.required("item", 10)?;
+            let gone = in_space(api, grant, book, true, move |s| {
+                S::AiSpaces::forget_asked(s.db, s.ledger, &item, now_ms())
+            })
+            .await?;
+            api.space_changed(&grant.reader, book);
+            Ok(gone)
+        }
         _ => {
             let text = args.string("text", 2000)?.unwrap_or_default();
             let kind = args.required("kind", 20)?;
@@ -100,6 +109,10 @@ async fn in_space<S: Services>(
     admitted(api, grant).await?;
     let ledger = api.ledgers.of(&grant.reader, &grant.turn);
     let ledger = ledger.ok_or_else(|| failure("chats_unavailable"))?;
+    if let Some(live) = &grant.live {
+        let asked = (live.question)().await.ok_or_else(|| failure("chats_unavailable"))?;
+        open(&ledger).asks(&asked.thread, &asked.message);
+    }
     let reader = scheduled(api, &grant.reader).await?;
     with_book_titled(api, &reader, book).await?;
     let (id, book) = (grant.reader.clone(), book.to_owned());

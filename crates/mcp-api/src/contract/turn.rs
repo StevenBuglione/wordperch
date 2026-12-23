@@ -23,8 +23,10 @@ fn asked(turn: &str) -> TurnFor {
         book: Some(BOOK.to_owned()),
         thread: Some(THREAD.to_owned()),
         turn: turn.to_owned(),
+        live: None,
         spoken: false,
         acts: false,
+        chats: false,
     }
 }
 
@@ -81,12 +83,15 @@ where
         book: Some(BOOK.to_owned()),
         thread: None,
         turn: "turn-lapsed".to_owned(),
+        live: None,
         spoken: false,
         acts: false,
+        chats: false,
         budget: TurnBudget::default(),
         listener: quiet(),
         expires: Instant::now(),
         calls: AtomicI32::new(0),
+        whole: AtomicI32::new(0),
         chars: AtomicI32::new(0),
         revoked: AtomicBool::new(false),
     });
@@ -116,6 +121,7 @@ where
         calls: 2,
         chars: 1_000,
         seconds: 5,
+        whole: 3,
     };
     let listener: Listener = Box::new(move |event: ToolEvent| {
         ear.lock().unwrap_or_else(PoisonError::into_inner).push(event);
@@ -138,6 +144,9 @@ where
     grant.emit(event("call-2", 900));
     let events = heard.lock().unwrap_or_else(PoisonError::into_inner).clone();
     assert_eq!(events, [event("call-1", 400), event("call-2", 900)]);
+    grant.renew();
+    assert_eq!(grant.chars_left(), 1_000);
+    assert_eq!(grant.begin(), None, "a new turn still counts toward the whole");
     let loud = held(
         "mint a turn whose listener fails",
         tokens.mint(asked(OTHER_TURN), TurnBudget::default(), Box::new(panicking_listener)),
@@ -150,7 +159,8 @@ where
         TurnBudget {
             calls: 24,
             chars: 200_000,
-            seconds: 180
+            seconds: 180,
+            whole: 24
         }
     );
     Ok(())

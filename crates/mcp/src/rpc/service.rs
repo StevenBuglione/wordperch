@@ -33,7 +33,7 @@ impl wordperch_mcp_api::rpc::Rpc<Sqlite> for crate::Mcp {
     }
 
     #[inline]
-    fn handle(version: Option<&str>, too_large: bool, body: &Parsed, caller: Caller) -> Outcome {
+    fn handle(version: Option<&str>, too_large: bool, body: &Parsed, caller: Caller<'_>) -> Outcome {
         super::handle(version, too_large, body, caller)
     }
 }

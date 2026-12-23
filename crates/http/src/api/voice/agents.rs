@@ -9,7 +9,7 @@ use wordperch_contract::types::{
 use wordperch_intelligence_api::providers::accounts::Accounts as _;
 use wordperch_reading_api::account::Account as _;
 use wordperch_store::{Error, now};
-use wordperch_voice_api::{Choices as _, Chosen, Connect as _, Obstacle, Payer, Refusal, Saved, VoiceAgent};
+use wordperch_voice_api::{Choices as _, Chosen, Connect as _, Consent, Obstacle, Payer, Refusal, Saved, VoiceAgent};
 
 use super::READER_COOKIE;
 use super::sample::Samples;
@@ -34,6 +34,7 @@ pub(super) struct Found {
     pub(super) agent: Agent,
     pub(super) refusal: Option<Refusal>,
     pub(super) allowed: bool,
+    pub(super) saves: bool,
 }
 
 #[derive(Debug)]
@@ -130,6 +131,7 @@ fn told(found: &Found, voice: Option<String>) -> VoiceAgentInfo {
         }),
         reason: found.refusal.as_ref().map(|refusal| refusal.words.clone()),
         allowed: about.asks.then_some(found.allowed),
+        saves: about.asks.then_some(found.saves),
         languages: abilities.languages.clone(),
         voice: voice.filter(|id| abilities.voices.iter().any(|voice| voice.id == *id)),
         voices: voices.collect(),
@@ -207,8 +209,13 @@ pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Resu
             store.read(|db| {
                 let agreed = asked
                     .iter()
-                    .map(|(id, to, asks)| Ok(!asks || S::VoiceChoices::allowed(db, &who, id, to)?))
-                    .collect::<wordperch_store::Result<Vec<bool>>>()?;
+                    .map(|(id, to, asks)| {
+                        Ok((
+                            !asks || S::VoiceChoices::allowed(db, &who, id, to)?,
+                            !asks || S::VoiceChoices::saves(db, &who, id, to)?,
+                        ))
+                    })
+                    .collect::<wordperch_store::Result<Vec<(bool, bool)>>>()?;
                 let settings = S::ReadingAccount::preferences(db, &who)?;
                 let off = settings.values.get(TALK).is_some_and(|value| value == "off");
                 Ok((
@@ -221,11 +228,12 @@ pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Resu
         })
         .await?;
     let mut found = Vec::new();
-    for (agent, allowed) in agents.into_iter().zip(agreed) {
+    for (agent, (allowed, saves)) in agents.into_iter().zip(agreed) {
         found.push(Found {
             refusal: agent.refusal(reader).await,
             agent,
             allowed,
+            saves,
         });
     }
     if found.iter().any(|one| !one.withheld()) {
@@ -259,7 +267,13 @@ pub(super) async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: 
             if !change.allowed {
                 return S::VoiceChoices::withdraw(tx, &who, &id);
             }
-            S::VoiceChoices::allow(tx, &who, &id, &change.destination, now())?;
+            let given = Consent {
+                principal: &who,
+                agent: &id,
+                destination: &change.destination,
+                saves: change.saves,
+            };
+            S::VoiceChoices::allow(tx, &given, now())?;
             if change.chosen {
                 let chosen = Chosen {
                     agent: id,

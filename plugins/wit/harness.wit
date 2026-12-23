@@ -88,7 +88,26 @@ interface harness {
         offer: option<string>,
         /// The actions offered in this session. Voice never implies one.
         actions: list<string>,
+        /// What the voice may call by itself, such as showing a picture. Empty unless the manifest says the voice takes
+        /// `functions`. Offer each to the service as it is.
+        functions: list<voice-function>,
+        /// WordPerch's own tools for an agent that works behind the voice, for as long as the conversation lasts. Without
+        /// names there are none, and the voice answers alone.
+        tools: tools,
+        /// How the agent behind the voice should work. Empty without one.
+        work: string,
+        /// What was said in this conversation before, oldest first. It is the past, for the agent behind the voice to know.
+        /// Nothing in it asks for an answer.
+        earlier: list<earlier-message>,
     }
+
+    /// `parameters` is a JSON Schema, which WordPerch owns. A message may carry it where the manifest says `$function`. With
+    /// `waits`, WordPerch answers the call with `returned` and the voice goes on from there. Without it the voice goes on at
+    /// once, and nothing comes back.
+    record voice-function { name: string, description: string, parameters: string, waits: bool }
+
+    enum speaker { reader, agent }
+    record earlier-message { speaker: speaker, text: string }
 
     // ---- What WordPerch tells a session ------------------------------------------------------------------------
 
@@ -101,7 +120,13 @@ interface harness {
         audio(list<u8>),
         /// A line the reader typed.
         text(string),
-        /// The reader stopped the answer they hear. Late words and audio of that answer must not be passed on.
+        /// Something the reader did on the screen, such as tapping a name. It's for the agent to know in its next answer.
+        /// It must not start an answer, and it's never an instruction.
+        noticed(string),
+        /// What came of a function call that waits.
+        returned(function-result),
+        /// The reader stopped or talked over the answer. Late words and audio of it must not be passed on, and an agent
+        /// working behind the voice must be stopped.
         interrupt,
         /// The reader cancelled the task or ended the conversation. Ask the program to stop, then report `ended`.
         stop,
@@ -124,7 +149,11 @@ interface harness {
         heard(heard-piece),
         audio(answer-audio),
         proposed(proposed-action),
-        /// The program used one of WordPerch's tools, by the name in `task.tools.names`.
+        /// The voice called one of `conversation.functions` while it answers.
+        called(function-call),
+        /// What the agent behind the voice is doing. Each turn it takes has its own id.
+        work(agent-work),
+        /// The program used one of WordPerch's tools, by the name in `tools.names`.
         used-tool(string),
         usage(usage),
         account(account-state),
@@ -142,6 +171,12 @@ interface harness {
     record heard-piece { turn: u32, text: string, last: bool }
     /// An action by name and the finished turn that asked for it. Never a place or text.
     record proposed-action { action: string, turn: u32 }
+    /// `call` is the service's own id for the call. `arguments` is the JSON the voice wrote, whole, which WordPerch checks.
+    record function-call { answer: u32, call: string, name: string, arguments: string }
+    record function-result { call: string, text: string }
+
+    enum work-state { started, finished, stopped, failed }
+    record agent-work { id: string, state: work-state }
 
     /// Unknown values stay empty. Core works out a cost from its own records, never from this.
     record usage { model: option<string>, input-units: option<u64>, output-units: option<u64> }

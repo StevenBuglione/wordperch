@@ -258,9 +258,7 @@ pub(crate) const FACTS: &[Fact] = &[
     Fact {
         name: "plugins",
         since: 30,
-        sql: Sql::Same(
-            "SELECT id, enabled, granted_json, settings_json, updated_at FROM plugin_installation ORDER BY id",
-        ),
+        sql: Sql::Same("SELECT id,enabled,granted_json,settings_json,updated_at FROM plugin_installation ORDER BY id"),
     },
     Fact {
         name: "plugin storage",
@@ -586,7 +584,12 @@ pub(crate) const FACTS: &[Fact] = &[
     Fact {
         name: "where a reader lets their voice be sent",
         since: 93,
-        sql: Sql::Same("SELECT * FROM voice_consent ORDER BY principal_id, agent"),
+        sql: Sql::Same("SELECT principal_id,agent,destination,given_at FROM voice_consent ORDER BY 1,2"),
+    },
+    Fact {
+        name: "whether a reader knows their talks are saved",
+        since: 106,
+        sql: Sql::Same("SELECT principal_id,agent,saves FROM voice_consent ORDER BY 1,2"),
     },
     Fact {
         name: "which voice a reader talks with",

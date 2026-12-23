@@ -15,6 +15,7 @@ pub struct Place {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Receipt {
     pub id: String,
+    pub book: String,
     pub kind: String,
     pub target: String,
     pub undone: bool,
@@ -24,7 +25,7 @@ pub struct Receipt {
 #[expect(clippy::struct_excessive_bools, reason = "the wire format's own fields")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Open {
-    pub book: String,
+    pub book: Option<String>,
     pub href: String,
     pub offset: i32,
     pub until: Option<i32>,
@@ -35,6 +36,9 @@ pub struct Open {
     pub numbered: bool,
     pub tracked: bool,
     pub live: bool,
+    pub shows: bool,
+    pub saves: bool,
+    pub thread: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,6 +52,7 @@ pub fn passage_words(code: &str) -> &'static str {
     match code {
         "book_private" => "You keep this book private from AI. Change that in the book's AI settings to talk about it.",
         "passage_out_of_reach" => "Talk covers only what you've read so far. Go to the passage and try again.",
+        "ai_thread_not_found" => "This chat can't be found. Start a new one, then try Talk again.",
         "book_not_prepared" => "This book isn't ready yet. Open it once, then try Talk again.",
         _ => "This passage can't be talked about here.",
     }
@@ -61,15 +66,20 @@ pub fn opening(frame: Option<&str>) -> Opening {
     if string(&open, "type").as_deref() != Some("open") {
         return Opening::Denied("invalid_question", first);
     }
-    let Some(book) = string(&open, "bookId").filter(|b| (1..=128).contains(&utf16::utf16_len(b))) else {
+    let numbered = open.get("numbered") == Some(&Value::Bool(true));
+    let live = numbered && open.get("live") == Some(&Value::Bool(true));
+    let saves = live && open.get("saves") == Some(&Value::Bool(true));
+    let named = string(&open, "bookId");
+    let bookless = live && named.is_none();
+    let book = named.filter(|b| (1..=128).contains(&utf16::utf16_len(b)));
+    if book.is_none() && !bookless {
         return Opening::Denied("invalid_question", "No book");
-    };
+    }
     let offset = match open.get("offset") {
         None => -1,
         Some(Value::Object(_) | Value::Array(_)) => return Opening::Dropped,
         Some(value) => primitive(Some(value)).and_then(|v| int_or_null(&v)).unwrap_or(-1),
     };
-    let numbered = open.get("numbered") == Some(&Value::Bool(true));
     Opening::Open(Open {
         book,
         href: string(&open, "href").unwrap_or_default(),
@@ -78,10 +88,13 @@ pub fn opening(frame: Option<&str>) -> Opening {
         spoken: string(&open, "replies").as_deref() != Some("text"),
         agent: short(string(&open, "agent")),
         language: short(string(&open, "language")).unwrap_or_default(),
-        actions: named(open.get("actions")),
+        actions: listed(open.get("actions")),
         numbered,
         tracked: open.get("tracked") == Some(&Value::Bool(true)),
-        live: numbered && open.get("live") == Some(&Value::Bool(true)),
+        live,
+        shows: live && open.get("shows") == Some(&Value::Bool(true)),
+        saves,
+        thread: string(&open, "thread").filter(|id| saves && (1..=64).contains(&id.len())),
     })
 }
 
@@ -93,7 +106,7 @@ fn short(text: Option<String>) -> Option<String> {
     text.filter(|text| (1..=MAX_NAME).contains(&text.len()))
 }
 
-fn named(list: Option<&Value>) -> Vec<String> {
+fn listed(list: Option<&Value>) -> Vec<String> {
     let names = list.and_then(Value::as_array).into_iter().flatten();
     names
         .filter_map(|name| name.as_str().map(str::to_owned))

@@ -61,6 +61,7 @@ pub(super) enum Last {
 pub(super) struct Acting<'a> {
     pub(super) gate: ActionGate,
     pub(super) store: &'a Store,
+    pub(super) tasks: &'a crate::tasks::store::Tasks,
     pub(super) reader: &'a str,
     pub(super) book: &'a str,
     talk: String,
@@ -82,12 +83,14 @@ pub(super) struct Acting<'a> {
 impl<'a> Acting<'a> {
     pub(super) fn new<C: crate::Config>(talk: &'a super::Talk, id: String, offered: Vec<String>) -> Self {
         let store = talk.tasks.store().as_ref();
-        let edition = store.read(|db| Ok::<_, Error>(C::Notes::edition_for(db, &talk.reader, &talk.book)?));
+        let book = talk.book.as_deref().unwrap_or_default();
+        let edition = store.read(|db| Ok::<_, Error>(C::Notes::edition_for(db, &talk.reader, book)?));
         Self {
             gate: ActionGate::new(offered),
             store,
+            tasks: talk.tasks.as_ref(),
             reader: &talk.reader,
-            book: &talk.book,
+            book,
             talk: id,
             reading: &talk.reading,
             able: &talk.actions,

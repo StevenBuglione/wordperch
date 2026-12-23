@@ -55,6 +55,8 @@ fn ending(outputs: &[Output]) -> Option<&Outcome> {
         | Output::Heard { .. }
         | Output::Audio { .. }
         | Output::Proposed { .. }
+        | Output::Called { .. }
+        | Output::Work { .. }
         | Output::UsedTool(_)
         | Output::Usage(_)
         | Output::Account(_)

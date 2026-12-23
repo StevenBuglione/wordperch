@@ -27,6 +27,7 @@ async fn called(world: &World, tool: &str, arguments: Value) -> Value {
     let desk = Desk(std::sync::Arc::downgrade(&world.api));
     let turn = Turn {
         spoken: false,
+        live: None,
         reader: ANN.into(),
         book: Some(BOOK.into()),
         thread: Some("elsewhere".into()),
@@ -171,18 +172,20 @@ async fn a_tool_only_works_inside_an_answer_the_reader_asked_for() {
     let desk = Desk(std::sync::Arc::downgrade(&world.api));
     let turn = Turn {
         spoken: false,
+        live: None,
         reader: ANN.into(),
         book: Some(BOOK.into()),
         thread: None,
         id: "study".into(),
     };
     let opened = desk.open(turn, std::sync::Arc::new(|_| {}));
+    assert!(!opened.names.iter().any(|name| name == "remember"));
     let message = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
         "params": {"name": "remember", "arguments": {"text": "Likes the ferry scenes most.", "kind": "view"}}});
     let (_, body) = desk
         .answer(format!("Bearer {}", opened.token), message.to_string())
         .await;
-    assert!(body.contains("chats_unavailable"), "{body}");
+    assert!(body.contains("Unknown tool"), "{body}");
 }
 
 #[tokio::test]

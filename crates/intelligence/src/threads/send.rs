@@ -33,9 +33,9 @@ impl Threads {
     ) -> Result<SendResult> {
         let accounts: AccountsOf<'_> = shared.as_ref();
         let question = question_of(input)?;
-        let (before, earlier) = self.tasks.store().read(|db| {
+        let (before, mut earlier, gone) = self.tasks.store().read(|db| {
             let before = self.thread(db, reader, id, accounts)?;
-            Ok::<_, Error>((before, messages(db, id)?))
+            Ok::<_, Error>((before, messages(db, id)?, spaces::kept_out(db, id)?))
         })?;
         if let Some(saved) = earlier.iter().find(|m| m.id == input.operation_id) {
             return Ok(SendResult {
@@ -89,6 +89,7 @@ impl Threads {
         let thread = self.tasks.store().read(|db| self.thread(db, reader, id, accounts))?;
         self.tasks.announce(reader, Event::Message(Box::new(message.clone())));
         self.tasks.announce(reader, Event::Thread(Box::new(thread.clone())));
+        earlier.retain(|message| !gone.contains(&message.id));
         let asked = Question {
             thread: Thread {
                 choice: Some(choice.clone()),

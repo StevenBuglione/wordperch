@@ -101,11 +101,11 @@ def verify(engine, width, height):
             click(page, "Allow and talk")
             expect(button(page, "Speak")).to_be_visible()
             assert not page.evaluate("device.starts") and not pcm
-            assert changes == [dict(allowed=True, destination="voice.home:8000", chosen=True)], changes
+            assert changes == [dict(allowed=True, destination="voice.home:8000", saves=True, chosen=True)], changes
             expect(page.get_by_text("Your voice and this passage go to voice.home:8000.").last).to_be_visible()
             assert commands == [dict(type="open", bookId=book, href=commands[0]["href"], offset=0, replies="spoken",
                                      agent="server", language=commands[0]["language"], actions=["bookmark", "note", "back"], numbered=True,
-                                     tracked=True, live=True)]
+                                     tracked=True, live=True, shows=True, saves=True)]
             assert commands[0]["href"]
             say = lambda **frame: wires[-1].send(json.dumps(frame))
             word = bytes([255, 63, 0, 192])

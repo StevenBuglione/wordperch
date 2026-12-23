@@ -1,6 +1,6 @@
 use crate::json::Json;
 use crate::json::Parsed;
-use crate::tools::Tool;
+use crate::tools::{Offers, Tool};
 use wordperch_core::db::Db;
 
 pub const REALM: &str = "Bearer realm=\"WordPerch agents\"";
@@ -34,9 +34,9 @@ impl Reply {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Caller {
+pub enum Caller<'a> {
     Agent { allow_changes: bool },
-    Turn { book: bool, acts: bool },
+    Turn { offers: Offers, live: &'a [Tool] },
 }
 
 #[derive(Debug)]
@@ -135,5 +135,5 @@ pub trait Rpc<D: Db> {
     fn tool_error(text: &str, reason: Option<&str>) -> String;
     fn refused(reason: &str) -> String;
     fn library_unavailable() -> String;
-    fn handle(version: Option<&str>, too_large: bool, body: &Parsed, caller: Caller) -> Outcome;
+    fn handle(version: Option<&str>, too_large: bool, body: &Parsed, caller: Caller<'_>) -> Outcome;
 }

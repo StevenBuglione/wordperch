@@ -1,6 +1,7 @@
 package com.wordperch.app;
 
 import android.media.AudioFormat;
+import android.media.AudioTimestamp;
 import android.media.AudioTrack;
 import android.os.Handler;
 import android.os.Looper;
@@ -73,6 +74,15 @@ final class VoiceSpeaker {
     private void finish(int id) {
         stop();
         drained.accept(id);
+    }
+
+    int delay() {
+        AudioTrack out = track;
+        AudioTimestamp heard = new AudioTimestamp();
+        if (out == null || !out.getTimestamp(heard)) return 0;
+        long since = (System.nanoTime() - heard.nanoTime) * RATE / 1_000_000_000L;
+        long taken = Integer.toUnsignedLong(out.getPlaybackHeadPosition());
+        return (int) Math.max(0, (taken - heard.framePosition - since) * 1000 / RATE);
     }
 
     boolean isBusy() {

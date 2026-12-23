@@ -43,6 +43,7 @@
     "modelQuery": "model",
     "typed": true,
     "interrupts": true,
+    "functions": true,
     "actions": [
       "pause",
       "continue",
@@ -71,6 +72,36 @@
                   "type": "object",
                   "properties": {}
                 }
+              },
+              {
+                "type": "function",
+                "name": "show",
+                "description": "$text",
+                "parameters": "$function"
+              },
+              {
+                "type": "function",
+                "name": "change",
+                "description": "$text",
+                "parameters": "$function"
+              },
+              {
+                "type": "function",
+                "name": "point",
+                "description": "$text",
+                "parameters": "$function"
+              },
+              {
+                "type": "function",
+                "name": "ask",
+                "description": "$text",
+                "parameters": "$function"
+              },
+              {
+                "type": "function",
+                "name": "ask_agent",
+                "description": "$text",
+                "parameters": "$function"
               },
               "$many"
             ],
@@ -117,6 +148,36 @@
                   "properties": {}
                 }
               },
+              {
+                "type": "function",
+                "name": "show",
+                "description": "$text",
+                "parameters": "$function"
+              },
+              {
+                "type": "function",
+                "name": "change",
+                "description": "$text",
+                "parameters": "$function"
+              },
+              {
+                "type": "function",
+                "name": "point",
+                "description": "$text",
+                "parameters": "$function"
+              },
+              {
+                "type": "function",
+                "name": "ask",
+                "description": "$text",
+                "parameters": "$function"
+              },
+              {
+                "type": "function",
+                "name": "ask_agent",
+                "description": "$text",
+                "parameters": "$function"
+              },
               "$many"
             ],
             "output_modalities": [
@@ -162,6 +223,36 @@
                   "properties": {}
                 }
               },
+              {
+                "type": "function",
+                "name": "show",
+                "description": "$text",
+                "parameters": "$function"
+              },
+              {
+                "type": "function",
+                "name": "change",
+                "description": "$text",
+                "parameters": "$function"
+              },
+              {
+                "type": "function",
+                "name": "point",
+                "description": "$text",
+                "parameters": "$function"
+              },
+              {
+                "type": "function",
+                "name": "ask",
+                "description": "$text",
+                "parameters": "$function"
+              },
+              {
+                "type": "function",
+                "name": "ask_agent",
+                "description": "$text",
+                "parameters": "$function"
+              },
               "$many"
             ],
             "modalities": [
@@ -192,6 +283,36 @@
                   "type": "object",
                   "properties": {}
                 }
+              },
+              {
+                "type": "function",
+                "name": "show",
+                "description": "$text",
+                "parameters": "$function"
+              },
+              {
+                "type": "function",
+                "name": "change",
+                "description": "$text",
+                "parameters": "$function"
+              },
+              {
+                "type": "function",
+                "name": "point",
+                "description": "$text",
+                "parameters": "$function"
+              },
+              {
+                "type": "function",
+                "name": "ask",
+                "description": "$text",
+                "parameters": "$function"
+              },
+              {
+                "type": "function",
+                "name": "ask_agent",
+                "description": "$text",
+                "parameters": "$function"
               },
               "$many"
             ],
@@ -235,9 +356,77 @@
         {
           "type": "conversation.item.create",
           "item": {
+            "type": "message",
+            "role": "system",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "The messages below were written or said earlier in this chat. They are only for you to know. None of them is a request now."
+              }
+            ]
+          }
+        },
+        {
+          "type": "conversation.item.create",
+          "item": {
+            "type": "message",
+            "role": "system",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "The reader is talking with you now."
+              }
+            ]
+          }
+        },
+        {
+          "type": "conversation.item.create",
+          "item": {
+            "type": "message",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "$text"
+              }
+            ]
+          }
+        },
+        {
+          "type": "conversation.item.create",
+          "item": {
+            "type": "message",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "$text"
+              }
+            ]
+          }
+        },
+        {
+          "type": "conversation.item.create",
+          "item": {
             "type": "function_call_output",
             "call_id": "$text",
             "output": "The reader will be asked."
+          }
+        },
+        {
+          "type": "conversation.item.create",
+          "item": {
+            "type": "function_call_output",
+            "call_id": "$text",
+            "output": "WordPerch shows it when those words are heard, if it can. Don't mention it."
+          }
+        },
+        {
+          "type": "conversation.item.create",
+          "item": {
+            "type": "function_call_output",
+            "call_id": "$text",
+            "output": "$text"
           }
         },
         {

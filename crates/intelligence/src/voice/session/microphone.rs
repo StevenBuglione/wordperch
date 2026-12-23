@@ -72,6 +72,10 @@ impl Microphone {
         matches!(self.listening, Listening::Until(until) if until <= at)
     }
 
+    pub(super) const fn begun(&self) -> u32 {
+        self.turn
+    }
+
     pub(super) const fn begins(&mut self, turn: u32) -> bool {
         let begins = turn > self.turn;
         if begins {

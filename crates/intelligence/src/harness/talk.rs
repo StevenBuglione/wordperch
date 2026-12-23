@@ -106,7 +106,10 @@ impl Talk {
 }
 
 const fn answers(output: &Output) -> bool {
-    matches!(output, Output::Answer { .. } | Output::Audio { .. })
+    matches!(
+        output,
+        Output::Answer { .. } | Output::Audio { .. } | Output::Called { .. }
+    )
 }
 
 async fn opened((mut running, mut outputs): (Running, Vec<Output>)) -> Result<(Running, Option<String>), Failure> {
@@ -126,6 +129,8 @@ async fn opened((mut running, mut outputs): (Running, Vec<Output>)) -> Result<(R
                 | Output::Heard { .. }
                 | Output::Audio { .. }
                 | Output::Proposed { .. }
+                | Output::Called { .. }
+                | Output::Work { .. }
                 | Output::UsedTool(_)
                 | Output::Usage(_)
                 | Output::Account(_)

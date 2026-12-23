@@ -54,6 +54,19 @@ void main() {
     expect(clock.level(200), 0);
   });
 
+  test('a meter holds over a late chunk and never falls behind', () {
+    final clock = PlayClock(holds: 240, behind: 300);
+    final loud = sound(100, sample: -32768);
+    clock.add(0, loud, 0);
+    expect(clock.level(250), 1);
+    expect(clock.level(340), 0);
+    clock.add(0, sound(1000, sample: 33), 400);
+    clock.add(0, loud, 410);
+    expect(clock.level(410), 1, reason: 'the old backlog is dropped');
+    clock.stop(410);
+    expect(clock.quiet(450), isTrue);
+  });
+
   test('only whole words that were heard are kept', () {
     const said = 'Mara left the key.';
     expect(heardPart(said, 1), said);

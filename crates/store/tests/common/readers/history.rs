@@ -409,7 +409,7 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
     (
         93,
         &[
-            "INSERT INTO voice_consent VALUES('alice','server','talk.test:9000',1700002100)",
+            "INSERT INTO voice_consent(principal_id,agent,destination,given_at) VALUES('alice','server','talk.test:9000',1700002100)",
             "INSERT INTO voice_choice VALUES('alice','server','alto',1700002100)",
         ],
     ),
@@ -443,5 +443,9 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             "INSERT INTO ai_place VALUES('item','item-1','harbor-e',0,40,1),('message','message-1','harbor-e',0,40,1),('title','thread-1','harbor-e',NULL,0,0)",
             "INSERT INTO ai_forgotten VALUES('alice','message','message-long-gone',1700003400)",
         ],
+    ),
+    (
+        106,
+        &["INSERT INTO voice_consent VALUES('bob','server','talk.test:9000',1700003500,1)"],
     ),
 ];

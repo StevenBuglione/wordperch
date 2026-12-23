@@ -15,6 +15,7 @@ The baseline is the working tree on `codex/premium-reader` at `c117cdd`, includi
 | [Implementation sequence](#implementation-sequence) | Work packets, prerequisites, ownership and completion checks |
 | [Integration contracts](intelligence/contracts.md) | Code map, execution boundaries, request flow, routes, migrations and failures |
 | [Provider integrations](intelligence/providers.md) | Official account flows, actual restrictions, model discovery and provider-specific acceptance |
+| [The agent behind the voice](intelligence/live-show.md) and [the live stage](intelligence/live-stage.md) | What a live conversation can look up, draw, do and remember, and what the server checks |
 | [Qualification and rollout](intelligence/qualification.md) | Tests, safety and quality thresholds, Playground captures, staged deployment and rollback |
 | [Prompts for A2UI card data](intelligence/card-prompts.md) | The prototype prompt for scenes, models and book cards |
 

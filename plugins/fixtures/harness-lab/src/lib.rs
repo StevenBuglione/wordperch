@@ -41,7 +41,7 @@ impl Guest for Lab {
             Input::Audio(pcm) => replies.audio(1, pcm),
             Input::Stop => replies.finish(""),
             Input::Exited(_) => replies.fail(Problem::Failed.because("ended")),
-            Input::Line(_) | Input::Interrupt => {}
+            Input::Line(_) | Input::Noticed(_) | Input::Returned(_) | Input::Interrupt => {}
         }
         replies.into_outputs()
     }
