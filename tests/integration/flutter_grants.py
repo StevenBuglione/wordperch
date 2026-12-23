@@ -68,7 +68,8 @@ def verify(engine, width, height):
             expect(row("Revoke " + field)).to_have_count(0)
             print(engine.name, title, "created, dismissed, refreshed and revoked", flush=True)
         settings("Plugins")
-        expect(page.get_by_text("None yet", exact=False).first).to_be_attached()
+        nothing = page.get_by_text("None yet", exact=False).or_(page.get_by_role("group", name=re.compile("^None yet")))
+        expect(nothing.first).to_be_attached()
         assert not errors, errors
 
 
