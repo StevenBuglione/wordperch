@@ -484,7 +484,7 @@ Run `node --test tests/integration/app_assets.test.mjs` and `python3 tests/integ
 
 Build the Flutter reader and run `python3 tests/integration/flutter_startup.py` to measure the signed-in Home control, the click into Page and resource transfer in fresh and reused browser contexts. The service worker is disabled for these samples to isolate the HTTP cache. Use `--engine firefox` or `--engine webkit` for the other engines. These loopback timings include browser automation overhead. They do not measure device frame times.
 
-On Linux, `python3 tests/integration/flutter_motion.py --sizes phone tablet web --runs 3` measures scrolling through 61 synthetic titles, opening Details and Page, starting and pausing Focus, opening the editor, typing, resizing and saving. The test checks the submitted note after resizing. It needs Chromium and Playwright.
+On Linux, `python3 tests/integration/flutter_motion.py --sizes phone tablet web --runs 3` measures scrolling through 61 synthetic titles (`--books` makes a larger library), opening Details and Page, starting and pausing Focus, opening the editor, typing, resizing and saving. The test checks the submitted note after resizing. It needs Chromium and Playwright.
 
 The table shows medians of three runs in Chromium 156 on Linux with software graphics, on a shared build machine. Home measures time until the signed-in Start control appears. Page starts at the click. Transfer counts use the browser resource timing API with service workers blocked. Memory is the largest observed single renderer RSS high-water mark across the interaction sequence.
 

@@ -120,6 +120,30 @@ def synthetic_catalog():
     return series, books
 
 
+def numbered_library(path, count):
+    """The first library grown to `count` one-book series for a scrolling check, The Lantern still its newest: the
+    reply for its listing or one of its later books, or None for any other path."""
+    route, _, query = path.partition("?")
+    params = dict(p.partition("=")[::2] for p in query.split("&") if p)
+    if route == "/api/Series/v2":
+        number, size = int(params.get("PageNumber", 1)), int(params.get("PageSize", 50))
+        series = [dict(id=1, libraryId=1, name="The Lantern", created="2026-09-10T00:00:00")] + [
+            dict(id=i, libraryId=1, name=f"Volume {i:02d}", created="2025-01-01T00:00:00") for i in range(2, count + 1)]
+        return series[(number - 1) * size:number * size]
+    sid = params.get("seriesId") if route in {"/api/Series/series-detail", "/api/Series/volumes"} \
+        else route.removeprefix("/api/Series/")
+    if not sid or not sid.isdigit() or not 1 <= int(sid) <= count:
+        return None
+    sid = int(sid)
+    title = "The Lantern" if sid == 1 else f"Volume {sid:02d}"
+    if route == "/api/Series/series-detail":
+        return series_detail([(None, dict(id=sid, title=title, titleName=title, minNumber=0, pages=100, pagesRead=0,
+                                          files=[dict(extension=".epub")], createdUtc="2025-01-01T00:00:00"))])
+    if route == "/api/Series/volumes":
+        return [dict(chapters=[dict(id=sid, titleName=title)])]
+    return dict(id=sid, libraryId=1, name=title)
+
+
 def series_detail(found):
     """Kavita's series detail: numbered books as volumes, a lone book as a loose chapter."""
     volumes = [dict(name=str(number), minNumber=number, chapters=[book]) for number, book in found if number]
@@ -374,6 +398,9 @@ class Books(BaseHTTPRequestHandler):
                         kavitaVersion="0.9.1.4", createdUtc="2026-01-01T00:00:00Z", roles=["Download"])
         elif archive and getattr(self.server, "catalog", False) and catalog_reply(self.path, third) is not None:
             body = catalog_reply(self.path, third)
+        elif not archive and getattr(self.server, "series", 1) > 1 \
+                and numbered_library(self.path, self.server.series) is not None:
+            body = numbered_library(self.path, self.server.series)
         elif self.path == "/api/Library/libraries":
             body = [dict(id=2, name="Archive")] if archive else [dict(id=1, name="Stories")]
         elif self.path.startswith("/api/Series/v2?"):
