@@ -11,6 +11,7 @@ use super::keep;
 use super::watch::watched;
 use crate::api::signed_in::tests::{From, House, PASSWORD, Reply};
 
+mod outsiders;
 mod planted;
 mod question;
 mod sending;
@@ -48,6 +49,15 @@ fn on_disk(state: &Path) -> String {
         .filter_map(|name| std::fs::read(state.join(name)).ok())
         .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
         .collect()
+}
+
+pub(in crate::api) async fn everything_kept(
+    api: &Arc<crate::api::Api<crate::Tested>>,
+    reader: &str,
+) -> (String, String) {
+    keep::collect(api, true).await.unwrap();
+    let file = super::packed(&*api.records().unwrap(), Some(reader), Some(reader)).unwrap();
+    (unpacked(&file), on_disk(&api.config.state))
 }
 
 impl House {

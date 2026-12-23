@@ -311,4 +311,35 @@ mod tests {
             Err(invalid("The manifest is larger than 64 KiB."))
         );
     }
+
+    #[test]
+    fn nothing_a_plugin_can_import_or_ask_for_reads_the_servers_records() {
+        assert_eq!(
+            IMPORTS,
+            [
+                "types",
+                "log",
+                "clock",
+                "settings",
+                "storage",
+                "reader-storage",
+                "http",
+                "library",
+                "service",
+                "media",
+                "music-types",
+            ],
+            "a new import must not read the server's diagnostics"
+        );
+        for asked in [
+            "diagnostics",
+            "diagnostics:read",
+            "telemetry:read",
+            "logs:read",
+            "admin",
+            "events:problem",
+        ] {
+            assert!(!crate::manifest::known_permission(asked), "{asked}");
+        }
+    }
 }
