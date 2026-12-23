@@ -231,7 +231,7 @@ fn notes_md<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>
 ) -> Result<String> {
     let mut notes = format!("# Notes and highlights\n\nExported for {name} from your WordPerch server.\n");
     let mut statement = db.prepare_cached(
-        "SELECT book_id, chapter, quote, body, created_at, id, href, start_offset, end_offset FROM reader_note
+        "SELECT book_id, chapter, quote, body, created_at, id, href, start_offset, end_offset, author FROM reader_note
          WHERE principal_id=? ORDER BY book_id, href, start_offset",
     )?;
     let mut rows = statement.query([principal])?;
@@ -259,6 +259,9 @@ fn notes_md<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>
             let _ = write!(notes, "\nChapter {}. ", int(chapter));
         }
         notes.push_str(&utc_date(r.get(4)?));
+        if let Some(author) = r.get::<_, Option<String>>(9)? {
+            let _ = write!(notes, ". Added by {author}");
+        }
         notes.push('\n');
         let body: String = r.get(3)?;
         if !utf16::is_blank(&body) {

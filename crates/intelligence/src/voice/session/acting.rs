@@ -466,6 +466,7 @@ impl<'a> Acting<'a> {
             body: body.to_owned(),
             chapter,
             id: Some(id.to_owned()),
+            author: None,
         };
         C::Notes::validate(&input)?;
         let place = json!({"href": input.href, "offset": input.start});

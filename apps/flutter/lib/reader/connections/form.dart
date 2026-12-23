@@ -124,7 +124,7 @@ class _GrantFormState extends State<GrantForm> {
         value: allow,
         onChanged: (v) => setState(() => allow = v),
         title: Text(context.words.settingsAllowChanges),
-        subtitle: Text(context.words.clientLetsTheAgentAddNotesAndBookmarks),
+        subtitle: Text(context.words.clientLetsTheAgentMakeChanges),
       ),
     if (kind == ReaderGrant.script) ...[
       for (final entry in scopeNames.entries) _choice(entry, scopes),

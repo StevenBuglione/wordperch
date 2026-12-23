@@ -720,11 +720,11 @@
     <string name="settings_agent_name_hint">⟦Ñåɱé, šûçĥ åš Đéšķ åššîšţåñţ ŏñé ţŵŏ⟧</string>
     <string name="settings_make_token">⟦Ṁåķé ţöķéñ ŏñé⟧</string>
     <string name="settings_allow_changes">⟦Åļļöŵ çĥåñĝéš ŏñé⟧</string>
-    <string name="settings_allow_changes_new">⟦Ļéţš ţĥé ñéŵ åĝéñţ åđđ ñöţéš åñđ ƀööķɱåŕķš. Öƒƒ, îţ çåñ öñļý ŕéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
+    <string name="settings_allow_changes_new">⟦Ļéţš ţĥé ñéŵ åĝéñţ åđđ ñöţéš, ƀööķɱåŕķš åñđ çöļļéçţîöñš, åñđ šţåŕţ ǫûîžžéš. Öƒƒ, îţ çåñ öñļý ŕéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх š⟧</string>
     <string name="settings_your_agents_list">⟦Ýöûŕ åĝéñţš ŏñé⟧</string>
     <string name="settings_agents_empty">⟦Éåçĥ åĝéñţ ýöû åđđ åþþéåŕš ĥéŕé ŵîţĥ ŵĥåţ îţ ǫûöţéđ åñđ çĥåñĝéđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
     <string name="settings_token_summary">⟦Ţöķéñ éñđîñĝ %1$s · %2$s · %3$s ŏñé ţŵ⟧</string>
-    <string name="settings_allow_changes_note">⟦Åđđš ñöţéš åñđ ƀööķɱåŕķš ţö ýöûŕ ƀööķš. Öƒƒ, îţ çåñ öñļý ŕéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
+    <string name="settings_allow_changes_note">⟦Åđđš ñöţéš, ƀööķɱåŕķš åñđ çöļļéçţîöñš, åñđ šţåŕţš ǫûîžžéš. Öƒƒ, îţ çåñ öñļý ŕéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
     <string name="settings_revoke_token">⟦Ŕéʋöķé ţöķéñ ŏñé⟧</string>
     <string name="settings_revoke_token_body">⟦Ţĥåţ åĝéñţ çåñ'ţ ŕéåçĥ ýöûŕ ļîƀŕåŕý åƒţéŕ ţĥîš. Ýöû çåñ ɱåķé å ñéŵ ţöķéñ åñý ţîɱé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧</string>
     <string name="settings_revoked_group">⟦Ŕéʋöķéđ ŏñ⟧</string>
