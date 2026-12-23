@@ -30,6 +30,7 @@ import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'pair_screen.dart';
 import 'session_host.dart';
 import 'setup_page.dart';
+import 'signed_in_check.dart';
 import 'television.dart';
 import 'welcome.dart';
 import 'workspace.dart';
@@ -90,6 +91,7 @@ class _ReaderApplication extends State<ReaderApplication> {
   late final reports = DeviceReports.of(widget.api);
   late ReaderLocation link = ReaderLocation(widget.startPath);
   bool entered = false, setupLater = false;
+  SignedInCheck? _check;
   @override
   void initState() {
     super.initState();
@@ -157,7 +159,7 @@ class _ReaderApplication extends State<ReaderApplication> {
   }
 
   void reset([ReaderIdentity? identity]) {
-    widget.api.onUnauthorized = null;
+    _unwatch();
     if (!mounted) return;
     PaintingBinding.instance.imageCache.clear();
     PaintingBinding.instance.imageCache.clearLiveImages();
@@ -178,6 +180,20 @@ class _ReaderApplication extends State<ReaderApplication> {
     });
   }
 
+  void _watch(ReaderIdentity reader) {
+    if (_check?.reader.id != reader.id) {
+      _check?.close();
+      _check = SignedInCheck(reader, ask: access.restore, left: reset);
+    }
+    widget.api.onUnauthorized = _check!.refused;
+  }
+
+  void _unwatch() {
+    widget.api.onUnauthorized = null;
+    _check?.close();
+    _check = null;
+  }
+
   void postponeSetup() {
     setupLater = true;
     reset();
@@ -185,7 +201,7 @@ class _ReaderApplication extends State<ReaderApplication> {
 
   @override
   void dispose() {
-    widget.api.onUnauthorized = null;
+    _unwatch();
     routes.close();
     widget.style?.removeListener(_restyle);
     widget.api.close();
@@ -323,7 +339,7 @@ class _ReaderApplication extends State<ReaderApplication> {
               if (s.reader case final reader?) {
                 if (!reader.libraryAvailable && !widget.api.isDisplay) {
                   entered = true;
-                  widget.api.onUnauthorized = reset;
+                  _watch(reader);
                   return EmptyLibrary(access, reader);
                 }
                 final style = StyleScope.of(context);
@@ -333,7 +349,7 @@ class _ReaderApplication extends State<ReaderApplication> {
                   return Welcome(reader.name);
                 }
                 entered = true;
-                widget.api.onUnauthorized = reset;
+                _watch(reader);
                 final workspace = Builder(
                   builder: (context) => MediaQuery(
                     data: MediaQuery.of(

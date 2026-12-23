@@ -65,3 +65,105 @@ async fn the_page_opens_while_a_large_book_is_still_on_its_way() {
     open(&world).await;
     assert!(again.elapsed() < Duration::from_secs(3), "{:?}", again.elapsed());
 }
+
+fn open_administration(world: &World) -> String {
+    const ADMIN: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    world.db.execute("UPDATE installation SET owner='Ada'", []).unwrap();
+    world
+        .db
+        .execute(
+            "INSERT INTO admin_session(verifier,expiry) VALUES(?,?)",
+            rusqlite::params![verifier(ADMIN).as_slice(), now() + 3600],
+        )
+        .unwrap();
+    format!("wordperch-owner={ADMIN}")
+}
+
+async fn add_ons(world: &World, slot: &str, cookies: &str) -> (u16, Value) {
+    let asked = axum::http::Request::builder()
+        .uri(format!("/api/v2/plugin-views?slot={slot}&book={LANTERN}"))
+        .header("cookie", cookies)
+        .body(Body::empty())
+        .unwrap();
+    let reply = Box::pin(world.api.serve(asked)).await.unwrap();
+    let status = reply.status().as_u16();
+    let body = to_bytes(reply.into_body(), 1 << 20).await.unwrap();
+    (status, serde_json::from_slice(&body).unwrap())
+}
+
+#[tokio::test]
+async fn a_book_keeps_its_add_ons_while_the_reader_has_administration_open() {
+    let world = World::new();
+    sign_in(&world);
+    let admin = open_administration(&world);
+    let reader = format!("wordperch-reader={SESSION}");
+    let both = format!("{reader}; {admin}");
+    for slot in ["book_detail", "reader"] {
+        assert_eq!(
+            add_ons(&world, slot, &reader).await,
+            (200, json!({"views": []})),
+            "{slot}"
+        );
+        assert_eq!(
+            add_ons(&world, slot, &both).await,
+            (200, json!({"views": []})),
+            "{slot}"
+        );
+        let (status, _) = add_ons(&world, slot, &admin).await;
+        assert_eq!(status, 401, "{slot} needs a reader");
+    }
+}
+
+async fn status(world: &World, uri: &str, cookies: &str) -> u16 {
+    let asked = axum::http::Request::builder()
+        .uri(uri)
+        .header("cookie", cookies)
+        .body(Body::empty())
+        .unwrap();
+    match tokio::time::timeout(Duration::from_secs(20), Box::pin(world.api.serve(asked))).await {
+        Ok(Ok(reply)) => reply.status().as_u16(),
+        Ok(Err(_)) => 0,
+        Err(_) => 1,
+    }
+}
+
+fn filled(path: &str) -> String {
+    path.split('/')
+        .map(|part| match part {
+            "{edition}" => "e1",
+            "{id}" | "{book}" => LANTERN,
+            other if other.starts_with('{') => "x",
+            other => other,
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+#[tokio::test]
+async fn open_administration_takes_nothing_away_from_a_reader() {
+    let world = World::new();
+    sign_in(&world);
+    let admin = open_administration(&world);
+    let reader = format!("wordperch-reader={SESSION}");
+    let both = format!("{reader}; {admin}");
+    let mut asked = 0;
+    let mut lost = Vec::new();
+    for item in wordperch_contract::operations::paths() {
+        if !item
+            .operations
+            .iter()
+            .any(|o| matches!(o.method, wordperch_contract::contract::Method::Get))
+        {
+            continue;
+        }
+        let uri = filled(item.path);
+        let alone = status(&world, &uri, &reader).await;
+        let with_admin = status(&world, &uri, &both).await;
+        asked += 1;
+        if !matches!(alone, 401 | 403) && matches!(with_admin, 401 | 403) {
+            lost.push(format!("{} {alone} -> {with_admin}", item.path));
+        }
+    }
+    assert!(asked > 100, "only {asked} requests were compared");
+    assert!(lost.is_empty(), "{lost:#?}");
+}

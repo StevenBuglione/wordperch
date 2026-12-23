@@ -435,6 +435,10 @@ pub(super) async fn caller<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Res
     if owner_signed_in(api, parts).await? {
         return Ok(Who::Owner);
     }
+    signed_in_reader(api, parts).await
+}
+
+async fn signed_in_reader<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Who, Stop> {
     let token = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);
     let tv = cookie(&parts.headers, DISPLAY_COOKIE).map(str::to_owned);
     if token.is_none() && tv.is_none() {
