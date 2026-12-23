@@ -103,6 +103,7 @@ class ReadingSettings {
           ?wayKey,
           'listen.voice',
           'listen.rate',
+          'music.volume',
           'reader.translateTo',
           if (book != null) 'reader.pdfView.$book',
           if (series != null) ...[
@@ -193,6 +194,9 @@ class ReadingSettings {
   double? get rate => double.tryParse(_values['listen.rate'] ?? '');
   void setVoice(String? voice) => _apply({'listen.voice': voice});
   void setRate(double rate) => _apply({'listen.rate': rate.toStringAsFixed(1)});
+  double? get musicVolume => double.tryParse(_values['music.volume'] ?? '');
+  void setMusicVolume(double volume) =>
+      _apply({'music.volume': volume.clamp(0, 1).toStringAsFixed(2)});
   String? get translateTo => _values['reader.translateTo'];
   void setTranslateTo(String code) => _apply({'reader.translateTo': code});
   bool get original => _values['reader.pdfView.$book'] == 'original';
