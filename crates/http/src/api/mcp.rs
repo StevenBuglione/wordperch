@@ -134,6 +134,7 @@ async fn turn_reply<S: Services>(
 ) -> Reply {
     let caller = Caller::Turn {
         offers: Offers {
+            nothing: grant.budget.calls == 0,
             book: grant.book.is_some(),
             acts: grant.acts,
             chats: grant.chats,

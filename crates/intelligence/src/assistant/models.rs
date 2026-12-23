@@ -10,7 +10,7 @@ use wordperch_store::{Error, Result};
 use crate::gate::{self, Gated};
 use crate::preferences;
 use crate::providers::routes::AccountRoute;
-use wordperch_intelligence_api::assistant::models::Chat;
+use wordperch_intelligence_api::assistant::models::{Chat, Filled, Form, TIDY};
 
 use crate::providers::task::{AnswerForm, Draft, TaskRequest, TaskResult, Turn};
 use crate::tasks::model::TaskProvider;
@@ -18,7 +18,11 @@ use crate::threads::ACCOUNT_PREFIX;
 
 pub const UNAVAILABLE: &str = "local_provider_unavailable";
 
-const TASKS: [&str; 9] = [
+fn offered_as(task: &str) -> &str {
+    if task == TIDY { "ask" } else { task }
+}
+
+const TASKS: [&str; 10] = [
     "explain",
     "ask",
     "recap",
@@ -28,6 +32,7 @@ const TASKS: [&str; 9] = [
     "study_prompt",
     "chapter_summary",
     "conversation",
+    TIDY,
 ];
 
 #[derive(Debug, Clone)]
@@ -102,7 +107,7 @@ pub fn resolve(
             .iter()
             .find(|r| r.choice_id() == id)
             .ok_or(Error::Failure("intelligence_account_required"))?;
-        if !route.tasks().iter().any(|t| t == task) {
+        if !route.tasks().iter().any(|t| t == offered_as(task)) {
             return Err(Error::Failure("provider_task_unsupported"));
         }
         let (revision, private) = gate::privacy(db, reader, book)?;
@@ -253,6 +258,7 @@ impl Runner<'_> {
             | Draft::Summary { .. }
             | Draft::Definition { .. }
             | Draft::StudySet(_)
+            | Draft::Data(_)
             | Draft::Prose { .. } => Err(Error::Failure(UNAVAILABLE)),
         }
     }
@@ -290,6 +296,30 @@ impl Runner<'_> {
             }) => Ok(Prose { text, reasoning }),
             Ok(_) | Err(Error::Failure("openrouter_failed")) => Err(Error::Failure(UNANSWERED)),
             Err(other) => Err(other),
+        }
+    }
+
+    pub async fn fill<C: crate::Config>(&self, choice: &Choice, form: Form) -> Result<Filled> {
+        let request = TaskRequest {
+            written: Some(form.written),
+            ..TaskRequest::new(self.reader, offered_as(form.task), form.passages)
+        };
+        let job = Job {
+            choice,
+            task: form.task,
+            operation: Some(&form.operation),
+        };
+        let TaskResult { draft, usage } = self.run::<C>(job, form.title, request, false).await?;
+        match draft {
+            Draft::Data(answer) => Ok(Filled { answer, usage }),
+            Draft::Explanation { .. }
+            | Draft::Question { .. }
+            | Draft::Summary { .. }
+            | Draft::Answer { .. }
+            | Draft::Entity { .. }
+            | Draft::Definition { .. }
+            | Draft::StudySet(_)
+            | Draft::Prose { .. } => Err(Error::Failure(UNAVAILABLE)),
         }
     }
 
@@ -341,6 +371,7 @@ impl Runner<'_> {
             | Draft::Answer { .. }
             | Draft::Entity { .. }
             | Draft::StudySet(_)
+            | Draft::Data(_)
             | Draft::Prose { .. } => Err(Error::Failure(UNAVAILABLE)),
         }
     }

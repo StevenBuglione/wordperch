@@ -101,6 +101,7 @@ impl VoiceAgent for Mouth {
             live: Some(behind.tools),
             passage: self.abilities.tools.then(|| talk.context.clone()),
             spoken: true,
+            bare: false,
         };
         let desk = super::super::super::ai_turns::Desk(Arc::downgrade(&self.api));
         let used = sharing(&turn);

@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use rusqlite::{Connection, OptionalExtension as _, Row, named_params, params};
 use serde::{Deserialize, Serialize};
 use wordperch_contract::types::{NotePageChange, NotePageChangeOrigin, NotePageHistory, NotePageKept, NotePageTouched};
@@ -21,6 +23,19 @@ pub(crate) struct Did {
     pages_added: i64,
     pages_removed: i64,
     restyled: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    considered: Vec<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    asked: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    about: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Weighed<'a> {
+    pub(crate) considered: &'a [String],
+    pub(crate) asked: bool,
+    pub(crate) about: Option<&'a str>,
 }
 
 fn count(items: usize) -> i64 {
@@ -28,8 +43,13 @@ fn count(items: usize) -> i64 {
 }
 
 impl Did {
-    pub(crate) fn of(finished: &[Finished]) -> Self {
-        let mut did = Self::default();
+    pub(crate) fn of(finished: &[Finished], weighed: Weighed<'_>) -> Self {
+        let mut did = Self {
+            considered: weighed.considered.to_vec(),
+            asked: weighed.asked,
+            about: weighed.about.map(str::to_owned),
+            ..Self::default()
+        };
         for Finished { before, .. } in finished {
             did.added += count(before.added.len());
             did.changed += count(before.changed.len());
@@ -111,6 +131,39 @@ pub(crate) fn one(db: &Connection, reader: &str, id: &str) -> Result<Option<Note
     Ok(Some(change))
 }
 
+pub(crate) fn considered(db: &Connection, reader: &str, since: i64) -> Result<HashSet<String>> {
+    Ok(db
+        .prepare_cached(
+            "SELECT DISTINCT scrap.value FROM notebook_change c JOIN json_each(c.did, '$.considered') scrap
+             WHERE c.principal_id=? AND c.origin='tidy' AND c.created_at>?",
+        )?
+        .query_map(params![reader, since], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+pub(crate) fn asked_since(db: &Connection, reader: &str, since: i64) -> Result<bool> {
+    Ok(db.query_row_cached(
+        "SELECT EXISTS (SELECT 1 FROM notebook_change WHERE principal_id=? AND origin='tidy' AND created_at>?
+            AND did->>'$.asked'=1)",
+        params![reader, since],
+        |r| r.get(0),
+    )?)
+}
+
+pub(crate) fn taken_for(db: &Connection, reader: &str, books: &str) -> Result<Option<String>> {
+    Ok(db
+        .query_row_cached(
+            "SELECT c.did->>'$.about' FROM notebook_change c
+             WHERE c.principal_id=?1 AND c.origin='tidy' AND c.did->>'$.about' IS NOT NULL AND EXISTS
+                (SELECT 1 FROM notebook_change_page t JOIN notebook_page p ON p.id=t.page_id
+                 WHERE t.change_id=c.id AND p.book_id IN (SELECT value FROM json_each(?2)))
+             ORDER BY c.created_at DESC, c.id LIMIT 1",
+            [reader, books],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
 pub(crate) fn asked_before(db: &Connection, reader: &str, operation: &str) -> Result<Option<(String, String)>> {
     Ok(db
         .query_row_cached(
@@ -125,6 +178,7 @@ pub(crate) struct New<'a> {
     pub(crate) id: &'a str,
     pub(crate) reader: &'a str,
     pub(crate) request: &'a str,
+    pub(crate) weighed: Weighed<'a>,
     pub(crate) now: i64,
 }
 
@@ -141,7 +195,7 @@ pub(crate) fn save(db: &Connection, new: &New<'_>, edits: &Edits, finished: &[Fi
         ":origin": origin(edits.origin),
         ":summary": edits.summary,
         ":notice": edits.notice,
-        ":did": written(&Did::of(finished))?,
+        ":did": written(&Did::of(finished, new.weighed))?,
         ":now": new.now,
     })?;
     for (position, done) in (0_i64..).zip(finished) {

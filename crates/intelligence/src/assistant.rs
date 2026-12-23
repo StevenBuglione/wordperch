@@ -7,7 +7,7 @@ mod turns;
 
 pub use asking::{check_scope, no_model, record_ask};
 pub use history::{clear_history, forget_operations};
-pub use scope::{behind, read_scope, recap};
+pub use scope::{behind, read_scope, recap, unread};
 pub use turns::{TurnRequest, TurnResponse, run_turn};
 pub use wordperch_intelligence_api::assistant::answers;
 

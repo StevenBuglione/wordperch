@@ -133,6 +133,45 @@ fn notebook_page(db: &Connection, who: &str, book: Option<&str>) -> rusqlite::Re
     Ok(())
 }
 
+fn quoting_blocks(db: &Connection) -> rusqlite::Result<()> {
+    for (id, author) in [("mine", "reader"), ("filed", "agent")] {
+        db.execute(
+            "INSERT INTO notebook_block(page_id, id, sort, kind, text, sources, places, author, revision, content_change,
+                order_change)
+             VALUES('page-ann-harbour', ?1, ?1, 'passage', 'The lantern by the quay',
+                '[{\"kind\":\"passage\",\"book\":\"lantern\",\"edition\":\"e1\",\"href\":\"a.xhtml\",\"start\":0,\"end\":23}]',
+                CASE ?2 WHEN 'agent' THEN '[{\"book\":\"lantern\",\"edition\":\"e1\",\"section\":0,\"offset\":23}]' END,
+                ?2, 1, 'page-ann-harbour', 'page-ann-harbour')",
+            [id, author],
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn forgetting_a_book_keeps_words_on_other_pages_that_quote_it() {
+    let (_dir, store) = store();
+    store
+        .write(|db| {
+            seed(db)?;
+            quoting_blocks(db)?;
+            let quoting = "SELECT count(*) FROM notebook_block WHERE page_id='page-ann-harbour'
+                 AND text='The lantern by the quay' AND sources->>'$[0].book'='lantern'";
+            assert_eq!(count(db, quoting), 2);
+            forget::forget_book::<wordperch_library::Library>(db, "ann", "lantern")?;
+            assert_eq!(count(db, quoting), 2);
+            assert_eq!(
+                count(
+                    db,
+                    "SELECT count(*) FROM notebook_page WHERE book_id='lantern' AND principal_id='ann'"
+                ),
+                0
+            );
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+}
+
 const NOTEBOOK: [(&str, &str); 6] = [
     ("notebook_page", "id"),
     ("notebook_block", "page_id"),

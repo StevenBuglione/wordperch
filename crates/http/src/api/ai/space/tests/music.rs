@@ -48,6 +48,7 @@ async fn no_model_hears_what_plays_or_which_music_goes_with_a_book() {
     listens(&world);
     world.read(ANN, "e1", "one", 900);
     let tools = <Tested as Services>::McpTools::turn_names(Offers {
+        nothing: false,
         book: true,
         acts: true,
         chats: true,

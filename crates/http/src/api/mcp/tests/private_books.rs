@@ -321,6 +321,7 @@ fn turns_ways(tool: &str) -> Vec<Value> {
 
 fn every_turn_tool() -> BTreeSet<&'static str> {
     let every = Offers {
+        nothing: false,
         book: true,
         acts: true,
         chats: true,

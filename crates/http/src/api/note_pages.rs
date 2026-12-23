@@ -248,4 +248,4 @@ async fn undo<S: Services>(api: &Arc<Api<S>>, parts: &Parts, change: String) -> 
 
 #[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
-mod tests;
+pub(in crate::api) mod tests;

@@ -16,6 +16,7 @@ const INVALID_PARAMS: i64 = -32_602;
 const NOT_JSON_RPC: &str = "Not a JSON-RPC 2.0 message.";
 const TURN: Caller<'_> = Caller::Turn {
     offers: Offers {
+        nothing: false,
         book: true,
         acts: false,
         chats: false,
@@ -25,6 +26,7 @@ const TURN: Caller<'_> = Caller::Turn {
 };
 const OPEN_TURN: Caller<'_> = Caller::Turn {
     offers: Offers {
+        nothing: false,
         book: false,
         acts: false,
         chats: false,

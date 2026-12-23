@@ -23,6 +23,14 @@ const BUDGET: TurnBudget = TurnBudget {
     whole_chars: 400_000,
 };
 
+const NOTHING: TurnBudget = TurnBudget {
+    calls: 0,
+    chars: 0,
+    seconds: TURN_SECONDS,
+    whole: 0,
+    whole_chars: 0,
+};
+
 const READS: &str = "get_chapter";
 const TALK: TurnBudget = TurnBudget {
     calls: 24,
@@ -121,13 +129,18 @@ impl<S: Services> Turns for Desk<S> {
         let acts = may_act && turn.book.as_deref().is_some_and(reaches);
         let chats = turn.book.is_some() && api.ledgers.of(&turn.reader, &turn.id).is_some();
         let mut names = S::McpTools::turn_names(Offers {
+            nothing: turn.bare,
             book: turn.book.is_some(),
             acts,
             chats,
             passage: turn.passage.is_some(),
         });
         names.extend(live.iter().flat_map(|live| live.tools.iter().map(|tool| tool.name)));
-        let budget = if turn.spoken { TALK } else { BUDGET };
+        let budget = match (turn.bare, turn.spoken) {
+            (true, _) => NOTHING,
+            (false, true) => TALK,
+            (false, false) => BUDGET,
+        };
         let asked = TurnFor {
             reader: turn.reader,
             book: turn.book,

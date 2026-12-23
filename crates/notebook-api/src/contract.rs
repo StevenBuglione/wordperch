@@ -7,8 +7,8 @@ use wordperch_core::db::Db;
 use wordperch_library_api::notes::Note;
 
 use crate::{
-    Applied, Asked, Draft, Edits, NewPage, Notebook, NotedBook, Operation, Outcome, PageEdit, Place, Ports, Search,
-    Spot, Step,
+    Applied, Asked, Draft, Edits, NewPage, Notebook, NotedBook, Operation, Outcome, PageEdit, Place, Ports, Reading,
+    Search, Spot, Step,
 };
 
 const NOW: i64 = 1_800_000_000_000;
@@ -47,6 +47,10 @@ impl<D: Db> Ports<D> for NoBooks {
 
     fn carried(_: &D::Conn, _: &Place, _: &str) -> Result<Option<Spot>, D::Failure> {
         Ok(None)
+    }
+
+    fn reading(_: &D::Conn, _: &str, _: &str, _: &[&str]) -> Result<Reading, D::Failure> {
+        Ok(Reading::default())
     }
 
     fn passed(_: &D::Conn, _: &Place, ends: &[(String, i32)]) -> Result<Vec<bool>, D::Failure> {

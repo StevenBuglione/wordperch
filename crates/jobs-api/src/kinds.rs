@@ -81,7 +81,14 @@ pub const BACKUP: Kind = Kind {
     ],
 };
 
-pub const KINDS: [&Kind; 3] = [&CATALOG_SYNC, &PDF_PAGES, &BACKUP];
+pub const NOTEBOOK_TIDY: Kind = Kind {
+    id: "notebook_tidy",
+    lanes: 1,
+    pausable: false,
+    reasons: &[],
+};
+
+pub const KINDS: [&Kind; 4] = [&CATALOG_SYNC, &PDF_PAGES, &BACKUP, &NOTEBOOK_TIDY];
 
 #[derive(Debug, Clone, Copy)]
 pub struct Registered {
@@ -93,6 +100,7 @@ impl Registered {
     pub fn kind(self, id: &str) -> Option<&'static Kind> {
         match id {
             "backup" => Some(&BACKUP),
+            "notebook_tidy" => Some(&NOTEBOOK_TIDY),
             "pdf_pages" if self.library => Some(&PDF_PAGES),
             "catalog_sync" if self.library && self.catalog_syncs => Some(&CATALOG_SYNC),
             _ => None,

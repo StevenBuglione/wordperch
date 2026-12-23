@@ -4,9 +4,13 @@ mod change;
 #[cfg(feature = "contract")]
 pub mod contract;
 mod ports;
+mod tidy;
 
 pub use change::{Applied, Draft, Edits, NewPage, Operation, Outcome, PageEdit, Place, Step};
 pub use ports::{Asked, NotedBook, Ports, Spot};
+pub use tidy::{
+    Asking, Excerpt, KnownBlock, KnownPage, OpenQuestion, Packet, Passage, Reading, StorySoFar, Tidied, Tidying,
+};
 
 use serde_json::Value;
 use wordperch_contract::types::{
@@ -57,6 +61,18 @@ pub trait Notebook<D: Db> {
 
     fn readable<P: Ports<D>>(db: &D::Conn, reader: &str, page: &str) -> Result<NotePage, D::Failure>;
     fn scraps<P: Ports<D>>(db: &D::Conn, reader: &str, book: &str) -> Result<Vec<NoteScrap>, D::Failure>;
+
+    fn new_scraps<P: Ports<D>>(db: &D::Conn, reader: &str, book: &str, now: i64) -> Result<Vec<NoteScrap>, D::Failure>;
+    fn packet<P: Ports<D>>(db: &D::Conn, reader: &str, book: &str, now: i64) -> Result<Option<Packet>, D::Failure>;
+    fn asking(packet: &Packet) -> Asking;
+    fn judged(packet: &Packet, answer: &Value) -> Result<Option<Tidying>, &'static str>;
+    fn tidy<P: Ports<D>>(
+        db: &D::Conn,
+        reader: &str,
+        packet: &Packet,
+        tidying: &Tidying,
+        now: i64,
+    ) -> Result<Tidied, D::Failure>;
 
     fn export<P: Ports<D>>(db: &D::Conn, reader: &str, book: Option<&str>) -> Result<Value, D::Failure>;
     fn restore(db: &D::Conn, reader: &str, exported: &Value) -> Result<Restored, D::Failure>;
