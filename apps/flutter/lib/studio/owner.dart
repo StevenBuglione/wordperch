@@ -1,5 +1,6 @@
 import '../data/api.dart';
 import 'sample_folders.dart';
+import 'sample_market.dart';
 import 'sample_plugins.dart';
 
 Object ownerData(String name) => switch (name) {
@@ -102,6 +103,7 @@ Object ownerData(String name) => switch (name) {
 
 class SampleOwner {
   final plugins = SamplePlugins();
+  final market = SampleMarket();
   final folders = SampleFolders();
   String? _match;
   final _keys = <Json>[];
@@ -148,6 +150,10 @@ class SampleOwner {
     }
     if (path == 'admin/account-invitations' && method == 'POST') {
       return {'code': 'x' * 43, 'expiresAt': _now + 3600};
+    }
+    if (path.startsWith('admin/marketplace') ||
+        path.startsWith('admin/plugin-updates')) {
+      return market.reply(method, path, input);
     }
     if (path.startsWith('admin/plugins') ||
         path.startsWith('admin/plugin-registries')) {

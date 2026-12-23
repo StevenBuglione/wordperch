@@ -2320,8 +2320,8 @@
     "es": "Última comprobación"
   },
   "adminProgramKeeps": {
-    "en": "Your server keeps it up to date until you turn that off.",
-    "es": "Tu servidor lo mantiene actualizado hasta que lo desactives."
+    "en": "New versions wait under Updates in Plugins.",
+    "es": "Las versiones nuevas esperan en Actualizaciones, dentro de Complementos."
   },
   "adminProgramOff": {
     "en": "Off",
@@ -2582,5 +2582,413 @@
   "readerChatCountToPlace": {
     "en": "I’ve read up to my place",
     "es": "He leído hasta mi posición"
+  },
+  "marketTitle": {
+    "en": "Plugins",
+    "es": "Complementos"
+  },
+  "marketAi": {
+    "en": "AI",
+    "es": "IA"
+  },
+  "marketVoices": {
+    "en": "Voices",
+    "es": "Voces"
+  },
+  "marketLibraries": {
+    "en": "Libraries",
+    "es": "Bibliotecas"
+  },
+  "marketBookDetails": {
+    "en": "Book details",
+    "es": "Detalles de los libros"
+  },
+  "marketOther": {
+    "en": "More",
+    "es": "Más"
+  },
+  "marketInstalled": {
+    "en": "Installed",
+    "es": "Instalado"
+  },
+  "marketInstalledTitle": {
+    "en": "Installed",
+    "es": "Instalados"
+  },
+  "marketGet": {
+    "en": "Get",
+    "es": "Obtener"
+  },
+  "marketInstall": {
+    "en": "Install",
+    "es": "Instalar"
+  },
+  "marketUpdate": {
+    "en": "Update",
+    "es": "Actualizar"
+  },
+  "marketRetry": {
+    "en": "Try again",
+    "es": "Reintentar"
+  },
+  "marketAllow": {
+    "en": "Allow",
+    "es": "Permitir"
+  },
+  "marketInstalling": {
+    "en": "Installing",
+    "es": "Instalando"
+  },
+  "marketStopped": {
+    "en": "Stopped",
+    "es": "Detenido"
+  },
+  "marketUpdateReady": {
+    "en": "Update available",
+    "es": "Actualización disponible"
+  },
+  "marketNeedsYou": {
+    "en": "Needs your OK",
+    "es": "Necesita tu permiso"
+  },
+  "marketNeedsSetup": {
+    "en": "Needs setting up",
+    "es": "Falta configurarlo"
+  },
+  "marketOff": {
+    "en": "Off",
+    "es": "Desactivado"
+  },
+  "marketFailed": {
+    "en": "Not working",
+    "es": "No funciona"
+  },
+  "marketBlocked": {
+    "en": "Stopped for safety",
+    "es": "Detenido por seguridad"
+  },
+  "marketUnavailable": {
+    "en": "Not available",
+    "es": "No disponible"
+  },
+  "marketMakers": {
+    "en": "Program by %1$s, plugin by %2$s",
+    "es": "Programa de %1$s, complemento de %2$s"
+  },
+  "marketMaker": {
+    "en": "Plugin by %1$s",
+    "es": "Complemento de %1$s"
+  },
+  "marketSize": {
+    "en": "The plugin is %1$s MB. You’ll see the size of %2$s’s program when its download starts.",
+    "es": "El complemento ocupa %1$s MB. Verás el tamaño del programa de %2$s cuando empiece la descarga."
+  },
+  "marketPluginSize": {
+    "en": "%1$s MB",
+    "es": "%1$s MB"
+  },
+  "marketTerms": {
+    "en": "Installing it means you accept %1$s’s terms.",
+    "es": "Al instalarlo aceptas las condiciones de %1$s."
+  },
+  "marketReadTerms": {
+    "en": "Read the terms",
+    "es": "Leer las condiciones"
+  },
+  "marketYouGet": {
+    "en": "What you get",
+    "es": "Qué obtienes"
+  },
+  "marketKnow": {
+    "en": "Good to know",
+    "es": "Conviene saber"
+  },
+  "marketSees": {
+    "en": "What it can see",
+    "es": "Qué puede ver"
+  },
+  "marketData": {
+    "en": "Where your data goes",
+    "es": "Adónde van tus datos"
+  },
+  "marketDataTo": {
+    "en": "Goes to",
+    "es": "Se envía a"
+  },
+  "marketDataKept": {
+    "en": "What happens to it",
+    "es": "Qué ocurre con ellos"
+  },
+  "marketDataPays": {
+    "en": "Who pays",
+    "es": "Quién paga"
+  },
+  "marketPaysNobody": {
+    "en": "It’s free",
+    "es": "Es gratis"
+  },
+  "marketPaysOwner": {
+    "en": "You, for everyone on your server",
+    "es": "Tú, por todas las personas de tu servidor"
+  },
+  "marketPaysReader": {
+    "en": "Each reader, with their own account",
+    "es": "Cada lector, con su propia cuenta"
+  },
+  "marketMayDo": {
+    "en": "What it may do",
+    "es": "Qué puede hacer"
+  },
+  "marketAsksNew": {
+    "en": "New in this version",
+    "es": "Novedades de esta versión"
+  },
+  "marketNotReviewed": {
+    "en": "WordPerch hasn’t reviewed this plugin. It comes from %1$s.",
+    "es": "WordPerch no ha revisado este complemento. Procede de %1$s."
+  },
+  "marketNotReviewedFile": {
+    "en": "WordPerch hasn’t reviewed this plugin.",
+    "es": "WordPerch no ha revisado este complemento."
+  },
+  "marketVersion": {
+    "en": "Version",
+    "es": "Versión"
+  },
+  "marketDownloadingOf": {
+    "en": "Downloading: %1$s of %2$s MB",
+    "es": "Descargando: %1$s de %2$s MB"
+  },
+  "marketDownloading": {
+    "en": "Downloading: %1$s MB",
+    "es": "Descargando: %1$s MB"
+  },
+  "marketDownloadStarting": {
+    "en": "Starting the download",
+    "es": "Iniciando la descarga"
+  },
+  "marketStepPlugin": {
+    "en": "Add the plugin",
+    "es": "Añadir el complemento"
+  },
+  "marketStepDownload": {
+    "en": "Download the program",
+    "es": "Descargar el programa"
+  },
+  "marketStepPrepare": {
+    "en": "Prepare it for your server",
+    "es": "Prepararlo para tu servidor"
+  },
+  "marketStepCheck": {
+    "en": "Check that it works",
+    "es": "Comprobar que funciona"
+  },
+  "marketStepSignIn": {
+    "en": "Sign in",
+    "es": "Iniciar sesión"
+  },
+  "marketStepDone": {
+    "en": "Done",
+    "es": "Hecho"
+  },
+  "marketStepNow": {
+    "en": "In progress",
+    "es": "En curso"
+  },
+  "marketStepWaiting": {
+    "en": "Not started",
+    "es": "Sin empezar"
+  },
+  "marketLeave": {
+    "en": "You can leave this page. We’ll let you know when it’s time to sign in.",
+    "es": "Puedes salir de esta página. Te avisaremos cuando toque iniciar sesión."
+  },
+  "marketInstallStopped": {
+    "en": "It isn’t installed yet",
+    "es": "Aún no está instalado"
+  },
+  "marketReady": {
+    "en": "%1$s is installed. Sign in to start using it.",
+    "es": "%1$s está instalado. Inicia sesión para empezar a usarlo."
+  },
+  "marketConnected": {
+    "en": "You’re signed in",
+    "es": "Has iniciado sesión"
+  },
+  "marketSignIn": {
+    "en": "Sign in",
+    "es": "Iniciar sesión"
+  },
+  "marketSignInLater": {
+    "en": "To sign in, open Settings, then Intelligence, with your own reading account.",
+    "es": "Para iniciar sesión, abre Ajustes y luego Inteligencia con tu propia cuenta de lectura."
+  },
+  "marketRemoveTitle": {
+    "en": "Remove %1$s?",
+    "es": "¿Quitar %1$s?"
+  },
+  "marketRemoveAi": {
+    "en": "Nobody on your server can use it after this. Keep the sign-ins if you might install it again.",
+    "es": "Nadie en tu servidor podrá usarlo después. Conserva las sesiones si quizá vuelvas a instalarlo."
+  },
+  "marketRemoveKeep": {
+    "en": "Remove and keep sign-ins",
+    "es": "Quitar y conservar las sesiones"
+  },
+  "marketRemoveDelete": {
+    "en": "Remove and delete sign-ins",
+    "es": "Quitar y eliminar las sesiones"
+  },
+  "marketRemovePlain": {
+    "en": "Keep its saved data if you might install it again.",
+    "es": "Conserva sus datos guardados si quizá vuelvas a instalarlo."
+  },
+  "marketRemoveKeepData": {
+    "en": "Remove and keep its data",
+    "es": "Quitar y conservar sus datos"
+  },
+  "marketRemoveDeleteData": {
+    "en": "Remove and delete its data",
+    "es": "Quitar y eliminar sus datos"
+  },
+  "marketRemoved": {
+    "en": "%1$s was removed",
+    "es": "%1$s se ha quitado"
+  },
+  "marketUpdates": {
+    "en": "Updates",
+    "es": "Actualizaciones"
+  },
+  "marketUpdatesReady": {
+    "en": "%1$s available",
+    "es": "%1$s disponibles"
+  },
+  "marketAuto": {
+    "en": "Update automatically",
+    "es": "Actualizar automáticamente"
+  },
+  "marketAutoHelp": {
+    "en": "At night, when nobody is reading or chatting. Only what WordPerch has reviewed, and never something that asks for more.",
+    "es": "Por la noche, cuando nadie lee ni conversa. Solo lo que WordPerch ha revisado, y nunca algo que pida más permisos."
+  },
+  "marketKept": {
+    "en": "Kept up to date for you",
+    "es": "Se mantiene al día por ti"
+  },
+  "marketUpToDate": {
+    "en": "Everything is up to date",
+    "es": "Todo está al día"
+  },
+  "marketAvailable": {
+    "en": "Available",
+    "es": "Disponibles"
+  },
+  "marketUpdateAll": {
+    "en": "Update all",
+    "es": "Actualizar todo"
+  },
+  "marketUpdating": {
+    "en": "Updating",
+    "es": "Actualizando"
+  },
+  "marketFromTo": {
+    "en": "%1$s to %2$s",
+    "es": "De %1$s a %2$s"
+  },
+  "marketWants": {
+    "en": "Version %1$s wants to:",
+    "es": "La versión %1$s quiere:"
+  },
+  "marketKeepsWorking": {
+    "en": "Your current version keeps working until you decide.",
+    "es": "Tu versión actual sigue funcionando hasta que decidas."
+  },
+  "marketNotNow": {
+    "en": "Not now",
+    "es": "Ahora no"
+  },
+  "marketPutOff": {
+    "en": "Put off",
+    "es": "Aplazadas"
+  },
+  "marketRejected": {
+    "en": "You went back from this version",
+    "es": "Volviste a la versión anterior a esta"
+  },
+  "marketRecent": {
+    "en": "Recent updates",
+    "es": "Actualizaciones recientes"
+  },
+  "marketGoBack": {
+    "en": "Go back",
+    "es": "Volver"
+  },
+  "marketGoBackTitle": {
+    "en": "Go back to %1$s %2$s?",
+    "es": "¿Volver a %1$s %2$s?"
+  },
+  "marketGoBackHelp": {
+    "en": "Version %1$s won’t be installed again unless you ask for it.",
+    "es": "La versión %1$s no se volverá a instalar salvo que lo pidas."
+  },
+  "marketWentBack": {
+    "en": "Went back to %1$s",
+    "es": "Se volvió a %1$s"
+  },
+  "marketUpdatedBySelf": {
+    "en": "Updated overnight",
+    "es": "Actualizado por la noche"
+  },
+  "marketCustom": {
+    "en": "Custom plugins",
+    "es": "Complementos propios"
+  },
+  "marketCustomHelp": {
+    "en": "Add one from a file or another source",
+    "es": "Añade uno desde un archivo u otra fuente"
+  },
+  "marketCustomNever": {
+    "en": "Custom plugins never update themselves.",
+    "es": "Los complementos propios nunca se actualizan solos."
+  },
+  "marketNone": {
+    "en": "No plugins are installed.",
+    "es": "No hay complementos instalados."
+  },
+  "marketStore": {
+    "en": "You add plugins on your server’s web page.",
+    "es": "Los complementos se añaden en la página web de tu servidor."
+  },
+  "marketStoreOpen": {
+    "en": "Open in browser",
+    "es": "Abrir en el navegador"
+  },
+  "marketUnread": {
+    "en": "Couldn’t read %1$s just now.",
+    "es": "No se pudo leer %1$s ahora mismo."
+  },
+  "marketAskAdmin": {
+    "en": "No AI is set up on this server yet. Ask the person who runs it to add one.",
+    "es": "Este servidor aún no tiene ninguna IA. Pide a quien lo administra que añada una."
+  },
+  "marketAddAi": {
+    "en": "Add an AI",
+    "es": "Añadir una IA"
+  },
+  "marketTurnOn": {
+    "en": "Turn on",
+    "es": "Activar"
+  },
+  "marketTurnOff": {
+    "en": "Turn off",
+    "es": "Desactivar"
+  },
+  "marketManageAi": {
+    "en": "Add or remove an AI",
+    "es": "Añadir o quitar una IA"
+  },
+  "marketManageAiHelp": {
+    "en": "ChatGPT, Claude and others, under Plugins",
+    "es": "ChatGPT, Claude y otras, en Complementos"
   }
 }
