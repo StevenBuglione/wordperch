@@ -179,6 +179,23 @@ An app must send `tracked: true` in `open` to get all this. Older apps are offer
 themselves, and tools can't act in them. **Codex Talk proposes nothing.** It acts through
 [the agent behind it](../intelligence/live-show.md).
 
+### One request, one turn
+
+Requests are kept in the order the server gets them, never by the clock
+([`voice/session/order.rs`](../../../crates/intelligence/src/voice/session/order.rs)):
+
+- **Typed.** The server notes the reader's place as the message arrives, before the agent starts. A note or bookmark goes
+  there, even if the reader has moved since. If the talk didn't see the message arrive, or a move was under way, the
+  answer is `voice_unclear_passage`.
+- **Spoken.** A tool call belongs to the agent's turn it was made in. An agent that reports its work can act only while it
+  works, so a call left over from the turn before does nothing. Without such reports, a call counts only if the reader
+  has said nothing new since it reached the server.
+- **Undo** takes back only what was there when the reader asked, or what the same request did. While a move is under way
+  it is `unclear`. While a question is on the screen, it drops that question and nothing else.
+- **Moving, pausing and reading on.** Once a newer request has done one of these, an older one can't.
+- **A spoken yes** answers only a question that was on the screen when the reader began to speak. An older request never
+  replaces the question of a newer one.
+
 ## Consent
 
 The reader sees the agent's name and where their voice goes before a talk opens. The owner's service has no name of its

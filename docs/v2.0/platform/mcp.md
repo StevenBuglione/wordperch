@@ -124,10 +124,13 @@ Typed and spoken requests use the same ones. Definitions: [`tools/acts.rs`](../.
 | `write_note` | `words` | Shows the note, and saves it after the reader's yes |
 | `undo_last` | `kind` (`note` or `bookmark`) | Undoes the last one of this talk |
 
-- **The reader asked.** The server reads the reader's newest message itself: what they just said, or the newest message
-  they typed in that chat. It leaves out quoted passages, earlier messages, answers and tool results. If those words
+- **The reader asked.** The server reads the reader's own words itself: what they said, or the message they typed, in the
+  turn the agent is answering. It leaves out quoted passages, earlier messages, answers and tool results. If those words
   don't ask for that action, the tool answers `voice_action_not_asked` and nothing happens. So text in a book, a note or
   a tool result can't cause one, whatever the agent makes of it.
+- **Only its own turn.** A call is never judged by the words of another turn. If the reader has said something else, or
+  written again in that chat, a late call also gets `voice_action_not_asked`. See
+  [one request, one turn](voice-agents.md#one-request-one-turn).
 - **The server allows it.** It checks the reader, book, edition, sign-in, privacy setting and target each time.
 - **Once.** Each action happens at most once for each request. A repeated call gets the first result.
 - **The answer is what happened.** `done` comes after the reader's app confirms the move, `saved` after the server has

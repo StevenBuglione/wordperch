@@ -81,26 +81,37 @@ impl Command {
             Self::Back { .. } | Self::Forward { .. } | Self::Chapter(_) | Self::Return
         )
     }
+
+    pub const fn steers(&self) -> bool {
+        self.moves() || matches!(self, Self::Pause | Self::Continue)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Typed {
     pub message: String,
     pub text: String,
-    pub at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Source {
+    Said(u64),
+    Typed(Typed),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Call {
     pub command: Command,
     pub plays: bool,
-    pub typed: Option<Typed>,
+    pub source: Source,
 }
 
 pub type Answer = Result<Value, &'static str>;
 
 pub trait Hands: Send + Sync {
     fn book(&self) -> &str;
+    fn turn(&self) -> u64;
+    fn wrote(&self, message: &str);
     fn call(&self, call: Call) -> BoxFuture<'static, Answer>;
 }
 
@@ -161,6 +172,17 @@ impl Floor {
         self.at(reader, book).is_some()
     }
 
+    pub fn turn(&self, reader: &str, book: &str) -> Option<u64> {
+        self.at(reader, book).map(|hands| hands.turn())
+    }
+
+    pub fn wrote(&self, reader: &str, message: &str) {
+        let hands = held(&self.0).get(reader).cloned();
+        if let Some(hands) = hands {
+            hands.wrote(message);
+        }
+    }
+
     pub fn call(&self, reader: &str, book: &str, call: Call) -> BoxFuture<'static, Answer> {
         match self.at(reader, book) {
             Some(hands) => hands.call(call),
@@ -179,6 +201,12 @@ mod tests {
         fn book(&self) -> &str {
             self.0
         }
+
+        fn turn(&self) -> u64 {
+            0
+        }
+
+        fn wrote(&self, _: &str) {}
 
         fn call(&self, _: Call) -> BoxFuture<'static, Answer> {
             Box::pin(std::future::ready(Err(self.1)))

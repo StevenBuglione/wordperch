@@ -5,7 +5,7 @@ use wordperch_library_api::bookmarks::{self, Bookmarks as _};
 use wordperch_library_api::notes::{self, Notes as _};
 use wordperch_store::{Error, Result};
 
-use super::acting::{Acting, Last};
+use super::acting::{Acting, Did};
 use super::frames::{FAILED, code, failed, outcome, unclear};
 use crate::tasks::model::Event;
 use crate::voice::commands::{Kept, Unclear};
@@ -85,10 +85,8 @@ impl Acting<'_> {
         }
         if made {
             self.changed();
-            self.last = Some(Last::Saved {
-                id: id.to_owned(),
-                kind,
-            });
+            let saved = id.to_owned();
+            self.did(id, Did::Saved { id: saved, kind });
         }
         let state = if made { "saved" } else { "already" };
         Ok(outcome(id, kind.name(), state, json!({"undo": made})))
@@ -99,8 +97,8 @@ impl Acting<'_> {
     }
 
     pub(super) fn undo<C: crate::Config>(&mut self, id: &str, wanted: Option<Kept>) -> Value {
-        let (saved, kind) = match &self.last {
-            Some(Last::Saved { id, kind }) if wanted.is_none_or(|wanted| wanted == *kind) => (id.clone(), *kind),
+        let (saved, kind) = match self.undoes(id) {
+            Some(Did::Saved { id, kind }) if wanted.is_none_or(|wanted| wanted == *kind) => (id.clone(), *kind),
             _ => return failed(id, "undo", "voice_nothing_to_undo"),
         };
         let now = wordperch_store::now();
