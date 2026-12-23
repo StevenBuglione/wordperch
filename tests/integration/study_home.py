@@ -208,7 +208,9 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         capture(f"{sizes[0][0]}-source")
         check_picker()
         writes = []
-        page.on("request", lambda r: writes.append(r) if r.method == "POST" else None)
+        # The app reports how it is running in the background, at a time of its own.
+        reports = wp.origin + "/api/v2/me/diagnostics/reports"
+        page.on("request", lambda r: writes.append(r) if r.method == "POST" and r.url != reports else None)
 
         def asked():
             """Every request about an answer since the explanation, by its last part."""
