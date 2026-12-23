@@ -69,17 +69,20 @@ These are versioned with the plugin API, but the server builds their implementat
 
 | Surface | Version | May | May not | Tests |
 |---|---|---|---|---|
-| MCP for readers' agents (#109) | MCP 2025-11-25, 2025-06-18 and 2025-03-26 | 8 read tools over the reader's own library and notes. With the token's change switch, `create_note` and `add_bookmark`. | See books outside the reader's libraries or age limit, read past what the reader has read, take more than 2,000 characters a call or 12,000 a book a day, learn that a book private from AI exists, or keep working after the owner turns AI off for the reader. | The conformance suite's MCP scenarios ([MCP](mcp.md#verification)) |
+| MCP for readers' agents (#109) | MCP 2025-11-25, 2025-06-18 and 2025-03-26 | 11 read tools over the reader's own library, notes and shelves. With the token's change switch, it adds notes, bookmarks and collections, moves books in and out of collections, and starts a quiz. | Use the owner's AI accounts, see books outside the reader's libraries or age limit, read past what the reader has read, take more than 2,000 characters a passage, 6,000 a recap or 12,000 a book a day, learn that a book private from AI exists, or keep working after the owner turns AI off for the reader. | The conformance suite's MCP scenarios ([MCP](mcp.md#verification)) |
 | Plugin registry (#95, #307) | OCI, with the catalog `application/vnd.wordperch.plugin.catalog.v1+json` | List signed packages for the owner to install, within the API range the server supports. | Install a package whose signature, digest, manifest or API range doesn't match, or go back to an older version. | `tests/registry.rs` `a_listing_says_what_may_be_installed_and_why_not`, `a_package_that_differs_from_its_listing_is_never_installed` |
 
 ## Decisions
 
 ### Versioning
 
-- The plugin API has a major and a minor: 2.0, the WIT package `wordperch:plugin@2.0.0`. A minor only adds: new interfaces, new functions, new parts. A component imports only the interfaces
+- The plugin API has a major and a minor: today 2.3, with the WIT package `wordperch:plugin@2.0.0`. A minor only adds: new interfaces, new functions, new parts, new manifest fields. A component imports only the interfaces
   it uses, and the SDK exports every interface with an empty answer for those a plugin doesn't write, so a plugin
   built for an older minor keeps loading. A plugin names the minor it needs in `apiMinor`, and an older server refuses
   it with a plain message (#110).
+- 2.3 is the first minor with [background music](background-music.md) (#113),
+  [shared thinking](harness-contract.md#showing-what-the-program-is-thinking) (#218) and
+  [backup storage](backup-storage.md) (#326). They ship together.
 - A new major keeps a shim for the previous major for one major, as #88 decided. Plugin API 1 had no shim: its Java
   plugins are not supported, and the host lists a leftover `.jar` as failed, with the reason.
 - Registries list each package's API range; a server installs only packages whose range includes its own version.

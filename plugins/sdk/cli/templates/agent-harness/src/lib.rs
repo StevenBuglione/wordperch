@@ -97,6 +97,8 @@ impl Translator for __Name__ {
 impl __Name__ {
     fn event(&mut self, event: Event, replies: &mut Replies) {
         match event {
+            Event::Error { .. } if self.stopping => replies.fail(Problem::Cancelled.because("was stopped")),
+            _ if self.stopping => {}
             Event::Piece { text } => {
                 self.answer.push_str(&text);
                 replies.answer(1, text, false);
@@ -106,7 +108,6 @@ impl __Name__ {
                 None => replies.fail(Problem::NotAllowed.because("used a tool that isn't WordPerch's")),
             },
             Event::Done => replies.finish(std::mem::take(&mut self.answer)),
-            Event::Error { .. } if self.stopping => replies.fail(Problem::Cancelled.because("was stopped")),
             Event::Error { reason } if reason == "busy" => replies.fail(Problem::Quota.because("is busy")),
             Event::Error { .. } => replies.fail(Problem::Failed.because("reported a problem")),
         }

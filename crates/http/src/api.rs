@@ -22,6 +22,7 @@ mod books;
 mod browse;
 mod catalog;
 mod catalog_sync;
+mod compress;
 mod copies;
 mod covers;
 mod detail;

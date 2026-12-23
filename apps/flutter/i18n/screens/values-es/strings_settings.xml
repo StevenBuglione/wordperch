@@ -721,11 +721,11 @@
     <string name="settings_agent_name_hint">Nombre, por ejemplo Asistente de escritorio</string>
     <string name="settings_make_token">Crear token</string>
     <string name="settings_allow_changes">Permitir cambios</string>
-    <string name="settings_allow_changes_new">Permite que el nuevo agente añada notas y marcadores. Desactivado, solo puede leer.</string>
+    <string name="settings_allow_changes_new">Permite que el nuevo agente añada notas, marcadores y colecciones, y empiece cuestionarios. Desactivado, solo puede leer.</string>
     <string name="settings_your_agents_list">Tus agentes</string>
     <string name="settings_agents_empty">Cada agente que añadas aparece aquí con lo que citó y cambió.</string>
     <string name="settings_token_summary">Token que termina en %1$s · %2$s · %3$s</string>
-    <string name="settings_allow_changes_note">Añade notas y marcadores a tus libros. Desactivado, solo puede leer.</string>
+    <string name="settings_allow_changes_note">Añade notas, marcadores y colecciones, y empieza cuestionarios. Desactivado, solo puede leer.</string>
     <string name="settings_revoke_token">Revocar el token</string>
     <string name="settings_revoke_token_body">Después de esto, ese agente no podrá acceder a tu biblioteca. Puedes crear un token nuevo cuando quieras.</string>
     <string name="settings_revoked_group">Revocados</string>

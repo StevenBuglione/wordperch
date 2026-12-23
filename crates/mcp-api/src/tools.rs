@@ -6,16 +6,15 @@ pub const AGENT_PASSAGE_CHARS: i32 = 2_000;
 
 pub const AGENT_BOOK_CHARS: i32 = 12_000;
 
+pub const AGENT_RECAP_CHARS: i32 = 6_000;
+
 pub const CHAPTER_CHARS: i32 = 12_000;
 
 pub const MESSAGE_CHARS: i32 = 8_000;
 
 pub const KINDS: [&str; 4] = ["interest", "view", "question", "settled"];
-pub const CARDS: [&str; 5] = ["quiz", "compare", "timeline", "character", "recap"];
 
 pub const PASSAGE_TOOL: &str = "read_passage";
-
-pub const MAX_CARD: usize = 16 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tool {
@@ -25,6 +24,7 @@ pub struct Tool {
     pub write: bool,
     pub schema: Value,
     pub idempotent: bool,
+    pub removes: bool,
 }
 
 impl Tool {
@@ -44,7 +44,7 @@ impl Tool {
             "annotations": {
                 "title": self.title,
                 "readOnlyHint": !self.write,
-                "destructiveHint": false,
+                "destructiveHint": self.removes,
                 "idempotentHint": self.idempotent,
                 "openWorldHint": false,
             },

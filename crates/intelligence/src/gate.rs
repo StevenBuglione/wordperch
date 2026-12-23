@@ -2,18 +2,24 @@ use std::future::Future;
 use std::marker::PhantomData;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
+use wordperch_intelligence_api::providers::turns::{TURN_SECONDS, Used};
 use wordperch_store::{Error, Result, Sqlite};
 
-use crate::rules::spaces::KeyFilter;
-
+use crate::providers::task::Draft;
 use crate::providers::{TaskRequest, TaskResult};
 use crate::tasks::model::{Origin, Sent, StepKind};
-use crate::tasks::problems::STOPPED;
+use crate::tasks::problems::{BUDGET, STOPPED};
 use crate::tasks::store::{Handle, Start, Tasks};
 
 mod ledger;
 pub mod scripted;
+mod streamed;
+mod thinking;
+
+use streamed::Streamed;
+pub(crate) use thinking::Guard;
 
 pub use ledger::{
     Record, check, consent_required, expire_receipts, failed_state, kind, privacy, quote, record, reference, refuse,
@@ -242,6 +248,15 @@ pub async fn run_task<C: crate::Config>(
         }
         (about, _) => about.clone(),
     };
+    let guard = stream.then(|| {
+        let said = said_so_far(&request, about.as_deref());
+        Arc::new(Guard::new::<C>(
+            gated.tasks.store(),
+            &call.reader,
+            call.book.as_deref(),
+            said,
+        ))
+    });
     let tasked = Tasked {
         account,
         reader: &call.reader,
@@ -250,9 +265,16 @@ pub async fn run_task<C: crate::Config>(
             book: call.book.clone(),
             ..request
         },
-        stream,
+        guard,
     };
     run_with::<C, _>(gated, &call, counted, &tasked).await
+}
+
+fn said_so_far(request: &TaskRequest, about: Option<&str>) -> Vec<String> {
+    let turns = request.earlier.iter().map(|turn| turn.text.as_str());
+    let asked = [request.question.as_deref(), about, request.known.as_deref()];
+    let asked = asked.into_iter().flatten();
+    asked.chain(turns).map(str::to_owned).collect()
 }
 
 trait Sender<T>: Sync {
@@ -277,24 +299,11 @@ impl Sender<Reply> for Plain<'_> {
     }
 }
 
-#[derive(Default)]
-struct Streamed {
-    text: Mutex<KeyFilter>,
-    reasoning: Mutex<KeyFilter>,
-}
-
-fn sent(filter: &Mutex<KeyFilter>, delta: &str, send: impl FnOnce(&str)) {
-    let clean = filter.lock().unwrap_or_else(PoisonError::into_inner).push(delta);
-    if !clean.is_empty() {
-        send(&clean);
-    }
-}
-
 struct Tasked<'a> {
     account: &'a dyn Account<Sqlite, crate::Intelligence>,
     reader: &'a str,
     request: TaskRequest,
-    stream: bool,
+    guard: Option<Arc<Guard>>,
 }
 
 impl Sender<TaskResult> for Tasked<'_> {
@@ -306,34 +315,67 @@ impl Sender<TaskResult> for Tasked<'_> {
         let task = receipt.task().task();
         request.turn = task.id;
         request.thread = task.thread;
-        let tools = Arc::clone(receipt.task());
-        request.on_tool = Arc::new(move |call| tools.tool(call));
-        let keyed = request.book.is_some() && request.thread.is_some();
-        if !self.stream {
-            return self.account.run(self.reader, request, receipt);
-        }
-        if !keyed {
-            let (text, reasoning) = (Arc::clone(receipt.task()), Arc::clone(receipt.task()));
-            request.on_text = Arc::new(move |delta: &str| text.text(delta));
-            request.on_reasoning = Arc::new(move |delta: &str, summary: bool| reasoning.reasoning(delta, summary));
-            return self.account.run(self.reader, request, receipt);
-        }
-        let streamed = Arc::new(Streamed::default());
-        let (text, filter) = (Arc::clone(receipt.task()), Arc::clone(&streamed));
-        request.on_text = Arc::new(move |delta: &str| sent(&filter.text, delta, |clean| text.text(clean)));
-        let (reasoning, filter) = (Arc::clone(receipt.task()), Arc::clone(&streamed));
-        request.on_reasoning = Arc::new(move |delta: &str, summary: bool| {
-            sent(&filter.reasoning, delta, |clean| reasoning.reasoning(clean, summary));
+        let chat = request.thread.is_some();
+        let streamed = self.guard.as_ref().map(|guard| {
+            let keyed = request.book.is_some() && (chat || request.aloud.is_some());
+            Arc::new(Streamed::new(receipt.task(), Arc::clone(guard), &request, keyed))
         });
-        let handle = Arc::clone(receipt.task());
+        if let Some(streamed) = &streamed {
+            streamed.listen(&mut request);
+        } else {
+            let tools = Arc::clone(receipt.task());
+            request.on_tool = Arc::new(move |used: Used| drop(tools.used(used)));
+        }
         Box::pin(async move {
-            let result = self.account.run(self.reader, request, receipt).await;
-            let rest = streamed.text.lock().unwrap_or_else(PoisonError::into_inner).finish();
-            if !rest.is_empty() {
-                handle.text(&rest);
+            let running = self.account.run(self.reader, request, receipt);
+            let result = if chat {
+                within_the_turn(running).await
+            } else {
+                running.await
+            };
+            if let Some(streamed) = streamed {
+                streamed.finish();
             }
-            result
+            result.map(without_reasoning)
         })
+    }
+}
+
+fn without_reasoning(mut result: TaskResult) -> TaskResult {
+    if let Draft::Prose { reasoning, .. } = &mut result.draft {
+        reasoning.clear();
+    }
+    result
+}
+
+async fn within_the_turn<T>(running: impl Future<Output = Result<T>>) -> Result<T> {
+    tokio::time::timeout(Duration::from_secs(TURN_SECONDS), running)
+        .await
+        .unwrap_or(Err(Error::Failure(BUDGET)))
+}
+
+struct Cut<'a> {
+    tasks: &'a Tasks,
+    reader: &'a str,
+    operation: Option<String>,
+}
+
+impl Cut<'_> {
+    fn settle(&mut self) {
+        if let Some(operation) = self.operation.take() {
+            let now = wordperch_store::now();
+            drop(
+                self.tasks
+                    .store()
+                    .write(|tx| settle(tx, self.reader, &operation, "cancelled", now)),
+            );
+        }
+    }
+}
+
+impl Drop for Cut<'_> {
+    fn drop(&mut self) {
+        self.settle();
     }
 }
 
@@ -368,19 +410,18 @@ async fn run_with<C: crate::Config, T: Send>(
     start.origin = if background { Origin::Background } else { Origin::Reader };
     start.book.clone_from(&call.book);
     start.provider = Some(call.choice.route.provider.clone());
-    let id = operation.clone();
+    let mut cut = Cut {
+        tasks,
+        reader: &call.reader,
+        operation: call.study.is_none().then(|| operation.clone()),
+    };
     let result = tasks
         .within(gated.current, gated.link, start, |handle| {
             dispatch::<C, _>(gated, call, operation, handle, request, sender)
         })
         .await;
-    if call.study.is_none() && matches!(result, Err(Error::Failure(STOPPED))) {
-        let now = wordperch_store::now();
-        drop(
-            tasks
-                .store()
-                .write(|tx| settle(tx, &call.reader, &id, "cancelled", now)),
-        );
+    if !matches!(result, Err(Error::Failure(STOPPED))) {
+        cut.operation = None;
     }
     result
 }

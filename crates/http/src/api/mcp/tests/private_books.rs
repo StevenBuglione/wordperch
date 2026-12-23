@@ -5,6 +5,7 @@ use axum::body::Body;
 use wordperch_mcp_api::tools::{Offers, Tools as _};
 
 use super::super::{Route, serve};
+use super::shelves::{SHELF, shelve};
 use super::*;
 use crate::Tested;
 use crate::api::ai::space::tests::script::{Step, say};
@@ -72,20 +73,31 @@ pub(super) fn library() -> Space {
     world
 }
 
-struct Agent<'a> {
+pub(super) struct Agent<'a> {
     world: &'a Space,
     token: String,
 }
 
 impl<'a> Agent<'a> {
-    fn new(world: &'a Space) -> Self {
-        let token = format!("wpa_{}", "A".repeat(43));
+    pub(super) fn new(world: &'a Space) -> Self {
+        Self::named(world, ANN, "Agent", true)
+    }
+
+    pub(super) fn named(world: &'a Space, reader: &str, label: &str, changes: bool) -> Self {
+        let made = world.count("SELECT count(*) FROM api_key");
+        let token = format!("wpa_{made}{}", "A".repeat(42));
         world
             .db
             .execute(
                 "INSERT INTO api_key(id,principal_id,label,hint,verifier,allow_changes,created_at)
-                 VALUES('key','r1','Agent','A',?,1,1)",
-                [wordperch_crypto::tokens::verifier(&token).as_slice()],
+                 VALUES('key'||?1,?2,?3,'A',?4,?5,1)",
+                rusqlite::params![
+                    made,
+                    reader,
+                    label,
+                    wordperch_crypto::tokens::verifier(&token).as_slice(),
+                    changes
+                ],
             )
             .unwrap();
         Self { world, token }
@@ -105,14 +117,14 @@ impl<'a> Agent<'a> {
         serde_json::from_slice(&bytes).unwrap()
     }
 
-    async fn calls(&self, tool: &str, arguments: &Value) -> Value {
+    pub(super) async fn calls(&self, tool: &str, arguments: &Value) -> Value {
         let params = json!({"name": tool, "arguments": arguments});
         self.asks(&json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}))
             .await["result"]
             .clone()
     }
 
-    async fn tools(&self) -> Vec<String> {
+    pub(super) async fn tools(&self) -> Vec<String> {
         let listed = self
             .asks(&json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}))
             .await;
@@ -130,13 +142,18 @@ fn agents_ways(tool: &str) -> Vec<Value> {
             json!({"query": "Riverside"}),
             json!({"query": "Fenn"}),
         ],
-        "get_book" | "get_reading_position" => vec![book],
+        "get_book" | "get_reading_position" | "start_study_session" => vec![book],
         "list_notes" | "list_highlights" => vec![json!({}), book],
         "get_note" => vec![json!({"note_id": NOTE})],
         "get_passage" => vec![json!({"book_id": OTHER_BOOK, "section": 0})],
         "get_study_cards" => vec![json!({}), json!({"due_only": true})],
         "create_note" => vec![json!({"book_id": OTHER_BOOK, "quote": "Zyra walked past", "note": "Hm."})],
         "add_bookmark" => vec![book, json!({"book_id": OTHER_BOOK, "quote": "Zyra walked past"})],
+        "recap" => vec![book, json!({"book_id": OTHER_BOOK, "from": 1, "to": 1})],
+        "list_shelves" => vec![json!({})],
+        "get_shelf" => vec![json!({"shelf_id": SHELF}), json!({"shelf_id": SHELF, "offset": 1})],
+        "create_collection" => vec![json!({"name": "River books"})],
+        "add_to_collection" | "remove_from_collection" => vec![json!({"shelf_id": SHELF, "book_id": OTHER_BOOK})],
         new => panic!("say here how an agent could ask {new} about a private book"),
     }
 }
@@ -144,9 +161,10 @@ fn agents_ways(tool: &str) -> Vec<Value> {
 #[tokio::test]
 async fn an_agent_learns_nothing_of_a_private_book_from_any_tool() {
     let world = library();
+    shelve(&world, ANN, SHELF, &[BOOK, OTHER_BOOK]);
     let agent = Agent::new(&world);
     let tools = agent.tools().await;
-    assert_eq!(tools.len(), 10);
+    assert_eq!(tools.len(), 17);
     let mut open = String::new();
     for tool in &tools {
         for arguments in agents_ways(tool) {
@@ -161,7 +179,17 @@ async fn an_agent_learns_nothing_of_a_private_book_from_any_tool() {
 
     hide(&world, OTHER_BOOK);
     let kept = |table: &str| world.count(&format!("SELECT count(*) FROM {table} WHERE book_id='{OTHER_BOOK}'"));
-    let before = (kept("reader_note"), kept("reader_bookmark"), kept("agent_activity"));
+    let all = || {
+        [
+            "reader_note",
+            "reader_bookmark",
+            "agent_activity",
+            "reader_shelf_book",
+            "reader_study",
+        ]
+        .map(kept)
+    };
+    let before = all();
     for tool in &tools {
         for arguments in agents_ways(tool) {
             let told = agent.calls(tool, &arguments).await;
@@ -169,7 +197,7 @@ async fn an_agent_learns_nothing_of_a_private_book_from_any_tool() {
             let expected = match (tool.as_str(), &arguments["book_id"]) {
                 ("get_note", _) => json!("note_not_found"),
                 (_, Value::Null) => Value::Null,
-                _ => json!("book_private_from_ai"),
+                _ => json!("book_not_found"),
             };
             assert_eq!(
                 told["structuredContent"]["error"], expected,
@@ -178,11 +206,67 @@ async fn an_agent_learns_nothing_of_a_private_book_from_any_tool() {
             assert_eq!(told["isError"], !expected.is_null(), "{tool} {arguments}: {told}");
         }
     }
-    let after = (kept("reader_note"), kept("reader_bookmark"), kept("agent_activity"));
-    assert_eq!(before, after, "nothing was added to it");
+    assert_eq!(before, all(), "nothing was added to it");
     let books = agent.calls("search_library", &json!({})).await;
     let books = books["structuredContent"]["books"].as_array().unwrap().clone();
     assert!(books.iter().any(|book| book["id"] == BOOK), "{books:?}");
+}
+
+fn odd_ways(book: &str) -> Vec<(&'static str, Value)> {
+    vec![
+        ("get_passage", json!({"book_id": book})),
+        ("get_passage", json!({"book_id": book, "section": -1})),
+        (
+            "get_passage",
+            json!({"book_id": book, "section": 0, "offset": 9_000_000}),
+        ),
+        ("list_notes", json!({"book_id": book, "limit": 0})),
+        ("create_note", json!({"book_id": book, "quote": "Zy", "note": "Hm."})),
+        ("add_bookmark", json!({"book_id": book, "quote": "Zy"})),
+        ("recap", json!({"book_id": book, "from": 900, "to": 1})),
+        ("start_study_session", json!({"book_id": book, "questions": 99})),
+        ("add_to_collection", json!({"shelf_id": "shelf-none", "book_id": book})),
+        ("get_book", json!({"book_id": book, "color": "red"})),
+    ]
+}
+
+#[tokio::test]
+async fn an_agent_hears_the_same_of_a_private_book_as_of_one_that_never_was() {
+    const NEVER: &str = "never-was";
+    let world = library();
+    shelve(&world, ANN, SHELF, &[BOOK, OTHER_BOOK]);
+    hide(&world, OTHER_BOOK);
+    let log = || world.count("SELECT count(*) FROM agent_activity");
+    let before = log();
+    let (changes, reads) = (Agent::new(&world), Agent::named(&world, ANN, "Reader", false));
+    for agent in [&changes, &reads] {
+        let mut compared = 0;
+        let asked = agent.tools().await;
+        let usual = asked
+            .iter()
+            .flat_map(|tool| agents_ways(tool).into_iter().map(|way| (tool.clone(), way)));
+        let odd = odd_ways(OTHER_BOOK)
+            .into_iter()
+            .map(|(tool, way)| (tool.to_owned(), way));
+        for (tool, private) in usual.chain(odd).filter(|(_, way)| way.get("book_id").is_some()) {
+            let mut never = private.clone();
+            never["book_id"] = json!(NEVER);
+            let answers = [agent.calls(&tool, &private).await, agent.calls(&tool, &never).await];
+            assert_eq!(answers[0], answers[1], "{tool} {private}");
+            assert!(
+                !answers[0].to_string().contains(NEVER),
+                "{tool} repeats the id it was given"
+            );
+            compared += 1;
+        }
+        assert!(compared >= 16, "{compared}");
+        let notes = [NOTE, "note-that-never-was"].map(|note| json!({"note_id": note}));
+        assert_eq!(
+            agent.calls("get_note", &notes[0]).await,
+            agent.calls("get_note", &notes[1]).await
+        );
+    }
+    assert_eq!(log(), before, "neither is in the log");
 }
 
 #[tokio::test]
@@ -200,7 +284,7 @@ async fn a_book_is_private_under_every_id_it_goes_by() {
         for (tool, asked) in tools.into_iter().flat_map(|tool| [(tool, alias), (tool, work)]) {
             let told = agent.calls(tool, &json!({"book_id": asked})).await;
             let error = &told["structuredContent"]["error"];
-            assert_eq!(error, "book_private_from_ai", "{tool} {asked} with {hidden} private");
+            assert_eq!(error, "book_not_found", "{tool} {asked} with {hidden} private");
         }
         let notes = agent.calls("list_highlights", &json!({})).await;
         assert_eq!(notes["structuredContent"]["highlights"], json!([]));
@@ -230,7 +314,6 @@ fn turns_ways(tool: &str) -> Vec<Value> {
             .collect(),
         "remember" => vec![json!({"text": "Likes the ferry scenes most.", "kind": "view"})],
         "forget" => vec![json!({"item": "k1"}), json!({"item": "k2"})],
-        "render_card" => vec![json!({"kind": "quiz", "data": {"title": "Bells"}})],
         "write_note" => vec![json!({"words": "Hm."})],
         new => panic!("say here how a chat could ask {new} about a private book"),
     }
@@ -243,9 +326,7 @@ fn every_turn_tool() -> BTreeSet<&'static str> {
         chats: true,
         passage: true,
     };
-    let mut names: BTreeSet<&str> = <Tested as Services>::McpTools::turn_names(every).into_iter().collect();
-    names.insert("render_card");
-    names
+    <Tested as Services>::McpTools::turn_names(every).into_iter().collect()
 }
 
 fn mint(world: &Space, book: Option<&str>, thread: &str, turn: &str) -> String {
@@ -279,15 +360,38 @@ async fn a_running_turn_loses_its_book_at_the_next_call_of_any_tool() {
     let told = turn_calls(&world, &token, "read_passage", &json!({})).await;
     assert!(told.to_string().contains("Zyra"), "{told}");
     hide(&world, OTHER_BOOK);
-    for tool in every_turn_tool() {
-        for arguments in turns_ways(tool) {
-            let told = turn_calls(&world, &token, tool, &arguments).await;
-            assert_eq!(
-                told["structuredContent"]["error"], "book_private_from_ai",
-                "{tool}: {told}"
-            );
-            tells_nothing(tool, &told.to_string());
+    let never = mint(&world, Some("never-was"), &thread, "never");
+    let ways = every_turn_tool()
+        .into_iter()
+        .flat_map(|tool| turns_ways(tool).into_iter().map(move |way| (tool, way)));
+    let own = ["read_passage", "read_conversation"];
+    let (own, others): (Vec<_>, Vec<_>) = ways.partition(|(tool, _)| own.contains(tool));
+    for (tool, arguments) in own {
+        let told = turn_calls(&world, &token, tool, &arguments).await;
+        assert_eq!(told["structuredContent"]["error"], "book_not_found", "{tool}: {told}");
+        tells_nothing(tool, &told.to_string());
+    }
+    for (tool, arguments) in others {
+        let told = turn_calls(&world, &token, tool, &arguments).await;
+        let expected = turn_calls(&world, &never, tool, &arguments).await;
+        assert_eq!(told, expected, "{tool} {arguments}");
+        tells_nothing(tool, &told.to_string());
+    }
+}
+
+#[tokio::test]
+async fn a_chat_about_another_book_hears_the_same_of_a_private_id_as_of_any_other() {
+    let world = library();
+    let thread = world.chat(ANN).await;
+    hide(&world, OTHER_BOOK);
+    let token = mint(&world, Some(BOOK), &thread, "other");
+    for tool in ["list_chapters", "recap", "list_notes", "list_chats"] {
+        let mut answers = Vec::new();
+        for id in [OTHER_BOOK, "never-was"] {
+            answers.push(turn_calls(&world, &token, tool, &json!({"book_id": id})).await);
         }
+        assert_eq!(answers[0]["structuredContent"]["error"], "book_not_in_turn", "{tool}");
+        assert_eq!(answers[0], answers[1], "{tool}");
     }
 }
 
@@ -316,7 +420,7 @@ fn asked(world: &Space) -> String {
 }
 
 fn look_everywhere(book: bool) -> Vec<Step> {
-    let without = ["search_library", "read_conversation", "render_card"];
+    let without = ["search_library", "read_conversation"];
     let changes = ["remember", "forget"];
     every_turn_tool()
         .into_iter()

@@ -71,7 +71,7 @@ impl Scripted {
                     task.text(delta);
                 }
                 Beat::Reasoning { text, summary } => task.reasoning(text, *summary),
-                Beat::Tool(call) => task.tool(call.clone()),
+                Beat::Tool(call) => drop(task.tool(call.clone())),
                 Beat::Reference(id) => receipt.reference(id),
                 Beat::Wait(pause) => tokio::time::sleep(*pause).await,
             }

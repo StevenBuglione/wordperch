@@ -10,7 +10,7 @@ use wordperch_harness_api::{AccountState, Launch, Task, Values};
 use super::containers::{ClaudeRun, Program, Step, schema, sign_in_arguments, sign_out_arguments};
 use super::stream::{self, valid_authorize_url, valid_code};
 use super::{ClaudeFailure, ClaudeProblem, Times};
-use crate::harness::{self, Quiet};
+use crate::harness::{self, Listener, Quiet};
 use crate::providers::codex::{Answer, INSTRUCTIONS, passage_answer};
 use crate::providers::desk::Connected;
 use crate::providers::lines::Lines;
@@ -80,6 +80,7 @@ pub struct Asked {
     pub prompt: String,
     pub schema: String,
     pub desk: Arc<Connected>,
+    pub limit: Duration,
 }
 
 pub async fn answer(
@@ -87,6 +88,7 @@ pub async fn answer(
     times: &Times,
     model: &str,
     asked: Asked,
+    listener: &dyn Listener,
 ) -> Result<harness::Answer, ClaudeFailure> {
     match account(program, times).await? {
         AccountState::Connected => {}
@@ -115,8 +117,8 @@ pub async fn answer(
         .reaching(&asked.desk.address)
         .start(Step::Answer, &arguments)
         .await?;
-    let answered = harness::answer(&program.harness, driven(&run), task, times.answer, &Quiet).await;
-    finish(&run, times.answer, answered).await
+    let answered = harness::answer(&program.harness, driven(&run), task, asked.limit, listener).await;
+    finish(&run, asked.limit, answered).await
 }
 
 pub async fn explain(
@@ -132,8 +134,9 @@ pub async fn explain(
         prompt: passage.into(),
         schema: schema(),
         desk,
+        limit: times.answer,
     };
-    let answered = answer(program, times, model, asked).await?;
+    let answered = answer(program, times, model, asked, &Quiet).await?;
     passage_answer(&answered.text, passage).ok_or_else(|| ClaudeFailure::new(ClaudeProblem::Evidence))
 }
 

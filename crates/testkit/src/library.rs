@@ -7,5 +7,6 @@ mod upstream;
 pub use contract::Subject;
 pub use data::ContractIds;
 pub use kavita::FakeKavita;
+pub(crate) use kavita::decode as decoded;
 pub use memory::{ALL, InMemoryLibraryProvider};
 pub use upstream::{ContractUpstream, Refusal};

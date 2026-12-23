@@ -298,7 +298,10 @@ where
     let tools = field(&list, "/result/tools");
     for tool in some("the tools", tools.as_array())? {
         assert!(field(tool, "/inputSchema").is_object(), "{tool}");
-        assert_eq!(field(tool, "/annotations/destructiveHint"), false, "{tool}");
+        let removes = field(tool, "/name")
+            .as_str()
+            .is_some_and(|name| name.starts_with("remove_"));
+        assert_eq!(field(tool, "/annotations/destructiveHint"), removes, "{tool}");
         assert_eq!(field(tool, "/annotations/openWorldHint"), false, "{tool}");
     }
     Ok(())
@@ -453,12 +456,7 @@ where
     let away = parsed("the library away", &M::library_unavailable())?;
     assert_eq!(field(&away, "/structuredContent/error"), "library_unavailable");
     assert_eq!(field(&away, "/isError"), true);
-    for reason in [
-        "book_not_found",
-        "passage_not_read",
-        "book_private_from_ai",
-        "passage_allowance_used",
-    ] {
+    for reason in ["book_not_found", "passage_not_read", "passage_allowance_used"] {
         let explained = M::explain(reason);
         assert!(!explained.is_empty() && explained != reason, "{reason}");
         let refused = parsed(reason, &M::refused(reason))?;
@@ -480,6 +478,7 @@ where
         write: false,
         schema: json!({ "type": "object", "properties": { "query": {}, "limit": {}, "exact": {} } }),
         idempotent: true,
+        removes: false,
     };
     let values = [
         ("query".to_owned(), Json::String("  ".to_owned())),
@@ -501,7 +500,6 @@ where
     assert_eq!(arguments.flag("exact"), Ok(Some(true)));
     assert_eq!(arguments.flag("limit"), bad("limit must be true or false."));
     assert_eq!(arguments.int("missing", 1, 20), Ok(None));
-    assert_eq!(arguments.raw("missing"), None);
     let listed = tool.listed();
     assert_eq!(field(&listed, "/annotations/readOnlyHint"), true);
     assert_eq!(field(&listed, "/annotations/idempotentHint"), true);

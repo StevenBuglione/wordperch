@@ -154,6 +154,7 @@ manifest::pub use pages :: { Checkbox , Page , VendorChoice , VendorLink , Vendo
 manifest::pub use protocol :: { Guard , Protocol } ;
 manifest::pub use supply :: { LibrarySource , ProgramSignIn , Source , Supply , SupplyLimits } ;
 manifest::pub use terminal :: { OwnerOnly , Phrases , StatusReport , Terminal } ;
+manifest::pub use thinking :: Thinking ;
 manifest::pub use voice :: { ACTIONS , AgentName , MODEL_SETTING , VoiceName , VoiceSpec } ;
 media::# [derive (Debug)] pub struct Media { length : Option < u64 > , before : u64 , ended : bool , incoming : Incoming , }
 media::fn open (path : & str , offset : u64) -> Result < Media , ServiceError >

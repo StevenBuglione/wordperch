@@ -1,7 +1,8 @@
 use std::sync::{Arc, Weak};
 
+use wordperch_core::utf16;
 use wordperch_intelligence_api::providers::BoxFuture;
-use wordperch_intelligence_api::providers::turns::{Opened, ToolFn, Turn, Turns};
+use wordperch_intelligence_api::providers::turns::{Opened, TURN_SECONDS, ToolFn, Turn, Turns, Used};
 use wordperch_intelligence_api::tasks::model::{ToolCall, ToolState};
 use wordperch_mcp_api::json::Json;
 use wordperch_mcp_api::tools::{Offers, Tool, Tools as _};
@@ -12,10 +13,12 @@ use super::Api;
 use super::mcp::turn_answer;
 use crate::Services;
 
+mod labels;
+
 const BUDGET: TurnBudget = TurnBudget {
     calls: 40,
     chars: 400_000,
-    seconds: 600,
+    seconds: TURN_SECONDS,
     whole: 40,
     whole_chars: 400_000,
 };
@@ -37,6 +40,7 @@ fn live(tools: &Arc<dyn LiveTools>) -> Live {
         write: tool.changes,
         schema: serde_json::from_str(&tool.schema).unwrap_or_default(),
         idempotent: !tool.changes,
+        removes: false,
     });
     let (asked, asking) = (Arc::clone(tools), Arc::clone(tools));
     Live {
@@ -62,6 +66,11 @@ fn live(tools: &Arc<dyn LiveTools>) -> Live {
 
 pub(super) struct Desk<S: Services>(pub(super) Weak<Api<S>>);
 
+fn given(event: &ToolEvent, name: &str) -> Option<String> {
+    let (_, value) = event.args.iter().find(|(known, _)| known == name)?;
+    plain(value).filter(|text| !utf16::is_blank(text))
+}
+
 fn plain(value: &Json) -> Option<String> {
     match value {
         Json::String(text) | Json::Literal(text) => Some(text.clone()),
@@ -71,8 +80,7 @@ fn plain(value: &Json) -> Option<String> {
 
 fn chapter(event: &ToolEvent) -> Option<i64> {
     let read = event.tool == READS && event.state == "done";
-    let (_, chapter) = event.args.iter().find(|(name, _)| read && name == "chapter")?;
-    plain(chapter)?.parse().ok()
+    given(event, "chapter").filter(|_| read)?.parse().ok()
 }
 
 fn shown<S: Services>(event: ToolEvent) -> ToolCall {
@@ -84,13 +92,14 @@ fn shown<S: Services>(event: ToolEvent) -> ToolCall {
     let args = event.args.iter().filter(|(name, _)| told(name));
     let input: Vec<String> = args.filter_map(|(_, value)| plain(value)).collect();
     ToolCall {
-        label: S::McpTools::turn_title(&event.tool).to_owned(),
+        label: labels::label::<S>(&event),
         call_id: event.call_id,
         tool: event.tool,
         input: input.join(", "),
         state: match event.state {
             "done" => ToolState::Done,
             "failed" => ToolState::Failed,
+            "refused" => ToolState::Refused,
             _ => ToolState::Running,
         },
         result: event.summary,
@@ -134,7 +143,11 @@ impl<S: Services> Turns for Desk<S> {
             if let Some((tools, chapter)) = tools.as_ref().zip(chapter(&event)) {
                 tools.opened(chapter);
             }
-            used(shown::<S>(event));
+            let spent = event.spent;
+            used(Used {
+                call: shown::<S>(event),
+                spent,
+            });
         });
         let Ok(token) = api.turns.mint(asked, budget, listener) else {
             return Opened::default();

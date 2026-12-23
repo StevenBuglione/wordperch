@@ -358,6 +358,7 @@
               ./plugins/sdk/rust/src/manifest/protocol.rs
               ./plugins/sdk/rust/src/manifest/supply.rs
               ./plugins/sdk/rust/src/manifest/terminal.rs
+              ./plugins/sdk/rust/src/manifest/thinking.rs
               ./plugins/sdk/rust/src/manifest/voice.rs
               ./plugins/sdk/harness/src/checks.rs
               ./plugins/voice-agents/realtime/src/service.rs

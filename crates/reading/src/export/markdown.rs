@@ -19,7 +19,7 @@ pub(super) fn markdown<L: wordperch_reading_api::library::Library<wordperch_stor
     let mut by_book: Vec<(String, Vec<String>)> = Vec::new();
     let mut used: HashSet<String> = HashSet::new();
     let mut statement = db.prepare_cached(
-        "SELECT book_id, chapter, quote, body, created_at, id, revision, updated_at FROM reader_note
+        "SELECT book_id, chapter, quote, body, created_at, id, revision, updated_at, author FROM reader_note
          WHERE principal_id=? ORDER BY book_id, href, start_offset",
     )?;
     let mut rows = statement.query([principal])?;
@@ -33,6 +33,7 @@ pub(super) fn markdown<L: wordperch_reading_api::library::Library<wordperch_stor
         let chapter = r.get::<_, Option<i64>>(1)?.map(int);
         let (quote, body, id): (String, String, String) = (r.get(2)?, r.get(3)?, r.get(5)?);
         let file = note_file(&title, chapter, &quote, &body, &id, &mut used);
+        let author: Option<String> = r.get(8)?;
         let note = note_md(&Note {
             book: &book_title,
             chapter,
@@ -42,6 +43,7 @@ pub(super) fn markdown<L: wordperch_reading_api::library::Library<wordperch_stor
             revision: int(r.get(6)?),
             created: r.get(4)?,
             updated: r.get(7)?,
+            author: author.as_deref(),
         });
         entries.push((format!("{}/{title}/{file}.md", o.folder), note.into_bytes()));
         match by_book.iter_mut().find(|(t, _)| *t == title) {
@@ -123,6 +125,7 @@ struct Note<'a> {
     revision: i32,
     created: i64,
     updated: i64,
+    author: Option<&'a str>,
 }
 
 fn note_md(note: &Note<'_>) -> String {
@@ -135,6 +138,7 @@ fn note_md(note: &Note<'_>) -> String {
         revision,
         created,
         updated,
+        author,
     } = note;
     let yaml = |s: &str| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""));
     let mut text = format!(
@@ -143,6 +147,9 @@ fn note_md(note: &Note<'_>) -> String {
     );
     if let Some(chapter) = chapter {
         let _ = writeln!(text, "chapter: {chapter}");
+    }
+    if let Some(author) = author {
+        let _ = writeln!(text, "author: {}", yaml(author));
     }
     let tags = tags(body);
     if !tags.is_empty() {

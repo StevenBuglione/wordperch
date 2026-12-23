@@ -32,7 +32,7 @@ wordperch-library-provider-api = { path = "../library-provider-api" }
 # The AI provider contract kits (#269), only for the crates that run them: `features = ["provider-contract"]`.
 regex = { version = "1", optional = true }
 tracing = { version = "0.1", optional = true }
-wordperch-core = { path = "../core", optional = true }
+wordperch-core = { path = "../core" }
 wordperch-intelligence-api = { path = "../intelligence-api", optional = true }
 wordperch-net = { path = "../net" }
 # The background music contract's stand-in music server and player (#113).
@@ -46,7 +46,9 @@ wordperch-harness-api = { path = "../harness-api" }
 wordperch-voice-api = { path = "../voice-api", features = ["contract"] }
 
 [features]
-provider-contract = ["dep:regex", "dep:tracing", "dep:wordperch-core", "dep:wordperch-intelligence-api", "tokio/macros", "tokio/time"]
+provider-contract = ["dep:regex", "dep:tracing", "dep:wordperch-intelligence-api", "tokio/macros", "tokio/time"]
+# A clock a test can stop and move on, only for the crates that need it: tokio's own has no place in a shipped build.
+clock = ["tokio/test-util"]
 
 [dev-dependencies]
 # The fake engine is checked with the client the agent runtime uses.

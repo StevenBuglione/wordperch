@@ -36,6 +36,7 @@ pub(super) fn study_notes<S: Services>(
                 revision: None,
                 review: None,
                 placement: None,
+                author: None,
             }
         })
         .collect())
@@ -64,5 +65,6 @@ pub(super) fn note_card(note: &Note, title: &str) -> CinemaNote {
         revision: Some(note.revision),
         review: None,
         placement: note.placement.clone(),
+        author: note.author.clone(),
     }
 }

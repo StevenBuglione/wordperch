@@ -112,6 +112,16 @@ impl RouterFormat {
         .join("\n\n")
     }
 
+    pub fn answered(&self, content: &str, reasoning: &str) -> Option<Draft> {
+        if self.prose() && utf16::is_blank(content) {
+            return Some(Draft::Prose {
+                text: String::new(),
+                reasoning: reasoning.to_owned(),
+            });
+        }
+        self.draft(content, reasoning)
+    }
+
     pub fn draft(&self, content: &str, reasoning: &str) -> Option<Draft> {
         let Some(schema) = &self.schema else {
             let text = utf16::trim(content);

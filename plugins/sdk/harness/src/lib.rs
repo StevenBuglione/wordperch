@@ -37,7 +37,7 @@ pub use translator::{REVISION, Replies, Translator};
 #[cfg(not(target_arch = "wasm32"))]
 pub use wordperch_plugin::manifest::{
     self, ACTIONS, Argument, Guard, HarnessSpec, Launch, LibrarySource, MODEL_SETTING, OwnerOnly, ProgramSignIn,
-    Protocol, Source, Supply, SupplyLimits, Terminal, ToolServer, Values, VoiceName, VoiceSpec,
+    Protocol, Source, Supply, SupplyLimits, Terminal, Thinking, ToolServer, Values, VoiceName, VoiceSpec,
 };
 
 #[doc(hidden)]

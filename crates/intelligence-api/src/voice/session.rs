@@ -120,6 +120,7 @@ pub struct Talk<D: Db, I: Hosts<D>> {
     pub earlier: Vec<EarlierMessage>,
     pub model: Option<String>,
     pub shows: bool,
+    pub thinks: bool,
     pub spoken: bool,
     pub language: String,
     pub voice: Option<String>,

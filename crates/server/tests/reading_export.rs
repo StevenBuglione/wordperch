@@ -170,8 +170,8 @@ fn notes_export_as_markdown_and_json() {
             for (id, href, start, body) in [("n1", "c1.xhtml", 5, "Lovely #Quote"), ("n2", "c1.xhtml", 9, " ")] {
                 db.execute(
                     "INSERT INTO reader_note(id, principal_id, book_id, edition_id, href, start_offset, end_offset, quote, body,
-                       chapter, created_at, updated_at) VALUES(?, 'ann', 'b1', 'e1', ?, ?, ?, 'One\nTwo', ?, 2, ?, ?)",
-                    params![id, href, start, start + 3, body, NOW, NOW + 86_400],
+                       chapter, created_at, updated_at, author) VALUES(?, 'ann', 'b1', 'e1', ?, ?, ?, 'One\nTwo', ?, 2, ?, ?, ?)",
+                    params![id, href, start, start + 3, body, NOW, NOW + 86_400, (id == "n1").then_some("Desk helper")],
                 )?;
             }
             db.execute(
@@ -188,7 +188,7 @@ fn notes_export_as_markdown_and_json() {
     assert_eq!(
         unzipped[1].1,
         "# Notes and highlights\n\nExported for Ann from your WordPerch server.\n\n## A book no longer on the server\n\
-         \n> One\n> Two\n<!-- wordperch note n1 c1.xhtml 5-8 -->\n\nChapter 2. 2026-03-04\n\nLovely #Quote\n\
+         \n> One\n> Two\n<!-- wordperch note n1 c1.xhtml 5-8 -->\n\nChapter 2. 2026-03-04. Added by Desk helper\n\nLovely #Quote\n\
          \n> One\n> Two\n<!-- wordperch note n2 c1.xhtml 9-12 -->\n\nChapter 2. 2026-03-04\n"
     );
     assert_eq!(
@@ -199,6 +199,8 @@ fn notes_export_as_markdown_and_json() {
         .read(|db| Ok::<_, Error>(archive::archive::<wordperch_library::Library>(db, "ann", NOW)?))
         .unwrap();
     assert_eq!(archive.notes[0].tags, ["quote"]);
+    let authors: Vec<_> = archive.notes.iter().map(|note| note.author.as_deref()).collect();
+    assert_eq!(authors, [Some("Desk helper"), None]);
 
     let markdown = options(json!({"format": "markdown", "folder": "Vault"}));
     let file = store
@@ -217,7 +219,7 @@ fn notes_export_as_markdown_and_json() {
     );
     assert_eq!(
         unzipped[0].1,
-        "---\nwordperch_id: n1\nwordperch_revision: 1\nbook: \"A book no longer on the server\"\nchapter: 2\ntags: [quote]\n\
+        "---\nwordperch_id: n1\nwordperch_revision: 1\nbook: \"A book no longer on the server\"\nchapter: 2\nauthor: \"Desk helper\"\ntags: [quote]\n\
          created: 2026-03-04\nupdated: 2026-03-05\n---\n\n> One\n> Two\n\nLovely #Quote\n"
     );
 

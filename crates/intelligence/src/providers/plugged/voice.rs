@@ -15,7 +15,7 @@ use super::sandbox::{Sandbox, Started};
 use super::{PluggedProvider, shared, unavailable};
 use crate::harness::Talk;
 use crate::providers::agreements::{self, Agreement, Disclosure};
-use crate::providers::desk::Connected;
+use crate::providers::desk::{Connected, sharing};
 use crate::providers::questions::{self, Answer};
 use crate::providers::{AccountStatus, valid_reader};
 use crate::settings;
@@ -133,6 +133,7 @@ impl PluggedProvider {
             abilities: Abilities {
                 voices: voice.voices.clone(),
                 tools: true,
+                thinking: voice.thinking,
                 ..Abilities::default()
             },
             provider: self.clone(),
@@ -292,11 +293,8 @@ impl PluggedVoice {
         let signed_out = || Failure::new(Problem::SignedOut, format!("{name} is signed out"));
         let mut sandbox = opened.ok_or_else(signed_out)?;
         let turn = turn(reader, &talk, behind)?;
-        let tools = inner
-            .hosting
-            .desk
-            .take_turn(&self.supplied().id, turn, Arc::new(|_| {}))
-            .await;
+        let used = sharing(&turn);
+        let tools = inner.hosting.desk.take_turn(&self.supplied().id, turn, used).await;
         let tools = tools.map_err(|refused| shared(unavailable(refused.message())))?;
         sandbox.reach(&tools.address);
         let answer = self.answer(reader).ok().flatten().map(|(choice, _)| choice);

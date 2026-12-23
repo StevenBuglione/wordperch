@@ -1,4 +1,4 @@
-// WordPerch plugin API 2.4 (#269, #309, #113, #326): the contract between the server's plugin host (crates/plugins, wasmtime)
+// WordPerch plugin API 2.3 (#269, #309, #113, #326): the contract between the server's plugin host (crates/plugins, wasmtime)
 // and a plugin, a WebAssembly component built for wasm32-unknown-unknown with the wordperch-plugin SDK. This folder is
 // the source of truth: the host's and the SDK's bindings are generated from it, and nothing else defines the ABI.
 //
@@ -169,7 +169,7 @@ interface media {
     open: func(path: string, offset: u64) -> result<opened, service-error>;
 }
 
-/// The storage the owner entered for backup copies (API 2.4), for a plugin that provides `backup-storage`. Needs
+/// The storage the owner entered for backup copies (API 2.3), for a plugin that provides `backup-storage`. Needs
 /// `network:service`. The host adds the address, the bucket and the key or signature, and shows the plugin none of them.
 /// While the host asks about one file, it refuses every request about another.
 interface storage-service {
@@ -592,7 +592,7 @@ interface music-destinations {
     choose: func(id: string) -> result<_, music-failure>;
 }
 
-/// Keeps named files on a storage service (API 2.4). The files are WordPerch's backup copies, already encrypted. The host
+/// Keeps named files on a storage service (API 2.3). The files are WordPerch's backup copies, already encrypted. The host
 /// decides when to send, checks what arrived, chooses what to delete and restores. A plugin only stores, reads, lists and
 /// deletes the files it is asked about. Names are letters, digits, `-`, `.`, `_` and `/`, at most 512 characters.
 interface backup-storage {

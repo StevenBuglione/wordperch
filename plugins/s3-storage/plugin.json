@@ -3,7 +3,7 @@
   "name": "S3 storage",
   "version": "1.0.0",
   "api": 2,
-  "apiMinor": 4,
+  "apiMinor": 3,
   "description": "Keeps encrypted copies of the server's backups in S3 storage, Amazon's or any that speaks the same API.",
   "author": "WordPerch",
   "permissions": ["network:service"],

@@ -8,7 +8,7 @@ use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
 use wordperch_core::utf16;
-use wordperch_library_api::catalog::query::{Book, Query, View};
+use wordperch_library_api::catalog::query::{Book, Key, Query, View};
 use wordperch_library_api::catalog::states::BookState;
 use wordperch_library_api::shelves;
 use wordperch_store::{Error, now};
@@ -183,27 +183,12 @@ fn rows<S: Services>(
     let Lists { reading, finished } = lists;
     let take = usize::try_from(size).unwrap_or(30);
     if wanted == "reading" {
-        let page = at.map_or(1, |a| a.page);
-        let mut all = S::LibraryCatalogQuery::view_books(
-            view,
-            db,
-            &Query {
-                only: Some(reading.to_vec()),
-                limit: 1000,
-                ..base
-            },
-        )?
-        .rows;
-        all.sort_by_key(|b| std::cmp::Reverse(states.get(&b.id).map_or(0, |s| s.recency)));
-        let more = page * size < i64::try_from(all.len()).unwrap_or(i64::MAX) && page < 1000;
-        let skip = usize::try_from((page - 1) * size).unwrap_or(usize::MAX);
-        let rows = all.into_iter().skip(skip).take(take).collect();
-        let next = more.then_some(Cursor {
-            page: page + 1,
-            total,
-            after: None,
-        });
-        return Ok((rows, next));
+        let query = Query {
+            only: Some(reading.to_vec()),
+            limit: 1000,
+            ..base
+        };
+        return reading_rows::<S>(db, view, states, &query, paging);
     }
     let query = match wanted {
         "finished" => Query {
@@ -234,7 +219,52 @@ fn rows<S: Services>(
     Ok((found.rows.into_iter().take(take).collect(), next))
 }
 
-fn shelf_query<S: Services>(
+fn reading_rows<S: Services>(
+    db: &Connection,
+    view: &View,
+    states: &HashMap<String, BookState>,
+    query: &Query,
+    paging: Paging<'_>,
+) -> rusqlite::Result<(Vec<Book>, Option<Cursor>)> {
+    let Paging { at, total, size, .. } = paging;
+    let take = usize::try_from(size).unwrap_or(30);
+    let recency = |b: &Book| states.get(&b.id).map_or(0, |s| s.recency);
+    let left = match at.and_then(|a| a.after.as_deref()) {
+        Some([Key::Int(last), place @ ..]) => {
+            let tied = Query {
+                after: Some(place.to_vec()),
+                ..query.clone()
+            };
+            let behind: HashSet<String> = S::LibraryCatalogQuery::view_books(view, db, &tied)?
+                .rows
+                .into_iter()
+                .map(|b| b.id)
+                .collect();
+            Some((*last, behind))
+        }
+        _ => None,
+    };
+    let found = S::LibraryCatalogQuery::view_books(view, db, query)?;
+    let mut all: Vec<(Book, Vec<Key>)> = found.rows.into_iter().zip(found.keys).collect();
+    all.sort_by_key(|(b, _)| std::cmp::Reverse(recency(b)));
+    if let Some((last, behind)) = left {
+        all.retain(|(b, _)| recency(b) < last || (recency(b) == last && behind.contains(&b.id)));
+    }
+    let more = all.len() > take;
+    all.truncate(take);
+    let next = all.last().filter(|_| more).map(|(book, place)| Cursor {
+        page: at.map_or(1, |a| a.page) + 1,
+        total,
+        after: Some(
+            std::iter::once(Key::Int(recency(book)))
+                .chain(place.iter().cloned())
+                .collect(),
+        ),
+    });
+    Ok((all.into_iter().map(|(b, _)| b).collect(), next))
+}
+
+pub(super) fn shelf_query<S: Services>(
     db: &Connection,
     owner: Owner<'_>,
     id: &str,

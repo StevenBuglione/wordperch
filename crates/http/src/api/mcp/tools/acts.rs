@@ -3,7 +3,7 @@ use std::sync::Arc;
 use serde_json::Value;
 use wordperch_intelligence_api::tasks::model::{Message, Part, Role};
 use wordperch_intelligence_api::threads::{ReaderAccounts as _, Threads as _};
-use wordperch_intelligence_api::voice::acts::{Call, Chapter, Command, Kept, MOST_PASSAGES, MOST_WORDS, Typed};
+use wordperch_intelligence_api::voice::acts::{Call, Chapter, Command, Kept, MOST_PASSAGES, MOST_WORDS, Source, Typed};
 use wordperch_mcp_api::rpc::{Arguments, Bad};
 use wordperch_mcp_api::turn::TurnGrant;
 
@@ -93,11 +93,11 @@ async fn typed<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> Result<Type
         })
         .await?;
     let newest = page.messages.iter().rev().find(|message| message.role == Role::Reader);
-    let message = newest.ok_or_else(|| failure("voice_action_not_asked"))?;
+    let own = newest.filter(|message| message.id == grant.turn);
+    let message = own.ok_or_else(|| failure("voice_action_not_asked"))?;
     Ok(Typed {
         message: message.id.clone(),
         text: own_words(message),
-        at: message.created_at,
     })
 }
 
@@ -124,19 +124,23 @@ pub(super) async fn act<S: Services>(
     command: Command,
     plays: bool,
 ) -> Result<Answer, Fail> {
+    let turn = api.floor.turn(&grant.reader, book);
     let reader = scheduled(api, &grant.reader).await?;
     with_book_titled(api, &reader, book).await?;
-    let typed = if grant.spoken {
-        None
+    let turn = turn.ok_or_else(|| failure("voice_reader_not_here"))?;
+    let source = if grant.spoken {
+        Source::Said(turn)
     } else {
-        Some(typed(api, grant).await?)
+        Source::Typed(typed(api, grant).await?)
     };
-    let call = Call { command, plays, typed };
+    if !grant.live() {
+        return Err(failure("voice_action_not_asked"));
+    }
+    let call = Call { command, plays, source };
     let answer = api.floor.call(&grant.reader, book, call).await.map_err(failure)?;
     Ok(Answer {
         summary: told(&answer),
         json: answer.to_string(),
         count: None,
-        card: None,
     })
 }

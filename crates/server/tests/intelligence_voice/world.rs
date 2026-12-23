@@ -328,6 +328,7 @@ impl World {
             read: Some(read),
             ahead,
             shows: true,
+            thinks: true,
             ..self.asked(agent, "ann", Limits::default(), (true, true), reading)
         }
     }
@@ -357,6 +358,7 @@ impl World {
             earlier: Vec::new(),
             model: None,
             shows: false,
+            thinks: false,
             spoken: true,
             language: "en".into(),
             voice: None,

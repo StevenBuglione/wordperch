@@ -125,7 +125,7 @@ fn replies_match_the_vectors() {
 #[test]
 fn the_tool_list_is_valid_mcp() {
     for (offered, count) in [
-        (tools::agent_tools(true), 10),
+        (tools::agent_tools(true), 17),
         (tools::turn_tools(BOOK), 8),
         (tools::turn_tools(CHATS), 13),
         (tools::turn_tools(ACTS), 17),
@@ -140,7 +140,7 @@ fn the_tool_list_is_valid_mcp() {
 }
 
 #[test]
-fn a_turns_tools_are_named_and_titled_without_cards() {
+fn a_turns_tools_are_named_and_titled() {
     assert!(!tools::turn_names(ALL).contains(&tools::PASSAGE_TOOL));
     let seen = tools::turn_names(Offers { passage: true, ..ALL });
     assert!(seen.contains(&tools::PASSAGE_TOOL));
@@ -155,7 +155,6 @@ fn a_turns_tools_are_named_and_titled_without_cards() {
         tools::turn_names(Offers::default()),
         ["search_library", "read_conversation"]
     );
-    assert!(!tools::turn_names(ALL).contains(&"render_card"));
     assert_eq!(tools::turn_title("search_book"), "Search the book");
     assert_eq!(tools::turn_title("elsewhere"), "Looked it up");
 }

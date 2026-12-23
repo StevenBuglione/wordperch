@@ -32,7 +32,7 @@ fn the_probe_fixture_manifest_writes_as_before() {
 
 #[test]
 fn every_rule_has_its_words() {
-    let json = r#"{"id":"Bad","name":" ","version":"1.0","api":2,"apiMinor":5,
+    let json = r#"{"id":"Bad","name":" ","version":"1.0","api":2,"apiMinor":4,
         "description":"DESCRIPTION","permissions":["storage","storage","network:localhost","events:book.read","disk"],
         "settings":[{"key":"Key","label":""},{"key":"Key","label":"ok"}]}"#
         .replace("DESCRIPTION", &"d".repeat(401));
@@ -42,7 +42,7 @@ fn every_rule_has_its_words() {
             "id must be lowercase words separated by dots or dashes",
             "name must be 1 to 60 characters",
             "version must be semantic, such as 1.2.0",
-            "built for plugin API 2.5; this server provides 2.4",
+            "built for plugin API 2.4; this server provides 2.3",
             "description is limited to 400 characters",
             "unknown permission 'network:localhost'",
             "unknown permission 'events:book.read'",
@@ -221,6 +221,25 @@ fn a_harness_names_its_program_and_messages_and_asks_for_nothing_else() {
         ]
     );
     assert_eq!(
+        manifest(|m| m["harness"]["task"]["thinking"] = serde_json::json!("SUMMARY")),
+        ["thinking in harness.task, harness.conversation and voice needs \"apiMinor\": 3"]
+    );
+    assert_eq!(
+        manifest(|m| {
+            m["apiMinor"] = serde_json::json!(3);
+            m["harness"]["task"]["thinking"] = serde_json::json!("SUMMARY");
+        }),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        manifest(|m| {
+            m["apiMinor"] = serde_json::json!(3);
+            m["harness"]["account"] = m["harness"]["task"].clone();
+            m["harness"]["account"]["thinking"] = serde_json::json!("FULL");
+        }),
+        ["harness.account.thinking means nothing; only harness.task and harness.conversation think"]
+    );
+    assert_eq!(
         manifest(|m| m["permissions"] = serde_json::json!(["storage"])),
         ["a harness plugin asks for no permissions or service and provides nothing else"]
     );
@@ -346,8 +365,8 @@ fn a_storage_plugin_is_given_the_owners_storage_and_nothing_else() {
         assert!(changed(field, value).iter().any(|one| one == refused), "{field}");
     }
     assert_eq!(
-        changed("apiMinor", json!(3)),
-        ["backupStorage and 'backup-storage' need \"apiMinor\": 4"]
+        changed("apiMinor", json!(2)),
+        ["backupStorage and 'backup-storage' need \"apiMinor\": 3"]
     );
     let unsaid = "backup-storage needs a backupStorage section that says how requests are signed".to_owned();
     assert!(changed("backupStorage", json!(null)).contains(&unsaid));

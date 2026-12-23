@@ -63,6 +63,13 @@ pub struct DisplayCinemaNote {
         schema = r#"{"type": ["string", "null"], "enum": ["review", "left", null], "description": "A reader's note whose passage isn't in the edition they read: review while it is anchored to another edition (#188), left once they kept it without a place."}"#
     )]
     pub placement: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        max_length = 60,
+        description = "The name the reader gave the AI agent that added this note. Absent when the reader wrote it."
+    )]
+    pub author: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

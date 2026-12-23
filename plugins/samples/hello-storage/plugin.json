@@ -3,7 +3,7 @@
   "name": "Hello Storage",
   "version": "1.0.0",
   "api": 2,
-  "apiMinor": 4,
+  "apiMinor": 3,
   "description": "Keeps encrypted copies of the server's backups on a file server you run. It is an example: it works with the small file API described in its source.",
   "permissions": ["network:service"],
   "provides": [{ "contract": "backup-storage", "version": 1 }],

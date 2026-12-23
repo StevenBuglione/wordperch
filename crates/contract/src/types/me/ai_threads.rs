@@ -88,7 +88,7 @@ pub enum AiMessageRole {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 #[wire(
-    description = "One part of a message, told apart by type: text (text), citation (label, chapter, quote, href, start, end, n; one from another of the reader's chats has origin, thread and messageId in place of href, start and end), openui (program, components), action (action), followups (items), card (kind, data: a feature's whole answer), problem (code, message, retryable), reasoning (text, seconds, state, source, startedAt: the model's own, only as its provider returned it) or tool_call (callId, tool, label, input, state, result, count, chars, seconds). In a message: reasoning, tool calls, text, citations, cards, problem."
+    description = "One part of a message, told apart by type: text (text), citation (label, chapter, quote, href, start, end, n; one from another of the reader's chats has origin, thread and messageId in place of href, start and end), openui (program, components), action (action), followups (items), card (kind, data: a feature's whole answer), problem (code, message, retryable), reasoning (text, seconds, state, source, startedAt: one stretch of the model's thinking, only as its provider returned it; the first has the seconds of all of it) or tool_call (callId, tool, label, input, state, result, count, chars, seconds). In a message: reasoning and tool calls in the order they happened, then text, citations, cards, problem."
 )]
 pub struct AiPart {
     pub r#type: AiPartType,

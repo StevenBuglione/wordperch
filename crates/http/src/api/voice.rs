@@ -225,6 +225,7 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         earlier: past.earlier,
         model: past.model,
         shows: open.shows,
+        thinks: open.thinks,
         spoken: open.spoken,
         language: open.language,
         voice: picked.voice,

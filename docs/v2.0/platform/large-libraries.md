@@ -13,24 +13,37 @@ These are server times at the 95th percentile on the development workstation, me
 | Search | 200 ms | `GET /api/v2/search` for titles, series, writers, other scripts, accents and a word that matches nothing |
 | Resume | 100 ms | `POST /api/v2/books/{id}/prepare` for a prepared book, then `GET /api/v2/editions/{id}/progress` |
 
-No test fails yet when a path goes over its budget. `tests/integration/conformance.py --load` measures a reader's routes under load and reports each route's p50, p95 and p99.
+Two commands check a build against them, on the binaries `tools/dev/rust-gate conformance-build` makes:
+
+| Command | What fails it | Where it runs |
+| --- | --- | --- |
+| `tools/dev/rust-gate large-run` | A path takes more instructions or Kavita calls per request than its ceiling in `tests/integration/large_library.py` | The main gate's perf lane, about a minute |
+| `tools/dev/rust-gate large-time` | Any single request's p95 is over its path's budget | By hand, on a machine with nothing else to do |
+
+The gate counts instructions because the builder it runs on is busy. The same request's p95 there moved several times over from one run to the next, so a check on time would fail at random or allow too much. The instructions a request takes don't depend on what else the machine is doing. Each ceiling is about a quarter above what the path took when it was set: room for a processor that picks other instruction sets, but not for one more pass over the library. Kavita calls are counted because waiting for Kavita takes no instructions. Lower a ceiling after an approved improvement, and raise one only with a reason in the commit.
+
+`large-time` reports the sample size, p50, p95 and p99 of each path. It judges the slowest request by its own p95, so one slow order or query can't hide among fast ones. It then changes most of the library's series and measures again while the refresh runs. `tests/integration/conformance.py --load` still measures a reader's routes under load.
+
+The latest figures are in [the performance baseline](rust-baseline.md#a-library-of-20000-books).
 
 ## The benchmark library
 
-The budgets were set against a stand-in Kavita generated from a seed. Nothing of it is committed.
+The library is generated from a seed, and served by a stand-in Kavita (`large` in `crates/testkit`). Nothing of it is committed. `crates/server/tests/large_library.rs` runs the real server on a smaller one, and changes the library while a reader pages, searches and browses.
 
 - **Shape.** About 20,000 books in series of one to fourteen, by 2,400 made-up writers. A few writers have written a great deal, and most have written one or two books.
 - **Hard cases.** Some titles repeat, some are long, and some are in other scripts (Cyrillic, Greek, Japanese, Korean) or carry accents. Some series skip numbers, and some books have no cover.
-- **Two readers.** Some books are in a second library or rated for older readers. Reader 1 sees everything. Reader 2 sees only the first library, with an age limit, which checks that results stay separate per reader.
+- **Two readers.** Some series are in a second library or rated for older readers. Reader 1 sees everything. Reader 2 sees only the first library, with an age limit, which checks that results stay separate per reader.
 
 ## Decision
 
-- **Cursors carry a place, not a page number.** A shelf cursor holds the last book's place in the order: its sort keys, then its series and place in the series. It also holds the shelf's total. The next page starts after that book. A book added or removed meanwhile never makes another repeat or go missing, and later pages don't count the shelf again. Cursors stay encrypted, bound to the reader and their filters, and expire after 15 minutes. They can now be up to 1,024 characters.
+- **Cursors carry a place, not a page number.** A shelf cursor holds the last book shown: its sort keys, its series and the book itself. It also holds the shelf's total. The next page starts after that book, at the place in its series it has by then, so a volume added or removed before it shifts nothing. A book added or removed meanwhile never makes another repeat or go missing, and later pages don't count the shelf again. The books being read are paged the same way, by when each was last read. Cursors stay encrypted, bound to the reader and their filters, and expire after 15 minutes. They can now be up to 1,024 characters.
 - **Two-phase pages.** A page first sorts narrow rows (sort keys and the row ID), then reads each book's facts and writers for that page only. Before, every book's writers were looked up before sorting.
+- **An agent's shelves are read the same way.** `get_shelf` leaves private books out in the query itself, so a page deep into a long shelf is one sort and one page of facts, whatever its `offset`.
 - **Stored sort keys.** Each catalog book stores its first writer's name (`author_key`, V77) for the Author order. Each series stores its first book and main writer, set at sync, for the series list. Title sort keys are capped at 80 characters: titles that match that far are ordered by their series and place.
 - **Search uses FTS5.** `catalog_search` indexes each book's title, its series' name and its writers, ignoring case and accents, and matches from the start of any word. Triggers keep it in step as a sync adds, removes or renames books and series. Search reads only the books, series and writers that match. The nearest-spelling suggestion reads only names, never whole books.
-- **Incremental refresh.** The catalog was already incremental. A sync lists every series, one call per 200, and reads books again only for series whose revision changed.
-- **Home reads a snapshot.** Once a reader's catalog is in, Home takes its newest series, the series being read and their writers from the catalog, not from Kavita. Kavita is still asked who the reader is and what they may see, and the catalog refreshes in the background, so a series added in Kavita reaches Home with the next refresh (at most 15 minutes). The curated rows come from an in-memory snapshot of every book with what Home picks from: titles, series, places, lengths, genres, tags and writers. The snapshot is rebuilt when the catalog changes. Home now considers every book, not just the first 5,000. Each book's daily pick key is computed once, not on every comparison. A reader's curated rows are kept with what they were worked out from: the catalog version, the reader's libraries and age limit, their history, the day and hour, their reading speed and the edition's themes. Returning to Home with all of these unchanged shows the same rows without another pass over every book.
+- **Incremental refresh.** The catalog was already incremental. A sync lists every series, one call per 200, and reads books again only for series whose revision changed, six at a time. The shelf, search and Home answer from the catalog meanwhile. The listing is stored a thousand series at a time and the books eight series at a time, so a reader's own saves don't wait long for the refresh.
+- **Reading takes no turn at writing.** SQLite has one writer. Browsing used to take the writer's turn just to check whether a refresh was due, whether a loan had ended or whether today's Home was chosen, and so waited for the refresh's own writes. These checks now read first, and write only when something has to change.
+- **Home reads a snapshot.** Once a reader's catalog is in, Home takes its newest series, the series being read and their writers from the catalog, not from Kavita. Kavita is still asked who the reader is and what they may see, and the catalog refreshes in the background, so a series added in Kavita reaches Home with the next refresh (at most 15 minutes). The curated rows come from an in-memory snapshot of every book with what Home picks from: titles, series, places, lengths, genres, tags and writers. A refresh builds the next snapshot in the background when it ends, and Home answers from the last one until then. Home now considers every book, not just the first 5,000. Each book's daily pick key is computed once, not on every comparison. A reader's curated rows are kept with what they were worked out from: the catalog version, the reader's libraries and age limit, their history, the day and hour, their reading speed and the edition's themes. Returning to Home with all of these unchanged shows the same rows without another pass over every book.
 - **One round trip to confirm the reader.** Every request asks Kavita for the reader's account and libraries. It now asks for both at once instead of one after the other. The libraries' answer is used only once the account is confirmed, and an account failure is still the one reported.
 - **Reopening a book.** Opening a book confirms with Kavita that the reader may read it, as before. It also asks for the book's series, and the series' files, in the same round trip as the reader's account. The book's file is fetched again only when it may have changed:
   - after a reader opens a book, WordPerch notes the catalog's revision of its series;
@@ -42,11 +55,14 @@ The budgets were set against a stand-in Kavita generated from a seed. Nothing of
 - **Resuming reads Kavita's place in the same check.** Reading where a reader left off asks Kavita for its live place in the book while it confirms the reader may read it. Before, it confirmed the reader twice: once to read Kavita's place, then again for the edition.
 - **Database connections are kept.** Opening a SQLite connection costs several milliseconds, and resuming a book reads many times. `wordperch-store` keeps one writer connection on its own thread and a pool of reader connections.
 - **People in search.** Search also finds people in the books a reader has started. It now checks those books against the catalog, as it does the books it lists, and searches them all at once. Before, it asked Kavita about each book in turn.
+- **Long replies are compressed.** See [Compressed replies](rust-server.md#compressed-replies).
 - **Clients.** The cover grid was already a lazy grid keyed by book ID. It now loads the next page when the reader is 18 covers from the end, with Show more kept for when a page fails. It also drops a book that arrives twice, because a repeated key would crash the grid.
 
 ## Limits
 
 - The Series and Authors lists still arrive whole. With stored summaries they fit the catalog-page budget at 20,000 books. Paging them would mean reworking their A–Z layout, so that is left until a library outgrows the budget.
+- Until the first sync ends, the shelf pages by Kavita's page numbers, so a series added meanwhile can repeat a book.
+- Kavita restricts readers by a series' age rating, and the catalog by each book's. In a series that mixes ratings, a limited reader can see the titles of the books within their limit even where Kavita hides the series. Opening one still asks Kavita, which refuses.
 - Prefix search doesn't find a word from its middle: "arbor" doesn't find "Harbor". Japanese and Chinese titles match from the start of each run of characters.
 - The budgets time the server with Kavita on loopback. A Kavita across the network adds its own round trips to every request, and opening a book also waits for its file to download.
-- The first sync of a 20,000-book library takes several minutes, because Kavita is asked for each series in turn. Until then the shelf and search fall back to asking Kavita directly. Later refreshes read only the series that changed.
+- The first sync asks Kavita for each series, so with a real Kavita it can take minutes for 20,000 books. Until then the shelf and search fall back to asking Kavita directly. Later refreshes read only the series that changed.

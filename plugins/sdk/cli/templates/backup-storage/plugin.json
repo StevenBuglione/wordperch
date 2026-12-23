@@ -3,7 +3,7 @@
   "name": "__label__",
   "version": "0.1.0",
   "api": 2,
-  "apiMinor": 4,
+  "apiMinor": 3,
   "description": "Keeps encrypted copies of the server's backups on a file server you run.",
   "author": "",
   "permissions": ["network:service"],

@@ -21,6 +21,7 @@ interface harness {
         tasks: list<string>,
         /// Whether text arrives in pieces before the end.
         streaming: bool,
+        /// Whether it passes on what the program shares of its thinking. The manifest's `thinking` says in which form.
         reasoning: bool,
         /// Whether a task may name a model.
         chooses-model: bool,
@@ -147,6 +148,9 @@ interface harness {
         reference(string),
         /// A piece of the answer. `last` marks the whole text.
         answer(answer-piece),
+        /// A piece of the program's own thinking, or of its provider's summary, exactly as it arrived. `last` ends one
+        /// block and may be empty. In a conversation it belongs to the latest `work` that started, and WordPerch drops it
+        /// when nothing is under way. Send none for work the reader stopped.
         reasoning(piece),
         heard(heard-piece),
         audio(answer-audio),

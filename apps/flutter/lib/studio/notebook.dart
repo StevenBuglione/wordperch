@@ -39,11 +39,14 @@ class SampleNotebook {
         1,
         'What disappears in the first chapter?\n\nThe light from the lighthouse.\n\n#flashcard',
       ),
-      'garden': _note(
-        'garden',
-        2,
-        'An orchard in winter\n\nA single fruit marks the end of the season.\n\n#memory',
-      ),
+      'garden': {
+        ..._note(
+          'garden',
+          2,
+          'An orchard in winter\n\nA single fruit marks the end of the season.\n\n#memory',
+        ),
+        'author': 'Desk helper',
+      },
       'water': _note(
         'water',
         3,

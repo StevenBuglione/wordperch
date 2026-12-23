@@ -12,6 +12,7 @@ use crate::preferences;
 use crate::spaces;
 use crate::tasks::model::Event;
 use crate::tasks::model::{Message, ModelChoice, Part, Role, Thread, ThreadPage, Threads as ThreadList};
+use crate::tasks::problems::{BUDGET, EMPTY};
 use crate::tasks::store::Tasks;
 use crate::tasks::wire::{Mode, text};
 pub use wordperch_intelligence_api::threads::ACCOUNT_PREFIX;
@@ -24,7 +25,7 @@ mod send;
 
 pub const MODES: [&str; 8] = ["ask", "explain", "words", "xray", "recap", "study", "notes", "talk"];
 pub const UNTITLED: &str = "New conversation";
-const RETRYABLE: [&str; 9] = [
+const RETRYABLE: [&str; 10] = [
     "local_provider_busy",
     "local_provider_unavailable",
     "provider_unavailable",
@@ -33,7 +34,8 @@ const RETRYABLE: [&str; 9] = [
     "server_restarted",
     "server_error",
     "provider_outcome_unknown",
-    "ai_answer_empty",
+    EMPTY,
+    BUDGET,
 ];
 
 pub fn mode_label(mode: &str) -> String {

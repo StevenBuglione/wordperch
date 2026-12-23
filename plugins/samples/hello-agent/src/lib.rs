@@ -23,6 +23,7 @@ struct Server<'a> {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 enum Event {
+    Thought { text: String, last: bool },
     Piece { text: String },
     Tool { name: String },
     Done,
@@ -49,7 +50,7 @@ impl Translator for HelloAgent {
             operations: vec![OperationKind::Task],
             tasks: vec!["ask".into()],
             streaming: true,
-            reasoning: false,
+            reasoning: true,
             chooses_model: false,
             images: false,
             actions: Vec::new(),
@@ -97,6 +98,9 @@ impl Translator for HelloAgent {
 impl HelloAgent {
     fn event(&mut self, event: Event, replies: &mut Replies) {
         match event {
+            Event::Error { .. } if self.stopping => replies.fail(Problem::Cancelled.because("was stopped")),
+            _ if self.stopping => {}
+            Event::Thought { text, last } => replies.reasoning(text, last),
             Event::Piece { text } => {
                 self.answer.push_str(&text);
                 replies.answer(1, text, false);
@@ -106,7 +110,6 @@ impl HelloAgent {
                 None => replies.fail(Problem::NotAllowed.because("used a tool that isn't WordPerch's")),
             },
             Event::Done => replies.finish(std::mem::take(&mut self.answer)),
-            Event::Error { .. } if self.stopping => replies.fail(Problem::Cancelled.because("was stopped")),
             Event::Error { reason } if reason == "busy" => replies.fail(Problem::Quota.because("is busy")),
             Event::Error { .. } => replies.fail(Problem::Failed.because("reported a problem")),
         }

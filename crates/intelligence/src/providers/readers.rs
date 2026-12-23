@@ -13,6 +13,7 @@ use super::turn_taking::{Running, TurnTaking};
 use super::{AccountProvider, AccountStatus, Declaration, Disconnection, Failure, Problem, SignIn, Surface};
 use crate::gate::{Outcome, Receipt, Usage};
 use crate::settings;
+use crate::tasks::problems::EMPTY;
 use settling::Settling;
 pub use wordperch_intelligence_api::providers::readers::Pending;
 pub use wordperch_intelligence_api::providers::readers::QrReference;
@@ -538,7 +539,11 @@ impl ReaderProviders {
             }
             Err(failure) => {
                 settling.settle(Outcome::Rejected(result.usage));
-                Err(Error::Failure(self.reason(failure.problem)))
+                Err(Error::Failure(if request.prose || request.thread.is_some() {
+                    EMPTY
+                } else {
+                    self.reason(failure.problem)
+                }))
             }
         }
     }

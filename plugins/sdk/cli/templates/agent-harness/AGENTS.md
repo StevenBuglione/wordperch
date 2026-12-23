@@ -62,6 +62,10 @@ program and that following the terms is their responsibility.
      Use them to turn off the program's tools and extra spending.
    - `disclosure`: what a reader must read and agree to before connecting, and whether they must be an adult. WordPerch
      shows it, keeps the agreement and asks again when the text changes.
+   - `thinking`, in `harness.task`: what the program shows of its thinking. `FULL` is the model's own thinking, `SUMMARY` a
+     summary the vendor writes, `STEPS` none. Needs `"apiMinor": 3`. With `FULL` or `SUMMARY`, set `reasoning: true` in
+     `support()` and pass each piece on with `replies.reasoning(text, last)` as it arrives, unchanged. Never write thinking
+     yourself, and never call a summary `FULL`.
    To let readers choose a model, add `harness.models`, which starts the program and lists them. `sha512`, `files`,
    `disclosure` and `models` need `"apiMinor": 2`.
 6. **Fill in `data`**: what is sent, to whom, what is kept, and who pays.
@@ -77,7 +81,8 @@ program and that following the terms is their responsibility.
 - The program gets the address and token of WordPerch's tools, can use them, and fails if it uses any other tool.
 - The program gets the whole prompt, which holds the conversation so far.
 - A program that ends early, or prints something unreadable, is a failure and never an answer.
-- Stopping ends the session as cancelled.
+- Stopping ends the session as cancelled, and nothing but the end follows it.
+- The program shows its thinking if, and only if, `plugin.json` and `support()` say so. Make the stand-in think if yours does.
 - The account check, if there is one, says who is signed in.
 - The model list, if there is one, has a name for each model.
 

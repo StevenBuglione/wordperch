@@ -33,6 +33,7 @@ pub trait Editions<D: Db> {
         now: i64,
     ) -> Result<OwnerDate, D::Failure>;
     fn remove_date(db: &D::Conn, today: Date, id: &str) -> Result<(), D::Failure>;
+    fn kept(db: &D::Conn, day: Date) -> Result<Option<Edition>, D::Failure>;
     fn for_day(db: &D::Conn, connection: &str, day: Date, now: i64) -> Result<Edition, D::Failure>;
     fn run(db: &D::Conn, connection: &str, today: Date, now: i64) -> Result<(), D::Failure>;
 }
