@@ -205,7 +205,9 @@ pub(super) fn there_and_back(place: &Value) {
     let mut after = new.facts();
     let put_back = after.get_mut("recent plugin updates").unwrap().split_off(already);
     assert!(
-        put_back.iter().any(|row| row.contains(&Some("s3-storage".to_owned()))),
+        put_back
+            .iter()
+            .any(|row| row.contains(&Some("wordperch-kavita".to_owned()))),
         "a plugin that was on is installed again: {put_back:?}"
     );
     let (expected, after) = (
