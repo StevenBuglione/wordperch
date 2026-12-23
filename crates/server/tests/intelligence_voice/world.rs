@@ -278,6 +278,19 @@ impl World {
         self.conversation(agent, "ann", limits, (true, true), unmoved())
     }
 
+    pub(crate) fn goes_on(
+        &self,
+        agent: Arc<dyn VoiceAgent>,
+        earlier: Vec<wordperch_harness_api::EarlierMessage>,
+        backing: Option<Arc<dyn Backing>>,
+    ) -> Device {
+        Self::begins(Talk {
+            earlier,
+            backing,
+            ..self.asked(agent, "ann", Limits::default(), (true, true), unmoved())
+        })
+    }
+
     pub(crate) fn live_reading(&self, agent: Arc<dyn VoiceAgent>, reading: Reading) -> Device {
         self.conversation(agent, "ann", Limits::default(), (true, true), reading)
     }

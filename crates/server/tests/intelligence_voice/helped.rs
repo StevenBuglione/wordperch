@@ -3,12 +3,14 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot};
-use wordperch_harness_api::{Conversation, Input, Output};
+use wordperch_harness_api::{Conversation, EarlierMessage, Input, Output, Speaker};
 use wordperch_intelligence_api::providers::BoxFuture;
 use wordperch_intelligence_api::voice::session::{Backing, Question};
+use wordperch_testkit::voice::{KEY, VoiceServer};
 use wordperch_voice_api::{Abilities, About, Behind, Codes, Opened, Payer, Pending, Refusal, Talking, VoiceAgent};
 
 use crate::actions::{library, reading};
+use crate::agents::endpoint;
 use crate::world::{Device, run};
 
 type Reply = Result<String, String>;
@@ -287,4 +289,38 @@ async fn an_agent_that_cant_answer_is_admitted_and_never_guessed() {
     let (call, text) = scene.returned().await;
     assert!(call == "call-2" && text.contains("empty"), "{text}");
     assert!(scene.asked.try_recv().is_err(), "nothing was asked");
+}
+
+#[tokio::test]
+async fn the_owners_real_voice_goes_on_with_the_chat_and_the_agent_behind_it() {
+    let world = library().await;
+    let server = VoiceServer::realtime().await.unwrap();
+    let past = |speaker, text: &str| EarlierMessage {
+        speaker,
+        text: text.into(),
+    };
+    let earlier = || {
+        vec![
+            past(Speaker::Reader, "Who has the \"key\"?"),
+            past(Speaker::Agent, "Jory.\n\nHe keeps it."),
+        ]
+    };
+    let (asked, _asks) = mpsc::unbounded_channel();
+    let desk: Arc<dyn Backing> = Arc::new(Desk {
+        asked,
+        stopped: Mutex::default(),
+    });
+    for (earlier, backing) in [
+        (earlier(), None),
+        (Vec::new(), Some(Arc::clone(&desk))),
+        (earlier(), Some(desk)),
+    ] {
+        let agent = endpoint(&server, Some(KEY)).await;
+        let mut device = world.goes_on(agent, earlier, backing);
+        assert_eq!(device.json().await["type"], "connected");
+        device.say(json!({"type": "end"})).await;
+        device.ended("ended").await;
+    }
+    let heard = server.heard().iter().map(ToString::to_string).collect::<String>();
+    assert!(heard.contains("He keeps it.") && heard.contains("ask_agent"), "{heard}");
 }
