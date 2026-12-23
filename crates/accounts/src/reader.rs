@@ -188,22 +188,30 @@ pub fn still_current(db: &Connection, grant: &Grant, connection: &str, now: i64)
     if connection == NATIVE {
         return native_current(db, grant, now);
     }
-    let reader = "SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
-                  WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND a.connection_id=?";
     let found = if grant.key {
-        db.query_row_cached(reader, params![grant.id, grant.fence, connection], |_| Ok(()))
-    } else {
-        let live = if grant.display {
-            "EXISTS(SELECT 1 FROM display_device d WHERE d.principal_id=r.id AND d.verifier=? AND d.expires_at>?)"
-                .to_owned()
-        } else {
-            format!(
-                "EXISTS(SELECT 1 FROM reader_session s WHERE s.reader_id=r.id AND s.verifier=? AND s.expiry>? AND {})",
-                crate::local::LIVE
-            )
-        };
         db.query_row_cached(
-            &format!("{reader} AND {live}"),
+            "SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
+             WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND a.connection_id=?",
+            params![grant.id, grant.fence, connection],
+            |_| Ok(()),
+        )
+    } else if grant.display {
+        db.query_row_cached(
+            "SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
+             JOIN display_device d ON d.principal_id=r.id
+             WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND a.connection_id=? AND d.verifier=? AND d.expires_at>?",
+            params![grant.id, grant.fence, connection, grant.digest.as_slice(), now],
+            |_| Ok(()),
+        )
+    } else {
+        db.query_row_cached(
+            &format!(
+                "SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
+                 JOIN reader_session s ON s.reader_id=r.id
+                 WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND a.connection_id=? AND s.verifier=? AND s.expiry>?
+                 AND {}",
+                crate::local::LIVE
+            ),
             params![grant.id, grant.fence, connection, grant.digest.as_slice(), now],
             |_| Ok(()),
         )
