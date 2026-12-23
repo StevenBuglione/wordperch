@@ -113,6 +113,30 @@ void main() {
     await tour.settle(8);
   }
 
+  testWidgets('a call is made ready whenever Talk comes up or is touched', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, screen: phone, around: Line().around, (
+      tour,
+    ) async {
+      int readied() => tour.library.talksReadied;
+      await tour.settle(10);
+      await tour.steps(['Chats']);
+      await tour.settle(20);
+      final shown = readied();
+      expect(shown, greaterThan(0));
+      await tour.steps(['Show tabs']);
+      await tour.settle(20);
+      expect(readied(), shown);
+      await tour.steps(['Chats']);
+      await tour.settle(20);
+      expect(readied(), shown + 1);
+      await tour.tap('Talk');
+      await tour.settle(20);
+      expect(readied(), shown + 2);
+    });
+  });
+
   testWidgets('the voice and its service can be changed during a call', (
     tester,
   ) async {

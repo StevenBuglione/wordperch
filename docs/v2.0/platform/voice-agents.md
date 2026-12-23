@@ -257,7 +257,7 @@ keeps the one-question windows above.
 
 ChatGPT's voice runs in a sandbox with a home folder of its own, made fresh for each call. Making it takes close to half of the opening, and it depends on nothing in the call. So the server makes it a little early:
 
-- when the app offers Talk in a chat (`POST /api/v2/me/voice/ready`), and
+- when Talk comes on screen in a chat, and again when a finger touches it (`POST /api/v2/me/voice/ready`). Asking again while one is ready changes nothing, and
 - as soon as a call's connection has been checked, while its place and chat are looked up.
 
 What is made early is the empty home, the network, the proxy and the tools bridge. The program doesn't start. The home holds no sign-in, no tools token is made, nothing is sent to OpenAI, and none of the reader's allowance is used. Those still wait for the call.
@@ -334,6 +334,16 @@ current engine once, then builds a new one. After any change to it, run the chec
 tools/dev/remote run mac --role ios -- tools/dev/verify-ios-voice
 ```
 
+### Short pieces of speech
+
+An iPhone's microphone tap hands over a tenth of a second at a time, whatever size it is asked for. So `VoiceBridge` listens through an `AVAudioSinkNode`, which gives 20 ms pieces. Its real-time callback only copies samples into a ring, and a queue of its own converts and sends them. If that route doesn't start or stays silent, the bridge goes back to the tap for the rest of the conversation. The player is started before the first answer, so an answer is heard about 20 ms after it arrives.
+
+Android reads 20 ms pieces, and a browser about 43 ms.
+
+### One owner of the sound
+
+[`CallSound`](../../../apps/flutter/lib/reader/voice/call_sound.dart) holds the phone's sound for a whole call. The conversation, voice samples and call sounds all go through it, so hearing a sample or changing the voice never takes the microphone away from the call. A sample never plays over an answer. Samples in Settings are off during a call.
+
 ### When the microphone won't open
 
 The app tells three outcomes apart, and Unmute works after each of them:
@@ -353,7 +363,7 @@ to the server's log with `mute`. It never carries words or sound.
 
 This is how ChatGPT's voice, which takes sound over WebRTC, is given the microphone. It gets one packet of 20 ms every 20 ms. The rest waits in `codex/webrtc/microphone.rs`:
 
-- **About 40 to 60 ms waits**, on top of what an app sends at a time. That covers small gaps in the network. An iPhone sends 100 ms at a time.
+- **About 40 to 60 ms waits**, on top of what an app sends at a time. That covers small gaps in the network. An iPhone sends 20 ms at a time, or 100 ms on its older route.
 - **After a hiccup it catches up.** When more waits, silence inside it is cut first, leaving 100 ms of each pause. Then speech is said faster, by overlapping one stretch of 10 to 28 ms with the next where they are most alike. The pitch stays and no word is cut.
 - **It never sends packets early.** ChatGPT would only keep them waiting on its side.
 - **More than ten seconds** is too much to catch up with. Then the oldest sound is dropped.
@@ -377,14 +387,16 @@ Each talk leaves one line when it ends, at info level: `a live talk ended`. It h
 
 A rising pair of notes says the voice is ready and the microphone is open. It plays once in a call. What the microphone
 hears during it isn't sent. A falling pair says the call is over, after End or a lost connection. Changing the voice
-reopens the call without the falling pair. The app makes both sounds itself, in
+reopens the call without the falling pair. On an iPhone the rising pair waits about 150 ms, until the sound hardware has
+settled. The app makes both sounds itself, in
 [`tones.dart`](../../../apps/flutter/lib/reader/voice/tones.dart).
 
 ### Changing the voice during a call
 
 **Voice** is one of the call's buttons, next to Mute, also while it is muted or the microphone failed. It shows the
-voices of the service in use and every other service the reader can use. Choosing one saves it and goes on with the same
-conversation.
+voices of the service in use and every other service the reader can use. Swiping anywhere from the orb to the names
+moves between the voices. The pick is saved on leaving the page, ending the call or leaving the app, and the page says
+when saving failed. The call goes on with the same conversation, and an unchanged voice doesn't reopen it.
 
 ### For the screen
 

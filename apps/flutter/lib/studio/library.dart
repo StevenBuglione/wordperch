@@ -58,7 +58,7 @@ class StudioLibrary {
   final study = SampleStudy();
   bool _signedOut;
   late bool _administers = state == 'owner' || (music?.owner ?? false);
-  int _pairing = 0;
+  int _pairing = 0, talksReadied = 0;
   bool _inboxRead = false;
   Json _preferences = {'defaultModel': 'source'};
   int _revision = 0;
@@ -467,7 +467,10 @@ class StudioLibrary {
         !tv) {
       return _talk.reply(path, r.method, r.body, state);
     }
-    if (path == 'me/voice/ready') return http.Response('', 204);
+    if (path == 'me/voice/ready') {
+      talksReadied++;
+      return http.Response('', 204);
+    }
     if (path == 'me/voice') {
       return jsonReply({
         'account': 'Studio · simulated audio',

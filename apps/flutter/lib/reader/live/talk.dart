@@ -49,6 +49,7 @@ typedef _Face = ({
 class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   LiveTalk(this.desk, {this.listening, this.read}) {
     desk.chat.addListener(_look);
+    buttonShown.addListener(_offered);
     unawaited(findVoices());
   }
   final ChatDesk desk;
@@ -158,6 +159,14 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     voices = found;
     notifyListeners();
     unawaited(found.standBy());
+  }
+
+  void _offered() {
+    if (buttonShown.value) getReady();
+  }
+
+  void getReady() {
+    if (!on.value && ready) unawaited(voices!.standBy());
   }
 
   void start(BuildContext context) {
