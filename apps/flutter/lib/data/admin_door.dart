@@ -89,10 +89,10 @@ class AdminDoor {
     }
   }
 
-  Future<bool> link() async {
+  Future<bool> link(String password) async {
     final secret = await kind() != BiometricKind.none;
     final linked = await _calls.linkAdminAccount(
-      body: AdminTrustRequest(deviceSecret: secret),
+      body: AdminTrustRequest(password: password, deviceSecret: secret),
     );
     return _keep(linked.deviceSecret);
   }

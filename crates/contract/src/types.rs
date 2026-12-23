@@ -157,8 +157,8 @@ pub use series::{SeriesDetail, SeriesGroup, SeriesGroupStatus, SeriesGroups};
 pub use setup::{ClaimRequest, SetupStatus, SetupStatusState};
 pub use showcase::Showcase;
 pub use signed_in::{
-    DeviceName, HouseholdDevice, HouseholdDevices, SessionState, SessionStatus, SignedInDevice, SignedInDeviceKind,
-    SignedInDevices,
+    DeviceName, HouseholdDevice, HouseholdDevices, SessionState, SessionStatus, SignOutOthers, SignedInDevice,
+    SignedInDeviceKind, SignedInDevices,
 };
 pub use speech::{
     SpeechConsent, SpeechPassage, SpeechService, SpeechServiceChange, SpeechSpeaker, SpeechSpeakers, SpeechVoice,

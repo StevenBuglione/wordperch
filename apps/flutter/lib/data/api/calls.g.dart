@@ -1352,8 +1352,8 @@ final class ApiCalls {
     return _decode(() => SignedInDevices.fromJson(_json(reply) as Json));
   }
 
-  Future<void> signOutMyOtherDevices({String? reader}) async {
-    await api.call(Operation.signOutMyOtherDevices, reader: reader);
+  Future<void> signOutMyOtherDevices({required SignOutOthers body, String? reader}) async {
+    await api.call(Operation.signOutMyOtherDevices, body: body.toJson(), reader: reader);
   }
 
   Future<void> renameMyDevice({required String id, required DeviceName body, String? reader}) async {

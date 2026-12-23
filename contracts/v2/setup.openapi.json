@@ -5689,10 +5689,16 @@
       "post": {
         "operationId": "signOutMyOtherDevices",
         "summary": "End every other sign-in of this account, TVs included",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SignOutOthers"}}}
+        },
         "responses": {
           "204": {"description": "Signed out"},
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -9744,11 +9750,16 @@
       "AdminTrustRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["deviceSecret"],
+        "required": ["password", "deviceSecret"],
         "properties": {
+          "password": {
+            "type": "string",
+            "description": "The password of the reading account being linked, entered now",
+            "maxLength": 1024
+          },
           "deviceSecret": {
             "type": "boolean",
-            "description": "Ask for a secret to keep in the device's secure storage behind Face ID or a fingerprint. Without one, the account needs a WordPerch password."
+            "description": "Ask for a secret to keep in the device's secure storage behind Face ID or a fingerprint."
           }
         }
       },
@@ -14461,6 +14472,17 @@
           "invitation": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9_-]{43}$"}
         }
       },
+      "SignOutOthers": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "type": ["string", "null"],
+            "description": "The account password, when passwordToSignOutOthers says it is needed",
+            "maxLength": 1024
+          }
+        }
+      },
       "SignedInDevice": {
         "type": "object",
         "required": ["id", "kind", "current"],
@@ -14487,12 +14509,16 @@
       "SignedInDeviceKind": {"type": "string", "enum": ["unknown", "phone", "tablet", "browser", "tv"]},
       "SignedInDevices": {
         "type": "object",
-        "required": ["devices"],
+        "required": ["devices", "passwordToSignOutOthers"],
         "properties": {
           "devices": {
             "type": "array",
             "items": {"$ref": "#/components/schemas/SignedInDevice"},
             "description": "This device first, then the most recently used"
+          },
+          "passwordToSignOutOthers": {
+            "type": "boolean",
+            "description": "Whether signing out all the others takes the account password. A device that may open administration doesn't need it."
           }
         }
       },

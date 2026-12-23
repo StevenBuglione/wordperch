@@ -202,7 +202,9 @@ impl<S: Services> Api<S> {
             )
         {
             Some(&self.sign_in)
-        } else if matches!(route, Route::AdminAccess(action) if action.proves()) {
+        } else if matches!(route, Route::AdminAccess(action) if action.proves())
+            || matches!(route, Route::SignedIn(signed_in::Route::EndOthers))
+        {
             Some(&self.admin_access)
         } else if route.opds() {
             Some(&self.reading_apps)

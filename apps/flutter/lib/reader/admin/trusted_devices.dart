@@ -8,6 +8,7 @@ import '../../data/biometrics.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../devices/approval_prompt.dart';
 import '../devices/words.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
@@ -62,15 +63,22 @@ class _AdminDevicesCard extends State<AdminDevicesCard> {
   Future<void> link() async {
     if (busy) return;
     final w = context.words;
+    if (access?.password != true) {
+      toast(context, w.adminLinkNeedsPassword);
+      return;
+    }
+    final password = await adminPassword(context);
+    if (password == null || !mounted) return;
     setState(() => busy = true);
     try {
-      final kept = await door.link();
+      final kept = await door.link(password);
       if (mounted) {
         toast(context, kept ? w.adminLinkDone : w.adminLinkPasswordOnly);
       }
     } on Object catch (e) {
       if (mounted) {
         toast(context, switch (e) {
+          ApiFailure(code: 'admin_proof_rejected') => w.adminDoorWrongPassword,
           ApiFailure(code: 'admin_needs_password') => w.adminLinkNeedsPassword,
           ApiFailure(code: 'admin_linked_elsewhere') => w.adminLinkElsewhere,
           _ => humanError(e),

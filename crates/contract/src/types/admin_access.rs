@@ -47,12 +47,15 @@ pub struct AdminAccess {
     pub approval: Option<AdminApproval>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AdminTrustRequest {
     #[wire(
-        description = "Ask for a secret to keep in the device's secure storage behind Face ID or a fingerprint. Without one, the account needs a WordPerch password."
+        max_length = 1024,
+        description = "The password of the reading account being linked, entered now"
     )]
+    pub password: String,
+    #[wire(description = "Ask for a secret to keep in the device's secure storage behind Face ID or a fingerprint.")]
     pub device_secret: bool,
 }
 
@@ -165,6 +168,12 @@ pub struct TrustedAdminDevices {
     #[wire(optional, nullable, description = "The reading account linked as the admin")]
     pub account: Option<String>,
     pub devices: Vec<TrustedAdminDevice>,
+}
+
+impl std::fmt::Debug for AdminTrustRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AdminTrustRequest").finish_non_exhaustive()
+    }
 }
 
 impl std::fmt::Debug for AdminDeviceSecret {

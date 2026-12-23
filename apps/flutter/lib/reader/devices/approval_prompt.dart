@@ -15,11 +15,27 @@ import '../settings/item.dart';
 import '../settings/phone_rows.dart';
 import 'words.dart';
 
-Future<String?> adminPassword(BuildContext context) async {
+Future<String?> adminPassword(
+  BuildContext context, {
+  String? title,
+  String? detail,
+  String? ok,
+}) async {
   final w = context.words;
-  final form = await ownerForm(context, w.adminDoorPasswordTitle, [
-    OwnerField('password', w.settingsPassword, secret: true),
-  ], ok: w.adminDoorContinue);
+  final form = await ownerForm(
+    context,
+    title ?? w.adminDoorPasswordTitle,
+    [
+      OwnerField(
+        'password',
+        title == null ? w.settingsPassword : w.adminDoorPasswordTitle,
+        secret: true,
+        exact: true,
+      ),
+    ],
+    detail: detail,
+    ok: ok ?? w.adminDoorContinue,
+  );
   return form?['password'];
 }
 

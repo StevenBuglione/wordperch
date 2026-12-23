@@ -1028,16 +1028,20 @@ final class AdminReaders {
 
 final class AdminTrustRequest {
   const AdminTrustRequest({
+    required this.password,
     required this.deviceSecret,
   });
 
   factory AdminTrustRequest.fromJson(Json json) => AdminTrustRequest(
+    password: switch (json['password']) { final v? => v as String, _ => throw const FormatException('password') },
     deviceSecret: switch (json['deviceSecret']) { final v? => v as bool, _ => throw const FormatException('deviceSecret') },
   );
 
+  final String password;
   final bool deviceSecret;
 
   Json toJson() => {
+    'password': password,
     'deviceSecret': deviceSecret,
   };
 }
@@ -14071,6 +14075,22 @@ final class SignInRequest {
   };
 }
 
+final class SignOutOthers {
+  const SignOutOthers({
+    this.password,
+  });
+
+  factory SignOutOthers.fromJson(Json json) => SignOutOthers(
+    password: switch (json['password']) { null => null, final v => v as String },
+  );
+
+  final String? password;
+
+  Json toJson() => {
+    if (password != null) 'password': password!,
+  };
+}
+
 final class SignedInDevice {
   const SignedInDevice({
     required this.id,
@@ -14132,16 +14152,20 @@ enum SignedInDeviceKind {
 final class SignedInDevices {
   const SignedInDevices({
     required this.devices,
+    required this.passwordToSignOutOthers,
   });
 
   factory SignedInDevices.fromJson(Json json) => SignedInDevices(
     devices: switch (json['devices']) { final v? => [for (final e in v as List) SignedInDevice.fromJson(e as Json)], _ => throw const FormatException('devices') },
+    passwordToSignOutOthers: switch (json['passwordToSignOutOthers']) { final v? => v as bool, _ => throw const FormatException('passwordToSignOutOthers') },
   );
 
   final List<SignedInDevice> devices;
+  final bool passwordToSignOutOthers;
 
   Json toJson() => {
     'devices': [for (final e in devices) e.toJson()],
+    'passwordToSignOutOthers': passwordToSignOutOthers,
   };
 }
 

@@ -10,6 +10,10 @@ const adminSources = [
   'lib/reader/owner_page.dart',
 ];
 const withoutScreen = {
+  'adminPasskeyChallenge':
+      'a phone app has no passkeys; it opens Your server with Face ID',
+  'openAdminWithPasskey':
+      'a phone app has no passkeys; it opens Your server with Face ID',
   'adminIntelligence': 'the phone reads the same settings from adminSettings',
   'listProviderGrants': 'per-reader program access has no screen anywhere yet',
   'changeProviderGrant': 'per-reader program access has no screen anywhere yet',
