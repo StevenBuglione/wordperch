@@ -105,10 +105,13 @@ class _ActivityPanelState extends State<ActivityPanel> {
       busy = job.id;
       note = null;
     });
+    final again = action == JobAction.retry;
     try {
-      await widget.feed.cancelTask(job.id);
+      await (again ? widget.feed.retryTask : widget.feed.cancelTask)(job.id);
     } on Object catch (_) {
-      note = 'Couldn’t reach your server to stop it. It may still finish.';
+      note = again
+          ? 'Couldn’t try that again. Check your connection to your server.'
+          : 'Couldn’t reach your server to stop it. It may still finish.';
     } finally {
       if (mounted) setState(() => busy = null);
     }
@@ -265,7 +268,9 @@ class _JobTile extends StatelessWidget {
                 autofocus: first,
                 onPressed: busy ? null : () => act(job, action),
                 child: Text(
-                  busy ? context.words.aiStopping : action.label,
+                  busy && action != JobAction.retry
+                      ? context.words.aiStopping
+                      : action.label,
                   style: TextStyle(fontSize: tv ? 22 : 15),
                 ),
               ),

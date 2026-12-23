@@ -86,9 +86,14 @@ class TaskFeed extends ChangeNotifier {
     }
   }
 
-  Future<void> cancelTask(String id) async {
+  Future<void> cancelTask(String id) =>
+      _change(Operation.cancelReaderAiTask, id);
+
+  Future<void> retryTask(String id) => _change(Operation.retryReaderAiTask, id);
+
+  Future<void> _change(Operation operation, String id) async {
     final task = await remote.api.get(
-      Operation.cancelReaderAiTask,
+      operation,
       path: {'id': id},
       reader: remote.reader,
     );

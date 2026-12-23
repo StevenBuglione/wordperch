@@ -6,7 +6,8 @@ enum JobAction {
   stop('Stop'),
   cancel('Cancel'),
   open('Open'),
-  review('Review');
+  review('Review'),
+  retry('Try again');
 
   const JobAction(this.label);
   final String label;
@@ -34,6 +35,17 @@ class ActivityList {
     }
     earlier.sort(
       (a, b) => (b.finished ?? b.started).compareTo(a.finished ?? a.started),
+    );
+    final all = [...running, ...waiting, ...earlier];
+    earlier.removeWhere(
+      (job) =>
+          job.canRetry &&
+          all.any(
+            (other) =>
+                other.tidying &&
+                other.book == job.book &&
+                other.started > job.started,
+          ),
     );
   }
   final List<ActivityJob> running = [], waiting = [], earlier = [];
@@ -79,6 +91,8 @@ class ActivityJob {
   String? get problem => row['problem'] as String?;
   String? get book => row['book'] as String?;
   Json? get provider => row['provider'] as Json?;
+  bool get tidying => row['kind'] == 'tidy';
+  bool get canRetry => tidying && row['retryable'] == true;
   bool get free => provider?['free'] == true;
   String get title => row['title'] as String? ?? feature;
   String get feature => switch (row['mode'] ?? row['kind']) {
@@ -93,6 +107,7 @@ class ActivityJob {
     'prepare_books' => 'Prepare books',
     'home_edition' => 'Home edition',
     'preview' => 'Preview',
+    'tidy' => 'Notes',
     _ => 'AI',
   };
   String? get account {
@@ -110,6 +125,7 @@ class ActivityJob {
     if (personal && status == 'refused' && refusal.fix != null) {
       return JobAction.review;
     }
+    if (personal && canRetry) return JobAction.retry;
     return thread == null ? null : JobAction.open;
   }
 
