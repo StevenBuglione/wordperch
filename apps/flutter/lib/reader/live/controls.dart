@@ -14,6 +14,8 @@ import 'talk.dart';
 
 const endRed = Color(0xffe5352b);
 const _settle = Cubic(.32, .72, 0, 1);
+const _travel = Cubic(.46, .06, .1, 1);
+const _grow = Cubic(.40, .14, .12, 1);
 
 typedef _Control = ({
   String label,
@@ -56,8 +58,8 @@ class LiveControlsState extends State<LiveControls>
   static const gutter = 8.0, inset = 20.0, face = 60.0;
   late final unfold = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 520),
-    reverseDuration: const Duration(milliseconds: 360),
+    duration: const Duration(milliseconds: 620),
+    reverseDuration: const Duration(milliseconds: 420),
   );
   Timer? folding;
   bool open = false, held = false;
@@ -160,16 +162,17 @@ class LiveControlsState extends State<LiveControls>
         on: false,
         end: false,
       ),
-    (
-      label: words.composerCaptions,
-      icon: Icons.closed_caption_outlined,
-      run: () {
-        Haptics.select();
-        talk.showCaptions(on: !talk.captions);
-      },
-      on: talk.captions,
-      end: false,
-    ),
+    if (!trouble)
+      (
+        label: words.composerCaptions,
+        icon: Icons.closed_caption_outlined,
+        run: () {
+          Haptics.select();
+          talk.showCaptions(on: !talk.captions);
+        },
+        on: talk.captions,
+        end: false,
+      ),
     (
       label: words.composerEnd,
       icon: Icons.close_rounded,
@@ -189,7 +192,7 @@ class LiveControlsState extends State<LiveControls>
       builder: (context, box) => TweenAnimationBuilder<Rect?>(
         tween: RectTween(end: widget.orb),
         duration: still ? Duration.zero : const Duration(milliseconds: 900),
-        curve: _settle,
+        curve: _travel,
         builder: (context, orb, _) => AnimatedBuilder(
           animation: unfold,
           builder: (context, _) =>
@@ -207,7 +210,7 @@ class LiveControlsState extends State<LiveControls>
   }) {
     final words = context.words;
     final t = open
-        ? _settle.transform(unfold.value)
+        ? _grow.transform(unfold.value)
         : const Cubic(.5, 0, .2, 1).transform(unfold.value);
     final beside = widget.orb.center.dx > size.width / 2 + 1;
     return Stack(
@@ -313,12 +316,12 @@ class LiveControlsState extends State<LiveControls>
         0.0,
         1.0,
       );
-      final own = Interval(.06 + far * .30, .72 + far * .28).transform(t);
+      final own = Interval(.04 + far * .16, 1).transform(t);
       return Transform.translate(
-        offset: (from - center) * (1 - own) * .72,
+        offset: (from - center) * (1 - own),
         child: Transform.scale(
-          scale: .4 + .6 * own,
-          child: Opacity(opacity: ((own - .12) / .6).clamp(0, 1), child: child),
+          scale: .2 + .8 * own,
+          child: Opacity(opacity: ((own - .22) / .5).clamp(0, 1), child: child),
         ),
       );
     }

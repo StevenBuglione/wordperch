@@ -65,7 +65,7 @@ class StageFootnote extends StatelessWidget {
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.4,
       child: SizedBox(
-        height: 64,
+        height: 76,
         child: AnimatedSwitcher(
           duration: motion(context, 320),
           layoutBuilder: (now, before) => Stack(

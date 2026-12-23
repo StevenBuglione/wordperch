@@ -39,7 +39,7 @@ class LiveArea extends StatelessWidget {
           child: IgnorePointer(
             child: AnimatedOpacity(
               opacity: run.opened || talk.problem != null ? 0 : room.shown,
-              duration: motion(context, 240),
+              duration: motion(context, run.opened ? 110 : 240),
               child: _first(context),
             ),
           ),

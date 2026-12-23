@@ -113,7 +113,13 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
                   heard < .12
             ? LivePhase.thinking
             : talk.phase,
-        muted: talk.muted && !choosing,
+        muted:
+            talk.muted &&
+            !choosing &&
+            talk.problem != LiveProblem.dropped &&
+            talk.problem != LiveProblem.refused &&
+            talk.phase != LivePhase.connecting &&
+            talk.phase != LivePhase.reconnecting,
         input: heard,
         output: choosing ? sample : _level(state?.output ?? 0),
       );
