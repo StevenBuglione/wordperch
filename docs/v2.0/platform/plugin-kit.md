@@ -35,7 +35,7 @@ WebAssembly component for plugin API 2 ([Plugins become WebAssembly components](
 | `library` | Speaks the [WordPerch Library Protocol](library-protocol.md), with a pretend server for its tests. | **Yes.** After approval, the owner adds a library with its address and each reader links an account. |
 | `reading-aloud` | Reads aloud with a speech service that offers `v1/audio/speech`. | **Yes.** The owner enters the service's address and key. |
 | `background-music` | Streams [music](background-music.md) from a small music server while someone reads, with a pretend server for its tests. | **Yes.** The owner enters the server's address and chooses which readers may listen. The apps have no music screens yet. |
-| `backup-storage` | Keeps encrypted [backup copies](backup-storage.md) on a small file server, with a pretend server for its tests. | **Installs and passes its contract tests.** The app offers S3 storage only, which is built in. |
+| `backup-storage` | Keeps encrypted [backup copies](backup-storage.md) on a small file server, with a pretend server for its tests. | **Installs and passes its contract tests.** The app sets up [S3 storage](backup-storage.md) only. |
 | `assistant` | A reading assistant (`Contributions::reading_assistant`) on a `Model`, with a stand-in model, every quote checked against the passage, and a Settings page whose choices are each reader's own (`reader_storage`). | **Yes.** After the owner approves `text:read` and `storage`, it appears among the reading providers and its page in Settings → Plugins. |
 | `agent-harness` | Runs an AI vendor's own program in the sandbox ([contract](harness-contract.md)), with a pretend program for its tests. | **Yes.** The owner approves the plugin, then accepts the vendor's terms before anything is downloaded. |
 | `provider` | Starts and logs that it is installed. | **Installs and starts, nothing more.** No AI provider registers from a plugin until [#191](https://github.com/StevenBuglione/wordperch/issues/191). `hello-provider-contract` implements the test-only `provider-plugin` world. |
@@ -48,6 +48,19 @@ A plugin WordPerch hasn't reviewed runs only once the owner turns on
 
 Each guide says this plainly, so an agent doesn't promise more than the server does. A package runs where the
 WebAssembly plugin host does: on the Rust server.
+
+## Every plugin is on the Plugins page
+
+**Nothing under `plugins` runs unless an admin can see it under Plugins, turn it off and remove it** ([#349](https://github.com/StevenBuglione/wordperch/issues/349)). S3 storage, Kavita and the format for an owner's own voice service were once compiled into the server. They worked, but no page listed them and nobody could remove them. To ship a plugin with WordPerch, put it on the [shelf](plugin-marketplace.md#the-shelf). Never embed its package in a server crate, read it from `plugins/`, or give it a way to run beside the installed ones.
+
+| What keeps it so | Where |
+|---|---|
+| Only `host/package.rs` can turn bytes into something that runs. A `Package` can't hand out its component, and `Approved`, which can, needs an installed plugin that is on, has the permissions it asks for and isn't blocked. Other code doesn't compile. | [`crates/plugins/src/host/package.rs`](../../../crates/plugins/src/host/package.rs) |
+| No server crate embeds a WebAssembly file, reads one from `plugins/` or opens one itself. | [`crates/architecture/tests/installed_plugins.rs`](../../../crates/architecture/tests/installed_plugins.rs) |
+| Every folder in `plugins` with a `plugin.json` is on the shelf. Only `samples`, `fixtures`, `sdk`, `wit` and `shelf` are left out. | The same file |
+| One plugin of every kind is installed, found in both lists, turned off and removed, and has to stop each time. A new contract needs a new `Kind`, and that doesn't compile until this test says how to start one. | [`every_kind.rs`](../../../crates/http/src/api/marketplace/tests/every_kind.rs), [`kinds.rs`](../../../crates/plugins/src/kinds.rs) |
+
+**When a plugin is off, what depends on it says so.** A feature that needs one asks `marketplace::need` and shows the plugin's name and state, with a button to install it or turn it on. It never reports a failure for something the admin chose. `Kind::stops` holds the sentence people read before they turn a plugin off or remove it: what stops and what is kept.
 
 ## Research questions
 
