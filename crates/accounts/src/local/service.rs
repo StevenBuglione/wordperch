@@ -42,6 +42,11 @@ impl wordperch_accounts_api::local::Local<Sqlite> for crate::Accounts {
     }
 
     #[inline]
+    fn username(db: &Connection, reader: &str) -> Result<Option<String>> {
+        super::username(db, reader)
+    }
+
+    #[inline]
     fn profile(db: &Connection, token: Option<&str>, now: i64) -> Result<Grant> {
         super::profile(db, token, now)
     }

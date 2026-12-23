@@ -9,9 +9,9 @@ mod server;
 mod upkeep;
 
 pub use access::{
-    AdminAccess, AdminApproval, AdminApprovalFinish, AdminApprovalRequest, AdminApprovalRequests, AdminApprovalStatus,
-    AdminDecision, AdminDecisionChoice, AdminDeviceSecret, AdminOpenRequest, AdminTrustRequest, TrustedAdminDevice,
-    TrustedAdminDevices,
+    AdminAccess, AdminAccountCreated, AdminAccountRequest, AdminApproval, AdminApprovalFinish, AdminApprovalRequest,
+    AdminApprovalRequests, AdminApprovalStatus, AdminDecision, AdminDecisionChoice, AdminDeviceSecret,
+    AdminOpenRequest, AdminTrustRequest, TrustedAdminDevice, TrustedAdminDevices,
 };
 pub use agents::{
     AdminAiTasks, AgentDownloadApproval, AgentImage, AgentRecipe, AgentRecipeOrigin, AgentRecipeProblem,

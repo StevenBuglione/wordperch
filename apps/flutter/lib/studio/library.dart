@@ -237,6 +237,15 @@ class StudioLibrary {
         });
       }
     }
+    if (path == 'me' && !_signedOut && _devices.username != null) {
+      return jsonReply({
+        'id': 'u',
+        'name': 'Reader',
+        'role': 'reader',
+        'wordPerchAccount': true,
+        'username': _devices.username,
+      });
+    }
     if (path == 'auth/logout' || path == 'auth/logout-all') {
       _signedOut = true;
       return http.Response('', 204);
@@ -266,7 +275,8 @@ class StudioLibrary {
     if (path == 'auth/methods') {
       return jsonReply({
         'kavita': true,
-        if (state == 'owner') 'wordPerch': true,
+        if (const {'owner', 'newOwner', 'appointed'}.contains(state))
+          'wordPerch': true,
       });
     }
     if (path == 'auth/session') {

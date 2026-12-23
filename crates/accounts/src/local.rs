@@ -111,18 +111,71 @@ pub fn enroll(store: &Store, request: Enrollment<'_>, now: i64) -> Result<Enroll
     if !token_shaped(request.invitation) {
         return Err(Error::Failure(INVALID_INVITE));
     }
-    let encoded = encode(username, request.password)?;
-    let recovery_code = secret_token()?;
+    let account = Prepared::new(username, request.password)?;
     store.write(|tx| {
         let id = accept(tx, &request, username, now)?;
+        account.open(tx, &id, now)?;
+        let token = session(tx, &id, now)?;
+        Ok(Enrolled {
+            token,
+            recovery_code: account.recovery_code,
+        })
+    })
+}
+
+pub(crate) struct Prepared<'a> {
+    username: &'a str,
+    encoded: String,
+    pub recovery_code: String,
+}
+
+impl<'a> Prepared<'a> {
+    pub(crate) fn new(username: &'a str, password: &str) -> Result<Self> {
+        let username = handle(username)?;
+        Ok(Self {
+            username,
+            encoded: encode(username, password)?,
+            recovery_code: secret_token()?,
+        })
+    }
+
+    pub(crate) fn open(&self, tx: &Transaction<'_>, principal: &str, now: i64) -> Result<()> {
+        if tx.query_row_cached(
+            "SELECT EXISTS(SELECT 1 FROM reader_account WHERE username=? OR principal_id=?)",
+            params![self.username, principal],
+            |row| row.get::<_, bool>(0),
+        )? {
+            return Err(Error::Failure("account_exists"));
+        }
         tx.execute(
             "INSERT INTO reader_account(principal_id,username,password_hash,recovery_verifier,changed_at,legacy_sign_in)
              SELECT id,?,?,?,?,connection_id IS NOT NULL FROM library_reader WHERE id=?",
-            params![username, encoded, verifier(&recovery_code).as_slice(), now,id],
+            params![
+                self.username,
+                self.encoded,
+                verifier(&self.recovery_code).as_slice(),
+                now,
+                principal
+            ],
         )?;
-        let token = session(tx, &id, now)?;
-        Ok(Enrolled { token, recovery_code })
-    })
+        tx.execute(
+            "DELETE FROM account_invitation WHERE username=? OR existing_reader=?",
+            params![self.username, principal],
+        )?;
+        Ok(())
+    }
+}
+
+pub(crate) fn adopt(tx: &Transaction<'_>, session: &[u8; 32], now: i64) -> Result<()> {
+    tx.execute(
+        "INSERT INTO account_session(verifier) VALUES(?) ON CONFLICT DO NOTHING",
+        [session.as_slice()],
+    )?;
+    tx.execute(
+        "UPDATE reader_session SET expiry=max(expiry,?) WHERE verifier=?",
+        params![now + reader::SESSION_SECONDS, session.as_slice()],
+    )?;
+    Ok(())
 }
 
 pub(crate) fn session(tx: &Transaction<'_>, principal: &str, now: i64) -> Result<String> {
@@ -235,6 +288,16 @@ pub fn profile(db: &Connection, token: Option<&str>, now: i64) -> Result<Grant> 
     }
     let connection = reader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
     reader::grant(db, token, &connection, now)
+}
+
+pub(crate) fn username(db: &Connection, reader: &str) -> Result<Option<String>> {
+    Ok(db
+        .query_row_cached(
+            "SELECT username FROM reader_account WHERE principal_id=?",
+            [reader],
+            |row| row.get(0),
+        )
+        .optional()?)
 }
 
 pub(crate) fn enrolled(db: &Connection, reader: &str) -> Result<bool> {

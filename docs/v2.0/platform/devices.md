@@ -37,7 +37,9 @@ Three things are needed: a reading account linked as the admin, a trusted device
 
 ### The code as the proof
 
-An account that signs in through Kavita has no WordPerch password, so the code itself can link it. `POST admin/link` takes `afterCode: true` instead of `password`. When a code is redeemed, the server remembers two things in memory for five minutes: the owner session it created and the reader session that sent the same request.
+A reader who has only a Kavita sign-in is asked for a username and password next, and [becomes the admin with a new WordPerch account](#becoming-the-admin-with-a-new-account). The rest of this section is for a server that doesn't allow WordPerch passwords.
+
+There the code itself can link an account without one. `POST admin/link` takes `afterCode: true` instead of `password`. When a code is redeemed, the server remembers two things in memory for five minutes: the owner session it created and the reader session that sent the same request.
 
 - Both sessions have to match, so another account, another device or the reader's sign-in alone gains nothing.
 - It works once. A second code, five minutes or a server restart ends it. A remembered or older owner session never has it.
@@ -46,6 +48,28 @@ An account that signs in through Kavita has no WordPerch password, so the code i
 - A device that keeps no secret can link this way only if its account has a password. Without either, nothing could open administration later.
 
 `GET me/admin` reports `afterCode` while this is possible and `unclaimed` while no account is linked.
+
+### Becoming the admin with a new account
+
+A reader who signs in through Kavita can get a WordPerch account and become the admin in one step on their phone. `POST me/admin/account` takes a username, a password and whether the phone wants a secret. It needs one of two proofs:
+
+- **An appointment** made on the server computer with `wordperch admin appoint`, which prints no code.
+- **The server code**, entered on this device in the last five minutes, with `afterCode: true`.
+
+`wordperch admin appoint` picks the reader when there is only one and that reader's phone when only one is signed in. Otherwise it lists them and changes nothing until it is run again with a reader and, if needed, a phone. It refuses while another account is the admin, or when the reader already has a WordPerch password.
+
+An appointment is a row in `admin_approval` whose ID starts with `appointed-`. It belongs to one sign-in of one reader.
+
+- It lasts one hour and works once. Running the command again replaces it.
+- Signing the phone out, linking any account or redeeming a server code ends it. A backup never carries it.
+- Another device, another reader, a TV and an API key gain nothing from it.
+- `GET me/admin` reports `appointedUntil` to that sign-in only. The phone then shows **Finish your WordPerch account** at the top of Settings.
+
+One transaction adds the account to the existing reader, links it, trusts the phone and ends the appointment. The reply carries the recovery code and the phone's secret, each shown once. A mistyped name or password uses up neither proof.
+
+The phone's sign-in stays the same one and becomes a WordPerch sign-in. Its device name, notifications, downloads and open work stay with it, no second phone appears in the list, and a lost reply doesn't sign the phone out. If Kavita later rejects the reader's key, the phone stays signed in and only the library needs connecting again.
+
+The server audits `admin-appointed`, `admin-account-linked` and `admin-device-trusted`.
 
 ### Later and on other devices
 

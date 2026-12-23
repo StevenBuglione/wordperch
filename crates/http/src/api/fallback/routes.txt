@@ -288,6 +288,8 @@ health
               (method:POST) *
         admin
           (method:GET) *
+          account
+            (method:POST) *
           open
             (method:POST) *
           passkey

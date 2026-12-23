@@ -112,6 +112,23 @@ class AdminDoor {
     return NewAdminResult.needsBiometrics;
   }
 
+  Future<String> createAccount(
+    String username,
+    String password, {
+    required bool afterCode,
+  }) async {
+    final created = await _calls.createAdminAccount(
+      body: AdminAccountRequest(
+        username: username,
+        password: password,
+        afterCode: afterCode ? true : null,
+        deviceSecret: await kind() != BiometricKind.none,
+      ),
+    );
+    await _keep(created.deviceSecret);
+    return created.recoveryCode;
+  }
+
   Future<void> unlink() async {
     await _calls.unlinkAdminAccount();
     await biometrics.forget(secretName);

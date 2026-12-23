@@ -1409,6 +1409,11 @@ final class ApiCalls {
     return _decode(() => AdminAccess.fromJson(_json(reply) as Json));
   }
 
+  Future<AdminAccountCreated> createAdminAccount({required AdminAccountRequest body, String? reader}) async {
+    final reply = await api.call(Operation.createAdminAccount, body: body.toJson(), reader: reader);
+    return _decode(() => AdminAccountCreated.fromJson(_json(reply) as Json));
+  }
+
   Future<AdminDeviceSecret> openAdmin({required AdminOpenRequest body, String? reader}) async {
     final reply = await api.call(Operation.openAdmin, body: body.toJson(), reader: reader);
     return _decode(() => AdminDeviceSecret.fromJson(_json(reply) as Json));
@@ -2658,6 +2663,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.testMyDevice, 200) => PushTestResult.fromJson(json as Json),
     (Operation.adminReaderDevices, 200) => HouseholdDevices.fromJson(json as Json),
     (Operation.adminAccess, 200) => AdminAccess.fromJson(json as Json),
+    (Operation.createAdminAccount, 200) => AdminAccountCreated.fromJson(json as Json),
     (Operation.openAdmin, 200) => AdminDeviceSecret.fromJson(json as Json),
     (Operation.adminPasskeyChallenge, 200) => PasskeyChallenge.fromJson(json as Json),
     (Operation.openAdminWithPasskey, 200) => AdminDeviceSecret.fromJson(json as Json),

@@ -19,6 +19,7 @@ class ReaderStrings {
   String get accessPersonalAccount => _language == 'es' ? "Tu cuenta de WordPerch" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ŴöŕđÞéŕçĥ åççöûñţ ŏñé ţŵŏ⟧" : "Your WordPerch account";
   String get accessRejected => _language == 'es' ? "Revisa tus datos e inténtalo de nuevo." : kDebugMode && _language == 'en-XA' ? "⟦Çĥéçķ ýöûŕ đéţåîļš åñđ ţŕý åĝåîñ. ŏñé ţŵŏ ţĥ⟧" : "Check your details and try again.";
   String get accessRemoveInvite => _language == 'es' ? "Quitar invitación" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé îñʋîţåţîöñ ŏñé ţ⟧" : "Remove invitation";
+  String accountSignsInAs(Object? v1) => _language == 'es' ? "Cuenta de WordPerch: $v1" : kDebugMode && _language == 'en-XA' ? "⟦ŴöŕđÞéŕçĥ åççöûñţ: $v1 ŏñé ţŵ⟧" : "WordPerch account: $v1";
   String get adminAddALibrary => _language == 'es' ? "Añadir una biblioteca" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ å ļîƀŕåŕý ŏñé⟧" : "Add a library";
   String get adminAddARegistry => _language == 'es' ? "Añadir un registro" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ å ŕéĝîšţŕý ŏñé⟧" : "Add a registry";
   String get adminAddDate => _language == 'es' ? "Añadir fecha" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ đåţé ŏñ⟧" : "Add date";
@@ -1753,6 +1754,12 @@ class ReaderStrings {
   String get devicesTvs => _language == 'es' ? "Televisores" : kDebugMode && _language == 'en-XA' ? "⟦ŢṼš ŏ⟧" : "TVs";
   String get devicesType => _language == 'es' ? "Tipo" : kDebugMode && _language == 'en-XA' ? "⟦Ţýþé ŏ⟧" : "Type";
   String get devicesUnknown => _language == 'es' ? "Dispositivo desconocido" : kDebugMode && _language == 'en-XA' ? "⟦Ûñķñöŵñ đéʋîçé ŏñé⟧" : "Unknown device";
+  String get finishAccountAbout => _language == 'es' ? "Elige cómo iniciarás sesión. Tus libros, notas y progreso de lectura se quedan como están, y administrarás este servidor." : kDebugMode && _language == 'en-XA' ? "⟦Çĥööšé ĥöŵ ýöû’ļļ šîĝñ îñ. Ýöûŕ ƀööķš, ñöţéš åñđ ŕéåđîñĝ þŕöĝŕéšš šţåý åš ţĥéý åŕé, åñđ ýöû’ļļ ƀé ţĥé åđɱîñ öƒ ţĥîš šéŕʋéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝ⟧" : "Choose how you’ll sign in. Your books, notes and reading progress stay as they are, and you’ll be the admin of this server.";
+  String get finishAccountCreate => _language == 'es' ? "Crear cuenta" : kDebugMode && _language == 'en-XA' ? "⟦Çŕéåţé åççöûñţ ŏñé⟧" : "Create account";
+  String get finishAccountEnded => _language == 'es' ? "Ha pasado demasiado tiempo y no ha cambiado nada. Vuelve a empezar en el equipo del servidor." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ţööķ ţöö ļöñĝ, šö ñöţĥîñĝ çĥåñĝéđ. Šţåŕţ îţ åĝåîñ öñ ţĥé šéŕʋéŕ çöɱþûţéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "This took too long, so nothing changed. Start it again on the server computer.";
+  String get finishAccountRow => _language == 'es' ? "Elige una contraseña y administra tu servidor desde este teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Çĥööšé å þåššŵöŕđ åñđ ŕûñ ýöûŕ šéŕʋéŕ ƒŕöɱ ţĥîš þĥöñé ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "Choose a password and run your server from this phone";
+  String get finishAccountSaveFirst => _language == 'es' ? "Guarda antes tu código de recuperación" : kDebugMode && _language == 'en-XA' ? "⟦Šåʋé ýöûŕ ŕéçöʋéŕý çöđé ƒîŕšţ ŏñé ţŵŏ ţ⟧" : "Save your recovery code first";
+  String get finishAccountTitle => _language == 'es' ? "Termina tu cuenta de WordPerch" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñîšĥ ýöûŕ ŴöŕđÞéŕçĥ åççöûñţ ŏñé ţŵŏ ţ⟧" : "Finish your WordPerch account";
   String get kitAllowOnce => _language == 'es' ? "Permitir una vez" : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ öñçé ŏñé⟧" : "Allow once";
   String kitBackTo(Object? v1) => _language == 'es' ? "Volver a $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķ ţö $v1 ŏñ⟧" : "Back to $v1";
   String get kitCancel => _language == 'es' ? "Cancelar" : kDebugMode && _language == 'en-XA' ? "⟦Çåñçéļ ŏñ⟧" : "Cancel";

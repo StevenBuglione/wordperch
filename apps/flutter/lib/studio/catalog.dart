@@ -107,6 +107,7 @@ const states = {
   'trustedPhone': 'Phone that opens Your server',
   'newPhone': 'New phone for the admin',
   'newOwner': 'Owner who hasn’t entered a code',
+  'appointed': 'Phone chosen on the server computer',
   'approval': 'Another phone asks',
 };
 const privateJourneys = {'From passage to note'};
