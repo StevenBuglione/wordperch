@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import 'display_options.dart';
 import 'i18n/language.dart';
 import 'reading_session.dart';
 
@@ -43,7 +44,11 @@ class _CarriedPlaceState extends State<CarriedPlace> {
   }
 
   void follow() {
-    if (moving || left || place == shown && !widget.r.playing) return;
+    if (moving || left) return;
+    if (place == shown && !widget.r.playing) {
+      setState(() {});
+      return;
+    }
     left = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) widget.close();
@@ -70,9 +75,12 @@ class _CarriedPlaceState extends State<CarriedPlace> {
     final heading =
         30 * (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0.0, 1.0);
     final player = widget.r.focus || widget.r.listening;
-    final tone = Tones.of(
-      context,
-    ).forPhone(increasedContrast: MediaQuery.highContrastOf(context));
+    final lightPage = !player && pageInk(widget.r).computeLuminance() < .5;
+    final tone = lightPage
+        ? Tones.paper
+        : Tones.of(
+            context,
+          ).forPhone(increasedContrast: MediaQuery.highContrastOf(context));
     return PositionedDirectional(
       start: 14,
       end: 14,
