@@ -297,7 +297,8 @@ async fn told(mut response: Response, most: usize) -> Result<Told, ServiceError>
     let (tag, retry_after) = (header(ETAG), header(RETRY_AFTER).and_then(|text| text.parse().ok()));
     let accepted = (200..=299).contains(&status);
     let most = if accepted { most } else { MAX_REFUSAL };
-    let mut body = Vec::new();
+    let length = usize::try_from(response.content_length().unwrap_or(0)).unwrap_or(usize::MAX);
+    let mut body = Vec::with_capacity(length.min(most));
     while let Some(chunk) = response.chunk().await.map_err(|error| failure(&error))? {
         if body.len().saturating_add(chunk.len()) > most {
             if accepted {

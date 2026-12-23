@@ -2,6 +2,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use tokio::sync::watch;
 use wordperch_backup_storage_api::{Choices as _, Copier as _, Job, Last, Opened, Problem, Ready, Sent, Status};
 use wordperch_crypto::tink::Keyset;
 use wordperch_jobs_api::Backup as _;
@@ -107,7 +108,7 @@ async fn round<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<()> {
         }
     };
     match ended {
-        Ok(finished) => kept(api, &task.opened, finished, version).await?,
+        Ok(finished) => kept(api, &task.opened, finished, version, settings).await?,
         Err(problem) => {
             tracing::warn!(reason = problem.name(), "A backup could not be copied");
             api.db(move |store| store.write(|tx| S::BackupStorage::failed(tx, problem, now())))
@@ -119,7 +120,7 @@ async fn round<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<()> {
 }
 
 async fn send<S: Services>(api: &Arc<Api<S>>, task: &Task, number: i64) -> Result<Sent, Problem> {
-    let watch = Sends(&api.copies);
+    let progress = Sends(&api.copies);
     let path = api.config.key_file.clone().ok_or(Problem::Locked)?;
     let keyset = tokio::task::spawn_blocking(move || Keyset::read(&path)).await;
     let keyset = keyset.ok().and_then(Result::ok).ok_or(Problem::Locked)?;
@@ -132,7 +133,7 @@ async fn send<S: Services>(api: &Arc<Api<S>>, task: &Task, number: i64) -> Resul
         number,
         last: task.last.as_ref(),
         keyset: &keyset,
-        watch: &watch,
+        watch: &progress,
     };
     S::BackupStorage::send(&*storage, job).await
 }
@@ -142,6 +143,7 @@ async fn kept<S: Services>(
     opened: &Opened,
     finished: Sent,
     version: u64,
+    mut settings: watch::Receiver<u64>,
 ) -> wordperch_store::Result<()> {
     let (worker, set, copy) = (Arc::clone(api), opened.set.id.clone(), finished.clone());
     let current = api
@@ -162,7 +164,11 @@ async fn kept<S: Services>(
     let Ok(storage) = super::storage(api, &opened.place).await else {
         return Ok(());
     };
-    match S::BackupStorage::tidy(&*storage, &opened.set, &opened.former, &finished).await {
+    let tidied = tokio::select! {
+        tidied = S::BackupStorage::tidy(&*storage, &opened.set, &opened.former, &finished) => tidied,
+        _ = settings.changed() => return Ok(()),
+    };
+    match tidied {
         Ok(emptied) => {
             api.db(move |store| {
                 store.write(|tx| {

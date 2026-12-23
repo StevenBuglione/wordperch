@@ -114,12 +114,13 @@ fn nothing_is_saved_or_copied_before_the_storage_works_and_the_key_is_kept() {
         "storage_key_needed"
     );
     server.keeps_quiet(&key);
+    server.until_copied(2);
 
     let left = server.told("DELETE", "", &json!({}));
     assert_eq!((left.status, &left.body["storage"]), (200, &Value::Null));
     assert_eq!(
         server.found(&bucket.details(), &key).as_array().unwrap().len(),
-        1,
+        2,
         "the copies stay"
     );
 }
