@@ -142,7 +142,7 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
         'Enter the invitation for this reader. You’ll keep your books, notes and reading progress.',
       EnrollmentKind.code => context.words.returnAbout,
       EnrollmentKind.recover =>
-        'Use the code you saved. This will sign you out on all devices and disconnect paired displays.',
+        'Use the code you saved. This signs you out everywhere, disconnects your TVs and removes any passkeys.',
     };
     if (savedCode case final receipt?) {
       return PopScope(

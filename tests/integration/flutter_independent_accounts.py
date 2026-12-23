@@ -41,7 +41,7 @@ def enter(page, field, value):
     page.keyboard.insert_text(value)
 
 
-def check(browser, wp, invitation):
+def check(browser, wp, invitation, owner):
     page = browser.new_page(viewport={"width": 402, "height": 874})
     page.set_default_timeout(16000)
     origin = wp.origin.replace("127.0.0.1", "localhost")
@@ -97,6 +97,21 @@ def check(browser, wp, invitation):
     wp.request("auth/wordperch", body=dict(username="Alex", password=secret), status=401)
     profile, _ = wp.request("auth/wordperch", body=dict(username="Alex", password=changed))
     assert profile["wordPerchAccount"] and not profile["libraryAvailable"]
+
+    # The admin's box sends a reader who forgot their password to "I have an invitation".
+    reset, _ = wp.request("admin/account-invitations", session=owner, body={"readerId": profile["id"]})
+    click(page, "I have an invitation")
+    page.get_by_role("heading", name="Accept invitation", exact=True).wait_for()
+    chosen = "Two kites above the harbour."
+    for label, value in [("Username", reset["username"]), ("Invitation code", reset["code"]), ("New password", chosen)]:
+        enter(page, page.get_by_role("textbox", name=label, exact=True), value)
+    with page.expect_response(lambda r: r.url.endswith("/auth/enroll")) as returned:
+        click(page, "Accept invitation")
+    assert returned.value.status == 200, returned.value.status
+    click(page, "I’ve saved them")
+    button(page, "Open Notebook").wait_for()
+    assert wp.request("auth/wordperch", body=dict(username="Alex", password=chosen))[0]["id"] == profile["id"]
+    wp.request("auth/wordperch", body=dict(username="Alex", password=changed), status=401)
     assert not errors, errors
     page.close()
 
@@ -129,7 +144,7 @@ def upgrade():
 
 if __name__ == "__main__":
     upgrade()
-    with standalone() as (wp, invitation, _, _), sync_playwright() as pw:
+    with standalone() as (wp, invitation, owner, _), sync_playwright() as pw:
         with pw.chromium.launch(executable_path=os.environ.get("CHROME_BIN")) as browser:
-            check(browser, wp, invitation)
+            check(browser, wp, invitation, owner)
     print("Standalone enrollment, WebAuthn registration, sign-in, logout and recovery with revocation passed")

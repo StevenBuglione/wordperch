@@ -5324,12 +5324,8 @@
     "es": "Elige una contraseña nueva"
   },
   "choosePasswordAbout": {
-    "en": "You stay signed in here. Your other devices and TVs are signed out.",
-    "es": "Tu sesión sigue abierta aquí. Se cierra en tus otros dispositivos y televisores."
-  },
-  "choosePasswordPasskeys": {
-    "en": "You stay signed in here. Your other devices and TVs are signed out, and your passkeys are removed.",
-    "es": "Tu sesión sigue abierta aquí. Se cierra en tus otros dispositivos y televisores, y se quitan tus llaves de acceso."
+    "en": "You stay signed in here. Your other devices and TVs are signed out, and any passkeys are removed.",
+    "es": "Tu sesión sigue abierta aquí. Se cierra en tus otros dispositivos y televisores, y se quitan las llaves de acceso que tengas."
   },
   "choosePasswordWith": {
     "en": "Continue with %1$s",
