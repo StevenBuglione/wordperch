@@ -2,7 +2,9 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 
-use super::checks::{Caught, Listener, Service, reply};
+use super::checks::{Caught, ENDLESS, Listener, Service, reply};
+
+const OVERLAP: usize = 3;
 
 #[derive(Debug, Default)]
 pub(crate) struct Voices {
@@ -12,6 +14,7 @@ pub(crate) struct Voices {
     typed: String,
     turns: u32,
     answers: u16,
+    going: Option<Value>,
 }
 
 pub(crate) fn greeting() -> Value {
@@ -35,17 +38,32 @@ impl Voices {
             out.push(about("response.output_audio_transcript.delta", "delta", piece.into()));
         }
         for sound in reply.sound {
-            out.push(about(
-                "response.output_audio.delta",
-                "delta",
-                STANDARD.encode(sound).into(),
-            ));
+            let mut delta = about("response.output_audio.delta", "delta", STANDARD.encode(sound).into());
+            if let Some(delta) = delta.as_object_mut() {
+                delta.insert("item_id".to_owned(), format!("said-{}", self.answers).into());
+                delta.insert("content_index".to_owned(), 0.into());
+            }
+            out.push(delta);
+        }
+        if line == ENDLESS {
+            self.going = out.last().cloned();
+            return out;
         }
         if let Some(action) = reply.action {
             let item = json!({"type": "function_call", "name": action, "call_id": "call-1", "arguments": "{}"});
             out.push(about("response.output_item.done", "item", item));
         }
         out.push(json!({"type": "response.done", "response": {"id": id, "status": "completed"}}));
+        out
+    }
+
+    fn starts(&mut self, item: &str) -> Vec<Value> {
+        let mut out = vec![json!({"type": "input_audio_buffer.speech_started", "item_id": item})];
+        if let Some(late) = self.going.take() {
+            let id = late.get("response_id").cloned().unwrap_or_default();
+            out.extend(std::iter::repeat_n(late, OVERLAP));
+            out.push(json!({"type": "response.done", "response": {"id": id, "status": "cancelled"}}));
+        }
         out
     }
 
@@ -56,12 +74,18 @@ impl Voices {
             let item = format!("item-{}", self.turns);
             match caught {
                 Caught::Piece(text) => {
-                    out.push(json!({"type": "input_audio_buffer.speech_started", "item_id": item}));
-                    out.push(json!({"type": format!("{HEARD}.delta"), "item_id": item, "delta": text}));
+                    out.extend(self.starts(&item));
+                    if !text.trim().is_empty() {
+                        out.push(json!({"type": format!("{HEARD}.delta"), "item_id": item, "delta": text}));
+                    }
                 }
                 Caught::Line(text) => {
                     self.turns += 1;
                     out.push(json!({"type": "input_audio_buffer.committed", "item_id": item}));
+                    if text.trim().is_empty() {
+                        out.push(json!({"type": format!("{HEARD}.completed"), "item_id": item, "transcript": ""}));
+                        continue;
+                    }
                     let mut answer = self.answer(&text);
                     let late = answer.split_off(2);
                     out.extend(answer);

@@ -121,6 +121,128 @@ fn an_answer_stopped_before_it_began_is_cancelled_when_it_does() {
     assert_eq!(numbers(&talk), [1]);
 }
 
+fn delta(response: &str, bytes: usize) -> Value {
+    use base64::Engine as _;
+    let sound = base64::engine::general_purpose::STANDARD.encode(vec![1; bytes]);
+    json!({"type": "response.output_audio.delta", "response_id": response, "item_id": format!("said-{response}"),
+        "content_index": 0, "delta": sound})
+}
+
+fn started(item: &str) -> Value {
+    json!({"type": "input_audio_buffer.speech_started", "item_id": item})
+}
+
+fn committed(item: &str) -> Value {
+    json!({"type": "input_audio_buffer.committed", "item_id": item})
+}
+
+fn asked(talk: &mut Bench<Realtime>, item: &str, response: &str) {
+    talk.line(&started(item));
+    talk.line(&committed(item));
+    talk.line(&json!({"type": "conversation.item.input_audio_transcription.completed", "item_id": item,
+        "transcript": "Why?"}));
+    talk.line(&created(response));
+}
+
+fn kinds(talk: &Bench<Realtime>) -> Vec<&str> {
+    talk.written.iter().filter_map(|sent| sent["type"].as_str()).collect()
+}
+
+#[test]
+fn talking_over_an_answer_cuts_it_to_what_was_heard() {
+    let mut talk = talking();
+    asked(&mut talk, "i", "a");
+    talk.line(&delta("a", 480_000));
+    talk.handle(Input::Audio(vec![0; 96_000]));
+    talk.outputs.clear();
+    talk.line(&started("j"));
+    assert!(
+        matches!(talk.outputs.as_slice(), [Output::Heard(heard)] if heard.turn == 2 && heard.text.is_empty() && !heard.last),
+        "the reader's turn begins with the first sound of it: {:?}",
+        talk.outputs
+    );
+    assert_eq!(
+        talk.written.last(),
+        Some(&json!({"type": "conversation.item.truncate", "item_id": "said-a", "content_index": 0,
+            "audio_end_ms": 2_000}))
+    );
+    talk.line(&delta("a", 960));
+    talk.line(&json!({"type": "response.done", "response": {"id": "a", "status": "cancelled"}}));
+    assert_eq!(numbers(&talk), Vec::<u32>::new(), "late sound of the answer talked over");
+    talk.line(&committed("j"));
+    talk.line(&created("b"));
+    talk.line(&delta("b", 960));
+    talk.line(&json!({"type": "conversation.item.input_audio_transcription.completed", "item_id": "j",
+        "transcript": "Wait."}));
+    assert_eq!(numbers(&talk), [2]);
+    assert!(!kinds(&talk).contains(&"response.cancel"), "the service had stopped by itself");
+    assert_eq!(talk.refused, Vec::<String>::new());
+}
+
+#[test]
+fn a_service_that_talks_on_is_told_to_stop_once_the_reader_has_finished() {
+    let mut talk = talking();
+    asked(&mut talk, "i", "a");
+    talk.line(&delta("a", 960));
+    talk.line(&started("j"));
+    assert!(!kinds(&talk).contains(&"response.cancel"));
+    talk.line(&committed("j"));
+    assert_eq!(
+        talk.written.last(),
+        Some(&json!({"type": "response.cancel", "response_id": "a"}))
+    );
+    talk.line(&json!({"type": "error", "error": {"code": "response_cancel_not_active"}}));
+    assert!(talk.is_open());
+}
+
+#[test]
+fn a_first_question_written_down_after_the_second_began_is_kept() {
+    let mut talk = talking();
+    talk.line(&started("i"));
+    talk.line(&committed("i"));
+    talk.line(&created("a"));
+    talk.line(&delta("a", 960));
+    talk.line(&started("j"));
+    talk.line(&json!({"type": "conversation.item.input_audio_transcription.completed", "item_id": "i",
+        "transcript": "First."}));
+    let heard: Vec<_> = talk
+        .outputs
+        .iter()
+        .filter_map(|output| match output {
+            Output::Heard(heard) => Some((heard.turn, heard.text.as_str(), heard.last)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(heard, [(1, "", false), (2, "", false), (1, "First.", true)]);
+    assert_eq!(numbers(&talk), Vec::<u32>::new(), "its answer was talked over before a sound");
+}
+
+#[test]
+fn turn_taking_follows_what_the_service_says_it_does() {
+    let turns = |session: Value, at: &str| {
+        let bench = greeted(conversation(None), &json!({"type": "session.created", "session": session}));
+        assert_eq!(bench.refused, Vec::<String>::new());
+        bench.written.first().and_then(|line| line.pointer(at).cloned())
+    };
+    let new = "/session/audio/input/turn_detection";
+    let plain = json!({"type": "server_vad", "create_response": true, "interrupt_response": true});
+    assert_eq!(turns(json!({"audio": {}}), new), Some(plain.clone()));
+    assert_eq!(
+        turns(json!({"audio": {"input": {"turn_detection": {"type": "semantic_vad"}}}}), new),
+        Some(json!({"type": "semantic_vad", "eagerness": "auto", "create_response": true, "interrupt_response": true}))
+    );
+    let old = "/session/turn_detection";
+    let older = |turns: Value| json!({"modalities": ["audio"], "turn_detection": turns});
+    assert_eq!(
+        turns(older(json!({"type": "server_vad"})), old),
+        Some(json!({"type": "server_vad"}))
+    );
+    assert_eq!(
+        turns(older(json!({"type": "server_vad", "interrupt_response": false})), old),
+        Some(plain)
+    );
+}
+
 #[test]
 fn an_answer_waits_for_the_question_it_answers() {
     let mut talk = talking();
@@ -128,12 +250,17 @@ fn an_answer_waits_for_the_question_it_answers() {
     talk.line(&json!({"type": "input_audio_buffer.committed", "item_id": "i"}));
     talk.line(&created("a"));
     talk.line(&sound("a"));
-    assert_eq!(talk.outputs, [], "the reader's words come first");
+    assert!(
+        matches!(talk.outputs.as_slice(), [Output::Heard(begun)] if begun.text.is_empty() && !begun.last),
+        "the reader's words come first: {:?}",
+        talk.outputs
+    );
     talk.line(
         &json!({"type": "conversation.item.input_audio_transcription.completed", "item_id": "i",
         "transcript": "Who?"}),
     );
-    assert!(matches!(talk.outputs.as_slice(), [Output::Heard(heard), Output::Audio(_)] if heard.last));
+    assert!(matches!(talk.outputs.as_slice(), [Output::Heard(begun), Output::Heard(heard), Output::Audio(_)]
+        if !begun.last && heard.last));
 }
 
 #[test]
@@ -144,7 +271,8 @@ fn a_service_that_writes_down_nothing_still_answers() {
     talk.line(&created("a"));
     talk.line(&sound("a"));
     talk.line(&json!({"type": "response.done", "response": {"id": "a", "status": "completed"}}));
-    assert!(matches!(talk.outputs.as_slice(), [Output::Heard(heard), Output::Audio(_)] if heard.last));
+    assert!(matches!(talk.outputs.as_slice(), [Output::Heard(begun), Output::Heard(heard), Output::Audio(_)]
+        if !begun.last && heard.last));
 }
 
 #[test]

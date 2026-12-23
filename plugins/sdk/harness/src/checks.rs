@@ -6,6 +6,7 @@ use serde_json::Value;
 pub const PASSAGE: &str = "Mara left the key beside the river. Jory never said where.";
 pub const WORDS: &str = "Why did Mara leave the key with Jory?";
 pub const LONG: &str = "Tell me the whole story.";
+pub const ENDLESS: &str = "Read to me until I talk.";
 pub const PAUSE: usize = 2_400;
 const PIECE: usize = 480;
 const LONG_PIECES: usize = 60;
@@ -70,7 +71,11 @@ pub fn reply(context: &str, line: &str, count: u16, offered: &[String]) -> Reply
     let first = PASSAGE.split('.').next().filter(|first| context.contains(first));
     let text = format!("In the passage: {}.", first.unwrap_or("nothing"));
     let sound: Vec<u8> = std::iter::repeat_n(count, PIECE).flat_map(u16::to_le_bytes).collect();
-    let length = if line == LONG { LONG_PIECES } else { 1 };
+    let length = if line == LONG || line == ENDLESS {
+        LONG_PIECES
+    } else {
+        1
+    };
     Reply {
         pieces: text.split_inclusive(' ').map(str::to_owned).collect(),
         text,
@@ -267,6 +272,33 @@ pub async fn a_stopped_answer_never_comes_back(agent: &impl Agent) {
     assert!(events.iter().any(sounded), "the next question is answered aloud");
 }
 
+pub async fn talking_over_an_answer_begins_a_new_turn_before_its_own_answer(agent: &impl Agent) {
+    let mut talk = agent.open(&[]).await;
+    talk.audio(speech(LONG, true)).await;
+    let first = until(&mut talk, sounded).await;
+    let (turn, before) = (turns(&first).last().map(|(turn, ..)| *turn), answers(&first));
+    talk.audio(speech(WORDS, true)).await;
+    let mut events = Vec::new();
+    while answers(&events).difference(&before).count() == 0 || !events.last().is_some_and(answered) {
+        events.extend(until(&mut talk, |_| true).await);
+    }
+    events.extend(settle(&mut talk).await);
+    let begins = events
+        .iter()
+        .position(|event| matches!(event, Event::Heard { turn: next, .. } if Some(*next) > turn));
+    let replies = events.iter().position(
+        |event| matches!(event, Event::Answer { answer, .. } | Event::Audio { answer, .. } if !before.contains(answer)),
+    );
+    assert!(
+        begins.is_some() && begins < replies,
+        "the reader's turn begins first: {begins:?}, {replies:?}"
+    );
+    assert!(
+        answers(&events).iter().next_back() > before.iter().next_back(),
+        "the reply has a number of its own"
+    );
+}
+
 pub async fn a_dropped_connection_ends_the_conversation_as_a_failure(agent: &impl Agent) {
     let mut talk = agent.open(&[]).await;
     talk.lose_connection().await;
@@ -329,6 +361,7 @@ macro_rules! voice_agent_checks {
             a_typed_line_is_answered_like_speech_and_each_answer_has_its_own_number,
             ending_ends_once_and_nothing_arrives_after,
             a_stopped_answer_never_comes_back,
+            talking_over_an_answer_begins_a_new_turn_before_its_own_answer,
             a_dropped_connection_ends_the_conversation_as_a_failure,
             a_finished_turn_that_asks_proposes_its_action_once_for_that_turn,
             an_unfinished_declined_or_unrelated_turn_proposes_nothing,
