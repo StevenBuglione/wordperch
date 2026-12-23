@@ -230,8 +230,8 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         page.get_by_text("No model connected", exact=False).first.wait_for()
         assert not button("ChatGPT").count()
         # A page under Models and privacy opens and comes back without writing anything.
-        requests = "Requests and costs" if sizes[0][0] < 600 else "Recent activity"
-        activate(button(requests).first)
+        listing = "Requests and costs" if sizes[0][0] < 600 else "Recent activity"
+        activate(button(listing).first)
         empty = page.get_by_text("No recent requests", exact=True)
         empty.wait_for()
         page.wait_for_timeout(300)
@@ -240,7 +240,7 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         # The sentence lights about 500 pixels at every size, however tall its row is. A stale canvas lights none.
         area = bounds["width"] * bounds["height"]
         lit = demo.painted(page, bounds, lambda share: share * area > 440) * area
-        assert lit > 440, (f"{requests} did not paint", lit)
+        assert lit > 440, (f"{listing} did not paint", lit)
         page.go_back()
         privacy.wait_for()
         page.wait_for_timeout(350)

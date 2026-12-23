@@ -94,12 +94,11 @@ final jargon = RegExp(
   caseSensitive: false,
 );
 
-Iterable<String> readerSources() =>
-    Directory('lib/reader')
-        .listSync(recursive: true)
-        .whereType<File>()
-        .map((file) => file.path)
-        .where((path) => path.endsWith('.dart'));
+Iterable<String> readerSources() => Directory('lib/reader')
+    .listSync(recursive: true)
+    .whereType<File>()
+    .map((file) => file.path)
+    .where((path) => path.endsWith('.dart'));
 
 void main() {
   List<String> rows(ServerStanding standing) => [

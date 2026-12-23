@@ -13,10 +13,9 @@ void main() {
       '$path accepts reader batches while protecting session and account keys',
       () async {
         final source = await File(path).readAsString();
-        final pattern = RegExp(r'"(\^\(alerts[^"]+\$)"')
-            .allMatches(source)
-            .single
-            .group(1)!;
+        final pattern = RegExp(
+          r'"(\^\(alerts[^"]+\$)"',
+        ).allMatches(source).single.group(1)!;
         final permitted = RegExp(pattern);
         final unsupported = <String>[];
         Future<SettingMap> read(List<String> keys) async {
