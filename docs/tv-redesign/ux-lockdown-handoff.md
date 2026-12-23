@@ -26,6 +26,16 @@ Back always takes one step. An open sheet, menu or panel closes first, then a st
 - **Web.** The browser keeps its own back and forward buttons and its history (#42). The reader writes each screen to the browser history.
 - **Reduce Motion.** With animations turned off in the system, `motion()` in `lib/kit.dart` returns zero, so screens change without movement.
 
+## Focus on a phone
+
+- **The next chapter.** When a chapter ends, its last word fades and the next chapter's title takes its place, without a card. The chapter line zooms out to the whole book and into the next chapter. Continue fills over 8 seconds, then the chapter starts.
+- **Waiting.** A tap anywhere, Pause or leaving the app stops the fill and offers Look back and Done. Swiping up goes on. VoiceOver and TalkBack never go on by themselves. After three chapters without a touch, the next one waits.
+- **The title.** A heading that repeats the title just shown isn't read again. It still counts as read.
+- **The last chapter.** It ends on "The End", with Finish, Look back and Done.
+- **Paused.** The lines around the word appear, within its paragraph. Starting again fades them, and the first words are slower before the chosen pace returns.
+
+Tablets and TV keep the earlier card. The rules are in `lib/domain/focus_turn.dart`, `book_line.dart` and `focus_surroundings.dart`. To see every case, build `lib/focus_preview.dart` for the web.
+
 ## Review the flow
 
 1. Start in the library. Select a cover and go back. Confirm that the shelf returns to its scroll position and that keyboard or remote focus returns to the selected book.

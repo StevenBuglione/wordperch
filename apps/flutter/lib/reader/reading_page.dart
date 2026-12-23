@@ -7,7 +7,9 @@ import '../data/catalog.dart';
 import '../data/diagnostics/reports.dart';
 import '../data/reading_settings.dart';
 import '../data/voice_agents.dart';
+import '../domain/focus_turn.dart';
 import '../domain/reader_citation.dart';
+import '../domain/reading_pace.dart';
 import '../domain/reading_question.dart';
 import '../domain/text_anchor.dart';
 import '../kit.dart';
@@ -21,7 +23,9 @@ import 'chat/reader_pane.dart';
 import 'climb.dart';
 import 'components.dart';
 import 'device_style.dart';
+import 'finished_book.dart';
 import 'focus/next.dart';
+import 'focus/turn_stage.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
@@ -246,6 +250,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       r.playback.mobilePace = mobilePace;
       r.connectFonts(widget.session.fonts);
       r.onFocusBoundary = () => unawaited(nextFocus(r));
+      if (displayOf(context).mobile) {
+        r.onFocusEnd = () => endFocus(r);
+        r.playback.easesIn = true;
+      }
       r.openAnother = (book) => close(next: book);
       bool active() =>
           mounted && !busy && ModalRoute.of(context)?.isCurrent == true;
@@ -293,6 +301,89 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     return r;
   }
 
+  List<int> _lengths(ReadingSession r) => [
+    for (final href in r.edition.chapters) r.edition.lengthOf(href) ?? 1,
+  ];
+
+  void turnChapter(ReadingSession r, int number, bool Function() current) {
+    final at = r.section, next = r.edition.chapters[at + 1];
+    final facts = r.sections.where((s) => s['href'] == next).firstOrNull;
+    final chapter = facts?['chapter'] as int?;
+    final named = (facts?['title'] as String?)?.trim() ?? '';
+    final w = context.words;
+    final count = chapter == null ? null : w.libraryChapter(chapter);
+    final title = named.isEmpty ? count ?? w.readerChapterNext : named;
+    r.turns.show(
+      FocusTurn(
+        section: at + 1,
+        lengths: _lengths(r),
+        title: title,
+        label: title == count ? null : count,
+        minutes: ReadingPace(r.wpm).section(facts),
+        waits: r.stretch.finishedChapter(),
+        canLookBack: !widget.session.offline && widget.session.reader.canAsk,
+      ),
+      TurnActs(
+        advance: () async {
+          if (r.section != at || busy) return false;
+          unawaited(r.complete('focus', automatic: true));
+          await load(at + 1, 0);
+          if (!mounted || r.section != at + 1) return false;
+          final skip = openingAfterTitle(r.text, title);
+          if (skip > 0) {
+            unawaited(r.journal.observe(r.href, r.text, 0, skip));
+            r.seek(skip);
+          }
+          return true;
+        },
+        begin: () {
+          final here = current();
+          r.turns.clear();
+          if (here && !r.playing) r.start();
+        },
+        leave: (choice) => leaveTurn(r, number, choice),
+      ),
+    );
+  }
+
+  void endFocus(ReadingSession r) {
+    if (!mounted || reader != r || !r.focus || busy) return;
+    final number = r.chapter(r.href);
+    r.turns.show(
+      FocusTurn(
+        section: r.section,
+        lengths: _lengths(r),
+        title: context.words.focusTurnEnd,
+        label: widget.book.title,
+        ending: true,
+        canLookBack:
+            number != null &&
+            !widget.session.offline &&
+            widget.session.reader.canAsk,
+      ),
+      TurnActs(
+        advance: () async => false,
+        begin: () {},
+        leave: (choice) => leaveTurn(r, number, choice),
+      ),
+    );
+  }
+
+  void leaveTurn(ReadingSession r, int? number, TurnChoice choice) {
+    final ending = r.turns.turn?.ending ?? false;
+    r.turns.clear();
+    if (choice != TurnChoice.close) r.seek(r.playback.position);
+    switch (choice) {
+      case TurnChoice.close:
+        unawaited(close());
+      case TurnChoice.review when number != null:
+        unawaited(lookBack(context, widget.session, widget.book, r, number));
+      case TurnChoice.proceed when ending:
+        unawaited(finishBook(context, widget.session, widget.book));
+      case _:
+    }
+  }
+
   int _activity = 0;
   Future<void> nextFocus(ReadingSession r) async {
     final turn = _activity, at = r.section;
@@ -304,6 +395,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         ModalRoute.of(context)?.isCurrent == true;
     if (!current() || busy) return;
     final number = r.chapter(r.href);
+    if (number != null && displayOf(context).mobile) {
+      turnChapter(r, number, current);
+      return;
+    }
     if (number != null) {
       final tv = displayOf(context).couch;
       final profile = displayOf(context).mobile

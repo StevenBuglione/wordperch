@@ -21,7 +21,6 @@ import 'package:wordperch_playground/reader/composer/hub.dart';
 import 'package:wordperch_playground/reader/connections/library.dart';
 import 'package:wordperch_playground/reader/cover_grid.dart';
 import 'package:wordperch_playground/reader/debrief.dart';
-import 'package:wordperch_playground/reader/focus/next.dart';
 import 'package:wordperch_playground/reader/forget_book.dart';
 import 'package:wordperch_playground/reader/inbox.dart';
 import 'package:wordperch_playground/reader/lock/app_lock_page.dart';
@@ -61,6 +60,20 @@ class PhonePage {
   final String? layout;
   final Map<String, Object> replies;
   final Future<void> Function(PhoneTour tour) open;
+}
+
+Future<void> finishFocusChapter(PhoneTour tour) async {
+  await tour.visit(['reader', 'test']);
+  await tour.steps(['Reading mode', 'Focus']);
+  final r = tour.focused;
+  r.seek(r.text.trimRight().lastIndexOf(' ') + 1);
+  r.start();
+  for (var i = 0; i < 40 && !r.turns.active; i++) {
+    await tour.tester.pump(const Duration(milliseconds: 100));
+  }
+  await tour.tester.pump();
+  await tour.tester.pump(const Duration(milliseconds: 2100));
+  await tour.tester.pump(const Duration(milliseconds: 50));
 }
 
 PhonePage _link(
@@ -450,10 +463,8 @@ final phonePages = <PhonePage>[
   ),
   _link('Focus', ['reader', 'test'], then: ['Reading mode', 'Focus']),
   PhonePage('End of a chapter in Focus', (t) async {
-    showGeneralDialog<NextChoice>(
-      context: t.context,
-      pageBuilder: (_, _, _) => const FocusNext(1, review: true, tv: false),
-    ).ignore();
+    await finishFocusChapter(t);
+    await t.tester.tapAt(const Offset(200, 300));
     await t.settle();
   }),
   PhonePage('A passage', (t) async {

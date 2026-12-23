@@ -5278,5 +5278,17 @@
   "diagnosticsDeleteBody": {
     "en": "This deletes everything your server recorded about you and your devices. You can’t undo it.",
     "es": "Se elimina todo lo que tu servidor registró sobre ti y tus dispositivos. No se puede deshacer."
+  },
+  "focusTurnFinish": {
+    "en": "Finish",
+    "es": "Terminar"
+  },
+  "focusTurnWait": {
+    "en": "Wait",
+    "es": "Esperar"
+  },
+  "focusTurnEnd": {
+    "en": "The End",
+    "es": "Fin"
   }
 }
