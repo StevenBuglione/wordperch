@@ -81,7 +81,7 @@ Each reader's Kavita Auth Key lives in their `library/kavita` slot. Every librar
 
 1. Each key is opened with its old associated data and linked into the reader's vault. The audit records `linked` by `server`.
 2. A random 32-byte **link generation** replaces the sealed key in `library_reader.key_ciphertext`. The generation keeps the column's old job: a response to an older key can't suspend a newer link. SQLite's secure delete is on while the rows change.
-3. A key that doesn't open with this installation key stays where it is. The reader signs in with Kavita again, which links a new key.
+3. A key that doesn't open with this installation key stays where it is. The reader connects Kavita again in Settings, which links a new key.
 
 A row that hasn't moved yet is read the old way, so a half-upgraded database keeps working.
 

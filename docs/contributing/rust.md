@@ -168,7 +168,7 @@ Describe one with a `WebSocket` in `crates/contract/src/operations/`, and its me
   - the claim route's refusals in order, and recovering the owner, which ends every owner session (`recovery.rs`);
   - a reader cookie deciding before the owner's, signing out, and `capabilities` (`principals.rs`);
   - a TV's whole pairing, then its removal, its own sign-out and a cancelled code (`pairing.rs`);
-  - Kavita password sign-in, invitations and their refusals and limit, and the setup checklist (`admission.rs`);
+  - WordPerch accounts, invitations and their refusals and limit, the admin's one-time code, connecting Kavita from inside, the routes that answer 410 for older apps, and the setup checklist (`admission.rs`, `accounts.rs`);
   - the owner's and a reader's API keys, including the key limit and a key refused on key management (`keys.rs`);
   - last, the `reader-sign-in` bucket running out (`limits.rs`).
 
@@ -181,9 +181,8 @@ python3 tests/integration/conformance.py --load 30 --workers 8   # latency, thro
 - **Servers.** `tests/integration/serve.py` prepares the same synthetic install as `flutter_contract.py` (the Kavita stand-in, an owner, a reader, a prepared book) with the Rust server's own commands and migrations, so every server starts from one install. It stops that server, copies the state with SQLite's backup API, starts each requested server on its own copy, and writes a descriptor. Apart from their ports, state folders and recovery codes, the servers of a pair are identical. Use it directly to drive servers from another tool. The descriptor holds:
   - `servers`: each server's `origin`, `database`, `pid`, `startup_ms`, and a `recovery_code` from that server's own `admin recover`, run against its own copy before it starts;
   - `owner_cookie`, `reader_cookie` and `book`, the prepared owner, reader and book;
-  - `kavita` and `kavita_accounts`: the stand-in's address and its accounts, `reader` (the prepared reader's) and `other` (not a reader yet), each with a `key`, a `username` and a `password`. The stand-in answers Kavita's `POST /api/Account/login` with the account's key, or 401;
-  - `reader_admission`: `open` or `closed`. `--reader-admission closed` starts the servers without `WORDPERCH_ALLOW_READER_ADMISSION`, so a new account needs an invitation. `conformance.py` uses `closed` unless told otherwise, as a household runs;
-  - `expired_invitation`: an invitation for the account `lapsed`, written into the prepared state an hour past its expiry.
+  - `kavita` and `kavita_accounts`: the stand-in's address and its accounts, `reader` (connected to the prepared reader) and `other` (nobody has connected it yet), each with a `key`, a `username` and a `password`. The stand-in answers Kavita's `POST /api/Account/login` with the account's key, or 401;
+  - `expired_invitation`: an invitation for the username `lapsed`, written into the prepared state an hour past its expiry.
 - **Comparison.** `--compare` runs each scenario on both servers in turn, then compares their replies request by request and their databases table by table.
   - Identifiers made during the run are numbered in order of first appearance; identifiers from the shared copy stay as they are.
   - Times are replaced by keys and columns that name a time, `expiry` included.

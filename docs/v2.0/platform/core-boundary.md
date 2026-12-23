@@ -20,7 +20,7 @@
 | Plugin host | [`crates/plugins`](../../../crates/plugins) | Loads WebAssembly components from the plugins directory while the server runs, in wasmtime with no WASI. The owner must approve the exact permissions a version asks for. |
 | Server bridge | `crates/http/src/api/plugins` | Admin install, approve, enable, settings and removal. Plugin endpoints, views and `/books/{id}/suggestions`. |
 | First plugin | [`plugins/open-library`](../../../plugins/open-library) | A metadata source and a book-detail view. It is the only production plugin. |
-| Library | [`crates/kavita`](../../../crates/kavita), [`crates/library`](../../../crates/library) | Kavita is the first [library provider](library-provider.md). Readers sign in with their Kavita account (`/api/v2/auth/kavita`). The catalog reaches Kavita only through the contract, and Kavita's place (`wordperch_core::reading::kavita`) stays in core. |
+| Library | [`crates/kavita`](../../../crates/kavita), [`crates/library`](../../../crates/library) | Kavita is the first [library provider](library-provider.md). Readers connect their own Kavita account from inside WordPerch (`/api/v2/me/credentials/library/kavita`). It never signs anyone in. The catalog reaches Kavita only through the contract, and Kavita's place (`wordperch_core::reading::kavita`) stays in core. |
 | AI | [`crates/intelligence`](../../../crates/intelligence) (`providers`, `gate`, `tasks`), [`crates/agents`](../../../crates/agents) | Readers' own accounts: Claude, Codex and OpenCode, each in a container on the [agent runtime](agent-runtime.md), and plugin assistants. The server runs no models of its own. |
 | Voice | `wordperch_intelligence::voice`, `apps/flutter/lib/reader/voice` | Device speech for Listen. Talk, the live voice conversation, runs through any [voice agent](voice-agents.md): a harness's own voice, the owner's voice service or a plugin. |
 
@@ -32,7 +32,7 @@ Core is everything whose failure would leak a reader's data, spoil a book, spend
 
 | Responsibility | Why core | Code that stays |
 | --- | --- | --- |
-| **Identity, sessions and roles** | Every other check starts from who is asking. One WordPerch account per reader (#87). | `wordperch_accounts` (`identity`, `reader`, `owner`, `invitations`), `crates/http/src/api/sessions.rs`. Kavita sign-in is account *linking* (#91), not identity. |
+| **Identity, sessions and roles** | Every other check starts from who is asking. One WordPerch account per reader (#87). | `wordperch_accounts` (`local`, `passkeys`, `outside`, `identity`, `reader`, `owner`), `crates/http/src/api/local.rs`. [Every way in](independent-accounts.md#every-way-in) is listed and tested. A library is a connection (#91), not an identity. |
 | **Durable state and recovery** | Existing libraries must upgrade; backups must be complete. | SQLite schema in `crates/store/migrations`, backups in `wordperch-store`. Plugins get only their own `plugin_storage` rows, never SQL. |
 | **Reading state and the spoiler fence** | The fence is the product's central promise. | `wordperch_core::reading` (`coverage`, `checkpoint`, `shared`), `wordperch_reading::evidence` (`confirmed_reach`). |
 | **Edition content and anchors** | Positions, notes and coverage depend on one parse of the book (`./tools/verify fixture-parity`). | `wordperch-content`. A library plugin supplies bytes and a content hash; core parses. |

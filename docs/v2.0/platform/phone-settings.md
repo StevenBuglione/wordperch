@@ -26,7 +26,7 @@ Spacing, margins and alignment are in the book's **Aa** menu only.
 
 The row shows when this phone has administration open, or when the account signed in is the server's admin. It stays after administration closes, and Face ID opens it again. `ServerStanding` in `settings_map.dart` decides, from the administration session and from `GET me/admin`. **I run this server** grants nothing. It leads to the same code page as before.
 
-After the code, the phone asks **Make Sam the admin of this server?** One tap links the account signed in on the phone, even one that signs in through Kavita and has no WordPerch password. A phone without Face ID or a fingerprint, on an account without a WordPerch password, can't keep the access. It says so, stays open until the owner's sign-in ends, and takes a new code after that. [Signed-in devices and administration](devices.md#opening-your-server) has the rules.
+After the code, the phone asks **Make Sam the admin of this server?** One tap links the account signed in on the phone, even when you can’t give its password. A reader from before WordPerch accounts [makes one first](devices.md#becoming-the-admin-with-a-new-account). A phone without Face ID or a fingerprint, on an account without a WordPerch password, can't keep the access. It says so, stays open until the owner's sign-in ends, and takes a new code after that. [Signed-in devices and administration](devices.md#opening-your-server) has the rules.
 
 ## Your server
 

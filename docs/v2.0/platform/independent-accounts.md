@@ -31,7 +31,7 @@ The ways to sign in before this answer HTTP 410 with `app_update_required`: `POS
 ## First reader
 
 1. Claim the installation with the one-time owner code. [Setup](household-setup.md#on-a-phone) makes your account next, then offers to connect a library. For another reader open **Your server → Readers → Invite a reader**. The invitation expires in an hour and works once. Send its username and code privately.
-2. Choose **I have a code**. Enter the username, the code and a unique password of at least 15 characters. Usernames accept 3–64 ASCII letters, numbers, periods, hyphens and underscores. Case is ignored.
+2. Choose **I have an invitation**. Enter the username, the code and a unique password of at least 15 characters. Usernames accept 3–64 ASCII letters, numbers, periods, hyphens and underscores. Case is ignored.
 3. Save the recovery code with the username in your password manager. Notebook opens at once. A reader without a library keeps the same personal workspace. Book content needs a connected library.
 4. On a supported browser, choose **Passkeys** and confirm the password to add a discoverable passkey. Use the same HTTPS address when returning. Localhost works for development. Installed clients without an associated web origin use the other methods. TV keeps the pairing flow.
 

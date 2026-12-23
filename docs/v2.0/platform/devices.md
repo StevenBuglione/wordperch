@@ -37,9 +37,9 @@ Three things are needed: a reading account linked as the admin, a trusted device
 
 ### The code as the proof
 
-A reader who has only a Kavita sign-in is asked for a username and password next, and [becomes the admin with a new WordPerch account](#becoming-the-admin-with-a-new-account). The rest of this section is for a server that doesn't allow WordPerch passwords.
+A reader who has only a Kavita sign-in is asked for a username and password next, and [becomes the admin with a new WordPerch account](#becoming-the-admin-with-a-new-account). The code can also link an account that already exists, for someone who can't give its password.
 
-There the code itself can link an account without one. `POST admin/link` takes `afterCode: true` instead of `password`. When a code is redeemed, the server remembers two things in memory for five minutes: the owner session it created and the reader session that sent the same request.
+`POST admin/link` takes `afterCode: true` instead of `password`. When a code is redeemed, the server remembers two things in memory for five minutes: the owner session it created and the reader session that sent the same request.
 
 - Both sessions have to match, so another account, another device or the reader's sign-in alone gains nothing.
 - It works once. A second code, five minutes or a server restart ends it. A remembered or older owner session never has it.
@@ -51,7 +51,7 @@ There the code itself can link an account without one. `POST admin/link` takes `
 
 ### Becoming the admin with a new account
 
-A reader who signs in through Kavita can get a WordPerch account and become the admin in one step on their phone. `POST me/admin/account` takes a username, a password and whether the phone wants a secret. It needs one of two proofs:
+A reader still signed in through Kavita can get a WordPerch account and become the admin in one step on their phone. `POST me/admin/account` takes a username, a password and whether the phone wants a secret. It needs one of two proofs:
 
 - **An appointment** made on the server computer with `wordperch admin appoint`, which prints no code.
 - **The server code**, entered on this device in the last five minutes, with `afterCode: true`.
