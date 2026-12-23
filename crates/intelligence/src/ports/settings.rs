@@ -18,6 +18,10 @@ impl wordperch_intelligence_api::settings::SettingsCalls<wordperch_store::Sqlite
         crate::settings::read(db, providers)
     }
     #[inline]
+    fn chosen_providers(db: &Connection) -> Result<Vec<String>> {
+        crate::settings::chosen_providers(db)
+    }
+    #[inline]
     fn reader_open_code(db: &Connection) -> Result<ReaderOpenCode> {
         crate::settings::reader_open_code(db)
     }

@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
@@ -64,6 +64,13 @@ pub struct UpdateRecord {
     pub reasons: Vec<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Ask {
+    Owner,
+    Idle,
+    Tick,
+}
+
 pub type BusyFn = Arc<dyn Fn(String) -> BoxFuture<bool> + Send + Sync>;
 pub type RefreshFn = Arc<dyn Fn(String) -> BoxFuture<()> + Send + Sync>;
 pub type PlansFn = Arc<dyn Fn() -> Vec<HarnessPlan> + Send + Sync>;
@@ -74,10 +81,12 @@ pub struct ImageUpdates {
     busy: BusyFn,
     clock: Clock,
     refresh: RefreshFn,
+    only_when_allowed: bool,
     pub interval: Duration,
     pub retry: Duration,
     records: Mutex<BTreeMap<String, UpdateRecord>>,
     due: Mutex<BTreeMap<String, SystemTime>>,
+    asked: Mutex<BTreeSet<String>>,
     installs: Arc<Installs>,
     turn: tokio::sync::Mutex<()>,
 }
@@ -109,10 +118,12 @@ impl ImageUpdates {
             busy,
             clock,
             refresh: Arc::new(|_| Box::pin(async {})),
+            only_when_allowed: false,
             interval: Duration::from_hours(24),
             retry: Duration::from_mins(15),
             records: Mutex::new(BTreeMap::new()),
             due: Mutex::new(BTreeMap::new()),
+            asked: Mutex::default(),
             installs: Arc::default(),
             turn: tokio::sync::Mutex::new(()),
         }
@@ -121,6 +132,12 @@ impl ImageUpdates {
     #[must_use]
     pub fn refreshing(mut self, refresh: RefreshFn) -> Self {
         self.refresh = refresh;
+        self
+    }
+
+    #[must_use]
+    pub const fn only_when_allowed(mut self) -> Self {
+        self.only_when_allowed = true;
         self
     }
 
@@ -152,9 +169,47 @@ impl ImageUpdates {
                     program = plan.recipe.program,
                     "a program's image is gone and is being rebuilt"
                 );
-                drop(self.check(&plan, (self.clock)(), true).await);
+                drop(self.check(&plan, (self.clock)(), Ask::Owner).await);
             }
         }
+    }
+
+    pub async fn update_idle(&self, program: &str) -> bool {
+        let _turn = self.turn.lock().await;
+        if self.images.current(program).await.is_none() {
+            return false;
+        }
+        let installable = |plan: &HarnessPlan| !matches!(plan.source, ProgramSource::Refused(_));
+        let Some(plan) = self.plan(program).filter(installable) else {
+            return false;
+        };
+        let record = self.check(&plan, (self.clock)(), Ask::Idle).await;
+        record.is_some_and(|record| record.outcome == Outcome::Updated)
+    }
+
+    pub async fn forget(&self, program: &str) -> Result<(), Error> {
+        self.installs.cancel(program);
+        let _turn = self.turn.lock().await;
+        self.records
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(program);
+        self.due
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(program);
+        self.images.forget(program).await
+    }
+
+    fn asked(&self, program: &str, ask: Ask, busy: bool) -> bool {
+        let mut asked = self.asked.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let wanted = ask == Ask::Owner || asked.contains(program);
+        if wanted && busy {
+            asked.insert(program.to_owned());
+        } else {
+            asked.remove(program);
+        }
+        wanted
     }
 
     pub async fn tick(&self) -> BTreeMap<String, UpdateRecord> {
@@ -173,7 +228,7 @@ impl ImageUpdates {
             }
             (self.refresh)(program.clone()).await;
             if let Some(plan) = self.plan(&program) {
-                let record = self.check(&plan, now, false).await;
+                let record = self.check(&plan, now, Ask::Tick).await;
                 done.extend(record.map(|record| (program, record)));
             }
         }
@@ -188,7 +243,7 @@ impl ImageUpdates {
         let plan = self
             .plan(program)
             .ok_or_else(|| Error::refused(format!("No recipe for {program}")))?;
-        self.check(&plan, (self.clock)(), true)
+        self.check(&plan, (self.clock)(), Ask::Owner)
             .await
             .ok_or_else(|| Error::refused(format!("The install of {program} was cancelled")))
     }
@@ -203,14 +258,18 @@ impl ImageUpdates {
             return;
         }
         match self.plan(program) {
-            Some(plan) => drop(self.check(&plan, (self.clock)(), true).await),
+            Some(plan) => drop(self.check(&plan, (self.clock)(), Ask::Owner).await),
             None => self.installs.settle(program),
         }
     }
 
-    async fn check(&self, plan: &HarnessPlan, now: SystemTime, asked: bool) -> Option<UpdateRecord> {
+    async fn check(&self, plan: &HarnessPlan, now: SystemTime, ask: Ask) -> Option<UpdateRecord> {
         let program = plan.recipe.program.clone();
         let busy = (self.busy)(program.clone()).await;
+        let asked = self.asked(&program, ask, busy);
+        let waits =
+            !asked && ask == Ask::Tick && self.only_when_allowed && self.images.current(&program).await.is_some();
+        let held = !asked && self.images.held(&program).as_ref() == Some(&plan.recipe.revision);
         let install = self.installs.start(&program);
         let (next, record) = if busy {
             let image = self.images.current(&program).await;
@@ -218,7 +277,7 @@ impl ImageUpdates {
                 now + self.retry,
                 record(now, Outcome::WaitingForIdle, image, Vec::new()),
             )
-        } else if !asked && self.images.held(&program).as_ref() == Some(&plan.recipe.revision) {
+        } else if waits || held {
             let image = self.images.current(&program).await;
             (now + self.interval, record(now, Outcome::Unchanged, image, Vec::new()))
         } else {

@@ -93,7 +93,9 @@ pub(crate) fn refused(problem: &str) -> ExitCode {
 }
 
 fn agents_check() -> Result<Option<String>, String> {
-    let check = wordperch_intelligence::providers::check::Check::system(wordperch_plugins::harness::Shipped::shared());
+    let shelf = wordperch_plugins::shelf::source(&|name: &str| std::env::var(name).ok());
+    let harnesses = wordperch_plugins::harness::Shelved::new(shelf.into());
+    let check = wordperch_intelligence::providers::check::Check::system(std::sync::Arc::new(harnesses));
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()

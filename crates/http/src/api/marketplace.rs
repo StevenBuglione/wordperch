@@ -1,0 +1,187 @@
+mod adoption;
+mod idle;
+mod install;
+mod items;
+mod removal;
+mod updates;
+
+use std::sync::Arc;
+
+use axum::extract::Request;
+use axum::http::{Method, StatusCode};
+use axum::response::{IntoResponse, Response};
+use wordperch_contract::types::{MarketplaceGet, PluginProblem, PluginUpdateKind, PluginUpdatesChange};
+use wordperch_plugins_api::market::Market as _;
+use wordperch_store::Error;
+
+use super::Api;
+use super::account::{Call, Private, Stop, finish};
+use super::plugins::registries::refused;
+use super::plugins::{Plugins, owner_only, source_owner, source_request};
+use super::support::{error, private, private_json, query};
+use crate::Services;
+
+pub(super) use adoption::{adopt, adopt_signed_in, connected_programs, providers};
+pub(super) use install::claim;
+pub(super) use updates::Updating;
+
+#[derive(Debug, Clone)]
+pub(super) enum Route {
+    List,
+    Remove(String),
+    Get(String),
+    Cancel(String),
+    Updates,
+    SetUpdates,
+    UpdateAll,
+    Update(PluginUpdateKind, String),
+    Later(PluginUpdateKind, String),
+    Back(PluginUpdateKind, String),
+}
+
+pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
+    if let Some(rest) = local.strip_prefix("admin/plugin-updates") {
+        return update_route(method, rest);
+    }
+    let rest = local.strip_prefix("admin/marketplace")?;
+    if rest.is_empty() {
+        return (*method == Method::GET).then_some(Route::List);
+    }
+    let rest = rest.strip_prefix('/')?;
+    let (id, action) = rest.split_once('/').unwrap_or((rest, ""));
+    let id = super::segment(id)?;
+    match (method, action) {
+        (&Method::DELETE, "") => Some(Route::Remove(id)),
+        (&Method::POST, "get") => Some(Route::Get(id)),
+        (&Method::POST, "cancel") => Some(Route::Cancel(id)),
+        _ => None,
+    }
+}
+
+fn update_route(method: &Method, rest: &str) -> Option<Route> {
+    if rest.is_empty() {
+        return match *method {
+            Method::GET => Some(Route::Updates),
+            Method::PUT => Some(Route::SetUpdates),
+            Method::POST => Some(Route::UpdateAll),
+            _ => None,
+        };
+    }
+    let mut parts = rest.strip_prefix('/')?.split('/');
+    let kind = match parts.next()? {
+        "plugin" => PluginUpdateKind::Plugin,
+        "program" => PluginUpdateKind::Program,
+        _ => return None,
+    };
+    let id = super::segment(parts.next()?)?;
+    let action = parts.next()?;
+    if *method != Method::POST || parts.next().is_some() {
+        return None;
+    }
+    match action {
+        "update" => Some(Route::Update(kind, id)),
+        "later" => Some(Route::Later(kind, id)),
+        "back" => Some(Route::Back(kind, id)),
+        _ => None,
+    }
+}
+
+pub(super) fn start<S: Services>(api: &Arc<Api<S>>) {
+    install::resume(api);
+    idle::spawn(api);
+}
+
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
+    let (parts, body) = request.into_parts();
+    let mut call = Call { parts, body };
+    Ok(finish(Private::After, dispatch(api, &mut call, route).await))
+}
+
+async fn dispatch<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Route) -> Result<Response, Stop> {
+    match route {
+        Route::List | Route::Updates => owner_only(api, &call.parts).await?,
+        Route::Remove(_)
+        | Route::Get(_)
+        | Route::Cancel(_)
+        | Route::SetUpdates
+        | Route::UpdateAll
+        | Route::Update(..)
+        | Route::Later(..)
+        | Route::Back(..) => source_owner(api, &call.parts).await?,
+    }
+    let Some(plugins) = api.running_plugins().await else {
+        return Err(problem(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "plugins_unavailable",
+            "Plugins can't run on this server right now.",
+        ));
+    };
+    let ok = StatusCode::OK;
+    Ok(match route {
+        Route::List => private_json(ok, &items::list(api, &plugins).await?),
+        Route::Get(id) => {
+            let wanted: MarketplaceGet = source_request(call, "invalid_plugin_request", 16_384).await?;
+            let reader = super::ai_settings::signed_in_reader(api, &call.parts).await?;
+            private_json(
+                StatusCode::ACCEPTED,
+                &install::get(api, &plugins, &id, &wanted, reader).await?,
+            )
+        }
+        Route::Cancel(id) => private_json(ok, &install::cancel(api, &plugins, &id).await?),
+        Route::Remove(id) => {
+            let sign_ins = query(&call.parts.uri, "signIns");
+            removal::remove(api, &plugins, &id, sign_ins.as_deref()).await?;
+            let mut reply = StatusCode::NO_CONTENT.into_response();
+            private(reply.headers_mut());
+            reply
+        }
+        Route::SetUpdates => {
+            let change: PluginUpdatesChange = source_request(call, "invalid_plugin_request", 256).await?;
+            plugins.market.set_automatic(change.automatic).map_err(refused)?;
+            private_json(ok, &updates::list(api, &plugins).await?)
+        }
+        Route::Updates => private_json(ok, &updates::list(api, &plugins).await?),
+        Route::UpdateAll => private_json(StatusCode::ACCEPTED, &updates::all(api, &plugins).await?),
+        Route::Update(kind, id) => {
+            let wanted: MarketplaceGet = source_request(call, "invalid_plugin_request", 16_384).await?;
+            updates::one(api, &plugins, kind, &id, &wanted).await?;
+            private_json(StatusCode::ACCEPTED, &updates::list(api, &plugins).await?)
+        }
+        Route::Later(kind, id) => {
+            let later: wordperch_contract::types::PluginUpdateLater =
+                source_request(call, "invalid_plugin_request", 1024).await?;
+            updates::later(api, &plugins, kind, &id, &later.version).await?;
+            private_json(ok, &updates::list(api, &plugins).await?)
+        }
+        Route::Back(kind, id) => {
+            updates::back(api, &plugins, kind, &id).await?;
+            private_json(ok, &updates::list(api, &plugins).await?)
+        }
+    })
+}
+
+fn problem(status: StatusCode, code: &str, detail: &str) -> Stop {
+    Stop::Reply(private_json(
+        status,
+        &PluginProblem {
+            code: code.to_owned(),
+            detail: detail.to_owned(),
+        },
+    ))
+}
+
+fn conflict(code: &str, detail: &str) -> Stop {
+    problem(StatusCode::CONFLICT, code, detail)
+}
+
+fn not_found() -> Stop {
+    Stop::Reply(error(StatusCode::NOT_FOUND, "item_not_found"))
+}
+
+fn engine_failure(failure: &wordperch_agents::Error) -> Stop {
+    tracing::warn!(problem = failure.message(), "an AI program could not be changed");
+    Stop::Fail(Error::Internal("the AI sandbox could not finish the change"))
+}
+
+#[cfg(test)]
+mod tests;

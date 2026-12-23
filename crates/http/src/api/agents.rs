@@ -105,9 +105,9 @@ async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Arc<AgentHost>, String>
         setting.is_some_and(|setting| setting.on)
     };
     let trust = Trust::allowing(Arc::new(developer)).supplying(S::supplied_programs(Arc::clone(&harnesses)));
-    AgentHost::system(env, &api.config.state, S::agent_plans(harnesses), trust)
-        .await
-        .map(Arc::new)
+    let host = AgentHost::system(env, &api.config.state, S::agent_plans(harnesses), trust).await?;
+    super::marketplace::adopt_signed_in(api, &host).await;
+    Ok(Arc::new(host))
 }
 
 impl<S: Services> Api<S> {
@@ -131,10 +131,7 @@ pub(super) async fn serve<S: Services>(
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let result = async {
-        let host = match api.agent_host.soon(api).await {
-            HostStart::Settled(Some(host)) => host,
-            HostStart::Settled(None) | HostStart::Waiting => unavailable(),
-        };
+        let host = current(api).await;
         owner(api, &call.parts).await?;
         Ok(match route {
             Route::Status => ok(&host.view().await),
@@ -181,6 +178,13 @@ fn recipes(changed: Result<t::AgentRecipes, wordperch_agents::Refused>) -> Respo
                 message: refused.0,
             },
         ),
+    }
+}
+
+pub(super) async fn current<S: Services>(api: &Arc<Api<S>>) -> Arc<AgentHost> {
+    match api.agent_host.soon(api).await {
+        HostStart::Settled(Some(host)) => host,
+        HostStart::Settled(None) | HostStart::Waiting => unavailable(),
     }
 }
 

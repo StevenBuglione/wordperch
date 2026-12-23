@@ -135,6 +135,9 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
 }
 
 pub(super) async fn accounts_possible<S: Services>(api: &Arc<Api<S>>) -> bool {
+    if let Some(market) = api.plugin_market().await {
+        return super::marketplace::connected_programs::<S>(&market).is_none_or(|programs| !programs.is_empty());
+    }
     if api.config.intelligence.ai_providers {
         return true;
     }

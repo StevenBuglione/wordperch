@@ -6,9 +6,9 @@ use super::routes::{Assisted, Devices, Keys, Library, Linked, Route, Setup, Sign
 use super::table::admits;
 use super::{
     Api, Respelled, account, admission, agents, ai, ai_accounts, ai_settings, annotations, ask, assistant, automations,
-    books, catalog, covers, detail, display, home, jobs, keys, library_setup, limit, mcp, metadata, oidc, opds, owner,
-    plugins, push, readers, reading, reading_apps, script_keys, sessions, setup, sign_in, speech, study, study_ops,
-    voice,
+    books, catalog, covers, detail, display, home, jobs, keys, library_setup, limit, marketplace, mcp, metadata, oidc,
+    opds, owner, plugins, push, readers, reading, reading_apps, script_keys, sessions, setup, sign_in, speech, study,
+    study_ops, voice,
 };
 use crate::Services;
 
@@ -160,6 +160,7 @@ impl<S: Services> Api<S> {
             Linked::Push(route) => push::serve(self, request, route).await,
             Linked::Automations(route) => automations::serve(self, request, route).await,
             Linked::Plugins(route) => plugins::serve(self, request, route).await,
+            Linked::Marketplace(route) => marketplace::serve(self, request, route).await,
             Linked::Agents(route) => agents::serve(self, request, route).await,
             Linked::Speech(route) => speech::serve(self, request, route).await,
         }

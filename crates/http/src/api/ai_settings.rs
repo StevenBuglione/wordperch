@@ -3,6 +3,7 @@ mod agents;
 mod receipts;
 mod vault;
 
+pub(super) use admin::signed_in_reader;
 use std::sync::Arc;
 
 use axum::extract::Request;

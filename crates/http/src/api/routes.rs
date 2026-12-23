@@ -3,8 +3,8 @@ use axum::http::Method;
 use super::table::{intelligence, pages, segment};
 use super::{
     Api, account, agents, ai, ai_accounts, ai_settings, annotations, ask, assistant, automations, books, catalog,
-    covers, detail, home, jobs, library_setup, limit, mcp, metadata, opds, owner, plugins, push, readers, reading,
-    reading_apps, speech, study, study_ops, voice,
+    covers, detail, home, jobs, library_setup, limit, marketplace, mcp, metadata, opds, owner, plugins, push, readers,
+    reading, reading_apps, speech, study, study_ops, voice,
 };
 use crate::Services;
 
@@ -96,6 +96,7 @@ pub(super) enum Linked {
     Push(push::Route),
     Automations(automations::Route),
     Plugins(plugins::Route),
+    Marketplace(marketplace::Route),
     Agents(agents::Route),
     Speech(speech::Route),
 }
@@ -203,6 +204,9 @@ impl<S: Services> Api<S> {
         let local = local.strip_prefix("/api/v2/")?;
         if let Some(route) = plugins::route(method, local) {
             return Some(Route::Linked(Linked::Plugins(route)));
+        }
+        if let Some(route) = marketplace::route(method, local) {
+            return Some(Route::Linked(Linked::Marketplace(route)));
         }
         if let Some(route) = fixed(method, local) {
             return Some(route);

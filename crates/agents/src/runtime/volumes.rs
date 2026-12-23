@@ -86,6 +86,39 @@ impl AgentRuntime {
         prepared
     }
 
+    async fn volumes_of(&self, provider: &str) -> Result<Vec<String>, Error> {
+        check_provider(provider)?;
+        let labels = format!("{{\"label\":[\"{LABEL}=volume\",\"{LABEL}.provider={provider}\"]}}");
+        let found = self
+            .api()?
+            .json("GET", &format!("/volumes?filters={}", encode(&labels)), None)
+            .await?;
+        let prefix = format!("{PREFIX}{provider}-");
+        Ok(found
+            .get("Volumes")
+            .and_then(serde_json::Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|volume| volume.get("Name")?.as_str())
+            .filter(|name| name.starts_with(&prefix))
+            .map(str::to_owned)
+            .collect())
+    }
+
+    pub async fn has_volumes_of(&self, provider: &str) -> Result<bool, Error> {
+        Ok(!self.volumes_of(provider).await?.is_empty())
+    }
+
+    pub async fn remove_volumes_of(&self, provider: &str) -> Result<usize, Error> {
+        let names = self.volumes_of(provider).await?;
+        for name in &names {
+            self.api()?
+                .call("DELETE", &format!("/volumes/{name}"), None, &[204, 404])
+                .await?;
+        }
+        Ok(names.len())
+    }
+
     pub async fn has_volumes(&self) -> Result<bool, Error> {
         let filter = encode(&format!("{{\"label\":[\"{LABEL}=volume\"]}}"));
         let found = self

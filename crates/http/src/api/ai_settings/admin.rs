@@ -32,7 +32,7 @@ pub(super) async fn usage<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Answ
 }
 
 async fn current<S: Services>(api: &Arc<Api<S>>) -> Result<wordperch_intelligence_api::settings::Body, Stop> {
-    let providers = api.config.ai.providers.clone();
+    let providers = crate::api::marketplace::providers(api).await;
     Ok(api
         .db(move |store| store.read(|db| S::AiSettings::read(db, &providers)))
         .await?)
@@ -50,7 +50,10 @@ fn conflict(code: &str) -> Stop {
     Stop::Reply(error(StatusCode::CONFLICT, code))
 }
 
-async fn operator<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Option<String>, Stop> {
+pub(in crate::api) async fn signed_in_reader<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+) -> Result<Option<String>, Stop> {
     if !api.serves_library().await {
         return Ok(None);
     }
@@ -71,11 +74,11 @@ async fn change_settings<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Res
     }
     owner(api, &call.parts).await?;
     let body: Change = super::object(call, 2048, "invalid_settings").await?;
-    if body.reader_open_code.is_some() && api.config.ai.providers.openrouter.is_some() {
+    if body.reader_open_code.is_some() && crate::api::marketplace::providers(api).await.openrouter.is_some() {
         return Err(conflict("reader_keys_fixed"));
     }
     let reader = if body.codex_operator == Some(true) {
-        match operator(api, &call.parts).await? {
+        match signed_in_reader(api, &call.parts).await? {
             Some(reader) => Some(reader),
             None => return Err(conflict("codex_operator_reader_required")),
         }
