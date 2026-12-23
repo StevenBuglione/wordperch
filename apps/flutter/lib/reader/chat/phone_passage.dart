@@ -52,7 +52,7 @@ Future<PassageChoice?> showPhonePassage(
                     () => finish(null),
                   )
                 else
-                  circle(w.commonClose, Icons.close, () => finish(null)),
+                  const SizedBox(width: 44),
                 Expanded(
                   child: Semantics(
                     header: true,
@@ -66,7 +66,10 @@ Future<PassageChoice?> showPhonePassage(
                     ),
                   ),
                 ),
-                const SizedBox(width: 44),
+                if (embedded)
+                  const SizedBox(width: 44)
+                else
+                  circle(w.commonClose, Icons.close, () => finish(null)),
               ],
             ),
           ),

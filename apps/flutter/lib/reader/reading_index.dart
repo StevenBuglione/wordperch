@@ -202,6 +202,12 @@ class _ReadingIndexState extends State<ReadingIndex> {
       initialChildSize: start,
       maxChildSize: .98,
       builder: (context, scroll) {
+        final close = circle(
+          words.commonClose,
+          Icons.close,
+          () => select(null),
+          size: portrait ? 48 : 44,
+        );
         return Material(
           color: tones.raised,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
@@ -215,12 +221,7 @@ class _ReadingIndexState extends State<ReadingIndex> {
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Row(
                     children: [
-                      circle(
-                        words.commonClose,
-                        Icons.close,
-                        () => select(null),
-                        size: portrait ? 48 : 44,
-                      ),
+                      if (d.mobile) const SizedBox(width: 44) else close,
                       Expanded(
                         child: Semantics(
                           header: true,
@@ -243,7 +244,10 @@ class _ReadingIndexState extends State<ReadingIndex> {
                           ),
                         ),
                       ),
-                      SizedBox(width: portrait ? 48 : 44),
+                      if (d.mobile)
+                        close
+                      else
+                        SizedBox(width: portrait ? 48 : 44),
                     ],
                   ),
                 ),
@@ -267,6 +271,12 @@ class _Chapters extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = context.words;
     final tones = Tones.of(context);
+    final phone = displayOf(context).mobile;
+    final tick = WpGlyph(
+      Icons.check_circle_outline,
+      size: 18,
+      color: tones.secondary,
+    );
     final chapters = reader.edition.chapters;
     final lookup = {
       for (final section in reader.sections) section['href']: section,
@@ -329,12 +339,7 @@ class _Chapters extends StatelessWidget {
                           weight: current ? FontWeight.w600 : FontWeight.w400,
                         ),
                       ),
-                      if (complete)
-                        WpGlyph(
-                          Icons.check_circle_outline,
-                          size: 18,
-                          color: tones.secondary,
-                        ),
+                      if (complete && !phone) tick,
                       if (time.isNotEmpty)
                         ConstrainedBox(
                           constraints: BoxConstraints(
@@ -347,6 +352,7 @@ class _Chapters extends StatelessWidget {
                             lines: 1,
                           ),
                         ),
+                      if (complete && phone) tick,
                     ],
                   ),
                 ),

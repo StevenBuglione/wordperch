@@ -255,15 +255,17 @@ class _FocusAppearanceState extends State<FocusAppearance> {
               contrast: contrast,
             );
             final b = profile.collection.brightness;
+            final trailing = root && displayOf(context).mobile;
+            final leave = circle(
+              root ? w.commonClose : w.commonBack,
+              root ? Icons.close_rounded : Icons.chevron_left_rounded,
+              root ? close : back,
+            );
             final header = Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               child: Row(
                 children: [
-                  circle(
-                    root ? w.commonClose : w.commonBack,
-                    root ? Icons.close_rounded : Icons.chevron_left_rounded,
-                    root ? close : back,
-                  ),
+                  if (!trailing) leave,
                   gap(9),
                   Expanded(
                     child: Semantics(
@@ -284,6 +286,7 @@ class _FocusAppearanceState extends State<FocusAppearance> {
                       Icons.tune_rounded,
                       () => open(FocusPanel.edit),
                     ),
+                  if (trailing) ...[gap(9), leave],
                   if (!root) ...[
                     gap(9),
                     circle(
