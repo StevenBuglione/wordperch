@@ -1,7 +1,7 @@
 use wordperch_core::db::Db;
 use wordperch_library_api::notes::Note;
 
-use crate::Place;
+use crate::{Place, Reading};
 
 pub type Spot = (i32, i32);
 
@@ -30,5 +30,6 @@ pub trait Ports<D: Db> {
     fn asked(db: &D::Conn, reader: &str, book: &str, by: Option<&Place>) -> Result<Vec<Asked>, D::Failure>;
     fn here(db: &D::Conn, reader: &str, book: &str) -> Result<Option<Place>, D::Failure>;
     fn carried(db: &D::Conn, place: &Place, edition: &str) -> Result<Option<Spot>, D::Failure>;
+    fn reading(db: &D::Conn, reader: &str, book: &str, questions: &[&str]) -> Result<Reading, D::Failure>;
     fn passed(db: &D::Conn, here: &Place, ends: &[(String, i32)]) -> Result<Vec<bool>, D::Failure>;
 }

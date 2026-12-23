@@ -9,6 +9,7 @@ use wordperch_store::{CachedReads as _, Connection, Error, Result, Sqlite, uuid}
 use crate::check::{self, INVALID};
 use crate::model::{self, blocks, kept_page, live_page, touched_blocks, written};
 use crate::plan::{Finished, Plan};
+use crate::record::Weighed;
 use crate::{read, record};
 
 const HISTORY: i64 = 500;
@@ -24,6 +25,16 @@ fn digest(edits: &Edits) -> Result<String> {
 }
 
 pub(crate) fn apply<P: Ports<Sqlite>>(db: &Connection, reader: &str, edits: &Edits, now: i64) -> Result<Outcome> {
+    weighed::<P>(db, reader, edits, Weighed::default(), now)
+}
+
+pub(crate) fn weighed<P: Ports<Sqlite>>(
+    db: &Connection,
+    reader: &str,
+    edits: &Edits,
+    weighed: Weighed<'_>,
+    now: i64,
+) -> Result<Outcome> {
     check::edits(edits)?;
     let request = digest(edits)?;
     if let Some((change, asked)) = record::asked_before(db, reader, &edits.operation)? {
@@ -57,6 +68,7 @@ pub(crate) fn apply<P: Ports<Sqlite>>(db: &Connection, reader: &str, edits: &Edi
         id: &change,
         reader,
         request: &request,
+        weighed,
         now,
     };
     record::save(db, &new, edits, &finished)?;
@@ -198,9 +210,9 @@ fn tidy_up(db: &Connection, finished: &[Finished], now: i64) -> Result<()> {
     for done in finished {
         db.prepare_cached(
             "DELETE FROM notebook_change WHERE id IN (SELECT change_id FROM notebook_change_page WHERE page_id=?
-                ORDER BY revision DESC LIMIT -1 OFFSET ?)",
+                ORDER BY revision DESC LIMIT -1 OFFSET ?) AND NOT (origin='tidy' AND created_at>?)",
         )?
-        .execute(params![done.page.id, HISTORY])?;
+        .execute(params![done.page.id, HISTORY, now - DELETED_FOR])?;
     }
     db.prepare_cached(
         "DELETE FROM notebook_page WHERE row IN (SELECT row FROM notebook_page WHERE deleted_at<? LIMIT ?)",

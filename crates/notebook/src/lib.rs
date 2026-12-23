@@ -11,13 +11,16 @@ mod order;
 mod plan;
 mod read;
 mod record;
+mod tidy;
 mod undo;
 
 use serde_json::Value;
 use wordperch_contract::types::{
     BookJournal, NotePage, NotePageChanged, NotePageHistory, NotePageUndone, NotePages, NoteScrap, NotebookHome,
 };
-use wordperch_notebook_api::{Applied, Edits, Markdown, Outcome, Ports, Restored, Search};
+use wordperch_notebook_api::{
+    Applied, Asking, Edits, Markdown, Outcome, Packet, Ports, Restored, Search, Tidied, Tidying,
+};
 use wordperch_store::{Connection, Result, Sqlite};
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -82,6 +85,37 @@ impl wordperch_notebook_api::Notebook<Sqlite> for Notebook {
     #[inline]
     fn scraps<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str) -> Result<Vec<NoteScrap>> {
         journal::scraps::<P>(db, reader, book)
+    }
+
+    #[inline]
+    fn new_scraps<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str, now: i64) -> Result<Vec<NoteScrap>> {
+        tidy::new_scraps::<P>(db, reader, book, now)
+    }
+
+    #[inline]
+    fn packet<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str, now: i64) -> Result<Option<Packet>> {
+        tidy::packet::<P>(db, reader, book, now)
+    }
+
+    #[inline]
+    fn asking(packet: &Packet) -> Asking {
+        tidy::asking(packet)
+    }
+
+    #[inline]
+    fn judged(packet: &Packet, answer: &Value) -> std::result::Result<Option<Tidying>, &'static str> {
+        tidy::judged(packet, answer)
+    }
+
+    #[inline]
+    fn tidy<P: Ports<Sqlite>>(
+        db: &Connection,
+        reader: &str,
+        packet: &Packet,
+        tidying: &Tidying,
+        now: i64,
+    ) -> Result<Tidied> {
+        tidy::tidy::<P>(db, reader, packet, tidying, now)
     }
 
     #[inline]

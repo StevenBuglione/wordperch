@@ -8,7 +8,8 @@ use wordperch_contract::types::{
 use wordperch_library_api::notes::Note;
 use wordperch_notebook::Notebook;
 use wordperch_notebook_api::{
-    Asked, Draft, Edits, NewPage, Notebook as _, NotedBook, Operation, Outcome, PageEdit, Place, Ports, Spot, Step,
+    Asked, Draft, Edits, NewPage, Notebook as _, NotedBook, Operation, Outcome, PageEdit, Passage, Place, Ports,
+    Reading, Spot, Step,
 };
 use wordperch_store::{Error, Result, Sqlite, migrations};
 
@@ -85,6 +86,38 @@ impl Ports<Sqlite> for Shelf {
 
     fn carried(_: &Connection, place: &Place, edition: &str) -> Result<Option<Spot>> {
         Ok((edition == "second").then_some((place.section + 1, place.offset)))
+    }
+
+    fn reading(db: &Connection, reader: &str, book: &str, questions: &[&str]) -> Result<Reading> {
+        let here = Self::here(db, reader, book)?.map_or((0, 0), |here| here.spot());
+        let mut reading = Reading::default();
+        for value in told(db, "text", reader, book) {
+            let (section, text) = (value["section"].as_i64().unwrap(), value["text"].as_str().unwrap());
+            if section > i64::from(here.0) {
+                reading.unread.push_str(text);
+                continue;
+            }
+            let start = reading.read.iter().filter(|held| held.chapter == section);
+            let start = start.map(|held| held.end + 1).max().unwrap_or(0);
+            reading.read.push(Passage {
+                chapter: section,
+                href: format!("s{section}"),
+                start,
+                end: start + i64::try_from(text.encode_utf16().count()).unwrap(),
+                text: text.to_owned(),
+            });
+        }
+        let words = |text: &str| -> Vec<String> {
+            let long = text.split(|c: char| !c.is_alphanumeric()).filter(|word| word.len() > 4);
+            long.map(str::to_lowercase).collect()
+        };
+        let found = |question: &&str| {
+            let wanted = words(question);
+            let holds = |held: &Passage| words(&held.text).iter().any(|word| wanted.contains(word));
+            (0..reading.read.len()).filter(|at| holds(&reading.read[*at])).collect()
+        };
+        reading.found = questions.iter().map(found).collect();
+        Ok(reading)
     }
 
     fn passed(_: &Connection, here: &Place, ends: &[(String, i32)]) -> Result<Vec<bool>> {

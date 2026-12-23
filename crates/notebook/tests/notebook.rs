@@ -15,11 +15,15 @@ mod changes;
 mod journals;
 #[path = "notebook/markdown.rs"]
 mod markdown;
+#[path = "notebook/measuring.rs"]
+mod measuring;
 #[path = "notebook/places.rs"]
 mod places;
 #[path = "notebook/random.rs"]
 mod random;
 #[path = "notebook/reading.rs"]
 mod reading;
+#[path = "notebook/tidying.rs"]
+mod tidying;
 #[path = "notebook/undoing.rs"]
 mod undoing;
