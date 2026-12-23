@@ -32,6 +32,11 @@ class StageFootnote extends StatelessWidget {
         look.ink,
         null,
       ),
+      _ when run.reading != null => (
+        words.liveReading('${run.reading}'),
+        look.quiet,
+        null,
+      ),
       StageEvent(source: StageSource.quoted, chapter: final int chapter) => (
         words.liveChapter(chapter),
         blue,

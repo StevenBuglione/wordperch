@@ -187,8 +187,10 @@ class StagedWire implements VoiceWire {
     _at(0, () => _tell(VoiceSpeaking(answer: answer)));
     var time = 60.0;
     final pending = [...steps];
+    var sent = 0.0;
     void voice(double from, double to, {required bool loud}) {
-      for (var at = from; at < to; at += 100) {
+      for (var at = math.max(from, sent); at < to; at += 100) {
+        sent = at + 100;
         final beat = math.sin(at * .0093).abs();
         final level = loud ? .5 + .36 * beat : .3;
         _at(at, () => _frames.add(previewTone(level)));

@@ -18,6 +18,7 @@ import '../chat/answer_text.dart';
 import '../chat/phone_passage.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../live/stage/kept.dart';
 import 'chips.dart';
 import 'desk.dart';
 
@@ -129,6 +130,7 @@ class _TurnsState extends State<Turns> {
                   chat.messages[i],
                   last: i == chat.messages.length - 1 && !waiting,
                   before: questionBefore(chat.messages, i),
+                  colors: widget.colors,
                 ),
         ),
     ];
@@ -429,8 +431,10 @@ class Answer extends StatelessWidget {
     this.message, {
     required this.last,
     required this.before,
+    this.colors,
     super.key,
   });
+  final CoverTint? colors;
   final ChatDesk desk;
   final Json message;
   final bool last;
@@ -498,6 +502,8 @@ class Answer extends StatelessWidget {
               padding: const EdgeInsets.only(top: 8),
               child: text(problem, 15, color: muted),
             ),
+          for (final page in parts(message, 'moments'))
+            KeptMoments(items(page, 'items').toList(), colors),
           if (cites.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),

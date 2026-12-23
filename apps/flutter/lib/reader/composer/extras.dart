@@ -1,16 +1,17 @@
 import 'package:flutter/widgets.dart';
 
+import '../../data/api.dart' show Json;
 import '../../domain/chat_attachment.dart';
 import '../voice/conversation.dart';
 import 'desk.dart';
 
 typedef PickFile = Future<ChatAttachment?> Function({required bool photo});
-typedef SaveTalk =
-    Future<String?> Function({
-      required String? thread,
-      required String? book,
-      required List<VoiceLine> lines,
-    });
+typedef SaveTalk = Future<String?> Function({
+  required String? thread,
+  required String? book,
+  required List<VoiceLine> lines,
+  List<Json> moments,
+});
 
 class ChatExtras extends InheritedWidget {
   const ChatExtras({

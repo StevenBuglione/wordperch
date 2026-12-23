@@ -157,9 +157,13 @@ final crossingScript = StageScript(
       'Mara is at the ferry steps, with the river between her and the lamp house.',
       _place('gone', rise: 1, focus: 'landing', mara: true),
     ),
+    'light': _chart(
+      'The lamp house is across the water from Mara.',
+      _place('gone', rise: 1, focus: 'house', mara: true),
+    ),
     'lamp': _chart(
       'The lamp house is on the far bank. A light moves between its windows, then goes out.',
-      _place('gone', rise: 1, focus: 'house', mara: true),
+      _place('gone', rise: 1, mara: true),
     ),
     'imagined': _chart(
       'What if the bridge still stood: a short walk from the ferry steps to the lamp house.',
@@ -171,7 +175,7 @@ final crossingScript = StageScript(
     Beat(
       '[[page]]It changes in one line. [[lift]]The river is wider, and the bridge has gone. Let me draw it for you.',
       reads: [1, 1, 1],
-      then: '[[before]]This is what her map says. You could walk from the ferry steps to the lamp house. [[wait 350]][[after]]And this is what she finds. [[wait 500]][[mara]]So Mara stands here with a map that’s wrong, and the only light is on the other side.',
+      then: '[[before]]This is what her map says. You could walk from the ferry steps to the lamp house. [[wait 350]][[after]]And this is what she finds. [[wait 500]][[mara]]So Mara stands here with a map that’s wrong, [[light]]and the only light is on the other side.',
       asked: 'I can’t picture where everything is.',
       think: 600,
     ),

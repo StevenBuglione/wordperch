@@ -320,6 +320,9 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> end() async {
     if (!on.value || leaving) return;
     leaving = true;
+    final moments = [
+      for (final event in stage.show.kept()) event.toKept(by: agent?.name_),
+    ];
     _drop();
     notifyListeners();
     final said = [
@@ -332,6 +335,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
           thread: _thread,
           book: book?.id,
           lines: said,
+          moments: moments,
         );
         if (thread != null && !desk.chat.busy) await desk.open(thread);
       } on Object catch (_) {}

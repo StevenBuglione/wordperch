@@ -64,6 +64,16 @@ class StageEvent {
     ],
   );
 
+  Map<String, Object?> toKept({String? by}) => {
+    'surface': surface,
+    'plain': plain,
+    'source': source == StageSource.whatIf ? 'whatif' : source.name,
+    'chapter': ?chapter,
+    'quote': ?quote,
+    'by': ?by,
+    'messages': messages,
+  };
+
   final int answer, at;
   final String surface, plain;
   final StageSource source;

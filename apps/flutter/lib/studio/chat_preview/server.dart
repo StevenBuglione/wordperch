@@ -516,6 +516,7 @@ class ChatPreviewClient extends http.BaseClient {
     required String? thread,
     required String? book,
     required List<VoiceLine> lines,
+    List<Json> moments = const [],
   }) async {
     final about = books.where((b) => b['id'] == book).firstOrNull;
     final id = thread ?? 'chat-${++_sequence}';
@@ -531,6 +532,14 @@ class ChatPreviewClient extends http.BaseClient {
     };
     for (final line in lines) {
       rows.add(_message(id, line.reader ? 'reader' : 'assistant', line.text));
+    }
+    if (moments.isNotEmpty) {
+      rows.add({
+        ..._message(id, 'assistant', ''),
+        'parts': [
+          {'type': 'moments', 'items': moments},
+        ],
+      });
     }
     _threads[id] = {
       ..._threads[id]!,
