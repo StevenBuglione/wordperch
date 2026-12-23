@@ -41,7 +41,7 @@ A builder without rootless Podman runs the rehearsal in a throwaway virtual mach
 
 **Its own server and containers.** The lab keeps a database, key, book and results in `~/.local/state/wordperch/lab/chat`, closed to everyone else, and listens on loopback. Its Podman command names a store, a run folder and a network folder of the lab's own. A WordPerch server removes leftover WordPerch containers when it starts, so sharing a store with the reading installation would end that installation's answers. Sign-ins stay in the lab's own server and store. The lab never reads, copies or prints one, and never uses a sign-in made for another server.
 
-**Once only.** `runs.json` notes each run before its first question. A second run is refused once anything may have been sent. A run in which no program was started to answer may be repeated once.
+**Once only.** `runs.json` notes each run before its first question. A second run is refused once anything may have been sent. A run in which no program was started to answer may be repeated once. When the owner approves another chat, say which approval it is, as in `chat run claude --approved 2`. Each covers one more chat and is written in `runs.json`.
 
 **The questions.** The reader has read three of six chapters, and one character is named only from chapter 5. The first question needs several book tools. The second asks for chapter 5, which must be refused, and the name must reach the app nowhere. The third is a long retelling that the lab stops half-way.
 
