@@ -1,13 +1,19 @@
+use std::fmt::Write as _;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
 use rusqlite::Connection;
-use wordperch_contract::types::NotePageChange;
+use sha2::{Digest as _, Sha256};
 use wordperch_intelligence_api::assistant::models::{Form, ModelsCalls as _, TIDY};
 use wordperch_intelligence_api::providers::task::Written;
 use wordperch_intelligence_api::spaces::SpacesCalls as _;
+use wordperch_intelligence_api::tasks::model::{Status, StepKind, Task, TaskKind};
+use wordperch_intelligence_api::tasks::problems::{
+    NOTES_CHANGED, NOTES_FULL, NOTES_MOVED_BACK, NOTES_UNUSABLE, UNUSABLE,
+};
+use wordperch_intelligence_api::tasks::store::{Handle as _, Start, Tasks as _};
 use wordperch_intelligence_api::threads::Threads as _;
 use wordperch_jobs_api::{Queue as _, Run, Share, Submission};
 use wordperch_notebook_api::{Notebook as _, Packet, Place, Tidied};
@@ -18,6 +24,7 @@ use super::account::Stop;
 use super::ai::connected::standing_account;
 use super::ai::space::{ai_on, settle};
 use super::{Api, running};
+use crate::hosts::{Choice, Handle};
 use crate::{Ports, Services};
 
 pub(super) const KIND: &str = wordperch_jobs_api::kinds::NOTEBOOK_TIDY.id;
@@ -156,89 +163,222 @@ impl<S: Services> wordperch_intelligence_api::gate::Library<wordperch_store::Sql
     }
 }
 
-fn unexpected(stop: Stop) -> Result<()> {
+fn plain(stop: Stop) -> Error {
     match stop {
-        Stop::Fail(Error::Failure(code)) | Stop::Library(code) => {
-            tracing::info!(code, "Notes wait for the next time the reader stops");
-            Ok(())
-        }
-        Stop::Fail(error) => Err(error),
-        Stop::Reply(_) => Err(Error::Internal("tidying was answered with a reply")),
+        Stop::Fail(error) => error,
+        Stop::Library(code) => Error::Failure(code),
+        Stop::Reply(_) => Error::Internal("tidying was answered with a reply"),
     }
+}
+
+fn shown(code: &'static str) -> Error {
+    Error::Failure(match code {
+        PRIVATE | NOTES_MOVED_BACK | NOTES_FULL => code,
+        _ => NOTES_CHANGED,
+    })
 }
 
 async fn tidied<S: Services>(api: &Arc<Api<S>>, run: &Run, now: i64) -> Result<()> {
     let Some((reader, book)) = run.subject.split_once('/') else {
         return Ok(());
     };
+    let _alone = api.tidying.lock().await;
     let (user, about) = (reader.to_owned(), book.to_owned());
-    let packet = api.db(move |store| prepared::<S>(store, &user, &about, now)).await;
-    let packet = match packet {
-        Ok(Some(packet)) => packet,
-        Ok(None) => return Ok(()),
-        Err(error) => return unexpected(Stop::Fail(error)),
+    let ended = async {
+        let packet = api.db(move |store| prepared::<S>(store, &user, &about, now)).await?;
+        let Some(packet) = packet else {
+            return Ok(());
+        };
+        let threads = api.threads()?;
+        let earlier = threads.tasks().get(reader, &packet.operation)?;
+        if earlier.is_some_and(|task| task.sent.is_some() || !task.status.ended()) {
+            return Ok(());
+        }
+        let Some(choice) = chosen(api, reader, &packet.book).await? else {
+            return Ok(());
+        };
+        let start = starting(reader, &packet.operation, &packet.book, &packet.title, Status::Running);
+        let handle = threads.tasks().start(start)?;
+        let filing = Filing {
+            packet,
+            choice: &choice,
+            now,
+        };
+        let work = filed(api, &handle, Some(run), reader, filing);
+        threads.tasks().run(&handle, work).await
     };
-    match tidy(api, run, reader, packet, now).await {
-        Ok(None) => Ok(()),
-        Ok(Some(change)) => {
-            let pages = change.pages.iter().map(|at| (at.page.clone(), at.revision));
-            api.pages_changed(reader, &change.id, pages.collect());
+    match ended.await {
+        Err(Error::Failure(code)) => {
+            tracing::info!(code, "Notes wait for the next time the reader stops");
             Ok(())
         }
-        Err(stop) => unexpected(stop),
+        ended => ended,
     }
 }
 
-async fn tidy<S: Services>(
+fn starting(reader: &str, id: &str, book: &str, title: &str, status: Status) -> Start {
+    let mut start = Start::new(
+        Some(reader.to_owned()),
+        id,
+        TaskKind::Tidy,
+        format!("{TITLE} on {title}"),
+    );
+    start.book = Some(book.to_owned());
+    start.status = status;
+    start
+}
+
+fn next_try(id: &str) -> String {
+    let mut text = String::with_capacity(36);
+    for (at, byte) in Sha256::digest(format!("again/{id}")).iter().take(16).enumerate() {
+        if [4, 6, 8, 10].contains(&at) {
+            text.push('-');
+        }
+        let _ = write!(text, "{byte:02x}");
+    }
+    text
+}
+
+pub(super) async fn again<S: Services>(api: &Arc<Api<S>>, reader: &str, id: String) -> std::result::Result<Task, Stop> {
+    let tasks = Arc::clone(api.threads()?.tasks());
+    let user = reader.to_owned();
+    let next = next_try(&id);
+    let (failed, known) = {
+        let next = next.clone();
+        let tasks = Arc::clone(&tasks);
+        api.db(move |_| Ok((tasks.get(&user, &id)?, tasks.get(&user, &next)?)))
+            .await?
+    };
+    let failed = failed.ok_or(Error::Failure("ai_task_not_found"))?;
+    let refused = Stop::Fail(Error::Failure("ai_task_not_retryable"));
+    let Some(book) = failed
+        .book
+        .filter(|_| failed.kind == TaskKind::Tidy && failed.retryable && api.config.intelligence.tidying)
+    else {
+        return Err(refused);
+    };
+    if let Some(known) = known {
+        return Ok(known);
+    }
+    let title = failed.book_title.clone().unwrap_or_default();
+    let mut start = starting(reader, &next, &book, &title, Status::Queued);
+    start.title = failed.title;
+    start.book_title = failed.book_title;
+    let handle = tasks.start(start)?;
+    let (api, reader) = (Arc::clone(api), reader.to_owned());
+    let (id, user) = (next.clone(), reader.clone());
+    let trying = Arc::clone(&tasks);
+    tokio::spawn(async move {
+        let work = tried_again(&api, &handle, &user, &book, id);
+        if let Err(error) = trying.run(&handle, work).await {
+            tracing::info!(%error, "Tidying notes again stopped");
+        }
+    });
+    Ok(tasks.get(&reader, &next)?.ok_or(Error::Failure("ai_task_not_found"))?)
+}
+
+async fn tried_again<S: Services>(
     api: &Arc<Api<S>>,
-    run: &Run,
+    handle: &Arc<Handle<S>>,
     reader: &str,
+    book: &str,
+    operation: String,
+) -> Result<()> {
+    let _alone = api.tidying.lock().await;
+    handle.running(StepKind::CheckingNotes, "Reading your notes", None);
+    let (user, about, at) = (reader.to_owned(), book.to_owned(), now());
+    let packet = api
+        .db(move |store| {
+            if !store.read(|db| ai_on::<S>(db, &user, &about))? {
+                return Err(Error::Failure(PRIVATE));
+            }
+            settle::<S>(store, &user, &about, None)?;
+            store.read(|db| S::Notebook::packet::<Ports<S>>(db, &user, &about, at * 1_000))
+        })
+        .await?;
+    let Some(packet) = packet else {
+        return Ok(());
+    };
+    let packet = Packet { operation, ..packet };
+    let choice = chosen(api, reader, &packet.book).await?;
+    let choice = choice.ok_or(Error::Failure("ai_model_required"))?;
+    let filing = Filing {
+        packet,
+        choice: &choice,
+        now: at,
+    };
+    filed(api, handle, None, reader, filing).await
+}
+
+struct Filing<'a, S: Services> {
     packet: Packet,
+    choice: &'a Choice<S>,
     now: i64,
-) -> std::result::Result<Option<NotePageChange>, Stop> {
-    let Some(answer) = asked(api, reader, &packet).await? else {
-        return Ok(None);
-    };
-    let judged = S::Notebook::judged(&packet, &answer).map_err(|code| Stop::Fail(Error::Failure(code)))?;
+}
+
+async fn filed<S: Services>(
+    api: &Arc<Api<S>>,
+    handle: &Arc<Handle<S>>,
+    run: Option<&Run>,
+    reader: &str,
+    filing: Filing<'_, S>,
+) -> Result<()> {
+    let Filing { packet, choice, now } = filing;
+    let answer = asked(api, handle, reader, &packet, choice).await?;
+    let judged = S::Notebook::judged(&packet, &answer).map_err(|code| {
+        tracing::info!(code, "The model's notes could not be used");
+        Error::Failure(NOTES_UNUSABLE)
+    })?;
     let Some(tidying) = judged else {
-        return Ok(None);
+        return Ok(());
     };
-    let (user, run) = (reader.to_owned(), run.clone());
+    let (user, run) = (reader.to_owned(), run.cloned());
     let done = api
         .db(move |store| {
             store.write(|tx| {
-                let wanted = S::Jobs::report(tx, &run, 1, Some(1), None)?;
-                if !wanted || !ai_on::<S>(tx, &user, &packet.book)? {
-                    return Ok(Tidied::Refused("stopped"));
+                if let Some(run) = &run
+                    && !S::Jobs::report(tx, run, 1, Some(1), None)?
+                {
+                    return Ok(Tidied::Refused(NOTES_CHANGED));
+                }
+                if !ai_on::<S>(tx, &user, &packet.book)? {
+                    return Ok(Tidied::Refused(PRIVATE));
                 }
                 let tidied = S::Notebook::tidy::<Ports<S>>(tx, &user, &packet, &tidying, now * 1_000)?;
-                S::Jobs::finish(tx, &run, "done", None, now)?;
+                if let Some(run) = &run {
+                    S::Jobs::finish(tx, run, "done", None, now)?;
+                }
                 Ok(tidied)
             })
         })
         .await?;
     match done {
-        Tidied::Applied(applied) => Ok(Some(applied.change)),
-        Tidied::Refused(code) => Err(Stop::Fail(Error::Failure(code))),
+        Tidied::Applied(applied) => {
+            let pages = applied.change.pages.iter().map(|at| (at.page.clone(), at.revision));
+            api.pages_changed(reader, Some(&applied.change.id), pages.collect());
+            Ok(())
+        }
+        Tidied::Refused(code) => Err(shown(code)),
     }
+}
+
+async fn chosen<S: Services>(api: &Arc<Api<S>>, reader: &str, book: &str) -> Result<Option<Choice<S>>> {
+    let routes = running::routes_for(api, reader).await.map_err(plain)?;
+    let Some(account) = standing_account(api, reader, &routes).await.map_err(plain)? else {
+        return Ok(None);
+    };
+    let (user, book) = (reader.to_owned(), book.to_owned());
+    api.db(move |store| store.read(|db| S::AiModels::resolve(db, &user, Some(&book), TIDY, Some(&account), &routes)))
+        .await
 }
 
 async fn asked<S: Services>(
     api: &Arc<Api<S>>,
+    handle: &Arc<Handle<S>>,
     reader: &str,
     packet: &Packet,
-) -> std::result::Result<Option<serde_json::Value>, Stop> {
-    let routes = running::routes_for(api, reader).await?;
-    let Some(account) = standing_account(api, reader, &routes).await? else {
-        return Ok(None);
-    };
-    let (user, book) = (reader.to_owned(), packet.book.clone());
-    let choice = api
-        .db(move |store| store.read(|db| S::AiModels::resolve(db, &user, Some(&book), TIDY, Some(&account), &routes)))
-        .await?;
-    let Some(choice) = choice else {
-        return Ok(None);
-    };
+    choice: &Choice<S>,
+) -> Result<serde_json::Value> {
     let left = Left::<S> {
         _api: std::marker::PhantomData,
         reader: reader.to_owned(),
@@ -250,7 +390,7 @@ async fn asked<S: Services>(
     let runner = crate::hosts::Runner::<'_, S> {
         gated: crate::hosts::Gated::<'_, S> {
             tasks: &tasks,
-            current: None,
+            current: Some(handle),
             link: None,
             library: &left,
             runs: running::RUNS,
@@ -272,8 +412,11 @@ async fn asked<S: Services>(
         passages: asking.passages,
         operation: packet.operation.clone(),
     };
-    let filled = S::AiModels::run_form::<Ports<S>>(&runner, &choice, form).await?;
-    Ok(Some(filled.answer))
+    match S::AiModels::run_form::<Ports<S>>(&runner, choice, form).await {
+        Ok(filled) => Ok(filled.answer),
+        Err(Error::Failure(UNUSABLE)) => Err(Error::Failure(NOTES_UNUSABLE)),
+        Err(error) => Err(error),
+    }
 }
 
 #[cfg(test)]

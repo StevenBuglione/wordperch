@@ -21,6 +21,7 @@ const TURN: Caller<'_> = Caller::Turn {
         acts: false,
         chats: false,
         passage: false,
+        pages: false,
     },
     live: &[],
 };
@@ -31,6 +32,7 @@ const OPEN_TURN: Caller<'_> = Caller::Turn {
         acts: false,
         chats: false,
         passage: false,
+        pages: false,
     },
     live: &[],
 };

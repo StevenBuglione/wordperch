@@ -3137,6 +3137,7 @@ enum AiTaskKind {
   prepareBooks('prepare_books'),
   homeEdition('home_edition'),
   studyPrompt('study_prompt'),
+  tidy('tidy'),
   preview('preview'),
   other('other');
 
@@ -19980,6 +19981,8 @@ sealed class VoiceClientMessage {
     'confirm' => VoiceConfirm.fromJson(json),
     'touch' => VoiceTouch.fromJson(json),
     'played' => VoicePlayed.fromJson(json),
+    'page' => VoicePage.fromJson(json),
+    'painted' => VoicePainted.fromJson(json),
     final v => throw FormatException('Unknown VoiceClientMessage: $v'),
   };
 
@@ -20018,6 +20021,7 @@ final class VoiceConnected extends VoiceServerMessage {
     this.shows,
     this.thinks,
     this.saves,
+    this.pages,
   });
 
   factory VoiceConnected.fromJson(Json json) => json['type'] != 'connected'
@@ -20029,6 +20033,7 @@ final class VoiceConnected extends VoiceServerMessage {
     shows: switch (json['shows']) { null => null, final v => v as bool },
     thinks: switch (json['thinks']) { null => null, final v => v as bool },
     saves: switch (json['saves']) { null => null, final v => v as bool },
+    pages: switch (json['pages']) { null => null, final v => v as bool },
   );
 
   final bool? numbered;
@@ -20037,6 +20042,7 @@ final class VoiceConnected extends VoiceServerMessage {
   final bool? shows;
   final bool? thinks;
   final bool? saves;
+  final bool? pages;
 
   @override
   Json toJson() => {
@@ -20047,6 +20053,7 @@ final class VoiceConnected extends VoiceServerMessage {
     if (shows != null) 'shows': shows!,
     if (thinks != null) 'thinks': thinks!,
     if (saves != null) 'saves': saves!,
+    if (pages != null) 'pages': pages!,
   };
 }
 
@@ -20253,6 +20260,9 @@ final class VoiceOpen extends VoiceClientMessage {
     this.thinks,
     this.saves,
     this.thread,
+    this.pages,
+    this.page,
+    this.block,
   });
 
   factory VoiceOpen.fromJson(Json json) => json['type'] != 'open'
@@ -20273,6 +20283,9 @@ final class VoiceOpen extends VoiceClientMessage {
     thinks: switch (json['thinks']) { null => null, final v => v as bool },
     saves: switch (json['saves']) { null => null, final v => v as bool },
     thread: switch (json['thread']) { null => null, final v => v as String },
+    pages: switch (json['pages']) { null => null, final v => v as bool },
+    page: switch (json['page']) { null => null, final v => v as String },
+    block: switch (json['block']) { null => null, final v => v as String },
   );
 
   final String? bookId;
@@ -20290,6 +20303,9 @@ final class VoiceOpen extends VoiceClientMessage {
   final bool? thinks;
   final bool? saves;
   final String? thread;
+  final bool? pages;
+  final String? page;
+  final String? block;
 
   @override
   Json toJson() => {
@@ -20309,6 +20325,9 @@ final class VoiceOpen extends VoiceClientMessage {
     if (thinks != null) 'thinks': thinks!,
     if (saves != null) 'saves': saves!,
     if (thread != null) 'thread': thread!,
+    if (pages != null) 'pages': pages!,
+    if (page != null) 'page': page!,
+    if (block != null) 'block': block!,
   };
 }
 
@@ -20353,6 +20372,50 @@ final class VoiceOutcome extends VoiceServerMessage {
     if (place != null) 'place': place!.toJson(),
     if (playing != null) 'playing': playing!,
     if (undo != null) 'undo': undo!,
+  };
+}
+
+final class VoicePage extends VoiceClientMessage {
+  const VoicePage({
+    this.page,
+    this.block,
+  });
+
+  factory VoicePage.fromJson(Json json) => json['type'] != 'page'
+      ? throw const FormatException('type')
+      : VoicePage(
+    page: switch (json['page']) { null => null, final v => v as String },
+    block: switch (json['block']) { null => null, final v => v as String },
+  );
+
+  final String? page;
+  final String? block;
+
+  @override
+  Json toJson() => {
+    'type': 'page',
+    if (page != null) 'page': page!,
+    if (block != null) 'block': block!,
+  };
+}
+
+final class VoicePainted extends VoiceClientMessage {
+  const VoicePainted({
+    required this.number,
+  });
+
+  factory VoicePainted.fromJson(Json json) => json['type'] != 'painted'
+      ? throw const FormatException('type')
+      : VoicePainted(
+    number: switch (json['number']) { final v? => (v as num).toInt(), _ => throw const FormatException('number') },
+  );
+
+  final int number;
+
+  @override
+  Json toJson() => {
+    'type': 'painted',
+    'number': number,
   };
 }
 
@@ -20599,6 +20662,7 @@ sealed class VoiceServerMessage {
     'thinking' => VoiceThinking.fromJson(json),
     'step' => VoiceStep.fromJson(json),
     'saved' => VoiceSaved.fromJson(json),
+    'wrote' => VoiceWrote.fromJson(json),
     'dropped' => VoiceDropped.fromJson(json),
     'denied' => VoiceDenied.fromJson(json),
     'ended' => VoiceEnded.fromJson(json),
@@ -21012,6 +21076,38 @@ final class VoiceWorking extends VoiceServerMessage {
     'type': 'working',
     'on': on,
     if (chapter != null) 'chapter': chapter!,
+  };
+}
+
+final class VoiceWrote extends VoiceServerMessage {
+  const VoiceWrote({
+    required this.number,
+    required this.page,
+    required this.change,
+    required this.revision,
+  });
+
+  factory VoiceWrote.fromJson(Json json) => json['type'] != 'wrote'
+      ? throw const FormatException('type')
+      : VoiceWrote(
+    number: switch (json['number']) { final v? => (v as num).toInt(), _ => throw const FormatException('number') },
+    page: switch (json['page']) { final v? => v as String, _ => throw const FormatException('page') },
+    change: switch (json['change']) { final v? => v as String, _ => throw const FormatException('change') },
+    revision: switch (json['revision']) { final v? => (v as num).toInt(), _ => throw const FormatException('revision') },
+  );
+
+  final int number;
+  final String page;
+  final String change;
+  final int revision;
+
+  @override
+  Json toJson() => {
+    'type': 'wrote',
+    'number': number,
+    'page': page,
+    'change': change,
+    'revision': revision,
   };
 }
 

@@ -30,7 +30,7 @@ fn asked(bench: &Bench, id: &str, section: i32, text: &str) {
     bench.tell("asked", "tide", &asked);
 }
 
-fn session() -> Bench {
+pub(crate) fn session() -> Bench {
     let bench = Bench::new();
     told(&bench);
     scrap(&bench, "n1", 1, "lit the lamp", "She can't stop waiting.");
@@ -40,11 +40,11 @@ fn session() -> Bench {
     bench
 }
 
-fn packet(bench: &Bench) -> Option<Packet> {
+pub(crate) fn packet(bench: &Bench) -> Option<Packet> {
     Notebook::packet::<Shelf>(&bench.db, "ann", "tide", bench.now()).unwrap()
 }
 
-fn note(page: &str, title: &str, kind: &str, text: &str, scraps: &[&str]) -> Value {
+pub(crate) fn note(page: &str, title: &str, kind: &str, text: &str, scraps: &[&str]) -> Value {
     json!({"page": page, "title": title, "kind": kind, "text": text, "replaces": "", "scraps": scraps,
         "quote": "", "links": []})
 }
@@ -54,7 +54,7 @@ fn with(mut note: Value, field: &str, value: Value) -> Value {
     note
 }
 
-fn first_answer() -> Value {
+pub(crate) fn first_answer() -> Value {
     json!({
         "about": "fiction",
         "notes": [
@@ -69,7 +69,7 @@ fn first_answer() -> Value {
     })
 }
 
-fn tidy(bench: &Bench, packet: &Packet, answer: &Value) -> Result<NotePageChange, &'static str> {
+pub(crate) fn tidy(bench: &Bench, packet: &Packet, answer: &Value) -> Result<NotePageChange, &'static str> {
     let tidying = Notebook::judged(packet, answer)?.unwrap();
     match Notebook::tidy::<Shelf>(&bench.db, "ann", packet, &tidying, bench.now()).unwrap() {
         Tidied::Applied(applied) => Ok(applied.change),
@@ -77,24 +77,24 @@ fn tidy(bench: &Bench, packet: &Packet, answer: &Value) -> Result<NotePageChange
     }
 }
 
-fn pages(bench: &Bench) -> Vec<NotePage> {
+pub(crate) fn pages(bench: &Bench) -> Vec<NotePage> {
     let listed = Notebook::pages::<Shelf>(&bench.db, "ann", &wordperch_notebook_api::Search::default()).unwrap();
     let mut pages: Vec<NotePage> = listed.pages.iter().map(|card| bench.page(&card.id)).collect();
     pages.sort_by(|a, b| a.page.title.cmp(&b.page.title));
     pages
 }
 
-fn titled<'a>(pages: &'a [NotePage], title: &str) -> &'a NotePage {
+pub(crate) fn titled<'a>(pages: &'a [NotePage], title: &str) -> &'a NotePage {
     pages.iter().find(|page| page.page.title == title).unwrap()
 }
 
-fn left(bench: &Bench) -> usize {
+pub(crate) fn left(bench: &Bench) -> usize {
     Notebook::new_scraps::<Shelf>(&bench.db, "ann", "tide", bench.now())
         .unwrap()
         .len()
 }
 
-fn next_session(bench: &Bench) {
+pub(crate) fn next_session(bench: &Bench) {
     bench.wait(4 * DAY);
     scrap(bench, "n3", 3, "he had left on purpose", "I knew it.");
     bench.reach("tide", 3, 900);

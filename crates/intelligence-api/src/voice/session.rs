@@ -126,6 +126,7 @@ pub struct Talk<D: Db, I: Hosts<D>> {
     pub numbered: bool,
     pub reading: Reading,
     pub live: bool,
+    pub pages: super::Pages,
     pub limits: Limits,
 }
 

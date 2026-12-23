@@ -64,6 +64,7 @@ const BOOK: Offers = Offers {
     acts: false,
     chats: false,
     passage: false,
+    pages: false,
 };
 const CHATS: Offers = Offers { chats: true, ..BOOK };
 const ACTS: Offers = Offers { acts: true, ..BOOK };

@@ -7,7 +7,7 @@ use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::Response;
 use rusqlite::Connection;
 use wordperch_accounts_api::reader::Grant;
-use wordperch_contract::types::{NotePageEdit, NotePageInput};
+use wordperch_contract::types::{NotePageEdit, NotePageInput, NotePageUndone};
 use wordperch_notebook_api::{Draft, Edits, NewPage, Notebook as _, Operation, Outcome, PageEdit, Search, Step};
 use wordperch_store::{Error, now_millis, uuid};
 
@@ -222,7 +222,7 @@ async fn apply<S: Services>(
         Ok((reader, changed, repeated)) => {
             if !repeated {
                 let pages = changed.change.pages.iter().map(|at| (at.page.clone(), at.revision));
-                api.pages_changed(&reader, &changed.change.id, pages.collect());
+                api.pages_changed(&reader, Some(&changed.change.id), pages.collect());
             }
             Ok(private_json(done, &changed))
         }
@@ -235,6 +235,11 @@ async fn undo<S: Services>(api: &Arc<Api<S>>, parts: &Parts, change: String) -> 
         Ok((grant.id.clone(), undone))
     };
     let (reader, undone) = personal(api, parts, false, true, write).await?;
+    api.pages_changed(&reader, Some(&undone.change.id), put_back(&undone));
+    Ok(ok(&undone))
+}
+
+pub(super) fn put_back(undone: &NotePageUndone) -> Vec<(String, i64)> {
     let gone = undone
         .change
         .pages
@@ -242,8 +247,7 @@ async fn undo<S: Services>(api: &Arc<Api<S>>, parts: &Parts, change: String) -> 
         .filter(|at| undone.removed.contains(&at.page));
     let gone = gone.map(|at| (at.page.clone(), at.revision + 1));
     let here = undone.pages.iter().map(|card| (card.id.clone(), card.revision));
-    api.pages_changed(&reader, &undone.change.id, here.chain(gone).collect());
-    Ok(ok(&undone))
+    here.chain(gone).collect()
 }
 
 #[cfg(test)]

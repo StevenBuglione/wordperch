@@ -60,7 +60,7 @@ impl Told {
     }
 }
 
-pub(super) struct Ahead {
+pub(crate) struct Ahead {
     unread: String,
     known: String,
     known_words: HashSet<String>,
@@ -76,7 +76,7 @@ fn lowered(text: &str) -> Vec<String> {
 }
 
 impl Ahead {
-    pub(super) fn new<'a>(unread: &str, known: impl Iterator<Item = &'a str>) -> Self {
+    pub(crate) fn new<'a>(unread: &str, known: impl Iterator<Item = &'a str>) -> Self {
         let known: Vec<&str> = known.collect();
         let (mut told, mut whole) = (Told::default(), Told::default());
         told.hear(unread);
@@ -95,7 +95,7 @@ impl Ahead {
         }
     }
 
-    pub(super) fn told(&self, text: &str) -> bool {
+    pub(crate) fn told(&self, text: &str) -> bool {
         let named = words(text)
             .filter(|word| word.chars().next().is_some_and(char::is_uppercase))
             .filter(|word| word.chars().count() >= SHORTEST_NAME)

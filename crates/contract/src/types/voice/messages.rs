@@ -3,9 +3,9 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use super::{
     VoiceAction, VoiceAnswer, VoiceAt, VoiceCancel, VoiceChooseReplies, VoiceConfirm, VoiceConnected, VoiceDenied,
-    VoiceDropped, VoiceEnd, VoiceEnded, VoiceHeard, VoiceListen, VoiceMute, VoiceOpen, VoiceOutcome, VoicePerformed,
-    VoicePlayed, VoiceQuestion, VoiceSaved, VoiceShow, VoiceSpeaking, VoiceSpeech, VoiceStep, VoiceStopped, VoiceText,
-    VoiceThinking, VoiceTouch, VoiceUnclear, VoiceWorking,
+    VoiceDropped, VoiceEnd, VoiceEnded, VoiceHeard, VoiceListen, VoiceMute, VoiceOpen, VoiceOutcome, VoicePage,
+    VoicePainted, VoicePerformed, VoicePlayed, VoiceQuestion, VoiceSaved, VoiceShow, VoiceSpeaking, VoiceSpeech,
+    VoiceStep, VoiceStopped, VoiceText, VoiceThinking, VoiceTouch, VoiceUnclear, VoiceWorking, VoiceWrote,
 };
 use crate::wire::{Registry, Value, Wire, tagged};
 
@@ -52,6 +52,8 @@ voice_union! {
         "confirm" => Confirm(VoiceConfirm),
         "touch" => Touch(VoiceTouch),
         "played" => Played(VoicePlayed),
+        "page" => Page(VoicePage),
+        "painted" => Painted(VoicePainted),
     }
 }
 
@@ -73,6 +75,7 @@ voice_union! {
         "thinking" => Thinking(VoiceThinking),
         "step" => Step(VoiceStep),
         "saved" => Saved(VoiceSaved),
+        "wrote" => Wrote(VoiceWrote),
         "dropped" => Dropped(VoiceDropped),
         "denied" => Denied(VoiceDenied),
         "ended" => Ended(VoiceEnded),

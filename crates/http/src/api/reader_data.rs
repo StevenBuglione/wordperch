@@ -16,7 +16,7 @@ use axum::response::{IntoResponse as _, Response};
 use wordperch_core::utf16;
 use wordperch_reading_api::restore::{Here, Incoming, Unpacked};
 use wordperch_signals::hub::Forget;
-use wordperch_store::Error;
+use wordperch_store::{Connection, Error};
 
 use super::Api;
 use super::account::{
@@ -25,7 +25,7 @@ use super::account::{
 use super::book::with_book;
 use super::catalog::{Reader, reader};
 use super::support::{Cookie, failure};
-use crate::Services;
+use crate::{Ports, Services};
 
 const MAX_UPLOAD: usize = 32 << 20;
 
@@ -64,6 +64,17 @@ async fn forget_study<S: Services>(api: &Arc<Api<S>>, reader: &str, book: Option
     Ok(())
 }
 
+pub(in crate::api) fn forgotten<S: Services>(
+    db: &Connection,
+    reader: &str,
+    book: &str,
+    now: i64,
+) -> wordperch_store::Result<Vec<(String, i64)>> {
+    let pages = S::Notebook::forget_tidied::<Ports<S>>(db, reader, book, now * 1_000)?;
+    S::ReadingForget::forget_book(db, reader, book)?;
+    Ok(pages)
+}
+
 async fn forget_book<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -74,10 +85,11 @@ async fn forget_book<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String
     with_book(api, &reader, &book).await?;
     forget_study(api, &reader.grant.id, Some(&book)).await?;
     let named = book.clone();
-    act(api, token, false, true, move |db, grant, _| {
-        S::ReadingForget::forget_book(db, &grant.id, &book)
+    let forgotten = act(api, token, false, true, move |db, grant, now| {
+        forgotten::<S>(db, &grant.id, &book, now)
     })
     .await?;
+    api.pages_changed(&reader.grant.id, None, forgotten);
     api.forget_records_of_book(&reader.grant.id, named).await;
     Ok(no_content())
 }
@@ -183,7 +195,7 @@ async fn visible<S: Services>(api: &Arc<Api<S>>, reader: &Reader, books: &[Strin
 }
 
 fn known_edition<S: Services>(
-    db: &rusqlite::Connection,
+    db: &Connection,
     principal: &str,
     book: &str,
 ) -> wordperch_store::Result<Option<(String, String)>> {

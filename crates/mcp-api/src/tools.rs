@@ -14,6 +14,12 @@ pub const MESSAGE_CHARS: i32 = 8_000;
 
 pub const KINDS: [&str; 4] = ["interest", "view", "question", "settled"];
 
+pub const LINE_KINDS: [&str; 9] = [
+    "text", "heading", "list", "numbered", "todo", "callout", "question", "quote", "picture",
+];
+
+pub const PAGE_KINDS: [&str; 5] = ["page", "idea", "person", "question", "story"];
+
 pub const PASSAGE_TOOL: &str = "read_passage";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,6 +69,7 @@ pub struct Offers {
     pub acts: bool,
     pub chats: bool,
     pub passage: bool,
+    pub pages: bool,
 }
 
 pub trait Tools<D: Db> {

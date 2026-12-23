@@ -29,6 +29,8 @@ pub(crate) struct Did {
     asked: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     about: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    book: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -36,6 +38,7 @@ pub(crate) struct Weighed<'a> {
     pub(crate) considered: &'a [String],
     pub(crate) asked: bool,
     pub(crate) about: Option<&'a str>,
+    pub(crate) book: Option<&'a str>,
 }
 
 fn count(items: usize) -> i64 {
@@ -48,6 +51,7 @@ impl Did {
             considered: weighed.considered.to_vec(),
             asked: weighed.asked,
             about: weighed.about.map(str::to_owned),
+            book: weighed.book.map(str::to_owned),
             ..Self::default()
         };
         for Finished { before, .. } in finished {
@@ -162,6 +166,16 @@ pub(crate) fn taken_for(db: &Connection, reader: &str, books: &str) -> Result<Op
             |r| r.get(0),
         )
         .optional()?)
+}
+
+pub(crate) fn tidied(db: &Connection, reader: &str, book: &str) -> Result<Vec<String>> {
+    Ok(db
+        .prepare_cached(
+            "SELECT id FROM notebook_change WHERE principal_id=? AND origin='tidy' AND did->>'$.book'=?
+             ORDER BY created_at DESC, id",
+        )?
+        .query_map([reader, book], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
 }
 
 pub(crate) fn asked_before(db: &Connection, reader: &str, operation: &str) -> Result<Option<(String, String)>> {
@@ -280,4 +294,17 @@ pub(crate) fn history(db: &Connection, reader: &str, page: &str, before: Option<
         changes.push(change);
     }
     Ok(NotePageHistory { changes, next })
+}
+
+pub(crate) fn last_written(db: &Connection, reader: &str, page: Option<&str>, since: i64) -> Result<Option<String>> {
+    Ok(db
+        .query_row_cached(
+            "SELECT c.id FROM notebook_change c WHERE c.principal_id=?1 AND c.origin IN ('talk','chat')
+                AND c.undone_at IS NULL AND c.created_at>=?3
+                AND (?2 IS NULL OR EXISTS (SELECT 1 FROM notebook_change_page t WHERE t.change_id=c.id AND t.page_id=?2))
+             ORDER BY c.created_at DESC, c.rowid DESC LIMIT 1",
+            params![reader, page, since],
+            |r| r.get(0),
+        )
+        .optional()?)
 }

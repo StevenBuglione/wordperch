@@ -243,6 +243,7 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         numbered: open.numbered,
         reading,
         live: open.live,
+        pages: open.pages,
         limits: voice::session::Limits::default(),
     };
     S::AiVoiceSession::talk::<Ports<S>>(talk, socket).await;

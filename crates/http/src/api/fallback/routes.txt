@@ -406,6 +406,8 @@ health
               (method:GET) *
               cancel
                 (method:POST) *
+              retry
+                (method:POST) *
           threads
             (method:GET) *
             (method:POST) *

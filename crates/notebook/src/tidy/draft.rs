@@ -8,21 +8,21 @@ use wordperch_core::utf16;
 use wordperch_notebook_api::{Draft, NewPage, Operation, PAGE_LINK, PageEdit, Place, Step};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Target {
-    pub(super) page: String,
-    pub(super) title: String,
+pub(crate) struct Target {
+    pub(crate) page: String,
+    pub(crate) title: String,
 }
 
-pub(super) struct Words {
-    pub(super) kind: &'static str,
-    pub(super) text: String,
-    pub(super) fields: BTreeMap<String, Value>,
-    pub(super) spans: Vec<NoteSpan>,
-    pub(super) sources: Vec<NoteSource>,
+pub(crate) struct Words {
+    pub(crate) kind: &'static str,
+    pub(crate) text: String,
+    pub(crate) fields: BTreeMap<String, Value>,
+    pub(crate) spans: Vec<NoteSpan>,
+    pub(crate) sources: Vec<NoteSource>,
 }
 
 impl Words {
-    pub(super) const fn new(kind: &'static str, text: String) -> Self {
+    pub(crate) const fn new(kind: &'static str, text: String) -> Self {
         Self {
             kind,
             text,
@@ -32,27 +32,27 @@ impl Words {
         }
     }
 
-    pub(super) fn link(target: &Target) -> Self {
+    pub(crate) fn link(target: &Target) -> Self {
         let mut link = Self::new("link", target.title.clone());
         link.fields.insert("id".to_owned(), json!(target.page));
         link
     }
 }
 
-pub(super) struct Steps {
+pub(crate) struct Steps {
     place: Place,
     steps: Vec<Step>,
 }
 
 impl Steps {
-    pub(super) const fn new(place: Place) -> Self {
+    pub(crate) const fn new(place: Place) -> Self {
         Self {
             place,
             steps: Vec::new(),
         }
     }
 
-    pub(super) fn make(&mut self, target: &Target, kind: &str, book: &str) {
+    pub(crate) fn make(&mut self, target: &Target, kind: &str, book: &str) {
         self.steps.push(Step::Make(NewPage {
             id: Some(target.page.clone()),
             title: target.title.clone(),
@@ -64,7 +64,7 @@ impl Steps {
         }));
     }
 
-    pub(super) fn open(&mut self, page: &str, revision: i64) {
+    pub(crate) fn open(&mut self, page: &str, revision: i64) {
         if !self.steps.iter().any(|step| id(step) == page) {
             self.steps.push(Step::Edit(PageEdit {
                 page: page.to_owned(),
@@ -74,7 +74,7 @@ impl Steps {
         }
     }
 
-    pub(super) fn add(&mut self, page: &str, block: &str, words: Words, after: Option<&str>) {
+    pub(crate) fn add(&mut self, page: &str, block: &str, words: Words, after: Option<&str>) {
         let places = vec![self.place.clone()];
         let input = NoteBlockInput {
             id: Some(block.to_owned()),
@@ -100,7 +100,7 @@ impl Steps {
         }
     }
 
-    pub(super) fn change(&mut self, page: &str, block: &str, words: Words) {
+    pub(crate) fn change(&mut self, page: &str, block: &str, words: Words) {
         let places = vec![self.place.clone()];
         if let Some(Step::Edit(edit)) = self.steps.iter_mut().find(|step| id(step) == page) {
             edit.operations.push(Operation {
@@ -119,7 +119,7 @@ impl Steps {
         }
     }
 
-    pub(super) fn finish(mut self, first: Option<&str>) -> Vec<Step> {
+    pub(crate) fn finish(mut self, first: Option<&str>) -> Vec<Step> {
         if let Some(first) = first {
             self.steps.sort_by_key(|step| id(step) != first);
         }
@@ -158,7 +158,7 @@ fn starts(text: &str, title: &str) -> Option<(usize, usize)> {
         })
 }
 
-pub(super) fn linked<'a>(text: &str, targets: &[&'a Target]) -> (Vec<NoteSpan>, Vec<&'a Target>) {
+pub(crate) fn linked<'a>(text: &str, targets: &[&'a Target]) -> (Vec<NoteSpan>, Vec<&'a Target>) {
     let (mut found, mut left): (Vec<(usize, usize, &Target)>, Vec<&Target>) = (Vec::new(), Vec::new());
     for target in targets.iter().copied() {
         let at = starts(text, &target.title).filter(|_| !target.title.is_empty());

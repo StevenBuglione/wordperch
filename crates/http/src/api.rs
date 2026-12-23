@@ -187,6 +187,7 @@ pub struct Api<S: Services> {
     music: music::State,
     voice: voice::Held,
     queue: jobs::Queue,
+    tidying: tokio::sync::Mutex<()>,
     backups: backups::State,
     copies: copies::State,
     alerts: alerts::State,
@@ -241,6 +242,7 @@ impl<S: Services> Api<S> {
             plugins: plugins::Held::default(),
             updating: marketplace::Updating::default(),
             queue: jobs::Queue::default(),
+            tidying: tokio::sync::Mutex::new(()),
             backups: backups::State::default(),
             copies: copies::State::default(),
             alerts: alerts::State::default(),
@@ -354,7 +356,7 @@ impl<S: Services> Api<S> {
         }
     }
 
-    fn pages_changed(&self, reader: &str, change: &str, pages: Vec<(String, i64)>) {
+    fn pages_changed(&self, reader: &str, change: Option<&str>, pages: Vec<(String, i64)>) {
         use wordperch_intelligence_api::tasks::store::Tasks as _;
         use wordperch_intelligence_api::threads::Threads as _;
         let Some(threads) = self.threads.get() else {
@@ -364,7 +366,7 @@ impl<S: Services> Api<S> {
             let changed = wordperch_intelligence_api::tasks::model::Event::Notebook {
                 page,
                 revision,
-                change: change.to_owned(),
+                change: change.map(str::to_owned),
             };
             threads.tasks().announce(reader, changed);
         }

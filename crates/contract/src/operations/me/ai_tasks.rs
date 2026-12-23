@@ -277,6 +277,45 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         }],
     },
     PathItem {
+        path: "/api/v2/me/ai/tasks/{id}/retry",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Post,
+            id: "retryReaderAiTask",
+            summary: Some(
+                "Tries a failed tidying of the reader's notes again, as a task of its own. Asking twice gives the same task. Any other task is refused with ai_task_not_retryable.",
+            ),
+            description: None,
+            public: false,
+            parameters: &[Parameter {
+                name: "id",
+                location: Location::Path,
+                required: Some(true),
+                description: Some("The task's id: the run's operation id where it has one."),
+                deprecated: false,
+                schema: Schema::Json(r#"{"type": "string"}"#),
+            }],
+            body: None,
+            responses: &[
+                reply(
+                    "200",
+                    "The new task",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::AiTask>(),
+                    }],
+                ),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("409"),
+                reply("406", NOT_ACCEPTABLE, &[]),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/me/ai/models",
         parameters: &[],
         operations: &[Operation {

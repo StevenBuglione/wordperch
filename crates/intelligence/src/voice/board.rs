@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -5,12 +6,21 @@ use serde_json::{Map, Value, json};
 use tokio::sync::{Notify, watch};
 use wordperch_core::utf16;
 use wordperch_harness_api::{Input, WorkState};
-use wordperch_voice_api::{Asked, LiveTool, LiveTools, Pending, Talking, Unmet};
+use wordperch_intelligence_api::voice::Pages;
+use wordperch_voice_api::{Asked, LiveTool, LiveTools, OpenPage, Pending, Said, Talking, Unmet, Wrote};
+
+use words::Words;
 
 use super::session::timings::Tools;
 use super::stage::{self, Book, Stage, Touched};
 
+mod words;
+
+const HEARING: Duration = Duration::from_millis(2_500);
+const PAINTING: Duration = Duration::from_secs(4);
 const SAVING: Duration = Duration::from_secs(6);
+const OPENED: &str = "The reader has just opened a page of their notebook. The agent can read it with read_page.";
+const CLOSED: &str = "The reader has just left the page of their notebook.";
 const MOST_TURNS: u32 = 60;
 const WORK: [&str; 3] = ["show", "thinking", "step"];
 
@@ -31,6 +41,10 @@ pub(super) struct Board {
     ready: Notify,
     tells: bool,
     asked: watch::Sender<Option<Asked>>,
+    words: watch::Sender<Words>,
+    pages: Mutex<Pages>,
+    wrote: AtomicU32,
+    painted: watch::Sender<u32>,
     pub(super) tools: Tools,
 }
 
@@ -42,7 +56,7 @@ fn refused(reason: &'static str, words: &str) -> Unmet {
 }
 
 impl Board {
-    pub(super) fn new(book: Option<Book>, tells: bool) -> Self {
+    pub(super) fn new(book: Option<Book>, tells: bool, pages: Pages) -> Self {
         Self {
             state: Mutex::new(State {
                 stage: Stage::new(book),
@@ -56,12 +70,47 @@ impl Board {
             ready: Notify::new(),
             tells,
             asked: watch::Sender::new(None),
+            words: watch::Sender::new(Words::default()),
+            pages: Mutex::new(pages),
+            wrote: AtomicU32::new(0),
+            painted: watch::Sender::new(0),
             tools: Tools::default(),
         }
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn pages(&self) -> MutexGuard<'_, Pages> {
+        self.pages.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(super) fn turned_to(&self, pages: Pages) -> Option<&'static str> {
+        let mut now = self.pages();
+        if !now.follows {
+            return None;
+        }
+        let (before, page) = (now.page.clone(), pages.page.clone());
+        *now = Pages { follows: true, ..pages };
+        drop(now);
+        match page {
+            page if page == before => None,
+            Some(_) => Some(OPENED),
+            None => Some(CLOSED),
+        }
+    }
+
+    pub(super) fn painted(&self, number: u32) {
+        self.painted.send_if_modified(|last| {
+            let newer = number > *last;
+            *last = number.max(*last);
+            newer
+        });
+    }
+
+    pub(super) fn typed(&self, text: &str) {
+        self.words.send_modify(|words| words.typed(text));
     }
 
     fn change<T>(&self, change: impl FnOnce(&mut State) -> T) -> T {
@@ -97,6 +146,10 @@ impl Board {
         }
     }
 
+    pub(super) fn follows(&self) -> bool {
+        self.pages().follows
+    }
+
     pub(super) fn shows(&self) -> bool {
         self.state().stage.ready()
     }
@@ -123,6 +176,7 @@ impl Board {
     }
 
     pub(super) fn heard(&self, turn: u32, text: &str, last: bool) {
+        self.words.send_modify(|words| words.heard(turn, text, last));
         self.change(|state| {
             if turn > state.turn {
                 state.turn = turn;
@@ -149,6 +203,7 @@ impl Board {
     }
 
     pub(super) fn stopped(&self) {
+        self.words.send_modify(Words::stopped);
         self.change(|state| {
             state.cut = true;
             state.unsure = false;
@@ -158,7 +213,16 @@ impl Board {
     }
 
     pub(super) fn answered(&self, answer: u32, text: &str, last: bool) {
-        self.change(|state| state.stage.hear(answer, text, last));
+        let working = self.change(|state| {
+            state.stage.hear(answer, text, last);
+            state.working
+        });
+        self.words.send_modify(|words| {
+            words.answered(answer, text, last);
+            if last && !working {
+                words.rests();
+            }
+        });
     }
 
     pub(super) fn sounded(&self, answer: u32, bytes: usize) {
@@ -170,6 +234,7 @@ impl Board {
     }
 
     pub(super) fn worked(&self, now: WorkState) {
+        self.words.send_modify(|words| words.worked(now == WorkState::Started));
         let tells = self.tells;
         self.change(|state| {
             let working = now == WorkState::Started;
@@ -241,6 +306,46 @@ impl LiveTools for Board {
             let saved = tokio::time::timeout(SAVING, saved).await.ok()?;
             saved.ok()?.clone()
         })
+    }
+
+    fn page(&self) -> Option<OpenPage> {
+        let pages = self.pages();
+        Some(OpenPage {
+            page: pages.page.clone()?,
+            block: pages.block.clone(),
+        })
+    }
+
+    fn said(&self) -> Pending<'static, Said> {
+        let mut words = self.words.subscribe();
+        Box::pin(async move {
+            drop(tokio::time::timeout(HEARING, words.wait_for(Words::sure)).await);
+            words.borrow().said()
+        })
+    }
+
+    fn wrote(&self, wrote: Wrote) -> Pending<'static, bool> {
+        let (follows, open) = {
+            let pages = self.pages();
+            (pages.follows, pages.page.clone())
+        };
+        if !follows {
+            return Box::pin(async { false });
+        }
+        let number = self.wrote.fetch_add(1, Ordering::AcqRel) + 1;
+        let here = open.as_ref() == Some(&wrote.page);
+        let frame = json!({"type": "wrote", "number": number, "page": wrote.page, "change": wrote.change,
+            "revision": wrote.revision});
+        self.change(|state| state.frames.push(frame));
+        let mut painted = self.painted.subscribe();
+        Box::pin(async move {
+            let seen = painted.wait_for(|last| *last >= number);
+            here && matches!(tokio::time::timeout(PAINTING, seen).await, Ok(Ok(_)))
+        })
+    }
+
+    fn picture(&self, name: &str) -> Option<String> {
+        self.state().stage.kept(name).map(|picture| picture.to_string())
     }
 
     fn opened(&self, chapter: i64) {

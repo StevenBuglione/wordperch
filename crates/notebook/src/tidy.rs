@@ -5,13 +5,13 @@ use wordperch_store::{Connection, Error, Result, Sqlite};
 use crate::record::Weighed;
 use crate::{apply, record};
 
-mod ahead;
+pub(crate) mod ahead;
 mod answer;
 mod ask;
-mod draft;
+pub(crate) mod draft;
 mod gather;
 mod judge;
-mod quotes;
+pub(crate) mod quotes;
 mod said;
 
 pub(crate) use ask::asking;
@@ -58,10 +58,15 @@ fn applied<P: Ports<Sqlite>>(
     if !reached {
         return Ok(Tidied::Refused(MOVED_BACK));
     }
+    let considered = record::considered(db, reader, 0)?;
+    if packet.scraps.iter().any(|scrap| considered.contains(&scrap.id)) {
+        return Ok(Tidied::Refused(CHANGED));
+    }
     let weighed = Weighed {
         considered: &tidying.considered,
         asked: tidying.asked,
         about: Some(&tidying.about),
+        book: Some(&packet.book),
     };
     Ok(match apply::weighed::<P>(db, reader, &tidying.edits, weighed, now)? {
         Outcome::Applied(applied) => Tidied::Applied(applied),

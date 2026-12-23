@@ -15,7 +15,7 @@ use crate::tasks::model::{Sent, Status, TaskKind, TaskProvider};
 use crate::tasks::store::{Handle, Start};
 use crate::voice::board::Board;
 use crate::voice::stage::{self, Book};
-use crate::voice::{asks as asks_for, context, instructions, work};
+use crate::voice::{Doing, asks as asks_for, context, instructions, work};
 
 const LIMIT: &str = "You've reached your AI limit for now.";
 
@@ -33,18 +33,22 @@ fn functions() -> Vec<VoiceFunction> {
 pub(super) fn board(talk: &Talk) -> Arc<Board> {
     let read = talk.read.clone().filter(|_| talk.shows);
     let book = read.and_then(|read| Book::new(read, &talk.title, talk.ahead.clone()));
-    Arc::new(Board::new(book, talk.shows))
+    Arc::new(Board::new(book, talk.shows, talk.pages.clone()))
 }
 
 pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Conversation {
     let able = talk.agent.abilities();
     let voices = &able.voices;
     let asks = talk.backing.is_some() && able.functions;
-    let acts = talk.reading.tracked && talk.book.is_some();
+    let doing = Doing {
+        acts: talk.reading.tracked && talk.book.is_some(),
+        shows,
+        pages: talk.pages.follows,
+    };
     let mut said = if asks {
         asks_for(&offered)
     } else if able.tools {
-        work(acts, shows, talk.known.as_deref(), talk.brief.as_deref())
+        work(doing, talk.known.as_deref(), talk.brief.as_deref())
     } else {
         instructions(&offered, able.hands_off)
     };
@@ -61,7 +65,7 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
             Vec::new()
         },
         work: if able.hands_off {
-            work(acts, shows, talk.known.as_deref(), talk.brief.as_deref())
+            work(doing, talk.known.as_deref(), talk.brief.as_deref())
         } else {
             String::new()
         },

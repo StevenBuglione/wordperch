@@ -11,6 +11,8 @@ mod archives;
 mod bench;
 #[path = "notebook/changes.rs"]
 mod changes;
+#[path = "notebook/forgetting.rs"]
+mod forgetting;
 #[path = "notebook/journals.rs"]
 mod journals;
 #[path = "notebook/markdown.rs"]
@@ -27,3 +29,5 @@ mod reading;
 mod tidying;
 #[path = "notebook/undoing.rs"]
 mod undoing;
+#[path = "notebook/writing.rs"]
+mod writing;

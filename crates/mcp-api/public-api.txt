@@ -13,6 +13,16 @@ contract::tokens::fn an_agent_token_authenticates_its_active_reader < D , M > (d
 contract::tokens::fn bearers_are_read_only_in_their_shape < D , M > (_db : & D :: Conn) -> Result < () , String > where D : Db , M : Tokens < D > ,
 contract::turn::fn a_turn_spends_its_budget_and_reports_its_events < D , M > (_db : & D :: Conn) -> Result < () , String > where D : Db , M : Tokens < D > ,
 contract::turn::fn a_turn_token_opens_its_grant_until_revoked_or_expired < D , M > (_db : & D :: Conn) -> Result < () , String > where D : Db , M : Tokens < D > ,
+desk::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct SeenPage { pub id : String , pub revision : Option < i64 > , lines : HashMap < String , String > , }
+desk::# [derive (Debug , Default)] pub struct PageDesk { pages : HashMap < String , SeenPage > , books : Vec < String > , }
+desk::impl PageDesk::fn books (& self) -> Vec < String >
+desk::impl PageDesk::fn find (& self , key : & str) -> Option < & SeenPage >
+desk::impl PageDesk::fn known (& self , id : & str) -> Option < & SeenPage >
+desk::impl PageDesk::fn line (& mut self , page : & str , id : & str) -> String
+desk::impl PageDesk::fn page (& mut self , id : & str) -> String
+desk::impl PageDesk::fn read (& mut self , page : & str , revision : i64)
+desk::impl PageDesk::fn used (& mut self , book : & str)
+desk::impl SeenPage::fn line (& self , key : & str) -> Option < & str >
 json::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Json { Null , Literal (String) , String (String) , Array (Vec < Json >) , Object (Vec < (String , Json) >) , }
 json::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Parsed { Value (Json) , NotJson , Unsure , }
 json::fn literal (raw : & str) -> Result < String , String >
@@ -65,14 +75,16 @@ tokens::trait Tokens< D : Db >::fn authenticate (db : & D :: Conn , token : & st
 tokens::trait Tokens< D : Db >::fn log (db : & D :: Conn , access : & AgentAccess , activity : Activity < '_ > , now : i64) -> Result < () , D :: Failure >
 tokens::trait Tokens< D : Db >::fn quoted (db : & D :: Conn , token : & str , book : & str , since : i64) -> Result < i32 , D :: Failure >
 tokens::trait Tokens< D : Db >::fn turn_bearer (header : & str) -> Option < & str >
-tools::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] # [expect (clippy :: struct_excessive_bools , reason = "each flag is one independent thing the turn may use")] pub struct Offers { pub nothing : bool , pub book : bool , pub acts : bool , pub chats : bool , pub passage : bool , }
+tools::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] # [expect (clippy :: struct_excessive_bools , reason = "each flag is one independent thing the turn may use")] pub struct Offers { pub nothing : bool , pub book : bool , pub acts : bool , pub chats : bool , pub passage : bool , pub pages : bool , }
 tools::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Tool { pub name : & 'static str , pub title : & 'static str , pub description : String , pub write : bool , pub schema : Value , pub idempotent : bool , pub removes : bool , }
 tools::const AGENT_BOOK_CHARS: i32
 tools::const AGENT_PASSAGE_CHARS: i32
 tools::const AGENT_RECAP_CHARS: i32
 tools::const CHAPTER_CHARS: i32
 tools::const KINDS: [& str ; 4]
+tools::const LINE_KINDS: [& str ; 9]
 tools::const MESSAGE_CHARS: i32
+tools::const PAGE_KINDS: [& str ; 5]
 tools::const PASSAGE_TOOL: & str
 tools::impl Tool::fn listed (& self) -> Value
 tools::impl Tool::fn properties (& self) -> Vec < & str >
@@ -80,12 +92,15 @@ tools::trait Tools< D : Db >
 tools::trait Tools< D : Db >::fn explain (reason : & str) -> String
 tools::trait Tools< D : Db >::fn turn_names (offers : Offers) -> Vec < & 'static str >
 tools::trait Tools< D : Db >::fn turn_title (name : & str) -> & 'static str
-turn::# [derive (Clone)] pub struct Live { pub tools : Vec < Tool > , pub call : LiveCall , pub question : LiveQuestion , }
+turn::# [derive (Clone)] pub struct Live { pub tools : Vec < Tool > , pub call : LiveCall , pub question : LiveQuestion , pub pages : Arc < dyn LivePages > , }
 turn::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Limit { Steps , Text , }
 turn::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct TurnBudget { pub calls : i32 , pub chars : i32 , pub seconds : u64 , pub whole : i32 , pub whole_chars : i32 , }
+turn::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct OpenPage { pub page : String , pub line : Option < String > , }
+turn::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Said { pub now : String , pub before : String , pub question : String , }
 turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Asked { pub thread : String , pub message : String , }
 turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ToolEvent { pub call_id : String , pub tool : String , pub args : Vec < (String , Json) > , pub state : & 'static str , pub summary : Option < String > , pub count : Option < i32 > , pub chars : i32 , pub spent : Option < Limit > , }
 turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Unmet { pub reason : & 'static str , pub words : String , }
+turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Wrote { pub page : String , pub change : String , pub revision : i64 , }
 turn::# [derive (Debug , Clone)] pub struct TurnFor { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub turn : String , pub live : Option < Live > , pub passage : Option < String > , pub spoken : bool , pub acts : bool , pub chats : bool , }
 turn::# [derive (Debug , Default)] pub struct TurnTokens { pub grants : Mutex < HashMap < String , Arc < TurnGrant > > > , }
 turn::const GRACE_SECONDS: u64
@@ -97,6 +112,7 @@ turn::impl TurnGrant : std :: fmt :: Debug
 turn::impl TurnGrant::fn afford (& self , sent : i32) -> bool
 turn::impl TurnGrant::fn begin (& self) -> Option < String >
 turn::impl TurnGrant::fn chars_left (& self) -> i32
+turn::impl TurnGrant::fn desk (& self) -> std :: sync :: MutexGuard < '_ , PageDesk >
 turn::impl TurnGrant::fn emit (& self , event : ToolEvent)
 turn::impl TurnGrant::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 turn::impl TurnGrant::fn live (& self) -> bool
@@ -108,7 +124,13 @@ turn::impl TurnTokens::fn grant (& self , secret : & str) -> Option < Arc < Turn
 turn::impl TurnTokens::fn grants (& self) -> std :: sync :: MutexGuard < '_ , HashMap < String , Arc < TurnGrant > > >
 turn::impl TurnTokens::fn mint (& self , turn : TurnFor , budget : TurnBudget , listener : Listener ,) -> Result < String , wordperch_crypto :: Error >
 turn::impl TurnTokens::fn revoke (& self , turn : & str)
-turn::pub struct TurnGrant { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub turn : String , pub live : Option < Live > , pub passage : Option < String > , pub spoken : bool , pub acts : bool , pub chats : bool , pub budget : TurnBudget , pub listener : Listener , pub expires : Instant , pub calls : AtomicI32 , pub whole : AtomicI32 , pub chars : AtomicI32 , pub whole_chars : AtomicI32 , pub revoked : AtomicBool , }
+turn::pub struct TurnGrant { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub turn : String , pub live : Option < Live > , pub passage : Option < String > , pub spoken : bool , pub acts : bool , pub chats : bool , pub budget : TurnBudget , pub listener : Listener , pub expires : Instant , pub calls : AtomicI32 , pub whole : AtomicI32 , pub chars : AtomicI32 , pub whole_chars : AtomicI32 , pub revoked : AtomicBool , pub desk : Mutex < PageDesk > , }
 turn::pub type Listener = Box < dyn Fn (ToolEvent) + Send + Sync > ;
 turn::pub type LiveCall = Arc < dyn Fn (& str , & str) -> Result < String , Unmet > + Send + Sync > ;
 turn::pub type LiveQuestion = Arc < dyn Fn () -> Pin < Box < dyn Future < Output = Option < Asked > > + Send > > + Send + Sync > ;
+turn::pub type Soon < T > = Pin < Box < dyn Future < Output = T > + Send > > ;
+turn::trait LivePages
+turn::trait LivePages::fn open (& self) -> Option < OpenPage >
+turn::trait LivePages::fn picture (& self , name : & str) -> Option < String >
+turn::trait LivePages::fn said (& self) -> Soon < Said >
+turn::trait LivePages::fn wrote (& self , wrote : Wrote) -> Soon < bool >

@@ -210,9 +210,9 @@ fn tidy_up(db: &Connection, finished: &[Finished], now: i64) -> Result<()> {
     for done in finished {
         db.prepare_cached(
             "DELETE FROM notebook_change WHERE id IN (SELECT change_id FROM notebook_change_page WHERE page_id=?
-                ORDER BY revision DESC LIMIT -1 OFFSET ?) AND NOT (origin='tidy' AND created_at>?)",
+                ORDER BY revision DESC LIMIT -1 OFFSET ?) AND origin<>'tidy'",
         )?
-        .execute(params![done.page.id, HISTORY, now - DELETED_FOR])?;
+        .execute(params![done.page.id, HISTORY])?;
     }
     db.prepare_cached(
         "DELETE FROM notebook_page WHERE row IN (SELECT row FROM notebook_page WHERE deleted_at<? LIMIT ?)",

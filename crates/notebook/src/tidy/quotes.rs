@@ -5,12 +5,12 @@ const SHORTEST: usize = 3;
 const LONGEST: usize = 600;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Found {
-    pub(super) href: String,
-    pub(super) chapter: i64,
-    pub(super) start: i64,
-    pub(super) end: i64,
-    pub(super) text: String,
+pub(crate) struct Found {
+    pub(crate) href: String,
+    pub(crate) chapter: i64,
+    pub(crate) start: i64,
+    pub(crate) end: i64,
+    pub(crate) text: String,
 }
 
 #[derive(Clone, Copy)]
@@ -42,7 +42,7 @@ fn spaced(into: &str) -> bool {
     into.is_empty() || into.ends_with(' ')
 }
 
-pub(super) fn plain(text: &str) -> String {
+pub(crate) fn plain(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars().filter(|c| *c != '\u{ad}') {
         if !c.is_whitespace() {
@@ -97,7 +97,7 @@ fn bare(quote: &str) -> &str {
     inside.unwrap_or(quote).trim()
 }
 
-pub(super) fn find(read: &[Passage], quote: &str) -> Option<Found> {
+pub(crate) fn find(read: &[Passage], quote: &str) -> Option<Found> {
     let quote = bare(quote);
     let wanted = plain(quote);
     if !(SHORTEST..=LONGEST).contains(&utf16::utf16_len(quote)) || wanted.is_empty() {

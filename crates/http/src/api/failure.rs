@@ -149,6 +149,7 @@ fn conflicts(code: &str) -> Option<u16> {
         | "enrichment_conflict"
         | "schedule_changed"
         | "metadata_job_not_retryable"
+        | "ai_task_not_retryable"
         | "metadata_job_fenced"
         | "screen_revision_changed"
         | "clarification_expired"

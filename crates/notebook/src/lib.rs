@@ -4,6 +4,7 @@ mod apply;
 mod archive;
 mod check;
 mod fence;
+mod forget;
 mod journal;
 mod markdown;
 mod model;
@@ -13,13 +14,14 @@ mod read;
 mod record;
 mod tidy;
 mod undo;
+mod writing;
 
 use serde_json::Value;
 use wordperch_contract::types::{
     BookJournal, NotePage, NotePageChanged, NotePageHistory, NotePageUndone, NotePages, NoteScrap, NotebookHome,
 };
 use wordperch_notebook_api::{
-    Applied, Asking, Edits, Markdown, Outcome, Packet, Ports, Restored, Search, Tidied, Tidying,
+    Applied, Asking, Edits, Markdown, Outcome, Packet, Ports, Restored, Search, Tidied, Tidying, Writing,
 };
 use wordperch_store::{Connection, Result, Sqlite};
 
@@ -88,6 +90,16 @@ impl wordperch_notebook_api::Notebook<Sqlite> for Notebook {
     }
 
     #[inline]
+    fn drafted<P: Ports<Sqlite>>(db: &Connection, reader: &str, writing: &Writing) -> Result<Edits> {
+        writing::drafted::<P>(db, reader, writing)
+    }
+
+    #[inline]
+    fn last_written(db: &Connection, reader: &str, page: Option<&str>, since: i64) -> Result<Option<String>> {
+        record::last_written(db, reader, page, since)
+    }
+
+    #[inline]
     fn new_scraps<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str, now: i64) -> Result<Vec<NoteScrap>> {
         tidy::new_scraps::<P>(db, reader, book, now)
     }
@@ -116,6 +128,16 @@ impl wordperch_notebook_api::Notebook<Sqlite> for Notebook {
         now: i64,
     ) -> Result<Tidied> {
         tidy::tidy::<P>(db, reader, packet, tidying, now)
+    }
+
+    #[inline]
+    fn forget_tidied<P: Ports<Sqlite>>(
+        db: &Connection,
+        reader: &str,
+        book: &str,
+        now: i64,
+    ) -> Result<Vec<(String, i64)>> {
+        forget::forget_tidied::<P>(db, reader, book, now)
     }
 
     #[inline]

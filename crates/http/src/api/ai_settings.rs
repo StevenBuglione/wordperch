@@ -1,6 +1,6 @@
 mod admin;
 mod agents;
-mod receipts;
+pub(in crate::api) mod receipts;
 mod vault;
 
 use std::sync::Arc;

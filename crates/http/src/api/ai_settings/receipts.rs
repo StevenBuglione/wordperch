@@ -15,16 +15,17 @@ use wordperch_intelligence_api::gate::Usage as Reported;
 use wordperch_intelligence_api::generation;
 use wordperch_intelligence_api::usage::Privacy;
 use wordperch_intelligence_api::usage::Resolution;
+use wordperch_notebook_api::Notebook as _;
 
-use wordperch_store::{Error, now};
+use wordperch_store::{Connection, Error, now};
 
-use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Private, Stop, act, early, id_in, no_content, ok, token, trusted, untrusted};
 use crate::api::book::with_book;
 use crate::api::catalog::reader;
 use crate::api::edition::permitted;
 use crate::api::support::{cookie, error};
+use crate::{Ports, Services};
 
 const READER_COOKIE: &str = "wordperch-reader";
 const DISPLAY_COOKIE: &str = "wordperch-display";
@@ -47,6 +48,22 @@ pub(super) async fn book_privacy<S: Services>(api: &Arc<Api<S>>, call: &mut Call
     (Private::Before, change_privacy(api, call, book).await)
 }
 
+pub(in crate::api) fn kept_private<S: Services>(
+    db: &Connection,
+    reader: &str,
+    book: &str,
+    change: &Privacy,
+    now: i64,
+) -> wordperch_store::Result<(Privacy, Vec<(String, i64)>)> {
+    let set = S::AiUsage::set_privacy(db, reader, book, change)?;
+    let forgotten = if set.private {
+        S::Notebook::forget_tidied::<Ports<S>>(db, reader, book, now * 1_000)?
+    } else {
+        Vec::new()
+    };
+    Ok((set, forgotten))
+}
+
 async fn change_privacy<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String) -> Result<Response, Stop> {
     permitted(api, &call.parts, |p| p.intelligence).await?;
     if !trusted(api, &call.parts) {
@@ -59,14 +76,15 @@ async fn change_privacy<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: S
     with_book(api, &who, &book).await?;
     let id = who.grant.id.clone();
     let hidden = change.private.then(|| (id.clone(), book.clone()));
-    let privacy = act(api, token, false, true, move |db, g, _| {
+    let (privacy, forgotten) = act(api, token, false, true, move |db, g, now| {
         if g.id != id {
             return Err(Error::Failure("sign_in_required"));
         }
-        S::AiUsage::set_privacy(db, &g.id, &book, &change)
+        kept_private::<S>(db, &g.id, &book, &change, now)
     })
     .await?;
     if let Some((reader, book)) = hidden {
+        api.pages_changed(&reader, None, forgotten);
         api.forget_records_of_book(&reader, book).await;
     }
     Ok(ok(&privacy))

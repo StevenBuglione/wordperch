@@ -158,7 +158,7 @@ pub enum Event {
     Notebook {
         page: String,
         revision: i64,
-        change: String,
+        change: Option<String>,
     },
 }
 
@@ -193,7 +193,7 @@ impl Wire for Event {
             Self::Notebook { page, revision, change } => Obj::typed(mode, "notebook")
                 .put("page", page.as_str())
                 .put("revision", *revision)
-                .put("change", change.as_str())
+                .opt("change", change.as_deref())
                 .done(),
         }
     }

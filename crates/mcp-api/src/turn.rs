@@ -1,3 +1,4 @@
+use crate::desk::PageDesk;
 use crate::json::Json;
 use crate::tokens::turn_shaped;
 use crate::tools::Tool;
@@ -72,11 +73,41 @@ pub struct Unmet {
     pub words: String,
 }
 
+pub type Soon<T> = Pin<Box<dyn Future<Output = T> + Send>>;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OpenPage {
+    pub page: String,
+    pub line: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Wrote {
+    pub page: String,
+    pub change: String,
+    pub revision: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Said {
+    pub now: String,
+    pub before: String,
+    pub question: String,
+}
+
+pub trait LivePages: Send + Sync {
+    fn open(&self) -> Option<OpenPage>;
+    fn said(&self) -> Soon<Said>;
+    fn wrote(&self, wrote: Wrote) -> Soon<bool>;
+    fn picture(&self, name: &str) -> Option<String>;
+}
+
 #[derive(Clone)]
 pub struct Live {
     pub tools: Vec<Tool>,
     pub call: LiveCall,
     pub question: LiveQuestion,
+    pub pages: Arc<dyn LivePages>,
 }
 
 impl std::fmt::Debug for Live {
@@ -116,6 +147,7 @@ pub struct TurnGrant {
     pub chars: AtomicI32,
     pub whole_chars: AtomicI32,
     pub revoked: AtomicBool,
+    pub desk: Mutex<PageDesk>,
 }
 
 impl std::fmt::Debug for TurnGrant {
@@ -144,6 +176,10 @@ impl TurnGrant {
         let turn = self.calls.fetch_add(1, Ordering::AcqRel) + 1;
         let n = self.whole.fetch_add(1, Ordering::AcqRel) + 1;
         (turn <= self.budget.calls && n <= self.budget.whole).then(|| format!("call-{n}"))
+    }
+
+    pub fn desk(&self) -> std::sync::MutexGuard<'_, PageDesk> {
+        self.desk.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn renew(&self) {
@@ -232,6 +268,7 @@ impl TurnTokens {
             chars: AtomicI32::new(0),
             whole_chars: AtomicI32::new(0),
             revoked: AtomicBool::new(false),
+            desk: Mutex::default(),
         };
         let mut grants = self.grants();
         grants.retain(|_, g| g.live());

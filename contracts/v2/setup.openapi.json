@@ -260,6 +260,33 @@
         "x-wordperch-display": "cancelDisplayAiTask"
       }
     },
+    "/api/v2/me/ai/tasks/{id}/retry": {
+      "post": {
+        "operationId": "retryReaderAiTask",
+        "summary": "Tries a failed tidying of the reader's notes again, as a task of its own. Asking twice gives the same task. Any other task is refused with ai_task_not_retryable.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The task's id: the run's operation id where it has one.",
+            "schema": {"type": "string"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new task",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiTask"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "406": {"description": "The request accepts no JSON"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/me/ai/models": {
       "get": {
         "operationId": "readerAiModels",
@@ -12348,6 +12375,7 @@
               "prepare_books",
               "home_edition",
               "study_prompt",
+              "tidy",
               "preview",
               "other"
             ]
@@ -12429,7 +12457,10 @@
             "type": "integer",
             "description": "With notebook: the page's new revision. Read the page again unless you have it. A deleted page is gone."
           },
-          "change": {"type": "string", "description": "With notebook: the change that was made or undone."}
+          "change": {
+            "type": "string",
+            "description": "With notebook: the change that was made or undone. Absent when notes went with their book."
+          }
         }
       },
       "AiTaskProvider": {
@@ -19035,7 +19066,9 @@
           {"$ref": "#/components/schemas/VoicePerformed"},
           {"$ref": "#/components/schemas/VoiceConfirm"},
           {"$ref": "#/components/schemas/VoiceTouch"},
-          {"$ref": "#/components/schemas/VoicePlayed"}
+          {"$ref": "#/components/schemas/VoicePlayed"},
+          {"$ref": "#/components/schemas/VoicePage"},
+          {"$ref": "#/components/schemas/VoicePainted"}
         ],
         "discriminator": {
           "propertyName": "type",
@@ -19051,7 +19084,9 @@
             "performed": "#/components/schemas/VoicePerformed",
             "confirm": "#/components/schemas/VoiceConfirm",
             "touch": "#/components/schemas/VoiceTouch",
-            "played": "#/components/schemas/VoicePlayed"
+            "played": "#/components/schemas/VoicePlayed",
+            "page": "#/components/schemas/VoicePage",
+            "painted": "#/components/schemas/VoicePainted"
           }
         }
       },
@@ -19092,6 +19127,10 @@
           "saves": {
             "type": "boolean",
             "description": "Present when the words of this session are saved in the reader's chat."
+          },
+          "pages": {
+            "type": "boolean",
+            "description": "The agent can write in the notebook in this session, and the app is told of it with `wrote`."
           }
         }
       },
@@ -19247,6 +19286,22 @@
             "description": "The chat to go on with, about the same book. Used with `saves`. Without it the first saved words start a new chat, and `saved` names it.",
             "minLength": 1,
             "maxLength": 64
+          },
+          "pages": {
+            "type": "boolean",
+            "description": "Says the app can follow writing in the notebook: it gets `wrote`, answers each with `painted` and sends `page` as the reader opens and leaves pages. Needs `live`. A server that writes in this session says `pages` in `connected`."
+          },
+          "page": {
+            "type": "string",
+            "description": "The notebook page the reader has open. Used with `pages`.",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "block": {
+            "type": "string",
+            "description": "The block they have chosen on it, which is what they mean by this or that line.",
+            "minLength": 1,
+            "maxLength": 64
           }
         }
       },
@@ -19267,6 +19322,22 @@
             "description": "The reader can take it back: `DELETE /api/v2/me/voice/actions/{id}` for a note or bookmark, or the place they came from after a move."
           }
         }
+      },
+      "VoicePage": {
+        "type": "object",
+        "description": "The notebook page the reader has open now and the block they have chosen on it. Without a page, they have left it. Sent when either changes, by an app that said `pages`.",
+        "required": ["type"],
+        "properties": {
+          "type": {"type": "string", "const": "page"},
+          "page": {"type": ["string", "null"], "maxLength": 64},
+          "block": {"type": ["string", "null"], "maxLength": 64}
+        }
+      },
+      "VoicePainted": {
+        "type": "object",
+        "description": "The `wrote` with this number, and every one before it, is on screen.",
+        "required": ["type", "number"],
+        "properties": {"type": {"type": "string", "const": "painted"}, "number": {"type": "integer"}}
       },
       "VoicePerformed": {
         "type": "object",
@@ -19374,6 +19445,7 @@
           {"$ref": "#/components/schemas/VoiceThinking"},
           {"$ref": "#/components/schemas/VoiceStep"},
           {"$ref": "#/components/schemas/VoiceSaved"},
+          {"$ref": "#/components/schemas/VoiceWrote"},
           {"$ref": "#/components/schemas/VoiceDropped"},
           {"$ref": "#/components/schemas/VoiceDenied"},
           {"$ref": "#/components/schemas/VoiceEnded"}
@@ -19396,6 +19468,7 @@
             "thinking": "#/components/schemas/VoiceThinking",
             "step": "#/components/schemas/VoiceStep",
             "saved": "#/components/schemas/VoiceSaved",
+            "wrote": "#/components/schemas/VoiceWrote",
             "dropped": "#/components/schemas/VoiceDropped",
             "denied": "#/components/schemas/VoiceDenied",
             "ended": "#/components/schemas/VoiceEnded"
@@ -19588,6 +19661,18 @@
           "type": {"type": "string", "const": "working"},
           "on": {"type": "boolean"},
           "chapter": {"type": "integer"}
+        }
+      },
+      "VoiceWrote": {
+        "type": "object",
+        "description": "The agent changed a notebook page, or undid such a change. The app reads the page again if it is open and answers with `painted` once it is on screen. The agent says it is done only then.",
+        "required": ["type", "number", "page", "change", "revision"],
+        "properties": {
+          "type": {"type": "string", "const": "wrote"},
+          "number": {"type": "integer", "description": "Counts up from 1 in one session."},
+          "page": {"type": "string"},
+          "change": {"type": "string"},
+          "revision": {"type": "integer", "description": "The page's revision with it."}
         }
       },
       "WordLocation": {

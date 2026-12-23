@@ -32,6 +32,7 @@ use crate::hosts::ReaderAccounts;
 use crate::{Ports, Services};
 
 mod chats;
+mod pages;
 
 const SPENT: &str = "turn_budget_used";
 
@@ -45,6 +46,8 @@ fn rule(reason: &str) -> Option<&'static str> {
         "permission_denied" => "AI is turned off for you on this server",
         "memory_private" => "That looks private, so it wasn't kept",
         "memory_not_asked" => "You didn't ask to forget anything",
+        "notebook_not_asked" => "You didn't ask for that to be written",
+        "notebook_past_place" => "You haven't read that far yet",
         "voice_action_not_asked" => "You didn't ask for that",
         SPENT => "This answer has used all its lookups",
         _ => return None,
@@ -208,6 +211,9 @@ async fn run<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> 
             })
         }
         "read_conversation" => Box::pin(conversation(api, grant, &args)).await,
+        "list_pages" | "read_page" | "write_page" | "change_page" | "link_pages" | "undo_page_change" => {
+            Box::pin(pages::page_tool(api, grant, call.tool.name, &args)).await
+        }
         name => Box::pin(book_tool(api, grant, name, &args)).await,
     }
 }

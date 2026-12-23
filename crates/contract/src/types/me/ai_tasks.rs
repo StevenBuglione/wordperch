@@ -131,7 +131,10 @@ pub struct AiTaskEvent {
     )]
     pub revision: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, description = "With notebook: the change that was made or undone.")]
+    #[wire(
+        optional,
+        description = "With notebook: the change that was made or undone. Absent when notes went with their book."
+    )]
     pub change: Option<String>,
 }
 
@@ -223,6 +226,8 @@ pub enum AiTaskKind {
     HomeEdition,
     #[serde(rename = "study_prompt")]
     StudyPrompt,
+    #[serde(rename = "tidy")]
+    Tidy,
     #[serde(rename = "preview")]
     Preview,
     #[serde(rename = "other")]

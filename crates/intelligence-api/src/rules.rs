@@ -6,6 +6,7 @@ pub mod conversation;
 pub mod debrief;
 pub mod history;
 pub mod names;
+pub mod page_talk;
 pub mod pages;
 mod pattern;
 mod random;

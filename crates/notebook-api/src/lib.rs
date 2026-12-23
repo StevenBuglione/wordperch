@@ -5,12 +5,14 @@ mod change;
 pub mod contract;
 mod ports;
 mod tidy;
+mod writing;
 
 pub use change::{Applied, Draft, Edits, NewPage, Operation, Outcome, PageEdit, Place, Step};
 pub use ports::{Asked, NotedBook, Ports, Spot};
 pub use tidy::{
     Asking, Excerpt, KnownBlock, KnownPage, OpenQuestion, Packet, Passage, Reading, StorySoFar, Tidied, Tidying,
 };
+pub use writing::{Beside, Line, LineKind, Tweak, Wish, Writing};
 
 use serde_json::Value;
 use wordperch_contract::types::{
@@ -62,6 +64,9 @@ pub trait Notebook<D: Db> {
     fn readable<P: Ports<D>>(db: &D::Conn, reader: &str, page: &str) -> Result<NotePage, D::Failure>;
     fn scraps<P: Ports<D>>(db: &D::Conn, reader: &str, book: &str) -> Result<Vec<NoteScrap>, D::Failure>;
 
+    fn drafted<P: Ports<D>>(db: &D::Conn, reader: &str, writing: &Writing) -> Result<Edits, D::Failure>;
+    fn last_written(db: &D::Conn, reader: &str, page: Option<&str>, since: i64) -> Result<Option<String>, D::Failure>;
+
     fn new_scraps<P: Ports<D>>(db: &D::Conn, reader: &str, book: &str, now: i64) -> Result<Vec<NoteScrap>, D::Failure>;
     fn packet<P: Ports<D>>(db: &D::Conn, reader: &str, book: &str, now: i64) -> Result<Option<Packet>, D::Failure>;
     fn asking(packet: &Packet) -> Asking;
@@ -74,6 +79,12 @@ pub trait Notebook<D: Db> {
         now: i64,
     ) -> Result<Tidied, D::Failure>;
 
+    fn forget_tidied<P: Ports<D>>(
+        db: &D::Conn,
+        reader: &str,
+        book: &str,
+        now: i64,
+    ) -> Result<Vec<(String, i64)>, D::Failure>;
     fn export<P: Ports<D>>(db: &D::Conn, reader: &str, book: Option<&str>) -> Result<Value, D::Failure>;
     fn restore(db: &D::Conn, reader: &str, exported: &Value) -> Result<Restored, D::Failure>;
     fn exported_markdown<P: Ports<D>>(

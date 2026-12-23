@@ -42,6 +42,26 @@ pub struct Open {
     pub thinks: bool,
     pub saves: bool,
     pub thread: Option<String>,
+    pub pages: Pages,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Pages {
+    pub follows: bool,
+    pub page: Option<String>,
+    pub block: Option<String>,
+}
+
+impl Pages {
+    pub fn read(object: &Map<String, Value>, follows: bool) -> Self {
+        let named = |name| string(object, name).filter(|id| follows && (1..=64).contains(&id.len()));
+        let page = named("page");
+        Self {
+            follows,
+            block: named("block").filter(|_| page.is_some()),
+            page,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -100,6 +120,7 @@ pub fn opening(frame: Option<&str>) -> Opening {
         shows: live && open.get("shows") == Some(&Value::Bool(true)),
         thinks: live && open.get("thinks") == Some(&Value::Bool(true)),
         saves,
+        pages: Pages::read(&open, live && open.get("pages") == Some(&Value::Bool(true))),
         thread: string(&open, "thread").filter(|id| saves && (1..=64).contains(&id.len())),
     })
 }

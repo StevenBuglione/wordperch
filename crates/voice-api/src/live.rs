@@ -23,6 +23,26 @@ pub struct Asked {
     pub message: String,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OpenPage {
+    pub page: String,
+    pub block: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Said {
+    pub now: String,
+    pub before: String,
+    pub question: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Wrote {
+    pub page: String,
+    pub change: String,
+    pub revision: i64,
+}
+
 pub trait LiveTools: std::fmt::Debug + Send + Sync {
     fn offered(&self) -> Vec<LiveTool>;
     fn call(&self, name: &str, arguments: &str) -> Result<String, Unmet>;
@@ -31,6 +51,18 @@ pub trait LiveTools: std::fmt::Debug + Send + Sync {
     fn used(&self, _step: &str) {}
     fn question(&self) -> Pending<'static, Option<Asked>> {
         Box::pin(async { None })
+    }
+    fn page(&self) -> Option<OpenPage> {
+        None
+    }
+    fn said(&self) -> Pending<'static, Said> {
+        Box::pin(async { Said::default() })
+    }
+    fn wrote(&self, _wrote: Wrote) -> Pending<'static, bool> {
+        Box::pin(async { false })
+    }
+    fn picture(&self, _name: &str) -> Option<String> {
+        None
     }
 }
 

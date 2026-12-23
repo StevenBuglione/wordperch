@@ -86,6 +86,11 @@ final class ApiCalls {
     return _decode(() => AiTask.fromJson(_json(reply) as Json));
   }
 
+  Future<AiTask> retryReaderAiTask({required String id, String? reader}) async {
+    final reply = await api.call(Operation.retryReaderAiTask, path: {'id': id}, reader: reader);
+    return _decode(() => AiTask.fromJson(_json(reply) as Json));
+  }
+
   Future<AiModels> readerAiModels({String? reader}) async {
     final reply = await api.call(Operation.readerAiModels, reader: reader);
     return _decode(() => AiModels.fromJson(_json(reply) as Json));
@@ -2593,6 +2598,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.listReaderAiTasks, 200) => AiTasks.fromJson(json as Json),
     (Operation.readReaderAiTask, 200) => AiTask.fromJson(json as Json),
     (Operation.cancelReaderAiTask, 200) => AiTask.fromJson(json as Json),
+    (Operation.retryReaderAiTask, 200) => AiTask.fromJson(json as Json),
     (Operation.readerAiModels, 200) => AiModels.fromJson(json as Json),
     (Operation.readerAiModelFavorites, 200) => AiModelFavorites.fromJson(json as Json),
     (Operation.listReaderAiThreads, 200) => AiThreads.fromJson(json as Json),

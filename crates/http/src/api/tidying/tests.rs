@@ -3,6 +3,7 @@ use std::time::Duration;
 use axum::http::Method;
 use rusqlite::params;
 use serde_json::{Value, json};
+use wordperch_intelligence_api::usage::Privacy;
 use wordperch_jobs_api::Queue as _;
 use wordperch_notebook::Notebook;
 use wordperch_notebook_api::{Notebook as _, Search};
@@ -10,8 +11,10 @@ use wordperch_store::{Error, now};
 
 use super::super::ai::space::tests::script::{Step, say};
 use super::super::ai::space::tests::world::{ANN, BOB, BOOK, OTHER_BOOK, World, first_text};
+use super::super::ai_settings::receipts::kept_private;
 use super::super::jobs;
 use super::super::note_pages::tests::desk;
+use super::super::reader_data::forgotten;
 use super::{KIND, QUIET, round, spawn};
 use crate::{Ports, Services, Tested};
 
@@ -437,4 +440,112 @@ async fn it_is_off_until_the_server_is_told_otherwise() {
             if on { (1, 3) } else { (0, 0) }
         );
     }
+}
+
+fn notes_from(session: &Session, title: &str) -> i64 {
+    session.world.count(&format!(
+        "SELECT count(*) FROM notebook_page WHERE book_id='{BOOK}' AND title='{title}'"
+    ))
+}
+
+fn gone(tx: &rusqlite::Connection, forgets: bool, at: i64) -> wordperch_store::Result<Vec<(String, i64)>> {
+    if forgets {
+        return forgotten::<Tested>(tx, ANN, BOOK, at);
+    }
+    let private = Privacy {
+        revision: 0,
+        private: true,
+    };
+    kept_private::<Tested>(tx, ANN, BOOK, &private, at).map(|(_, pages)| pages)
+}
+
+#[tokio::test]
+async fn a_book_made_private_or_forgotten_takes_its_tidied_notes_along() {
+    for forgets in [false, true] {
+        let session = Session::new();
+        session.will(vec![Step::Fill(answer())]);
+        session.passes(0).await;
+        assert_eq!(notes_from(&session, "Mara"), 1);
+        let at = session.at;
+        let store = session.world.api.store().unwrap();
+        let changed = store.write(|tx| gone(tx, forgets, at)).unwrap();
+        assert_eq!(changed.len(), 3, "open pages are told");
+        assert_eq!(session.titles(), Vec::<String>::new());
+        assert_eq!(session.world.count("SELECT count(*) FROM notebook_change"), 0);
+        assert_eq!(session.world.count("SELECT count(*) FROM notebook_block"), 0);
+    }
+}
+
+async fn newest(session: &Session) -> Value {
+    session.world.get(ANN, "me/ai/tasks").await["recent"][0].clone()
+}
+
+async fn again(session: &Session, who: &str, id: &str) -> (u16, Value) {
+    let path = format!("me/ai/tasks/{id}/retry");
+    session.world.send(who, Method::POST, &path, None).await
+}
+
+async fn ended(session: &Session, id: &str) -> Value {
+    for _ in 0..500 {
+        let task = session.world.get(ANN, &format!("me/ai/tasks/{id}")).await;
+        if !["queued", "running"].contains(&task["status"].as_str().unwrap()) {
+            return task;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("the task never ended");
+}
+
+fn with_tidying() -> Session {
+    Session::on(World::set_up(|server| server.config.intelligence.tidying = true))
+}
+
+#[tokio::test]
+async fn a_failed_tidying_says_why_and_can_be_tried_again_once_per_try() {
+    let session = with_tidying();
+    session.will(vec![say(&["I would rather not."])]);
+    session.passes(0).await;
+    let failed = newest(&session).await;
+    assert_eq!((&failed["status"], &failed["kind"]), (&json!("failed"), &json!("tidy")));
+    let said = failed["error"]["message"].as_str().unwrap();
+    assert!(said.contains("nothing was added to your notebook"), "{said}");
+    assert_eq!(failed["retryable"], true);
+    let id = failed["id"].as_str().unwrap();
+    session.stopped(ANN, "e1", 5);
+    session.will(vec![Step::Fill(answer())]);
+    let (status, trying) = again(&session, ANN, id).await;
+    assert_eq!((status, &trying["title"]), (200, &failed["title"]), "{trying}");
+    let next = trying["id"].as_str().unwrap();
+    let (_, same) = again(&session, ANN, id).await;
+    assert_eq!(same["id"], next, "two taps are one try");
+    let done = ended(&session, next).await;
+    assert_eq!(done["status"], "done", "{done}");
+    assert_eq!((session.sent(), session.titles().len()), (2, 3));
+    assert_eq!(session.waiting().await, 0);
+}
+
+#[tokio::test]
+async fn only_the_readers_own_failed_tidying_can_be_tried_again() {
+    let session = with_tidying();
+    session.will(vec![Step::Fill(answer())]);
+    session.passes(0).await;
+    let done = newest(&session).await["id"].as_str().unwrap().to_owned();
+    let (status, refused) = again(&session, ANN, &done).await;
+    assert_eq!((status, &refused["code"]), (409, &json!("ai_task_not_retryable")));
+    assert_eq!(again(&session, BOB, &done).await.0, 404);
+    assert_eq!(again(&session, ANN, "nothing").await.0, 404);
+}
+
+#[tokio::test]
+async fn trying_again_after_the_book_was_made_private_sends_nothing() {
+    let session = with_tidying();
+    session.will(vec![say(&["I would rather not."])]);
+    session.passes(0).await;
+    let failed = newest(&session).await["id"].as_str().unwrap().to_owned();
+    let hide =
+        format!("INSERT INTO ai_book_policy(principal_id,book_id,revision,private) VALUES('{ANN}','{BOOK}',1,1)");
+    session.world.db.execute_batch(&hide).unwrap();
+    let (status, refused) = again(&session, ANN, &failed).await;
+    assert_eq!((status, &refused["error"]), (999, &json!("x")), "{refused}");
+    assert_eq!(session.sent(), 1);
 }

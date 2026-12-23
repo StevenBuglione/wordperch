@@ -14,6 +14,7 @@ use wordperch_testkit::library::data::{OWNER, READER};
 use super::super::super::super::Api;
 use super::super::super::super::ai_accounts::Held;
 use super::super::super::super::ai_turns::Desk;
+use super::super::super::super::note_pages;
 use super::super::super::super::served::tests::api;
 use super::super::super::{route, serve};
 use super::script::{Script, Step, entry};
@@ -201,8 +202,12 @@ impl World {
             .header(header::CONTENT_TYPE, "application/json")
             .body(body.map_or_else(Body::empty, |body| Body::from(body.to_string())))
             .unwrap();
-        let route = route(&method, local).unwrap_or_else(|| panic!("no route for {path}"));
-        let reply = Box::pin(serve(&self.api, request, route)).await.unwrap();
+        let reply = if let Some(page) = note_pages::route(&method, local) {
+            Box::pin(note_pages::serve(&self.api, request, page)).await.unwrap()
+        } else {
+            let route = route(&method, local).unwrap_or_else(|| panic!("no route for {path}"));
+            Box::pin(serve(&self.api, request, route)).await.unwrap()
+        };
         let status = reply.status().as_u16();
         let bytes = axum::body::to_bytes(reply.into_body(), usize::MAX).await.unwrap();
         (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
