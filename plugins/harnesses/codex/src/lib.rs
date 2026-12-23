@@ -15,6 +15,10 @@ use exec::Exec;
 use voice::Voice;
 use wordperch_harness::{Failure, Input, Operation, OperationKind, Output, Problem, Replies, Support, Translator};
 
+const ACTIONS: [&str; 9] = [
+    "pause", "continue", "back", "forward", "chapter", "return", "bookmark", "note", "undo",
+];
+
 #[derive(Debug)]
 enum Codex {
     Exec(Box<Exec>),
@@ -33,7 +37,7 @@ impl Translator for Codex {
             reasoning: false,
             chooses_model: true,
             images: false,
-            actions: vec!["bookmark".into()],
+            actions: ACTIONS.map(str::to_owned).to_vec(),
         }
     }
 

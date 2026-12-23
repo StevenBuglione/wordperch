@@ -6,15 +6,32 @@ use wordperch_core::utf16;
 pub mod session;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Place {
+    pub href: String,
+    pub offset: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Receipt {
+    pub id: String,
+    pub kind: String,
+    pub target: String,
+    pub undone: bool,
+    pub undoable: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Open {
     pub book: String,
     pub href: String,
     pub offset: i32,
+    pub until: Option<i32>,
     pub spoken: bool,
     pub agent: Option<String>,
     pub language: String,
     pub actions: Vec<String>,
     pub numbered: bool,
+    pub tracked: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,12 +70,18 @@ pub fn opening(frame: Option<&str>) -> Opening {
         book,
         href: string(&open, "href").unwrap_or_default(),
         offset,
+        until: whole(&open, "until"),
         spoken: string(&open, "replies").as_deref() != Some("text"),
         agent: short(string(&open, "agent")),
         language: short(string(&open, "language")).unwrap_or_default(),
         actions: named(open.get("actions")),
         numbered: open.get("numbered") == Some(&Value::Bool(true)),
+        tracked: open.get("tracked") == Some(&Value::Bool(true)),
     })
+}
+
+pub fn whole(object: &Map<String, Value>, name: &str) -> Option<i32> {
+    object.get(name)?.as_i64().and_then(|n| i32::try_from(n).ok())
 }
 
 fn short(text: Option<String>) -> Option<String> {
@@ -120,6 +143,8 @@ pub trait VoiceCalls<D: Db, I: Hosts<D>> {
         href: &str,
         offset: i32,
     ) -> Result<String, D::Failure>;
+    fn receipt(db: &D::Conn, reader: &str, id: &str, now: i64) -> Result<Receipt, D::Failure>;
+    fn undo<C: Config<D>>(db: &D::Conn, reader: &str, id: &str, now: i64) -> Result<Receipt, D::Failure>;
 }
 
 pub const NONE: &str = "No voice is set up on this server. The owner can add one in Admin, AI and X-Ray.";

@@ -278,6 +278,7 @@ pub struct Ports<S>(std::marker::PhantomData<fn() -> S>);
 
 impl<S: Services> wordperch_intelligence_api::config::Config<wordperch_store::Sqlite> for Ports<S> {
     type Permissions = S::AccountsPermissions;
+    type Bookmarks = S::LibraryBookmarks;
     type Notes = S::LibraryNotes;
     type Loans = S::LibraryLoans;
     type Events = S::LibraryEvents;

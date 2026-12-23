@@ -15,7 +15,7 @@ use wordperch_agents::service::Engines;
 use wordperch_intelligence::providers::codex::{CodexProvider, Times, Vault, compact};
 use wordperch_intelligence::providers::hosting::Hosting;
 use wordperch_intelligence::tasks::store::Tasks;
-use wordperch_intelligence::voice::session::Limits;
+use wordperch_intelligence::voice::session::{Limits, Reading};
 use wordperch_intelligence::voice::{self, Incoming, Outgoing, Talk, Wire};
 
 #[derive(Debug)]
@@ -240,6 +240,24 @@ impl World {
     }
 
     pub(crate) fn talk_with(&self, agent: Arc<dyn VoiceAgent>, reader: &str, limits: Limits, numbered: bool) -> Device {
+        let reading = Reading {
+            href: "c1.xhtml".into(),
+            offset: 0,
+            until: None,
+            tracked: false,
+            signed_in: Arc::new(|| true),
+        };
+        self.talk_reading(agent, reader, limits, numbered, reading)
+    }
+
+    pub(crate) fn talk_reading(
+        &self,
+        agent: Arc<dyn VoiceAgent>,
+        reader: &str,
+        limits: Limits,
+        numbered: bool,
+        reading: Reading,
+    ) -> Device {
         let (to, incoming) = mpsc::channel(16);
         let (outgoing, from) = mpsc::channel(16);
         let talk = Talk {
@@ -252,8 +270,9 @@ impl World {
             spoken: true,
             language: "en".into(),
             voice: None,
-            actions: vec!["bookmark".into()],
+            actions: wordperch_harness_api::ACTIONS.map(str::to_owned).to_vec(),
             numbered,
+            reading,
             limits,
         };
         let session = tokio::spawn(async move {

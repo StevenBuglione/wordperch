@@ -14,4 +14,24 @@ impl wordperch_intelligence_api::voice::VoiceCalls<wordperch_store::Sqlite, crat
     ) -> Result<String> {
         crate::voice::passage::<C>(db, reader, book, href, offset)
     }
+
+    #[inline]
+    fn receipt(
+        db: &Connection,
+        reader: &str,
+        id: &str,
+        now: i64,
+    ) -> Result<wordperch_intelligence_api::voice::Receipt> {
+        crate::voice::receipts::find(db, reader, id, now)
+    }
+
+    #[inline]
+    fn undo<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
+        db: &Connection,
+        reader: &str,
+        id: &str,
+        now: i64,
+    ) -> Result<wordperch_intelligence_api::voice::Receipt> {
+        crate::voice::receipts::undo::<C>(db, reader, id, now)
+    }
 }

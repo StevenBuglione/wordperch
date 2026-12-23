@@ -18,10 +18,12 @@ impl ActionGate {
         &self.offered
     }
 
-    pub const fn heard(&mut self, turn: u32, last: bool) {
+    pub fn heard(&mut self, turn: u32, last: bool) {
         if last {
             self.turn = Some(turn);
             self.taken = false;
+        } else if self.turn != Some(turn) {
+            self.turn = None;
         }
     }
 
@@ -56,6 +58,17 @@ mod tests {
         assert!(!gate.admits("bookmark", 2), "the reader stopped it");
         gate.heard(3, true);
         assert!(gate.admits("bookmark", 3));
+    }
+
+    #[test]
+    fn a_request_goes_stale_when_the_reader_speaks_again() {
+        let mut gate = ActionGate::new(vec!["back".into()]);
+        gate.heard(1, true);
+        gate.heard(2, false);
+        assert!(!gate.admits("back", 1), "the reader is saying something else");
+        gate.heard(2, true);
+        assert!(!gate.admits("back", 1));
+        assert!(gate.admits("back", 2));
     }
 
     #[test]

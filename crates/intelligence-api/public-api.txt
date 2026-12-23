@@ -91,6 +91,7 @@ catalog::trait OpenRouterList< D : Db , I : Hosts < D > >
 catalog::trait OpenRouterList< D : Db , I : Hosts < D > >::fn all (& self) -> impl Future < Output = Option < Vec < Model > > > + Send
 config::trait Config< D : Db >
 config::trait Config< D : Db >::type type Account : Account < D > ;
+config::trait Config< D : Db >::type type Bookmarks : Bookmarks < D > ;
 config::trait Config< D : Db >::type type Events : Events < D > ;
 config::trait Config< D : Db >::type type Evidence : Evidence < D > ;
 config::trait Config< D : Db >::type type Loans : Loans < D > ;
@@ -696,7 +697,9 @@ usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn set_privacy (db : & D ::
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn summary < C : Config < D > > (db : & D :: Conn , reader : & str , now : i64) -> Result < Summary , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn usage (db : & D :: Conn , reader : & str , now : i64) -> Result < Vec < Receipt > , D :: Failure >
 voice::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Opening { Open (Open) , Denied (& 'static str , & 'static str) , Dropped , }
-voice::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Open { pub book : String , pub href : String , pub offset : i32 , pub spoken : bool , pub agent : Option < String > , pub language : String , pub actions : Vec < String > , pub numbered : bool , }
+voice::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Open { pub book : String , pub href : String , pub offset : i32 , pub until : Option < i32 > , pub spoken : bool , pub agent : Option < String > , pub language : String , pub actions : Vec < String > , pub numbered : bool , pub tracked : bool , }
+voice::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Place { pub href : String , pub offset : i32 , }
+voice::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Receipt { pub id : String , pub kind : String , pub target : String , pub undone : bool , pub undoable : bool , }
 voice::const MAX_HREF: usize
 voice::const MAX_OFFSET: i32
 voice::const NONE: & str
@@ -710,6 +713,8 @@ voice::fn parse (text : & str) -> Option < Map < String , Value > >
 voice::fn passage_words (code : & str) -> & 'static str
 voice::fn place_valid (href : & str , offset : i32) -> bool
 voice::fn string (object : & Map < String , Value > , name : & str) -> Option < String >
+voice::fn whole (object : & Map < String , Value > , name : & str) -> Option < i32 >
+voice::session::# [derive (Clone)] pub struct Reading { pub href : String , pub offset : i32 , pub until : Option < i32 > , pub tracked : bool , pub signed_in : std :: sync :: Arc < dyn Fn () -> bool + Send + Sync > , }
 voice::session::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Limits { pub max : i64 , pub idle : i64 , pub listen : i64 , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Incoming { Text (String) , Binary (Vec < u8 >) , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Outgoing { Text (String) , Binary (Vec < u8 >) , Close (u16 , String) , }
@@ -724,8 +729,10 @@ voice::session::impl < D : Db , I : Hosts < D > >Talk < D , I > : std :: fmt :: 
 voice::session::impl < D : Db , I : Hosts < D > >Talk < D , I >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 voice::session::impl Limits : Default
 voice::session::impl Limits::fn default () -> Self
+voice::session::impl Reading : std :: fmt :: Debug
+voice::session::impl Reading::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 voice::session::pub struct Sample < D : Db , I : Hosts < D > > { pub tasks : std :: sync :: Arc < I :: Tasks > , pub agent : std :: sync :: Arc < dyn VoiceAgent > , pub reader : String , pub voice : Option < String > , pub language : String , }
-voice::session::pub struct Talk < D : Db , I : Hosts < D > > { pub tasks : std :: sync :: Arc < I :: Tasks > , pub agent : std :: sync :: Arc < dyn VoiceAgent > , pub reader : String , pub book : String , pub title : String , pub passage : String , pub spoken : bool , pub language : String , pub voice : Option < String > , pub actions : Vec < String > , pub numbered : bool , pub limits : Limits , }
+voice::session::pub struct Talk < D : Db , I : Hosts < D > > { pub tasks : std :: sync :: Arc < I :: Tasks > , pub agent : std :: sync :: Arc < dyn VoiceAgent > , pub reader : String , pub book : String , pub title : String , pub passage : String , pub spoken : bool , pub language : String , pub voice : Option < String > , pub actions : Vec < String > , pub numbered : bool , pub reading : Reading , pub limits : Limits , }
 voice::session::trait SessionCalls< D : Db , I : Hosts < D > >
 voice::session::trait SessionCalls< D : Db , I : Hosts < D > >::fn deny (socket : & impl Wire , code : & str , words : & str) -> impl Future < Output = () > + Send
 voice::session::trait SessionCalls< D : Db , I : Hosts < D > >::fn sample < C : Config < D > > (sample : Sample < D , I > , tell : impl FnOnce (Result < Vec < u8 > , Unheard >) + Send ,) -> impl Future < Output = () > + Send
@@ -737,3 +744,5 @@ voice::session::trait Wire::fn send (& self , frame : Outgoing) -> impl std :: f
 voice::session::trait Wire::fn text (& self , value : & serde_json :: Value) -> impl std :: future :: Future < Output = () > + Send
 voice::trait VoiceCalls< D : Db , I : Hosts < D > >
 voice::trait VoiceCalls< D : Db , I : Hosts < D > >::fn passage < C : Config < D > > (db : & D :: Conn , reader : & str , book : & str , href : & str , offset : i32 ,) -> Result < String , D :: Failure >
+voice::trait VoiceCalls< D : Db , I : Hosts < D > >::fn receipt (db : & D :: Conn , reader : & str , id : & str , now : i64) -> Result < Receipt , D :: Failure >
+voice::trait VoiceCalls< D : Db , I : Hosts < D > >::fn undo < C : Config < D > > (db : & D :: Conn , reader : & str , id : & str , now : i64) -> Result < Receipt , D :: Failure >

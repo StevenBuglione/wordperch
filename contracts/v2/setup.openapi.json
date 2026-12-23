@@ -8223,6 +8223,35 @@
         }
       }
     },
+    "/api/v2/me/voice/actions/{id}": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
+      "get": {
+        "operationId": "getMeVoiceAction",
+        "description": "What a voice action saved, for an app that lost the answer. Kept for a day, and only for the reader who asked.",
+        "responses": {
+          "200": {
+            "description": "What the action saved",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceReceipt"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "undoMeVoiceAction",
+        "description": "Undoes one note or bookmark saved by voice in the last hour, and nothing else. A note that was changed since is kept: `voice_action_changed`. Asking again gives the same receipt.",
+        "responses": {
+          "200": {
+            "description": "What the action saved",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceReceipt"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/me/voice/agents/{agent}/sample": {
       "parameters": [{"name": "agent", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
       "post": {
@@ -14499,11 +14528,26 @@
       "VoiceAction": {
         "type": "object",
         "description": "The reader asked for this action in the turn. The server has checked that it was offered and asked for once; the app carries it out.",
-        "required": ["type", "action", "turn"],
+        "required": ["type", "action"],
         "properties": {
           "type": {"type": "string", "const": "action"},
           "action": {"type": "string"},
-          "turn": {"type": "integer"}
+          "turn": {
+            "type": "integer",
+            "description": "The finished turn that asked. Missing when the reader agreed to a `question` instead."
+          },
+          "id": {
+            "type": "string",
+            "description": "Names this action, when actions are tracked. The app answers with `performed`."
+          },
+          "place": {
+            "$ref": "#/components/schemas/VoicePlace",
+            "description": "Where to go. The server has checked it against its own copy of the book."
+          },
+          "play": {
+            "type": "boolean",
+            "description": "Start reading aloud there. Only when the reader asked for that too."
+          }
         }
       },
       "VoiceAgentChange": {
@@ -14609,6 +14653,16 @@
           "answer": {"type": "integer", "description": "The answer's number, when answers are numbered."}
         }
       },
+      "VoiceAt": {
+        "type": "object",
+        "description": "Where the reader is now. Sent when they move during a talk, so the next action starts from there. Used only when actions are tracked.",
+        "required": ["type", "href", "offset"],
+        "properties": {
+          "type": {"type": "string", "const": "place"},
+          "href": {"type": "string"},
+          "offset": {"type": "integer"}
+        }
+      },
       "VoiceAvailability": {
         "type": "object",
         "additionalProperties": false,
@@ -14658,7 +14712,10 @@
           {"$ref": "#/components/schemas/VoiceText"},
           {"$ref": "#/components/schemas/VoiceCancel"},
           {"$ref": "#/components/schemas/VoiceChooseReplies"},
-          {"$ref": "#/components/schemas/VoiceEnd"}
+          {"$ref": "#/components/schemas/VoiceEnd"},
+          {"$ref": "#/components/schemas/VoiceAt"},
+          {"$ref": "#/components/schemas/VoicePerformed"},
+          {"$ref": "#/components/schemas/VoiceConfirm"}
         ],
         "discriminator": {
           "propertyName": "type",
@@ -14668,8 +14725,21 @@
             "text": "#/components/schemas/VoiceText",
             "cancel": "#/components/schemas/VoiceCancel",
             "replies": "#/components/schemas/VoiceChooseReplies",
-            "end": "#/components/schemas/VoiceEnd"
+            "end": "#/components/schemas/VoiceEnd",
+            "place": "#/components/schemas/VoiceAt",
+            "performed": "#/components/schemas/VoicePerformed",
+            "confirm": "#/components/schemas/VoiceConfirm"
           }
+        }
+      },
+      "VoiceConfirm": {
+        "type": "object",
+        "description": "The reader tapped an answer to a `question`. Saying yes or no does the same.",
+        "required": ["type", "id", "yes"],
+        "properties": {
+          "type": {"type": "string", "const": "confirm"},
+          "id": {"type": "string"},
+          "yes": {"type": "boolean"}
         }
       },
       "VoiceConnected": {
@@ -14763,6 +14833,10 @@
             "type": ["integer", "null"],
             "description": "Where in the chapter the reader is. Missing reads as -1."
           },
+          "until": {
+            "type": "integer",
+            "description": "Where the words the reader selected end, when they talk about a selection. A note is linked to exactly those words."
+          },
           "replies": {
             "oneOf": [{"$ref": "#/components/schemas/VoiceReplies"}, {"type": "null"}],
             "description": "Spoken unless `text`."
@@ -14777,13 +14851,85 @@
           "numbered": {
             "type": "boolean",
             "description": "Asks the server to number answers, so the app can drop what is left of one it stopped. Then `connected` says `numbered`, `answer` has its number, `speaking` comes before an answer's sound and `stopped` answers each `cancel`."
+          },
+          "tracked": {
+            "type": "boolean",
+            "description": "Says the app understands `question`, `unclear` and `outcome` and answers each `action` with `performed`. Without it only `bookmark` is offered, and the app saves it."
           }
+        }
+      },
+      "VoiceOutcome": {
+        "type": "object",
+        "description": "What became of an action. `done`: the reader app moved, paused or started. `saved`: stored and read back. `already`: that bookmark was there. `undone`, `dismissed`: nothing is kept. `edge`: already at the `first` or `last` passage or chapter. `failed`: nothing happened, with a safe code as the reason.",
+        "required": ["type", "id", "action", "state"],
+        "properties": {
+          "type": {"type": "string", "const": "outcome"},
+          "id": {"type": "string"},
+          "action": {"type": "string"},
+          "state": {"type": "string"},
+          "reason": {"type": "string"},
+          "place": {"$ref": "#/components/schemas/VoicePlace"},
+          "playing": {"type": "boolean"},
+          "undo": {
+            "type": "boolean",
+            "description": "The reader can take it back: `DELETE /api/v2/me/voice/actions/{id}` for a note or bookmark, or the place they came from after a move."
+          }
+        }
+      },
+      "VoicePerformed": {
+        "type": "object",
+        "description": "What the app did with a numbered `action`: whether it did it, where the reader is now and whether the book is being read aloud. The server answers with `outcome`.",
+        "required": ["type", "id", "done"],
+        "properties": {
+          "type": {"type": "string", "const": "performed"},
+          "id": {"type": "string"},
+          "done": {"type": "boolean"},
+          "href": {"type": "string"},
+          "offset": {"type": "integer"},
+          "playing": {"type": "boolean"}
+        }
+      },
+      "VoicePlace": {
+        "type": "object",
+        "description": "A place in the book.",
+        "required": ["href", "offset"],
+        "properties": {
+          "href": {"type": "string", "description": "The chapter, as the book names it."},
+          "offset": {"type": "integer", "description": "Where in the chapter, in UTF-16 units."}
         }
       },
       "VoiceProblem": {
         "type": "string",
         "description": "Why an agent can't be used now.",
         "enum": ["off", "not_for_you", "signed_out", "unavailable"]
+      },
+      "VoiceQuestion": {
+        "type": "object",
+        "description": "Nothing has happened yet: the reader must agree first. For `note` it shows the words, the passage and the place that would be saved. For a move it is a place past what they have read. A yes by voice counts only in what they say next.",
+        "required": ["type", "id", "action", "place"],
+        "properties": {
+          "type": {"type": "string", "const": "question"},
+          "id": {"type": "string"},
+          "action": {"type": "string"},
+          "place": {"$ref": "#/components/schemas/VoicePlace"},
+          "words": {"type": "string", "description": "The reader's own words, for a note."},
+          "quote": {"type": "string", "description": "The passage the note would be linked to."}
+        }
+      },
+      "VoiceReceipt": {
+        "type": "object",
+        "description": "What one voice action saved. An app that lost the answer reads this instead of asking for the action again.",
+        "required": ["id", "action", "target", "undone", "undoable"],
+        "properties": {
+          "id": {"type": "string"},
+          "action": {"type": "string", "description": "`note` or `bookmark`."},
+          "target": {"type": "string", "description": "The note's or bookmark's id."},
+          "undone": {"type": "boolean"},
+          "undoable": {
+            "type": "boolean",
+            "description": "False once it is undone, an hour old, or when the bookmark was already there."
+          }
+        }
       },
       "VoiceReplies": {
         "type": "string",
@@ -14810,6 +14956,9 @@
           {"$ref": "#/components/schemas/VoiceSpeaking"},
           {"$ref": "#/components/schemas/VoiceStopped"},
           {"$ref": "#/components/schemas/VoiceAction"},
+          {"$ref": "#/components/schemas/VoiceQuestion"},
+          {"$ref": "#/components/schemas/VoiceUnclear"},
+          {"$ref": "#/components/schemas/VoiceOutcome"},
           {"$ref": "#/components/schemas/VoiceDropped"},
           {"$ref": "#/components/schemas/VoiceDenied"},
           {"$ref": "#/components/schemas/VoiceEnded"}
@@ -14823,6 +14972,9 @@
             "speaking": "#/components/schemas/VoiceSpeaking",
             "stopped": "#/components/schemas/VoiceStopped",
             "action": "#/components/schemas/VoiceAction",
+            "question": "#/components/schemas/VoiceQuestion",
+            "unclear": "#/components/schemas/VoiceUnclear",
+            "outcome": "#/components/schemas/VoiceOutcome",
             "dropped": "#/components/schemas/VoiceDropped",
             "denied": "#/components/schemas/VoiceDenied",
             "ended": "#/components/schemas/VoiceEnded"
@@ -14901,6 +15053,12 @@
         "description": "A typed question, at most 2000 characters. Missing or blank text is ignored.",
         "required": ["type"],
         "properties": {"type": {"type": "string", "const": "text"}, "text": {"type": ["string", "null"]}}
+      },
+      "VoiceUnclear": {
+        "type": "object",
+        "description": "The reader seemed to ask for something, but it isn't clear what, so nothing happened. `reason` is `action`, `back` (a paragraph, or to where they were), `chapter`, `passage` or `words` (an empty note).",
+        "required": ["type", "reason"],
+        "properties": {"type": {"type": "string", "const": "unclear"}, "reason": {"type": "string"}}
       },
       "WordLocation": {
         "type": "object",
