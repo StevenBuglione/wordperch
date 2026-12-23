@@ -1,49 +1,74 @@
 use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::sync::{Arc, LazyLock};
+use std::sync::Arc;
 
-use regex::{Captures, Regex};
 use unicode_general_category::{GeneralCategory as G, get_general_category};
 use wordperch_core::utf16;
+
+use chapters::chapters;
+use scripts::{han, kana, signs, unspaced};
+
+mod chapters;
+mod scripts;
 
 pub const RUN: usize = 6;
 const LEAST_WORDS: usize = 400;
 const NOUNS_IN: usize = 8;
+const KANA_IN: usize = 20;
 
-static CHAPTER: LazyLock<Option<Regex>> = LazyLock::new(|| {
-    let labels = r"chapters?|ch\.|cap[ií]tulos?|chapitres?|kapitel[ns]?|capitol[oi]|глав[аеуы]|الفصل";
-    let more = r"\s*(?:-|–|to|and|a|y|bis|und)\s*([0-9]{1,4})";
-    Regex::new(&format!(r"(?i)\b(?:{labels})\s+([0-9]{{1,4}}|\p{{L}}+)(?:{more})?")).ok()
-});
-
-const NUMBERS: [(i32, &[&str]); 27] = [
-    (1, &["one", "uno", "eins"]),
-    (2, &["two", "dos", "zwei"]),
-    (3, &["three", "tres", "drei"]),
-    (4, &["four", "cuatro", "vier"]),
-    (5, &["five", "cinco", "fünf"]),
-    (6, &["six", "seis", "sechs"]),
-    (7, &["seven", "siete", "sieben"]),
-    (8, &["eight", "ocho", "acht"]),
-    (9, &["nine", "nueve", "neun"]),
-    (10, &["ten", "diez", "zehn"]),
-    (11, &["eleven", "once", "elf"]),
-    (12, &["twelve", "doce", "zwölf"]),
-    (13, &["thirteen", "trece", "dreizehn"]),
-    (14, &["fourteen", "catorce", "vierzehn"]),
-    (15, &["fifteen", "quince", "fünfzehn"]),
-    (16, &["sixteen", "dieciséis", "sechzehn"]),
-    (17, &["seventeen", "diecisiete", "siebzehn"]),
-    (18, &["eighteen", "dieciocho", "achtzehn"]),
-    (19, &["nineteen", "diecinueve", "neunzehn"]),
-    (20, &["twenty", "veinte", "zwanzig"]),
-    (30, &["thirty", "treinta", "dreißig"]),
-    (40, &["forty", "cuarenta", "vierzig"]),
-    (50, &["fifty", "cincuenta", "fünfzig"]),
-    (60, &["sixty", "sesenta", "sechzig"]),
-    (70, &["seventy", "setenta", "siebzig"]),
-    (80, &["eighty", "ochenta", "achtzig"]),
-    (90, &["ninety", "noventa", "neunzig"]),
+const ASIDE: [&str; 52] = [
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+    "arabic",
+    "chinese",
+    "czech",
+    "danish",
+    "dutch",
+    "english",
+    "finnish",
+    "french",
+    "gaelic",
+    "german",
+    "greek",
+    "hebrew",
+    "hindi",
+    "hungarian",
+    "irish",
+    "italian",
+    "japanese",
+    "korean",
+    "latin",
+    "norwegian",
+    "persian",
+    "polish",
+    "portuguese",
+    "romanian",
+    "russian",
+    "sanskrit",
+    "spanish",
+    "swedish",
+    "thai",
+    "turkish",
+    "ukrainian",
+    "vietnamese",
+    "welsh",
 ];
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -54,6 +79,9 @@ pub enum Writing {
     Latin,
     Other,
     WithoutCapitals,
+    Chinese,
+    Japanese,
+    WithoutSpaces,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -67,6 +95,7 @@ pub struct Ahead {
 #[derive(Debug, Clone, Default)]
 pub struct Met {
     words: HashSet<String>,
+    aside: HashSet<String>,
     runs: HashSet<u64>,
     up_to: i32,
 }
@@ -95,6 +124,21 @@ struct Seen {
     capital: usize,
 }
 
+impl Writing {
+    const fn unspaced(self) -> bool {
+        matches!(self, Self::Chinese | Self::Japanese | Self::WithoutSpaces)
+    }
+
+    const fn run(self) -> usize {
+        match self {
+            Self::Chinese => 8,
+            Self::Japanese => 10,
+            Self::WithoutSpaces => 16,
+            Self::Unreadable | Self::Nothing | Self::Latin | Self::Other | Self::WithoutCapitals => RUN,
+        }
+    }
+}
+
 impl Past {
     pub fn word(&self) -> Option<&str> {
         match self {
@@ -113,25 +157,32 @@ const fn quote(c: char) -> bool {
     matches!(c, '\'' | '\u{2019}')
 }
 
+fn mark(c: char) -> bool {
+    matches!(get_general_category(c), G::NonspacingMark | G::SpacingMark)
+}
+
 pub fn inside(c: char) -> bool {
-    utf16::is_letter_or_digit(c) || matches!(get_general_category(c), G::NonspacingMark | G::SpacingMark)
+    utf16::is_letter_or_digit(c) || mark(c)
 }
 
 pub fn words(text: &str) -> Vec<Word<'_>> {
     let mut out = Vec::new();
     let (mut at, mut opens) = (0, true);
-    let mut begun: Option<(usize, usize)> = None;
+    let mut begun: Option<(usize, usize, bool)> = None;
     for (byte, c) in text.char_indices().chain([(text.len(), ' ')]) {
-        match begun {
-            None if inside(c) => begun = Some((byte, at)),
-            None => opens |= !joins(c),
-            Some(_) if inside(c) || quote(c) => {}
-            Some((from, at)) => {
+        let (whole, alone) = (inside(c), unspaced(c) && !mark(c));
+        if let Some((from, units, one)) = begun {
+            let goes_on = if one { mark(c) } else { !alone && (whole || quote(c)) };
+            if !goes_on {
                 let said = text.get(from..byte).unwrap_or_default().trim_end_matches(quote);
-                out.push(Word { at, said, opens });
-                begun = None;
-                opens = !joins(c);
+                out.push(Word { at: units, said, opens });
+                (begun, opens) = (None, false);
             }
+        }
+        if begun.is_none() && whole {
+            begun = Some((byte, at, alone));
+        } else if begun.is_none() {
+            opens |= !joins(c);
         }
         at += c.len_utf16();
     }
@@ -174,45 +225,29 @@ fn run(words: &[String]) -> u64 {
     hasher.finish()
 }
 
-fn runs(text: &str) -> Vec<u64> {
-    plain(text).windows(RUN).map(run).collect()
+fn runs(text: &str, length: usize) -> Vec<u64> {
+    plain(text).windows(length).map(run).collect()
 }
 
 fn writing(texts: &[&str]) -> Option<Writing> {
     let (mut all, mut cased, mut latin) = (0_usize, 0_usize, 0_usize);
+    let (mut close, mut japanese) = (0_usize, 0_usize);
     for c in texts.iter().flat_map(|text| text.chars()).filter(|c| c.is_alphabetic()) {
         all += 1;
         cased += usize::from(c.is_lowercase() || c.is_uppercase());
         latin += usize::from(c < '\u{250}');
+        close += usize::from(unspaced(c));
+        japanese += usize::from(kana(c));
     }
     match all {
         0 => None,
+        _ if close * 2 > all && japanese * KANA_IN > all => Some(Writing::Japanese),
+        _ if close * 2 > all && texts.iter().any(|text| text.contains(han)) => Some(Writing::Chinese),
+        _ if close * 2 > all => Some(Writing::WithoutSpaces),
         _ if cased * 2 < all => Some(Writing::WithoutCapitals),
         _ if latin * 2 > all => Some(Writing::Latin),
         _ => Some(Writing::Other),
     }
-}
-
-fn number(told: &str) -> Option<i32> {
-    let told = told.to_lowercase();
-    let named = || NUMBERS.iter().find(|(_, names)| names.contains(&told.as_str()));
-    told.parse().ok().or_else(|| named().map(|(number, _)| *number))
-}
-
-fn chapters(text: &str) -> (Vec<i32>, String) {
-    let mut found = Vec::new();
-    let Some(chapter) = CHAPTER.as_ref() else {
-        return (found, text.to_owned());
-    };
-    let rest = chapter.replace_all(text, |told: &Captures<'_>| {
-        let numbers = [1, 2].map(|group| told.get(group).and_then(|one| number(one.as_str())));
-        let before = found.len();
-        found.extend(numbers.into_iter().flatten());
-        let whole = told.get(0).map_or("", |whole| whole.as_str());
-        if found.len() > before { "0" } else { whole }.to_owned()
-    });
-    let rest = rest.into_owned();
-    (found, rest)
 }
 
 impl Ahead {
@@ -228,9 +263,22 @@ impl Ahead {
             }
         }
         let new = |one: &Seen| one.capital > 0 && one.small == 0 || one.within > one.small;
-        let names = seen.into_iter().filter(|(_, one)| new(one)).map(|(word, _)| word);
-        let mut unread: HashSet<u64> = ahead.iter().flat_map(|text| runs(text)).collect();
-        for known in read.iter().flat_map(|text| runs(text)) {
+        let mut names: HashSet<String> = seen
+            .into_iter()
+            .filter(|(_, one)| new(one))
+            .map(|(word, _)| word)
+            .collect();
+        let writing = writing(ahead).unwrap_or(if read.is_empty() {
+            Writing::Unreadable
+        } else {
+            Writing::Nothing
+        });
+        if writing.unspaced() {
+            names.extend(scripts::names(read, ahead));
+        }
+        let length = writing.run();
+        let mut unread: HashSet<u64> = ahead.iter().flat_map(|text| runs(text, length)).collect();
+        for known in read.iter().flat_map(|text| runs(text, length)) {
             unread.remove(&known);
         }
         let (mut counted, mut capitals) = (0_usize, 0_usize);
@@ -241,14 +289,10 @@ impl Ahead {
             }
         }
         Self {
-            names: names.collect(),
+            names,
             capital_nouns: counted >= LEAST_WORDS && capitals * NOUNS_IN >= counted,
             runs: Arc::new(unread),
-            writing: writing(ahead).unwrap_or(if read.is_empty() {
-                Writing::Unreadable
-            } else {
-                Writing::Nothing
-            }),
+            writing,
         }
     }
 
@@ -260,7 +304,7 @@ impl Ahead {
             }
             let said: Vec<String> = before.iter().cloned().chain(plain(text)).collect();
             let unread = |run: &u64| self.runs.contains(run) && !met.runs.contains(run);
-            if said.windows(RUN).map(run).any(|run| unread(&run)) {
+            if said.windows(self.writing.run()).map(run).any(|run| unread(&run)) {
                 return Err(Past::Words);
             }
         }
@@ -272,16 +316,22 @@ impl Ahead {
         if let Some((name, _)) = capitals().find(|(part, _)| self.names.contains(&part.to_lowercase())) {
             return Err(Past::Name((*name).to_owned()));
         }
+        let unmet = |sign: &&str| self.names.contains(*sign) && !met.words.contains(*sign);
+        if self.writing.unspaced()
+            && let Some(name) = signs(text).find(unmet)
+        {
+            return Err(Past::Name(name.to_owned()));
+        }
         let stranger = capitals()
-            .find(|(_, opens)| !opens && !self.capital_nouns)
+            .find(|(part, opens)| !opens && !self.capital_nouns && !met.aside(part))
             .map(|(word, _)| (*word).to_owned());
         let unsure = || {
-            let word = new
-                .iter()
-                .find(|(part, _)| part.contains(|c: char| !c.is_ascii_digit()));
+            let word = new.iter().find(|(part, _)| part.contains(|c: char| !c.is_numeric()));
             Err(Past::Unsure(word.map(|(part, _)| (*part).to_owned())))
         };
         match (self.writing, writing(&[text])) {
+            (book, Some(told)) if book.unspaced() && told.unspaced() => Err(Past::Unsure(None)),
+            (book, None) if book.unspaced() => Err(Past::Unsure(None)),
             (Writing::Unreadable, _) | (Writing::WithoutCapitals, None | Some(Writing::WithoutCapitals)) => unsure(),
             (book, Some(told)) if book != told && book != Writing::Nothing => Err(Past::Script(stranger)),
             (_, _) => stranger.map_or(Ok(()), |word| Err(Past::Stranger(word))),
@@ -292,11 +342,39 @@ impl Ahead {
 impl Met {
     pub fn new(read: &[&str], said: &[&str], up_to: Option<i32>) -> Self {
         let words = read.iter().chain(said).flat_map(|text| parts(text));
+        let words = words.map(|(part, _)| part.to_lowercase());
+        let signs = said.iter().flat_map(|text| signs(text)).map(str::to_owned);
+        let lengths = [
+            Writing::Latin,
+            Writing::Chinese,
+            Writing::Japanese,
+            Writing::WithoutSpaces,
+        ]
+        .map(Writing::run);
+        let runs = |length: usize| said.iter().flat_map(move |text| runs(text, length));
         Self {
-            words: words.map(|(part, _)| part.to_lowercase()).collect(),
-            runs: said.iter().flat_map(|text| runs(text)).collect(),
+            words: words.chain(signs).collect(),
+            aside: HashSet::new(),
+            runs: lengths.into_iter().flat_map(runs).collect(),
             up_to: up_to.unwrap_or(0),
         }
+    }
+
+    #[must_use]
+    pub fn setting_aside(mut self, words: &[&str]) -> Self {
+        let found = words.iter().flat_map(|text| parts(text));
+        self.aside.extend(found.map(|(part, _)| part.to_lowercase()));
+        self
+    }
+
+    fn aside(&self, word: &str) -> bool {
+        let word = word.to_lowercase();
+        ASIDE.contains(&word.as_str()) || self.aside.contains(&word)
+    }
+
+    pub fn named(&self, text: &str) -> bool {
+        let named = |(part, opens): &(&str, bool)| !opens && capital(part) && !self.aside(part);
+        parts(text).iter().any(named)
     }
 }
 

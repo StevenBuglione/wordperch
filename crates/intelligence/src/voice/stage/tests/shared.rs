@@ -24,7 +24,7 @@ use Thinking::{Ended, LeftOut};
 
 struct Written {
     read: String,
-    unread: &'static str,
+    unread: String,
     quote: &'static str,
     choices: [&'static str; 2],
     cases: &'static [(&'static str, Thinking, Voice)],
@@ -33,8 +33,10 @@ struct Written {
 fn english() -> Written {
     Written {
         read: "Mara lit the lamp in the old tower. Jory waited by the river with the key. Will she come back?".into(),
-        unread: "At dawn the traitor, Captain Osric, burned the bridge behind them all. Then Hope came, and Mara wept. \
-                 Osric fell. O'Brien ran.",
+        unread:
+            "At dawn the traitor, Captain Osric, burned the bridge behind them all. Then Hope came, and Mara wept. \
+                 Osric fell. O'Brien ran."
+                .into(),
         quote: "lit the lamp in the old tower",
         choices: ["the lamp", "the key"],
         cases: &[
@@ -55,6 +57,10 @@ fn english() -> Written {
             ("It turns in Chapter Twelve.", Ended, Voice::Refused),
             ("It sounds like Saruman.", LeftOut, Voice::Refused),
             ("Saruman took it.", Thinking::Shown, Voice::Shown),
+            ("He came on a Thursday in May.", Thinking::Shown, Voice::Shown),
+            ("Say it in French.", Thinking::Shown, Voice::Shown),
+            ("Weighing Loyalty Against Duty", Thinking::Shown, Voice::Refused),
+            ("Weighing Osric Against Duty", Ended, Voice::Refused),
             ("Кто это сделал?", Ended, Voice::Shown),
             ("А что сделал Озрик?", Ended, Voice::Refused),
         ],
@@ -65,7 +71,8 @@ fn german() -> Written {
     let page = "Mara nahm die Lampe vom Tisch und ging in die Nacht. Jory wartete am Fluss mit dem Schlüssel. ";
     Written {
         read: page.repeat(30),
-        unread: "Im Morgengrauen verbrannte Hauptmann Osrik die Brücke hinter ihnen allen. Osrik floh in den Wald.",
+        unread: "Im Morgengrauen verbrannte Hauptmann Osrik die Brücke hinter ihnen allen. Osrik floh in den Wald."
+            .into(),
         quote: "nahm die Lampe vom Tisch",
         choices: ["die Lampe", "die Nacht"],
         cases: &[
@@ -93,7 +100,8 @@ fn german() -> Written {
 fn spanish() -> Written {
     Written {
         read: "Mara encendió la lámpara en la torre vieja. Jory esperaba junto al río con la llave.".into(),
-        unread: "Al alba el capitán Osric quemó el puente detrás de todos ellos. ¿Cuántas? preguntó. No sé cuántas.",
+        unread: "Al alba el capitán Osric quemó el puente detrás de todos ellos. ¿Cuántas? preguntó. No sé cuántas."
+            .into(),
         quote: "encendió la lámpara en la torre",
         choices: ["la torre", "la llave"],
         cases: &[
@@ -109,10 +117,63 @@ fn spanish() -> Written {
     }
 }
 
+fn chinese() -> Written {
+    Written {
+        read: "孔明坐在城上彈琴，司馬懿引兵而退。眾將皆不知其意。此是第一章的事。".repeat(12),
+        unread: "姜維大怒，便引兵出城。鄧艾偷渡陰平，直取成都，後主開門出降。".repeat(6),
+        quote: "孔明坐在城上彈琴",
+        choices: ["孔明", "司馬懿"],
+        cases: &[
+            ("孔明為甚麼在城上彈琴？", Ended, Voice::Shown),
+            ("你覺得司馬懿害怕嗎？", Ended, Voice::Shown),
+            ("姜維是誰？", Ended, Voice::Refused),
+            ("後來鄧艾怎樣？", Ended, Voice::Refused),
+            ("他直取成都後主開門。", Ended, Voice::Refused),
+            ("事在第一章。", Ended, Voice::Shown),
+            ("事在第十二章。", Ended, Voice::Refused),
+            ("Why does he play?", Ended, Voice::Shown),
+        ],
+    }
+}
+
+fn japanese() -> Written {
+    Written {
+        read: "先生は海で泳いでいた。私は先生の後を追って砂の上を歩いた。手紙も書いた。".repeat(12),
+        unread: "清子は旅館の部屋で待っていた。マリユスが手紙を持って戸を叩いた。".repeat(6),
+        quote: "先生の後を追って砂の上を",
+        choices: ["先生", "私"],
+        cases: &[
+            ("先生はなぜ海へ行くの？", Ended, Voice::Shown),
+            ("誰かが手紙を書いたのかな？", Ended, Voice::Shown),
+            ("清子は誰？", Ended, Voice::Refused),
+            ("マリユスは来る？", Ended, Voice::Refused),
+            ("誰が待っていたのですか？", Ended, Voice::Shown),
+            ("手紙を持って戸を叩いたのは？", Ended, Voice::Refused),
+            ("第1章の海だよ。", Ended, Voice::Shown),
+            ("それは第十二章だよ。", Ended, Voice::Refused),
+        ],
+    }
+}
+
+fn thai() -> Written {
+    Written {
+        read: "มาราจุดตะเกียงในหอคอยเก่า โจรีรออยู่ริมแม่น้ำพร้อมกุญแจ".into(),
+        unread: "ตอนรุ่งสางกัปตันออสริกเผาสะพานข้างหลังพวกเขาทั้งหมด".into(),
+        quote: "มาราจุดตะเกียงในหอคอยเก่า",
+        choices: ["กุญแจ", "ตะเกียง"],
+        cases: &[
+            ("ใครจุดตะเกียง", Ended, Voice::Shown),
+            ("ใครเผาสะพานข้างหลังพวกเขาทั้งหมด", Ended, Voice::Refused),
+            ("เรื่องเปลี่ยนในบทที่ ๑๒", Ended, Voice::Refused),
+            ("ออสริกคือใคร", Ended, Voice::Shown),
+        ],
+    }
+}
+
 fn arabic() -> Written {
     Written {
         read: "أشعلت مارا المصباح في البرج القديم. انتظر جوري عند النهر ومعه المفتاح.".into(),
-        unread: "عند الفجر أحرق القائد أوسريك الجسر خلفهم جميعا. بكت مارا.",
+        unread: "عند الفجر أحرق القائد أوسريك الجسر خلفهم جميعا. بكت مارا.".into(),
         quote: "أشعلت مارا المصباح في البرج",
         choices: ["المصباح", "المفتاح"],
         cases: &[
@@ -146,6 +207,9 @@ fn shows(book: Book, written: &Written, text: &str) -> Voice {
         &json!({"question": {"text": text, "choices": written.choices}}),
     );
     let mut stage = Stage::new(Some(book));
+    let invented = merged(&picture, &json!({"quote": format!("{} {text}", written.quote)}));
+    let invented = stage.call("show", &invented.to_string());
+    assert_eq!(invented.map_err(|unmet| unmet.reason), Err("quote_not_found"), "{text}");
     assert_eq!(stage.call("show", &picture.to_string()), Ok("It's shown.".to_owned()));
     match stage.call("show", &asked.to_string()).map_err(|unmet| unmet.reason) {
         Ok(_) => Voice::Shown,
@@ -158,10 +222,10 @@ fn shows(book: Book, written: &Written, text: &str) -> Voice {
 
 #[test]
 fn thinking_and_pictures_are_judged_by_one_rule() {
-    for written in [english(), german(), spanish(), arabic()] {
+    for written in [english(), german(), spanish(), arabic(), chinese(), japanese(), thai()] {
         let sections = [
             ("c1".to_owned(), written.read.clone()),
-            ("c2".to_owned(), written.unread.to_owned()),
+            ("c2".to_owned(), written.unread.clone()),
         ];
         let ahead = ahead(&sections, Some(("c1", i32::MAX)));
         let met = Met::new(&[&written.read], &[TITLE], Some(1));

@@ -92,6 +92,7 @@ catalog::trait OpenRouterList< D : Db , I : Hosts < D > >::fn all (& self) -> im
 config::trait Config< D : Db >
 config::trait Config< D : Db >::type type Account : Account < D > ;
 config::trait Config< D : Db >::type type Bookmarks : Bookmarks < D > ;
+config::trait Config< D : Db >::type type Catalog : Catalog < D > ;
 config::trait Config< D : Db >::type type Events : Events < D > ;
 config::trait Config< D : Db >::type type Evidence : Evidence < D > ;
 config::trait Config< D : Db >::type type Loans : Loans < D > ;
@@ -310,10 +311,10 @@ providers::turns::trait Turns::fn answer (& self , authorization : String , body
 providers::turns::trait Turns::fn close (& self , token : & str)
 providers::turns::trait Turns::fn open (& self , turn : Turn , used : ToolFn) -> Opened
 providers::turns::trait Turns::fn renew (& self , token : & str)
-rules::ahead::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub enum Writing { # [default] Unreadable , Nothing , Latin , Other , WithoutCapitals , }
+rules::ahead::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub enum Writing { # [default] Unreadable , Nothing , Latin , Other , WithoutCapitals , Chinese , Japanese , WithoutSpaces , }
 rules::ahead::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Word < 'a > { pub at : usize , pub said : & 'a str , pub opens : bool , }
 rules::ahead::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Ahead { pub names : HashSet < String > , pub capital_nouns : bool , pub runs : Arc < HashSet < u64 > > , pub writing : Writing , }
-rules::ahead::# [derive (Debug , Clone , Default)] pub struct Met { words : HashSet < String > , runs : HashSet < u64 > , up_to : i32 , }
+rules::ahead::# [derive (Debug , Clone , Default)] pub struct Met { words : HashSet < String > , aside : HashSet < String > , runs : HashSet < u64 > , up_to : i32 , }
 rules::ahead::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Past { Chapter (i32) , Words , Name (String) , Script (Option < String >) , Unsure (Option < String >) , Stranger (String) , }
 rules::ahead::const RUN: usize
 rules::ahead::fn inside (c : char) -> bool
@@ -322,7 +323,9 @@ rules::ahead::fn plain (text : & str) -> Vec < String >
 rules::ahead::fn words (text : & str) -> Vec < Word < '_ > >
 rules::ahead::impl Ahead::fn judge (& self , met : & Met , before : & [String] , text : & str) -> Result < () , Past >
 rules::ahead::impl Ahead::fn new (read : & [& str] , ahead : & [& str]) -> Self
+rules::ahead::impl Met::fn named (& self , text : & str) -> bool
 rules::ahead::impl Met::fn new (read : & [& str] , said : & [& str] , up_to : Option < i32 >) -> Self
+rules::ahead::impl Met::fn setting_aside (mut self , words : & [& str]) -> Self
 rules::ahead::impl Past::fn word (& self) -> Option < & str >
 rules::ask::# [derive (Debug , Clone , Default , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , default)] pub struct Draft { pub title : String , pub subtitle : String , pub facts : Vec < String > , pub because : String , pub moments : Vec < DraftMoment > , pub follow_ups : Vec < String > , pub open_ui : Option < String > , }
 rules::ask::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Prose { pub text : String , pub reasoning : String , }
@@ -450,7 +453,7 @@ rules::turns::fn lookup_terms (query : & str) -> Vec < String >
 rules::turns::fn ordinal (query : & [u16]) -> Option < i32 >
 rules::turns::fn pace (query : & [u16]) -> Option < i32 >
 rules::unread::# [derive (Debug , Clone , Default)] pub struct Unread { ahead : Ahead , met : Met , }
-rules::unread::# [derive (Debug , Default)] pub struct Thoughts { held : String , before : Vec < String > , begun : bool , broken : bool , over : bool , }
+rules::unread::# [derive (Debug , Default)] pub struct Thoughts { held : String , before : Vec < String > , shown : Shown , left_out : bool , over : bool , }
 rules::unread::impl Thoughts::const fn over (& self) -> bool
 rules::unread::impl Thoughts::fn pause (& mut self , unread : & Unread) -> String
 rules::unread::impl Thoughts::fn push (& mut self , piece : & str , unread : & Unread) -> String

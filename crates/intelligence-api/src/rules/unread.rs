@@ -3,9 +3,21 @@ use std::sync::LazyLock;
 use regex::Regex;
 use wordperch_core::utf16;
 
-use super::ahead::{Ahead, Met, Past, RUN, plain};
+use super::ahead::{Ahead, Met, Past, RUN, plain, words};
 
 const LONGEST_SENTENCE: usize = 600;
+const SMALL_WORD: usize = 3;
+const LEAST_HEADING: usize = 3;
+const LINKS: [&str; 14] = [
+    "and", "but", "so", "then", "or", "y", "pero", "und", "aber", "et", "mais", "e", "ma", "because",
+];
+const PRONOUNS: [&str; 62] = [
+    "he", "she", "they", "it", "him", "her", "them", "his", "hers", "its", "their", "theirs", "this", "that", "these",
+    "those", "who", "whose", "él", "ella", "ellos", "ellas", "ello", "esto", "eso", "este", "esta", "ese", "esa", "su",
+    "sus", "er", "sie", "es", "ihr", "ihre", "ihm", "ihn", "sein", "seine", "dieser", "diese", "dieses", "il", "elle",
+    "ils", "elles", "ce", "cela", "cette", "son", "sa", "ses", "leur", "leurs", "lui", "lei", "loro", "egli", "suo",
+    "sua", "questo",
+];
 
 static ENDS: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r#"[.!?…。！？]+["'”’»)\]*_]*\s|\n"#).ok());
 
@@ -30,12 +42,49 @@ impl Unread {
     }
 }
 
+fn follows(sentence: &str, met: &Met) -> bool {
+    let found = plain(sentence);
+    let first = found.iter().find(|word| !LINKS.contains(&word.as_str()));
+    let first = first.and_then(|word| word.split('\'').next());
+    first.is_some_and(|word| PRONOUNS.contains(&word)) && !met.named(sentence)
+}
+
+fn heading(sentence: &str) -> bool {
+    let sentence = sentence.trim();
+    let marked = sentence.starts_with('#') || sentence.starts_with("**") && sentence.ends_with("**");
+    let title = sentence.trim_matches(['*', '#', '_', ' ', ':']);
+    let found = words(title);
+    let small = |word: &str| word.chars().count() <= SMALL_WORD;
+    let capital = |word: &str| word.starts_with(char::is_uppercase);
+    let ends = title.ends_with(['.', '!', '?', '…']);
+    let capitals = found.iter().filter(|word| capital(word.said)).count();
+    let every = found.iter().all(|word| small(word.said) || capital(word.said));
+    !ends && every && capitals >= if marked { 2 } else { LEAST_HEADING }
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum Shown {
+    #[default]
+    Nothing,
+    Going,
+    Broken,
+}
+
+impl Shown {
+    const fn interrupted(self) -> Self {
+        match self {
+            Self::Nothing => Self::Nothing,
+            Self::Going | Self::Broken => Self::Broken,
+        }
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct Thoughts {
     held: String,
     before: Vec<String>,
-    begun: bool,
-    broken: bool,
+    shown: Shown,
+    left_out: bool,
     over: bool,
 }
 
@@ -61,7 +110,7 @@ impl Thoughts {
     pub fn pause(&mut self, unread: &Unread) -> String {
         let held = std::mem::take(&mut self.held);
         let said = self.say(&held, unread);
-        self.broken = self.begun;
+        self.shown = self.shown.interrupted();
         said
     }
 
@@ -86,25 +135,29 @@ impl Thoughts {
         self.before.extend(plain(sentence));
         let extra = self.before.len().saturating_sub(RUN - 1);
         self.before.drain(..extra);
-        match past {
-            Ok(()) => {}
-            Err(Past::Stranger(_)) => {
-                self.broken |= self.begun && sentence.trim_end().contains('\n');
-                return String::new();
-            }
+        let left_out = match past {
+            Ok(()) => self.left_out && follows(sentence, &unread.met),
+            Err(Past::Stranger(_)) => !heading(sentence),
             Err(Past::Chapter(_) | Past::Words | Past::Name(_) | Past::Script(_) | Past::Unsure(_)) => {
                 self.over = true;
                 self.held.clear();
                 return String::new();
             }
+        };
+        self.left_out = left_out;
+        if left_out {
+            if sentence.trim_end().contains('\n') {
+                self.shown = self.shown.interrupted();
+            }
+            return String::new();
         }
         let words = sentence.trim_start();
-        let said = match (self.begun, self.broken) {
-            (false, _) => words.to_owned(),
-            (true, true) => format!("\n\n{words}"),
-            (true, false) => sentence.to_owned(),
+        let said = match self.shown {
+            Shown::Nothing => words.to_owned(),
+            Shown::Broken => format!("\n\n{words}"),
+            Shown::Going => sentence.to_owned(),
         };
-        (self.begun, self.broken) = (true, false);
+        self.shown = Shown::Going;
         said
     }
 }
@@ -227,5 +280,60 @@ mod tests {
         let (unread, mut thoughts) = (unread(), Thoughts::default());
         let long = "lamp ".repeat(130);
         assert_ne!(thoughts.push(&long, &unread), "");
+    }
+
+    #[test]
+    fn words_of_the_conversation_itself_cost_no_sentence() {
+        let met = Met::new(&[READ], &["Title: The Ninth Stair"], Some(3)).setting_aside(&["Ada Winter", "Claude"]);
+        let unread = Unread::of(Ahead::new(&[READ], &["Then Claude came. April wept."]), met);
+        for text in [
+            "The author, Ada Winter, wrote it in English.",
+            "I read The Ninth Stair on a Thursday in May.",
+        ] {
+            assert_eq!(told(&[text], &unread), (text.to_owned(), false));
+        }
+        for text in ["I am Claude.", "Then April came."] {
+            assert_eq!(told(&[text], &unread), (String::new(), true), "a name ahead: {text}");
+        }
+    }
+
+    #[test]
+    fn a_heading_is_judged_by_its_words() {
+        for heading in [
+            "**Weighing Duty Against the Lamp**",
+            "## Tracing Loyalty",
+            "Comparing Loyalty With Duty",
+        ] {
+            let text = format!("{heading}\nMara lit it.");
+            assert_eq!(told(&[&text], &unread()), (text, false));
+        }
+        assert_eq!(
+            told(&["**Weighing Osric's Motives**\n"], &unread()),
+            (String::new(), true)
+        );
+        for sentence in [
+            "Ask Saruman",
+            "**It is Saruman's Doing.**",
+            "**It sounds like Saruman**",
+        ] {
+            assert_eq!(told(&[sentence], &unread()), (String::new(), false), "{sentence}");
+        }
+    }
+
+    #[test]
+    fn what_is_said_about_a_stranger_goes_with_the_stranger() {
+        let stranger = "It sounds like Saruman.";
+        for (after, shown) in [
+            ("He is her father.", ""),
+            ("And he's her father.", ""),
+            ("He is her father. They hid it for years.", ""),
+            ("He is her father. The lamp is lit.", "The lamp is lit."),
+            ("The river is near.", "The river is near."),
+            ("She then asks Mara.", "She then asks Mara."),
+        ] {
+            let text = format!("{stranger} {after}");
+            assert_eq!(told(&[&text], &unread()), (shown.to_owned(), false), "{after}");
+        }
+        assert_eq!(told(&["He waited."], &unread()).0, "He waited.");
     }
 }

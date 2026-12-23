@@ -5,12 +5,32 @@ use wordperch_core::utf16;
 use wordperch_intelligence_api::rules::ahead::Met;
 use wordperch_intelligence_api::rules::spaces::KeyFilter;
 use wordperch_intelligence_api::rules::unread::{Thoughts, Unread};
+use wordperch_library_api::catalog::Catalog as _;
 use wordperch_library_api::notes::Notes as _;
 use wordperch_store::{Result, Store};
 
-const OURS: &str = "WordPerch";
+const CONVERSING: [&str; 18] = [
+    "WordPerch",
+    "Anthropic",
+    "Claude",
+    "Opus",
+    "Sonnet",
+    "Haiku",
+    "Fable",
+    "OpenAI",
+    "ChatGPT",
+    "GPT",
+    "Codex",
+    "Google",
+    "Antigravity",
+    "Gemini",
+    "OpenRouter",
+    "DeepSeek",
+    "Mistral",
+    "Qwen",
+];
 
-type Load = fn(&Connection, &str, &str, &[String]) -> Result<Unread>;
+type Load = fn(&Connection, &str, &str, (&[String], Option<&str>)) -> Result<Unread>;
 
 #[derive(Default)]
 struct State {
@@ -24,11 +44,17 @@ pub(crate) struct Guard {
     reader: String,
     book: Option<String>,
     said: Vec<String>,
+    model: Option<String>,
     load: Load,
     state: Mutex<State>,
 }
 
-fn load<C: crate::Config>(db: &Connection, reader: &str, book: &str, said: &[String]) -> Result<Unread> {
+fn load<C: crate::Config>(
+    db: &Connection,
+    reader: &str,
+    book: &str,
+    (said, model): (&[String], Option<&str>),
+) -> Result<Unread> {
     let Some(edition) = C::Notes::edition_for(db, reader, book)? else {
         return Ok(Unread::unknown());
     };
@@ -36,8 +62,12 @@ fn load<C: crate::Config>(db: &Connection, reader: &str, book: &str, said: &[Str
     let ahead = crate::voice::ahead::<C>(db, reader, &edition)?;
     let read: Vec<String> = scope.passages.iter().map(|p| utf16::from_units(&p.text)).collect();
     let read: Vec<&str> = read.iter().map(String::as_str).collect();
-    let said: Vec<&str> = said.iter().map(String::as_str).chain([OURS]).collect();
-    Ok(Unread::of(ahead, Met::new(&read, &said, scope.up_to)))
+    let said: Vec<&str> = said.iter().map(String::as_str).collect();
+    let writers = C::Catalog::writers(db, book)?;
+    let writers = writers.iter().map(String::as_str);
+    let conversing: Vec<&str> = writers.chain(CONVERSING).chain(model).collect();
+    let met = Met::new(&read, &said, scope.up_to).setting_aside(&conversing);
+    Ok(Unread::of(ahead, met))
 }
 
 impl Guard {
@@ -52,8 +82,16 @@ impl Guard {
             reader: reader.to_owned(),
             book: book.map(str::to_owned),
             said,
+            model: None,
             load: load::<C>,
             state: Mutex::default(),
+        }
+    }
+
+    pub(crate) fn answered_by(self, model: Option<&str>) -> Self {
+        Self {
+            model: model.map(str::to_owned),
+            ..self
         }
     }
 
@@ -92,7 +130,9 @@ impl Guard {
         let Some(book) = self.book.as_deref() else {
             return Unread::unknown();
         };
-        let loaded = self.store.read(|db| (self.load)(db, &self.reader, book, &self.said));
+        let loaded = self
+            .store
+            .read(|db| (self.load)(db, &self.reader, book, (&self.said, self.model.as_deref())));
         loaded.unwrap_or_else(|_| Unread::unknown())
     }
 

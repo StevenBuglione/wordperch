@@ -17,3 +17,13 @@ pub fn title(db: &Connection, book: &str) -> rusqlite::Result<String> {
         .flatten()
         .unwrap_or_else(|| "A book no longer on the server".to_owned()))
 }
+
+pub fn writers(db: &Connection, book: &str) -> rusqlite::Result<Vec<String>> {
+    db.prepare_cached(
+        "SELECT DISTINCT w.name FROM catalog_book b
+            JOIN catalog_writer w ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter
+            WHERE b.book_id=? ORDER BY w.name",
+    )?
+    .query_map([book], |r| r.get(0))?
+    .collect()
+}

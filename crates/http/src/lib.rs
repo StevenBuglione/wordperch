@@ -177,6 +177,7 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type AccountsVault: wordperch_accounts_api::vault::Vault<wordperch_store::Sqlite>;
     type AccountsOidc: wordperch_accounts_api::oidc::OidcClient;
     type LibraryBookmarks: wordperch_library_api::bookmarks::Bookmarks<wordperch_store::Sqlite>;
+    type LibraryCatalog: wordperch_library_api::catalog::Catalog<wordperch_store::Sqlite>;
     type LibraryCatalogQuery: wordperch_library_api::catalog::query::QueryCalls<wordperch_store::Sqlite>;
     type LibraryCatalogSearch: wordperch_library_api::catalog::search::Search<wordperch_store::Sqlite>;
     type LibraryCatalogStates: wordperch_library_api::catalog::states::States<wordperch_store::Sqlite>;
@@ -292,6 +293,7 @@ pub struct Ports<S>(std::marker::PhantomData<fn() -> S>);
 impl<S: Services> wordperch_intelligence_api::config::Config<wordperch_store::Sqlite> for Ports<S> {
     type Permissions = S::AccountsPermissions;
     type Bookmarks = S::LibraryBookmarks;
+    type Catalog = S::LibraryCatalog;
     type Notes = S::LibraryNotes;
     type Loans = S::LibraryLoans;
     type Events = S::LibraryEvents;
@@ -338,6 +340,7 @@ impl Services for Tested {
     type AccountsVault = wordperch_accounts::Accounts;
     type AccountsOidc = wordperch_accounts::oidc::Client;
     type LibraryBookmarks = wordperch_library::Library;
+    type LibraryCatalog = wordperch_library::Library;
     type LibraryCatalogQuery = wordperch_library::Library;
     type LibraryCatalogSearch = wordperch_library::Library;
     type LibraryCatalogStates = wordperch_library::Library;

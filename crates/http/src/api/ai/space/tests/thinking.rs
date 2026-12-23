@@ -194,6 +194,32 @@ async fn thinking_past_the_readers_place_is_never_shown_or_kept() {
 }
 
 #[tokio::test]
+async fn the_writer_the_model_and_the_calendar_cost_no_sentence() {
+    let (world, thread) = reading().await;
+    let prose = "The old road ran down to the water and nobody had walked it for years. ".repeat(80);
+    world
+        .db
+        .execute_batch(&format!(
+            "INSERT INTO reading_resource VALUES('e1','four','{prose}','x');
+             INSERT INTO reading_block VALUES('e1','four','four',3,0,{},'x');
+             INSERT INTO catalog_series(connection_id,upstream_id,library_id,name,sort_name,added_at,changed_at,seen)
+             VALUES('c1',10,1,'x','x','','',1);
+             INSERT INTO catalog_book(connection_id,upstream_series,upstream_chapter,book_id,copy_id,position,title,sort_title,added_at)
+             VALUES('c1',10,101,'{BOOK}','{BOOK}',0,'x','x','');
+             INSERT INTO catalog_writer VALUES('c1',10,101,7,'Ada Winterbourne',0);",
+            prose.len()
+        ))
+        .unwrap();
+    let kept = "I think Ada Winterbourne wrote it in English, and Claude read it on a Thursday.";
+    let asked = vec![
+        think(&[kept, " It recalls Saruman. He is her father. Mara walks."]),
+        say(&["Yes."]),
+    ];
+    let answer = world.ask(ANN, &thread, "Who wrote it?", asked).await;
+    assert_eq!(thinking(&answer).unwrap()["text"], format!("{kept} Mara walks."));
+}
+
+#[tokio::test]
 async fn a_book_made_private_during_the_answer_ends_its_thinking() {
     let (world, thread) = reading().await;
     let live = world.follow(ANN);
