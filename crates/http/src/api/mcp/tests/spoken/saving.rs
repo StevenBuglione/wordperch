@@ -14,7 +14,7 @@ async fn a_live_talk_is_saved_as_it_happens_and_goes_on_in_the_same_chat() {
     let drawn = spoken.calls("show", &ties("knows")).await.unwrap();
     assert_eq!(drawn["isError"], false, "{drawn}");
     spoken.until("show").await;
-    let question = json!({"picture": "web", "text": "Do they trust each other?", "choices": ["Yes", "No"]});
+    let question = json!({"picture": "web", "text": "do they trust each other?", "choices": ["yes", "no"]});
     let asked = spoken.calls("ask", &question).await.unwrap();
     assert_eq!(asked["isError"], false, "{asked}");
     spoken.until("show").await;
