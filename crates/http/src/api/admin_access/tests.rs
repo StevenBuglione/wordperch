@@ -19,7 +19,12 @@ async fn linked() -> Linked {
     let access = house.call("GET", "me/admin", &both, Value::Null).await;
     assert_eq!(access.body["canLink"], true);
     let reply = house
-        .call("POST", "admin/link", &both, json!({ "deviceSecret": true }))
+        .call(
+            "POST",
+            "admin/link",
+            &both,
+            json!({ "password": PASSWORD, "deviceSecret": true }),
+        )
         .await;
     assert_eq!(reply.status, 200, "{}", reply.body);
     let secret = reply.body["deviceSecret"].as_str().unwrap().to_owned();
@@ -101,12 +106,42 @@ async fn administration_stays_closed_to_everyone_else() {
             assert_eq!((reply.status, reply.cookie.as_str()), (403, ""), "{path}");
         }
     }
-    let link = json!({ "deviceSecret": true });
+    let link = json!({ "password": PASSWORD, "deviceSecret": true });
     let without_owner = home.house.call("POST", "admin/link", &bob, link.clone()).await;
     assert_eq!(without_owner.body["code"], "owner_required");
     let both = format!("{bob}; {}", home.house.owner);
     let elsewhere = home.house.call("POST", "admin/link", &both, link).await;
     assert_eq!(elsewhere.body["code"], "admin_linked_elsewhere");
+}
+
+#[tokio::test]
+async fn linking_takes_the_reading_account_password_again() {
+    let house = House::new();
+    let phone = house.enroll("ada", PHONE).await;
+    let both = format!("{phone}; {}", house.owner);
+    let missing = house
+        .call("POST", "admin/link", &both, json!({ "deviceSecret": true }))
+        .await;
+    assert_eq!(missing.status, 400);
+    let wrong = json!({ "password": "not the password at all", "deviceSecret": true });
+    let refused = house.call("POST", "admin/link", &both, wrong).await;
+    assert_eq!(refused.body["code"], "admin_proof_rejected");
+    let access = house.call("GET", "me/admin", &both, Value::Null).await;
+    assert_eq!(access.body["linked"], false);
+}
+
+#[tokio::test]
+async fn a_trusted_phone_signs_the_others_out_without_a_password() {
+    let home = linked().await;
+    let second = home.house.sign_in("ada", SECOND, "").await;
+    let path = "me/devices/sign-out-others";
+    for (phone, needed) in [(&home.phone, false), (&second, true)] {
+        let listed = home.house.call("GET", "me/devices", phone, Value::Null).await;
+        assert_eq!(listed.body["passwordToSignOutOthers"], needed);
+    }
+    assert_eq!(home.house.call("POST", path, &second, json!({})).await.status, 403);
+    assert_eq!(home.house.call("POST", path, &home.phone, json!({})).await.status, 204);
+    assert_eq!(home.house.call("GET", "me", &second, Value::Null).await.status, 401);
 }
 
 #[tokio::test]

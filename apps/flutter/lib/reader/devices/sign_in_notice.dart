@@ -7,6 +7,7 @@ import '../admin/decision.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../lock/scope.dart';
 import 'approval_prompt.dart';
 
 Future<void> answerSecurityNotice(
@@ -15,9 +16,11 @@ Future<void> answerSecurityNotice(
   News news,
 ) async {
   final w = context.words;
+  final lock = AppLockScope.of(context);
   try {
     final door = AdminDoor(session.api);
     final asking = await door.requests();
+    await lock?.whenOpen();
     if (!context.mounted) return;
     if (asking != null && asking.isNotEmpty) {
       await askIsThisYou(context, door, asking.first);

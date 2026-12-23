@@ -24,6 +24,7 @@ class AdminDoor {
   final Api api;
   final Biometrics biometrics;
   late final _calls = ApiCalls(api);
+  bool _trusted = false;
   String get secretName =>
       'admin.${sha256.convert(utf8.encode(api.server.toString()))}';
 
@@ -89,10 +90,10 @@ class AdminDoor {
     }
   }
 
-  Future<bool> link() async {
+  Future<bool> link(String password) async {
     final secret = await kind() != BiometricKind.none;
     final linked = await _calls.linkAdminAccount(
-      body: AdminTrustRequest(deviceSecret: secret),
+      body: AdminTrustRequest(password: password, deviceSecret: secret),
     );
     return _keep(linked.deviceSecret);
   }
@@ -113,12 +114,14 @@ class AdminDoor {
   }
 
   Future<List<AdminApprovalRequest>?> requests() async {
-    if (api.isDisplay) return null;
+    if (!_trusted) _trusted = (await access())?.trusted ?? false;
+    if (!_trusted) return null;
     final reply = await api.call(
       Operation.adminRequests,
       allow: const {401, 403, 404},
     );
-    return reply.status == 200
+    _trusted = reply.status == 200;
+    return _trusted
         ? AdminApprovalRequests.fromJson(reply.object).requests
         : null;
   }

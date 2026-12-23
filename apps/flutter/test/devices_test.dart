@@ -308,9 +308,42 @@ void main() {
         serve((_, _, _) => {'deviceSecret': 'new'}),
         biometrics: phone,
       );
-      expect(await door.link(), isFalse);
+      expect(await door.link('yes'), isFalse);
       phone.full = false;
-      expect(await door.link(), isTrue);
+      expect(await door.link('yes'), isTrue);
+    });
+
+    test('linking sends the password that was just entered', () async {
+      final sent = <Json>[];
+      final door = AdminDoor(
+        serve((_, _, body) {
+          sent.add(body);
+          return {'deviceSecret': 'new'};
+        }),
+        biometrics: _Phone(),
+      );
+      await door.link(' with spaces ');
+      expect(sent.single, {'password': ' with spaces ', 'deviceSecret': true});
+    });
+
+    test('only a trusted phone asks whether another one is waiting', () async {
+      final asked = <String>[];
+      var trusted = false;
+      final door = AdminDoor(
+        serve((_, path, _) {
+          asked.add(path);
+          return path.endsWith('requests')
+              ? {'requests': <Json>[]}
+              : {..._trusted.toJson(), 'trusted': trusted};
+        }),
+        biometrics: _Phone(),
+      );
+      expect(await door.requests(), isNull);
+      expect(asked.length, 1);
+      trusted = true;
+      expect(await door.requests(), isEmpty);
+      expect(await door.requests(), isEmpty);
+      expect(asked.length, 4);
     });
 
     test('someone who is not signed in has no access to ask about', () async {

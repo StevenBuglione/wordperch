@@ -208,6 +208,34 @@ async fn proven<S: Services, T: Send + 'static>(
         .await?)
 }
 
+pub(super) async fn confirmed<S: Services>(
+    api: &Arc<Api<S>>,
+    token: &str,
+    password: Zeroizing<String>,
+) -> Result<passkeys::Confirmed, Stop> {
+    let permit = Arc::clone(&api.password_slots)
+        .try_acquire_owned()
+        .map_err(|_| Stop::Reply(error(StatusCode::TOO_MANY_REQUESTS, "request_rate_limited")))?;
+    let (handle, token) = (Arc::clone(api), token.to_owned());
+    Ok(api
+        .db(move |store| {
+            let _permit = permit;
+            if !passwords_allowed(&handle, store)? {
+                return Err(Error::Failure("admin_needs_password"));
+            }
+            S::AccountsAdminTrust::confirm_password(store, Some(&token), &password, now())
+        })
+        .await?)
+}
+
+pub(super) fn password_guards<S: Services>(api: &Api<S>, store: &Store, token: &str) -> wordperch_store::Result<bool> {
+    let access = match store.read(|db| S::AccountsAdminTrust::access(db, Some(token), now())) {
+        Err(Error::Failure("permission_denied")) => return Ok(true),
+        found => found?,
+    };
+    Ok(access.password && !access.trusted && passwords_allowed(api, store)?)
+}
+
 fn opened<S: Services>(api: &Api<S>, origin: &str, opened: &Opened) -> Response {
     let reply = ok(&AdminDeviceSecret {
         device_secret: opened.device_secret.clone(),
@@ -409,13 +437,17 @@ async fn link<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respons
     sent_origin(api, &call.parts)?;
     let token = session_token::<S>(&call.parts)?;
     let owner = owner_cookie(&call.parts);
-    let input: AdminTrustRequest = call.json(1_000, INVALID).await?;
-    let handle = Arc::clone(api);
+    owner_session(api, &call.parts).await?;
+    let AdminTrustRequest {
+        password,
+        device_secret: with_secret,
+    } = call.json(4_000, INVALID).await?;
+    let confirmed = confirmed(api, &token, Zeroizing::new(password)).await?;
     let device_secret = api
         .db(move |store| {
-            secret_allowed(&handle, store, input.device_secret)?;
-            store
-                .write(|tx| S::AccountsAdminTrust::link(tx, owner.as_deref(), Some(&token), input.device_secret, now()))
+            store.write(|tx| {
+                S::AccountsAdminTrust::link(tx, owner.as_deref(), Some(&token), &confirmed, with_secret, now())
+            })
         })
         .await?;
     Ok(ok(&AdminDeviceSecret { device_secret }))

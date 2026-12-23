@@ -158,8 +158,8 @@ pub use series::{SeriesDetail, SeriesGroup, SeriesGroupStatus, SeriesGroups};
 pub use setup::{ClaimRequest, SetupStatus, SetupStatusState};
 pub use showcase::Showcase;
 pub use signed_in::{
-    DeviceName, HouseholdDevice, HouseholdDevices, SessionState, SessionStatus, SignedInDevice, SignedInDeviceKind,
-    SignedInDevices,
+    DeviceName, HouseholdDevice, HouseholdDevices, SessionState, SessionStatus, SignOutOthers, SignedInDevice,
+    SignedInDeviceKind, SignedInDevices,
 };
 pub use speech::{
     SpeechConsent, SpeechPassage, SpeechService, SpeechServiceChange, SpeechSpeaker, SpeechSpeakers, SpeechVoice,
@@ -185,6 +185,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     editions::register(registry);
     notebook::register(registry);
     speech::register(registry);
+    setup::register(registry);
     signed_in::register(registry);
     admin::register_access(registry);
     voice::agents::register(registry);
@@ -313,7 +314,6 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
     registry.include::<CatchUp>();
     registry.include::<Challenge>();
     registry.include::<ChapterDebrief>();
-    registry.include::<ClaimRequest>();
     registry.include::<ConsentChange>();
     registry.include::<ConsentTerms>();
     registry.include::<ContainerEngine>();
@@ -525,7 +525,6 @@ fn register_se_to_sp(registry: &mut crate::wire::Registry) {
     registry.include::<SetupChange>();
     registry.include::<SetupFound>();
     registry.include::<SetupProgress>();
-    registry.include::<SetupStatus>();
     registry.include::<SetupStep>();
     registry.include::<SharedCommand>();
     registry.include::<SharedReply>();

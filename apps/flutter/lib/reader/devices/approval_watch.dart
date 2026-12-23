@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/admin_door.dart';
 import '../../data/api.dart';
 import '../../ui/adaptive.dart';
+import '../lock/scope.dart';
 import 'approval_prompt.dart';
 
 class ApprovalWatch extends StatefulWidget {
@@ -18,6 +19,7 @@ class ApprovalWatch extends StatefulWidget {
 class _ApprovalWatch extends State<ApprovalWatch> with WidgetsBindingObserver {
   static const _every = Duration(seconds: 20);
   late final door = AdminDoor(widget.api);
+  late final _lock = AppLockScope.of(context);
   final _seen = <String>{};
   Timer? _next;
   bool _asking = false, _foreground = true;
@@ -47,11 +49,14 @@ class _ApprovalWatch extends State<ApprovalWatch> with WidgetsBindingObserver {
     _next?.cancel();
     if (!mounted || _asking || !displayOf(context).mobile) return;
     try {
+      await _lock?.whenOpen();
       final waiting = await door.requests();
       if (waiting == null || !mounted || !_foreground) return;
       final asking = waiting.where((r) => !_seen.contains(r.id)).firstOrNull;
       if (asking != null && !_asking) {
         _asking = true;
+        await _lock?.whenOpen();
+        if (!mounted) return;
         _seen.add(asking.id);
         await askIsThisYou(context, door, asking);
         _asking = false;

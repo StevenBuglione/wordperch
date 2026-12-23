@@ -75,11 +75,19 @@ pub(super) const PATHS: &[PathItem] = &[
             description: None,
             public: false,
             parameters: &[],
-            body: None,
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::SignOutOthers>(),
+                }],
+            }),
             responses: &[
                 reply("204", "Signed out", &[]),
+                error("400"),
                 error("401"),
                 error("403"),
+                error("429"),
                 error("503"),
             ],
             display: Display::No,

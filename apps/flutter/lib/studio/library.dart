@@ -264,6 +264,7 @@ class StudioLibrary {
           paired: _display.paired,
           reading: sampleBooks.first.title,
         ),
+        'passwordToSignOutOthers': !_devices.trusted,
       });
     }
     if (!tv && !_signedOut && path == 'me/devices/sample-tv') {

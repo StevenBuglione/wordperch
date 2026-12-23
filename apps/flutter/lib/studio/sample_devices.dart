@@ -69,6 +69,7 @@ class SampleDevices {
     final parts = path.split('/');
     switch ((method, path)) {
       case ('POST', 'me/devices/sign-out-others'):
+        if (!trusted && body['password'] == null) return null;
         _devices.removeWhere((d) => d['current'] != true);
         return true;
       case ('GET', 'me/admin'):
@@ -109,6 +110,7 @@ class SampleDevices {
         asking = false;
         return true;
       case ('POST', 'admin/link'):
+        if (body['password'] == 'wrong') return null;
         linked = trusted = true;
         return <String, dynamic>{};
       case ('DELETE', 'admin/link') || ('DELETE', 'admin/trusted-devices/here'):

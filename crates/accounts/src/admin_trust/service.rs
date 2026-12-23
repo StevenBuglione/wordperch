@@ -1,4 +1,5 @@
 use super::{Access, Approval, Connection, Decision, Opened, Proof, Result, Store, Transaction, Trusted, Waiting};
+use wordperch_accounts_api::passkeys::Confirmed;
 use wordperch_store::Sqlite;
 
 impl wordperch_accounts_api::admin_trust::AdminTrust<Sqlite> for crate::Accounts {
@@ -22,10 +23,16 @@ impl wordperch_accounts_api::admin_trust::AdminTrust<Sqlite> for crate::Accounts
         tx: &Transaction<'_>,
         owner: Option<&str>,
         token: Option<&str>,
+        confirmed: &Confirmed,
         with_secret: bool,
         now: i64,
     ) -> Result<Option<String>> {
-        super::link(tx, owner, token, with_secret, now)
+        super::link(tx, owner, token, confirmed, with_secret, now)
+    }
+
+    #[inline]
+    fn confirm_password(store: &Store, token: Option<&str>, password: &str, now: i64) -> Result<Confirmed> {
+        super::confirm_password(store, token, password, now)
     }
 
     #[inline]

@@ -45,13 +45,23 @@ struct Home {
     principal: String,
 }
 
+fn confirmed(principal: &str, token: &str) -> Confirmed {
+    Confirmed {
+        principal: principal.to_owned(),
+        session: verifier(token),
+    }
+}
+
 fn home() -> Home {
     let (dir, store) = store();
     let owner = owner_signs_in(&store, false);
     let (phone, recovery) = enrolled(&store, "ada");
     let principal = arrived(&store, &phone, "phone", "Ada\u{2019}s iPhone").principal;
     let secret = store
-        .write(|tx| admin_trust::link(tx, Some(&owner), Some(&phone), true, NOW))
+        .write(|tx| {
+            let here = confirmed(&principal, &phone);
+            admin_trust::link(tx, Some(&owner), Some(&phone), &here, true, NOW)
+        })
         .unwrap()
         .unwrap();
     Home {
@@ -132,8 +142,11 @@ fn a_linked_phone_opens_administration_with_its_secret_or_the_password_for_an_ho
 fn only_the_owner_can_link_and_only_one_account() {
     let home = home();
     let (bob, _) = enrolled(&home.store, "bob");
+    let bobs = home.store.read(|db| local::profile(db, Some(&bob), NOW)).unwrap().id;
+    let here = confirmed(&bobs, &bob);
     let link = |owner: Option<&str>, token: Option<&str>| {
-        home.store.write(|tx| admin_trust::link(tx, owner, token, true, NOW))
+        home.store
+            .write(|tx| admin_trust::link(tx, owner, token, &here, true, NOW))
     };
     assert_eq!(code(link(None, Some(&bob))), "owner_required");
     assert_eq!(code(link(Some(&bob), Some(&bob))), "owner_required");
@@ -143,6 +156,23 @@ fn only_the_owner_can_link_and_only_one_account() {
         home.store.read(admin_trust::linked_accounts).unwrap(),
         std::slice::from_ref(&home.principal)
     );
+}
+
+#[test]
+fn linking_needs_the_password_confirmed_in_the_same_sign_in() {
+    let home = home();
+    home.store.write(|tx| admin_trust::unlink(tx, NOW)).unwrap();
+    let second = home.second_phone();
+    let confirm = |token: &str, password: &str| admin_trust::confirm_password(&home.store, Some(token), password, NOW);
+    assert_eq!(code(confirm(&home.phone, "not the password")), "admin_proof_rejected");
+    let elsewhere = confirm(&second, PASSWORD).unwrap();
+    let link = |confirmed: &Confirmed| {
+        home.store
+            .write(|tx| admin_trust::link(tx, Some(&home.owner), Some(&home.phone), confirmed, true, NOW))
+    };
+    assert_eq!(code(link(&elsewhere)), "admin_proof_rejected");
+    assert_eq!(count(&home.store, "SELECT count(*) FROM admin_account"), 0);
+    link(&confirm(&home.phone, PASSWORD).unwrap()).unwrap();
 }
 
 #[test]
@@ -202,9 +232,10 @@ fn a_tv_or_an_api_key_can_never_link_step_up_or_ask() {
     arrived(&home.store, &second, "tv", "Living room");
     let key = format!("wpk_{}", "k".repeat(43));
     for token in [second.as_str(), key.as_str()] {
-        let link = home
-            .store
-            .write(|tx| admin_trust::link(tx, Some(&home.owner), Some(token), true, NOW));
+        let link = home.store.write(|tx| {
+            let here = confirmed(&home.principal, token);
+            admin_trust::link(tx, Some(&home.owner), Some(token), &here, true, NOW)
+        });
         assert!(["permission_denied", "sign_in_required"].contains(&code(link)));
         assert!(["permission_denied", "sign_in_required"].contains(&code(home.ask(token, NOW))));
         assert!(["permission_denied", "sign_in_required"].contains(&code(home.open(token, home.secret(), NOW))));
@@ -400,7 +431,12 @@ fn a_device_without_a_secret_needs_an_account_password() {
             Ok::<_, Error>(())
         })
         .unwrap();
-    let link = |secret| store.write(|tx| admin_trust::link(tx, Some(&owner), Some(&token), secret, NOW));
+    assert_eq!(
+        code(admin_trust::confirm_password(&store, Some(&token), "", NOW)),
+        "admin_needs_password"
+    );
+    let here = confirmed("r1", &token);
+    let link = |secret| store.write(|tx| admin_trust::link(tx, Some(&owner), Some(&token), &here, secret, NOW));
     assert_eq!(code(link(false)), "admin_needs_password");
     assert_eq!(count(&store, "SELECT count(*) FROM admin_account"), 0);
     let secret = link(true).unwrap().unwrap();

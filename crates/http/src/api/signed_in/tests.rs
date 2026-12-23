@@ -334,10 +334,12 @@ async fn the_others_are_signed_out_together() {
     let phone = house.enroll("ada", PHONE).await;
     let tablet = house.sign_in("ada", TABLET, "").await;
     let bob = house.enroll("bob", From::App("phone", "Bob")).await;
-    let reply = house
-        .call("POST", "me/devices/sign-out-others", &phone, Value::Null)
-        .await;
-    assert_eq!(reply.status, 204);
+    let end = |body: Value| house.call("POST", "me/devices/sign-out-others", &phone, body);
+    assert_eq!(end(json!({})).await.body["code"], "account_password_needed");
+    let wrong = json!({ "password": "not the password at all" });
+    assert_eq!(end(wrong).await.body["code"], "admin_proof_rejected");
+    assert_eq!(house.call("GET", "me", &tablet, Value::Null).await.status, 200);
+    assert_eq!(end(json!({ "password": PASSWORD })).await.status, 204);
     assert_eq!(house.devices(&phone).await.len(), 1);
     assert_eq!(house.devices(&bob).await.len(), 1);
     assert_eq!(house.call("GET", "me", &tablet, Value::Null).await.status, 401);

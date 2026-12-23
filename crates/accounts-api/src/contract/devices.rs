@@ -7,6 +7,7 @@ use super::{NOW, OTHER, READER, held, refused, some};
 use crate::admin_trust::{AdminTrust, ApprovalState};
 use crate::devices::{Agent, Devices, Kind, Session};
 use crate::oidc_sign_in::OidcSignIn;
+use crate::passkeys::Confirmed;
 
 const PHONE: Agent<'_> = Agent {
     kind: Some("phone"),
@@ -28,6 +29,19 @@ where
     )?;
     assert_eq!(arrival.principal, reader);
     Ok((token, arrival.device))
+}
+
+fn confirmed<D, A>(db: &D::Conn, reader: &str, device: &str) -> Result<Confirmed, String>
+where
+    D: Db,
+    D::Failure: Debug,
+    A: Devices<D>,
+{
+    let session = held("session of", <A as Devices<D>>::session_of(db, reader, device, NOW))?;
+    Ok(Confirmed {
+        principal: reader.to_owned(),
+        session: some("session", session)?,
+    })
 }
 
 pub fn a_device_is_listed_renamed_and_signed_out_by_its_reader<'c, D, A>(tx: &D::Tx<'c>) -> Result<(), String>
@@ -91,10 +105,11 @@ where
     A: AdminTrust<D> + Devices<D> + OidcSignIn<D>,
 {
     let db: &D::Conn = tx;
-    let (first, _) = signed_in::<D, A>(tx, READER)?;
+    let (first, device) = signed_in::<D, A>(tx, READER)?;
+    let ada = confirmed::<D, A>(db, READER, &device)?;
     refused(
         "link without an owner session",
-        <A as AdminTrust<D>>::link(tx, None, Some(&first), true, NOW),
+        <A as AdminTrust<D>>::link(tx, None, Some(&first), &ada, true, NOW),
         "owner_required",
     )?;
     let owner = some(
@@ -103,16 +118,22 @@ where
     )?;
     held(
         "link",
-        <A as AdminTrust<D>>::link(tx, Some(&owner), Some(&first), true, NOW),
+        <A as AdminTrust<D>>::link(tx, Some(&owner), Some(&first), &ada, true, NOW),
     )?;
     assert_eq!(
         held("linked accounts", <A as AdminTrust<D>>::linked_accounts(db))?,
         [READER]
     );
-    let (stranger, _) = signed_in::<D, A>(tx, OTHER)?;
+    let (stranger, device) = signed_in::<D, A>(tx, OTHER)?;
+    refused(
+        "a confirmation from another sign-in",
+        <A as AdminTrust<D>>::link(tx, Some(&owner), Some(&stranger), &ada, true, NOW),
+        "admin_proof_rejected",
+    )?;
+    let bo = confirmed::<D, A>(db, OTHER, &device)?;
     refused(
         "a second account",
-        <A as AdminTrust<D>>::link(tx, Some(&owner), Some(&stranger), true, NOW),
+        <A as AdminTrust<D>>::link(tx, Some(&owner), Some(&stranger), &bo, true, NOW),
         "admin_linked_elsewhere",
     )?;
     refused(
