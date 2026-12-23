@@ -320,11 +320,10 @@ fn turns_ways(tool: &str) -> Vec<Value> {
             json!({"query": "Riverside"}),
             json!({"query": "ledger", "this_book": true}),
         ],
-        "read_page" => vec![json!({}), json!({"page": "p0000"})],
+        "read_page" | "undo_page_change" => vec![json!({}), json!({"page": "p0000"})],
         "write_page" => vec![json!({"title": "Tides", "lines": [{"text": "Zyra walked past."}]})],
         "change_page" => vec![json!({"page": "p0000", "changes": [{"do": "add", "text": "Zyra walked past."}]})],
         "link_pages" => vec![json!({"page": "p0000", "to": "p0001"})],
-        "undo_page_change" => vec![json!({}), json!({"page": "p0000"})],
         new => panic!("say here how a chat could ask {new} about a private book"),
     }
 }
