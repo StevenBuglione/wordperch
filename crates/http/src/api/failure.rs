@@ -4,6 +4,7 @@ pub(crate) fn failure_status(code: &str) -> Option<u16> {
     refusals(code)
         .or_else(|| missing(code))
         .or_else(|| conflicts(code))
+        .or_else(|| voice_conflicts(code))
         .or_else(|| provider_conflicts(code))
         .or_else(|| refused_input(code))
         .or_else(|| unreadable_books(code))
@@ -193,13 +194,18 @@ fn conflicts(code: &str) -> Option<u16> {
         | "automation_target_unavailable"
         | "loan_exists"
         | "speech_destination_changed"
-        | "voice_destination_changed"
-        | "voice_action_changed"
-        | "voice_action_expired"
         | "loan_renewed"
         | "borrower_has_book" => 409,
         _ => return None,
     })
+}
+
+fn voice_conflicts(code: &str) -> Option<u16> {
+    matches!(
+        code,
+        "voice_destination_changed" | "voice_action_changed" | "voice_action_expired"
+    )
+    .then_some(409)
 }
 
 fn provider_conflicts(code: &str) -> Option<u16> {
