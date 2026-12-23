@@ -1,9 +1,6 @@
-use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
-
-use super::{KEPT_MIC_SAMPLES, LATE_MIC_SAMPLES};
 
 const TRAIL_SILENCE_FRAMES: u32 = 15;
 const TRAIL_MAX: Duration = Duration::from_secs(3);
@@ -219,12 +216,6 @@ pub(super) fn to_i16(sample: f32) -> i16 {
     (sample.clamp(-1.0, 1.0) * 32_767.0).round() as i16
 }
 
-pub(super) fn catch_up(microphone: &mut VecDeque<f32>) {
-    if microphone.len() > LATE_MIC_SAMPLES {
-        microphone.drain(..microphone.len() - KEPT_MIC_SAMPLES);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -313,20 +304,5 @@ mod tests {
         answers.turn_ended();
         assert_eq!(answers.transcript(false), Some(1));
         assert_eq!(answers.transcript(true), Some(1));
-    }
-
-    #[test]
-    fn a_late_microphone_catches_up_and_a_second_of_silence_drops_no_words() {
-        let words = std::iter::repeat_n(0.5, 9_600);
-        let mut microphone: VecDeque<f32> = words.chain(std::iter::repeat_n(0.0, 24_000)).collect();
-        catch_up(&mut microphone);
-        assert_eq!(microphone.len(), 33_600, "muting sends a second of silence at once");
-        microphone.extend(std::iter::repeat_n(0.25, 24_000));
-        catch_up(&mut microphone);
-        assert_eq!(microphone.len(), KEPT_MIC_SAMPLES);
-        assert!(
-            microphone.iter().all(|sample| (sample - 0.25).abs() < f32::EPSILON),
-            "the newest sound"
-        );
     }
 }

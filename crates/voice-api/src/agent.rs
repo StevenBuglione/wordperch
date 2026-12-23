@@ -1,4 +1,5 @@
 use std::pin::Pin;
+use std::time::Duration;
 
 use crate::live::Behind;
 use wordperch_harness_api::{Conversation, Failure, Input, Output, Thinking, VoiceName, VoiceSpec};
@@ -131,6 +132,9 @@ pub struct Refusal {
 pub trait Talking: std::fmt::Debug + Send {
     fn say(&mut self, input: Input) -> Pending<'_, ()>;
     fn heard(&mut self) -> Pending<'_, Option<Output>>;
+    fn waited(&self) -> Option<Duration> {
+        None
+    }
     fn close(self: Box<Self>) -> Pending<'static, ()>;
 }
 

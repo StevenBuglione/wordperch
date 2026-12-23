@@ -306,6 +306,10 @@ impl Talking for Live {
         Box::pin(self.next_output())
     }
 
+    fn waited(&self) -> Option<Duration> {
+        self.webrtc.as_ref().map(WebRtcSession::waited)
+    }
+
     fn close(self: Box<Self>) -> Pending<'static, ()> {
         Box::pin(async move {
             if self.signed_out {

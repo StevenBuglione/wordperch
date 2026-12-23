@@ -332,6 +332,18 @@ Without voice processing the microphone is held back while an answer plays, so t
 without a single buffer count as a failure. Each step has its own code, such as `start:-10875` or `silent`. The code goes
 to the server's log with `mute`. It never carries words or sound.
 
+### Keeping up with the reader
+
+This is how ChatGPT's voice, which takes sound over WebRTC, is given the microphone. It gets one packet of 20 ms every 20 ms. The rest waits in `codex/webrtc/microphone.rs`:
+
+- **About 40 to 60 ms waits**, on top of what an app sends at a time. That covers small gaps in the network. An iPhone sends 100 ms at a time.
+- **After a hiccup it catches up.** When more waits, silence inside it is cut first, leaving 100 ms of each pause. Then speech is said faster, by overlapping one stretch of 10 to 28 ms with the next where they are most alike. The pitch stays and no word is cut.
+- **It never sends packets early.** ChatGPT would only keep them waiting on its side.
+- **More than ten seconds** is too much to catch up with. Then the oldest sound is dropped.
+- If the server itself was held up, up to five packets are sent at once. After a longer stop the packets' clock moves on instead.
+
+A slow app never holds up the microphone: what the voice says waits in a queue of its own.
+
 ### Call sounds
 
 A rising pair of notes says the voice is ready and the microphone is open. It plays once in a call. What the microphone
