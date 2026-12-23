@@ -366,9 +366,11 @@ class _SheetPlan extends StagePlan {
   double get height => _mix(_count ~/ 2).number(_tall[0], _tall[1], _tall[2]);
 
   (Rect, double) get _brief {
-    final low = _mix(_count).questions;
-    final seen = (low * 2 - 1).abs();
-    return (_short[low > .5 ? 1 : 0].translate(0, 10 * (1 - seen)), seen);
+    final first = _mix(0).questions, last = _mix(_count).questions;
+    final top = _shown(1 - math.max(first, last));
+    final under = _shown(math.min(first, last));
+    final seen = math.max(top, under);
+    return (_short[under > top ? 1 : 0].translate(0, 10 * (1 - seen)), seen);
   }
 
   Offset _inside(Offset at, int child) =>
