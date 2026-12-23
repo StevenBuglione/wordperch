@@ -23,7 +23,7 @@ const PAGES: i64 = 40 * 1024;
 const LEAST_FREE: u64 = 512 * 1024 * 1024;
 const DEVICE_DAILY: u32 = 5_000;
 const TIMINGS: i64 = 200_000;
-const SCHEMA: i64 = 1;
+const SCHEMA: i64 = 2;
 
 const EVERYDAY: i64 = 0;
 const DEVELOPMENT: i64 = 1;
@@ -145,8 +145,8 @@ fn insert(tx: &Transaction<'_>, record: &Record) -> rusqlite::Result<()> {
     let bytes = i64::try_from(fields.len()).unwrap_or(i64::MAX).saturating_add(260);
     tx.prepare_cached(
         "INSERT INTO record(level, at, kind, severity, took, trace, span, parent, reader, device, thread, trouble,
-                            what, reason, fields, bytes)
-         VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+                            what, reason, fields, bytes, book)
+         VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
     )?
     .execute(params![
         level,
@@ -165,6 +165,7 @@ fn insert(tx: &Transaction<'_>, record: &Record) -> rusqlite::Result<()> {
         trouble.reason,
         fields,
         bytes,
+        record.book(),
     ])?;
     Ok(())
 }
@@ -285,6 +286,14 @@ fn forget(tx: &Transaction<'_>, what: &Forget) -> rusqlite::Result<()> {
             )?;
         }
         Forget::Mention { reader, texts } => mentions(tx, reader, texts)?,
+        Forget::Book { reader, book } => {
+            tx.execute(
+                "DELETE FROM record WHERE level=1 AND reader=?1 AND (book=?2 OR trace IN
+                    (SELECT trace FROM record WHERE level=1 AND reader=?1 AND book=?2))",
+                [reader, book],
+            )?;
+            mentions(tx, reader, std::slice::from_ref(book))?;
+        }
     }
     Ok(())
 }
@@ -458,12 +467,13 @@ impl Records for Kept {
         let rows = found.query_map(params![reader, limit], |row| {
             let (kind, what, reason): (String, Option<String>, Option<String>) =
                 (row.get(0)?, row.get(1)?, row.get(2)?);
+            let severity: String = row.get(3)?;
             Ok(Problem {
-                text: words::told(&kind, what.as_deref(), reason.as_deref()),
+                text: words::told((&kind, &severity), what.as_deref(), reason.as_deref()),
                 kind,
                 what,
                 reason,
-                severity: row.get(3)?,
+                severity,
                 count: row.get(4)?,
                 first: row.get(5)?,
                 last: row.get(6)?,

@@ -11,6 +11,7 @@ CREATE TABLE record (
     reader TEXT,
     device TEXT,
     thread TEXT,
+    book TEXT,
     trouble INTEGER NOT NULL,
     what TEXT,
     reason TEXT,

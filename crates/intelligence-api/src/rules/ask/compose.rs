@@ -56,7 +56,10 @@ impl Pending {
             .iter()
             .filter_map(|f| clean(&u(f), if self.trusting { 300 } else { 90 }))
         {
-            let keep = !echoes_instructions(&f) && self.supports(&f, &source) && self.whole(&f, &source);
+            let keep = !echoes_instructions(&f)
+                && !self.repeats_the_question(&f)
+                && self.supports(&f, &source)
+                && self.whole(&f, &source);
             if keep && !facts.contains(&f) {
                 facts.push(f);
             }
@@ -66,7 +69,7 @@ impl Pending {
             &whole_sentences(&u(&draft.because)),
             if self.trusting { 1200 } else { 320 },
         )
-        .filter(|b| self.supports(b, &source) && !echoes_instructions(b));
+        .filter(|b| self.supports(b, &source) && !echoes_instructions(b) && !self.repeats_the_question(b));
         let (title16, base16) = (u(&title), u(&base.title));
         let subtitle = clean(&u(&draft.subtitle), 70).filter(|s| {
             (self.trusting || grounded(s, &source))
@@ -112,6 +115,12 @@ impl Pending {
             written: true,
             ..base.clone()
         })
+    }
+
+    fn repeats_the_question(&self, line: &[u16]) -> bool {
+        let bare = |text: &[u16]| trim(remove_suffix(trim(text), "?")).to_vec();
+        let asked = bare(&u(&self.question));
+        !asked.is_empty() && same(&bare(line), &asked)
     }
 
     fn supports(&self, line: &[u16], source: &[u16]) -> bool {
@@ -201,10 +210,8 @@ impl Pending {
         });
         let text = trim(&renumbered).to_vec();
         let bare = spaced.replace(&text, |_| Vec::new());
-        let bare = trim(remove_suffix(trim(&bare), "?")).to_vec();
-        let asked = u(&self.question);
-        let asked = trim(remove_suffix(trim(&asked), "?"));
-        if bare.is_empty() || same(&bare, asked) {
+        let empty = trim(remove_suffix(trim(&bare), "?")).is_empty();
+        if empty || self.repeats_the_question(&bare) {
             return Err(UNANSWERED.to_owned());
         }
         let moments: Vec<AskMoment> = order

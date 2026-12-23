@@ -221,6 +221,25 @@ fn a_harness_names_its_program_and_messages_and_asks_for_nothing_else() {
         ]
     );
     assert_eq!(
+        manifest(|m| m["harness"]["task"]["thinking"] = serde_json::json!("SUMMARY")),
+        ["thinking in harness.task, harness.conversation and voice needs \"apiMinor\": 3"]
+    );
+    assert_eq!(
+        manifest(|m| {
+            m["apiMinor"] = serde_json::json!(3);
+            m["harness"]["task"]["thinking"] = serde_json::json!("SUMMARY");
+        }),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        manifest(|m| {
+            m["apiMinor"] = serde_json::json!(3);
+            m["harness"]["account"] = m["harness"]["task"].clone();
+            m["harness"]["account"]["thinking"] = serde_json::json!("FULL");
+        }),
+        ["harness.account.thinking means nothing; only harness.task and harness.conversation think"]
+    );
+    assert_eq!(
         manifest(|m| m["permissions"] = serde_json::json!(["storage"])),
         ["a harness plugin asks for no permissions or service and provides nothing else"]
     );

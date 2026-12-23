@@ -3,7 +3,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use crate::{HarnessSpec, OwnerOnly, Supply, Terminal, VoiceName};
+use crate::{HarnessSpec, Launch, OwnerOnly, Supply, Terminal, Thinking, VoiceName};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OperationKind {
@@ -315,6 +315,20 @@ pub struct Loaded {
     pub harness: Arc<dyn Harness>,
 }
 
+impl Loaded {
+    pub fn thinking(&self, kind: OperationKind) -> Thinking {
+        let reasons = self.support.reasoning;
+        let declared = |launch: &Option<Launch>| launch.as_ref().and_then(|launch| launch.thinking);
+        match kind {
+            OperationKind::Task => Thinking::shown(declared(&self.spec.task), reasons),
+            OperationKind::Conversation => declared(&self.spec.conversation)
+                .filter(|_| reasons)
+                .unwrap_or_default(),
+            OperationKind::Account | OperationKind::Models => Thinking::Steps,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Supplied {
     pub id: String,
@@ -335,6 +349,7 @@ pub struct Voiced {
     pub voices: Vec<VoiceName>,
     pub terminal: Option<Terminal>,
     pub owner_only: Option<OwnerOnly>,
+    pub thinking: Thinking,
 }
 
 pub trait Harnesses: Send + Sync + Debug {

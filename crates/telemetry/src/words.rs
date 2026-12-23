@@ -21,6 +21,8 @@ const WHAT: [&str; 7] = [
 
 const REASON: [&str; 3] = ["error.type", "http.response.status_code", "wordperch.outcome"];
 
+const LIMITS: [&str; 4] = ["blank", "too_many_steps", "too_much_text", "out_of_time"];
+
 fn plain(field: &Field) -> Option<String> {
     match field {
         Field::Label(label) => Some(label.as_str().to_owned()),
@@ -39,8 +41,15 @@ fn frames(record: &Record) -> bool {
     named(record, "wordperch.frames.slow").is_some_and(|slow| slow != "0")
 }
 
+fn limit(record: &Record) -> Option<String> {
+    named(record, "wordperch.outcome").filter(|outcome| LIMITS.contains(&outcome.as_str()))
+}
+
 pub(crate) fn trouble(record: &Record) -> Trouble {
     let slow = record.took().is_some_and(|took| took >= SLOW);
+    if limit(record).is_some() && named(record, "gen_ai.operation.name").as_deref() == Some("talk") {
+        return Trouble::default();
+    }
     let bad = matches!(record.shown_severity(), Severity::Warn | Severity::Error);
     if !(bad || frames(record) || (slow && record.kind() != Label::new("turn"))) {
         return Trouble::default();
@@ -53,9 +62,8 @@ pub(crate) fn trouble(record: &Record) -> Trouble {
         happened: true,
         what: WHAT.iter().find_map(|name| named(record, name)).or_else(place),
         reason: if bad {
-            REASON
-                .iter()
-                .find_map(|name| named(record, name))
+            limit(record)
+                .or_else(|| REASON.iter().find_map(|name| named(record, name)))
                 .or_else(|| named(record, "message"))
         } else {
             Some("slow".to_owned())
@@ -63,7 +71,18 @@ pub(crate) fn trouble(record: &Record) -> Trouble {
     }
 }
 
-pub(crate) fn told(kind: &str, what: Option<&str>, reason: Option<&str>) -> String {
+fn answer(severity: &str, reason: Option<&str>) -> Option<String> {
+    Some(match reason? {
+        "blank" => "An AI model sent back a blank answer.".to_owned(),
+        "too_many_steps" => "An AI answer ended because it looked things up too many times.".to_owned(),
+        "too_much_text" => "An AI answer ended because it read too much text.".to_owned(),
+        "out_of_time" => "An AI answer ended because it took too long.".to_owned(),
+        reason if severity == "warn" => format!("An AI question was refused ({}).", reason.replace('_', " ")),
+        _ => return None,
+    })
+}
+
+pub(crate) fn told((kind, severity): (&str, &str), what: Option<&str>, reason: Option<&str>) -> String {
     let what = what.unwrap_or("something");
     let slow = reason == Some("slow");
     let because = |text: String| match reason {
@@ -79,7 +98,7 @@ pub(crate) fn told(kind: &str, what: Option<&str>, reason: Option<&str>) -> Stri
         "plugin" => because(format!("The plugin {what} failed")),
         "library" if slow => format!("Your library was slow to answer ({what})."),
         "library" => because(format!("Your library didn't answer ({what})")),
-        "turn" => because("An AI answer failed".to_owned()),
+        "turn" => answer(severity, reason).unwrap_or_else(|| because("An AI answer failed".to_owned())),
         "tool" if slow => format!("The AI's {what} step was slow."),
         "tool" => because(format!("The AI's {what} step failed")),
         "panic" => format!("The server hit a fault at {what}."),

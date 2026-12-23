@@ -10,7 +10,7 @@ use wordperch_telemetry_api::{Gauges, Records as _};
 use super::super::watch::watched;
 use super::super::{keep, packed};
 use super::{SPAN, TRACE, on_disk, unpacked};
-use crate::api::ai::space::tests::script::{Step, say};
+use crate::api::ai::space::tests::script::{Step, say, think};
 use crate::api::ai::space::tests::world::{ANN, BOB, BOOK, World};
 
 const QUESTION: &str = "Who walked past the crooked stones?";
@@ -19,7 +19,7 @@ const ANSWER: &str = "Mara did, with her lantern.";
 
 async fn asked(world: &World, reader: &str, thread: &str) {
     world.script.steps.lock().unwrap().extend([
-        Step::Think(THOUGHT),
+        think(&[THOUGHT]),
         Step::Call("search_chats", json!({ "query": "crooked stones" })),
         say(&["Mara did, ", "with her lantern."]),
     ]);

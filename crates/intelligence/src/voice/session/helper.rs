@@ -7,6 +7,7 @@ use wordperch_core::utf16;
 use wordperch_harness_api::{Input, VoiceFunction, WorkState};
 use wordperch_intelligence_api::providers::task::Aloud;
 use wordperch_intelligence_api::voice::session::{Backing, Question};
+use wordperch_signals::Trace;
 use wordperch_voice_api::{Asked, LiveTool, LiveTools, Pending, Unmet};
 
 use crate::voice::board::Board;
@@ -55,6 +56,18 @@ impl LiveTools for Turn {
             self.board.opened(chapter);
         }
     }
+
+    fn thought(&self, text: &str, summary: bool) {
+        if !self.over.load(Ordering::Acquire) {
+            self.board.thought(text, summary);
+        }
+    }
+
+    fn used(&self, step: &str) {
+        if !self.over.load(Ordering::Acquire) {
+            self.board.used(step);
+        }
+    }
 }
 
 struct Running {
@@ -67,6 +80,7 @@ struct Running {
 pub(super) struct Helper {
     backing: Arc<dyn Backing>,
     board: Arc<Board>,
+    trace: Trace,
     running: Option<Running>,
 }
 
@@ -94,10 +108,11 @@ fn question(arguments: &str) -> Option<String> {
 }
 
 impl Helper {
-    pub(super) fn new(backing: Arc<dyn Backing>, board: Arc<Board>) -> Self {
+    pub(super) fn new(backing: Arc<dyn Backing>, board: Arc<Board>, trace: Trace) -> Self {
         Self {
             backing,
             board,
+            trace,
             running: None,
         }
     }
@@ -118,7 +133,7 @@ impl Helper {
             over: Arc::default(),
         });
         let asked = match question(arguments) {
-            Some(text) => tokio::spawn(self.backing.ask(Question {
+            Some(text) => tokio::spawn(self.trace.clone().scope(self.backing.ask(Question {
                 id: id.clone(),
                 text,
                 aloud: Aloud {
@@ -126,7 +141,7 @@ impl Helper {
                     tools: Arc::<Turn>::clone(&turn),
                 },
                 over: Arc::clone(&turn.over),
-            })),
+            }))),
             None => tokio::spawn(async { Err(EMPTY.to_owned()) }),
         };
         self.running = Some(Running { call, id, turn, asked });

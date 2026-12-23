@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 pub use messages::{VoiceClientMessage, VoiceServerMessage};
 
+use super::{AiPart, AiPartSource};
 use crate::wire::{Value, Wire};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
@@ -85,6 +86,12 @@ pub struct VoiceOpen {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub shows: Option<bool>,
+    #[wire(
+        description = "Says the app can show the work behind a spoken question while it runs: it gets `thinking` and `step`. Needs `live`. A server that can send them says `thinks` in `connected`."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub thinks: Option<bool>,
     #[wire(
         description = "Says the app has told the reader that their words and the answers are saved in their chat. Needs `live`. Audio is never saved. A server that saves them says `saves` in `connected`."
     )]
@@ -198,6 +205,12 @@ pub struct VoiceConnected {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub shows: Option<bool>,
+    #[wire(
+        description = "Present when the app asked for the work behind a spoken question. A voice that can't share its thinking sends only its steps."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub thinks: Option<bool>,
     #[wire(description = "Present when the words of this session are saved in the reader's chat.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
@@ -533,6 +546,28 @@ pub struct VoiceWorking {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub chapter: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "More of what the model thought about the reader's question, to add to what came before it since `working` began. Only what its provider shares, and never read aloud. Sent to an app that asked for `thinks`."
+)]
+pub struct VoiceThinking {
+    #[wire(constant = "thinking")]
+    pub r#type: String,
+    pub text: String,
+    #[wire(description = "raw is the model's own thinking. summary is its provider's summary of it.")]
+    pub source: AiPartSource,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "Something the agent looked up for the reader's question, as a `tool_call` part: once when it starts and again when it ends. The same `callId` replaces what was shown. Sent to an app that asked for `thinks`."
+)]
+pub struct VoiceStep {
+    #[wire(constant = "step")]
+    pub r#type: String,
+    pub call: Box<AiPart>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

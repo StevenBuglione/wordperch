@@ -4,7 +4,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use wordperch_signals::device::{App, Happened, Reported, Stack, Trouble, error_type, platform};
 use wordperch_signals::event::{Failed, Job, Outcome, Request, Seen, Tool};
 use wordperch_signals::record::Reporter;
-use wordperch_signals::turn::{Asked, Ended, Turn};
+use wordperch_signals::turn::{Asked, Begun, Ended, Turn};
 use wordperch_signals::{Development, Label, Name, Trace, development};
 
 use super::*;
@@ -146,7 +146,13 @@ fn everything(reader: &str) {
             reason: Some(wordperch_signals::fault::of(&text)),
             took: Duration::from_secs(1),
         });
-        let turn = Turn::begin("turn", Some(reader), "ask", Some("chat"));
+        let turn = Turn::begin(Begun {
+            id: "turn",
+            reader: Some(reader),
+            task: "ask",
+            book: Some("b1"),
+            thread: Some("chat"),
+        });
         turn.asked(Asked {
             provider: "claude",
             model: Some(&text),
@@ -158,6 +164,7 @@ fn everything(reader: &str) {
             tools: &[],
             language: "en",
         });
+        turn.sent();
         Tool {
             tool: Label::new("search"),
             outcome: Outcome::Failed,
@@ -172,7 +179,7 @@ fn everything(reader: &str) {
         turn.ended(Ended {
             provider: Some("claude"),
             model: Some(&text),
-            outcome: Outcome::Failed,
+            outcome: Outcome::Done,
             problem: Some(&text),
             passages: 1,
             notes: 1,
@@ -267,6 +274,29 @@ fn what_is_deleted_is_gone_from_the_disk() {
 }
 
 #[test]
+fn a_hidden_book_takes_everything_recorded_about_it_along() {
+    let lab = lab();
+    develop(&["ann", "bo"]);
+    everything("ann");
+    everything("bo");
+    told(&development("ann").unwrap(), "nothing about that book");
+    lab.collect();
+    let everyday = lab.kept.held(Some("ann")).unwrap().everyday;
+    everything("ann");
+    hub::forget(Forget::Book {
+        reader: "ann".to_owned(),
+        book: "b1".to_owned(),
+    });
+    lab.collect();
+    let file = lab.file(Some("ann"));
+    let mut left = file.lines().filter(|line| line.contains("Ishmael"));
+    assert!(left.all(|line| line.contains("\"device_crash\"")), "{file}");
+    assert!(file.contains("nothing about that book"));
+    assert!(lab.file(Some("bo")).contains("Ishmael"), "another reader keeps theirs");
+    assert!(lab.kept.held(Some("ann")).unwrap().everyday > everyday);
+}
+
+#[test]
 fn a_long_run_stays_under_its_limits() {
     let lab = lab();
     develop(&["ann", "bo"]);
@@ -353,6 +383,64 @@ fn a_damaged_or_older_file_starts_again() {
     assert_eq!(kept.held(None).unwrap(), Held::default());
     let mode = fs::metadata(folder.path().join(FILE)).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o600);
+}
+
+#[test]
+fn an_answers_own_ending_is_never_told_as_the_servers_error() {
+    let lab = lab();
+    let endings = [
+        (Outcome::Done, "ask", None),
+        (Outcome::Stopped, "ask", Some("ai_task_stopped")),
+        (Outcome::Refused, "ask", Some("intelligence_limit_daily")),
+        (Outcome::Blank, "ask", Some("ai_answer_empty")),
+        (Outcome::TooManySteps, "ask", Some("ai_turn_budget")),
+        (Outcome::TooMuchText, "ask", Some("ai_turn_budget")),
+        (Outcome::OutOfTime, "ask", Some("ai_turn_budget")),
+        (Outcome::OutOfTime, "talk", None),
+        (Outcome::Failed, "ask", Some("claude_failed")),
+    ];
+    for (outcome, task, problem) in endings {
+        let turn = Turn::begin(Begun {
+            id: "turn",
+            reader: Some("ann"),
+            task,
+            book: None,
+            thread: None,
+        });
+        turn.ended(Ended {
+            provider: None,
+            model: None,
+            outcome,
+            problem,
+            passages: 0,
+            notes: 0,
+        });
+    }
+    lab.collect();
+    let problems = lab.kept.problems(None, 10).unwrap();
+    let mut texts: Vec<_> = problems
+        .iter()
+        .map(|p| (p.severity.as_str(), p.text.as_str()))
+        .collect();
+    texts.sort_unstable();
+    assert_eq!(
+        texts,
+        [
+            ("error", "An AI answer failed (claude failed)."),
+            ("warn", "An AI answer ended because it looked things up too many times."),
+            ("warn", "An AI answer ended because it read too much text."),
+            ("warn", "An AI answer ended because it took too long."),
+            ("warn", "An AI model sent back a blank answer."),
+            ("warn", "An AI question was refused (intelligence limit daily)."),
+        ]
+    );
+    let timings = lab.kept.timings().unwrap();
+    let answers: Vec<_> = timings
+        .iter()
+        .filter(|timing| timing.metric == "gen_ai.client.operation.duration" && timing.what == "ask")
+        .map(|timing| (timing.count, timing.failed))
+        .collect();
+    assert_eq!(answers, [(8, 1)], "only the one that failed counts as an error");
 }
 
 #[test]

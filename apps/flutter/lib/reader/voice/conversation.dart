@@ -669,6 +669,8 @@ class Conversation extends ChangeNotifier implements StageFeed {
         _shown(frame);
       case final VoiceWorking now:
         _worked(now);
+      case VoiceThinking() || VoiceStep():
+        return;
       case VoiceSaved(thread: final chat):
         thread = chat;
         notifyListeners();

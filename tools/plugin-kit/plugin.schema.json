@@ -361,6 +361,14 @@
                   }
                 }
               ]
+            },
+            "thinking": {
+              "enum": [
+                "FULL",
+                "SUMMARY",
+                "STEPS"
+              ],
+              "description": "What the program shares of its thinking while it answers. FULL is the model's own thinking, SUMMARY is the provider's summary of it, and STEPS is no words, only the tools it uses. Needs apiMinor 3."
             }
           }
         },
@@ -446,6 +454,14 @@
                   }
                 }
               ]
+            },
+            "thinking": {
+              "enum": [
+                "FULL",
+                "SUMMARY",
+                "STEPS"
+              ],
+              "description": "What the agent behind the voice shares of its thinking. FULL is the model's own thinking, SUMMARY is the provider's summary of it, and STEPS is no words, only the tools it uses. Needs apiMinor 3."
             }
           }
         },
@@ -1584,6 +1600,14 @@
             }
           },
           "additionalProperties": false
+        },
+        "thinking": {
+          "enum": [
+            "FULL",
+            "SUMMARY",
+            "STEPS"
+          ],
+          "description": "What the voice shares of its thinking. FULL is the model's own thinking, SUMMARY is the provider's summary of it, and STEPS is no words, only the tools it uses. Needs apiMinor 3."
         }
       }
     },

@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, watch};
 use wordperch_harness_api::{Input, Outcome, Output, Problem, Questions, WorkState};
+use wordperch_signals::event::Outcome as Ending;
 use wordperch_voice_api::{About, Behind, Talking};
 
 use acting::Acting;
@@ -13,6 +14,7 @@ use helper::{Helper, Told};
 use microphone::Microphone;
 use opening::{board, conversation, offered, receipt, refused, settle, start_task};
 use saver::Saver;
+use thinking::Thinking;
 
 use super::board::Board;
 use super::stage::Touched;
@@ -33,6 +35,8 @@ mod kept;
 mod microphone;
 mod opening;
 mod saver;
+mod thinking;
+mod working;
 
 const MAX_TEXT: usize = 2_000;
 const PAUSE: usize = 24_000;
@@ -83,10 +87,11 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
         settle(&talk, &receipt, &Usage::default());
         return socket.send(Outgoing::Close(INTERNAL, String::new())).await;
     };
+    handle.signal.known_as(&receipt);
     let about = talk.agent.about();
     let backing = talk.backing.clone().filter(|_| talk.agent.abilities().functions);
     let mut live = Live {
-        helper: backing.map(|backing| Helper::new(backing, Arc::clone(&board))),
+        helper: backing.map(|backing| Helper::new(backing, Arc::clone(&board), handle.signal.trace().clone())),
         about,
         typed: talk.agent.abilities().typed,
         task: Arc::clone(&handle),
@@ -94,6 +99,8 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
         board: Arc::clone(&board),
         usage: Usage::default(),
         shows: talk.shows,
+        thinks: talk.thinks,
+        thinking: Thinking::new::<C>(&talk),
         microphone: Microphone::new(talk.live, talk.agent.abilities().interrupts),
         questions: Questions::default(),
         asked: able.tools.then(Questions::default),
@@ -113,6 +120,11 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
     }
     talking.close().await;
     settle(&talk, &receipt, &live.usage);
+    match ending {
+        "turn_limit" => handle.signal.ending(Ending::TooManySteps),
+        "time_limit" => handle.signal.ending(Ending::OutOfTime),
+        _ => {}
+    }
     match ending {
         "stopped" => handle.end(Status::Stopped, None),
         "dropped" => handle.end(Status::Failed, Some(about.codes.dropped)),
@@ -136,6 +148,8 @@ struct Live<'a> {
     board: Arc<Board>,
     usage: Usage,
     shows: bool,
+    thinks: bool,
+    thinking: Thinking<'a>,
     microphone: Microphone,
     questions: Questions,
     asked: Option<Questions>,
@@ -184,6 +198,11 @@ impl Live<'_> {
             && let Some(fields) = connected.as_object_mut()
         {
             fields.insert("shows".to_owned(), self.board.shows().into());
+        }
+        if self.thinks
+            && let Some(fields) = connected.as_object_mut()
+        {
+            fields.insert("thinks".to_owned(), true.into());
         }
         if self.saver.saves()
             && let Some(fields) = connected.as_object_mut()
@@ -285,13 +304,6 @@ impl Live<'_> {
         }
     }
 
-    async fn show(&mut self, socket: &impl Wire) {
-        for frame in self.board.take() {
-            self.saver.showed(&frame);
-            socket.text(&frame).await;
-        }
-    }
-
     fn patience(&self, output: &Output, idle_until: i64) -> i64 {
         if self.microphone.live() && conversing(output) {
             now() + self.limits.idle
@@ -342,6 +354,7 @@ impl Live<'_> {
                     *idle_until = now() + self.limits.idle;
                     let question = wordperch_core::utf16::take(question, MAX_TEXT);
                     self.actions.wrote(&question);
+                    self.thinking.said(&question);
                     self.saver.wrote(&question, Instant::now());
                     talking.say(Input::Text(question.into_owned())).await;
                 }
@@ -362,6 +375,7 @@ impl Live<'_> {
                 let answer = self.answers.stop();
                 self.moved_on();
                 self.saver.cut(answer, Instant::now());
+                self.saver.works(WorkState::Stopped);
                 self.board.stopped();
                 self.actions.gate.stopped();
                 if self.numbered {
@@ -394,16 +408,11 @@ impl Live<'_> {
                 self.moved_on();
                 self.board.typed();
                 self.actions.wrote(&words);
+                self.thinking.said(&words);
                 self.saver.wrote(&words, Instant::now());
                 talking.say(Input::Text(words)).await;
             }
             Some(Touched::Asked(_)) | None => {}
-        }
-    }
-
-    fn moved_on(&mut self) {
-        if self.helper.as_mut().is_some_and(Helper::stop) {
-            self.board.worked(WorkState::Stopped);
         }
     }
 
@@ -451,6 +460,7 @@ impl Live<'_> {
                 }
             }
             Output::Work { state, .. } => return self.worked(socket, state).await,
+            Output::Reasoning { text, last } => self.thought(socket, &text, last).await,
             Output::Usage(spent) => self.spend(&spent),
             Output::Ended(Outcome::Failed(failure)) if failure.problem == Problem::SignedOut => {
                 return match self.about.sign_in.as_deref() {
@@ -463,7 +473,6 @@ impl Live<'_> {
             | Output::CloseInput
             | Output::Started(_)
             | Output::Reference(_)
-            | Output::Reasoning { .. }
             | Output::UsedTool(_)
             | Output::Account(_)
             | Output::Models(_)
@@ -479,6 +488,9 @@ impl Live<'_> {
         self.board.heard(turn);
         let answered = self.actions.heard::<C>(turn, text, last);
         self.task.step(StepKind::Listening, "Listening", None);
+        if last {
+            self.thinking.said(text);
+        }
         if last && self.questions.ends(turn) {
             self.microphone.finish();
         }
@@ -521,19 +533,6 @@ impl Live<'_> {
         self.board.sounded(answer, pcm.len());
         socket.send(Outgoing::Binary(pcm)).await;
         self.show(socket).await;
-    }
-
-    async fn worked(&mut self, socket: &impl Wire, state: WorkState) -> Option<&'static str> {
-        if state == WorkState::Started {
-            self.task.step(StepKind::Reading, "Looking it up", None);
-        }
-        self.works(socket, state).await
-    }
-
-    async fn works(&mut self, socket: &impl Wire, state: WorkState) -> Option<&'static str> {
-        self.board.worked(state);
-        self.show(socket).await;
-        self.board.spent().then_some("turn_limit")
     }
 
     fn spend(&mut self, spent: &wordperch_harness_api::Usage) {

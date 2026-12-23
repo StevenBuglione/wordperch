@@ -85,7 +85,7 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 tower = { version = "0.5", features = ["util"] }
 wordperch-telemetry = { path = "../telemetry" }
 wordperch-study = { path = "../study" }
-wordperch-testkit = { path = "../testkit" }
+wordperch-testkit = { path = "../testkit", features = ["clock"] }
 wordperch-accounts = { path = "../accounts" }
 wordperch-music = { path = "../music" }
 wordperch-speech = { path = "../speech" }

@@ -26,6 +26,8 @@ pub(crate) struct Events {
     answering: Option<String>,
     calls: Vec<String>,
     answer: Option<String>,
+    streams: bool,
+    thinking: bool,
 }
 
 fn text<'a>(event: &'a Object, name: &str) -> Option<&'a str> {
@@ -54,6 +56,8 @@ impl Events {
             answering: None,
             calls: Vec::new(),
             answer: None,
+            streams: false,
+            thinking: false,
         }
     }
 
@@ -90,6 +94,10 @@ impl Events {
             Some("system") => self.system(event),
             Some("assistant") if text(message(event)?, "model") == Some("<synthetic>") => Err(refusal(event)),
             Some("assistant") => self.assistant(message(event)?, replies),
+            Some("stream_event") => {
+                self.streamed(event, replies);
+                Ok(())
+            }
             Some("user") => self.acknowledged(message(event)?),
             Some("rate_limit_event") => Ok(()),
             Some("result") => {
@@ -131,12 +139,40 @@ impl Events {
         }
         for part in parts(message)? {
             match text(part, "type") {
-                Some("text" | "thinking" | "redacted_thinking") => {}
+                Some("text" | "redacted_thinking") => {}
+                Some("thinking") => self.thought(part, replies),
                 Some("tool_use") => self.called(part, replies)?,
                 _ => return Err(OPEN),
             }
         }
         Ok(())
+    }
+
+    fn streamed(&mut self, line: &Object, replies: &mut Replies) {
+        self.streams = true;
+        let Some(event) = line.get("event").and_then(Value::as_object) else {
+            return;
+        };
+        let delta = event.get("delta").and_then(Value::as_object);
+        let thought = delta.filter(|delta| text(delta, "type") == Some("thinking_delta"));
+        match text(event, "type") {
+            Some("content_block_delta") => {
+                let words = thought.and_then(|delta| text(delta, "thinking")).unwrap_or_default();
+                if !words.is_empty() {
+                    self.thinking = true;
+                    replies.reasoning(words, false);
+                }
+            }
+            Some("content_block_stop") if std::mem::take(&mut self.thinking) => replies.reasoning("", true),
+            _ => {}
+        }
+    }
+
+    fn thought(&self, part: &Object, replies: &mut Replies) {
+        let words = text(part, "thinking").unwrap_or_default();
+        if !self.streams && !words.trim().is_empty() {
+            replies.reasoning(words, true);
+        }
     }
 
     fn called(&mut self, part: &Object, replies: &mut Replies) -> Result<(), Wrong> {

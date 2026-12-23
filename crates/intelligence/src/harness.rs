@@ -1,4 +1,5 @@
 mod answer;
+mod listening;
 mod socket;
 mod talk;
 
@@ -16,6 +17,7 @@ use zeroize::Zeroizing;
 
 use crate::providers::lines::{Lines, Stop};
 pub use answer::{Answer, Listener, Quiet, account, answer, listed};
+pub use listening::Listening;
 pub use talk::Talk;
 
 pub const MOST_LINE: usize = 1 << 20;

@@ -19,16 +19,19 @@ const LEAVES_TOOLS_OUT: u8 = 11;
 const HIDES_TOOLS: u8 = 12;
 const REFUSES_TOOLS: u8 = 13;
 const SHORTENS: u8 = 14;
+const THINKS_UNDECLARED: u8 = 15;
+const HIDES_THINKING: u8 = 16;
+const GOES_ON: u8 = 17;
 
 fn manifest() -> String {
-    let launch = |argument: &str| {
-        json!({"arguments": [argument],
-            "protocol": {"kind": "LINES", "lines": [{"ask": "$text"}, {"ask": "$text", "tools": ["$toolsUrl", "$toolsToken"]}]}})
-    };
-    json!({"id": "small", "name": "Small", "version": "1.0.0", "api": 2, "apiMinor": 1, "permissions": [],
+    let protocol =
+        json!({"kind": "LINES", "lines": [{"ask": "$text"}, {"ask": "$text", "tools": ["$toolsUrl", "$toolsToken"]}]});
+    let task = json!({"arguments": ["answer"], "thinking": "SUMMARY", "protocol": protocol});
+    let account = json!({"arguments": ["who"], "protocol": protocol});
+    json!({"id": "small", "name": "Small", "version": "1.0.0", "api": 2, "apiMinor": 3, "permissions": [],
         "provides": [{"contract": "agent-harness", "version": 1}],
         "data": {"sends": "Text", "to": "Example", "kept": "Nothing", "paidBy": "READER", "signIn": "READER"},
-        "harness": {"program": "small", "task": launch("answer"), "account": launch("who"), "supply": {
+        "harness": {"program": "small", "task": task, "account": account, "supply": {
             "name": "Small", "vendor": "Example", "terms": "https://example.com/terms", "version": "1.0.0",
             "downloads": {"linux/amd64": {"source": "https://example.com/small", "sha256": "0".repeat(64)}},
             "hosts": ["api.example.com"], "tasks": ["ask"], "limits": {"memoryMiB": 256, "processes": 16},
@@ -48,7 +51,7 @@ impl<const FAULT: u8> Translator for Small<FAULT> {
             operations: vec![OperationKind::Task, OperationKind::Account],
             tasks: vec![if FAULT == PROMISES_MORE { "explain" } else { "ask" }.into()],
             streaming: true,
-            reasoning: false,
+            reasoning: FAULT != THINKS_UNDECLARED,
             chooses_model: false,
             images: false,
             actions: Vec::new(),
@@ -87,6 +90,7 @@ impl<const FAULT: u8> Translator for Small<FAULT> {
 
     fn handle(&mut self, input: Input, replies: &mut Replies) {
         match input {
+            Input::Line(_) if self.stopping && FAULT != GOES_ON => {}
             Input::Line(line) => self.line(&line, replies),
             Input::Stop if FAULT == FINISHES_WHEN_STOPPED => replies.finish("stopped"),
             Input::Stop => self.stopping = true,
@@ -109,6 +113,11 @@ impl<const FAULT: u8> Small<FAULT> {
                 None if FAULT == USES_ANY_TOOL => {}
                 None => replies.fail(Problem::NotAllowed.because("used another tool")),
             }
+        }
+        if let Some(thought) = message.get("thought").and_then(Value::as_str)
+            && FAULT != HIDES_THINKING
+        {
+            replies.reasoning(thought, true);
         }
         let Some(text) = message.get("answer").and_then(Value::as_str) else {
             return;
@@ -139,6 +148,7 @@ impl StandIn for Program {
     fn read(&mut self, _: &str) -> Said {
         let used = self.0.iter().map(|tool| json!({ "tool": tool }).to_string());
         used.fold(Said::default(), Said::line)
+            .line(json!({"thought": "Where was it left?"}).to_string())
             .line(json!({"answer": "By the river."}).to_string())
     }
 
@@ -149,11 +159,13 @@ impl StandIn for Program {
 
 type Check = fn(&str) -> Checked;
 
-fn checks<const FAULT: u8>() -> [Check; 11] {
+fn checks<const FAULT: u8>() -> [Check; 13] {
     [
         contract::the_manifest_declares_it::<Small<FAULT>, Program>,
         contract::every_task_gets_a_whole_answer::<Small<FAULT>, Program>,
         contract::streaming_is_what_it_says::<Small<FAULT>, Program>,
+        contract::thinking_is_what_it_says::<Small<FAULT>, Program>,
+        contract::nothing_follows_a_stop::<Small<FAULT>, Program>,
         contract::wordperchs_tools_are_connected::<Small<FAULT>, Program>,
         contract::a_task_can_use_wordperchs_tools::<Small<FAULT>, Program>,
         contract::any_other_tool_is_refused::<Small<FAULT>, Program>,
@@ -193,6 +205,9 @@ fn each_broken_promise_is_found() {
     assert_found::<PROMISES_MORE>("promises the task ask");
     assert_found::<SAYS_NOTHING>("the answer to ask is empty");
     assert_found::<SILENT>("streaming is true");
+    assert_found::<THINKS_UNDECLARED>("support() says reasoning is false");
+    assert_found::<HIDES_THINKING>("but the answers show otherwise");
+    assert_found::<GOES_ON>("after Input::Stop it still sent");
     assert_found::<NEVER_ENDS>("never ended");
     assert_found::<USES_ANY_TOOL>("used a tool of its own");
     assert_found::<LEAVES_TOOLS_OUT>("never got the address and token");

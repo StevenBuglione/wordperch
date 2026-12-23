@@ -235,13 +235,13 @@ impl Acp {
                     replies.fail(Problem::NotAllowed.because("switched modes"));
                 }
             }
-            Some("agent_message_chunk") if self.step == Step::Prompt => {
+            Some("agent_message_chunk") if self.speaks() => {
                 if let Some(piece) = piece(update) {
                     self.answer.push_str(piece);
                     replies.answer(1, piece, false);
                 }
             }
-            Some("agent_thought_chunk") if self.step == Step::Prompt => {
+            Some("agent_thought_chunk") if self.speaks() => {
                 if let Some(piece) = piece(update) {
                     replies.reasoning(piece, false);
                 }
@@ -257,7 +257,9 @@ impl Acp {
         }
         match text(update, "title").and_then(|title| self.tools.known(title)) {
             Some(name) if !call.is_empty() => {
-                replies.used_tool(name);
+                if !self.stopping {
+                    replies.used_tool(name);
+                }
                 self.calls.push(call.to_owned());
             }
             _ => replies.fail(Problem::NotAllowed.because("used a tool that isn't WordPerch's")),
@@ -309,6 +311,10 @@ impl Acp {
             }
             Step::Prompt => replies.fail(Problem::Failed.because("didn't end its answer normally")),
         }
+    }
+
+    fn speaks(&self) -> bool {
+        self.step == Step::Prompt && !self.stopping
     }
 
     fn unsafe_mode(&self, mode: Option<&str>) -> bool {

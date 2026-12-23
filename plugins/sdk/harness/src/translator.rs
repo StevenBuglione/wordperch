@@ -1,6 +1,8 @@
 use serde_json::Value;
 
-use crate::{AnswerAudio, AnswerPiece, Failure, Input, Operation, Outcome, Output, Piece, Problem, Support};
+use crate::{
+    AgentWork, AnswerAudio, AnswerPiece, Failure, Input, Operation, Outcome, Output, Piece, Problem, Support, WorkState,
+};
 
 pub const REVISION: u32 = 2;
 
@@ -62,6 +64,10 @@ impl Replies {
             text: text.into(),
             last,
         }));
+    }
+
+    pub fn work(&mut self, id: impl Into<String>, state: WorkState) {
+        self.push(Output::Work(AgentWork { id: id.into(), state }));
     }
 
     pub fn finish(&mut self, text: impl Into<String>) {

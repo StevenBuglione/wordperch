@@ -113,7 +113,14 @@ async fn what_the_reader_asks_aloud_to_remember_is_on_the_books_page_until_they_
     let world = spoken.ends().await;
     let next = Spoken::saving(world, Some(&thread)).await;
     let earlier: Vec<&str> = next.talk.earlier.iter().map(|one| one.text.as_str()).collect();
-    assert_eq!(earlier, ["Don't forget it, will you?", "I won't."]);
+    assert_eq!(
+        earlier,
+        [
+            "Don't forget it, will you?",
+            "[Used Forgetting what you asked: You didn't ask to forget anything]\n\nI won't."
+        ],
+        "like a typed chat, the next voice hears what was looked up"
+    );
     assert!(!next.talk.work.contains("Suspects"));
 
     let world = next.ends().await;

@@ -186,6 +186,7 @@ mod tests {
             tracked: false,
             live: false,
             shows: false,
+            thinks: false,
             saves: false,
             thread: None,
         })

@@ -10,6 +10,7 @@ mod pages;
 mod protocol;
 mod supply;
 mod terminal;
+mod thinking;
 mod voice;
 
 pub use declared::{
@@ -24,6 +25,7 @@ pub use pages::{Checkbox, Page, VendorChoice, VendorLink, VendorQuestion};
 pub use protocol::{Guard, Protocol};
 pub use supply::{LibrarySource, ProgramSignIn, Source, Supply, SupplyLimits};
 pub use terminal::{OwnerOnly, Phrases, StatusReport, Terminal};
+pub use thinking::Thinking;
 pub use voice::{ACTIONS, AgentName, MODEL_SETTING, VoiceName, VoiceSpec};
 
 pub const API_MAJOR: i32 = 2;

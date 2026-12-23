@@ -123,7 +123,7 @@ impl Talk {
 const fn answers(output: &Output) -> bool {
     matches!(
         output,
-        Output::Answer { .. } | Output::Audio { .. } | Output::Called { .. }
+        Output::Answer { .. } | Output::Audio { .. } | Output::Called { .. } | Output::Reasoning { .. }
     )
 }
 

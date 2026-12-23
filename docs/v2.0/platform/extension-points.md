@@ -75,10 +75,12 @@ These are versioned with the plugin API, but the server builds their implementat
 
 ### Versioning
 
-- The plugin API has a major and a minor: 2.0, the WIT package `wordperch:plugin@2.0.0`. A minor only adds: new interfaces, new functions, new parts. A component imports only the interfaces
+- The plugin API has a major and a minor: today 2.3, with the WIT package `wordperch:plugin@2.0.0`. A minor only adds: new interfaces, new functions, new parts, new manifest fields. A component imports only the interfaces
   it uses, and the SDK exports every interface with an empty answer for those a plugin doesn't write, so a plugin
   built for an older minor keeps loading. A plugin names the minor it needs in `apiMinor`, and an older server refuses
   it with a plain message (#110).
+- 2.3 is the first minor with [background music](background-music.md) (#113) and with
+  [shared thinking](harness-contract.md#showing-what-the-program-is-thinking) (#218). They ship together.
 - A new major keeps a shim for the previous major for one major, as #88 decided. Plugin API 1 had no shim: its Java
   plugins are not supported, and the host lists a leftover `.jar` as failed, with the reason.
 - Registries list each package's API range; a server installs only packages whose range includes its own version.

@@ -11,6 +11,7 @@ use super::keep;
 use super::watch::watched;
 use crate::api::signed_in::tests::{From, House, PASSWORD, Reply};
 
+mod answers;
 mod outsiders;
 mod planted;
 mod question;
@@ -56,7 +57,7 @@ pub(in crate::api) async fn everything_kept(
     reader: &str,
 ) -> (String, String) {
     keep::collect(api, true).await.unwrap();
-    let file = super::packed(&*api.records().unwrap(), Some(reader), Some(reader)).unwrap();
+    let file = super::packed(&*api.records().unwrap(), Some(reader), None).unwrap();
     (unpacked(&file), on_disk(&api.config.state))
 }
 

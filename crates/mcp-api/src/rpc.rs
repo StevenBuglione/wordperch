@@ -122,10 +122,6 @@ impl<'a> Arguments<'a> {
             Some(_) => Err(Bad::Arguments(format!("{name} must be true or false."))),
         }
     }
-
-    pub fn raw(&self, name: &str) -> Option<&'a Json> {
-        self.values.iter().find(|(k, _)| k == name).map(|(_, v)| v)
-    }
 }
 
 pub trait Rpc<D: Db> {

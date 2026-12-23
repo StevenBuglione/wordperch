@@ -21,11 +21,12 @@ mod trail;
 
 pub use handle::Handle;
 use trail::Trails;
+pub(crate) use trail::{Trail, short};
 
 const MAX_STEPS: usize = 24;
 pub const MAX_TRAILS: usize = 64;
 pub const MAX_REASONING: usize = 20_000;
-pub const MAX_CALLS: usize = 24;
+pub const MAX_CALLS: usize = 48;
 const RETENTION: i64 = 30 * 24 * 3600 * 1000;
 const RECENT: i64 = 7 * 24 * 3600 * 1000;
 const BUFFER: usize = 512;
@@ -203,6 +204,7 @@ impl Tasks {
                     handle.end(Status::Stopped, None);
                     return Err(Error::Failure(STOPPED));
                 }
+                let reason = handle.reason(reason);
                 handle.end(outcome(reason), Some(reason));
                 Err(Error::Failure(reason))
             }

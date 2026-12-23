@@ -6,6 +6,7 @@ use super::{
 };
 use crate::preferences;
 use crate::tasks::model::TaskKind;
+use crate::tasks::problems::BUDGET;
 
 pub(super) fn stopped_by<C: crate::Config>(db: &Connection, reader: &str, now: i64) -> Result<Option<&'static str>> {
     let limits = <C::Permissions as wordperch_accounts_api::permissions::Permissions<wordperch_store::Sqlite>>::read(
@@ -296,7 +297,7 @@ pub fn failed_state(reason: &str, stopped: bool) -> &'static str {
         return "cancelled";
     }
     match reason {
-        "local_provider_unavailable" | "provider_outcome_unknown" => "unknown",
+        "local_provider_unavailable" | "provider_outcome_unknown" | BUDGET => "unknown",
         "study_job_fenced"
         | "metadata_job_fenced"
         | "study_schedule_grant_required"

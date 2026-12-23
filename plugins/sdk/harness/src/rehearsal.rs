@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::bench::Bench;
 use crate::checks::{Agent, Event, Service, Talk};
-use crate::{Conversation, Input, Operation, Outcome, Output, Tools, Translator, VoiceSpec};
+use crate::{Conversation, Input, Operation, Outcome, Output, Thinking, Tools, Translator, VoiceSpec, WorkState};
 
 #[derive(Debug)]
 pub struct Rehearsal<T, S> {
@@ -110,6 +110,14 @@ fn event(output: &Output) -> Option<Event> {
             action: proposed.action.clone(),
             turn: proposed.turn,
         }),
+        Output::Reasoning(piece) => Some(Event::Thought {
+            text: piece.text.clone(),
+            last: piece.last,
+        }),
+        Output::Work(work) => Some(Event::Work {
+            id: work.id.clone(),
+            running: work.state == WorkState::Started,
+        }),
         Output::Ended(outcome) => Some(Event::Ended {
             failed: matches!(outcome, Outcome::Failed(_)),
         }),
@@ -117,9 +125,7 @@ fn event(output: &Output) -> Option<Event> {
         | Output::CloseInput
         | Output::Started(_)
         | Output::Reference(_)
-        | Output::Reasoning(_)
         | Output::Called(_)
-        | Output::Work(_)
         | Output::UsedTool(_)
         | Output::Usage(_)
         | Output::Account(_)
@@ -164,6 +170,7 @@ impl<T: Translator, S: Service> Talk for Rehearsal<T, S> {
 pub struct Rehearsed<F> {
     pub actions: Vec<String>,
     pub typed: bool,
+    pub thinks: bool,
     pub open: F,
 }
 
@@ -200,6 +207,10 @@ impl<T: Translator, S: Service, F: Fn(Operation) -> Rehearsal<T, S>> Agent for R
     fn typed(&self) -> bool {
         self.typed
     }
+
+    fn thinks(&self) -> bool {
+        self.thinks
+    }
 }
 
 pub fn rehearse<T: Translator, S: Service + Default>(
@@ -209,6 +220,7 @@ pub fn rehearse<T: Translator, S: Service + Default>(
     Rehearsed {
         actions: spec.actions.clone(),
         typed: spec.typed,
+        thinks: spec.thinking.is_some_and(Thinking::has_words),
         open: move |operation| Rehearsal::new(Bench::with(protocol.clone(), String::new(), operation), S::default()),
     }
 }

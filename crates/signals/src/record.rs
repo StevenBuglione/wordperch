@@ -117,6 +117,7 @@ pub struct Record {
     pub(crate) parent: Option<SpanId>,
     pub(crate) reporter: Option<Reporter>,
     pub(crate) thread: Option<Box<str>>,
+    pub(crate) book: Option<Box<str>>,
     pub(crate) fields: Vec<(Label, Field)>,
     pub(crate) stored: bool,
 }
@@ -147,14 +148,22 @@ impl Record {
             parent: None,
             reporter: None,
             thread: None,
+            book: None,
             fields: Vec::new(),
             stored: true,
         };
         if let Some(trace) = trace {
             record.trace = Some(trace.id());
             record.parent = Some(trace.span());
+            record.about(&trace);
         }
         record
+    }
+
+    fn about(&mut self, trace: &Trace) {
+        if self.level != Level::Everyday {
+            self.book = trace.book().map(Into::into);
+        }
     }
 
     pub(crate) fn everyday(kind: &'static str) -> Self {
@@ -170,6 +179,7 @@ impl Record {
         self.trace = Some(trace.id());
         self.span = Some(trace.span());
         self.parent = trace.parent();
+        self.about(trace);
         self
     }
 
@@ -177,6 +187,7 @@ impl Record {
         self.trace = Some(trace.id());
         self.span = None;
         self.parent = Some(trace.span());
+        self.about(trace);
         self
     }
 
@@ -243,6 +254,10 @@ impl Record {
 
     pub fn thread(&self) -> Option<&str> {
         self.thread.as_deref()
+    }
+
+    pub fn book(&self) -> Option<&str> {
+        self.book.as_deref()
     }
 
     pub fn fields(&self) -> &[(Label, Field)] {

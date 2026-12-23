@@ -187,8 +187,8 @@ pub use voice::{
     VoiceAction, VoiceAnswer, VoiceAt, VoiceCancel, VoiceChooseReplies, VoiceClientMessage, VoiceConfirm,
     VoiceConnected, VoiceDenied, VoiceDropped, VoiceEnd, VoiceEnded, VoiceHeard, VoiceListen, VoiceLooking, VoiceOpen,
     VoiceOutcome, VoicePerformed, VoicePlace, VoicePlayed, VoiceQuestion, VoiceReceipt, VoiceReplies, VoiceSaved,
-    VoiceServerMessage, VoiceShow, VoiceSpan, VoiceSpeaking, VoiceStopped, VoiceText, VoiceTouch, VoiceUnclear,
-    VoiceWorking,
+    VoiceServerMessage, VoiceShow, VoiceSpan, VoiceSpeaking, VoiceStep, VoiceStopped, VoiceText, VoiceThinking,
+    VoiceTouch, VoiceUnclear, VoiceWorking,
 };
 
 pub fn register_all(registry: &mut crate::wire::Registry) {

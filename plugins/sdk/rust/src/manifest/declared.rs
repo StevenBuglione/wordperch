@@ -8,7 +8,7 @@ pub const SERVICE: &str = "network:service";
 const TEXT: &str = "text:read";
 pub const SINCE_MINOR: i32 = 1;
 const PROGRAM_FILES_SINCE: i32 = 2;
-const MUSIC_SINCE: i32 = 3;
+const MUSIC_AND_THINKING_SINCE: i32 = 3;
 
 pub const LIBRARY: &str = "library";
 pub const AGENT_HARNESS: &str = "agent-harness";
@@ -176,6 +176,11 @@ impl Declared<'_> {
         if self.api_minor < PROGRAM_FILES_SINCE && self.harness.is_some_and(HarnessSpec::is_newer) {
             out.push("harness.models, terminal and ownerOnly, and sha512, files and disclosure in harness.supply, need \"apiMinor\": 2".into());
         }
+        let thinks = self.harness.is_some_and(HarnessSpec::names_thinking)
+            || self.voice.is_some_and(|voice| voice.thinking.is_some());
+        if self.api_minor < MUSIC_AND_THINKING_SINCE && thinks {
+            out.push("thinking in harness.task, harness.conversation and voice needs \"apiMinor\": 3".into());
+        }
         self.provided(&mut out);
         let asks = self.permissions.iter().any(|permission| permission == SERVICE);
         match (self.service, asks) {
@@ -205,7 +210,7 @@ impl Declared<'_> {
 
     fn musical(&self, out: &mut Vec<String>) {
         let provides = self.provides.iter().any(|one| one.contract == BACKGROUND_MUSIC);
-        if self.api_minor < MUSIC_SINCE && (provides || self.music.is_some()) {
+        if self.api_minor < MUSIC_AND_THINKING_SINCE && (provides || self.music.is_some()) {
             out.push("music and 'background-music' need \"apiMinor\": 3".into());
         }
         let apart = |permission: &String| permission == "storage" || permission.starts_with("network:");

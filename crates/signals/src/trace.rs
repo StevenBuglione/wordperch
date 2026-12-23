@@ -1,5 +1,5 @@
 use std::fmt;
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, OnceLock};
 use std::time::Duration;
 
@@ -98,6 +98,13 @@ impl fmt::Debug for SpanId {
     }
 }
 
+#[derive(Debug, Default)]
+struct About {
+    reader: Option<Box<str>>,
+    book: Option<Box<str>>,
+    quiet: AtomicBool,
+}
+
 #[derive(Debug)]
 struct Inner {
     trace: TraceId,
@@ -106,6 +113,7 @@ struct Inner {
     statements: AtomicU32,
     database: AtomicU64,
     development: OnceLock<Development>,
+    about: Arc<About>,
 }
 
 #[derive(Debug, Clone)]
@@ -116,7 +124,7 @@ tokio::task_local! {
 }
 
 impl Trace {
-    fn new(trace: TraceId, parent: Option<SpanId>) -> Self {
+    fn new(trace: TraceId, parent: Option<SpanId>, about: Arc<About>) -> Self {
         Self(Arc::new(Inner {
             trace,
             span: SpanId::fresh(),
@@ -124,22 +132,35 @@ impl Trace {
             statements: AtomicU32::new(0),
             database: AtomicU64::new(0),
             development: OnceLock::new(),
+            about,
         }))
     }
 
     pub fn fresh() -> Self {
-        Self::new(TraceId::fresh(), None)
+        Self::new(TraceId::fresh(), None, Arc::default())
     }
 
     pub fn from_header(header: Option<&str>) -> Self {
-        header
-            .and_then(parsed)
-            .map_or_else(Self::fresh, |(trace, span)| Self::new(trace, Some(span)))
+        header.and_then(parsed).map_or_else(Self::fresh, |(trace, span)| {
+            Self::new(trace, Some(span), Arc::default())
+        })
     }
 
     #[must_use]
     pub fn child(&self) -> Self {
-        let child = Self::new(self.0.trace, Some(self.0.span));
+        self.next(Arc::clone(&self.0.about))
+    }
+
+    pub(crate) fn turn(&self, reader: Option<&str>, book: Option<&str>) -> Self {
+        self.next(Arc::new(About {
+            reader: reader.map(Into::into),
+            book: book.map(Into::into),
+            quiet: AtomicBool::new(false),
+        }))
+    }
+
+    fn next(&self, about: Arc<About>) -> Self {
+        let child = Self::new(self.0.trace, Some(self.0.span), about);
         if let Some(development) = self.0.development.get() {
             child.develop(development.clone());
         }
@@ -167,7 +188,20 @@ impl Trace {
     }
 
     pub fn development(&self) -> Option<&Development> {
-        self.0.development.get().filter(|development| development.lasts())
+        let quiet = self.0.about.quiet.load(Ordering::Acquire);
+        let development = self.0.development.get().filter(|_| !quiet);
+        development.filter(|development| development.lasts())
+    }
+
+    pub(crate) fn book(&self) -> Option<&str> {
+        self.0.about.book.as_deref()
+    }
+
+    pub(crate) fn quiet(&self, reader: &str, book: &str) {
+        let about = &self.0.about;
+        if about.reader.as_deref() == Some(reader) && about.book.as_deref() == Some(book) {
+            about.quiet.store(true, Ordering::Release);
+        }
     }
 
     fn queried(&self, statements: u32, took: Duration) {

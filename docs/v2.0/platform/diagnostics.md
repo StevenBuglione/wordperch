@@ -17,8 +17,8 @@ The everyday level is always on. Development mode is off until a reader turns it
 | All plugin calls, library calls and AI tools behind a request | No | Yes |
 | Server warnings and errors: the place in the code, its fixed wording and the kind of error | Yes | Yes |
 | The error's own text, without secrets | No | Yes |
-| An AI answer: provider, model, result, time to its first word, time in all, how many tools and passages it used | Yes | Yes |
-| The question, the prompt, the model's thinking, each tool's input and result, the passages in them, the answer | No | Yes |
+| An AI answer: provider, model, [how it ended](#what-is-recorded-about-an-ai-answer), time to its first word, time in all, how many steps, stretches of thinking and passages it used | Yes | Yes |
+| The question, the prompt, the thinking the reader was shown, each tool's input and result, the passages in them, the answer | No | Yes |
 | A device's errors, crashes and hangs: the kind and the places in the code | Yes | Yes |
 | A device's frames, start, book opening and voice timings, app version, system and model | Yes | Yes |
 | Taps, screen changes, searches and book ids from a device | No | Yes |
@@ -40,6 +40,20 @@ Privacy rests on types, not on care at each call site. [`wordperch-signals`](../
 - A device's report is read field by field. Error types, stack lines, screens and routes are matched against what WordPerch knows, and anything else becomes `other` or is dropped. A device's own text is taken only in development mode.
 
 What a cleaner can't do is recognise a secret that looks like ordinary prose with nothing naming it, such as a passphrase a reader types into a chat. In development mode, a chat is recorded as it was written. That is why the mode is off by default, ends by itself and is never sent on.
+
+## What is recorded about an AI answer
+
+An answer is recorded after the checks that decide what the reader may see, never before.
+
+- **The prompt** is recorded when the server sends it. A question that was refused before that isn't recorded.
+- **Thinking** is recorded as the reader was shown it. A sentence that tells something past their place, and everything after it, is in no record. A chat without a book shows only steps, so its thinking isn't recorded either. The record then says why something was held back, in `wordperch.ai.thinking.held_back`: `unread`, `no_book` or `private_book`.
+- **The answer's words** are recorded only when the answer finished. For any other ending the record says that words were left out, in `wordperch.ai.answer.held_back`.
+- **A refused step** keeps its name and the reason, not what the model asked for.
+- **Live voice** follows the same rules. What was said and thought is recorded once it is saved in the chat, and its steps share the talk's trace.
+
+Each ending has its own result: `done`, `stopped`, `refused`, `blank`, `too_many_steps`, `too_much_text`, `out_of_time` or `failed`. Only `failed` counts as an error. The owner's page says the others in their own words.
+
+**Making a book private** deletes every development record about it for that reader. An answer or a talk about the book that is still running records no more content, and only its everyday record remains.
 
 ## One id from tap to answer
 
@@ -86,7 +100,7 @@ The oldest go first. Deleted records are overwritten on disk.
 
 - **Backups** leave the file out. A restore turns development mode off and keeps today's collector setting, so an old backup never starts recording or sending again.
 - **A reader's export** doesn't include it. The reader has their own file for that.
-- **Deleting an account** deletes its records and settings. Deleting a chat deletes every development record about it. Deleting a note deletes the development records that hold its id, its text or any earlier wording kept in its history (the last 200). A wording under 12 letters is too short to look for, so only the note's id finds it. Records of a deleted account or chat that a crash left behind go within the hour.
+- **Deleting an account** deletes its records and settings. Deleting a chat deletes every development record about it. Deleting a note deletes the development records that hold its id, its text or any earlier wording kept in its history (the last 200). A wording under 12 letters is too short to look for, so only the note's id finds it. Making a book private or deleting a reader's data about a book deletes the development records about that book. Records of a deleted account or chat that a crash left behind go within the hour.
 - **AI and plugins** have no tool, permission or route to it, and neither have API keys.
 
 ## Sending to the owner's collector
@@ -103,6 +117,7 @@ From the command line, `wordperch diagnostics export <file.jsonl.gz>` writes the
 
 - [`diagnostics/tests/planted.rs`](../../../crates/http/src/api/diagnostics/tests/planted.rs) plants book text, a note, a search, a chat message, thinking, a password, a key, a token, a cookie and codes in every kind of event and failure, then looks for them in the export, on the disk, in both files and on the owner's page.
 - [`question.rs`](../../../crates/http/src/api/diagnostics/tests/question.rs) follows one AI question from the tap to the answer, and checks that a second reader leaves no words behind.
+- [`answers.rs`](../../../crates/http/src/api/diagnostics/tests/answers.rs) checks what each ending of an answer leaves behind, and [`recorded.rs`](../../../crates/http/src/api/mcp/tests/spoken/recorded.rs) does the same for live voice.
 - [`sending.rs`](../../../crates/http/src/api/diagnostics/tests/sending.rs) runs a stand-in collector.
 - [`crates/telemetry`](../../../crates/telemetry) checks the limits over a long run, the nearly full disk and deletion from the disk.
 

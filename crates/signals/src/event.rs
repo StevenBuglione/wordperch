@@ -13,6 +13,10 @@ pub enum Outcome {
     Done,
     Stopped,
     Refused,
+    Blank,
+    TooManySteps,
+    TooMuchText,
+    OutOfTime,
     Failed,
 }
 
@@ -22,14 +26,18 @@ impl Outcome {
             Self::Done => "done",
             Self::Stopped => "stopped",
             Self::Refused => "refused",
+            Self::Blank => "blank",
+            Self::TooManySteps => "too_many_steps",
+            Self::TooMuchText => "too_much_text",
+            Self::OutOfTime => "out_of_time",
             Self::Failed => "failed",
         })
     }
 
-    const fn severity(self) -> Severity {
+    pub(crate) const fn severity(self) -> Severity {
         match self {
             Self::Done | Self::Stopped => Severity::Info,
-            Self::Refused => Severity::Warn,
+            Self::Refused | Self::Blank | Self::TooManySteps | Self::TooMuchText | Self::OutOfTime => Severity::Warn,
             Self::Failed => Severity::Error,
         }
     }
@@ -263,9 +271,14 @@ impl Tool<'_> {
         crate::send(everyday);
         if let Some(development) = trace.and_then(Trace::development) {
             let record = self.filled(Record::development(development, "tool"), trace);
+            let asked = if self.outcome == Outcome::Refused {
+                ""
+            } else {
+                self.arguments
+            };
             crate::send(
                 record
-                    .content(development, "gen_ai.tool.call.arguments", self.arguments)
+                    .content(development, "gen_ai.tool.call.arguments", asked)
                     .content(development, "gen_ai.tool.call.result", self.result),
             );
         }
@@ -316,6 +329,22 @@ impl From<Spoken<'_>> for Record {
         let mut record = Record::development(event.development, "spoken")
             .with("wordperch.speaker", event.who)
             .content(event.development, "message", event.text);
+        record.thread = event.thread.map(Into::into);
+        record
+    }
+}
+
+#[derive(Debug)]
+pub struct Thought<'a> {
+    pub development: &'a Development,
+    pub thread: Option<&'a str>,
+    pub text: &'a str,
+}
+
+impl From<Thought<'_>> for Record {
+    fn from(event: Thought<'_>) -> Self {
+        let mut record =
+            Record::development(event.development, "thinking").content(event.development, "message", event.text);
         record.thread = event.thread.map(Into::into);
         record
     }

@@ -2,26 +2,31 @@ use std::sync::{Mutex, Weak};
 
 use tokio::sync::watch;
 use wordperch_core::utf16;
+use wordperch_intelligence_api::providers::turns::{Limit, Used};
 use wordperch_signals::event::Outcome;
-use wordperch_signals::turn::{Ended, Turn};
+use wordperch_signals::hub::{Forget, forget};
+use wordperch_signals::turn::{Begun, Ended, Turn};
 
-use super::{MAX_STEPS, Tasks, done, lock, now_ms, one_line, signalled, summary, write};
+use super::trail::short;
+use super::{MAX_STEPS, Tasks, done, lock, now_ms, signalled, summary, write};
 use crate::tasks::model::{
     Event, Queue, ReasoningSource, Sent, Status, Step, StepKind, Task, TaskProvider, ToolCall, ToolState,
 };
-use crate::tasks::problems::{BUSY, RETRYABLE, explained};
+use crate::tasks::problems::{BUDGET, BUSY, EMPTY, RETRYABLE, explained};
 
 #[derive(Debug)]
 struct State {
     task: Task,
-    stopped: bool,
     cancellable: bool,
     stopped_by: Option<String>,
     running: bool,
+    spent: Option<Limit>,
 }
 
-const fn ending(status: Status) -> Outcome {
+fn ending(status: Status, problem: Option<&str>) -> Outcome {
     match status {
+        Status::Failed if problem == Some(EMPTY) => Outcome::Blank,
+        Status::Failed if problem == Some(BUDGET) => Outcome::OutOfTime,
         Status::Done => Outcome::Done,
         Status::Stopped => Outcome::Stopped,
         Status::Refused => Outcome::Refused,
@@ -40,22 +45,23 @@ pub struct Handle {
 
 impl Handle {
     pub(super) fn new(tasks: Weak<Tasks>, reader: Option<String>, task: Task, cancellable: bool) -> Self {
-        let signal = Turn::begin(
-            &task.id,
-            reader.as_deref(),
-            signalled(task.kind),
-            task.thread.as_deref(),
-        );
+        let signal = Turn::begin(Begun {
+            id: &task.id,
+            reader: reader.as_deref(),
+            task: signalled(task.kind),
+            book: task.book.as_deref(),
+            thread: task.thread.as_deref(),
+        });
         Self {
             signal,
             tasks,
             reader,
             state: Mutex::new(State {
                 task,
-                stopped: false,
                 cancellable,
                 stopped_by: None,
                 running: false,
+                spent: None,
             }),
             stop: watch::channel(false).0,
         }
@@ -70,7 +76,7 @@ impl Handle {
     }
 
     pub fn stopped(&self) -> bool {
-        lock(&self.state).stopped
+        lock(&self.state).stopped_by.is_some()
     }
 
     pub fn cancellable(&self) -> bool {
@@ -83,6 +89,23 @@ impl Handle {
 
     pub fn set_running(&self, running: bool) {
         lock(&self.state).running = running;
+    }
+
+    pub fn used(&self, used: Used) -> Option<ToolCall> {
+        if let Some(limit) = used.spent {
+            lock(&self.state).spent.get_or_insert(limit);
+        }
+        self.tool(used.call)
+    }
+
+    pub(super) fn reason(&self, reason: &'static str) -> &'static str {
+        let spent = lock(&self.state).spent.filter(|_| reason == EMPTY);
+        let Some(limit) = spent else { return reason };
+        self.signal.ending(match limit {
+            Limit::Steps => Outcome::TooManySteps,
+            Limit::Text => Outcome::TooMuchText,
+        });
+        BUDGET
     }
 
     pub fn stop_signal(&self) -> watch::Receiver<bool> {
@@ -272,29 +295,42 @@ impl Handle {
         });
     }
 
-    pub fn tool(&self, call: ToolCall) {
+    pub fn tool(&self, call: ToolCall) -> Option<ToolCall> {
         let task = self.task();
         if task.status.ended() {
-            return;
+            return None;
         }
         if call.state == ToolState::Running {
             self.signal.used_tool();
         }
-        let shown = ToolCall {
-            label: one_line(&call.label, 120),
-            input: one_line(&call.input, 160),
-            result: call.result.as_deref().map(|r| one_line(r, 160)),
-            ..call
-        };
-        if let Some(tasks) = self.tasks.upgrade()
-            && let Some(trail) = lock(&tasks.trails).get_or_insert(&task.id)
-        {
-            trail.call(shown.clone());
+        let mut shown = short(call);
+        if let Some(tasks) = self.tasks.upgrade() {
+            let now = tasks.now();
+            if let Some(trail) = lock(&tasks.trails).get_or_insert(&task.id) {
+                shown = trail.call(shown, now);
+            }
         }
         self.publish(Event::Tool {
             id: task.id,
-            call: shown,
+            call: shown.clone(),
         });
+        Some(shown)
+    }
+
+    fn hidden(&self, ended: &Task) {
+        let (Some(reader), Some(book), Some(tasks)) = (&self.reader, &ended.book, self.tasks.upgrade()) else {
+            return;
+        };
+        if ended.status == Status::Done || wordperch_signals::development(reader).is_none() {
+            return;
+        }
+        let private = tasks.store().read(|db| crate::usage::privacy(db, reader, book));
+        if private.is_ok_and(|privacy| privacy.private) {
+            forget(Forget::Book {
+                reader: reader.clone(),
+                book: book.clone(),
+            });
+        }
     }
 
     pub fn cancel(&self, by: &str) -> bool {
@@ -304,7 +340,6 @@ impl Handle {
                 return false;
             }
             state.stopped_by = Some(by.to_owned());
-            state.stopped = true;
             state.running
         };
         if running {
@@ -360,11 +395,12 @@ impl Handle {
         self.signal.ended(Ended {
             provider: ended.provider.as_ref().map(|provider| provider.id.as_str()),
             model: ended.provider.as_ref().and_then(|provider| provider.model.as_deref()),
-            outcome: ending(ended.status),
+            outcome: ending(ended.status, ended.problem.as_deref()),
             problem: ended.problem.as_deref(),
             passages: count(|sent| sent.passages),
             notes: count(|sent| sent.notes),
         });
+        self.hidden(&ended);
         if let Some(tasks) = self.tasks.upgrade() {
             let mut live = lock(&tasks.live);
             if live.get(&ended.id).is_some_and(|h| std::ptr::eq(h.as_ref(), self)) {

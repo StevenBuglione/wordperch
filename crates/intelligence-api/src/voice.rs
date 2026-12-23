@@ -37,6 +37,7 @@ pub struct Open {
     pub tracked: bool,
     pub live: bool,
     pub shows: bool,
+    pub thinks: bool,
     pub saves: bool,
     pub thread: Option<String>,
 }
@@ -93,6 +94,7 @@ pub fn opening(frame: Option<&str>) -> Opening {
         tracked: open.get("tracked") == Some(&Value::Bool(true)),
         live,
         shows: live && open.get("shows") == Some(&Value::Bool(true)),
+        thinks: live && open.get("thinks") == Some(&Value::Bool(true)),
         saves,
         thread: string(&open, "thread").filter(|id| saves && (1..=64).contains(&id.len())),
     })

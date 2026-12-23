@@ -42,6 +42,7 @@ pub enum Forget {
     Reader(String),
     Thread { reader: String, thread: String },
     Mention { reader: String, texts: Vec<String> },
+    Book { reader: String, book: String },
 }
 
 #[derive(Debug, Default)]
@@ -127,6 +128,9 @@ pub fn send(record: impl Into<Record>) {
 }
 
 pub fn forget(what: Forget) {
+    if let Forget::Book { reader, book } = &what {
+        crate::turn::quiet(reader, book);
+    }
     let mut queue = queue();
     match &what {
         Forget::Reader(gone) => {
@@ -140,7 +144,7 @@ pub fn forget(what: Forget) {
                 .records
                 .retain(|record| record.thread.as_deref() != Some(thread.as_str()));
         }
-        Forget::Mention { .. } => {}
+        Forget::Mention { .. } | Forget::Book { .. } => {}
     }
     queue.bytes = queue.records.iter().map(Record::weight).sum();
     queue.forgets.push(what);
