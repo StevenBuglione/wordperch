@@ -475,7 +475,7 @@ async fn withdrawing_the_approval_stops_the_download_and_a_failure_says_why() {
     let failed = until(&host, |seen| seen.installing.is_none()).await;
     let check = failed.last_check.unwrap();
     assert_eq!(check.outcome, t::HarnessCheckOutcome::Failed);
-    assert!(check.reasons.unwrap()[0].contains("SHA-256"));
+    assert!(check.reasons.unwrap()[0].contains("checksum"));
     host.close().await;
 }
 
