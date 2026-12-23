@@ -1,4 +1,3 @@
-#[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 mod after_code;
 
 use serde_json::{Value, json};
