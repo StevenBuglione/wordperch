@@ -99,6 +99,7 @@ Future<void> _start() async {
                 final script? => steps.staged = StagedConversation(
                   script,
                   agent,
+                  canTouch: query['taps'] != 'none',
                 ),
                 _ => talks.create(agent, deeds),
               },

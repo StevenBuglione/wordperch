@@ -10,17 +10,31 @@ import 'script.dart';
 import 'wire.dart';
 
 class StagedConversation extends Conversation implements StageFeed {
-  factory StagedConversation(StageScript script, VoiceAgentInfo agent) {
+  factory StagedConversation(
+    StageScript script,
+    VoiceAgentInfo agent, {
+    bool canTouch = true,
+  }) {
     final wire = StagedWire(script, agent);
-    return StagedConversation._(wire, () async => wire, wire.sound, agent);
+    return StagedConversation._(
+      wire,
+      () async => wire,
+      wire.sound,
+      agent,
+      canTouch,
+    );
   }
   StagedConversation._(
     this.staged,
     Future<VoiceWire> Function() open,
     PreviewSound sound,
     VoiceAgentInfo agent,
+    this.canTouch,
   ) : super(open, sound, agent, simulated: true);
   final StagedWire staged;
+
+  @override
+  final bool canTouch;
 
   @override
   Stream<StageEvent> get events => staged.events.stream;

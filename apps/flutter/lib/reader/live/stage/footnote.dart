@@ -171,12 +171,15 @@ class StageChoices extends StatelessWidget {
           Text(ask.text, style: look.spoken(28)),
           gap(14),
           Wrap(
-            spacing: 10,
+            spacing: run.asks ? 10 : 28,
             runSpacing: 10,
             children: [
               for (final choice in ask.choices)
                 if (!run.asks)
-                  Text(choice.text, style: look.detail(look.ink))
+                  Semantics(
+                    container: true,
+                    child: Text(choice.text, style: look.detail(look.ink)),
+                  )
                 else
                   GlassSurface(
                     radius: 23,

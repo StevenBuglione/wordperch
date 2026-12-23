@@ -280,9 +280,12 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
     return Stack(
       fit: StackFit.expand,
       children: [
-        ExcludeSemantics(
-          excluding: p < 1 && !wanted,
-          child: _stage(context, tint, live, p, seat),
+        BlockSemantics(
+          blocking: wanted,
+          child: ExcludeSemantics(
+            excluding: p < 1 && !wanted,
+            child: _stage(context, tint, live, p, seat),
+          ),
         ),
       ],
     );
