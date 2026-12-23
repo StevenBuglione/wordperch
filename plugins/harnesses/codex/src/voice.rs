@@ -29,6 +29,7 @@ enum Waiting {
     Thread,
     Start,
     Notice,
+    Unwanted,
     Stop,
 }
 
@@ -251,6 +252,9 @@ impl Voice {
         if waiting == Waiting::Stop {
             return self.end(Output::Ended(Outcome::Finished(String::new())));
         }
+        if waiting == Waiting::Unwanted {
+            return Vec::new();
+        }
         if let Some(error) = packet.get("error").and_then(Value::as_object) {
             let message = primitive(error.get("message")).unwrap_or_default();
             return self.failed(refusal::classify(&message));
@@ -269,7 +273,7 @@ impl Voice {
                 self.opening.accepted = true;
                 self.opened()
             }
-            Waiting::Notice | Waiting::Stop => Vec::new(),
+            Waiting::Notice | Waiting::Unwanted | Waiting::Stop => Vec::new(),
         }
     }
 
@@ -339,6 +343,9 @@ impl Voice {
         {
             return Vec::new();
         }
+        if method == "turn/started" {
+            return self.unwanted(params).into_iter().collect();
+        }
         match method.strip_prefix(PREFIX) {
             Some("started") => {
                 self.opening.announced = true;
@@ -356,6 +363,12 @@ impl Voice {
             Some("closed") => self.closed("closed the voice"),
             _ => Vec::new(),
         }
+    }
+
+    fn unwanted(&mut self, params: &Map<String, Value>) -> Option<Output> {
+        let turn = params.get("turn")?.as_object()?.get("id")?.as_str()?;
+        let stop = json!({"threadId": self.thread.as_deref()?, "turnId": turn});
+        Some(self.call(Waiting::Unwanted, "turn/interrupt", &stop))
     }
 
     fn transcript(&mut self, params: &Map<String, Value>, key: &str, last: bool) -> Vec<Output> {
