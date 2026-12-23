@@ -87,6 +87,7 @@ enum AdminTask {
     'linkAdminAccount',
     'unlinkAdminAccount',
   }),
+  personRole(OwnerPlace.readers, {'changeReaderRole'}),
   personSignIn(OwnerPlace.readers, {'unlinkReaderProviderAccount'}),
   messages(OwnerPlace.feedback, {
     'adminFeedback',

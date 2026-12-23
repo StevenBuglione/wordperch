@@ -29,11 +29,11 @@ A client that doesn't send the device headers receives the notice with the `admi
 
 ## Opening Your server
 
-Three things are needed: a reading account linked as the admin, a trusted device signed in to that account, and a proof made at that moment.
+Three things are needed: a reading account with the [Admin role](permissions.md#changing-a-role), a trusted device signed in to that account, and a proof made at that moment.
 
-1. The owner opens administration once with a server code and links the account signed in on that device. Linking needs a second proof, so an administration session someone left open can't link an account by itself. The proof is the account's WordPerch password, or the server code when it was entered on this device in the last five minutes. It links the account and trusts the device. Only one account can be linked.
+1. The owner opens administration once with a server code and links the account signed in on that device. Linking needs a second proof, so an administration session someone left open can't link an account by itself. The proof is the account's WordPerch password, or the server code when it was entered on this device in the last five minutes. It links the account and trusts the device. A code links an account only while the server has no admin. After that, an admin gives the role to others.
 2. To open it later, the device sends the account password, a passkey confirmation, or its own secret. The secret is random and shown once. The phone keeps it behind its biometrics and the server keeps only a verifier.
-3. A success opens administration for one hour on that device.
+3. A success opens administration for one hour. It counts only together with the reader sign-in that opened it, so its cookie alone, or with another sign-in, opens nothing.
 
 ### The code as the proof
 
@@ -44,7 +44,7 @@ A reader who has only a Kavita sign-in is asked for a username and password next
 - Both sessions have to match, so another account, another device or the reader's sign-in alone gains nothing.
 - It works once. A second code, five minutes or a server restart ends it. A remembered or older owner session never has it.
 - A TV, an API key and a code entered without a reading account signed in don't count.
-- If another account was the admin when the code was entered, the code only removes that link, as recovery always has. Linking the new account takes a second code.
+- If the server had admins when the code was entered, the code only removes the role from all of them, as recovery always has. Linking the new account takes a second code.
 - A device that keeps no secret can link this way only if its account has a password. Without either, nothing could open administration later.
 
 `GET me/admin` reports `afterCode` while this is possible and `unclaimed` while no account is linked.
@@ -56,7 +56,7 @@ A reader still signed in through Kavita can get a WordPerch account and become t
 - **An appointment** made on the server computer with `wordperch admin appoint`, which prints no code.
 - **The server code**, entered on this device in the last five minutes, with `afterCode: true`.
 
-`wordperch admin appoint` picks the reader when there is only one and that reader's phone when only one is signed in. Otherwise it lists them and changes nothing until it is run again with a reader and, if needed, a phone. It refuses while another account is the admin, or when the reader already has a WordPerch password.
+`wordperch admin appoint` picks the reader when there is only one and that reader's phone when only one is signed in. Otherwise it lists them and changes nothing until it is run again with a reader and, if needed, a phone. It refuses while the server has an admin, or when the reader already has a WordPerch password.
 
 An appointment is a row in `admin_approval` whose ID starts with `appointed-`. It belongs to one sign-in of one reader.
 
@@ -73,7 +73,7 @@ The server audits `admin-appointed`, `admin-account-linked` and `admin-device-tr
 
 ### Later and on other devices
 
-Another device signed in to the same account can ask for approval. A trusted device shows "Is this you?" with the device name, account and time. Approving needs the same proof as opening. A request lasts five minutes, works once and belongs to the session that asked. A refusal holds further requests from that device for 15 minutes.
+Another device signed in as an admin can ask for approval. A trusted device of any admin shows "Is this you?" with the device name, account and time. Approving needs the same proof as opening. A request lasts five minutes, works once and belongs to the session that asked. A refusal holds further requests from that device for 15 minutes.
 
 Rules the server enforces:
 
@@ -81,7 +81,8 @@ Rules the server enforces:
 - Every change checks the request's origin.
 - Five wrong proofs lock a device for 15 minutes. All attempts on the server share a rate limit.
 - Signing out a device, changing or recovering the password, and signing out everywhere end its trust and any administration it has open.
-- Recovering the installation with a server code removes the linked account and every trusted device.
+- Recovering the installation with a server code removes every admin and every trusted device.
+- Making someone a reader ends their trust and their open administration, and leaves the other admins' alone.
 - The app lock never counts as a confirmation, whether it was opened with its password or with Face ID.
 
 ### With the app lock

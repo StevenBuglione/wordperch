@@ -4255,18 +4255,6 @@
     "en": "It stays signed in for reading but can’t open Your server.",
     "es": "Mantiene la sesión para leer, pero no podrá abrir Tu servidor."
   },
-  "adminUnlinkAccount": {
-    "en": "Unlink account",
-    "es": "Desvincular cuenta"
-  },
-  "adminUnlinkAsk": {
-    "en": "Unlink %1$s?",
-    "es": "¿Desvincular %1$s?"
-  },
-  "adminUnlinkNote": {
-    "en": "Every device will need a server code to open Your server again.",
-    "es": "Todos los dispositivos necesitarán un código para volver a abrir Tu servidor."
-  },
   "phoneThemeText": {
     "en": "Theme & text",
     "es": "Tema y texto"
@@ -5434,5 +5422,53 @@
   "focusTurnEnd": {
     "en": "The End",
     "es": "Fin"
+  },
+  "personRole": {
+    "en": "Role",
+    "es": "Rol"
+  },
+  "personRoleReader": {
+    "en": "Reader",
+    "es": "Lector"
+  },
+  "personRoleAdmin": {
+    "en": "Admin",
+    "es": "Administrador"
+  },
+  "personRoleHelp": {
+    "en": "An admin is a reader who can also open Your server.",
+    "es": "Un administrador es un lector que también puede abrir Tu servidor."
+  },
+  "personRoleGiveAsk": {
+    "en": "Make %1$s an admin?",
+    "es": "¿Hacer administrador a %1$s?"
+  },
+  "personRoleGiveNote": {
+    "en": "They can change people, libraries and settings. They can’t see anyone else’s notes, chats or progress.",
+    "es": "Podrá cambiar personas, bibliotecas y ajustes. No podrá ver las notas, los chats ni el progreso de los demás."
+  },
+  "personRoleGive": {
+    "en": "Make Admin",
+    "es": "Hacer administrador"
+  },
+  "personRoleTakeAsk": {
+    "en": "Make %1$s a reader?",
+    "es": "¿Hacer lector a %1$s?"
+  },
+  "personRoleTakeNote": {
+    "en": "They can no longer open Your server. Their books, notes and progress stay.",
+    "es": "Ya no podrá abrir Tu servidor. Conserva sus libros, notas y progreso."
+  },
+  "personRoleTake": {
+    "en": "Make Reader",
+    "es": "Hacer lector"
+  },
+  "personRoleLast": {
+    "en": "Your server needs an admin. Make someone else an admin first.",
+    "es": "Tu servidor necesita un administrador. Haz administrador a otra persona primero."
+  },
+  "personRoleNoSignIn": {
+    "en": "%1$s can’t sign in yet. Give them a sign-in code first.",
+    "es": "%1$s aún no puede iniciar sesión. Dale primero un código de acceso."
   }
 }

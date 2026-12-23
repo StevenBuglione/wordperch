@@ -196,6 +196,10 @@ impl Admitted {
         }
     }
 
+    pub(super) fn by_server_code(&self) -> bool {
+        self.who.administration == Administration::ServerCode
+    }
+
     pub(super) fn may<S: Services>(&self, permission: Permission) -> bool {
         may::<S>(&self.who, permission)
     }

@@ -47,13 +47,21 @@ pub fn change_role(tx: &Transaction<'_>, principal: &str, role: Role, now: i64) 
         }
         (Role::Reader, true) => {
             may_leave(tx, principal)?;
-            tx.execute("DELETE FROM admin_account WHERE principal_id=?", [principal])?;
-            owner::audit(tx, "admin-role-taken", now)
+            take(tx, principal, now)
         }
     }
 }
 
-pub fn step_down(tx: &Transaction<'_>, token: Option<&str>, now: i64) -> Result<()> {
+fn take(tx: &Transaction<'_>, principal: &str, now: i64) -> Result<()> {
+    tx.execute("DELETE FROM admin_account WHERE principal_id=?", [principal])?;
+    owner::audit(tx, "admin-role-taken", now)
+}
+
+pub fn step_down(tx: &Transaction<'_>, token: Option<&str>, by_code: bool, now: i64) -> Result<()> {
     let person = admin(tx, token, now)?;
-    change_role(tx, &person.principal, Role::Reader, now)
+    if by_code {
+        take(tx, &person.principal, now)
+    } else {
+        change_role(tx, &person.principal, Role::Reader, now)
+    }
 }

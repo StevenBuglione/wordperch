@@ -520,7 +520,8 @@ async fn account<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Resp
 async fn unlink<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     sent_origin(api, parts)?;
     let token = session_token::<S>(parts)?;
-    api.db(move |store| store.write(|tx| S::AccountsAdminTrust::step_down(tx, Some(&token), now())))
+    let by_code = access::of(parts)?.by_server_code();
+    api.db(move |store| store.write(|tx| S::AccountsAdminTrust::step_down(tx, Some(&token), by_code, now())))
         .await?;
     Ok(no_content())
 }

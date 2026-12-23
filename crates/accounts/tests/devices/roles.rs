@@ -133,7 +133,9 @@ fn changing_one_admin_leaves_the_others_trust_alone() {
 fn the_last_admin_who_can_sign_in_stays_an_admin() {
     let home = household();
     assert_eq!(home.role(&home.adas, Role::Reader), Err("last_admin"));
-    let alone = home.store.write(|tx| admin_trust::step_down(tx, Some(&home.ada), NOW));
+    let alone = home
+        .store
+        .write(|tx| admin_trust::step_down(tx, Some(&home.ada), false, NOW));
     assert!(matches!(alone, Err(Error::Failure("last_admin"))));
     let leaves = |who: &str| home.store.read(|db| admin_trust::may_leave(db, who)).is_ok();
     assert_eq!((leaves(&home.adas), leaves(&home.bobs)), (false, true));
@@ -161,10 +163,12 @@ fn an_admin_steps_down_once_another_can_take_over() {
     let home = household();
     home.role(&home.bobs, Role::Admin).unwrap();
     home.store
-        .write(|tx| admin_trust::step_down(tx, Some(&home.ada), NOW))
+        .write(|tx| admin_trust::step_down(tx, Some(&home.ada), false, NOW))
         .unwrap();
     assert_eq!(home.admins(), std::slice::from_ref(&home.bobs));
-    let again = home.store.write(|tx| admin_trust::step_down(tx, Some(&home.ada), NOW));
+    let again = home
+        .store
+        .write(|tx| admin_trust::step_down(tx, Some(&home.ada), false, NOW));
     assert!(matches!(again, Err(Error::Failure("permission_denied"))));
 }
 

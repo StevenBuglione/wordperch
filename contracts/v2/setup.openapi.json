@@ -6373,11 +6373,13 @@
       },
       "delete": {
         "operationId": "unlinkAdminAccount",
-        "summary": "Remove the linked account and every trusted device",
+        "summary": "Give up being an Admin, with every device this person trusted",
+        "description": "`last_admin` when nobody else could open administration, unless the server computer's code opened it.",
         "responses": {
-          "204": {"description": "Unlinked"},
+          "204": {"description": "They are a Reader now"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }

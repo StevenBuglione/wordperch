@@ -166,7 +166,7 @@ pub trait AdminTrust<D: Db> {
     fn begin(store: &D::Store, request: NewAdminRequest<'_>, now: i64) -> Result<NewAdmin, D::Failure>;
     fn change_role(tx: &D::Tx<'_>, principal: &str, role: Role, now: i64) -> Result<(), D::Failure>;
     fn may_leave(db: &D::Conn, principal: &str) -> Result<(), D::Failure>;
-    fn step_down(tx: &D::Tx<'_>, token: Option<&str>, now: i64) -> Result<(), D::Failure>;
+    fn step_down(tx: &D::Tx<'_>, token: Option<&str>, by_code: bool, now: i64) -> Result<(), D::Failure>;
     fn open(
         store: &D::Store,
         token: Option<&str>,

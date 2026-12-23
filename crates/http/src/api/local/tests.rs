@@ -8,6 +8,7 @@ use wordperch_store::now;
 
 use crate::api::Api;
 use crate::api::served::tests::{api, migrated};
+use crate::api::signed_in::tests::{From, House};
 
 const ORIGIN: &str = "https://reader.example.test";
 
@@ -131,6 +132,23 @@ async fn no_library_is_needed_to_enroll_sign_in_recover_and_revoke() {
 
 #[tokio::test]
 async fn a_foreign_origin_cannot_spend_an_invitation_or_set_a_session() {
+    const OF_A_READER: [&str; 4] = [
+        "auth/passkeys/register",
+        "auth/passkeys/save",
+        "auth/passkeys/clear",
+        "auth/logout-all",
+    ];
+    let house = House::new();
+    let ada = house.enroll("ada", From::App("phone", "Phone")).await;
+    for path in OF_A_READER {
+        let reply = house.elsewhere("POST", path, &ada).await;
+        assert_eq!(
+            (reply.status, &reply.body["code"]),
+            (403, &json!("untrusted_origin")),
+            "{path}"
+        );
+    }
+    assert_eq!(house.devices(&ada).await.len(), 1, "they are still signed in");
     let cx = Client::new();
     for path in [
         "auth/wordperch",
@@ -150,8 +168,8 @@ async fn a_foreign_origin_cannot_spend_an_invitation_or_set_a_session() {
             .body(Body::empty())
             .unwrap();
         let reply = Box::pin(cx.server.serve(sent)).await.unwrap();
-        let nobody_reads = path == "auth/logout-all";
-        assert_eq!(reply.status().as_u16(), if nobody_reads { 401 } else { 403 }, "{path}");
+        let for_a_reader = OF_A_READER.contains(&path);
+        assert_eq!(reply.status().as_u16(), if for_a_reader { 401 } else { 403 }, "{path}");
         assert!(!reply.headers().contains_key(header::SET_COOKIE));
     }
 }

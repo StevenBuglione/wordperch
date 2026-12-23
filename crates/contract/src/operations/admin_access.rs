@@ -352,12 +352,20 @@ pub(super) const PATHS: &[PathItem] = &[
             Operation {
                 method: Method::Delete,
                 id: "unlinkAdminAccount",
-                summary: Some("Remove the linked account and every trusted device"),
-                description: None,
+                summary: Some("Give up being an Admin, with every device this person trusted"),
+                description: Some(
+                    "`last_admin` when nobody else could open administration, unless the server computer's code opened it.",
+                ),
                 needs: Needs::Permission(Permission::ManagePeople),
                 parameters: &[],
                 body: None,
-                responses: &[reply("204", "Unlinked", &[]), error("401"), error("403"), error("503")],
+                responses: &[
+                    reply("204", "They are a Reader now", &[]),
+                    error("401"),
+                    error("403"),
+                    error("409"),
+                    error("503"),
+                ],
                 display: Display::No,
             },
         ],

@@ -57,13 +57,38 @@ A test in `crates/permissions-api/src/contract.rs` writes this table out for eve
 Each operation in `crates/contract/src/operations` says what it needs:
 
 ```rust
-needs: Needs::Permission(Permission::ReadLibrary),
-key: Some(Scope::LibraryRead),
+needs: Needs::Permission(Permission::ManageAccount),
+needs: Needs::Scoped(Permission::ReadLibrary, Scope::LibraryRead),
 ```
 
-or `Needs::Nobody("...")` with the reason it is open to someone who isn't signed in. The field has no default, so an operation that says neither doesn't compile. WebSockets have the same field. `Api::serve` finds the operation for the request, asks once and refuses before the handler runs. A request that reaches a handler without a declared operation is refused and logged.
+The second form is also open to an API key with that scope. `Needs::Nobody("...")` gives the reason an operation is open to someone who isn't signed in, and a test lists all of those. The field has no default, so an operation that says neither doesn't compile. WebSockets have the same field. `Api::serve` finds the operation for the request, asks once and refuses before the handler runs. A request that reaches a handler without a declared operation is refused and logged.
 
-A handler that shows more to an admin asks the same function through `signed_in(parts).may(...)`. An architecture test rejects reading the administration cookie or an administration session anywhere else.
+The check comes before the request is read, so someone who may not make a request learns nothing about what was wrong with it. A refusal still counts towards the limit on attempts.
+
+| Refused | Answer |
+| --- | --- |
+| Nobody is signed in | 401 `sign_in_required` |
+| Administration isn't open, or was opened from another sign-in | 403 `owner_required`. The app then asks the admin to confirm |
+| An API key without the scope | 403 `api_key_scope` |
+| A switch is off, or it isn't theirs | 403 `permission_denied` |
+
+A handler that shows more to an admin asks the same function through `access::of(parts)?.may(...)`. `crates/architecture/tests/permissions.rs` rejects reading the administration cookie or an administration session anywhere else.
+
+`crates/http/src/api/mcp/tests/every_operation.rs` makes every declared request as a reader, as the same person as an admin with administration open and closed, with administration that expired, was revoked or belongs to another sign-in, with the server code, from a TV and with each kind of key.
+
+A live call asks again every ten seconds, so signing out or turning AI off ends it.
+
+## Changing a role
+
+An admin changes a role on a person's card in Your server → Readers, or with `PUT /api/v2/admin/readers/{id}/role`. A row in `admin_account` is the role. There can be several.
+
+- It applies from the person's next request. Taking the role away also ends the administration they have open and forgets the devices they trusted for it. Nobody else's trusted devices change.
+- The last admin who can sign in can't be made a reader, step down or delete their own profile: 409 `last_admin`.
+- Someone who can't sign in yet can't be made an admin: 409 `role_needs_sign_in`.
+- A new admin's phone isn't trusted yet. It asks, and any admin's trusted phone can approve it.
+- The code from the server computer always starts over. Entering it removes every admin, and the person who entered it can become the admin. In that session they can also undo the link they just made.
+
+Upgrading keeps the existing admin, their trusted devices and everyone's switches. A backup from before roles gets the same admin when it is restored.
 
 ## What stays in SQL
 

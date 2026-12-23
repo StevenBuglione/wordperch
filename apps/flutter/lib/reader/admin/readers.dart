@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/reader_link.dart';
 import '../../data/wordperch_accounts.dart';
 import '../../domain/account_rules.dart';
+import '../../domain/person_role.dart';
 import '../../ui/scan_code.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
@@ -15,6 +16,7 @@ import 'decision.dart';
 import 'household_devices.dart';
 import 'permissions.dart';
 import 'person_ai.dart';
+import 'person_role.dart';
 import 'phone_style.dart';
 import 'receipt.dart';
 
@@ -172,6 +174,15 @@ class OwnerReaders extends StatelessWidget {
                             r['id'] as String,
                             key: ValueKey((r['id'], page.data)),
                           ),
+                        if (phone &&
+                            roleCanChange(
+                              isAdmin: switch (r['role']) {
+                                final String role => role == 'admin',
+                                _ => null,
+                              },
+                              active: r['active'] != false,
+                            ))
+                          PersonRoleChoice(api, r, page.reload),
                         actions([
                           if (r['active'] == true)
                             TextButton(

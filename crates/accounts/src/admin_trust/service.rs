@@ -60,8 +60,8 @@ impl wordperch_accounts_api::admin_trust::AdminTrust<Sqlite> for crate::Accounts
     }
 
     #[inline]
-    fn step_down(tx: &Transaction<'_>, token: Option<&str>, now: i64) -> Result<()> {
-        super::step_down(tx, token, now)
+    fn step_down(tx: &Transaction<'_>, token: Option<&str>, by_code: bool, now: i64) -> Result<()> {
+        super::step_down(tx, token, by_code, now)
     }
 
     #[inline]

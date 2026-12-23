@@ -163,14 +163,17 @@ where
     )?;
     refused(
         "the only admin becoming a reader",
-        <A as AdminTrust<D>>::step_down(tx, Some(&first), NOW),
+        <A as AdminTrust<D>>::step_down(tx, Some(&first), false, NOW),
         "last_admin",
     )?;
     held(
         "another admin",
         <A as AdminTrust<D>>::change_role(tx, OTHER, Role::Admin, NOW),
     )?;
-    held("step down", <A as AdminTrust<D>>::step_down(tx, Some(&first), NOW))?;
+    held(
+        "step down",
+        <A as AdminTrust<D>>::step_down(tx, Some(&first), false, NOW),
+    )?;
     assert_eq!(held("admins", <A as AdminTrust<D>>::linked_accounts(db))?, [OTHER]);
     refused(
         "a reader's trusted devices",
