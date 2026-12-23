@@ -588,7 +588,7 @@ pub(crate) const FACTS: &[Fact] = &[
     },
     Fact {
         name: "whether a reader knows their talks are saved",
-        since: 106,
+        since: 108,
         sql: Sql::Same("SELECT principal_id,agent,saves FROM voice_consent ORDER BY 1,2"),
     },
     Fact {

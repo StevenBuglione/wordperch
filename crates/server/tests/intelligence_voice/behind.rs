@@ -39,6 +39,14 @@ fn show(world: &World, words: &str) -> Result<String, &'static str> {
     live.call("show", &picture.to_string()).map_err(|unmet| unmet.reason)
 }
 
+fn unread(world: &World) -> [Result<String, &'static str>; 2] {
+    let live = world.turns.opened().remove(0).live.unwrap();
+    let ties = json!({"picture": "ties", "kind": "ties", "nodes": [{"name": "Alpha"}, {"name": "Epsilon"}],
+        "links": [{"from": "Alpha", "to": "Epsilon"}]});
+    let edge = json!({"picture": "edge", "kind": "edge", "names": ["Epsilon"]});
+    [ties, edge].map(|picture| live.call("show", &picture.to_string()).map_err(|unmet| unmet.reason))
+}
+
 async fn sound(device: &Device) {
     device.to.send(Incoming::Binary(vec![0; 1_920])).await.unwrap();
 }
@@ -144,10 +152,19 @@ async fn the_chats_agent_works_behind_the_voice_and_the_reader_can_talk_over_bot
         Err("quote_not_found"),
         "not read yet"
     );
+    assert_eq!(
+        unread(&world),
+        [Err("past_the_readers_place"), Err("past_the_readers_place")],
+        "names from the next chapter"
+    );
 
     sound(&device).await;
     let frames = until(&mut device, "working").await;
     assert_eq!(frames.last().unwrap()["on"], false);
+    assert!(
+        frames.iter().all(|frame| !frame.to_string().contains("Epsilon")),
+        "nothing unread reached the app"
+    );
     let frames = until(&mut device, "working").await;
     assert_eq!(frames.last().unwrap()["on"], true, "the second question");
     sound(&device).await;

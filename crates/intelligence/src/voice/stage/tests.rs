@@ -240,6 +240,100 @@ fn what_a_picture_cant_say_is_refused_and_shows_nothing() {
     assert_eq!(without.take(), Vec::<Value>::new());
 }
 
+fn every_place_for(words: &str) -> Vec<Value> {
+    let nodes = json!([{"name": "Jory"}, {"name": "Mara"}]);
+    let links = json!([{"from": "Jory", "to": "Mara"}]);
+    let ties = |change: Value| merged(&json!({"kind": "ties", "nodes": nodes, "links": links}), &change);
+    let edge = |change: Value| merged(&json!({"kind": "edge", "names": ["Jory"]}), &change);
+    let spots = json!([{"name": "the stair", "x": 20, "y": 30}]);
+    let place = |change: Value| {
+        merged(
+            &json!({"kind": "place", "summary": "The stair.", "places": spots}),
+            &change,
+        )
+    };
+    let lamps: Value = serde_json::from_str(&lamps()).unwrap_or_default();
+    let count = |change: Value| merged(&lamps, &change);
+    let quoted = json!({"kind": "passage", "quote": "Jory keeps the key to the lighthouse"});
+    let labelled = json!({"label": words, "value": 2, "min": 0, "max": 6, "step": 1});
+    vec![
+        json!({"kind": "passage", "quote": words}),
+        merged(&quoted, &json!({"echo": words})),
+        edge(json!({"names": [words]})),
+        edge(json!({"names": ["Jory", words]})),
+        edge(json!({"quotes": [words]})),
+        edge(json!({"title": words})),
+        ties(json!({"title": words})),
+        ties(json!({"nodes": [{"name": "Jory"}, {"name": "Mara"}, {"name": words}]})),
+        ties(json!({"nodes": [{"name": "Jory"}, {"name": "Mara", "detail": words}]})),
+        ties(json!({"nodes": [{"name": "Jory"}, {"name": "Mara"}, {"name": words, "hidden": true}]})),
+        ties(json!({"links": [{"from": "Jory", "to": "Mara", "label": words}]})),
+        ties(json!({"links": [{"from": "Jory", "to": "Mara", "label": words, "imagined": true}]})),
+        ties(json!({"links": [{"from": "Jory", "to": "Mara", "quote": words}]})),
+        place(json!({"summary": words})),
+        place(json!({"quote": words})),
+        place(json!({"places": [{"name": words, "x": 20, "y": 30}]})),
+        place(json!({"people": [{"name": words, "at": "the stair"}]})),
+        count(json!({"summary": words})),
+        count(json!({"quote": words})),
+        count(json!({"one": words})),
+        count(json!({"many": words})),
+        count(json!({"unit": words})),
+        count(json!({"control": labelled})),
+        ties(json!({"question": {"text": words, "choices": ["yes", "no"]}})),
+        ties(json!({"question": {"text": "who has it?", "choices": ["nobody", words]}})),
+    ]
+}
+
+fn merged(whole: &Value, change: &Value) -> Value {
+    let mut whole = whole.as_object().cloned().unwrap_or_default();
+    whole.extend(change.as_object().cloned().unwrap_or_default());
+    Value::Object(whole)
+}
+
+#[test]
+fn nothing_past_the_readers_place_leaves_in_any_part_of_any_picture() {
+    const UNREAD: &str = "Corin drowned the lighthouse keeper at Thornmouth";
+    let mut stage = stage();
+    stage.hear(1, "Look.", true);
+    assert!(stage.call("show", &web("hides it from her")).is_ok());
+    stage.take();
+    for (at, asked) in every_place_for(UNREAD).into_iter().enumerate() {
+        let new = merged(&asked, &json!({"picture": format!("new {at}")}));
+        for (tool, call) in [("show", new), ("show", merged(&asked, &json!({"picture": "web"})))] {
+            let told = stage.call(tool, &call.to_string()).map_err(|unmet| unmet.reason);
+            assert!(
+                matches!(told, Err("past_the_readers_place" | "quote_not_found")),
+                "{call} was {told:?}"
+            );
+        }
+    }
+    let asks = json!({"picture": "web", "text": UNREAD, "choices": ["yes", "no"]});
+    let titled = json!({"picture": "web", "title": UNREAD});
+    for (tool, call) in [("ask", asks), ("change", titled)] {
+        assert!(stage.call(tool, &call.to_string()).is_err(), "{tool}");
+    }
+    drop(stage.call("point", &json!({"picture": "web", "at": UNREAD}).to_string()));
+    stage.hear(2, UNREAD, true);
+    stage.look(Some(2));
+    let left = Value::from(stage.take()).to_string();
+    for word in ["Corin", "Thornmouth", "drowned"] {
+        assert!(!left.contains(word), "{word} left in {left}");
+    }
+}
+
+#[test]
+fn the_same_pictures_are_drawn_once_their_words_have_been_read() {
+    for (at, asked) in every_place_for("Mara asked him twice").into_iter().enumerate() {
+        let mut stage = stage();
+        stage.hear(1, "Look.", true);
+        let call = merged(&asked, &json!({"picture": format!("new {at}")}));
+        let told = stage.call("show", &call.to_string()).map_err(|unmet| unmet.reason);
+        let named = asked["kind"] == "edge" && asked["names"].to_string().contains("twice");
+        assert_eq!(told.is_ok(), !named, "{call} was {told:?}");
+    }
+}
+
 #[test]
 fn a_touch_is_the_readers_words_on_a_picture_that_is_there() {
     let mut stage = stage();
