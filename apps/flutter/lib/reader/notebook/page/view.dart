@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -124,7 +123,7 @@ class NotePageViewState extends State<NotePageView>
   }
 
   void _focused() {
-    if (!returning && !focus.hasFocus && current == _title) _done();
+    if (!focus.hasFocus && current == _title) _done();
   }
 
   List<String> _order = const [];
@@ -202,24 +201,11 @@ class NotePageViewState extends State<NotePageView>
       if (!mounted || current == null) return;
       if (!focus.hasFocus) {
         focus.requestFocus();
-      } else if (kIsWeb && SemanticsBinding.instance.semanticsEnabled) {
-        _returnToBrowserField();
       } else {
         PenField.stateOf(penKey)?.requestKeyboard();
       }
       _follow();
     });
-  }
-
-  bool returning = false;
-  void _returnToBrowserField() {
-    returning = true;
-    focus.unfocus();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      returning = false;
-      if (mounted && current != null) focus.requestFocus();
-    });
-    WidgetsBinding.instance.scheduleFrame();
   }
 
   void _follow() => WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -647,7 +633,8 @@ class NotePageViewState extends State<NotePageView>
       anchor,
       dismiss: w.commonClose,
       items: [
-        if (writer.canRedo) GlassMenuItem(_More.redo, w.pagesRedo, Icons.redo_rounded),
+        if (writer.canRedo)
+          GlassMenuItem(_More.redo, w.pagesRedo, Icons.redo_rounded),
         if (ask != null && page?.card.book != null)
           GlassMenuItem(_More.ask, w.pagesTalk, Icons.chat_bubble_outline),
         GlassMenuItem(
@@ -996,71 +983,77 @@ class NotePageViewState extends State<NotePageView>
             if (now == null)
               _away(context, look)
             else
-              GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: _below,
-                child: CustomScrollView(
-                  controller: scroll,
-                  physics: const AlwaysScrollableScrollPhysics(
-                    parent: BouncingScrollPhysics(),
-                  ),
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(76, top, 124, 0),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 44),
-                          child: BookPlace(widget.doors, now.card),
+              _ordered(
+                2,
+                GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: _below,
+                  child: CustomScrollView(
+                    controller: scroll,
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
+                    ),
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(76, top, 124, 0),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 44),
+                            child: BookPlace(widget.doors, now.card),
+                          ),
                         ),
                       ),
-                    ),
-                    SliverToBoxAdapter(child: _titleLine(context, look, now)),
-                    if (writer.trouble case final trouble?)
+                      SliverToBoxAdapter(child: _titleLine(context, look, now)),
+                      if (writer.trouble case final trouble?)
+                        SliverToBoxAdapter(
+                          child: _trouble(context, look, trouble),
+                        ),
+                      if (now.blocks.isEmpty)
+                        SliverToBoxAdapter(child: _firstLine(look))
+                      else
+                        SliverReorderableList(
+                          itemCount: now.blocks.length,
+                          findChildIndexCallback: (key) {
+                            return switch (key) {
+                              GlobalObjectKey(
+                                value: ValueKey<String>(value: final id),
+                              ) ||
+                              ValueKey<String>(
+                                value: final id,
+                              ) => now.at(id) < 0 ? null : now.at(id),
+                              _ => null,
+                            };
+                          },
+                          itemBuilder: (context, i) => _line(context, look, i),
+                          proxyDecorator: _lift,
+                          onReorderStart: _start,
+                          onReorderItem: _drop,
+                          onReorderEnd: _end,
+                        ),
+                      if (now.linkedFrom.isNotEmpty && !typing)
+                        SliverToBoxAdapter(child: _linked(context, look, now)),
                       SliverToBoxAdapter(
-                        child: _trouble(context, look, trouble),
+                        child: SizedBox(
+                          height: math.max(keys, edge.bottom) + 180,
+                        ),
                       ),
-                    if (now.blocks.isEmpty)
-                      SliverToBoxAdapter(child: _firstLine(look))
-                    else
-                      SliverReorderableList(
-                        itemCount: now.blocks.length,
-                        findChildIndexCallback: (key) {
-                          return switch (key) {
-                            GlobalObjectKey(
-                              value: ValueKey<String>(value: final id),
-                            ) ||
-                            ValueKey<String>(
-                              value: final id,
-                            ) => now.at(id) < 0 ? null : now.at(id),
-                            _ => null,
-                          };
-                        },
-                        itemBuilder: (context, i) => _line(context, look, i),
-                        proxyDecorator: _lift,
-                        onReorderStart: _start,
-                        onReorderItem: _drop,
-                        onReorderEnd: _end,
-                      ),
-                    if (now.linkedFrom.isNotEmpty && !typing)
-                      SliverToBoxAdapter(child: _linked(context, look, now)),
-                    SliverToBoxAdapter(
-                      child: SizedBox(
-                        height: math.max(keys, edge.bottom) + 180,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             Positioned(
               top: top,
               left: 16,
-              child: GlassSurface(
-                overArtwork: true,
-                child: circle(
-                  w.commonBack,
-                  Icons.chevron_left,
-                  () => Navigator.of(context).maybePop(),
-                  flat: true,
+              child: _ordered(
+                0,
+                GlassSurface(
+                  overArtwork: true,
+                  child: circle(
+                    w.commonBack,
+                    Icons.chevron_left,
+                    () => Navigator.of(context).maybePop(),
+                    flat: true,
+                  ),
                 ),
               ),
             ),
@@ -1068,29 +1061,32 @@ class NotePageViewState extends State<NotePageView>
               Positioned(
                 top: top,
                 right: 16,
-                child: GlassSurface(
-                  overArtwork: true,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Opacity(
-                        opacity: writer.canUndo ? 1 : .36,
-                        child: Semantics(
-                          enabled: writer.canUndo,
-                          child: circle(w.readerUndo, Icons.undo_rounded, () {
-                            if (writer.canUndo) unawaited(_undo());
-                          }, flat: true),
+                child: _ordered(
+                  1,
+                  GlassSurface(
+                    overArtwork: true,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Opacity(
+                          opacity: writer.canUndo ? 1 : .36,
+                          child: Semantics(
+                            enabled: writer.canUndo,
+                            child: circle(w.readerUndo, Icons.undo_rounded, () {
+                              if (writer.canUndo) unawaited(_undo());
+                            }, flat: true),
+                          ),
                         ),
-                      ),
-                      Builder(
-                        builder: (anchor) => circle(
-                          w.pagesMore,
-                          Icons.more_horiz,
-                          () => unawaited(_more(anchor)),
-                          flat: true,
+                        Builder(
+                          builder: (anchor) => circle(
+                            w.pagesMore,
+                            Icons.more_horiz,
+                            () => unawaited(_more(anchor)),
+                            flat: true,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1100,6 +1096,13 @@ class NotePageViewState extends State<NotePageView>
       ),
     );
   }
+
+  Widget _ordered(double order, Widget child) => Semantics(
+    container: true,
+    explicitChildNodes: true,
+    sortKey: OrdinalSortKey(order),
+    child: child,
+  );
 
   void _below() {
     if (typing) return _done();
@@ -1265,17 +1268,20 @@ class NotePageViewState extends State<NotePageView>
           child: AnimatedOpacity(
             opacity: shown ? 1 : 0,
             duration: motion(context, 200),
-            child: TextFieldTapRegion(
-              child: PageTools(
-                block: block,
-                change: _change,
-                list: _list,
-                quote: page?.card.book == null
-                    ? null
-                    : () => unawaited(_quote()),
-                ask: _ask,
-                remove: block == null ? null : () => _remove(block!.id),
-                done: _done,
+            child: _ordered(
+              3,
+              TextFieldTapRegion(
+                child: PageTools(
+                  block: block,
+                  change: _change,
+                  list: _list,
+                  quote: page?.card.book == null
+                      ? null
+                      : () => unawaited(_quote()),
+                  ask: _ask,
+                  remove: block == null ? null : () => _remove(block!.id),
+                  done: _done,
+                ),
               ),
             ),
           ),

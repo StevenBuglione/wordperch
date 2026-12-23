@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -252,6 +253,7 @@ class PenField extends StatelessWidget {
   Widget build(BuildContext context) => Stack(
     children: [
       Semantics(
+        container: kIsWeb,
         label: label,
         child: TextField(
           key: fieldKey,
