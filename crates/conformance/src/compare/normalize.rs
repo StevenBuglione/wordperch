@@ -49,11 +49,16 @@ pub fn normalize(value: &Value, key: Option<&str>, ids: &mut Ids) -> Value {
             let mut out = Map::new();
             let server_info = key == Some("serverInfo");
             let overview = map.contains_key("uptimeSeconds") && map.contains_key("health");
+            let fills_a_disk = map.get("kind").and_then(Value::as_str) == Some("disk_full");
             let recorded =
                 map.contains_key("everydayRecords") || map.contains_key("problems") && map.contains_key("timings");
             for (k, v) in map {
                 if recorded && RECORDED.contains(&k.as_str()) {
                     out.insert(k.clone(), Value::String("<measure>".into()));
+                    continue;
+                }
+                if fills_a_disk && k == "name" {
+                    out.insert(k.clone(), measured(v));
                     continue;
                 }
                 if server_info && k == "version" {
