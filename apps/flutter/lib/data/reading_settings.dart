@@ -155,6 +155,13 @@ class ReadingSettings {
 
   HomeRows get homeRows => HomeRows.read(_values['home.rows']);
   void setHomeRows(HomeRows rows) => _apply({'home.rows': rows.stored});
+  bool get rearranged =>
+      homeRows.rearranged || chrome.rearranged || way != ReadingWay.page;
+  void useUsualLayout() => _apply({
+    'home.rows': null,
+    Personalization.key: chrome.usual.stored,
+    'reader.way': null,
+  });
   ReadingPace get pace => ReadingPace.from(_values['reader.wpm']);
   void setPace(int value) {
     if (ReadingPace.choices.contains(value)) _apply({'reader.wpm': '$value'});

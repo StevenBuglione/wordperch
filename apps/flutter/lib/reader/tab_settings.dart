@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/reader_account.dart';
 import '../domain/personalization.dart';
-import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'destinations.dart';
@@ -11,9 +10,6 @@ import 'home_settings.dart';
 import 'i18n/language.dart';
 import 'i18n/language_picker.dart';
 import 'settings/heading.dart';
-import 'settings/item.dart';
-import 'settings/phone_choice.dart';
-import 'settings/phone_rows.dart';
 
 class TabSettings extends StatelessWidget {
   const TabSettings({required this.chats, this.account, super.key});
@@ -24,24 +20,16 @@ class TabSettings extends StatelessWidget {
     final style = StyleScope.of(context)!;
     final words = context.words;
     final prefs = style.settings.chrome;
-    final phone = displayOf(context).mobile;
     void save(String key, Object value) =>
         style.change((s) => s.setChrome(s.chrome.change(key, value)));
     Widget toggle(String field, String label) {
-      final enabled = prefs.enabled(
-        field,
-        fallback:
-            field != 'libraryTabs' &&
-            (phone ? field != 'ask' : field != 'resume'),
-      );
+      final enabled = prefs.enabled(field, fallback: field != 'libraryTabs');
       void change(bool value) => save(field, value);
-      return phone
-          ? PhoneToggle(label, enabled, change)
-          : SwitchListTile(
-              value: enabled,
-              title: Text(label),
-              onChanged: change,
-            );
+      return SwitchListTile(
+        value: enabled,
+        title: Text(label),
+        onChanged: change,
+      );
     }
 
     final start = Destination.byId(prefs.start);
@@ -51,35 +39,6 @@ class TabSettings extends StatelessWidget {
       const HomeSettings(),
       location: const ReaderLocation(['settings', 'home'], 'Home'),
     );
-    if (phone) {
-      return PhoneSettingsPage(words.settingsSectionPersonalize, [
-        PhoneGroup([
-          if (account case final account?) LanguagePicker(account),
-          PhoneRow(
-            words.settingsHome,
-            value: words.settingsRowOrder,
-            onTap: home,
-          ),
-        ]),
-        PhoneGroup(title: words.settingsNavigation, [
-          PhoneChoice(
-            words.settingsOpenOn,
-            {
-              for (final key in Personalization.starts)
-                key: Destination.byId(key).title(words),
-            },
-            prefs.start,
-            (id) => save('start', id),
-          ),
-          toggle('labels', words.settingsShowLabels),
-          PhoneRow(words.settingsArrangeTabs, onTap: arrange),
-          toggle('resume', words.settingsResumeTab),
-          if (prefs.enabled('resume') && chats)
-            toggle('ask', words.settingsAskBesideResume),
-        ]),
-        PhoneGroup([toggle('ambient', words.settingsAmbientColors)]),
-      ]);
-    }
     return Subpage(
       flows: true,
       words.settingsSectionPersonalize,
@@ -148,63 +107,17 @@ class _ArrangeTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = StyleScope.of(context)!;
-    final phone = displayOf(context).mobile;
     final words = context.words;
     final tabs = Destination.visible(
       style.settings.chrome,
-      phone: phone,
+      phone: false,
       chats: chats,
     );
     void move(int index, int by) => style.change(
-      (s) => s.setChrome(s.chrome.move(index, by, phone: phone, chats: chats)),
+      (s) => s.setChrome(s.chrome.move(index, by, phone: false, chats: chats)),
     );
     void restore() =>
         style.change((s) => s.setChrome(s.chrome.change('order', <String>[])));
-    if (phone) {
-      return PhoneSettingsPage(words.settingsArrangeTabs, [
-        PhoneGroup([
-          ReorderableListView(
-            shrinkWrap: true,
-            primary: false,
-            physics: const NeverScrollableScrollPhysics(),
-            buildDefaultDragHandles: false,
-            onReorderItem: (from, to) => move(from, to - from),
-            children: [
-              for (final (i, tab) in tabs.indexed)
-                ReorderableDragStartListener(
-                  key: ValueKey(tab),
-                  index: i,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: PhoneRow(
-                          tab.title(words),
-                          leading: WpGlyph(tab.icon, size: 24),
-                          disclosure: false,
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 20),
-                        child: WpGlyph(
-                          Icons.drag_handle,
-                          color: Tones.of(context).secondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ]),
-        PhoneGroup([
-          SettingsItem(
-            words.settingsRestoreTabOrder,
-            action: SettingAction.perform,
-            onTap: restore,
-          ),
-        ]),
-      ]);
-    }
     return PreferencePage(
       words.settingsArrangeTabs,
       ListView(

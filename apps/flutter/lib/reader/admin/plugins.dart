@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/picker.dart'
     if (dart.library.js_interop) '../../data/web_picker.dart';
 import '../i18n/language.dart';
+import '../settings/phone_rows.dart';
 import 'card.dart';
 import 'common.dart';
 import 'decision.dart';
@@ -47,13 +48,17 @@ String pluginRefusal(
   _ => humanError(failure),
 };
 
+enum PluginPart { all, installed, custom }
+
 class OwnerPlugins extends StatelessWidget {
   const OwnerPlugins(
     this.api, {
     super.key,
     this.pick = pickPluginPackage,
     this.web = kIsWeb,
+    this.part = PluginPart.all,
   });
+  final PluginPart part;
   final Api api;
   final bool web;
   final Future<Uint8List?> Function() pick;
@@ -97,32 +102,40 @@ class OwnerPlugins extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      OwnerSection(api, Operation.getAdminPlugins, (c, data, page) {
-        final plugins = items(data, 'plugins');
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+  Widget build(BuildContext context) => OwnerSection(
+    api,
+    Operation.getAdminPlugins,
+    (c, data, page) {
+      final plugins = items(data, 'plugins');
+      final sources = part != PluginPart.installed;
+      final installed = part != PluginPart.custom;
+      final phone = part != PluginPart.all;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (sources)
             OwnerAction(
               context.words.clientInstallPlugin,
               Icons.add,
               () => install(context.words, page),
             ),
-            if (data['developer'] case final Json developer when web)
-              panel([
-                OwnerToggle(
-                  title: context.words.adminDeveloperPlugins,
-                  subtitle: [
-                    if (developer['kept'] == true)
-                      context.words.adminDeveloperPluginsKept,
-                    context.words.adminDeveloperPluginsHelp,
-                  ].join(' '),
-                  value: developer['on'] == true,
-                  onChanged: (on) =>
-                      page.send(Operation.setPluginDeveloper, body: {'on': on}),
-                ),
-              ]),
-            section(context.words.adminInstalled),
+          if (data['developer'] case final Json developer
+              when sources && (web || phone))
+            panel([
+              OwnerToggle(
+                title: context.words.adminDeveloperPlugins,
+                subtitle: [
+                  if (developer['kept'] == true)
+                    context.words.adminDeveloperPluginsKept,
+                  context.words.adminDeveloperPluginsHelp,
+                ].join(' '),
+                value: developer['on'] == true,
+                onChanged: (on) =>
+                    page.send(Operation.setPluginDeveloper, body: {'on': on}),
+              ),
+            ]),
+          if (installed) ...[
+            if (!phone) section(context.words.adminInstalled),
             if (plugins.isEmpty) empty(context.words.clientNoPluginsInstalled),
             for (final plugin in plugins)
               _Plugin(
@@ -134,10 +147,14 @@ class OwnerPlugins extends StatelessWidget {
                   plugin['status'],
                 )),
               ),
-            PluginRegistries(page),
           ],
-        );
-      });
+          if (part == PluginPart.installed)
+            text(context.words.serverPluginsNote, PhoneType.note, color: muted),
+          if (sources) PluginRegistries(page),
+        ],
+      );
+    },
+  );
 }
 
 class _Plugin extends StatefulWidget {

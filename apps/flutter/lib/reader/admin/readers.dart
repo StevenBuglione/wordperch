@@ -7,6 +7,7 @@ import '../i18n/language.dart';
 import 'card.dart';
 import 'common.dart';
 import 'permissions.dart';
+import 'person_ai.dart';
 import 'phone_style.dart';
 import 'receipt.dart';
 
@@ -196,6 +197,12 @@ class OwnerReaders extends StatelessWidget {
                           usageLabel(totals),
                       ].join(' · '),
                     ),
+                    if (displayOf(c).mobile && r['active'] != false)
+                      PersonAiSwitch(
+                        api,
+                        r['id'] as String,
+                        key: ValueKey((r['id'], page.data)),
+                      ),
                     actions([
                       if (r['wordPerchAccount'] == false && r['active'] == true)
                         TextButton(

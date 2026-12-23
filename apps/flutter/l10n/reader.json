@@ -2582,5 +2582,253 @@
   "readerChatCountToPlace": {
     "en": "I’ve read up to my place",
     "es": "He leído hasta mi posición"
+  },
+  "phoneThemeText": {
+    "en": "Theme & text",
+    "es": "Tema y texto"
+  },
+  "phoneAiVoice": {
+    "en": "AI & voice",
+    "es": "IA y voz"
+  },
+  "phoneLibraryDownloads": {
+    "en": "Library & downloads",
+    "es": "Biblioteca y descargas"
+  },
+  "phoneYourServer": {
+    "en": "Your server",
+    "es": "Tu servidor"
+  },
+  "phoneAdvanced": {
+    "en": "Advanced",
+    "es": "Avanzado"
+  },
+  "phonePasskeys": {
+    "en": "Passkeys",
+    "es": "Llaves de acceso"
+  },
+  "phoneAddSignIn": {
+    "en": "Add WordPerch sign-in",
+    "es": "Añadir inicio de sesión de WordPerch"
+  },
+  "phoneAppLock": {
+    "en": "App lock",
+    "es": "Bloqueo de la app"
+  },
+  "phoneSignOutEverywhere": {
+    "en": "Sign out everywhere",
+    "es": "Cerrar sesión en todas partes"
+  },
+  "phoneAskHistory": {
+    "en": "Ask history",
+    "es": "Historial de preguntas"
+  },
+  "phoneFont": {
+    "en": "Font",
+    "es": "Tipo de letra"
+  },
+  "phoneTextNote": {
+    "en": "Spacing, margins and page color are in the Aa menu while you read.",
+    "es": "El espaciado, los márgenes y el color de la página están en el menú Aa mientras lees."
+  },
+  "phoneFocusTheme": {
+    "en": "Focus theme",
+    "es": "Tema de Focus"
+  },
+  "phoneAccessNote": {
+    "en": "WordPerch follows this phone’s text size, contrast and motion settings.",
+    "es": "WordPerch sigue los ajustes de tamaño del texto, contraste y movimiento de este teléfono."
+  },
+  "phoneReadHighlights": {
+    "en": "Read out highlighted words",
+    "es": "Leer en voz alta las palabras resaltadas"
+  },
+  "phoneUsualLayout": {
+    "en": "Use the usual layout",
+    "es": "Usar el diseño habitual"
+  },
+  "phoneUsualLayoutNote": {
+    "en": "You changed Home, the tabs or how books open before. That still applies.",
+    "es": "Antes cambiaste Inicio, las pestañas o cómo se abren los libros. Eso sigue activo."
+  },
+  "phoneUsualLayoutTitle": {
+    "en": "Use the usual layout?",
+    "es": "¿Usar el diseño habitual?"
+  },
+  "phoneUsualLayoutBody": {
+    "en": "Home, the tabs and how books open go back to normal on this device. Your books and notes don’t change.",
+    "es": "Inicio, las pestañas y cómo se abren los libros vuelven a la normalidad en este dispositivo. Tus libros y notas no cambian."
+  },
+  "phoneAiAccounts": {
+    "en": "AI accounts",
+    "es": "Cuentas de IA"
+  },
+  "phoneOneModel": {
+    "en": "Use this model everywhere",
+    "es": "Usar este modelo en todo"
+  },
+  "phoneOneModelNote": {
+    "en": "Some features still use a model you picked for them before.",
+    "es": "Algunas funciones siguen usando un modelo que elegiste antes."
+  },
+  "phoneModelAuto": {
+    "en": "Picked for you",
+    "es": "Elegido para ti"
+  },
+  "phoneModelNone": {
+    "en": "None connected",
+    "es": "Ninguno conectado"
+  },
+  "phoneSpoilersNote": {
+    "en": "Answers, recaps and X-Ray stop where you’re reading, so nothing ahead is given away.",
+    "es": "Las respuestas, los resúmenes y X-Ray se detienen donde estás leyendo, para no adelantarte nada."
+  },
+  "phoneAiOff": {
+    "en": "AI is turned off for you. Your server’s admin can turn it on.",
+    "es": "La IA está desactivada para ti. Quien administra el servidor puede activarla."
+  },
+  "phoneAiOffline": {
+    "en": "Connect to your server to use AI.",
+    "es": "Conéctate a tu servidor para usar la IA."
+  },
+  "phoneAiApps": {
+    "en": "Other AI apps",
+    "es": "Otras apps de IA"
+  },
+  "phoneAiAppsNote": {
+    "en": "Let another AI app look things up in your library.",
+    "es": "Permite que otra app de IA consulte tu biblioteca."
+  },
+  "phoneReminder": {
+    "en": "Daily reading reminder",
+    "es": "Recordatorio diario de lectura"
+  },
+  "phoneNewsNote": {
+    "en": "Everything is still listed in your Inbox. Your phone’s own settings decide when it stays quiet.",
+    "es": "Todo sigue apareciendo en tu bandeja de entrada. Los ajustes del teléfono deciden cuándo guarda silencio."
+  },
+  "phoneQuietNote": {
+    "en": "You set these before. Turn them off to let your phone decide.",
+    "es": "Las configuraste antes. Desactívalas para que decida tu teléfono."
+  },
+  "phoneReadingApps": {
+    "en": "Other reading apps",
+    "es": "Otras apps de lectura"
+  },
+  "phoneContactAdmin": {
+    "en": "Contact your server’s admin",
+    "es": "Contactar con quien administra tu servidor"
+  },
+  "phoneLicenses": {
+    "en": "Licenses",
+    "es": "Licencias"
+  },
+  "phoneAdvancedNote": {
+    "en": "For sending your notes elsewhere and for your own scripts. Most people never need these.",
+    "es": "Para enviar tus notas a otros sitios y para tus propios scripts. La mayoría no los necesita."
+  },
+  "serverRunning": {
+    "en": "Everything’s running",
+    "es": "Todo funciona"
+  },
+  "serverFinishSetup": {
+    "en": "Finish setting up your server",
+    "es": "Termina de configurar tu servidor"
+  },
+  "serverPeople": {
+    "en": "People",
+    "es": "Personas"
+  },
+  "serverBackups": {
+    "en": "Backups",
+    "es": "Copias de seguridad"
+  },
+  "serverMessages": {
+    "en": "Messages from readers",
+    "es": "Mensajes de los lectores"
+  },
+  "serverActivity": {
+    "en": "Activity",
+    "es": "Actividad"
+  },
+  "serverDetails": {
+    "en": "Server details",
+    "es": "Detalles del servidor"
+  },
+  "serverAiPrograms": {
+    "en": "AI programs and services",
+    "es": "Programas y servicios de IA"
+  },
+  "serverAutomaticTasks": {
+    "en": "Automatic tasks",
+    "es": "Tareas automáticas"
+  },
+  "serverCustomPlugins": {
+    "en": "Custom plugins",
+    "es": "Complementos personalizados"
+  },
+  "serverCompanySignIn": {
+    "en": "Company sign-in and groups",
+    "es": "Inicio de sesión de empresa y grupos"
+  },
+  "serverAllowAi": {
+    "en": "AI",
+    "es": "IA"
+  },
+  "serverAllowAiNote": {
+    "en": "Ask, study, recaps and X-Ray",
+    "es": "Preguntas, estudio, resúmenes y X-Ray"
+  },
+  "serverGroupTitle": {
+    "en": "Change this for one person?",
+    "es": "¿Cambiar esto solo para una persona?"
+  },
+  "serverGroupBody": {
+    "en": "Their permissions come from a group today. After this, group changes won’t reach them. You can go back under Permissions.",
+    "es": "Hoy sus permisos vienen de un grupo. Después de esto, los cambios del grupo no les llegarán. Puedes volver atrás en Permisos."
+  },
+  "serverGroupYes": {
+    "en": "Change",
+    "es": "Cambiar"
+  },
+  "serverLastBackup": {
+    "en": "Last backup",
+    "es": "Última copia"
+  },
+  "serverNoBackup": {
+    "en": "None yet",
+    "es": "Ninguna todavía"
+  },
+  "serverBackupRunning": {
+    "en": "Backing up…",
+    "es": "Haciendo la copia…"
+  },
+  "serverBackupFailed": {
+    "en": "Didn’t finish",
+    "es": "No terminó"
+  },
+  "serverBackupsNote": {
+    "en": "A backup keeps your server’s accounts, notes and reading places. Your books stay in your library.",
+    "es": "Una copia guarda las cuentas, las notas y las posiciones de lectura de tu servidor. Tus libros se quedan en tu biblioteca."
+  },
+  "serverUpdatesNote": {
+    "en": "WordPerch can’t update your server from here yet. Update it the same way you installed it.",
+    "es": "WordPerch todavía no puede actualizar tu servidor desde aquí. Actualízalo igual que lo instalaste."
+  },
+  "serverPluginsNote": {
+    "en": "To add one from a file or another source, open Advanced, then Custom plugins.",
+    "es": "Para añadir uno desde un archivo u otra fuente, abre Avanzado y luego Complementos personalizados."
+  },
+  "serverUsualHome": {
+    "en": "Go back to the usual Home",
+    "es": "Volver al Inicio habitual"
+  },
+  "serverUsualHomeNote": {
+    "en": "Home was frozen or pinned before, so everyone sees the same themed rows each day.",
+    "es": "Inicio se congeló o se fijó antes, así que todos ven las mismas filas temáticas cada día."
+  },
+  "serverNameMissing": {
+    "en": "Not set",
+    "es": "Sin nombre"
   }
 }

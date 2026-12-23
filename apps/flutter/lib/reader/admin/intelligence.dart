@@ -99,7 +99,7 @@ class OwnerIntelligence extends StatelessWidget {
       }),
       VoiceServicePanel(api),
       SpeechServicePanel(api),
-      MetadataJobs(api),
+      if (!displayOf(context).mobile) MetadataJobs(api),
     ],
   );
 }

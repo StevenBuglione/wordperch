@@ -1,0 +1,97 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/reader_account.dart';
+import '../../domain/settings_map.dart';
+import '../account_controls.dart';
+import '../alert_controls.dart';
+import '../i18n/language.dart';
+import '../library_session.dart';
+import 'phone_rows.dart';
+
+class PhoneNotificationsPage extends StatelessWidget {
+  const PhoneNotificationsPage(this.session, {super.key});
+  final LibrarySession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final account = session.account;
+    return AccountPanel<Values>.list(
+      context.words.settingsSectionNotifications,
+      account.preferences,
+      (context, values, update, refresh) {
+        final w = context.words;
+        Future<void> save(String key, String next, {bool alerting = false}) =>
+            update(() async {
+              final changed = await account.change(key, next);
+              if (alerting &&
+                  session.alerts.device != null &&
+                  !session.alerts.enabled) {
+                await session.alerts.enable(true);
+              }
+              await session.alerts.changed(changed);
+              return changed;
+            });
+        Widget news(PhoneSetting setting, String key, String label) =>
+            PhoneToggle(
+              label,
+              alerts(values[key]),
+              (on) => save(key, alertRoute(on: on), alerting: on),
+              key: ValueKey(setting),
+            );
+        final reminder = values['notify.reminder'];
+        final quiet = values['notify.quiet'];
+        return AccountList(
+          refresh,
+          padding: accountInsets(context),
+          children: [
+            PhoneGroup([
+              news(
+                PhoneSetting.newBooks,
+                'notify.newBooks',
+                w.clientUpdateBooks,
+              ),
+              news(PhoneSetting.xrayGuides, 'notify.xray', w.clientUpdateXray),
+              news(
+                PhoneSetting.adminReplies,
+                'notify.admin',
+                w.clientAdminReplies,
+              ),
+              PhoneToggle(
+                w.phoneReminder,
+                reminds(reminder),
+                (on) =>
+                    save('notify.reminder', reminderTime(on: on), alerting: on),
+                subtitle: switch (reminder) {
+                  '19:00' => w.appAlertsReminder_19,
+                  '20:00' => w.appAlertsReminder_20,
+                  '21:00' => w.appAlertsReminder_21,
+                  '22:00' => w.appAlertsReminder_22,
+                  _ => null,
+                },
+                key: const ValueKey(PhoneSetting.readingReminder),
+              ),
+            ], footer: w.phoneNewsNote),
+            AlertControls(
+              session.alerts,
+              key: const ValueKey(PhoneSetting.deviceAlerts),
+            ),
+            if (keptQuietHours(quiet))
+              PhoneGroup([
+                PhoneToggle(
+                  w.settingsQuietHours,
+                  true,
+                  (_) => save('notify.quiet', 'off'),
+                  subtitle: switch (quiet) {
+                    '21-7' => w.appAlertsQuiet_21_7,
+                    '23-8' => w.appAlertsQuiet_23_8,
+                    _ => quiet,
+                  },
+                  key: const ValueKey(PhoneSetting.quietHours),
+                ),
+              ], footer: w.phoneQuietNote),
+          ],
+        );
+      },
+    );
+  }
+}

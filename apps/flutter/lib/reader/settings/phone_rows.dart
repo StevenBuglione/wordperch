@@ -273,16 +273,16 @@ class PreferenceIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
     final color = Color(switch (name) {
-      'reading' || 'libraries' => 0xffff8b12,
-      'activity' || 'jobs' => 0xff28b856,
-      'personalize' => 0xff5856d6,
-      'accessibility' || 'privacy' || 'identity' => 0xff087fff,
-      'intelligence' => 0xff9b50ed,
+      'reading' || 'libraries' || 'library' => 0xffff8b12,
+      'activity' || 'jobs' || 'backups' => 0xff28b856,
+      'personalize' || 'theme' => 0xff5856d6,
+      'accessibility' || 'privacy' || 'identity' || 'updates' => 0xff087fff,
+      'intelligence' || 'automations' => 0xff9b50ed,
       'voice' || 'feedback' => 0xffef3261,
-      'xray' || 'plugins' => 0xff00a5b9,
+      'xray' || 'plugins' || 'customPlugins' => 0xff00a5b9,
       'notes' || 'keys' => 0xffe8aa00,
       'notifications' || 'home' => 0xffff3c32,
-      'connections' => 0xff34b781,
+      'connections' || 'server' => 0xff34b781,
       'devices' || 'readers' => 0xff3979ea,
       _ => 0xff787880,
     });
