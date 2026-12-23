@@ -100,6 +100,7 @@ void main() {
     await tour.tap('Turn off');
     expect(find.text('Turn off S3 storage?'), findsOneWidget);
     expect(find.textContaining('New backups won’t be copied'), findsOneWidget);
+    expect(find.textContaining('It stays installed'), findsOneWidget);
     await photograph('7-s3-turn-off');
     await tour.tester.tap(find.text('Turn off').last);
     await tour.settle();
@@ -109,6 +110,7 @@ void main() {
     expect(find.text('Remove S3 storage?'), findsOneWidget);
     expect(find.textContaining('already made stay where'), findsOneWidget);
     expect(find.text('Remove and delete its data'), findsNothing);
+    expect(find.textContaining('off your server'), findsOneWidget);
     await photograph('8-s3-remove');
     await tour.tap('Cancel');
 

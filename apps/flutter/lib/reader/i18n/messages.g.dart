@@ -8978,11 +8978,26 @@ class ReaderStrings {
       : kDebugMode && _language == 'en-XA'
       ? "⟦Ɓåçķ ûþ åñđ çöþý ñöŵ ŏñé ţŵ⟧"
       : "Back up and copy now";
+  String get copiesPluginInstall => _language == 'es'
+      ? "Toca para instalarlo."
+      : kDebugMode && _language == 'en-XA'
+      ? "⟦Ţåþ ţö îñšţåļļ îţ. ŏñé ţ⟧"
+      : "Tap to install it.";
   String get copiesPluginNote => _language == 'es'
       ? "Las copias de seguridad nuevas no se envían. Las que ya se enviaron siguen donde están."
       : kDebugMode && _language == 'en-XA'
       ? "⟦Ñéŵ ƀåçķûþš åŕéñ’ţ ƀéîñĝ çöþîéđ. Ţĥé çöþîéš åļŕéåđý ɱåđé šţåý ŵĥéŕé ţĥéý åŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧"
       : "New backups aren’t being copied. The copies already made stay where they are.";
+  String get copiesPluginOpen => _language == 'es'
+      ? "Toca para ver qué ocurre."
+      : kDebugMode && _language == 'en-XA'
+      ? "⟦Ţåþ ţö šéé ŵĥåţ’š ŵŕöñĝ. ŏñé ţŵŏ⟧"
+      : "Tap to see what’s wrong.";
+  String get copiesPluginTurnOn => _language == 'es'
+      ? "Toca para activarlo."
+      : kDebugMode && _language == 'en-XA'
+      ? "⟦Ţåþ ţö ţûŕñ îţ öñ. ŏñé ţ⟧"
+      : "Tap to turn it on.";
   String get copiesRecoveryKey => _language == 'es'
       ? "Clave de recuperación"
       : kDebugMode && _language == 'en-XA'
@@ -12900,6 +12915,11 @@ class ReaderStrings {
       : kDebugMode && _language == 'en-XA'
       ? "⟦Ķééþ îţš šåʋéđ đåţå îƒ ýöû ɱîĝĥţ îñšţåļļ îţ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒ⟧"
       : "Keep its saved data if you might install it again.";
+  String get marketRemoveTakes => _language == 'es'
+      ? "Esto quita el complemento de tu servidor. Para continuar más adelante, vuelve a instalarlo."
+      : kDebugMode && _language == 'en-XA'
+      ? "⟦Ţĥîš ţåķéš ţĥé þļûĝîñ öƒƒ ýöûŕ šéŕʋéŕ. Ţö çåŕŕý öñ ļåţéŕ, îñšţåļļ îţ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧"
+      : "This takes the plugin off your server. To carry on later, install it again.";
   String marketRemoveTitle(Object? v1) => _language == 'es'
       ? "¿Quitar $v1?"
       : kDebugMode && _language == 'en-XA'
@@ -13010,6 +13030,11 @@ class ReaderStrings {
       : kDebugMode && _language == 'en-XA'
       ? "⟦Ţûŕñ öƒƒ ŏñ⟧"
       : "Turn off";
+  String get marketTurnOffKeeps => _language == 'es'
+      ? "Sigue instalado. Puedes volver a activarlo aquí cuando quieras."
+      : kDebugMode && _language == 'en-XA'
+      ? "⟦Îţ šţåýš îñšţåļļéđ. Ţûŕñ îţ öñ åĝåîñ ĥéŕé ŵĥéñéʋéŕ ýöû ļîķé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧"
+      : "It stays installed. Turn it on again here whenever you like.";
   String marketTurnOffTitle(Object? v1) => _language == 'es'
       ? "¿Desactivar $v1?"
       : kDebugMode && _language == 'en-XA'

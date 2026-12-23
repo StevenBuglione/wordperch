@@ -243,7 +243,7 @@ try {
     const readers = JSON.parse(seed.stdout)
     const {value: {items}} = await api('admin/marketplace', {cookie: owner})
     const kavita = items.find(item => item.id === 'wordperch-kavita')
-    await api('admin/marketplace/wordperch-kavita/get', {cookie: owner, body: {
+    await api('admin/marketplace/wordperch-kavita/get', {cookie: owner, status: 202, body: {
       version: kavita.version, permissions: kavita.permissions,
     }})
     await api('admin/library', {cookie: owner, body: {

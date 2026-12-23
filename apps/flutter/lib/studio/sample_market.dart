@@ -116,7 +116,7 @@ class SampleMarket {
         'OTHER',
         'Keeps encrypted copies of your backups away from home',
         gets: [
-          'A copy of every new backup in Amazon S3 or any storage that speaks the same API',
+          'A copy of every new backup in Amazon S3 or a compatible storage service',
           'A way back if the server is lost',
         ],
         know: [
@@ -140,7 +140,7 @@ class SampleMarket {
         'Talk about your books through a voice server you choose',
         gets: ['Live voice conversations about what you’re reading'],
         know: [
-          'You need a voice server of your own, or an account with one that speaks the common realtime events.',
+          'You need a voice server of your own, or an account with a compatible voice service.',
           'Enter its address and key under Live voice.',
         ],
       ),

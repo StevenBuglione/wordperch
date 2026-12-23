@@ -144,7 +144,15 @@ class BackupCopiesGroup extends StatelessWidget {
       if (need != null)
         PhoneRow(
           partState(w, need),
-          subtitle: w.copiesPluginNote,
+          subtitle: [
+            w.copiesPluginNote,
+            if (need.off)
+              w.copiesPluginTurnOn
+            else if (need.missing)
+              w.copiesPluginInstall
+            else
+              w.copiesPluginOpen,
+          ].join(' '),
           tint: need.off || need.missing ? null : bad,
           onTap: busy ? null : () => _ready(context),
         ),

@@ -20,7 +20,7 @@ impl Server {
         let asked = json!({"version": item["version"], "permissions": item["permissions"]});
         let path = format!("admin/marketplace/{S3}/get");
         let added = self.ask("POST", &path, Some(&self.owner), Some(&asked));
-        assert_eq!((added.status, &added.body["state"]), (200, &json!("INSTALLED")));
+        assert_eq!((added.status, &added.body["state"]), (202, &json!("INSTALLED")));
     }
 
     fn removes_storage(&self) {

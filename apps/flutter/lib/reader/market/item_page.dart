@@ -93,6 +93,7 @@ class _PluginItemPageState extends State<PluginItemPage> {
       w.marketRemoveTitle(item.name_),
       [
         ?item.stops,
+        if (!item.isAi) w.marketRemoveTakes,
         if (keeps) item.isAi ? w.marketRemoveAi : w.marketRemovePlain,
       ].join('\n\n'),
       !keeps
@@ -132,7 +133,7 @@ class _PluginItemPageState extends State<PluginItemPage> {
       final agreed = await confirm(
         context,
         w.marketTurnOffTitle(item.name_),
-        stops,
+        '$stops\n\n${w.marketTurnOffKeeps}',
         w.marketTurnOff,
       );
       if (!agreed || !mounted) return;

@@ -209,7 +209,7 @@ async fn a_library_whose_plugin_is_away_says_so_and_opens_again_once_it_is_back(
         assert_eq!((status, &refused["code"]), (503, &json!("library_plugin_off")));
 
         let (status, answer) = send(&server, "POST", &back, &house.home.owner, asked.clone()).await;
-        assert_eq!(status, 200, "{answer}");
+        assert!([200, 202].contains(&status), "{answer}");
         assert_eq!(house.first_library(&server).await["plugin"], Value::Null);
         assert_eq!(house.reads(&server).await.0, 200, "the account is still linked");
     }

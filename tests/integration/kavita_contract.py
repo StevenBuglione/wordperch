@@ -294,7 +294,7 @@ class WordPerch(Kavita):
         item = next(item for item in items if item["id"] == plugin)
         if item["state"] != "INSTALLED":
             body = {"version": item["version"], "permissions": item["permissions"]}
-            item, _ = self.request(f"admin/marketplace/{plugin}/get", body=body, session=session)
+            item, _ = self.request(f"admin/marketplace/{plugin}/get", body=body, session=session, status=202)
         assert item["state"] == "INSTALLED", item
 
     def indexed_books(self, session):

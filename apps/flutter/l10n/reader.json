@@ -5303,6 +5303,14 @@
     "en": "Turn off %1$s?",
     "es": "¿Desactivar %1$s?"
   },
+  "marketTurnOffKeeps": {
+    "en": "It stays installed. Turn it on again here whenever you like.",
+    "es": "Sigue instalado. Puedes volver a activarlo aquí cuando quieras."
+  },
+  "marketRemoveTakes": {
+    "en": "This takes the plugin off your server. To carry on later, install it again.",
+    "es": "Esto quita el complemento de tu servidor. Para continuar más adelante, vuelve a instalarlo."
+  },
   "partInstallTitle": {
     "en": "Install %1$s first",
     "es": "Instala antes %1$s"
@@ -5354,6 +5362,18 @@
   "copiesPluginNote": {
     "en": "New backups aren’t being copied. The copies already made stay where they are.",
     "es": "Las copias de seguridad nuevas no se envían. Las que ya se enviaron siguen donde están."
+  },
+  "copiesPluginTurnOn": {
+    "en": "Tap to turn it on.",
+    "es": "Toca para activarlo."
+  },
+  "copiesPluginInstall": {
+    "en": "Tap to install it.",
+    "es": "Toca para instalarlo."
+  },
+  "copiesPluginOpen": {
+    "en": "Tap to see what’s wrong.",
+    "es": "Toca para ver qué ocurre."
   },
   "copiesFaultPlugin": {
     "en": "The S3 storage plugin isn’t running. Turn it on or install it under Plugins.",
