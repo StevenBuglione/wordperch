@@ -1,6 +1,7 @@
 import '../data/api.dart';
 import 'sample_folders.dart';
 import 'sample_plugins.dart';
+import 'sample_upkeep.dart';
 
 Object ownerData(String name) => switch (name) {
   'admin/overview' => <String, dynamic>{
@@ -106,6 +107,7 @@ Object ownerData(String name) => switch (name) {
 class SampleOwner {
   final plugins = SamplePlugins();
   final folders = SampleFolders();
+  final upkeep = SampleUpkeep();
   String? _match;
   final _keys = <Json>[];
   final _pages = <String, Object>{};
@@ -166,6 +168,7 @@ class SampleOwner {
       );
       if (result != null) return result;
     }
+    if (upkeep.reply(method, path) case final answer?) return answer;
     if (method == 'GET') return _read(path);
     if (path == 'admin/sign-in/groups' && method == 'PUT' && input is List) {
       return _page('admin/sign-in')..['groups'] = input;
@@ -306,6 +309,7 @@ class SampleOwner {
     final data = _page('admin/jobs');
     final jobs = (data['jobs'] as List).cast<Json>();
     if (path == 'admin/jobs/backup') {
+      upkeep.backUp();
       jobs.insert(0, {
         'id': 'backup-${++_number}',
         'kind': 'backup',

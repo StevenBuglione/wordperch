@@ -16,7 +16,37 @@ For a snapshot with the original EPUBs already imported by WordPerch (original P
 
 The installed CLI test verified matched database and EPUB bytes, ignored an unreferenced file, and refused an altered or missing original without publishing a destination. Use the SQLite-only format if original books can be recovered from Kavita separately.
 
-The owner can also start the same backup with originals from **Admin → Jobs → Back up now**. It goes to a new folder in `WORDPERCH_BACKUP_DIR`, which defaults to `<state>/backups`. See [server jobs](SERVER_JOBS.md).
+The server also makes this backup with originals by itself every night, and the owner can start one with **Back up now**. They go to `WORDPERCH_BACKUP_DIR`, which defaults to `<state>/backups`. See [server jobs](SERVER_JOBS.md) for when it runs and what it keeps. That folder is on the same disk as the library unless you move it, so keep a copy somewhere else too.
+
+## Restore from the app
+
+On a phone, the owner opens **Jobs → Backups**, picks a backup and chooses **Restore this backup**. Only a signed-in owner can do this. An API key can't.
+
+1. The server backs up what it has now. If that fails, nothing else happens.
+2. It checks the chosen backup and prepares a complete copy of the state beside the live one. Readers carry on meanwhile. What they change after step 1 isn't in the backup made in step 1.
+3. It restarts in place, swaps the prepared copy in and starts from it.
+4. If any step fails, or the restored database can't start, the previous data goes back and the page says so in plain words. A power cut between steps ends the same way: the next start finishes the swap or undoes it.
+
+Unlike `wordperch backup restore`, this keeps everyone signed in, paired TVs paired and alerts arriving. The owner's sign-in stays today's if the backup has no owner. Everything else returns to the backup, including passwords, API keys and app passwords. **One that was changed or revoked after that backup works again**, so revoke it again after restoring. The job queue starts empty.
+
+Use the command line when the live database is too damaged for the server to start or back up.
+
+## What the server tells its owner
+
+The server looks after itself every five minutes and lists what needs the owner under **Needs you**:
+
+| Alert | Raised when |
+| --- | --- |
+| The last backup didn't finish | The newest backup failed and none has worked since |
+| No backup for three days | Nightly backups are on and none has worked for three days |
+| The server is nearly full | The disk with the state is at least 90% full. It clears under 88%. |
+| A library isn't answering | Three checks in a row failed over at least 15 minutes |
+| A plugin is waiting | A plugin or its update needs the owner's approval |
+| A newer WordPerch is available | The daily check found a newer version |
+
+An alert goes away when its cause does. **Not now** hides one for three days.
+
+Once a day the server asks GitHub's public list of WordPerch releases whether a newer version exists. The request carries nothing about the installation, only the generic name `wordperch`. GitHub sees the internet address it comes from, as with any request. `WORDPERCH_UPDATE_CHECK=off` stops it, and `WORDPERCH_UPDATE_URL` points it at a mirror with the same format. The server never updates itself.
 
 Back up the encryption key separately. Keep the original Kavita media and configuration, additional assets and recovery credentials available. A WordPerch snapshot alone cannot rebuild those services. See the [development install](../../deploy/README.md) for volume and transport details.
 

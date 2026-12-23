@@ -6569,6 +6569,116 @@
         }
       }
     },
+    "/api/v2/admin/backups": {
+      "get": {
+        "operationId": "serverBackups",
+        "description": "The backups in the server's backup directory, whether one is running, and how the last restore went. An app polls this while the server restores and restarts.",
+        "responses": {
+          "200": {
+            "description": "The backups",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerBackups"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/backups/{name}": {
+      "parameters": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "description": "A backup from the list, by its exact name",
+          "schema": {"type": "string"}
+        }
+      ],
+      "delete": {
+        "operationId": "deleteServerBackup",
+        "description": "Deletes one backup for good. It needs the owner's signed-in session; an API key isn't enough. The backup being restored can't be deleted.",
+        "responses": {
+          "200": {
+            "description": "The backups that are left",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerBackups"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/backups/{name}/restore": {
+      "parameters": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "description": "A backup from the list, by its exact name",
+          "schema": {"type": "string"}
+        }
+      ],
+      "post": {
+        "operationId": "restoreServerBackup",
+        "description": "Puts the server back to a backup. It first backs up what is there now, prepares the chosen backup while still serving, then restarts. Everyone stays signed in. If any step fails, the server keeps what it had. It needs the owner's signed-in session; an API key isn't enough.",
+        "responses": {
+          "202": {
+            "description": "The restore has started; poll the backups until it is done or failed",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerBackups"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/alerts": {
+      "get": {
+        "operationId": "serverAlerts",
+        "description": "What needs the owner: backups that fail, a nearly full disk, a library that doesn't answer, a plugin waiting for approval or a newer server version.",
+        "responses": {
+          "200": {
+            "description": "The alerts",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerAlerts"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/alerts/{id}/snooze": {
+      "parameters": [
+        {"name": "id", "in": "path", "required": true, "description": "The alert's id", "schema": {"type": "string"}}
+      ],
+      "post": {
+        "operationId": "snoozeServerAlert",
+        "description": "Puts one alert off for three days. A problem that ends and begins again is told anew.",
+        "responses": {
+          "200": {
+            "description": "The alerts that are left",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerAlerts"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/server-update": {
+      "get": {
+        "operationId": "serverUpdate",
+        "description": "The version this server runs and the newest one published, as the server last found out.",
+        "responses": {
+          "200": {
+            "description": "The versions",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerUpdate"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/overview": {
       "get": {
         "operationId": "adminOverview",
@@ -13460,6 +13570,41 @@
           "updatedAt": {"type": ["integer", "null"]}
         }
       },
+      "RestoreStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["backup", "state", "at"],
+        "properties": {
+          "backup": {"type": "string", "description": "The name of the backup being restored"},
+          "state": {
+            "type": "string",
+            "enum": ["preparing", "restarting", "done", "failed"],
+            "description": "preparing: the server still answers with today's data. restarting: it stops answering for a moment. done: it runs with the backup's data. failed: it kept, or went back to, the data it had."
+          },
+          "at": {"type": "integer", "description": "When it reached this state, in Unix seconds"},
+          "reason": {"type": ["string", "null"], "description": "Why it failed, as a code"},
+          "advice": {"type": ["string", "null"], "description": "What to do about the failure"}
+        }
+      },
+      "SavedBackup": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "origin", "at", "bytes"],
+        "properties": {
+          "name": {"type": "string", "description": "The backup's folder in the server's backup directory"},
+          "origin": {
+            "type": "string",
+            "enum": ["manual", "nightly", "before-restore"],
+            "description": "manual: a person made it, and only a person deletes it. nightly: the server keeps the newest seven and one for each of the four weeks before. before-restore: what a restore replaced; the newest three stay."
+          },
+          "at": {"type": "integer", "description": "When it was made, in Unix seconds"},
+          "bytes": {
+            "type": "integer",
+            "description": "The size of its database and originals. Backups share originals that haven't changed, so several take less than their sum.",
+            "minimum": 0
+          }
+        }
+      },
       "SavedParagraph": {
         "type": "object",
         "additionalProperties": false,
@@ -13543,6 +13688,64 @@
         "additionalProperties": false,
         "required": ["series"],
         "properties": {"series": {"type": "array", "items": {"$ref": "#/components/schemas/SeriesGroup"}}}
+      },
+      "ServerAlert": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "since"],
+        "properties": {
+          "id": {"type": "string", "description": "Names this alert when snoozing it"},
+          "kind": {
+            "type": "string",
+            "description": "backup_failed, backup_missing, disk_full, library_silent, approval_waiting or server_update; more kinds may follow"
+          },
+          "since": {"type": "integer", "description": "When the problem began, in Unix seconds"},
+          "name": {
+            "type": ["string", "null"],
+            "description": "A library's or plugin's name, the newer version, or how full the disk is, such as 93%"
+          },
+          "action": {
+            "type": ["string", "null"],
+            "description": "What fixes it: back_up, open_backups, open_libraries, open_plugins or open_update; more may follow"
+          }
+        }
+      },
+      "ServerAlerts": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["alerts"],
+        "properties": {
+          "alerts": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/ServerAlert"},
+            "description": "What needs the owner now, oldest first, without those put off"
+          }
+        }
+      },
+      "ServerBackups": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["backups", "nightly"],
+        "properties": {
+          "backups": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/SavedBackup"},
+            "description": "Newest first. Reading the list doesn't check the files; restoring does."
+          },
+          "running": {
+            "oneOf": [{"$ref": "#/components/schemas/ServerJob"}, {"type": "null"}],
+            "description": "The backup that is waiting or running now"
+          },
+          "failed": {
+            "oneOf": [{"$ref": "#/components/schemas/ServerJob"}, {"type": "null"}],
+            "description": "The last backup, when it failed"
+          },
+          "nightly": {"type": "boolean", "description": "Whether the server backs itself up every night"},
+          "restore": {
+            "oneOf": [{"$ref": "#/components/schemas/RestoreStatus"}, {"type": "null"}],
+            "description": "The restore that is under way, or the last one"
+          }
+        }
       },
       "ServerHealth": {
         "type": "object",
@@ -13677,6 +13880,24 @@
             "type": "boolean",
             "description": "The operator's ChatGPT voice through Codex (#170). Needs codexOperator on; turning codexOperator off turns this off too. Only the operator may talk with it.",
             "default": false
+          }
+        }
+      },
+      "ServerUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["current", "newer", "checks", "install"],
+        "properties": {
+          "current": {"type": "string", "description": "The version this server runs"},
+          "latest": {"type": ["string", "null"], "description": "The newest published version, once one is known"},
+          "newer": {"type": "boolean", "description": "Whether the newest version is newer than this server's"},
+          "notes": {"type": ["string", "null"], "description": "Where to read what changed"},
+          "checks": {"type": "boolean", "description": "Whether the server looks for new versions once a day"},
+          "checkedAt": {"type": ["integer", "null"], "description": "When it last got an answer, in Unix seconds"},
+          "install": {
+            "type": "string",
+            "enum": ["container", "nix", "other"],
+            "description": "How the server was installed, which decides how it is updated"
           }
         }
       },

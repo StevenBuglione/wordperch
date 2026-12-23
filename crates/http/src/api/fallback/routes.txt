@@ -178,6 +178,19 @@ health
           (method:POST) *
           {id}
             (method:DELETE) *
+        backups
+          (method:GET) *
+          {name}
+            (method:DELETE) *
+            restore
+              (method:POST) *
+        alerts
+          (method:GET) *
+          {id}
+            snooze
+              (method:POST) *
+        server-update
+          (method:GET) *
         jobs
           (method:GET) *
           backup

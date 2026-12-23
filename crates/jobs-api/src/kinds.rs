@@ -67,6 +67,10 @@ pub const BACKUP: Kind = Kind {
     pausable: false,
     reasons: &[
         (
+            "backup_no_space",
+            "There isn't enough free space for another backup. Free some space on the server, or delete a backup you no longer need, then try again.",
+        ),
+        (
             "backup_write_failed",
             "The server couldn't write the backup. Check that the backup folder has free space and the server may write to it, then try again.",
         ),

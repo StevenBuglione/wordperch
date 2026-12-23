@@ -1553,6 +1553,36 @@ final class ApiCalls {
     return _decode(() => ServerJobs.fromJson(_json(reply) as Json));
   }
 
+  Future<ServerBackups> serverBackups({String? reader}) async {
+    final reply = await api.call(Operation.serverBackups, reader: reader);
+    return _decode(() => ServerBackups.fromJson(_json(reply) as Json));
+  }
+
+  Future<ServerBackups> deleteServerBackup({required String name_, String? reader}) async {
+    final reply = await api.call(Operation.deleteServerBackup, path: {'name': name_}, reader: reader);
+    return _decode(() => ServerBackups.fromJson(_json(reply) as Json));
+  }
+
+  Future<ServerBackups> restoreServerBackup({required String name_, String? reader}) async {
+    final reply = await api.call(Operation.restoreServerBackup, path: {'name': name_}, reader: reader);
+    return _decode(() => ServerBackups.fromJson(_json(reply) as Json));
+  }
+
+  Future<ServerAlerts> serverAlerts({String? reader}) async {
+    final reply = await api.call(Operation.serverAlerts, reader: reader);
+    return _decode(() => ServerAlerts.fromJson(_json(reply) as Json));
+  }
+
+  Future<ServerAlerts> snoozeServerAlert({required String id, String? reader}) async {
+    final reply = await api.call(Operation.snoozeServerAlert, path: {'id': id}, reader: reader);
+    return _decode(() => ServerAlerts.fromJson(_json(reply) as Json));
+  }
+
+  Future<ServerUpdate> serverUpdate({String? reader}) async {
+    final reply = await api.call(Operation.serverUpdate, reader: reader);
+    return _decode(() => ServerUpdate.fromJson(_json(reply) as Json));
+  }
+
   Future<AdminOverview> adminOverview({String? reader}) async {
     final reply = await api.call(Operation.adminOverview, reader: reader);
     return _decode(() => AdminOverview.fromJson(_json(reply) as Json));
@@ -2381,6 +2411,12 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.adminJobs, 200) => ServerJobs.fromJson(json as Json),
     (Operation.startBackupJob, 200) => ServerJobs.fromJson(json as Json),
     (Operation.controlJob, 200) => ServerJobs.fromJson(json as Json),
+    (Operation.serverBackups, 200) => ServerBackups.fromJson(json as Json),
+    (Operation.deleteServerBackup, 200) => ServerBackups.fromJson(json as Json),
+    (Operation.restoreServerBackup, 202) => ServerBackups.fromJson(json as Json),
+    (Operation.serverAlerts, 200) => ServerAlerts.fromJson(json as Json),
+    (Operation.snoozeServerAlert, 200) => ServerAlerts.fromJson(json as Json),
+    (Operation.serverUpdate, 200) => ServerUpdate.fromJson(json as Json),
     (Operation.adminOverview, 200) => AdminOverview.fromJson(json as Json),
     (Operation.adminAgentRuntime, 200) => AgentRuntimeStatus.fromJson(json as Json),
     (Operation.adminRollBackAgentImage, 200) => json,
