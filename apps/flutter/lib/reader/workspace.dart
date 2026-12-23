@@ -35,6 +35,7 @@ import 'inbox.dart';
 import 'intelligence/activity_button.dart';
 import 'library_session.dart';
 import 'listening_dock.dart';
+import 'live/call_strip.dart';
 import 'mini_player.dart';
 import 'nested_phone_bar.dart';
 import 'notebook.dart';
@@ -122,7 +123,17 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   );
   final search = SearchRoute();
   final listening = ListeningDock();
-  late final shelfChanges = Listenable.merge([listening, session.readingSpot]);
+  final calling = ValueNotifier(false);
+  late final shelfChanges = Listenable.merge([
+    listening,
+    session.readingSpot,
+    calling,
+  ]);
+
+  void called() {
+    calling.value = _hub?.live.on.value ?? false;
+    changedSpot();
+  }
 
   void changedSpot() {
     if (mounted) setState(() {});
@@ -138,7 +149,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     opened: rememberChat,
     listening: listening,
     read: (book) => unawaited(read(book)),
-  );
+  )..live.on.addListener(called);
 
   void selectTab(Destination next) {
     if (newChat && next == Destination.ask && selected == next) {
@@ -504,7 +515,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (_android) _inbox.setMethodCallHandler(null);
     routes?.visit = null;
     session.readingSpot.removeListener(changedSpot);
+    _hub?.live.on.removeListener(called);
     _hub?.dispose();
+    calling.dispose();
     listening.dispose();
     session.dispose();
     super.dispose();
@@ -566,6 +579,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       );
 
   ShelfPlayer? shelfPlayer(BuildContext c, {GlobalKey? key}) {
+    if (_hub?.live case final live? when calling.value) {
+      return CallStrip(session, live, key: key);
+    }
     final item = listening.visibleItem;
     if (item != null) return mini(item, key: key);
     final spot = session.readingSpot.value;

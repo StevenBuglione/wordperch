@@ -92,9 +92,9 @@ class BookAnswer {
       chapters = List<int>.from(data['chapters'] as List? ?? []),
       components = List<String>.from(data['components'] as List? ?? []),
       moments = List<Json>.from(data['moments'] as List? ?? []),
-      parts = List<Json>.from(data['parts'] as List? ?? [])
-          .map(AnswerPart.new)
-          .toList() {
+      parts = List<Json>.from(
+        data['parts'] as List? ?? [],
+      ).map(AnswerPart.new).toList() {
     if (question != requested) {
       throw const FormatException('Different question');
     }

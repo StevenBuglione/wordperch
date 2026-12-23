@@ -5,11 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../data/api.dart';
-import '../../reader/live/session.dart';
+import '../../reader/voice/conversation.dart';
 import 'answers.dart';
+import 'covers.dart';
 import 'stage/books.dart';
-
-typedef PreviewTurn = ({bool reader, String words, String? cited});
 
 class ChatPreviewState extends ChangeNotifier {
   bool _offline = false, _connected = true, failNext = false, _slow = false;
@@ -27,10 +26,11 @@ class ChatPreviewState extends ChangeNotifier {
 }
 
 class ChatPreviewClient extends http.BaseClient {
-  ChatPreviewClient(this.inner, this.state, this.books) {
+  ChatPreviewClient(this.inner, this.state, this.books, {this.cover}) {
     _seed();
   }
   final http.Client inner;
+  final String? cover;
   final ChatPreviewState state;
   final List<Json> books;
   final _threads = <String, Json>{};
@@ -138,6 +138,7 @@ class ChatPreviewClient extends http.BaseClient {
     String? provider,
     List<Json> voices, {
     String? problem,
+    bool interrupts = true,
   }) => {
     'id': id,
     'name': name,
@@ -150,7 +151,7 @@ class ChatPreviewClient extends http.BaseClient {
     'voice': voices.firstOrNull?['id'],
     'samples': true,
     'typed': true,
-    'interrupts': true,
+    'interrupts': interrupts,
     'actions': <String>[],
     'problem': ?problem,
     if (problem != null) 'account': id,
@@ -176,9 +177,16 @@ class ChatPreviewClient extends http.BaseClient {
       'your server',
       null,
       _speakers([('Alto', 'Clear and light'), ('Bass', 'Deep and slow')]),
+      interrupts: false,
     ),
   ];
-  String _speaker = 'chatgpt';
+  String speaker = 'chatgpt';
+
+  void allow({required bool yes}) {
+    for (final agent in _agents) {
+      agent['allowed'] = yes;
+    }
+  }
 
   Future<http.StreamedResponse> _voices(http.BaseRequest request) async {
     final parts = request.url.pathSegments;
@@ -187,9 +195,10 @@ class ChatPreviewClient extends http.BaseClient {
     if (agent != null && request is http.Request && request.body.isNotEmpty) {
       final change = jsonDecode(request.body) as Json;
       agent['voice'] = change['voice'] ?? agent['voice'];
-      if (change['chosen'] == true) _speaker = id;
+      agent['allowed'] = change['allowed'] ?? agent['allowed'];
+      if (change['chosen'] == true) speaker = id;
     }
-    return _reply({'agents': _agents, 'chosen': _speaker});
+    return _reply({'agents': _agents, 'chosen': speaker});
   }
 
   int get _now => DateTime.now().millisecondsSinceEpoch;
@@ -290,6 +299,11 @@ class ChatPreviewClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final path = request.url.path.replaceFirst('/api/v2/', '');
+    if (path.endsWith('books/test/cover')) {
+      if (await previewCover(cover) case final bytes?) {
+        return http.StreamedResponse(Stream.value(bytes), 200);
+      }
+    }
     if (path.startsWith('me/voice/agents') && !path.endsWith('/sample')) {
       return _voices(request);
     }
@@ -299,7 +313,7 @@ class ChatPreviewClient extends http.BaseClient {
     if (await stageCover(path) case final cover?) {
       return http.StreamedResponse(Stream.value(cover), 200);
     }
-    if (!path.startsWith('me/ai/')) return inner.send(request);
+    if (!path.startsWith('me/ai/')) return inner.send(standIn(request));
     if (state.offline) throw http.ClientException('offline', request.url);
     final raw = request is http.Request && request.body.isNotEmpty
         ? jsonDecode(request.body)
@@ -498,32 +512,25 @@ class ChatPreviewClient extends http.BaseClient {
     _tell({'type': 'task', 'task': _tasks[task]});
   }
 
-  String saveTalk(
-    LiveOpening opening,
-    List<PreviewTurn> turns,
-    Duration spent,
-  ) {
-    final book = books.where((b) => b['id'] == opening.book).firstOrNull;
-    final id = opening.thread ?? 'chat-${++_sequence}';
+  Future<String?> saveTalk({
+    required String? thread,
+    required String? book,
+    required List<VoiceLine> lines,
+  }) async {
+    final about = books.where((b) => b['id'] == book).firstOrNull;
+    final id = thread ?? 'chat-${++_sequence}';
     final rows = _messages[id] ??= [];
     _threads[id] ??= {
       'id': id,
       'mode': 'ask',
-      'title': _titled(turns.first.words),
-      'book': ?book?['id'],
-      'bookTitle': ?book?['title'],
+      'title': _titled(lines.first.text),
+      'book': ?about?['id'],
+      'bookTitle': ?about?['title'],
       'choice': _recent.first,
       'createdAt': _now,
     };
-    for (final turn in turns) {
-      rows.add(
-        _message(
-          id,
-          turn.reader ? 'reader' : 'assistant',
-          turn.words,
-          cited: turn.cited,
-        ),
-      );
+    for (final line in lines) {
+      rows.add(_message(id, line.reader ? 'reader' : 'assistant', line.text));
     }
     _threads[id] = {
       ..._threads[id]!,

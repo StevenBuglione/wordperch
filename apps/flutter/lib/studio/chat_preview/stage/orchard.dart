@@ -190,7 +190,9 @@ final orchardScript = StageScript(
   },
   beats: const [
     Beat(
-      '[[edge]]Tomas. He’s been here since the first chapter, though never for long. Let me look at who he belongs with.[[read 1]][[wait 700]][[read 3]][[wait 900]][[read 4]][[wait 800]][[read 5]][[wait 900]][[found]][[ruth]] He keeps the trees for Ruth. [[nell]]He taught Nell to graft when she was nine. [[three]]And Idris hasn’t said a word to him since the fire.',
+      '[[edge]]Tomas. He’s been here since the first chapter, though never for long. Let me look at who he belongs with.',
+      reads: [1, 3, 4, 5],
+      then: '[[ruth]]He keeps the trees for Ruth. [[nell]]He taught Nell to graft when she was nine. [[three]]And Idris hasn’t said a word to him since the fire.',
       asked: 'Who’s Tomas again? I’ve lost track of him.',
       think: 700,
     ),

@@ -6,11 +6,11 @@ import '../../../domain/sentences.dart';
 import '../../../kit.dart';
 import '../../../ui/settling_text.dart';
 import '../../../ui/stage/look.dart';
-import '../session.dart';
+import 'run.dart';
 
 class SpokenWords extends StatefulWidget {
-  const SpokenWords(this.live, this.look, {super.key});
-  final LiveSession live;
+  const SpokenWords(this.run, this.look, {super.key});
+  final StageRun run;
   final StageLook look;
 
   @override
@@ -29,8 +29,7 @@ class _SpokenWordsState extends State<SpokenWords> {
   }
 
   void _follow(double room) {
-    final now =
-        '${widget.live.reader?.text}\n${widget.live.answer?.text}\n$room';
+    final now = '${widget.run.reader?.text}\n${widget.run.spoken}\n$room';
     if (now == shown) return;
     shown = now;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -71,9 +70,9 @@ class _SpokenWordsState extends State<SpokenWords> {
   @override
   Widget build(BuildContext context) {
     final look = widget.look;
-    final reader = widget.live.reader, answer = widget.live.answer;
-    final lines = sentencesOf(answer?.text ?? '');
-    final speaking = widget.live.phase == LivePhase.speaking;
+    final reader = widget.run.reader;
+    final lines = sentencesOf(widget.run.spoken);
+    final speaking = widget.run.speaking;
     return LayoutBuilder(
       builder: (context, box) {
         _follow(box.maxHeight);
@@ -117,7 +116,7 @@ class _SpokenWordsState extends State<SpokenWords> {
                 for (final (i, line) in lines.indexed)
                   _Line(
                     key: i == lines.length - 1 ? newest : ValueKey(i),
-                    lit: answer?.stopped ?? false
+                    lit: widget.run.stopped
                         ? .42
                         : !speaking || i == lines.length - 1
                         ? 1
@@ -151,13 +150,13 @@ class _Line extends StatelessWidget {
 }
 
 class RunningCaption extends StatelessWidget {
-  const RunningCaption(this.live, this.look, {super.key});
-  final LiveSession live;
+  const RunningCaption(this.run, this.look, {super.key});
+  final StageRun run;
   final StageLook look;
 
   @override
   Widget build(BuildContext context) {
-    final words = live.answer?.text ?? '';
+    final words = run.spoken;
     final lines = sentencesOf(words);
     return Padding(
       padding: const EdgeInsets.fromLTRB(

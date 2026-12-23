@@ -1,56 +1,81 @@
 import 'dart:async';
+import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
+import '../../../domain/spoken_quote.dart';
 import '../../../domain/stage_event.dart';
 import '../../../ui/a2ui/stage_show.dart';
-import '../session.dart';
+import '../../voice/conversation.dart';
+import '../../voice/live.dart';
+import '../talk.dart';
 import 'feed.dart';
 
 class StageRun extends ChangeNotifier {
-  StageRun(this.live) {
-    live.addListener(_follow);
-    _events = feed?.events.listen((event) {
-      _reel.add(event);
-      _follow();
-    });
+  StageRun(this.talk) {
+    talk.addListener(_follow);
     _follow();
   }
-  final LiveSession live;
-  final show = StageShow();
-  final _reel = StageReel();
+  final LiveTalk talk;
+  final seat = GlobalKey();
+  StageShow show = StageShow();
+  StageReel _reel = StageReel();
+  Conversation? _from;
   StreamSubscription<StageEvent>? _events;
   int? reading;
   StageTouch? next;
   bool opened = false;
+  double _words = 0;
+  String _said = '';
 
-  StageFeed? get feed => switch (live) {
+  StageFeed? get feed => switch (_from) {
     final StageFeed feed => feed,
     _ => null,
   };
+  bool get speaking => talk.phase == LivePhase.speaking;
+  LiveCaption? get reader => talk.state?.reader;
+  LiveCaption? get answer => talk.answering ? talk.state?.answer : null;
+  bool get hearing =>
+      (reader?.text.isNotEmpty ?? false) && answer == null && !speaking;
+  bool get asking => show.ask != null && !speaking && !hearing;
+  bool get stopped => answer?.stopped ?? false;
 
-  bool get asking =>
-      show.ask != null &&
-      live.phase != LivePhase.speaking &&
-      live.phase != LivePhase.thinking;
+  String get spoken {
+    final said = answer?.text ?? '';
+    if (feed?.heard case final heard?) {
+      return said.substring(0, math.min(said.length, heard.at)).trimRight();
+    }
+    return wordsUpTo(said, _words.ceil());
+  }
+
+  void advance(double seconds) {
+    if (!talk.on.value) return;
+    final all = wordsIn(answer?.text ?? '');
+    _words = answer == null
+        ? 0
+        : !speaking
+        ? all.toDouble()
+        : (talk.talk?.playing ?? false)
+        ? math.min(all.toDouble(), _words + seconds * 3)
+        : _words;
+    if (!_reel.isEmpty) _cues();
+    final now = spoken;
+    if (now == _said) return;
+    _said = now;
+    notifyListeners();
+  }
 
   void _follow() {
-    final feed = this.feed;
-    if (feed != null) {
-      final heard = feed.heard;
-      if (live.phase == LivePhase.interrupted) {
-        _reel.cut(heard.answer);
-        reading = null;
-      }
-      for (final event in _reel.hear(heard)) {
-        if (event.searching) {
-          reading = event.looking;
-        } else {
-          show.apply(event);
-        }
-      }
+    if (!talk.on.value) {
+      if (_from != null || opened) _clear();
+      return;
     }
-    if (live.phase != LivePhase.speaking) {
+    if (talk.talk != _from) _listen(talk.talk);
+    if (stopped && feed != null) {
+      _reel.cut(feed!.heard.answer);
+      reading = null;
+    }
+    if (!speaking) {
       if (next case final waiting?) {
         next = null;
         feed?.touched(waiting);
@@ -58,8 +83,45 @@ class StageRun extends ChangeNotifier {
     }
     opened |=
         show.live != null ||
-        (live.reader?.text.isNotEmpty ?? false) ||
-        (live.answer?.text.isNotEmpty ?? false);
+        (reader?.text.isNotEmpty ?? false) ||
+        (answer?.text.isNotEmpty ?? false);
+    _cues();
+    notifyListeners();
+  }
+
+  void _listen(Conversation? voice) {
+    unawaited(_events?.cancel());
+    _from = voice;
+    _reel = StageReel();
+    reading = null;
+    _events = feed?.events.listen((event) {
+      _reel.add(event);
+      _follow();
+    });
+  }
+
+  void _cues() {
+    final heard = feed?.heard;
+    if (heard == null) return;
+    final due = _reel.hear(heard);
+    for (final event in due) {
+      if (event.searching) {
+        reading = event.looking;
+      } else {
+        show.apply(event);
+      }
+    }
+    if (due.isNotEmpty) notifyListeners();
+  }
+
+  void _clear() {
+    _listen(null);
+    show.dispose();
+    show = StageShow();
+    next = null;
+    opened = false;
+    _words = 0;
+    _said = '';
     notifyListeners();
   }
 
@@ -79,7 +141,7 @@ class StageRun extends ChangeNotifier {
       words: words,
     );
     show.answered();
-    if (live.phase == LivePhase.speaking && !feed.canInterrupt) {
+    if (speaking && !feed.canInterrupt) {
       next = touch;
     } else {
       feed.touched(touch);
@@ -89,7 +151,7 @@ class StageRun extends ChangeNotifier {
 
   @override
   void dispose() {
-    live.removeListener(_follow);
+    talk.removeListener(_follow);
     unawaited(_events?.cancel());
     show.dispose();
     super.dispose();

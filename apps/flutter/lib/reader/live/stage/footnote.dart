@@ -5,7 +5,6 @@ import '../../../kit.dart';
 import '../../../ui/haptics.dart';
 import '../../../ui/stage/look.dart';
 import '../../../ui/wp_glyph.dart';
-import '../session.dart';
 import 'copy.dart';
 import 'run.dart';
 
@@ -31,7 +30,7 @@ class StageFootnote extends StatelessWidget {
         look.ink,
         null,
       ),
-      _ when run.reading != null && run.live.phase != LivePhase.interrupted => (
+      _ when run.reading != null => (
         LiveCopy.reading(run.reading!),
         look.quiet,
         null,
@@ -47,7 +46,7 @@ class StageFootnote extends StatelessWidget {
         null,
       ),
       StageEvent(source: StageSource.reading) => (
-        LiveCopy.readingOf(run.live.agent),
+        LiveCopy.readingOf(run.talk.agent?.name_ ?? ''),
         look.quiet,
         null,
       ),

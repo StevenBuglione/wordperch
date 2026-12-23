@@ -89,7 +89,9 @@ final elephantScript = StageScript(
   },
   beats: const [
     Beat(
-      '[[page]]He picks the hardest case he can find. [[lift]]The slowest breeder of all. If even elephants get out of hand, everything does. Let me set that up.[[read 3]][[wait 2600]][[found]][[pair]] Start with two. Say each pair has six young in a lifetime. Before I run it, have a guess.',
+      '[[page]]He picks the hardest case he can find. [[lift]]The slowest breeder of all. If even elephants get out of hand, everything does. Let me set that up.',
+      reads: [3, 3],
+      then: '[[pair]]Start with two. Say each pair has six young in a lifetime. Before I run it, have a guess.',
       asked: 'Why is he going on about elephants?',
       think: 600,
     ),

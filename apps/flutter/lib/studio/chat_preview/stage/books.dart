@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/catalog.dart';
@@ -75,4 +77,18 @@ Future<Uint8List?> stageCover(String path) async {
   final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
   image.dispose();
   return bytes!.buffer.asUint8List();
+}
+
+http.BaseRequest standIn(http.BaseRequest request) {
+  final parts = [
+    for (final part in request.url.pathSegments)
+      _cloths.containsKey(part) ? 'test' : part,
+  ];
+  if (listEquals(parts, request.url.pathSegments)) return request;
+  final own = http.Request(
+    request.method,
+    request.url.replace(pathSegments: parts),
+  )..headers.addAll(request.headers);
+  if (request is http.Request) own.bodyBytes = request.bodyBytes;
+  return own;
 }

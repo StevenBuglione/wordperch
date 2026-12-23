@@ -6,7 +6,6 @@ import '../../../ui/settling_text.dart';
 import '../../../ui/stage/anchors.dart';
 import '../../../ui/stage/edge_words.dart';
 import '../../../ui/stage/look.dart';
-import '../session.dart';
 import 'footnote.dart';
 import 'run.dart';
 import 'words.dart';
@@ -143,14 +142,9 @@ class _LiveSceneState extends State<LiveScene>
 
   @override
   Widget build(BuildContext context) {
-    final live = widget.run.live;
+    final run = widget.run;
     final look = widget.look;
-    final reader = live.reader;
-    final hearing =
-        reader != null &&
-        reader.text.isNotEmpty &&
-        (live.answer?.text.isEmpty ?? true) &&
-        live.phase != LivePhase.speaking;
+    final hearing = run.hearing;
     final picture = now;
     final asked = hearing && show.looking == null;
     return GestureDetector(
@@ -169,7 +163,7 @@ class _LiveSceneState extends State<LiveScene>
                       opacity: picture == null ? 1 : 0,
                       duration: motion(context, 420),
                       child: picture == null || before != null
-                          ? SpokenWords(live, look)
+                          ? SpokenWords(run, look)
                           : null,
                     ),
                   ),
@@ -212,7 +206,7 @@ class _LiveSceneState extends State<LiveScene>
                         opacity: asked ? 1 : 0,
                         duration: motion(context, 320),
                         child: SettlingText(
-                          reader?.text ?? '',
+                          run.reader?.text ?? '',
                           style: look.title().copyWith(
                             fontSize: 30,
                             fontWeight: FontWeight.w600,
@@ -232,13 +226,12 @@ class _LiveSceneState extends State<LiveScene>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (picture != null && widget.captions && !hearing)
-                  RunningCaption(live, look),
-                if (widget.run.asking && show.looking == null)
-                  StageChoices(widget.run, look),
+                  RunningCaption(run, look),
+                if (run.asking && show.looking == null) StageChoices(run, look),
               ],
             ),
           ),
-          StageFootnote(widget.run, look, widget.open),
+          StageFootnote(run, look, widget.open),
         ],
       ),
     );

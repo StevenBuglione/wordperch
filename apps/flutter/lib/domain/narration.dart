@@ -43,10 +43,9 @@ List<ReadRange> utterances(String chapter) {
 class NarrationTrack {
   NarrationTrack(this.text)
     : sentences = utterances(text),
-      words = RegExp(r'\S+')
-          .allMatches(text)
-          .map((m) => (start: m.start, end: m.end))
-          .toList();
+      words = RegExp(
+        r'\S+',
+      ).allMatches(text).map((m) => (start: m.start, end: m.end)).toList();
   final String text;
   final List<ReadRange> sentences, words;
 

@@ -37,14 +37,16 @@ class Beat {
     this.said, {
     this.asked,
     this.touch,
-    this.answers = const {},
+    this.reads = const [],
+    this.then,
     this.free = true,
     this.think = 900,
   });
   final String said;
   final String? asked;
   final String? touch;
-  final Map<String, int> answers;
+  final List<int> reads;
+  final String? then;
   final bool free;
   final int think;
 }
@@ -56,8 +58,10 @@ class StageScript {
     required this.cues,
     required this.beats,
     this.known = const {},
+    this.turns = false,
   });
   final String title, book;
+  final bool turns;
   final Map<String, Cue> cues;
   final List<Beat> beats;
   final Map<String, (String, Cue)> known;
@@ -94,12 +98,12 @@ StageEvent eventOf(Cue cue, int answer, int at, {bool failed = false}) =>
 
 final _mark = RegExp(r'\[\[(.+?)\]\]');
 
-Reading readingOf(StageScript script, Beat beat, int answer) {
+Reading readingOf(Map<String, Cue> cues, String said, int answer) {
   final text = StringBuffer();
   final steps = <Step>[];
   var from = 0;
-  for (final match in _mark.allMatches(beat.said)) {
-    text.write(beat.said.substring(from, match.start));
+  for (final match in _mark.allMatches(said)) {
+    text.write(said.substring(from, match.start));
     from = match.end;
     final at = text.length;
     final parts = match[1]!.split(' ');
@@ -140,21 +144,21 @@ Reading readingOf(StageScript script, Beat beat, int answer) {
       ['fail', final name] => (
         at: at,
         after: 0,
-        event: eventOf(script.cues[name]!, answer, at, failed: true),
+        event: eventOf(cues[name]!, answer, at, failed: true),
       ),
       ['late', final time, final name] => (
         at: at,
         after: -int.parse(time),
-        event: eventOf(script.cues[name]!, answer, at),
+        event: eventOf(cues[name]!, answer, at),
       ),
       [final name] => (
         at: at,
         after: 0,
-        event: eventOf(script.cues[name]!, answer, at),
+        event: eventOf(cues[name]!, answer, at),
       ),
       _ => throw StateError('Unknown mark ${match[0]}'),
     });
   }
-  text.write(beat.said.substring(from));
+  text.write(said.substring(from));
   return (text: '$text', steps: steps);
 }

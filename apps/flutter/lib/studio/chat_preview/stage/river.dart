@@ -161,7 +161,9 @@ final crossingScript = StageScript(
   },
   beats: const [
     Beat(
-      '[[page]]It changes in one line. [[lift]]The river is wider, and the bridge has gone. Let me draw it for you.[[read 1]][[wait 3400]][[found]][[before]] This is what her map says. You could walk from the ferry steps to the lamp house. [[wait 350]][[after]]And this is what she finds. [[wait 500]][[mara]]So Mara stands here with a map that’s wrong, and the only light is on the other side.',
+      '[[page]]It changes in one line. [[lift]]The river is wider, and the bridge has gone. Let me draw it for you.',
+      reads: [1, 1, 1],
+      then: '[[before]]This is what her map says. You could walk from the ferry steps to the lamp house. [[wait 350]][[after]]And this is what she finds. [[wait 500]][[mara]]So Mara stands here with a map that’s wrong, and the only light is on the other side.',
       asked: 'I can’t picture where everything is.',
       think: 600,
     ),
