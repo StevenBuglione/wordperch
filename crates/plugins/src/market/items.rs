@@ -14,6 +14,7 @@ use crate::kinds;
 use crate::manifest::{AGENT_HARNESS, LIBRARY, Manifest, VOICE_AGENT};
 use crate::registry::{Error, Offered, compare_versions};
 use crate::shelf::Shelved;
+use crate::state;
 
 pub(super) const ICON: &str = "plugin";
 
@@ -29,7 +30,7 @@ fn category(manifest: &Manifest) -> MarketplaceCategory {
     }
 }
 
-const fn state(status: PluginStatus) -> MarketplaceState {
+const fn shown(status: PluginStatus) -> MarketplaceState {
     match status {
         PluginStatus::Active => MarketplaceState::Installed,
         PluginStatus::AwaitingApproval => MarketplaceState::NeedsApproval,
@@ -41,7 +42,7 @@ const fn state(status: PluginStatus) -> MarketplaceState {
 
 fn standing(info: &PluginInfo) -> (MarketplaceState, Option<String>) {
     info.blocked.clone().map_or_else(
-        || (state(info.status), info.problem.clone()),
+        || (shown(info.status), info.problem.clone()),
         |why| (MarketplaceState::Blocked, Some(why)),
     )
 }
@@ -90,6 +91,7 @@ fn shelf_item(shelved: &Shelved) -> MarketplaceItem {
         know: entry.know.clone(),
         sees: entry.sees.clone(),
         stops: Some(kinds::stops(manifest)),
+        keeps: None,
         data: data(manifest),
         permissions: manifest.permissions.clone(),
         reviewed: true,
@@ -118,6 +120,7 @@ fn installed_item(info: &PluginInfo, manifest: &Manifest) -> MarketplaceItem {
         know: Vec::new(),
         sees: Vec::new(),
         stops: Some(kinds::stops(manifest)),
+        keeps: None,
         data: data(manifest),
         permissions: manifest.permissions.clone(),
         reviewed: info.reviewed == Some(true),
@@ -146,6 +149,7 @@ fn listed(offered: &Offered) -> MarketplaceItem {
         know: Vec::new(),
         sees: Vec::new(),
         stops: None,
+        keeps: None,
         data: None,
         permissions: entry.permissions.clone(),
         reviewed: offered.reviewed,
@@ -259,6 +263,9 @@ impl Market {
                 program: self.host.program_of(&info.id),
                 item: installed_item(info, manifest),
             });
+        }
+        for Offer { item, .. } in offers.iter_mut().filter(|offer| offer.item.installed.is_some()) {
+            item.keeps = state::keeps(&self.store, &item.id)?.then_some(true);
         }
         Ok(Offers {
             offers,

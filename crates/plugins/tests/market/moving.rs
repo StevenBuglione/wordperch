@@ -17,6 +17,7 @@ async fn a_part_of_the_server_in_use_becomes_a_plugin_once_and_one_not_in_use_is
     assert_eq!(market.adopt_waiting().await.unwrap(), [S3_STORAGE, VOICE_SERVICE]);
     for id in [S3_STORAGE, VOICE_SERVICE] {
         assert_eq!(market.need(id).unwrap(), None);
+        assert_eq!(item(&market, id).await.keeps, None, "its settings are the server's own");
         let info = shop.lab.host.info(id).unwrap().unwrap();
         assert_eq!((info.status, info.granted), (PluginStatus::Active, info.permissions));
     }
@@ -180,6 +181,7 @@ async fn settings_and_keys_a_migration_wrote_come_along_and_off_stays_off() {
         assert_eq!(stored.setting("service.address"), Some("https://storage.example"));
         assert_eq!(stored.setting("service.key"), Some("synthetic-key"));
         assert_eq!(market.recent().unwrap().len(), 1);
+        assert_eq!(item(&market, SERVICE).await.keeps, Some(true));
     }
 }
 

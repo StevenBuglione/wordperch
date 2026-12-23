@@ -87,20 +87,29 @@ class _PluginItemPageState extends State<PluginItemPage> {
     LiveState<MarketplaceItem> live,
   ) async {
     final w = context.words;
+    final keeps = item.isAi || item.keeps == true;
     final everything = await ownerDecision(
       context,
       w.marketRemoveTitle(item.name_),
       [
         ?item.stops,
-        item.isAi ? w.marketRemoveAi : w.marketRemovePlain,
+        if (keeps) item.isAi ? w.marketRemoveAi : w.marketRemovePlain,
       ].join('\n\n'),
-      item.isAi ? w.marketRemoveDelete : w.marketRemoveDeleteData,
-      alternative: item.isAi ? w.marketRemoveKeep : w.marketRemoveKeepData,
+      !keeps
+          ? w.commonRemove
+          : item.isAi
+          ? w.marketRemoveDelete
+          : w.marketRemoveDeleteData,
+      alternative: !keeps
+          ? null
+          : item.isAi
+          ? w.marketRemoveKeep
+          : w.marketRemoveKeepData,
       destructive: true,
     );
     if (everything == null || !mounted) return;
     final removed = await live.change(() async {
-      await shop.remove(item, keepSignIns: !everything);
+      await shop.remove(item, keepSignIns: !keeps || !everything);
       return null;
     });
     if (!removed || !mounted) return;

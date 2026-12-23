@@ -80,7 +80,7 @@ impl House {
 
     fn kept(&self) -> Vec<String> {
         [
-            "SELECT id || generation || base_url FROM library_connection ORDER BY id",
+            "SELECT id || generation || coalesce(base_url,'') FROM library_connection ORDER BY id",
             "SELECT id || upstream_id || active || hex(key_ciphertext) FROM library_reader ORDER BY id",
             "SELECT name || value FROM server_setting WHERE name LIKE 'voice.%'",
             "SELECT name || hex(ciphertext) FROM server_secret",
@@ -206,7 +206,7 @@ async fn a_library_whose_plugin_is_away_says_so_and_opens_again_once_it_is_back(
         assert_eq!(library["state"], "unavailable");
         assert_eq!(library["location"], house.kavita.base().trim_end_matches('/'));
         let (status, refused) = house.reads(&server).await;
-        assert_eq!((status, &refused["code"]), (409, &json!("library_plugin_off")));
+        assert_eq!((status, &refused["code"]), (503, &json!("library_plugin_off")));
 
         let (status, answer) = send(&server, "POST", &back, &house.home.owner, asked.clone()).await;
         assert_eq!(status, 200, "{answer}");

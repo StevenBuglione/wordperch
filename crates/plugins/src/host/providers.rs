@@ -2,7 +2,7 @@ use super::{Arc, Host, Path};
 use crate::library_provider::{Remote, WasmLibraryProvider};
 use crate::manifest::MODIFY;
 
-pub(super) const PIN: &str = "providerDigest";
+pub(super) use crate::state::PIN;
 
 impl Host {
     pub async fn open_provider(&self, id: &str, base: &str, ca: Option<&Path>) -> Option<WasmLibraryProvider> {

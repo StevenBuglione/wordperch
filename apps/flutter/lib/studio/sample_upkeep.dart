@@ -8,11 +8,12 @@ class SampleUpkeep {
   final _alerts = <Json>[], _setAside = <Json>[];
   final _saved = <Json>[];
   final _copies = SampleCopies();
+  final Json? Function() storagePlugin;
   Json? _restore, _running;
   int _number = 0;
   int? _fetched;
 
-  SampleUpkeep() {
+  SampleUpkeep({required this.storagePlugin}) {
     for (final (days, origin) in [
       (0, 'nightly'),
       (1, 'nightly'),
@@ -65,6 +66,7 @@ class SampleUpkeep {
     'nightly': true,
     'restore': _restore,
     'storage': _copies.state,
+    'storagePlugin': storagePlugin(),
     'fetching': _fetched == null
         ? null
         : {'done': _fetched! * 310000000, 'total': 1240000000},

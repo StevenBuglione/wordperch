@@ -14666,6 +14666,10 @@
             "type": "string",
             "description": "What stops while it is turned off or once it is removed, and what is kept"
           },
+          "keeps": {
+            "type": "boolean",
+            "description": "True when it has settings, keys or data of its own, so removing it can delete them too"
+          },
           "data": {
             "$ref": "#/components/schemas/PluginData",
             "description": "What leaves the server, who receives it and who pays"
