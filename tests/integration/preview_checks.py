@@ -150,6 +150,8 @@ def web(engines):
                 p.wait_for_timeout(550)
                 assert p.evaluate("crossOriginIsolated")
                 go("Chats")
+                if device.get("is_mobile"):
+                    go("Write a question")
                 # A phone whose reader has no AI account shows a button to connect one where the box would be.
                 ask = p.get_by_role("textbox", name=re.compile(r"^Ask ")).first
                 ask.or_(button("Connect an AI account")).first.wait_for()

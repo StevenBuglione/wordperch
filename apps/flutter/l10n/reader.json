@@ -4622,5 +4622,9 @@
   "liveFoldControls": {
     "en": "Close controls",
     "es": "Cerrar los controles"
+  },
+  "chatsAboutNoBook": {
+    "en": "Not about a book",
+    "es": "Sin libro"
   }
 }

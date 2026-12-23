@@ -37,6 +37,7 @@ class ChatsPage extends StatefulWidget {
 }
 
 class ChatsPageState extends State<ChatsPage> {
+  static const roomyGroups = 3;
   final scroll = ScrollController();
   final opened = ValueNotifier<Object?>(null);
   final spread = <String>{};
@@ -76,7 +77,10 @@ class ChatsPageState extends State<ChatsPage> {
           fit: StackFit.expand,
           clipBehavior: Clip.none,
           children: [
-            RoomLight(session, groups.firstOrNull?.books.firstOrNull?.id),
+            ChatsLight(session, [
+              for (final group in groups.take(4)) ?group.books.firstOrNull?.id,
+              ?session.readingSpot.value?.book.id,
+            ]),
             if (empty)
               FirstChat(rooms, scroll, ask: widget.ask)
             else
@@ -168,6 +172,7 @@ class ChatsPageState extends State<ChatsPage> {
     DateTime now,
   ) sync* {
     final spans = groupSpans(groups, now);
+    final leadingBook = groups.where((g) => g.books.isNotEmpty).firstOrNull;
     for (final span in spans) {
       if (span.month case final month?) {
         yield SliverToBoxAdapter(
@@ -190,7 +195,10 @@ class ChatsPageState extends State<ChatsPage> {
             rooms,
             span.groups[i],
             now: now,
-            first: identical(span.groups[i], groups.first),
+            first:
+                identical(span.groups[i], groups.first) ||
+                identical(span.groups[i], leadingBook),
+            roomy: groups.length <= roomyGroups,
             opened: opened,
             open: widget.open,
             enter: widget.enter,

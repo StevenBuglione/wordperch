@@ -104,6 +104,30 @@ void main() {
     );
   });
 
+  test('a book with many chats can show a few and count the rest', () {
+    final group = chatGroupsByBook([
+      for (var i = 0; i < 47; i++)
+        SavedChat({
+          'id': '$i',
+          'title': 'Recap',
+          'updatedAt': 100 - i,
+          'book': 'a',
+          'bookTitle': 'A',
+          if (i == 40) 'unread': true,
+          if (i == 41) 'draft': 'Why',
+          if (i == 42) 'unread': true,
+          if (i == 43) 'pinned': true,
+        }),
+    ]).single;
+    final face = group.showing(2);
+    expect(face.lead.id, '41');
+    expect([for (final chat in face.next) chat.id], ['40', '42']);
+    expect([for (final chat in face.pinned) chat.id], ['43']);
+    expect((face.rest, face.unread, face.drafts), (43, 0, 0));
+    expect(group.face.next, isEmpty);
+    expect(group.showing(60).rest, 0);
+  });
+
   test('a preview ends with a whole sentence when one fits', () {
     const two = 'Both families give up the land. In Orchard it is a relief.';
     expect(gist(two), two);

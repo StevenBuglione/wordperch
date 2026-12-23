@@ -10,10 +10,11 @@ import 'answers.dart';
 import 'cards.dart';
 import 'chats.dart';
 import 'covers.dart';
+import 'heavy.dart';
 import 'memory.dart';
 import 'stage/books.dart';
 
-enum SampleHistory { none, one, many }
+enum SampleHistory { none, one, many, heavy, heavyLoose, heavyGone, heavyBare }
 
 class ChatPreviewState extends ChangeNotifier {
   SampleHistory _history = SampleHistory.many;
@@ -25,6 +26,7 @@ class ChatPreviewState extends ChangeNotifier {
   }
 
   bool _offline = false, _connected = true, failNext = false, _slow = false;
+  bool lateCovers = false;
   bool get offline => _offline;
   bool get connected => _connected;
   bool get slow => _slow;
@@ -245,6 +247,34 @@ class ChatPreviewClient extends http.BaseClient {
     _threads.clear();
     _messages.clear();
     if (state.history == SampleHistory.none) return;
+    final shape = switch (state.history) {
+      SampleHistory.heavy => HeavyShape.book,
+      SampleHistory.heavyLoose => HeavyShape.loose,
+      SampleHistory.heavyGone => HeavyShape.gone,
+      SampleHistory.heavyBare => HeavyShape.bare,
+      _ => null,
+    };
+    if (shape != null) {
+      for (final row in heavyRows(shape, _now)) {
+        final id = row['id'] as String;
+        _threads[id] = {...row, 'choice': _choice('claude', 'opus')};
+        _messages[id] = [
+          _message(
+            id,
+            'reader',
+            row['title'] as String,
+            at: row['updatedAt'] as int,
+          ),
+          _message(
+            id,
+            'assistant',
+            (row['preview'] as String).split(' · ').skip(1).join(' · '),
+            at: row['updatedAt'] as int,
+          ),
+        ];
+      }
+      return;
+    }
     void add(SampleChat chat, {String? cited}) {
       final at = _now - chat.minutes * 60000;
       final about = [
@@ -359,6 +389,9 @@ class ChatPreviewClient extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final path = request.url.path.replaceFirst('/api/v2/', '');
     if (path.endsWith('books/test/cover')) {
+      if (state.lateCovers) {
+        await Future<void>.delayed(const Duration(seconds: 6));
+      }
       if (await previewCover(cover) case final bytes?) {
         return http.StreamedResponse(Stream.value(bytes), 200);
       }

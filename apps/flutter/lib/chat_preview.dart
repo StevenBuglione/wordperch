@@ -61,7 +61,11 @@ Future<void> _start() async {
     final style = DeviceStyle(await ReadingSettings.open(null));
     final library = StudioLibrary('standard');
     final server = ChatPreviewState()
-      ..change(slow: query['state'] == 'loading');
+      ..change(slow: query['state'] == 'loading')
+      ..lateCovers = query.containsKey('late')
+      ..history =
+          SampleHistory.values.asNameMap()[query['history']] ??
+          SampleHistory.many;
     late final ChatPreviewClient client;
     final look = PreviewLook(
       width: double.tryParse(query['w'] ?? '') ?? 402,
@@ -108,7 +112,7 @@ Future<void> _start() async {
                 api,
                 key: app,
                 style: style,
-                startPath: const ['ask'],
+                startPath: [query['start'] ?? 'ask'],
                 navigate: (_) {},
               ),
             ),
@@ -117,7 +121,7 @@ Future<void> _start() async {
         ),
       ),
     );
-    await steps.settled();
+    if (!query.containsKey('start')) await steps.settled();
     if (query['state'] case final String name when name != 'loading') {
       await steps.show(name);
     }
@@ -169,6 +173,11 @@ class PreviewSteps {
     'search': 'Search chats',
     'one': 'One chat',
     'idle': 'Chats, no book being read',
+    'heavy': 'One busy book',
+    'heavy-loose': 'One busy book, last chat about none',
+    'heavy-idle': 'One busy book, none being read',
+    'heavy-gone': 'A busy book that left the library',
+    'heavy-bare': 'A busy book without a picture',
     'long': 'A longer conversation',
     'loading': 'Slow connection',
     'none': 'No chats yet',
@@ -425,6 +434,10 @@ class PreviewSteps {
     server.history = switch (name) {
       'none' || 'space-new' => SampleHistory.none,
       'one' => SampleHistory.one,
+      'heavy' || 'heavy-idle' => SampleHistory.heavy,
+      'heavy-loose' => SampleHistory.heavyLoose,
+      'heavy-gone' => SampleHistory.heavyGone,
+      'heavy-bare' => SampleHistory.heavyBare,
       _ => SampleHistory.many,
     };
     final session = chat.session;
@@ -457,32 +470,35 @@ class PreviewSteps {
     }
     final page = stage!;
     final rooms = page.rooms..leave();
-    final list = const {
-      'chats',
-      'return',
-      'begun',
-      'space',
-      'space-new',
-      'space-later',
-      'space-loading',
-      'space-offline',
-      'space-failed',
-      'space-off',
-      'known',
-      'learned',
-      'search',
-      'one',
-      'idle',
-      'loading',
-      'none',
-      'project',
-    }.contains(name);
+    final list =
+        name.startsWith('heavy') ||
+        const {
+          'chats',
+          'return',
+          'begun',
+          'space',
+          'space-new',
+          'space-later',
+          'space-loading',
+          'space-offline',
+          'space-failed',
+          'space-off',
+          'known',
+          'learned',
+          'search',
+          'one',
+          'idle',
+          'loading',
+          'none',
+          'project',
+        }.contains(name);
     if (page.history != list) page.toggleHistory(list);
     rooms.fromList = false;
     if (list) {
       await rooms.load();
       for (final sample in sampleChats) {
-        rooms.mark(sample.id, unread: sample.unread);
+        final held = rooms.chats?.any((chat) => chat.id == sample.id) ?? false;
+        rooms.mark(sample.id, unread: held && sample.unread);
       }
       chat.writing.value = false;
       await Future<void>.delayed(const Duration(milliseconds: 60));
@@ -493,7 +509,9 @@ class PreviewSteps {
     switch (name) {
       case 'chats' || 'return' || 'begun' || 'one' || 'none' || 'loading':
         break;
-      case 'idle':
+      case 'heavy' || 'heavy-loose' || 'heavy-gone' || 'heavy-bare':
+        break;
+      case 'idle' || 'heavy-idle':
         chat.session.rememberReading(null);
       case 'long':
         await chat.open('estuary');

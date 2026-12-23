@@ -79,6 +79,7 @@ class PhoneTour {
     Map<String, String> settings = const {},
     bool store = storeBuild,
     Widget Function(Widget app, StudioLibrary library)? around,
+    SampleHistory chats = SampleHistory.many,
   }) async {
     final insets = const FakeViewPadding(top: 59, bottom: 34);
     tester.view
@@ -105,7 +106,11 @@ class PhoneTour {
         tv: false,
         store: store,
         wrap: (inner) => SampleReplies(
-          ChatPreviewClient(inner, ChatPreviewState(), library.books),
+          ChatPreviewClient(
+            inner,
+            ChatPreviewState()..history = chats,
+            library.books,
+          ),
           replies,
         ),
       );
