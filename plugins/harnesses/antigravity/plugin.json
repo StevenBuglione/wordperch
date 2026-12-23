@@ -134,6 +134,27 @@
         ]
       }
     },
+    "conversation": {
+      "arguments": [
+        "--sandbox"
+      ],
+      "protocol": {
+        "kind": "LINES",
+        "lines": [
+          {
+            "do": "press",
+            "key": "start"
+          },
+          {
+            "do": "sound",
+            "pcm": "$text"
+          },
+          {
+            "do": "hush"
+          }
+        ]
+      }
+    },
     "account": {
       "arguments": [
         "login",
@@ -210,6 +231,77 @@
           }
         ]
       }
+    },
+    "terminal": {
+      "keys": {
+        "start": "/voice live\r",
+        "stop": "/voice stop\r"
+      },
+      "status": {
+        "command": "wordperch-status",
+        "state": "/agent_state",
+        "version": "/version",
+        "asking": "/tool_confirmation_pending",
+        "transcript": "/transcript_path"
+      },
+      "phrases": {
+        "started": [
+          "Started voice chat"
+        ],
+        "stopped": [
+          "Stopped voice chat"
+        ],
+        "refused": [
+          "Live mode isn't available in this session."
+        ]
+      },
+      "record": [
+        "parec"
+      ],
+      "play": [
+        "paplay"
+      ],
+      "patienceSeconds": 10,
+      "environment": {
+        "PULSE_SERVER": "unix:/tmp/wordperch-terminal/pulse",
+        "AGY_CLI_OSC94": "on"
+      },
+      "files": {
+        ".gemini/antigravity-cli/settings.json": {
+          "statusLine": {
+            "type": "command",
+            "command": "wordperch-status"
+          },
+          "voice": {
+            "voiceMode": "live",
+            "fullDuplex": false
+          },
+          "trustedWorkspaces": [
+            "/work"
+          ],
+          "showTips": false,
+          "showFeedbackSurvey": false
+        },
+        ".gemini/config/mcp_config.json": {
+          "mcpServers": {
+            "wordperch": {
+              "serverUrl": "$toolsUrl",
+              "headers": {
+                "Authorization": "Bearer $toolsToken"
+              }
+            }
+          }
+        }
+      },
+      "rules": ".gemini/GEMINI.md"
+    },
+    "ownerOnly": {
+      "reason": "Google's terms don't mention starting Antigravity's voice this way, so only the person who runs this server can use it, with their own account.",
+      "points": [
+        "WordPerch starts Antigravity's voice by typing its voice command into the program for you. Google's terms don't mention this way of using it.",
+        "Google could suspend your access to Antigravity because of it.",
+        "People at Google may review what you say and the answers, and Google uses them to improve its products."
+      ]
     },
     "supply": {
       "name": "Antigravity",

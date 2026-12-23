@@ -165,6 +165,8 @@ func (s *server) order(line []byte) {
 		s.device.hear(voice)
 	case "hush":
 		s.device.hush()
+		// Everything WordPerch reads before this line still belongs to the stopped answer.
+		s.tell(Event{Event: "hushed"})
 	default:
 		s.fail(whyUnknown, o.Do)
 	}

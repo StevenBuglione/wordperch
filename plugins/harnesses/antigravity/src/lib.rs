@@ -1,9 +1,13 @@
 #[cfg(test)]
+mod booth;
+#[cfg(test)]
 mod stand_in;
 #[cfg(test)]
 mod tests;
+mod voice;
 
 use wordperch_harness::acp::{Acp, OverProtocol};
+use wordperch_harness::terminal::Call;
 use wordperch_harness::{
     AccountState, Failure, Input, Operation, OperationKind, Output, Problem, Replies, Support, Translator,
 };
@@ -14,12 +18,18 @@ const ASKS_FIRST: OverProtocol = OverProtocol { modes: &["default"] };
 enum Antigravity {
     Account,
     Session(Box<Acp>),
+    Talk(Call<voice::Screen>),
 }
 
 impl Translator for Antigravity {
     fn support() -> Support {
         Support {
-            operations: vec![OperationKind::Account, OperationKind::Task, OperationKind::Models],
+            operations: vec![
+                OperationKind::Account,
+                OperationKind::Task,
+                OperationKind::Models,
+                OperationKind::Conversation,
+            ],
             ..Acp::support()
         }
     }
@@ -33,15 +43,14 @@ impl Translator for Antigravity {
             Operation::Task(_) | Operation::Models(_) => {
                 Acp::over_the_protocol(operation, ASKS_FIRST, replies).map(|acp| Self::Session(Box::new(acp)))
             }
-            Operation::Conversation(_) => {
-                Err(Problem::Unsupported.because("has no live voice outside its own terminal"))
-            }
+            Operation::Conversation(_) => Ok(Self::Talk(Call::default())),
         }
     }
 
     fn handle(&mut self, input: Input, replies: &mut Replies) {
         match (self, input) {
             (Self::Session(acp), input) => acp.handle(input, replies),
+            (Self::Talk(call), input) => call.handle(input, replies),
             (Self::Account, Input::Exited(Some(0))) => signed(AccountState::Connected, replies),
             (Self::Account, Input::Exited(Some(1))) => signed(AccountState::SignedOut, replies),
             (Self::Account, Input::Exited(_)) => {

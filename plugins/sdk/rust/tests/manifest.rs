@@ -214,7 +214,9 @@ fn a_harness_names_its_program_and_messages_and_asks_for_nothing_else() {
     assert_eq!(manifest(|_| {}), Vec::<String>::new());
     assert_eq!(
         manifest(|m| m["harness"]["models"] = m["harness"]["task"].clone()),
-        ["harness.models and sha512, files and disclosure in harness.supply need \"apiMinor\": 2"]
+        [
+            "harness.models, terminal and ownerOnly, and sha512, files and disclosure in harness.supply, need \"apiMinor\": 2"
+        ]
     );
     assert_eq!(
         manifest(|m| m["permissions"] = serde_json::json!(["storage"])),

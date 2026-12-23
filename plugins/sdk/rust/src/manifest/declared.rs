@@ -164,7 +164,7 @@ impl Declared<'_> {
             out.push("provides, service, data, reads, harness and voice need \"apiMinor\": 1".into());
         }
         if self.api_minor < PROGRAM_FILES_SINCE && self.harness.is_some_and(HarnessSpec::is_newer) {
-            out.push("harness.models and sha512, files and disclosure in harness.supply need \"apiMinor\": 2".into());
+            out.push("harness.models, terminal and ownerOnly, and sha512, files and disclosure in harness.supply, need \"apiMinor\": 2".into());
         }
         self.provided(&mut out);
         let asks = self.permissions.iter().any(|permission| permission == SERVICE);

@@ -162,7 +162,11 @@ fn checksum(text: &str, digits: usize) -> bool {
     text.len() == digits && text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-fn file(text: &str) -> bool {
+pub(super) fn plain(text: &str) -> bool {
+    !text.trim().is_empty() && text.chars().count() <= LONGEST_POINT && !text.chars().any(char::is_control)
+}
+
+pub(super) fn file(text: &str) -> bool {
     (1..=80).contains(&text.len())
         && text.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
         && text
@@ -170,7 +174,7 @@ fn file(text: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b'+'))
 }
 
-fn variable(name: &str) -> bool {
+pub(super) fn variable(name: &str) -> bool {
     let shaped = (1..=60).contains(&name.len())
         && name.as_bytes().first().is_some_and(u8::is_ascii_uppercase)
         && name
@@ -187,7 +191,7 @@ fn distinct(list: &[String]) -> bool {
     list.iter().collect::<BTreeSet<_>>().len() == list.len()
 }
 
-fn path(text: &str) -> bool {
+pub(super) fn path(text: &str) -> bool {
     (1..=LONGEST_PATH).contains(&text.len())
         && text.split('/').all(|part| {
             !matches!(part, "" | "." | "..")
@@ -231,10 +235,7 @@ fn unfetchable(platform: &str, download: &Source) -> Vec<String> {
 impl Disclosure {
     fn problems(&self) -> Vec<String> {
         let mut out = Vec::new();
-        let plain = |text: &String| {
-            !text.trim().is_empty() && text.chars().count() <= LONGEST_POINT && !text.chars().any(char::is_control)
-        };
-        if self.points.is_empty() || self.points.len() > MOST_POINTS || !self.points.iter().all(plain) {
+        if self.points.is_empty() || self.points.len() > MOST_POINTS || !self.points.iter().all(|point| plain(point)) {
             out.push(format!(
                 "harness.supply.disclosure.points must hold 1 to {MOST_POINTS} plain sentences of up to \
                  {LONGEST_POINT} characters"

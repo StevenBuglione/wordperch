@@ -80,9 +80,29 @@ fn a_harness_section_has_the_fields_the_sdk_reads() {
     supply["files"] = json!({".agent/settings.json": {"quiet": true}});
     supply["disclosure"] = json!({"adultsOnly": true, "points": ["Example keeps what you send."],
         "manage": "https://example.com/apps"});
+    let given = &mut manifest["harness"];
+    given["terminal"] = json!({
+        "keys": {"start": "/talk\r", "stop": "/quiet\r"},
+        "status": {"command": "agent-status", "state": "/state", "version": "/version", "asking": "/asking",
+            "transcript": "/transcript"},
+        "phrases": {"started": ["Listening now"], "stopped": ["Voice is off"], "refused": ["Voice isn't here"]},
+        "record": ["parec"], "play": ["paplay"], "patienceSeconds": 8, "environment": {"AGENT_VOICE": "1"},
+        "files": {".agent/tools.json": {"url": "$toolsUrl", "token": "$toolsToken"}},
+        "rules": ".agent/RULES.md"});
+    given["ownerOnly"] = json!({"reason": "Its terms don't cover this.", "points": ["Example may end your access."]});
     assert_eq!(manifest::check(&manifest.to_string()).1.problems, Vec::<String>::new());
     let kept = serde_json::to_value(Manifest::parse(&manifest.to_string()).expect("a manifest")).expect("JSON");
-    for part in ["", "/supply", "/supply/limits", "/supply/disclosure", "/task"] {
+    for part in [
+        "",
+        "/supply",
+        "/supply/limits",
+        "/supply/disclosure",
+        "/task",
+        "/terminal",
+        "/terminal/status",
+        "/terminal/phrases",
+        "/ownerOnly",
+    ] {
         let section = part
             .split('/')
             .skip(1)

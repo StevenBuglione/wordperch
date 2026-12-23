@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::protocol::Protocol;
 use super::supply::Supply;
+use super::terminal::{OwnerOnly, Terminal};
 use super::voice::{VoiceName, voices};
 
 const MODEL: &str = "$model";
@@ -27,6 +28,10 @@ pub struct HarnessSpec {
     pub models: Option<Launch>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub voices: Vec<VoiceName>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terminal: Option<Terminal>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_only: Option<OwnerOnly>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub supply: Option<Supply>,
 }
@@ -185,7 +190,10 @@ impl Launch {
 
 impl HarnessSpec {
     pub fn is_newer(&self) -> bool {
-        self.models.is_some() || self.supply.as_ref().is_some_and(Supply::is_newer)
+        self.models.is_some()
+            || self.terminal.is_some()
+            || self.owner_only.is_some()
+            || self.supply.as_ref().is_some_and(Supply::is_newer)
     }
 
     pub fn listing(&self) -> Option<&Launch> {
@@ -207,6 +215,24 @@ impl HarnessSpec {
             out.push(format!(
                 "harness.voices needs {VOICE} in a list of its own in harness.conversation.arguments"
             ));
+        }
+    }
+
+    fn talks_in_a_terminal(&self, out: &mut Vec<String>) {
+        out.extend(self.owner_only.iter().flat_map(OwnerOnly::problems));
+        if self.owner_only.is_some() && self.conversation.is_none() {
+            out.push("harness.ownerOnly needs a harness.conversation".into());
+        }
+        let Some(terminal) = &self.terminal else { return };
+        out.extend(terminal.problems());
+        if self.conversation.is_none() || self.supply.is_none() {
+            out.push("harness.terminal needs a harness.conversation and a harness.supply".into());
+        }
+        if self.owner_only.is_none() {
+            out.push(
+                "harness.terminal needs harness.ownerOnly: only the server's owner may use a program through its screen"
+                    .into(),
+            );
         }
     }
 
@@ -233,6 +259,7 @@ impl HarnessSpec {
             ));
         }
         self.speaks(&mut out);
+        self.talks_in_a_terminal(&mut out);
         if let Some(supply) = &self.supply {
             out.extend(supply.problems(self.account.is_some()));
             if self.task.is_none() {
@@ -329,6 +356,8 @@ mod tests {
             account: None,
             models: None,
             voices: vec![voice("calm"), voice("bright")],
+            terminal: None,
+            owner_only: None,
             supply: None,
         };
         assert_eq!(spec.problems(), Vec::<String>::new());
@@ -353,6 +382,8 @@ mod tests {
             account: None,
             models: None,
             voices: Vec::new(),
+            terminal: None,
+            owner_only: None,
             supply: None,
         };
         assert_eq!(spec.problems(), Vec::<String>::new());

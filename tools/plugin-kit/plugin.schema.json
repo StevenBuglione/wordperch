@@ -1031,6 +1031,198 @@
             }
           },
           "description": "Voices the reader can pick for a conversation. The picked id replaces $voice."
+        },
+        "terminal": {
+          "type": "object",
+          "description": "For a program that talks only inside its own terminal screen. WordPerch runs it unmodified in a terminal inside the container, types only the keys listed here, and stands in for its microphone and speaker. harness.conversation then exchanges one JSON message per line with WordPerch's helper. Needs ownerOnly.",
+          "additionalProperties": false,
+          "required": [
+            "keys",
+            "status",
+            "phrases",
+            "record",
+            "play",
+            "patienceSeconds",
+            "files",
+            "rules"
+          ],
+          "properties": {
+            "keys": {
+              "type": "object",
+              "maxProperties": 16,
+              "required": [
+                "start",
+                "stop"
+              ],
+              "description": "Everything WordPerch may type, by name. End a line with \\r to press Enter.",
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 81
+              }
+            },
+            "status": {
+              "type": "object",
+              "description": "The command the program runs with its state as JSON on standard input, and where in that JSON each value is.",
+              "additionalProperties": false,
+              "required": [
+                "command",
+                "state",
+                "version"
+              ],
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "pattern": "^[a-z-]{1,40}$",
+                  "description": "The name the program's settings give the command. WordPerch answers to it; nothing else runs."
+                },
+                "state": {
+                  "type": "string",
+                  "pattern": "^/[A-Za-z0-9/_-]*$",
+                  "maxLength": 100,
+                  "description": "What the program is doing."
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^/[A-Za-z0-9/_-]*$",
+                  "maxLength": 100,
+                  "description": "The program's version, which must be the one in supply."
+                },
+                "asking": {
+                  "type": "string",
+                  "pattern": "^/[A-Za-z0-9/_-]*$",
+                  "maxLength": 100,
+                  "description": "Whether the program waits for a permission."
+                },
+                "transcript": {
+                  "type": "string",
+                  "pattern": "^/[A-Za-z0-9/_-]*$",
+                  "maxLength": 100,
+                  "description": "The file the program writes the conversation to, one JSON object per line."
+                }
+              }
+            },
+            "phrases": {
+              "type": "object",
+              "description": "The program's exact words on screen, used only for what its status doesn't say.",
+              "additionalProperties": false,
+              "required": [
+                "started"
+              ],
+              "properties": {
+                "started": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "description": "Voice has started.",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "stopped": {
+                  "type": "array",
+                  "minItems": 0,
+                  "maxItems": 16,
+                  "description": "Voice has ended.",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "refused": {
+                  "type": "array",
+                  "minItems": 0,
+                  "maxItems": 16,
+                  "description": "Voice isn't available.",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                }
+              }
+            },
+            "record": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "description": "The names of the PulseAudio recording tools the program starts, such as parec.",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "play": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "description": "The names of the PulseAudio playback tools the program starts, such as paplay.",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "patienceSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30,
+              "description": "How long voice may take to start."
+            },
+            "environment": {
+              "type": "object",
+              "maxProperties": 16,
+              "description": "Variables set only for a conversation.",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "files": {
+              "type": "object",
+              "maxProperties": 8,
+              "description": "JSON settings written before a conversation, added to supply.files, and taken back before anything else runs. $toolsUrl and $toolsToken connect the program to WordPerch's tools.",
+              "additionalProperties": {
+                "type": "object"
+              }
+            },
+            "rules": {
+              "type": "string",
+              "maxLength": 90,
+              "description": "The file the program reads its instructions from. WordPerch writes its own there for a conversation and empties it afterwards."
+            }
+          }
+        },
+        "ownerOnly": {
+          "type": "object",
+          "description": "Limits harness.conversation to the server's owner, with the owner's own account. It is off until the owner reads the points, agrees and turns it on.",
+          "additionalProperties": false,
+          "required": [
+            "reason",
+            "points"
+          ],
+          "properties": {
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400,
+              "description": "One plain sentence that says why, shown to anyone else who asks."
+            },
+            "points": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 8,
+              "description": "What the owner must read and agree to first, one plain sentence each.",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              }
+            }
+          }
         }
       }
     },

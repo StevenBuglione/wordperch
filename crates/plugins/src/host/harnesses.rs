@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use wordperch_contract::types::PluginProgram;
-use wordperch_harness_api::{Fault, HarnessSpec, Loaded, Supplied, Supply};
+use wordperch_harness_api::{Fault, HarnessSpec, Loaded, Supplied, Supply, Voiced};
 
 use super::providers::PIN;
 use super::{Host, Package, blocker, lock, state};
@@ -47,6 +47,8 @@ fn account_id(plugin: &str, supply: &Supply) -> String {
 fn supplied(package: &Package, reviewed: bool) -> Option<Supplied> {
     let supply = supply(package)?;
     let data = package.manifest.data.as_ref()?;
+    let spec = package.manifest.harness.as_ref();
+    let talks = spec.filter(|spec| spec.conversation.is_some());
     Some(Supplied {
         id: account_id(&package.manifest.id, supply),
         plugin: package.manifest.id.clone(),
@@ -56,11 +58,12 @@ fn supplied(package: &Package, reviewed: bool) -> Option<Supplied> {
         recipient: data.to.clone(),
         kept: data.kept.clone(),
         reader_pays: data.paid_by == Payer::Reader,
-        lists_models: package
-            .manifest
-            .harness
-            .as_ref()
-            .is_some_and(|spec| spec.models.is_some()),
+        lists_models: spec.is_some_and(|spec| spec.models.is_some()),
+        voice: talks.map(|spec| Voiced {
+            voices: spec.voices.clone(),
+            terminal: spec.terminal.clone(),
+            owner_only: spec.owner_only.clone(),
+        }),
         supply: supply.clone(),
     })
 }

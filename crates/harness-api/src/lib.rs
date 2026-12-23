@@ -9,6 +9,8 @@ mod protocol;
 mod session;
 #[path = "../../../plugins/sdk/rust/src/manifest/supply.rs"]
 mod supply;
+#[path = "../../../plugins/sdk/rust/src/manifest/terminal.rs"]
+mod terminal;
 #[path = "../../../plugins/sdk/rust/src/manifest/voice.rs"]
 mod voice;
 
@@ -16,7 +18,8 @@ pub use harness::{Argument, HarnessSpec, Launch, ToolServer, Values};
 pub use protocol::{Guard, Protocol};
 pub use session::{
     AccountState, Conversation, Failure, Fault, Harness, Harnesses, Image, Input, Loaded, Model, Opened, Operation,
-    OperationKind, Outcome, Output, Pending, Problem, Session, Supplied, Support, Task, Tools, Usage,
+    OperationKind, Outcome, Output, Pending, Problem, Session, Supplied, Support, Task, Tools, Usage, Voiced,
 };
 pub use supply::{Disclosure, LibrarySource, ProgramSignIn, Source, Supply, SupplyLimits};
+pub use terminal::{OwnerOnly, Phrases, StatusReport, Terminal};
 pub use voice::{ACTIONS, MODEL_SETTING, VoiceName, VoiceSpec};

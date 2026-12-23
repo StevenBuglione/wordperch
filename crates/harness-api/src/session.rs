@@ -3,7 +3,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use crate::{HarnessSpec, Supply};
+use crate::{HarnessSpec, OwnerOnly, Supply, Terminal, VoiceName};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OperationKind {
@@ -226,7 +226,15 @@ pub struct Supplied {
     pub kept: String,
     pub reader_pays: bool,
     pub lists_models: bool,
+    pub voice: Option<Voiced>,
     pub supply: Supply,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Voiced {
+    pub voices: Vec<VoiceName>,
+    pub terminal: Option<Terminal>,
+    pub owner_only: Option<OwnerOnly>,
 }
 
 pub trait Harnesses: Send + Sync + Debug {

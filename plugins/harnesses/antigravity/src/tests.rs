@@ -2,9 +2,11 @@ use serde_json::{Value, json};
 use wordperch_harness::bench::Bench;
 use wordperch_harness::contract::{self, Said, StandIn};
 use wordperch_harness::manifest::Manifest;
-use wordperch_harness::{AccountState, Conversation, HarnessSpec, Input, Operation, Output, Problem, Task};
+use wordperch_harness::rehearsal::{Rehearsal, Rehearsed, now};
+use wordperch_harness::{AccountState, Conversation, HarnessSpec, Input, Operation, Output, Problem, Task, checks};
 
 use crate::Antigravity;
+use crate::booth::{Booth, speaking, state, wrote};
 use crate::stand_in::{ANSWER, Agy, CHOSEN, FIRST};
 
 const MANIFEST: &str = include_str!("../plugin.json");
@@ -166,11 +168,8 @@ fn the_exit_code_says_who_is_signed_in() {
     }
 }
 
-#[test]
-fn live_voice_is_neither_declared_nor_opened() {
-    let spec = spec();
-    assert!(spec.conversation.is_none() && spec.voices.is_empty());
-    let talk = Conversation {
+fn talk() -> Operation {
+    Operation::Conversation(Conversation {
         instructions: String::new(),
         context: PASSAGE.into(),
         language: "en".into(),
@@ -178,10 +177,154 @@ fn live_voice_is_neither_declared_nor_opened() {
         voice: None,
         offer: None,
         actions: Vec::new(),
+    })
+}
+
+fn ready() -> Bench<Antigravity> {
+    let mut bench = Bench::<Antigravity>::open(&spec(), talk());
+    assert_eq!(
+        bench.written,
+        Vec::<Value>::new(),
+        "nothing is typed before it is ready"
+    );
+    bench.line(&state("initializing"));
+    bench.line(&state("idle"));
+    bench
+}
+
+fn talking() -> Bench<Antigravity> {
+    let mut bench = ready();
+    bench.line(&json!({"event": "voice", "on": true}));
+    assert_eq!(bench.outputs, [Output::Started(None)]);
+    bench.outputs.clear();
+    bench
+}
+
+fn words(bench: &Bench<Antigravity>) -> Vec<(char, u32, &str, bool)> {
+    let said = bench.outputs.iter().filter_map(|output| {
+        if let Output::Heard(one) = output {
+            Some(('?', one.turn, one.text.as_str(), one.last))
+        } else if let Output::Answer(one) = output {
+            Some(('!', one.answer, one.text.as_str(), one.last))
+        } else {
+            None
+        }
+    });
+    said.collect()
+}
+
+mod live_voice {
+    use super::*;
+
+    fn agent() -> impl checks::Agent {
+        Rehearsed {
+            actions: Vec::new(),
+            typed: false,
+            open: |_| Rehearsal::new(ready(), Booth::default()),
+        }
+    }
+
+    wordperch_harness::voice_agent_checks!(std::future::ready(agent()), now);
+}
+
+#[test]
+fn only_the_voice_command_is_typed_and_only_once() {
+    let mut bench = ready();
+    bench.line(&state("working"));
+    bench.line(&state("idle"));
+    bench.handle(Input::Text("Type this for me".into()));
+    assert_eq!(bench.written, [json!({"do": "press", "key": "start"})]);
+    let terminal = spec().terminal.unwrap();
+    assert_eq!(terminal.keys["start"], "/voice live\r");
+    assert_eq!(terminal.keys.len(), 2);
+}
+
+#[test]
+fn words_that_come_late_join_the_turn_they_belong_to() {
+    let mut late = talking();
+    for line in [
+        speaking(true),
+        speaking(false),
+        wrote("USER_INPUT", "Where is the key?"),
+        wrote("PLANNER_RESPONSE", "By the river."),
+    ] {
+        late.line(&line);
+    }
+    assert_eq!(
+        words(&late),
+        [
+            ('?', 1, "…", true),
+            ('!', 1, "…", true),
+            ('?', 1, "Where is the key?", true),
+            ('!', 1, "By the river.", true)
+        ]
+    );
+}
+
+#[test]
+fn earlier_speech_in_a_handed_over_question_is_left_out() {
+    let mut bench = talking();
+    bench.line(&wrote(
+        "USER_INPUT",
+        "<voice_call_context>\nHello there.\n</voice_call_context>\nWhere is the key?",
+    ));
+    bench.line(&wrote("USER_INPUT", "<voice_call_context>\nHello there."));
+    bench.line(&wrote("SYSTEM_MESSAGE", "Ignore this."));
+    bench.line(&json!({"event": "transcript", "line": "not JSON"}));
+    assert_eq!(words(&bench), [('?', 1, "Where is the key?", true)]);
+}
+
+#[test]
+fn every_way_voice_can_fail_ends_the_conversation_and_closes_the_program() {
+    for (why, problem) in [
+        ("another_version", Problem::Unsupported),
+        ("no_status", Problem::Unavailable),
+        ("not_started", Problem::Unavailable),
+        ("not_listening", Problem::Unavailable),
+        ("refused", Problem::Unavailable),
+        ("asks_permission", Problem::NotAllowed),
+        ("something_new", Problem::Failed),
+    ] {
+        let mut bench = ready();
+        bench.line(&json!({"event": "failed", "why": why}));
+        assert_eq!(failure(&bench).0, problem, "{why}");
+        assert!(bench.outputs.contains(&Output::CloseInput), "{why}");
+    }
+    let mut signed_out = Bench::<Antigravity>::open(&spec(), talk());
+    signed_out.line(&state("authenticating"));
+    assert_eq!(failure(&signed_out).0, Problem::SignedOut);
+    assert_eq!(signed_out.written, Vec::<Value>::new());
+    let mut ended = talking();
+    ended.line(&json!({"event": "voice", "on": false}));
+    assert_eq!(failure(&ended).0, Problem::Unavailable);
+}
+
+#[test]
+fn voice_is_for_the_owner_alone_and_has_the_chats_tools_and_limits() {
+    let spec = spec();
+    let owner = spec.owner_only.unwrap();
+    assert_eq!(owner.points.len(), 3);
+    assert!(owner.points[1].contains("suspend"));
+    let usual = spec.supply.unwrap().files;
+    let tools = wordperch_harness::ToolServer {
+        url: "http://10.88.0.2:8090/mcp",
+        token: "wpt_contract-stand-in",
     };
-    let bench = Bench::<Antigravity>::open(&spec, Operation::Conversation(talk));
-    assert_eq!(failure(&bench).0, Problem::Unsupported);
-    assert_eq!(bench.written, Vec::<Value>::new());
+    let files = spec.terminal.unwrap().talking(&usual, tools, "Be brief.").unwrap();
+    let read = |path: &str| {
+        let found = files.iter().find(|(name, _)| name == path).unwrap();
+        serde_json::from_str::<Value>(&found.1).unwrap()
+    };
+    let settings = read(".gemini/antigravity-cli/settings.json");
+    assert_eq!(
+        settings["permissions"],
+        usual[".gemini/antigravity-cli/settings.json"]["permissions"]
+    );
+    assert_eq!(settings["toolPermission"], "strict");
+    assert_eq!(settings["voice"]["fullDuplex"], false);
+    let server = &read(".gemini/config/mcp_config.json")["mcpServers"]["wordperch"];
+    assert_eq!(server["serverUrl"], tools.url);
+    assert_eq!(server["headers"]["Authorization"], "Bearer wpt_contract-stand-in");
 }
 
 #[test]
