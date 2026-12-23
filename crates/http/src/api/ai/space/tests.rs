@@ -5,5 +5,6 @@ mod page;
 mod places;
 mod restores;
 pub(in crate::api) mod script;
+mod thinking;
 mod turns;
 pub(in crate::api) mod world;

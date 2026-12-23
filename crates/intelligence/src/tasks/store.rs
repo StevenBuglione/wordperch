@@ -21,6 +21,7 @@ mod trail;
 
 pub use handle::Handle;
 use trail::Trails;
+pub(crate) use trail::{Trail, short};
 
 const MAX_STEPS: usize = 24;
 pub const MAX_TRAILS: usize = 64;

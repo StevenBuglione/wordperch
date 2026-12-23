@@ -18,7 +18,15 @@ impl TalkServer {
         let answer = self.answers;
         let reply = reply(&self.passage, line, answer, &[]);
         let words = |text: &str, last: bool| json!({"is": "words", "answer": answer, "text": text, "last": last});
-        let mut out: Vec<Value> = reply.pieces.iter().map(|piece| words(piece, false)).collect();
+        let work = |last: bool| json!({"is": "work", "answer": answer, "last": last});
+        let thought = |text: &str, last: bool| json!({"is": "thought", "answer": answer, "text": text, "last": last});
+        let mut out = vec![
+            work(false),
+            thought("Looking for where it says ", false),
+            thought("who has it.", true),
+            work(true),
+        ];
+        out.extend(reply.pieces.iter().map(|piece| words(piece, false)));
         for sound in reply.sound {
             out.push(json!({"is": "sound", "answer": answer, "data": STANDARD.encode(sound)}));
         }

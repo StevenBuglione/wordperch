@@ -1,9 +1,9 @@
 {
   "id": "wordperch-codex",
   "name": "Codex",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "api": 2,
-  "apiMinor": 1,
+  "apiMinor": 3,
   "description": "Runs AI tasks and live voice through the official Codex program in WordPerch's sandbox, with your own ChatGPT sign-in.",
   "author": "WordPerch",
   "permissions": [],
@@ -23,6 +23,7 @@
   "harness": {
     "program": "codex",
     "task": {
+      "thinking": "SUMMARY",
       "arguments": [
         "exec",
         "--json",
@@ -45,6 +46,8 @@
         "-c",
         "features.shell_tool=false",
         "-c",
+        "model_reasoning_summary=\"auto\"",
+        "-c",
         "mcp_servers.wordperch.url=\"$toolsUrl\"",
         "-c",
         "mcp_servers.wordperch.http_headers={\"Authorization\"=\"Bearer $toolsToken\"}",
@@ -63,6 +66,7 @@
       }
     },
     "conversation": {
+      "thinking": "SUMMARY",
       "arguments": [
         "-c",
         "cli_auth_credentials_store=\"file\"",
@@ -70,6 +74,8 @@
         "web_search=\"disabled\"",
         "-c",
         "features.shell_tool=false",
+        "-c",
+        "model_reasoning_summary=\"auto\"",
         [
           "-c",
           "realtime.voice=\"$voice\""

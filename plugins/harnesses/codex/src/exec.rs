@@ -56,7 +56,7 @@ impl Exec {
 
     pub(crate) fn handle(&mut self, input: Input, replies: &mut Replies) {
         match input {
-            Input::Line(line) if line.trim().is_empty() => {}
+            Input::Line(line) if self.stopping || line.trim().is_empty() => {}
             Input::Line(line) => {
                 if let Err((problem, detail)) = self.line(&line, replies) {
                     replies.fail(problem.because(detail));
@@ -139,7 +139,14 @@ impl Exec {
                 Ok(())
             }
             Some("mcp_tool_call") => self.tool(item, replies),
-            Some("reasoning" | "todo_list") => Ok(()),
+            Some("reasoning") => {
+                let words = text(item, "text").unwrap_or_default();
+                if kind == "item.completed" && !words.trim().is_empty() {
+                    replies.reasoning(words, true);
+                }
+                Ok(())
+            }
+            Some("todo_list") => Ok(()),
             _ => Err((Problem::NotAllowed, "used something other than a reply")),
         }
     }

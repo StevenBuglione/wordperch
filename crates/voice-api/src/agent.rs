@@ -1,7 +1,7 @@
 use std::pin::Pin;
 
 use crate::live::Behind;
-use wordperch_harness_api::{Conversation, Failure, Input, Output, VoiceName, VoiceSpec};
+use wordperch_harness_api::{Conversation, Failure, Input, Output, Thinking, VoiceName, VoiceSpec};
 
 pub const SAMPLE_RATE: u32 = 24_000;
 
@@ -76,6 +76,7 @@ pub struct Abilities {
     pub actions: Vec<String>,
     pub hands_off: bool,
     pub tools: bool,
+    pub thinking: Thinking,
 }
 
 impl From<&VoiceSpec> for Abilities {
@@ -89,6 +90,7 @@ impl From<&VoiceSpec> for Abilities {
             actions: spec.actions.clone(),
             hands_off: false,
             tools: false,
+            thinking: spec.thinking.unwrap_or_default(),
         }
     }
 }

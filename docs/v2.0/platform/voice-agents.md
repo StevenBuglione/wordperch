@@ -25,12 +25,12 @@ are the same code path.
 - **For the server:** `VoiceAgent` in [`crates/voice-api`](../../../crates/voice-api). An agent says who it is, where
   the audio goes, what it can do and why it can't be used now. It opens one `Talking` for each conversation.
 - **For plugins:** the `conversation` operation of [`harness.wit`](../../../plugins/wit/harness.wit). It uses the same
-  words as every harness: `audio`, `text`, `interrupt` and `stop` in; `heard`, `answer`, `audio`, `proposed` and `ended`
+  words as every harness: `audio`, `text`, `interrupt` and `stop` in; `heard`, `answer`, `audio`, `proposed`, `work`, `reasoning` and `ended`
   out.
 - **When the reader starts talking,** the agent sends a `heard` piece for a new turn before anything of its next answer.
   If it knows that before it has any words, the piece is empty and isn't the last. That is all a live conversation needs
   to be interrupted, and agents written before live conversations still fit: their first words begin the turn.
-- **Shared checks:** `voice_agent_checks!` runs ten checks against any agent. A plugin runs them on its translator and
+- **Shared checks:** `voice_agent_checks!` runs twelve checks against any agent. A plugin runs them on its translator and
   a pretend service with `voice_agent_contract!`, and `wordperch-plugin test` refuses a voice plugin that doesn't.
   [`crates/server/tests/intelligence_voice`](../../../crates/server/tests/intelligence_voice/agents.rs) runs them for
   Codex Talk, the owner's service and the sample plugin, each with a stand-in.
@@ -52,6 +52,7 @@ A `voice-agent` plugin's manifest has a `voice` part:
 | `typed` | Whether it takes typed questions |
 | `interrupts` | Whether the reader can talk over an answer: the service listens while it speaks. Without it WordPerch keeps the microphone from the agent until each answer is over. |
 | `actions` | Actions it may propose, from the [fixed list](#spoken-actions). In `protocol`, `$action` stands for any of those names. |
+| `thinking` | What it shows of the work behind a spoken question: `FULL`, `SUMMARY` or `STEPS`. Without it, `STEPS`. Needs `"apiMinor": 3`. See [the work behind an answer](#the-work-behind-an-answer). |
 | `protocol` | The shape of every message it may write |
 
 The app shows only what the agent declares. Without `typed` there is no text field and pictures
@@ -239,6 +240,23 @@ new number.
 
 Stop, Mute and typing work at any time. Typing over an answer stops it first. An agent without `interrupts` gets no sound
 from the microphone while it answers. Both the server and the app hold it back, so it never hears itself.
+
+### The work behind an answer
+
+An app that sends `thinks` in `open`, together with `live`, gets what the agent does while the reader waits for a spoken
+answer ([#218](https://github.com/StevenBuglione/wordperch/issues/218)). The server answers `thinks` in `connected`. An app
+that doesn't ask gets the same messages as before.
+
+| Message | Meaning |
+| --- | --- |
+| `thinking` | The next words of the agent's thinking: `text`, and `source`, which is `raw` or `summary` |
+| `step` | A tool the agent uses, in `call`, in the same form as a [`tool_call` part](../intelligence/ai-tasks.md). It is sent when the call starts and again when it ends. |
+
+- An agent that shares no words still sends its steps.
+- Thinking passes only while the agent works. Talking over it, Stop, typing and the end of the call finish it at once.
+- It is never spoken, and never part of `answer`.
+- It is checked against [the reader's place](../intelligence/ai-tasks.md#thinking-and-the-readers-place), like a typed answer's.
+- It is saved in the chat, before the words of the answer it led to. If the reader interrupts, what was shown is kept.
 
 ### Turn-taking
 

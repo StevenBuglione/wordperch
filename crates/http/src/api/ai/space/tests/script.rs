@@ -21,6 +21,7 @@ use crate::Tested;
 pub(in crate::api) enum Step {
     Call(&'static str, Value),
     Say(Vec<&'static str>),
+    Think(Vec<&'static str>),
     Private(&'static str),
     Held(&'static str, Value),
     Hang,
@@ -29,6 +30,10 @@ pub(in crate::api) enum Step {
 
 pub(in crate::api) fn say(pieces: &[&'static str]) -> Step {
     Step::Say(pieces.to_vec())
+}
+
+pub(in crate::api) fn think(pieces: &[&'static str]) -> Step {
+    Step::Think(pieces.to_vec())
 }
 
 pub(in crate::api) fn keep(text: &str) -> Step {
@@ -127,6 +132,12 @@ impl Scripted {
                 String::new()
             }
             Step::Say(pieces) => said(request, &pieces),
+            Step::Think(pieces) => {
+                for piece in pieces {
+                    (request.on_reasoning)(piece, true);
+                }
+                String::new()
+            }
             Step::Call(tool, arguments) => {
                 let told = self.call(token, tool, &arguments).await;
                 self.script.told.lock().unwrap().push(told);

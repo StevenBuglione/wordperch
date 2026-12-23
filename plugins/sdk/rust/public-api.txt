@@ -81,6 +81,7 @@ manifest::pub use pages :: { Checkbox , Page , VendorChoice , VendorLink , Vendo
 manifest::pub use protocol :: { Guard , Protocol } ;
 manifest::pub use supply :: { LibrarySource , ProgramSignIn , Source , Supply , SupplyLimits } ;
 manifest::pub use terminal :: { OwnerOnly , Phrases , StatusReport , Terminal } ;
+manifest::pub use thinking :: Thinking ;
 manifest::pub use voice :: { ACTIONS , AgentName , MODEL_SETTING , VoiceName , VoiceSpec } ;
 pub use bindings :: exports :: wordperch :: plugin :: assistants :: { Passage , Question , Summary } ;
 pub use bindings :: exports :: wordperch :: plugin :: endpoints :: { Request , Response } ;

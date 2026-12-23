@@ -58,6 +58,8 @@ A book the reader keeps private from AI has no chats, tools or answers of its ow
 - **An answer is left out if it may describe the book.** That is one asked for before the book was made private, in a chat where a model had by then searched the library, talked aloud or been given a passage from the book. The chats of one book count together, because they share what they know. The server can't tell which books an old search named, so it leaves out too much rather than too little.
 - **An item a model kept from such an answer** isn't in the block. It stays on the book's page, where only the reader sees it.
 
+A model never gets the thinking behind an earlier answer, from any chat. If the book is made private while an answer is being written, its thinking stops there.
+
 The rules count from the next message or tool call. Making the book available again brings everything back. `ai_book_hidden` holds the time each book was last made private. A book that was already private when V109 ran counts from then.
 
 What was sent before can't be taken back. A live talk that is running keeps what the voice service has already heard, so spoken answers to anything asked in the next 15 minutes, the longest a talk can last, are left out of later requests too. Restoring a backup restores the private books as they were in it.

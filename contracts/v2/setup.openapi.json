@@ -16552,6 +16552,10 @@
             "type": "boolean",
             "description": "Present when the app can draw. False when this session has nothing to show."
           },
+          "thinks": {
+            "type": "boolean",
+            "description": "Present when the app asked for the work behind a spoken question. A voice that can't share its thinking sends only its steps."
+          },
           "saves": {
             "type": "boolean",
             "description": "Present when the words of this session are saved in the reader's chat."
@@ -16691,6 +16695,10 @@
             "type": "boolean",
             "description": "Says the app can draw: it gets `show` and `working` and sends `touch`. Needs `live`. A server that shows things in this session says `shows` in `connected`."
           },
+          "thinks": {
+            "type": "boolean",
+            "description": "Says the app can show the work behind a spoken question while it runs: it gets `thinking` and `step`. Needs `live`. A server that can send them says `thinks` in `connected`."
+          },
           "saves": {
             "type": "boolean",
             "description": "Says the app has told the reader that their words and the answers are saved in their chat. Needs `live`. Audio is never saved. A server that saves them says `saves` in `connected`."
@@ -16824,6 +16832,8 @@
           {"$ref": "#/components/schemas/VoiceOutcome"},
           {"$ref": "#/components/schemas/VoiceShow"},
           {"$ref": "#/components/schemas/VoiceWorking"},
+          {"$ref": "#/components/schemas/VoiceThinking"},
+          {"$ref": "#/components/schemas/VoiceStep"},
           {"$ref": "#/components/schemas/VoiceSaved"},
           {"$ref": "#/components/schemas/VoiceDropped"},
           {"$ref": "#/components/schemas/VoiceDenied"},
@@ -16844,6 +16854,8 @@
             "outcome": "#/components/schemas/VoiceOutcome",
             "show": "#/components/schemas/VoiceShow",
             "working": "#/components/schemas/VoiceWorking",
+            "thinking": "#/components/schemas/VoiceThinking",
+            "step": "#/components/schemas/VoiceStep",
             "saved": "#/components/schemas/VoiceSaved",
             "dropped": "#/components/schemas/VoiceDropped",
             "denied": "#/components/schemas/VoiceDenied",
@@ -16957,6 +16969,12 @@
           "answer": {"type": "integer"}
         }
       },
+      "VoiceStep": {
+        "type": "object",
+        "description": "Something the agent looked up for the reader's question, as a `tool_call` part: once when it starts and again when it ends. The same `callId` replaces what was shown. Sent to an app that asked for `thinks`.",
+        "required": ["type", "call"],
+        "properties": {"type": {"type": "string", "const": "step"}, "call": {"$ref": "#/components/schemas/AiPart"}}
+      },
       "VoiceStopped": {
         "type": "object",
         "description": "Nothing more comes of this answer or any before it. Answers each `cancel` when answers are numbered.",
@@ -16980,6 +16998,20 @@
         "description": "A typed question, at most 2000 characters. Missing or blank text is ignored.",
         "required": ["type"],
         "properties": {"type": {"type": "string", "const": "text"}, "text": {"type": ["string", "null"]}}
+      },
+      "VoiceThinking": {
+        "type": "object",
+        "description": "More of what the model thought about the reader's question, to add to what came before it since `working` began. Only what its provider shares, and never read aloud. Sent to an app that asked for `thinks`.",
+        "required": ["type", "text", "source"],
+        "properties": {
+          "type": {"type": "string", "const": "thinking"},
+          "text": {"type": "string"},
+          "source": {
+            "type": "string",
+            "enum": ["raw", "summary"],
+            "description": "raw is the model's own thinking. summary is its provider's summary of it."
+          }
+        }
       },
       "VoiceTouch": {
         "type": "object",

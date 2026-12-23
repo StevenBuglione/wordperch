@@ -7,8 +7,7 @@ use std::time::Duration;
 use wordperch_intelligence_api::providers::turns::{TURN_SECONDS, Used};
 use wordperch_store::{Error, Result, Sqlite};
 
-use crate::rules::spaces::KeyFilter;
-
+use crate::providers::task::Draft;
 use crate::providers::{TaskRequest, TaskResult};
 use crate::tasks::model::{Origin, Sent, StepKind};
 use crate::tasks::problems::{BUDGET, STOPPED};
@@ -16,6 +15,11 @@ use crate::tasks::store::{Handle, Start, Tasks};
 
 mod ledger;
 pub mod scripted;
+mod streamed;
+mod thinking;
+
+use streamed::Streamed;
+pub(crate) use thinking::Guard;
 
 pub use ledger::{
     Record, check, consent_required, expire_receipts, failed_state, kind, privacy, quote, record, reference, refuse,
@@ -244,6 +248,15 @@ pub async fn run_task<C: crate::Config>(
         }
         (about, _) => about.clone(),
     };
+    let guard = stream.then(|| {
+        let said = said_so_far(&request, about.as_deref());
+        Arc::new(Guard::new::<C>(
+            gated.tasks.store(),
+            &call.reader,
+            call.book.as_deref(),
+            said,
+        ))
+    });
     let tasked = Tasked {
         account,
         reader: &call.reader,
@@ -252,9 +265,16 @@ pub async fn run_task<C: crate::Config>(
             book: call.book.clone(),
             ..request
         },
-        stream,
+        guard,
     };
     run_with::<C, _>(gated, &call, counted, &tasked).await
+}
+
+fn said_so_far(request: &TaskRequest, about: Option<&str>) -> Vec<String> {
+    let turns = request.earlier.iter().map(|turn| turn.text.as_str());
+    let asked = [request.question.as_deref(), about, request.known.as_deref()];
+    let asked = asked.into_iter().flatten();
+    asked.chain(turns).map(str::to_owned).collect()
 }
 
 trait Sender<T>: Sync {
@@ -279,45 +299,11 @@ impl Sender<Reply> for Plain<'_> {
     }
 }
 
-type Filter = Option<Mutex<KeyFilter>>;
-
-struct Streamed {
-    text: Filter,
-    reasoning: Filter,
-}
-
-impl Streamed {
-    fn new(keyed: bool) -> Self {
-        let filter = || keyed.then(Mutex::default);
-        Self {
-            text: filter(),
-            reasoning: filter(),
-        }
-    }
-}
-
-fn sent(filter: &Filter, delta: &str, send: impl FnOnce(&str)) {
-    let Some(filter) = filter else {
-        return send(delta);
-    };
-    let clean = filter.lock().unwrap_or_else(PoisonError::into_inner).push(delta);
-    if !clean.is_empty() {
-        send(&clean);
-    }
-}
-
-fn rest(filter: &Filter) -> String {
-    let filter = filter.as_ref();
-    filter.map_or_else(String::new, |filter| {
-        filter.lock().unwrap_or_else(PoisonError::into_inner).finish()
-    })
-}
-
 struct Tasked<'a> {
     account: &'a dyn Account<Sqlite, crate::Intelligence>,
     reader: &'a str,
     request: TaskRequest,
-    stream: bool,
+    guard: Option<Arc<Guard>>,
 }
 
 impl Sender<TaskResult> for Tasked<'_> {
@@ -329,24 +315,16 @@ impl Sender<TaskResult> for Tasked<'_> {
         let task = receipt.task().task();
         request.turn = task.id;
         request.thread = task.thread;
-        let tools = Arc::clone(receipt.task());
-        request.on_tool = Arc::new(move |used: Used| {
-            if used.spent {
-                tools.spend();
-            }
-            tools.tool(used.call);
-        });
         let chat = request.thread.is_some();
-        let streamed = self
-            .stream
-            .then(|| Arc::new(Streamed::new(chat && request.book.is_some())));
+        let streamed = self.guard.as_ref().map(|guard| {
+            let keyed = request.book.is_some() && (chat || request.aloud.is_some());
+            Arc::new(Streamed::new(receipt.task(), Arc::clone(guard), &request, keyed))
+        });
         if let Some(streamed) = &streamed {
-            let (text, filter) = (Arc::clone(receipt.task()), Arc::clone(streamed));
-            request.on_text = Arc::new(move |delta: &str| sent(&filter.text, delta, |clean| text.text(clean)));
-            let (reasoning, filter) = (Arc::clone(receipt.task()), Arc::clone(streamed));
-            request.on_reasoning = Arc::new(move |delta: &str, summary: bool| {
-                sent(&filter.reasoning, delta, |clean| reasoning.reasoning(clean, summary));
-            });
+            streamed.listen(&mut request);
+        } else {
+            let tools = Arc::clone(receipt.task());
+            request.on_tool = Arc::new(move |used: Used| drop(tools.used(used)));
         }
         Box::pin(async move {
             let running = self.account.run(self.reader, request, receipt);
@@ -355,13 +333,19 @@ impl Sender<TaskResult> for Tasked<'_> {
             } else {
                 running.await
             };
-            let rest = streamed.map(|streamed| rest(&streamed.text)).unwrap_or_default();
-            if !rest.is_empty() {
-                receipt.task().text(&rest);
+            if let Some(streamed) = streamed {
+                streamed.finish();
             }
-            result
+            result.map(without_reasoning)
         })
     }
+}
+
+fn without_reasoning(mut result: TaskResult) -> TaskResult {
+    if let Draft::Prose { reasoning, .. } = &mut result.draft {
+        reasoning.clear();
+    }
+    result
 }
 
 async fn within_the_turn<T>(running: impl Future<Output = Result<T>>) -> Result<T> {

@@ -7,6 +7,7 @@ pub const SERVICE: &str = "network:service";
 const TEXT: &str = "text:read";
 pub const SINCE_MINOR: i32 = 1;
 const PROGRAM_FILES_SINCE: i32 = 2;
+const THINKING_SINCE: i32 = 3;
 
 pub const LIBRARY: &str = "library";
 pub const AGENT_HARNESS: &str = "agent-harness";
@@ -165,6 +166,11 @@ impl Declared<'_> {
         }
         if self.api_minor < PROGRAM_FILES_SINCE && self.harness.is_some_and(HarnessSpec::is_newer) {
             out.push("harness.models, terminal and ownerOnly, and sha512, files and disclosure in harness.supply, need \"apiMinor\": 2".into());
+        }
+        let thinks = self.harness.is_some_and(HarnessSpec::names_thinking)
+            || self.voice.is_some_and(|voice| voice.thinking.is_some());
+        if self.api_minor < THINKING_SINCE && thinks {
+            out.push("thinking in harness.task, harness.conversation and voice needs \"apiMinor\": 3".into());
         }
         self.provided(&mut out);
         let asks = self.permissions.iter().any(|permission| permission == SERVICE);

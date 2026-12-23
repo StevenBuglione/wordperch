@@ -1,10 +1,10 @@
 use wordperch_core::utf16;
 
-use super::{MAX_CALLS, MAX_REASONING, MAX_TRAILS};
+use super::{MAX_CALLS, MAX_REASONING, MAX_TRAILS, one_line};
 use crate::tasks::model::{Part, ReasoningSource, ReasoningState, ToolCall, ToolState};
 
 #[derive(Debug, Default)]
-pub(super) struct Trail {
+pub(crate) struct Trail {
     reasoning: String,
     reasoning_units: usize,
     source: Option<ReasoningSource>,
@@ -25,8 +25,17 @@ fn seconds(from: i64, to: i64) -> i32 {
     i32::try_from((to - from + 500) / 1000).unwrap_or(i32::MAX)
 }
 
+pub(crate) fn short(call: ToolCall) -> ToolCall {
+    ToolCall {
+        label: one_line(&call.label, 120),
+        input: one_line(&call.input, 160),
+        result: call.result.as_deref().map(|r| one_line(r, 160)),
+        ..call
+    }
+}
+
 impl Trail {
-    pub(super) fn thought(&mut self, delta: &str, from: ReasoningSource, at: i64) {
+    pub(crate) fn thought(&mut self, delta: &str, from: ReasoningSource, at: i64) {
         self.started_at.get_or_insert(at);
         if from == ReasoningSource::Summary {
             self.source = Some(from);
@@ -38,13 +47,14 @@ impl Trail {
         }
     }
 
-    pub(super) fn answered(&mut self, at: i64) {
+    pub(crate) fn answered(&mut self, at: i64) {
         if self.started_at.is_some() && self.ended_at.is_none() {
             self.ended_at = Some(at);
         }
     }
 
-    pub(super) fn call(&mut self, mut call: ToolCall, at: i64) -> ToolCall {
+    pub(crate) fn call(&mut self, call: ToolCall, at: i64) -> ToolCall {
+        let mut call = short(call);
         if let Some(known) = self.calls.iter_mut().find(|c| c.call.call_id == call.call_id) {
             if call.state != ToolState::Running && call.seconds.is_none() {
                 call.seconds = Some(seconds(known.at, at)).filter(|taken| *taken > 0);
@@ -56,7 +66,7 @@ impl Trail {
         call
     }
 
-    pub(super) fn parts(&self, at: i64) -> Vec<Part> {
+    pub(crate) fn parts(&self, at: i64) -> Vec<Part> {
         let mut parts = Vec::new();
         if let Some(started) = self.started_at
             && !utf16::is_blank(&self.reasoning)

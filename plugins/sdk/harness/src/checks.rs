@@ -94,6 +94,8 @@ pub enum Event {
     Answer { answer: u32, text: String, last: bool },
     Audio { answer: u32, pcm: Vec<u8> },
     Proposed { action: String, turn: u32 },
+    Thought { text: String, last: bool },
+    Work { id: String, running: bool },
     Ended { failed: bool },
 }
 
@@ -113,10 +115,17 @@ pub trait Agent {
     fn typed(&self) -> bool {
         true
     }
+    fn thinks(&self) -> bool {
+        false
+    }
 }
 
 const fn answered(event: &Event) -> bool {
     matches!(event, Event::Answer { last: true, .. })
+}
+
+const fn thinks(event: &Event) -> bool {
+    matches!(event, Event::Thought { .. })
 }
 
 const fn sounded(event: &Event) -> bool {
@@ -152,25 +161,34 @@ async fn say(talk: &mut impl Talk, words: &str) -> Vec<Event> {
 }
 
 fn turns(events: &[Event]) -> Vec<(u32, &str, bool)> {
-    let heard = events.iter().filter_map(|event| match event {
-        Event::Heard { turn, text, last } => Some((*turn, text.as_str(), *last)),
-        Event::Answer { .. } | Event::Audio { .. } | Event::Proposed { .. } | Event::Ended { .. } => None,
+    let heard = events.iter().filter_map(|event| {
+        if let Event::Heard { turn, text, last } = event {
+            Some((*turn, text.as_str(), *last))
+        } else {
+            None
+        }
     });
     heard.collect()
 }
 
 fn proposals(events: &[Event]) -> Vec<(&str, u32)> {
-    let proposed = events.iter().filter_map(|event| match event {
-        Event::Proposed { action, turn } => Some((action.as_str(), *turn)),
-        Event::Answer { .. } | Event::Audio { .. } | Event::Heard { .. } | Event::Ended { .. } => None,
+    let proposed = events.iter().filter_map(|event| {
+        if let Event::Proposed { action, turn } = event {
+            Some((action.as_str(), *turn))
+        } else {
+            None
+        }
     });
     proposed.collect()
 }
 
 fn answers(events: &[Event]) -> BTreeSet<u32> {
-    let numbers = events.iter().filter_map(|event| match event {
-        Event::Answer { answer, .. } | Event::Audio { answer, .. } => Some(*answer),
-        Event::Proposed { .. } | Event::Heard { .. } | Event::Ended { .. } => None,
+    let numbers = events.iter().filter_map(|event| {
+        if let Event::Answer { answer, .. } | Event::Audio { answer, .. } = event {
+            Some(*answer)
+        } else {
+            None
+        }
     });
     numbers.collect()
 }
@@ -352,6 +370,61 @@ pub async fn an_action_wordperch_did_not_offer_is_never_proposed(agent: &impl Ag
     }
 }
 
+fn stray(events: &[Event]) -> Option<&Event> {
+    let mut working = BTreeSet::new();
+    events.iter().find(|event| {
+        if let Event::Work { id, running } = event {
+            working.remove(id);
+            working.extend(running.then_some(id));
+        }
+        thinks(event) && working.is_empty()
+    })
+}
+
+fn thought(event: &Event) -> Option<&str> {
+    if let Event::Thought { text, .. } = event {
+        Some(text.trim()).filter(|text| !text.is_empty())
+    } else {
+        None
+    }
+}
+
+pub async fn thinking_is_shown_while_it_works_and_never_said(agent: &impl Agent) {
+    let mut talk = agent.open(&[]).await;
+    let events = say(&mut talk, WORDS).await;
+    let thoughts: Vec<&str> = events.iter().filter_map(thought).collect();
+    assert_eq!(
+        !thoughts.is_empty(),
+        agent.thinks(),
+        "the manifest says whether it shows its thinking; there were {thoughts:?}"
+    );
+    assert_eq!(stray(&events), None, "thinking belongs to work that is under way");
+    let first = events.iter().position(thinks);
+    assert!(
+        first.is_none() || first < events.iter().position(answered),
+        "thinking arrives before the answer is whole"
+    );
+    let said = events.iter().find(
+        |event| matches!(event, Event::Answer { text, .. } if thoughts.iter().any(|thought| text.contains(thought))),
+    );
+    assert_eq!(said, None, "thinking is never part of the answer");
+}
+
+pub async fn thinking_stops_with_the_reader(agent: &impl Agent) {
+    if !agent.thinks() {
+        return;
+    }
+    let mut talk = agent.open(&[]).await;
+    talk.audio(speech(LONG, true)).await;
+    until(&mut talk, thinks).await;
+    talk.interrupt().await;
+    let late = settle(&mut talk).await;
+    assert!(!late.iter().any(thinks), "stopped, but it went on: {late:?}");
+    let events = say(&mut talk, WORDS).await;
+    assert!(events.iter().any(thinks), "the next question is worked on again");
+    assert_eq!(stray(&events), None, "thinking belongs to work that is under way");
+}
+
 #[macro_export]
 macro_rules! voice_agent_checks {
     ($agent:expr, $run:path) => {
@@ -366,6 +439,8 @@ macro_rules! voice_agent_checks {
             a_finished_turn_that_asks_proposes_its_action_once_for_that_turn,
             an_unfinished_declined_or_unrelated_turn_proposes_nothing,
             an_action_wordperch_did_not_offer_is_never_proposed,
+            thinking_is_shown_while_it_works_and_never_said,
+            thinking_stops_with_the_reader,
         );
     };
     (@each $agent:expr, $run:path; $($check:ident),* $(,)?) => {

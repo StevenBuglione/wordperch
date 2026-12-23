@@ -130,12 +130,22 @@ mod live_voice {
     use wordperch_harness::bench::Bench;
     use wordperch_harness::checks;
     use wordperch_harness::rehearsal::{Rehearsal, Rehearsed, now};
+    use wordperch_harness::{Operation, Tools};
 
     fn agent() -> impl checks::Agent {
         Rehearsed {
             actions: Vec::new(),
             typed: true,
-            open: |operation| {
+            thinks: true,
+            open: |mut operation| {
+                if let Operation::Conversation(talk) = &mut operation {
+                    talk.tools = Tools {
+                        server: "wordperch".to_owned(),
+                        names: vec!["get_chapter".to_owned()],
+                        url: "http://10.88.0.2:8090/mcp".to_owned(),
+                        token: "wpt_one".to_owned(),
+                    };
+                }
                 let bench = Bench::<crate::Codex>::open(&super::spec(), operation);
                 Rehearsal::new(bench, crate::service::AppServer::default())
             },

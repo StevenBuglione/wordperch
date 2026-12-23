@@ -8,7 +8,8 @@ use super::hosting::Hosting;
 use super::task::{Draft, TaskRequest, TaskResult};
 use super::{AccountProvider, AccountStatus, BoxFuture, Declaration, Disconnection, Failure, Problem, SignIn};
 use crate::gate::Usage;
-use wordperch_harness_api::{AccountState, Model};
+use crate::harness::Listening;
+use wordperch_harness_api::{AccountState, Model, OperationKind};
 
 mod catalog;
 mod containers;
@@ -356,7 +357,9 @@ impl Inner {
             desk,
             limit: request.patience(self.times.answer),
         };
-        let answered = answer(program, &self.times, model, asked)
+        let form = program.harness.thinking(OperationKind::Task);
+        let listening = Listening::thoughts(request, form);
+        let answered = answer(program, &self.times, model, asked, &listening)
             .await
             .map_err(|f| failure(&f, Problem::Failed))?;
         let text = if format.prose() {

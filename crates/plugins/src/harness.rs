@@ -3,7 +3,9 @@ use std::time::{Duration, Instant};
 use wasmtime::component::{Component, InstancePre, Linker};
 use wasmtime::{Engine, ResourceLimiter, Store, StoreLimits, StoreLimitsBuilder, Trap, UpdateDeadline};
 
-use wordperch_harness_api::{Fault, Harness, Input, Model, Opened, Operation, Outcome, Output, Pending, Support};
+use wordperch_harness_api::{
+    Fault, Harness, Input, Model, Opened, Operation, Outcome, Output, Pending, Support, WorkState,
+};
 
 use self::world::{HarnessPlugin, HarnessPluginPre};
 
@@ -130,6 +132,7 @@ impl Translator {
     }
 
     pub async fn begin(&self, operation: Operation) -> Result<(Session, Vec<Output>), Fault> {
+        let talks = matches!(operation, Operation::Conversation(_));
         let mut live = self.instance().await?;
         let guest = live.plugin.wordperch_plugin_harness();
         let outputs = guest
@@ -142,6 +145,7 @@ impl Translator {
             newest: 0,
             stopped: 0,
             muted: false,
+            working: talks.then(Working::default),
         };
         let outputs = session.accept(outputs.into_iter().map(convert::output).collect())?;
         Ok((session, outputs))
@@ -178,12 +182,25 @@ impl Translator {
     }
 }
 
+#[derive(Debug, Default)]
+struct Working(Vec<String>);
+
+impl Working {
+    fn told(&mut self, id: &str, state: WorkState) {
+        self.0.retain(|known| known != id);
+        if state == WorkState::Started {
+            self.0.push(id.to_owned());
+        }
+    }
+}
+
 pub struct Session {
     live: Option<Live>,
     bounds: Bounds,
     newest: u32,
     stopped: u32,
     muted: bool,
+    working: Option<Working>,
 }
 
 impl std::fmt::Debug for Session {
@@ -204,6 +221,7 @@ impl Session {
             Input::Interrupt => {
                 self.stopped = self.newest;
                 self.muted = true;
+                self.working = self.working.take().map(|_| Working::default());
             }
             Input::Audio(_) | Input::Text(_) => self.muted = false,
             Input::Line(_) | Input::Noticed(_) | Input::Returned { .. } | Input::Exited(_) | Input::Stop => {}
@@ -241,6 +259,16 @@ impl Session {
     }
 
     fn wanted(&mut self, output: &Output) -> bool {
+        if let Some(working) = &mut self.working {
+            if let Output::Reasoning { .. } = output {
+                return !self.muted && !working.0.is_empty();
+            }
+            if let Output::Work { id, state } = output
+                && !self.muted
+            {
+                working.told(id, *state);
+            }
+        }
         let (Output::Answer { answer, .. } | Output::Audio { answer, .. } | Output::Called { answer, .. }) = output
         else {
             return true;

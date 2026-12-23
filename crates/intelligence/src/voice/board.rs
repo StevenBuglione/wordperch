@@ -155,13 +155,20 @@ impl Board {
 }
 
 impl State {
+    const fn working(&self) -> bool {
+        self.working && !self.cut
+    }
+
     fn turned(&mut self) {
         self.stage.turned();
         self.forget();
     }
 
     fn forget(&mut self) {
-        self.frames.retain(|frame| frame["type"] != "show");
+        self.frames.retain(|frame| {
+            let kind = frame["type"].as_str().unwrap_or_default();
+            !["show", "thinking", "step"].contains(&kind)
+        });
     }
 }
 
@@ -194,7 +201,7 @@ impl LiveTools for Board {
     fn opened(&self, chapter: i64) {
         let tells = self.tells;
         self.change(|state| {
-            if state.cut || !state.working {
+            if !state.working() {
                 return;
             }
             if tells {
@@ -203,6 +210,27 @@ impl LiveTools for Board {
                     .push(json!({"type": "working", "on": true, "chapter": chapter}));
             }
             state.stage.look(Some(chapter));
+        });
+    }
+
+    fn thought(&self, text: &str, summary: bool) {
+        let source = if summary { "summary" } else { "raw" };
+        self.change(|state| {
+            if state.working() && !text.is_empty() {
+                let frame = json!({"type": "thinking", "text": text, "source": source});
+                state.frames.push(frame);
+            }
+        });
+    }
+
+    fn used(&self, step: &str) {
+        let Ok(call) = serde_json::from_str::<Value>(step) else {
+            return;
+        };
+        self.change(|state| {
+            if state.working() {
+                state.frames.push(json!({"type": "step", "call": call}));
+            }
         });
     }
 }

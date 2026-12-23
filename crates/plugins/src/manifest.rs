@@ -20,7 +20,7 @@ pub use declared::{
 };
 
 pub const API_MAJOR: i32 = 2;
-pub const API_MINOR: i32 = 2;
+pub const API_MINOR: i32 = 3;
 
 pub const ID_PATTERN: &str = r"[a-z][a-z0-9-]{1,39}(\.[a-z][a-z0-9-]{0,39}){0,4}";
 pub const VERSION_PATTERN: &str = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?";
@@ -250,8 +250,8 @@ mod tests {
                 "setting keys repeat",
             ]
         );
-        let minor = manifest(r#"{"id":"ab","name":"n","version":"1.0.0","api":2,"apiMinor":3}"#);
-        assert_eq!(minor.problems(), ["built for plugin API 2.3; this server provides 2.2"]);
+        let minor = manifest(r#"{"id":"ab","name":"n","version":"1.0.0","api":2,"apiMinor":4}"#);
+        assert_eq!(minor.problems(), ["built for plugin API 2.4; this server provides 2.3"]);
     }
 
     #[test]

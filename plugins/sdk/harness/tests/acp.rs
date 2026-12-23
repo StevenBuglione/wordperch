@@ -185,7 +185,10 @@ impl StandIn for Program {
             Some("initialize") => vec![json!({"id": id, "result": {"protocolVersion": 1}})],
             Some("session/new") => vec![json!({"id": id, "result": {"sessionId": "s1"}})],
             Some("session/prompt") => {
+                let thought =
+                    json!({"sessionUpdate": "agent_thought_chunk", "content": {"type": "text", "text": "A river."}});
                 let answer = [
+                    update(&thought),
                     chunk("By the river."),
                     json!({"id": id, "result": {"stopReason": "end_turn"}}),
                 ];

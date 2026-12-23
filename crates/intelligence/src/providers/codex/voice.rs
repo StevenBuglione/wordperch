@@ -1,9 +1,9 @@
-use std::sync::{Arc, LazyLock};
+use std::sync::LazyLock;
 use std::time::Duration;
 
 use rusqlite::Connection;
-use wordperch_harness_api::{self as harness, Conversation, Input, Outcome, Output, Values, WorkState};
-use wordperch_intelligence_api::providers::turns::{ToolFn, Turn};
+use wordperch_harness_api::{self as harness, Conversation, Input, OperationKind, Outcome, Output, Values, WorkState};
+use wordperch_intelligence_api::providers::turns::Turn;
 use wordperch_voice_api::{
     Abilities, About, Behind, Codes, Obstacle, Opened, Payer, Pending, Refusal, Talking, VoiceAgent,
 };
@@ -13,7 +13,7 @@ use super::webrtc::{PendingWebRtc, WebRtcSession};
 use super::{CodexFailure, CodexProvider, PROVIDER, Step, failure};
 use crate::harness::Talk;
 use crate::providers::accounts::CODEX_NOT_FOR_YOU;
-use crate::providers::desk::Connected;
+use crate::providers::desk::{Connected, sharing};
 use crate::providers::{AccountProvider as _, AccountStatus, Failure, Problem};
 use crate::settings;
 
@@ -104,7 +104,11 @@ pub fn refusal(db: &Connection, reader: &str) -> wordperch_store::Result<Option<
 
 impl CodexProvider {
     pub async fn voice(&self) -> CodexVoice {
-        let voices = self.0.harness().await.map(|harness| harness.spec.voices.clone());
+        let harness = self.0.harness().await.ok();
+        let thinking = harness
+            .as_ref()
+            .map(|harness| harness.thinking(OperationKind::Conversation));
+        let voices = harness.map(|harness| harness.spec.voices.clone());
         CodexVoice {
             provider: self.clone(),
             abilities: Abilities {
@@ -113,6 +117,7 @@ impl CodexProvider {
                 functions: false,
                 hands_off: true,
                 voices: voices.unwrap_or_default(),
+                thinking: thinking.unwrap_or_default(),
                 ..Abilities::default()
             },
             reply: REPLY,
@@ -159,7 +164,6 @@ impl CodexVoice {
 
     async fn tools(&self, reader: &str, behind: Option<Behind>) -> Result<Option<Connected>, Failure> {
         let Some(behind) = behind else { return Ok(None) };
-        let used: ToolFn = Arc::new(|_| {});
         let turn = Turn {
             reader: reader.to_owned(),
             book: behind.book,
@@ -169,6 +173,7 @@ impl CodexVoice {
             passage: None,
             spoken: true,
         };
+        let used = sharing(&turn);
         let desk = self.provider.0.hosting.desk.take_turn(PROVIDER, turn, used).await;
         desk.map(Some).map_err(|refused| failure(&CodexFailure::from(refused)))
     }
@@ -352,7 +357,13 @@ impl Live {
             match next {
                 Either::Media(output)
                 | Either::Control(
-                    output @ (Some(Output::Ended(_) | Output::Work { .. } | Output::UsedTool(_) | Output::Usage(_))
+                    output @ (Some(
+                        Output::Ended(_)
+                        | Output::Work { .. }
+                        | Output::Reasoning { .. }
+                        | Output::UsedTool(_)
+                        | Output::Usage(_),
+                    )
                     | None),
                 ) => {
                     self.note(output.as_ref());

@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use wordperch_harness::bench::Bench;
 use wordperch_harness::contract::{Said, StandIn};
-use wordperch_harness::{Input, Operation, Output, Problem, Task};
+use wordperch_harness::{Input, Operation, Output, Piece, Problem, Task};
 
 use crate::Codex;
 use crate::tests::spec;
@@ -65,6 +65,29 @@ fn tools_refusals_and_unknown_events_stop_it() {
     assert_eq!(problem(&refused), Problem::SignedOut);
     assert_eq!(problem(&json!("not an event")), Problem::Failed);
     assert_eq!(problem(&json!({"type": "session.created"})), Problem::Failed);
+}
+
+#[test]
+fn a_finished_summary_is_passed_on_once_and_nothing_after_a_stop() {
+    let summary =
+        |kind: &str, text: &str| json!({"type": kind, "item": {"id": "i0", "type": "reasoning", "text": text}});
+    let mut bench = asked();
+    bench.line(&summary("item.started", ""));
+    bench.line(&summary("item.updated", "**Reading"));
+    bench.line(&summary("item.completed", "**Reading the passage**"));
+    bench.line(&summary("item.completed", " "));
+    let told: Vec<Output> = bench.outputs.iter().skip(1).cloned().collect();
+    let thought = Piece {
+        text: "**Reading the passage**".into(),
+        last: true,
+    };
+    assert_eq!(told, [Output::Reasoning(thought)]);
+    bench.handle(Input::Stop);
+    let before = bench.outputs.len();
+    bench.line(&summary("item.completed", "Going on"));
+    assert_eq!(bench.outputs.len(), before);
+    bench.handle(Input::Exited(None));
+    assert_eq!(bench.ending().unwrap().unwrap_err().problem, Problem::Cancelled);
 }
 
 #[test]

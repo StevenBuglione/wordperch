@@ -1,9 +1,9 @@
 {
   "id": "wordperch-claude",
   "name": "Claude",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "api": 2,
-  "apiMinor": 1,
+  "apiMinor": 3,
   "description": "Runs AI tasks through the official Claude Code program in WordPerch's sandbox, with your own Claude sign-in.",
   "author": "WordPerch",
   "permissions": [],
@@ -33,6 +33,7 @@
       }
     },
     "task": {
+      "thinking": "SUMMARY",
       "arguments": [
         "--print",
         "--input-format",
@@ -40,6 +41,7 @@
         "--output-format",
         "stream-json",
         "--verbose",
+        "--include-partial-messages",
         "--tools",
         "",
         "--strict-mcp-config",
@@ -50,7 +52,7 @@
         "--setting-sources",
         "",
         "--settings",
-        "{\"disableAllHooks\":true}",
+        "{\"disableAllHooks\":true,\"showThinkingSummaries\":true}",
         "--disable-slash-commands",
         "--no-session-persistence",
         "--no-chrome",

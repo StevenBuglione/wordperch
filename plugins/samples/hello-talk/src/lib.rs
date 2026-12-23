@@ -11,7 +11,7 @@ use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 use wordperch_harness::{
     AnswerAudio, AnswerPiece, Failure, HeardPiece, Input, Operation, OperationKind, Output, Problem, Replies, Support,
-    Translator,
+    Translator, WorkState,
 };
 
 const VOICE: &str = "alto";
@@ -43,7 +43,7 @@ impl Translator for HelloTalk {
             operations: vec![OperationKind::Conversation],
             tasks: Vec::new(),
             streaming: true,
-            reasoning: false,
+            reasoning: true,
             chooses_model: false,
             images: false,
             actions: Vec::new(),
@@ -96,6 +96,17 @@ impl HelloTalk {
                 text: words(message),
                 last,
             })),
+            "work" => {
+                let state = if last { WorkState::Finished } else { WorkState::Started };
+                if let Some(answer) = self.answer(message) {
+                    replies.work(answer.to_string(), state);
+                }
+            }
+            "thought" => {
+                if self.answer(message).is_some() {
+                    replies.reasoning(words(message), last);
+                }
+            }
             "words" => {
                 if let Some(answer) = self.answer(message) {
                     let text = words(message);

@@ -435,6 +435,13 @@ rules::turns::fn equals_ignoring_case (text : & [u16] , word : & str) -> bool
 rules::turns::fn lookup_terms (query : & str) -> Vec < String >
 rules::turns::fn ordinal (query : & [u16]) -> Option < i32 >
 rules::turns::fn pace (query : & [u16]) -> Option < i32 >
+rules::unread::# [derive (Debug , Clone , Default)] pub struct Unread { names : HashSet < String > , runs : HashSet < u64 > , up_to : i32 , latin : bool , unknowable : bool , finished : bool , }
+rules::unread::# [derive (Debug , Default)] pub struct Thoughts { held : String , before : Vec < String > , begun : bool , broken : bool , over : bool , }
+rules::unread::impl Thoughts::const fn over (& self) -> bool
+rules::unread::impl Thoughts::fn pause (& mut self , unread : & Unread) -> String
+rules::unread::impl Thoughts::fn push (& mut self , piece : & str , unread : & Unread) -> String
+rules::unread::impl Unread::fn new (read : & [& str] , ahead : & [& str] , said : & [& str] , up_to : Option < i32 >) -> Self
+rules::unread::impl Unread::fn unknown () -> Self
 rules::words::# [derive (Debug , Clone , Default , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , default)] pub struct WordDraft { pub part_of_speech : String , pub definition : String , pub translation : String , pub sentence : String , }
 rules::words::# [derive (Debug , Clone , Default)] pub struct Dictionary { entries : HashMap < String , (String , String) > , }
 rules::words::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] pub struct WordLocation { pub edition : String , pub href : String , pub start : i32 , pub end : i32 , }
@@ -818,7 +825,7 @@ usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn usage (db : & D :: Conn 
 voice::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Opening { Open (Open) , Denied (& 'static str , & 'static str) , Dropped , }
 voice::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Place { pub href : String , pub offset : i32 , }
 voice::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Receipt { pub id : String , pub book : String , pub kind : String , pub target : String , pub undone : bool , pub undoable : bool , }
-voice::# [expect (clippy :: struct_excessive_bools , reason = "the wire format's own fields")] # [derive (Debug , Clone , PartialEq , Eq)] pub struct Open { pub book : Option < String > , pub href : String , pub offset : i32 , pub until : Option < i32 > , pub spoken : bool , pub agent : Option < String > , pub language : String , pub actions : Vec < String > , pub numbered : bool , pub tracked : bool , pub live : bool , pub shows : bool , pub saves : bool , pub thread : Option < String > , }
+voice::# [expect (clippy :: struct_excessive_bools , reason = "the wire format's own fields")] # [derive (Debug , Clone , PartialEq , Eq)] pub struct Open { pub book : Option < String > , pub href : String , pub offset : i32 , pub until : Option < i32 > , pub spoken : bool , pub agent : Option < String > , pub language : String , pub actions : Vec < String > , pub numbered : bool , pub tracked : bool , pub live : bool , pub shows : bool , pub thinks : bool , pub saves : bool , pub thread : Option < String > , }
 voice::acts::# [derive (Clone , Default)] pub struct Floor (Open) ;
 voice::acts::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Chapter { Numbered (u32) , Listed (u32) , Next , Previous , Start , }
 voice::acts::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Kept { Note , Bookmark , }
@@ -866,7 +873,7 @@ voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Outgoing { 
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Unheard { Limit (& 'static str) , Failed (Failure) , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Trial { pub answer : String , pub spoken : bool , pub millis : u64 , }
 voice::session::# [derive (Debug , Clone)] pub struct Question { pub id : String , pub text : String , pub aloud : Aloud , pub over : std :: sync :: Arc < std :: sync :: atomic :: AtomicBool > , }
-voice::session::# [expect (clippy :: struct_excessive_bools , reason = "each flag is one independent thing the app asked for")] pub struct Talk < D : Db , I : Hosts < D > > { pub id : String , pub known : Option < String > , pub saves : Option < Saves < D , I > > , pub tasks : std :: sync :: Arc < I :: Tasks > , pub agent : std :: sync :: Arc < dyn VoiceAgent > , pub backing : Option < std :: sync :: Arc < dyn Backing > > , pub reader : String , pub book : Option < String > , pub title : String , pub passage : String , pub read : Option < Scope > , pub thread : Option < String > , pub earlier : Vec < EarlierMessage > , pub model : Option < String > , pub shows : bool , pub spoken : bool , pub language : String , pub voice : Option < String > , pub actions : Vec < String > , pub floor : Floor , pub numbered : bool , pub reading : Reading , pub live : bool , pub limits : Limits , }
+voice::session::# [expect (clippy :: struct_excessive_bools , reason = "each flag is one independent thing the app asked for")] pub struct Talk < D : Db , I : Hosts < D > > { pub id : String , pub known : Option < String > , pub saves : Option < Saves < D , I > > , pub tasks : std :: sync :: Arc < I :: Tasks > , pub agent : std :: sync :: Arc < dyn VoiceAgent > , pub backing : Option < std :: sync :: Arc < dyn Backing > > , pub reader : String , pub book : Option < String > , pub title : String , pub passage : String , pub read : Option < Scope > , pub thread : Option < String > , pub earlier : Vec < EarlierMessage > , pub model : Option < String > , pub shows : bool , pub thinks : bool , pub spoken : bool , pub language : String , pub voice : Option < String > , pub actions : Vec < String > , pub floor : Floor , pub numbered : bool , pub reading : Reading , pub live : bool , pub limits : Limits , }
 voice::session::const INTERNAL: u16
 voice::session::const NORMAL: u16
 voice::session::const POLICY: u16

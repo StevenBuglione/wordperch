@@ -64,11 +64,13 @@ fn a_harness_section_has_the_fields_the_sdk_reads() {
     let harness = &schema["properties"]["harness"];
     let sample = include_str!("../../../samples/hello-agent/plugin.json");
     let mut manifest: Value = serde_json::from_str(sample).expect("the sample");
-    manifest["apiMinor"] = json!(2);
+    manifest["apiMinor"] = json!(3);
     let given = &mut manifest["harness"];
     given["conversation"] = given["task"].clone();
-    given["account"] = given["task"].clone();
-    given["models"] = given["task"].clone();
+    let mut told = given["task"].clone();
+    told.as_object_mut().expect("an object").remove("thinking");
+    given["account"] = told.clone();
+    given["models"] = told;
     given["conversation"]["arguments"] = json!(["talk", ["--voice", "$voice"]]);
     given["voices"] = json!([{"id": "calm", "name": "Calm", "description": "Steady and warm"}]);
     let supply = &mut given["supply"];

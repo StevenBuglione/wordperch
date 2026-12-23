@@ -24,7 +24,7 @@ impl Translator for Claude {
                 .map(Into::into)
                 .into(),
             streaming: false,
-            reasoning: false,
+            reasoning: true,
             chooses_model: true,
             images: false,
             actions: Vec::new(),

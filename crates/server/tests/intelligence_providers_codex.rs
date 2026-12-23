@@ -8,6 +8,7 @@ mod support {
 mod codex_harness {
     mod image;
     mod sign_in;
+    mod thinking;
 }
 
 use std::io::Write as _;

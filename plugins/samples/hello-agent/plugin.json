@@ -1,9 +1,9 @@
 {
   "id": "hello-agent",
   "name": "Hello Agent",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "api": 2,
-  "apiMinor": 1,
+  "apiMinor": 3,
   "description": "Answers questions with a small stand-in program. It repeats the first passage and needs no account.",
   "author": "WordPerch",
   "permissions": [],
@@ -18,6 +18,7 @@
   "harness": {
     "program": "hello-agent",
     "task": {
+      "thinking": "FULL",
       "arguments": ["answer"],
       "protocol": {
         "kind": "LINES",
