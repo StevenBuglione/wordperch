@@ -134,6 +134,8 @@ final class AdminAccess {
     required this.trusted,
     required this.open,
     required this.canLink,
+    this.afterCode,
+    this.unclaimed,
     required this.canAsk,
     required this.password,
     required this.passkey,
@@ -146,6 +148,8 @@ final class AdminAccess {
     trusted: switch (json['trusted']) { final v? => v as bool, _ => throw const FormatException('trusted') },
     open: switch (json['open']) { final v? => v as bool, _ => throw const FormatException('open') },
     canLink: switch (json['canLink']) { final v? => v as bool, _ => throw const FormatException('canLink') },
+    afterCode: switch (json['afterCode']) { null => null, final v => v as bool },
+    unclaimed: switch (json['unclaimed']) { null => null, final v => v as bool },
     canAsk: switch (json['canAsk']) { final v? => v as bool, _ => throw const FormatException('canAsk') },
     password: switch (json['password']) { final v? => v as bool, _ => throw const FormatException('password') },
     passkey: switch (json['passkey']) { final v? => v as bool, _ => throw const FormatException('passkey') },
@@ -157,6 +161,8 @@ final class AdminAccess {
   final bool trusted;
   final bool open;
   final bool canLink;
+  final bool? afterCode;
+  final bool? unclaimed;
   final bool canAsk;
   final bool password;
   final bool passkey;
@@ -168,6 +174,8 @@ final class AdminAccess {
     'trusted': trusted,
     'open': open,
     'canLink': canLink,
+    if (afterCode != null) 'afterCode': afterCode!,
+    if (unclaimed != null) 'unclaimed': unclaimed!,
     'canAsk': canAsk,
     'password': password,
     'passkey': passkey,
@@ -1080,20 +1088,24 @@ final class AdminReaders {
 
 final class AdminTrustRequest {
   const AdminTrustRequest({
-    required this.password,
+    this.password,
+    this.afterCode,
     required this.deviceSecret,
   });
 
   factory AdminTrustRequest.fromJson(Json json) => AdminTrustRequest(
-    password: switch (json['password']) { final v? => v as String, _ => throw const FormatException('password') },
+    password: switch (json['password']) { null => null, final v => v as String },
+    afterCode: switch (json['afterCode']) { null => null, final v => v as bool },
     deviceSecret: switch (json['deviceSecret']) { final v? => v as bool, _ => throw const FormatException('deviceSecret') },
   );
 
-  final String password;
+  final String? password;
+  final bool? afterCode;
   final bool deviceSecret;
 
   Json toJson() => {
-    'password': password,
+    if (password != null) 'password': password!,
+    if (afterCode != null) 'afterCode': afterCode!,
     'deviceSecret': deviceSecret,
   };
 }

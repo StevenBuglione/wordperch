@@ -179,6 +179,22 @@ pub fn confirm_password(store: &Store, token: Option<&str>, password: &str, now:
     })
 }
 
+pub fn redeemer(db: &Connection, token: Option<&str>, now: i64) -> Result<Option<Confirmed>> {
+    let person = match person(db, token, now) {
+        Err(Error::Failure(_)) => return Ok(None),
+        found => found?,
+    };
+    let elsewhere: bool = db.query_row_cached(
+        "SELECT EXISTS(SELECT 1 FROM admin_account WHERE principal_id<>?)",
+        [&person.principal],
+        |row| row.get(0),
+    )?;
+    Ok((!elsewhere).then_some(Confirmed {
+        principal: person.principal,
+        session: person.session,
+    }))
+}
+
 pub fn link(
     tx: &Transaction<'_>,
     owner: Option<&str>,
