@@ -54,7 +54,8 @@ void main() {
     float pixel = 2.0 * kMargin / uSize.y;
     float inside = 1.0 - smoothstep(1.0 - 1.5 * pixel, 1.0, r);
 
-    vec3 pale = mix(uFirst, vec3(1.0), 0.62);
+    float red = smoothstep(0.18, 0.46, uSecond.r - max(uSecond.g, uSecond.b)) * uLife;
+    vec3 pale = mix(uFirst, vec3(1.0), 0.62 - 0.06 * red);
     vec3 grey = vec3(0.46, 0.46, 0.50);
     vec3 first = mix(grey, uFirst, uLife);
     vec3 second = mix(grey * 0.8, uSecond, uLife);
@@ -85,8 +86,8 @@ void main() {
     float lit = mix(0.20, 1.0, uLife);
 
     vec3 deepest = second * second * 0.34;
-    vec3 warm = mix(first, pale, 0.22);
     vec3 cool = second * 1.12;
+    vec3 warm = mix(mix(first, pale, 0.22), cool, 0.34 * red);
     vec3 body = deepest * mix(0.55, 1.5, uPaper) * (0.5 + 0.5 * z);
     float before = fluid(turned(normal));
     float haze = 0.0;
@@ -115,7 +116,8 @@ void main() {
     float strong = max(veils.r, max(veils.g, veils.b));
     veils *= smoothstep(0.0, 0.62, strong) * 0.92 + 0.16;
     float even = dot(veils, vec3(0.3, 0.55, 0.15));
-    veils = max(mix(vec3(even), veils, 1.28), 0.0);
+    veils = max(mix(vec3(even), veils, 1.28 + 0.22 * red), 0.0);
+    veils *= 1.0 - 0.38 * red * smoothstep(0.35, 0.0, abs(strong - 0.55));
     body += veils;
     body += mix(warm, pale, 0.5) * exp(-r * r * 2.6) * (0.02 + 0.34 * uCore);
     body *= lit;
@@ -137,8 +139,8 @@ void main() {
     body += mix(first, second, 0.5 + 0.5 * dir.y) * edge * 0.34 * uRim * uLife;
 
     float peak = max(body.r, max(body.g, body.b));
-    float held = 1.0 - exp(-1.28 * peak);
+    float held = 1.0 - exp(-(1.28 - 0.22 * red) * peak);
     vec3 color = body / max(peak, 0.001) * held;
-    color = mix(color, vec3(held), 0.42 * smoothstep(0.62, 1.0, held));
+    color = mix(color, vec3(held), mix(0.42, 0.14, red) * smoothstep(0.62, 1.0, held));
     fragColor = vec4(color * inside, inside) + around * (1.0 - inside);
 }
