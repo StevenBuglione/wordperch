@@ -26,7 +26,7 @@ The Claude, Codex and OpenCode connectors are on the shelf and no longer in the 
 
 Steps 2 to 4 are the [recipe](agent-recipes.md) and [image](agent-runtime.md#recipe-images) code from before, unchanged. Every rule from [#310](https://github.com/StevenBuglione/wordperch/issues/310) stands: the maker's own unmodified program, each reader's own sign-in, the sandbox and WordPerch's required tools. Without a working sandbox an AI can't be installed.
 
-- **Cancelling** stops the download, removes the connector it added and withdraws the terms approval, so the next Get asks for them again.
+- **Cancelling** stops the download and withdraws the terms approval, so trying again asks for them again. The plugin stays, shown as not finished, with Try again and Remove.
 - **A failure** keeps the steps and a plain reason, with Try again. The technical reasons stay in the server log and in Sandbox details.
 - **A restart** in the middle continues where it can, or shows the install as stopped.
 - **Installing is the switch.** Get turns the AI on for the readers it may serve: every reader for Claude and OpenRouter, and only the admin who installs it for ChatGPT. An admin who has no reading account becomes ChatGPT's user the first time they open it in their own reader. `WORDPERCH_AI_PROVIDERS` isn't needed.
