@@ -56,7 +56,7 @@ The library is generated from a seed, and served by a stand-in Kavita (`large` i
 - **Database connections are kept.** Opening a SQLite connection costs several milliseconds, and resuming a book reads many times. `wordperch-store` keeps one writer connection on its own thread and a pool of reader connections.
 - **People in search.** Search also finds people in the books a reader has started. It now checks those books against the catalog, as it does the books it lists, and searches them all at once. Before, it asked Kavita about each book in turn.
 - **Long replies are compressed.** See [Compressed replies](rust-server.md#compressed-replies).
-- **Clients.** The cover grid was already a lazy grid keyed by book ID. It now loads the next page when the reader comes within 600 pixels of the end, with Show more kept for when a page fails. It also drops a book that arrives twice, because a repeated key would crash the grid.
+- **Clients.** The cover grid was already a lazy grid keyed by book ID. It now loads the next page when the reader comes within 600 pixels of the end, with Show more kept for when a page fails. It also drops a book that arrives twice, because a repeated key would crash the grid. When a book is closed, the grid reads its first page again and then only the pages on screen, and each other page when it is scrolled to. It reads everything again, as it always did before, when the first page or the total has changed or a page's cursor has expired.
 
 ## Limits
 

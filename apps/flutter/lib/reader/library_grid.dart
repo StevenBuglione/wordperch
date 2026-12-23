@@ -6,6 +6,7 @@ import '../data/api.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/offline/saved_copy.dart';
+import '../domain/loaded_pages.dart';
 import '../kit.dart';
 import '../ui/navigation_mark.dart';
 import '../ui/wp_glyph.dart';
@@ -71,7 +72,8 @@ class _LibraryGrid extends State<LibraryGrid> {
 
   final scroll = ScrollController();
   String status = 'all', sort = 'added';
-  final books = <CatalogBook>[];
+  final pages = LoadedPages<CatalogBook>((book) => book.id);
+  List<CatalogBook> get books => pages.items;
   Json? index;
   bool get grouping => status == 'lists' || status == 'shelves';
   List<SavedEntry> saved = [];
@@ -96,6 +98,7 @@ class _LibraryGrid extends State<LibraryGrid> {
   }
 
   void more() {
+    unawaited(renew());
     if (!loading &&
         problem == null &&
         cursor != null &&
@@ -110,14 +113,75 @@ class _LibraryGrid extends State<LibraryGrid> {
       reset();
       return;
     }
+    if (grouping || status == 'saved') {
+      generation++;
+      unawaited(load(replace: true));
+      return;
+    }
+    if (loading) generation++;
+    loading = false;
+    pages.age();
+    unawaited(renew(first: true));
+  }
+
+  bool renewing = false;
+
+  int? get agedOnScreen {
+    if (!scroll.hasClients || !scroll.position.hasContentDimensions) {
+      return null;
+    }
+    final at = scroll.position;
+    final extent = at.maxScrollExtent + at.viewportDimension;
+    return pages.agedBetween(
+      at.pixels / extent,
+      (at.pixels + at.viewportDimension) / extent,
+    );
+  }
+
+  Future<void> renew({bool first = false}) async {
+    if (renewing && !first) return;
+    final version = first ? ++generation : generation;
+    var next = first ? 0 : agedOnScreen;
+    if (next == null) return;
+    renewing = true;
+    try {
+      while (next != null) {
+        final page = await widget.session.catalog.page(
+          cursor: pages.cursorOf(next),
+          status: status,
+          sort: sort,
+        );
+        if (!mounted || generation != version) return;
+        final moved = next == 0 && status == 'all' && page.total != total;
+        if (moved || !pages.renew(next, page.books)) {
+          return startOver();
+        }
+        setState(() {
+          if (next == 0) {
+            if (page.counts.isNotEmpty) counts = page.counts;
+            syncing = page.syncing;
+          }
+        });
+        next = agedOnScreen;
+      }
+    } on Object {
+      if (mounted && generation == version) startOver();
+    } finally {
+      if (generation == version) renewing = false;
+    }
+  }
+
+  void startOver() {
     generation++;
+    renewing = false;
     unawaited(load(replace: true));
   }
 
   void reset() {
     generation++;
     cursor = null;
-    books.clear();
+    renewing = false;
+    pages.clear();
     saved = [];
     index = null;
     problem = null;
@@ -155,7 +219,8 @@ class _LibraryGrid extends State<LibraryGrid> {
         return;
       }
       var next = replace ? null : cursor;
-      final replacement = <CatalogBook>[];
+      final replacement = <(String?, List<CatalogBook>)>[];
+      var read = 0;
       do {
         final page = await widget.session.catalog.page(
           cursor: next,
@@ -168,16 +233,18 @@ class _LibraryGrid extends State<LibraryGrid> {
           if (page.counts.isNotEmpty) counts = page.counts;
           syncing = page.syncing;
         }
-        replacement.addAll(page.books);
+        replacement.add((next, page.books));
+        read += page.books.length;
         if (page.cursor == next || page.books.isEmpty) {
           next = null;
           break;
         }
         next = page.cursor;
-      } while (replace && next != null && replacement.length < books.length);
-      if (replace) books.clear();
-      final seen = books.map((b) => b.id).toSet();
-      books.addAll(replacement.where((b) => seen.add(b.id)));
+      } while (replace && next != null && read < books.length);
+      if (replace) pages.clear();
+      for (final (cursor, books) in replacement) {
+        pages.add(cursor, books);
+      }
       cursor = next;
     } on Object catch (e) {
       if (version == generation) problem = e;
