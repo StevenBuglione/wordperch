@@ -64,6 +64,7 @@ fn replay_changed(db: &Connection, kind: &Kind, values: &Row, counts: &mut Impor
     for &(column, table) in kind.requires() {
         if let Some(value) = values.get(column)
             && !value.is_null()
+            && value.as_str() != Some("")
             && !exists(db, table, &["id"], &[value])?
         {
             add(

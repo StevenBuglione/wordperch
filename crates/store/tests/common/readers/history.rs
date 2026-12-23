@@ -456,4 +456,15 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             "INSERT INTO reader_ai_answer VALUES('alice','p0123','3333333333333333333333333333333333333333333333333333333333333333',0,'given',1700002300)",
         ],
     ),
+    (
+        109,
+        &[
+            "INSERT INTO music_folder VALUES('folder-1','Quiet',1700004000,1700004100,0,NULL)",
+            "INSERT INTO music_track(id, folder_id, path, stamp, state, title, words) VALUES('t-1','folder-1','tide.flac','1:2:3','ready','Tide','tide')",
+            "INSERT INTO music_access VALUES('alice','server',1700004200)",
+            "INSERT INTO music_destination VALUES('alice','speakers','study','Study',1700004300,1700004300,NULL)",
+            "INSERT INTO reader_music VALUES('alice','harbor','','','album','server','a-1','Harbour',1700004400),('alice','harbor','harbor-e','c1.xhtml','none','','','',1700004500)",
+            "INSERT INTO reader_music_book VALUES('alice','harbor',1,1700004600)",
+        ],
+    ),
 ];

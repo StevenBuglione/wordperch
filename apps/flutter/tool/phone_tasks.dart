@@ -22,6 +22,16 @@ const withoutScreen = {
       'the server-wide AI task list has no screen anywhere yet',
   'getAdminCuratorGrants': 'curator access has no screen anywhere yet',
   'putAdminCuratorGrantsId': 'curator access has no screen anywhere yet',
+  'getAdminMusic':
+      'music has no screens yet; the owner sees pictures of them first (#113)',
+  'addAdminMusicFolder':
+      'music has no screens yet; the owner sees pictures of them first (#113)',
+  'removeAdminMusicFolder':
+      'music has no screens yet; the owner sees pictures of them first (#113)',
+  'scanAdminMusic':
+      'music has no screens yet; the owner sees pictures of them first (#113)',
+  'setAdminMusicReaders':
+      'music has no screens yet; the owner sees pictures of them first (#113)',
 };
 const notOnPhones = {
   'watchBooks': 'dropping files on a window needs a mouse; Choose books works',

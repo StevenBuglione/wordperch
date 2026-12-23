@@ -5,6 +5,7 @@ use wordperch_harness_api::{Failure, Problem};
 use wordperch_net::service::{Entered, Incoming, KeyHeader, Message, Request, Service, ServiceError, Session};
 
 use crate::bindings::aloud::wordperch::plugin::service as wit;
+use crate::bindings::music::wordperch::plugin::media;
 use crate::imports::State;
 use crate::manifest::{KeyHeader as Header, KeyUse, SERVICE, ServiceSpec, length};
 use crate::state::Record;
@@ -186,6 +187,27 @@ impl wit::Host for State {
                 let held = self.table.push(session)?;
                 self.open += 1;
                 Ok(held)
+            }
+            Err(error) => Err(told(error)),
+        })
+    }
+}
+
+impl media::Host for State {
+    async fn open(&mut self, path: String, offset: u64) -> Answered<media::Opened> {
+        let service = match self.reach(&path)? {
+            Ok(service) => service,
+            Err(refused) => return Ok(Err(refused)),
+        };
+        Ok(match service.media(&path, offset).await {
+            Ok(opened) => {
+                let incoming = self.table.push(opened.incoming)?;
+                self.open += 1;
+                Ok(media::Opened {
+                    start: opened.start,
+                    length: opened.length,
+                    incoming,
+                })
             }
             Err(error) => Err(told(error)),
         })

@@ -122,6 +122,7 @@ pub(super) mod tests {
             intelligence: crate::api::Intelligence::default(),
             ai: crate::AiOptions::default(),
             plugins: crate::api::Plugins::default(),
+            music: state.join("music-files"),
             upkeep: crate::api::Upkeep::default(),
         };
         Api::<crate::Tested>::new(config, String::new(), Startup::default())

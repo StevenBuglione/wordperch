@@ -19,6 +19,7 @@ const CONFINED: &[(&str, &[&str])] = &[
     ("oci-client", &["wordperch-artifacts"]),
     ("bollard", &["wordperch-agents", "wordperch-testkit"]),
     ("pdfium-render", &["wordperch-content-helper"]),
+    ("lofty", &["wordperch-content-helper"]),
     ("unrar", &["wordperch-content-helper"]),
     ("rmcp", &["wordperch-mcp", "wordperch-testkit"]),
     ("utoipa-axum", &["wordperch-http"]),

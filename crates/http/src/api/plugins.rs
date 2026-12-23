@@ -130,6 +130,20 @@ pub(super) async fn speakers<S: Services>(
     Ok(speakers)
 }
 
+pub(super) async fn music<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: Option<&str>,
+) -> Result<Vec<wordperch_plugins_api::host::PluginPlayer>, Stop> {
+    let Some(plugins) = api.running_plugins().await else {
+        return Ok(Vec::new());
+    };
+    let mut players = plugins.host.music(reader.unwrap_or_default());
+    let (registries, reader) = (plugins.registries.clone(), reader.map(str::to_owned));
+    let gate = blocking(move || registries.gate(reader.is_none(), reader.as_deref())).await?;
+    players.retain(|player| gate.serves(&player.id));
+    Ok(players)
+}
+
 pub(super) async fn voices<S: Services>(
     api: &Arc<Api<S>>,
     reader: Option<&str>,

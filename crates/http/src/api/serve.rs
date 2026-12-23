@@ -8,7 +8,7 @@ use super::table::admits;
 use super::{
     Api, Respelled, account, admin_access, admission, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask,
     assistant, automations, backups, books, catalog, covers, detail, display, home, jobs, keys, library_setup, limit,
-    marketplace, mcp, metadata, oidc, opds, owner, plugins, push, readers, reading, reading_apps, script_keys,
+    marketplace, mcp, metadata, music, oidc, opds, owner, plugins, push, readers, reading, reading_apps, script_keys,
     sessions, setup, sign_in, signed_in, speech, study, study_ops, updates, voice,
 };
 use crate::Services;
@@ -179,6 +179,7 @@ impl<S: Services> Api<S> {
             Linked::Marketplace(route) => marketplace::serve(self, request, route).await,
             Linked::Agents(route) => agents::serve(self, request, route).await,
             Linked::Speech(route) => speech::serve(self, request, route).await,
+            Linked::Music(route) => music::serve(self, request, route).await,
             Linked::Backups(route) => backups::serve(self, request, route).await,
             Linked::Alerts(route) => alerts::serve(self, request, route).await,
             Linked::Update(updates::Route) => updates::serve(self, request).await,

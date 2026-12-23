@@ -10,13 +10,10 @@ use wordperch_speech_api::contract::{Bench, KEY};
 use wordperch_speech_api::speech_contract;
 use wordperch_testkit::speech::SpeechService;
 
-async fn bench() -> (Bench, Lab) {
+async fn bench_of(package: &str) -> (Bench, Lab) {
     let service = SpeechService::start().await.expect("a speech service");
     let lab = Lab::new(|_| {});
-    let sample = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../plugins/samples/hello-voice/hello-voice.wasm"
-    );
+    let sample = format!("{}/../../plugins/{package}", env!("CARGO_MANIFEST_DIR"));
     let package = std::fs::read(sample).expect("the sample");
     let info = lab.host.install(package.into()).await.expect("installed");
     let settings = [
@@ -38,4 +35,18 @@ async fn bench() -> (Bench, Lab) {
     (bench, lab)
 }
 
+async fn bench() -> (Bench, Lab) {
+    bench_of("samples/hello-voice/hello-voice.wasm").await
+}
+
 speech_contract!(bench);
+
+mod built_with_api_2_2 {
+    use super::{Bench, Lab, bench_of, speech_contract};
+
+    async fn bench() -> (Bench, Lab) {
+        bench_of("../crates/plugins/tests/earlier/hello-voice-2.2.wasm").await
+    }
+
+    speech_contract!(bench);
+}

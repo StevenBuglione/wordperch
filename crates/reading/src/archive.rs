@@ -25,6 +25,7 @@ pub struct Archive {
     pub finishes: Vec<Finish>,
     pub goals: Option<Goals>,
     pub shelves: Vec<Shelf>,
+    pub music: Vec<crate::music::Music>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -143,6 +144,7 @@ impl Archive {
         self.chapters.retain(|c| c.book_id == book);
         self.reading_time.retain(|t| t.book_id == book);
         self.finishes.retain(|f| f.book_id == book);
+        self.music.retain(|m| m.book_id == book);
         self.goals = None;
         self
     }
@@ -179,7 +181,7 @@ impl<'a> Names<'a> {
         Ok(title)
     }
 
-    fn sha(&mut self, edition: &str) -> rusqlite::Result<String> {
+    pub(crate) fn sha(&mut self, edition: &str) -> rusqlite::Result<String> {
         if let Some(sha) = self.hashes.get(edition) {
             return Ok(sha.clone());
         }
@@ -286,6 +288,7 @@ pub fn archive<L: wordperch_reading_api::library::Library<wordperch_store::Sqlit
             books,
         });
     }
+    let music = crate::music::exported::<L>(db, &mut names, principal)?;
     Ok(Archive {
         format: FORMAT,
         version: 1,
@@ -300,6 +303,7 @@ pub fn archive<L: wordperch_reading_api::library::Library<wordperch_store::Sqlit
         finishes,
         goals,
         shelves: kept,
+        music,
     })
 }
 

@@ -277,3 +277,63 @@ fn a_live_address_follows_the_same_rules_as_any_other() {
         assert!(matches!(enters(refused), Err(ServiceError::Refused(_))), "{refused}");
     }
 }
+
+const PART: &str = "HTTP/1.1 206 Partial Content\r\nContent-Type: audio/flac\r\nContent-Length: 4\r\n";
+
+#[tokio::test]
+async fn a_recording_is_opened_where_the_listener_is() {
+    let (listener, address) = listener().await;
+    let served = tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.expect("a connection");
+        let asked = head(&mut stream).await;
+        let reply = format!("{PART}Content-Range: bytes 6-9/10\r\n\r\n6789");
+        stream.write_all(reply.as_bytes()).await.expect("sent");
+        asked
+    });
+    let mut media = entered(&address).media("v1/songs/tide", 6).await.expect("a recording");
+    assert_eq!((media.start, media.length, media.incoming.status()), (6, Some(10), 206));
+    assert_eq!(media.incoming.read().await, Ok(Some(b"6789".to_vec())));
+    assert_eq!(media.incoming.read().await, Ok(None));
+    let asked = served.await.expect("served");
+    assert!(asked.contains("range: bytes=6-\r\n"), "{asked}");
+}
+
+#[tokio::test]
+async fn a_service_that_ignores_the_range_says_it_sent_the_start() {
+    let (service, _served) = answering("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n0123456789").await;
+    let media = service.media("song", 6).await.expect("a recording");
+    assert_eq!((media.start, media.length, media.incoming.status()), (0, Some(10), 200));
+}
+
+#[tokio::test]
+async fn a_whole_recording_is_asked_for_without_a_range() {
+    let (service, served) = answering("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nab").await;
+    let media = service.media("song", 0).await.expect("a recording");
+    assert_eq!((media.start, media.length), (0, Some(2)));
+    let asked = served.await.expect("served");
+    assert!(!asked.contains("range:"), "{asked}");
+}
+
+#[tokio::test]
+async fn another_part_than_the_one_asked_for_is_never_passed_on() {
+    for reply in [
+        "HTTP/1.1 206 Partial Content\r\nContent-Length: 4\r\nContent-Range: bytes 5-8/10\r\n\r\n5678",
+        "HTTP/1.1 206 Partial Content\r\nContent-Length: 4\r\nContent-Range: songs 6-9/10\r\n\r\n6789",
+        "HTTP/1.1 206 Partial Content\r\nContent-Length: 4\r\n\r\n6789",
+    ] {
+        let (service, _served) = answering(reply).await;
+        let refused = service.media("song", 6).await.err();
+        assert!(matches!(refused, Some(ServiceError::Failed(_))), "{reply}: {refused:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_place_past_the_end_says_how_long_the_recording_is() {
+    let (service, _served) =
+        answering("HTTP/1.1 416 Range Not Satisfiable\r\nContent-Length: 0\r\nContent-Range: bytes */10\r\n\r\n").await;
+    let media = service.media("song", 40).await.expect("an answer");
+    assert_eq!(
+        (media.start, media.length, media.incoming.status()),
+        (10, Some(10), 416)
+    );
+}

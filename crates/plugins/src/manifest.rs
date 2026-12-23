@@ -8,19 +8,23 @@ pub mod declared;
 mod harness {
     pub(super) use wordperch_harness_api::HarnessSpec;
 }
+#[path = "../../../plugins/sdk/rust/src/manifest/music.rs"]
+mod music;
 mod voice {
     pub(super) use wordperch_harness_api::{MODEL_SETTING, VoiceSpec};
 }
 
 pub use wordperch_harness_api::{HarnessSpec, MODEL_SETTING, VoiceSpec};
 
+pub use music::{MusicCapability, MusicControl, MusicList, MusicPlays, MusicSpec};
+
 pub use declared::{
-    AGENT_HARNESS, CONTRACTS, DataUse, Declared, KeyHeader, KeyUse, Payer, Provided, READING_ALOUD, SERVICE,
-    ServiceSpec, SignIn, VOICE_AGENT, network_host,
+    AGENT_HARNESS, BACKGROUND_MUSIC, CONTRACTS, DataUse, Declared, KeyHeader, KeyUse, Payer, Provided, READING_ALOUD,
+    SERVICE, ServiceSpec, SignIn, VOICE_AGENT, network_host,
 };
 
 pub const API_MAJOR: i32 = 2;
-pub const API_MINOR: i32 = 2;
+pub const API_MINOR: i32 = 3;
 
 pub const ID_PATTERN: &str = r"[a-z][a-z0-9-]{1,39}(\.[a-z][a-z0-9-]{0,39}){0,4}";
 pub const VERSION_PATTERN: &str = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?";
@@ -87,6 +91,8 @@ pub struct Manifest {
     pub harness: Option<HarnessSpec>,
     #[serde(default)]
     pub voice: Option<VoiceSpec>,
+    #[serde(default)]
+    pub music: Option<MusicSpec>,
     #[serde(default)]
     pub main: Option<serde_json::Value>,
 }
@@ -189,6 +195,7 @@ impl Manifest {
             reads: &self.reads,
             harness: self.harness.as_ref(),
             voice: self.voice.as_ref(),
+            music: self.music.as_ref(),
             settings,
         }
     }
@@ -250,8 +257,8 @@ mod tests {
                 "setting keys repeat",
             ]
         );
-        let minor = manifest(r#"{"id":"ab","name":"n","version":"1.0.0","api":2,"apiMinor":3}"#);
-        assert_eq!(minor.problems(), ["built for plugin API 2.3; this server provides 2.2"]);
+        let minor = manifest(r#"{"id":"ab","name":"n","version":"1.0.0","api":2,"apiMinor":4}"#);
+        assert_eq!(minor.problems(), ["built for plugin API 2.4; this server provides 2.3"]);
     }
 
     #[test]

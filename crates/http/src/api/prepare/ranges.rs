@@ -20,12 +20,12 @@ pub(in crate::api) struct File<'a> {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-enum Asked {
+pub(in crate::api) enum Asked {
     Span(u64, u64),
     Outside,
 }
 
-fn range(header: &str, size: u64) -> Option<Asked> {
+pub(in crate::api) fn range(header: &str, size: u64) -> Option<Asked> {
     let specs = header.trim().strip_prefix("bytes=")?;
     let mut merged: Option<(u64, u64)> = None;
     for spec in specs.split(',') {

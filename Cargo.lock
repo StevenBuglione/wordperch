@@ -2700,6 +2700,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "lofty"
+version = "0.26.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2250c05c4266e8c4cae84aa40a4cb278d6b87f9929e2eefea18277a66115fb95"
+dependencies = [
+ "byteorder",
+ "data-encoding",
+ "flate2",
+ "lofty_attr",
+ "log",
+ "ogg_pager",
+ "paste",
+]
+
+[[package]]
+name = "lofty_attr"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "17297e92bad0040ec2bea62ee1ff7059ff9fdbaf29adbae5a3e402274bc163e6"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2980,6 +3006,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ogg_pager"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "166611b491f939446e64c6be930843a31eb8e6798204ec3e9f57e084c18e7446"
+dependencies = [
+ "byteorder",
+]
+
+[[package]]
 name = "oid-registry"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3107,6 +3142,12 @@ dependencies = [
  "getrandom 0.4.4",
  "phc",
 ]
+
+[[package]]
+name = "paste"
+version = "1.0.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
 
 [[package]]
 name = "pbkdf2"
@@ -6020,6 +6061,7 @@ name = "wordperch-content-helper"
 version = "0.0.0"
 dependencies = [
  "image",
+ "lofty",
  "pdfium-render",
  "rustix",
  "serde_json",
@@ -6159,6 +6201,8 @@ dependencies = [
  "wordperch-library-provider-api",
  "wordperch-mcp",
  "wordperch-mcp-api",
+ "wordperch-music",
+ "wordperch-music-api",
  "wordperch-net",
  "wordperch-notify",
  "wordperch-notify-api",
@@ -6364,6 +6408,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-music"
+version = "0.0.0"
+dependencies = [
+ "rusqlite",
+ "rustix",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+ "wordperch-content",
+ "wordperch-music-api",
+ "wordperch-store",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-music-api"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "thiserror 2.0.21",
+ "wordperch-core",
+ "workspace-hack",
+]
+
+[[package]]
 name = "wordperch-net"
 version = "0.0.0"
 dependencies = [
@@ -6460,6 +6529,7 @@ dependencies = [
  "wordperch-crypto",
  "wordperch-harness-api",
  "wordperch-library-provider-api",
+ "wordperch-music-api",
  "wordperch-net",
  "wordperch-notify-api",
  "wordperch-plugins-api",
@@ -6481,6 +6551,7 @@ dependencies = [
  "wordperch-contract",
  "wordperch-core",
  "wordperch-library-provider-api",
+ "wordperch-music-api",
  "wordperch-speech-api",
  "wordperch-voice-api",
  "workspace-hack",
@@ -6557,6 +6628,7 @@ dependencies = [
  "wordperch-kavita",
  "wordperch-library",
  "wordperch-mcp",
+ "wordperch-music",
  "wordperch-net",
  "wordperch-notify",
  "wordperch-plugins",
@@ -6667,6 +6739,7 @@ dependencies = [
  "wordperch-harness-api",
  "wordperch-intelligence-api",
  "wordperch-library-provider-api",
+ "wordperch-music-api",
  "wordperch-net",
  "wordperch-speech-api",
  "wordperch-voice-api",

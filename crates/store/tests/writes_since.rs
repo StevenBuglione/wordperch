@@ -33,6 +33,9 @@ const AFTER_SNAPSHOT: &[&str] = &[
     "UPDATE reader_study SET revision=3, state='{\"phase\":\"done\",\"answered\":5}' WHERE principal_id='alice'",
     "UPDATE ai_card_review SET revision=3, streak=3, due_at=1700172800 WHERE note_id='card-1'",
     "DELETE FROM note_draft WHERE id='draft-1'",
+    "UPDATE reader_music SET item='a-2', title='Fog', updated_at=1700005000 WHERE principal_id='alice' AND href=''",
+    "DELETE FROM reader_music WHERE principal_id='alice' AND href='c1.xhtml'",
+    "UPDATE reader_music_book SET switched_on=0, updated_at=1700005000 WHERE principal_id='alice'",
     "INSERT INTO library_series VALUES('storm')",
     "INSERT INTO library_copy VALUES('storm', 'storm', 'kavita', '3', '0', 'origin', 1700002007, NULL)",
     "INSERT INTO reading_edition VALUES('storm-e', 'storm', 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'epub-text-v1')",
@@ -138,7 +141,13 @@ fn writes_after_a_snapshot_survive_a_rollback() {
     assert_eq!(result.skipped, counts(&[("notes: its book is not on this server", 1)]));
     assert_eq!(
         result.removed,
-        counts(&[("notes", 1), ("drafts", 1), ("bookmarks", 1), ("book marks", 1)])
+        counts(&[
+            ("notes", 1),
+            ("drafts", 1),
+            ("bookmarks", 1),
+            ("book marks", 1),
+            ("music choices", 1),
+        ])
     );
 
     let promoted = open(&run.promoted);

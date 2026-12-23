@@ -51,6 +51,7 @@ wordperch-store = { path = "../store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 wordperch-net = { path = "../net" }
 zeroize = "1.9"
+wordperch-music-api = { path = "../music-api" }
 wordperch-speech-api = { path = "../speech-api" }
 wordperch-voice-api = { path = "../voice-api" }
 wordperch-study-api = { path = "../study-api" }
@@ -80,4 +81,5 @@ tower = { version = "0.5", features = ["util"] }
 wordperch-study = { path = "../study" }
 wordperch-testkit = { path = "../testkit" }
 wordperch-accounts = { path = "../accounts" }
+wordperch-music = { path = "../music" }
 wordperch-speech = { path = "../speech" }

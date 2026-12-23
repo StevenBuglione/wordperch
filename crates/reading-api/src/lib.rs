@@ -13,6 +13,7 @@ pub mod forget;
 pub mod inbox;
 pub mod library;
 pub mod marks;
+pub mod music;
 pub mod position;
 pub mod prepared;
 pub mod remote;
