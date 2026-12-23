@@ -207,6 +207,7 @@ Api fixture({
           'me/data' => {'notes': 2, 'highlights': 3, 'books': 1, 'asks': 0},
           'me/ai/threads' => {'threads': <Json>[]},
           'me/voice/agents' => {'agents': <Json>[]},
+          'me/voice/ready' => <String, dynamic>{},
           'me/ai/models' => {'accounts': <Json>[]},
           'me/ai-log' => {'entries': <Json>[]},
           'me/libraries' => {

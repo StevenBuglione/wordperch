@@ -118,7 +118,7 @@ class VoiceDesk {
     if (!switches) return;
     try {
       await api.call(Operation.readyMeVoice, reader: reader);
-    } on ApiFailure {
+    } on Object catch (_) {
       return;
     }
   }

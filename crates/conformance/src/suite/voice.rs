@@ -18,6 +18,7 @@ use unread::unread;
 
 const AVAILABILITY: &str = "/api/v2/me/voice";
 const LIVE: &str = "/api/v2/me/voice/live";
+const READY: &str = "/api/v2/me/voice/ready";
 const AGENTS: &str = "/api/v2/me/voice/agents";
 const AGENT: &str = "/api/v2/me/voice/agents/server";
 const DONE: &str = "/api/v2/me/voice/actions";
@@ -65,6 +66,13 @@ fn availability(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.client
         .get(As::Bearer(&format!("wpk_{}", "A".repeat(43))), AVAILABILITY)?
         .expect(401)?;
+    cx.client.post(cx.reader(), READY, &json!({}))?.expect(204)?;
+    for who in [As::Nobody, As::Cookie(&tv)] {
+        cx.client.post(who, READY, &json!({}))?.expect(401)?;
+    }
+    let foreign = [("Origin", "https://elsewhere.example")];
+    let foreign = cx.client.send(Method::POST, cx.reader(), READY, None, &foreign)?;
+    foreign.expect(403)?;
     Ok(())
 }
 
@@ -375,6 +383,7 @@ fn agreed(booth: &Booth<'_>) -> anyhow::Result<()> {
         409,
         "voice_destination_changed",
     )?;
+    booth.client.post(booth.cx.reader(), READY, &json!({}))?.expect(204)?;
     let agree = json!({"allowed": true, "destination": destination, "chosen": true, "voice": "bass"});
     let mut odd = agree.clone();
     if let Some(voice) = odd.get_mut("voice") {
@@ -387,13 +396,14 @@ fn agreed(booth: &Booth<'_>) -> anyhow::Result<()> {
     refused(&early, 403, "voice_consent_required")?;
     let now = booth.change(&agree)?.expect(200)?;
     let now = now.json()?;
+    booth.client.post(booth.cx.reader(), READY, &json!({}))?.expect(204)?;
     ensure!(
         now.at("chosen") == "server" && now.at("agents").at(0).at("voice") == "bass",
         "{now}"
     );
     ensure!(
         booth.server.asked().len() == before,
-        "something was sent before the reader agreed"
+        "something was sent before the reader agreed or asked"
     );
     sampled(booth)
 }

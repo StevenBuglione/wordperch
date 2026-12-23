@@ -448,6 +448,8 @@ health
             (method:GET)
               (header:Connection = Upgrade)
                 (header:Upgrade = websocket) *
+          ready
+            (method:POST) *
         push
           config
             (method:GET) *

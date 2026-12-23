@@ -13,7 +13,7 @@
 | Read-back | After the engine creates the container, its inspection must show every setting. A failed check removes the container unstarted. Podman's compatible API lists dropped capabilities by name rather than `ALL`, so the runtime reads the bounding and effective capability sets from Podman's own API. |
 | Runtime manager (`runtime.rs`) | Resolves local images, makes per-reader volumes, creates the internal and egress networks, and starts attached containers. It also sweeps the containers this server's own last start left behind (see [Several servers on one Podman](#several-servers-on-one-podman)). Nothing starts without an engine, and there is no host-process fallback. An attached container's input and output run at the same time over the engine socket, so a program that waits for its input before it prints anything, such as Claude's sign-in, still gets it (#175). |
 | Local images (`AgentRuntime::build_image`, `tar.rs`) | Builds an image `FROM scratch` through the engine's `/build`, from files WordPerch hands it in a tar archive, with `pull=0`. Nothing is pulled. The tag must be under `localhost/`. |
-| Volume import (`AgentRuntime::import_volume`) | Fills a new reader volume from a tar archive. Unpacking runs inside an agent container, as the agent's user, with no network, by the volume helper under the name `/bin/tar`. It writes only new files and folders inside the volume. A failed import removes the volume. |
+| Volume fill (`AgentRuntime::fill_volume`) | Fills a prepared reader volume from a tar archive. Unpacking runs inside an agent container, as the agent's user, with no network, by the volume helper under the name `/bin/tar`. It writes only new files and folders inside the volume. `start_once` creates the program's container while the volume is filled, starts it only after the fill succeeded, and removes it if the fill failed. |
 | Egress proxy (`egress.rs`) | Starts the proxy as its own container and logs every request (see [Egress proxy](#egress-proxy)). |
 | Status (`status.rs`, [#178](https://github.com/StevenBuglione/wordperch/issues/178)) | Read-only. Reports the engine (version, rootless), whether readers must sign in again after the move from Docker, and for each harness whether its recipe's version is installed. It only lists images that carry the `dev.wordperch.harness` label, and reads their `dev.wordperch.harness.version` label. It never creates, pulls or starts anything. The report names no socket path, image id or account. |
 | Process adapter (`process.rs`) | Presents a started container as a process: standard input in, the engine's multiplexed output split back into standard output and standard error, and the exit code. The container is removed when it stops. `destroy` kills and removes it. Output is held in bounded pipes, so a stalled reader holds the container back instead of filling the server's memory. |
@@ -75,6 +75,8 @@ Volume preparation is a separate container. It runs as root with only `CHOWN`, h
 ### Reader volumes
 
 A reader's volume is named `wp-agent-<provider>-<digest>`. The digest is an HMAC of the provider and reader under a server key, so the engine's lists never show who a volume belongs to. The server must keep that key stable, or readers lose their sign-ins. The volume holds the program's sign-in and nothing else. A disconnect removes it.
+
+Codex gets a volume for each step instead, removed when the step ends. For a call, that empty volume can be [made a little early](voice-agents.md#ready-before-the-call).
 
 ### Several servers on one Podman
 
