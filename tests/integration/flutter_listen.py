@@ -4,6 +4,12 @@ from playwright.sync_api import expect, sync_playwright
 from flutter_reader import button, click, open_reader, reading_server
 
 
+def leave(page):
+    """Close the player. Minimizing keeps the book in the small player below the page."""
+    click(page, "More")
+    click(page, "Close book")
+
+
 def verify(browser, width, height):
     errors = []
     with reading_server() as (wp, book):
@@ -34,7 +40,7 @@ def verify(browser, width, height):
             click(page, "Listen")
             expect(button(page, "Play")).to_be_visible()
             assert page.evaluate("events") == []
-            click(page, "Close book")
+            leave(page)
             click(page, "Start" if width < 900 else "Start reading")
             expect(button(page, "Reading mode")).to_be_visible()
             click(page, "Reading mode")
@@ -46,7 +52,7 @@ def verify(browser, width, height):
             spoken, stopped = page.evaluate("events")
             assert spoken.startswith("The lantern") and stopped == "cancel"
             page.evaluate("late({charIndex: 12, charLength: 2})")
-            click(page, "Close book")
+            leave(page)
             # Four characters rounds to zero percent. The full label follows
             # the saved mode, the compact version only indicates progress.
             label = "Start" if width < 900 else "Start listening"

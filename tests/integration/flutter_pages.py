@@ -26,10 +26,12 @@ def verify(browser, fixture, count, width, height):
             if text:
                 # Long-press the title in the synthetic page. The stored range
                 # must be in the same coordinate system as the text reader.
-                page.mouse.move(54, 98)
+                sheet = page.get_by_role("img", name=f"Page 1 of {count}", exact=True).bounding_box()
+                line = sheet["y"] + sheet["height"] * .083
+                page.mouse.move(54, line)
                 page.mouse.down()
                 page.wait_for_timeout(800)
-                page.mouse.move(115, 98, steps=10)
+                page.mouse.move(115, line, steps=10)
                 page.mouse.up()
                 click(page, "Highlight")
                 expect(page.get_by_text("Highlighted", exact=True).last).to_be_visible()
@@ -47,7 +49,7 @@ def verify(browser, fixture, count, width, height):
             if comic:
                 click(page, "Display")
                 direction = "Right to left" if "sky" in fixture else "Left to right"
-                click(page, direction)
+                page.get_by_role("checkbox" if width < 600 else "button", name=direction, exact=True).click()
                 page.keyboard.press("Escape")
                 expect(button(page, "Add bookmark")).to_be_visible()
             target = 3 if text else 2

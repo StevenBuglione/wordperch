@@ -32,7 +32,7 @@ def verify(engine, width, height):
             expect(button(page, "Export highlights")).to_be_visible()
             assert requested[-1] == {"q": ["Jory"]}, requested
             click(page, "All tags")
-            button(page, "#flashcard").click()
+            page.get_by_role("checkbox", name="#flashcard", exact=True).click()
             expect(button(page, "Export highlights")).to_be_visible()
             assert requested[-1] == {"q": ["Jory"], "tag": ["flashcard"]}, requested
             for md in (True, False):

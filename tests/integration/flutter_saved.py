@@ -84,7 +84,7 @@ def verify(browser, comic=False):
             click(page, "Back")
             click(page, "Library")
             click(page, "More filters")
-            page.get_by_role("menuitem", name="Saved", exact=True).click()
+            page.get_by_role("checkbox", name="Saved", exact=True).click()
             page.get_by_role("button", name=re.compile("The Lantern")).first.click()
             expect(button(page, "Next page" if comic else "Reading mode")).to_be_visible()
             click(page, "Close book")
