@@ -120,9 +120,14 @@ pub(crate) struct Machine {
     pub(crate) image: String,
     pub(crate) prepare: String,
     pub(crate) proxy: ProxyFn,
+    pub(crate) unused: Duration,
 }
 
 pub(crate) async fn world() -> World {
+    forgetful(Duration::from_secs(30)).await
+}
+
+pub(crate) async fn forgetful(unused: Duration) -> World {
     let dir = tempfile::tempdir().unwrap();
     let engine = FakeEngine::start(dir.path()).unwrap();
     let status = Engines::at(vec![EngineSocket::private(engine.socket())]).detect().await;
@@ -135,6 +140,7 @@ pub(crate) async fn world() -> World {
         image: id("wp/codex:test"),
         prepare: id("wp/prepare:test"),
         proxy: Arc::new(|_| Box::pin(async { Ok("http://10.89.0.2:3128".to_owned()) })),
+        unused,
     };
     world_on(machine, dir, engine)
 }
@@ -145,6 +151,7 @@ pub(crate) fn world_on(machine: Machine, dir: tempfile::TempDir, engine: FakeEng
         image,
         prepare,
         proxy,
+        unused,
     } = machine;
     let store = database(dir.path());
     let aead = Arc::new(wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap());
@@ -185,6 +192,7 @@ pub(crate) fn world_on(machine: Machine, dir: tempfile::TempDir, engine: FakeEng
         sign_in: Duration::from_secs(5),
         run: Duration::from_secs(5),
         disconnect: Duration::from_secs(2),
+        unused,
     };
     let provider = CodexProvider::new(hosting, vault.clone(), None, times);
     let tasks = Tasks::new(Arc::clone(&store));

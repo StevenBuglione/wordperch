@@ -17,6 +17,8 @@ mod asking;
 mod behind;
 #[path = "intelligence_voice/delay.rs"]
 mod delay;
+#[path = "intelligence_voice/early.rs"]
+mod early;
 #[path = "../../../plugins/samples/hello-talk/src/service.rs"]
 mod hello_talk;
 #[path = "intelligence_voice/helped.rs"]

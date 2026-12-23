@@ -211,6 +211,7 @@ pub(crate) async fn open() -> Arc<dyn Subject> {
         sign_in: Duration::from_secs(5),
         run: Duration::from_secs(10),
         disconnect: Duration::from_secs(5),
+        unused: Duration::from_secs(30),
     };
     let hosting = engine.hosting(
         &image,

@@ -199,7 +199,7 @@ impl SignIn for DeviceSignIn {
 impl Inner {
     pub(super) async fn begin(self: Arc<Self>, reader: &str) -> Result<Box<dyn SignIn>, Failure> {
         let containers = self.pinned().await.map_err(|f| failure(&f))?;
-        let guard = self.claim(reader)?;
+        let guard = self.claim(reader).await?.guard;
         let session = Arc::new(Session {
             inner: Arc::clone(&self),
             containers,
@@ -234,10 +234,10 @@ impl Inner {
     }
 
     pub(super) async fn disconnect(&self, reader: &str) -> Result<Disconnection, Failure> {
-        let step = Arc::clone(lock(&self.steps).entry(reader.to_owned()).or_default());
-        let held = tokio::time::timeout(self.times.disconnect, step.lock_owned())
+        let held = self
+            .claim_within(reader, self.times.disconnect)
             .await
-            .map_err(|_| Failure::with(Problem::Unavailable, "another Codex step is running for this reader"))?;
+            .ok_or_else(|| Failure::with(Problem::Unavailable, "another Codex step is running for this reader"))?;
         self.vault.remove(reader).await;
         if let Ok(containers) = self.pinned().await {
             drop(containers.remove_volume(reader).await);

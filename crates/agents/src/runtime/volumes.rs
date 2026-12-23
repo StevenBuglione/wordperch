@@ -169,22 +169,9 @@ impl AgentRuntime {
         Ok(reply.status == 200)
     }
 
-    pub async fn import_volume(
-        &self,
-        provider: &str,
-        reader: &str,
-        image: &str,
-        archive: &[u8],
-    ) -> Result<String, Error> {
-        if self.has_volume(provider, reader).await? {
-            return Err(Error::refused("sandbox: the reader already has a volume"));
-        }
-        let name = self.volume(provider, reader, image).await?;
-        let filled = self.fill(provider, image, &name, archive).await;
-        if filled.is_err() {
-            drop(self.remove_volume(provider, reader).await);
-        }
-        filled.map(|()| name)
+    pub async fn fill_volume(&self, provider: &str, reader: &str, image: &str, archive: &[u8]) -> Result<(), Error> {
+        let name = self.volume_name(provider, reader)?;
+        self.fill(provider, image, &name, archive).await
     }
 
     pub async fn place_files(

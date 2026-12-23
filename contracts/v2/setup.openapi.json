@@ -9565,6 +9565,17 @@
         }
       }
     },
+    "/api/v2/me/voice/ready": {
+      "post": {
+        "operationId": "readyMeVoice",
+        "description": "Says that the reader may start a talk soon, so the server can get the chosen agent's empty sandbox ready. Nothing is sent to the agent's company, no talk starts and nothing is charged. The server clears the sandbox when no talk uses it within two minutes. The reply is the same when there is nothing to prepare: Talk is off, the agent can't be used or the reader hasn't agreed to it.",
+        "responses": {
+          "204": {"description": "Heard"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/me/voice/agents/{agent}/sample": {
       "parameters": [{"name": "agent", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
       "post": {

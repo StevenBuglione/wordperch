@@ -96,6 +96,12 @@ impl Desk {
         Ok(connected)
     }
 
+    pub async fn stand_by(&self, provider: &str) {
+        if let Reach::Started(bridges) = &self.reach {
+            drop(bridges.address(provider).await);
+        }
+    }
+
     pub async fn take_turn(&self, provider: &str, turn: Turn, used: ToolFn) -> Result<Connected, Error> {
         let address = match &self.reach {
             Reach::Nowhere => return Err(Error::refused(NO_ENGINE)),

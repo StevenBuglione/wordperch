@@ -9,11 +9,12 @@ use wordperch_agents::runtime::{AgentRuntime, ImageBuild, Installation};
 use wordperch_agents::sandbox::{Network, Role, Run};
 use wordperch_agents::service::Engines;
 use wordperch_agents::tar::TarEntry;
-use wordperch_intelligence::providers::codex::{BINARY, CodexContainers, PROVIDER};
+use wordperch_intelligence::providers::codex::{BINARY, CodexContainers, Home, PROVIDER};
 use wordperch_intelligence::voice::session::Limits;
 use wordperch_testkit::engine::FakeEngine;
+use wordperch_voice_api::VoiceAgent as _;
 
-use crate::world::{Machine, auth, world_on};
+use crate::world::{Machine, World, auth, world_on};
 
 const CALLS: usize = 6;
 const APP_SERVER: &str = r#"#!/bin/sh
@@ -100,24 +101,29 @@ fn told(what: &str, mut took: Vec<Duration>) {
 }
 
 async fn pieces(containers: &CodexContainers) {
-    let (mut homes, mut filled, mut programs) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut homes, mut early, mut cold) = (Vec::new(), Vec::new(), Vec::new());
     for _ in 0..CALLS {
         let at = Instant::now();
         containers.fresh_volume("pieces").await.unwrap();
         homes.push(at.elapsed());
-        let at = Instant::now();
-        let volume = containers.volume_with("pieces", &auth(), None).await.unwrap();
-        filled.push(at.elapsed());
-        let at = Instant::now();
-        let process = containers.start(&volume, &[]).await.unwrap();
-        programs.push(at.elapsed());
-        process.close_input().await;
-        process.wait().await;
+        for (made, took) in [(true, &mut early), (false, &mut cold)] {
+            let auth = auth();
+            let home = Home {
+                made,
+                auth: &auth,
+                schema: None,
+            };
+            let at = Instant::now();
+            let process = containers.launch("pieces", home, &[]).await.unwrap();
+            took.push(at.elapsed());
+            process.close_input().await;
+            process.wait().await;
+        }
         containers.remove_volume("pieces").await.unwrap();
     }
     told("an empty home", homes);
-    told("a home with the sign-in, the old one removed first", filled);
-    told("the program's container", programs);
+    told("the sign-in and the program, in a home made before", early);
+    told("the home, the sign-in and the program", cold);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -140,11 +146,23 @@ async fn how_long_a_call_takes_to_open_on_real_containers() {
         prepare: image.clone(),
         image,
         proxy,
+        unused: Duration::from_mins(2),
     };
     let world = world_on(machine, dir, engine);
     world.link().await;
+    for early in [Duration::ZERO, Duration::from_millis(300), Duration::from_secs(3)] {
+        opened(&world, early).await;
+    }
+    engines.stop().await;
+}
+
+async fn opened(world: &World, early: Duration) {
     let mut took = Vec::new();
     for _ in 0..CALLS {
+        if !early.is_zero() {
+            world.provider.voice().await.stand_by("ann");
+            tokio::time::sleep(early).await;
+        }
         let at = Instant::now();
         let mut device = world.talk("ann", Limits::default()).await;
         let connected = device.json().await;
@@ -154,6 +172,8 @@ async fn how_long_a_call_takes_to_open_on_real_containers() {
         device.ended("ended").await;
         device.session.await.unwrap();
     }
-    told("a call, from asking to connected", took);
-    engines.stop().await;
+    told(
+        &format!("a call, from asking to connected, readied {early:?} before"),
+        took,
+    );
 }

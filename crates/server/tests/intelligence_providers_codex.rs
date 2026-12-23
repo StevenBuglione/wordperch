@@ -161,6 +161,7 @@ fn quick() -> Times {
         sign_in: Duration::from_secs(5),
         run: Duration::from_secs(5),
         disconnect: Duration::from_secs(2),
+        unused: Duration::from_secs(30),
     }
 }
 

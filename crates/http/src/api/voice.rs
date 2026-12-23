@@ -36,7 +36,7 @@ use wordperch_intelligence_api::voice::session::Outgoing;
 use wordperch_store::{Error, now};
 
 use super::Api;
-use super::account::{Call, Private, Stop, finish, ok, trusted};
+use super::account::{Call, Private, Stop, finish, no_content, ok, trusted, untrusted};
 use super::support::cookie;
 use crate::Ports;
 use crate::Services;
@@ -51,6 +51,7 @@ pub(super) enum Route {
     Availability,
     Live,
     Agents,
+    Ready,
     Change(String),
     Sample(String),
     Receipt(String),
@@ -68,6 +69,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::GET, "me/voice") => Some(Route::Availability),
         (&Method::GET, "me/voice/live") => Some(Route::Live),
         (&Method::GET, "me/voice/agents") => Some(Route::Agents),
+        (&Method::POST, "me/voice/ready") => Some(Route::Ready),
         (&Method::GET, "admin/voice") => Some(Route::Service),
         (&Method::PUT, "admin/voice") => Some(Route::Connect),
         (&Method::DELETE, "admin/voice") => Some(Route::Disconnect),
@@ -94,6 +96,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Live => return Ok(live(api, call).await),
         Route::Availability => availability(api, &call.parts).await,
         Route::Agents => agents::agents(api, &call.parts).await,
+        Route::Ready => ready(api, &call.parts).await,
         Route::Change(agent) => agents::change(api, &mut call, agent).await,
         Route::Sample(agent) => sample::sample(api, &mut call, agent).await,
         Route::Receipt(id) => actions::receipt(api, &call.parts, id).await,
@@ -134,6 +137,19 @@ async fn availability<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<R
         "code": refusal.as_ref().map(|r| r.0),
         "reason": refusal.map(|r| r.1),
     })))
+}
+
+async fn ready<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
+    if !trusted(api, parts) {
+        return Err(untrusted());
+    }
+    let reader = agents::reader(api, parts).await?;
+    let listed = agents::listed(api, &reader).await?;
+    let wanted = listed.pick(None).filter(|_| !listed.off());
+    if let Some(picked) = wanted.filter(|picked| refusal(&picked.found, false).is_none()) {
+        picked.found.agent.stand_by(&reader);
+    }
+    Ok(no_content())
 }
 
 struct Connection {
@@ -181,6 +197,7 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
     let Some(picked) = chosen(api, &reader, &open, socket).await else {
         return;
     };
+    picked.found.agent.stand_by(&reader);
     let held = token.clone();
     let found = match fence(api, token, &open).await {
         Ok(found) => found,
