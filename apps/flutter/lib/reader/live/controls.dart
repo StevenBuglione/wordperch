@@ -13,7 +13,6 @@ import 'orb.dart';
 import 'talk.dart';
 
 const endRed = Color(0xffe5352b);
-const _settle = Cubic(.32, .72, 0, 1);
 const _travel = Cubic(.46, .06, .1, 1);
 const _grow = Cubic(.40, .14, .12, 1);
 
