@@ -1,3 +1,4 @@
+import '../study_entry.dart' show notePiece;
 import '../wire_values.dart' show Json, items;
 import 'note_page.dart';
 
@@ -14,7 +15,7 @@ class Scrap {
     _ => ScrapKind.note,
   };
   String get quote => json['quote'] as String? ?? '';
-  String get text => json['text'] as String? ?? '';
+  String get text => notePiece(json['text'] as String? ?? '');
   int? get chapter => (json['chapter'] as num?)?.toInt();
   String? get thread => json['thread'] as String?;
   int get made => (json['createdAt'] as num?)?.toInt() ?? 0;

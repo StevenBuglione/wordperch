@@ -91,4 +91,13 @@ void main() {
     expect(next.changedFrom(block).keys, ['text', 'fields']);
     expect(pictureWords(block)[4].text, 'trusts');
   });
+
+  test('a study card in the journal shows its words, not its tag', () {
+    const card = Scrap({
+      'id': 'card',
+      'kind': 'note',
+      'text': 'Who keeps it lit?\n\nJory does.\n\n#flashcard',
+    });
+    expect(card.text, 'Who keeps it lit?\nJory does.');
+  });
 }
