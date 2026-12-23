@@ -47,6 +47,10 @@ A builder without rootless Podman runs the rehearsal in a throwaway virtual mach
 
 **What it keeps.** The lab listens to the standard output of the containers that answer, and to no sign-in, account check or standard error. It keeps field names, kinds and counts, never the program's text. The result also holds the made-up chat as the app shows it. An answer's token stays in memory: a small probe on the lab's own network asks for the list of tools before and after the stop.
 
+**Rehearsal · December 23, 2026.** Both stand-ins passed every check on Linux x86-64, in the virtual machine with Podman 6.1.4 and the production server at schema 115. The stand-ins report Claude Code 2.1.337 and Codex 0.180.0. On the workstation, `chat status` started the lab's server and sandbox beside the reading installation and left its containers alone. **No live chat has been made:** the lab has neither program installed and no sign-in, because the owner hasn't run `setup`. A stand-in shows that our side holds together. It is no evidence of what Claude or ChatGPT really send.
+
+One thing to look for in the live chat: the app orders thinking and tools as they reach the server. A stand-in that called a tool in the same instant as its last thought had the two shown the other way round once, on the slow virtual machine. The stand-ins now wait 0.4 seconds, as a model does while it writes a call.
+
 ## Retired device-side previews
 
 The desktop Explain preview, companion practice, Notes highlight practice and the Notes model choice ran through the device-side connector and its independent WordPerch Personal approval window. They were removed in #260 with the connector, the desktop preview package and their browser tests. See [Device-side runtime retired](implementation.md#device-side-runtime-retired-2026-12-17). The results below record what they verified.
