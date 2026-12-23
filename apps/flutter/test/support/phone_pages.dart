@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/catalog.dart';
+import 'package:wordperch_playground/domain/home_shape.dart';
 import 'package:wordperch_playground/reader/account_enrollment.dart';
 import 'package:wordperch_playground/reader/account_preferences.dart';
 import 'package:wordperch_playground/reader/activity_page.dart';
@@ -22,6 +23,7 @@ import 'package:wordperch_playground/reader/connections/library.dart';
 import 'package:wordperch_playground/reader/cover_grid.dart';
 import 'package:wordperch_playground/reader/debrief.dart';
 import 'package:wordperch_playground/reader/forget_book.dart';
+import 'package:wordperch_playground/reader/home_outline.dart';
 import 'package:wordperch_playground/reader/inbox.dart';
 import 'package:wordperch_playground/reader/lock/app_lock_page.dart';
 import 'package:wordperch_playground/reader/lock/lock_screen.dart';
@@ -273,7 +275,12 @@ const _loan = <String, Object>{
 
 final phonePages = <PhonePage>[
   _tabs('Home', []),
+  PhonePage(
+    'Home while it loads',
+    (t) => t.show(const Scaffold(body: HomeOutline(HomeShape()))),
+  ),
   _tabs('Library', ['Library']),
+  _tabs('Books', ['Library', 'Books']),
   _tabs('Search', ['Search']),
   _link('Search results', ['search', 'river']),
   _link('Authors', ['authors']),

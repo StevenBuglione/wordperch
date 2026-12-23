@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/composer/dock.dart';
 import 'package:wordperch_playground/reader/phone_bar.dart';
 import 'package:wordperch_playground/reader/settings/heading.dart';
@@ -183,8 +184,9 @@ class PageMeasure {
         widget is SingleChildScrollView) {
       if (placeOf(element) case final place?) bounds = clip.intersect(place);
     }
-    if (element is RenderObjectElement) {
-      final name = _drawn(element);
+    final cover = widget is PlainCover;
+    if (element is RenderObjectElement || cover) {
+      final name = cover ? 'a picture' : _drawn(element);
       final place = name == null ? null : placeOf(element);
       if (name != null && place != null && _current(element)) {
         final seen = place.intersect(bounds);
@@ -206,6 +208,7 @@ class PageMeasure {
         }
       }
     }
+    if (cover) return;
     element.visitChildren(
       (child) => _visit(child, bar: held, inside: within, clip: bounds),
     );
