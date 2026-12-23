@@ -6,7 +6,22 @@ import '../../../ui/haptics.dart';
 import '../../../ui/stage/look.dart';
 import '../../../ui/wp_glyph.dart';
 import '../../i18n/language.dart';
+import '../../voice/status.dart';
 import 'run.dart';
+
+StageEvent? _cited(StageRun run) => switch (run.talk.state?.cited) {
+  final cited? => StageEvent(
+    answer: 0,
+    at: 0,
+    surface: '',
+    plain: '',
+    source: StageSource.quoted,
+    chapter: cited.chapter,
+    quote: cited.quote,
+    place: cited.place,
+  ),
+  _ => null,
+};
 
 class StageFootnote extends StatelessWidget {
   const StageFootnote(this.run, this.look, this.open, {super.key});
@@ -18,9 +33,12 @@ class StageFootnote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final show = run.show;
-    final event = show.shown?.event;
+    final event = show.shown?.event ?? _cited(run);
     final blue = GlassSurface.selection(context);
     final words = context.words;
+    final deed = run.deed;
+    final told = deed == null || deed.asks ? '' : deed.said(words);
+    final undo = deed?.undoable ?? false;
     final VoidCallback? source = event?.place == null
         ? null
         : () => open(event!);
@@ -35,6 +53,11 @@ class StageFootnote extends StatelessWidget {
         words.liveNext(run.next!.words),
         look.ink,
         null,
+      ),
+      _ when told.isNotEmpty => (
+        told,
+        look.ink,
+        deed!.undoable ? run.talk.deeds?.undo : null,
       ),
       _ when run.reading != null => (
         words.liveReading('${run.reading}'),
@@ -51,6 +74,9 @@ class StageFootnote extends StatelessWidget {
         link,
         source,
       ),
+      StageEvent(source: StageSource.known, chapter: final int chapter)
+          when source != null =>
+        (words.liveChapter(chapter), blue, source),
       StageEvent(source: StageSource.whatIf) => (
         words.liveWhatIf,
         look.quiet,
@@ -71,7 +97,10 @@ class StageFootnote extends StatelessWidget {
           gap(7),
         ],
         Flexible(child: Text(note, maxLines: 1, style: look.small(color))),
-        if (tap != null) ...[
+        if (tap != null && told.isNotEmpty && undo) ...[
+          gap(10),
+          Text(words.voiceUndo, maxLines: 1, style: look.small(blue)),
+        ] else if (tap != null) ...[
           gap(2),
           WpGlyph(Icons.chevron_right, size: 15, color: color),
         ],
@@ -101,7 +130,7 @@ class StageFootnote extends StatelessWidget {
                     radius: 22,
                     overArtwork: true,
                     child: Press(
-                      note,
+                      undo && told == note ? '$note ${words.voiceUndo}' : note,
                       () {
                         Haptics.press();
                         tap();
@@ -165,6 +194,72 @@ class StageChoices extends StatelessWidget {
                     radius: 23,
                   ),
                 ),
+            ],
+          ),
+          gap(6),
+        ],
+      ),
+    );
+  }
+}
+
+class DeedChoices extends StatelessWidget {
+  const DeedChoices(this.run, this.look, {super.key});
+  final StageRun run;
+  final StageLook look;
+
+  @override
+  Widget build(BuildContext context) {
+    final deed = run.deed;
+    if (deed == null) return const SizedBox.shrink();
+    final words = context.words;
+    Widget choice(String label, {required bool yes}) => GlassSurface(
+      radius: 23,
+      child: Press(
+        label,
+        () {
+          Haptics.select();
+          run.talk.deeds?.answer(yes: yes);
+        },
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          child: Text(
+            label,
+            style: look.detail(
+              yes ? GlassSurface.selection(context) : look.ink,
+            ),
+          ),
+        ),
+        grow: false,
+        radius: 23,
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: StageLook.margin),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          gap(20),
+          Semantics(
+            liveRegion: true,
+            child: Text(deed.said(words), style: look.detail(look.ink)),
+          ),
+          if (deed.words case final said?) ...[
+            gap(8),
+            Text(
+              said,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+              style: look.spoken(26),
+            ),
+          ],
+          gap(14),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              choice(deed.yes(words), yes: true),
+              choice(deed.no(words), yes: false),
             ],
           ),
           gap(6),

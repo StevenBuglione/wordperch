@@ -359,7 +359,8 @@ Future<void> _model(MockAgent agent) async => agent.open(
     _page(['title', 'line', 'lab', 'from'], cover: _darwin),
     part('title', 'Heading', {'text': 'How does a species change?'}),
     part('line', 'Prose', {
-      'text': 'Darwin says each slight variation, if useful, is preserved. These moths live on dark bark, and birds eat the ones they can see.',
+      'text':
+          'Darwin says each slight variation, if useful, is preserved. These moths live on dark bark, and birds eat the ones they can see.',
     }),
     part('lab', 'ModelLab', {
       'model': mothModel,
@@ -418,7 +419,8 @@ Future<void> _lock(MockAgent agent) async {
         {'text': 'Arthur'},
       ],
       'picked': at('/picked'),
-      'reply': 'Van Helsing, in Chapter 10. He wouldn’t say why. I’ll ask you again in nine days.',
+      'reply':
+          'Van Helsing, in Chapter 10. He wouldn’t say why. I’ll ask you again in nine days.',
       'onOpen': event('open', {'scene': 'lift'}),
     },
     {'left': '18 minutes left', 'progress': .4, 'playing': true, 'picked': -1},

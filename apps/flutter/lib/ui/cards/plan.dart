@@ -206,8 +206,9 @@ class _MinutesPainter extends CustomPainter {
     canvas.drawRRect(
       RRect.fromRectAndRadius(fill, const Radius.circular(20)),
       Paint()
-        ..shader = LinearGradient(colors: [tint.accent, tint.glow])
-            .createShader(Rect.fromLTWH(0, 0, size.width, 40)),
+        ..shader = LinearGradient(
+          colors: [tint.accent, tint.glow],
+        ).createShader(Rect.fromLTWH(0, 0, size.width, 40)),
     );
     canvas.restore();
     canvas.drawCircle(

@@ -549,8 +549,9 @@ class _CoverDoorState extends State<CoverDoor>
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xffff9a6a)
-                                  .withValues(alpha: .7 * angle),
+                              color: const Color(
+                                0xffff9a6a,
+                              ).withValues(alpha: .7 * angle),
                               blurRadius: 90,
                             ),
                           ],

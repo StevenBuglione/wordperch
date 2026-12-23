@@ -227,14 +227,22 @@ class _TiesPictureState extends State<TiesPicture>
         ),
         for (final phrase in before?.phrases ?? const <TiePhrase>[])
           if (_twin(phrase, layout) == null)
-            _phrase(phrase, phrase.box, 1 - _past(0, .22), leaving: true),
+            _phrase(
+              phrase,
+              _beside(phrase, before!, layout),
+              1 - _past(0, .22),
+              leaving: true,
+            ),
         for (final phrase in layout.phrases)
           if (_twin(phrase, before) case final old?)
             _phrase(phrase, Rect.lerp(old.box, phrase.box, t)!, 1)
           else
             _phrase(
               phrase,
-              phrase.box.translate(0, 12 * (1 - _past(.34, .9))),
+              _beside(phrase, layout, layout).translate(
+                0,
+                (_above(phrase, layout) ? -8 : 12) * (1 - _past(.34, .9)),
+              ),
               _past(.34, .82),
             ),
         for (final node in widget.nodes)
@@ -320,6 +328,21 @@ class _TiesPictureState extends State<TiesPicture>
       );
     }
     return all;
+  }
+
+  static bool _above(TiePhrase phrase, TiesLayout set) {
+    final name = set.seats[phrase.of]?.box;
+    return name != null && phrase.box.top < name.top;
+  }
+
+  Rect _beside(TiePhrase phrase, TiesLayout set, TiesLayout layout) {
+    final home = set.seats[phrase.of]?.box;
+    if (home == null || !layout.seats.containsKey(phrase.of)) return phrase.box;
+    final name = _seat(layout, phrase.of).box;
+    return phrase.box.translate(
+      0,
+      _above(phrase, set) ? name.top - home.top : name.bottom - home.bottom,
+    );
   }
 
   static TiePhrase? _twin(TiePhrase phrase, TiesLayout? among) => among?.phrases

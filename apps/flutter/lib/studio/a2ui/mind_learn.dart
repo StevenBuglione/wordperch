@@ -109,29 +109,34 @@ Future<void> _argument(MockAgent agent) async {
         {
           'text': 'No two are alike',
           'weight': .92,
-          'without': 'If every animal were the same, there’d be nothing to choose between. The idea falls.',
+          'without':
+              'If every animal were the same, there’d be nothing to choose between. The idea falls.',
         },
         {
           'text': 'Too many are born',
           'weight': .84,
-          'without': 'With room for everyone, no one is pushed out. Nothing decides who lives, and it falls.',
+          'without':
+              'With room for everyone, no one is pushed out. Nothing decides who lives, and it falls.',
         },
         {
           'text': 'Children take after parents',
           'weight': 1,
-          'without': 'An advantage would vanish with its owner. Darwin didn’t know how this worked. It was his biggest worry.',
+          'without':
+              'An advantage would vanish with its owner. Darwin didn’t know how this worked. It was his biggest worry.',
         },
         {
           'text': 'Breeders do it too',
           'weight': .1,
-          'without': 'It wobbles, and stands. Pigeon breeders make the idea easy to picture, but they don’t prove it.',
+          'without':
+              'It wobbles, and stands. Pigeon breeders make the idea easy to picture, but they don’t prove it.',
         },
       ],
       'ground': [
         {
           'text': 'The Earth is very, very old',
           'weight': .9,
-          'without': 'Small steps need an enormous amount of time. Take that away and everything sinks at once.',
+          'without':
+              'Small steps need an enormous amount of time. Take that away and everything sinks at once.',
         },
       ],
     },
@@ -298,7 +303,8 @@ Future<void> _five(MockAgent agent) async => agent.open(
       },
       {
         'cover': 'assets/welcome/the-great-gatsby.jpg',
-        'text': 'So we beat on, boats against the current, borne back ceaselessly into the past.',
+        'text':
+            'So we beat on, boats against the current, borne back ceaselessly into the past.',
         'hide': ['current', 'past'],
         'source': 'The Great Gatsby, last line',
         'ask': 'Show me the words',
@@ -369,11 +375,13 @@ Future<void> _tryIt(MockAgent agent) async => agent.open(
       'week',
     ], cover: 'paint:Autobiography|Benjamin Franklin|sea'),
     part('week', 'WeekTrial', {
-      'advice': '“Speak not but what may benefit others or yourself; avoid trifling conversation.”',
+      'advice':
+          '“Speak not but what may benefit others or yourself; avoid trifling conversation.”',
       'source': 'Benjamin Franklin tried one virtue a week',
       'days': at('/days'),
       'last': at('/last'),
-      'found': 'You listened most at the weekend and least on Wednesday, when you were rushing. Worth a note?',
+      'found':
+          'You listened most at the weekend and least on Wednesday, when you were rushing. Worth a note?',
       'onFill': event('checkin', {'day': at('/last')}),
     }),
   ],

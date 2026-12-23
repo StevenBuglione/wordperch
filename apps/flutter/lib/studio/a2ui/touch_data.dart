@@ -92,7 +92,8 @@ const moodPassages = [
         {'kind': 'carriage', 'at': 62, 'depth': 'far', 'size': .8},
       ],
     },
-    'text': 'Soon we were hemmed in with trees, which in places arched right over the roadway till we passed as through a tunnel.',
+    'text':
+        'Soon we were hemmed in with trees, which in places arched right over the roadway till we passed as through a tunnel.',
     'source': 'Dracula, Chapter 1',
   },
   {
@@ -105,7 +106,8 @@ const moodPassages = [
         {'kind': 'ship', 'at': 60, 'depth': 'far'},
       ],
     },
-    'text': 'Then without warning the tempest broke. With a rapidity which, at the time, seemed incredible, and even afterwards is impossible to realize, the whole aspect of nature at once became convulsed.',
+    'text':
+        'Then without warning the tempest broke. With a rapidity which, at the time, seemed incredible, and even afterwards is impossible to realize, the whole aspect of nature at once became convulsed.',
     'source': 'Dracula, Chapter 7',
   },
   {
@@ -119,7 +121,8 @@ const moodPassages = [
         {'kind': 'candle', 'on': 'table'},
       ],
     },
-    'text': '…doors, doors, doors everywhere, and all locked and bolted. … The castle is a veritable prison, and I am a prisoner!',
+    'text':
+        '…doors, doors, doors everywhere, and all locked and bolted. … The castle is a veritable prison, and I am a prisoner!',
     'source': 'Dracula, Chapter 2',
   },
   {
@@ -132,7 +135,8 @@ const moodPassages = [
         {'kind': 'tower', 'at': 22, 'depth': 'far', 'size': .7},
       ],
     },
-    'text': 'There was a bright full moon, with heavy black, driving clouds, which threw the whole scene into a fleeting diorama of light and shade as they sailed across.',
+    'text':
+        'There was a bright full moon, with heavy black, driving clouds, which threw the whole scene into a fleeting diorama of light and shade as they sailed across.',
     'source': 'Dracula, Chapter 8',
   },
 ];
@@ -150,7 +154,8 @@ const awayGaps = [
     'away': 'Two weeks',
     'scene': 'shore',
     'title': 'Where were we?',
-    'text': 'Four men gave Lucy their blood, and she still slipped away. Van Helsing knows more than he’s telling.',
+    'text':
+        'Four men gave Lucy their blood, and she still slipped away. Van Helsing knows more than he’s telling.',
     'people': ['Lucy', 'Van Helsing', 'Seward', 'Arthur'],
     'open': ['What made the two marks on her throat?'],
     'button': 'Pick up at Chapter 13',
@@ -160,7 +165,8 @@ const awayGaps = [
     'away': 'Months',
     'scene': 'castle',
     'title': 'It’s been a while',
-    'text': 'A count from Transylvania came to England by sea. Jonathan escaped his castle. Lucy did not escape him.',
+    'text':
+        'A count from Transylvania came to England by sea. Jonathan escaped his castle. Lucy did not escape him.',
     'people': ['Mina', 'Jonathan', 'Lucy', 'Van Helsing', 'Seward'],
     'open': [
       'What made the two marks on her throat?',
@@ -187,28 +193,32 @@ const paperMarks = [
   {
     'text': 'train was an hour late',
     'title': 'A man who trusts timetables',
-    'note': 'Jonathan notes every train to the minute. Keep an eye on what happens to him once the clocks stop helping.',
+    'note':
+        'Jonathan notes every train to the minute. Keep an eye on what happens to him once the clocks stop helping.',
     'from': 'guess',
     'where': 'A way of reading it',
   },
   {
     'text': 'Buda-Pesth',
     'title': 'Budapest',
-    'note': 'An older spelling. Buda and Pest became one city in 1873, about 24 years before this book came out.',
+    'note':
+        'An older spelling. Buda and Pest became one city in 1873, about 24 years before this book came out.',
     'from': 'outside',
     'where': 'History',
   },
   {
     'text': 'leaving the West and entering the East',
     'title': 'The first border he crosses',
-    'note': 'You highlighted a line about crossing over in Chapter 2 as well. This is where that idea starts.',
+    'note':
+        'You highlighted a line about crossing over in Chapter 2 as well. This is where that idea starts.',
     'from': 'notes',
     'where': 'Your highlights',
   },
   {
     'text': 'bridges over the Danube',
     'title': 'The Chain Bridge, most likely',
-    'note': 'It opened in 1849 and was the first permanent bridge between Buda and Pest.',
+    'note':
+        'It opened in 1849 and was the first permanent bridge between Buda and Pest.',
     'from': 'outside',
     'where': 'History',
   },

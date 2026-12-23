@@ -65,7 +65,8 @@ const _squash = <String, Object?>{
   'steps': [
     {
       'name': 'Roast',
-      'text': 'Spread {400} g of squash and an onion on a tray. Roast until the edges brown.',
+      'text':
+          'Spread {400} g of squash and an onion on a tray. Roast until the edges brown.',
       'vessel': 'tray',
       'in': ['Squash', 'Red onion'],
       'minutes': 30,

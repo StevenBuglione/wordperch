@@ -218,6 +218,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       bool active() =>
           mounted && !busy && ModalRoute.of(context)?.isCurrent == true;
       widget.session.tv?.attach(r, () => active() && !controls);
+      widget.session.openPage(
+        this,
+        () => (book: widget.book.id, href: r.href, offset: r.offset),
+      );
       if (widget.session.api.isDisplay) {
         tvPlaces = TvPlaces(r, active, () => offerFurther(context, r));
       }
@@ -315,6 +319,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     widget.session.alerts.reading = false;
     tvPlaces?.dispose();
     widget.session.tv?.detach(reader);
+    widget.session.closePage(this);
     places.dispose();
     if (!transferred) reader?.dispose();
     super.dispose();

@@ -249,7 +249,10 @@ class _LiveSceneState extends State<LiveScene>
               children: [
                 if (picture != null && widget.captions && !hearing)
                   RunningCaption(run, look),
-                if (run.asking && show.looking == null) StageChoices(run, look),
+                if (run.deed?.asks ?? false)
+                  DeedChoices(run, look)
+                else if (run.asking && show.looking == null)
+                  StageChoices(run, look),
               ],
             ),
           ),

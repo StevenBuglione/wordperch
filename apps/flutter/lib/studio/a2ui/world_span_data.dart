@@ -5,12 +5,14 @@ const earthSpan = {
   'last': 'Now',
   'lastNote': 'You, reading this',
   'hint': 'Scroll down, and watch for us.',
-  'closing': 'Every person who ever lived fits in about one dot of this screen.\n\nWells sends his Time Traveller 800,000 years ahead. On this scale, it’s one more dot.',
+  'closing':
+      'Every person who ever lived fits in about one dot of this screen.\n\nWells sends his Time Traveller 800,000 years ahead. On this scale, it’s one more dot.',
   'eras': [
     {
       'start': 4.44e9,
       'title': 'The Moon forms',
-      'text': 'Something the size of Mars hits the young Earth. The Moon starts out far closer, and huge in the sky.',
+      'text':
+          'Something the size of Mars hits the young Earth. The Moon starts out far closer, and huge in the sky.',
       'color': 'red',
       'scene': {
         'place': 'desert',
@@ -35,7 +37,8 @@ const earthSpan = {
     {
       'start': 3.95e9,
       'title': 'Oceans',
-      'text': 'The surface cools enough for water to stay. It rains, and keeps raining.',
+      'text':
+          'The surface cools enough for water to stay. It rains, and keeps raining.',
       'color': 'navy',
       'scene': {
         'place': 'sea',
@@ -47,7 +50,8 @@ const earthSpan = {
     {
       'start': 3.5e9,
       'title': 'Something is alive',
-      'text': 'Tiny single cells leave layered mounds in shallow water. We still have the rocks.',
+      'text':
+          'Tiny single cells leave layered mounds in shallow water. We still have the rocks.',
       'color': 'teal',
       'scene': {
         'place': 'shore',
@@ -89,7 +93,8 @@ const earthSpan = {
     {
       'start': 1.15e9,
       'title': 'A very long afternoon',
-      'text': 'Hundreds of millions of years with little to show for it. Then, ice.',
+      'text':
+          'Hundreds of millions of years with little to show for it. Then, ice.',
       'color': 'gold',
       'scene': {'place': 'desert', 'hour': 'dusk', 'mood': 'warm'},
     },
@@ -146,11 +151,13 @@ const earthSpan = {
             'parts': [
               {
                 'tone': 'b',
-                'd': 'M-22 -34 L-24 0 H-12 L-10 -32 Z M14 -34 L14 0 H26 L26 -36 Z',
+                'd':
+                    'M-22 -34 L-24 0 H-12 L-10 -32 Z M14 -34 L14 0 H26 L26 -36 Z',
               },
               {
                 'tone': 'a',
-                'd': 'M-96 -20 Q-60 -58 -20 -58 Q12 -62 30 -56 Q44 -66 52 -92 Q56 -102 72 -98 Q82 -94 80 -88 L66 -86 Q60 -62 44 -40 Q34 -28 22 -26 L22 0 H10 L8 -26 H-14 L-16 0 H-28 L-28 -28 Q-58 -36 -96 -20 Z',
+                'd':
+                    'M-96 -20 Q-60 -58 -20 -58 Q12 -62 30 -56 Q44 -66 52 -92 Q56 -102 72 -98 Q82 -94 80 -88 L66 -86 Q60 -62 44 -40 Q34 -28 22 -26 L22 0 H10 L8 -26 H-14 L-16 0 H-28 L-28 -28 Q-58 -36 -96 -20 Z',
               },
               {'tone': 'k', 'd': 'O68 -93 1.8'},
             ],
@@ -178,7 +185,8 @@ const loafSpan = {
   'last': 'Bread',
   'lastNote': 'a day after you started',
   'hint': 'Scroll down through the whole day.',
-  'closing': 'Twenty-six hours, and your hands were busy for less than one of them.\n\nLet it cool before you cut it. That’s the hardest hour of all.',
+  'closing':
+      'Twenty-six hours, and your hands were busy for less than one of them.\n\nLet it cool before you cut it. That’s the hardest hour of all.',
   'eras': [
     {
       'start': 0.5,
@@ -225,7 +233,8 @@ const loafSpan = {
       'start': 10.5,
       'end': 14,
       'title': 'The slow rise',
-      'text': 'Stretch and fold it a few times, then let it be. It’s ready when it wobbles.',
+      'text':
+          'Stretch and fold it a few times, then let it be. It’s ready when it wobbles.',
       'color': 'orange',
       'scene': {
         'place': 'kitchen',
@@ -251,14 +260,16 @@ const loafSpan = {
       'start': 16,
       'end': 25,
       'title': 'A night in the cold',
-      'text': 'Nothing to see here. The cold holds the yeast back while the flavor builds.',
+      'text':
+          'Nothing to see here. The cold holds the yeast back while the flavor builds.',
       'color': 'blue',
       'scene': {'place': 'cabin', 'hour': 'night', 'weather': 'snow'},
     },
     {
       'start': 25,
       'title': 'Fire',
-      'text': 'As hot as your oven goes, lid on. Most of the lift comes in the first few minutes.',
+      'text':
+          'As hot as your oven goes, lid on. Most of the lift comes in the first few minutes.',
       'color': 'red',
       'thing': 'fire',
     },

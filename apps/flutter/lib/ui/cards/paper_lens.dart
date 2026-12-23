@@ -134,15 +134,11 @@ class _PaperLensState extends State<PaperLens>
                       }
                     },
                     child: CustomPaint(
-                      painter: _Paper(
-                        words,
-                        sweep.isAnimating ? sweep.value : -1,
-                        [
-                          if (widget.found)
-                            for (final mark in widget.marks) boxes(mark),
-                        ],
-                        widget.picked,
-                      ),
+                      painter:
+                          _Paper(words, sweep.isAnimating ? sweep.value : -1, [
+                            if (widget.found)
+                              for (final mark in widget.marks) boxes(mark),
+                          ], widget.picked),
                     ),
                   ),
                 ),

@@ -33,7 +33,8 @@ Future<void> _keepsake(MockAgent agent) async => agent.open(
     'items': [
       {
         'title': 'Moby-Dick',
-        'text': 'A petal for each of 34 nights. A gold seed for every line you marked.',
+        'text':
+            'A petal for each of 34 nights. A gold seed for every line you marked.',
         'petals': 34,
         'seeds': 41,
         'hue': 196,
@@ -208,7 +209,8 @@ Future<void> _atlas(MockAgent agent) async => agent.open(
       {
         'from': 'g1',
         'to': 'o1',
-        'why': 'Gatsby and Dorian both try to stop time. One uses money, the other a painting.',
+        'why':
+            'Gatsby and Dorian both try to stop time. One uses money, the other a painting.',
       },
       {
         'from': 'd1',

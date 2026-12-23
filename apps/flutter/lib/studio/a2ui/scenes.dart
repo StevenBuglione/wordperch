@@ -206,7 +206,8 @@ abstract final class Scenes {
     ], book(5));
     await agent.stream(page, [
       part('quote', 'Passage', {
-        'text': 'I am longing to be with you, and by the sea, where we can talk together freely and build our castles in the air.',
+        'text':
+            'I am longing to be with you, and by the sea, where we can talk together freely and build our castles in the air.',
         'mark': 'build our castles in the air',
         'source': 'Mina to Lucy, Chapter 5',
       }),
@@ -313,7 +314,8 @@ abstract final class Scenes {
         part('fork', 'Fork', {
           'scene': 'room',
           'source': 'Chapter 9, Budapest',
-          'moment': 'Jonathan gives Mina his journal, and asks her never to speak of it.',
+          'moment':
+              'Jonathan gives Mina his journal, and asks her never to speak of it.',
           'choices': forkChoices,
           'picked': at('/choice'),
           'onPick': event('branch', {'choice': at('/choice')}),

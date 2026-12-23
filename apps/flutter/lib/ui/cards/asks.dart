@@ -161,8 +161,9 @@ class _NightPainter extends CustomPainter {
           spot.translate(-30 + 20 * at, -7),
           18,
           Paint()
-            ..color = const Color(0xff141a3e)
-                .withValues(alpha: ((at - .4) * 3).clamp(0, 1)),
+            ..color = const Color(
+              0xff141a3e,
+            ).withValues(alpha: ((at - .4) * 3).clamp(0, 1)),
         )
         ..restore();
     }

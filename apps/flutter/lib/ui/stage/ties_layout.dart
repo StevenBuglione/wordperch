@@ -109,8 +109,9 @@ class TiesLayout {
     final taken =
         whole +
         between * many +
-        [for (final tell in tells) tell > 0 ? near : 0.0]
-            .fold(0.0, (sum, one) => sum + one);
+        [
+          for (final tell in tells) tell > 0 ? near : 0.0,
+        ].fold(0.0, (sum, one) => sum + one);
     var y = top + math.max(0, room - taken) * (many == 0 ? .36 : .42);
     y = _place(leader, first, Offset(ring ? inner : left, y), wide, look.first);
     if (leader.detail.isNotEmpty) {

@@ -150,9 +150,9 @@ class LandscapePainter extends CustomPainter {
   Color hue(int value) {
     final from = Color(value);
     if (tint == BookTint.crimson) return from;
-    return HSLColor.fromColor(from)
-        .withHue(HSLColor.fromColor(tint.accent).hue)
-        .toColor();
+    return HSLColor.fromColor(
+      from,
+    ).withHue(HSLColor.fromColor(tint.accent).hue).toColor();
   }
 
   void _range(

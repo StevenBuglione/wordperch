@@ -3,35 +3,42 @@ const claims = [
     'short': 'Shared family',
     'state': 'held',
     'claim': 'All living things may share one ancestor',
-    'since': 'Darwin only suggested it. Now it’s in your cells: nearly all life reads DNA with the same code.',
-    'source': 'Book: final chapter, 1859. Since: the genetic code, worked out in the 1960s',
+    'since':
+        'Darwin only suggested it. Now it’s in your cells: nearly all life reads DNA with the same code.',
+    'source':
+        'Book: final chapter, 1859. Since: the genetic code, worked out in the 1960s',
   },
   {
     'short': 'Selection',
     'state': 'held',
     'claim': 'Small useful differences add up',
-    'since': 'We can watch it happen. After a drought in 1977, finches on one Galápagos island had measurably bigger beaks.',
-    'source': 'Book: Chapter 4. Since: Peter and Rosemary Grant’s finch studies on Daphne Major',
+    'since':
+        'We can watch it happen. After a drought in 1977, finches on one Galápagos island had measurably bigger beaks.',
+    'source':
+        'Book: Chapter 4. Since: Peter and Rosemary Grant’s finch studies on Daphne Major',
   },
   {
     'short': 'Missing fossils',
     'state': 'held',
     'claim': 'The gaps are in the record, not in life',
-    'since': 'Two years later, a feathered fossil with teeth and a bony tail turned up in Germany.',
+    'since':
+        'Two years later, a feathered fossil with teeth and a bony tail turned up in Germany.',
     'source': 'Book: Chapter 9. Since: Archaeopteryx, 1861',
   },
   {
     'short': 'Use and disuse',
     'state': 'revised',
     'claim': 'Habits in one life can pass to the next',
-    'since': 'Darwin admitted the laws of inheritance were unknown. Genes gave a better answer: exercise won’t give your children muscles.',
+    'since':
+        'Darwin admitted the laws of inheritance were unknown. Genes gave a better answer: exercise won’t give your children muscles.',
     'source': 'Book: Chapter 5. Since: Mendel’s work, rediscovered in 1900',
   },
   {
     'short': '300 million years',
     'state': 'dropped',
     'claim': 'One English valley took 300 million years to wear away',
-    'since': 'His sum was badly off, and critics said so. Darwin cut it from the book himself within two years.',
+    'since':
+        'His sum was badly off, and critics said so. Darwin cut it from the book himself within two years.',
     'source':
         'Book: Chapter 9, first edition only. Gone by the third edition, 1861',
   },
@@ -39,7 +46,8 @@ const claims = [
     'short': 'Always slow',
     'state': 'open',
     'claim': 'Nature never makes leaps',
-    'since': 'Change adds up gradually, but does it keep a steady pace? Some fossils show long stillness, then quick bursts.',
+    'since':
+        'Change adds up gradually, but does it keep a steady pace? Some fossils show long stillness, then quick bursts.',
     'source': 'Book: Chapter 6. The debate: Eldredge and Gould, 1972',
   },
 ];
@@ -80,12 +88,14 @@ const renderings = [
   },
   {
     'phrase': 'for wisdom’s various arts',
-    'line': 'The man for wisdom’s various arts renown’d, Long exercised in woes, O Muse! resound;',
+    'line':
+        'The man for wisdom’s various arts renown’d, Long exercised in woes, O Muse! resound;',
     'who': 'Alexander Pope, 1725',
   },
   {
     'phrase': 'so ready at need',
-    'line': 'Tell me, Muse, of that man, so ready at need, who wandered far and wide…',
+    'line':
+        'Tell me, Muse, of that man, so ready at need, who wandered far and wide…',
     'who': 'Butcher and Lang, 1879',
   },
   {

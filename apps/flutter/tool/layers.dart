@@ -65,8 +65,7 @@ void main() {
     for (final target in links) {
       if (target == 'lib/data/api/models.g.dart') continue;
       for (final owner in drawnBy.entries) {
-        if (target.startsWith(owner.key) &&
-            !owner.value.any(path.startsWith)) {
+        if (target.startsWith(owner.key) && !owner.value.any(path.startsWith)) {
           errors.add('$path -> $target');
         }
       }

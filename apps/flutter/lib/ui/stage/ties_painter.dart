@@ -110,14 +110,11 @@ class TiesPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..strokeWidth = wide
-      ..shader = ui.Gradient.linear(
-        box.topCenter,
-        box.bottomCenter.translate(0, 1),
-        [
-          look.glowSecond.withValues(alpha: alpha * thread.alpha),
-          look.first.withValues(alpha: alpha * thread.alpha),
-        ],
-      );
+      ..shader =
+          ui.Gradient.linear(box.topCenter, box.bottomCenter.translate(0, 1), [
+            look.glowSecond.withValues(alpha: alpha * thread.alpha),
+            look.first.withValues(alpha: alpha * thread.alpha),
+          ]);
     if (!look.paper) {
       canvas.drawPath(
         shown,

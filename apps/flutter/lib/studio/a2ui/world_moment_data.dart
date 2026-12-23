@@ -52,7 +52,8 @@ const petrov = {
     {'text': 'Radar on the ground sees nothing, but it’s too early for it to.'},
     {'text': 'The satellite system is new, and you know it has flaws.'},
     {
-      'text': 'If you report an attack, others have minutes to decide on firing back.',
+      'text':
+          'If you report an attack, others have minutes to decide on firing back.',
     },
   ],
   'choices': ['Report a false alarm', 'Report an attack'],
@@ -60,7 +61,8 @@ const petrov = {
     'same': 'Report a false alarm',
     'matched': 'You did what he did',
     'differed': 'You followed the rules. He didn’t',
-    'what': 'Stanislav Petrov called it a false alarm without being sure. A real attack, he reasoned, wouldn’t start with five missiles. The satellite had seen sunlight on high clouds.',
+    'what':
+        'Stanislav Petrov called it a false alarm without being sure. A real attack, he reasoned, wouldn’t start with five missiles. The satellite had seen sunlight on high clouds.',
     'source':
         'Outside source · Petrov’s later interviews and published accounts',
     'scene': {
@@ -92,7 +94,8 @@ const _lander = {
     {'tone': 'g', 'd': 'M-34 -46 H34 L38 -22 H-38 Z'},
     {
       'tone': 'n',
-      'd': 'M-34 -30 L-62 0 H-54 L-28 -24 Z M34 -30 L62 0 H54 L28 -24 Z M-6 -22 L-12 -8 H12 L6 -22 Z R-70 -3 24 4 2 R46 -3 24 4 2',
+      'd':
+          'M-34 -30 L-62 0 H-54 L-28 -24 Z M34 -30 L62 0 H54 L28 -24 Z M-6 -22 L-12 -8 H12 L6 -22 Z R-70 -3 24 4 2 R46 -3 24 4 2',
     },
     {'tone': 'c', 'd': 'M-28 -48 L-32 -76 L-14 -94 H14 L32 -76 L28 -48 Z'},
     {
@@ -109,7 +112,8 @@ const _earth = {
     {'tone': 'a', 'd': 'O0 -50 50'},
     {
       'tone': 'w',
-      'd': 'M-44 -66 Q-10 -84 22 -72 Q-6 -62 -44 -66 Z M-30 -30 Q4 -46 42 -36 Q8 -22 -30 -30 Z',
+      'd':
+          'M-44 -66 Q-10 -84 22 -72 Q-6 -62 -44 -66 Z M-30 -30 Q4 -46 42 -36 Q8 -22 -30 -30 Z',
     },
     {'tone': 'f', 'd': 'M-20 -58 Q2 -66 12 -52 Q2 -40 -14 -46 Z'},
   ],
@@ -191,7 +195,8 @@ const moonLanding = {
     'same': 'Fly on by hand',
     'matched': 'You did what Armstrong did',
     'differed': 'You turned back. Armstrong flew on',
-    'what': 'Neil Armstrong took over, skimmed past the crater and set down on smoother ground. Later, engineers worked out there’d been a little more fuel than the warning said.',
+    'what':
+        'Neil Armstrong took over, skimmed past the crater and set down on smoother ground. Later, engineers worked out there’d been a little more fuel than the warning said.',
     'source': 'Outside source · NASA’s Apollo 11 transcript and mission report',
     'scene': {
       'place': 'space',
@@ -241,7 +246,8 @@ const countNote = {
   'theirs': 224,
   'total': 260,
   'passage': 'Beside the end of Chapter 13',
-  'note': 'I read this on the train and missed my stop. Tell me you saw it coming, because I didn’t.',
+  'note':
+      'I read this on the train and missed my stop. Tell me you saw it coming, because I didn’t.',
 };
 
 const foggRoom = {
@@ -270,5 +276,6 @@ const foggNote = {
   'theirs': 224,
   'total': 260,
   'passage': 'Beside the page where the train stops',
-  'note': 'I counted the days he has left. Don’t do it. It’s much better if you don’t know.',
+  'note':
+      'I counted the days he has left. Don’t do it. It’s much better if you don’t know.',
 };

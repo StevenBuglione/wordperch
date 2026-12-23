@@ -118,20 +118,30 @@ class _ChatPageState extends State<ChatPage> {
     if (!mounted) return;
     final low = words.toLowerCase();
     if (low.contains('changed')) {
-      await answer(reply, 'More than anyone. Drag across her chapters and watch her go from waiting for letters to running through the dark.', () {
-        reply.card = 'portrait';
-        agent.open('portrait', [
-          part('root', 'Stack', {
-            'children': ['mina', 'seen'],
-          }),
-          ...Scenes.minaParts(),
-        ], Scenes.book(8));
-      }, ['Compare Lucy and Mina', 'What was that ship about?']);
+      await answer(
+        reply,
+        'More than anyone. Drag across her chapters and watch her go from waiting for letters to running through the dark.',
+        () {
+          reply.card = 'portrait';
+          agent.open('portrait', [
+            part('root', 'Stack', {
+              'children': ['mina', 'seen'],
+            }),
+            ...Scenes.minaParts(),
+          ], Scenes.book(8));
+        },
+        ['Compare Lucy and Mina', 'What was that ship about?'],
+      );
     } else if (low.contains('mina') && !low.contains('compare')) {
-      await answer(reply, 'She’s the bridge. Mina is the only friend Lucy and Jonathan share, so she’s in the best place to see that their two stories are one.', () {
-        if (!agent.surfaces.containsKey('people')) people('mina', reply);
-        agent.put('people', '/focus', 'mina');
-      }, ['How has Mina changed?', 'What was that ship about?']);
+      await answer(
+        reply,
+        'She’s the bridge. Mina is the only friend Lucy and Jonathan share, so she’s in the best place to see that their two stories are one.',
+        () {
+          if (!agent.surfaces.containsKey('people')) people('mina', reply);
+          agent.put('people', '/focus', 'mina');
+        },
+        ['How has Mina changed?', 'What was that ship about?'],
+      );
       show('people');
     } else if (low.contains('trust') ||
         low.contains('lucy') && !low.contains('compare')) {
@@ -142,17 +152,22 @@ class _ChatPageState extends State<ChatPage> {
         ['What about Mina?', 'Quiz me on Chapter 2'],
       );
     } else if (low.contains('ship') || low.contains('demeter')) {
-      await answer(reply, 'It’s how he gets to England. The crew vanish one at a time, and the captain writes it down to the end.', () {
-        reply.card = 'ship';
-        agent.open('ship', [
-          part('root', 'Stack', {
-            'children': ['quote', 'map'],
-          }),
-          part('quote', 'Passage', {...passage, 'onOpen': event('read')}),
-          Scenes.mapPart(),
-        ], Scenes.book(2));
-        unawaited(rest(900).then((_) => agent.put('ship', '/chapter', 7)));
-      }, ['Who can Lucy trust?', 'How tense has it been?']);
+      await answer(
+        reply,
+        'It’s how he gets to England. The crew vanish one at a time, and the captain writes it down to the end.',
+        () {
+          reply.card = 'ship';
+          agent.open('ship', [
+            part('root', 'Stack', {
+              'children': ['quote', 'map'],
+            }),
+            part('quote', 'Passage', {...passage, 'onOpen': event('read')}),
+            Scenes.mapPart(),
+          ], Scenes.book(2));
+          unawaited(rest(900).then((_) => agent.put('ship', '/chapter', 7)));
+        },
+        ['Who can Lucy trust?', 'How tense has it been?'],
+      );
     } else if (low.contains('quiz')) {
       await answer(reply, 'One from the castle, then.', () {
         reply.card = 'quiz';
@@ -180,45 +195,69 @@ class _ChatPageState extends State<ChatPage> {
         );
       }, ['Compare Lucy and Mina', 'When would I finish?']);
     } else if (low.contains('compare')) {
-      await answer(reply, 'They’re best friends, and almost opposites. Lucy is loved by everyone. Mina is the one who gets things done.', () {
-        reply.card = 'versus';
-        agent.open('versus', [
-          part('root', 'Versus', {
-            'left': 'Lucy',
-            'right': 'Mina',
-            'rows': [
-              {'label': 'Time on the page', 'left': .7, 'right': .85},
-              {'label': 'Told the truth by others', 'left': .15, 'right': .45},
-              {'label': 'Acts on what she sees', 'left': .3, 'right': .95},
-              {'label': 'In danger so far', 'left': 1.0, 'right': .3},
-            ],
-          }),
-        ]);
-      }, ['Who can Lucy trust?', 'What about Mina?']);
-    } else if (low.contains('finish') || low.contains('long')) {
-      await answer(reply, 'You have 5 hours 12 minutes left. Drag to see what each night buys you.', () {
-        reply.card = 'plan';
-        agent.open(
-          'plan',
-          [
-            part('root', 'Stack', {
-              'children': ['plan'],
+      await answer(
+        reply,
+        'They’re best friends, and almost opposites. Lucy is loved by everyone. Mina is the one who gets things done.',
+        () {
+          reply.card = 'versus';
+          agent.open('versus', [
+            part('root', 'Versus', {
+              'left': 'Lucy',
+              'right': 'Mina',
+              'rows': [
+                {'label': 'Time on the page', 'left': .7, 'right': .85},
+                {
+                  'label': 'Told the truth by others',
+                  'left': .15,
+                  'right': .45,
+                },
+                {'label': 'Acts on what she sees', 'left': .3, 'right': .95},
+                {'label': 'In danger so far', 'left': 1.0, 'right': .3},
+              ],
             }),
-            Scenes.planPart(),
-          ],
-          {'minutes': 20, 'left': 312, 'today': '2026-12-22', 'started': false},
-        );
-      }, ['What should I read next?', 'Quiz me on Chapter 2']);
+          ]);
+        },
+        ['Who can Lucy trust?', 'What about Mina?'],
+      );
+    } else if (low.contains('finish') || low.contains('long')) {
+      await answer(
+        reply,
+        'You have 5 hours 12 minutes left. Drag to see what each night buys you.',
+        () {
+          reply.card = 'plan';
+          agent.open(
+            'plan',
+            [
+              part('root', 'Stack', {
+                'children': ['plan'],
+              }),
+              Scenes.planPart(),
+            ],
+            {
+              'minutes': 20,
+              'left': 312,
+              'today': '2026-12-22',
+              'started': false,
+            },
+          );
+        },
+        ['What should I read next?', 'Quiz me on Chapter 2'],
+      );
     } else if (low.contains('tense') || low.contains('scary')) {
-      await answer(reply, 'It breathes. Each frightening stretch is followed by a chapter of ordinary life, which is why the next one lands.', () {
-        reply.card = 'tide';
-        agent.open('tide', [
-          part('root', 'Stack', {
-            'children': ['mood'],
-          }),
-          Scenes.moodPart(),
-        ], Scenes.book(12));
-      }, ['What was that ship about?', 'Who can Lucy trust?']);
+      await answer(
+        reply,
+        'It breathes. Each frightening stretch is followed by a chapter of ordinary life, which is why the next one lands.',
+        () {
+          reply.card = 'tide';
+          agent.open('tide', [
+            part('root', 'Stack', {
+              'children': ['mood'],
+            }),
+            Scenes.moodPart(),
+          ], Scenes.book(12));
+        },
+        ['What was that ship about?', 'Who can Lucy trust?'],
+      );
     } else {
       await answer(
         reply,

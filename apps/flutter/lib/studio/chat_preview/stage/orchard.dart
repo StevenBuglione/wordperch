@@ -65,7 +65,8 @@ const _moments = [
     'who': ['tomas', 'ruth'],
     'chapter': 4,
     'at': .72,
-    'quote': 'Ruth paid him in September, as she always had, and neither of them spoke of the letter.',
+    'quote':
+        'Ruth paid him in September, as she always had, and neither of them spoke of the letter.',
   },
   {
     'id': 'graft',
@@ -80,7 +81,8 @@ const _moments = [
     'who': ['tomas', 'idris'],
     'chapter': 5,
     'at': .62,
-    'quote': 'The ladder was where Tomas always left it, and it was the only thing not burning.',
+    'quote':
+        'The ladder was where Tomas always left it, and it was the only thing not burning.',
   },
   {
     'id': 'wall',
@@ -321,7 +323,8 @@ final orchardScript = StageScript(
     Beat(
       '[[edge]]Tomas. He’s been here since the first chapter, though never for long. Let me look back at what he’s done.',
       reads: [1, 3, 4, 5],
-      then: '[[in1]]You met him mending the wall after the first frost. [[in3]]Later he teaches Nell to graft, and he’s gentler with her than with anyone. [[in4]]In September he takes his wages from Ruth and says nothing. [[in5]]And then there’s the fire, and it’s his ladder they find. [[ruth]]He keeps the trees for Ruth. [[nell]]He taught Nell to graft when she was nine. [[three]]And Idris hasn’t said a word to him since the fire.',
+      then:
+          '[[in1]]You met him mending the wall after the first frost. [[in3]]Later he teaches Nell to graft, and he’s gentler with her than with anyone. [[in4]]In September he takes his wages from Ruth and says nothing. [[in5]]And then there’s the fire, and it’s his ladder they find. [[ruth]]He keeps the trees for Ruth. [[nell]]He taught Nell to graft when she was nine. [[three]]And Idris hasn’t said a word to him since the fire.',
       asked: 'Who’s Tomas again? I’ve lost track of him.',
       think: 700,
     ),

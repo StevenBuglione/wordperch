@@ -76,8 +76,9 @@ class EdgeLayout {
         first: slices[from].chapter,
         last: slices[last].chapter,
         at: (from + last) / 2,
-        much: [for (var i = from; i <= last; i++) presence[i]]
-            .fold(0, math.max),
+        much: [
+          for (var i = from; i <= last; i++) presence[i],
+        ].fold(0, math.max),
       ));
       from = -1;
     }

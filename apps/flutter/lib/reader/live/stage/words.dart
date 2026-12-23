@@ -87,8 +87,9 @@ class _SpokenWordsState extends State<SpokenWords> {
             stops: [0, .08],
           ).createShader,
           child: ScrollConfiguration(
-            behavior: ScrollConfiguration.of(context)
-                .copyWith(scrollbars: false),
+            behavior: ScrollConfiguration.of(
+              context,
+            ).copyWith(scrollbars: false),
             child: SingleChildScrollView(
               controller: scroll,
               physics: const BouncingScrollPhysics(),

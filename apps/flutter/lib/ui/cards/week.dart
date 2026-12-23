@@ -114,7 +114,9 @@ class _WeekTrialState extends State<WeekTrial> {
                           ),
                         )
                       : Text(
-                          levels[now] > 0 ? widget.days[now].text('note') : 'Drag up inside the glass to say how today went.',
+                          levels[now] > 0
+                              ? widget.days[now].text('note')
+                              : 'Drag up inside the glass to say how today went.',
                           style: type(
                             17,
                             color: const Color(0xffd6d1d5),

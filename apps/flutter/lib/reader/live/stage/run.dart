@@ -7,6 +7,7 @@ import '../../../domain/spoken_quote.dart';
 import '../../../domain/stage_event.dart';
 import '../../../ui/a2ui/stage_show.dart';
 import '../../voice/conversation.dart';
+import '../../voice/deeds.dart';
 import '../../voice/live.dart';
 import '../talk.dart';
 import 'feed.dart';
@@ -21,7 +22,9 @@ class StageRun extends ChangeNotifier {
   StageReel _reel = StageReel();
   Conversation? _from;
   StreamSubscription<StageEvent>? _events;
-  int? reading;
+  int? _reading;
+  VoiceDeed? deed, _deed;
+  Timer? _telling;
   StageTouch? next;
   bool opened = false;
   StagePicture? kept;
@@ -32,6 +35,7 @@ class StageRun extends ChangeNotifier {
     final StageFeed feed => feed,
     _ => null,
   };
+  int? get reading => talk.state?.chapter ?? _reading;
   bool get speaking => talk.phase == LivePhase.speaking;
   LiveCaption? get reader => talk.state?.reader;
   LiveCaption? get answer => talk.answering ? talk.state?.answer : null;
@@ -74,7 +78,7 @@ class StageRun extends ChangeNotifier {
     if (talk.talk != _from) _listen(talk.talk);
     if (stopped && feed != null) {
       _reel.cut(feed!.heard.answer);
-      reading = null;
+      _reading = null;
     }
     if (!speaking) {
       if (next case final waiting?) {
@@ -82,16 +86,29 @@ class StageRun extends ChangeNotifier {
         feed?.touched(waiting);
       }
     }
+    _tell(talk.deeds?.latest);
     _cues();
-    opened |= show.live != null || speaking && spoken.length > 16;
+    opened |=
+        show.live != null || deed != null || speaking && spoken.length > 16;
     notifyListeners();
+  }
+
+  void _tell(VoiceDeed? now) {
+    if (now == _deed) return;
+    _deed = deed = now;
+    _telling?.cancel();
+    if (now == null || now.asks || now.state == DeedState.saving) return;
+    _telling = Timer(const Duration(seconds: 8), () {
+      deed = null;
+      notifyListeners();
+    });
   }
 
   void _listen(Conversation? voice) {
     unawaited(_events?.cancel());
     _from = voice;
     _reel = StageReel();
-    reading = null;
+    _reading = null;
     _events = feed?.events.listen((event) {
       _reel.add(event);
       _follow();
@@ -104,7 +121,7 @@ class StageRun extends ChangeNotifier {
     final due = _reel.hear(heard);
     for (final event in due) {
       if (event.searching) {
-        reading = event.looking;
+        _reading = event.looking;
       } else {
         show.apply(event);
       }
@@ -119,6 +136,8 @@ class StageRun extends ChangeNotifier {
     show.dispose();
     show = StageShow();
     next = null;
+    _telling?.cancel();
+    deed = _deed = null;
     opened = false;
     _words = 0;
     said.value = '';
@@ -153,6 +172,7 @@ class StageRun extends ChangeNotifier {
   void dispose() {
     talk.removeListener(_follow);
     unawaited(_events?.cancel());
+    _telling?.cancel();
     show.dispose();
     said.dispose();
     super.dispose();

@@ -47,7 +47,8 @@ const landLights = [
   {
     'chapter': 1,
     'at': .55,
-    'text': 'I read that every known superstition in the world is gathered into the horseshoe of the Carpathians.',
+    'text':
+        'I read that every known superstition in the world is gathered into the horseshoe of the Carpathians.',
   },
   {
     'chapter': 2,
@@ -57,12 +58,14 @@ const landLights = [
   {
     'chapter': 5,
     'at': .4,
-    'text': 'I am longing to be with you, and by the sea, where we can talk together freely.',
+    'text':
+        'I am longing to be with you, and by the sea, where we can talk together freely.',
   },
   {
     'chapter': 7,
     'at': .5,
-    'text': 'The ship comes in with a dead man lashed to the wheel. You marked this one twice.',
+    'text':
+        'The ship comes in with a dead man lashed to the wheel. You marked this one twice.',
   },
   {
     'chapter': 8,
@@ -72,7 +75,8 @@ const landLights = [
   {
     'chapter': 12,
     'at': .4,
-    'text': 'Your note: “How many people can they lose before someone says the word?”',
+    'text':
+        'Your note: “How many people can they lose before someone says the word?”',
   },
 ];
 
@@ -144,7 +148,8 @@ const landThreads = [
       {
         'chapter': 2,
         'at': .3,
-        'text': 'Jonathan keeps his diary in shorthand, so the Count can’t read it.',
+        'text':
+            'Jonathan keeps his diary in shorthand, so the Count can’t read it.',
       },
       {
         'chapter': 4,
@@ -174,7 +179,8 @@ const landThreads = [
 
 const mirrorPage = [
   {
-    'text': 'I only slept a few hours when I went to bed, and feeling that I could not sleep any more, got up.',
+    'text':
+        'I only slept a few hours when I went to bed, and feeling that I could not sleep any more, got up.',
   },
   {
     'lift': true,
@@ -251,7 +257,8 @@ const mirrorPage = [
     ],
   },
   {
-    'text': 'This was startling, and, coming on the top of so many strange things, was beginning to increase that vague feeling of uneasiness which I always have when the Count is near.',
+    'text':
+        'This was startling, and, coming on the top of so many strange things, was beginning to increase that vague feeling of uneasiness which I always have when the Count is near.',
   },
 ];
 
@@ -260,7 +267,8 @@ const mirrorHints = [
     'words': 'the Count',
     'kind': 'person',
     'title': 'Count Dracula',
-    'text': 'Your host. You met him last night at the castle door, where he asked you to come in freely.',
+    'text':
+        'Your host. You met him last night at the castle door, where he asked you to come in freely.',
     'source': 'Chapter 2',
   },
   {
@@ -268,7 +276,8 @@ const mirrorHints = [
     'kind': 'period',
     'title': 'Shaving glass',
     'thing': 'mirror',
-    'text': 'A small mirror for travelling. Later the Count calls it a foul bauble of man’s vanity, and throws it out of the window.',
+    'text':
+        'A small mirror for travelling. Later the Count calls it a foul bauble of man’s vanity, and throws it out of the window.',
     'source': 'Chapter 2',
   },
 ];

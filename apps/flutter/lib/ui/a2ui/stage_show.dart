@@ -127,7 +127,6 @@ class StageShow extends ChangeNotifier {
       }
       if (_broken) {
         expecting = false;
-        if (live?.id == event.surface) _leave(keep: false);
         break;
       }
     }
@@ -136,13 +135,15 @@ class StageShow extends ChangeNotifier {
 
   void _create(StageEvent event, Map<String, Object?> body) {
     expecting = false;
+    final kind = _kind(body);
+    if (kind == null) return;
     looking = null;
     final data = switch (body['dataModel']) {
       final Map<Object?, Object?> rows => rows.cast<String, Object?>(),
       _ => <String, Object?>{},
     };
     final now = live;
-    if (now != null && now.id == event.surface) {
+    if (now != null && now.id == event.surface && now.kind == kind) {
       now.event = event;
       for (final key in {...now.sent.keys, ...data.keys}) {
         if (_same(now.sent[key], data[key])) continue;
@@ -200,6 +201,21 @@ class StageShow extends ChangeNotifier {
     previous = now;
     carry = null;
     live = null;
+  }
+
+  static String? _kind(Map<String, Object?> body) {
+    if (body['catalogId'] != stageCatalogId) return null;
+    final rows = body['components'];
+    if (rows is! List) return null;
+    for (final row in rows) {
+      if (row case {
+        'id': 'root',
+        'component': final String kind,
+      } when stageProps.containsKey(kind)) {
+        return kind;
+      }
+    }
+    return null;
   }
 
   static bool _same(Object? a, Object? b) => jsonEncode(a) == jsonEncode(b);

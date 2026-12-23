@@ -25,8 +25,9 @@ TieScene tieScene(
   List<(String, String)> seen = const [],
 }) {
   final known = [for (final node in nodes) node.id];
-  if (known.isEmpty)
+  if (known.isEmpty) {
     return (head: null, beside: const [], resting: const [], past: const {});
+  }
   List<String> without(Iterable<String> shown) => [
     for (final id in known)
       if (!shown.contains(id)) id,
@@ -39,9 +40,31 @@ TieScene tieScene(
       past: const {},
     );
   }
+  final alone = lit.length == 1 ? lit.single : null;
+  final joins = alone == null
+      ? const <String>{}
+      : ring
+      ? {
+          for (final link in links)
+            if (link.from == alone) link.to,
+        }
+      : links.any(
+          (link) =>
+              focus != alone &&
+              (link.from == focus && link.to == alone ||
+                  link.from == alone && link.to == focus),
+        )
+      ? {focus!}
+      : {
+          for (final link in links)
+            if (link.from == alone)
+              link.to
+            else if (link.to == alone)
+              link.from,
+        };
   final wanted = [
     for (final id in known)
-      if (lit.contains(id)) id,
+      if (lit.contains(id) || joins.contains(id)) id,
   ];
   final large = wanted.isEmpty ? known : wanted;
   int joined(String id) => links

@@ -12,10 +12,11 @@ const storyCatalogId = 'https://wordperch.app/a2ui/story/1';
 Schema _ref(String name) =>
     Schema.fromMap({r'$ref': 'common_types.json#/\$defs/$name'});
 
-typedef CardBuilder = Widget Function(
-  ComponentProps props,
-  List<Widget> Function(String key) children,
-);
+typedef CardBuilder =
+    Widget Function(
+      ComponentProps props,
+      List<Widget> Function(String key) children,
+    );
 
 ComponentImplementation storyCard(
   String name,

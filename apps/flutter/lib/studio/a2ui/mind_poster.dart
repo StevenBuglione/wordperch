@@ -4,7 +4,8 @@ import 'mind_notes.dart';
 import 'scenes.dart';
 
 const _gatsby = <String, Object?>{
-  'quote': 'So we beat on, boats against the current, borne back ceaselessly into the past.',
+  'quote':
+      'So we beat on, boats against the current, borne back ceaselessly into the past.',
   'source': 'The Great Gatsby',
   'scene': {
     'place': 'shore',

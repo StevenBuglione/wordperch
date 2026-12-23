@@ -6,12 +6,13 @@ import '../voice/conversation.dart';
 import 'desk.dart';
 
 typedef PickFile = Future<ChatAttachment?> Function({required bool photo});
-typedef SaveTalk = Future<String?> Function({
-  required String? thread,
-  required String? book,
-  required List<VoiceLine> lines,
-  List<Json> moments,
-});
+typedef SaveTalk =
+    Future<String?> Function({
+      required String? thread,
+      required String? book,
+      required List<VoiceLine> lines,
+      List<Json> moments,
+    });
 
 class ChatExtras extends InheritedWidget {
   const ChatExtras({

@@ -85,7 +85,8 @@ final candleScript = StageScript(
     Beat(
       '[[door]]There is no more open door, he says. Into the whole study of natural philosophy, by way of a candle. So let’s take him at his word.',
       reads: [1, 2],
-      then: '[[melt]]It starts with heat. That melts a little pool of wax at the top. [[climb]]The wax climbs the wick, and near the flame it changes. Into what, do you think?',
+      then:
+          '[[melt]]It starts with heat. That melts a little pool of wax at the top. [[climb]]The wax climbs the wick, and near the flame it changes. Into what, do you think?',
       asked: 'How does a candle keep itself going?',
       think: 600,
     ),

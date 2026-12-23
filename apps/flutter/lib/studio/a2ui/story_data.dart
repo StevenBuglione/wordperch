@@ -78,31 +78,36 @@ const recapPages = [
     'scene': 'castle',
     'chapters': 'Chapters 1 to 4',
     'title': 'The guest who couldn’t leave',
-    'text': 'Jonathan Harker travels to Transylvania to sell a house. His host casts no reflection, and every door in the castle is locked.',
+    'text':
+        'Jonathan Harker travels to Transylvania to sell a house. His host casts no reflection, and every door in the castle is locked.',
   },
   {
     'scene': 'sea',
     'chapters': 'Chapter 7',
     'title': 'A ship with no crew',
-    'text': 'The Demeter runs aground at Whitby in a storm. Its captain is dead at the wheel. A huge dog leaps ashore and disappears.',
+    'text':
+        'The Demeter runs aground at Whitby in a storm. Its captain is dead at the wheel. A huge dog leaps ashore and disappears.',
   },
   {
     'scene': 'shore',
     'chapters': 'Chapter 8',
     'title': 'Something on the cliff',
-    'text': 'Mina follows Lucy, sleepwalking, to the old churchyard. For a moment she sees something long and dark bending over her.',
+    'text':
+        'Mina follows Lucy, sleepwalking, to the old churchyard. For a moment she sees something long and dark bending over her.',
   },
   {
     'scene': 'room',
     'chapters': 'Chapters 10 to 12',
     'title': 'Blood, and more blood',
-    'text': 'Lucy fades each night. Van Helsing fills her room with garlic flowers. Four men give her their blood, and it isn’t enough.',
+    'text':
+        'Lucy fades each night. Van Helsing fills her room with garlic flowers. Four men give her their blood, and it isn’t enough.',
   },
   {
     'scene': 'city',
     'chapters': 'Chapter 13',
     'title': 'A face in Piccadilly',
-    'text': 'Jonathan, home and married, sees a man in the crowd and turns white. He says the Count is here, and he has grown young.',
+    'text':
+        'Jonathan, home and married, sees a man in the crowd and turns white. He says the Count is here, and he has grown young.',
   },
 ];
 
@@ -116,7 +121,8 @@ const quizQuestions = [
       'Someone is singing',
     ],
     'answer': 1,
-    'note': 'The Count stands right behind him, but the glass shows an empty room. It’s in Chapter 2.',
+    'note':
+        'The Count stands right behind him, but the glass shows an empty room. It’s in Chapter 2.',
   },
   {
     'question': 'What comes ashore from the Demeter?',
@@ -127,7 +133,8 @@ const quizQuestions = [
       'A flock of birds',
     ],
     'answer': 2,
-    'note': 'It jumps from the bow and runs straight for the cliff, below the churchyard.',
+    'note':
+        'It jumps from the bow and runs straight for the cliff, below the churchyard.',
   },
   {
     'question': 'How does Dr. Seward keep his diary?',
@@ -138,7 +145,8 @@ const quizQuestions = [
       'On a phonograph',
     ],
     'answer': 3,
-    'note': 'He records it on wax cylinders. Mina is the one who writes in shorthand.',
+    'note':
+        'He records it on wax cylinders. Mina is the one who writes in shorthand.',
   },
   {
     'question': 'Which of Lucy’s three suitors does she accept?',
@@ -158,13 +166,15 @@ const deckCards = [
   {
     'kind': 'Person',
     'front': 'Who is Renfield?',
-    'back': 'Dr. Seward’s patient. He collects flies, then spiders, then birds, and he’s waiting for his “Master”.',
+    'back':
+        'Dr. Seward’s patient. He collects flies, then spiders, then birds, and he’s waiting for his “Master”.',
     'source': 'First met in Chapter 6',
   },
   {
     'kind': 'Place',
     'front': 'Why does Whitby matter?',
-    'back': 'It’s where Mina and Lucy spend the summer, and where the Demeter comes ashore.',
+    'back':
+        'It’s where Mina and Lucy spend the summer, and where the Demeter comes ashore.',
     'source': 'Chapters 6 to 8',
   },
   {
@@ -176,7 +186,8 @@ const deckCards = [
   {
     'kind': 'Word',
     'front': 'What is a solicitor?',
-    'back': 'A lawyer who handles property and contracts. It’s why Jonathan is sent to the Count at all.',
+    'back':
+        'A lawyer who handles property and contracts. It’s why Jonathan is sent to the Count at all.',
     'source': 'Chapter 1',
   },
   {
@@ -228,37 +239,43 @@ const minaStates = [
   {
     'from': 1,
     'mood': 'A name in a journal',
-    'note': 'Jonathan writes to her every day. We know her only by how much he misses her.',
+    'note':
+        'Jonathan writes to her every day. We know her only by how much he misses her.',
     'unease': .1,
   },
   {
     'from': 5,
     'mood': 'Practising for a life',
-    'note': 'She teaches, and she’s learning shorthand and typing so she can work beside Jonathan.',
+    'note':
+        'She teaches, and she’s learning shorthand and typing so she can work beside Jonathan.',
     'unease': .12,
   },
   {
     'from': 7,
     'mood': 'Waiting for a letter',
-    'note': 'Whitby is lovely, and Jonathan has stopped writing. She watches the sea for both reasons.',
+    'note':
+        'Whitby is lovely, and Jonathan has stopped writing. She watches the sea for both reasons.',
     'unease': .45,
   },
   {
     'from': 8,
     'mood': 'Running in the dark',
-    'note': 'She crosses the town at night, barefoot at the end, to bring Lucy home from the cliff.',
+    'note':
+        'She crosses the town at night, barefoot at the end, to bring Lucy home from the cliff.',
     'unease': .9,
   },
   {
     'from': 9,
     'mood': 'Married at a bedside',
-    'note': 'She finds Jonathan broken in Budapest, marries him, and seals his journal unread.',
+    'note':
+        'She finds Jonathan broken in Budapest, marries him, and seals his journal unread.',
     'unease': .4,
   },
   {
     'from': 13,
     'mood': 'Ready to open it',
-    'note': 'She has now seen the fear for herself. The sealed journal is starting to look like evidence.',
+    'note':
+        'She has now seen the fear for herself. The sealed journal is starting to look like evidence.',
     'unease': .72,
   },
 ];
@@ -272,7 +289,8 @@ const forkChoices = [
 const forkEndings = [
   {
     'title': 'She knows before anyone',
-    'story': 'The word “Count” means something to Mina weeks earlier. When Lucy’s letters turn strange, she doesn’t write back. She takes the train.',
+    'story':
+        'The word “Count” means something to Mina weeks earlier. When Lucy’s letters turn strange, she doesn’t write back. She takes the train.',
     'changes': [
       {
         'who': 'Lucy',
@@ -287,7 +305,8 @@ const forkEndings = [
   },
   {
     'title': 'The professor gets his proof',
-    'story': 'Van Helsing has a theory he’s embarrassed to say aloud. Now he has a witness, dates, and an address in England.',
+    'story':
+        'Van Helsing has a theory he’s embarrassed to say aloud. Now he has a witness, dates, and an address in England.',
     'changes': [
       {
         'who': 'Van Helsing',
@@ -302,7 +321,8 @@ const forkEndings = [
   },
   {
     'title': 'Nobody ever finds out',
-    'story': 'Jonathan sleeps better for a month. Then he sees the face in Piccadilly, and there’s nothing left to show that he ever told the truth.',
+    'story':
+        'Jonathan sleeps better for a month. Then he sees the face in Piccadilly, and there’s nothing left to show that he ever told the truth.',
     'changes': [
       {
         'who': 'Jonathan',
@@ -336,7 +356,8 @@ const nextBooks = [
     'heart': .5,
     'strange': .75,
     'long': .4,
-    'why': 'Another charming man who doesn’t age. The horror happens in a drawing room.',
+    'why':
+        'Another charming man who doesn’t age. The horror happens in a drawing room.',
   },
   {
     'title': 'The Time Machine',
@@ -346,7 +367,8 @@ const nextBooks = [
     'heart': .15,
     'strange': 1.0,
     'long': .08,
-    'why': 'A witness nobody believes, and something that only comes out after dark.',
+    'why':
+        'A witness nobody believes, and something that only comes out after dark.',
   },
   {
     'title': 'Moby-Dick',
@@ -356,7 +378,8 @@ const nextBooks = [
     'heart': .25,
     'strange': .45,
     'long': 1.0,
-    'why': 'If the Demeter was your favourite part, this is a whole book of that ship.',
+    'why':
+        'If the Demeter was your favourite part, this is a whole book of that ship.',
   },
   {
     'title': 'The Call of the Wild',
@@ -376,7 +399,8 @@ const nextBooks = [
     'heart': .6,
     'strange': 0.0,
     'long': .5,
-    'why': 'Lucy had three proposals in one day. Elizabeth’s arrive further apart, and funnier.',
+    'why':
+        'Lucy had three proposals in one day. Elizabeth’s arrive further apart, and funnier.',
   },
   {
     'title': 'A Room with a View',
@@ -386,7 +410,8 @@ const nextBooks = [
     'heart': .42,
     'strange': .05,
     'long': .28,
-    'why': 'After all that fog, some Italian sun and a very different open window.',
+    'why':
+        'After all that fog, some Italian sun and a very different open window.',
   },
   {
     'title': 'The Awakening',
@@ -396,7 +421,8 @@ const nextBooks = [
     'heart': .95,
     'strange': .1,
     'long': .15,
-    'why': 'Short and quietly shattering. A woman, the sea, and a life she didn’t choose.',
+    'why':
+        'Short and quietly shattering. A woman, the sea, and a life she didn’t choose.',
   },
   {
     'title': 'The Great Gatsby',
@@ -431,7 +457,8 @@ const nextBooks = [
 ];
 
 const passage = {
-  'text': '4 August.—Still fog, which the sunrise cannot pierce. I know there is sunrise because I am a sailor, why else I know not.',
+  'text':
+      '4 August.—Still fog, which the sunrise cannot pierce. I know there is sunrise because I am a sailor, why else I know not.',
   'mark': 'I know there is sunrise because I am a sailor',
   'source': 'Log of the Demeter, Chapter 7',
 };

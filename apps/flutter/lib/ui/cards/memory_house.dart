@@ -236,7 +236,7 @@ class _MemoryHouseState extends State<MemoryHouse> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: type(13, weight: FontWeight.w600).copyWith(
-                    shadows: const [Shadow(color: Colors.black, blurRadius: 6)],
+                    shadows: const [Shadow(blurRadius: 6)],
                   ),
                 ),
               ),

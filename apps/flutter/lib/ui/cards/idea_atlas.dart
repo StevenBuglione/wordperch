@@ -267,8 +267,9 @@ class _Sky extends CustomPainter {
       final path = bend(spot(a), spot(b));
       final metric = path.computeMetrics().first;
       final part = metric.extractPath(0, metric.length * t);
-      final shader = LinearGradient(colors: [hue(a), hue(b)])
-          .createShader(Rect.fromPoints(spot(a), spot(b)).inflate(1));
+      final shader = LinearGradient(
+        colors: [hue(a), hue(b)],
+      ).createShader(Rect.fromPoints(spot(a), spot(b)).inflate(1));
       canvas.drawPath(
         part,
         Paint()

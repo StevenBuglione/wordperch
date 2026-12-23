@@ -37,7 +37,8 @@ const stageRooms = [
           {'tone': 'k', 'd': 'R-35 -95 70 90 1'},
           {
             'tone': 'y',
-            'd': 'M-35 -95 H35 V-70 L16 -82 L6 -64 L-8 -84 L-20 -60 Z M-35 -5 V-34 L-16 -22 L-4 -36 L8 -16 L22 -30 L35 -20 V-5 Z',
+            'd':
+                'M-35 -95 H35 V-70 L16 -82 L6 -64 L-8 -84 L-20 -60 Z M-35 -5 V-34 L-16 -22 L-4 -36 L8 -16 L22 -30 L35 -20 V-5 Z',
           },
         ],
       },
@@ -113,7 +114,8 @@ final stageBeats = [
     'label': 'Midnight',
     'detail': '17 Sept',
     'title': 'Lucy can’t sleep',
-    'text': 'She’s alone and afraid of the flapping at her window. Her mother hears her, and comes in.',
+    'text':
+        'She’s alone and afraid of the flapping at her window. Her mother hears her, and comes in.',
     'who': [
       _in('lucy', 'bedroom', 30, 58),
       _in('mother', 'bedroom', 74, 74, 'stand', true),
@@ -123,7 +125,8 @@ final stageBeats = [
     'label': 'Company',
     'detail': 'Her mother stays',
     'title': 'Side by side',
-    'text': 'Mrs. Westenra gets into the bed. For a little while, they’re both less frightened.',
+    'text':
+        'Mrs. Westenra gets into the bed. For a little while, they’re both less frightened.',
     'who': [
       _in('lucy', 'bedroom', 18, 60, 'sit'),
       _in('mother', 'bedroom', 42, 60, 'sit', true),
@@ -135,7 +138,7 @@ final stageBeats = [
     'title': 'A head through the glass',
     'text': 'The window smashes. In the gap is the head of a great grey wolf.',
     'who': [
-      _in('lucy', 'bedroom', 16, 64, 'stand'),
+      _in('lucy', 'bedroom', 16, 64),
       _in('mother', 'bedroom', 42, 64, 'reach'),
       _in('wolf', 'bedroom', 80, 30, 'stand', true),
     ],
@@ -144,7 +147,8 @@ final stageBeats = [
     'label': 'The flowers',
     'detail': 'The garlic is torn off',
     'title': 'Her mother falls',
-    'text': 'Mrs. Westenra clutches at the garlic flowers, tears them from Lucy’s neck, and dies of fright.',
+    'text':
+        'Mrs. Westenra clutches at the garlic flowers, tears them from Lucy’s neck, and dies of fright.',
     'who': [
       _in('lucy', 'bedroom', 20, 66, 'kneel'),
       _in('mother', 'bedroom', 56, 66, 'lie'),
@@ -154,7 +158,8 @@ final stageBeats = [
     'label': 'The maids',
     'detail': 'Four of them',
     'title': 'Help arrives',
-    'text': 'Four maids run in, terrified. Lucy sends them down to the dining room for a glass of wine each.',
+    'text':
+        'Four maids run in, terrified. Lucy sends them down to the dining room for a glass of wine each.',
     'who': [
       _in('lucy', 'bedroom', 12, 78),
       _in('mother', 'bedroom', 34, 54, 'lie'),
@@ -169,7 +174,8 @@ final stageBeats = [
     'detail': 'Too quiet',
     'room': 'dining',
     'title': 'Nobody answers',
-    'text': 'Lucy goes to look. All four are asleep on the floor. The wine smells of laudanum.',
+    'text':
+        'Lucy goes to look. All four are asleep on the floor. The wine smells of laudanum.',
     'who': [
       _in('lucy', 'dining', 50, 80, 'reach'),
       _in('mother', 'bedroom', 34, 54, 'lie'),
@@ -181,7 +187,8 @@ final stageBeats = [
     'detail': 'She writes it down',
     'room': 'bedroom',
     'title': 'Nobody is coming',
-    'text': 'Back in her room with the window open, she writes everything down and hides the paper in her dress.',
+    'text':
+        'Back in her room with the window open, she writes everything down and hides the paper in her dress.',
     'who': [
       _in('lucy', 'bedroom', 76, 70, 'sit'),
       _in('mother', 'bedroom', 34, 54, 'lie'),
@@ -291,7 +298,8 @@ final stageBeatsTwo = [
     'detail': 'Chapter 11',
     'room': 'deck',
     'title': 'Jim wants an apple',
-    'text': 'The barrel is almost empty, so he climbs right in. The ship rocks him half asleep.',
+    'text':
+        'The barrel is almost empty, so he climbs right in. The ship rocks him half asleep.',
     'who': [
       _in('jim', 'deck', 46, 66, 'reach', true),
       _in('silver', 'galley', 50, 70),
@@ -303,7 +311,8 @@ final stageBeatsTwo = [
     'detail': 'Someone heavy sits down',
     'room': 'deck',
     'title': 'A voice he knows',
-    'text': 'Long John Silver leans on the barrel. He doesn’t know who’s inside it.',
+    'text':
+        'Long John Silver leans on the barrel. He doesn’t know who’s inside it.',
     'who': [
       _in('jim', 'deck', 30, 50, 'sit'),
       _in('silver', 'deck', 50, 74),
@@ -331,7 +340,8 @@ final stageBeatsTwo = [
     'detail': 'Rum, not apples',
     'room': 'deck',
     'title': 'Dick goes for rum instead',
-    'text': 'Silver asks for an apple. Hands says no, have rum. Inside the barrel, Jim breathes again.',
+    'text':
+        'Silver asks for an apple. Hands says no, have rum. Inside the barrel, Jim breathes again.',
     'who': [
       _in('jim', 'deck', 30, 50, 'sit'),
       _in('silver', 'deck', 50, 74),
@@ -345,9 +355,10 @@ final stageBeatsTwo = [
     'detail': 'Everyone runs forward',
     'room': 'deck',
     'title': 'Saved by an island',
-    'text': 'The lookout shouts, the crew rush to the bow, and Jim slips out behind them.',
+    'text':
+        'The lookout shouts, the crew rush to the bow, and Jim slips out behind them.',
     'who': [
-      _in('jim', 'deck', 16, 82, 'stand'),
+      _in('jim', 'deck', 16, 82),
       _in('silver', 'deck', 62, 60, 'reach'),
       _in('dick', 'deck', 78, 78, 'reach'),
       _in('hands', 'deck', 92, 60, 'reach'),
@@ -359,7 +370,8 @@ final stageBeatsTwo = [
     'detail': 'Chapter 12',
     'room': 'cabin',
     'title': 'Jim tells them everything',
-    'text': 'The doctor, the squire and the captain listen. Now they know who they can’t trust.',
+    'text':
+        'The doctor, the squire and the captain listen. Now they know who they can’t trust.',
     'who': [
       _in('jim', 'cabin', 30, 92, 'reach'),
       _in('livesey', 'cabin', 12, 58),

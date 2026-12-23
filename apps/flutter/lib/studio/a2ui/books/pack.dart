@@ -38,7 +38,7 @@ class BookPack {
 
   late final scenes = [
     for (final card in _cards)
-      if (card(this) case final scene?) scene,
+      ?card(this),
   ];
 
   StudioScene scene(String name, String heading, String about, Play play) =>

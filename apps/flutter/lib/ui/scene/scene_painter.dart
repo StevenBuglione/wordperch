@@ -284,8 +284,9 @@ class ScenePainter extends CustomPainter {
       Paint()
         ..blendMode = BlendMode.plus
         ..shader = ui.Gradient.radial(center, reach, [
-          const Color(0xffffb35c)
-              .withValues(alpha: shown * (.16 + b.light.dark * .55)),
+          const Color(
+            0xffffb35c,
+          ).withValues(alpha: shown * (.16 + b.light.dark * .55)),
           const Color(0x00ffb35c),
         ]),
     );

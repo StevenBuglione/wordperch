@@ -95,7 +95,8 @@ const _savings = <String, Object?>{
     {'from': 0, 'text': 'After {years}, {money} has become {result}.'},
     {
       'from': 1000,
-      'text': 'You added nothing after the first day, and {money} still became {result}.',
+      'text':
+          'You added nothing after the first day, and {money} still became {result}.',
     },
   ],
   'source': 'An idea Benjamin Franklin liked. The numbers are examples',

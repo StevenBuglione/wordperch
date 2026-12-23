@@ -38,12 +38,14 @@ const _gate = <_Line>[
   ),
   (
     asked: 'So who drew the second one?',
-    answered: 'Jory says one was made for the pilot and one for the keeper. The book hasn’t told you who held the pen, but look at the empty corner where her mother always put a compass rose.',
+    answered:
+        'Jory says one was made for the pilot and one for the keeper. The book hasn’t told you who held the pen, but look at the empty corner where her mother always put a compass rose.',
     cutAt: .7,
   ),
   (
     asked: 'Wait, her mother drew it?',
-    answered: 'It hints at that. Her mother always marked that corner, and here it’s blank. I won’t say more than chapter one does.',
+    answered:
+        'It hints at that. Her mother always marked that corner, and here it’s blank. I won’t say more than chapter one does.',
     cutAt: null,
   ),
 ];
@@ -51,12 +53,14 @@ const _gate = <_Line>[
 const _any = <_Line>[
   (
     asked: 'What should I be noticing here?',
-    answered: 'Watch what people avoid saying. The story keeps coming back to the same question in slightly different words, and nobody answers it.',
+    answered:
+        'Watch what people avoid saying. The story keeps coming back to the same question in slightly different words, and nobody answers it.',
     cutAt: null,
   ),
   (
     asked: 'Does it get answered?',
-    answered: 'Not by your place in the book, so I’ll leave it there. You’re close, though.',
+    answered:
+        'Not by your place in the book, so I’ll leave it there. You’re close, though.',
     cutAt: null,
   ),
 ];

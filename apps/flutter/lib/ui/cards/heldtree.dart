@@ -233,8 +233,9 @@ class _Tree extends CustomPainter {
         canvas.drawOval(
           Rect.fromCenter(center: p, width: 13, height: 6),
           Paint()
-            ..color = const Color(0xffa9794c)
-                .withValues(alpha: math.sin(fall * math.pi)),
+            ..color = const Color(
+              0xffa9794c,
+            ).withValues(alpha: math.sin(fall * math.pi)),
         );
       }
       if (chosen) {

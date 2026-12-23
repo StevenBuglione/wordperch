@@ -148,7 +148,6 @@ class _LoomState extends State<Loom> with SingleTickerProviderStateMixin {
                   child: AnimatedBuilder(
                     animation: spot,
                     builder: (context, _) => Stack(
-                      clipBehavior: Clip.hardEdge,
                       children: [
                         Positioned.fill(
                           child: CustomPaint(

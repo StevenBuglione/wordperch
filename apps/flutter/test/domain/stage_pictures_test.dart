@@ -146,6 +146,20 @@ void main() {
       expect(scene.resting, ['b', 'd']);
     });
 
+    test('one lit name brings the tie to the focus, or its own ties', () {
+      final toFocus = tieScene(nodes, links, 'a', lit: {'c'});
+      expect((toFocus.head, toFocus.beside), ('a', ['c']));
+      final its = tieScene(nodes, links, 'c', lit: {'c'});
+      expect((its.head, its.beside), ('c', ['a']));
+      final round = [
+        link('a', 'b', cause: true),
+        link('b', 'c', cause: true),
+        link('c', 'a', cause: true),
+      ];
+      final next = tieScene(nodes, round, null, lit: {'b'}, ring: true);
+      expect((next.head, next.beside), ('b', ['c']));
+    });
+
     test('with nobody singled out, the focus leads everyone', () {
       final scene = tieScene(nodes, links, 'b');
       expect(scene.head, 'b');

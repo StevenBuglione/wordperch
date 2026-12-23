@@ -149,32 +149,38 @@ const familySteps = [
   {
     'label': 'Two houses',
     'detail': 'Wuthering Heights and the Grange',
-    'note': 'The Earnshaws live up on the moor. The Lintons live down in the valley. Each family has a son and a daughter.',
+    'note':
+        'The Earnshaws live up on the moor. The Lintons live down in the valley. Each family has a son and a daughter.',
   },
   {
     'label': '1771',
     'detail': 'A boy with one name',
-    'note': 'Mr. Earnshaw brings home a homeless boy from Liverpool. They call him Heathcliff, and it’s the only name he ever has.',
+    'note':
+        'Mr. Earnshaw brings home a homeless boy from Liverpool. They call him Heathcliff, and it’s the only name he ever has.',
   },
   {
     'label': '1783',
     'detail': 'Catherine marries Edgar',
-    'note': 'Catherine loves Heathcliff but marries Edgar Linton. The first Catherine changes her last name.',
+    'note':
+        'Catherine loves Heathcliff but marries Edgar Linton. The first Catherine changes her last name.',
   },
   {
     'label': '1784',
     'detail': 'One name, twice',
-    'note': 'Catherine has a daughter and dies hours later. The baby is named Catherine too. That same year, Heathcliff and Isabella have a son.',
+    'note':
+        'Catherine has a daughter and dies hours later. The baby is named Catherine too. That same year, Heathcliff and Isabella have a son.',
   },
   {
     'label': '1801',
     'detail': 'A forced marriage',
-    'note': 'Heathcliff makes young Cathy marry his son. She becomes Catherine Heathcliff, the name her mother never had.',
+    'note':
+        'Heathcliff makes young Cathy marry his son. She becomes Catherine Heathcliff, the name her mother never had.',
   },
   {
     'label': '1803',
     'detail': 'Back to the start',
-    'note': 'Cathy will marry her cousin Hareton. She’ll be Catherine Earnshaw, exactly where the first Catherine began.',
+    'note':
+        'Cathy will marry her cousin Hareton. She’ll be Catherine Earnshaw, exactly where the first Catherine began.',
   },
 ];
 
@@ -224,7 +230,8 @@ const familyPeople = [
     'size': 58,
     'color': 0xffd9503f,
     'full': 'Catherine, the mother',
-    'about': 'Born Earnshaw. She loves Heathcliff, marries Edgar, and dies in 1784. If the story is before then, it’s her.',
+    'about':
+        'Born Earnshaw. She loves Heathcliff, marries Edgar, and dies in 1784. If the story is before then, it’s her.',
   },
   {
     'id': 'edgar',
@@ -234,7 +241,8 @@ const familyPeople = [
     'step': 0,
     'gone': 5,
     'color': 0xff6fa3c9,
-    'about': 'Gentle and well off. He marries the first Catherine and raises the second.',
+    'about':
+        'Gentle and well off. He marries the first Catherine and raises the second.',
   },
   {
     'id': 'isabella',
@@ -255,7 +263,8 @@ const familyPeople = [
     'gone': 5,
     'size': 58,
     'color': 0xff4a4350,
-    'about': 'He gives his only name to a wife and a son, and spends his life on revenge.',
+    'about':
+        'He gives his only name to a wife and a son, and spends his life on revenge.',
   },
   {
     'id': 'hareton',
@@ -264,7 +273,8 @@ const familyPeople = [
     'y': .84,
     'step': 2,
     'color': 0xffc98a4d,
-    'about': 'Hindley’s son, raised by Heathcliff and never taught to read, until Cathy.',
+    'about':
+        'Hindley’s son, raised by Heathcliff and never taught to read, until Cathy.',
   },
   {
     'id': 'cathy',
@@ -275,7 +285,8 @@ const familyPeople = [
     'size': 58,
     'color': 0xffe8a13a,
     'full': 'Cathy, the daughter',
-    'about': 'Born Linton in 1784. She’s warmer than her mother and just as stubborn. If Hareton is there, it’s her.',
+    'about':
+        'Born Linton in 1784. She’s warmer than her mother and just as stubborn. If Hareton is there, it’s her.',
   },
   {
     'id': 'linton',
@@ -286,7 +297,8 @@ const familyPeople = [
     'gone': 5,
     'color': 0xff93a9b8,
     'full': 'Linton Heathcliff',
-    'about': 'Heathcliff and Isabella’s sickly son. Linton is his first name, taken from his mother’s family.',
+    'about':
+        'Heathcliff and Isabella’s sickly son. Linton is his first name, taken from his mother’s family.',
   },
 ];
 

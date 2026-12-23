@@ -426,8 +426,9 @@ class _HallPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
-        ..color = const Color(0xff1d1610)
-            .withValues(alpha: (cracks - .5) * 1.6),
+        ..color = const Color(
+          0xff1d1610,
+        ).withValues(alpha: (cracks - .5) * 1.6),
     );
   }
 

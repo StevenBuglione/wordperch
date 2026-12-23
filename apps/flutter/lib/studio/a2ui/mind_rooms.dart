@@ -12,7 +12,8 @@ const _darwin = <String, Object?>{
     {
       'room': 'Front hall',
       'tint': 'brown',
-      'idea': 'Breeders made every fancy pigeon from one wild bird, just by choosing.',
+      'idea':
+          'Breeders made every fancy pigeon from one wild bird, just by choosing.',
       'scene': {
         'place': 'hall',
         'hour': 'day',

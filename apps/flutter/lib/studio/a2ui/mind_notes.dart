@@ -141,7 +141,8 @@ Future<void> _answerBack(MockAgent agent) async {
     {
       'note': {
         'when': 'Today, Chapter 13',
-        'text': 'Mina never told Lucy how worried she was. I think she was protecting her.',
+        'text':
+            'Mina never told Lucy how worried she was. I think she was protecting her.',
         'mark': 'never told Lucy',
       },
       'other': _against,
@@ -256,7 +257,8 @@ Future<void> _changed(MockAgent agent) async {
           'chapter': 2,
           'feel': .06,
           'word': 'Charming',
-          'text': 'Lonely old man. He wants someone to talk to, and he’s a perfect host.',
+          'text':
+              'Lonely old man. He wants someone to talk to, and he’s a perfect host.',
         },
         {
           'chapter': 2,
@@ -287,7 +289,8 @@ Future<void> _changed(MockAgent agent) async {
           'chapter': 13,
           'feel': .98,
           'word': 'Terrifying',
-          'text': 'Younger, in daylight, in the middle of London. Nobody looks twice.',
+          'text':
+              'Younger, in daylight, in the middle of London. Nobody looks twice.',
         },
       ],
     },
@@ -309,7 +312,8 @@ Future<void> _livingNote(MockAgent agent) async {
       }),
       part('title', 'Heading', {'text': 'Who is really in danger?'}),
       part('one', 'LiveProse', {
-        'text': 'I started this page to keep the names straight. By Chapter {chapter} I’ve met {people}, and {danger}.',
+        'text':
+            'I started this page to keep the names straight. By Chapter {chapter} I’ve met {people}, and {danger}.',
         'facts': at('/facts'),
         'chapter': at('/chapter'),
       }),

@@ -269,8 +269,9 @@ class Ground {
         canvas.drawPath(
           bump,
           Paint()
-            ..shader = LinearGradient(colors: [light, dark])
-                .createShader(bump.getBounds()),
+            ..shader = LinearGradient(
+              colors: [light, dark],
+            ).createShader(bump.getBounds()),
         );
       default:
         final w = 9.0 + n % 5, h = 7.0 + n % 4;

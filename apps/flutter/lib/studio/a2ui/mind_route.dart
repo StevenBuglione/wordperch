@@ -81,7 +81,8 @@ const _whitby = <String, Object?>{
       'hour': 'day',
       'thing': 'bridge',
       'name': 'The 199 steps',
-      'text': 'Cross the bridge, then climb slowly. Turn round halfway for the red roofs.',
+      'text':
+          'Cross the bridge, then climb slowly. Turn round halfway for the red roofs.',
       'wet': 'The stone gets slippery. Take the railing side.',
       'x': 56,
       'y': 58,
@@ -263,7 +264,8 @@ const _fogg = <String, Object?>{
       'thing': 'clock',
       'name': 'London',
       'by': 'train',
-      'text': 'Phileas Fogg bets he can circle the world, and leaves that same night.',
+      'text':
+          'Phileas Fogg bets he can circle the world, and leaves that same night.',
       'wet': 'It’s raining in London. Nobody’s surprised.',
       'lat': 51.5,
       'lon': -.13,

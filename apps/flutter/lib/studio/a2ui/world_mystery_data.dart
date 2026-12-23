@@ -14,7 +14,8 @@ const casePapers = [
     'id': 'log',
     'kind': 'log',
     'head': 'Log of the Demeter',
-    'text': 'Another man missing. We’re all afraid now. Fifty boxes of earth in the hold. No one knows why.',
+    'text':
+        'Another man missing. We’re all afraid now. Fifty boxes of earth in the hold. No one knows why.',
     'date': 'July',
     'day': 716,
     'x': 196.0,
@@ -25,7 +26,8 @@ const casePapers = [
     'id': 'news',
     'kind': 'news',
     'head': 'The great storm at Whitby',
-    'text': 'A strange ship ran ashore with a dead man lashed to the wheel. A huge dog leapt from the bow.',
+    'text':
+        'A strange ship ran ashore with a dead man lashed to the wheel. A huge dog leapt from the bow.',
     'date': '8 August',
     'day': 808,
     'x': 26.0,
@@ -36,7 +38,8 @@ const casePapers = [
     'id': 'mina',
     'kind': 'letter',
     'head': 'My journal',
-    'text': 'Lucy walked in her sleep again. She has two tiny red marks on her throat.',
+    'text':
+        'Lucy walked in her sleep again. She has two tiny red marks on her throat.',
     'date': '11 August',
     'day': 811,
     'x': 206.0,
@@ -58,7 +61,8 @@ const casePapers = [
     'id': 'wolf',
     'kind': 'news',
     'head': 'The escaped wolf',
-    'text': 'A grey wolf broke out of the zoo. It was back by morning, its head cut by broken glass.',
+    'text':
+        'A grey wolf broke out of the zoo. It was back by morning, its head cut by broken glass.',
     'date': '18 September',
     'day': 918,
     'x': 208.0,
@@ -71,22 +75,26 @@ const caseLinks = [
   {
     'a': 'log',
     'b': 'news',
-    'note': 'The same ship. The boxes in the hold came ashore at Whitby, and so did whatever was with them.',
+    'note':
+        'The same ship. The boxes in the hold came ashore at Whitby, and so did whatever was with them.',
   },
   {
     'a': 'news',
     'b': 'mina',
-    'note': 'Three nights apart, on the same cliff. The dog ran toward the churchyard where Mina found Lucy.',
+    'note':
+        'Three nights apart, on the same cliff. The dog ran toward the churchyard where Mina found Lucy.',
   },
   {
     'a': 'wolf',
     'b': 'wire',
-    'note': 'The telegram came a day late. On the night it was meant to protect, a wolf broke Lucy’s window.',
+    'note':
+        'The telegram came a day late. On the night it was meant to protect, a wolf broke Lucy’s window.',
   },
   {
     'a': 'jonathan',
     'b': 'log',
-    'note': 'The Count made Jonathan write this and pick a false date. By the time the ship sailed, no one was looking for him.',
+    'note':
+        'The Count made Jonathan write this and pick a false date. By the time the ship sailed, no one was looking for him.',
   },
 ];
 
@@ -105,7 +113,8 @@ const secrets = [
     'short': 'Castle',
     'since': 2,
     'title': 'What happened in the castle',
-    'detail': 'Mina holds the answer in her hands. She promised not to read Jonathan’s journal.',
+    'detail':
+        'Mina holds the answer in her hands. She promised not to read Jonathan’s journal.',
     'knows': [
       {'who': 'you', 'since': 2},
       {'who': 'jonathan', 'since': 2},
@@ -128,7 +137,8 @@ const secrets = [
     'short': 'Bites',
     'since': 8,
     'title': 'What’s draining Lucy',
-    'detail': 'Van Helsing suspects something and won’t say it. Dr. Seward sees the marks and is baffled.',
+    'detail':
+        'Van Helsing suspects something and won’t say it. Dr. Seward sees the marks and is baffled.',
     'knows': [
       {'who': 'you', 'since': 8},
       {'who': 'helsing', 'since': 10},
@@ -139,7 +149,8 @@ const secrets = [
     'short': 'London',
     'since': 13,
     'title': 'The Count is in London',
-    'detail': 'Jonathan sees him and then forgets. The one witness doesn’t trust his own eyes.',
+    'detail':
+        'Jonathan sees him and then forgets. The one witness doesn’t trust his own eyes.',
     'knows': [
       {'who': 'you', 'since': 13},
       {'who': 'jonathan', 'since': 13, 'level': .5},
@@ -154,14 +165,16 @@ const lastArcs = [
     'to': 26,
     'before': 'Mina is teaching herself shorthand and typing.',
     'mark': 'you underlined this',
-    'after': 'It’s her typed records, and her reasoning, that work out which way the Count is fleeing.',
+    'after':
+        'It’s her typed records, and her reasoning, that work out which way the Count is fleeing.',
   },
   {
     'from': 4,
     'to': 23,
     'before': 'Fifty boxes of earth in the castle chapel.',
     'mark': 'you wrote “why earth?”',
-    'after': 'He has to rest in them. The hunt is for the boxes, one by one, until a single box is left.',
+    'after':
+        'He has to rest in them. The hunt is for the boxes, one by one, until a single box is left.',
   },
   {
     'from': 12,
@@ -175,6 +188,7 @@ const lastArcs = [
     'to': 21,
     'before': 'Renfield is waiting for his “Master”.',
     'mark': 'you guessed he’d turn',
-    'after': 'He does. He tries to hold the Count back for Mina’s sake, and it kills him.',
+    'after':
+        'He does. He tries to hold the Count back for Mina’s sake, and it kills him.',
   },
 ];

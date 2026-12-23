@@ -298,7 +298,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
 
   List<String> get _able => [
     for (final action in agent.actions)
-      if (deeds != null && VoiceDeeds.can.contains(action) ||
+      if ((deeds?.able.contains(action) ?? false) ||
           actions.containsKey(action))
         action,
   ];
