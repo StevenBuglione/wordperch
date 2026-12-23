@@ -216,10 +216,12 @@ class BookChapters extends StatelessWidget {
     this.inset,
     this.open, {
     this.heading,
+    this.preparing = false,
     super.key,
   });
   final Details detail;
   final double inset;
+  final bool preparing;
   final ValueChanged<String> open;
   final Widget? heading;
 
@@ -236,11 +238,14 @@ class BookChapters extends StatelessWidget {
           children: [
             ?heading,
             gap(14),
-            text(
-              context.words.libraryBookNoChapters,
-              d.couch ? 24 : 15,
-              color: muted,
-            ),
+            if (preparing)
+              const Center(child: CircularProgressIndicator.adaptive())
+            else
+              text(
+                context.words.libraryBookNoChapters,
+                d.couch ? 24 : 15,
+                color: muted,
+              ),
           ],
         ),
       );
