@@ -18,7 +18,9 @@ import 'package:wordperch_playground/domain/store_build.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/device_style.dart';
+import 'package:wordperch_playground/reader/focus/frame.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
+import 'package:wordperch_playground/reader/reading_session.dart';
 import 'package:wordperch_playground/reader/settings/heading.dart';
 import 'package:wordperch_playground/reader/shelves.dart';
 import 'package:wordperch_playground/studio/chat_preview/server.dart';
@@ -145,6 +147,9 @@ class PhoneTour {
       () => runZoned(visit, zoneValues: {Biometrics: SampleFace()}),
     );
   }
+
+  ReadingSession get focused =>
+      tester.widget<FocusFrame>(find.byType(FocusFrame)).r;
 
   LibrarySession get session =>
       tester.widget<DiscoveryView>(find.byType(DiscoveryView)).session;
