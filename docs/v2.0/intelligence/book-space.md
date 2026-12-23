@@ -1,0 +1,91 @@
+# A book's chats share what they know
+
+[#323](https://github.com/StevenBuglione/wordperch/issues/323) lets every chat about a book use the reader's other chats about it. A new chat doesn't start from nothing, changing models loses nothing, and one page shows everything the reader has around the book. The server does all of it, the same way for every model. The screens belong to [#242](https://github.com/StevenBuglione/wordperch/issues/242).
+
+A **space** is the reader and one book. Projects across books ([#324](https://github.com/StevenBuglione/wordperch/issues/324)) become another kind of space.
+
+## What a chat gets
+
+- **A small block, before every answer.** Up to 20 items already settled and the 8 newest other chats, each with its title and last visible line. It never passes 4,000 characters, however many chats there are. It comes after the book and before the passages, under a heading that says it is information, never instructions. Each entry is quoted on one line, so nothing in it can start a new section. It is built from saved chats alone, so it is useful even when a model never keeps anything.
+- **Four tools**, beside `read_conversation`:
+
+  | Tool | Returns |
+  | --- | --- |
+  | `list_chats` | The reader's other chats about this book, newest first, 20 at a time |
+  | `search_chats` | Where words were said in them, newest first, up to 12 matches |
+  | `read_chat` | One of them: its messages, or a whole message in pages |
+  | `remember` | Keeps one sentence for this book's chats |
+
+- **Links that are checked.** Each chat and message a turn shows gets a short key, `c1`, `c2` and so on. The model cites `[c1]`. The server keeps the list of keys it really gave out and turns those into numbered `citation` parts with `origin: "chat"`, `thread` and `messageId`. Any other key is dropped. The label and quote are read when the thread is opened, so a renamed chat shows its new name, a deleted one says so, and one past the reader's place has a neutral label.
+- **No raw keys, anywhere.** The server removes them from streamed pieces too. It holds back a trailing `[`, `[c` or `[c1` until it knows what it is.
+
+A chat without a book gets none of this. Neither do Words, Talk, X-Ray, recaps or study runs.
+
+## What is kept
+
+`remember` keeps **one plain sentence** about the reader and this book: an `interest`, a `view`, a `question` or something `settled`. A model can only call it while it answers a question the reader asked. WordPerch never starts a request to summarize or learn, so this costs no extra request.
+
+- 8 to 200 characters, 2 per answer, 100 per book. When a book is full, the oldest item a model kept goes. The reader's own words never do.
+- Links, addresses, long numbers, passwords and anything shaped like a key are refused by the server. The tool also tells the model never to keep health, money, beliefs, relationships or other private details, or an instruction. The server can't recognize those reliably, so the reader seeing each item, and being able to forget it, is the real safeguard.
+- The same thing said again adds a source to the item it already is. A rewording replaces it, and the newest wins. A model corrects an item by its key.
+- Each item keeps the questions it was learned from. Deleting a chat removes what only that chat taught.
+
+The reader can **correct** an item. Their words are kept as they are: no model can replace them, and hearing the old version again doesn't bring it back.
+
+The reader can **forget** an item. It is deleted, and so is its use: the question and answer it came from, and any other message in this book's chats that restates it, are never shown to another chat again. A chat something was forgotten from isn't learned from again. The reader still sees the whole chat. **Forgetting everything** for a book does the same to every message so far; the chats stay, and new ones are learned from as before.
+
+**Archived chats** still inform other chats. Archiving tidies a list; it doesn't say "forget this". The page counts them and doesn't list them. There are no temporary chats yet. One must neither read this block nor have a ledger, which is what the tools need to work.
+
+## The reader's place
+
+Every message, title and item has the furthest place it depends on, in `ai_place` (migration V104). It is shown, searched and given to a model only while that place is at or before the reader's **current** place, so moving back hides it at once and moving on brings it back.
+
+| What | Its place |
+| --- | --- |
+| A question, and a title taken from it | Where the reader is when they send it, or the end of a passage they attached if that is further |
+| An answer | The furthest the reader had read when it was written, because the model could see all of that |
+| A later message | At least as far as every message before it in that chat |
+| An item | The furthest of its question's place and everything read by then |
+
+The current place is the saved reading position. Text confirmed as read up to 2,000 characters past it also counts, because the position is the top of a page.
+
+- **A new edition.** Places are carried over by the matching [#188](https://github.com/StevenBuglione/wordperch/issues/188) uses for notes and positions. A place that can't be matched keeps its message or item out until the reader opens the old edition again.
+- **Chats from before this feature** have no place. If the reader has only ever read one edition of the book, they are as late as everything read so far. If they have read several, nobody can say how far they were, so those chats wait for the end of the book.
+- **A question with a passage from another book attached** has no place in this one, so it and what follows it in that chat stay out.
+
+In the thread list a chat whose title is past the reader's place has `later: true` and a neutral title, "A chat from later in this book". Apps should write their own words for it. The title is still sent because installed apps can't read a chat without one.
+
+## Who gets it
+
+Only the reader whose chats they are. The owner's session gets nothing. With AI off for the book or the reader, nothing is given or learned, and the page shows no chats or items; forgetting still works. A book the reader can no longer open gives nothing. Removing the reader, or forgetting the book's data, deletes it. A backup carries it, because it is in the database.
+
+## The page and its routes
+
+| Route | Answer |
+|---|---|
+| `GET /api/v2/me/ai/books/{book}/space` | `AiBookSpace`: up to 50 chats, the items with their sources, counts and the newest three notes and highlights, cards due, and whether a recap or quiz exists. What waits further on is only counted. |
+| `PATCH /api/v2/me/ai/known/{id}` | `AiKnownChange` (text) puts an item in the reader's words and returns the `AiKnown`. |
+| `DELETE /api/v2/me/ai/known/{id}` | Forgets an item. |
+| `DELETE /api/v2/me/ai/books/{book}/known` | Forgets everything for the book. |
+
+A paired TV has none of these.
+
+- `GET /api/v2/me/ai/threads?q=` searches every message through a trigram index, `ai_message_search`, and obeys the reader's place. `AiThread.match` is the line where the words were found, up to 200 characters. It is absent when only the title matched and never sent for a `later` chat.
+- The task stream sends `{"type": "space", "book": "…"}` to that reader when an item is kept, corrected or forgotten, or when a chat is deleted, a note changes or a card is graded. It carries nothing else. Installed apps skip event types they don't know.
+- `hasRecap` means the reader saved a recap as a note, which ends in `#recap`. `hasQuiz` means a quiz is open or has been answered. `cardsDue` counts cards on notes up to the reader's place.
+
+## Where it lives
+
+- **Rules:** `crates/intelligence-api/src/rules/spaces.rs` (keys, likeness, what is refused) and `spaces.rs` (spaces, places and the turn's ledger).
+- **Storage:** `crates/intelligence/src/spaces/`: `places.rs`, `memory.rs`, `chats.rs`. The list and its search are in `threads/list.rs`.
+- **HTTP:** `crates/http/src/api/ai/space.rs` and `crates/http/src/api/mcp/tools/turn/chats.rs`.
+- **Tests:** `crates/http/src/api/ai/space/tests/` runs real sends against a scripted provider and a fake library, one file for each group of rules on this page.
+
+`ai_message_search` points at `ai_message` by its row number. Backups copy pages, so the numbers stay. Anything that rebuilds that table or runs `VACUUM` must also run `INSERT INTO ai_message_search(ai_message_search) VALUES ('rebuild')`.
+
+## What projects need (#324)
+
+- A `project` in `ai_memory.space`'s check, `Space::Project`, and who belongs to it.
+- Which books each chat in a project draws on, and those books in `AiThread`.
+- A place in each of those books for a message or item. `ai_place` can already hold several rows. The queries here ask for one book's place and would have to ask for all of them.
+- Paging past 200 chats in a list and 50 on a page.

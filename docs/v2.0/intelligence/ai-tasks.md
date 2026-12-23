@@ -69,7 +69,7 @@ Saved conversations (#211) are threads the reader keeps on their server: `ai_thr
 - **Message:** the reader's (their words, and the context chips they attached: the book up to a chapter, a selection with its quote and locator) or the assistant's, as ordered parts:
   - `text`;
   - `openui`, a server-checked OpenUI Lang program;
-  - `citation`, a place in the book;
+  - `citation`, a place in the book, or with `origin: "chat"` a message in [another chat about it](book-space.md);
   - `card`, a feature's whole answer as its own screen shows it (`ask` or `word`);
   - `followups`, questions to ask next;
   - `action`, a proposed change the reader confirms (#202 contracts; confirm and undo come next);
@@ -77,6 +77,7 @@ Saved conversations (#211) are threads the reader keeps on their server: `ai_thr
 
   An answer carries its task, provider, what was sent, how long it took, and how far the reader had read.
 - **Answering:** a message is saved at once and answered in the background, so leaving the screen doesn't stop it. Its operation id names the AI task, and the task carries the thread and the message. The answer is saved as the next message when the task ends, written or not, and arrives on the task stream as a `message` event, with a `thread` event for the list. One answer is written at a time in a thread (`ai_thread_busy`, 409). A retry with the same operation id is the same send.
+- **What the other chats know:** a chat about a book gets a small block and tools for the reader's other chats about it. See [A book's chats share what they know](book-space.md).
 - **What the model did:** an answer can start with the model's own reasoning and the tools it called (#215). They come before the text, in this order: `reasoning`, `tool_call`s, `text`, `citation`s, cards, `problem`. They stay when the answer fails or is stopped.
   - `reasoning` {text, seconds, state streaming|done, source raw|summary, startedAt (epoch ms)}: one per answer, only as the provider returned it (OpenRouter's `reasoning` field, whose `reasoning_details` say whether it is a summary), never written by WordPerch, and absent when there is none. It streams as `reasoning` events {id, delta, source}; it is done when the answer's text begins.
   - `tool_call` {callId, tool, label, input, state running|done|failed|refused, result, count, chars, seconds}: one per call, in call order, as it last was. `label` is the reader's line ("Read chapter 15"); `input` and `result` are one short line each (at most 160 characters), never raw JSON or book text. `refused` means the spoiler fence or privacy blocked it, with the reason in `result`; a call still running when the answer ended is `failed`. Each start and end streams as a `tool` event {id, call}.
@@ -94,7 +95,7 @@ Saved conversations (#211) are threads the reader keeps on their server: `ai_thr
 
 | Route | Answer |
 |---|---|
-| `GET /api/v2/me/ai/threads?book=&mode=&q=&archived=` | `AiThreads`, pinned first, then the most recently used. `q` searches titles and what was said. |
+| `GET /api/v2/me/ai/threads?book=&mode=&q=&archived=` | `AiThreads`, pinned first, then the most recently used. `q` searches titles and what was said, up to the reader's place, and `match` is the line found. |
 | `POST /api/v2/me/ai/threads` | `NewAiThread` (mode, book, title, model choice) makes an `AiThread`. |
 | `GET`, `PATCH`, `DELETE /api/v2/me/ai/threads/{id}` | `AiThreadPage` (the thread and its messages); a rename, pin, archive or model choice; deletion. |
 | `POST /api/v2/me/ai/threads/{id}/messages` | `AiSend` (text, operationId, context chips, model choice) returns `AiSendResult`: the saved message, the thread and the task's id. |
