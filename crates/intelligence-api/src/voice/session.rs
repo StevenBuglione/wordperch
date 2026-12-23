@@ -1,6 +1,8 @@
 use super::acts::Floor;
 use crate::Hosts;
 use crate::config::Config;
+use crate::providers::BoxFuture;
+use crate::providers::task::Aloud;
 use crate::rules::scope::Scope;
 use crate::tasks::model::ModelChoice;
 use crate::threads::SharedAccounts;
@@ -78,6 +80,19 @@ impl<D: Db, I: Hosts<D>> std::fmt::Debug for Saves<D, I> {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct Question {
+    pub id: String,
+    pub text: String,
+    pub aloud: Aloud,
+    pub over: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+pub trait Backing: Send + Sync {
+    fn ask(&self, question: Question) -> BoxFuture<'static, Result<String, String>>;
+    fn stop(&self, id: &str);
+}
+
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each flag is one independent thing the app asked for"
@@ -86,6 +101,7 @@ pub struct Talk<D: Db, I: Hosts<D>> {
     pub saves: Option<Saves<D, I>>,
     pub tasks: std::sync::Arc<I::Tasks>,
     pub agent: std::sync::Arc<dyn VoiceAgent>,
+    pub backing: Option<std::sync::Arc<dyn Backing>>,
     pub reader: String,
     pub book: Option<String>,
     pub title: String,

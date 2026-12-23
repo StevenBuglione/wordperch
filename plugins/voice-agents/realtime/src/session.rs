@@ -4,7 +4,7 @@ use wordperch_harness::{Conversation, Failure, Problem, VoiceFunction};
 const RATE: u32 = 24_000;
 const HEARS_WITH: &str = "whisper-1";
 
-fn older(session: Option<&Value>) -> bool {
+pub(crate) fn older(session: Option<&Value>) -> bool {
     session.is_some_and(|session| {
         session.get("audio").is_none()
             && ["input_audio_format", "modalities"]

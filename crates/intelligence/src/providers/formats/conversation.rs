@@ -33,7 +33,23 @@ pub(super) fn tools(request: &TaskRequest) -> &'static str {
     if request.tools.is_empty() { UNAIDED } else { TOOLS }
 }
 
+const ALOUD: &str = "The numbered passages are from the pages the reader has read. Never say their numbers.";
+
+fn spoken(request: &TaskRequest, guide: &str) -> String {
+    let mut parts = vec![guide, SHARED];
+    if !request.passages.is_empty() {
+        parts.push(ALOUD);
+    }
+    if request.tools.is_empty() {
+        parts.push(UNAIDED);
+    }
+    parts.join(" ")
+}
+
 fn instruction(request: &TaskRequest) -> String {
+    if let Some(aloud) = &request.aloud {
+        return spoken(request, &aloud.guide);
+    }
     let mut parts = vec![COMPANION, SHARED, SPOILERS];
     if !request.passages.is_empty() {
         parts.push(PASSAGES);

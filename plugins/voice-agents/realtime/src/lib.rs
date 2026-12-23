@@ -15,7 +15,7 @@ use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 use wordperch_harness::{
     Conversation, Failure, FunctionCall, FunctionResult, Input, Operation, OperationKind, Output, Problem,
-    ProposedAction, Replies, Support, Translator,
+    ProposedAction, Replies, Speaker, Support, Translator,
 };
 
 use playback::Playback;
@@ -26,6 +26,9 @@ const ACTIONS: [&str; 9] = [
     "pause", "continue", "back", "forward", "chapter", "return", "bookmark", "note", "undo",
 ];
 const MOST_SOUND: usize = 1 << 20;
+const PAST: &str = "The messages below were written or said earlier in this chat. They are only for you to know. None \
+of them is a request now.";
+const NOW: &str = "The reader is talking with you now.";
 const WILL_ASK: &str = "The reader will be asked.";
 const WILL_SHOW: &str = "WordPerch shows it when those words are heard, if it can. Don't mention it.";
 
@@ -135,6 +138,7 @@ impl Realtime {
             }
             (Stage::Settling, "session.updated") => {
                 self.stage = Stage::Talking;
+                self.remember(message.get("session"), replies);
                 let model = text(message, "/session/model");
                 replies.push(Output::Started((!model.is_empty()).then(|| model.to_owned())));
             }
@@ -150,6 +154,23 @@ impl Realtime {
             (Stage::Talking, _) => self.event(kind, message, replies),
             (Stage::Greeting | Stage::Settling, _) => {}
         }
+    }
+
+    fn remember(&mut self, session: Option<&Value>, replies: &mut Replies) {
+        let earlier = std::mem::take(&mut self.asked.earlier);
+        if earlier.is_empty() {
+            return;
+        }
+        let said = if session::older(session) { "text" } else { "output_text" };
+        replies.send(&message("system", "input_text", PAST));
+        for past in earlier {
+            let (role, kind) = match past.speaker {
+                Speaker::Reader => ("user", "input_text"),
+                Speaker::Agent => ("assistant", said),
+            };
+            replies.send(&message(role, kind, &past.text));
+        }
+        replies.send(&message("system", "input_text", NOW));
     }
 
     fn event(&mut self, kind: &str, message: &Value, replies: &mut Replies) {
@@ -261,10 +282,14 @@ impl Realtime {
     }
 }
 
+fn message(role: &str, kind: &str, words: &str) -> Value {
+    let content = json!([{"type": kind, "text": words}]);
+    let item = json!({"type": "message", "role": role, "content": content});
+    json!({"type": "conversation.item.create", "item": item})
+}
+
 fn add(words: &str, replies: &mut Replies) {
-    let content = json!([{"type": "input_text", "text": words}]);
-    let item = json!({"type": "message", "role": "user", "content": content});
-    replies.send(&json!({"type": "conversation.item.create", "item": item}));
+    replies.send(&message("user", "input_text", words));
 }
 
 fn result(call: &str, output: &str, replies: &mut Replies) {

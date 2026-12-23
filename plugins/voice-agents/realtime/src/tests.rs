@@ -578,3 +578,42 @@ fn a_result_that_comes_after_the_reader_moved_on_starts_no_answer() {
     returned(&mut talk);
     assert_eq!(follow_ups(&talk), 0);
 }
+
+#[test]
+fn the_chat_so_far_goes_in_first_and_is_marked_as_past() {
+    let past = |speaker, text: &str| wordperch_harness::EarlierMessage {
+        speaker,
+        text: text.into(),
+    };
+    let older = json!({"type": "session.created", "session": {"modalities": ["text", "audio"]}});
+    let after = json!({"type": "session.updated", "session": {"modalities": ["text", "audio"], "input_audio_format": "pcm16"}});
+    let newer = json!({"type": "session.updated", "session": {"audio": {}}});
+    for (greeting, settled, kind) in [(greeting(), newer, "output_text"), (older, after, "text")] {
+        let asked = Conversation {
+            earlier: vec![
+                past(wordperch_harness::Speaker::Reader, "Who has the key?"),
+                past(wordperch_harness::Speaker::Agent, "Jory."),
+            ],
+            ..conversation_defaults()
+        };
+        let mut talk = greeted(Operation::Conversation(asked), &greeting);
+        talk.written.clear();
+        talk.line(&settled);
+        let items: Vec<_> = talk
+            .written
+            .iter()
+            .map(|line| {
+                let at = |at: &str| line.pointer(at).and_then(Value::as_str).unwrap_or_default().to_owned();
+                (at("/item/role"), at("/item/content/0/type"), at("/item/content/0/text"))
+            })
+            .collect();
+        let roles: Vec<_> = items.iter().map(|(role, ..)| role.as_str()).collect();
+        assert_eq!(roles, ["system", "user", "assistant", "system"]);
+        assert_eq!(items.get(1).map(|item| item.2.as_str()), Some("Who has the key?"));
+        assert_eq!(items.get(2).map(|item| item.1.as_str()), Some(kind));
+        assert!(!kinds(&talk).contains(&"response.create"), "nothing is answered again");
+        talk.written.clear();
+        talk.line(&settled);
+        assert!(talk.written.is_empty(), "the past is given once");
+    }
+}

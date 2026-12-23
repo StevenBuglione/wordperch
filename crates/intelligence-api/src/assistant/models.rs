@@ -27,6 +27,7 @@ pub struct Chat {
     pub history: History,
     pub about: Option<String>,
     pub passages: Vec<String>,
+    pub aloud: Option<crate::providers::task::Aloud>,
 }
 
 pub trait ModelsCalls<D: Db, I: Hosts<D>> {

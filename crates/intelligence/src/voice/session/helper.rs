@@ -1,0 +1,168 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use serde_json::{Value, json};
+use tokio::task::JoinHandle;
+use wordperch_core::utf16;
+use wordperch_harness_api::{Input, VoiceFunction, WorkState};
+use wordperch_intelligence_api::providers::task::Aloud;
+use wordperch_intelligence_api::voice::session::{Backing, Question};
+use wordperch_voice_api::{LiveTool, LiveTools, Unmet};
+
+use crate::voice::board::Board;
+use crate::voice::work;
+
+const ASK: &str = "ask_agent";
+const LONGEST_QUESTION: usize = 2_000;
+const LONGEST_ANSWER: usize = 4_000;
+const HOW: &str = "Asks the agent to look something up in the reader's books or to draw a picture about it. The reader \
+sees the picture by themselves.";
+const QUESTION: &str = "The reader's whole request in their language, clear on its own: names in place of he, that or \
+there.";
+const EMPTY: &str = "That request was empty. Ask the reader what they want to know.";
+const FAILED: &str = "The agent couldn't answer. Tell the reader in a few words, and don't guess.";
+
+#[derive(Debug)]
+struct Turn {
+    board: Arc<Board>,
+    over: Arc<AtomicBool>,
+}
+
+impl LiveTools for Turn {
+    fn offered(&self) -> Vec<LiveTool> {
+        self.board.offered()
+    }
+
+    fn call(&self, name: &str, arguments: &str) -> Result<String, Unmet> {
+        if self.over.load(Ordering::Acquire) {
+            return Err(Unmet {
+                reason: "stopped",
+                words: "The reader moved on. Don't go on with it.".to_owned(),
+            });
+        }
+        self.board.call(name, arguments)
+    }
+
+    fn opened(&self, chapter: i64) {
+        if !self.over.load(Ordering::Acquire) {
+            self.board.opened(chapter);
+        }
+    }
+}
+
+struct Running {
+    call: String,
+    id: String,
+    turn: Arc<Turn>,
+    asked: JoinHandle<Result<String, String>>,
+}
+
+pub(super) struct Helper {
+    backing: Arc<dyn Backing>,
+    board: Arc<Board>,
+    running: Option<Running>,
+}
+
+pub(super) struct Told {
+    pub(super) result: Input,
+    pub(super) state: WorkState,
+}
+
+pub(super) fn function() -> VoiceFunction {
+    let question = json!({"type": "string", "description": QUESTION});
+    let schema = json!({"type": "object", "properties": {"question": question}, "required": ["question"],
+        "additionalProperties": false});
+    VoiceFunction {
+        name: ASK.to_owned(),
+        description: HOW.to_owned(),
+        parameters: schema.to_string(),
+        waits: true,
+    }
+}
+
+fn question(arguments: &str) -> Option<String> {
+    let asked: Value = serde_json::from_str(arguments).ok()?;
+    let text = utf16::trim(asked.get("question")?.as_str()?).to_owned();
+    (!text.is_empty()).then(|| utf16::take(&text, LONGEST_QUESTION).into_owned())
+}
+
+impl Helper {
+    pub(super) fn new(backing: Arc<dyn Backing>, board: Arc<Board>) -> Self {
+        Self {
+            backing,
+            board,
+            running: None,
+        }
+    }
+
+    pub(super) fn answers(name: &str) -> bool {
+        name == ASK
+    }
+
+    pub(super) const fn busy(&self) -> bool {
+        self.running.is_some()
+    }
+
+    pub(super) fn begin(&mut self, call: String, arguments: &str) -> WorkState {
+        self.stop();
+        let id = wordperch_store::uuid().unwrap_or_else(|_| call.clone());
+        let turn = Arc::new(Turn {
+            board: Arc::clone(&self.board),
+            over: Arc::default(),
+        });
+        let asked = match question(arguments) {
+            Some(text) => tokio::spawn(self.backing.ask(Question {
+                id: id.clone(),
+                text,
+                aloud: Aloud {
+                    guide: work(false, self.board.shows()),
+                    tools: Arc::<Turn>::clone(&turn),
+                },
+                over: Arc::clone(&turn.over),
+            })),
+            None => tokio::spawn(async { Err(EMPTY.to_owned()) }),
+        };
+        self.running = Some(Running { call, id, turn, asked });
+        WorkState::Started
+    }
+
+    pub(super) async fn done(&mut self) -> Told {
+        let Some(running) = &mut self.running else {
+            return std::future::pending().await;
+        };
+        let answered = (&mut running.asked).await;
+        let call = std::mem::take(&mut running.call);
+        running.turn.over.store(true, Ordering::Release);
+        self.running = None;
+        let (text, state) = match answered {
+            Ok(Ok(answer)) => (
+                format!(
+                    "The agent's answer, to say in your own short sentences:\n{}",
+                    utf16::take(&answer, LONGEST_ANSWER)
+                ),
+                WorkState::Finished,
+            ),
+            Ok(Err(why)) if !why.is_empty() => (why, WorkState::Failed),
+            Ok(Err(_)) | Err(_) => (FAILED.to_owned(), WorkState::Failed),
+        };
+        Told {
+            result: Input::Returned { call, text },
+            state,
+        }
+    }
+
+    pub(super) fn stop(&mut self) -> bool {
+        let Some(running) = self.running.take() else {
+            return false;
+        };
+        running.turn.over.store(true, Ordering::Release);
+        self.backing.stop(&running.id);
+        true
+    }
+}
+
+impl Drop for Helper {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}

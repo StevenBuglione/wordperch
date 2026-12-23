@@ -1,6 +1,7 @@
 use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
+use wordperch_intelligence_api::voice::session::Backing;
 use wordperch_server::Domains;
 
 use rusqlite::Connection;
@@ -293,13 +294,24 @@ impl World {
     }
 
     pub(crate) fn shown(&self, agent: Arc<dyn VoiceAgent>, reading: Reading) -> Device {
+        Self::begins(self.showing(agent, reading))
+    }
+
+    pub(crate) fn helped(&self, agent: Arc<dyn VoiceAgent>, backing: Arc<dyn Backing>, reading: Reading) -> Device {
+        Self::begins(Talk {
+            backing: Some(backing),
+            ..self.showing(agent, reading)
+        })
+    }
+
+    fn showing(&self, agent: Arc<dyn VoiceAgent>, reading: Reading) -> Talk {
         let read = |db: &Connection| Intelligence::read_scope::<Domains>(db, "ann", "e1", "b1");
         let read = self.store.read(read).unwrap();
-        Self::begins(Talk {
+        Talk {
             read: Some(read),
             shows: true,
             ..self.asked(agent, "ann", Limits::default(), (true, true), reading)
-        })
+        }
     }
 
     fn asked(
@@ -311,6 +323,7 @@ impl World {
         reading: Reading,
     ) -> Talk {
         Talk {
+            backing: None,
             tasks: Arc::clone(&self.tasks),
             agent,
             reader: reader.into(),

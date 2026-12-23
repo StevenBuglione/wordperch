@@ -89,9 +89,10 @@ impl<S: Services> Turns for Desk<S> {
             return Opened::default();
         };
         let live = turn.live.as_ref().map(live);
+        let may_act = turn.spoken || turn.live.is_none();
         let tools = turn.live;
         let reaches = |book: &str| api.floor.reaches(&turn.reader, book);
-        let acts = turn.book.as_deref().is_some_and(reaches);
+        let acts = may_act && turn.book.as_deref().is_some_and(reaches);
         let mut names = S::McpTools::turn_names(turn.book.is_some(), acts);
         names.extend(live.iter().flat_map(|live| live.tools.iter().map(|tool| tool.name)));
         let budget = if turn.spoken { TALK } else { BUDGET };

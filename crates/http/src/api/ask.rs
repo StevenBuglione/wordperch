@@ -1,3 +1,4 @@
+mod aloud;
 mod open;
 mod person;
 mod word;
@@ -34,7 +35,8 @@ use super::catalog::{Reader, reader};
 use super::edition::permitted;
 use super::running::{self, Calls};
 use crate::{Ports, Services};
-pub(super) use open::talk;
+pub(super) use aloud::aloud;
+pub(super) use open::{Turned, talk};
 use person::{describe_route, person_route};
 use word::word_route;
 pub(super) use word::{dictionary, word};
@@ -205,7 +207,7 @@ async fn scope_of<S: Services>(
     Ok((title, edition, scope))
 }
 
-async fn choose<S: Services>(
+pub(super) async fn choose<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     book: Option<&str>,
@@ -292,6 +294,7 @@ async fn conversation<S: Services>(
                     history: history::history(&chat.earlier),
                     about: pending.brief.about.clone(),
                     passages: pending.brief.excerpts.clone(),
+                    aloud: None,
                 };
                 let written = S::AiModels::run_chat::<Ports<S>>(&runner, choice, whole, operation).await;
                 return S::AiModels::prose(pending, written);

@@ -18,6 +18,7 @@ pub(in crate::api) struct Past<S: Services> {
     pub(in crate::api) saves: Option<Saves<S>>,
     pub(in crate::api) earlier: Vec<EarlierMessage>,
     pub(in crate::api) model: Option<String>,
+    pub(in crate::api) picks: Vec<ModelChoice>,
 }
 
 pub(in crate::api) async fn past<S: Services>(
@@ -51,9 +52,11 @@ pub(in crate::api) async fn past<S: Services>(
         })
         .await?;
     let ours = |choice: &ModelChoice| account.as_deref() == Some(choice.account.as_str());
-    let choice = chosen.into_iter().chain(recent).find(ours);
+    let picks: Vec<ModelChoice> = chosen.into_iter().chain(recent).collect();
+    let choice = picks.iter().find(|choice| ours(choice)).cloned();
     let choice = choice.or_else(|| account.clone().map(ModelChoice::account));
     Ok(Past {
+        picks,
         model: choice.as_ref().and_then(|choice| choice.model.clone()),
         saves: open.saves.then_some(Saves::<S> {
             threads,

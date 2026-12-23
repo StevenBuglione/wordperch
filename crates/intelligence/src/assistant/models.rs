@@ -263,6 +263,7 @@ impl Runner<'_> {
             left_out: chat.history.left_out,
             about: chat.about,
             prose: true,
+            aloud: chat.aloud,
             ..TaskRequest::new(self.reader, "ask", chat.passages)
         };
         self.written::<C>(choice, chat.title, request, operation).await

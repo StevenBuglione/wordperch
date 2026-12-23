@@ -15,6 +15,7 @@ use wordperch_store::Error;
 
 use super::super::Api;
 use super::super::account::{Call, Stop, id_in};
+use super::super::ask::Turned;
 use super::super::reading::param;
 use super::super::support::private;
 use super::connected::connected;
@@ -222,7 +223,13 @@ async fn open_answer<S: Services>(
         history: history(&question.earlier),
         ..Chat::default()
     };
-    let written = Box::pin(super::super::ask::talk(api, &reader, chat, &question)).await?;
+    let turned = Turned {
+        choice: &question.choice,
+        operation: &question.operation,
+        link: Some(&question.link),
+        over: None,
+    };
+    let written = Box::pin(super::super::ask::talk(api, &reader, chat, turned)).await?;
     Ok(answers::chat_parts(written.text))
 }
 

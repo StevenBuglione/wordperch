@@ -1,6 +1,7 @@
 mod actions;
 mod agents;
 pub(super) mod chat;
+pub(super) mod helper;
 mod owner;
 mod sample;
 mod socket;
@@ -193,6 +194,12 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         }
         Err(_) => return,
     };
+    let able = picked.found.agent.abilities();
+    let backing = if able.functions && !able.hands_off {
+        helper::helper(api, &held, open.book.as_deref(), past.picks, &past.earlier).await
+    } else {
+        None
+    };
     let (store, who) = (Arc::clone(tasks.store()), reader.clone());
     let signed_in = move || {
         let grant = S::AccountsReader::signed_in(&store, Some(&held), false, now());
@@ -201,6 +208,7 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
     let talk = Talk::<S> {
         tasks,
         agent: picked.found.agent,
+        backing,
         reader,
         book: open.book,
         title: found.title,

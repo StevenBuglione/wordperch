@@ -186,6 +186,7 @@ impl Spoken {
         };
         let (saves, earlier, model) = past.map_or_default(|past| (past.saves, past.earlier, past.model));
         let talk = Talk::<Tested> {
+            backing: None,
             tasks: Arc::clone(world.api.threads().ok().unwrap().tasks()),
             agent: Arc::new(agent),
             reader: "r1".into(),
