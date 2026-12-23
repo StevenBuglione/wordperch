@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use axum::http::Method;
 use serde_json::{Value, json};
+use wordperch_testkit::clock::Stopped;
 
 use super::script::{Step, say};
 use super::world::{ANN, BOOK, OTHER_BOOK, World, lines, text_of};
@@ -245,11 +246,11 @@ async fn a_turn_that_runs_out_of_time_ends_clearly_and_keeps_its_steps() {
     let asked = vec![Step::Call("list_chapters", json!({})), Step::Hang];
     world.begin(ANN, &thread, "Take your time?", asked).await;
     world.script.reached.notified().await;
-    tokio::time::pause();
-    tokio::time::advance(Duration::from_secs(599)).await;
+    let clock = Stopped::now();
+    clock.passes(Duration::from_secs(599)).await;
     assert_eq!(rpc(&world, "list_chapters").await.0, 200);
-    tokio::time::advance(Duration::from_secs(2)).await;
-    tokio::time::resume();
+    clock.passes(Duration::from_secs(2)).await;
+    drop(clock);
     let answer = world.answered(ANN, &thread).await;
     assert_eq!(rpc(&world, "list_chapters").await.0, 401);
     assert_eq!(steps(&answer).len(), 2);
