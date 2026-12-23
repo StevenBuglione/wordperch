@@ -1,0 +1,117 @@
+use super::*;
+
+const FIRST: &str = "The sun sets at the airport.";
+const SECOND: &str = "A different color of paper.";
+const THIRD: &str = "Some more words for later on.";
+
+#[test]
+fn a_restore_keeps_keys_revoked_and_names_whose_password_went_back() {
+    let server = Server::claimed();
+    let token = format!("wpk_{}", "A".repeat(43));
+    let leaked = format!("wpk_{}", "B".repeat(43));
+    server.sql(&format!(
+        "INSERT INTO api_key(id,kind,label,hint,verifier,scopes,created_at)
+           VALUES('k1','script','Mine','',x'{}','admin',1),('k2','script','Leaked','',x'{}','admin',1);
+         INSERT INTO reader_account(principal_id,username,password_hash,recovery_verifier,changed_at,legacy_sign_in)
+           VALUES('ann','ann','then',randomblob(32),1,1);",
+        digest(&token),
+        digest(&leaked)
+    ));
+    let with = |key: &str, path: &str| {
+        let bearer = format!("authorization: Bearer {key}\r\n");
+        server.send("GET", path, &bearer, None, None).unwrap()
+    };
+    let backup = server.back_up();
+    let check = format!("admin/backups/{backup}");
+    assert_eq!(
+        server.as_owner("GET", &check).body,
+        json!({"passwords": [], "passkeys": []})
+    );
+    assert_eq!(with(&leaked, "admin/backups").status, 200);
+
+    server.sql(
+        "UPDATE api_key SET revoked_at=2 WHERE id='k2';
+         UPDATE reader_account SET password_hash='now',recovery_verifier=randomblob(32);",
+    );
+    assert_eq!(
+        server.as_owner("GET", &check).body,
+        json!({"passwords": ["Ann"], "passkeys": []})
+    );
+    assert_eq!(server.as_owner("GET", "admin/backups/another").status, 404);
+    let unsigned = server.ask("GET", &check, None, None);
+    assert_eq!(
+        (unsigned.status, &unsigned.body["code"]),
+        (403, &json!("owner_required"))
+    );
+    let keyed = with(&token, &check);
+    assert_eq!((keyed.status, &keyed.body["code"]), (403, &json!("api_key_scope")));
+
+    let ended = server.restore(&backup);
+    assert_eq!(
+        (&ended["state"], &ended["accessKept"], &ended["passwords"]),
+        (&json!("done"), &json!(true), &json!(["Ann"]))
+    );
+    assert_eq!(with(&leaked, "admin/backups").status, 401);
+    let seen = with(&token, "admin/backups");
+    let restore = &seen.body["restore"];
+    assert_eq!(
+        (seen.status, &restore["passwords"], &restore["passkeys"]),
+        (200, &Value::Null, &Value::Null)
+    );
+}
+
+#[test]
+fn someone_whose_passkey_stays_removed_can_still_sign_in_and_recover() {
+    let server = Server::claimed();
+    let post = |path: &str, body: Value| server.ask("POST", path, None, Some(&body));
+    let invited = server
+        .send(
+            "POST",
+            "admin/account-invitations",
+            &format!("origin: http://127.0.0.1:{}\r\n", server.port),
+            Some(&server.owner),
+            Some(&json!({"username": "eve"})),
+        )
+        .unwrap();
+    assert_eq!(invited.status, 200, "{}", invited.body);
+    let joined = post(
+        "auth/enroll",
+        json!({"username": "eve", "password": FIRST, "invitation": invited.body["code"]}),
+    );
+    let code = joined.body["recoveryCode"].clone();
+    server.sql(
+        "INSERT INTO reader_passkey(credential_id,principal_id,origin,record,added_at)
+           SELECT x'e1',principal_id,'https://reader.example.test','{}',1 FROM reader_account WHERE username='eve'",
+    );
+    let backup = server.back_up();
+    let recover = |password: &str, code: &Value| {
+        post(
+            "auth/recover",
+            json!({"username": "eve", "password": password, "recoveryCode": code}),
+        )
+    };
+    assert_eq!(recover(SECOND, &code).status, 200);
+
+    let foreseen = server.as_owner("GET", &format!("admin/backups/{backup}")).body;
+    assert_eq!(foreseen["passkeys"].as_array().unwrap().len(), 1);
+    assert_eq!(foreseen["passkeys"], foreseen["passwords"]);
+    let ended = server.restore(&backup);
+    assert_eq!(
+        (&ended["accessKept"], &ended["passkeys"]),
+        (&json!(true), &foreseen["passkeys"])
+    );
+    assert_eq!(
+        server.list("SELECT hex(credential_id) FROM reader_passkey"),
+        Vec::<String>::new()
+    );
+
+    let sign_in = |password: &str| post("auth/wordperch", json!({"username": "eve", "password": password})).status;
+    assert_eq!((sign_in(FIRST), sign_in(SECOND)), (200, 401));
+    assert_eq!(recover(THIRD, &code).status, 200);
+    assert_eq!(sign_in(THIRD), 200);
+    assert_eq!(
+        server.as_owner("GET", "admin/backups").status,
+        200,
+        "the owner is still signed in"
+    );
+}

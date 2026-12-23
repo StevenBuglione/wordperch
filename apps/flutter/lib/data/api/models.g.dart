@@ -4594,6 +4594,26 @@ final class AutomationTestResult {
   };
 }
 
+final class BackupEffects {
+  const BackupEffects({
+    required this.passwords,
+    required this.passkeys,
+  });
+
+  factory BackupEffects.fromJson(Json json) => BackupEffects(
+    passwords: switch (json['passwords']) { null => null, final v => [for (final e in v as List) e as String] },
+    passkeys: switch (json['passkeys']) { null => null, final v => [for (final e in v as List) e as String] },
+  );
+
+  final List<String>? passwords;
+  final List<String>? passkeys;
+
+  Json toJson() => {
+    'passwords': passwords == null ? null : passwords!,
+    'passkeys': passkeys == null ? null : passkeys!,
+  };
+}
+
 final class BlockDescriptor {
   const BlockDescriptor({
     required this.id,
@@ -13477,6 +13497,9 @@ final class RestoreStatus {
     required this.at,
     this.reason,
     this.advice,
+    this.accessKept,
+    this.passwords,
+    this.passkeys,
   });
 
   factory RestoreStatus.fromJson(Json json) => RestoreStatus(
@@ -13485,6 +13508,9 @@ final class RestoreStatus {
     at: switch (json['at']) { final v? => (v as num).toInt(), _ => throw const FormatException('at') },
     reason: switch (json['reason']) { null => null, final v => v as String },
     advice: switch (json['advice']) { null => null, final v => v as String },
+    accessKept: switch (json['accessKept']) { null => null, final v => v as bool },
+    passwords: switch (json['passwords']) { null => null, final v => [for (final e in v as List) e as String] },
+    passkeys: switch (json['passkeys']) { null => null, final v => [for (final e in v as List) e as String] },
   );
 
   final String backup;
@@ -13492,6 +13518,9 @@ final class RestoreStatus {
   final int at;
   final String? reason;
   final String? advice;
+  final bool? accessKept;
+  final List<String>? passwords;
+  final List<String>? passkeys;
 
   Json toJson() => {
     'backup': backup,
@@ -13499,6 +13528,9 @@ final class RestoreStatus {
     'at': at,
     if (reason != null) 'reason': reason!,
     if (advice != null) 'advice': advice!,
+    if (accessKept != null) 'accessKept': accessKept!,
+    if (passwords != null) 'passwords': passwords!,
+    if (passkeys != null) 'passkeys': passkeys!,
   };
 }
 
@@ -13821,16 +13853,20 @@ final class ServerAlert {
 final class ServerAlerts {
   const ServerAlerts({
     required this.alerts,
+    required this.setAside,
   });
 
   factory ServerAlerts.fromJson(Json json) => ServerAlerts(
     alerts: switch (json['alerts']) { final v? => [for (final e in v as List) ServerAlert.fromJson(e as Json)], _ => throw const FormatException('alerts') },
+    setAside: switch (json['setAside']) { final v? => [for (final e in v as List) ServerAlert.fromJson(e as Json)], _ => throw const FormatException('setAside') },
   );
 
   final List<ServerAlert> alerts;
+  final List<ServerAlert> setAside;
 
   Json toJson() => {
     'alerts': [for (final e in alerts) e.toJson()],
+    'setAside': [for (final e in setAside) e.toJson()],
   };
 }
 

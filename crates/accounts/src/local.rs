@@ -190,7 +190,7 @@ pub fn recover(store: &Store, username: &str, code: &str, password: &str, now: i
             )
             .optional()?
             .ok_or(Error::Failure(INVALID))?;
-        tx.execute("DELETE FROM reader_passkey WHERE principal_id=?", [&id])?;
+        crate::passkeys::remove_all(tx, &id, now)?;
         terminate(tx, &id)?;
         Ok(replacement)
     })

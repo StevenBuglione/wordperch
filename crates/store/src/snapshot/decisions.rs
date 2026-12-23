@@ -6,7 +6,7 @@ use super::reset::{ADDED_TODAY, CLEARED, KEPT_TODAY};
 use crate::migrate::migrate;
 use crate::store::DATABASE_FILE;
 
-const CHANGED_BY_A_RESTORE: [&str; 12] = [
+const CHANGED_BY_A_RESTORE: [&str; 18] = [
     "ai_card_action",
     "ai_card_review",
     "ai_memory",
@@ -14,9 +14,15 @@ const CHANGED_BY_A_RESTORE: [&str; 12] = [
     "ai_message",
     "ai_operation",
     "ai_place",
+    "api_key",
     "installation",
+    "installation_audit",
     "metadata_job",
     "metadata_schedule",
+    "oidc_group_permission",
+    "reader_passkey",
+    "reader_permission",
+    "reading_app_password",
     "server_job",
     "study_prompt_job",
 ];
@@ -28,7 +34,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 134] = [
+const AS_IN_THE_BACKUP: [&str; 128] = [
     "agent_activity",
     "ai_book_policy",
     "ai_message_search",
@@ -39,7 +45,6 @@ const AS_IN_THE_BACKUP: [&str; 134] = [
     "ai_preference",
     "ai_task",
     "ai_thread",
-    "api_key",
     "api_key_use",
     "ask_history",
     "assistant_turn",
@@ -74,7 +79,6 @@ const AS_IN_THE_BACKUP: [&str; 134] = [
     "home_edition",
     "home_featured",
     "home_setting",
-    "installation_audit",
     "legacy_board",
     "legacy_bookmark_receipt",
     "legacy_client_outbox",
@@ -106,7 +110,6 @@ const AS_IN_THE_BACKUP: [&str; 134] = [
     "note_suggestion",
     "offline_access",
     "offline_original",
-    "oidc_group_permission",
     "oidc_pending",
     "plugin_change",
     "plugin_installation",
@@ -134,8 +137,6 @@ const AS_IN_THE_BACKUP: [&str; 134] = [
     "reader_note_revision",
     "reader_oidc_identity",
     "reader_open_edition",
-    "reader_passkey",
-    "reader_permission",
     "reader_preference",
     "reader_reading_goal",
     "reader_reading_time",
@@ -146,7 +147,6 @@ const AS_IN_THE_BACKUP: [&str; 134] = [
     "reader_study",
     "reader_vault_key",
     "reading_app_download",
-    "reading_app_password",
     "reading_block",
     "reading_checkpoint",
     "reading_checkpoint_receipt",

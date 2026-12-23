@@ -138,6 +138,7 @@ class OwnerReaders extends StatelessWidget {
     BuildContext context,
   ) => OwnerSection(api, Operation.adminReaders, (c, value, page) {
     final all = items(value, 'readers');
+    final phone = displayOf(c).mobile;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -194,12 +195,12 @@ class OwnerReaders extends StatelessWidget {
                         else
                           'Kavita',
                         if (r['oidcLinked'] == true) 'Identity provider',
-                        '${items(r, 'devices').length} devices',
+                        if (!phone) '${items(r, 'devices').length} devices',
                         if (usage[r['id']] case final totals?)
                           usageLabel(totals),
                       ].join(' · '),
                     ),
-                    if (displayOf(c).mobile && r['active'] != false)
+                    if (phone && r['active'] != false)
                       PersonAiSwitch(
                         api,
                         r['id'] as String,
@@ -259,20 +260,22 @@ class OwnerReaders extends StatelessWidget {
             );
           },
         ),
-        section(context.words.settingsSectionDevices),
-        if (all.every((r) => items(r, 'devices').isEmpty))
-          empty(context.words.clientNoPairedDevices),
-        for (final r in all)
-          for (final d in items(r, 'devices'))
-            panel([
-              CardHeading(d['name'] as String, [
-                [
-                  r['name'],
-                  if (dateAt(context, d['expiresAt'] as int?) case final at?)
-                    'Expires $at',
-                ].join(' · '),
+        if (!phone) ...[
+          section(context.words.settingsSectionDevices),
+          if (all.every((r) => items(r, 'devices').isEmpty))
+            empty(context.words.clientNoPairedDevices),
+          for (final r in all)
+            for (final d in items(r, 'devices'))
+              panel([
+                CardHeading(d['name'] as String, [
+                  [
+                    r['name'],
+                    if (dateAt(context, d['expiresAt'] as int?) case final at?)
+                      'Expires $at',
+                  ].join(' · '),
+                ]),
               ]),
-            ]),
+        ],
       ],
     );
   });

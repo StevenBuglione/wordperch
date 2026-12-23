@@ -94,6 +94,42 @@ class PhoneGroup extends StatelessWidget {
   }
 }
 
+Color destructiveTint(BuildContext context) {
+  final tone = Tones.of(context);
+  if (tone == Tones.contrast) return tone.ink;
+  return tone == Tones.paper
+      ? const Color(0xffba1a1a)
+      : const Color(0xffff6961);
+}
+
+class PhoneSignOut extends StatelessWidget {
+  const PhoneSignOut(this.title, this.onTap, {super.key});
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: InkWell(
+      onTap: onTap,
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: Tones.of(context).ink.withValues(alpha: .1),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 52),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
+        child: text(
+          title,
+          PhoneType.row,
+          tracking: -.12,
+          align: TextAlign.center,
+          color: destructiveTint(context),
+        ),
+      ),
+    ),
+  );
+}
+
 class PhoneRow extends StatelessWidget {
   const PhoneRow(
     this.title, {

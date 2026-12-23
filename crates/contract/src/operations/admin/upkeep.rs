@@ -40,32 +40,59 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             deprecated: false,
             schema: Schema::Json(r#"{"type": "string"}"#),
         }],
-        operations: &[Operation {
-            method: Method::Delete,
-            id: "deleteServerBackup",
-            summary: None,
-            description: Some(
-                "Deletes one backup for good. It needs the owner's signed-in session; an API key isn't enough. The backup being restored can't be deleted.",
-            ),
-            public: false,
-            parameters: &[],
-            body: None,
-            responses: &[
-                reply(
-                    "200",
-                    "The backups that are left",
-                    &[Media {
-                        media_type: "application/json",
-                        schema: Schema::of::<t::ServerBackups>(),
-                    }],
+        operations: &[
+            Operation {
+                method: Method::Get,
+                id: "serverBackupEffects",
+                summary: None,
+                description: Some(
+                    "Whose way of signing in would change if this backup were restored now, to show before the owner confirms. It needs the owner's signed-in session; an API key isn't enough.",
                 ),
-                error("401"),
-                error("403"),
-                error("404"),
-                error("409"),
-            ],
-            display: Display::No,
-        }],
+                public: false,
+                parameters: &[],
+                body: None,
+                responses: &[
+                    reply(
+                        "200",
+                        "What restoring it would change",
+                        &[Media {
+                            media_type: "application/json",
+                            schema: Schema::of::<t::BackupEffects>(),
+                        }],
+                    ),
+                    error("401"),
+                    error("403"),
+                    error("404"),
+                ],
+                display: Display::No,
+            },
+            Operation {
+                method: Method::Delete,
+                id: "deleteServerBackup",
+                summary: None,
+                description: Some(
+                    "Deletes one backup for good. It needs the owner's signed-in session; an API key isn't enough. The backup being restored can't be deleted.",
+                ),
+                public: false,
+                parameters: &[],
+                body: None,
+                responses: &[
+                    reply(
+                        "200",
+                        "The backups that are left",
+                        &[Media {
+                            media_type: "application/json",
+                            schema: Schema::of::<t::ServerBackups>(),
+                        }],
+                    ),
+                    error("401"),
+                    error("403"),
+                    error("404"),
+                    error("409"),
+                ],
+                display: Display::No,
+            },
+        ],
     },
     PathItem {
         path: "/api/v2/admin/backups/{name}/restore",
@@ -82,7 +109,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "restoreServerBackup",
             summary: None,
             description: Some(
-                "Puts the server back to a backup. It first backs up what is there now, prepares the chosen backup while still serving, then restarts. Everyone stays signed in. If any step fails, the server keeps what it had. It needs the owner's signed-in session; an API key isn't enough.",
+                "Puts the server back to a backup. It first backs up what is there now, prepares the chosen backup while still serving, then restarts. Everyone stays signed in, and access taken away since the backup, such as a revoked key or a removed passkey, stays away. If any step fails, the server keeps what it had. It needs the owner's signed-in session; an API key isn't enough.",
             ),
             public: false,
             parameters: &[],

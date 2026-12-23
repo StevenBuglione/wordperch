@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/reader_grants.dart';
@@ -27,6 +29,22 @@ class PhoneLibraryPage extends StatefulWidget {
 class _PhoneLibraryPageState extends State<PhoneLibraryPage> {
   LibrarySession get session => widget.session;
   late Future<VaultList?> linked = _linked();
+
+  bool _plugins = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!session.offline) unawaited(_findPlugins());
+  }
+
+  Future<void> _findPlugins() async {
+    var any = true;
+    try {
+      any = (await ReaderPlugins(session.api).load()).isNotEmpty;
+    } on Object catch (_) {}
+    if (mounted) setState(() => _plugins = any);
+  }
 
   Future<VaultList?> _linked() async {
     if (session.offline) return null;
@@ -108,12 +126,13 @@ class _PhoneLibraryPageState extends State<PhoneLibraryPage> {
               GrantPage(api, ReaderGrant.app, agents: session.reader.canAsk),
             ),
           ),
-          PhoneRow(
-            w.settingsPlugins,
-            key: const ValueKey(PhoneSetting.plugins),
-            onTap: () =>
-                openPreference<void>(context, PluginList(ReaderPlugins(api))),
-          ),
+          if (_plugins)
+            PhoneRow(
+              w.phonePluginAccess,
+              key: const ValueKey(PhoneSetting.plugins),
+              onTap: () =>
+                  openPreference<void>(context, PluginList(ReaderPlugins(api))),
+            ),
         ]),
         PluginSurface(
           PluginViews(api, PluginSlot.settings),

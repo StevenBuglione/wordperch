@@ -57,8 +57,8 @@ pub use server::{
     SettingSpec, SettingType, SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep,
 };
 pub use upkeep::{
-    BackupOrigin, RestoreStatus, RestoreStatusState, SavedBackup, ServerAlert, ServerAlerts, ServerBackups,
-    ServerInstall, ServerUpdate,
+    BackupEffects, BackupOrigin, RestoreStatus, RestoreStatusState, SavedBackup, ServerAlert, ServerAlerts,
+    ServerBackups, ServerInstall, ServerUpdate,
 };
 
 pub(super) fn register_access(registry: &mut crate::wire::Registry) {

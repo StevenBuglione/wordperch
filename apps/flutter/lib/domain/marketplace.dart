@@ -95,6 +95,7 @@ class MarketplaceShelves {
   MarketplaceShelves(
     Marketplace found, {
     PluginPowers powers = const PluginPowers(),
+    bool listOnce = false,
   }) : installed = [
          for (final item in found.items)
            if (item.isInstalled) item,
@@ -102,7 +103,13 @@ class MarketplaceShelves {
        categories = {
          if (powers.browse)
            for (final category in MarketplaceCategory.values)
-             if (found.items.where((item) => item.category == category).toList()
+             if (found.items
+                     .where(
+                       (item) =>
+                           item.category == category &&
+                           !(listOnce && item.isInstalled),
+                     )
+                     .toList()
                  case final items when items.isNotEmpty)
                category: items,
        },

@@ -143,3 +143,7 @@ fi
                     result = subprocess.run([sys.executable, hook, "message", message],
                                             cwd=folder, env=env, capture_output=True)
                     self.assertEqual(valid, result.returncode == 0, result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

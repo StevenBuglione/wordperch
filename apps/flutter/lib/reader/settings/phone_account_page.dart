@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/reader_automations.dart';
@@ -18,7 +20,6 @@ import '../provider_sign_in.dart';
 import '../reader_exit.dart';
 import '../session_host.dart';
 import 'heading.dart';
-import 'item.dart';
 import 'phone_data.dart';
 import 'phone_rows.dart';
 
@@ -26,11 +27,13 @@ class PhoneAccountPage extends StatelessWidget {
   const PhoneAccountPage(this.session, {super.key});
   final LibrarySession session;
 
-  void _leave(BuildContext context, {bool everywhere = false}) => signOutReader(
-    context,
-    session,
-    () => SessionHost.finish(context),
-    everywhere: everywhere,
+  void _leave(BuildContext context, {bool everywhere = false}) => unawaited(
+    signOutReader(
+      context,
+      session,
+      () => SessionHost.finish(context),
+      everywhere: everywhere,
+    ),
   );
 
   @override
@@ -100,18 +103,16 @@ class PhoneAccountPage extends StatelessWidget {
         PendingNotes(queue, name),
       if (online)
         PhoneGroup([
-          SettingsItem(
+          PhoneSignOut(
             w.settingsSignOut,
+            () => _leave(context),
             key: const ValueKey(PhoneSetting.signOut),
-            action: SettingAction.perform,
-            onTap: () => _leave(context),
           ),
           if (account)
-            SettingsItem(
+            PhoneSignOut(
               w.phoneSignOutEverywhere,
+              () => _leave(context, everywhere: true),
               key: const ValueKey(PhoneSetting.signOutEverywhere),
-              action: SettingAction.perform,
-              onTap: () => _leave(context, everywhere: true),
             ),
         ]),
     ]);

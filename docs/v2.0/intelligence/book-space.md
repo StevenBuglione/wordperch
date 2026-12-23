@@ -37,7 +37,8 @@ The reader can **forget** an item. It is deleted, and so is its use: the questio
 A **restore** doesn't bring back what the reader forgot since the backup. `ai_forgotten` keeps the ids of forgotten items and of the messages kept out with them, and when a whole book was forgotten. It never holds their words. An item a model withdrew or that made room for another is listed there too. A restore on the same server carries today's list into the restored database, which forgets them again, even in a chat that was deleted in between. Everything else is as it was in the backup, so:
 
 - a chat deleted since the backup comes back with what it taught, unless that was forgotten before;
-- an item corrected since the backup has its earlier wording again.
+- an item corrected since the backup has its earlier wording again;
+- a reader whose profile was deleted since the backup comes back as they were then, with items they had forgotten, because deleting a profile deletes its list too.
 
 A backup restored on a new server, or with the `restore` command into an empty folder, has only its own list. The server can't tell what was forgotten after that backup was made, so those items come back and the reader has to forget them again.
 

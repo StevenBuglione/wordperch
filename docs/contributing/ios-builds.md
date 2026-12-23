@@ -78,6 +78,14 @@ python3 tools/dev/test_flutter_stage.py
 
 The first command takes about twelve minutes and uses folders of its own, so its clean builds find nothing cached and other worktrees keep their builds. It builds on the Mac from a copy of the checkout, then adds, changes and deletes a Dart file, a Swift class, an asset, an Info.plist key, the version and the build number. It looks inside the app after each build, checks the seal of Flutter's framework, and compares reused builds with clean ones: every file, Info.plist, every asset, and the symbols and sections of every binary. The second runs anywhere in half a minute, with stand-ins for Flutter, CocoaPods and Xcode. Run both after changing the scripts or upgrading Flutter or Xcode.
 
+After changing the release scripts, also run their tests. They need no Mac, phone or server and take under a minute:
+
+```sh
+python3 tests/integration/test_release.py
+python3 tests/integration/test_household.py
+python3 tests/integration/test_ios_folders.py
+```
+
 ## Clear old folders on the Mac
 
 ```sh

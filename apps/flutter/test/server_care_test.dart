@@ -45,6 +45,22 @@ void main() {
     expect(found('done').unrestored(at(100060)), isNull);
   });
 
+  test('an alert put off is kept apart, and older servers have none', () {
+    Json alert(String kind) => {
+      'id': '$kind:',
+      'kind': kind,
+      'name': '',
+      'since': 5,
+    };
+    final data = {
+      'alerts': [alert('disk_full')],
+      'setAside': [alert('backup_failed'), alert('not_known_here')],
+    };
+    expect(ServerAlert.all(data).single.id, 'disk_full:');
+    expect(ServerAlert.setAside(data).single.id, 'backup_failed:');
+    expect(ServerAlert.setAside({'alerts': <Json>[]}), isEmpty);
+  });
+
   test('sizes are short and round the way people read them', () {
     expect(
       [
@@ -80,6 +96,42 @@ void main() {
       (watch.stage, watch.advice),
       (RestoreStage.failed, 'Choose another one.'),
     );
+  });
+
+  test('a finished restore says whose way of signing in changed', () {
+    RestoreWatch done(Json more) =>
+        RestoreWatch(name, start)..heard({...restore('done'), ...more});
+    final told = done({
+      'accessKept': true,
+      'passwords': ['Ann'],
+      'passkeys': ['Bea'],
+    });
+    expect(
+      [told.accessUnknown, told.changes.passwords, told.changes.passkeys],
+      [
+        false,
+        ['Ann'],
+        ['Bea'],
+      ],
+    );
+    final unread = done({
+      'accessKept': false,
+      'passwords': null,
+      'passkeys': null,
+    });
+    expect(
+      (unread.accessUnknown, unread.changes.passwords, unread.changes.passkeys),
+      (true, null, null),
+    );
+    final silent = done({});
+    expect((silent.accessUnknown, silent.changes), (false, SignInChanges.none));
+  });
+
+  test('many people are named only in part', () {
+    final people = ['Ann', 'Bea', 'Cal', 'Dot', 'Eve', 'Fay', 'Gus'];
+    expect(namedPeople(people), (names: 'Ann, Bea, Cal, Dot, Eve', more: 2));
+    expect(namedPeople(people.sublist(0, 6)).more, 0);
+    expect(namedPeople(['Ann']), (names: 'Ann', more: 0));
   });
 
   test('an answer about another restore is not this one', () {

@@ -144,6 +144,16 @@ fn quick() -> Times {
 }
 
 impl World {
+    async fn emptied(&self) {
+        for _ in 0..2_000 {
+            if self.engine.containers() == 0 {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(self.engine.containers(), 0, "the dropped run's container is gone");
+    }
+
     fn provider(&self) -> ClaudeProvider {
         ClaudeProvider::new(self.hosting.clone(), quick())
     }
@@ -286,13 +296,35 @@ async fn a_stopped_explain_kills_its_container() {
     let run = provider.run(TaskRequest::new("ann", "explain", vec![PASSAGE.to_owned()]));
     let stopped = tokio::time::timeout(Duration::from_millis(500), run).await;
     assert!(stopped.is_err(), "the explain was still running");
-    for _ in 0..400 {
-        if world.engine.containers() == 0 {
-            break;
+    world.emptied().await;
+}
+
+#[tokio::test]
+async fn an_explain_stopped_while_its_container_is_created_leaves_none_behind() {
+    let world = world().await;
+    let provider = world.provider();
+    world.volume("ann").await;
+    world.status(true, "claude.ai");
+    provider.status("ann").await.unwrap();
+    let before = world.engine.created().len();
+    world.engine.slow_to_create(Duration::from_millis(400));
+    world.engine.queue(&world.image, Transcript::new(0).held());
+    let run = provider.run(TaskRequest::new("ann", "explain", vec![PASSAGE.to_owned()]));
+    let creating = async {
+        while world.engine.created().len() == before {
+            tokio::time::sleep(Duration::from_millis(5)).await;
         }
-        tokio::time::sleep(Duration::from_millis(10)).await;
+    };
+    tokio::select! {
+        _ = run => panic!("the explain ended before it was stopped"),
+        () = creating => {}
     }
-    assert_eq!(world.engine.containers(), 0, "the dropped run's container is gone");
+    assert_eq!(
+        world.engine.containers(),
+        1,
+        "the engine is still answering for this one"
+    );
+    world.emptied().await;
 }
 
 #[tokio::test]

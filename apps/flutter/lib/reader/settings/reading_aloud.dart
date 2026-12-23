@@ -1,16 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/narration.dart';
-import '../../kit.dart';
 import '../../speech/native_speaker.dart'
     if (dart.library.js_interop) '../../speech/web_speaker.dart';
 import '../../speech/speaker.dart';
-import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../speech_prompt.dart';
 import 'options.dart';
-import 'phone_rows.dart';
 
 class ReadingAloud extends StatefulWidget {
   const ReadingAloud({required this.asks, super.key});
@@ -72,14 +69,6 @@ class _ReadingAloudState extends State<ReadingAloud> {
               Option(
                 w.settingsSpeechUnavailable,
                 hint: w.settingsSpeechUnavailableNote,
-              )
-            else if (displayOf(context).mobile)
-              PhoneRow(
-                w.settingsVoiceSample,
-                value: speaking ? w.settingsStop : w.settingsTrySample,
-                valueColor: Tones.of(context).accent,
-                disclosure: false,
-                onTap: () => play(rate, look.voice),
               )
             else
               Option(

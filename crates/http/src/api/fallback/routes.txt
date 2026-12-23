@@ -213,6 +213,7 @@ health
           (method:GET) *
           {name}
             (method:DELETE) *
+            (method:GET) *
             restore
               (method:POST) *
         alerts

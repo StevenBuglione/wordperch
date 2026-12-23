@@ -1669,6 +1669,11 @@ final class ApiCalls {
     return _decode(() => ServerBackups.fromJson(_json(reply) as Json));
   }
 
+  Future<BackupEffects> serverBackupEffects({required String name_, String? reader}) async {
+    final reply = await api.call(Operation.serverBackupEffects, path: {'name': name_}, reader: reader);
+    return _decode(() => BackupEffects.fromJson(_json(reply) as Json));
+  }
+
   Future<ServerBackups> deleteServerBackup({required String name_, String? reader}) async {
     final reply = await api.call(Operation.deleteServerBackup, path: {'name': name_}, reader: reader);
     return _decode(() => ServerBackups.fromJson(_json(reply) as Json));
@@ -2597,6 +2602,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.startBackupJob, 200) => ServerJobs.fromJson(json as Json),
     (Operation.controlJob, 200) => ServerJobs.fromJson(json as Json),
     (Operation.serverBackups, 200) => ServerBackups.fromJson(json as Json),
+    (Operation.serverBackupEffects, 200) => BackupEffects.fromJson(json as Json),
     (Operation.deleteServerBackup, 200) => ServerBackups.fromJson(json as Json),
     (Operation.restoreServerBackup, 202) => ServerBackups.fromJson(json as Json),
     (Operation.serverAlerts, 200) => ServerAlerts.fromJson(json as Json),

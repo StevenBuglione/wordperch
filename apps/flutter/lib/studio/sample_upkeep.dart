@@ -4,7 +4,7 @@ class SampleUpkeep {
   static const _day = 86400;
 
   final int _start = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-  final _alerts = <Json>[];
+  final _alerts = <Json>[], _setAside = <Json>[];
   final _saved = <Json>[];
   Json? _restore, _running;
   int _number = 0;
@@ -46,8 +46,15 @@ class SampleUpkeep {
 
   void backUp() {
     _running = {'state': 'running', 'done': 0, 'total': 4};
-    _alerts.removeWhere((a) => a['kind'] == 'backup_failed');
+    for (final list in [_alerts, _setAside]) {
+      list.removeWhere((a) => a['kind'] == 'backup_failed');
+    }
   }
+
+  Json _care() => {
+    'alerts': [..._alerts],
+    'setAside': [..._setAside],
+  };
 
   Json _backups() => {
     'backups': [..._saved],
@@ -66,6 +73,9 @@ class SampleUpkeep {
       _restore = {
         ...restore,
         'state': restore['state'] == 'preparing' ? 'restarting' : 'done',
+        'accessKept': true,
+        'passwords': ['Ann', 'Bea'],
+        'passkeys': ['Bea'],
       };
     }
   }
@@ -77,6 +87,11 @@ class SampleUpkeep {
         final found = _backups();
         _step();
         return found;
+      case ('GET', ['admin', 'backups', _]):
+        return {
+          'passwords': ['Ann', 'Bea'],
+          'passkeys': ['Bea'],
+        };
       case ('DELETE', ['admin', 'backups', final name]):
         _saved.removeWhere((b) => b['name'] == name);
         return _backups();
@@ -85,14 +100,11 @@ class SampleUpkeep {
         _restore = {'backup': name, 'state': 'preparing', 'at': _start};
         return _backups();
       case ('GET', ['admin', 'alerts']):
-        return {
-          'alerts': [..._alerts],
-        };
+        return _care();
       case ('POST', ['admin', 'alerts', final id, 'snooze']):
+        _setAside.addAll(_alerts.where((a) => a['id'] == id));
         _alerts.removeWhere((a) => a['id'] == id);
-        return {
-          'alerts': [..._alerts],
-        };
+        return _care();
       case ('GET', ['admin', 'server-update']):
         return {
           'current': '0.1.0',

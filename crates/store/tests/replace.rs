@@ -8,9 +8,17 @@ use std::process::Command;
 use rusqlite::Connection;
 use sha2::{Digest as _, Sha256};
 use wordperch_store::replace::{
-    BEFORE_RESTORE, Outcome, Phase, Restoration, RestoreError, STAGED, Status, Step, record, status,
+    BEFORE_RESTORE, Effects, Foreseen, Outcome, Phase, Restoration, RestoreError, STAGED, Status, Step, foreseen,
+    record, status,
 };
 use wordperch_store::{DATABASE_FILE, Store, UPGRADE_COPY, migrate, snapshot};
+
+#[path = "replace/narrowed.rs"]
+mod narrowed;
+#[path = "replace/passkeys.rs"]
+mod passkeys;
+#[path = "replace/withdrawn.rs"]
+mod withdrawn;
 
 const CHILD: &str = "WORDPERCH_REPLACE_TEST_CHILD";
 const ROOT: &str = "WORDPERCH_REPLACE_TEST_ROOT";
@@ -39,7 +47,14 @@ impl Install {
             "UPDATE installation SET owner='Owner';
              INSERT INTO library_connection(id, generation, base_url) VALUES('c1',1,'https://fixture.example');
              INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext, active)
-               VALUES('ann','c1','1','Ann',x'01',1);
+               VALUES('ann','c1','1','Ann',x'01',1),('cal','c1','3','Cal',x'01',1),('dot','c1','4','Dot',x'01',1);
+             INSERT INTO reader_account(principal_id,username,password_hash,recovery_verifier,changed_at,legacy_sign_in)
+               VALUES('ann','ann','ann-then',randomblob(32),1,1),('cal','cal','cal-then',randomblob(32),1,1);
+             INSERT INTO api_key(id,kind,label,hint,verifier,scopes,created_at,revoked_at)
+               VALUES('k-good','script','','','a','admin',1,NULL),('k-leaked','script','','','b','admin',1,NULL),
+                 ('k-early','script','','','c','admin',1,1);
+             INSERT INTO reading_app_password(id,principal_id,label,login,verifier,created_at)
+               VALUES('p-good','ann','','a',x'01',1),('p-leaked','ann','','b',x'02',1);
              INSERT INTO library_series(id) VALUES('series');
              INSERT INTO reading_edition(id,series_id,source_sha256,text_version)
                VALUES('edition','series','{}','wp-epub-text-1');
@@ -68,8 +83,11 @@ impl Install {
         drop(store);
         install.sql(
             "UPDATE reader_preference SET value='after';
+             UPDATE reader_account SET password_hash='ann-now',recovery_verifier=randomblob(32) WHERE principal_id='ann';
              INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext, active)
                VALUES('bea','c1','2','Bea',x'01',1);
+             INSERT INTO reader_account(principal_id,username,password_hash,recovery_verifier,changed_at,legacy_sign_in)
+               VALUES('bea','bea','bea-now',randomblob(32),2,1);
              DELETE FROM admin_account; DELETE FROM reader_session; DELETE FROM admin_session;
              DELETE FROM signed_out_session WHERE verifier=x'0e';
              UPDATE signed_out_session SET ended_at=2 WHERE verifier=x'0f';
@@ -173,6 +191,14 @@ impl Install {
     fn has_restored(&self) {
         assert_eq!(self.theme(), "before");
         assert_eq!(self.ended(), (Phase::Done, None));
+        assert_eq!(
+            status(&self.state()).unwrap().effects,
+            Some(Effects {
+                access_kept: true,
+                passwords: Some(vec!["Ann".to_owned()]),
+                passkeys: Some(Vec::new()),
+            })
+        );
         assert_eq!(self.list("SELECT hex(verifier) FROM reader_session"), ["1A"]);
         assert_eq!(self.list("SELECT hex(verifier) FROM admin_session"), ["1C"]);
         self.is_tidy();
@@ -181,6 +207,7 @@ impl Install {
     fn has_kept(&self, reason: &str) {
         assert_eq!(self.theme(), "after");
         assert_eq!(self.ended(), (Phase::Failed, Some(reason.to_owned())));
+        assert_eq!(status(&self.state()).unwrap().effects, None);
         assert_eq!(
             self.list("SELECT hex(verifier) FROM reader_session ORDER BY 1"),
             ["1A", "1B"]
