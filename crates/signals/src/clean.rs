@@ -6,6 +6,7 @@ use regex::{Captures, Regex, Replacer};
 pub const REMOVED: &str = "[removed]";
 
 const RANDOM: usize = 24;
+const STORAGE_SECRETS: [usize; 2] = [31, 40];
 
 struct Rules {
     pem: Regex,
@@ -20,10 +21,11 @@ struct Rules {
     shaped: Regex,
     code: Regex,
     pairing: Regex,
+    recovery: Regex,
     word: Regex,
 }
 
-const SECRET: &str = r"(?:pass(?:word|wd|phrase|code)|secret|token|credential|session|cookie|\bpin\b|\botp\b|api[ _-]?key|access[ _-]?key|private[ _-]?key|(?:sign[ -]?in|signin|login|pairing|setup|recovery|verification|user|device|one[ -]time|security|confirmation|authorization|auth)[ _-]?code)";
+const SECRET: &str = r"(?:pass(?:word|wd|phrase|code)|secret|token|credential|session|cookie|\bpin\b|\botp\b|(?:api|access|private|recovery)[ _-]?key|(?:sign[ -]?in|signin|login|pairing|setup|recovery|verification|user|device|one[ -]time|security|confirmation|authorization|auth)[ _-]?code)";
 
 static RULES: LazyLock<Rules> = LazyLock::new(|| {
     let rule = |pattern: &str| Regex::new(pattern).unwrap_or_else(|_| unreachable!());
@@ -50,6 +52,7 @@ static RULES: LazyLock<Rules> = LazyLock::new(|| {
             r"(?i)\b(error |status |exit |country |reason )?(code)(\W{1,3})([A-Z0-9]{4,12}(?:-[A-Z0-9]{3,6})?)\b",
         ),
         pairing: rule(r"\b(?:[2-9BCDFGHJKMNPQRSTVWXYZ]{8}|[A-Z0-9]{4,5}-[A-Z0-9]{4,5}(?:-[A-Z0-9]{4,5}){0,3})\b"),
+        recovery: rule(r"(?i)\b[A-Z0-9]{4}(?:(?:%[0-9A-F]{2}|[\W_]){1,3}[A-Z0-9]{4}){7}\b"),
         word: rule(r"[A-Za-z0-9_+/=-]{12,}"),
     }
 });
@@ -72,6 +75,14 @@ pub fn text(text: &str) -> Cow<'_, str> {
     let text = swap(text, &rules.header, kept);
     let text = swap(text, &rules.scheme, |found: &Captures<'_>| {
         format!("{} {REMOVED}", group(found, 1))
+    });
+    let text = swap(text, &rules.recovery, |found: &Captures<'_>| {
+        let whole = group(found, 0);
+        if whole.bytes().any(|b| b.is_ascii_digit()) {
+            REMOVED.to_owned()
+        } else {
+            whole.to_owned()
+        }
     });
     let text = swap(text, &rules.quoted, kept);
     let text = swap(text, &rules.phrase, kept);
@@ -125,7 +136,26 @@ pub fn uuid(word: &str) -> bool {
     shaped && groups.next().is_none()
 }
 
+fn holds_storage_secret(word: &str) -> bool {
+    let starts = word.match_indices(['/', '=']).map(|(at, _)| at + 1);
+    std::iter::once(0).chain(starts).any(|start| {
+        let rest = word.get(start..).unwrap_or_default();
+        STORAGE_SECRETS.into_iter().any(|length| {
+            let ends = rest.len() == length || matches!(rest.as_bytes().get(length), Some(b'/' | b'='));
+            ends && rest.get(..length).is_some_and(storage_secret)
+        })
+    })
+}
+
+fn storage_secret(word: &str) -> bool {
+    let has = |kind: fn(&u8) -> bool| word.bytes().any(|b| kind(&b));
+    has(u8::is_ascii_digit) && has(u8::is_ascii_uppercase) && has(u8::is_ascii_lowercase)
+}
+
 fn random(word: &str) -> bool {
+    if holds_storage_secret(word) {
+        return true;
+    }
     if word.contains('+') || word.ends_with('=') {
         let letters = word.bytes().filter(u8::is_ascii_alphanumeric).count();
         return letters >= RANDOM;
@@ -171,6 +201,24 @@ mod tests {
                 "AAAA",
             ),
             ("9f86d081884c7d659a2feaa0c55ad015".to_owned(), "9f86d081"),
+            (
+                "sent vN3/xQ7mZ2pLk9/RtB4wYc8HsJ5/dGf6TaUe1Xo0 there".to_owned(),
+                "RtB4wYc8HsJ5",
+            ),
+            (
+                "/books/vN3/xQ7mZ2pLk9/RtB4wYc8HsJ5/dGf6TaUe1Xo0/search".to_owned(),
+                "RtB4wYc8HsJ5",
+            ),
+            ("K00/5xQ7mZ2pLk9RtB4w/Yc8HsJ5dGf".to_owned(), "5xQ7mZ2pLk9RtB4w"),
+            ("4HKQ-9TWC-7NYD-PX3G-RM6E-VJ4A-C9FT-7QKX".to_owned(), "7QKX"),
+            ("typed 4hkq 9twc 7nyd px3g rm6e vj4a c9ft 7qkx".to_owned(), "rm6e"),
+            ("recoveryKey: 4hkq9twc".to_owned(), "4hkq9twc"),
+            (
+                "/api/4hkq%209twc%207nyd%20px3g%20rm6e%20vj4a%20c9ft%207qkx".to_owned(),
+                "rm6e",
+            ),
+            ("4HKQ-9TWC-\n7NYD-PX3G-\nRM6E-VJ4A-\nC9FT-7QKX".to_owned(), "RM6E"),
+            ("4hkq9twc7nydpx3grm6evj4ac9ft7qkx".to_owned(), "rm6e"),
         ] {
             let cleaned = text(&written);
             assert!(!cleaned.contains(secret), "{written} -> {cleaned}");
@@ -188,6 +236,7 @@ mod tests {
             "It was the best of times, it was the worst of times.",
             "reader_unavailable",
             "claude-opus-5",
+            "that book with some very long good ones",
             "the_statement_had_a_very_long_snake_case_name",
         ] {
             assert_eq!(text(written), written);

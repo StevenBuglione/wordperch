@@ -19,13 +19,16 @@ const WORDS: [&str; 5] = [BOOK, NOTE, SEARCH, CHAT, THINKING];
 const KEY: &str = "sk-ant-api03-Zq81mNvT2bYcRk7LwP0xEjHgUs5dFa9o";
 const TOKEN: &str = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NSJ9.dBjftJeZ4CVPmB92K27uhbUJU1p1r";
 const COOKIE: &str = "Vt7uQ2mZx9KpLw4RnB6sYc1HdGf8JaEo3Ti5UvXkMqN";
+const STORAGE_SECRET: &str = "vN3/xQ7mZ2pLk9/RtB4wYc8HsJ5/dGf6TaUe1Xo0";
+const RECOVERY: &str = "4HKQ-9TWC-7NYD-PX3G-RM6E-VJ4A-C9FT-7QKX";
+const RECOVERY_TYPED: &str = "4hkq 9twc 7nyd px3g rm6e vj4a c9ft 7qkx";
 const CODE: &str = "483920";
 const PAIRING: &str = "K7QF-93XM";
 
 fn secrets() -> String {
     format!(
         "password={PASSWORD}\napi key: {KEY}\nAuthorization: Bearer {TOKEN}\nCookie: wordperch-reader={COOKIE}\n\
-         sign-in code: {CODE}\npairing code: {PAIRING}\nhttps://ann:hunter2horse@kavita.home/?apiKey={KEY}"
+         sign-in code: {CODE}\npairing code: {PAIRING}\n{STORAGE_SECRET}\nrecovery key {RECOVERY}\n{RECOVERY_TYPED}\nhttps://ann:hunter2horse@kavita.home/?apiKey={KEY}"
     )
 }
 
@@ -69,6 +72,30 @@ fn ada_develops(house: &House) -> Option<Development> {
     hub::development(&id)
 }
 
+async fn storage_is_refused(house: &House, ada: &str) {
+    let both = format!("{ada}; {}", house.owner);
+    let storage = json!({
+        "address": "http://127.0.0.1:9", "bucket": "home", "keyId": "SAMPLEKEY", "secret": STORAGE_SECRET,
+    });
+    for (method, path, body) in [
+        ("PUT", "admin/backup-storage", storage.clone()),
+        (
+            "POST",
+            "admin/backup-storage/find",
+            json!({ "storage": storage, "recoveryKey": RECOVERY }),
+        ),
+        (
+            "POST",
+            "admin/backup-storage/restore",
+            json!({ "storage": storage, "recoveryKey": RECOVERY_TYPED, "copy": "x" }),
+        ),
+        ("POST", "admin/backup-storage/confirm", json!({ "end": RECOVERY })),
+    ] {
+        let status = sent(house, (method, path), ("x-planted", RECOVERY), &both, &body).await;
+        assert!((400..=503).contains(&status), "{method} {path} said {status}");
+    }
+}
+
 async fn everything_goes_wrong(house: &House, ada: &str, id: &str, text: &str, plain: &str) {
     let mut planted = batch(id, &everywhere(text));
     for field in ["platform", "version", "system", "model"] {
@@ -86,6 +113,7 @@ async fn everything_goes_wrong(house: &House, ada: &str, id: &str, text: &str, p
     }
     let login = json!({ "username": "ada", "password": text });
     sent(house, ("POST", "auth/wordperch"), ("x-planted", plain), "", &login).await;
+    storage_is_refused(house, ada).await;
     let trace = Trace::fresh();
     if let Some(development) = ada_develops(house) {
         trace.develop(development);
@@ -157,6 +185,9 @@ async fn plant_secrets(develops: bool) {
         ("secret-key-1", KEY),
         ("secret-token", TOKEN),
         ("secret-cookie", COOKIE),
+        ("secret-storage", STORAGE_SECRET),
+        ("secret-recovery", RECOVERY),
+        ("secret-recovered", RECOVERY_TYPED),
     ] {
         everything_goes_wrong(&house, &ada, id, &secrets(), plain).await;
     }
@@ -172,6 +203,12 @@ async fn plant_secrets(develops: bool) {
             COOKIE,
             CODE,
             PAIRING,
+            STORAGE_SECRET,
+            RECOVERY,
+            RECOVERY_TYPED,
+            "RtB4wYc8HsJ5",
+            "RM6E",
+            "rm6e",
             own,
         ] {
             assert!(!whole.contains(secret), "{place} holds {secret}");
