@@ -95,26 +95,29 @@ void main() {
   });
 
   test('categories keep one order and leave out the empty ones', () {
-    final shelves = MarketplaceShelves(
-      Marketplace.fromJson({
-        'items': [
-          sample(
-            'details',
-            'INSTALLED',
-            category: 'BOOK_DETAILS',
-            installed: '1',
-          ),
-          sample('chat', 'INSTALLING', installed: '1'),
-          sample('stump', 'GET', category: 'LIBRARIES'),
-        ],
-        'unread': <Object>[],
-      }),
-    );
+    final found = Marketplace.fromJson({
+      'items': [
+        sample(
+          'details',
+          'INSTALLED',
+          category: 'BOOK_DETAILS',
+          installed: '1',
+        ),
+        sample('chat', 'INSTALLING', installed: '1'),
+        sample('stump', 'GET', category: 'LIBRARIES'),
+      ],
+      'unread': <Object>[],
+    });
+    final shelves = MarketplaceShelves(found, listOnce: true);
     expect(shelves.categories.keys, [
       MarketplaceCategory.ai,
       MarketplaceCategory.libraries,
     ], reason: 'an installed plugin is listed once, under Installed');
     expect(shelves.installed.single.id, 'details');
+    expect(MarketplaceShelves(found).categories.keys, [
+      ...shelves.categories.keys,
+      MarketplaceCategory.bookDetails,
+    ]);
     expect(shelves.busy, isTrue);
   });
 
