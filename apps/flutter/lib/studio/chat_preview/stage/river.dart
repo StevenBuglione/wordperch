@@ -155,7 +155,7 @@ final crossingScript = StageScript(
     ),
     'imagined': _chart(
       'What if the bridge still stood: a short walk from the ferry steps to the lamp house.',
-      _place('imagined', focus: 'house', mara: true),
+      _place('imagined', mara: true),
       source: StageSource.whatIf,
     ),
   },

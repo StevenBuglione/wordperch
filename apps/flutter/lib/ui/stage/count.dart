@@ -52,8 +52,10 @@ class _CountPictureState extends State<CountPicture>
   Duration last = Duration.zero;
   late double each = widget.control?.value ?? 2;
   double time = 0, pace = 0;
-  double kept = 1, veil = 0;
+  double kept = 0, veil = 0;
   bool holding = false;
+
+  double get wanted => math.log((widget.kept ?? 1).clamp(1e-12, 1.0));
 
   Growth get growth =>
       Growth(start: widget.start, each: each, every: widget.every);
@@ -89,7 +91,7 @@ class _CountPictureState extends State<CountPicture>
     if (StageScope.of(context).still) {
       time = widget.time;
       each = holding ? each : widget.control?.value ?? each;
-      kept = widget.kept ?? 1;
+      kept = wanted;
       veil = widget.hidden ? 1 : 0;
       return;
     }
@@ -106,18 +108,24 @@ class _CountPictureState extends State<CountPicture>
       return (to - next).abs() < .0015 * math.max(1, to.abs()) ? to : next;
     }
 
-    final wanted = widget.control?.value ?? each;
-    if (!holding) each = near(each, wanted, 7);
+    final asked = widget.control?.value ?? each;
+    if (!holding) each = near(each, asked, 7);
     final left = widget.time - time;
-    final step = math.max(pace, 1) / 3.4 * seconds;
+    final step = math.max(pace, 1) / 5.4 * seconds;
     time = left.abs() <= step ? widget.time : time + left.sign * step;
-    kept = near(kept, widget.kept ?? 1, 2.6);
+    final fall = 5.2 * seconds;
+    final arrived = time == widget.time || wanted > kept;
+    kept = !arrived
+        ? kept
+        : (wanted - kept).abs() <= fall
+        ? wanted
+        : kept + (wanted - kept).sign * fall;
     veil = near(veil, widget.hidden ? 1 : 0, 5);
     setState(() {});
     if (!holding &&
         time == widget.time &&
-        each == wanted &&
-        kept == (widget.kept ?? 1) &&
+        each == asked &&
+        kept == wanted &&
         veil == (widget.hidden ? 1 : 0)) {
       ticker.stop();
     }
@@ -128,116 +136,126 @@ class _CountPictureState extends State<CountPicture>
     final scope = StageScope.of(context);
     final look = scope.look;
     final count = growth.after(time);
-    final number = spoken(count);
-    final many = count > CountPainter.single;
+    final left = count * math.exp(kept);
+    String say(double count) =>
+        spoken(count, million: scope.copy.million, billion: scope.copy.billion);
+    final fewer = kept < -.001;
+    final number = say(left);
+    final unit = crowdUnit(left);
     final control = widget.control;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (widget.line case final line?) ...[
-          KeptLine(line),
-          const SizedBox(height: 18),
-        ],
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: StageLook.margin),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 3,
-            children: [
-              Opacity(
-                opacity: 1 - veil,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    number,
-                    maxLines: 1,
-                    style: look.title().copyWith(
-                      fontSize: 56,
-                      letterSpacing: -2.4,
-                      height: 1.04,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.4,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.line case final line?) ...[
+            KeptLine(line),
+            const SizedBox(height: 18),
+          ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: StageLook.margin),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 3,
+              children: [
+                Opacity(
+                  opacity: 1 - veil,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      number,
+                      maxLines: 1,
+                      style: look.title().copyWith(
+                        fontSize: 64,
+                        letterSpacing: -2.8,
+                        height: 1.04,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Text(
-                scope.copy.after(
-                  number == '1' ? widget.one : widget.many,
-                  '${time.round()}',
-                  widget.unit,
+                Text(
+                  fewer
+                      ? scope.copy.leftOf(say(count), widget.many)
+                      : scope.copy.after(
+                          number == '1' ? widget.one : widget.many,
+                          '${time.round()}',
+                          widget.unit,
+                        ),
+                  style: look.detail(),
                 ),
-                style: look.detail(),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 14),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: StageLook.margin),
+          const SizedBox(height: 14),
+          Expanded(
             child: RepaintBoundary(
               child: CustomPaint(
                 size: Size.infinite,
                 painter: CountPainter(
                   growth: growth,
                   count: count,
-                  kept: kept,
+                  left: left,
                   veil: veil,
                   look: look,
                 ),
               ),
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            StageLook.margin,
-            10,
-            StageLook.margin,
-            0,
-          ),
-          child: AnimatedSwitcher(
-            duration: scope.still ? Duration.zero : StageLook.arriving,
-            layoutBuilder: (now, before) => Stack(
-              alignment: Alignment.centerLeft,
-              children: [...before, ?now],
-            ),
-            child: Text(
-              many
-                  ? scope.copy.oneBand('${widget.every.round()}', widget.unit)
-                  : scope.copy.onePoint(widget.one),
-              key: ValueKey(many),
-              style: look.small(),
-            ),
-          ),
-        ),
-        if (control != null)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: StageLook.margin),
-            child: StageDial(
-              label: control.label,
-              value: each,
-              min: control.min,
-              max: control.max,
-              step: control.step,
-              held: (value) {
-                holding = true;
-                each = value;
-                _wake();
-                if (scope.still) setState(() {});
-              },
-              left: (value) {
-                holding = false;
-                widget.moved?.call(value);
-                scope.touch(
-                  control.id,
-                  value,
-                  scope.copy.setTo(control.label, StageDial.written(value)),
-                );
-              },
+            padding: const EdgeInsets.fromLTRB(
+              StageLook.margin,
+              10,
+              StageLook.margin,
+              0,
+            ),
+            child: AnimatedSwitcher(
+              duration: scope.still
+                  ? Duration.zero
+                  : const Duration(milliseconds: 320),
+              switchInCurve: const Interval(.5, 1),
+              switchOutCurve: const Interval(.5, 1),
+              layoutBuilder: (now, before) => Stack(
+                alignment: Alignment.centerLeft,
+                children: [...before, ?now],
+              ),
+              child: Text(
+                unit > 1
+                    ? scope.copy.manyPoint(say(unit), widget.many)
+                    : scope.copy.onePoint(widget.one),
+                key: ValueKey(unit),
+                style: look.small(),
+              ),
             ),
           ),
-      ],
+          if (control != null && !scope.asking)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: StageLook.margin),
+              child: StageDial(
+                label: control.label,
+                value: each,
+                min: control.min,
+                max: control.max,
+                step: control.step,
+                held: (value) {
+                  holding = true;
+                  each = value;
+                  _wake();
+                  if (scope.still) setState(() {});
+                },
+                left: (value) {
+                  holding = false;
+                  widget.moved?.call(value);
+                  scope.touch(
+                    control.id,
+                    value,
+                    scope.copy.setTo(control.label, StageDial.written(value)),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

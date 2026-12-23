@@ -82,10 +82,10 @@ class _StageDialState extends State<StageDial> {
               _drag(event.delta.dx, box.maxWidth),
           onHorizontalDragEnd: (_) => _leave(),
           onHorizontalDragCancel: () => setState(() => holding = false),
-          child: SizedBox(
-            height: 66,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 12),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Row(
                   children: [

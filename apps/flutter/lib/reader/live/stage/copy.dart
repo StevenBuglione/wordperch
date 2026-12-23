@@ -36,7 +36,14 @@ class ReaderStageCopy implements StageCopy {
   @override
   String onePoint(String one) => words.liveOnePoint(one);
   @override
-  String oneBand(String time, String unit) => words.liveOneBand(time, unit);
+  String manyPoint(String count, String many) =>
+      words.liveManyPoint(count, many);
+  @override
+  String leftOf(String count, String many) => words.liveLeftOf(count, many);
+  @override
+  String million(String count) => words.liveMillion(count);
+  @override
+  String billion(String count) => words.liveBillion(count);
   @override
   String after(String many, String time, String unit) =>
       words.liveAfter(many, time, unit);

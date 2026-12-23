@@ -124,7 +124,8 @@ class StageChoices extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(ask.text, style: look.spoken(26)),
+          gap(20),
+          Text(ask.text, style: look.spoken(28)),
           gap(14),
           Wrap(
             spacing: 10,

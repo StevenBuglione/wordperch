@@ -119,15 +119,15 @@ The tie being talked about fills the screen. The person who leads it is large at
 
 ### Place
 
-A chart of a place, in a box 100 wide and 130 high. Send only what the text supports: which side of the water something is on, what lies between, what has gone. It is always marked as the agent's reading, because the book's words never fix exact distances. A way that has gone isn't drawn. One that is imagined is dashed.
+A chart of a place, in a box 100 wide and 130 high. It fills the screen, and the view travels to `focus`; with no focus it shows every place. Water carries lines along its banks that drift slowly. Send only what the text supports: which side of the water something is on, what lies between, what has gone. It is always marked as the agent's reading, because the book's words never fix exact distances. A way that has gone isn't drawn. One that is imagined is dashed.
 
 `line` (optional, the quoted sentence it grew from), `waters` (`{path, width}`), `ways` (`{id, path, state}`, where `state` is `there`, `gone` or `imagined`), `places` (`{id, name, x, y}`), `people` (`{id, name, at}`, where `at` is a place's id), `rise` (0 to 1, how far the water has spread), `focus`.
 
 ### Count
 
-A quantity that grows, with one point for each thing counted. The crowd spreads from a corner. When it no longer fits, the view pulls back and the earlier crowd shrinks into that corner, still brighter than the rest. Past 12,000 the points close up into bands, one for each round of growth.
+A quantity that grows, with one point for each thing counted. The crowd spreads from the middle of the screen, the oldest at the center and the newest round of growth at the edge in the cover's second color. Past 12,000 points the view pulls back and each point stands for ten times as many, and the picture always says how many that is. When `kept` falls, the lost ones dim and those left are drawn bright in front of them, with both numbers written out. The control stays out of sight while a question is open, so the reader guesses first.
 
-`line` (optional, the quoted sentence it grew from), `one` and `many` (what is counted), `start`, `every` (the time one round takes), `unit` (what time is counted in), `end`, `time` (where the clock is), `control` (`{id, label, value, min, max, step}`), `kept` (0 to 1, the share still lit), `hidden` (boolean, holds the count back while the reader predicts). After `time`, the count is `start × (control ÷ 2) ^ (time ÷ every)`. The app calculates it, so the reader's hand never waits for a model.
+`line` (optional, the quoted sentence it grew from), `one` and `many` (what is counted), `start`, `every` (the time one round takes), `unit` (what time is counted in), `end`, `time` (where the clock is), `control` (`{id, label, value, min, max, step}`), `kept` (0 to 1, the share that survives; it may be tiny, such as 2 in 19 million), `hidden` (boolean, holds the count back while the reader predicts). After `time`, the count is `start × (control ÷ 2) ^ (time ÷ every)`. The app calculates it, so the reader's hand never waits for a model.
 
 ### Any kind
 

@@ -6,12 +6,10 @@ import '../haptics.dart';
 import 'edge_words.dart';
 import 'glide.dart';
 import 'look.dart';
+import 'place_chart.dart';
 import 'place_painter.dart';
 
-typedef PlaceWater = ({List<Offset> path, double width});
-typedef PlaceWay = ({String id, List<Offset> path, String state});
-typedef PlaceSpot = ({String id, String name, Offset at, bool left});
-typedef PlacePerson = ({String id, String name, String at});
+export 'place_chart.dart' show PlacePerson, PlaceSpot, PlaceWater, PlaceWay;
 
 class PlacePicture extends StatefulWidget {
   const PlacePicture({
@@ -38,6 +36,10 @@ class PlacePicture extends StatefulWidget {
 class _PlacePictureState extends State<PlacePicture>
     with TickerProviderStateMixin {
   late final glide = Glide<Object>(this);
+  late final drift = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 15),
+  );
   bool started = false;
 
   @override
@@ -46,6 +48,7 @@ class _PlacePictureState extends State<PlacePicture>
     if (started) return;
     started = true;
     _aim(fresh: true);
+    if (!StageScope.of(context).still) drift.repeat().ignore();
   }
 
   @override
@@ -57,40 +60,51 @@ class _PlacePictureState extends State<PlacePicture>
   @override
   void dispose() {
     glide.dispose();
+    drift.dispose();
     super.dispose();
   }
 
   void _aim({bool fresh = false}) {
-    final next = <Object, double>{'water': 1, 'rise': widget.rise};
+    final next = <Object, double>{
+      'water': 1,
+      'rise': widget.rise,
+      ...PlaceChart.camera(widget.spots, widget.focus),
+    };
     final entering = <Object, double>{'water': 0};
     final waits = <Object, double>{};
     for (final (i, way) in widget.ways.indexed) {
       next[(way.id, 'there')] = way.state == 'there' ? 1 : 0;
+      next[(way.id, 'bright')] =
+          PlaceChart.touches(way, widget.spots, widget.focus) ? 1 : .18;
       next[(way.id, 'ghost')] = way.state == 'imagined' ? 1 : 0;
       entering[(way.id, 'there')] = 0;
       entering[(way.id, 'ghost')] = 0;
       if (fresh) waits[(way.id, 'there')] = math.min(.6, .3 + i * .1);
     }
+    final focused = widget.spots.any((spot) => spot.id == widget.focus);
     for (final (i, spot) in widget.spots.indexed) {
-      final focused = widget.focus == null || widget.focus == spot.id;
-      next[(spot.id, 'on')] = focused ? 1 : .42;
-      entering[(spot.id, 'on')] = 0;
-      if (fresh) waits[(spot.id, 'on')] = math.min(.7, .4 + i * .1);
+      next[(spot.id, 'seen')] = 1;
+      next[(spot.id, 'on')] = !focused
+          ? .5
+          : spot.id == widget.focus
+          ? 1
+          : 0;
+      entering[(spot.id, 'seen')] = 0;
+      if (fresh) waits[(spot.id, 'seen')] = math.min(.7, .3 + i * .1);
     }
     for (final person in widget.people) {
-      final spot = widget.spots.where((s) => s.id == person.at).firstOrNull;
-      if (spot == null) continue;
-      next[(person.id, 'x')] = spot.at.dx;
-      next[(person.id, 'y')] = spot.at.dy;
-      next[(person.id, 'on')] = 1;
-      entering[(person.id, 'on')] = 0;
+      next[(person.id, 'seen')] = 1;
+      entering[(person.id, 'seen')] = 0;
+      waits[(person.id, 'seen')] = .4;
     }
     glide.move(
       next,
       entering: entering,
       waits: waits,
-      still: StageScope.of(context).still,
-      time: Duration(milliseconds: fresh ? 1700 : 1300),
+      still:
+          StageScope.of(context).still ||
+          fresh && StageScope.of(context).settled,
+      time: Duration(milliseconds: fresh ? 1700 : 1600),
     );
   }
 
@@ -101,20 +115,45 @@ class _PlacePictureState extends State<PlacePicture>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.line case final line?) KeptLine(line),
+        if (widget.line case final line?)
+          AnimatedBuilder(
+            animation: glide.clock,
+            builder: (context, child) => Opacity(
+              opacity: (1 - glide.of('near') * 1.8).clamp(0, 1),
+              child: child,
+            ),
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.4,
+              child: KeptLine(line),
+            ),
+          ),
         Expanded(
           child: LayoutBuilder(
             builder: (context, box) {
-              final chart = PlaceChart(box.biggest);
+              final chart = PlaceChart.at(
+                box.biggest,
+                widget.spots,
+                glide,
+                goal: true,
+              );
               return Stack(
                 clipBehavior: Clip.none,
                 fit: StackFit.expand,
                 children: [
                   RepaintBoundary(
                     child: CustomPaint(
-                      painter: PlacePainter(
-                        chart: chart,
+                      painter: WaterPainter(
                         waters: widget.waters,
+                        spots: widget.spots,
+                        glide: glide,
+                        drift: drift,
+                        look: scope.look,
+                      ),
+                    ),
+                  ),
+                  RepaintBoundary(
+                    child: CustomPaint(
+                      painter: PlacePainter(
                         ways: widget.ways,
                         spots: widget.spots,
                         people: widget.people,
@@ -132,7 +171,11 @@ class _PlacePictureState extends State<PlacePicture>
                       height: 48,
                       child: Semantics(
                         button: true,
-                        label: spot.name,
+                        label: [
+                          spot.name,
+                          for (final person in widget.people)
+                            if (person.at == spot.id) person.name,
+                        ].join(', '),
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () {

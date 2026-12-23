@@ -18,12 +18,42 @@ class Growth {
   }
 }
 
-double crowdReach(double count, double fits) =>
-    count >= fits ? 1 : math.pow(math.max(0, count) / fits, .32).toDouble();
+const crowdLeast = 1200.0, crowdMost = 12000.0;
 
-String spoken(double count) {
-  if (count >= 999500000) return '${_short(count / 1e9)} billion';
-  if (count >= 999500) return '${_short(count / 1e6)} million';
+double crowdReach(double count) => count >= crowdLeast
+    ? 1
+    : math.pow(math.max(0, count) / crowdLeast, .22).toDouble();
+
+typedef CrowdScale = ({double unit, double next});
+
+CrowdScale crowdScale(double count) {
+  var unit = 1.0;
+  while (count / unit >= crowdMost) {
+    unit *= 10;
+  }
+  final shown = count / unit;
+  final next = math.log(math.max(1, shown) / 9000) / math.log(crowdMost / 9000);
+  return (unit: unit, next: next.clamp(0.0, 1.0));
+}
+
+double crowdUnit(double count) {
+  final (:unit, :next) = crowdScale(count);
+  return next < .5 ? unit : unit * 10;
+}
+
+String spoken(
+  double count, {
+  String Function(String)? million,
+  String Function(String)? billion,
+}) {
+  if (count >= 999500000) {
+    final short = _short(count / 1e9);
+    return billion?.call(short) ?? '$short billion';
+  }
+  if (count >= 999500) {
+    final short = _short(count / 1e6);
+    return million?.call(short) ?? '$short million';
+  }
   final whole = count >= 10000 ? (count / 100).round() * 100 : count.round();
   final digits = '$whole';
   final out = StringBuffer();

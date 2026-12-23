@@ -13,7 +13,10 @@ abstract interface class StageCopy {
   String who(String name);
   String what(String name);
   String onePoint(String one);
-  String oneBand(String time, String unit);
+  String manyPoint(String count, String many);
+  String leftOf(String count, String many);
+  String million(String count);
+  String billion(String count);
   String after(String many, String time, String unit);
   String setTo(String label, String value);
 }
