@@ -10,6 +10,7 @@ use wordperch_intelligence_api::voice::session::Ahead;
 mod board;
 pub mod choices;
 pub mod commands;
+mod fault;
 mod places;
 pub mod receipts;
 pub mod remote;

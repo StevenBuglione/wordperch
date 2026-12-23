@@ -13,6 +13,7 @@ import 'audio.dart';
 import 'deeds.dart';
 import 'linger.dart';
 import 'live.dart';
+import 'tones.dart';
 
 enum TalkPhase {
   connecting,
@@ -65,7 +66,10 @@ class Conversation extends ChangeNotifier implements StageFeed {
   String? refusal;
   Acted? acted;
   Set<String> _offered = const {};
-  bool spoken = true, playing = false, microphoneDenied = false;
+  bool spoken = true, playing = false;
+  bool microphoneDenied = false, microphoneFailed = false;
+  bool _rang = false;
+  int _ringing = 0;
   bool _noAnswer = false, _partial = false;
   bool _answeredTurn = false, _mayPlayTail = false;
   Passage? _at;
@@ -249,6 +253,8 @@ class Conversation extends ChangeNotifier implements StageFeed {
     _again = phase == TalkPhase.dropped;
     _stopping = _stopped = _sounding = _turn = _saying = _reported = 0;
     _numbered = _live = _talkedOver = _begun = saves = false;
+    _rang = microphoneFailed = false;
+    _ringing = 0;
     _quoted.clear();
     _starts.clear();
     _works(on: false);
@@ -310,6 +316,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
   void _lost({bool denied = false}) {
     denied = denied || phase == TalkPhase.connecting;
     _disconnect();
+    if (_rang && !denied) _audio.chime(hangUpTone);
     if (denied) microphoneDenied = false;
     _enter(denied ? TalkPhase.denied : TalkPhase.dropped);
   }
@@ -430,7 +437,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
           : phase == TalkPhase.listening);
 
   void _capture(int take, Uint8List bytes) {
-    if (bytes.isEmpty || !_passes(take)) return;
+    if (bytes.isEmpty || !_passes(take) || _now() < _ringing) return;
     _wire?.send(bytes);
     _ears.add(0, bytes, _now());
     _publish();
@@ -442,6 +449,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
     final over = _live && answering;
     final take = ++_take;
     _microphone = _begun = true;
+    microphoneFailed = false;
     if (over) {
       notifyListeners();
     } else {
@@ -452,18 +460,37 @@ class Conversation extends ChangeNotifier implements StageFeed {
     _linger.drop();
     _meters();
     _send(const VoiceListen());
-    var allowed = false;
+    Microphone found;
     try {
-      allowed = await _audio.hear(
+      found = await _audio.hear(
         (bytes) => _capture(take, bytes),
-        lost: () {
-          if (take == _take) mute();
+        lost: (fault) {
+          if (take == _take) _microphoneLost(fault);
         },
       );
     } on Object {
-      allowed = false;
+      found = const MicrophoneFailed('bridge');
     }
-    if (allowed || take != _take) return;
+    if (take != _take) return;
+    switch (found) {
+      case MicrophoneOpen():
+        _ring();
+      case MicrophoneRefused():
+        _refused();
+      case MicrophoneFailed(:final fault):
+        _failed(fault);
+    }
+  }
+
+  void _ring() {
+    if (_rang) return;
+    _rang = true;
+    if (playing || answering) return;
+    if (_live) _ringing = _now() + toneLength(readyTone);
+    _audio.chime(readyTone);
+  }
+
+  void _refused() {
     microphoneDenied = true;
     if (_live) {
       _stopHearing();
@@ -476,6 +503,34 @@ class Conversation extends ChangeNotifier implements StageFeed {
       _cancel();
     }
     _enter(TalkPhase.denied);
+  }
+
+  void _failed(String fault) {
+    microphoneFailed = true;
+    if (_live) {
+      _stopHearing();
+      _send(VoiceMute(fault: fault));
+    } else {
+      _cancel();
+    }
+    if (phase == TalkPhase.listening) {
+      _enter(TalkPhase.ready);
+    } else {
+      notifyListeners();
+    }
+  }
+
+  void _microphoneLost(String? fault) {
+    if (fault == null || fault == 'interrupted' || !_live) return mute();
+    _failed(fault);
+  }
+
+  void openMicrophone() {
+    if (microphoneDenied) {
+      microphoneDenied = false;
+      if (phase == TalkPhase.denied) phase = TalkPhase.ready;
+    }
+    unawaited(speak());
   }
 
   String _limit(String value, int max) {
@@ -644,6 +699,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
             offset: at.offset,
           ), quiet: quiet);
         }
+        if (!_live) _ring();
         if (phase == TalkPhase.connecting) _enter(TalkPhase.ready);
       case VoiceDenied(:final code):
         refusal = code;
@@ -750,7 +806,11 @@ class Conversation extends ChangeNotifier implements StageFeed {
     _cancel();
   }
 
-  void end() {
+  void end() => unawaited(_end());
+
+  Future<void> hangUp() => _end(_wire == null ? null : hangUpTone);
+
+  Future<void> _end([Uint8List? last]) async {
     if (phase == TalkPhase.ended) return;
     if (_partial || playing) _report(heard.at);
     _send(const VoiceEnd());
@@ -758,12 +818,13 @@ class Conversation extends ChangeNotifier implements StageFeed {
     _at = null;
     _begunAt = false;
     lines.clear();
-    _audio.release();
+    final quiet = _audio.release(last);
     phase = TalkPhase.ended;
     _live = _again = false;
     _works(on: false);
     _still();
     _publish();
+    await quiet;
   }
 
   @override

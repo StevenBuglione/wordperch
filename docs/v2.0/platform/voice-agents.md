@@ -239,7 +239,7 @@ keeps the one-question windows above.
 | Message | From | Meaning |
 | --- | --- | --- |
 | `listen` | App | The microphone is open, until `mute` |
-| `mute` | App | The microphone is closed. The answer goes on. The server gives the agent a second of silence, so a sentence that was cut off is still answered. |
+| `mute` | App | The microphone is closed. The answer goes on. The server gives the agent a second of silence, so a sentence that was cut off is still answered. `fault` is a short code when the microphone failed instead of being muted, and the server logs it. |
 | `cancel` | App | Silence this answer. The microphone stays open. |
 | `speech` | Server | The reader started turn `turn`. Every answer up to `answer` is over. |
 | `heard` | Server | Carries its `turn`, because the words of one turn can arrive after the next has started. An empty last one is a false start. |
@@ -301,6 +301,34 @@ Each device removes the answer from what the microphone hears, reduces noise and
 The previous audio settings come back when the conversation ends, so reading aloud sounds as it did. A phone call or
 another app that takes the microphone mutes the conversation.
 
+### When the microphone won't open
+
+The app tells three outcomes apart, and Unmute works after each of them:
+
+| Outcome | What the reader sees | What Unmute does |
+| --- | --- | --- |
+| Open | Listening | |
+| Refused: the device doesn't allow WordPerch the microphone | Where to allow it. Typing still works. | Asks the device again |
+| Failed: allowed, but it didn't start, or it stopped by itself | That it didn't start, and Try again | Starts it again, without a new call |
+
+An iPhone touches the microphone only after the permission is given. It tries four times, then without voice processing.
+Without voice processing the microphone is held back while an answer plays, so the voice doesn't hear itself. Two seconds
+without a single buffer count as a failure. Each step has its own code, such as `start:-10875` or `silent`. The code goes
+to the server's log with `mute`. It never carries words or sound.
+
+### Call sounds
+
+A rising pair of notes says the voice is ready and the microphone is open. It plays once in a call. What the microphone
+hears during it isn't sent. A falling pair says the call is over, after End or a lost connection. Changing the voice
+reopens the call without the falling pair. The app makes both sounds itself, in
+[`tones.dart`](../../../apps/flutter/lib/reader/voice/tones.dart).
+
+### Changing the voice during a call
+
+**Voice** is one of the call's buttons, next to Mute, also while it is muted or the microphone failed. It shows the
+voices of the service in use and every other service the reader can use. Choosing one saves it and goes on with the same
+conversation.
+
 ### For the screen
 
 [`Conversation.state`](../../../apps/flutter/lib/reader/voice/live.dart) is all a live screen needs to show. It is a
@@ -309,7 +337,7 @@ read-only `ValueListenable<LiveVoice>`:
 | Field | Meaning |
 | --- | --- |
 | `phase` | `connecting`, `listening`, `thinking`, `speaking`, `interrupted`, `muted`, `reconnecting` or `ended` |
-| `problem` | Why it is `muted` or `ended`, when the reader didn't choose it: `refused`, `microphone`, `dropped`, `away`, `unanswered` or `unheard` |
+| `problem` | Why it is `muted` or `ended`, when the reader didn't choose it: `refused`, `microphone` (not allowed), `unopened` (it failed), `dropped`, `away`, `unanswered` or `unheard` |
 | `muted` | Whether the microphone is closed. An answer can play while it is. |
 | `input`, `output` | How loud each side is, from 0 to 1, 25 times a second. `input` is exactly 0 while the microphone is closed. `output` follows what the reader hears, not what has arrived. |
 | `reader`, `answer` | The newest caption of each side, with `finished` and `stopped`. `Conversation.lines` has all of them. |

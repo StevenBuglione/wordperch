@@ -3116,8 +3116,12 @@
     "es": "Finalizado"
   },
   "composerMicDenied": {
-    "en": "The microphone is off. You can type instead.",
-    "es": "El micrófono está desactivado. Puedes escribir."
+    "en": "WordPerch can't use the microphone. Allow it in Settings on this device, or type instead.",
+    "es": "WordPerch no puede usar el micrófono. Permítelo en los ajustes de este dispositivo o escribe."
+  },
+  "composerMicFailed": {
+    "en": "The microphone didn't start. Try again.",
+    "es": "El micrófono no se activó. Inténtalo de nuevo."
   },
   "composerLost": {
     "en": "The connection dropped",
@@ -3174,6 +3178,10 @@
   "composerExpand": {
     "en": "Open the conversation",
     "es": "Abrir la conversación"
+  },
+  "composerOneVoiceService": {
+    "en": "This is the only voice service on your server. More can be added in Your server.",
+    "es": "Es el único servicio de voz de tu servidor. Puedes añadir más en Tu servidor."
   },
   "composerYourVoice": {
     "en": "Voice",

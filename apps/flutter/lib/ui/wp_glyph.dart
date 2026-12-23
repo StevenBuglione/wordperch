@@ -134,6 +134,7 @@ class WpGlyph extends Icon {
     Icons.mic_outlined: WpSymbol.mic,
     Icons.mic_off: WpSymbol.micOff,
     Icons.mic_off_outlined: WpSymbol.micOff,
+    Icons.record_voice_over_outlined: WpSymbol.speech,
     Icons.remove: WpSymbol.minus,
     Icons.phonelink: WpSymbol.monitorSmartphone,
     Icons.devices: WpSymbol.monitorSmartphone,

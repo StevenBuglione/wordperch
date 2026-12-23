@@ -25,7 +25,7 @@ globalThis.wordperchVoice = function () {
 
   async function hear(chunk, lost) {
     stopHearing();
-    if (disposed || !speaker) return false;
+    if (disposed || !speaker) return 'closed';
     const mine = epoch;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -33,7 +33,7 @@ globalThis.wordperchVoice = function () {
       });
       if (mine !== epoch) {
         stream.getTracks().forEach(track => track.stop());
-        return false;
+        return 'closed';
       }
       input = { stream };
       for (const track of stream.getTracks()) {
@@ -68,10 +68,10 @@ globalThis.wordperchVoice = function () {
       source.connect(processor);
       processor.connect(speaker.destination);
       await speaker.resume();
-      return mine === epoch;
-    } catch (_) {
+      return mine === epoch || 'closed';
+    } catch (problem) {
       if (mine === epoch) stopHearing();
-      return false;
+      return problem?.name === 'NotAllowedError' ? 'refused' : String(problem?.name || 'failed').toLowerCase();
     }
   }
 

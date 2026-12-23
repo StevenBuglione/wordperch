@@ -37,8 +37,6 @@ class LiveControls extends StatefulWidget {
     required this.choose,
     required this.write,
     required this.foldable,
-    required this.introduce,
-    required this.met,
     super.key,
   });
   final LiveTalk talk;
@@ -48,8 +46,8 @@ class LiveControls extends StatefulWidget {
   final String status, voice;
   final String? problem;
   final VoidCallback? choose;
-  final VoidCallback write, met;
-  final bool foldable, introduce;
+  final VoidCallback write;
+  final bool foldable;
 
   @override
   State<LiveControls> createState() => LiveControlsState();
@@ -57,17 +55,18 @@ class LiveControls extends StatefulWidget {
 
 class LiveControlsState extends State<LiveControls>
     with SingleTickerProviderStateMixin {
-  static const gutter = 8.0, inset = 20.0, face = 60.0;
+  static const gutter = 8.0, inset = 20.0, face = 60.0, narrowest = 66.0;
   late final unfold = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 620),
     reverseDuration: const Duration(milliseconds: 420),
   );
   Timer? folding;
-  bool open = false, held = false;
+  bool open = false, held = false, waiting = false;
 
   LiveTalk get talk => widget.talk;
   bool get trouble => widget.problem != null;
+  bool get stays => trouble || talk.muted && !talk.stage.opened;
 
   @override
   void initState() {
@@ -76,11 +75,9 @@ class LiveControlsState extends State<LiveControls>
   }
 
   void _introduce() {
-    if (!widget.introduce || widget.lift < 1 || !widget.foldable) return;
+    if (widget.lift < 1 || !widget.foldable || talk.stage.opened) return;
     folding = Timer(const Duration(milliseconds: 450), () {
-      if (!mounted || open || !widget.foldable) return;
-      widget.met();
-      show();
+      if (mounted && !open) show();
     });
   }
 
@@ -92,9 +89,10 @@ class LiveControlsState extends State<LiveControls>
       if (open) hide();
     } else if (trouble && oldWidget.problem == null) {
       show();
-    } else if (!trouble && oldWidget.problem != null) {
+    } else if (waiting && !stays) {
       _wait();
     }
+    waiting = stays;
   }
 
   @override
@@ -123,10 +121,10 @@ class LiveControlsState extends State<LiveControls>
 
   void _wait() {
     folding?.cancel();
-    if (!open || held || trouble) return;
+    if (!open || held || stays) return;
     if (MediaQuery.accessibleNavigationOf(context)) return;
     folding = Timer(const Duration(seconds: 4), () {
-      if (mounted && !held && !trouble) hide();
+      if (mounted && !held && !stays) hide();
     });
   }
 
@@ -141,7 +139,7 @@ class LiveControlsState extends State<LiveControls>
         label: words.composerTryAgain,
         icon: Icons.refresh,
         run: () {
-          hide();
+          Haptics.press();
           talk.tryAgain();
         },
         on: false,
@@ -156,6 +154,18 @@ class LiveControlsState extends State<LiveControls>
           talk.toggleMute();
         },
         on: talk.muted,
+        end: false,
+      ),
+    if (widget.choose case final choose?)
+      (
+        label: words.composerYourVoice,
+        icon: Icons.record_voice_over_outlined,
+        run: () {
+          Haptics.press();
+          hide();
+          choose();
+        },
+        on: false,
         end: false,
       ),
     if (talk.canType)
@@ -305,10 +315,17 @@ class LiveControlsState extends State<LiveControls>
     final scaler = MediaQuery.textScalerOf(context);
     final controls = _controls(context.words);
     final wide = math.min(size.width - gutter * 2, 400.0);
-    final across = scaler.scale(1) > 1.3 ? 2 : controls.length;
-    final rows = (controls.length / across).ceil();
-    final column = (wide - inset * 2 + 12) / across;
     final label = type(14, tracking: -.05, height: 1.2);
+    final span = wide - inset * 2 + 12;
+    final widest = controls
+        .map((control) => _wide(control.label, label, scaler))
+        .reduce(math.max);
+    final across = [controls.length, 3, 2].firstWhere(
+      (count) => span / count >= math.max(narrowest, widest + 6),
+      orElse: () => 2,
+    );
+    final rows = (controls.length / across).ceil();
+    final column = span / across;
     var tallest = 0.0;
     for (final control in controls) {
       tallest = math.max(
@@ -460,40 +477,23 @@ class LiveControlsState extends State<LiveControls>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(said, style: style),
-        if (!trouble)
-          Press(
-            '${context.words.composerYourVoice}, ${widget.voice}',
-            () => widget.choose?.call(),
-            SizedBox(
-              height: 44,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: text(
-                      widget.voice,
-                      16,
-                      lines: 1,
-                      color: tone.coverCaption,
-                      tracking: -.2,
-                    ),
-                  ),
-                  if (widget.choose != null) ...[
-                    gap(3),
-                    WpGlyph(
-                      Icons.chevron_right,
-                      size: 16,
-                      color: tone.coverCaption,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            grow: false,
-            radius: 12,
-          ),
+        if (!trouble) ...[
+          gap(2),
+          text(widget.voice, 15, lines: 1, color: tone.coverCaption),
+        ],
       ],
     );
+  }
+
+  static double _wide(String words, TextStyle style, TextScaler scaler) {
+    final painter = TextPainter(
+      text: TextSpan(text: words, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout();
+    final wide = painter.minIntrinsicWidth;
+    painter.dispose();
+    return wide;
   }
 
   static double _tall(

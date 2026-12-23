@@ -18,7 +18,7 @@ use thinking::Thinking;
 
 use super::board::Board;
 use super::stage::Touched;
-use super::{parse, string};
+use super::{fault, parse, string};
 use crate::gate::Usage;
 use crate::tasks::model::{Status, StepKind};
 use crate::tasks::store::Handle;
@@ -360,6 +360,7 @@ impl Live<'_> {
                     finish_words(talking).await;
                 }
                 self.microphone.close();
+                fault::note(&message);
             }
             Some("cancel") => {
                 self.microphone.finish();

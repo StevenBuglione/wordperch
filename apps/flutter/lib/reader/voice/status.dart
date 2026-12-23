@@ -5,6 +5,7 @@ import 'deeds.dart';
 extension SpokenStatus on Conversation {
   String status(ReaderStrings w) => switch (phase) {
     TalkPhase.connecting => w.studyVoiceConnecting(account),
+    TalkPhase.ready when microphoneFailed => w.composerMicFailed,
     TalkPhase.ready when muted && canSpeak => w.voiceMuted,
     TalkPhase.ready when lines.isEmpty =>
       canSpeak ? w.studyVoiceReadySpeak : w.studyVoiceReadyType,

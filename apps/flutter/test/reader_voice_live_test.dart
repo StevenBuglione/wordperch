@@ -5,8 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/voice_agents.dart';
 import 'package:wordperch_playground/domain/stage_event.dart';
 import 'package:wordperch_playground/domain/voice_playback.dart';
+import 'package:wordperch_playground/reader/voice/audio.dart';
 import 'package:wordperch_playground/reader/voice/conversation.dart';
 import 'package:wordperch_playground/reader/voice/live.dart';
+import 'package:wordperch_playground/reader/voice/tones.dart';
 
 import 'support/voice.dart';
 
@@ -63,6 +65,7 @@ void main() {
   Future<void> began(WidgetTester t) async {
     await connected(t);
     await talk.speak();
+    now += toneLength(readyTone);
   }
 
   Future<void> speech(WidgetTester t, int turn, int answer) async {
@@ -162,7 +165,7 @@ void main() {
     for (final (name, stop) in <(String, void Function())>[
       ('mute', talk.mute),
       ('background', () => talk.interrupt(background: true)),
-      ('microphone lost', () => audio.lost!()),
+      ('microphone lost', () => audio.lost!(null)),
       ('end', talk.end),
     ]) {
       if (talk.phase == TalkPhase.paused) talk.resume();
@@ -367,7 +370,8 @@ void main() {
 
   live('a refused microphone still allows typing', (t) async {
     await connected(t);
-    audio.permission = Completer<bool>()..complete(false);
+    audio.permission = Completer<Microphone>()
+      ..complete(const MicrophoneRefused());
     await talk.speak();
     expect(state().problem, LiveProblem.microphone);
     expect((talk.canSpeak, talk.canType), (false, true));
@@ -375,6 +379,87 @@ void main() {
     await answer(t, 1, 'Jory.');
     expect(said(), ['you: Who?', 'voice: Jory.']);
     expect(captured(), isEmpty);
+
+    await t.pump(const Duration(seconds: 1));
+    audio.permission = null;
+    talk.openMicrophone();
+    await t.pump();
+    expect((state().problem, state().muted), (null, false));
+  });
+
+  live('a microphone that fails to start can be tried again', (t) async {
+    await connected(t);
+    audio.permission = Completer<Microphone>()
+      ..complete(const MicrophoneFailed('start:-10875'));
+    await talk.speak();
+    expect(state().problem, LiveProblem.unopened);
+    expect((state().muted, talk.canSpeak), (true, true));
+    expect(wire().sent.last, {'type': 'mute', 'fault': 'start:-10875'});
+    expect(audio.chimes, isEmpty);
+
+    audio.permission = null;
+    talk.openMicrophone();
+    await t.pump();
+    expect((state().problem, state().muted), (null, false));
+    now += 1000;
+    audio.capture!(Uint8List(4));
+    expect(captured(), hasLength(1));
+  });
+
+  live('a microphone that stops by itself says so, a phone call only mutes', (
+    t,
+  ) async {
+    await began(t);
+    audio.lost!('interrupted');
+    expect((state().problem, state().muted), (null, true));
+    expect(wire().sent.last, {'type': 'mute'});
+    await talk.speak();
+    audio.lost!('silent');
+    expect((state().problem, state().muted), (LiveProblem.unopened, true));
+    expect(wire().sent.last, {'type': 'mute', 'fault': 'silent'});
+    expect(talk.canSpeak, isTrue);
+  });
+
+  live('one sound says the voice is ready and one says it hung up', (t) async {
+    await connected(t);
+    audio.permission = Completer<Microphone>();
+    final asking = talk.speak();
+    expect(audio.chimes, isEmpty, reason: 'still asking for the microphone');
+    audio.permission!.complete(const MicrophoneOpen());
+    await asking;
+    expect(audio.chimes, [readyTone]);
+    audio.capture!(Uint8List(4));
+    expect(captured(), isEmpty, reason: 'the voice must not hear the sound');
+    now += toneLength(readyTone);
+    audio.capture!(Uint8List(4));
+    expect(captured(), hasLength(1));
+
+    talk.mute();
+    audio.permission = null;
+    await talk.speak();
+    expect(audio.chimes, hasLength(1), reason: 'unmuting is silent');
+
+    await talk.hangUp();
+    expect((audio.goodbye, audio.releases), (hangUpTone, 1));
+    talk.end();
+    expect(audio.releases, 1);
+  });
+
+  live('a dropped call sounds like a hang up', (t) async {
+    await began(t);
+    wire().emit('dropped');
+    await t.pump();
+    expect(audio.chimes, [readyTone, hangUpTone]);
+  });
+
+  test('the call sounds are short, soft and end in silence', () {
+    for (final tone in [readyTone, hangUpTone]) {
+      final samples = tone.buffer.asInt16List();
+      final peak = samples.map((s) => s.abs()).reduce((a, b) => a > b ? a : b);
+      expect(toneLength(tone), inInclusiveRange(300, 600));
+      expect(peak, inInclusiveRange(9000, 10000));
+      expect(samples.first.abs() + samples.last.abs(), lessThan(60));
+    }
   });
 
   live('a dropped connection closes the microphone until asked', (t) async {

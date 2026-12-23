@@ -46,11 +46,11 @@ final class VoiceBridge {
         switch (call.method) {
             case "hear":
                 closeMicrophone();
-                if (prompting) { result.success(false); return; }
+                if (prompting) { result.success("closed"); return; }
                 turn = call.argument("id");
                 if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                         == PackageManager.PERMISSION_GRANTED) {
-                    result.success(listen(turn));
+                    result.success(opened(turn));
                 } else {
                     prompting = true;
                     pending = result;
@@ -73,7 +73,11 @@ final class VoiceBridge {
         prompting = false;
         MethodChannel.Result waiting = pending;
         pending = null;
-        if (waiting != null) waiting.success(granted && listen(turn));
+        if (waiting != null) waiting.success(granted ? opened(turn) : "refused");
+    }
+
+    private Object opened(int id) {
+        return listen(id) ? (Object) true : "failed";
     }
 
     private boolean listen(int id) {
@@ -142,7 +146,7 @@ final class VoiceBridge {
     }
 
     private void closeMicrophone() {
-        if (pending != null) { pending.success(false); pending = null; }
+        if (pending != null) { pending.success("closed"); pending = null; }
         AudioRecord old = microphone;
         microphone = null;
         route.plain();

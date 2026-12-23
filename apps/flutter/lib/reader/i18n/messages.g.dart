@@ -1632,7 +1632,8 @@ class ReaderStrings {
   String get composerListening => _language == 'es' ? "Escuchando" : kDebugMode && _language == 'en-XA' ? "⟦Ļîšţéñîñĝ ŏñé⟧" : "Listening";
   String get composerLiveListening => _language == 'es' ? "Escuchando" : kDebugMode && _language == 'en-XA' ? "⟦Ļîšţéñîñĝ ŏñé⟧" : "Listening";
   String get composerLost => _language == 'es' ? "Se perdió la conexión" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé çöññéçţîöñ đŕöþþéđ ŏñé ţŵŏ⟧" : "The connection dropped";
-  String get composerMicDenied => _language == 'es' ? "El micrófono está desactivado. Puedes escribir." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ɱîçŕöþĥöñé îš öƒƒ. Ýöû çåñ ţýþé îñšţéåđ. ŏñé ţŵŏ ţĥŕéé⟧" : "The microphone is off. You can type instead.";
+  String get composerMicDenied => _language == 'es' ? "WordPerch no puede usar el micrófono. Permítelo en los ajustes de este dispositivo o escribe." : kDebugMode && _language == 'en-XA' ? "⟦ŴöŕđÞéŕçĥ çåñ'ţ ûšé ţĥé ɱîçŕöþĥöñé. Åļļöŵ îţ îñ Šéţţîñĝš öñ ţĥîš đéʋîçé, öŕ ţýþé îñšţéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "WordPerch can't use the microphone. Allow it in Settings on this device, or type instead.";
+  String get composerMicFailed => _language == 'es' ? "El micrófono no se activó. Inténtalo de nuevo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ɱîçŕöþĥöñé đîđñ'ţ šţåŕţ. Ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕé⟧" : "The microphone didn't start. Try again.";
   String get composerMicOff => _language == 'es' ? "Silenciado" : kDebugMode && _language == 'en-XA' ? "⟦Ṁûţéđ ŏñ⟧" : "Muted";
   String get composerMute => _language == 'es' ? "Silenciar" : kDebugMode && _language == 'en-XA' ? "⟦Ṁûţé ŏ⟧" : "Mute";
   String get composerNeedsAccount => _language == 'es' ? "Los resúmenes, los cuestionarios y las respuestas necesitan una cuenta de IA." : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçåþš, ǫûîžžéš åñđ åñšŵéŕš ñééđ åñ ÅÎ åççöûñţ. ŏñé ţŵŏ ţĥŕéé⟧" : "Recaps, quizzes and answers need an AI account.";
@@ -1642,6 +1643,7 @@ class ReaderStrings {
   String get composerNothingMarked => _language == 'es' ? "Aún no hay nada marcado en este libro" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţĥîñĝ ɱåŕķéđ îñ ţĥîš ƀööķ ýéţ ŏñé ţŵŏ ţ⟧" : "Nothing marked in this book yet";
   String get composerOffline => _language == 'es' ? "Sin conexión" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû’ŕé öƒƒļîñé ŏñé⟧" : "You’re offline";
   String get composerOfflineKept => _language == 'es' ? "Se guarda hasta que haya conexión" : kDebugMode && _language == 'en-XA' ? "⟦Šåʋéđ ûñţîļ ýöû’ŕé öñļîñé ŏñé ţŵŏ⟧" : "Saved until you’re online";
+  String get composerOneVoiceService => _language == 'es' ? "Es el único servicio de voz de tu servidor. Puedes añadir más en Tu servidor." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš îš ţĥé öñļý ʋöîçé šéŕʋîçé öñ ýöûŕ šéŕʋéŕ. Ṁöŕé çåñ ƀé åđđéđ îñ Ýöûŕ šéŕʋéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "This is the only voice service on your server. More can be added in Your server.";
   String get composerPassage => _language == 'es' ? "Un pasaje" : kDebugMode && _language == 'en-XA' ? "⟦Å þåššåĝé ŏñé⟧" : "A passage";
   String get composerPassageHint => _language == 'es' ? "De la página en la que estás" : kDebugMode && _language == 'en-XA' ? "⟦Ƒŕöɱ ţĥé þåĝé ýöû’ŕé öñ ŏñé ţŵŏ⟧" : "From the page you’re on";
   String get composerPasted => _language == 'es' ? "Texto pegado" : kDebugMode && _language == 'en-XA' ? "⟦Þåšţéđ ţéхţ ŏñé⟧" : "Pasted text";

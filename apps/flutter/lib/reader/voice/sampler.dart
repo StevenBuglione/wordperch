@@ -83,9 +83,10 @@ class VoiceSampler extends ChangeNotifier {
   void dispose() {
     _closed = true;
     _turn++;
-    _audio
-      ?..silence()
-      ..release();
+    if (_audio case final audio?) {
+      audio.silence();
+      unawaited(audio.release());
+    }
     super.dispose();
   }
 }

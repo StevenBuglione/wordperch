@@ -78,6 +78,7 @@ class PhoneTour {
     Map<String, Object> replies = const {},
     Map<String, String> settings = const {},
     bool store = storeBuild,
+    Widget Function(Widget app, StudioLibrary library)? around,
   }) async {
     final insets = const FakeViewPadding(top: 59, bottom: 34);
     tester.view
@@ -109,15 +110,14 @@ class PhoneTour {
         ),
       );
       final tour = PhoneTour(tester, library, api);
-      await tester.pumpWidget(
-        ReaderApplication(
-          api,
-          key: UniqueKey(),
-          style: DeviceStyle(await ReadingSettings.open(null)),
-          navigate: (_) {},
-          startPath: path,
-        ),
+      final app = ReaderApplication(
+        api,
+        key: UniqueKey(),
+        style: DeviceStyle(await ReadingSettings.open(null)),
+        navigate: (_) {},
+        startPath: path,
       );
+      await tester.pumpWidget(around?.call(app, library) ?? app);
       await tour.settle();
       try {
         await body(tour);
@@ -201,6 +201,7 @@ class PhoneTour {
     final scroll = PageMeasure(tester).position;
     do {
       for (final element in all.evaluate().toList().reversed) {
+        if (!element.mounted) continue;
         if (!(ModalRoute.of(element)?.isCurrent ?? true)) continue;
         await Scrollable.ensureVisible(element, alignment: .5);
         await settle(2);
