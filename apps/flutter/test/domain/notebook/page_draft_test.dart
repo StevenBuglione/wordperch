@@ -236,6 +236,15 @@ void main() {
     expect(draft.unsent, isTrue);
   });
 
+  test('an empty line that tidied itself away leaves nothing to undo', () {
+    type('a', 'One more');
+    draft
+      ..act([InsertBlock(line('n', ''), (after: 'a', near: 1))])
+      ..act(const [RemoveBlock('n')], quiet: true);
+    expect(draft.undo(), Undone.all);
+    expect(texts(draft.page), ['One', 'Two', 'Three']);
+  });
+
   test('an older page from the server changes nothing', () {
     draft.receive(pageOf([line('a', 'Now')], revision: 7));
     draft.receive(pageOf([line('a', 'Before')], revision: 3));

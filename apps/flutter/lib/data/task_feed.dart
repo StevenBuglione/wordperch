@@ -57,7 +57,8 @@ class TaskFeed extends ChangeNotifier {
         if (first) _events.add({'type': 'connected'});
         if (e['type'] == 'thread' && e['thread'] is Json ||
             e['type'] == 'message' && e['message'] is Json ||
-            e['type'] == 'space' && e['book'] is String) {
+            e['type'] == 'space' && e['book'] is String ||
+            e['type'] == 'notebook' && e['page'] is String) {
           _events.add(e);
         }
         if (state.apply(e) || first) notifyListeners();

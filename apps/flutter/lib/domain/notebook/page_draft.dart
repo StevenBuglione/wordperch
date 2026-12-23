@@ -79,11 +79,11 @@ class PageDraft {
     'pending': [for (final step in _pending) step.toJson()],
   };
 
-  void act(List<PageStep> steps) {
+  void act(List<PageStep> steps, {bool quiet = false}) {
     final back = undoing(_page, steps);
     if (back.isEmpty) return;
     _typing = null;
-    _remember(back);
+    if (!quiet) _remember(back);
     _add(steps);
   }
 
@@ -123,6 +123,9 @@ class PageDraft {
 
   Undone _turn(List<List<PageStep>> from, List<List<PageStep>> to) {
     _typing = null;
+    while (from.isNotEmpty && undoing(_page, from.last).isEmpty) {
+      from.removeLast();
+    }
     if (from.isEmpty) return Undone.nothing;
     final steps = from.removeLast();
     final held = _held;

@@ -100,7 +100,7 @@ class PenController extends TextEditingController {
   bool guards(String next) => next.startsWith(_guard.substring(0, _hidden));
 
   TextEditingValue mended(TextEditingValue old, TextEditingValue next) {
-    final tail = math.min(
+    final int tail = math.min(
       next.text.length,
       math.max(0, old.text.length - math.max(old.selection.end, _hidden)),
     );
@@ -114,7 +114,7 @@ class PenController extends TextEditingController {
     return TextEditingValue(
       text: '${_guard.substring(0, _hidden)}$kept',
       selection: TextSelection.collapsed(
-        offset: math.max<int>(0, kept.length - tail) + _hidden,
+        offset: math.max(0, kept.length - tail) + _hidden,
       ),
     );
   }

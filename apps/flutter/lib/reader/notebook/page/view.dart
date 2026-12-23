@@ -1,0 +1,1374 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/semantics.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../data/notebook/page_writer.dart';
+import '../../../domain/notebook/block.dart';
+import '../../../domain/notebook/editing.dart';
+import '../../../domain/notebook/marks.dart';
+import '../../../domain/notebook/note_page.dart';
+import '../../../domain/notebook/steps.dart';
+import '../../../kit.dart';
+import '../../../ui/glass_menu.dart';
+import '../../../ui/haptics.dart';
+import '../../../ui/notebook/pen.dart';
+import '../../../ui/notebook/settle.dart';
+import '../../../ui/wp_glyph.dart';
+import '../../components.dart';
+import '../../composer/book_tint.dart';
+import '../../i18n/language.dart';
+import '../doors.dart';
+import '../light.dart';
+import '../titles.dart';
+import 'line.dart';
+import 'look.dart';
+import 'page_picker.dart';
+import 'quote_picker.dart';
+import 'tools.dart';
+import 'words_sheet.dart';
+
+enum _Move {
+  up,
+  down,
+  top,
+  end,
+  inward,
+  outward,
+  link,
+  open,
+  answer,
+  words,
+  delete,
+}
+
+enum _More { redo, ask, delete }
+
+Future<void> openNotePage(
+  BuildContext context,
+  NotesDoors doors, {
+  String? id,
+  String? book,
+}) {
+  final desk = doors.session.pages;
+  final writer = id == null ? desk.fresh(book: book) : desk.open(id);
+  return showPage<void>(
+    context,
+    NotePageView(doors, writer),
+    allowSnapshotting: false,
+  ).whenComplete(() => desk.close(writer));
+}
+
+class NotePageView extends StatefulWidget {
+  const NotePageView(this.doors, this.writer, {super.key});
+  final NotesDoors doors;
+  final PageWriter writer;
+
+  @override
+  State<NotePageView> createState() => NotePageViewState();
+}
+
+class NotePageViewState extends State<NotePageView>
+    with WidgetsBindingObserver {
+  static const _title = '';
+  final scroll = ScrollController();
+  final pen = PenController();
+  final focus = FocusNode(debugLabel: 'Notebook pen');
+  final penKey = GlobalKey();
+  final places = SettlePlaces();
+  String? current, carried;
+  bool drawn = false;
+
+  PageWriter get writer => widget.writer;
+  NotePage? get page => writer.page;
+  PageBlock? get block => switch (current) {
+    null || _title => null,
+    final id => page?.block(id),
+  };
+  bool get typing => current != null;
+  bool get guarded => !MediaQuery.accessibleNavigationOf(context);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    writer.addListener(_changed);
+    focus.addListener(_focused);
+    if (!writer.born) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _writeTitle();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    writer.removeListener(_changed);
+    scroll.dispose();
+    pen.dispose();
+    focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      unawaited(writer.flush());
+    }
+  }
+
+  void _focused() {
+    if (!focus.hasFocus && current == _title) _done();
+  }
+
+  List<String> _order = const [];
+  void _changed() {
+    if (!mounted) return;
+    final now = page;
+    final order = [for (final block in now?.blocks ?? <PageBlock>[]) block.id];
+    if (!_same(order, _order)) {
+      if (_order.isNotEmpty) places.stir(quiet: carried != null);
+      _order = order;
+    }
+    final at = current;
+    if (at == _title) {
+      if (now != null && now.title != pen.words) _refill(now.title, const []);
+    } else if (at != null) {
+      final held = now?.block(at);
+      if (held == null) {
+        current = null;
+        focus.unfocus();
+      } else if (held.typed && held.text != pen.words) {
+        _refill(held.text, held.marks);
+      } else {
+        pen.marks = held.marks;
+      }
+    }
+    setState(() {});
+  }
+
+  static bool _same(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  void _refill(String text, List<Mark> marks) {
+    final before = pen.words;
+    var tail = 0;
+    final most = math.min(before.length, text.length);
+    while (tail < most &&
+        before.codeUnitAt(before.length - 1 - tail) ==
+            text.codeUnitAt(text.length - 1 - tail)) {
+      tail++;
+    }
+    pen.load(text, marks, caret: text.length - tail, guarded: guarded);
+  }
+
+  void _writeTitle([int? caret]) {
+    _sweep(_title);
+    final title = page?.title ?? '';
+    pen.load(title, const [], caret: caret, guarded: guarded);
+    writer.hold(null);
+    setState(() => current = _title);
+    _grab();
+  }
+
+  void _write(String id, [int? caret]) {
+    final next = page?.block(id);
+    if (next == null) return;
+    if (current != id) _sweep(id);
+    writer.hold(next.typed ? id : null);
+    if (next.typed) {
+      pen.load(next.text, next.marks, caret: caret, guarded: guarded);
+      setState(() => current = id);
+      _grab();
+    } else {
+      setState(() => current = id);
+      focus.unfocus();
+    }
+  }
+
+  void _grab() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || current == null) return;
+      if (!focus.hasFocus) {
+        focus.requestFocus();
+      } else {
+        PenField.stateOf(penKey)?.requestKeyboard();
+      }
+      _follow();
+    });
+  }
+
+  void _follow() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && pen.selection.isValid) {
+      PenField.stateOf(penKey)?.bringIntoView(pen.selection.extent);
+    }
+  });
+
+  void _sweep(String? going) {
+    final left = block;
+    if (left == null || left.id == going) return;
+    if (left.typed &&
+        left.text.trim().isEmpty &&
+        left.kind != LineKind.prompt &&
+        (page?.blocks.length ?? 0) > 1) {
+      current = null;
+      writer.act([RemoveBlock(left.id)], quiet: true);
+    }
+  }
+
+  void _done() {
+    _sweep(null);
+    focus.unfocus();
+    writer.hold(null);
+    if (mounted) setState(() => current = null);
+  }
+
+  void _typed(String words) {
+    if (current == _title) return writer.rename(words);
+    final now = block;
+    if (now == null) return;
+    final next = now.written(words);
+    pen.marks = next.marks;
+    writer.write(next);
+  }
+
+  void _apply(Edit edit) {
+    if (edit.steps.isEmpty && edit.caret == null) return;
+    final caret = edit.caret;
+    writer.hold(null);
+    if (caret == null) {
+      final at = page?.at(current ?? '') ?? -1;
+      final before = at > 0 ? page!.blocks[at - 1].id : null;
+      current = null;
+      writer.act(edit.steps);
+      if (before != null) _write(before);
+      return;
+    }
+    current = null;
+    writer.act(edit.steps);
+    _write(caret.block, caret.offset);
+  }
+
+  void _back() {
+    final now = page;
+    final at = current;
+    if (now == null || at == null || at == _title) return;
+    if (now.at(at) == 0 && block?.kind == LineKind.paragraph) {
+      return _writeTitle();
+    }
+    _apply(joinBack(now, at));
+  }
+
+  void _lines(String written) {
+    final now = page;
+    final at = current;
+    if (now == null || at == null) return;
+    if (at == _title) {
+      final title = written.split(RegExp(r'[\r\n]+'));
+      writer.rename(title.join(' ').trim());
+      return _begin();
+    }
+    final held = block;
+    if (held == null) return;
+    final broken = written.split(RegExp(r'\r\n|\r|\n'));
+    final typedOne =
+        broken.length == 2 && broken.join().length == held.text.length;
+    _apply(
+      typedOne
+          ? breakLine(now, at, broken.first.length, freshId())
+          : pasteLines(now, at, written, freshId),
+    );
+  }
+
+  void _begin() {
+    final first = page?.blocks.firstOrNull;
+    if (first != null && first.typed && first.text.isEmpty) {
+      return _write(first.id);
+    }
+    _insert(PageBlock(id: freshId()), 0);
+  }
+
+  void _insert(PageBlock added, int at) {
+    final now = page;
+    if (now == null) return;
+    final left = block;
+    final swaps =
+        left != null &&
+        left.typed &&
+        left.text.isEmpty &&
+        left.kind == LineKind.paragraph &&
+        at == now.at(left.id) + 1;
+    current = null;
+    writer
+      ..hold(null)
+      ..act([
+        InsertBlock(added, spotOf(now, at)),
+        if (swaps) RemoveBlock(left.id),
+      ]);
+    _write(added.id);
+    if (!added.typed) _reveal(added.id);
+  }
+
+  void _after(PageBlock added) {
+    final now = page;
+    if (now == null) return;
+    final at = now.at(current ?? '');
+    _insert(added, at < 0 ? now.blocks.length : at + 1);
+  }
+
+  void _reveal(String id) => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted || !scroll.hasClients) return;
+    final line = _keys[id]?.currentContext;
+    if (line == null) return;
+    unawaited(
+      Scrollable.ensureVisible(
+        line,
+        alignment: .4,
+        duration: motion(context, 320),
+        curve: curve,
+      ),
+    );
+  });
+
+  void _change(LineKind kind) {
+    final now = block;
+    if (now == null || now.kind == kind) return;
+    Haptics.select();
+    writer.act([ChangeBlock(plainly(now, kind), now)]);
+    _grab();
+  }
+
+  void _list() => _change(
+    block?.kind == LineKind.list ? LineKind.paragraph : LineKind.list,
+  );
+
+  void _ask() => _after(PageBlock(id: freshId(), wire: LineKind.prompt.name));
+
+  Future<void> _quote() async {
+    final book = page?.card.book;
+    if (book == null) return;
+    final chosen = await pickQuote(context, widget.doors.session, book);
+    if (chosen != null && mounted) _after(chosen.copy(id: freshId()));
+  }
+
+  void _remove(String id) {
+    final now = page;
+    if (now == null) return;
+    final at = now.at(id);
+    if (at < 0) return;
+    Haptics.commit();
+    current = null;
+    focus.unfocus();
+    writer
+      ..hold(null)
+      ..act([RemoveBlock(id)]);
+    showGlassNoticeUndo(context.words.pagesLineDeleted);
+  }
+
+  void showGlassNoticeUndo(String label) => toast(
+    context,
+    label,
+    action: (label: context.words.readerUndo, tap: _undo),
+  );
+
+  void _shift(List<PageStep> steps, String id) {
+    if (steps.isEmpty) return;
+    Haptics.select();
+    writer.act(steps);
+    _reveal(id);
+  }
+
+  Future<void> _undo() async {
+    Haptics.press();
+    _sweep(null);
+    focus.unfocus();
+    writer.hold(null);
+    setState(() => current = null);
+    final result = await writer.undo();
+    if (!mounted) return;
+    final w = context.words;
+    switch (result) {
+      case UndoResult.some:
+        toast(context, w.pagesUndoneSome);
+      case UndoResult.unreachable:
+        toast(context, w.pagesUndoLater);
+      case UndoResult.nothing || UndoResult.all:
+        break;
+    }
+  }
+
+  Future<void> _link() async {
+    final now = page;
+    if (now == null) return;
+    final range = pen.chosen;
+    final held = block;
+    final target = await pickPage(
+      context,
+      widget.doors.session,
+      except: writer.id,
+      book: now.card.book,
+    );
+    if (target == null || !mounted) return;
+    if (held != null && held.typed && range.isValid && !range.isCollapsed) {
+      writer.act([
+        ChangeBlock(
+          held.copy(
+            marks: marksOver(
+              held.marks,
+              held.text.length,
+              range.start,
+              range.end,
+              {'href': '$linkScheme${target.id}'},
+            ),
+          ),
+          held,
+        ),
+      ]);
+      return;
+    }
+    _after(
+      PageBlock(
+        id: freshId(),
+        wire: target.kind == PageKind.person
+            ? LineKind.character.name
+            : LineKind.link.name,
+        text: target.title,
+        fields: {'id': target.id},
+      ),
+    );
+  }
+
+  void _style(String look) {
+    final held = block;
+    final range = pen.chosen;
+    if (held == null || !range.isValid || range.isCollapsed) return;
+    writer.act([
+      ChangeBlock(
+        held.copy(
+          marks: marksOver(
+            held.marks,
+            held.text.length,
+            range.start,
+            range.end,
+            {look: true},
+          ),
+        ),
+        held,
+      ),
+    ]);
+  }
+
+  Future<void> _words(PageBlock held) async {
+    final next = await changeWords(context, held);
+    if (next != null && mounted) {
+      final now = page?.block(held.id);
+      if (now != null && !next.says(now)) {
+        writer.act([ChangeBlock(next, now)]);
+      }
+    }
+  }
+
+  Future<void> _answer(PageBlock held) async {
+    final given = await writeAnswer(context, held);
+    if (given == null || !mounted) return;
+    final now = page?.block(held.id);
+    if (now == null || given == now.answer) return;
+    writer.act([
+      ChangeBlock(
+        now.copy(
+          fields: {
+            for (final field in now.fields.entries)
+              if (field.key != 'answer') field.key: field.value,
+            if (given.isNotEmpty) 'answer': given,
+          },
+        ),
+        now,
+      ),
+    ]);
+  }
+
+  Future<void> _visit(PageBlock held) async {
+    final spot = held.spot;
+    final book = spot?.book ?? page?.card.book;
+    if (spot == null || book == null) return;
+    _done();
+    final opened = await widget.doors.passage(book, spot.href, held.text);
+    if (!opened && mounted) toast(context, context.words.pagesPassageAway);
+  }
+
+  Future<void> _open(String id) => openNotePage(context, widget.doors, id: id);
+
+  void _tapped(PageBlock held, int offset, String? href) {
+    if (href != null && !typing) {
+      if (href.startsWith(linkScheme)) {
+        unawaited(_open(href.substring(linkScheme.length)));
+        return;
+      }
+    }
+    if (!typing && held.linked != null && !held.typed) {
+      unawaited(_open(held.linked!));
+      return;
+    }
+    Haptics.select();
+    final chosen = current == held.id;
+    _write(held.id, offset);
+    if ((held.kind == LineKind.picture || held.kind == LineKind.table) &&
+        (chosen || !_moving)) {
+      unawaited(_words(held));
+    }
+  }
+
+  bool get _moving => carried != null;
+
+  Future<void> _menu(BuildContext anchor, PageBlock held) async {
+    final now = page;
+    if (now == null) return;
+    final w = context.words;
+    final at = now.at(held.id), last = now.blocks.length - 1;
+    final listed = held.kind?.listed ?? false;
+    final choice = await showGlassMenu<_Move>(
+      anchor,
+      dismiss: w.commonClose,
+      items: [
+        if (at > 0) GlassMenuItem(_Move.up, w.pagesMoveUp, Icons.arrow_upward),
+        if (at < last)
+          GlassMenuItem(_Move.down, w.pagesMoveDown, Icons.arrow_downward),
+        if (at > 1)
+          GlassMenuItem(_Move.top, w.pagesMoveTop, Icons.vertical_align_top),
+        if (at < last - 1)
+          GlassMenuItem(_Move.end, w.pagesMoveEnd, Icons.vertical_align_bottom),
+        if (listed && held.depth < 4 && at > 0)
+          GlassMenuItem(
+            _Move.inward,
+            w.pagesIndent,
+            Icons.format_indent_increase,
+          ),
+        if (held.depth > 0)
+          GlassMenuItem(
+            _Move.outward,
+            w.pagesOutdent,
+            Icons.format_indent_decrease,
+          ),
+        null,
+        if (held.kind == LineKind.picture || held.kind == LineKind.table)
+          GlassMenuItem(_Move.words, w.pagesChangeWords, Icons.edit_outlined),
+        if (held.kind == LineKind.prompt)
+          GlassMenuItem(
+            _Move.answer,
+            held.answer.isEmpty ? w.pagesAnswer : w.pagesChangeAnswer,
+            Icons.edit_outlined,
+          ),
+        if (held.linked != null && !held.typed)
+          GlassMenuItem(_Move.open, w.pagesOpenPage, Icons.open_in_new)
+        else if (held.spot != null)
+          GlassMenuItem(
+            _Move.open,
+            w.pagesOpenPassage,
+            Icons.menu_book_outlined,
+          ),
+        GlassMenuItem(_Move.link, w.pagesLink, Icons.link),
+        GlassMenuItem(
+          _Move.delete,
+          w.pagesDeleteLine,
+          Icons.delete_outline,
+          destructive: true,
+        ),
+      ],
+    );
+    if (choice == null || !mounted) return;
+    _do(choice, held.id);
+  }
+
+  void _do(_Move choice, String id) {
+    final now = page;
+    final held = now?.block(id);
+    if (now == null || held == null) return;
+    void nest(int by) => writer.act([
+      ChangeBlock(held.copy(depth: math.max(0, held.depth + by)), held),
+    ]);
+    switch (choice) {
+      case _Move.up:
+        _shift(movedBy(now, id, -1), id);
+      case _Move.down:
+        _shift(movedBy(now, id, 1), id);
+      case _Move.top:
+        _shift(movedTo(now, id, 0), id);
+      case _Move.end:
+        _shift(movedTo(now, id, now.blocks.length - 1), id);
+      case _Move.inward:
+        nest(1);
+      case _Move.outward:
+        nest(-1);
+      case _Move.link:
+        unawaited(_link());
+      case _Move.open:
+        held.linked == null
+            ? unawaited(_visit(held))
+            : unawaited(_open(held.linked!));
+      case _Move.answer:
+        unawaited(_answer(held));
+      case _Move.words:
+        unawaited(_words(held));
+      case _Move.delete:
+        _remove(id);
+    }
+  }
+
+  Future<void> _more(BuildContext anchor) async {
+    final w = context.words;
+    final ask = widget.doors.ask;
+    final choice = await showGlassMenu<_More>(
+      anchor,
+      dismiss: w.commonClose,
+      items: [
+        if (writer.canRedo) GlassMenuItem(_More.redo, w.pagesRedo, Icons.redo),
+        if (ask != null && page?.card.book != null)
+          GlassMenuItem(_More.ask, w.pagesTalk, Icons.chat_bubble_outline),
+        GlassMenuItem(
+          _More.delete,
+          w.pagesDeletePage,
+          Icons.delete_outline,
+          destructive: true,
+        ),
+      ],
+    );
+    if (choice == null || !mounted) return;
+    switch (choice) {
+      case _More.redo:
+        writer.redo();
+      case _More.ask:
+        final id = page!.card.book!;
+        final book = await widget.doors.book(id);
+        if (mounted && book != null) {
+          ask!(book, w.pagesTalkAbout(page!.title));
+        }
+      case _More.delete:
+        await _deletePage();
+    }
+  }
+
+  Future<void> _deletePage() async {
+    final w = context.words;
+    final navigator = Navigator.of(context);
+    final desk = widget.doors.session.pages;
+    _done();
+    if (!writer.born) {
+      writer.discard();
+      navigator.pop();
+      return;
+    }
+    try {
+      final change = await desk.delete(writer);
+      if (!mounted) return;
+      final outside = navigator.context;
+      navigator.pop();
+      if (!outside.mounted) return;
+      toast(
+        outside,
+        w.pagesPageDeleted,
+        action: (
+          label: w.readerUndo,
+          tap: () => unawaited(
+            desk.undo(change).catchError((Object _) {
+              if (outside.mounted) toast(outside, w.pagesUndoLater);
+            }),
+          ),
+        ),
+      );
+    } on Object catch (error) {
+      if (mounted) toast(context, humanError(error));
+    }
+  }
+
+  final _keys = <String, GlobalKey>{};
+  GlobalKey _keyOf(String id) => _keys[id] ??= GlobalKey();
+
+  EdgeInsets _room(BuildContext context) {
+    final keys = MediaQuery.viewInsetsOf(context).bottom;
+    return EdgeInsets.only(
+      top: MediaQuery.paddingOf(context).top + 84,
+      bottom: math.max(keys, MediaQuery.paddingOf(context).bottom) + 108,
+      left: 20,
+      right: 20,
+    );
+  }
+
+  List<ContextMenuButtonItem> _choices(EditableTextState field) {
+    final range = pen.chosen;
+    if (current == _title || !range.isValid || range.isCollapsed) {
+      return const [];
+    }
+    final w = context.words;
+    ContextMenuButtonItem item(String label, VoidCallback run) =>
+        ContextMenuButtonItem(
+          label: label,
+          onPressed: () {
+            field.hideToolbar();
+            run();
+          },
+        );
+    return [
+      item(w.pagesBold, () => _style('bold')),
+      item(w.pagesItalic, () => _style('italic')),
+      item(w.pagesLink, () => unawaited(_link())),
+    ];
+  }
+
+  Widget _pen(PageLook look, LineKind? kind) => PenField(
+    key: const ValueKey('pen'),
+    fieldKey: penKey,
+    pen: pen,
+    focus: focus,
+    look: current == _title ? look.titlePen : look.pen(kind),
+    changed: _typed,
+    back: _back,
+    lines: _lines,
+    room: _room(context),
+    most: current == _title ? PageCard.longest : PageBlock.longest,
+    label: current == _title ? context.words.pagesHintTitle : null,
+    menu: _choices,
+  );
+
+  Widget _line(BuildContext context, PageLook look, int index) {
+    final now = page!;
+    final held = now.blocks[index];
+    final chosen = current == held.id;
+    final lit = !typing || chosen;
+    final prompt = held.kind == LineKind.prompt;
+    final w = context.words;
+    final line = PageLine(
+      session: widget.doors.session,
+      page: now,
+      index: index,
+      look: look,
+      link: look.accent,
+      pen: chosen && held.typed ? _pen(look, held.kind) : null,
+      tap: chosen && held.typed
+          ? null
+          : (offset, href) => _tapped(held, offset, href),
+      check: () {
+        Haptics.select();
+        writer.act([
+          ChangeBlock(
+            held.copy(fields: {...held.fields, 'checked': !held.checked}),
+            held,
+          ),
+        ]);
+      },
+      answer: () => unawaited(_answer(held)),
+      visit: held.spot == null ? null : () => unawaited(_visit(held)),
+    );
+    final dressed = AnimatedOpacity(
+      opacity: lit ? 1 : .3,
+      duration: motion(context, 300),
+      child: AnimatedContainer(
+        key: _keyOf(held.id),
+        duration: motion(context, 300),
+        margin: EdgeInsets.only(
+          left: 12,
+          right: 12,
+          top: switch (held.kind) {
+            LineKind.heading => 14,
+            LineKind.prompt || LineKind.callout => 8,
+            LineKind.passage => 6,
+            _ => 0,
+          },
+          bottom: switch (held.kind) {
+            LineKind.prompt || LineKind.callout => 12,
+            LineKind.passage || LineKind.picture || LineKind.table => 12,
+            LineKind.list || LineKind.ordered || LineKind.checklist => 1,
+            _ => 6,
+          },
+        ),
+        padding: prompt
+            ? const EdgeInsets.symmetric(horizontal: 6)
+            : const EdgeInsets.fromLTRB(10, 5, 7, 6),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(prompt ? 28 : 16),
+          color: chosen && !prompt
+              ? look.tone.ink.withValues(alpha: look.paper ? .055 : .08)
+              : look.tone.ink.withValues(alpha: 0),
+          border: Border.all(
+            strokeAlign: BorderSide.strokeAlignOutside,
+            color: look.tone.ink.withValues(alpha: chosen ? .15 : 0),
+          ),
+        ),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Padding(
+              padding: EdgeInsetsDirectional.only(end: chosen ? 34 : 0),
+              child: line,
+            ),
+            if (chosen)
+              PositionedDirectional(
+                end: prompt ? 2 : -7,
+                top: prompt ? 4 : -5,
+                child: _Grip(
+                  index,
+                  look.tone.ink,
+                  label: w.pagesMoveLine,
+                  menu: (anchor) => unawaited(_menu(anchor, held)),
+                ),
+              )
+            else if (held.byAgent)
+              PositionedDirectional(
+                end: prompt ? 8 : -9,
+                top: prompt ? 12 : 9,
+                child: Semantics(
+                  label: w.pagesByWordPerch,
+                  child: Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: look.second,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    final acting = Semantics(
+      container: true,
+      customSemanticsActions: {
+        if (index > 0)
+          CustomSemanticsAction(label: w.pagesMoveUp): () =>
+              _do(_Move.up, held.id),
+        if (index < now.blocks.length - 1)
+          CustomSemanticsAction(label: w.pagesMoveDown): () =>
+              _do(_Move.down, held.id),
+        CustomSemanticsAction(label: w.pagesDeleteLine): () =>
+            _do(_Move.delete, held.id),
+      },
+      child: Settle(places, held.id, child: dressed),
+    );
+    return KeyedSubtree(
+      key: ValueKey(held.id),
+      child: chosen
+          ? acting
+          : ReorderableDelayedDragStartListener(index: index, child: acting),
+    );
+  }
+
+  Widget _lift(Widget child, int index, Animation<double> drag) =>
+      AnimatedBuilder(
+        animation: drag,
+        child: child,
+        builder: (context, child) {
+          final t = Curves.easeOutCubic.transform(drag.value);
+          final tone = Tones.of(this.context);
+          return ToneScope(
+            tone,
+            child: Transform.scale(
+              scale: MediaQuery.disableAnimationsOf(context) ? 1 : 1 + .02 * t,
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  shape: _Inset(
+                    RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      side: BorderSide(
+                        color: tone.ink.withValues(alpha: .16 * t),
+                      ),
+                    ),
+                  ),
+                  color: Color.lerp(
+                    tone.navigationCanvas.withValues(alpha: 0),
+                    Color.alphaBlend(
+                      tone.ink.withValues(alpha: tone == Tones.paper ? 0 : .1),
+                      tone == Tones.paper
+                          ? const Color(0xfffffdf8)
+                          : tone.navigationCanvas,
+                    ),
+                    t,
+                  ),
+                  shadows: [
+                    BoxShadow(
+                      color: Colors.black.withValues(
+                        alpha: (tone == Tones.paper ? .22 : .7) * t,
+                      ),
+                      blurRadius: 40,
+                      spreadRadius: -8,
+                      offset: Offset(0, 22 * t),
+                    ),
+                  ],
+                ),
+                child: Material(type: MaterialType.transparency, child: child),
+              ),
+            ),
+          );
+        },
+      );
+
+  void _start(int index) {
+    Haptics.press();
+    final id = page!.blocks[index].id;
+    focus.unfocus();
+    writer.hold(null);
+    setState(() {
+      carried = id;
+      current = null;
+    });
+  }
+
+  void _drop(int from, int to) {
+    final now = page!;
+    writer.act(movedTo(now, now.blocks[from].id, to));
+  }
+
+  void _end(int to) {
+    final id = carried;
+    if (id == null) return;
+    Haptics.select();
+    final now = page;
+    final unmoved = now != null && now.at(id) == to.clamp(0, now.blocks.length);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        carried = null;
+        if (unmoved && page?.block(id)?.typed == false) current = id;
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: focus,
+    builder: (context, _) => BookTint(
+      widget.doors.session,
+      page?.card.book,
+      (context, tint) => _build(context, PageLook.of(context, tint)),
+    ),
+  );
+
+  Widget _build(BuildContext context, PageLook look) {
+    final now = page;
+    final edge = MediaQuery.paddingOf(context);
+    final keys = MediaQuery.viewInsetsOf(context).bottom;
+    final w = context.words;
+    pen.link = look.accent;
+    final top = edge.top + 8;
+    return PopScope(
+      canPop: !typing || !focus.hasFocus,
+      onPopInvokedWithResult: (left, _) {
+        if (!left) _done();
+      },
+      child: Scaffold(
+        backgroundColor: look.tone.navigationCanvas,
+        resizeToAvoidBottomInset: false,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            NotesLight(
+              widget.doors.session,
+              now?.card.book,
+              strength: typing ? .4 : .62,
+            ),
+            if (now == null)
+              _away(context, look)
+            else
+              GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: _below,
+                child: CustomScrollView(
+                  controller: scroll,
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(76, top, 124, 0),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 44),
+                          child: BookPlace(widget.doors, now.card),
+                        ),
+                      ),
+                    ),
+                    SliverToBoxAdapter(child: _titleLine(context, look, now)),
+                    if (writer.trouble case final trouble?)
+                      SliverToBoxAdapter(
+                        child: _trouble(context, look, trouble),
+                      ),
+                    if (now.blocks.isEmpty)
+                      SliverToBoxAdapter(child: _firstLine(look))
+                    else
+                      SliverReorderableList(
+                        itemCount: now.blocks.length,
+                        findChildIndexCallback: (key) {
+                          final at = now.at((key as ValueKey<String>).value);
+                          return at < 0 ? null : at;
+                        },
+                        itemBuilder: (context, i) => _line(context, look, i),
+                        proxyDecorator: _lift,
+                        onReorderStart: _start,
+                        onReorderItem: _drop,
+                        onReorderEnd: _end,
+                      ),
+                    if (now.linkedFrom.isNotEmpty && !typing)
+                      SliverToBoxAdapter(child: _linked(context, look, now)),
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: math.max(keys, edge.bottom) + 180,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Positioned(
+              top: top,
+              left: 16,
+              child: GlassSurface(
+                overArtwork: true,
+                child: circle(
+                  w.commonBack,
+                  Icons.chevron_left,
+                  () => Navigator.of(context).maybePop(),
+                  flat: true,
+                ),
+              ),
+            ),
+            if (now != null)
+              Positioned(
+                top: top,
+                right: 16,
+                child: GlassSurface(
+                  overArtwork: true,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Opacity(
+                        opacity: writer.canUndo ? 1 : .36,
+                        child: Semantics(
+                          enabled: writer.canUndo,
+                          child: circle(w.readerUndo, Icons.undo, () {
+                            if (writer.canUndo) unawaited(_undo());
+                          }, flat: true),
+                        ),
+                      ),
+                      Builder(
+                        builder: (anchor) => circle(
+                          w.pagesMore,
+                          Icons.more_horiz,
+                          () => unawaited(_more(anchor)),
+                          flat: true,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (now != null) _toolbar(context, keys, edge.bottom),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _below() {
+    if (typing) return _done();
+    final last = page?.blocks.lastOrNull;
+    if (last != null && last.typed && last.kind != LineKind.prompt) {
+      return _write(last.id);
+    }
+    _insert(PageBlock(id: freshId()), page?.blocks.length ?? 0);
+  }
+
+  Widget _titleLine(BuildContext context, PageLook look, NotePage now) {
+    final chosen = current == _title;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(22, 18, 19, 14),
+      child: AnimatedOpacity(
+        opacity: !typing || chosen ? 1 : .3,
+        duration: motion(context, 300),
+        child: chosen
+            ? _pen(look, null)
+            : Semantics(
+                header: true,
+                child: StillWords(
+                  now.title,
+                  const [],
+                  look.titlePen,
+                  link: look.accent,
+                  tap: (offset, _) {
+                    Haptics.select();
+                    _writeTitle(offset);
+                  },
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _firstLine(PageLook look) => Padding(
+    padding: const EdgeInsets.fromLTRB(22, 5, 19, 6),
+    child: AnimatedOpacity(
+      opacity: typing ? .3 : 1,
+      duration: motion(context, 300),
+      child: StillWords(
+        '',
+        const [],
+        look.pen(null),
+        link: look.accent,
+        tap: (_, _) => _begin(),
+      ),
+    ),
+  );
+
+  Widget _trouble(BuildContext context, PageLook look, PageTrouble trouble) {
+    final w = context.words;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(22, 0, 22, 12),
+      child: Semantics(
+        liveRegion: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              switch (trouble) {
+                PageTrouble.waiting => w.pagesSavedHere,
+                PageTrouble.full => w.pagesFull,
+                PageTrouble.refused => w.pagesNotSaved,
+                PageTrouble.unkept => w.pagesNotKept,
+              },
+              style: type(
+                15,
+                height: 1.36,
+                color: trouble == PageTrouble.waiting
+                    ? look.soft
+                    : look.tone.notice,
+              ),
+            ),
+            if (trouble != PageTrouble.waiting)
+              Press(
+                w.commonTryAgain,
+                writer.again,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    widthFactor: 1,
+                    child: text(
+                      w.commonTryAgain,
+                      15,
+                      weight: FontWeight.w600,
+                      color: look.tone.accent,
+                    ),
+                  ),
+                ),
+                grow: false,
+                radius: 8,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _linked(BuildContext context, PageLook look, NotePage now) {
+    final seen = <String>{};
+    final from = [
+      for (final link in now.linkedFrom)
+        if (seen.add(link.page)) link,
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(22, 30, 22, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              context.words.pagesLinkedFrom,
+              style: look.style(LineKind.heading),
+            ),
+          ),
+          gap(6),
+          for (final link in from)
+            Press(
+              link.title,
+              () => unawaited(_open(link.page)),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        link.title.isEmpty
+                            ? context.words.pagesUntitled
+                            : link.title,
+                        style: type(17, height: 1.3, color: look.tone.ink),
+                      ),
+                    ),
+                    WpGlyph(Icons.chevron_right, size: 18, color: look.soft),
+                  ],
+                ),
+              ),
+              grow: false,
+              radius: 8,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _toolbar(BuildContext context, double keys, double safe) {
+    final shown = typing && current != _title;
+    final low = keys > 0 ? keys + 8 : math.max<double>(safe, 10) + 8;
+    return AnimatedPositioned(
+      duration: motion(context, 260),
+      curve: curve,
+      left: 12,
+      right: 12,
+      bottom: shown ? low : low - 24,
+      child: IgnorePointer(
+        ignoring: !shown,
+        child: ExcludeSemantics(
+          excluding: !shown,
+          child: AnimatedOpacity(
+            opacity: shown ? 1 : 0,
+            duration: motion(context, 200),
+            child: TextFieldTapRegion(
+              child: PageTools(
+                block: block,
+                change: _change,
+                list: _list,
+                quote: page?.card.book == null
+                    ? null
+                    : () => unawaited(_quote()),
+                ask: _ask,
+                remove: block == null ? null : () => _remove(block!.id),
+                done: _done,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _away(BuildContext context, PageLook look) {
+    final w = context.words;
+    if (writer.state == PageState.loading) {
+      return Center(
+        child: Semantics(
+          label: w.commonLoading,
+          child: const CircularProgressIndicator.adaptive(),
+        ),
+      );
+    }
+    final gone = writer.state == PageState.gone;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 44),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            text(
+              gone ? w.pagesGone : w.pagesUnread,
+              18,
+              height: 1.4,
+              align: TextAlign.center,
+              color: look.soft,
+            ),
+            if (!gone) ...[
+              gap(10),
+              TextButton(
+                onPressed: () => unawaited(writer.refresh()),
+                child: text(
+                  w.commonTryAgain,
+                  17,
+                  weight: FontWeight.w600,
+                  color: look.tone.accent,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Grip extends StatelessWidget {
+  const _Grip(this.index, this.ink, {required this.label, required this.menu});
+  final int index;
+  final Color ink;
+  final String label;
+  final ValueChanged<BuildContext> menu;
+
+  @override
+  Widget build(BuildContext context) => TextFieldTapRegion(
+    child: Semantics(
+      button: true,
+      label: label,
+      onTap: () => menu(context),
+      excludeSemantics: true,
+      child: ReorderableDragStartListener(
+        index: index,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => menu(context),
+          child: SizedBox.square(
+            dimension: 44,
+            child: Center(
+              child: CustomPaint(
+                size: const Size(17, 8),
+                painter: _GripPainter(ink),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _GripPainter extends CustomPainter {
+  const _GripPainter(this.ink);
+  final Color ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pen = Paint()
+      ..color = ink
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    for (final y in [1.0, size.height - 1]) {
+      canvas.drawLine(Offset(1, y), Offset(size.width - 1, y), pen);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GripPainter old) => old.ink != ink;
+}
+
+class _Inset extends ShapeBorder {
+  const _Inset(this.shape);
+  final OutlinedBorder shape;
+  static const _by = EdgeInsets.symmetric(horizontal: 10);
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      shape.getInnerPath(_by.deflateRect(rect), textDirection: textDirection);
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      shape.getOuterPath(_by.deflateRect(rect), textDirection: textDirection);
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) =>
+      shape.paint(canvas, _by.deflateRect(rect), textDirection: textDirection);
+  @override
+  ShapeBorder scale(double t) => _Inset(shape.scale(t) as OutlinedBorder);
+}

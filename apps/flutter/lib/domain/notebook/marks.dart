@@ -79,3 +79,49 @@ List<Mark> marksJoined(
         (end: length, look: const <String, dynamic>{}),
         for (final mark in second) (end: mark.end + length, look: mark.look),
       ], length + more);
+
+List<Mark> marksOver(
+  List<Mark> marks,
+  int length,
+  int from,
+  int to,
+  Json look,
+) {
+  Json at(int spot) =>
+      marks.where((mark) => mark.end > spot).firstOrNull?.look ?? const {};
+  final cuts = <int>{
+    from,
+    to,
+    length,
+    for (final mark in marks) mark.end,
+  }.where((cut) => cut > 0 && cut <= length).toList()..sort();
+  final pieces = [
+    for (final (i, cut) in cuts.indexed)
+      (
+        start: i == 0 ? 0 : cuts[i - 1],
+        mark: (end: cut, look: at(i == 0 ? 0 : cuts[i - 1])),
+      ),
+  ];
+  bool inside(int spot) => spot >= from && spot < to;
+  final has = pieces
+      .where((piece) => inside(piece.start))
+      .every(
+        (piece) => look.entries.every(
+          (entry) => piece.mark.look[entry.key] == entry.value,
+        ),
+      );
+  return _tidy([
+    for (final piece in pieces)
+      (
+        end: piece.mark.end,
+        look: !inside(piece.start)
+            ? piece.mark.look
+            : has
+            ? {
+                for (final entry in piece.mark.look.entries)
+                  if (!look.containsKey(entry.key)) entry.key: entry.value,
+              }
+            : {...piece.mark.look, ...look},
+      ),
+  ], length);
+}

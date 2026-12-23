@@ -143,10 +143,10 @@ class PageWriter extends ChangeNotifier {
     _later(calm);
   }
 
-  void act(List<PageStep> steps) {
+  void act(List<PageStep> steps, {bool quiet = false}) {
     final draft = _draft;
     if (draft == null || steps.isEmpty) return;
-    draft.act(steps);
+    draft.act(steps, quiet: quiet);
     _changed();
   }
 
@@ -277,6 +277,7 @@ class PageWriter extends ChangeNotifier {
 
   void _pump() {
     if (_busy || _closed || !unsent) return;
+    if (!_born && _draft!.page.empty) return;
     _busy = true;
     unawaited(
       _send().whenComplete(() {
