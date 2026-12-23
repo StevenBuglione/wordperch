@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/access.dart';
 import '../data/setup.dart';
-import '../domain/marketplace.dart' show storeBuild;
 import '../ui/glass_menu.dart';
 import '../ui/menu_button.dart';
 import '../ui/wp_glyph.dart';
@@ -202,6 +201,10 @@ class _OwnerPage extends State<OwnerPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (displayOf(context).mobile) place = place.onPhone;
+    if (place == OwnerPlace.customPlugins &&
+        !widget.access.api.powers.develop) {
+      place = OwnerPlace.plugins;
+    }
   }
 
   @override
@@ -432,7 +435,7 @@ class _PhonePlugins extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       PluginsBody(api, custom: false),
-      if (!storeBuild)
+      if (api.powers.develop)
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 18, 24),
           child: text(

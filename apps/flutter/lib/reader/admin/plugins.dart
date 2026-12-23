@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/picker.dart'
     if (dart.library.js_interop) '../../data/web_picker.dart';
-import '../../domain/marketplace.dart';
 import '../i18n/language.dart';
 import 'card.dart';
 import 'common.dart';
@@ -52,12 +51,10 @@ class OwnerPlugins extends StatelessWidget {
     this.api, {
     super.key,
     this.pick = pickPluginPackage,
-    this.powers = const PluginPowers(),
     this.unsettled = false,
   });
   final Api api;
   final bool unsettled;
-  final PluginPowers powers;
   final Future<Uint8List?> Function() pick;
 
   Future<void> install(ReaderStrings words, OwnerSectionState page) async {
@@ -111,13 +108,13 @@ class OwnerPlugins extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (powers.install)
+        if (api.powers.install)
           OwnerAction(
             context.words.clientInstallPlugin,
             Icons.add,
             () => install(context.words, page),
           ),
-        if (data['developer'] case final Json developer when powers.develop)
+        if (data['developer'] case final Json developer when api.powers.develop)
           panel([
             OwnerToggle(
               title: context.words.adminDeveloperPlugins,
@@ -140,7 +137,7 @@ class OwnerPlugins extends StatelessWidget {
             page,
             key: ValueKey((plugin['id'], plugin['version'], plugin['status'])),
           ),
-        if (powers.browse) PluginRegistries(page),
+        if (api.powers.browse) PluginRegistries(page),
       ],
     );
   });
@@ -211,14 +208,15 @@ class _PluginState extends State<_Plugin> {
         ],
         if (waiting)
           actions([
-            FilledButton(
-              onPressed: () => widget.page.send(
-                Operation.adminPluginApprove,
-                id: id,
-                body: {'permissions': plugin['permissions'] ?? <String>[]},
+            if (widget.page.api.powers.install)
+              FilledButton(
+                onPressed: () => widget.page.send(
+                  Operation.adminPluginApprove,
+                  id: id,
+                  body: {'permissions': plugin['permissions'] ?? <String>[]},
+                ),
+                child: Text(context.words.clientAllow),
               ),
-              child: Text(context.words.clientAllow),
-            ),
             TextButton(
               style: destructiveStyle(context),
               onPressed: remove,

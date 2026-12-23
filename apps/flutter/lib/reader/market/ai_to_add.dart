@@ -12,24 +12,17 @@ import 'item_page.dart';
 import 'parts.dart';
 
 class AiToAdd extends StatefulWidget {
-  const AiToAdd(
-    this.api, {
-    required this.added,
-    this.alone = false,
-    this.powers = const PluginPowers(),
-    super.key,
-  });
+  const AiToAdd(this.api, {required this.added, this.alone = false, super.key});
   final Api api;
   final void Function({required bool connected}) added;
   final bool alone;
-  final PluginPowers powers;
 
   @override
   State<AiToAdd> createState() => _AiToAddState();
 }
 
 class _AiToAddState extends State<AiToAdd> {
-  late final shop = PluginShop(widget.api, powers: widget.powers);
+  late final shop = PluginShop(widget.api);
   List<MarketplaceItem>? found;
   bool loaded = false;
 
@@ -77,7 +70,7 @@ class _AiToAddState extends State<AiToAdd> {
     return PhoneGroup(
       [
         for (final item in offers)
-          MarketRow(item, () => unawaited(open(item)), powers: widget.powers),
+          MarketRow(item, () => unawaited(open(item)), powers: shop.powers),
       ],
       title: w.marketAddAi,
       indent: largeText(context) ? 20 : 74,

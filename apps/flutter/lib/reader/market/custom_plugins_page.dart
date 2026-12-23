@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/marketplace.dart';
 import '../admin/common.dart';
 import '../admin/phone_style.dart';
 import '../admin/plugins.dart';
@@ -9,31 +8,21 @@ import '../settings/phone_rows.dart';
 import 'live.dart';
 
 class CustomPluginsPage extends StatelessWidget {
-  const CustomPluginsPage(
-    this.api, {
-    this.powers = const PluginPowers(),
-    super.key,
-  });
+  const CustomPluginsPage(this.api, {super.key});
   final Api api;
-  final PluginPowers powers;
 
   @override
   Widget build(BuildContext context) {
     final page = MarketPage(context.words.marketCustom, [
-      CustomPluginsBody(api, powers: powers),
+      CustomPluginsBody(api),
     ]);
     return displayOf(context).mobile ? PhoneOwnerStyle(child: page) : page;
   }
 }
 
 class CustomPluginsBody extends StatelessWidget {
-  const CustomPluginsBody(
-    this.api, {
-    this.powers = const PluginPowers(),
-    super.key,
-  });
+  const CustomPluginsBody(this.api, {super.key});
   final Api api;
-  final PluginPowers powers;
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +40,7 @@ class CustomPluginsBody extends StatelessWidget {
             color: muted,
           ),
         ),
-        OwnerPlugins(api, powers: powers, unsettled: mobile),
+        OwnerPlugins(api, unsettled: mobile),
       ],
     );
   }
