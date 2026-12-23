@@ -1,7 +1,7 @@
 use serde_json::json;
 use wordperch_harness::bench::Bench;
 use wordperch_harness::rehearsal::declared;
-use wordperch_harness::{Conversation, Input, Operation, Output, VoiceSpec};
+use wordperch_harness::{Conversation, Input, Operation, Output, Tools, VoiceSpec};
 
 use crate::HelloTalk;
 use crate::service::TalkServer;
@@ -22,6 +22,15 @@ fn stopping_an_answer_tells_the_server_and_drops_what_was_on_its_way() {
         voice: Some("bass".into()),
         offer: None,
         actions: Vec::new(),
+        functions: Vec::new(),
+        tools: Tools {
+            server: "wordperch".into(),
+            url: String::new(),
+            token: String::new(),
+            names: Vec::new(),
+        },
+        work: String::new(),
+        earlier: Vec::new(),
     });
     let mut bench = Bench::<HelloTalk>::with(spec().protocol, String::new(), talk);
     assert_eq!(

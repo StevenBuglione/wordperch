@@ -13,6 +13,7 @@ const PLENTY: TurnBudget = TurnBudget {
     calls: 60,
     chars: 200_000,
     seconds: 60,
+    whole: 60,
 };
 
 struct World {
@@ -154,6 +155,7 @@ impl World {
             book: book.map(str::to_owned),
             thread: thread.map(str::to_owned),
             turn: turn.into(),
+            live: None,
         };
         let listener = Box::new(move |event| events.lock().unwrap().push(event));
         self.api.turns.mint(asked, budget, listener).unwrap()
@@ -316,6 +318,7 @@ async fn a_turn_stops_at_its_budget_and_when_ai_loses_the_book() {
         calls: 2,
         chars: 4_000,
         seconds: 60,
+        whole: 60,
     };
     let token = world.mint(Some(LANTERN), None, "small", small);
     let outline = world.told(&token, "get_chapter", json!({"chapter": 1})).await;

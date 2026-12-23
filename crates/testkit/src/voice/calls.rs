@@ -54,9 +54,10 @@ impl Agent for Calls {
             context: PASSAGE.to_owned(),
             language: "en".to_owned(),
             actions: offered.to_vec(),
+            functions: Vec::new(),
             ..Conversation::default()
         };
-        let opened = self.agent.open(self.reader, talk).await;
+        let opened = self.agent.open(self.reader, talk, None).await;
         assert!(opened.is_ok(), "the conversation starts: {opened:?}");
         Call {
             talking: opened.ok(),
@@ -95,6 +96,8 @@ fn event(output: Output) -> Option<Event> {
         | Output::Started(_)
         | Output::Reference(_)
         | Output::Reasoning { .. }
+        | Output::Called { .. }
+        | Output::Work { .. }
         | Output::UsedTool(_)
         | Output::Usage(_)
         | Output::Account(_)

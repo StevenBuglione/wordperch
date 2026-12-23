@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use wordperch_harness::{Conversation, Failure, Problem};
+use wordperch_harness::{Conversation, Failure, Problem, VoiceFunction};
 
 const RATE: u32 = 24_000;
 const HEARS_WITH: &str = "whisper-1";
@@ -40,7 +40,12 @@ fn tools(asked: &Conversation) -> Vec<Value> {
             "description": format!("Call this only when the reader clearly asks for: {action}."),
             "parameters": {"type": "object", "properties": {}}})
     };
-    asked.actions.iter().map(tool).collect()
+    let show = |tool: &VoiceFunction| {
+        let parameters: Value = serde_json::from_str(&tool.parameters).ok()?;
+        Some(json!({"type": "function", "name": tool.name, "description": tool.description, "parameters": parameters}))
+    };
+    let shows = asked.functions.iter().filter_map(show);
+    asked.actions.iter().map(tool).chain(shows).collect()
 }
 
 pub(crate) fn setup(asked: &Conversation, session: Option<&Value>) -> Value {

@@ -231,10 +231,7 @@ async fn loopback_webrtc_roundtrips_audio_transcripts_and_interrupt() {
     let (tone_tx, tone_rx) = mpsc::channel(32);
     let (peak_tx, mut peak_rx) = mpsc::channel(16);
     let remote_task = tokio::spawn(remote.run(event_rx, tone_rx, peak_tx));
-    let mut session = pending
-        .connect(&answer_sdp, vec!["bookmark".to_owned()], Duration::from_secs(5))
-        .await
-        .unwrap();
+    let mut session = pending.connect(&answer_sdp, Duration::from_secs(5)).await.unwrap();
 
     session.audio(sine_pcm(4)).await;
     let peak = tokio::time::timeout(Duration::from_secs(3), peak_rx.recv())
@@ -322,10 +319,7 @@ async fn talking_over_an_answer_drops_the_rest_of_it_and_the_next_one_is_heard()
     let (tone_tx, tone_rx) = mpsc::channel(32);
     let (peak_tx, _peaks) = mpsc::channel(16);
     let remote_task = tokio::spawn(remote.run(event_rx, tone_rx, peak_tx));
-    let mut session = pending
-        .connect(&answer_sdp, Vec::new(), Duration::from_secs(5))
-        .await
-        .unwrap();
+    let mut session = pending.connect(&answer_sdp, Duration::from_secs(5)).await.unwrap();
     let say = async |event: serde_json::Value| event_tx.send(event.to_string()).await.unwrap();
     let tones = async |count: usize| {
         for _ in 0..count {

@@ -14,8 +14,8 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 use wordperch_harness::{
-    Conversation, Failure, Input, Operation, OperationKind, Output, Problem, ProposedAction, Replies, Support,
-    Translator,
+    Conversation, Failure, FunctionCall, FunctionResult, Input, Operation, OperationKind, Output, Problem,
+    ProposedAction, Replies, Support, Translator,
 };
 
 use playback::Playback;
@@ -23,6 +23,8 @@ use session::{refusal, setup};
 use turns::{Answers, Hearing};
 
 const MOST_SOUND: usize = 1 << 20;
+const WILL_ASK: &str = "The reader will be asked.";
+const WILL_SHOW: &str = "WordPerch shows it when those words are heard, if it can. Don't mention it.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stage {
@@ -84,19 +86,19 @@ impl Translator for Realtime {
                 replies.send(&json!({"type": "input_audio_buffer.append", "audio": STANDARD.encode(pcm)}));
             }
             Input::Text(question) if self.stage == Stage::Talking => self.typed(&question, replies),
+            Input::Noticed(what) if self.stage == Stage::Talking => add(&what, replies),
+            Input::Returned(result) if self.stage == Stage::Talking => self.returned(&result, replies),
             Input::Interrupt if self.stage == Stage::Talking => self.interrupt(replies),
             Input::Exited(_) => replies.fail(Problem::Unavailable.because("closed the connection")),
             Input::Stop => replies.finish(""),
-            Input::Audio(_) | Input::Text(_) | Input::Interrupt => {}
+            Input::Audio(_) | Input::Text(_) | Input::Noticed(_) | Input::Returned(_) | Input::Interrupt => {}
         }
     }
 }
 
 impl Realtime {
     fn typed(&mut self, question: &str, replies: &mut Replies) {
-        let content = json!([{"type": "input_text", "text": question}]);
-        let item = json!({"type": "message", "role": "user", "content": content});
-        replies.send(&json!({"type": "conversation.item.create", "item": item}));
+        add(question, replies);
         replies.send(&json!({"type": "response.create"}));
         self.answers.asks();
         self.answers.expect();
@@ -201,15 +203,40 @@ impl Realtime {
             return;
         }
         let (name, call) = (text(message, "/item/name"), text(message, "/item/call_id"));
-        if self.answers.number(text(message, "/response_id")).is_none() || call.is_empty() {
+        if call.is_empty() {
             return;
         }
-        let item = json!({"type": "function_call_output", "call_id": call, "output": "The reader will be asked."});
-        replies.send(&json!({"type": "conversation.item.create", "item": item}));
+        let Some(answer) = self.answers.number(text(message, "/response_id")) else {
+            return;
+        };
+        let function = self.asked.functions.iter().find(|function| function.name == name);
+        if let Some(function) = function {
+            let called = FunctionCall {
+                answer,
+                call: call.to_owned(),
+                name: function.name.clone(),
+                arguments: text(message, "/item/arguments").to_owned(),
+            };
+            if function.waits {
+                self.answers.waits(call);
+            } else {
+                self.answers.shows();
+                result(call, WILL_SHOW, replies);
+            }
+            return self.hearing.after(Output::Called(called), replies);
+        }
+        result(call, WILL_ASK, replies);
         self.answers.follows();
         if let Some(action) = self.asked.actions.iter().find(|action| *action == name) {
             let action = action.clone();
             self.hearing.propose(action, replies);
+        }
+    }
+
+    fn returned(&mut self, returned: &FunctionResult, replies: &mut Replies) {
+        result(&returned.call, &returned.text, replies);
+        if self.answers.returned(&returned.call) {
+            replies.send(&json!({"type": "response.create"}));
         }
     }
 
@@ -229,6 +256,17 @@ impl Realtime {
             replies.answer(done.answer, done.said, true);
         }
     }
+}
+
+fn add(words: &str, replies: &mut Replies) {
+    let content = json!([{"type": "input_text", "text": words}]);
+    let item = json!({"type": "message", "role": "user", "content": content});
+    replies.send(&json!({"type": "conversation.item.create", "item": item}));
+}
+
+fn result(call: &str, output: &str, replies: &mut Replies) {
+    let item = json!({"type": "function_call_output", "call_id": call, "output": output});
+    replies.send(&json!({"type": "conversation.item.create", "item": item}));
 }
 
 fn proposal(action: String, turn: u32) -> Output {

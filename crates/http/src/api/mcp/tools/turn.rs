@@ -18,7 +18,7 @@ use wordperch_intelligence_api::tasks::model::Message;
 use wordperch_mcp_api::json::Json;
 use wordperch_mcp_api::rpc::{Arguments, Bad, Call};
 use wordperch_mcp_api::tools::{CARDS, CHAPTER_CHARS, MAX_CARD, MESSAGE_CHARS};
-use wordperch_mcp_api::turn::{ToolEvent, TurnGrant};
+use wordperch_mcp_api::turn::{Live, ToolEvent, TurnGrant, Unmet};
 use wordperch_store::Error;
 
 use super::super::super::Api;
@@ -72,6 +72,18 @@ pub(in super::super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnG
         return refused("turn_budget_used");
     }
     grant.emit(event("running", None));
+    if let Some(live) = grant.live.as_ref().filter(|live| live.tools.contains(&call.tool)) {
+        return match on_stage(api, grant, live, call).await {
+            Ok(told) => {
+                grant.emit(event("done", Some(call.tool.title.to_owned())));
+                S::McpRpc::result(&told)
+            }
+            Err(unmet) => {
+                failed(&unmet.words);
+                S::McpRpc::tool_error(&unmet.words, Some(unmet.reason))
+            }
+        };
+    }
     match run(api, grant, call).await {
         Ok(answer) => {
             let sent = i32::try_from(utf16::utf16_len(&answer.json)).unwrap_or(i32::MAX);
@@ -101,6 +113,25 @@ pub(in super::super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnG
         }
         Err(Fail::Stop(Stop::Reply(_))) => refused("server_error"),
     }
+}
+
+async fn on_stage<S: Services>(
+    api: &Arc<Api<S>>,
+    grant: &TurnGrant,
+    live: &Live,
+    call: &Call,
+) -> Result<String, Unmet> {
+    let unmet = |reason: &'static str| Unmet {
+        reason,
+        words: S::McpTools::explain(reason),
+    };
+    match admitted(api, grant).await {
+        Ok(()) => {}
+        Err(Fail::Stop(Stop::Fail(Error::Failure(code)))) => return Err(unmet(code)),
+        Err(Fail::Bad(_) | Fail::Stop(_)) => return Err(unmet("server_error")),
+    }
+    let arguments = Json::Object(call.arguments.clone()).to_json();
+    (live.call)(call.tool.name, &arguments.map_err(|_| unmet("server_error"))?)
 }
 
 fn sentence(text: &str) -> &str {

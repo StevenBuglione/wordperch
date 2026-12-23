@@ -68,7 +68,7 @@ impl Exec {
                 self.stopping = true;
                 replies.push(Output::CloseInput);
             }
-            Input::Audio(_) | Input::Text(_) | Input::Interrupt => {}
+            Input::Audio(_) | Input::Text(_) | Input::Noticed(_) | Input::Returned(_) | Input::Interrupt => {}
         }
     }
 

@@ -66,6 +66,8 @@ pub struct VoiceSpec {
     pub typed: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub interrupts: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub functions: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub actions: Vec<String>,
     pub protocol: Protocol,
@@ -175,6 +177,7 @@ mod tests {
             voices: Vec::new(),
             typed: true,
             interrupts: true,
+            functions: false,
             actions: vec!["bookmark".into()],
             protocol: Protocol::Lines {
                 lines: vec![json!({"type": "ask", "text": "$text"})],

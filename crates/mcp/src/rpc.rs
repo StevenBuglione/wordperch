@@ -68,7 +68,7 @@ pub fn library_unavailable() -> String {
     )
 }
 
-pub fn handle(version: Option<&str>, too_large: bool, body: &Parsed, caller: Caller) -> Outcome {
+pub fn handle(version: Option<&str>, too_large: bool, body: &Parsed, caller: Caller<'_>) -> Outcome {
     if let Some(version) = version.filter(|v| !versions(caller).contains(v)) {
         let message = format!("Unsupported MCP protocol version {version}.");
         return Outcome::Reply(Reply::new(400, failure(None, INVALID_REQUEST, &message)));
@@ -127,15 +127,15 @@ enum Dispatch {
     Call(Tool, Vec<(String, Json)>),
 }
 
-fn dispatch(caller: Caller, method: &str, params: &Json) -> Result<Dispatch, (i32, String)> {
+fn dispatch(caller: Caller<'_>, method: &str, params: &Json) -> Result<Dispatch, (i32, String)> {
     match method {
         "initialize" => {
             let asked = params.get("protocolVersion").and_then(Json::content);
             let version = asked.filter(|v| versions(caller).contains(v)).unwrap_or(VERSIONS[0]);
             let instructions = match caller {
                 Caller::Agent { .. } => tools::INSTRUCTIONS,
-                Caller::Turn { book: true } => tools::TURN_INSTRUCTIONS,
-                Caller::Turn { book: false } => tools::OPEN_TURN_INSTRUCTIONS,
+                Caller::Turn { book: true, .. } => tools::TURN_INSTRUCTIONS,
+                Caller::Turn { book: false, .. } => tools::OPEN_TURN_INSTRUCTIONS,
             };
             let result = json!({
                 "protocolVersion": version,
@@ -166,21 +166,27 @@ fn dispatch(caller: Caller, method: &str, params: &Json) -> Result<Dispatch, (i3
     }
 }
 
-fn offered(caller: Caller) -> Vec<Tool> {
+fn offered(caller: Caller<'_>) -> Vec<Tool> {
     match caller {
         Caller::Agent { allow_changes } => tools::agent_tools(allow_changes),
-        Caller::Turn { book } => tools::turn_tools(book),
+        Caller::Turn { book, live } => tools::turn_tools(book)
+            .into_iter()
+            .chain(live.iter().cloned())
+            .collect(),
     }
 }
 
-fn callable(caller: Caller) -> Vec<Tool> {
+fn callable(caller: Caller<'_>) -> Vec<Tool> {
     match caller {
         Caller::Agent { .. } => offered(caller),
-        Caller::Turn { .. } => tools::callable_tools(),
+        Caller::Turn { live, .. } => tools::callable_tools()
+            .into_iter()
+            .chain(live.iter().cloned())
+            .collect(),
     }
 }
 
-const fn versions(caller: Caller) -> &'static [&'static str] {
+const fn versions(caller: Caller<'_>) -> &'static [&'static str] {
     match caller {
         Caller::Agent { .. } => &VERSIONS,
         Caller::Turn { .. } => &TURN_VERSIONS,

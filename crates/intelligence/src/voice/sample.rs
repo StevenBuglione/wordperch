@@ -55,7 +55,7 @@ async fn opened<C: crate::Config>(sample: &Sample) -> Result<Box<dyn Talking>, U
         voice: sample.voice.clone(),
         ..Conversation::default()
     };
-    let opened = sample.agent.open(&sample.reader, talk).await;
+    let opened = sample.agent.open(&sample.reader, talk, None).await;
     opened.map_err(Unheard::Failed)
 }
 
@@ -85,6 +85,8 @@ async fn spoken(talking: &mut dyn Talking) -> Result<Vec<u8>, Failure> {
                 | Output::Reasoning { .. }
                 | Output::Heard { .. }
                 | Output::Proposed { .. }
+                | Output::Called { .. }
+                | Output::Work { .. }
                 | Output::UsedTool(_)
                 | Output::Usage(_)
                 | Output::Account(_)

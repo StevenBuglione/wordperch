@@ -1,15 +1,19 @@
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use rusqlite::Connection;
-use wordperch_harness_api::{self as harness, Conversation, Input, Outcome, Output, Values};
-use wordperch_voice_api::{Abilities, About, Codes, Obstacle, Opened, Payer, Pending, Refusal, Talking, VoiceAgent};
+use wordperch_harness_api::{self as harness, Conversation, Input, Outcome, Output, Values, WorkState};
+use wordperch_intelligence_api::providers::turns::{ToolFn, Turn};
+use wordperch_voice_api::{
+    Abilities, About, Behind, Codes, Obstacle, Opened, Payer, Pending, Refusal, Talking, VoiceAgent,
+};
 
 use super::run::{arguments, told};
 use super::webrtc::{PendingWebRtc, WebRtcSession};
-use super::{CodexProvider, PROVIDER, Step, failure};
+use super::{CodexFailure, CodexProvider, PROVIDER, Step, failure};
 use crate::harness::Talk;
 use crate::providers::accounts::CODEX_NOT_FOR_YOU;
+use crate::providers::desk::Connected;
 use crate::providers::{AccountProvider as _, AccountStatus, Failure, Problem};
 use crate::settings;
 
@@ -51,6 +55,7 @@ struct Live {
     talk: Talk,
     webrtc: Option<WebRtcSession>,
     step: Step,
+    desk: Option<Connected>,
     provider: CodexProvider,
     reader: String,
     signed_out: bool,
@@ -105,6 +110,8 @@ impl CodexProvider {
             abilities: Abilities {
                 typed: true,
                 interrupts: true,
+                functions: false,
+                works: true,
                 voices: voices.unwrap_or_default(),
                 ..Abilities::default()
             },
@@ -139,35 +146,51 @@ impl CodexVoice {
         Ok(Some(prepared))
     }
 
-    async fn connect_webrtc(
-        &self,
-        pending: PendingWebRtc,
-        opened: &Talk,
-        actions: Vec<String>,
-    ) -> Result<WebRtcSession, Failure> {
+    async fn connect_webrtc(&self, pending: PendingWebRtc, opened: &Talk) -> Result<WebRtcSession, Failure> {
         let Some(answer) = opened.reply().map(str::to_owned) else {
             tracing::warn!("codex voice opened without webrtc answer");
             return Err(Failure::with(Problem::Failed, "Codex returned no voice answer"));
         };
-        pending.connect(&answer, actions, self.reply).await.map_err(|refused| {
+        pending.connect(&answer, self.reply).await.map_err(|refused| {
             tracing::warn!(problem = ?refused.problem, detail = ?refused.detail, "codex webrtc connect failed");
             failure(&told(&refused))
         })
     }
 
-    async fn begin(&self, reader: &str, mut talk: Conversation) -> Result<Live, Failure> {
+    async fn tools(&self, reader: &str, behind: Option<Behind>) -> Result<Option<Connected>, Failure> {
+        let Some(behind) = behind else { return Ok(None) };
+        let live = Arc::clone(&behind.tools);
+        let used: ToolFn = Arc::new(move |call| live.used(&call.tool, &call.input));
+        let turn = Turn {
+            reader: reader.to_owned(),
+            book: behind.book,
+            thread: behind.thread,
+            id: behind.id,
+            live: Some(behind.tools),
+        };
+        let desk = self.provider.0.hosting.desk.take_turn(PROVIDER, turn, used).await;
+        desk.map(Some).map_err(|refused| failure(&CodexFailure::from(refused)))
+    }
+
+    async fn begin(&self, reader: &str, mut talk: Conversation, behind: Option<Behind>) -> Result<Live, Failure> {
         let inner = &self.provider.0;
         let harness = inner.harness().await.map_err(|refused| failure(&refused))?;
+        let desk = self.tools(reader, behind).await?;
+        if let Some(desk) = &desk {
+            talk.tools = desk.tools.clone();
+        }
         let picked = talk.voice.as_deref();
         let voice = picked.filter(|id| harness.spec.voices.iter().any(|voice| voice.id == *id));
         let values = Values {
             voice,
+            model: talk.model.as_deref(),
+            tools: desk.as_ref().map(Connected::server),
             ..Values::default()
         };
         let arguments = arguments(harness.spec.conversation.as_ref(), values).map_err(|refused| failure(&refused))?;
         let pending = self.prepare_webrtc(&mut talk).await?;
-        let actions = talk.actions.clone();
-        let step = self.provider.step(reader, &arguments).await?;
+        let address = desk.as_ref().map(|desk| desk.address.as_str());
+        let step = self.provider.step(reader, &arguments, address).await?;
         let Some(program) = step.running() else {
             finish(step).await;
             return Err(Failure::with(Problem::Failed, "Codex did not start"));
@@ -183,7 +206,7 @@ impl CodexVoice {
             }
         };
         let webrtc = match pending {
-            Some(pending) => match self.connect_webrtc(pending, &opened, actions).await {
+            Some(pending) => match self.connect_webrtc(pending, &opened).await {
                 Ok(session) => Some(session),
                 Err(error) => {
                     opened.close().await;
@@ -197,6 +220,7 @@ impl CodexVoice {
             talk: opened,
             webrtc,
             step,
+            desk,
             provider: self.provider.clone(),
             reader: reader.to_owned(),
             signed_out: false,
@@ -236,9 +260,9 @@ impl VoiceAgent for CodexVoice {
         Box::pin(self.obstacle(reader))
     }
 
-    fn open<'a>(&'a self, reader: &'a str, talk: Conversation) -> Pending<'a, Opened> {
+    fn open<'a>(&'a self, reader: &'a str, talk: Conversation, behind: Option<Behind>) -> Pending<'a, Opened> {
         Box::pin(async move {
-            let live = self.begin(reader, talk).await.map_err(shared)?;
+            let live = self.begin(reader, talk, behind).await.map_err(shared)?;
             let live: Box<dyn Talking> = Box::new(live);
             Ok(live)
         })
@@ -266,7 +290,9 @@ impl Talking for Live {
                     webrtc.stop().await;
                     self.talk.say(Input::Stop).await;
                 }
-                other @ (Input::Line(_) | Input::Exited(_)) => self.talk.say(other).await,
+                other @ (Input::Line(_) | Input::Exited(_) | Input::Noticed(_) | Input::Returned { .. }) => {
+                    self.talk.say(other).await
+                }
             }
         })
     }
@@ -295,7 +321,17 @@ enum Either {
 }
 
 impl Live {
-    fn note_signed_out(&mut self, output: Option<&Output>) {
+    fn note(&mut self, output: Option<&Output>) {
+        let started = matches!(
+            output,
+            Some(Output::Work {
+                state: WorkState::Started,
+                ..
+            })
+        );
+        if let Some(desk) = self.desk.as_ref().filter(|_| started) {
+            desk.renew();
+        }
         if let Some(Output::Ended(Outcome::Failed(failure))) = output {
             self.signed_out |= failure.problem == harness::Problem::SignedOut;
         }
@@ -304,7 +340,7 @@ impl Live {
     async fn next_output(&mut self) -> Option<Output> {
         let Some(webrtc) = &mut self.webrtc else {
             let output = self.talk.heard().await;
-            self.note_signed_out(output.as_ref());
+            self.note(output.as_ref());
             return output;
         };
         loop {
@@ -314,8 +350,11 @@ impl Live {
             };
             match next {
                 Either::Media(output)
-                | Either::Control(output @ (Some(Output::Ended(_) | Output::Proposed { .. }) | None)) => {
-                    self.note_signed_out(output.as_ref());
+                | Either::Control(
+                    output @ (Some(Output::Ended(_) | Output::Work { .. } | Output::UsedTool(_) | Output::Usage(_))
+                    | None),
+                ) => {
+                    self.note(output.as_ref());
                     return output;
                 }
                 Either::Control(Some(_)) => {}

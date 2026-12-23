@@ -14,7 +14,7 @@ pub const CARDS: [&str; 5] = ["quiz", "compare", "timeline", "character", "recap
 
 pub const MAX_CARD: usize = 16 * 1024;
 
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tool {
     pub name: &'static str,
     pub title: &'static str,

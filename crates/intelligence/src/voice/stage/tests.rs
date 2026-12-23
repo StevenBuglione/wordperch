@@ -1,0 +1,354 @@
+use std::collections::BTreeMap;
+
+use super::book::tests::book;
+use super::*;
+
+const LARGEST_EVENT: usize = 32 * 1_024;
+
+fn stage() -> Stage {
+    Stage::new(Some(book()))
+}
+
+fn web(label: &str) -> String {
+    json!({"picture": "Web", "kind": "ties", "focus": "Jory", "nodes": [{"name": "Jory"}, {"name": "Mara"}],
+        "links": [{"from": "Jory", "to": "Mara", "label": label}]})
+    .to_string()
+}
+
+fn lamps() -> String {
+    json!({"picture": "lamps", "kind": "count", "summary": "The lamps double each year.", "one": "lamp",
+        "many": "lamps", "start": 2, "every": 1, "unit": "years", "end": 10,
+        "control": {"label": "new lamps", "value": 2, "min": 0, "max": 6, "step": 1}})
+    .to_string()
+}
+
+fn data(event: &Value) -> &Value {
+    &event["messages"][0]["createSurface"]["dataModel"]
+}
+
+fn cues(events: &[Value]) -> Vec<(&str, u64, u64, u64)> {
+    let number = |event: &Value, key: &str| event[key].as_u64().unwrap_or(u64::MAX);
+    events
+        .iter()
+        .map(|event| {
+            let surface = event["surface"].as_str().unwrap_or_default();
+            (
+                surface,
+                number(event, "answer"),
+                number(event, "at"),
+                number(event, "sound"),
+            )
+        })
+        .collect()
+}
+
+fn touch(surface: &str, thing: &str, value: Value, words: &str) -> Map<String, Value> {
+    let touch = json!({"surface": surface, "thing": thing, "value": value, "words": words});
+    touch.as_object().cloned().unwrap_or_default()
+}
+
+fn held(words: &str) -> String {
+    json!({"picture": "key", "kind": "passage", "quote": "Jory keeps the key to the lighthouse", "words": words})
+        .to_string()
+}
+
+#[test]
+fn what_the_book_knows_comes_first_and_the_agents_picture_grows_out_of_it() {
+    let mut stage = stage();
+    stage.hear(1, "Let me look at Jory.", true);
+    let known = stage.take();
+    assert_eq!(cues(&known), [("known-1", 1, 15, 0)]);
+    assert_eq!(known[0]["source"], "known");
+    assert_eq!(data(&known[0])["people"][0]["name"], "Jory");
+    assert_eq!(
+        stage.call("show", &web("hides the key from her")),
+        Ok("It's shown.".to_owned())
+    );
+    let drawn = stage.take();
+    assert_eq!(cues(&drawn), [("agent-web", 1, 20, 0)]);
+    assert_eq!(
+        (&drawn[0]["from"], &drawn[0]["source"]),
+        (&json!("Jory"), &json!("reading"))
+    );
+    stage.hear(2, "Jory and Mara again.", true);
+    assert_eq!(stage.take(), Vec::<Value>::new(), "the agent's picture stays");
+    stage.turned();
+    stage.hear(3, "Jory and Mara again.", true);
+    assert_eq!(stage.take().len(), 2, "until the reader speaks again");
+}
+
+#[test]
+fn a_second_name_changes_the_same_edge() {
+    let mut stage = stage();
+    stage.hear(1, "Jory knows Mara.", true);
+    let shown = stage.take();
+    assert_eq!(cues(&shown), [("known-1", 1, 0, 0), ("known-1", 1, 11, 0)]);
+    assert_eq!(data(&shown[1])["people"].as_array().map(Vec::len), Some(2));
+}
+
+#[test]
+fn a_transcript_that_is_late_or_in_pieces_shows_the_same() {
+    let whole = "Jory keeps it. As it says, the tide was loud at Saltmere, and Jory never looked back.";
+    let mut at_once = stage();
+    at_once.hear(1, whole, true);
+    let mut pieces = stage();
+    for piece in whole.split_inclusive(' ') {
+        pieces.hear(1, piece, false);
+    }
+    pieces.hear(1, whole, true);
+    let shown = at_once.take();
+    assert_eq!(cues(&shown), cues(&pieces.take()));
+    assert_eq!(shown.len(), 2);
+    assert_eq!(shown[1]["source"], "quoted");
+    assert_eq!(shown[1]["place"]["href"], "c2.xhtml");
+}
+
+#[test]
+fn a_picture_drawn_while_nobody_speaks_waits_for_the_next_answer() {
+    let mut stage = stage();
+    stage.turned();
+    assert!(stage.call("show", &web("hides it from her")).is_ok());
+    assert!(stage.call("show", &web("trusts her")).is_ok());
+    assert_eq!(stage.take(), Vec::<Value>::new());
+    stage.hear(1, "He ", false);
+    let shown = stage.take();
+    assert_eq!(cues(&shown), [("agent-web", 1, 0, 0)]);
+    assert_eq!(data(&shown[0])["links"][0]["label"], "trusts her", "only the newest");
+}
+
+#[test]
+fn stopping_drops_what_nobody_has_seen() {
+    let mut stage = stage();
+    stage.turned();
+    assert!(stage.call("show", &web("hides it from her")).is_ok());
+    stage.stopped();
+    stage.hear(1, "He keeps it.", true);
+    assert_eq!(stage.take(), Vec::<Value>::new());
+    stage.hear(2, "Jory", false);
+    stage.called(2, "show", &held("keeps the key"));
+    stage.stopped();
+    stage.hear(2, " keeps the key.", true);
+    assert_eq!(stage.take(), Vec::<Value>::new(), "a stopped answer shows nothing more");
+}
+
+#[test]
+fn a_voices_own_picture_takes_the_moment_of_its_word_and_never_shows_without_it() {
+    let mut stage = stage();
+    stage.called(1, "show", &held("keeps the key"));
+    stage.sounds(1, 48_000);
+    stage.hear(1, "Well, he keeps the", false);
+    assert_eq!(stage.take(), Vec::<Value>::new());
+    stage.sounds(1, 48_000);
+    stage.hear(1, " key close.", false);
+    assert_eq!(cues(&stage.take()), [("agent-key", 1, 9, 1_000)]);
+    stage.called(2, "show", &held("forgets the key"));
+    stage.hear(2, "He lost it.", true);
+    stage.hear(3, "He forgets the key.", true);
+    assert_eq!(
+        stage.take(),
+        Vec::<Value>::new(),
+        "words never said, and not in the next answer"
+    );
+}
+
+#[test]
+fn the_readers_value_stays_in_every_later_picture() {
+    let mut stage = stage();
+    stage.hear(1, "It grows.", true);
+    assert!(stage.call("show", &lamps()).is_ok());
+    let moved = stage.touched(&touch("agent-lamps", "control", json!(5), "What if it's 5?"));
+    assert_eq!(moved, Some(Touched::Moved("The reader set “new lamps” to 5.".into())));
+    stage.take();
+    let control = json!({"label": "new lamps", "value": 1, "min": 0, "max": 6, "step": 1});
+    let calls = [
+        ("change", json!({"picture": "lamps", "time": 4})),
+        ("change", json!({"picture": "lamps", "control": control})),
+        (
+            "ask",
+            json!({"picture": "lamps", "text": "how many by then?", "choices": ["ten", "a thousand"]}),
+        ),
+        ("ask", json!({"picture": "lamps", "text": ""})),
+    ];
+    for (tool, call) in calls {
+        let told = stage.call(tool, &call.to_string());
+        assert!(
+            told.is_ok_and(|told| told.contains("to 5, and that stays")),
+            "the agent is told"
+        );
+        let shown = stage.take();
+        assert_eq!(data(&shown[0])["control"]["value"].as_f64(), Some(5.0), "{tool}");
+    }
+    assert!(stage.call("show", &lamps()).is_ok());
+    assert_eq!(
+        data(&stage.take()[0])["control"]["value"].as_f64(),
+        Some(5.0),
+        "even drawn anew"
+    );
+    let far = stage.touched(&touch("agent-lamps", "control", json!(900), ""));
+    assert_eq!(far, Some(Touched::Moved("The reader set “new lamps” to 6.".into())));
+    assert_eq!(stage.touched(&touch("agent-lamps", "control", json!("lots"), "")), None);
+}
+
+#[test]
+fn a_question_leaves_once_the_reader_answers() {
+    let mut stage = stage();
+    stage.hear(1, "Guess.", true);
+    assert!(stage.call("show", &lamps()).is_ok());
+    let ask = json!({"picture": "lamps", "text": "how many?", "choices": ["ten", "a thousand"]});
+    assert!(stage.call("ask", &ask.to_string()).is_ok());
+    assert_eq!(data(&stage.take()[1])["ask"]["choices"][0]["text"], "Ten");
+    stage.turned();
+    stage.hear(2, "Right.", true);
+    let shown = stage.take();
+    assert_eq!(cues(&shown), [("agent-lamps", 2, 0, 0)]);
+    assert_eq!(data(&shown[0]).get("ask"), None);
+}
+
+#[test]
+fn pointing_lights_one_thing_in_the_same_picture() {
+    let mut stage = stage();
+    stage.hear(1, "Look.", true);
+    assert!(stage.call("show", &web("hides it from her")).is_ok());
+    assert!(stage.call("point", r#"{"picture": "web", "at": "Mara"}"#).is_ok());
+    let shown = stage.take();
+    assert_eq!(cues(&shown), [("agent-web", 1, 5, 0), ("agent-web", 1, 5, 0)]);
+    assert_eq!(data(&shown[1])["focus"], "Mara");
+    assert_eq!(data(&shown[1])["links"], data(&shown[0])["links"]);
+}
+
+#[test]
+fn what_a_picture_cant_say_is_refused_and_shows_nothing() {
+    let mut stage = stage();
+    stage.hear(1, "Look.", true);
+    let calls = [
+        ("change", web("x"), "no_such_picture"),
+        ("show", web("is Corin’s son"), "past_the_readers_place"),
+        ("show", "[]".to_owned(), "invalid_picture"),
+        ("show", "x".repeat(20_000), "invalid_picture"),
+        ("erase", web("x"), "unknown_tool"),
+    ];
+    for (tool, call, reason) in calls {
+        assert_eq!(stage.call(tool, &call).map_err(|unmet| unmet.reason), Err(reason));
+    }
+    assert_eq!(stage.take(), Vec::<Value>::new());
+    let mut without = Stage::new(None);
+    without.hear(1, "Jory keeps it.", true);
+    assert_eq!(
+        without.call("show", &web("x")).map_err(|unmet| unmet.reason),
+        Err("no_book")
+    );
+    assert_eq!(without.take(), Vec::<Value>::new());
+}
+
+#[test]
+fn a_touch_is_the_readers_words_on_a_picture_that_is_there() {
+    let mut stage = stage();
+    stage.hear(1, "Jory.", true);
+    let words = "Who is Jory?";
+    let asked = |surface: &str, words: &str| touch(surface, "Jory", Value::Null, words);
+    assert_eq!(
+        stage.touched(&asked("known-1", words)),
+        Some(Touched::Asked(words.into()))
+    );
+    assert_eq!(stage.touched(&asked("known-7", words)), None);
+    assert_eq!(stage.touched(&asked("known-1", &"a".repeat(201))), None);
+    assert_eq!(stage.touched(&asked("known-1", "see https://elsewhere.example")), None);
+}
+
+#[test]
+fn the_search_is_told_on_the_picture_that_is_up() {
+    let mut stage = stage();
+    stage.hear(1, "Jory. Let me look.", true);
+    stage.take();
+    stage.look(Some(2));
+    stage.look(None);
+    stage.look(None);
+    let told = stage.take();
+    let looking: Vec<_> = told
+        .iter()
+        .map(|event| (&event["surface"], &event["looking"]))
+        .collect();
+    assert_eq!(
+        looking,
+        [
+            (&json!("known-1"), &json!({"chapter": 2})),
+            (&json!("known-1"), &Value::Null)
+        ]
+    );
+}
+
+fn played() -> Vec<Value> {
+    let mut stage = stage();
+    let mut played = Vec::new();
+    stage.hear(1, "Jory. Mara found the key beside the river.", true);
+    assert!(stage.call("show", &web("hides it from her")).is_ok());
+    assert!(stage.call("point", r#"{"picture": "web", "at": "Mara"}"#).is_ok());
+    played.extend(stage.take());
+    stage.turned();
+    stage.hear(2, "It grows.", true);
+    assert!(stage.call("show", &lamps()).is_ok());
+    stage.touched(&touch("agent-lamps", "control", json!(4), ""));
+    assert!(stage.call("change", r#"{"picture": "lamps", "time": 4}"#).is_ok());
+    assert!(
+        stage
+            .call("change", r#"{"picture": "web", "title": "the key"}"#)
+            .is_ok()
+    );
+    played.extend(stage.take());
+    played
+}
+
+#[test]
+fn an_app_that_missed_the_beginning_ends_with_the_same_stage() {
+    fn seen(events: &[Value]) -> (BTreeMap<String, Value>, String) {
+        let mut surfaces = BTreeMap::new();
+        let mut up = String::new();
+        for event in events {
+            up = event["surface"].as_str().unwrap_or_default().to_owned();
+            surfaces.insert(up.clone(), event["messages"].clone());
+        }
+        (surfaces, up)
+    }
+    let events = played();
+    assert!(events.len() >= 7);
+    let (whole, last) = seen(&events);
+    for missed in 0..events.len() {
+        let (surfaces, up) = seen(&events[missed..]);
+        assert_eq!(up, last);
+        for (name, picture) in &surfaces {
+            assert_eq!(whole.get(name), Some(picture), "{name} after missing {missed}");
+        }
+    }
+}
+
+#[test]
+fn a_whole_picture_stays_small() {
+    let many = |count: usize, one: &dyn Fn(usize) -> Value| (0..count).map(one).collect::<Vec<_>>();
+    let name = |at: usize| format!("{at} {}", "a".repeat(70));
+    let nodes = many(12, &|at| json!({"name": name(at), "detail": "a".repeat(160)}));
+    let links = many(
+        16,
+        &|at| json!({"from": name(at % 12), "to": name((at + 1) % 12), "label": "a".repeat(80)}),
+    );
+    let path = many(24, &|at| json!([at, at]));
+    let largest = [
+        json!({"picture": "a", "kind": "ties", "nodes": nodes, "links": links}),
+        json!({"picture": "b", "kind": "place", "summary": "a".repeat(400),
+            "places": many(12, &|at| json!({"name": name(at), "x": 1, "y": 1})),
+            "people": many(12, &|at| json!({"name": name(at), "at": name(at)})),
+            "ways": many(10, &|_| json!({"path": path})), "waters": many(4, &|_| json!({"path": path, "width": 9}))}),
+    ];
+    let mut stage = stage();
+    stage.hear(1, "Look.", true);
+    for picture in largest {
+        assert_eq!(
+            stage.call("show", &picture.to_string()).map_err(|unmet| unmet.words),
+            Ok("It's shown.".into())
+        );
+    }
+    let shown: Vec<Value> = stage.take().into_iter().chain(played()).collect();
+    for event in shown {
+        assert!(event.to_string().len() <= LARGEST_EVENT);
+        assert!(event["plain"].as_str().is_some_and(|plain| !plain.is_empty()));
+    }
+}

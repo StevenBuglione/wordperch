@@ -144,7 +144,10 @@ impl Running {
         let guard = Guard::new(protocol.clone(), prompt);
         let guard = match &operation {
             Operation::Task(task) => guard.with_tools(&task.tools.url, &task.tools.token),
-            Operation::Account | Operation::Models(_) | Operation::Conversation(_) => guard,
+            Operation::Conversation(talk) => guard
+                .with_tools(&talk.tools.url, &talk.tools.token)
+                .with_functions(talk.functions.iter().map(|tool| tool.parameters.as_str())),
+            Operation::Account | Operation::Models(_) => guard,
         };
         Self::begin(loaded.harness.as_ref(), guard, Pipe::Program(program), lines, operation).await
     }
@@ -159,6 +162,12 @@ impl Running {
         let (out, outgoing) = mpsc::channel(WAITING);
         tokio::spawn(socket::carry(line, outgoing, heard));
         let guard = Guard::new(protocol.clone(), String::new());
+        let guard = match &operation {
+            Operation::Conversation(talk) => guard
+                .with_tools(&talk.tools.url, &talk.tools.token)
+                .with_functions(talk.functions.iter().map(|tool| tool.parameters.as_str())),
+            Operation::Account | Operation::Models(_) | Operation::Task(_) => guard,
+        };
         Self::begin(harness, guard, Pipe::Socket(Some(out)), lines, operation).await
     }
 
@@ -257,6 +266,8 @@ impl Running {
                 | Output::Heard { .. }
                 | Output::Audio { .. }
                 | Output::Proposed { .. }
+                | Output::Called { .. }
+                | Output::Work { .. }
                 | Output::UsedTool(_)
                 | Output::Usage(_)
                 | Output::Account(_)

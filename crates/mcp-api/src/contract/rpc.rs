@@ -14,14 +14,14 @@ const INVALID_REQUEST: i64 = -32_600;
 const METHOD_NOT_FOUND: i64 = -32_601;
 const INVALID_PARAMS: i64 = -32_602;
 const NOT_JSON_RPC: &str = "Not a JSON-RPC 2.0 message.";
-const TURN: Caller = Caller::Turn { book: true };
-const OPEN_TURN: Caller = Caller::Turn { book: false };
-const READER: Caller = Caller::Agent { allow_changes: false };
-const CHANGES: Caller = Caller::Agent { allow_changes: true };
+const TURN: Caller<'_> = Caller::Turn { book: true, live: &[] };
+const OPEN_TURN: Caller<'_> = Caller::Turn { book: false, live: &[] };
+const READER: Caller<'_> = Caller::Agent { allow_changes: false };
+const CHANGES: Caller<'_> = Caller::Agent { allow_changes: true };
 const SUPPORTED: &str = "2025-06-18";
 const PING: &str = r#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#;
 
-fn ask<D, M>(caller: Caller, text: &str) -> Outcome
+fn ask<D, M>(caller: Caller<'_>, text: &str) -> Outcome
 where
     D: Db,
     M: Rpc<D> + JsonCalls<D>,
@@ -59,7 +59,7 @@ fn failed(step: &str, reply: &Reply, (status, code): (u16, i64), id: &Value, mes
 
 fn refused_as<D, M>(
     step: &str,
-    caller: Caller,
+    caller: Caller<'_>,
     text: &str,
     kind: (u16, i64),
     id: &Value,
@@ -73,7 +73,7 @@ where
     Ok(())
 }
 
-fn answer<D, M>(step: &str, caller: Caller, text: &str) -> Result<Value, String>
+fn answer<D, M>(step: &str, caller: Caller<'_>, text: &str) -> Result<Value, String>
 where
     D: Db,
     M: Rpc<D> + JsonCalls<D>,
@@ -86,7 +86,7 @@ where
     Ok(body)
 }
 
-fn listed<D, M>(caller: Caller) -> Result<Vec<String>, String>
+fn listed<D, M>(caller: Caller<'_>) -> Result<Vec<String>, String>
 where
     D: Db,
     M: Rpc<D> + JsonCalls<D>,
@@ -107,7 +107,7 @@ fn bad<T>(message: &str) -> Result<T, Bad> {
     Err(Bad::Arguments(message.to_owned()))
 }
 
-fn initialize<D, M>(caller: Caller, version: &str) -> Result<Value, String>
+fn initialize<D, M>(caller: Caller<'_>, version: &str) -> Result<Value, String>
 where
     D: Db,
     M: Rpc<D> + JsonCalls<D>,
@@ -124,7 +124,7 @@ where
     ))
 }
 
-fn unoffered<D, M>(caller: Caller, first: i32, tools: &[&String]) -> Result<(), String>
+fn unoffered<D, M>(caller: Caller<'_>, first: i32, tools: &[&String]) -> Result<(), String>
 where
     D: Db,
     M: Rpc<D> + JsonCalls<D>,

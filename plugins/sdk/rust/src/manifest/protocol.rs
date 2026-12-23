@@ -7,6 +7,7 @@ const TEXT: &str = "$text";
 const NUMBER: &str = "$number";
 const ID: &str = "$id";
 const REFUSAL: &str = "$refusal";
+const FUNCTION: &str = "$function";
 const MANY: &str = "$many";
 const OPTIONAL: char = '?';
 const DEEPEST: usize = 16;
@@ -54,15 +55,14 @@ fn wrong(shape: &Value, deeper: usize) -> Option<String> {
     };
     match shape {
         Value::String(text) if text.starts_with('$') => {
-            (![TEXT, NUMBER, ID, REFUSAL, TOOLS_URL, TOOLS_TOKEN].contains(&text.as_str())).then(|| {
+            (![TEXT, NUMBER, ID, REFUSAL, FUNCTION, TOOLS_URL, TOOLS_TOKEN].contains(&text.as_str())).then(|| {
                 format!(
-                    "has an unknown placeholder '{text}'; use {TEXT}, {NUMBER}, {ID}, {REFUSAL}, {TOOLS_URL} or {TOOLS_TOKEN}"
+                    "has an unknown placeholder '{text}'; use {TEXT}, {NUMBER}, {ID}, {REFUSAL}, {FUNCTION}, {TOOLS_URL} or {TOOLS_TOKEN}"
                 )
             })
         }
         Value::Array(items) => {
-            let one = repeated(items).map(std::slice::from_ref);
-            one.unwrap_or(items).iter().find_map(|item| wrong(item, left))
+            repeated(items).unwrap_or(items).iter().find_map(|item| wrong(item, left))
         }
         Value::Object(fields) => fields.values().find_map(|field| wrong(field, left)),
         Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => None,
@@ -78,9 +78,9 @@ fn holds(value: &Value, wanted: &str) -> bool {
     }
 }
 
-fn repeated(items: &[Value]) -> Option<&Value> {
+fn repeated(items: &[Value]) -> Option<&[Value]> {
     match items {
-        [one, Value::String(mark)] if mark == MANY => Some(one),
+        [kinds @ .., Value::String(mark)] if mark == MANY && !kinds.is_empty() => Some(kinds),
         _ => None,
     }
 }
@@ -92,6 +92,7 @@ pub struct Guard {
     delivered: bool,
     tools: Option<(String, String)>,
     refusals: Vec<String>,
+    functions: Vec<Value>,
 }
 
 impl std::fmt::Debug for Guard {
@@ -110,7 +111,15 @@ impl Guard {
             delivered: false,
             tools: None,
             refusals: Vec::new(),
+            functions: Vec::new(),
         }
+    }
+
+    #[must_use]
+    pub fn with_functions<'a>(mut self, parameters: impl IntoIterator<Item = &'a str>) -> Self {
+        let read = |schema| serde_json::from_str(schema).ok();
+        self.functions = parameters.into_iter().filter_map(read).collect();
+        self
     }
 
     #[must_use]
@@ -172,7 +181,7 @@ impl Guard {
             (Value::String(hole), _) if hole.starts_with('$') => self.fills(hole, value),
             (Value::Object(shape), Value::Object(value)) => self.same_fields(shape, value),
             (Value::Array(shape), Value::Array(value)) => match repeated(shape) {
-                Some(one) => value.iter().all(|item| self.fits(one, item)),
+                Some(kinds) => value.iter().all(|item| kinds.iter().any(|kind| self.fits(kind, item))),
                 None => {
                     shape.len() == value.len() && shape.iter().zip(value).all(|(shape, value)| self.fits(shape, value))
                 }
@@ -194,6 +203,7 @@ impl Guard {
             REFUSAL => value
                 .as_str()
                 .is_some_and(|id| self.refusals.iter().any(|offered| offered == id)),
+            FUNCTION => self.functions.contains(value),
             _ => false,
         }
     }
@@ -296,6 +306,28 @@ mod tests {
     }
 
     #[test]
+    fn a_list_may_hold_several_kinds_and_only_the_schemas_wordperch_offered() {
+        let lines = vec![json!({"tools": [
+            {"name": "bookmark", "parameters": {}}, {"name": "show", "parameters": "$function"}, "$many"]})];
+        let protocol = Protocol::Lines { lines };
+        assert_eq!(protocol.problems(), Vec::<String>::new());
+        let offered = json!({"type": "object", "properties": {"kind": {"type": "string"}}});
+        let mut guard = Guard::new(protocol, String::new()).with_functions([offered.to_string().as_str()]);
+        let tool = |name: &str, parameters: &Value| json!({"name": name, "parameters": parameters});
+        let mark = tool("bookmark", &json!({}));
+        let show = tool("show", &offered);
+        assert!(passes(&mut guard, &json!({"tools": [mark, show]})));
+        assert!(passes(&mut guard, &json!({"tools": [show]})));
+        for wrong in [
+            tool("show", &json!({"type": "object"})),
+            tool("run", &offered),
+            tool("show", &json!("$function")),
+        ] {
+            assert!(!passes(&mut guard, &json!({"tools": [mark, wrong]})), "{wrong}");
+        }
+    }
+
+    #[test]
     fn a_plain_program_gets_wordperchs_prompt_once() {
         let mut guard = Guard::new(Protocol::Prompt, "Explain this.".to_owned());
         assert_eq!(guard.allowed("Explain this.").as_deref(), Some("Explain this."));
@@ -313,7 +345,7 @@ mod tests {
             wrong.problems(),
             [
                 "protocol.lines[0] must be a JSON object",
-                "protocol.lines[1] has an unknown placeholder '$anything'; use $text, $number, $id, $refusal, $toolsUrl or $toolsToken",
+                "protocol.lines[1] has an unknown placeholder '$anything'; use $text, $number, $id, $refusal, $function, $toolsUrl or $toolsToken",
             ]
         );
         assert_eq!(

@@ -10,6 +10,7 @@ mod tests {
             book: Some("b".into()),
             thread: None,
             turn: "t".into(),
+            live: None,
         }
     }
 

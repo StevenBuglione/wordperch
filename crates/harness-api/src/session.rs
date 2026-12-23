@@ -70,6 +70,30 @@ pub struct Conversation {
     pub voice: Option<String>,
     pub offer: Option<String>,
     pub actions: Vec<String>,
+    pub functions: Vec<VoiceFunction>,
+    pub tools: Tools,
+    pub work: String,
+    pub earlier: Vec<EarlierMessage>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Speaker {
+    Reader,
+    Agent,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EarlierMessage {
+    pub speaker: Speaker,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct VoiceFunction {
+    pub name: String,
+    pub description: String,
+    pub parameters: String,
+    pub waits: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,6 +121,8 @@ pub enum Input {
     Exited(Option<i32>),
     Audio(Vec<u8>),
     Text(String),
+    Noticed(String),
+    Returned { call: String, text: String },
     Interrupt,
     Stop,
 }
@@ -154,6 +180,14 @@ impl Failure {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WorkState {
+    Started,
+    Finished,
+    Stopped,
+    Failed,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
     Finished(String),
@@ -166,11 +200,38 @@ pub enum Output {
     CloseInput,
     Started(Option<String>),
     Reference(String),
-    Answer { answer: u32, text: String, last: bool },
-    Reasoning { text: String, last: bool },
-    Heard { turn: u32, text: String, last: bool },
-    Audio { answer: u32, pcm: Vec<u8> },
-    Proposed { action: String, turn: u32 },
+    Answer {
+        answer: u32,
+        text: String,
+        last: bool,
+    },
+    Reasoning {
+        text: String,
+        last: bool,
+    },
+    Heard {
+        turn: u32,
+        text: String,
+        last: bool,
+    },
+    Audio {
+        answer: u32,
+        pcm: Vec<u8>,
+    },
+    Proposed {
+        action: String,
+        turn: u32,
+    },
+    Called {
+        answer: u32,
+        call: String,
+        name: String,
+        arguments: String,
+    },
+    Work {
+        id: String,
+        state: WorkState,
+    },
     UsedTool(String),
     Usage(Usage),
     Account(AccountState),

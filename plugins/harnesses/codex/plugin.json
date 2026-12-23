@@ -74,6 +74,16 @@
           "-c",
           "realtime.voice=\"$voice\""
         ],
+        [
+          "-c",
+          "mcp_servers.wordperch.url=\"$toolsUrl\"",
+          "-c",
+          "mcp_servers.wordperch.http_headers={\"Authorization\"=\"Bearer $toolsToken\"}",
+          "-c",
+          "mcp_servers.wordperch.required=true",
+          "-c",
+          "mcp_servers.wordperch.default_tools_approval_mode=\"approve\""
+        ],
         "app-server",
         "--listen",
         "stdio://"
@@ -116,7 +126,63 @@
               "allowProviderModelFallback": false,
               "dynamicTools": [],
               "useSearchMcp": false,
-              "baseInstructions": "No tools. No file access. Talk only about the passage the reader chose."
+              "baseInstructions": "No tools. No file access. Talk only about the passage the reader chose.",
+              "model?": "$text"
+            }
+          },
+          {
+            "id": "$id",
+            "method": "thread/start",
+            "params": {
+              "ephemeral": true,
+              "cwd": "/work",
+              "approvalPolicy": "never",
+              "sandbox": "read-only",
+              "allowProviderModelFallback": false,
+              "dynamicTools": [],
+              "useSearchMcp": false,
+              "baseInstructions": "$text",
+              "model?": "$text"
+            }
+          },
+          {
+            "id": "$id",
+            "method": "thread/inject_items",
+            "params": {
+              "threadId": "$text",
+              "items": [
+                {
+                  "type": "message",
+                  "role": "developer",
+                  "content": [
+                    {
+                      "type": "input_text",
+                      "text": "$text"
+                    }
+                  ]
+                },
+                {
+                  "type": "message",
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "input_text",
+                      "text": "$text"
+                    }
+                  ]
+                },
+                {
+                  "type": "message",
+                  "role": "assistant",
+                  "content": [
+                    {
+                      "type": "output_text",
+                      "text": "$text"
+                    }
+                  ]
+                },
+                "$many"
+              ]
             }
           },
           {
@@ -151,6 +217,32 @@
               "version": "v3",
               "outputModality": "audio",
               "includeStartupContext": false,
+              "clientManagedHandoffs": false,
+              "delegationAckFiller": true,
+              "flushTranscriptTailOnSessionEnd": false,
+              "backendReasoningStatus": false,
+              "prompt": "$text",
+              "initialItems": [
+                {
+                  "role": "developer",
+                  "text": "$text"
+                }
+              ],
+              "transport": {
+                "type": "websocket"
+              },
+              "codexResponseHandoffMode": "commentary",
+              "realtimeStartInstructions": "$text"
+            }
+          },
+          {
+            "id": "$id",
+            "method": "thread/realtime/start",
+            "params": {
+              "threadId": "$text",
+              "version": "v3",
+              "outputModality": "audio",
+              "includeStartupContext": false,
               "clientManagedHandoffs": true,
               "delegationAckFiller": false,
               "flushTranscriptTailOnSessionEnd": false,
@@ -166,6 +258,33 @@
                 "type": "webrtc",
                 "sdp": "$text"
               }
+            }
+          },
+          {
+            "id": "$id",
+            "method": "thread/realtime/start",
+            "params": {
+              "threadId": "$text",
+              "version": "v3",
+              "outputModality": "audio",
+              "includeStartupContext": false,
+              "clientManagedHandoffs": false,
+              "delegationAckFiller": true,
+              "flushTranscriptTailOnSessionEnd": false,
+              "backendReasoningStatus": false,
+              "prompt": "$text",
+              "initialItems": [
+                {
+                  "role": "developer",
+                  "text": "$text"
+                }
+              ],
+              "transport": {
+                "type": "webrtc",
+                "sdp": "$text"
+              },
+              "codexResponseHandoffMode": "commentary",
+              "realtimeStartInstructions": "$text"
             }
           },
           {
@@ -204,6 +323,13 @@
             "method": "thread/realtime/stop",
             "params": {
               "threadId": "$text"
+            }
+          },
+          {
+            "id": "$id",
+            "error": {
+              "code": -32601,
+              "message": "WordPerch doesn't do this."
             }
           }
         ]

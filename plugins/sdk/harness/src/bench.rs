@@ -30,7 +30,10 @@ impl<T: Translator> Bench<T> {
         let guard = Guard::new(protocol, prompt);
         let guard = match &operation {
             Operation::Task(task) => guard.with_tools(&task.tools.url, &task.tools.token),
-            Operation::Account | Operation::Models(_) | Operation::Conversation(_) => guard,
+            Operation::Conversation(talk) => guard
+                .with_tools(&talk.tools.url, &talk.tools.token)
+                .with_functions(talk.functions.iter().map(|tool| tool.parameters.as_str())),
+            Operation::Account | Operation::Models(_) => guard,
         };
         let mut bench = Self {
             session: None,

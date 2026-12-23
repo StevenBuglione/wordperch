@@ -177,7 +177,6 @@ impl Answers {
 pub(super) struct Turns {
     current: u32,
     speaking: bool,
-    pub(super) finished: Option<u32>,
 }
 
 impl Turns {
@@ -185,14 +184,11 @@ impl Turns {
         !self.speaking
     }
 
-    pub(super) fn heard(&mut self, last: bool) -> u32 {
+    pub(super) const fn heard(&mut self, last: bool) -> u32 {
         if !self.speaking {
             self.current += 1;
         }
         self.speaking = !last;
-        if last {
-            self.finished = Some(self.current);
-        }
         self.current
     }
 }

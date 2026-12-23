@@ -4,8 +4,8 @@ use std::time::Duration;
 use wordperch_harness_api::{Conversation, Failure, Input, Output, Problem, VoiceName};
 use wordperch_net::service::{Entered, Message, Service, ServiceError, Session};
 use wordperch_voice_api::{
-    Abilities, About, Codes, Connect, Dial, Line, Opened, Payer, Pending, Plugged, Refusal, Service as Chosen, Talking,
-    VoiceAgent, VoiceFormat,
+    Abilities, About, Behind, Codes, Connect, Dial, Line, Opened, Payer, Pending, Plugged, Refusal, Service as Chosen,
+    Talking, VoiceAgent, VoiceFormat,
 };
 
 use crate::Intelligence;
@@ -86,7 +86,7 @@ impl VoiceAgent for Remote {
         Box::pin(std::future::ready(None))
     }
 
-    fn open<'a>(&'a self, _: &'a str, talk: Conversation) -> Pending<'a, Opened> {
+    fn open<'a>(&'a self, _: &'a str, talk: Conversation, _: Option<Behind>) -> Pending<'a, Opened> {
         Box::pin(async move {
             let talk = Talk::over(&self.format, self.dial.dial(), talk, REPLY).await?;
             let live: Box<dyn Talking> = Box::new(Live(talk));

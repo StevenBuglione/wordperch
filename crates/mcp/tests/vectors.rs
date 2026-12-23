@@ -80,7 +80,7 @@ fn served(name: &str, request: &Value) -> (u16, String) {
         }
         Some("Bearer <reader token>") => Caller::Agent { allow_changes: false },
         Some("Bearer <changes token>") => Caller::Agent { allow_changes: true },
-        Some("Bearer <turn token>") => Caller::Turn { book: true },
+        Some("Bearer <turn token>") => Caller::Turn { book: true, live: &[] },
         _ => return (401, rpc::UNAUTHORIZED.into()),
     };
     let bytes = body(request);

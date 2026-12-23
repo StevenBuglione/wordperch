@@ -94,7 +94,7 @@ impl<const FAULT: u8> Translator for Small<FAULT> {
             Input::Exited(_) if FAULT == TRUSTS_THE_END => replies.finish("done"),
             Input::Exited(_) if self.stopping => replies.fail(Problem::Cancelled.because("was stopped")),
             Input::Exited(_) => replies.fail(Problem::Failed.because("ended early")),
-            Input::Audio(_) | Input::Text(_) | Input::Interrupt => {}
+            Input::Audio(_) | Input::Text(_) | Input::Noticed(_) | Input::Returned(_) | Input::Interrupt => {}
         }
     }
 }

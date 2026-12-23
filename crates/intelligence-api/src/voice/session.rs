@@ -1,8 +1,9 @@
 use crate::Hosts;
 use crate::config::Config;
+use crate::rules::scope::Scope;
 use std::future::Future;
 use wordperch_core::db::Db;
-use wordperch_harness_api::Failure;
+use wordperch_harness_api::{EarlierMessage, Failure};
 use wordperch_voice_api::VoiceAgent;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,13 +44,22 @@ impl Default for Limits {
     }
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is one independent thing the app asked for"
+)]
 pub struct Talk<D: Db, I: Hosts<D>> {
     pub tasks: std::sync::Arc<I::Tasks>,
     pub agent: std::sync::Arc<dyn VoiceAgent>,
     pub reader: String,
-    pub book: String,
+    pub book: Option<String>,
     pub title: String,
     pub passage: String,
+    pub read: Option<Scope>,
+    pub thread: Option<String>,
+    pub earlier: Vec<EarlierMessage>,
+    pub model: Option<String>,
+    pub shows: bool,
     pub spoken: bool,
     pub language: String,
     pub voice: Option<String>,

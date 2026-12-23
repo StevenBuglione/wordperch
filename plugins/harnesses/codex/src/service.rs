@@ -24,12 +24,8 @@ impl AppServer {
     fn answer(&mut self, line: &str) -> Vec<Value> {
         self.answers += 1;
         let item = format!("item-{}", self.answers);
-        let reply = reply(&self.context, line, self.answers, &["bookmark".to_owned()]);
+        let reply = reply(&self.context, line, self.answers, &[]);
         let mut out = Vec::new();
-        if let Some(action) = reply.action {
-            let asked = json!({"item": {"type": "handoff_request", "input_transcript": action}});
-            out.push(note("itemAdded", asked));
-        }
         for piece in reply.pieces {
             out.push(note("transcript/delta", json!({"role": "assistant", "delta": piece})));
         }

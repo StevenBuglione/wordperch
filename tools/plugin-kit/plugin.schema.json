@@ -977,6 +977,11 @@
           "default": false,
           "description": "Whether it can be told to stop an answer. WordPerch stops playback either way."
         },
+        "functions": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether the voice calls WordPerch's functions while it talks, such as showing a picture, and takes quiet notes about what the reader touched."
+        },
         "actions": {
           "type": "array",
           "items": {
@@ -1003,7 +1008,7 @@
               "items": {
                 "type": "object"
               },
-              "description": "Every message the plugin may send, with $text, $number, $id or $refusal where a value varies."
+              "description": "Every message the plugin may send, with $text, $number, $id or $refusal where a value varies, and $function where it passes on the schema of one of WordPerch's functions."
             }
           },
           "additionalProperties": false
