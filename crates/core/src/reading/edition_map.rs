@@ -97,8 +97,11 @@ pub fn place(old: &str, texts: &Texts, href: &str, offset: i32) -> Option<(Strin
     if !(0..=len).contains(&offset) {
         return None;
     }
-    if offset == len {
-        return texts.get(href).map(|t| (href.to_owned(), length(t)));
+    if len == 0 {
+        return texts.get(href).filter(|t| t.is_empty()).map(|_| (href.to_owned(), 0));
+    }
+    if offset == len || (offset >= SHORTEST && len - offset < SHORTEST) {
+        return place_before_units(&old, texts, href, offset);
     }
     for size in [PASSAGE, 60, 24] {
         let mut end = len.min(offset.saturating_add(size));
@@ -120,8 +123,11 @@ pub fn place(old: &str, texts: &Texts, href: &str, offset: i32) -> Option<(Strin
 }
 
 pub fn place_before(old: &str, texts: &Texts, href: &str, offset: i32) -> Option<(String, i32)> {
-    let old = units(old);
-    let len = length(&old);
+    place_before_units(&units(old), texts, href, offset)
+}
+
+fn place_before_units(old: &[u16], texts: &Texts, href: &str, offset: i32) -> Option<(String, i32)> {
+    let len = length(old);
     if !(1..=len).contains(&offset) {
         return None;
     }

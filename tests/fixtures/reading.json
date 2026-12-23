@@ -67,6 +67,22 @@
       {
         "file": "old-3.xhtml",
         "canonicalText": "Epilogue\n\nThe harbor slept under the fog until the morning ferry."
+      },
+      {
+        "file": "old-4.xhtml",
+        "canonicalText": "The Watch\n\nTwo lamps burned at the gate. The second one went out before midnight."
+      },
+      {
+        "file": "old-5.xhtml",
+        "canonicalText": "Notes\n\nThe tide tables were drawn by hand."
+      },
+      {
+        "file": "old-6.xhtml",
+        "canonicalText": "Harbor map\n\nThe pier ran east for ninety yards.\n\nThe lighthouse stood alone on the rocks."
+      },
+      {
+        "file": "plate.xhtml",
+        "canonicalText": ""
       }
     ],
     "new": [
@@ -81,6 +97,34 @@
       {
         "file": "chapter-2.xhtml",
         "canonicalText": "The Ledger\n\nA ledger lay open on the desk. The bell rang twice.\n\nIts final page was torn."
+      },
+      {
+        "file": "old-4.xhtml",
+        "canonicalText": "The Crossing\n\nThe oars were wet and the far shore was dark."
+      },
+      {
+        "file": "watch.xhtml",
+        "canonicalText": "The Watch\n\nTwo lamps burned at the gate. The second one went out before midnight."
+      },
+      {
+        "file": "notes-1.xhtml",
+        "canonicalText": "Notes\n\nSee the map at the front."
+      },
+      {
+        "file": "notes-2.xhtml",
+        "canonicalText": "Notes\n\nSee the ledger in chapter two."
+      },
+      {
+        "file": "pier.xhtml",
+        "canonicalText": "The Pier\n\nThe pier ran east for ninety yards."
+      },
+      {
+        "file": "light.xhtml",
+        "canonicalText": "The Light\n\nThe lighthouse stood alone on the rocks."
+      },
+      {
+        "file": "plate.xhtml",
+        "canonicalText": ""
       }
     ],
     "notes": [
@@ -117,6 +161,23 @@
         "start": 65,
         "quote": "Its last page was torn.",
         "expect": null
+      },
+      {
+        "why": "the file with the same name is another chapter, and the passage occurs once elsewhere",
+        "file": "old-4.xhtml",
+        "start": 41,
+        "quote": "The second one went out before midnight.",
+        "expect": {
+          "file": "watch.xhtml",
+          "at": 41
+        }
+      },
+      {
+        "why": "a passage of only spaces is nowhere",
+        "file": "old-1.xhtml",
+        "start": 7,
+        "quote": "\n\n",
+        "expect": null
       }
     ],
     "places": [
@@ -145,13 +206,52 @@
         "expect": null
       },
       {
-        "why": "a section's end is the end of the section with the same name",
+        "why": "a section's end comes after the words before it",
         "file": "old-1.xhtml",
         "at": 105,
         "expect": {
           "file": "old-1.xhtml",
           "at": 105
         }
+      },
+      {
+        "why": "a section's end is not the end of another chapter in a file with the same name",
+        "file": "old-4.xhtml",
+        "at": 81,
+        "expect": {
+          "file": "watch.xhtml",
+          "at": 81
+        }
+      },
+      {
+        "why": "the words before a section's end changed: no place",
+        "file": "old-2.xhtml",
+        "at": 88,
+        "expect": null
+      },
+      {
+        "why": "too few words follow it, so the words before it are found",
+        "file": "old-4.xhtml",
+        "at": 72,
+        "expect": {
+          "file": "watch.xhtml",
+          "at": 72
+        }
+      },
+      {
+        "why": "a section without text is found by its file",
+        "file": "plate.xhtml",
+        "at": 0,
+        "expect": {
+          "file": "plate.xhtml",
+          "at": 0
+        }
+      },
+      {
+        "why": "past the end of its section: no place",
+        "file": "old-1.xhtml",
+        "at": 106,
+        "expect": null
       }
     ],
     "ranges": [
@@ -183,19 +283,58 @@
           "start": 0,
           "end": 105
         }
+      },
+      {
+        "why": "its ends are in two sections now: the range stays behind",
+        "file": "old-6.xhtml",
+        "start": 12,
+        "end": 89,
+        "expect": null
+      },
+      {
+        "why": "its start changed: the range stays behind",
+        "file": "old-2.xhtml",
+        "start": 65,
+        "end": 88,
+        "expect": null
+      },
+      {
+        "why": "it ends before it starts: no range",
+        "file": "old-1.xhtml",
+        "start": 40,
+        "end": 40,
+        "expect": null
       }
     ],
     "sections": [
       {
+        "why": "one section has the same title, in a renamed file",
         "file": "old-2.xhtml",
         "expect": "chapter-2.xhtml"
       },
       {
+        "why": "one section has the same title",
         "file": "old-1.xhtml",
         "expect": "old-1.xhtml"
       },
       {
+        "why": "no section has its title",
         "file": "old-3.xhtml",
+        "expect": null
+      },
+      {
+        "why": "the title decides, not the file's name",
+        "file": "old-4.xhtml",
+        "expect": "watch.xhtml"
+      },
+      {
+        "why": "two sections share its title: no section",
+        "file": "old-5.xhtml",
+        "expect": null
+      },
+      {
+        "why": "a section without text has no title",
+        "file": "plate.xhtml",
         "expect": null
       }
     ]
