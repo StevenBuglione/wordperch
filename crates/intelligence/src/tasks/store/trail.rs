@@ -156,10 +156,14 @@ mod tests {
     }
 
     fn told(trail: &Trail) -> Vec<(String, Option<i32>)> {
-        let parts = trail.parts(99_000).into_iter().map(|part| match part {
-            Part::Reasoning { text, seconds, .. } => (text, seconds),
-            Part::ToolCall(call) => (format!("{} {:?}", call.call_id, call.state), call.seconds),
-            other => (format!("{other:?}"), None),
+        let parts = trail.parts(99_000).into_iter().map(|part| {
+            if let Part::Reasoning { text, seconds, .. } = part {
+                (text, seconds)
+            } else if let Part::ToolCall(call) = part {
+                (format!("{} {:?}", call.call_id, call.state), call.seconds)
+            } else {
+                (format!("{part:?}"), None)
+            }
         });
         parts.collect()
     }
