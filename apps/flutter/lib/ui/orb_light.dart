@@ -18,7 +18,7 @@ typedef OrbTint = ({Color first, Color second, bool paper});
 class OrbLight {
   OrbLight(ui.FragmentProgram program) : _shader = program.fragmentShader();
   final ui.FragmentShader _shader;
-  static const margin = 1.7;
+  static const margin = 1.7, plainest = 64.0;
   static final program = ValueNotifier<ui.FragmentProgram?>(null);
   static bool _asked = false;
 
@@ -43,6 +43,7 @@ class OrbLight {
     double ratio,
     OrbPose pose,
     OrbTint tint,
+    double size,
   ) {
     final wide = radius * 2 * margin * ratio;
     final values = [
@@ -61,6 +62,7 @@ class OrbLight {
       tint.second.r,
       tint.second.g,
       tint.second.b,
+      (plainest / size - 1).clamp(0.0, 1.0),
     ];
     for (final (i, value) in values.indexed) {
       _shader.setFloat(i, value);

@@ -35,7 +35,7 @@ class LiveArea extends StatelessWidget {
         Positioned(
           left: 32,
           right: 32,
-          top: room.orb.bottom + 44,
+          top: room.orb.bottom + 34,
           child: IgnorePointer(
             child: AnimatedOpacity(
               opacity: run.opened || talk.problem != null ? 0 : room.shown,

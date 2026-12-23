@@ -65,7 +65,7 @@ class StageFootnote extends StatelessWidget {
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.4,
       child: SizedBox(
-        height: 76,
+        height: 64,
         child: AnimatedSwitcher(
           duration: motion(context, 320),
           layoutBuilder: (now, before) => Stack(
@@ -74,7 +74,7 @@ class StageFootnote extends StatelessWidget {
           ),
           child: Padding(
             key: ValueKey(note),
-            padding: const EdgeInsets.fromLTRB(StageLook.margin, 0, 104, 0),
+            padding: const EdgeInsets.fromLTRB(StageLook.margin, 0, 92, 0),
             child: tap == null
                 ? line
                 : Press(

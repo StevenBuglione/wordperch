@@ -11,6 +11,7 @@ uniform float uLife;
 uniform float uPaper;
 uniform vec3 uFirst;
 uniform vec3 uSecond;
+uniform float uSmall;
 
 out vec4 fragColor;
 
@@ -29,7 +30,7 @@ vec3 turned(vec3 v) {
 
 float fluid(vec3 v) {
     float t = uDrift;
-    v *= 1.15;
+    v *= 1.15 / (1.0 + 0.6 * uSmall);
     v += 0.60 * sin(v.yzx * 1.45 + t * vec3(0.62, 0.51, 0.70) + vec3(0.0, 1.7, 3.9));
     v += 0.30 * sin(v.zxy * 2.40 - t * vec3(0.74, 0.88, 0.59) + vec3(2.1, 0.4, 5.2));
     v += 0.07 * sin(v.yzx * 4.30 + t * vec3(1.05, 0.83, 1.21) + vec3(4.4, 2.8, 0.9));
@@ -60,7 +61,7 @@ void main() {
 
     float beyond = max(r - 1.0, 0.0);
     float fade = 1.0 - smoothstep(1.12, kMargin - 0.02, r);
-    float halo = exp(-beyond * 4.4) * fade * (0.09 + 0.25 * uRim) * uLife;
+    float halo = exp(-beyond * 4.4 / (1.0 + 0.8 * uSmall)) * fade * (0.09 + 0.25 * uRim) * (1.0 + 0.35 * uSmall) * uLife;
     vec3 haloTint = mix(second, first, 0.5 + 0.5 * p.x);
     vec2 under = p - vec2(0.0, 0.16);
     float shade = exp(-max(length(under) - 0.93, 0.0) * 6.5) * fade * mix(0.42, 0.20, uPaper);
@@ -128,7 +129,8 @@ void main() {
     float crescent = smoothstep(0.62, 0.95, r) * (1.0 - smoothstep(0.95, 1.0, r));
     body += mix(second, pale, 0.45) * crescent * below * (0.42 + 0.55 * uRim) * lit;
 
-    float line = smoothstep(1.0 - 0.055, 1.0 - 0.020, r) * (1.0 - smoothstep(1.0 - 0.018, 1.0, r));
+    float hair = 1.0 + uSmall;
+    float line = smoothstep(1.0 - 0.055 * hair, 1.0 - 0.020 * hair, r) * (1.0 - smoothstep(1.0 - 0.018 * hair, 1.0, r));
     body += vec3(1.0) * line * (0.10 + 0.52 * above + 0.20 * below) * mix(0.55, 1.0, uLife);
     float sheen = smoothstep(0.86, 0.60, r) * smoothstep(0.30, 0.86, r) * above * above;
     body += vec3(1.0) * sheen * 0.13;

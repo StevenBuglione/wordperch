@@ -44,7 +44,7 @@ class LiveStage extends StatefulWidget {
 }
 
 class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
-  static const pill = Size(66, 66), corner = 64.0;
+  static const pill = Size.square(cornerReach), corner = cornerOrb;
   late final lift = AnimationController(vsync: this);
   late final Ticker ticker = createTicker(_tick);
   final typing = TextEditingController();
@@ -336,7 +336,9 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
                   Haptics.press();
                   talk.expand();
                 },
-                LiveOrb(talk.motion, tint: tint, size: pill.width),
+                Center(
+                  child: LiveOrb(talk.motion, tint: tint, size: cornerOrb),
+                ),
                 grow: false,
               ),
             ),
@@ -358,12 +360,14 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
     if (talk.stage.opened && !choosing) {
       return Rect.fromLTWH(
         size.width - 22 - corner,
-        size.height - bottom - 8 - corner,
+        size.height - bottom - 12 - corner,
         corner,
         corner,
       );
     }
-    final wide = (size.height * (choosing ? .19 : .235)).clamp(96.0, 206.0);
+    final wide = choosing
+        ? (size.height * .19).clamp(96.0, 206.0)
+        : centreOrb(size.height);
     return Rect.fromCenter(
       center: Offset(
         size.width / 2,
@@ -461,7 +465,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
                     orb: Rect.fromCenter(
                       center: Offset(size.width / 2, size.height * .38),
                       width: orb.width,
-                      height: (size.height * .235).clamp(96.0, 206.0),
+                      height: centreOrb(size.height),
                     ),
                   )),
                 ),

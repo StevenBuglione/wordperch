@@ -231,7 +231,7 @@ class LiveControlsState extends State<LiveControls>
         if (unfold.value > 0)
           _panel(context, size, orb, t, beside: beside, still: still),
         Positioned.fromRect(
-          rect: orb,
+          rect: orb.inflate(math.max(0, (cornerReach - orb.width) / 2)),
           child: Semantics(
             button: true,
             expanded: open,
@@ -246,7 +246,9 @@ class LiveControlsState extends State<LiveControls>
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _toggle,
-              child: LiveOrb(talk.motion, tint: widget.tint, size: orb.width),
+              child: Center(
+                child: LiveOrb(talk.motion, tint: widget.tint, size: orb.width),
+              ),
             ),
           ),
         ),
@@ -299,6 +301,7 @@ class LiveControlsState extends State<LiveControls>
     final said = widget.problem ?? widget.status;
     final state = _tall(said, headline, room, scaler) + (trouble ? 0 : 44);
     final foot = math.max(beside ? widget.orb.height : 52.0, state);
+    final arrow = beside ? widget.orb.height / 2 : foot / 2;
     final tall = 22 + rows * row + (rows - 1) * 18 + 16 + foot + 14;
     final right = size.width - (size.width - wide) / 2;
     final bottom = beside
@@ -355,11 +358,11 @@ class LiveControlsState extends State<LiveControls>
           ),
           Positioned(
             right: inset - 6 + (beside ? widget.orb.width + 6 : 0),
-            bottom: 14 + foot / 2 - 23,
+            bottom: 14 + arrow - 23,
             child: emerge(
               Offset(
                 whole.width - inset - 24 - (beside ? widget.orb.width : 0),
-                whole.height - 14 - foot / 2,
+                whole.height - 14 - arrow,
               ),
               circle(
                 context.words.composerKeepReading,

@@ -159,7 +159,7 @@ class RunningCaption extends StatelessWidget {
     final words = run.spoken;
     final lines = sentencesOf(words);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(StageLook.margin, 8, 104, 4),
+      padding: const EdgeInsets.fromLTRB(StageLook.margin, 8, 92, 4),
       child: Semantics(
         label: words,
         excludeSemantics: true,
