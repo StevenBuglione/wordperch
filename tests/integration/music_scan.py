@@ -4,8 +4,9 @@ runs it but a person.
     WORDPERCH_RUST_SERVER=target/gate/wordperch python3 tests/integration/music_scan.py --tracks 20000
 
 It starts a disposable server (serve.py), fills a folder with generated tones that each have their own title, artist and
-album, most with a cover, adds the folder as the owner does, and samples the server and its helper until every track is
-read. Then it times a scan that finds nothing new, a search, and a stream.
+album, most with a cover, gets the Music files plugin and adds the folder as the owner does, and samples the server and
+its helper until every track is read. Then it times a look that finds nothing new, the lists, a search and the start of a
+stream (#337).
 """
 from argparse import ArgumentParser
 from pathlib import Path
@@ -19,6 +20,7 @@ import threading
 import time
 from urllib.request import Request, urlopen
 
+PLUGIN = "wordperch-music-files"
 HERE = Path(__file__).resolve().parent
 FIXTURES = HERE.parent / "fixtures/music"
 
@@ -120,7 +122,7 @@ def main():
 def measure(found, tracks):
     server = found["servers"][0]
     environment = Path(f"/proc/{server['pid']}/environ").read_bytes().split(b"\0")
-    root = next(Path(os.fsdecode(entry.split(b"=", 1)[1])) for entry in environment if entry.startswith(b"WORDPERCH_MUSIC_DIR="))
+    root = next(Path(os.fsdecode(entry.split(b"=", 1)[1])) for entry in environment if entry.startswith(b"WORDPERCH_SHARED_DIR="))
 
     def call(path, method="GET", body=None, cookie="owner_cookie"):
         request = Request(f"{server['origin']}/api/v2/{path}", method=method,
@@ -130,19 +132,25 @@ def measure(found, tracks):
             return answer.read()
 
     def folder():
-        return json.loads(call("admin/music"))["folders"][0]
+        return json.loads(call(f"admin/plugins/{PLUGIN}/folders"))["folders"][0]
+
+    offers = json.loads(call("admin/marketplace"))["items"]
+    offer = next(offer for offer in offers if offer["id"] == PLUGIN)
+    call(f"admin/marketplace/{PLUGIN}/get", "POST", {"version": offer["version"], "permissions": offer["permissions"]})
+    while not json.loads(call("admin/music"))["sources"]:
+        time.sleep(.1)
 
     print(f"writing {tracks} tracks", flush=True)
     fill(root / "Large", tracks)
     size = sum(path.stat().st_size for path in (root / "Large").rglob("*.*") if path.is_file())
     before, sampler, began = memory(server["pid"], "VmRSS"), Sampler(server["pid"]), time.monotonic()
-    call("admin/music/folders", "POST", {"directory": "Large"})
+    call(f"admin/plugins/{PLUGIN}/folders", "POST", {"directory": "Large"})
     listed = None
     while True:
         now = folder()
-        if now.get("scannedAt") and listed is None:
+        if now.get("lookedAt") and listed is None:
             listed = time.monotonic() - began
-        if now["tracks"] == tracks and now["waiting"] == 0:
+        if now["ready"] == tracks and now["waiting"] == 0:
             break
         if time.monotonic() - began > 1800:
             sys.exit(f"music_scan: not finished in 30 minutes: {now}")
@@ -153,20 +161,23 @@ def measure(found, tracks):
           f"the list was complete after {listed:.1f} s")
     print(f"server memory {before:.0f} MiB before, {sampler.server:.0f} MiB at most; one helper {sampler.helper:.0f} MiB at most")
     me = json.loads(call("me", cookie="reader_cookie"))["id"]
-    call("admin/music/sources/server/readers", "PUT", {"readers": [me]})
-    marked, began = folder()["scannedAt"], time.monotonic()
-    time.sleep(1.1)
-    began = time.monotonic()
-    call("admin/music/scan", "POST")
-    while folder()["scannedAt"] == marked:
+    call(f"admin/music/sources/{PLUGIN}/readers", "PUT", {"readers": [me]})
+    time.sleep(3)
+    marked, began = folder()["lookedAt"], time.monotonic()
+    call(f"admin/plugins/{PLUGIN}/look", "POST")
+    while folder()["lookedAt"] == marked:
         time.sleep(.01)
-    print(f"a scan that finds nothing new: {time.monotonic() - began:.2f} s")
+    print(f"a look that finds nothing new: {time.monotonic() - began:.2f} s")
+    hits = json.loads(call(f"me/music/{PLUGIN}/items?view=search&q=song%20{tracks - 1:05d}", cookie="reader_cookie"))
+    song = hits["items"][0]["id"]
     for name, path in (("first page of tracks", "items?view=tracks"), ("albums", "items?view=albums"),
-                       ("search", "items?view=search&q=song%2019999")):
+                       ("search", f"items?view=search&q=song%20{tracks - 1:05d}"),
+                       ("search that finds many", "items?view=search&q=song"), ("a cover", f"items/{song}/artwork?size=320"),
+                       ("start of a stream", f"items/{song}/audio")):
         times = []
         for _ in range(20):
             began = time.monotonic()
-            call(f"me/music/server/{path}", cookie="reader_cookie")
+            call(f"me/music/{PLUGIN}/{path}", cookie="reader_cookie")
             times.append((time.monotonic() - began) * 1000)
         print(f"{name}: {sorted(times)[10]:.1f} ms")
 
