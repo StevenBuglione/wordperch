@@ -16,12 +16,16 @@ class LiveScene extends StatefulWidget {
     required this.look,
     required this.captions,
     required this.open,
+    required this.book,
+    this.cover,
     super.key,
   });
   final StageRun run;
   final StageLook look;
   final bool captions;
   final VoidCallback open;
+  final Rect book;
+  final ImageProvider? cover;
 
   @override
   State<LiveScene> createState() => _LiveSceneState();
@@ -75,8 +79,9 @@ class _LiveSceneState extends State<LiveScene>
       carried = from == null ? null : thing;
       now = next;
       anchors.removeWhere((picture, _) => picture != now && picture != before);
-      if (still) {
+      if (still || show.moments.isEmpty && next?.kind == 'Edge') {
         change.value = 1;
+        before = null;
       } else {
         change.forward(from: 0).ignore();
       }
@@ -126,6 +131,8 @@ class _LiveSceneState extends State<LiveScene>
               carried: carried,
               leaving: leaving,
               reading: leaving ? null : widget.run.reading,
+              cover: widget.cover,
+              book: show.moments.isEmpty ? widget.book : null,
               touch: widget.run.touch,
               child: Semantics(
                 container: true,

@@ -71,21 +71,21 @@ final lineScript = StageScript(
 const _water = [
   {
     'path': [
-      [-12, 30],
-      [14, 41],
-      [36, 58],
-      [58, 66],
-      [82, 82],
-      [112, 92],
+      [-6, 44],
+      [18, 52],
+      [40, 62],
+      [62, 66],
+      [84, 76],
+      [108, 90],
     ],
-    'width': 25,
+    'width': 20,
   },
 ];
 
 const _spots = [
-  {'id': 'house', 'name': 'Lamp house', 'x': 70, 'y': 38},
-  {'id': 'landing', 'name': 'Ferry steps', 'x': 33, 'y': 84},
-  {'id': 'path', 'name': 'Old path', 'x': 16, 'y': 108},
+  {'id': 'house', 'name': 'Lamp house', 'x': 72, 'y': 32},
+  {'id': 'landing', 'name': 'Ferry steps', 'x': 32, 'y': 87},
+  {'id': 'path', 'name': 'Old path', 'x': 20, 'y': 112},
 ];
 
 Map<String, Object?> _place(
@@ -100,18 +100,18 @@ Map<String, Object?> _place(
     {
       'id': 'walk',
       'path': [
-        [16, 108],
-        [23, 97],
-        [33, 84],
+        [20, 112],
+        [24, 99],
+        [32, 87],
       ],
       'state': 'there',
     },
     {
       'id': 'bridge',
       'path': [
-        [33, 84],
-        [51, 61],
-        [70, 38],
+        [32, 87],
+        [53, 60],
+        [72, 32],
       ],
       'state': bridge,
     },

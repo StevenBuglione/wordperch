@@ -13,8 +13,8 @@ class PlaceChart {
   final double scale;
 
   Offset on(Offset at) => Offset(
-    size.width / 2 + (at.dx - 50) * size.width / 100,
-    size.height / 2 + (at.dy - 65) * size.height / 130,
+    size.width / 2 + (at.dx - 50) * scale,
+    size.height / 2 + (at.dy - 65) * scale,
   );
 }
 
@@ -54,19 +54,38 @@ class PlacePainter extends CustomPainter {
   }
 
   Path _body(PlaceWater water, double wide) {
+    final own = water.path;
+    if (own.length < 2) return Path();
+    final path = [
+      own.first + (own.first - own[1]) * 3,
+      ...own,
+      own.last + (own.last - own[own.length - 2]) * 3,
+    ];
     final left = <Offset>[], right = <Offset>[];
-    for (final metric in _curve(water.path).computeMetrics()) {
-      const steps = 44;
+    for (final metric in _curve(path).computeMetrics()) {
+      const steps = 40;
       for (var i = 0; i <= steps; i++) {
         final tangent = metric.getTangentForOffset(metric.length * i / steps);
         if (tangent == null) continue;
         final side = Offset(-tangent.vector.dy, tangent.vector.dx);
-        final breath = 1 + .16 * math.sin(i * .52) + .07 * math.sin(i * 1.31);
-        left.add(tangent.position + side * wide * breath);
-        right.add(tangent.position - side * wide * (2 - breath));
+        final near = 1 + .1 * math.sin(i * .41),
+            far = 1 + .1 * math.cos(i * .3);
+        left.add(tangent.position + side * wide * near);
+        right.add(tangent.position - side * wide * far);
       }
     }
-    return Path()..addPolygon([...left, ...right.reversed], true);
+    return _smooth(left)
+      ..extendWithPath(_smooth([...right.reversed]), Offset.zero)
+      ..close();
+  }
+
+  Path _smooth(List<Offset> at) {
+    final path = Path()..moveTo(at.first.dx, at.first.dy);
+    for (var i = 1; i + 1 < at.length; i++) {
+      final middle = (at[i] + at[i + 1]) / 2;
+      path.quadraticBezierTo(at[i].dx, at[i].dy, middle.dx, middle.dy);
+    }
+    return path..lineTo(at.last.dx, at.last.dy);
   }
 
   @override
@@ -77,7 +96,7 @@ class PlacePainter extends CustomPainter {
       ..clipRect(area);
     final water = glide.of('water'), rise = glide.of('rise');
     for (final own in waters) {
-      final wide = own.width / 2 * size.width / 100 * (1 + rise * .75);
+      final wide = own.width / 2 * chart.scale * (1 + rise * .75);
       final body = _body(own, wide * (.7 + .3 * water));
       canvas
         ..drawPath(
@@ -87,8 +106,8 @@ class PlacePainter extends CustomPainter {
               Offset(0, size.height * .1),
               Offset(size.width, size.height * .9),
               [
-                look.second.withValues(alpha: .34 * water),
-                look.first.withValues(alpha: .2 * water),
+                look.second.withValues(alpha: .3 * water),
+                look.second.withValues(alpha: .13 * water),
               ],
             ),
         )
@@ -98,7 +117,7 @@ class PlacePainter extends CustomPainter {
             ..style = PaintingStyle.stroke
             ..strokeWidth = StageLook.stroke
             ..strokeJoin = StrokeJoin.round
-            ..color = look.second.withValues(alpha: .75 * water),
+            ..color = look.second.withValues(alpha: .6 * water),
         );
     }
     canvas
@@ -147,13 +166,22 @@ class PlacePainter extends CustomPainter {
           );
         }
       }
-      if (there > .01) {
+      if (there > .01 || way.state == 'gone') {
         final solid = Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = road
           ..strokeCap = StrokeCap.round
-          ..color = look.ink.withValues(alpha: math.min(1, there * 3));
-        final half = metric.length / 2 * there;
+          ..color = look.ink.withValues(
+            alpha: math.max(
+              math.min(1, there * 3),
+              way.state == 'gone' ? .5 : 0,
+            ),
+          );
+        final stub = math.min(12.0, metric.length * .1);
+        final half = math.max(
+          metric.length / 2 * there,
+          way.state == 'gone' ? stub : 0.0,
+        );
         canvas
           ..drawPath(metric.extractPath(0, half), solid)
           ..drawPath(

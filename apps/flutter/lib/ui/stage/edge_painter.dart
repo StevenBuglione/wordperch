@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/edge_layout.dart';
 import 'copy.dart';
+import 'edge_cover.dart';
 import 'glide.dart';
 import 'look.dart';
 
@@ -74,6 +75,7 @@ class EdgePainter extends CustomPainter {
     this.glide,
     this.look,
     this.arrival, {
+    required this.start,
     this.reading,
     this.scan = 0,
   });
@@ -82,19 +84,32 @@ class EdgePainter extends CustomPainter {
   final StageLook look;
   final double arrival, scan;
   final int? reading;
+  final Rect start;
+
+  static double _between(double a, double b, double t) => a + (b - a) * t;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final spread = StageLook.settle.transform(arrival);
-    final middle = size.height * .42;
-    double fan(double y) => middle + (y - middle) * (.16 + .84 * spread);
-    final far = size.width - StageLook.margin;
-    const near = StageLook.margin + EdgeGeometry.inset;
-    final wide = far - near;
-    final tuck = (1 - spread) * wide * .16;
-    final x0 = near + tuck, x1 = far - tuck;
+    final spread = EdgeCover.fan(arrival);
+    final from = Offset(start.center.dx, start.bottom - EdgeGeometry.board);
+    final thick = 10 + 26 * EdgeCover.tilt(arrival);
+    double fan(double y) {
+      final closed = from.dy + y / size.height * thick;
+      return closed + (y - closed) * spread;
+    }
+
+    final x1 = _between(
+      from.dx + start.width / 2,
+      size.width - StageLook.margin,
+      spread,
+    );
+    final x0 = _between(
+      from.dx - start.width / 2,
+      StageLook.margin + EdgeGeometry.inset,
+      spread,
+    );
     final width = x1 - x0;
-    final seen = Curves.easeOut.transform((arrival * 2.4).clamp(0, 1));
+    final seen = Curves.easeOut.transform(((arrival - .05) * 5).clamp(0, 1));
 
     final board = Paint()
       ..shader = ui.Gradient.linear(Offset(x0, 0), Offset(x1, 0), [
@@ -111,8 +126,9 @@ class EdgePainter extends CustomPainter {
     cover(fan(0));
     cover(fan(size.height - EdgeGeometry.board));
 
+    final fine = math.min(StageLook.stroke, g.pitch * .42 * (.4 + .6 * spread));
     final page = Paint()
-      ..strokeWidth = StageLook.stroke
+      ..strokeWidth = fine
       ..strokeCap = StrokeCap.round;
     final faint = look.paper ? .2 : .15;
     final dim = 1 - .55 * g.open;
@@ -154,12 +170,12 @@ class EdgePainter extends CustomPainter {
           : 0.0;
       final strength = dim + (1 - dim) * near;
       if (both > .02) {
-        final reach = width / 2 * (both * (a + b)).clamp(0.0, 1.0);
+        final reach = width / 2 * both;
         canvas.drawLine(
           Offset(middleX - reach, y),
           Offset(middleX + reach, y),
           Paint()
-            ..strokeWidth = StageLook.stroke + both
+            ..strokeWidth = fine + math.min(both, g.pitch * .2)
             ..strokeCap = StrokeCap.round
             ..shader = ui.Gradient.linear(
               Offset(x0, y),
@@ -173,14 +189,14 @@ class EdgePainter extends CustomPainter {
             ),
         );
       }
-      if (a > .01) {
+      if (a * (1 - both) > .01) {
         canvas.drawLine(
           Offset(x0, y),
           Offset(x0 + width * a, y),
           page..color = look.first.withValues(alpha: strength),
         );
       }
-      if (b > .01) {
+      if (b * (1 - both) > .01) {
         canvas.drawLine(
           Offset(x1 - width * b, y),
           Offset(x1, y),

@@ -81,11 +81,8 @@ class StageRun extends ChangeNotifier {
         feed?.touched(waiting);
       }
     }
-    opened |=
-        show.live != null ||
-        (reader?.text.isNotEmpty ?? false) ||
-        (answer?.text.isNotEmpty ?? false);
     _cues();
+    opened |= show.live != null || (answer?.text.isNotEmpty ?? false);
     notifyListeners();
   }
 
@@ -111,7 +108,9 @@ class StageRun extends ChangeNotifier {
         show.apply(event);
       }
     }
-    if (due.isNotEmpty) notifyListeners();
+    if (due.isEmpty) return;
+    opened |= show.live != null;
+    notifyListeners();
   }
 
   void _clear() {

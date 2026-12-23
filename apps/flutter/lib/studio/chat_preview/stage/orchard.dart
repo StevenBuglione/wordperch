@@ -100,10 +100,14 @@ Map<String, Object?> _edge(List<Object?> people, [String open = '']) => {
 };
 
 const _names = {
-  'tomas': {'id': 'tomas', 'name': 'Tomas', 'detail': 'Keeps the trees'},
+  'tomas': {'id': 'tomas', 'name': 'Tomas', 'detail': 'Keeper of the orchard'},
   'ruth': {'id': 'ruth', 'name': 'Ruth', 'detail': 'Owns the orchard'},
   'nell': {'id': 'nell', 'name': 'Nell', 'detail': 'Ruth’s daughter'},
-  'idris': {'id': 'idris', 'name': 'Idris', 'detail': 'Ruth’s son'},
+  'idris': {
+    'id': 'idris',
+    'name': 'Idris',
+    'detail': 'Ruth’s son, Nell’s brother',
+  },
 };
 
 Map<String, Object?> _link(String from, String to, String label) => {
@@ -113,20 +117,34 @@ Map<String, Object?> _link(String from, String to, String label) => {
   'kind': 'tie',
 };
 
+const _sides = {
+  'tomas': {
+    'ruth': 'He keeps her trees',
+    'nell': 'He taught her to graft',
+    'idris': 'They haven’t spoken since the fire',
+  },
+  'idris': {
+    'tomas': 'They haven’t spoken since the fire',
+    'nell': 'She’s his sister',
+    'ruth': 'She’s his mother',
+  },
+};
+
 Map<String, Object?> _web(List<String> who, String focus) => {
   'nodes': [for (final id in who) _names[id]],
   'links': [
-    for (final link in [
-      _link('tomas', 'ruth', 'works for'),
-      _link('tomas', 'nell', 'taught'),
-      _link('tomas', 'idris', 'not speaking'),
-      _link('idris', 'nell', 'brother'),
-      _link('idris', 'ruth', 'son'),
-    ])
-      if (who.contains(link['from']) &&
-          who.contains(link['to']) &&
-          (focus == 'idris' || link['from'] == 'tomas'))
-        link,
+    for (final id in who)
+      if (id != focus) _link(focus, id, _sides[focus]![id]!),
+    if (who.contains('nell') && focus != 'nell' && focus != 'ruth')
+      _link('ruth', 'nell', ''),
+    if (focus == 'tomas' && who.contains('idris')) ...[
+      _link('ruth', 'idris', ''),
+      _link('nell', 'idris', ''),
+    ],
+    if (focus == 'idris') ...[
+      _link('tomas', 'ruth', ''),
+      _link('tomas', 'nell', ''),
+    ],
   ],
   'focus': focus,
   'shape': 'web',

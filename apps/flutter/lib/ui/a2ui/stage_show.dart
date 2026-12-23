@@ -15,6 +15,7 @@ class StagePicture {
   final SurfaceModel<ComponentImplementation> _surface;
   StageEvent event;
   Map<String, Object?> sent = {};
+  String get kind => _surface.componentsModel.get('root')?.type ?? '';
   final messages = <Map<String, Object?>>[];
 
   Widget get view => A2uiSurface(key: ObjectKey(_surface), surface: _surface);

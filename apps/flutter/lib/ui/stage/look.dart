@@ -94,6 +94,8 @@ class StageScope extends InheritedWidget {
     this.carried,
     this.leaving = false,
     this.reading,
+    this.cover,
+    this.book,
     super.key,
   });
   final StageLook look;
@@ -101,6 +103,8 @@ class StageScope extends InheritedWidget {
   final String? carried;
   final bool leaving;
   final int? reading;
+  final ImageProvider? cover;
+  final Rect? book;
   final void Function(String thing, Object? value, String words) touch;
   final bool still;
 
@@ -113,6 +117,7 @@ class StageScope extends InheritedWidget {
       old.carried != carried ||
       old.leaving != leaving ||
       old.reading != reading ||
+      old.cover != cover ||
       old.look.ink != look.ink ||
       old.look.first != look.first ||
       old.look.second != look.second;

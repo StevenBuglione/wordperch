@@ -67,7 +67,7 @@ class _PlacePictureState extends State<PlacePicture>
     final waits = <Object, double>{};
     for (final (i, way) in widget.ways.indexed) {
       next[(way.id, 'there')] = way.state == 'there' ? 1 : 0;
-      next[(way.id, 'ghost')] = way.state == 'there' ? 0 : 1;
+      next[(way.id, 'ghost')] = way.state == 'imagined' ? 1 : 0;
       entering[(way.id, 'there')] = 0;
       entering[(way.id, 'ghost')] = 0;
       if (fresh) waits[(way.id, 'there')] = math.min(.6, .3 + i * .1);

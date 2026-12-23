@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/edge_layout.dart';
 import '../haptics.dart';
 import 'copy.dart';
+import 'edge_cover.dart';
 import 'edge_painter.dart';
 import 'edge_words.dart';
 import 'glide.dart';
@@ -35,7 +36,7 @@ class _EdgePictureState extends State<EdgePicture>
   late final glide = Glide<Object>(this);
   late final arrive = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1500),
+    duration: const Duration(milliseconds: 2000),
   );
   late final scan = AnimationController(
     vsync: this,
@@ -71,7 +72,7 @@ class _EdgePictureState extends State<EdgePicture>
       return;
     }
     arrive.forward().ignore();
-    Future<void>.delayed(const Duration(milliseconds: 720), () {
+    Future<void>.delayed(const Duration(milliseconds: 1150), () {
       if (mounted) _aim(still: false);
     }).ignore();
   }
@@ -173,64 +174,90 @@ class _EdgePictureState extends State<EdgePicture>
   @override
   Widget build(BuildContext context) {
     final scope = StageScope.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        EdgeHeading(layout: layout, people: widget.people, title: widget.title),
-        const SizedBox(height: 18),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final size = Size(box.maxWidth, math.max(120, box.maxHeight));
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (event) {
-                  _hold(event.localPosition, size);
-                  _release();
-                },
-                onVerticalDragStart: (event) =>
-                    _hold(event.localPosition, size),
-                onVerticalDragUpdate: (event) =>
-                    _hold(event.localPosition, size),
-                onVerticalDragEnd: (_) => _release(),
-                onVerticalDragCancel: () => setState(() => held = null),
-                child: AnimatedBuilder(
-                  animation: Listenable.merge([glide.clock, arrive, scan]),
-                  builder: (context, _) {
-                    final geometry = _geometry(size);
-                    return Stack(
-                      clipBehavior: Clip.none,
-                      fit: StackFit.expand,
-                      children: [
-                        RepaintBoundary(
-                          child: CustomPaint(
-                            painter: EdgePainter(
-                              geometry,
-                              glide,
-                              scope.look,
-                              arrive.value,
-                              reading: scope.reading,
-                              scan: scope.still ? .5 : scan.value,
+    return LayoutBuilder(
+      builder: (context, whole) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AnimatedBuilder(
+            animation: arrive,
+            builder: (context, child) => Opacity(
+              opacity: ((arrive.value - .3) / .3).clamp(0.0, 1.0),
+              child: child,
+            ),
+            child: EdgeHeading(
+              layout: layout,
+              people: widget.people,
+              title: widget.title,
+            ),
+          ),
+          const SizedBox(height: 18),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final size = Size(box.maxWidth, math.max(120, box.maxHeight));
+                final above = whole.maxHeight - box.maxHeight;
+                final wide =
+                    size.width - StageLook.margin * 2 - EdgeGeometry.inset + 8;
+                final start =
+                    scope.book?.translate(0, -above) ??
+                    Rect.fromCenter(
+                      center: Offset(size.width / 2, size.height * .36),
+                      width: 190,
+                      height: 275,
+                    );
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (event) {
+                    _hold(event.localPosition, size);
+                    _release();
+                  },
+                  onVerticalDragStart: (event) =>
+                      _hold(event.localPosition, size),
+                  onVerticalDragUpdate: (event) =>
+                      _hold(event.localPosition, size),
+                  onVerticalDragEnd: (_) => _release(),
+                  onVerticalDragCancel: () => setState(() => held = null),
+                  child: AnimatedBuilder(
+                    animation: Listenable.merge([glide.clock, arrive, scan]),
+                    builder: (context, _) {
+                      final geometry = _geometry(size);
+                      return Stack(
+                        clipBehavior: Clip.none,
+                        fit: StackFit.expand,
+                        children: [
+                          RepaintBoundary(
+                            child: CustomPaint(
+                              painter: EdgePainter(
+                                geometry,
+                                glide,
+                                scope.look,
+                                arrive.value,
+                                start: start,
+                                reading: scope.reading,
+                                scan: scope.still ? .5 : scan.value,
+                              ),
                             ),
                           ),
-                        ),
-                        if (shown case final moment?)
-                          EdgeQuote(
-                            moment,
-                            geometry,
-                            held == null ? glide.of('open') : 0,
-                          ),
-                        if (held case final slice?)
-                          EdgeLens(layout, slice, geometry),
-                      ],
-                    );
-                  },
-                ),
-              );
-            },
+                          if (scope.cover case final cover?)
+                            EdgeCover(cover, arrive.value, start, wide),
+                          if (shown case final moment?)
+                            EdgeQuote(
+                              moment,
+                              geometry,
+                              held == null ? glide.of('open') : 0,
+                            ),
+                          if (held case final slice?)
+                            EdgeLens(layout, slice, geometry),
+                        ],
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
