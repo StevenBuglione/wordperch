@@ -300,6 +300,22 @@ pub fn explain(reason: &str) -> String {
         "message_not_found" => {
             "There's no such message in this chat, or the offset is past its end. Leave message out to list the messages."
         }
+        "chats_unavailable" => {
+            "This question isn't part of a saved chat, so the reader's other chats aren't available here."
+        }
+        "chat_not_found" => {
+            "There's no such chat, or it depends on something the reader hasn't reached. Use a key like c2 from list_chats or search_chats."
+        }
+        "chat_search_short" => "Give at least one word of three letters or more.",
+        "memory_not_a_sentence" => "Keep one plain sentence of 8 to 200 characters, on one line.",
+        "memory_private" => {
+            "That looks like a secret or a contact detail, which is never kept. Carry on with the answer."
+        }
+        "memory_enough" => "This answer has already kept as much as it may. Carry on with the answer.",
+        "memory_full" => "The reader has filled this book's list with their own sentences. Carry on with the answer.",
+        "memory_readers_words" => "The reader wrote that one themselves, so only they can change it.",
+        "memory_not_found" => "There's no such item. Use a key like k1 from what the chats already settled.",
+        "memory_unplaced" | "memory_forgotten" => "Nothing can be kept from this chat. Carry on with the answer.",
         "server_error" => "Something went wrong in WordPerch. Try again, or answer from what you have.",
         "book_not_in_turn" => "This turn is about one book only. Leave book_id out.",
         "turn_budget_used" => "This turn has used its budget of tool calls or text. Answer from what you have.",

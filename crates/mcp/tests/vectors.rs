@@ -112,7 +112,7 @@ fn replies_match_the_vectors() {
 fn the_tool_list_is_valid_mcp() {
     for (offered, count) in [
         (tools::agent_tools(true), 10),
-        (tools::turn_tools(true), 8),
+        (tools::turn_tools(true), 12),
         (tools::turn_tools(false), 2),
     ] {
         let list = tools::tool_list(&offered);
@@ -123,7 +123,12 @@ fn the_tool_list_is_valid_mcp() {
 
 #[test]
 fn a_turns_tools_are_named_and_titled_without_cards() {
-    assert_eq!(tools::turn_names(true).len(), 8);
+    assert_eq!(tools::turn_names(true).len(), 12);
+    assert!(
+        tools::turn_tools(true)
+            .iter()
+            .all(|tool| tool.write == (tool.name == "remember"))
+    );
     assert_eq!(tools::turn_names(false), ["search_library", "read_conversation"]);
     assert!(!tools::turn_names(true).contains(&"render_card"));
     assert_eq!(tools::turn_title("search_book"), "Search the book");
