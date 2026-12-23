@@ -11,13 +11,32 @@ pub(crate) struct AppServer {
     context: String,
     listener: Listener,
     answers: u16,
+    hands_off: bool,
 }
 
-fn note(name: &str, mut params: Value) -> Value {
+fn event(method: &str, mut params: Value) -> Value {
     if let Some(params) = params.as_object_mut() {
         params.insert("threadId".to_owned(), THREAD.into());
     }
-    json!({"method": format!("thread/realtime/{name}"), "params": params})
+    json!({"method": method, "params": params})
+}
+
+fn note(name: &str, params: Value) -> Value {
+    event(&format!("thread/realtime/{name}"), params)
+}
+
+fn worked_out(turn: &str) -> [Value; 6] {
+    let state = |status: &str| json!({"turn": {"id": turn, "status": status}});
+    let thought = |delta: &str| json!({"turnId": turn, "itemId": "thought", "summaryIndex": 0, "delta": delta});
+    let item = json!({"type": "reasoning", "id": "thought"});
+    [
+        event("turn/started", state("inProgress")),
+        event("item/reasoning/textDelta", json!({"turnId": turn, "delta": "Raw. "})),
+        event("item/reasoning/summaryTextDelta", thought("Looking for where ")),
+        event("item/reasoning/summaryTextDelta", thought("it says so.")),
+        event("item/completed", json!({"turnId": turn, "item": item})),
+        event("turn/completed", state("completed")),
+    ]
 }
 
 impl AppServer {
@@ -26,6 +45,9 @@ impl AppServer {
         let item = format!("item-{}", self.answers);
         let reply = reply(&self.context, line, self.answers, &[]);
         let mut out = Vec::new();
+        if self.hands_off {
+            out.extend(worked_out(&format!("turn-{}", self.answers)));
+        }
         for piece in reply.pieces {
             out.push(note("transcript/delta", json!({"role": "assistant", "delta": piece})));
         }
@@ -78,6 +100,7 @@ impl Service for AppServer {
             "thread/start" => vec![done(json!({"thread": {"id": THREAD}}))],
             "thread/realtime/start" => {
                 self.context = text("/initialItems/0/text");
+                self.hands_off = params.get("clientManagedHandoffs") == Some(&Value::Bool(false));
                 vec![done(json!({})), note("started", json!({}))]
             }
             "thread/realtime/appendText" => {

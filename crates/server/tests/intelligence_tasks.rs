@@ -240,7 +240,7 @@ fn trails_keep_reasoning_and_tool_calls_for_the_answer() {
         },
     );
     assert_eq!(handle.task().status, Status::Queued);
-    handle.reasoning("  Thinking  ", false);
+    handle.reasoning("  Thinking  ", true);
     handle.reasoning("about it.", true);
     handle.tool(ToolCall {
         call_id: "c1".into(),

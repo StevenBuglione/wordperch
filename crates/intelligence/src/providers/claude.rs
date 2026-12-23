@@ -8,7 +8,8 @@ use super::hosting::Hosting;
 use super::task::{Draft, TaskRequest, TaskResult};
 use super::{AccountProvider, AccountStatus, BoxFuture, Declaration, Disconnection, Failure, Problem, SignIn};
 use crate::gate::Usage;
-use wordperch_harness_api::{AccountState, Model};
+use crate::harness::Listening;
+use wordperch_harness_api::{AccountState, Model, OperationKind};
 
 mod catalog;
 mod containers;
@@ -354,8 +355,11 @@ impl Inner {
             prompt: format.prompt(request),
             schema: format.schema.as_ref().map_or_else(prose_schema, ToString::to_string),
             desk,
+            limit: request.patience(self.times.answer),
         };
-        let answered = answer(program, &self.times, model, asked)
+        let form = program.harness.thinking(OperationKind::Task);
+        let listening = Listening::thoughts(request, form);
+        let answered = answer(program, &self.times, model, asked, &listening)
             .await
             .map_err(|f| failure(&f, Problem::Failed))?;
         let text = if format.prose() {
@@ -363,7 +367,7 @@ impl Inner {
         } else {
             Some(answered.text)
         };
-        let draft = text.and_then(|text| format.draft(&text, ""));
+        let draft = text.and_then(|text| format.answered(&text, ""));
         let units = |count: Option<u64>| count.and_then(|count| i64::try_from(count).ok());
         Ok(TaskResult {
             draft: draft.ok_or_else(|| Failure::with(Problem::Failed, "the answer has another shape"))?,

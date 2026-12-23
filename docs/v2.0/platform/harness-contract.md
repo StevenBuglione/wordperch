@@ -65,6 +65,42 @@ handle: func(input: input) -> list<output>;
   names. The list is kept for 12 hours per reader and forgotten at sign-out. Without it, readers can't choose a model for
   a `supply` program.
 
+### Showing what the program is thinking
+
+Since plugin API 2.3 (`"apiMinor": 3`), `task` and `conversation` may each say in `thinking` what the program shows of its
+thinking ([#218](https://github.com/StevenBuglione/wordperch/issues/218)):
+
+| `thinking` | Meaning | What the reader's app is told |
+| --- | --- | --- |
+| `FULL` | The model's own thinking | `source: "raw"` |
+| `SUMMARY` | A summary the provider writes | `source: "summary"` |
+| `STEPS` | No words, only the tools it used | Only the steps |
+
+The translator sends it as `reasoning` pieces while the program works, with `last` at the end of a block, and `support()`
+says `reasoning: true`. In a conversation, thinking belongs to the work behind a spoken question. It counts only between
+`work` started and `work` finished, and WordPerch drops it at any other time and after an interruption. The steps need
+nothing from the plugin: WordPerch reports them itself when its tools are called.
+
+- **Say only what is true.** Pass on what the program documents as thinking or as a summary of it, unchanged. Never write
+  it yourself. A summary declared as `FULL` tells the reader something false.
+- **A plugin built before 2.3 keeps working.** A task whose `support()` says `reasoning` counts as `FULL`, as before. A
+  conversation counts as `STEPS`. [`crates/plugins/tests/kept_packages.rs`](../../../crates/plugins/tests/kept_packages.rs)
+  runs two packages that were built with the 2.2 kit.
+- **After Stop, send nothing but the end.** The contract tests feed the rest of the program's lines after a stop.
+- **What the reader sees is checked first.** See [thinking and the reader's place](../intelligence/ai-tasks.md#thinking-and-the-readers-place).
+
+What WordPerch's own plugins declare, and where the message shapes come from:
+
+| Program | Form | Source |
+| --- | --- | --- |
+| Claude Code | `SUMMARY`, tasks | `stream_event` lines with `thinking_delta`, from Claude Code's [headless](https://code.claude.com/docs/en/headless) and streaming pages. The API documents a thinking block as a summary, or as empty. The plugin starts the program with `--include-partial-messages` and `showThinkingSummaries`. Redacted and empty thinking is ignored. |
+| Codex | `SUMMARY`, tasks and voice | The `reasoning` item of `codex exec --json`, whole, and `item/reasoning/summaryTextDelta` of the app server, in pieces, both from Codex 0.180.0's source. `item/reasoning/textDelta` is the raw reasoning and is never passed on. |
+| Antigravity | `SUMMARY`, tasks | `agent_thought_chunk` of the Agent Client Protocol. Google documents what its models return as thought summaries. |
+| OpenCode | Not declared, so `FULL` | `agent_thought_chunk`, which the protocol calls the agent's internal reasoning |
+
+**None of this has run with a real account.** One approved run for each program has to confirm that the text arrives in
+the mode WordPerch uses, and that it is what the table says.
+
 ### A program that talks only in its terminal
 
 Some programs offer live voice only inside their own terminal screen, on the sound device of the machine they run on. A

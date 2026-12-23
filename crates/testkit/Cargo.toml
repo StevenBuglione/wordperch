@@ -47,6 +47,8 @@ wordperch-voice-api = { path = "../voice-api", features = ["contract"] }
 
 [features]
 provider-contract = ["dep:regex", "dep:tracing", "dep:wordperch-intelligence-api", "tokio/macros", "tokio/time"]
+# A clock a test can stop and move on, only for the crates that need it: tokio's own has no place in a shipped build.
+clock = ["tokio/test-util"]
 
 [dev-dependencies]
 # The fake engine is checked with the client the agent runtime uses.

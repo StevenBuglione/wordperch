@@ -256,7 +256,17 @@ impl World {
         self.sent(reader, thread, input, steps).await
     }
 
-    async fn sent(&self, reader: &str, thread: &str, mut input: Value, steps: Vec<Step>) -> Value {
+    async fn sent(&self, reader: &str, thread: &str, input: Value, steps: Vec<Step>) -> Value {
+        self.post(reader, thread, input, steps).await;
+        self.answered(reader, thread).await
+    }
+
+    pub(in crate::api) async fn begin(&self, reader: &str, thread: &str, text: &str, steps: Vec<Step>) {
+        let input = json!({"text": text, "choice": {"account": "account:small"}});
+        self.post(reader, thread, input, steps).await;
+    }
+
+    async fn post(&self, reader: &str, thread: &str, mut input: Value, steps: Vec<Step>) {
         self.script.steps.lock().unwrap().extend(steps);
         self.script.told.lock().unwrap().clear();
         input["operationId"] = wordperch_store::uuid().unwrap().into();
@@ -265,6 +275,10 @@ impl World {
             .send(reader, Method::POST, &format!("{path}/messages"), Some(&input))
             .await;
         assert_eq!(status, 200, "{sent}");
+    }
+
+    pub(in crate::api) async fn answered(&self, reader: &str, thread: &str) -> Value {
+        let path = format!("me/ai/threads/{thread}");
         for _ in 0..500 {
             let page = self.get(reader, &path).await;
             if page["thread"]["liveTask"].is_null() {

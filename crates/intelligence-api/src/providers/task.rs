@@ -1,11 +1,14 @@
 use std::sync::{Arc, LazyLock};
+use std::time::Duration;
 
 use regex::Regex;
 use wordperch_core::utf16;
 
-use super::turns::{ToolFn, Turn as ToolTurn};
+use super::turns::{TURN_SECONDS, ToolFn, Turn as ToolTurn};
 use super::{Failure, Problem};
 use crate::gate::Usage;
+
+const AFTER_THE_TURN: u64 = 15;
 
 pub type TextFn = Arc<dyn Fn(&str) + Send + Sync>;
 pub type ReasoningFn = Arc<dyn Fn(&str, bool) + Send + Sync>;
@@ -108,6 +111,14 @@ impl TaskRequest {
             on_reasoning: Arc::new(|_, _| {}),
             on_tool: Arc::new(|_| {}),
             progress: None,
+        }
+    }
+
+    pub fn patience(&self, own: Duration) -> Duration {
+        if self.thread.is_some() {
+            own.max(Duration::from_secs(TURN_SECONDS + AFTER_THE_TURN))
+        } else {
+            own
         }
     }
 

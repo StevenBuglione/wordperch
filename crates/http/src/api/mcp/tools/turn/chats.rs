@@ -55,7 +55,7 @@ pub(super) async fn chat_tool<S: Services>(
             let before = args.int("before", 1, 100_000)?;
             let page = MESSAGE_CHARS.min(grant.chars_left() - 600);
             if page <= 0 {
-                return Err(failure("turn_budget_used"));
+                return Err(failure(super::SPENT));
             }
             in_space(api, grant, book, false, move |s| {
                 let reading = Reading {

@@ -5,8 +5,8 @@ pub use wordperch_plugin::contract::{Checked, Finding};
 use crate::bench::Bench;
 use crate::manifest::declared::AGENT_HARNESS;
 use crate::{
-    HarnessSpec, Input, Launch, Model, Operation, OperationKind, Output, Problem, REVISION, Support, Task, ToolServer,
-    Tools, Translator, Values, manifest,
+    HarnessSpec, Input, Launch, Model, Operation, OperationKind, Output, Problem, REVISION, Support, Task, Thinking,
+    ToolServer, Tools, Translator, Values, manifest,
 };
 
 const PROMPT: &str = "[1] Mara left the key beside the river.\n\nThe conversation so far:\nReader: Who is Mara?\n\
@@ -132,9 +132,10 @@ fn arguments(spec: &HarnessSpec, operation: &Operation) -> Result<Vec<String>, F
     )
 }
 
-fn hear<T: Translator>(bench: &mut Bench<T>, said: Said) {
+fn hear<T: Translator>(bench: &mut Bench<T>, said: Said, heard: &mut impl FnMut(&mut Bench<T>)) {
     for line in said.lines {
         bench.handle(Input::Line(line));
+        heard(bench);
     }
     if let Some(code) = said.exit {
         bench.handle(Input::Exited(Some(code)));
@@ -150,6 +151,22 @@ fn using<T: Translator, S: StandIn>(
     operation: Operation,
     tool: Option<&str>,
 ) -> Result<Bench<T>, Finding> {
+    let mut bench = play::<T, S>(spec, operation, tool, &mut |_| {})?;
+    if let Some(refused) = bench.refused.pop() {
+        return wrong(
+            &format!("it wrote {refused:?}, which the manifest doesn't list"),
+            "List the message under harness.<operation>.protocol.lines, or don't send it.",
+        );
+    }
+    Ok(bench)
+}
+
+fn play<T: Translator, S: StandIn>(
+    spec: &HarnessSpec,
+    operation: Operation,
+    tool: Option<&str>,
+    heard: &mut impl FnMut(&mut Bench<T>),
+) -> Result<Bench<T>, Finding> {
     let arguments = arguments(spec, &operation)?;
     let mut bench = Bench::<T>::open(spec, operation);
     let (mut program, said) = S::start(&arguments);
@@ -157,7 +174,7 @@ fn using<T: Translator, S: StandIn>(
         program.uses(tool);
     }
     let (mut read, mut closed) = (0, false);
-    hear(&mut bench, said);
+    hear(&mut bench, said, heard);
     for _ in 0..MOST_TURNS {
         let next = bench
             .written
@@ -165,19 +182,13 @@ fn using<T: Translator, S: StandIn>(
             .map(|message| message.as_str().map_or_else(|| message.to_string(), str::to_owned));
         if let Some(line) = next {
             read += 1;
-            hear(&mut bench, program.read(&line));
+            hear(&mut bench, program.read(&line), heard);
         } else if !closed && bench.outputs.contains(&Output::CloseInput) {
             closed = true;
-            hear(&mut bench, program.input_closed());
+            hear(&mut bench, program.input_closed(), heard);
         } else {
             break;
         }
-    }
-    if let Some(refused) = bench.refused.first() {
-        return wrong(
-            &format!("it wrote {refused:?}, which the manifest doesn't list"),
-            "List the message under harness.<operation>.protocol.lines, or don't send it.",
-        );
     }
     Ok(bench)
 }
@@ -275,6 +286,64 @@ pub fn streaming_is_what_it_says<T: Translator, S: StandIn>(json: &str) -> Check
         &format!("support() says streaming is {streaming}, but the answers show otherwise"),
         "Call replies.answer for each piece as it arrives, and set streaming to match.",
     )
+}
+
+pub fn thinking_is_what_it_says<T: Translator, S: StandIn>(json: &str) -> Checked {
+    let (spec, reasons) = (declared(json)?, Bench::<T>::support().reasoning);
+    let form = spec.task.as_ref().and_then(|launch| launch.thinking);
+    let promised = Thinking::shown(form, reasons);
+    if form.is_some_and(Thinking::has_words) && !reasons {
+        return wrong(
+            &format!("plugin.json says a task shows its thinking as {form:?}, but support() says reasoning is false"),
+            "Set reasoning to true and call replies.reasoning, or declare STEPS.",
+        );
+    }
+    let shown = |bench: &Bench<T>| {
+        let words = |one: &Output| matches!(one, Output::Reasoning(piece) if !piece.text.trim().is_empty());
+        bench.outputs.iter().any(words)
+    };
+    let answered = answers::<T, S>(json)?;
+    if answered.is_empty() || answered.iter().any(|(_, bench)| shown(bench)) == promised.has_words() {
+        return Ok(());
+    }
+    wrong(
+        &format!("a task's thinking is declared as {promised:?}, but the answers show otherwise"),
+        "Call replies.reasoning for each piece the program sends of its thinking, make the stand-in program think, and \
+         say in harness.task.thinking whether it is FULL, a SUMMARY by the provider, or only STEPS.",
+    )
+}
+
+pub fn nothing_follows_a_stop<T: Translator, S: StandIn>(json: &str) -> Checked {
+    let Some((spec, operation)) = first_task::<T>(json)? else {
+        return Ok(());
+    };
+    let mut lines = 0_usize;
+    drop(play::<T, S>(&spec, operation, Some(TOOL), &mut |_| lines += 1)?);
+    for stop in 1..=lines {
+        let Some((spec, operation)) = first_task::<T>(json)? else {
+            return Ok(());
+        };
+        let (mut line, mut kept) = (0, None);
+        let bench = play::<T, S>(&spec, operation, Some(TOOL), &mut |bench| {
+            line += 1;
+            if line == stop && bench.is_open() {
+                bench.handle(Input::Stop);
+                kept = Some(bench.outputs.len());
+            }
+        })?;
+        let late = bench
+            .outputs
+            .iter()
+            .skip(kept.unwrap_or(usize::MAX))
+            .find(|one| matches!(one, Output::Reasoning(_) | Output::Answer(_) | Output::UsedTool(_)));
+        if let Some(late) = late {
+            return wrong(
+                &format!("after Input::Stop it still sent {late:?}"),
+                "Remember that the reader stopped, and send no more thinking, steps or words.",
+            );
+        }
+    }
+    Ok(())
 }
 
 pub fn wordperchs_tools_are_connected<T: Translator, S: StandIn>(json: &str) -> Checked {
@@ -469,6 +538,8 @@ macro_rules! agent_harness_contract {
             the_manifest_declares_it,
             every_task_gets_a_whole_answer,
             streaming_is_what_it_says,
+            thinking_is_what_it_says,
+            nothing_follows_a_stop,
             wordperchs_tools_are_connected,
             a_task_can_use_wordperchs_tools,
             any_other_tool_is_refused,

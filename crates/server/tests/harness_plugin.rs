@@ -275,12 +275,22 @@ async fn a_program_from_a_plugin_answers_after_the_owner_accepts_its_terms() {
     let pieces = Arc::clone(&heard);
     let mut request = question();
     request.on_text = Arc::new(move |text: &str| pieces.lock().unwrap().push(text.to_owned()));
+    let thought = Arc::new(Mutex::new(Vec::new()));
+    let thoughts = Arc::clone(&thought);
+    request.on_reasoning = Arc::new(move |text: &str, summary: bool| {
+        thoughts.lock().unwrap().push((text.to_owned(), summary));
+    });
     let answer = provider.run(request).await.unwrap();
     let Draft::Prose { text, .. } = answer.draft else {
         panic!("{:?}", answer.draft);
     };
     assert_eq!(text, format!("The passage says: {PASSAGE}"));
     assert_eq!(*heard.lock().unwrap(), ["The passage says: ", PASSAGE]);
+    assert_eq!(
+        *thought.lock().unwrap(),
+        ["I look for ", "the first passage.", "\n\n"].map(|text| (text.to_owned(), false)),
+        "this program declares its thinking itself, not a summary"
+    );
 
     assert_eq!(provider.disconnect("ann").await.unwrap(), Disconnection::Removed);
     assert_eq!(provider.status("ann").await.unwrap(), AccountStatus::SignedOut);

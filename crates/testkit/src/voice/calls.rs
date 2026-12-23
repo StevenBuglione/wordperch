@@ -1,11 +1,26 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use wordperch_harness_api::{Conversation, Input, Outcome, Output};
+use wordperch_harness_api::{Conversation, Input, Outcome, Output, WorkState};
 use wordperch_voice_api::checks::{Agent, Event, PASSAGE, Talk};
-use wordperch_voice_api::{Talking, VoiceAgent};
+use wordperch_voice_api::{Behind, LiveTool, LiveTools, Talking, Unmet, VoiceAgent};
 
 const QUIET: Duration = Duration::from_millis(150);
+
+#[derive(Debug)]
+struct NoScreen;
+
+impl LiveTools for NoScreen {
+    fn offered(&self) -> Vec<LiveTool> {
+        Vec::new()
+    }
+
+    fn call(&self, _name: &str, _arguments: &str) -> Result<String, Unmet> {
+        Ok(String::new())
+    }
+
+    fn opened(&self, _chapter: i64) {}
+}
 
 pub struct Calls {
     pub agent: Arc<dyn VoiceAgent>,
@@ -57,7 +72,13 @@ impl Agent for Calls {
             functions: Vec::new(),
             ..Conversation::default()
         };
-        let opened = self.agent.open(self.reader, talk, None).await;
+        let behind = self.agent.abilities().hands_off.then(|| Behind {
+            book: None,
+            thread: None,
+            id: "a-call".to_owned(),
+            tools: Arc::new(NoScreen),
+        });
+        let opened = self.agent.open(self.reader, talk, behind).await;
         assert!(opened.is_ok(), "the conversation starts: {opened:?}");
         Call {
             talking: opened.ok(),
@@ -71,6 +92,10 @@ impl Agent for Calls {
 
     fn typed(&self) -> bool {
         self.agent.abilities().typed
+    }
+
+    fn thinks(&self) -> bool {
+        self.agent.abilities().thinking.has_words()
     }
 }
 
@@ -88,6 +113,11 @@ fn event(output: Output) -> Option<Event> {
         Output::Answer { answer, text, last } => Some(Event::Answer { answer, text, last }),
         Output::Audio { answer, pcm } => Some(Event::Audio { answer, pcm }),
         Output::Proposed { action, turn } => Some(Event::Proposed { action, turn }),
+        Output::Reasoning { text, last } => Some(Event::Thought { text, last }),
+        Output::Work { id, state } => Some(Event::Work {
+            id,
+            running: state == WorkState::Started,
+        }),
         Output::Ended(outcome) => Some(Event::Ended {
             failed: matches!(outcome, Outcome::Failed(_)),
         }),
@@ -95,9 +125,7 @@ fn event(output: Output) -> Option<Event> {
         | Output::CloseInput
         | Output::Started(_)
         | Output::Reference(_)
-        | Output::Reasoning { .. }
         | Output::Called { .. }
-        | Output::Work { .. }
         | Output::UsedTool(_)
         | Output::Usage(_)
         | Output::Account(_)

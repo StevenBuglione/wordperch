@@ -8,7 +8,7 @@ use super::hosting::Hosting;
 use super::task::{TaskRequest, TaskResult};
 use super::{AccountProvider, AccountStatus, BoxFuture, Declaration, Disconnection, Failure, Problem, SignIn};
 use crate::gate::Usage;
-use crate::harness::{self, Listener};
+use crate::harness::{self, Listening};
 
 mod image;
 mod models;
@@ -155,22 +155,6 @@ pub(super) fn unfenced(text: &str) -> &str {
     inner.map_or(text, str::trim)
 }
 
-struct Streamed<'a>(&'a TaskRequest);
-
-impl Listener for Streamed<'_> {
-    fn answer(&self, text: &str) {
-        (self.0.on_text)(text);
-    }
-
-    fn reasoning(&self, text: &str, last: bool) {
-        (self.0.on_reasoning)(text, last);
-    }
-}
-
-struct Unheard;
-
-impl Listener for Unheard {}
-
 impl PluggedProvider {
     pub fn new(hosting: Hosting, supplied: Arc<Supplied>, times: Times) -> Self {
         Self(Arc::new(Inner {
@@ -297,11 +281,11 @@ impl Inner {
             tools: desk.tools.clone(),
             ..Task::default()
         };
-        let streamed = Streamed(&request);
-        let listener: &dyn Listener = if format.prose() { &streamed } else { &Unheard };
+        let limit = request.patience(self.times.answer);
+        let listener = Listening::to(&request, &sandbox.loaded);
         sandbox.configure().await?;
         let run = sandbox.start(format.name, &arguments).await?;
-        let answered = harness::answer(&sandbox.loaded, run.driven(), task, self.times.answer, listener).await;
+        let answered = harness::answer(&sandbox.loaded, run.driven(), task, limit, &listener).await;
         run.close().await;
         let answer = answered.map_err(|failure| told(&supply.name, &failure))?;
         if let Some(reference) = &answer.reference {
@@ -312,8 +296,9 @@ impl Inner {
         } else {
             unfenced(&answer.text)
         };
-        let draft = format.draft(text, "");
-        let draft = draft.ok_or_else(|| Failure::with(Problem::Failed, "the answer has another shape"))?;
+        let draft = format
+            .answered(text, "")
+            .ok_or_else(|| Failure::with(Problem::Failed, "the answer has another shape"))?;
         let units = |count: Option<u64>| count.and_then(|count| i64::try_from(count).ok());
         Ok(TaskResult {
             draft,

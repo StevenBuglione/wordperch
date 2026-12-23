@@ -18007,6 +18007,7 @@ final class VoiceConnected extends VoiceServerMessage {
     this.actions,
     this.live,
     this.shows,
+    this.thinks,
     this.saves,
   });
 
@@ -18017,6 +18018,7 @@ final class VoiceConnected extends VoiceServerMessage {
     actions: switch (json['actions']) { null => null, final v => [for (final e in v as List) e as String] },
     live: switch (json['live']) { null => null, final v => v as bool },
     shows: switch (json['shows']) { null => null, final v => v as bool },
+    thinks: switch (json['thinks']) { null => null, final v => v as bool },
     saves: switch (json['saves']) { null => null, final v => v as bool },
   );
 
@@ -18024,6 +18026,7 @@ final class VoiceConnected extends VoiceServerMessage {
   final List<String>? actions;
   final bool? live;
   final bool? shows;
+  final bool? thinks;
   final bool? saves;
 
   @override
@@ -18033,6 +18036,7 @@ final class VoiceConnected extends VoiceServerMessage {
     if (actions != null) 'actions': actions!,
     if (live != null) 'live': live!,
     if (shows != null) 'shows': shows!,
+    if (thinks != null) 'thinks': thinks!,
     if (saves != null) 'saves': saves!,
   };
 }
@@ -18232,6 +18236,7 @@ final class VoiceOpen extends VoiceClientMessage {
     this.tracked,
     this.live,
     this.shows,
+    this.thinks,
     this.saves,
     this.thread,
   });
@@ -18251,6 +18256,7 @@ final class VoiceOpen extends VoiceClientMessage {
     tracked: switch (json['tracked']) { null => null, final v => v as bool },
     live: switch (json['live']) { null => null, final v => v as bool },
     shows: switch (json['shows']) { null => null, final v => v as bool },
+    thinks: switch (json['thinks']) { null => null, final v => v as bool },
     saves: switch (json['saves']) { null => null, final v => v as bool },
     thread: switch (json['thread']) { null => null, final v => v as String },
   );
@@ -18267,6 +18273,7 @@ final class VoiceOpen extends VoiceClientMessage {
   final bool? tracked;
   final bool? live;
   final bool? shows;
+  final bool? thinks;
   final bool? saves;
   final String? thread;
 
@@ -18285,6 +18292,7 @@ final class VoiceOpen extends VoiceClientMessage {
     if (tracked != null) 'tracked': tracked!,
     if (live != null) 'live': live!,
     if (shows != null) 'shows': shows!,
+    if (thinks != null) 'thinks': thinks!,
     if (saves != null) 'saves': saves!,
     if (thread != null) 'thread': thread!,
   };
@@ -18574,6 +18582,8 @@ sealed class VoiceServerMessage {
     'outcome' => VoiceOutcome.fromJson(json),
     'show' => VoiceShow.fromJson(json),
     'working' => VoiceWorking.fromJson(json),
+    'thinking' => VoiceThinking.fromJson(json),
+    'step' => VoiceStep.fromJson(json),
     'saved' => VoiceSaved.fromJson(json),
     'dropped' => VoiceDropped.fromJson(json),
     'denied' => VoiceDenied.fromJson(json),
@@ -18792,6 +18802,26 @@ final class VoiceSpeech extends VoiceServerMessage {
   };
 }
 
+final class VoiceStep extends VoiceServerMessage {
+  const VoiceStep({
+    required this.call,
+  });
+
+  factory VoiceStep.fromJson(Json json) => json['type'] != 'step'
+      ? throw const FormatException('type')
+      : VoiceStep(
+    call: switch (json['call']) { final v? => AiPart.fromJson(v as Json), _ => throw const FormatException('call') },
+  );
+
+  final AiPart call;
+
+  @override
+  Json toJson() => {
+    'type': 'step',
+    'call': call.toJson(),
+  };
+}
+
 final class VoiceStopped extends VoiceServerMessage {
   const VoiceStopped({
     required this.answer,
@@ -18853,6 +18883,45 @@ final class VoiceText extends VoiceClientMessage {
   Json toJson() => {
     'type': 'text',
     if (text != null) 'text': text!,
+  };
+}
+
+enum VoiceThinkingSource {
+  raw('raw'),
+  summary('summary');
+
+  const VoiceThinkingSource(this.wire);
+  final String wire;
+
+  static VoiceThinkingSource fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown VoiceThinkingSource: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class VoiceThinking extends VoiceServerMessage {
+  const VoiceThinking({
+    required this.text,
+    required this.source,
+  });
+
+  factory VoiceThinking.fromJson(Json json) => json['type'] != 'thinking'
+      ? throw const FormatException('type')
+      : VoiceThinking(
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+    source: switch (json['source']) { final v? => VoiceThinkingSource.fromJson(v), _ => throw const FormatException('source') },
+  );
+
+  final String text;
+  final VoiceThinkingSource source;
+
+  @override
+  Json toJson() => {
+    'type': 'thinking',
+    'text': text,
+    'source': source.toJson(),
   };
 }
 

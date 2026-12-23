@@ -253,7 +253,7 @@ impl OpenCodeProvider {
                 &prepared.model,
                 &prepared.pinned(),
                 (&prepared.prompt(), &desk),
-                self.seconds,
+                request.patience(Duration::from_secs(self.seconds)).as_secs(),
             )
             .await;
         let outcome = match ran {

@@ -8,6 +8,7 @@ mod support {
 mod claude_harness {
     mod image;
     mod sign_in;
+    mod thinking;
 }
 
 use std::collections::BTreeMap;

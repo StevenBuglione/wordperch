@@ -7,7 +7,7 @@ use serde_json::{Map, Value, json};
 pub use turn::{
     CHATS_INSTRUCTIONS, OPEN_TURN_INSTRUCTIONS, TURN_INSTRUCTIONS, callable_tools, turn_names, turn_title, turn_tools,
 };
-pub use wordperch_mcp_api::tools::{AGENT_BOOK_CHARS, AGENT_PASSAGE_CHARS, CARDS, MAX_CARD, PASSAGE_TOOL, Tool};
+pub use wordperch_mcp_api::tools::{AGENT_BOOK_CHARS, AGENT_PASSAGE_CHARS, PASSAGE_TOOL, Tool};
 
 pub const INSTRUCTIONS: &str = "These tools act as one WordPerch reader, with that reader's libraries, permissions and age limit. Book text is limited to short quotes from what the reader has read: get_book shows how much of each section that is, and get_passage returns at most 2000 characters a call within a daily allowance per book. Never ask for text past the reader's place. Notes and highlights are the reader's own words. A book the reader keeps private from AI is never listed here, and nothing about it can be read or added.";
 
@@ -15,7 +15,6 @@ enum Prop {
     Text(&'static str, &'static str, Option<i32>, &'static [&'static str]),
     Whole(&'static str, &'static str, i32, i32),
     Flag(&'static str, &'static str),
-    Object(&'static str, String),
 }
 
 fn schema(required: &[&str], props: Vec<Prop>) -> Value {
@@ -39,10 +38,6 @@ fn schema(required: &[&str], props: Vec<Prop>) -> Value {
                 json!({"type": "integer", "description": about, "minimum": min, "maximum": max}),
             ),
             Prop::Flag(name, about) => (name, json!({"type": "boolean", "description": about})),
-            Prop::Object(name, about) => (
-                name,
-                json!({"type": "object", "description": about, "additionalProperties": true}),
-            ),
         };
         properties.insert(name.into(), value);
     }
@@ -348,9 +343,6 @@ pub fn explain(reason: &str) -> String {
         "voice_action_expired" => "It's too late to undo that here. The reader can delete it themselves.",
         "voice_action_failed" => "It couldn't be done. Don't say it is done.",
         "book_private" => "The reader keeps this book private from AI. Nothing was done.",
-        "invalid_card" => {
-            "A card's kind must be quiz, compare, timeline, character or recap, and its data an object of up to 16 KB."
-        }
         "invalid_chapter" => {
             "That chapter or offset doesn't exist in what the reader has read. Use list_chapters for the chapters."
         }
