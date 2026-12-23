@@ -40,11 +40,11 @@ class _ServerStatusState extends State<ServerStatus> {
     }
   }
 
-  Future<List<String>> _away() async {
+  Future<List<String>?> _away() async {
     try {
       return librariesAway(await widget.api.get(Operation.adminLibraries));
     } on Object catch (_) {
-      return [];
+      return null;
     }
   }
 
@@ -53,7 +53,7 @@ class _ServerStatusState extends State<ServerStatus> {
     future: facts,
     builder: (context, found) {
       final w = context.words;
-      final (steps, away) = found.data ?? (const <String>[], const <String>[]);
+      final (steps, away) = found.data ?? (const <String>[], null);
       final overview = widget.overview;
       final waiting = overview['pluginsWaiting'] as int? ?? 0;
       final dark = Tones.of(context).isDark;
@@ -72,7 +72,7 @@ class _ServerStatusState extends State<ServerStatus> {
         for (final kind in serverAlerts(
           overview,
           setupLeft: steps.isNotEmpty,
-          away: away,
+          away: away ?? const [],
         ))
           switch (kind) {
             ServerAlert.setup => alert(
@@ -86,7 +86,7 @@ class _ServerStatusState extends State<ServerStatus> {
             ),
             ServerAlert.away => alert(
               w.serverLibraryAway,
-              detail: away.join(', '),
+              detail: away?.join(', '),
               onTap: () => widget.open(OwnerPlace.libraries),
             ),
             ServerAlert.disk => alert(w.clientStorageIsNearlyFullCheckTheDisk),
@@ -105,6 +105,8 @@ class _ServerStatusState extends State<ServerStatus> {
             ? rows
             : !found.hasData
             ? [PhoneRow(w.adminChecking)]
+            : away == null
+            ? [alert(w.accessLibraryError)]
             : [
                 PhoneRow(
                   w.serverRunning,
