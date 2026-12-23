@@ -1,3 +1,5 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use axum::extract::{Request, State};
 use axum::response::Response;
 use base64::Engine as _;
@@ -136,6 +138,44 @@ async fn a_key_in_the_reader_cookie_signs_nobody_in() {
     }
     let books = sent(&world, "GET", "/api/v2/books", &WITH_THE_KEY, &Value::Null).await;
     assert_ne!(books.0, 401, "{}", books.1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_key_is_refused_on_addresses_served_outside_the_api() {
+    let world = standing_world(named("key-library"));
+    for path in ["/health/live", "/api/v2/release", "/release-notes"] {
+        let mut asked = axum::http::Request::builder().uri(path);
+        let open = world.api.refuse_key(asked.body(Body::empty()).unwrap()).await;
+        assert!(open.is_ok(), "{path} without a key");
+        asked = axum::http::Request::builder().uri(path);
+        for (name, value) in WITH_THE_KEY {
+            asked = asked.header(name, value);
+        }
+        let refused = world.api.refuse_key(asked.body(Body::empty()).unwrap()).await;
+        assert_eq!(refused.unwrap_err().status(), 403, "{path} with a key");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_upload_is_received_to_its_end() {
+    let world = standing_world(named("reader"));
+    let pieces = 40_usize;
+    let received = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&received);
+    let body = futures_util::stream::iter(0..pieces).map(move |_| {
+        counted.fetch_add(1, Ordering::Relaxed);
+        Ok::<_, std::io::Error>(vec![0_u8; 64 * 1024])
+    });
+    let asked = axum::http::Request::builder()
+        .method("POST")
+        .uri("/api/v2/me/fonts")
+        .header("origin", ORIGIN)
+        .header("content-type", "application/octet-stream")
+        .body(Body::from_stream(body))
+        .unwrap();
+    let reply = Box::pin(world.api.serve(asked)).await.unwrap();
+    assert_eq!(reply.status().as_u16(), 401);
+    assert_eq!(received.load(Ordering::Relaxed), pieces);
 }
 
 async fn read_with(world: &World, login: &str, secret: &str, path: &str) -> (u16, String) {

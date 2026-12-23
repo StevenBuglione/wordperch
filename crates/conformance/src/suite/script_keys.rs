@@ -18,7 +18,7 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             run: reader_key,
         },
         Scenario {
-            name: "a key in the reader cookie signs nobody in",
+            name: "a key in the reader cookie signs nobody in, since that skipped its scopes and the log",
             run: cookie_key,
         },
         Scenario {
@@ -333,6 +333,11 @@ fn owner_key(cx: &Context<'_>) -> anyhow::Result<()> {
     refused(&models, 403, "api_key_scope")?;
     let health = uses.logged(cx.client.get(key, "/health/live")?)?;
     ensure!(health.status == 403, "health with a key: {}", health.status);
+    refused(
+        &uses.logged(cx.client.get(key, "/api/v2/release")?)?,
+        403,
+        "api_key_scope",
+    )?;
     uses.listed()?;
     cx.client.delete(owner, &format!("{ADMIN}/{}", uses.id))?.expect(204)?;
     refused(&cx.client.get(key, "/api/v2/admin/settings")?, 401, "api_key_invalid")?;
