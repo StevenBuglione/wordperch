@@ -60,6 +60,24 @@ pub struct AdminReader {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub credentials: Option<Vec<AdminCredential>>,
+    #[wire(description = "`admin` for a reader who may also open administration (#341). Absent from an older server.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub role: Option<PersonRole>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+pub enum PersonRole {
+    #[serde(rename = "admin")]
+    Admin,
+    #[serde(rename = "reader")]
+    Reader,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AdminRoleChange {
+    pub role: PersonRole,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

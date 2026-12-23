@@ -149,6 +149,50 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         ],
     },
     PathItem {
+        path: "/api/v2/admin/readers/{id}/role",
+        parameters: &[Parameter {
+            name: "id",
+            location: Location::Path,
+            required: Some(true),
+            description: None,
+            deprecated: false,
+            schema: Schema::Json(r#"{"type": "string", "format": "uuid"}"#),
+        }],
+        operations: &[Operation {
+            method: Method::Put,
+            id: "changeReaderRole",
+            summary: Some("Makes a person an Admin or a Reader, from their next request"),
+            description: Some(
+                "An Admin is a reader who may also open administration. `last_admin` when nobody else could open it, and \
+                 `role_needs_sign_in` for someone who can't sign in yet.",
+            ),
+            needs: Needs::Permission(Permission::ManagePeople),
+            parameters: &[],
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::AdminRoleChange>(),
+                }],
+            }),
+            responses: &[
+                reply(
+                    "200",
+                    "Everyone on this server, with their roles",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::AdminReaders>(),
+                    }],
+                ),
+                error("403"),
+                error("404"),
+                error("409"),
+                error("422"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/admin/readers/{id}/sign-in/oidc",
         parameters: &[Parameter {
             name: "id",

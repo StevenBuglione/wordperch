@@ -115,7 +115,8 @@ fn readers(db: &Connection) -> Result<Vec<Candidate>> {
 fn linked(db: &Connection) -> Result<Option<(String, String)>> {
     Ok(db
         .query_row_cached(
-            "SELECT r.id,r.name FROM admin_account a JOIN library_reader r ON r.id=a.principal_id",
+            "SELECT r.id,r.name FROM admin_account a JOIN library_reader r ON r.id=a.principal_id
+             ORDER BY a.linked_at,a.principal_id LIMIT 1",
             [],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )

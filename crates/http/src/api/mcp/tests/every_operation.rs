@@ -35,9 +35,9 @@ struct Standing {
     headers: Headers,
 }
 
-const LINKED: &str = "INSERT INTO admin_account(singleton,principal_id,linked_at) VALUES(1,'r1',1);
+const LINKED: &str = "INSERT INTO admin_account(principal_id,linked_at) VALUES('r1',1);
     INSERT INTO admin_trusted_device(verifier,trusted_at) SELECT verifier,1 FROM reader_session;";
-const OPENED: &str = "INSERT INTO admin_account(singleton,principal_id,linked_at) VALUES(1,'r1',1);
+const OPENED: &str = "INSERT INTO admin_account(principal_id,linked_at) VALUES('r1',1);
     INSERT INTO admin_trusted_device(verifier,trusted_at) SELECT verifier,1 FROM reader_session;
     INSERT INTO admin_session SELECT verifier,expiry FROM asked_administration;
     INSERT INTO admin_session_device SELECT a.verifier,s.verifier FROM asked_administration a, reader_session s;";

@@ -2,6 +2,7 @@ use wordperch_core::db::Db;
 
 use crate::devices::Kind;
 use crate::passkeys::Confirmed;
+use wordperch_permissions_api::Role;
 
 pub const OPEN_SECONDS: i64 = 60 * 60;
 pub const APPOINTMENT_SECONDS: i64 = 60 * 60;
@@ -137,6 +138,12 @@ pub enum Decision<'a> {
     SignOut,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ended {
+    pub principal: String,
+    pub session: [u8; 32],
+}
+
 pub trait AdminTrust<D: Db> {
     fn access(db: &D::Conn, token: Option<&str>, now: i64) -> Result<Access, D::Failure>;
     fn account(db: &D::Conn) -> Result<Option<String>, D::Failure>;
@@ -157,7 +164,8 @@ pub trait AdminTrust<D: Db> {
     ) -> Result<Confirmed, D::Failure>;
     fn redeemer(db: &D::Conn, token: Option<&str>, now: i64) -> Result<Option<Confirmed>, D::Failure>;
     fn begin(store: &D::Store, request: NewAdminRequest<'_>, now: i64) -> Result<NewAdmin, D::Failure>;
-    fn unlink(tx: &D::Tx<'_>, now: i64) -> Result<(), D::Failure>;
+    fn change_role(tx: &D::Tx<'_>, principal: &str, role: Role, now: i64) -> Result<(), D::Failure>;
+    fn step_down(tx: &D::Tx<'_>, token: Option<&str>, now: i64) -> Result<(), D::Failure>;
     fn open(
         store: &D::Store,
         token: Option<&str>,
@@ -174,7 +182,7 @@ pub trait AdminTrust<D: Db> {
         id: &str,
         decision: Decision<'_>,
         now: i64,
-    ) -> Result<Option<[u8; 32]>, D::Failure>;
+    ) -> Result<Option<Ended>, D::Failure>;
     fn finish(
         tx: &D::Tx<'_>,
         token: Option<&str>,
@@ -183,5 +191,5 @@ pub trait AdminTrust<D: Db> {
         now: i64,
     ) -> Result<Option<String>, D::Failure>;
     fn trusted(db: &D::Conn, token: Option<&str>, now: i64) -> Result<Vec<Trusted>, D::Failure>;
-    fn distrust(tx: &D::Tx<'_>, id: &str, now: i64) -> Result<(), D::Failure>;
+    fn distrust(tx: &D::Tx<'_>, token: Option<&str>, id: &str, now: i64) -> Result<(), D::Failure>;
 }

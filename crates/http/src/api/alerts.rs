@@ -323,7 +323,7 @@ mod tests {
         };
         tell::<crate::Tested>(&tx, started, 100).unwrap();
         assert!(told(&tx).is_empty(), "nobody is linked yet");
-        tx.execute_batch("INSERT INTO admin_account(singleton,principal_id,linked_at) VALUES(1,'ann',1)")
+        tx.execute_batch("INSERT INTO admin_account(principal_id,linked_at) VALUES('ann',1)")
             .unwrap();
         tell::<crate::Tested>(&tx, started, 100).unwrap();
         tell::<crate::Tested>(&tx, started, 200).unwrap();

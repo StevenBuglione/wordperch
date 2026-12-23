@@ -132,7 +132,7 @@ pub fn resettable(db: &Connection, username: Option<&str>) -> Result<Option<Stri
     Ok(db
         .query_row_cached(
             "SELECT username FROM reader_account
-             WHERE principal_id IN (SELECT principal_id FROM admin_account)
+             WHERE (principal_id IN (SELECT principal_id FROM admin_account) AND (SELECT COUNT(*) FROM admin_account)=1)
                 OR (NOT EXISTS(SELECT 1 FROM admin_account) AND (SELECT COUNT(*) FROM reader_account)=1)",
             [],
             |r| r.get(0),

@@ -1,6 +1,7 @@
 mod service;
 
 use rusqlite::{Connection, OptionalExtension as _};
+use wordperch_permissions_api::Role;
 use wordperch_store::CachedReads as _;
 
 use crate::Result;
@@ -65,7 +66,8 @@ pub fn list(db: &Connection, now: i64) -> Result<Readers> {
         "SELECT r.id,r.name,(r.active OR r.id IN (SELECT principal_id FROM reader_account)),
            EXISTS(SELECT 1 FROM reader_session s WHERE s.reader_id=r.id AND s.expiry>?),
            EXISTS(SELECT 1 FROM reader_oidc_identity o WHERE o.principal_id=r.id),
-           EXISTS(SELECT 1 FROM reader_account p WHERE p.principal_id=r.id)
+           EXISTS(SELECT 1 FROM reader_account p WHERE p.principal_id=r.id),
+           EXISTS(SELECT 1 FROM admin_account a WHERE a.principal_id=r.id)
          FROM library_reader r ORDER BY r.active DESC, lower(r.name)",
     )?;
     let mut rows = query.query([now])?;
@@ -83,6 +85,7 @@ pub fn list(db: &Connection, now: i64) -> Result<Readers> {
                 .collect(),
             oidc_linked: row.get::<_, i64>(4)? == 1,
             word_perch_account: row.get(5)?,
+            role: if row.get(6)? { Role::Admin } else { Role::Reader },
             credentials: credentials
                 .iter()
                 .filter(|(owner, _)| *owner == id)

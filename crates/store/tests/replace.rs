@@ -64,7 +64,7 @@ impl Install {
                created_at,updated_at) VALUES('ann','old',x'0a','Old phone','relay','old',0,1,1);
              INSERT INTO admin_session(verifier,expiry) VALUES(x'0b',10);
              UPDATE session_device SET reported_name='Old phone';
-             INSERT INTO admin_account(singleton,principal_id,linked_at) VALUES(1,'ann',1);
+             INSERT INTO admin_account(principal_id,linked_at) VALUES('ann',1);
              INSERT INTO admin_trusted_device(verifier,secret_verifier,trusted_at) VALUES(x'0a',x'aa',1);
              INSERT INTO admin_session_device(verifier,device) VALUES(x'0b',x'0a');
              INSERT INTO admin_approval(id,verifier,state,requested_at,expires_at) VALUES('old',x'0a','approved',1,10);
@@ -316,7 +316,7 @@ fn trust_removed_since_the_backup_stays_removed() {
 
 fn trusts(install: &Install, reader: &str, session: &str) {
     install.sql(&format!(
-        "INSERT INTO admin_account(singleton,principal_id,linked_at) VALUES(1,'{reader}',3);
+        "INSERT INTO admin_account(principal_id,linked_at) VALUES('{reader}',3);
          INSERT INTO admin_trusted_device(verifier,secret_verifier,trusted_at,failures) VALUES(x'{session}',x'bb',3,2);
          INSERT INTO admin_session(verifier,expiry) VALUES(x'2c',20);
          INSERT INTO admin_session_device(verifier,device) VALUES(x'2c',x'{session}');

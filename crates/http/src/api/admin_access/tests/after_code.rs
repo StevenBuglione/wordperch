@@ -138,11 +138,11 @@ async fn a_code_links_once() {
     let owner = home.redeem(&home.phone, "c", false).await;
     let here = both(&home.phone, &owner);
     assert_eq!(home.link(&here, after_code()).await.status, 200);
-    assert_eq!(
-        home.house.call("DELETE", "admin/link", &here, Value::Null).await.status,
-        204
-    );
+    let alone = home.house.call("DELETE", "admin/link", &here, Value::Null).await;
+    assert_eq!((alone.status, &alone.body["code"]), (409, &json!("last_admin")));
     assert_eq!(home.access(&here).await["afterCode"], false);
+    home.refused(&here, after_code(), "admin_code_needed").await;
+    home.house.db.execute_batch("DELETE FROM admin_account").unwrap();
     home.refused(&here, after_code(), "admin_code_needed").await;
 }
 

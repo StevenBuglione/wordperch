@@ -1,5 +1,14 @@
 use serde::Serialize;
 use wordperch_core::db::Db;
+use wordperch_permissions_api::Role;
+
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde passes the field by reference")]
+fn named<S: serde::Serializer>(role: &Role, out: S) -> Result<S::Ok, S::Error> {
+    out.serialize_str(match role {
+        Role::Admin => "admin",
+        Role::Reader => "reader",
+    })
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Counts {
@@ -41,6 +50,8 @@ pub struct Reader {
     pub oidc_linked: bool,
     pub word_perch_account: bool,
     pub credentials: Vec<Credential>,
+    #[serde(serialize_with = "named")]
+    pub role: Role,
 }
 
 #[derive(Debug, Clone, Serialize)]

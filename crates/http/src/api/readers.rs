@@ -1,5 +1,6 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
+use wordperch_accounts_api::admin_trust::AdminTrust as _;
 use wordperch_accounts_api::identity::Identity as _;
 use wordperch_accounts_api::outside::OutsideIdentity as _;
 use wordperch_accounts_api::owner_readers::OwnerReaders as _;
@@ -7,6 +8,7 @@ use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_intelligence_api::usage::UsageCalls as _;
 use wordperch_library_api::offline::Offline as _;
+use wordperch_permissions_api::Role;
 use wordperch_plugins_api::host::Host as _;
 use wordperch_reading_api::remote::Remote as _;
 
@@ -18,15 +20,15 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use wordperch_accounts_api::permissions;
 use wordperch_accounts_api::permissions::{ReaderPermissions, Stored};
-use wordperch_contract::types::PluginStatus;
+use wordperch_contract::types::{AdminRoleChange, PersonRole, PluginStatus};
 use wordperch_core::json::Literal as LibraryId;
 use wordperch_core::utf16;
 use wordperch_library_api::showcase::Covers as _;
 use wordperch_store::{Error, now};
 
-use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, sent_from_here};
 use super::support::{error, failure_after_private};
+use super::{Api, access};
 use crate::Ports;
 use crate::Services;
 
@@ -38,6 +40,7 @@ pub(super) enum Route {
     ChangePermissions(String),
     GroupPermissions(String),
     Unlink(String),
+    Role(String),
 }
 
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
@@ -52,6 +55,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::GET, "permissions") => Route::Permissions(id),
         (&Method::PUT, "permissions") => Route::ChangePermissions(id),
         (&Method::DELETE, "permissions") => Route::GroupPermissions(id),
+        (&Method::PUT, "role") => Route::Role(id),
         (&Method::DELETE, "sign-in/oidc") => Route::Unlink(id),
         _ => return None,
     })
@@ -66,6 +70,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Permissions(id) => permissions(api, id).await,
         Route::ChangePermissions(id) => change_permissions(api, &mut call, id).await,
         Route::GroupPermissions(id) => group_permissions(api, &call.parts, id).await,
+        Route::Role(id) => change_role(api, &mut call, id).await,
         Route::Unlink(id) => unlink(api, &call.parts, id).await,
     };
     Ok(finish(Private::After, result))
@@ -155,6 +160,25 @@ fn known<S: Services>(db: &rusqlite::Connection, id: &str) -> wordperch_store::R
 async fn permissions<S: Services>(api: &Arc<Api<S>>, id: String) -> Result<Response, Stop> {
     reader_id::<S>(&id)?;
     page(api, id).await
+}
+
+async fn change_role<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
+    sent_from_here(api, &call.parts)?;
+    reader_id::<S>(&id)?;
+    let AdminRoleChange { role } = call.json(1_000, "invalid_role").await?;
+    let role = match role {
+        PersonRole::Admin => Role::Admin,
+        PersonRole::Reader => Role::Reader,
+    };
+    let admitted = access::of(&call.parts)?.clone();
+    api.db(move |store| {
+        store.write(|tx| {
+            admitted.still::<S>(tx)?;
+            S::AccountsAdminTrust::change_role(tx, &id, role, now())
+        })
+    })
+    .await?;
+    readers(api).await
 }
 
 const fn yes() -> bool {
