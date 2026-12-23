@@ -58,7 +58,6 @@ cd wordperch
 docker tag "$(docker load -q -i "$(nix build --no-link --print-out-paths .#wordperch-image)" \
   | sed -n 's/^Loaded image: //p')" wordperch-server:local
 docker compose up --build -d --wait
-docker compose exec wordperch wordperch admin init-key
 docker compose logs wordperch
 ```
 
@@ -70,7 +69,7 @@ The log shows a setup link and code. They work once, for 15 minutes. Keep them p
 
 You can skip any step after the first. Server admin shows **Finish setting up** until every step is done. The [setup guide](docs/v2.0/platform/household-setup.md) covers setting up from a phone. A TV that reaches the server before setup is finished shows a QR code that opens setup in a browser.
 
-The default install listens on the Docker host’s loopback address. Follow the [private access guide](deploy/README.md#private-proxy-and-tailscale) to reach it from another device. Back up the server data and encryption key before upgrading.
+The default install listens on the Docker host’s loopback address. Follow the [private access guide](deploy/README.md#private-proxy-and-tailscale) to reach it from another device. The first start makes the server's encryption key. Back up the server data and that key, each in its own place, before upgrading.
 
 ## WordPerch Intelligence
 

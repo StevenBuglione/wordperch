@@ -14,11 +14,12 @@ Run these commands from the repository root with Docker Engine, Compose v2 and N
 docker tag "$(docker load -q -i "$(nix build --no-link --print-out-paths .#wordperch-image)" \
   | sed -n 's/^Loaded image: //p')" wordperch-server:local
 docker compose up --build -d --wait
-docker compose exec wordperch wordperch admin init-key
 docker compose logs wordperch
 ```
 
 Open `http://127.0.0.1:8785` on the Docker host or forward its loopback port from a headless host. A server that nobody owns prints a setup link and code each time it starts, unless an earlier code still works. Open the link, or paste it into the phone app once the server has an HTTPS address. Run `docker compose exec wordperch wordperch admin claim` for another code without a restart. See [household setup](../docs/v2.0/platform/household-setup.md) for the steps on a phone and in a browser. Setup remembers where it stopped, and server admin shows a **Finish setting up** card until it is done. The code expires after 15 minutes, can be used once, and accepts ten failed guesses before requiring a new code. Keep it, and the log that shows it, private. After establishing the owner, use `docker compose exec wordperch wordperch admin recover` to recover the existing owner session. Using that recovery code revokes prior owner sessions. It preserves the owner's identity.
+
+The first start makes the [encryption key](../docs/v2.0/platform/household-setup.md#the-encryption-key) in its own volume, so keep a copy of it apart from your database backups.
 
 The application uses distinct named volumes for state and assets. Use local disk for the SQLite volume. If you change the host port, update `WORDPERCH_HOST_PORT` before starting Compose and open that port in the browser. The readiness endpoint is `/health/ready`, which Compose's health check polls with the image's busybox `wget`. For a setup problem, check `docker compose ps` and `docker compose logs wordperch`.
 
@@ -28,11 +29,7 @@ Create a WordPerch account, save its recovery code and add a [managed or read-on
 
 ## Managed Kavita
 
-Set `KAVITA_BOOKS` to an existing EPUB directory and start `docker compose --profile kavita up --build -d --wait`. Open Kavita at `http://127.0.0.1:8786` on the host. Give Kavita the media path `/books` when creating a library and wait for its initial scan. Kavita has its own volume and stock account setup. Turn off **Send Data** in Kavita's admin settings for a local-only installation. The WordPerch server can reach this Compose service at `http://kavita:5000`. To try the reader shelf, initialize the encryption key once while the core is running:
-
-```sh
-docker compose exec wordperch wordperch admin init-key
-```
+Set `KAVITA_BOOKS` to an existing EPUB directory and start `docker compose --profile kavita up --build -d --wait`. Open Kavita at `http://127.0.0.1:8786` on the host. Give Kavita the media path `/books` when creating a library and wait for its initial scan. Kavita has its own volume and stock account setup. Turn off **Send Data** in Kavita's admin settings for a local-only installation. The WordPerch server can reach this Compose service at `http://kavita:5000`.
 
 Enable `WORDPERCH_ALLOW_PRIVATE_HTTP=true` in the Compose environment if using HTTP on the private managed network. Keep invitation-only admission for a private household. Set `WORDPERCH_ALLOW_READER_ADMISSION=true` to allow any verified user from the connected Kavita to join. Recreate the WordPerch container after changing those policy settings.
 

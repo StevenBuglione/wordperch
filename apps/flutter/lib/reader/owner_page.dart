@@ -121,14 +121,13 @@ class _OwnerPage extends State<OwnerPage> {
                   onPressed: continueSetup,
                   child: Text(context.words.setupContinueSetup),
                 ),
-                if (MediaQuery.sizeOf(c).width >= 600)
-                  TextButton(
-                    onPressed: () => p.send(
-                      Operation.changeSetup,
-                      body: {'action': 'dismiss'},
-                    ),
-                    child: Text(context.words.clientIMDone),
+                TextButton(
+                  onPressed: () => p.send(
+                    Operation.changeSetup,
+                    body: {'action': 'dismiss'},
                   ),
+                  child: Text(context.words.clientIMDone),
+                ),
               ]),
             ]);
           }),

@@ -586,7 +586,8 @@
     <string name="setup_phone_found_about">Ya puedes empezar a leer.</string>
     <string name="setup_phone_more_books">Añadir más libros</string>
     <string name="setup_phone_files_refused">No se pudo añadir %1$s. Elige archivos EPUB, PDF, FB2 o cómics de hasta 128 MB.</string>
-    <string name="setup_phone_no_key">Tu servidor necesita antes su clave. Ejecuta en él «wordperch admin init-key» y vuelve a intentarlo.</string>
+    <string name="setup_phone_no_key">Tu servidor no pudo guardar la clave con la que protege los inicios de sesión. Sus mensajes indican qué carpeta hay que arreglar. Arréglala, reinicia WordPerch y vuelve a intentarlo.</string>
+    <string name="setup_phone_lost_key">Falta el archivo de clave de tu servidor y sin él no se pueden abrir los inicios de sesión guardados. Vuelve a poner el archivo, reinicia WordPerch y vuelve a intentarlo.</string>
     <string name="setup_phone_ai">Conecta una IA</string>
     <string name="setup_phone_ai_about">Pregunta sobre lo que lees con una cuenta que ya tengas.</string>
     <string name="setup_phone_ai_ready">Tu IA está conectada.</string>

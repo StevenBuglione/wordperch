@@ -38,6 +38,9 @@ String humanError(Object e) {
     if (e.code == 'lending_off') {
       return 'Your server’s owner has turned lending off.';
     }
+    if (e.code == 'installation_key_required') {
+      return 'Your server can’t open its key. Its messages say what to fix.';
+    }
     if (e.code == 'file_exists') {
       return 'A book with this file name is already there.';
     }

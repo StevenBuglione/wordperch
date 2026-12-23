@@ -55,3 +55,21 @@ String? setupLinkCode(String entry) {
   final code = route.queryParameters['code'];
   return code != null && RegExp(r'^[\w-]{43}$').hasMatch(code) ? code : null;
 }
+
+enum ServerKey {
+  ready,
+  unavailable,
+  lost;
+
+  static ServerKey read(Map<String, dynamic> progress) =>
+      switch (progress['key']) {
+        'unavailable' => unavailable,
+        'lost' => lost,
+        _ => ready,
+      };
+}
+
+class ServerKeyMissing implements Exception {
+  const ServerKeyMissing({required this.lost});
+  final bool lost;
+}

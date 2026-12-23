@@ -29,6 +29,7 @@ mod export;
 mod failure;
 mod fallback;
 mod home;
+mod installation_key;
 mod jobs;
 mod keys;
 mod library_setup;
@@ -124,6 +125,7 @@ pub struct Startup {
 
 impl Startup {
     pub fn before_serving<S: Services>(config: &ApiConfig) -> Self {
+        installation_key::before_serving(config);
         library_start::before_serving::<S>(config);
         let ai_swept = ai::sweep_before_start::<S>(&config.state);
         Self { ai_swept }

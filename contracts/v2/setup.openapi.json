@@ -13954,6 +13954,10 @@
             "enum": ["done", "skipped", "todo"],
             "description": "Connecting an AI, which is optional and never holds up the other steps."
           },
+          "key": {
+            "enum": ["ready", "unavailable", "lost"],
+            "description": "The server's encryption key: ready, unavailable because it can't be saved or read, or lost while saved sign-ins still need it."
+          },
           "found": {"oneOf": [{"$ref": "#/components/schemas/SetupFound"}, {"type": "null"}]},
           "readers": {"type": "integer"},
           "invitations": {"type": "integer"},

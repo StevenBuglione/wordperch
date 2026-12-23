@@ -55,6 +55,8 @@ enum Plugins {
     },
 }
 
+const KEY_FILE: &str = "library.tink";
+
 struct Settings {
     bind: SocketAddr,
     base: String,
@@ -112,6 +114,7 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
         .map_err(anyhow::Error::msg)
         .context("the identity provider's settings")?;
     let plugins = plugins_folder(var("WORDPERCH_PLUGINS_DIR"), &state);
+    let key_file = var("WORDPERCH_KEY_FILE").map_or_else(|| state.join(KEY_FILE), PathBuf::from);
     let backups = match var("WORDPERCH_BACKUP_DIR") {
         Some(dir) => std::path::absolute(dir)?,
         None => state.join("backups"),
@@ -122,7 +125,7 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
         backups,
         origins,
         identity,
-        key_file: var("WORDPERCH_KEY_FILE").map(PathBuf::from),
+        key_file: Some(key_file),
         kavita_url: var("WORDPERCH_KAVITA_URL").filter(|v| !v.trim().is_empty()),
         kavita_ca: var("WORDPERCH_KAVITA_CA_FILE")
             .filter(|v| !v.trim().is_empty())
@@ -381,6 +384,25 @@ mod tests {
                 .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
         );
         assert_ne!(api_config(&config, 8785).unwrap().boot, boot);
+    }
+
+    #[test]
+    fn the_key_stays_where_the_person_put_it() {
+        let set = |name: &str| match name {
+            "WORDPERCH_STATE_DIR" => Some("/srv/state".to_owned()),
+            "WORDPERCH_KEY_FILE" => Some("/srv/secrets/mine.tink".to_owned()),
+            _ => None,
+        };
+        let file = |config: ApiConfig| config.key_file.unwrap();
+        assert_eq!(
+            file(api_config(&set, 8785).unwrap()),
+            PathBuf::from("/srv/secrets/mine.tink")
+        );
+        let unset = |name: &str| set(name).filter(|_| name != "WORDPERCH_KEY_FILE");
+        assert_eq!(
+            file(api_config(&unset, 8785).unwrap()),
+            PathBuf::from("/srv/state/library.tink")
+        );
     }
 
     #[test]

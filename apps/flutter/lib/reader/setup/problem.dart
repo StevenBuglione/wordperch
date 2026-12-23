@@ -2,6 +2,7 @@ import '../../data/access.dart';
 import '../../data/api.dart';
 import '../../data/setup.dart';
 import '../../domain/chosen_files.dart';
+import '../../domain/setup_plan.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 
@@ -17,6 +18,8 @@ String setupProblem(ReaderStrings w, Object failure) => switch (failure) {
         ? names.single
         : w.setupPhoneFiles(names.length, names.length),
   ),
+  ServerKeyMissing(:final lost) =>
+    lost ? w.setupPhoneLostKey : w.setupPhoneNoKey,
   ApiFailure(code: 'installation_key_required') => w.setupPhoneNoKey,
   ApiFailure(code: 'kavita_admin_required') => w.setupPhoneKavitaAdmin,
   ApiFailure(code: 'invalid_kavita_origin') => w.setupKavitaFormat,
