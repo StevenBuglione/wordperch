@@ -4,6 +4,7 @@ import 'dart:js_interop';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'data/catalog.dart';
 import 'data/device_storage.dart';
 import 'data/reading_settings.dart';
 import 'domain/chat_attachment.dart';
@@ -24,6 +25,9 @@ import 'studio/chat_preview/frame.dart';
 import 'studio/chat_preview/live.dart';
 import 'studio/chat_preview/server.dart';
 import 'studio/chat_preview/speech.dart';
+import 'studio/chat_preview/stage/books.dart';
+import 'studio/chat_preview/stage/scripts.dart';
+import 'studio/chat_preview/stage/voice.dart';
 import 'studio/library.dart';
 import 'studio/sample_chapter.dart';
 import 'studio/speech.dart';
@@ -41,6 +45,7 @@ Future<void> _start() async {
   final storage = DeviceStorage({
     'welcomed': '1',
     'ui.language': 'en',
+    if (query.containsKey('met')) 'live.met': '1',
     if (query['theme'] == 'paper') 'mode': 'PAPER',
   });
   await storage.isolate(() async {
@@ -81,7 +86,13 @@ Future<void> _start() async {
             thinking: ValueNotifier(ThinkingLevel.balanced),
             saveTalk: client.saveTalk,
             child: VoiceScope(
-              talks.create,
+              (agent) => switch (stageScripts[steps.script]) {
+                final script? => steps.staged = StagedConversation(
+                  script,
+                  agent,
+                ),
+                _ => talks.create(agent),
+              },
               audio: PreviewSound.new,
               child: ReaderApplication(
                 api,
@@ -126,6 +137,8 @@ class PreviewSteps {
   final ChatPreviewState server;
   final DeviceStyle style;
   final PreviewLook look;
+  StagedConversation? staged;
+  String? script;
 
   static const names = {
     'new': 'New chat',
@@ -153,6 +166,11 @@ class PreviewSteps {
   };
 
   List<PreviewStep> get all => [
+    for (final entry in stageScripts.entries)
+      (
+        title: entry.value.title,
+        run: () => unawaited(show('stage-${entry.key}')),
+      ),
     for (final entry in names.entries)
       (title: entry.value, run: () => unawaited(show(entry.key))),
     (
@@ -262,6 +280,39 @@ class PreviewSteps {
     }
   }
 
+  Future<void> _perform(List<String> parts) async {
+    final chat = desk;
+    if (chat == null) return;
+    final [name, ...at] = parts;
+    if (at.isEmpty || script != name || talking == null) {
+      if (talking case final now?) {
+        await now.end();
+        now.gone();
+      }
+      script = name;
+      final id = stageScripts[name]!.book;
+      final own =
+          stageBook(id) ??
+          client.books
+              .where((book) => book['id'] == id)
+              .map(CatalogBook.fromJson)
+              .first;
+      workspace?.showChat();
+      chat
+        ..clear()
+        ..fresh(own);
+      chat.focus.unfocus();
+      client.speaker = stageScripts[name]!.turns ? 'home' : 'chatgpt';
+      client.allow(yes: true);
+      await dock?.live?.findVoices();
+      staged = null;
+      talk();
+    }
+    if (at case [final beat, ...final cue]) {
+      staged?.jump(int.parse(beat), cue.firstOrNull);
+    }
+  }
+
   Future<void> show(String name) async {
     if (name.startsWith('pace')) {
       timeDilation = double.parse(name.substring(4));
@@ -269,6 +320,10 @@ class PreviewSteps {
     }
     final chat = desk;
     if (chat == null) return;
+    if (name.startsWith('stage-')) {
+      return _perform(name.substring(6).split(':'));
+    }
+    script = null;
     if (talking case final now?) {
       await now.end();
       now.gone();

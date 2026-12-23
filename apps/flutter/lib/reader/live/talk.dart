@@ -16,8 +16,8 @@ import '../voice/status.dart';
 import '../voice/talk.dart';
 import 'motion.dart';
 import 'place.dart';
-import 'slots.dart';
 import 'stage.dart';
+import 'stage/run.dart';
 
 typedef _Face = ({
   LivePhase phase,
@@ -30,20 +30,15 @@ typedef _Face = ({
 });
 
 class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
-  LiveTalk(
-    this.desk, {
-    this.listening,
-    this.read,
-    this.slots = const LiveSlots(),
-  }) {
+  LiveTalk(this.desk, {this.listening, this.read}) {
     desk.chat.addListener(_look);
     unawaited(findVoices());
   }
   final ChatDesk desk;
   final ListeningDock? listening;
   final ValueChanged<CatalogBook>? read;
-  final LiveSlots slots;
   final motion = LiveMotion();
+  late final stage = StageRun(this);
   final talkButton = GlobalKey();
   final writeButton = GlobalKey();
   final buttonShown = ValueNotifier(false), writeShown = ValueNotifier(false);
@@ -60,7 +55,8 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   SaveTalk? _save;
   _Face? _face;
   String? _thread;
-  bool expanded = false, captions = true, leaving = false, asking = false;
+  bool expanded = false, leaving = false, asking = false;
+  bool captions = false;
   bool lost = false;
   bool _resume = false, _spoken = false, _wasOpen = false, _closed = false;
 
@@ -375,6 +371,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     desk.chat.removeListener(_look);
     gone();
     _closed = true;
+    stage.dispose();
     motion.dispose();
     buttonShown.dispose();
     writeShown.dispose();

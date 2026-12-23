@@ -1,0 +1,134 @@
+# The live stage
+
+What a live conversation shows while it talks ([#247](https://github.com/StevenBuglione/wordperch/issues/247)). The screen is a stage and the voice is the narrator. This page is the contract between whatever makes the pictures and the app that draws them. It's a prototype in the chat preview.
+
+## Two sources of pictures
+
+| Source | Who makes the picture | When it lands |
+| --- | --- | --- |
+| Known | WordPerch, by matching the spoken words with what it knows about the book. | Within a beat of the question |
+| Drawn | The agent, through WordPerch's drawing tools. ChatGPT's voice hands this to the agent behind it. | 2 to 8 seconds later (a design target, not a measurement) |
+
+Every voice can use all five kinds. What differs is time. So a conversation starts with something true that WordPerch already knows, the voice says it's looking, and the agent's picture grows out of the known one instead of replacing it: see [the hand-over](#the-hand-over).
+
+A known picture never states a role, a relationship, or whether a name is a person or a place. "Appears with" is the most it can say. It must look finished with only a name, some chapters and one quote.
+
+## An event
+
+A picture travels as [A2UI](https://a2ui.org) 1.0 messages inside a cue. The cue says when the picture belongs, and the messages say what it is.
+
+```json
+{
+  "answer": 3,
+  "at": 42,
+  "sound": 2600,
+  "surface": "edge",
+  "source": "quoted",
+  "plain": "Wren is named in chapters 1, 2 and 5.",
+  "chapter": 5,
+  "quote": "She left the gate as she had found it.",
+  "place": { "href": "chapter-5.xhtml", "start": 1180, "end": 1218 },
+  "messages": [{ "version": "1.0", "createSurface": { "surfaceId": "edge", "catalogId": "https://wordperch.app/a2ui/stage/1", "components": [], "dataModel": {} } }]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `answer` | The answer's number in this conversation, from 1. |
+| `at` | Position in the answer's text, in UTF-16 units. The event is due when the voice is estimated to have reached it. `0` means with the first word. A position past the end of the text is due when the answer ends. |
+| `sound` | Optional. Milliseconds of this answer's audio that had arrived with the word. The event waits for both `at` and `sound`, so an estimate can't fire early. |
+| `surface` | The picture's id. A change keeps the id. A new id is a new idea. |
+| `source` | `quoted` (the book's words), `known` (counted by WordPerch), `reading` (the agent's interpretation) or `whatif` (imagined). |
+| `plain` | The picture in one or two sentences. VoiceOver reads it, captions and search use it, and it stands in if the picture fails. Required with a picture. |
+| `chapter` | The chapter the picture comes from, when there is one. |
+| `quote` | The exact passage, when the source is `quoted`. |
+| `place` | Optional, beside `quote`: `{href, start, end}`. The source line opens that exact sentence. |
+| `from` | Optional, on a new surface: the thing it grows out of. A person's id, or `quote`. |
+| `looking` | Optional: `{chapter}`, or `null` when done. Real progress of the agent's search through the book. |
+| `messages` | A2UI messages for this surface only. |
+
+## What events do
+
+| Event | Carries | On the stage |
+| --- | --- | --- |
+| Look | `looking` | The status word becomes "Reading chapter 6" while the microphone stays open, and that chapter's lines stir on Edge. No spinner is drawn. |
+| Expect | `"expect": true` | A picture is on its way. What's on the stage stays. |
+| Show | `createSurface`, new id | The picture arrives. The one before it becomes a moment. |
+| Change | `createSurface`, same id | The same picture transforms in place. Everything unchanged stays where it is. |
+| Point | `createSurface`, same id, new `focus`, `open` or `lit` | One thing lights and the rest recedes. |
+| Ask | `createSurface`, same id, with `ask` | The agent holds back. Answers float over the picture to say or tap. |
+| Fail | `"failed": true` | The words come back. `plain` is kept for the record. |
+| Leave | `deleteSurface` | The picture becomes a moment and the words return. |
+
+Rules:
+
+1. The server always sends the whole picture as `createSurface`, to show and to change alike. For a surface already on the stage, the app compares the two and moves only what differs. An app that missed the first picture ends up looking the same. `updateDataModel` is only for what the app does itself, such as a control under the reader's finger.
+2. Because a picture is whole, it carries the control's current value. After a `touch` with a value, the server uses that value in every later picture, or the control would jump back.
+3. Events of one answer apply in order of `at`, then in the order they were sent.
+4. An interruption drops every event of that answer that hasn't been heard. A surface can be dropped before it was ever shown.
+5. A late event applies, unless another surface with a later position in that answer is already up, or a newer answer has begun.
+6. No picture may depend on being exact. Every change takes at least half a second and starts softly, so 500 ms early or late reads as intended.
+7. Two names spoken close together change the same Edge from one person to two. A set with nobody in common gets a new surface.
+8. Nothing past the reader's place is ever sent. The app doesn't check for spoilers.
+
+## The hand-over
+
+The agent's picture grows from the thing named in `from`. That thing keeps its words, travels to its place in the new picture, and never blinks out. The rest of the old picture folds away as the new one is drawn around it.
+
+| From | To | What travels |
+| --- | --- | --- |
+| Edge | Ties | The person's name becomes the first name in the web. |
+| Passage | Place or Count | The quoted sentence settles at the top as the anchor. |
+
+Use the same id on both sides. If the old picture has gone, the new one simply arrives.
+
+## What the reader does
+
+The app sends one A2UI action, `touch`, with these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `surface` | The picture touched. |
+| `thing` | The id of the person, place, moment or control. |
+| `value` | A number for a control, the chosen answer for a question. |
+| `words` | What it means as a sentence, such as "Who is Ada?" |
+
+A voice agent that takes quiet context gets the touch as context. For any other voice the app sends `words` as an ordinary turn. If the voice can't be interrupted, the touch is marked "Next" and waits until it finishes. A control sends once the finger lifts, never while it moves.
+
+## The five kinds
+
+The catalog is `https://wordperch.app/a2ui/stage/1`. Every surface has one component with the id `root`, and every property is bound to the data model at a path of the same name.
+
+### Passage
+
+The real page. One sentence lights, then lifts out of the page and is set large.
+
+`heading`, `text` (paragraphs separated by a blank line), `quote` (exact words in `text`), `lifted` (boolean), `lit` (words inside the quote to dwell on, or empty), `echo` and `echoFrom` (optional: a second quote that answers the first, and where it's from).
+
+### Edge
+
+The reader's own book, seen from its edge. It opens from the closed cover. Each line is a slice of the pages read so far, and someone's pages are bright. With two people, the pages they share join into one line.
+
+`people` (none, one or two of `{id, name, on}`), where `on` lists `{chapter, at, much}`. `at` runs from 0 to 1 within the part of the chapter already read, so it never gives away how long the current chapter is. It may be left out when only the chapter is known. `much` runs from 0 to 1. Up to about 160 slices are sent. `on` is empty for a name seen fewer than three times, and the picture then says "Barely named so far". `chapters` (`{number, title, size}`, only chapters already read, with `title` optional). `moments` (`{id, who, chapter, at, quote}`). `open` (the id of a moment, or empty) parts the pages there. `title` heads the picture when no person is named. `left` (0 to 1) is how much of the book is unread: those pages are plain and equal, and nothing else is said about them.
+
+### Ties
+
+Names in one column and the lines that join them. The name being talked about is on top, and each other name says what it is to that one. A follow-up brings another name to the top, and the same lines move with it. While the voice dwells on one tie, that line is bright and the others rest.
+
+`nodes` (`{id, name, detail, line}`, where `line` is optional: the book's own words about them, shown at once when the reader taps the name), `links` (`{from, to, label, kind, source}`, where `kind` is `tie` or `cause`), `focus`, `shape` (`web` or `ring`, for a cause that comes back round), `blanks` (ids whose names are hidden until the reader says them), `lit` (the ids at both ends of the tie being talked about, or empty), `told` (the id whose `line` is open, or empty), `title` (optional).
+
+### Place
+
+A chart of a place, in a box 100 wide and 130 high. Send only what the text supports: which side of the water something is on, what lies between, what has gone. It is always marked as the agent's reading, because the book's words never fix exact distances. A way that has gone isn't drawn. One that is imagined is dashed.
+
+`line` (optional, the quoted sentence it grew from), `waters` (`{path, width}`), `ways` (`{id, path, state}`, where `state` is `there`, `gone` or `imagined`), `places` (`{id, name, x, y}`), `people` (`{id, name, at}`, where `at` is a place's id), `rise` (0 to 1, how far the water has spread), `focus`.
+
+### Count
+
+A quantity that grows, with one point for each thing counted. The crowd spreads from a corner. When it no longer fits, the view pulls back and the earlier crowd shrinks into that corner, still brighter than the rest. Past 12,000 the points close up into bands, one for each round of growth.
+
+`line` (optional, the quoted sentence it grew from), `one` and `many` (what is counted), `start`, `every` (the time one round takes), `unit` (what time is counted in), `end`, `time` (where the clock is), `control` (`{id, label, value, min, max, step}`), `kept` (0 to 1, the share still lit), `hidden` (boolean, holds the count back while the reader predicts). After `time`, the count is `start × (control ÷ 2) ^ (time ÷ every)`. The app calculates it, so the reader's hand never waits for a model.
+
+### Any kind
+
+`ask`: `{text, choices: [{id, text}]}`, or `null`.

@@ -8,6 +8,7 @@ import '../../data/api.dart';
 import '../../reader/voice/conversation.dart';
 import 'answers.dart';
 import 'covers.dart';
+import 'stage/books.dart';
 
 class ChatPreviewState extends ChangeNotifier {
   bool _offline = false, _connected = true, failNext = false, _slow = false;
@@ -309,7 +310,10 @@ class ChatPreviewClient extends http.BaseClient {
     if (path.endsWith('/sample') && path.startsWith('me/voice/')) {
       return http.StreamedResponse(Stream.value(List.filled(148000, 0)), 200);
     }
-    if (!path.startsWith('me/ai/')) return inner.send(request);
+    if (await stageCover(path) case final cover?) {
+      return http.StreamedResponse(Stream.value(cover), 200);
+    }
+    if (!path.startsWith('me/ai/')) return inner.send(standIn(request));
     if (state.offline) throw http.ClientException('offline', request.url);
     final raw = request is http.Request && request.body.isNotEmpty
         ? jsonDecode(request.body)

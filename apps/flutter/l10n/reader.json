@@ -4406,5 +4406,109 @@
   "marketCustomListed": {
     "en": "Custom plugins never update themselves. Once you allow one, it’s listed under Plugins.",
     "es": "Los complementos propios nunca se actualizan solos. Cuando permites uno, aparece en Complementos."
+  },
+  "liveHere": {
+    "en": "You’re here",
+    "es": "Estás aquí"
+  },
+  "liveBarely": {
+    "en": "Barely named so far",
+    "es": "Apenas se ha nombrado"
+  },
+  "liveNever": {
+    "en": "Never on the same page so far",
+    "es": "Nunca en la misma página hasta ahora"
+  },
+  "liveAlways": {
+    "en": "In every chapter so far",
+    "es": "En todos los capítulos hasta ahora"
+  },
+  "liveWhatHappens": {
+    "en": "What is happening here?",
+    "es": "¿Qué está pasando aquí?"
+  },
+  "liveReadOne": {
+    "en": "You’ve read 1 chapter",
+    "es": "Has leído 1 capítulo"
+  },
+  "liveReadMany": {
+    "en": "You’ve read %1$s chapters",
+    "es": "Has leído %1$s capítulos"
+  },
+  "liveSome": {
+    "en": "In %1$s of the %2$s chapters so far",
+    "es": "En %1$s de los %2$s capítulos hasta ahora"
+  },
+  "liveTogetherOne": {
+    "en": "Together in 1 chapter",
+    "es": "Juntos en 1 capítulo"
+  },
+  "liveTogetherMany": {
+    "en": "Together in %1$s chapters",
+    "es": "Juntos en %1$s capítulos"
+  },
+  "liveChapter": {
+    "en": "Chapter %1$s",
+    "es": "Capítulo %1$s"
+  },
+  "liveInChapter": {
+    "en": "What happens in chapter %1$s?",
+    "es": "¿Qué pasa en el capítulo %1$s?"
+  },
+  "liveTellMe": {
+    "en": "Tell me about %1$s",
+    "es": "Háblame de %1$s"
+  },
+  "liveWho": {
+    "en": "Who is %1$s?",
+    "es": "¿Quién es %1$s?"
+  },
+  "liveWhat": {
+    "en": "What about “%1$s”?",
+    "es": "¿Y «%1$s»?"
+  },
+  "liveOnePoint": {
+    "en": "Each point is one %1$s",
+    "es": "Cada punto es: %1$s"
+  },
+  "liveOneBand": {
+    "en": "Each band is %1$s %2$s",
+    "es": "Cada franja son %1$s %2$s"
+  },
+  "liveAfter": {
+    "en": "%1$s after %2$s %3$s",
+    "es": "%1$s tras %2$s %3$s"
+  },
+  "liveSetTo": {
+    "en": "%1$s: %2$s",
+    "es": "%1$s: %2$s"
+  },
+  "liveBackToNow": {
+    "en": "Back to now",
+    "es": "Volver al presente"
+  },
+  "liveWhatIf": {
+    "en": "What if",
+    "es": "¿Y si…?"
+  },
+  "liveReading": {
+    "en": "Reading chapter %1$s",
+    "es": "Leyendo el capítulo %1$s"
+  },
+  "liveReadingOf": {
+    "en": "%1$s’s reading",
+    "es": "Lectura de %1$s"
+  },
+  "liveNext": {
+    "en": "Next: %1$s",
+    "es": "Después: %1$s"
+  },
+  "liveControls": {
+    "en": "Controls",
+    "es": "Controles"
+  },
+  "liveFoldControls": {
+    "en": "Close controls",
+    "es": "Cerrar los controles"
   }
 }

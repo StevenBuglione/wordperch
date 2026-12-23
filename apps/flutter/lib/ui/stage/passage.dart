@@ -1,0 +1,178 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import 'glide.dart';
+import 'look.dart';
+import 'passage_painter.dart';
+
+class PassagePicture extends StatefulWidget {
+  const PassagePicture({
+    required this.heading,
+    required this.words,
+    required this.quote,
+    required this.lifted,
+    required this.lit,
+    this.echo,
+    this.echoFrom,
+    super.key,
+  });
+  final String heading, words, quote, lit;
+  final bool lifted;
+  final String? echo, echoFrom;
+
+  @override
+  State<PassagePicture> createState() => _PassagePictureState();
+}
+
+class _PassagePictureState extends State<PassagePicture>
+    with TickerProviderStateMixin {
+  late final glide = Glide<Object>(this);
+  PassageType? set;
+  bool started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    set?.dispose();
+    set = null;
+    if (started) return;
+    started = true;
+    _aim(fresh: true);
+  }
+
+  @override
+  void didUpdateWidget(PassagePicture old) {
+    super.didUpdateWidget(old);
+    if (old.quote != widget.quote ||
+        old.words != widget.words ||
+        old.echo != widget.echo) {
+      set?.dispose();
+      set = null;
+    }
+    _aim();
+  }
+
+  @override
+  void dispose() {
+    set?.dispose();
+    glide.dispose();
+    super.dispose();
+  }
+
+  void _aim({bool fresh = false}) {
+    final words = widget.quote.split(' ');
+    final marked = markedWords(words, widget.lit);
+    glide.move(
+      {
+        'page': 1,
+        'dim': widget.quote.isEmpty ? 0 : 1,
+        'lift': widget.lifted ? 1 : 0,
+        'echo': widget.echo == null ? 0 : 1,
+        for (var i = 0; i < words.length; i++)
+          i: marked.isEmpty || marked.contains(i) ? 1 : .34,
+        'mark': marked.isEmpty ? 0 : 1,
+        for (var i = 0; i < words.length; i++) (i,): marked.contains(i) ? 1 : 0,
+      },
+      entering: fresh ? const {'page': 0, 'dim': 0, 'lift': 0} : const {},
+      waits: fresh ? const {'dim': .45} : const {},
+      still: StageScope.of(context).still,
+      time: Duration(milliseconds: fresh ? 1500 : 1050),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = StageScope.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final size = box.biggest;
+        final ready = set?.size == size
+            ? set!
+            : set = (() {
+                set?.dispose();
+                return PassageType(
+                  look: scope.look,
+                  size: size,
+                  scaler: scaler,
+                  heading: widget.heading,
+                  words: widget.words,
+                  quote: widget.quote,
+                  echo: widget.echo,
+                  echoFrom: widget.echoFrom,
+                );
+              })();
+        scope.anchors.put('quote', ready.quoteAnchor);
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (event) {
+            final word = ready.wordAt(
+              event.localPosition,
+              lifted: widget.lifted,
+            );
+            if (word == null) return;
+            final plain = word.replaceAll(
+              RegExp(r'[^\p{L}\p{N}’-]', unicode: true),
+              '',
+            );
+            scope.touch('word:$plain', plain, scope.copy.what(plain));
+          },
+          child: RepaintBoundary(
+            child: CustomPaint(
+              size: size,
+              painter: PassagePainter(
+                ready,
+                glide,
+                scope.look,
+                carried: scope.carried == 'quote',
+                hint: scope.copy.whatHappens,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+Set<int> markedWords(List<String> words, String lit) {
+  String bare(String word) => word.toLowerCase().replaceAll(
+    RegExp(r'[^\p{L}\p{N}’-]', unicode: true),
+    '',
+  );
+  final wanted = [
+    for (final word in lit.split(' '))
+      if (bare(word).isNotEmpty) bare(word),
+  ];
+  if (wanted.isEmpty) return const {};
+  final given = [for (final word in words) bare(word)];
+  for (var i = 0; i + wanted.length <= given.length; i++) {
+    var same = 0;
+    while (same < wanted.length && given[i + same] == wanted[same]) {
+      same++;
+    }
+    if (same == wanted.length) {
+      return {for (var k = 0; k < same; k++) i + k};
+    }
+  }
+  return const {};
+}
+
+double quoteSize(int length) => length <= 60
+    ? 46
+    : length <= 100
+    ? 40
+    : length <= 170
+    ? 33
+    : length <= 260
+    ? 28
+    : 24;
+
+double fitted(double wanted, double room, double Function(double) tall) {
+  var size = wanted;
+  while (size > 18 && tall(size) > room) {
+    size -= math.max(1, size * .06);
+  }
+  return size;
+}
