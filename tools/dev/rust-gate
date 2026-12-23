@@ -9,6 +9,7 @@
 #   tools/dev/rust-gate conformance   # the conformance suite on two Rust servers, compared (after the reader is built)
 #   tools/dev/rust-gate conformance-build   # only build what the conformance suite runs
 #   tools/dev/rust-gate conformance-run     # only run it, on binaries conformance-build made
+#   tools/dev/rust-gate large-run           # a library of 20,000 books: instructions per request (large-time: budgets)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 # Builders whose Nix daemon can't download use the rustup install from `tools/dev/builder-setup --rust`.
@@ -97,6 +98,16 @@ if [[ ${1:-} == perf-run ]]; then
   step perf
   WORDPERCH_CONFORMANCE=$CARGO_TARGET_DIR/gate/wordperch-conformance WORDPERCH_RUST_SERVER=$CARGO_TARGET_DIR/gate/wordperch \
     exec tools/dev/perf-compare
+fi
+if [[ ${1:-} == large-run || ${1:-} == large-time ]]; then
+  # The server on a generated library of 20,000 books (#77), on the comparison's binaries. `large-run` counts each path's
+  # instructions per request against its ceiling, which a busy builder can't change. `large-time` checks the budgets in
+  # milliseconds, so run it on a machine with nothing else to do.
+  step "$1"
+  export WORDPERCH_CONFORMANCE=$CARGO_TARGET_DIR/gate/wordperch-conformance WORDPERCH_RUST_SERVER=$CARGO_TARGET_DIR/gate/wordperch
+  [[ $1 == large-time ]] && exec python3 tests/integration/large_library.py
+  PERF=${PERF:-$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#perf)/bin/perf} \
+    exec python3 tests/integration/large_library.py --count --passes 10
 fi
 if [[ ${1:-} == conformance || ${1:-} == conformance-run ]]; then
   # The suite and comparison runner, built with the shipping toolchain, against disposable servers: two Rust servers on

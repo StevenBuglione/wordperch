@@ -41,7 +41,7 @@ from servers import rust_server  # noqa: E402
 
 BOOKS = 20_000
 # Each path's most instructions and Kavita calls per request.
-CEILINGS = {"home": (0, 2), "catalog": (0, 2), "search": (0, 2), "resume": (0, 8)}
+CEILINGS = {"home": (205_000_000, 2), "catalog": (475_000_000, 2), "search": (285_000_000, 2), "resume": (56_000_000, 8)}
 PATHS = tuple(CEILINGS)
 # The web reader's files are checked when the server starts, and nothing here asks for one.
 WEB = {"index.html": b"wordperch-flutter-reader flutter_bootstrap.js", "flutter_bootstrap.js": b"x", "main.dart.js": b"x",

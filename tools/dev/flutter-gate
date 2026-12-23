@@ -9,7 +9,8 @@
 #   reader   the web reader (built from its own staged copy of the app)
 #   compare  the conformance suite on two Rust servers, compared (tools/dev/rust-gate conformance-run): it starts as
 #            soon as the comparison's binaries and the reader exist, while the Rust checks and the shipping build run
-#   perf     the server's instructions per reader request against the recorded baseline (tools/dev/perf-compare)
+#   perf     the server's instructions per reader request against the recorded baseline (tools/dev/perf-compare), then
+#            on a generated library of 20,000 books against each path's ceiling (tools/dev/rust-gate large-run)
 # Each lane's log is printed whole once every lane has finished, in that order, so the main gate's log reads as before.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -62,7 +63,7 @@ await() {
 export work
 export -f await
 lane compare "await binaries rust && await reader reader" "tools/dev/rust-gate conformance-run"
-lane perf "await binaries rust && await reader reader" "tools/dev/rust-gate perf-run"
+lane perf "await binaries rust && await reader reader" "tools/dev/rust-gate perf-run" "tools/dev/rust-gate large-run"
 wait
 
 failed=()
