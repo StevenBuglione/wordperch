@@ -243,3 +243,27 @@ fn writes_since_a_snapshot_run_here() {
         "{\"applied\":{},\"keptNewer\":{},\"removed\":{},\"skipped\":{}}\n"
     );
 }
+
+#[test]
+fn the_servers_own_records_are_written_to_one_private_file_and_deleted() {
+    let install = Install::new();
+    fs::create_dir_all(install.state()).unwrap();
+    let file = install.root.join("problems.jsonl.gz");
+    let name = file.to_str().unwrap();
+    install.ok(&["diagnostics", "export", name]);
+    assert_eq!(fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
+    let mut text = String::new();
+    std::io::Read::read_to_string(
+        &mut flate2::read::GzDecoder::new(fs::File::open(&file).unwrap()),
+        &mut text,
+    )
+    .unwrap();
+    let first: serde_json::Value = serde_json::from_str(text.lines().next().unwrap()).unwrap();
+    assert_eq!(first["holds_reading_content"], false);
+    assert_ne!(
+        install.run(&["diagnostics", "export", name], None).code,
+        0,
+        "it never writes over a file"
+    );
+    install.ok(&["diagnostics", "delete"]);
+}

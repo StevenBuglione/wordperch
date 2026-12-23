@@ -1,0 +1,112 @@
+# Diagnostics
+
+Decision record for [#325](https://github.com/StevenBuglione/wordperch/issues/325), server half. The server records how it and the readers' devices are doing: errors, crashes, timings and failed requests. The records stay on the reader's own server. Nothing is sent anywhere until the server's owner enters the address of a collector they run. No WordPerch address exists for this.
+
+The apps don't report yet, and no page shows the records yet. Until then the owner reads them through the API or the [command line](#one-file).
+
+## Two levels
+
+The everyday level is always on. Development mode is off until a reader turns it on for their own account.
+
+| What | Everyday | Development mode |
+| --- | --- | --- |
+| Failed and slow requests: the kind of request, status, time and database time. "Slow" is 2 seconds or more | Yes | Yes |
+| Every request in order, with the path and any search in it | No | Yes |
+| Averages, longest times and error counts for requests, database, jobs, plugins, library calls and AI answers | Yes | Yes |
+| Jobs, plugin calls and library calls that failed or were slow | Yes | Yes |
+| All plugin calls, library calls and AI tools behind a request | No | Yes |
+| Server warnings and errors: the place in the code, its fixed wording and the kind of error | Yes | Yes |
+| The error's own text, without secrets | No | Yes |
+| An AI answer: provider, model, result, time to its first word, time in all, how many tools and passages it used | Yes | Yes |
+| The question, the prompt, the model's thinking, each tool's input and result, the passages in them, the answer | No | Yes |
+| A device's errors, crashes and hangs: the kind and the places in the code | Yes | Yes |
+| A device's frames, start, book opening and voice timings, app version, system and model | Yes | Yes |
+| Taps, screen changes, searches and book ids from a device | No | Yes |
+| What was said in live voice, as text | No | Yes |
+| Recorded sound | No | No |
+| Passwords, keys, tokens, cookies, sign-in and pairing codes | Never | Never |
+
+Everyday records name the account and device they came from by id, so the owner can see whose device has a problem.
+
+## How content stays out
+
+Privacy rests on types, not on care at each call site. [`wordperch-signals`](../../../crates/signals) is the only way to record anything:
+
+- An event is a declared type with declared fields. A field holds a `Label` (text fixed in the source), a `Name` (a short identifier that passes a filter, or `other`), a number, a yes or no, a cleaned stack or an id. None of them takes free text.
+- Only `Content` holds free text, and making one takes a `Development` token. The hub gives that token only for an account whose development mode is on. The everyday level has no way to get one.
+- `Content` is cleaned when it is made. [`clean.rs`](../../../crates/signals/src/clean.rs) removes passwords, keys, tokens, cookies, codes, addresses with a sign-in in them and long random strings. It would rather remove an ordinary word than keep a secret.
+- `Debug` for `Content` prints only its length.
+- A line from `tracing` is stored as its place, its fixed wording and a known kind of error. Its fields are kept only in development mode. Messages in the server's code are literals with fields, never text built from data.
+- A device's report is read field by field. Error types, stack lines, screens and routes are matched against what WordPerch knows, and anything else becomes `other` or is dropped. A device's own text is taken only in development mode.
+
+What a cleaner can't do is recognise a secret that looks like ordinary prose with nothing naming it, such as a passphrase a reader types into a chat. In development mode, a chat is recorded as it was written. That is why the mode is off by default, ends by itself and is never sent on.
+
+## One id from tap to answer
+
+A trace id follows the work. The app sends the W3C `traceparent` header, and the server makes an id when there is none or it isn't valid. The request, its database time, plugin and library calls, the AI turn, its tools and the agent program's MCP calls all carry the id. Jobs get an id of their own. Names follow OpenTelemetry's conventions (`http.route`, `gen_ai.request.model`), with `wordperch.` for the rest.
+
+## Reports from devices
+
+`POST /api/v2/me/diagnostics/reports` takes a batch from a signed-in device; a paired TV uses the same path under `/api/v2/display`. The server knows the account and the device from the sign-in and ignores anything a batch claims. Signed-out, revoked and API-key callers are refused.
+
+| Limit | Value |
+| --- | --- |
+| Batch size | 256 KB and 200 entries |
+| Batches | 6 a minute for each device |
+| Entries | 5,000 a day for each device |
+| Entry text (development mode only) | 16 KB |
+
+One wrong field refuses the whole batch with 400. A time in the future counts as now, and one older than 14 days as 14 days ago. A batch id counts once, so sending it again is harmless.
+
+- **The server is offline.** The device keeps a small queue, drops the oldest entry first, and sends the batch again with the same id. This is the app's half and isn't built yet.
+- **The disk is nearly full** (less than 512 MB free). Recording pauses, development records are deleted, and the reply says `recorded: false`. The device drops the batch.
+- **The server is busy.** Records wait in a queue of 4,096 records or 8 MB. When it is full the oldest go, and a counter says how many. A request never waits for a record.
+
+## Development mode
+
+`PUT /api/v2/me/diagnostics/development` turns it on for the reader's account, on every device they use. `DELETE` turns it off, and `?delete=true` deletes what it recorded.
+
+**It ends by itself after 24 hours.** It records what someone reads and asks, and people forget switches. A day is enough to repeat a problem and look at it, and turning it on again starts another 24 hours. A reader can turn it on only for themselves. Another reader's words are never recorded because of it.
+
+`WORDPERCH_DEVELOPMENT_MODE=true` keeps it on for the owner's own reader accounts, with no end, for a development install. The app then shows it as `fixed`, and it can't be switched off there.
+
+The owner sees which accounts have it on, never what it recorded: the owner's file and page hold the content of the owner's own account only.
+
+## Storage
+
+Records live in `telemetry.sqlite3` in the state folder, apart from the library database. Losing it costs nothing, so a damaged or older file is started again.
+
+| | Age | Size |
+| --- | --- | --- |
+| Everyday | 14 days | 16 MB |
+| Development mode | 3 days | 64 MB |
+| The whole file | | 160 MB at most |
+
+The oldest go first. Deleted records are overwritten on disk.
+
+- **Backups** leave the file out. A restore clears both settings (`development_mode` and `telemetry_collector`), so a restored server never starts sending or recording by itself.
+- **A reader's export** doesn't include it. The reader has their own file for that.
+- **Deleting an account** deletes its records and settings. Deleting a chat deletes every development record about it. Deleting a note deletes the development records that hold its id or its text. Records of a deleted account or chat that a crash left behind go within the hour.
+- **AI and plugins** have no tool, permission or route to it, and neither have API keys.
+
+## Sending to the owner's collector
+
+`PUT /api/v2/admin/diagnostics/collector` takes an address and an optional key. The server then posts OTLP as JSON to `/v1/traces`, `/v1/logs` and `/v1/metrics` there. The key is sealed with the installation key and never shown again. Development records are never sent. If the collector is down, 32 waiting batches are kept, each is tried 4 times, and the page says what is wrong in plain words.
+
+## One file
+
+The owner's file is `GET /api/v2/admin/diagnostics/file`, and a reader's is `GET /api/v2/me/diagnostics/file`. Both are gzipped JSON lines. The first line says whether the file holds reading content. A device is a number in it, not an id.
+
+From the command line, `wordperch diagnostics export <file.jsonl.gz>` writes the everyday records only, readable by its owner alone, and `wordperch diagnostics delete` deletes everything.
+
+## Checks
+
+- [`diagnostics/tests/planted.rs`](../../../crates/http/src/api/diagnostics/tests/planted.rs) plants book text, a note, a search, a chat message, thinking, a password, a key, a token, a cookie and codes in every kind of event and failure, then looks for them in the export, on the disk, in both files and on the owner's page.
+- [`question.rs`](../../../crates/http/src/api/diagnostics/tests/question.rs) follows one AI question from the tap to the answer, and checks that a second reader leaves no words behind.
+- [`sending.rs`](../../../crates/http/src/api/diagnostics/tests/sending.rs) runs a stand-in collector.
+- [`crates/telemetry`](../../../crates/telemetry) checks the limits over a long run, the nearly full disk and deletion from the disk.
+
+## Not built yet
+
+- The apps' half: collecting, the offline queue, native crash and hang reports, and the pages.
+- Spans for each database statement. Each request carries its number of statements and their time, and all statements are timed as a metric.

@@ -99,6 +99,14 @@ The server backs itself up every night and checks once a day for a newer version
 | `WORDPERCH_UPDATE_CHECK` | Optional. Set to `off` to never ask GitHub for newer versions. |
 | `WORDPERCH_UPDATE_URL` | Optional. Another address to ask, with GitHub's releases format. |
 
+### Diagnostics
+
+The server keeps its own errors and timings on this machine, at most 160 MB, and sends them nowhere. See [Diagnostics](../docs/v2.0/platform/diagnostics.md).
+
+| Setting | Effect |
+|---|---|
+| `WORDPERCH_DEVELOPMENT_MODE` | Optional. Set to `true` only on a development install. It also records what the owner's own reader accounts search, ask and are told, until the setting is removed. |
+
 ### Readers' automations
 
 Readers send highlights, notes and reading milestones elsewhere from **Settings → Automations**. See [Automations and hooks](../docs/v2.0/platform/automations.md). Webhooks and Readwise work without setup. Two settings change what readers can choose:
