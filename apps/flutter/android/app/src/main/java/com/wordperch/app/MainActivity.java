@@ -22,6 +22,7 @@ public class MainActivity extends FlutterActivity {
         if (dictation != null && dictation.handle(request, result, data)) return;
         super.onActivityResult(request, result, data);
     }
+    private BiometricsBridge biometrics;
     private VoiceBridge voice;
     private AlertBridge alerts;
     private MethodChannel inbox;
@@ -63,6 +64,8 @@ public class MainActivity extends FlutterActivity {
         audio = null;
         if (paragraphs != null) paragraphs.dispose();
         paragraphs = null;
+        if (biometrics != null) biometrics.dispose();
+        biometrics = null;
         if (voice != null) voice.dispose();
         voice = null;
         if (alerts != null) alerts.dispose();
@@ -92,6 +95,7 @@ public class MainActivity extends FlutterActivity {
             if (requested) intent.removeExtra("wp.open");
             result.success(requested);
         });
+        biometrics = new BiometricsBridge(this, engine.getDartExecutor().getBinaryMessenger());
         voice = new VoiceBridge(this, engine.getDartExecutor().getBinaryMessenger());
         paragraphs = new ParagraphBridge(getAssets(), engine.getDartExecutor().getBinaryMessenger());
         speech = new SpeechBridge(this, engine.getDartExecutor().getBinaryMessenger());
