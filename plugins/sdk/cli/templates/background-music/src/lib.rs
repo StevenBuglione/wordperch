@@ -65,7 +65,8 @@ mod tests {
     #[test]
     fn a_server_that_only_sends_whole_songs_still_plays_from_the_middle() {
         let whole = ServiceAnswer::get("v1/tracks/tide/audio", 200, "audio/wav", &[SONG]).only_from_the_start();
-        let host = TestHost::<__Name__>::new(include_str!("../plugin.json")).with_service_answer(whole);
+        let host = TestHost::<__Name__>::new(include_str!("../plugin.json"));
+        let host = host.with_service_answer(whole);
         let (info, bytes) = host.listener("mara").open("tracks/tide", 10).expect("a song");
         assert_eq!((info.format, info.length), (AudioFormat::Wav, 30));
         assert_eq!(bytes, SONG.split_at(10).1);
