@@ -180,9 +180,10 @@ class MarketRow extends StatelessWidget {
       _ => null,
     };
     final status = stateName(w, item);
+    final said = !summary && item.state == MarketplaceState.installed;
     final about = [
       if (summary) item.summary,
-      if (large || !summary && label == null) status,
+      if (!said && (large || !summary && label == null)) status,
     ];
     return PhoneRow(
       item.name_,

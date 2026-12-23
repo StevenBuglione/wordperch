@@ -1,9 +1,12 @@
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoSliverRefreshControl;
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/riding_title.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import 'fresh.dart';
 import 'route.dart';
 
 Future<T?> openPreference<T>(
@@ -210,6 +213,8 @@ class PhoneSettingsPage extends StatelessWidget {
           ),
           slivers: [
             const SliverToBoxAdapter(child: HeadingRoom()),
+            if (FreshScope.of(context) case final fresh?)
+              CupertinoSliverRefreshControl(onRefresh: fresh.refresh),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 edge,

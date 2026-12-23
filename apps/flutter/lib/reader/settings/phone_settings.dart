@@ -124,8 +124,7 @@ class _PhoneSettingsState extends State<PhoneSettings> {
   Future<void> open(SettingsRow row) async {
     await Navigator.of(context).push(
       SettingsDetail<void>(
-        sheet:
-            !row.administers && ModalRoute.of(context) is ModalBottomSheetRoute,
+        sheet: staysInSettingsSheet(context),
         builder: (_) => row.page(session, widget.open),
         settings: RouteSettings(arguments: row.location(context.words)),
         reduced: MediaQuery.disableAnimationsOf(context),

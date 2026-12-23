@@ -4307,6 +4307,10 @@
     "en": "Save your recovery code first",
     "es": "Guarda antes tu código de recuperación"
   },
+  "accountKind": {
+    "en": "WordPerch account",
+    "es": "Cuenta de WordPerch"
+  },
   "accountSignsInAs": {
     "en": "WordPerch account: %1$s",
     "es": "Cuenta de WordPerch: %1$s"
@@ -4470,6 +4474,10 @@
   "phoneUsageNote": {
     "en": "Requests you sent to a model. Requests and costs has the details of each one.",
     "es": "Solicitudes que enviaste a un modelo. En Solicitudes y costes están los detalles de cada una."
+  },
+  "serverConnectionDetails": {
+    "en": "Connection details",
+    "es": "Detalles de la conexión"
   },
   "phoneOneModel": {
     "en": "Use this model everywhere",

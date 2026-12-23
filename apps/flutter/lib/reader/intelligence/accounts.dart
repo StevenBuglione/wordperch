@@ -103,7 +103,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
         return;
       }
     } else {
-      await showPage<void>(
+      await openPreference<void>(
         context,
         AccountDetail(remote, account.id, s.reader.name, list),
       );

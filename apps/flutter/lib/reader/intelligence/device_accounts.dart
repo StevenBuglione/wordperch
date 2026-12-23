@@ -5,6 +5,7 @@ import '../../data/personal.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../settings/heading.dart';
 import 'device_capabilities.dart';
 import 'device_controller.dart';
 import 'device_controls.dart';
@@ -44,7 +45,7 @@ class _DeviceAccountRowState extends State<DeviceAccountRow> {
       widget.provider,
       slot,
     );
-    await showPage<void>(
+    await openPreference<void>(
       context,
       Subpage.flowing(
         widget.provider.label,

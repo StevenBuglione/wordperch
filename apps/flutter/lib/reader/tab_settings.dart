@@ -33,8 +33,8 @@ class TabSettings extends StatelessWidget {
     }
 
     final start = Destination.byId(prefs.start);
-    void arrange() => showPage<void>(context, _ArrangeTabs(chats));
-    void home() => showPage<void>(
+    void arrange() => openPreference<void>(context, _ArrangeTabs(chats));
+    void home() => openPreference<void>(
       context,
       const HomeSettings(),
       location: const ReaderLocation(['settings', 'home'], 'Home'),

@@ -12,6 +12,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../phone_sign_in.dart';
 import '../settings/form_sheet.dart';
+import '../settings/phone_disclosure.dart';
 import '../settings/phone_rows.dart';
 
 class OwnerSignIn extends StatefulWidget {
@@ -117,13 +118,6 @@ class _OwnerSignInState extends State<OwnerSignIn> {
                 color: Tones.of(context).secondary,
               ),
             ),
-            PhoneGroup([
-              _Command(
-                w.ownerCodeDocker,
-                'docker compose exec wordperch wordperch admin recover',
-              ),
-              _Command(w.ownerCodeFolder, './start admin recover'),
-            ], title: w.ownerCodeGet),
             PhoneGroup([_entry(context)], title: w.clientServerCode),
             if (problem case final message?)
               Semantics(
@@ -156,6 +150,13 @@ class _OwnerSignInState extends State<OwnerSignIn> {
               label: w.setupSignInAsOwner,
             ),
             gap(24),
+            PhoneDisclosure(w.ownerCodeGet, [
+              _Command(
+                w.ownerCodeDocker,
+                'docker compose exec wordperch wordperch admin recover',
+              ),
+              _Command(w.ownerCodeFolder, './start admin recover'),
+            ]),
           ],
         ),
       ),

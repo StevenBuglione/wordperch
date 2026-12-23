@@ -19,6 +19,7 @@ class ReaderStrings {
   String get accessPersonalAccount => _language == 'es' ? "Tu cuenta de WordPerch" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ŴöŕđÞéŕçĥ åççöûñţ ŏñé ţŵŏ⟧" : "Your WordPerch account";
   String get accessRejected => _language == 'es' ? "Revisa tus datos e inténtalo de nuevo." : kDebugMode && _language == 'en-XA' ? "⟦Çĥéçķ ýöûŕ đéţåîļš åñđ ţŕý åĝåîñ. ŏñé ţŵŏ ţĥ⟧" : "Check your details and try again.";
   String get accessRemoveInvite => _language == 'es' ? "Quitar invitación" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé îñʋîţåţîöñ ŏñé ţ⟧" : "Remove invitation";
+  String get accountKind => _language == 'es' ? "Cuenta de WordPerch" : kDebugMode && _language == 'en-XA' ? "⟦ŴöŕđÞéŕçĥ åççöûñţ ŏñé ţ⟧" : "WordPerch account";
   String accountSignsInAs(Object? v1) => _language == 'es' ? "Cuenta de WordPerch: $v1" : kDebugMode && _language == 'en-XA' ? "⟦ŴöŕđÞéŕçĥ åççöûñţ: $v1 ŏñé ţŵ⟧" : "WordPerch account: $v1";
   String get adminAddALibrary => _language == 'es' ? "Añadir una biblioteca" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ å ļîƀŕåŕý ŏñé⟧" : "Add a library";
   String get adminAddARegistry => _language == 'es' ? "Añadir un registro" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ å ŕéĝîšţŕý ŏñé⟧" : "Add a registry";
@@ -3980,6 +3981,7 @@ class ReaderStrings {
   String get serverAllowAiNote => _language == 'es' ? "Preguntas, estudio, resúmenes y X-Ray" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ, šţûđý, ŕéçåþš åñđ Х-Ŕåý ŏñé ţŵŏ⟧" : "Ask, study, recaps and X-Ray";
   String get serverAutomaticTasks => _language == 'es' ? "Tareas automáticas" : kDebugMode && _language == 'en-XA' ? "⟦Åûţöɱåţîç ţåšķš ŏñé⟧" : "Automatic tasks";
   String get serverCompanySignIn => _language == 'es' ? "Inicio de sesión de empresa y grupos" : kDebugMode && _language == 'en-XA' ? "⟦Çöɱþåñý šîĝñ-îñ åñđ ĝŕöûþš ŏñé ţŵŏ⟧" : "Company sign-in and groups";
+  String get serverConnectionDetails => _language == 'es' ? "Detalles de la conexión" : kDebugMode && _language == 'en-XA' ? "⟦Çöññéçţîöñ đéţåîļš ŏñé ţ⟧" : "Connection details";
   String get serverDetails => _language == 'es' ? "Detalles del servidor" : kDebugMode && _language == 'en-XA' ? "⟦Šéŕʋéŕ đéţåîļš ŏñé⟧" : "Server details";
   String get serverFinishSetup => _language == 'es' ? "Termina de configurar tu servidor" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñîšĥ šéţţîñĝ ûþ ýöûŕ šéŕʋéŕ ŏñé ţŵŏ ţ⟧" : "Finish setting up your server";
   String get serverGroupBody => _language == 'es' ? "Hoy sus permisos vienen de un grupo. Después de esto, los cambios del grupo no les llegarán. Puedes volver atrás en Permisos." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥéîŕ þéŕɱîššîöñš çöɱé ƒŕöɱ å ĝŕöûþ ţöđåý. Åƒţéŕ ţĥîš, ĝŕöûþ çĥåñĝéš ŵöñ’ţ ŕéåçĥ ţĥéɱ. Ýöû çåñ ĝö ƀåçķ ûñđéŕ Þéŕɱîššîöñš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éî⟧" : "Their permissions come from a group today. After this, group changes won’t reach them. You can go back under Permissions.";

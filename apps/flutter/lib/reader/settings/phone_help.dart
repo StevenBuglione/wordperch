@@ -41,7 +41,7 @@ class _PhoneHelpPageState extends State<PhoneHelpPage> {
   Future<void> _runServer() async {
     await Navigator.of(context).push(
       SettingsDetail<void>(
-        sheet: false,
+        sheet: inSettingsSheet(context),
         builder: (_) => OwnerPage(session.access, reader: true),
         settings: const RouteSettings(arguments: ReaderLocation.admin),
         reduced: MediaQuery.disableAnimationsOf(context),

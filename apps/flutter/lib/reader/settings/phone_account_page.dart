@@ -63,7 +63,10 @@ class PhoneAccountPage extends StatelessWidget {
             text(name, 27, bold: true, tracking: -.5, align: TextAlign.center),
             text(
               switch (session.reader.username) {
-                final username? => w.accountSignsInAs(username),
+                final username?
+                    when username.toLowerCase() != name.trim().toLowerCase() =>
+                  w.accountSignsInAs(username),
+                _? => w.accountKind,
                 null => w.clientReadingAccount,
               },
               18,
