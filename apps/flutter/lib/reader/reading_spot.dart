@@ -1,5 +1,6 @@
 import '../data/catalog.dart';
 import '../data/reading_settings.dart';
+import '../domain/read_share.dart';
 import 'page_layout.dart';
 import 'reading_session.dart';
 import 'ready_chapter.dart';
@@ -29,7 +30,7 @@ class ReadingSpot {
           ? ReadingWay.listen
           : ReadingWay.page,
       r.section + 1,
-      fraction == null ? book.percent : (fraction * 100).floor(),
+      fraction == null ? book.percent : readPercent(fraction),
       wpm: r.focus ? r.wpm : null,
       ready:
           r.playback.mobilePace &&

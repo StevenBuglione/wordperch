@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/read_share.dart';
 import '../domain/text_anchor.dart';
 import '../kit.dart';
 import 'components.dart';
@@ -13,7 +14,7 @@ String pageProgressLabel(
   ReadingSession r, {
   double? preview,
 }) {
-  final percent = ((preview ?? r.fraction) * 100).round();
+  final percent = readPercent(preview ?? r.fraction);
   final left = r.remaining.chapter;
   return left == null || preview != null
       ? '$percent%'
@@ -62,7 +63,7 @@ class _PageTimeline extends State<PageTimeline> {
     final d = displayOf(context);
     final ink = quiet ? pageInk(r) : widget.foreground;
     final fraction = preview ?? r.fraction;
-    final percent = (fraction * 100).round();
+    final percent = readPercent(fraction);
     final clock = r.focus && d.mobile;
     final label = clock
         ? chapterClock(words, r, preview: preview)
