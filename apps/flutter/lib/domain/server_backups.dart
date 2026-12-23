@@ -1,0 +1,113 @@
+import 'wire_values.dart';
+
+enum BackupOrigin { manual, nightly, beforeRestore }
+
+class SavedBackup {
+  const SavedBackup(this.name, this.origin, this.at, this.bytes);
+
+  factory SavedBackup.from(Json row) => SavedBackup(
+    row['name'] as String,
+    switch (row['origin']) {
+      'nightly' => BackupOrigin.nightly,
+      'before-restore' => BackupOrigin.beforeRestore,
+      _ => BackupOrigin.manual,
+    },
+    row['at'] as int,
+    row['bytes'] as int? ?? 0,
+  );
+
+  final String name;
+  final BackupOrigin origin;
+  final int at, bytes;
+}
+
+class ServerBackups {
+  ServerBackups.from(Json data)
+    : saved = [for (final row in items(data, 'backups')) SavedBackup.from(row)],
+      running = data['running'] as Json?,
+      failed = data['failed'] as Json?,
+      nightly = data['nightly'] == true,
+      restore = data['restore'] as Json?;
+
+  final List<SavedBackup> saved;
+  final Json? running, failed, restore;
+  final bool nightly;
+
+  SavedBackup? get last =>
+      saved.where((b) => b.origin != BackupOrigin.beforeRestore).firstOrNull;
+
+  double? get share {
+    final done = running?['done'] as int? ?? 0;
+    final total = running?['total'] as int? ?? 0;
+    return total > 0 ? (done / total).clamp(0.0, 1.0) : null;
+  }
+
+  Json? unrestored(DateTime now) {
+    final at = restore?['at'] as int? ?? 0;
+    final age = now.millisecondsSinceEpoch ~/ 1000 - at;
+    return restore?['state'] == 'failed' && age < 86400 ? restore : null;
+  }
+
+  bool get restoring =>
+      restore?['state'] == 'preparing' || restore?['state'] == 'restarting';
+}
+
+String fileSize(int bytes) {
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  var size = bytes / 1000;
+  var unit = 0;
+  while (size >= 999.5 && unit < units.length - 1) {
+    size /= 1000;
+    unit++;
+  }
+  final digits = size < 10 && unit > 0 ? 1 : 0;
+  return '${size.toStringAsFixed(digits)} ${units[unit]}';
+}
+
+enum RestoreStage { preparing, restarting, slow, done, failed }
+
+class RestoreWatch {
+  RestoreWatch(this.backup, this.begun);
+
+  static const patience = Duration(minutes: 5);
+  static const serverEnds = {502, 503, 504};
+
+  final String backup;
+  final DateTime begun;
+  RestoreStage stage = RestoreStage.preparing;
+  DateTime? _lost;
+  String? advice;
+
+  bool get ended => stage == RestoreStage.done || stage == RestoreStage.failed;
+
+  void heard(Json? restore) {
+    if (ended) return;
+    _lost = null;
+    if (restore == null || restore['backup'] != backup) return;
+    switch (restore['state']) {
+      case 'preparing':
+        stage = RestoreStage.preparing;
+      case 'restarting':
+        stage = RestoreStage.restarting;
+      case 'done':
+        stage = RestoreStage.done;
+      case 'failed':
+        stage = RestoreStage.failed;
+        advice = restore['advice'] as String?;
+    }
+  }
+
+  bool missed(Object failure, DateTime now) {
+    if (ended) return true;
+    final quiet =
+        failure is! ApiFailure ||
+        failure.status == 0 ||
+        serverEnds.contains(failure.status);
+    if (!quiet) return false;
+    final lost = _lost ??= now;
+    stage = now.difference(lost) >= patience
+        ? RestoreStage.slow
+        : RestoreStage.restarting;
+    return true;
+  }
+}

@@ -1,0 +1,122 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../domain/server_care.dart';
+import '../i18n/language.dart';
+import '../settings/phone_rows.dart';
+import 'agent_downloads.dart';
+import 'common.dart';
+
+Future<void> showServerUpdate(BuildContext context, ServerUpdate update) =>
+    showPanel<void>(context, ServerUpdateDetails(update));
+
+class ServerUpdateRow extends StatefulWidget {
+  const ServerUpdateRow(this.api, {this.leading, super.key});
+  final Api api;
+  final Widget? leading;
+
+  @override
+  State<ServerUpdateRow> createState() => _ServerUpdateRowState();
+}
+
+class _ServerUpdateRowState extends State<ServerUpdateRow> {
+  ServerUpdate? _update;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_look());
+  }
+
+  Future<void> _look() async {
+    try {
+      final data = await widget.api.get(Operation.serverUpdate);
+      if (mounted) setState(() => _update = ServerUpdate.from(data));
+    } on Object catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    final update = _update;
+    return PhoneRow(
+      w.updateTitle,
+      leading: widget.leading,
+      value: update == null
+          ? null
+          : update.latest != null
+          ? w.updateAvailable(update.latest)
+          : !update.checks
+          ? w.updateOff
+          : update.checkedAt == null
+          ? update.current
+          : w.updateNone,
+      valueColor: update?.latest == null ? null : Tones.of(context).accent,
+      onTap: update == null ? null : () => showServerUpdate(context, update),
+    );
+  }
+}
+
+class ServerUpdateDetails extends StatelessWidget {
+  const ServerUpdateDetails(this.update, {super.key});
+  final ServerUpdate update;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    final latest = update.latest;
+    final checked = dateAt(context, update.checkedAt);
+    final notes = update.notes;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: text(
+            latest == null ? w.updateTitle : w.careUpdate(latest),
+            23,
+            bold: true,
+          ),
+        ),
+        gap(18),
+        PhoneGroup(
+          [
+            PhoneRow(w.updateCurrent, value: update.current),
+            if (latest != null) PhoneRow(w.updateLatest, value: latest),
+            if (update.checks && checked != null)
+              PhoneRow(w.updateChecked, value: checked),
+          ],
+          elevated: true,
+          footer: latest != null
+              ? null
+              : update.checks
+              ? w.updateUnknown
+              : w.updateOffNote,
+        ),
+        if (latest != null)
+          PhoneGroup(
+            [
+              PhoneRow(
+                w.updateHow,
+                subtitle: switch (update.install) {
+                  ServerInstall.container => w.updateHowContainer,
+                  ServerInstall.nix => w.updateHowNix(latest),
+                  ServerInstall.other => w.updateHowOther(latest),
+                },
+              ),
+              if (notes != null)
+                PhoneRow(
+                  w.updateNotes,
+                  tint: Tones.of(context).accent,
+                  disclosure: false,
+                  onTap: () => openTerms(context, notes),
+                ),
+            ],
+            elevated: true,
+            footer: w.updateBackupFirst,
+          ),
+      ],
+    );
+  }
+}

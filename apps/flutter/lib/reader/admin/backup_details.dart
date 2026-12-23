@@ -1,0 +1,100 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../domain/server_backups.dart';
+import '../i18n/language.dart';
+import '../settings/phone_rows.dart';
+import 'agent_program_row.dart';
+import 'common.dart';
+
+enum BackupChoice { restore, delete }
+
+String backupOrigin(ReaderStrings w, BackupOrigin origin) => switch (origin) {
+  BackupOrigin.manual => w.backupsOriginManual,
+  BackupOrigin.nightly => w.backupsOriginNightly,
+  BackupOrigin.beforeRestore => w.backupsOriginRestore,
+};
+
+class BackupDetails extends StatelessWidget {
+  const BackupDetails(this.backup, {super.key});
+  final SavedBackup backup;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: text(dateAt(context, backup.at) ?? '', 23, bold: true),
+        ),
+        gap(18),
+        PhoneGroup(
+          [
+            PhoneRow(w.backupsMade, value: backupOrigin(w, backup.origin)),
+            PhoneRow(w.backupsSize, value: fileSize(backup.bytes)),
+          ],
+          elevated: true,
+          footer: backup.origin == BackupOrigin.beforeRestore
+              ? w.backupsOriginRestoreNote
+              : null,
+        ),
+        PhoneGroup([
+          PhoneRow(
+            w.backupsRestore,
+            tint: Tones.of(context).accent,
+            disclosure: false,
+            onTap: () => Navigator.pop(context, BackupChoice.restore),
+          ),
+          PhoneRow(
+            w.backupsDelete,
+            tint: ProgramTones(context).bad,
+            disclosure: false,
+            onTap: () => Navigator.pop(context, BackupChoice.delete),
+          ),
+        ], elevated: true),
+      ],
+    );
+  }
+}
+
+class BackupRunning extends StatelessWidget {
+  const BackupRunning(this.backups, {super.key});
+  final ServerBackups backups;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    final waiting = backups.running?['state'] != 'running';
+    final share = waiting ? null : backups.share;
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            text(
+              waiting ? w.backupsWaiting : w.backupsRunning,
+              PhoneType.row,
+              tracking: -.12,
+            ),
+            gap(10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(value: share, minHeight: 6),
+            ),
+            gap(8),
+            text(
+              w.backupsRunningNote,
+              PhoneType.detail,
+              color: muted,
+              tracking: -.1,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
