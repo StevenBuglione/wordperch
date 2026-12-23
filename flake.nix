@@ -271,7 +271,7 @@
         cargo build --offline --locked --release --package wordperch-plugin-cli
         names=()
         for kind in $kinds; do
-          for name in "kit-$kind" "''${kind:0:2}-abcdefghij-klmnopqrst-uvwxyzabcd-efgh"; do
+          for name in "kit-$kind" "''${kind:0:1}''${kind: -1}-abcdefghij-klmnopqrst-uvwxyzabcd-efgh"; do
             target/release/wordperch-plugin new --workspace .. "$kind" "$name"
             names+=("$name")
           done
