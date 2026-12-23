@@ -99,7 +99,7 @@ Future<void> calling(
       child: app,
     ),
     (tour) async {
-      await tour.steps(['Chats', 'Write a question']);
+      await tour.steps(['Chats']);
       await tour.settle(10);
       await tour.tap('Talk');
       final call = Call(tour, handset, lines, used);
