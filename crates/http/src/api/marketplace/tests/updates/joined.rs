@@ -140,6 +140,29 @@ async fn an_ai_whose_plugin_and_program_both_changed_is_one_row_and_one_update()
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_update_stays_on_the_page_while_its_plugin_is_being_swapped() {
+    let gate = Arc::new(Semaphore::new(1));
+    let world = both_waiting(waiting_for(&gate)).await;
+    let row = world.only_row().await;
+    assert_eq!(world.press(&row).await.0, 202);
+
+    let connected = |on: &str| format!("admin/plugins/{CLAUDE}/{on}");
+    world.ok("POST", &connected("disable"), Value::Null).await;
+    let during = world.only_row().await;
+    assert_eq!(
+        (&during["id"], &during["from"], &during["to"]),
+        (&row["id"], &row["from"], &row["to"]),
+        "{during}"
+    );
+    assert!(during["progress"].is_object(), "{during}");
+
+    world.ok("POST", &connected("enable"), Value::Null).await;
+    gate.add_permits(1);
+    let done = world.once_updated(none_available).await;
+    assert_eq!(done["recent"].as_array().unwrap().len(), 1, "{done}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn going_back_returns_the_plugin_and_the_program_together() {
     let world = both_waiting(passing()).await;
     let all = world.ok("POST", "admin/plugin-updates", Value::Null).await;

@@ -107,6 +107,19 @@ pub(in crate::api::marketplace) fn underway<S: Services>(
     Some((underway.shown, progress))
 }
 
+fn only_underway<S: Services>(api: &Api<S>, programs: &Programs, program: &str) -> Option<Row> {
+    let (shown, progress) = underway(api, programs, program)?;
+    Some(Row {
+        shown: PluginUpdate {
+            progress: Some(progress),
+            ..shown
+        },
+        plugin: None,
+        program: None,
+        runs: Some(program.to_owned()),
+    })
+}
+
 pub(super) fn program_part<S: Services>(
     plugins: &Plugins<S>,
     programs: &Programs,
@@ -161,18 +174,7 @@ fn of_connector<S: Services>(
         (Some(plugin), Some(program)) => Row::of_both(plugin, program),
         (Some(plugin), None) => Row::of_plugin(plugin, Some(connector.program.clone())),
         (None, Some(program)) => Row::of_program(program),
-        (None, None) => {
-            let running = underway(api, programs, &connector.program);
-            return Ok(running.map(|(shown, progress)| Row {
-                shown: PluginUpdate {
-                    progress: Some(progress),
-                    ..shown
-                },
-                plugin: None,
-                program: None,
-                runs: Some(connector.program.clone()),
-            }));
-        }
+        (None, None) => return Ok(only_underway(api, programs, &connector.program)),
     };
     let progress = if let Some((shown, progress)) = underway(api, programs, &connector.program) {
         row.shown = shown;
@@ -192,10 +194,20 @@ pub(in crate::api::marketplace) async fn read<S: Services>(
 ) -> Result<Vec<Row>, Stop> {
     let mut changed = plugins.market.updates().await.map_err(refused)?;
     let mut of_ais = Vec::new();
-    for connector in plugins.market.connectors().map_err(refused)? {
+    let connectors = plugins.market.connectors().map_err(refused)?;
+    for connector in &connectors {
         let place = changed.iter().position(|update| update.id == connector.plugin);
         let plugin = place.map(|place| changed.remove(place));
-        of_ais.extend(of_connector(api, plugins, programs, &connector, plugin)?);
+        of_ais.extend(of_connector(api, plugins, programs, connector, plugin)?);
+    }
+    let mut being_swapped = api.updating.running();
+    being_swapped.retain(|program| connectors.iter().all(|connector| connector.program != *program));
+    for program in being_swapped {
+        let Some(row) = only_underway(api, programs, &program) else {
+            continue;
+        };
+        changed.retain(|update| update.id != row.shown.id);
+        of_ais.push(row);
     }
     let plain = changed.into_iter().map(|plugin| Row::of_plugin(plugin, None));
     Ok(plain.chain(of_ais).collect())
