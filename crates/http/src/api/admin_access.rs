@@ -1,4 +1,5 @@
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 mod tests;
 
 use std::sync::Arc;
@@ -19,6 +20,7 @@ use wordperch_contract::types::{
     AdminDecision, AdminDecisionChoice, AdminDeviceSecret, AdminOpenRequest, AdminTrustRequest, PasskeyChallenge,
     PasskeyFinish, TrustedAdminDevice, TrustedAdminDevices,
 };
+use wordperch_crypto::tokens::verifier;
 use wordperch_notify_api::push::Push as _;
 use wordperch_store::{Error, Store, now};
 use zeroize::Zeroizing;
@@ -142,12 +144,15 @@ async fn access<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respons
                     approval: asked,
                 } = S::AccountsAdminTrust::access(db, Some(&token), now)?;
                 let open = S::AccountsOwner::for_session(db, owner.as_deref(), now)?.is_some();
-                let free = linked || (open && S::AccountsAdminTrust::account(db)?.is_none());
+                let unclaimed = S::AccountsAdminTrust::account(db)?.is_none();
+                let can_link = open && !trusted && (linked || unclaimed);
                 Ok(AdminAccess {
                     linked,
                     trusted,
                     open,
-                    can_link: open && !trusted && free,
+                    can_link,
+                    after_code: Some(can_link && entered_here(&handle, owner.as_deref(), &token, now)),
+                    unclaimed: Some(unclaimed),
                     can_ask,
                     password: password && passwords,
                     passkey: passkey && passwords,
@@ -158,6 +163,16 @@ async fn access<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respons
         })
         .await?;
     Ok(ok(&shown))
+}
+
+fn entered_here<S: Services>(api: &Api<S>, owner: Option<&str>, token: &str, now: i64) -> bool {
+    owner.is_some_and(|owner| api.redeemed.waits(&verifier(owner), &verifier(token), now))
+}
+
+fn by_code<S: Services>(api: &Api<S>, owner: Option<&str>, token: &str) -> Result<passkeys::Confirmed, Stop> {
+    owner
+        .and_then(|owner| api.redeemed.take(&verifier(owner), &verifier(token), now()))
+        .ok_or(Stop::Fail(Error::Failure("admin_code_needed")))
 }
 
 enum Shown {
@@ -320,7 +335,7 @@ async fn ask<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, 
                 if earlier.is_some_and(|earlier| earlier.id == asked.id) {
                     return Ok((asked, None));
                 }
-                let session = wordperch_crypto::tokens::verifier(&token);
+                let session = verifier(&token);
                 let approvers = S::AccountsAdminTrust::approvers(tx, now)?;
                 let mut telling = None;
                 if let Some((principal, _)) = approvers.first() {
@@ -440,11 +455,18 @@ async fn link<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respons
     owner_session(api, &call.parts).await?;
     let AdminTrustRequest {
         password,
+        after_code,
         device_secret: with_secret,
     } = call.json(4_000, INVALID).await?;
-    let confirmed = confirmed(api, &token, Zeroizing::new(password)).await?;
+    let confirmed = match (password, after_code.unwrap_or_default()) {
+        (Some(password), false) => confirmed(api, &token, Zeroizing::new(password)).await?,
+        (None, true) => by_code(api, owner.as_deref(), &token)?,
+        _ => return Err(Stop::Fail(Error::Failure(INVALID))),
+    };
+    let handle = Arc::clone(api);
     let device_secret = api
         .db(move |store| {
+            secret_allowed(&handle, store, with_secret)?;
             store.write(|tx| {
                 S::AccountsAdminTrust::link(tx, owner.as_deref(), Some(&token), &confirmed, with_secret, now())
             })

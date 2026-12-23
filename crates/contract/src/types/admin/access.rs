@@ -34,6 +34,15 @@ pub struct AdminAccess {
     pub open: bool,
     #[wire(description = "Whether the open administration here can link this account and trust this device")]
     pub can_link: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Whether a server code entered in this sign-in moments ago can link it without a password"
+    )]
+    pub after_code: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, description = "Whether no reading account is the admin yet")]
+    pub unclaimed: Option<bool>,
     #[wire(description = "Whether another trusted device can approve this one")]
     pub can_ask: bool,
     #[wire(description = "Whether the account has a WordPerch password to confirm with")]
@@ -49,12 +58,21 @@ pub struct AdminAccess {
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(description = "Exactly one of password and afterCode")]
 pub struct AdminTrustRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(
+        optional,
         max_length = 1024,
         description = "The password of the reading account being linked, entered now"
     )]
-    pub password: String,
+    pub password: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Use the server code entered in this sign-in within the last five minutes, once"
+    )]
+    pub after_code: Option<bool>,
     #[wire(description = "Ask for a secret to keep in the device's secure storage behind Face ID or a fingerprint.")]
     pub device_secret: bool,
 }

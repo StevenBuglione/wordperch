@@ -1,5 +1,6 @@
 use std::sync::Arc;
 use wordperch_accounts_api::Common as _;
+use wordperch_accounts_api::admin_trust::AdminTrust as _;
 use wordperch_accounts_api::owner::Owner as _;
 
 use axum::extract::Request;
@@ -10,6 +11,7 @@ use wordperch_accounts_api::owner::{Claim, Stay};
 use wordperch_core::utf16;
 
 use super::Api;
+use super::signed_in::session_token;
 use super::support::{Cookie, body, cookie_first, error, failure, private_json, text};
 use crate::Services;
 
@@ -44,7 +46,9 @@ pub(super) async fn claim<S: Services>(api: &Arc<Api<S>>, request: Request) -> R
     let Some(origin) = origin.filter(|o| api.trusted(Some(o))) else {
         return error(StatusCode::FORBIDDEN, "untrusted_origin");
     };
-    let bytes = match body(request, 2048).await {
+    let (parts, sent) = request.into_parts();
+    let reader = session_token::<S>(&parts).ok();
+    let bytes = match body(Request::from_parts(parts, sent), 2048).await {
         Ok(bytes) => bytes,
         Err(reply) => return reply,
     };
@@ -68,10 +72,21 @@ pub(super) async fn claim<S: Services>(api: &Arc<Api<S>>, request: Request) -> R
         Stay::Brief
     };
     let result = api
-        .db(move |store| store.write(|tx| S::AccountsOwner::claim(tx, &code, &name, stay, wordperch_store::now())))
+        .db(move |store| {
+            store.write(|tx| {
+                let now = wordperch_store::now();
+                let redeemer = S::AccountsAdminTrust::redeemer(tx, reader.as_deref(), now)?;
+                Ok((S::AccountsOwner::claim(tx, &code, &name, stay, now)?, redeemer))
+            })
+        })
         .await;
     match result {
-        Ok(Claim::Success(session)) => {
+        Ok((Claim::Success(session), redeemer)) => {
+            api.redeemed.replace(
+                wordperch_crypto::tokens::verifier(&session),
+                redeemer,
+                wordperch_store::now(),
+            );
             let reply = private_json(StatusCode::CREATED, &serde_json::json!({ "state": "owner_ready" }));
             let cookie = Cookie {
                 name: "wordperch-owner",
@@ -84,9 +99,9 @@ pub(super) async fn claim<S: Services>(api: &Arc<Api<S>>, request: Request) -> R
             };
             cookie_first(reply, &cookie)
         }
-        Ok(Claim::Invalid) => error(StatusCode::UNAUTHORIZED, "claim_invalid_or_expired"),
-        Ok(Claim::Unavailable) => error(StatusCode::CONFLICT, "owner_exists"),
-        Ok(Claim::RateLimited) => error(StatusCode::TOO_MANY_REQUESTS, "issue_new_claim_code"),
+        Ok((Claim::Invalid, _)) => error(StatusCode::UNAUTHORIZED, "claim_invalid_or_expired"),
+        Ok((Claim::Unavailable, _)) => error(StatusCode::CONFLICT, "owner_exists"),
+        Ok((Claim::RateLimited, _)) => error(StatusCode::TOO_MANY_REQUESTS, "issue_new_claim_code"),
         Err(e) => failure(&e),
     }
 }

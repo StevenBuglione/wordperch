@@ -1,4 +1,21 @@
 import '../data/api.dart';
+import '../data/biometrics.dart';
+
+class SampleFace implements Biometrics, KeptSecrets {
+  final _kept = <String, String>{};
+  @override
+  Future<BiometricKind> available() async => BiometricKind.face;
+  @override
+  Future<bool> confirm(String reason) async => true;
+  @override
+  Future<void> keep(String name, String secret) async => _kept[name] = secret;
+  @override
+  Future<String?> release(String name, String reason) async => _kept[name];
+  @override
+  Future<void> forget(String name) async => _kept.remove(name);
+  @override
+  Future<bool> kept(String name) async => _kept.containsKey(name);
+}
 
 class SampleDevices {
   SampleDevices(this.state);
@@ -7,7 +24,8 @@ class SampleDevices {
   late bool trusted = linked && state != 'newPhone';
   late bool asking = state == 'approval';
   late bool open = state == 'owner';
-  bool asked = false;
+  late final bool newOwner = state == 'newOwner';
+  bool asked = false, redeemed = false, _keepsSecret = false;
   static final int _now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
   static final notice = <String, dynamic>{
     'id': 'sign-in:tablet',
@@ -79,9 +97,11 @@ class SampleDevices {
           'open': open,
           'canLink': open && !linked,
           'canAsk': linked && !trusted,
-          'password': true,
+          'password': !newOwner,
           'passkey': false,
-          'deviceSecret': false,
+          'deviceSecret': _keepsSecret,
+          'afterCode': redeemed && !linked,
+          'unclaimed': !linked && (newOwner || state == 'owner'),
           if (asked) 'approval': _approval,
         };
       case ('POST', 'me/admin/open') when trusted:
@@ -112,7 +132,9 @@ class SampleDevices {
       case ('POST', 'admin/link'):
         if (body['password'] == 'wrong') return null;
         linked = trusted = true;
-        return <String, dynamic>{};
+        redeemed = false;
+        _keepsSecret = newOwner && body['deviceSecret'] == true;
+        return <String, dynamic>{if (_keepsSecret) 'deviceSecret': 'k' * 43};
       case ('DELETE', 'admin/link') || ('DELETE', 'admin/trusted-devices/here'):
         linked = trusted = false;
         return true;

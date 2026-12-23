@@ -27,6 +27,7 @@ admin_trust::trait AdminTrust< D : Db >::fn finish (tx : & D :: Tx < '_ > , toke
 admin_trust::trait AdminTrust< D : Db >::fn link (tx : & D :: Tx < '_ > , owner : Option < & str > , token : Option < & str > , confirmed : & Confirmed , with_secret : bool , now : i64 ,) -> Result < Option < String > , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn linked_accounts (db : & D :: Conn) -> Result < Vec < String > , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn open (store : & D :: Store , token : Option < & str > , proof : Proof < '_ > , new_secret : bool , now : i64 ,) -> Result < Opened , D :: Failure >
+admin_trust::trait AdminTrust< D : Db >::fn redeemer (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Option < Confirmed > , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn trusted (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Vec < Trusted > , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn unlink (tx : & D :: Tx < '_ > , now : i64) -> Result < () , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn waiting (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Vec < Waiting > , D :: Failure >
@@ -310,6 +311,13 @@ reading_apps::trait ReadingApps< D : Db >::fn list (db : & D :: Conn , principal
 reading_apps::trait ReadingApps< D : Db >::fn password (db : & D :: Conn , login : & str , connection : & str) -> Result < Option < Login > , D :: Failure >
 reading_apps::trait ReadingApps< D : Db >::fn revoke (db : & D :: Conn , principal : & str , id : & str , now : i64) -> Result < () , D :: Failure >
 reading_apps::trait ReadingApps< D : Db >::fn used (db : & D :: Conn , password : & str , now : i64) -> Result < () , D :: Failure >
+redeemed::# [derive (Default)] pub struct RedeemedCode (Mutex < Option < Redeemed > >) ;
+redeemed::const LINK_AFTER_CODE_SECONDS: i64
+redeemed::impl RedeemedCode : fmt :: Debug
+redeemed::impl RedeemedCode::fn fmt (& self , f : & mut fmt :: Formatter < '_ >) -> fmt :: Result
+redeemed::impl RedeemedCode::fn replace (& self , owner : [u8 ; 32] , reader : Option < Confirmed > , now : i64)
+redeemed::impl RedeemedCode::fn take (& self , owner : & [u8 ; 32] , session : & [u8 ; 32] , now : i64) -> Option < Confirmed >
+redeemed::impl RedeemedCode::fn waits (& self , owner : & [u8 ; 32] , session : & [u8 ; 32] , now : i64) -> bool
 trait Common< D : Db >
 trait Common< D : Db >::fn token_shaped (token : & str) -> bool
 upstream::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum KeyFailure { Reader (& 'static str) , Unexpected , }

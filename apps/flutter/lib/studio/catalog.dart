@@ -55,7 +55,7 @@ const scenes = <String, Entry>{
   'draft': ('Write', 'Finish a draft', ['finish-note', 'desk']),
   'placeNotes': ('Write', 'Review passages', ['place-notes', 'test']),
   'versions': ('Write', 'Revision history', ['note-history', 'n']),
-  'profile': ('Manage', 'Account menu', []),
+  'profile': ('Manage', 'Account', []),
   'quick': ('Manage', 'Quick settings', []),
   'signin': ('Manage', 'Sign in', []),
   'readingPrefs': ('Manage', 'Reading settings', ['settings', 'reading']),
@@ -106,6 +106,7 @@ const states = {
   'noAccount': 'No AI account',
   'trustedPhone': 'Phone that opens Your server',
   'newPhone': 'New phone for the admin',
+  'newOwner': 'Owner who hasn’t entered a code',
   'approval': 'Another phone asks',
 };
 const privateJourneys = {'From passage to note'};

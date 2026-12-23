@@ -4211,6 +4211,38 @@
     "en": "Another account is already the admin",
     "es": "Otra cuenta ya es la administradora"
   },
+  "newAdminTitle": {
+    "en": "Make %1$s the admin of this server?",
+    "es": "¿Quieres que %1$s administre este servidor?"
+  },
+  "newAdminNote": {
+    "en": "Your server will always be in Settings on this phone. It opens with %1$s, so you won’t need another code.",
+    "es": "Tu servidor estará siempre en Ajustes en este teléfono. Se abre con %1$s, así que no necesitarás otro código."
+  },
+  "newAdminConfirm": {
+    "en": "Make %1$s the admin",
+    "es": "Que %1$s administre"
+  },
+  "newAdminDone": {
+    "en": "%1$s is the admin now",
+    "es": "Ahora administra %1$s"
+  },
+  "newAdminLate": {
+    "en": "The code counts for five minutes. Enter a new one to finish.",
+    "es": "El código sirve durante cinco minutos. Escribe uno nuevo para terminar."
+  },
+  "newAdminOpenTitle": {
+    "en": "Your server is open",
+    "es": "Tu servidor está abierto"
+  },
+  "newAdminOpenNote": {
+    "en": "This phone has no Face ID or fingerprint set up, so it can’t keep your server open for good. When this sign-in ends, enter a new code. To skip that, set up Face ID or a fingerprint in the phone’s settings first.",
+    "es": "Este teléfono no tiene configurado Face ID ni una huella, así que no puede mantener el acceso para siempre. Cuando termine esta sesión, escribe un código nuevo. Para evitarlo, configura antes Face ID o una huella en los ajustes del teléfono."
+  },
+  "newAdminNewCode": {
+    "en": "Takes a new server code. Then this account opens Your server without one.",
+    "es": "Necesita un código nuevo del servidor. Después, esta cuenta abrirá Tu servidor sin código."
+  },
   "adminTrustedDevices": {
     "en": "Devices that open Your server",
     "es": "Dispositivos que abren Tu servidor"
@@ -4262,6 +4294,14 @@
   "phoneYourServer": {
     "en": "Your server",
     "es": "Tu servidor"
+  },
+  "phoneRunServer": {
+    "en": "I run this server",
+    "es": "Yo administro este servidor"
+  },
+  "phoneRunServerNote": {
+    "en": "Takes a one-time code from the computer that runs it.",
+    "es": "Necesita un código de un solo uso del equipo donde funciona."
   },
   "phoneAdvanced": {
     "en": "Advanced",

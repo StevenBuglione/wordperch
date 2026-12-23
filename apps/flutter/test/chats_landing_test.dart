@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/chats/group.dart';
 import 'package:wordperch_playground/reader/chats/line.dart';
+import 'package:wordperch_playground/reader/chats/rooms.dart';
 import 'package:wordperch_playground/reader/chats/stage.dart';
+import 'package:wordperch_playground/reader/composer/composer.dart';
 import 'package:wordperch_playground/studio/chat_preview/server.dart';
 
 import 'support/phone_tour.dart';
@@ -31,46 +33,66 @@ int linesIn(Finder group) => find
 void main() {
   setUpAll(PhoneTour.loadFonts);
 
-  testWidgets('the Chats tab opens the list', (tester) async {
+  testWidgets('the Chats tab opens the composer', (tester) async {
     await PhoneTour.run(tester, screen: phone, (tour) async {
       await tour.tap('Chats');
-      expect(stage(tour).history, isTrue);
-      expect(find.text('A World of Tides').hitTestable(), findsWidgets);
-    });
-  });
-
-  testWidgets('an empty new chat gives way to the list', (tester) async {
-    await PhoneTour.run(tester, screen: phone, (tour) async {
-      await tour.tap('Chats');
-      stage(tour).rooms.write();
-      stage(tour).toggleHistory(false);
-      await tour.settle();
       expect(stage(tour).history, isFalse);
-      stage(tour).rooms.desk.writing.value = false;
-      await tour.settle();
-      await tour.tap('Home');
-      await tour.tap('Chats');
-      expect(stage(tour).history, isTrue);
+      expect(find.byType(Composer).hitTestable(), findsOneWidget);
     });
   });
 
-  testWidgets('unsent words and an open chat stay where they were', (
+  testWidgets('the Chats tab leaves the list and a book’s page', (
     tester,
   ) async {
     await PhoneTour.run(tester, screen: phone, (tour) async {
       await tour.tap('Chats');
       final rooms = stage(tour).rooms;
-      stage(tour).toggleHistory(false);
       rooms.desk
         ..fresh()
         ..write('Who drew the second map?');
-      await tour.settle();
+      for (final leave in [
+        () => tour.tap('Chats'),
+        () async {
+          await tour.tap('Home');
+          await tour.tap('Chats');
+        },
+      ]) {
+        for (final room in [null, const BookRoom('test', 'A World of Tides')]) {
+          stage(tour).toggleHistory(true);
+          await tour.settle();
+          if (room != null) {
+            tester.state<ChatStageState>(find.byType(ChatStage)).enter(room);
+            await tour.settle();
+            rooms.desk.writing.value = false;
+            await tour.settle();
+          }
+          await leave();
+          expect(stage(tour).history, isFalse);
+          expect(rooms.room, isNull);
+          expect(rooms.desk.writing.value, isTrue);
+          expect(rooms.desk.draft.text, 'Who drew the second map?');
+        }
+      }
       await tour.tap('Show tabs');
-      await tour.tap('Home');
       await tour.tap('Chats');
       expect(stage(tour).history, isFalse);
+      expect(rooms.desk.writing.value, isTrue);
       expect(rooms.desk.draft.text, 'Who drew the second map?');
+    });
+  });
 
+  testWidgets('a link to the list still opens the list', (tester) async {
+    await PhoneTour.run(tester, screen: phone, (tour) async {
+      await tour.visit(const ['chats']);
+      expect(stage(tour).history, isTrue);
+      expect(find.text('A World of Tides').hitTestable(), findsWidgets);
+    });
+  });
+
+  testWidgets('an open chat stays where it was', (tester) async {
+    await PhoneTour.run(tester, screen: phone, (tour) async {
+      await tour.tap('Chats');
+      final rooms = stage(tour).rooms;
       unawaited(rooms.desk.open('estuary'));
       await tour.settle();
       if (find.text('Home').hitTestable().evaluate().isEmpty) {
@@ -89,7 +111,7 @@ void main() {
       screen: phone,
       chats: ChatPreviewState()..history = SampleHistory.heavy,
       (tour) async {
-        await tour.tap('Chats');
+        await tour.visit(const ['chats']);
         final busy = groupOf('44 more'), loose = groupOf('Not about a book');
         expect(linesIn(busy), 3);
         expect(linesIn(loose), 4);
@@ -112,7 +134,7 @@ void main() {
         screen: phone,
         chats: ChatPreviewState()..history = SampleHistory.heavyLoose,
         (tour) async {
-          await tour.tap('Chats');
+          await tour.visit(const ['chats']);
           final loose = groupOf('Not about a book'), busy = groupOf('44 more');
           expect(tester.widget<ChatGroupView>(loose).first, isTrue);
           expect(tester.widget<ChatGroupView>(busy).first, isTrue);

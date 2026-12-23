@@ -10412,6 +10412,11 @@
             "type": "boolean",
             "description": "Whether the open administration here can link this account and trust this device"
           },
+          "afterCode": {
+            "type": "boolean",
+            "description": "Whether a server code entered in this sign-in moments ago can link it without a password"
+          },
+          "unclaimed": {"type": "boolean", "description": "Whether no reading account is the admin yet"},
           "canAsk": {"type": "boolean", "description": "Whether another trusted device can approve this one"},
           "password": {"type": "boolean", "description": "Whether the account has a WordPerch password to confirm with"},
           "passkey": {"type": "boolean", "description": "Whether the account has a passkey to confirm with"},
@@ -10788,12 +10793,17 @@
       "AdminTrustRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["password", "deviceSecret"],
+        "description": "Exactly one of password and afterCode",
+        "required": ["deviceSecret"],
         "properties": {
           "password": {
             "type": "string",
             "description": "The password of the reading account being linked, entered now",
             "maxLength": 1024
+          },
+          "afterCode": {
+            "type": "boolean",
+            "description": "Use the server code entered in this sign-in within the last five minutes, once"
           },
           "deviceSecret": {
             "type": "boolean",

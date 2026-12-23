@@ -47,7 +47,7 @@ def verify(engine, width, height):
                 page.reload()
                 accessible(page)
                 composer()
-                click(page, "All chats")
+            click(page, "All chats")
             expect(page).to_have_url(re.compile("#/chats$"))
             saved = page.get_by_role("button", name=re.compile("^Ferry crossing, (Pinned, )?" + ("The Lantern" if width < 600 else "Ask")))
             expect(saved).to_be_visible()

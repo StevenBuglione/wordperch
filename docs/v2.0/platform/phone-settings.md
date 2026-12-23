@@ -2,20 +2,31 @@
 
 Phones have one short Settings page ([#318](https://github.com/StevenBuglione/wordperch/issues/318)). Tablets, the web and TV keep their earlier pages until they get their own review, so instructions elsewhere in these documents that name those pages still hold there. This page says where each thing is on a phone.
 
-An admin sees eight rows. Everyone else sees seven, without Your server.
+Tapping your picture at the top of a page opens it. A red dot on the picture means the Inbox has something new. The count comes from the last time the app read the Inbox, so the dot adds no requests of its own.
+
+An admin sees ten rows. Everyone else sees nine, without Your server.
 
 | Row | What it holds |
 | --- | --- |
 | Account | Profile, sign-in, passkeys, [App lock](app-lock.md), **Your data**, sign out. **Advanced** has the reader's own automations and scripts. |
+| Inbox | New books, guides, replies and sign-in notices, with the number not read yet. |
+| Reading activity | Time read, streaks, finished books and goals. |
 | Theme & text | App theme, text size, font, the reader's own fonts, Focus theme, language, and switches for what the device can't tell us. |
 | AI & voice | AI accounts, one model, live voice and its voice, what AI has read, other AI apps. Setting up voice shows only while there is no voice agent, and speaking a question only when this phone can’t do it. Listen’s own controls set its voice and speed. |
 | Devices | Phones, browsers and TVs signed in to this account. |
 | Notifications | On or off for each kind of news, a daily reminder and alerts on this phone. |
 | Library & downloads | The server's address, connected libraries, saved books, reading apps. **Plugin access** shows once the admin allows a plugin. |
 | Your server | Admins only. See below. |
+| I run this server | Only while the server has no admin account. Opens the page that takes a server code. Once somebody is the admin it moves to the end of Help. |
 | Help | Contact the admin, the version, licenses. |
 
 Spacing, margins and alignment are in the book's **Aa** menu only.
+
+## Who sees Your server
+
+The row shows when this phone has administration open, or when the account signed in is the server's admin. It stays after administration closes, and Face ID opens it again. `ServerStanding` in `settings_map.dart` decides, from the administration session and from `GET me/admin`. **I run this server** grants nothing. It leads to the same code page as before.
+
+After the code, the phone asks **Make Sam the admin of this server?** One tap links the account signed in on the phone, even one that signs in through Kavita and has no WordPerch password. A phone without Face ID or a fingerprint, on an account without a WordPerch password, can't keep the access. It says so, stays open until the owner's sign-in ends, and takes a new code after that. [Signed-in devices and administration](devices.md#opening-your-server) has the rules.
 
 ## Your server
 
@@ -54,7 +65,7 @@ Old links such as `#/settings/privacy` and `#/admin/home` open the page that has
 
 [settings_map.dart](../../../apps/flutter/lib/domain/settings_map.dart) lists the rows, every phone setting and the old links. [owner_place.dart](../../../apps/flutter/lib/domain/owner_place.dart) lists the admin pages and which requests each admin task makes. `test/phone_settings_test.dart` fails when:
 
-- the menu isn't eight rows for an admin and seven for everyone else;
+- the menu isn't ten rows for an admin and nine for everyone else;
 - a setting is missing, or is on two pages;
 - a page under `lib/reader/admin` makes an admin request that no phone task lists, or a task's page can't make its request;
 - a technical word such as "registry" or "webhook" appears outside Advanced.

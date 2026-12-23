@@ -105,7 +105,7 @@ Opening a book normally prefers the reader’s previous mode for that book (`rea
 
 ## Library and Home
 
-Home keeps the server’s featured book centered. Resume opens the last reading mode and Details opens the book. Continue reading and Recently added have their own cover rails. A saved shelf order wins over the default order. Search and the account menu sit above the cover on phones. Inbox is in the account menu. Turn on the mobile resume strip in Personalize if you want it in the library. Tablets and wider displays keep the tab bar at the top. On TV, Down from the selected Home tab goes to the primary reading action. Down from the selected Notebook tab reaches Highlights.
+Home keeps the server’s featured book centered. Resume opens the last reading mode and Details opens the book. Continue reading and Recently added have their own cover rails. A saved shelf order wins over the default order. Search and the reader's picture sit above the cover on phones. The picture opens Settings, which holds Inbox. Turn on the mobile resume strip in Personalize if you want it in the library. Tablets and wider displays keep the tab bar at the top. On TV, Down from the selected Home tab goes to the primary reading action. Down from the selected Notebook tab reaches Highlights.
 
 Settings → Personalize uses the existing device-local `appearance.v1` object. The navigation options control the initial tab, labels, order, Series and Authors, the mobile resume strip and the Chat shortcut. Reordering keeps hidden destinations in place. A change preserves unrelated player and Notebook fields. No part of this device preference belongs in a server update.
 
@@ -135,7 +135,7 @@ The last page exposes the existing completion and Look back controls. Only the s
 
 ## Chats
 
-On a phone, the Chats tab opens the list of chats. On wider screens it opens with an empty draft. A book in progress can appear as a suggestion. Selecting it adds the book and checkpoint to the draft. Catch me up and Who’s who prepare editable questions with that scope. Sending is a separate action. Removing the book keeps the draft. Chats groups saved conversations by pin and date. The phone model selector sits above the single-row composer. On a wide display it sits inside the composer. The paired display uses its remote and on-screen keyboard. Opening a reader link never submits a question.
+On a phone, the Chats tab opens the composer with the current chat. **All chats** opens the list. On wider screens it opens with an empty draft. A book in progress can appear as a suggestion. Selecting it adds the book and checkpoint to the draft. Catch me up and Who’s who prepare editable questions with that scope. Sending is a separate action. Removing the book keeps the draft. Chats groups saved conversations by pin and date. The phone model selector sits above the single-row composer. On a wide display it sits inside the composer. The paired display uses its remote and on-screen keyboard. Opening a reader link never submits a question.
 
 In the reader, Ask opens a sheet below 840 logical pixels and docks on wider screens. The native tablet docks on the leading edge. The browser docks on the trailing edge. An existing `ask.pane` preference can reopen the floating layout. The book, chat and draft stay mounted as the reader resizes, minimizes and expands the conversation. TV offers Ask about this page in the reading controls and opens a full chat without selection.
 
@@ -169,7 +169,7 @@ Phones and phone-width windows use the redesigned chat. Wider windows, tablets a
 - **Place in a chat.** `ChatPlace` in `lib/reader/composer/place.dart` keeps the page where the reader left it. A new question starts at the top. While the reader is scrolled up, or has opened the thinking of an answer, growth below doesn't move the page. The events carry no history, so after a lost connection the app stops adding to an answer it has only part of and shows the whole answer when it is saved.
 - **Write button.** `lib/reader/composer/write_button.dart` is the round button beside the tabs. It goes back to the chat just left when that chat has unsent text, then to an unsent new chat, then to an empty one. During a call it shows the voice and returns to the call.
 - **Swipe.** A swipe from the trailing edge brings back the chat just left, with or without text. Android can claim that edge for its own Back, so the write button and the row have to be enough without it.
-- **Opening.** The Chats tab shows the list. It returns to a chat, a draft or a call only when one was left open, so an empty new chat never hides the list. `nothingOpen` in `workspace.dart` decides.
+- **Opening.** The Chats tab always shows the composer with the chat left open, from another tab and from the list or a book's page. Unsent text stays. **All chats** in the chat opens the list, and a link to `chats` still opens it. `composeChat` in `workspace.dart` decides.
 - **Few books, many chats.** With three groups or fewer, each book shows its two next chats beside the cover before the "44 more" line. The first book keeps the large cover even when the newest chat is about no book.
 - **Chats about no book.** They share one group named "Not about a book", with the newest four in full and the rest behind "13 more", which unfolds in place.
 - **Color.** `ChatsLight` takes the first of the leading books that has a picture, then the book being read, so a missing cover doesn't leave the page plain.
@@ -564,7 +564,7 @@ Author pages filter large catalogs locally. The series page uses the server’s 
 
 ### Account, activity and notifications
 
-The account menu opens Inbox and Reading activity directly. Inbox never displays the body of a reply waiting for a later chapter. Reading activity groups daily minutes, streaks, totals and each book’s finish dates. The charts use the device’s current UTC offset. Goal edits include the revision on screen. Reload after a conflict before submitting another edit.
+On a phone, the reader's picture opens Settings, where Inbox and Reading activity have their own rows. The account menu on wider screens opens both directly. Inbox never displays the body of a reply waiting for a later chapter. Reading activity groups daily minutes, streaks, totals and each book’s finish dates. The charts use the device’s current UTC offset. Goal edits include the revision on screen. Reload after a conflict before submitting another edit.
 
 Settings opens the server-backed preferences, data counts, AI reading log, administrator feedback, library accounts and device list. Each preference update sends only one choice. The server stores alert routing and reminder choices. Only a reader session offers linking additional libraries, clearing question history and editing goals or finish dates. TV uses the paired display endpoints.
 

@@ -131,6 +131,13 @@ class ChatRooms extends ChangeNotifier {
     desk.fresh();
   }
 
+  void resume() {
+    if (room != null) return leave();
+    if (removed == null || removed?.id != desk.place) return;
+    unawaited(finish());
+    desk.renew();
+  }
+
   void depart() {
     from = desk.place;
     through = room == null;

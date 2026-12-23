@@ -444,3 +444,28 @@ fn a_device_without_a_secret_needs_an_account_password() {
     assert_eq!(code(guess), "admin_proof_rejected");
     admin_trust::open(&store, Some(&token), Proof::DeviceSecret(&secret), false, NOW).unwrap();
 }
+
+#[test]
+fn a_code_counts_for_the_reader_who_entered_it_unless_someone_else_is_the_admin() {
+    let home = home();
+    let (bob, _) = enrolled(&home.store, "bob");
+    arrived(&home.store, &bob, "phone", "Bob\u{2019}s phone");
+    let redeemer = |token: Option<&str>, at| {
+        home.store
+            .read(|db| admin_trust::redeemer(db, token, at))
+            .unwrap()
+            .map(|who| (who.principal, who.session))
+    };
+    let ada = Some((home.principal.clone(), verifier(&home.phone)));
+    assert_eq!(redeemer(Some(&home.phone), NOW), ada);
+    assert_eq!(redeemer(Some(&bob), NOW), None, "another account is the admin");
+    home.store.write(|tx| admin_trust::unlink(tx, NOW)).unwrap();
+    assert_eq!(redeemer(Some(&bob), NOW).unwrap().1, verifier(&bob));
+    let tv = home.second_phone();
+    arrived(&home.store, &tv, "tv", "Living room");
+    for nobody in [None, Some(tv.as_str()), Some(home.owner.as_str()), Some("short")] {
+        assert_eq!(redeemer(nobody, NOW), None);
+    }
+    home.store.write(|tx| reader::sign_out(tx, &bob)).unwrap();
+    assert_eq!(redeemer(Some(&bob), NOW), None);
+}

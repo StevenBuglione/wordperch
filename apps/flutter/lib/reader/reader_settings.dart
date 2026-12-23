@@ -63,7 +63,7 @@ class _ReaderSettingsState extends State<ReaderSettings> {
 
   @override
   Widget build(BuildContext context) => displayOf(context).mobile
-      ? PhoneSettings(session, initial: widget.initial)
+      ? PhoneSettings(session, open: widget.open, initial: widget.initial)
       : _wide(context);
 
   Widget _wide(BuildContext context) {

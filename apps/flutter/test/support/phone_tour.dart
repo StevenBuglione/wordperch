@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -9,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/biometrics.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/device_storage.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
@@ -22,6 +24,7 @@ import 'package:wordperch_playground/reader/shelves.dart';
 import 'package:wordperch_playground/studio/chat_preview/server.dart';
 import 'package:wordperch_playground/studio/library.dart';
 import 'package:wordperch_playground/studio/music/replies.dart';
+import 'package:wordperch_playground/studio/sample_devices.dart';
 
 import 'page_measure.dart';
 
@@ -99,7 +102,7 @@ class PhoneTour {
       'mode': appearance,
       ...settings,
     });
-    await storage.isolate(() async {
+    Future<void> visit() async {
       final library = StudioLibrary(
         state,
         signedOut: signedOut,
@@ -136,7 +139,11 @@ class PhoneTour {
         await tester.pump(const Duration(seconds: 31));
         api.close();
       }
-    });
+    }
+
+    await storage.isolate(
+      () => runZoned(visit, zoneValues: {Biometrics: SampleFace()}),
+    );
   }
 
   LibrarySession get session =>

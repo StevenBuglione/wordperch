@@ -6,7 +6,7 @@ const pairing = (() => {
     'Explore the account menu':['quick','profile','settings','accessibility','settings','home'],
     'Review display preferences':['accessibility','personalize','settings'],
     'Explore while listening':['guideMenu','listenXray','listenPerson','listenXray','listen','listenMore','listenXray'],
-    'Explore settings':['quick','profile','settings','readingPrefs','sizeChoices','readingPrefs','settings',
+    'Explore settings':['settings','settings','settings','settings','readingPrefs','sizeChoices','readingPrefs','settings',
       'settings','settings','home','profile'],
     'Read from Home':['details','bookInformation','bookNotes','details','reader','controls','mode','listen','playing','dockedBook','mini','compactBar','playing','playing','listen','shelfReturn'],
     'Follow a connection':['person','person','person','reader'],

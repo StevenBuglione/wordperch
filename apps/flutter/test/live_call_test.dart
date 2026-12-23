@@ -89,7 +89,7 @@ void main() {
       textScale: textScale,
       around: line.around,
       (tour) async {
-        await tour.steps(['Chats', 'Write a question']);
+        await tour.steps(['Chats']);
         await tour.settle(10);
         await photograph(tour, 'call-0-composer');
         await tour.tap('Talk');

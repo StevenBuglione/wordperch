@@ -11,11 +11,12 @@ const readerTours = {
     ['tools','Open player controls'],['return','Reopen X-Ray']
   ]},
   profile: {name:'Explore settings', command:'accountMenu', actions:[
-    ['shortcuts','Open quick settings'],['return','Go back to Account'],
-    ['settings','Open all settings'],['reading','Check theme and text'],
+    ['inbox','Open Inbox'],['inboxBack','Return to Settings'],
+    ['activity','Look at Reading activity'],['activityBack','Return to Settings'],
+    ['reading','Check theme and text'],
     ['textSize','Review text sizes'],['sizeBack','Keep your text size'],['back','Back to Settings'],
     ['news','Open Notifications'],['newsBack','Return to Settings'],
-    ['close','Close Settings'],['reopen','Return to Account']
+    ['close','Close Settings'],['reopen','Open Settings again']
   ]},
   ask: {name:'Prepare a question', command:'askDraft', actions:[
     ['books','Choose a book'],['prompt','Draft a question'],['models','Review models'],

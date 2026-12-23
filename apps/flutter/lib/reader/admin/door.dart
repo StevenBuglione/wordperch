@@ -17,11 +17,18 @@ import '../lock/scope.dart';
 import '../phone_sign_in.dart';
 import '../settings/item.dart';
 import '../settings/phone_rows.dart';
+import 'new_admin.dart';
 import 'owner_sign_in.dart';
 
 class AdminEntrance extends StatefulWidget {
-  const AdminEntrance(this.access, {required this.entered, super.key});
+  const AdminEntrance(
+    this.access, {
+    required this.entered,
+    this.byCode = false,
+    super.key,
+  });
   final Access access;
+  final bool byCode;
   final VoidCallback entered;
   @override
   State<AdminEntrance> createState() => _AdminEntrance();
@@ -34,8 +41,9 @@ class _AdminEntrance extends State<AdminEntrance> {
   BiometricKind kind = BiometricKind.none;
   Timer? next;
   String? problem;
-  bool loading = true, busy = false, code = false;
-  String? waiting;
+  bool loading = true, busy = false;
+  late bool code = widget.byCode;
+  String? waiting, reader;
 
   @override
   void initState() {
@@ -70,7 +78,7 @@ class _AdminEntrance extends State<AdminEntrance> {
     });
     if (waiting != null) {
       follow();
-    } else if (found != null && found.trusted && found.deviceSecret) {
+    } else if (!code && found != null && found.trusted && found.deviceSecret) {
       await lock?.whenOpen();
       await open();
     }
@@ -125,6 +133,28 @@ class _AdminEntrance extends State<AdminEntrance> {
     if (!mounted) return;
     Haptics.commit();
     widget.entered();
+  }
+
+  Future<void> redeemed() async {
+    String? name;
+    AdminAccess? latest;
+    if (displayOf(context).mobile) {
+      try {
+        latest = await door.access();
+        if (latest?.afterCode == true) {
+          name = (await widget.access.restore())?.name;
+        }
+      } on Object catch (_) {}
+    }
+    if (!mounted) return;
+    if (name == null) {
+      widget.entered();
+      return;
+    }
+    setState(() {
+      access = latest;
+      reader = name;
+    });
   }
 
   Future<void> ask() => run(() async {
@@ -193,11 +223,24 @@ class _AdminEntrance extends State<AdminEntrance> {
       );
     }
     final held = access;
+    if (reader case final name?) {
+      return NewAdmin(
+        door,
+        name,
+        kind: kind,
+        password: held?.password ?? false,
+        done: widget.entered,
+        newCode: () => setState(() {
+          reader = null;
+          code = true;
+        }),
+      );
+    }
     if (code ||
         held == null ||
         !held.linked ||
         !held.trusted && !held.canAsk && waiting == null) {
-      return OwnerSignIn(widget.access, entered: widget.entered);
+      return OwnerSignIn(widget.access, entered: () => unawaited(redeemed()));
     }
     final w = context.words;
     final tones = Tones.of(context);

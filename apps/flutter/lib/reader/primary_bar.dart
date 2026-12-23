@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/personalization.dart';
@@ -138,9 +139,10 @@ class PrimaryBar extends StatelessWidget {
 }
 
 class AccountBadge extends StatelessWidget {
-  const AccountBadge(this.name, this.open, {super.key});
+  const AccountBadge(this.name, this.open, {this.unread, super.key});
   final String name;
   final VoidCallback open;
+  final ValueListenable<int>? unread;
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
@@ -149,15 +151,49 @@ class AccountBadge extends StatelessWidget {
         : d.tabletTools
         ? 48.0
         : 44.0;
-    return Semantics(
+    final portrait = AccountPortrait(name, size);
+    Widget badge(int count) => Semantics(
       container: true,
+      value: count > 0 ? context.words.libraryInboxNew(count, count) : null,
       child: Press(
         context.words.settingsAccount,
         open,
-        AccountPortrait(name, size),
+        count > 0
+            ? Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  portrait,
+                  const PositionedDirectional(
+                    top: -1,
+                    end: -1,
+                    child: _UnreadDot(),
+                  ),
+                ],
+              )
+            : portrait,
       ),
     );
+    return unread == null
+        ? badge(0)
+        : ValueListenableBuilder(
+            valueListenable: unread!,
+            builder: (_, count, _) => badge(count),
+          );
   }
+}
+
+class _UnreadDot extends StatelessWidget {
+  const _UnreadDot();
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 13,
+    height: 13,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: unreadRed,
+      border: Border.all(color: Tones.of(context).navigationCanvas, width: 2),
+    ),
+  );
 }
 
 class AccountPortrait extends StatelessWidget {

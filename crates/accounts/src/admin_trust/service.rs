@@ -36,6 +36,11 @@ impl wordperch_accounts_api::admin_trust::AdminTrust<Sqlite> for crate::Accounts
     }
 
     #[inline]
+    fn redeemer(db: &Connection, token: Option<&str>, now: i64) -> Result<Option<Confirmed>> {
+        super::redeemer(db, token, now)
+    }
+
+    #[inline]
     fn unlink(tx: &Transaction<'_>, now: i64) -> Result<()> {
         super::unlink(tx, now)
     }
