@@ -1,23 +1,69 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
 import 'package:flutter/animation.dart';
 
 abstract final class PortraitDock {
   static const tabs = 62.0;
   static const gap = 8.0;
   static const height = 48.0;
+  static const limit = 440.0;
   static const lift = tabs + gap;
   static const expanded = lift + height;
   static const inset = (tabs - height) / 2;
-  static const duration = 350;
-  static const narrow = Interval(0, .82, curve: Cubic(.28, .3, .18, 1));
-  static const descend = Interval(.2, 1, curve: Cubic(.4, .04, .37, 1));
+  static const composer = 50.0;
+  static const beside = composer + gap;
+  static const tucked = Rect.fromLTWH(
+    0,
+    (tabs - composer) / 2,
+    composer,
+    composer,
+  );
+  static const _shrink = Interval(0, .8, curve: Curves.easeInOut);
+  static const _descend = Interval(.2, 1, curve: Curves.easeInOut);
 
-  static double edge(double width) => ((width - 360) / 10 + 16).clamp(16, 20);
+  static double edge(double width) => width < 360 ? 14 : 21;
 
-  static ({double bottom, double inset}) player(double width, double fold) => (
-    bottom: lift + (inset - lift) * descend.transform(fold),
-    inset: playerInset(width) * narrow.transform(fold),
+  static double floor(double safe, {bool keyboard = false}) => keyboard
+      ? 10
+      : safe <= 0
+      ? 12
+      : safe <= 40
+      ? 21
+      : safe + gap;
+
+  static double _through(Interval part, double fold) => fold <= 0
+      ? fold
+      : fold >= 1
+      ? fold
+      : part.transform(fold);
+
+  static double shrink(double fold) => _through(_shrink, fold);
+  static double descend(double fold) => _through(_descend, fold);
+
+  static ({double bottom, double inset}) player(double fold) => (
+    bottom: lift + (inset - lift) * descend(fold),
+    inset: (height + inset + gap) * shrink(fold),
   );
 
-  static double playerInset(double width) =>
-      ((width - 168) / 2).clamp(height + inset + 4, height + inset + gap);
+  static Rect row(double width, double fold) {
+    final by = shrink(fold);
+    final tall = lerpDouble(tabs, height, by)!;
+    final wide = lerpDouble(width - tabs - gap, height, by)!;
+    return Rect.fromLTWH(inset * by, (tabs - tall) / 2, wide, tall);
+  }
+
+  static Rect search(double width, double fold) {
+    final by = shrink(fold);
+    final size = lerpDouble(tabs, height, by)!;
+    return Rect.fromLTWH(
+      width - inset * by - size,
+      (tabs - size) / 2,
+      size,
+      size,
+    );
+  }
+
+  static double melt(double part) =>
+      14 * math.sin(math.pi * part.clamp(0.0, 1.0));
 }

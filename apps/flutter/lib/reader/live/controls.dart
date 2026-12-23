@@ -39,7 +39,6 @@ class LiveControls extends StatefulWidget {
     required this.choose,
     required this.write,
     required this.foldable,
-    required this.ground,
     super.key,
   });
   final LiveTalk talk;
@@ -51,7 +50,6 @@ class LiveControls extends StatefulWidget {
   final VoidCallback? choose;
   final VoidCallback write;
   final bool foldable;
-  final GlobalKey ground;
 
   @override
   State<LiveControls> createState() => LiveControlsState();
@@ -62,7 +60,6 @@ class LiveControlsState extends State<LiveControls>
   late final unfold = AnimationController(vsync: this);
   late final glide = RectGlide(this, widget.orb);
   late final way = Listenable.merge([unfold, glide]);
-  StillBackdrop? backdrop;
   PanelPlan? _plan;
   Object? _drawn;
   List<Widget> _faces = const [];
@@ -132,7 +129,6 @@ class LiveControlsState extends State<LiveControls>
     folding?.cancel();
     unfold.dispose();
     glide.dispose();
-    backdrop?.dispose();
     super.dispose();
   }
 
@@ -154,9 +150,6 @@ class LiveControlsState extends State<LiveControls>
       open = to == 1;
       moving = true;
     });
-    if (backdrop == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _copyGround());
-    }
     final done = _still
         ? unfold.animateTo(to, duration: const Duration(milliseconds: 180))
         : unfold.animateWith(
@@ -176,23 +169,7 @@ class LiveControlsState extends State<LiveControls>
     );
   }
 
-  void _copyGround() {
-    if (!mounted || !moving || backdrop != null || !clearGlass(context)) return;
-    final copied = StillBackdrop.behind(
-      widget.ground,
-      dark: Tones.of(context) == Tones.phoneDark,
-    );
-    if (copied != null) setState(() => backdrop = copied);
-  }
-
-  void _arrive() {
-    final old = backdrop;
-    setState(() {
-      moving = false;
-      backdrop = null;
-    });
-    old?.dispose();
-  }
+  void _arrive() => setState(() => moving = false);
 
   void _wait() {
     folding?.cancel();
@@ -425,7 +402,6 @@ class LiveControlsState extends State<LiveControls>
               child: GrowingGlass(
                 motion: way,
                 shape: _shape,
-                backdrop: backdrop,
                 child: Flow(
                   delegate: _Emerging(
                     way,

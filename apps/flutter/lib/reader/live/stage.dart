@@ -52,7 +52,6 @@ class _LiveStageState extends State<LiveStage>
   bool wanted = false, writing = false, docked = false, barging = false;
   late bool choosing = talk.asking;
   double loud = 0, bargeUntil = 0;
-  final ground = GlobalKey();
   double sample = 0;
   bool fetching = false;
   Offset? held;
@@ -410,7 +409,6 @@ class _LiveStageState extends State<LiveStage>
             fit: StackFit.expand,
             children: [
               RepaintBoundary(
-                key: ground,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -488,7 +486,6 @@ class _LiveStageState extends State<LiveStage>
                     typed.requestFocus();
                   },
                   foldable: !choosing && !writing && wanted,
-                  ground: ground,
                 ),
               ),
               if (writing)

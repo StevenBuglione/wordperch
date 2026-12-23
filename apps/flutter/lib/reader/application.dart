@@ -28,6 +28,7 @@ import 'i18n/language.dart';
 import 'offline_home.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'pair_screen.dart';
+import 'portrait_dock.dart';
 import 'session_host.dart';
 import 'setup_page.dart';
 import 'signed_in_check.dart';
@@ -268,7 +269,14 @@ class _ReaderApplication extends State<ReaderApplication> {
   Widget _entry(BuildContext context) {
     final phone = displayOf(context).mobile;
     return _screen(
-      phone ? math.max(10.0, MediaQuery.paddingOf(context).bottom) : 0.0,
+      !phone
+          ? 0
+          : displayOf(context).short
+          ? math.max(10, MediaQuery.paddingOf(context).bottom)
+          : PortraitDock.floor(
+              MediaQuery.paddingOf(context).bottom,
+              keyboard: MediaQuery.viewInsetsOf(context).bottom > 0,
+            ),
       phone ? MediaQuery.viewInsetsOf(context) : null,
     );
   }
@@ -279,9 +287,17 @@ class _ReaderApplication extends State<ReaderApplication> {
       left: kept,
       top: kept,
       right: kept,
-      bottom: kept,
+      bottom: kept && !phone,
       minimum: EdgeInsets.only(bottom: kept ? safeBottom : 0),
-      child: page,
+      child: kept && phone
+          ? Builder(
+              builder: (context) => MediaQuery.removePadding(
+                context: context,
+                removeBottom: true,
+                child: page,
+              ),
+            )
+          : page,
     );
     return Scaffold(
       body: inside(

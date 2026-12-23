@@ -1,0 +1,447 @@
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'glass_look.dart';
+import 'glass_pane.dart';
+import 'haptics.dart';
+import 'motion.dart';
+import 'navigation_mark.dart';
+import 'phone_tab_places.dart';
+import 'press.dart';
+import 'tones.dart';
+import 'typography.dart';
+
+typedef DockButton = ({
+  String title,
+  IconData icon,
+  VoidCallback open,
+  bool selected,
+});
+
+class PhoneTabFold extends InheritedWidget {
+  const PhoneTabFold({
+    required this.motion,
+    required this.places,
+    required this.start,
+    required super.child,
+    super.key,
+  });
+  final Listenable motion;
+  final PhoneTabPlaces Function(double width) places;
+  final DockButton start;
+
+  static PhoneTabFold? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<PhoneTabFold>();
+
+  @override
+  bool updateShouldNotify(PhoneTabFold old) => true;
+}
+
+class PhoneTabs extends StatefulWidget {
+  const PhoneTabs({
+    required this.tabs,
+    required this.search,
+    required this.chosen,
+    required this.labels,
+    super.key,
+  });
+  final List<DockButton> tabs;
+  final DockButton? search;
+  final int chosen;
+  final bool labels;
+
+  @override
+  State<PhoneTabs> createState() => _PhoneTabsState();
+}
+
+class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
+  late final place = AnimationController.unbounded(
+    vsync: this,
+    value: math.max(0, widget.chosen).toDouble(),
+  );
+  late final shown = AnimationController.unbounded(
+    vsync: this,
+    value: widget.chosen < 0 ? 0 : 1,
+  );
+  late final held = AnimationController.unbounded(vsync: this);
+  int? pointer;
+  bool dragging = false;
+  int crossed = 0;
+
+  bool get still => MediaQuery.disableAnimationsOf(context);
+
+  @override
+  void didUpdateWidget(PhoneTabs old) {
+    super.didUpdateWidget(old);
+    if (old.chosen == widget.chosen || dragging) return;
+    if (widget.chosen >= 0) {
+      if (old.chosen < 0) {
+        place.value = widget.chosen.toDouble();
+      } else {
+        place.spring(widget.chosen.toDouble(), UiSpring.slide, still: still);
+      }
+    }
+    shown.spring(widget.chosen < 0 ? 0 : 1, UiSpring.press, still: still);
+  }
+
+  @override
+  void dispose() {
+    place.dispose();
+    shown.dispose();
+    held.dispose();
+    super.dispose();
+  }
+
+  double _at(double x, double width) {
+    final logical = Directionality.of(context) == TextDirection.rtl
+        ? width - x
+        : x;
+    return TabRow(width, widget.tabs.length).indexAt(logical);
+  }
+
+  void _begin(DragStartDetails event, double width) {
+    if (widget.chosen < 0) return;
+    dragging = true;
+    crossed = widget.chosen;
+    held.spring(1, UiSpring.press, still: still);
+    place.spring(
+      _at(event.localPosition.dx, width),
+      UiSpring.press,
+      still: still,
+    );
+  }
+
+  void _drag(DragUpdateDetails event, double width) {
+    if (!dragging) return;
+    final at = _at(event.localPosition.dx, width);
+    if (at.round() != crossed) {
+      crossed = at.round();
+      Haptics.select();
+    }
+    place.spring(at, UiSpring.follow, still: still);
+  }
+
+  void _end({bool choose = false}) {
+    if (!dragging) return;
+    dragging = false;
+    held.spring(0, UiSpring.slide, still: still);
+    final target = choose ? crossed : widget.chosen;
+    if (target >= 0) {
+      place.spring(target.toDouble(), UiSpring.slide, still: still);
+    }
+    if (choose && target != widget.chosen) widget.tabs[target].open();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final fold = PhoneTabFold.of(context);
+      return SizedBox(
+        height: PhoneTabPlaces.height,
+        width: box.maxWidth,
+        child: AnimatedBuilder(
+          animation: Listenable.merge([place, shown, held, fold?.motion]),
+          builder: (context, _) => _bar(
+            context,
+            fold?.places(box.maxWidth) ??
+                PhoneTabPlaces.open(
+                  box.maxWidth,
+                  search: widget.search != null,
+                ),
+            fold?.start,
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget _bar(BuildContext context, PhoneTabPlaces places, DockButton? start) {
+    final folded = places.folded.clamp(0.0, 1.0);
+    final row = places.row, look = places.search;
+    final search = widget.search;
+    final tone = Tones.of(context);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: GlassPane(
+              shapes: (size) => [
+                if (places.presence > 0)
+                  GlassShape(
+                    _directed(row, size.width),
+                    row.height / 2,
+                    presence: places.presence,
+                  ),
+                if (look != null)
+                  GlassShape(_directed(look, size.width), look.height / 2),
+              ],
+              melt: () => places.melt,
+            ),
+          ),
+        ),
+        if (places.presence > 0)
+          PositionedDirectional(
+            start: row.left,
+            top: row.top,
+            width: row.width,
+            height: row.height,
+            child: Opacity(
+              opacity: places.presence,
+              child: folded == 0
+                  ? _row(context, row.size, places.full, folded, start)
+                  : ClipRRect(
+                      borderRadius: BorderRadius.circular(row.height / 2),
+                      child: _row(
+                        context,
+                        row.size,
+                        places.full,
+                        folded,
+                        start,
+                      ),
+                    ),
+            ),
+          ),
+        if (look != null && search != null)
+          PositionedDirectional(
+            start: look.left,
+            top: look.top,
+            width: look.width,
+            height: look.height,
+            child: Semantics(
+              selected: search.selected,
+              child: Press(
+                search.title,
+                search.open,
+                Center(
+                  child: NavigationMark(
+                    search.icon,
+                    search.selected ? tabTint(tone) : tone.ink,
+                    26 - 2 * folded,
+                  ),
+                ),
+                grow: false,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Rect _directed(Rect rect, double width) =>
+      Directionality.of(context) == TextDirection.rtl
+      ? Rect.fromLTWH(width - rect.right, rect.top, rect.width, rect.height)
+      : rect;
+
+  Widget _row(
+    BuildContext context,
+    Size size,
+    double full,
+    double folded,
+    DockButton? start,
+  ) {
+    final tone = Tones.of(context);
+    final row = TabRow(full, widget.tabs.length);
+    final chosen = widget.chosen;
+    final gone = const Interval(.05, .5).transform(folded);
+    final lens = held.value.clamp(0.0, 1.0);
+    final bent = GlassLook.lens(context);
+    final speed = place.isAnimating ? place.velocity.abs() : 0.0;
+    final stretch = still ? 0.0 : math.min(speed * .028, .32);
+    final at = place.value.clamp(-.12, widget.tabs.length - .88);
+    final middle = row.center(at);
+    final center = middle + (size.height / 2 - middle) * folded;
+    final wide = row.capsule + (size.height - 8 - row.capsule) * folded;
+    final tall = size.height - 8;
+    final capsule = Rect.fromCenter(
+      center: Offset(center, size.height / 2),
+      width: wide * (1 + stretch) + 14 * lens,
+      height: tall * (1 - stretch * .34) + 14 * lens,
+    );
+    final fade = shown.value.clamp(0.0, 1.0) * (1 - gone);
+
+    Widget mark(int i) {
+      final tab = widget.tabs[i];
+      final mine = i == chosen;
+      final near = (1 - (place.value - i).abs() * 1.5).clamp(0.0, 1.0);
+      final color = Color.lerp(
+        tone.ink,
+        tabTint(tone),
+        near * shown.value.clamp(0.0, 1.0),
+      )!;
+      final kept = mine && chosen >= 0;
+      final middle = row.center(i.toDouble());
+      final x = kept
+          ? middle + (size.height / 2 - middle) * folded
+          : middle - (middle - size.height / 2) * folded * .5;
+      final large = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+      final icon = large ? 25.0 : 27.0;
+      return PositionedDirectional(
+        key: ValueKey(tab.title),
+        start: x - row.capsule / 2,
+        width: row.capsule,
+        top: 0,
+        bottom: 0,
+        child: IgnorePointer(
+          ignoring: folded > .5,
+          child: ExcludeSemantics(
+            excluding: folded > .5,
+            child: Opacity(
+              opacity: kept ? 1 : 1 - gone,
+              child: Semantics(
+                selected: mine,
+                child: Press(
+                  tab.title,
+                  () {
+                    if (!mine) Haptics.select();
+                    tab.open();
+                  },
+                  Transform.scale(
+                    scale: 1 + .1 * lens * near,
+                    child: OverflowBox(
+                      minHeight: 0,
+                      maxHeight: PhoneTabPlaces.height,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          NavigationMark(tab.icon, color, icon - 2 * folded),
+                          if (widget.labels)
+                            ClipRect(
+                              child: Align(
+                                alignment: Alignment.topCenter,
+                                heightFactor: 1 - folded,
+                                child: Opacity(
+                                  opacity: 1 - gone,
+                                  child: _label(tab.title, color, row.capsule),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  grow: false,
+                  pointerFeedback: false,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        if (fade > 0 && lens < 1)
+          Positioned.fromRect(
+            rect: _directed(capsule, size.width),
+            child: DecoratedBox(
+              key: const ValueKey('tab-lens'),
+              decoration: ShapeDecoration(
+                shape: StadiumBorder(
+                  side: GlassLook.clear(context)
+                      ? BorderSide.none
+                      : BorderSide(color: tone.ink, width: 1.2),
+                ),
+                color: tabFill(tone).withValues(
+                  alpha: tabFill(tone).a * fade * (bent == null ? 1 : 1 - lens),
+                ),
+              ),
+            ),
+          ),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          dragStartBehavior: DragStartBehavior.down,
+          onHorizontalDragStart: folded > 0
+              ? null
+              : (e) => _begin(e, size.width),
+          onHorizontalDragUpdate: folded > 0
+              ? null
+              : (e) => _drag(e, size.width),
+          onHorizontalDragEnd: (_) => _end(choose: true),
+          onHorizontalDragCancel: _end,
+          child: Stack(
+            fit: StackFit.expand,
+            clipBehavior: Clip.none,
+            children: [for (var i = 0; i < widget.tabs.length; i++) mark(i)],
+          ),
+        ),
+        if (bent != null && lens > .01)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: GlassPane(
+                apart: true,
+                look: bent,
+                presence: () => lens,
+                shapes: (size) => [
+                  GlassShape(
+                    _directed(capsule, size.width),
+                    capsule.height / 2,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (start != null && folded > 0) ...[
+          if (chosen < 0)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: gone,
+                  child: Center(
+                    child: NavigationMark(start.icon, tone.ink, 24),
+                  ),
+                ),
+              ),
+            ),
+          if (folded > .5)
+            Positioned.fill(
+              child: Press(
+                start.title,
+                start.open,
+                const SizedBox.expand(),
+                grow: false,
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  Widget _label(String title, Color color, double room) =>
+      MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.35,
+        child: SizedBox(
+          width: room - 4,
+          height: 12 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.35),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: text(
+              title,
+              10,
+              weight: FontWeight.w600,
+              height: 1.2,
+              color: color,
+              tracking: .05,
+              lines: 1,
+            ),
+          ),
+        ),
+      );
+}
+
+Color tabTint(Tones tone) => switch (tone) {
+  Tones.paper => const Color(0xff0057a8),
+  Tones.contrast => tone.ink,
+  _ => phoneTint,
+};
+
+Color tabFill(Tones tone) => tone == Tones.paper
+    ? const Color(0x14000000)
+    : tone == Tones.contrast
+    ? const Color(0x3dffffff)
+    : const Color(0x21ffffff);

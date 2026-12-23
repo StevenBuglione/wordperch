@@ -413,7 +413,7 @@ final phonePages = <PhonePage>[
     await t.tap('The map room');
   }),
   _tabs('Chats', ['Chats']),
-  _tabs('A new chat', ['Chats', 'All chats', 'Write a question']),
+  _tabs('A new chat', ['Chats', 'All chats', 'New chat']),
   _link('All chats', ['chats']),
   PhonePage('A new chat on a page', (t) => t.show(ChatRoute(t.session))),
   PhonePage('Choose a book', (t) async {

@@ -33,15 +33,15 @@ Install a candidate when a feature exercises it. Record the tested version, plat
 
 ## Nothing behind the bars
 
-On a phone, a page's content scrolls from the top edge of the screen to the bottom edge. It passes under the clock and the controls at the top, and under the tab bar, the book player, the write button and the message box at the bottom. Only glass controls float over it. Never put a fade, gradient, scrim, solid band, blurred strip or safe-area gap between a page and its bars.
+On a phone, a page's content scrolls from the top edge of the screen to the bottom edge. It passes under the clock and the controls at the top, and under the tab bar, the Search circle, the book player and the message box at the bottom. Only glass controls float over it. Never put a fade, gradient, scrim, solid band, blurred strip or safe-area gap between a page and its bars.
 
 - End a scrolling page with empty space, so its last item stops above the bar: `CollectionClearance` on pushed pages, `PhoneChrome.clearanceOf` on tab pages and `DockRoom` on Chats. Don't end it with a bottom `SafeArea`, which cuts the page off above the home bar. Use `Subpage.flowing` for the same reason.
-- If words behind a pill make it hard to read, change the glass in `lib/ui/phone_glass.dart` or `lib/ui/glass_surface.dart`, so every page changes together. High contrast and reduced transparency make the pills solid.
+- If words behind a pill make it hard to read, change the glass in `lib/ui/glass_look.dart`, so every page changes together. High contrast and reduced transparency make the pills solid.
 - A title has no glass, so it leaves with the page. Put it in the scrolling content, or wrap it in `RidingTitle` inside `RidingTitles` when it shares a row with buttons that stay. A title that has to stay goes in a `GlassSurface`, like the one in a chat. When every button beside the title can wait at the top of the page, put the whole row in one `RidingTitle`, like search on Chats.
 - A list on a tab page starts at the top of the screen, not below the clock. Otherwise its rows vanish when they reach the clock. Build it in `ReachTop` and begin it with `StatusRoom`, or with the slivers of `PageTop` in Notebook. On pushed and settings pages, `UnderHeading` does this and the list begins with `HeadingRoom`. A `Subpage.flowing` list takes its padding from `flowInsets` instead, with the `context` the builder receives. The page's own context doesn't know the heading's height, so the first rows would sit under the title.
 - `UnderFloating` is for a header whose height isn't fixed, such as a note's title with its tabs. It measures the header, and the page beneath reads the room from `HeadingRoom.inset`. Pass `floats: false` where the header sits above the page instead. Keep one widget and change that flag when the size class changes. Two different trees would discard the open answer, scroll position or draft when a window or an iPad split is resized. `test/page_resize_test.dart` checks this.
 - Controls that stay while a list scrolls, such as a search field, go in a `PinnedHeaderSliver` with their own glass.
-- A page's one main action stays in reach as the round button beside the tabs: the pencil on Chats, new note on Notebook. A page names it with a `SideMark`.
+- A page's one main action is a button at the top right: new chat on Chats, new note on Notebook. The space beside the tabs belongs to Search on every page.
 - Tapping the tab that is already open, or the clock on an iPhone, takes the page to its top through `climb` in `lib/reader/climb.dart`. It moves the first upright list in view, except in an open book, where `KeepsPlace` protects the reader's place. While the bar is folded, the first tap unfolds it.
 - The clock, signal and battery turn light or dark to suit what is behind them. `ClockInk` looks at four spots on every frame it draws. A surface that isn't the page's own colour has to say what it is: `ToneGround` for a plain colour, `Grounded` with a `PictureGround` for a cover. The system allows one colour for the whole row, so `clockInk` picks the one that reads at more of the spots.
 
@@ -64,6 +64,23 @@ An upright tablet, a phone on its side and a wide browser still use the older sh
 Set `PAGE_PICTURES` to a folder to save each page at rest, scrolled and at its end, and run the `_light_test.dart` file for the light appearance.
 
 A cover that is loading or missing shows the book's title on a plain cover. On a phone those words are part of the picture, so they keep their size at large text. The title beside the cover grows instead.
+
+## The phone's bottom bar
+
+The bar follows the one iPhone apps get from the system: a capsule with Home, Library, Chats and Notebook, a separate Search circle, and the book being read in a capsule above both. The sizes were measured from a native SwiftUI sample on a 402 by 874 point screen, open and folded, and `test/domain/phone_tab_places_test.dart` keeps every piece within one point of them.
+
+| Piece | Open | Folded |
+| --- | --- | --- |
+| Tabs | 290 × 62 at 21, 791 | a 48 circle at 28, 798 |
+| Search | a 62 circle at 319, 791 | a 48 circle at 326, 798 |
+| Book player | 360 × 48 at 21, 735 | 234 × 48 at 84, 798 |
+| Selected tab | 76 × 54, four points inside the capsule | |
+
+- `PortraitDock` (`lib/reader/portrait_dock.dart`) holds the places. `TabRow` (`lib/ui/phone_tab_places.dart`) divides the capsule between the tabs. Change numbers there, not in a widget.
+- `PhoneTabs` (`lib/ui/phone_tabs.dart`) draws the tabs and Search. The selection slides on a spring and stretches with its speed. Sliding a finger along the tabs carries a clear lens, and lifting the finger opens the tab under it.
+- `ScrollingPhoneBar` (`lib/reader/phone_bar.dart`) folds the bar while the page scrolls down. One spring moves all three pieces, and turning back mid-way starts from where they are, at the speed they have.
+- On a chat, the Search circle grows into the message box and the tabs tuck into a 50 point circle, on the same glass.
+- With Reduce Motion the pieces change places at once. The labels keep their size at large text, as the system's do, and the page's text grows around them.
 
 ## Screen readers behind a sheet
 

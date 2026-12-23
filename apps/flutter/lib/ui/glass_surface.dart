@@ -1,41 +1,19 @@
-import 'dart:ui' as ui;
-
 import 'package:material_ui/material_ui.dart';
 
-import 'access_scope.dart';
-import 'phone_glass.dart';
+import 'adaptive.dart';
+import 'glass_pane.dart';
+import 'phone_tabs.dart';
 import 'tones.dart';
 
-const glassShadow = [
-  BoxShadow(color: Color(0x30000000), blurRadius: 18, offset: Offset(0, 5)),
-];
-
-LinearGradient glassTint(Tones tone, {required bool clear}) => LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: clear
-      ? tone == Tones.paper
-            ? const [Color(0xeafffefb), Color(0xdde7e5df)]
-            : const [Color(0x9228282b), Color(0x991b1b1e)]
-      : [tone.raised, tone.raised],
-);
-
-bool clearGlass(BuildContext context) =>
-    !AccessScope.opaque(context) &&
-    Tones.of(context) != Tones.contrast &&
-    !MediaQuery.highContrastOf(context);
-
-class GlassSurface extends StatelessWidget {
+class GlassSurface extends StatefulWidget {
   const GlassSurface({
     super.key,
     required this.child,
     this.radius = 100,
     this.overArtwork = false,
-  }) : _dock = false;
+  });
   const GlassSurface.dock({super.key, required this.child, this.radius = 100})
-    : _dock = true,
-      overArtwork = true;
-  final bool _dock;
+    : overArtwork = true;
   final Widget child;
   final bool overArtwork;
   final double radius;
@@ -47,75 +25,92 @@ class GlassSurface extends StatelessWidget {
   };
 
   @override
+  State<GlassSurface> createState() => _GlassSurfaceState();
+}
+
+class _GlassSurfaceState extends State<GlassSurface> {
+  final _light = ValueNotifier<GlassTouch?>(null);
+  int? _pointer;
+
+  void _end(PointerEvent event) {
+    if (_pointer != event.pointer) return;
+    _pointer = null;
+    _light.value = null;
+  }
+
+  @override
+  void dispose() {
+    _pointer = null;
+    _light.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
-    final clear = clearGlass(context);
-    final light = tone == Tones.paper;
-    if (clear && tone == Tones.phoneDark) {
-      return PhoneGlass(
-        radius: radius,
-        overArtwork: overArtwork,
-        dock: _dock,
-        child: child,
+    final phone = displayOf(context).mobile;
+    final radius = widget.radius;
+    final corners = BorderRadius.circular(radius);
+    if (phone && _OnGlass.of(context)) {
+      return DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: RoundedSuperellipseBorder(borderRadius: corners),
+          color: tabFill(tone),
+        ),
+        child: ClipRSuperellipse(borderRadius: corners, child: widget.child),
       );
     }
-    final corners = BorderRadius.circular(radius);
-    final blur = ui.ImageFilter.blur(sigmaX: 15, sigmaY: 15);
-    final panel = DecoratedBox(
-      decoration: BoxDecoration(gradient: glassTint(tone, clear: clear)),
-      child: child,
+    final amount = GlassFade._of(context);
+    final still = MediaQuery.disableAnimationsOf(context);
+    Widget inside = ClipRSuperellipse(
+      borderRadius: corners,
+      child: widget.child,
     );
-    return DecoratedBox(
-      decoration: BoxDecoration(borderRadius: corners, boxShadow: glassShadow),
-      child: ClipRRect(
-        borderRadius: corners,
-        child: CustomPaint(
-          foregroundPainter: EdgeLight(radius, light, clear),
-          child: clear ? BackdropFilter(filter: blur, child: panel) : panel,
+    if (amount < 1) inside = Opacity(opacity: amount, child: inside);
+    return GlassPane(
+      shapes: (size) => [GlassShape(Offset.zero & size, radius)],
+      presence: () => amount,
+      touch: _light,
+      child: _OnGlass(
+        child: Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: phone || tone == Tones.phoneDark
+              ? (event) {
+                  if (_pointer != null) return;
+                  _pointer = event.pointer;
+                  _light.value = GlassTouch(event.localPosition, .13);
+                }
+              : null,
+          onPointerMove: (event) {
+            if (_pointer != event.pointer || still) return;
+            _light.value = GlassTouch(event.localPosition, .13);
+          },
+          onPointerUp: _end,
+          onPointerCancel: _end,
+          child: inside,
         ),
       ),
     );
   }
 }
 
-class EdgeLight extends CustomPainter {
-  const EdgeLight(this.radius, this.light, this.clear);
-  final double radius;
-  final bool light, clear;
-  @override
-  void paint(Canvas canvas, Size size) =>
-      draw(canvas, Offset.zero & size, radius, light: light, clear: clear);
+class GlassFade extends InheritedWidget {
+  const GlassFade(this.amount, {required super.child, super.key});
+  final double amount;
 
-  static void draw(
-    Canvas canvas,
-    Rect bounds,
-    double radius, {
-    required bool light,
-    required bool clear,
-  }) {
-    final color = light ? Colors.black : Colors.white;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = .85;
-    if (clear) {
-      paint.shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          for (final a in [light ? .18 : .45, .06, .22, .05, .28])
-            color.withValues(alpha: a),
-        ],
-      ).createShader(bounds);
-    } else {
-      paint.color = color.withValues(alpha: .65);
-    }
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(bounds.deflate(.5), Radius.circular(radius)),
-      paint,
-    );
-  }
+  static double _of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<GlassFade>()?.amount ?? 1;
 
   @override
-  bool shouldRepaint(EdgeLight old) =>
-      old.light != light || old.clear != clear || old.radius != radius;
+  bool updateShouldNotify(GlassFade old) => old.amount != amount;
+}
+
+class _OnGlass extends InheritedWidget {
+  const _OnGlass({required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_OnGlass>() != null;
+
+  @override
+  bool updateShouldNotify(_OnGlass old) => false;
 }

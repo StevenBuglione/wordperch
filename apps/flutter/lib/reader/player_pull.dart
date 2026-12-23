@@ -228,7 +228,7 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
             phone
                 ? size.height -
                       PortraitDock.expanded -
-                      bottom.clamp(10, double.infinity)
+                      PortraitDock.floor(bottom)
                 : size.height - h - bottom - (wide ? 10 : 80),
             w,
             h,

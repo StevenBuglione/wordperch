@@ -230,9 +230,7 @@ class _BookDetails extends State<BookDetails> {
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     final gapBelowBar = d.short
         ? safeBottom + LandscapeDock.bottom
-        : safeBottom >= 18
-        ? safeBottom
-        : safeBottom + 10;
+        : PortraitDock.floor(safeBottom);
     final clearance = phoneBar
         ? gapBelowBar +
               (d.short

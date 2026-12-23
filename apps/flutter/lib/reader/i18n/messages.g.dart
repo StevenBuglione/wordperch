@@ -1690,7 +1690,6 @@ class ReaderStrings {
   String get composerWaitTurn => _language == 'es' ? "No puede oírte hasta que termine la respuesta. Toca el libro para detenerla." : kDebugMode && _language == 'en-XA' ? "⟦Îţ çåñ’ţ ĥéåŕ ýöû ûñţîļ ţĥé åñšŵéŕ éñđš. Ţåþ ţĥé ƀööķ ţö šţöþ îţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "It can’t hear you until the answer ends. Tap the book to stop it.";
   String get composerWhatAbout => _language == 'es' ? "¿De qué trata?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ îš îţ åƀöûţ? ŏñé ţ⟧" : "What is it about?";
   String get composerWithoutAccount => _language == 'es' ? "Tus notas, subrayados y tarjetas de repaso funcionan sin ella." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ñöţéš, ĥîĝĥļîĝĥţš åñđ ŕéʋîéŵ çåŕđš ŵöŕķ ŵîţĥöûţ öñé. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "Your notes, highlights and review cards work without one.";
-  String get composerWrite => _language == 'es' ? "Escribir una pregunta" : kDebugMode && _language == 'en-XA' ? "⟦Ŵŕîţé å ǫûéšţîöñ ŏñé ţ⟧" : "Write a question";
   String get composerXray => _language == 'es' ? "X-Ray" : kDebugMode && _language == 'en-XA' ? "⟦Х-Ŕåý ŏñ⟧" : "X-Ray";
   String get composerXrayHint => _language == 'es' ? "Las personas que has conocido" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé þéöþļé ýöû’ʋé ɱéţ ŏñé ţŵ⟧" : "The people you’ve met";
   String get composerYourVoice => _language == 'es' ? "Voz" : kDebugMode && _language == 'en-XA' ? "⟦Ṽöîçé ŏñ⟧" : "Voice";

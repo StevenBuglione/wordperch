@@ -138,6 +138,7 @@ class ChatsPageState extends State<ChatsPage> {
               child: ChatSearchBar(
                 search,
                 enabled: !empty,
+                fresh: widget.ask,
                 title: SharedPiece(
                   'chats',
                   size: 36,

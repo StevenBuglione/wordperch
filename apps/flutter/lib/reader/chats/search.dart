@@ -113,11 +113,13 @@ class ChatSearchBar extends StatelessWidget {
     this.search, {
     required this.title,
     required this.enabled,
+    required this.fresh,
     super.key,
   });
   final ChatSearch search;
   final Widget title;
   final bool enabled;
+  final VoidCallback fresh;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -127,7 +129,7 @@ class ChatSearchBar extends StatelessWidget {
       curve: const Cubic(.3, .8, .2, 1),
       builder: (context, t, _) {
         final w = context.words;
-        final full = box.maxWidth - 58;
+        final full = box.maxWidth - 56;
         return RidingTitle(
           hold: t,
           SizedBox(
@@ -137,7 +139,7 @@ class ChatSearchBar extends StatelessWidget {
                 if (t < 1)
                   PositionedDirectional(
                     start: 0,
-                    end: 60,
+                    end: enabled ? 116 : 60,
                     top: 0,
                     bottom: 0,
                     child: Opacity(
@@ -153,7 +155,7 @@ class ChatSearchBar extends StatelessWidget {
                   ),
                 if (enabled)
                   PositionedDirectional(
-                    end: 58 * t,
+                    end: 56,
                     top: 0,
                     width: 48 + (full - 48) * t,
                     height: 48,
@@ -172,26 +174,30 @@ class ChatSearchBar extends StatelessWidget {
                       ),
                     ),
                   ),
-                if (t > 0)
-                  PositionedDirectional(
-                    end: 0,
-                    top: 0,
-                    child: Opacity(
-                      opacity: t,
-                      child: Transform.scale(
-                        scale: .5 + .5 * t,
-                        child: GlassSurface(
-                          child: circle(
-                            w.commonClose,
-                            Icons.close,
-                            search.stop,
-                            flat: true,
-                            size: 48,
-                          ),
-                        ),
-                      ),
+                PositionedDirectional(
+                  end: 0,
+                  top: 0,
+                  child: GlassSurface(
+                    child: AnimatedSwitcher(
+                      duration: motion(context, 200),
+                      child: search.open
+                          ? circle(
+                              w.commonClose,
+                              Icons.close,
+                              search.stop,
+                              flat: true,
+                              size: 48,
+                            )
+                          : circle(
+                              w.composerFresh,
+                              Icons.edit_square,
+                              fresh,
+                              flat: true,
+                              size: 48,
+                            ),
                     ),
                   ),
+                ),
               ],
             ),
           ),

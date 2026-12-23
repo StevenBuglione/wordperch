@@ -28,7 +28,7 @@ class NotebookViews extends StatelessWidget {
     final tv = d.couch;
     if (d.mobile && !d.short && !inspect) {
       return PageTop(
-        heading: _PhoneTitle(highlights, switchTo, null, inset: false),
+        heading: _PhoneTitle(highlights, switchTo, create, inset: false),
         child: _PhoneContent(highlights: highlights, child: child),
       );
     }

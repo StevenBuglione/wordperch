@@ -58,7 +58,7 @@ class DockTop extends StatelessWidget {
           builder: (context, fold, _) => builder(
             context,
             line.raised && !line.desk.writing.value
-                ? top - PortraitDock.lift + PortraitDock.player(0, fold).bottom
+                ? top - PortraitDock.lift + PortraitDock.player(fold).bottom
                 : top,
           ),
         ),

@@ -203,10 +203,7 @@ class _ChatRouteState extends State<ChatRoute> {
               ChatDock(
                 hub.desk,
                 active: true,
-                tabs: const [],
-                labels: false,
                 safeBottom: 0,
-                dock: (_, _) => null,
                 talk: hub.talk,
                 live: hub.live,
               ),
