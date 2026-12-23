@@ -8,16 +8,15 @@ use wordperch_signals::record;
 use wordperch_telemetry_api::{Erase, Records as _, Settings as _};
 
 use super::super::Api;
-use super::super::account::{Stop, act, no_content, ok, token};
+use super::super::account::{Stop, no_content, ok};
 use super::super::signed_in::{sent_origin, session_token};
 use super::super::support::{error, query};
-use super::{keep, packed, unreadable};
+use super::{keep, packed, unreadable, who};
 use crate::Services;
 
 async fn reader<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<String, Stop> {
-    session_token::<S>(parts)?;
-    let token = token(api, parts, false).await?;
-    act(api, token, false, false, |_, grant, _| Ok(grant.id.clone())).await
+    let token = session_token::<S>(parts)?;
+    Ok(who(api, token, false).await?.id)
 }
 
 fn whole(value: u64) -> i64 {

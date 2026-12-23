@@ -284,6 +284,10 @@ pub(in crate::api) fn spawn<S: Services>(api: &Arc<Api<S>>) {
             }
         }
     });
+    spawn_sender(api);
+}
+
+pub(super) fn spawn_sender<S: Services>(api: &Arc<Api<S>>) {
     let handle = Arc::clone(api);
     tokio::spawn(async move {
         loop {

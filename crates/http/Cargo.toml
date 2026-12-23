@@ -77,6 +77,7 @@ wordperch-notify = { path = "../notify" }
 wordperch-reading = { path = "../reading" }
 wordperch-library = { path = "../library" }
 tempfile = "3"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter"] }
 wordperch-jobs = { path = "../jobs" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 tower = { version = "0.5", features = ["util"] }

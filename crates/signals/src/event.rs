@@ -241,7 +241,7 @@ pub struct Tool<'a> {
 impl Tool<'_> {
     fn filled(&self, record: Record, trace: Option<&Trace>) -> Record {
         let record = match trace {
-            Some(trace) => record.part_of(trace),
+            Some(trace) => record.of(trace),
             None => record,
         };
         record

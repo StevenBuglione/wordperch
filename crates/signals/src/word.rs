@@ -119,8 +119,8 @@ mod tests {
     #[test]
     fn content_is_cleaned_and_cut() {
         let development = Development::for_tests();
-        let content = Content::of(&development, &format!("password=abc {}", "é".repeat(CONTENT)));
-        assert!(content.as_str().starts_with("password=[removed] é"));
+        let content = Content::of(&development, &format!("password=abc\n{}", "é".repeat(CONTENT)));
+        assert!(content.as_str().starts_with("password=[removed]\né"));
         assert!(content.as_str().ends_with("more bytes)"));
         assert!(content.as_str().len() < CONTENT + 40);
         assert!(!format!("{content:?}").contains('é'));

@@ -5,14 +5,13 @@ use std::time::{Duration, Instant};
 use axum::extract::Request;
 use axum::http::Method;
 use axum::response::Response;
-use wordperch_accounts_api::reader::Reader as _;
 use wordperch_signals::event::{Request as Served, Seen};
 use wordperch_signals::{Development, Label, Trace, hub, metric};
-use wordperch_store::now;
 
 use super::super::Api;
 use super::super::sign_in::READER_COOKIE;
 use super::super::support::{cookie, query};
+use super::who;
 use crate::Services;
 
 const DISPLAY_COOKIE: &str = "wordperch-display";
@@ -68,11 +67,7 @@ async fn developing<S: Services>(api: &Arc<Api<S>>, session: Session) -> Option<
     let reader = if let Some((known, _)) = api.diagnostics.people.known(&digest) {
         known
     } else {
-        let found = api
-            .db(move |store| S::AccountsReader::signed_in(store, Some(&token), display, now()))
-            .await
-            .ok()
-            .map(|grant| grant.id);
+        let found = who(api, token, display).await.ok().map(|grant| grant.id);
         api.diagnostics.people.keep(digest, found.clone());
         found
     }?;

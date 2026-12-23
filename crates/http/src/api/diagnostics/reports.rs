@@ -10,13 +10,14 @@ use wordperch_signals::device::{self, App, Did, Happened, Reported, Stack, Troub
 use wordperch_signals::record::{self, Record, Reporter};
 use wordperch_signals::trace::{SpanId, TraceId};
 use wordperch_signals::{Development, Label, Name, development, hub};
+use wordperch_store::Error;
 use wordperch_telemetry_api::{Records as _, Taken};
 
-use super::super::account::{Call, Stop, act, ok, token};
-use super::super::signed_in::sent_origin;
+use super::super::account::{Call, Stop, ok, token};
+use super::super::signed_in::{sent_origin, session_token};
 use super::super::support::error;
 use super::super::{Api, limit};
-use super::{routes, unreadable};
+use super::{routes, unreadable, who};
 use crate::Services;
 
 const BODY: usize = 256 * 1024;
@@ -199,20 +200,23 @@ fn app(sent: &t::DeviceReportApp) -> App {
 }
 
 async fn reporter<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Reporter, Stop> {
-    if super::super::script_keys::carried(parts) {
-        return Err(Stop::Reply(error(StatusCode::FORBIDDEN, "api_key_scope")));
-    }
     sent_origin(api, parts)?;
-    let token = token(api, parts, display).await?;
-    act(api, token, display, false, |db, grant, _| {
-        Ok(Reporter {
-            reader: grant.id.as_str().into(),
-            device: S::AccountsDevices::id_of(db, &grant.digest)?
-                .unwrap_or_else(|| "unknown".to_owned())
-                .into(),
-        })
+    let token = if display {
+        token(api, parts, true)
+            .await?
+            .ok_or(Stop::Fail(Error::Failure("sign_in_required")))?
+    } else {
+        session_token::<S>(parts)?
+    };
+    let grant = who(api, token, display).await?;
+    let digest = grant.digest;
+    let device = api
+        .db(move |store| store.read(|db| S::AccountsDevices::id_of(db, &digest)))
+        .await?;
+    Ok(Reporter {
+        reader: grant.id.into(),
+        device: device.unwrap_or_else(|| "unknown".to_owned()).into(),
     })
-    .await
 }
 
 pub(super) async fn take<S: Services>(api: &Arc<Api<S>>, call: &mut Call, display: bool) -> Result<Response, Stop> {

@@ -114,7 +114,7 @@ pub enum Erase<'a> {
     Development(&'a str),
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct Gauges {
     pub free: Option<u64>,
     pub queued: Option<u32>,

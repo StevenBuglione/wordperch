@@ -6129,6 +6129,7 @@ dependencies = [
  "tokio-util",
  "tower",
  "tracing",
+ "tracing-subscriber",
  "wordperch-accounts",
  "wordperch-accounts-api",
  "wordperch-agents",

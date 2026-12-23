@@ -19,6 +19,7 @@ use crate::Tested;
 pub(in crate::api) enum Step {
     Call(&'static str, Value),
     Say(Vec<&'static str>),
+    Think(&'static str),
 }
 
 pub(in crate::api) fn say(pieces: &[&'static str]) -> Step {
@@ -80,6 +81,10 @@ impl Scripted {
     async fn step(&self, token: &str, request: &TaskRequest, step: Step) -> String {
         match step {
             Step::Say(pieces) => said(request, &pieces),
+            Step::Think(thought) => {
+                (request.on_reasoning)(thought, false);
+                String::new()
+            }
             Step::Call(tool, arguments) => {
                 let told = self.call(token, tool, &arguments).await;
                 self.script.told.lock().unwrap().push(told);

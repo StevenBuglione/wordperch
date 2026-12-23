@@ -16,9 +16,12 @@ use axum::body::Body;
 use axum::extract::Request;
 use axum::http::{HeaderValue, Method, header};
 use axum::response::Response;
+use wordperch_accounts_api::reader::{Grant, Reader as _};
+use wordperch_store::now;
 use wordperch_telemetry_api::Records;
 
 use super::account::{Call, Private, Stop, finish};
+use super::signed_in::person;
 use super::support::private;
 use super::{Api, limit};
 use crate::Services;
@@ -107,6 +110,17 @@ impl<S: Services> Api<S> {
             .clone()
             .ok_or(wordperch_store::Error::Failure("diagnostics_unavailable"))
     }
+}
+
+async fn who<S: Services>(api: &Arc<Api<S>>, token: String, display: bool) -> wordperch_store::Result<Grant> {
+    api.db(move |store| {
+        if display {
+            S::AccountsReader::signed_in(store, Some(&token), true, now())
+        } else {
+            store.read(|db| person::<S>(db, &token, now()))
+        }
+    })
+    .await
 }
 
 fn unreadable<E: std::fmt::Display>(error: &E) -> wordperch_store::Error {

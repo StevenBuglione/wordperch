@@ -343,13 +343,10 @@ impl<S: Services> Api<S> {
         work: impl FnOnce(&Store) -> wordperch_store::Result<T> + Send + 'static,
     ) -> wordperch_store::Result<T> {
         let api = Arc::clone(self);
-        let trace = wordperch_signals::current();
-        tokio::task::spawn_blocking(move || {
-            wordperch_signals::trace::inside(trace, || {
-                let store = api.store()?;
-                work(&store)
-            })
-        })
+        tokio::task::spawn_blocking(wordperch_signals::trace::carried(move || {
+            let store = api.store()?;
+            work(&store)
+        }))
         .await
         .unwrap_or_else(|_| Err(wordperch_store::Error::Internal("the request's database work failed")))
     }

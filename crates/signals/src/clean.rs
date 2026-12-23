@@ -12,6 +12,7 @@ struct Rules {
     header: Regex,
     scheme: Regex,
     quoted: Regex,
+    phrase: Regex,
     named: Regex,
     spoken: Regex,
     userinfo: Regex,
@@ -33,6 +34,7 @@ static RULES: LazyLock<Rules> = LazyLock::new(|| {
         quoted: rule(&format!(
             r#"(?i)([\w-]*{SECRET}[\w-]*)(\\?["']?\s*[:=]\s*)\\?["'][^"'\r\n]*["']"#
         )),
+        phrase: rule(r#"(?i)([\w-]*pass(?:word|wd|phrase|code)[\w-]*)(\s*[:=]\s*)[^\s"'&][^\r\n&]*"#),
         named: rule(&format!(
             r#"(?i)([\w-]*{SECRET}[\w-]*)(["']?\s*(?:[:=]|=>)\s*)(?:\[removed\]|["']?[^\s"',;&}})\]]+)"#
         )),
@@ -72,6 +74,7 @@ pub fn text(text: &str) -> Cow<'_, str> {
         format!("{} {REMOVED}", group(found, 1))
     });
     let text = swap(text, &rules.quoted, kept);
+    let text = swap(text, &rules.phrase, kept);
     let text = swap(text, &rules.named, kept);
     let text = swap(text, &rules.spoken, kept);
     let text = swap(text, &rules.userinfo, |found: &Captures<'_>| {
@@ -189,6 +192,16 @@ mod tests {
         ] {
             assert_eq!(text(written), written);
         }
+    }
+
+    #[test]
+    fn a_password_of_several_words_goes_as_a_whole() {
+        for written in ["password=four plain words here", "Passphrase: four plain words here"] {
+            let clean = text(written).into_owned();
+            assert!(!clean.contains("plain") && clean.ends_with(REMOVED), "{clean}");
+        }
+        let next = text("password=four plain words\nthe library is asleep").into_owned();
+        assert!(next.ends_with("\nthe library is asleep"), "{next}");
     }
 
     #[test]
