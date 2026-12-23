@@ -150,6 +150,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     if (_closed || found == null) return;
     voices = found;
     notifyListeners();
+    unawaited(found.standBy());
   }
 
   void start(BuildContext context) {
