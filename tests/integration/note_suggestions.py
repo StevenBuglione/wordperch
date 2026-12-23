@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flutter_reader import accessible
-from intelligence_demo import STORY, brightness, fixture_server, stop, synthetic_reading, wait_for_server
+from intelligence_demo import STORY, fixture_server, painted, stop, synthetic_reading, wait_for_server
 
 
 def check(browser, wp, reader, book, phone, screens):
@@ -65,7 +65,7 @@ def check(browser, wp, reader, book, phone, screens):
             page.screenshot(path=screens / (label + "-proposal.png"))
         box = page.get_by_role("button", name="Accept", exact=True).bounding_box()
         assert box and 0 <= box["y"] <= size["height"] - box["height"] + 1, box
-        assert box and brightness(page, box) > .4, label + " did not paint the merge preview"
+        assert box and painted(page, box, lambda lit: lit > .4) > .4, label + " did not paint the merge preview"
         with page.expect_response("**/api/v2/notes/suggestions/*/skip") as reply:
             skip.tap(force=True)
         assert reply.value.ok
@@ -74,7 +74,7 @@ def check(browser, wp, reader, book, phone, screens):
         page.wait_for_timeout(900)
         if screens:
             page.screenshot(path=screens / (label + "-skipped.png"))
-        assert brightness(page, box) < .05, label + " still shows the action after Skip"
+        assert painted(page, box, lambda lit: lit < .05) < .05, label + " still shows the action after Skip"
         assert not errors and writes == [reply.value.url], (errors, writes)
     assert not wp.request("notes/suggestions", session=reader)[0].get("suggestions")
     assert wp.request("notebook", session=reader)[0] == before

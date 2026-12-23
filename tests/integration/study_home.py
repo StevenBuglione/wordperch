@@ -163,7 +163,7 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
                 # The compact detail hides navigation. Its last 69 points are empty
                 # in this fixture. WebKit used to leave the old tab icons on screen.
                 bar = dict(x=0, y=805, width=402, height=69)
-                assert demo.brightness(page, bar) < .005, "Stale tab bar over the note"
+                assert demo.painted(page, bar, lambda lit: lit < .005) < .005, "Stale tab bar over the note"
         assert not errors and not requests, (errors, requests)
 
         # Follow the ordinary reader path, with no personal connector installed.
@@ -195,7 +195,7 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         def check_picker():
             # On a stale canvas the passage is still painted where the button should
             # be. In the fixture its serif lines fill 13–14% of this box, the button 6–8%.
-            ink = demo.brightness(page, picker.bounding_box())
+            ink = demo.painted(page, picker.bounding_box(), lambda lit: .03 < lit < .11)
             assert .03 < ink < .11, ("Sources only not painted", ink)
 
         with page.expect_response("**/books/*/intelligence/run") as explained:
@@ -237,7 +237,8 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         capture(f"{sizes[0][0]}-activity")
         bounds = empty.bounding_box()
         # The sentence lights about 500 pixels at every size, however tall its row is. A stale canvas lights none.
-        lit = demo.brightness(page, bounds) * bounds["width"] * bounds["height"]
+        area = bounds["width"] * bounds["height"]
+        lit = demo.painted(page, bounds, lambda share: share * area > 440) * area
         assert lit > 440, ("Recent activity did not paint", lit)
         page.go_back()
         privacy.wait_for()
