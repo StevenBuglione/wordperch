@@ -8,6 +8,7 @@ mod support {
 }
 
 mod opencode_harness {
+    mod blank;
     mod image;
     mod relay;
 }

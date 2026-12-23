@@ -9,7 +9,7 @@ use super::{
 };
 use crate::gate::Usage;
 use crate::providers::formats::RouterFormat;
-use crate::providers::task::{self, TaskRequest, TaskResult};
+use crate::providers::task::{TaskRequest, TaskResult};
 use crate::providers::{Failure, Problem};
 
 pub(super) fn limit_remaining(record: &Object) -> Result<Decimal, Failure> {
@@ -228,7 +228,6 @@ impl OpenRouter {
             .format
             .answered(&answer.content, &answer.reasoning)
             .ok_or_else(|| Failure::with(Problem::Failed, format!("{} didn't follow the schema", answer.id)))?;
-        let draft = task::check(&prepared.request, draft)?;
         Ok(TaskResult {
             draft,
             usage: self.usage_of(&answer.id, &record)?,
