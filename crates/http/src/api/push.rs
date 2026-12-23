@@ -176,7 +176,7 @@ pub(super) fn tell_devices<S: Services>(api: &Arc<Api<S>>, devices: Vec<Device>,
     });
 }
 
-pub(super) async fn tell<S: Services>(
+pub(super) async fn tell_reader<S: Services>(
     api: &Arc<Api<S>>,
     reader: &str,
     kind: &str,
