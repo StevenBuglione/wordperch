@@ -157,10 +157,12 @@ impl Host {
         lock(&self.0.shared)
             .compiled
             .insert(package.sha256.clone(), package.clone());
-        let enabled = before
-            .as_ref()
-            .and_then(|before| before.record.as_ref())
-            .is_none_or(|record| record.enabled);
+        let known = match &before {
+            Some(before) => before.record.clone(),
+            None if how == PluginChangeHow::Automatic => state::record(&self.0.services.store, &id)?,
+            None => None,
+        };
+        let enabled = known.is_none_or(|record| record.enabled);
         let installed = self.approve_locked(&package, permissions, enabled).await;
         let Some(before) = before else {
             return installed;
@@ -178,7 +180,9 @@ impl Host {
         self.restore(&before).await?;
         Err(HostError::Invalid(format!(
             "{} {} didn't work, so {} is still in use. {problem}",
-            package.manifest.name, package.manifest.version, before.package.manifest.version
+            self.name_of(&package.manifest),
+            package.manifest.version,
+            before.package.manifest.version
         )))
     }
 

@@ -22,6 +22,7 @@ class MarketIcon extends StatelessWidget {
     'kavita' => (Icons.menu_book_outlined, const Color(0xff4ac694)),
     's3_storage' => (Icons.cloud_outlined, const Color(0xff2f80ed)),
     'voice_service' => (Icons.mic_none, const Color(0xff8b5cf6)),
+    'music' => (Icons.music_note, const Color(0xffef3261)),
     'voice' => (Icons.graphic_eq, const Color(0xffef3261)),
     _ => (Icons.extension_outlined, const Color(0xff00a5b9)),
   };
@@ -183,13 +184,14 @@ class MarketRow extends StatelessWidget {
       _ => null,
     };
     final status = stateName(w, item);
+    final about = [
+      if (summary) item.summary,
+      if (large || !summary && label == null) status,
+    ];
     return PhoneRow(
       item.name_,
       leading: large ? null : MarketIcon(item.icon),
-      subtitle: [
-        if (summary) item.summary,
-        if (large || !summary && label == null) status,
-      ].join('\n'),
+      subtitle: about.isEmpty ? null : about.join('\n'),
       onTap: open,
       disclosure: label == null || large,
       trailing: large

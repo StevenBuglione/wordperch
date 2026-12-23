@@ -53,7 +53,7 @@ class SampleTalk {
     ),
     _agent(
       'codex',
-      'Codex',
+      'ChatGPT',
       'OpenAI',
       provider: 'ChatGPT',
       paidBy: 'READER',

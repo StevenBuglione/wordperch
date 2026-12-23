@@ -125,7 +125,7 @@ pub(super) mod tests {
                 folder: state.join("plugins"),
                 shelf: crate::api::marketplace::tests::shelf::repository(),
             },
-            music: state.join("music-files"),
+            shared: state.join("music-files"),
             upkeep: crate::api::Upkeep::default(),
             development_mode: false,
         };

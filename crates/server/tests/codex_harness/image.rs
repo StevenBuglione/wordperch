@@ -68,7 +68,7 @@ async fn the_plan_waits_for_the_archive_and_checks_the_version() {
         .queue(&world.image, Transcript::new(0).stdout("codex-cli 0.1.0\n"));
     assert_eq!(
         (plan.smoke)(world.image.clone()).await,
-        ["Codex reported another version"]
+        ["ChatGPT reported another version"]
     );
     assert!(world.engine.volumes().is_empty(), "the scratch volumes are removed");
 }

@@ -37,7 +37,7 @@
       "type": "integer",
       "minimum": 0,
       "default": 0,
-      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 3."
+      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 4."
     },
     "description": {
       "type": "string",
@@ -77,6 +77,10 @@
           {
             "const": "network:service",
             "description": "One service whose address and key the owner enters, on the internet or the home network. `service` names it."
+          },
+          {
+            "const": "folders:read",
+            "description": "The folders on the server the owner chooses for the plugin, to read and never to change. `folders` says what they are for."
           },
           {
             "type": "string",
@@ -1614,7 +1618,7 @@
     },
     "music": {
       "type": "object",
-      "description": "What a background-music plugin can do. WordPerch never calls or offers anything left out, and refuses a package that names something it doesn't export. Such a plugin asks for storage and network: permissions only and provides nothing else, because it never learns what is read.",
+      "description": "What a background-music plugin can do. WordPerch never calls or offers anything left out, and refuses a package that names something it doesn't export. Such a plugin asks for storage, folders:read and network: permissions only and provides nothing else, because it never learns what is read.",
       "additionalProperties": false,
       "required": [
         "plays",
@@ -1679,6 +1683,30 @@
             ]
           },
           "description": "What a CONTROLS plugin can tell the player. PLAY and PAUSE are needed."
+        }
+      }
+    },
+    "folders": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "label"
+      ],
+      "description": "What the plugin reads from the folders the owner chooses, for a plugin that asks for folders:read. Needs apiMinor 4.",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "What the folders are, such as Music folders."
+        },
+        "help": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "What to choose, in a sentence."
         }
       }
     },

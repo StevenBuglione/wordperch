@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use wordperch_backup_storage_api::{Failure, Place};
 use wordperch_net::service::ServiceError;
@@ -57,6 +58,8 @@ impl Host {
                 services: self.0.services.clone(),
                 loopback_http: self.0.options.loopback_http,
                 service: None,
+                room: crate::records::Room::default(),
+                unfinished: AtomicBool::new(false),
             }),
             engine: self.0.engine.clone(),
             pre,

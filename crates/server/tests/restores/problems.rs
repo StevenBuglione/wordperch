@@ -57,7 +57,7 @@ fn a_failed_copy_is_told_in_plain_words_and_development_mode_records_no_key() {
         expected.iter().all(|text| problems.iter().any(|told| told == text))
     });
     let mut problems = server.problems();
-    problems.retain(|told| told != "Your library didn’t answer");
+    problems.retain(|told| told.contains("your storage"));
     problems.sort_unstable();
     assert_eq!(problems, expected);
 

@@ -78,7 +78,7 @@ pub(crate) async fn endpoint(server: &VoiceServer, key: Option<&str>) -> Arc<dyn
 
 pub(crate) fn host(store: &Arc<Store>, folder: &Path) -> Host {
     wordperch_plugins::reviewed::set_developer(store, true).unwrap();
-    let services = <Host as Hosted<_>>::services(Arc::clone(store), None).unwrap();
+    let services = <Host as Hosted<_>>::services(Arc::clone(store), None, std::path::PathBuf::new()).unwrap();
     <Host as Hosted<_>>::open(folder.join("plugins"), services).unwrap()
 }
 

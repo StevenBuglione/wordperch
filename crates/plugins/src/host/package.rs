@@ -29,6 +29,9 @@ pub const IMPORTS: &[&str] = &[
     "service",
     "media",
     "music-types",
+    "records",
+    "folders",
+    "audio-files",
     "storage-service",
 ];
 pub const EXPORTS: &[&str] = &[

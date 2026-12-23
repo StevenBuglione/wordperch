@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -7,6 +7,7 @@ use wordperch_contract::types::MarketplaceCategory;
 use wordperch_plugins_api::market::ShelfSource;
 use wordperch_plugins_api::registry::Failure;
 
+use crate::host::Called;
 use crate::manifest::Manifest;
 use crate::{package, reviewed};
 
@@ -166,6 +167,17 @@ impl Shelf {
         catalog.items.into_iter().find(|entry| entry.id == id)
     }
 
+    pub(crate) fn called(&self) -> HashMap<String, Called> {
+        let items = self.catalog().map_or_else(|_| Vec::new(), |(_, catalog)| catalog.items);
+        items
+            .into_iter()
+            .map(|entry| {
+                let (name, summary) = (entry.name, entry.summary);
+                (entry.id, Called { name, summary })
+            })
+            .collect()
+    }
+
     pub fn package(&self, id: &str) -> Result<Shelved, Failure> {
         let missing = |detail: &str| Failure::new("item_not_found", 404, detail);
         self.packages()
@@ -247,7 +259,16 @@ mod tests {
         std::fs::remove_file(copy.path().join("openlibrary.wasm")).unwrap();
         let shelf = Shelf::new(Some(copy.path().to_owned()), &[]);
         let ids: Vec<String> = shelf.packages().unwrap().into_iter().map(|one| one.entry.id).collect();
-        assert_eq!(ids, ["wordperch-codex", "wordperch-opencode", "wordperch-stump"]);
+        let rest = [
+            "wordperch-codex",
+            "wordperch-opencode",
+            "wordperch-stump",
+            "wordperch-music-files",
+            "wordperch-kavita",
+            "s3-storage",
+            "wordperch-realtime",
+        ];
+        assert_eq!(ids, rest);
         assert_eq!(shelf.package("wordperch-claude").unwrap_err().code, "item_not_found");
     }
 

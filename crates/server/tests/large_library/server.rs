@@ -1,6 +1,6 @@
 use std::fs;
 use std::io::{Read as _, Write as _};
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpStream;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -78,7 +78,7 @@ impl Server {
             fs::create_dir_all(web.join(name).parent().unwrap()).unwrap();
             fs::write(web.join(name), content).unwrap();
         }
-        let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let port = wordperch_testkit::port::unclaimed();
         let mut server = Self {
             kavita: LargeKavita::start(library).unwrap(),
             readers: [String::new(), String::new()],

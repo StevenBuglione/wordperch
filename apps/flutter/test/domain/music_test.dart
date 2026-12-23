@@ -2,13 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/api/models.g.dart';
 import 'package:wordperch_playground/domain/music.dart';
 
-MusicChoice album(String item, {String source = 'server'}) => MusicChoice(
-  kind: MusicChoiceKind.album,
-  source: source,
-  item: item,
-  title: item,
-  available: true,
-);
+MusicChoice album(String item, {String source = 'wordperch-music-files'}) =>
+    MusicChoice(
+      kind: MusicChoiceKind.album,
+      source: source,
+      item: item,
+      title: item,
+      available: true,
+    );
 
 const none = MusicChoice(kind: MusicChoiceKind.none, available: true);
 

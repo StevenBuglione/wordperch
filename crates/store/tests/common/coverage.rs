@@ -69,6 +69,10 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
         &["music_track", "music_playlist", "music_playlist_entry"],
     ),
     (
+        "an index a plugin keeps, which it can always make again",
+        &["plugin_record"],
+    ),
+    (
         "the speaker a reader chose; a restore ends it so music never starts there by itself",
         &["music_destination"],
     ),

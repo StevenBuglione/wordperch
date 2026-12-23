@@ -31,8 +31,11 @@ button for it. It refuses to install a package that declares something it doesn'
 | `"capabilities": ["METADATA"]` | Artist, album, length | `impl Metadata`, and `metadata` in `export!` |
 | `"capabilities": ["DESTINATIONS"]` | Speakers or devices to choose from (needs `CONTROLS`) | `impl Destinations`, and `destinations` in `export!` |
 
-Your plugin is never told what is read: no title, author, chapter or place. So it may ask for `storage` and `network:`
-permissions only, provides nothing else, and has no `book-detail` or `reader` view.
+Your plugin is never told what is read: no title, author, chapter or place. So it may ask for `storage`,
+`folders:read` and `network:` permissions only, provides nothing else, and has no `book-detail` or `reader` view.
+
+To play files the owner already has instead of a service's, ask for `folders:read` and add a `folders` section. The
+`hello-folder` sample in the WordPerch repository is the smallest plugin that does.
 
 Add only what your service really has. Without covers WordPerch draws a plain one from the title, and without details it
 shows the title. The `hello-remote` sample in the WordPerch repository has every capability.

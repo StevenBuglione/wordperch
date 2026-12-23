@@ -12,6 +12,7 @@ use std::time::Duration;
 use rusqlite::Connection;
 use wordperch_plugins::bindings::exports::wordperch::plugin::endpoints::{Request, Response};
 use wordperch_plugins::bindings::wordperch::plugin::types::{Access, Caller as WitCaller, Method};
+use wordperch_plugins::folders::Shared;
 use wordperch_plugins::http::Recorded;
 use wordperch_plugins::{BookFacts, CALL_TIMEOUT, CallError, Caller, Host, Library, Options, Running, Services};
 use wordperch_store::{DATABASE_FILE, Store, migrations};
@@ -109,6 +110,16 @@ impl Lab {
 
     pub(crate) fn with_clock(clock: wordperch_plugins::imports::Clock, configure: impl FnOnce(&mut Options)) -> Self {
         let dir = tempfile::tempdir().unwrap();
+        let folders = Arc::new(Shared::new(dir.path().join("shared")));
+        Self::sharing(dir, folders, clock, configure)
+    }
+
+    pub(crate) fn sharing(
+        dir: tempfile::TempDir,
+        folders: Arc<Shared>,
+        clock: wordperch_plugins::imports::Clock,
+        configure: impl FnOnce(&mut Options),
+    ) -> Self {
         let store = store(dir.path());
         let http = Recorded::new();
         let log = Arc::new(Mutex::new(Vec::new()));
@@ -117,6 +128,7 @@ impl Lab {
             store: Arc::clone(&store),
             http: Arc::<Recorded>::clone(&http),
             library: Arc::new(OneBook),
+            folders,
             log: Arc::new(move |line| lines.lock().unwrap().push(line.to_owned())),
             clock,
         };

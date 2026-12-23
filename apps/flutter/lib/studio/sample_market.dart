@@ -9,7 +9,7 @@ class SampleMarket {
       'chatgpt',
       'ChatGPT',
       'Ask about your books with your ChatGPT plan',
-      ('codex', 'Codex', 'OpenAI', 'codex'),
+      ('codex', 'ChatGPT', 'OpenAI', 'codex'),
       gets: [
         'Explanations, chats, recaps and quizzes from ChatGPT',
         'Live voice conversations about what you’re reading',
@@ -24,7 +24,7 @@ class SampleMarket {
       'claude',
       'Claude',
       'Ask about your books with your Claude plan',
-      ('claude', 'Claude Code', 'Anthropic', 'claude'),
+      ('claude', 'Claude', 'Anthropic', 'claude'),
       gets: ['Explanations, chats, recaps and quizzes from Claude'],
       know: [
         'Each reader signs in with their own Claude account. WordPerch charges nothing.',
@@ -35,7 +35,7 @@ class SampleMarket {
       'openrouter',
       'OpenRouter / API keys',
       'Free and paid models with your own key',
-      ('opencode', 'OpenCode', 'Anomaly', 'openrouter'),
+      ('opencode', 'OpenRouter', 'Anomaly', 'openrouter'),
       gets: ['Explanations, chats, recaps and quizzes from many models'],
       know: ['Each reader adds their own OpenRouter key.'],
     ),
@@ -61,6 +61,24 @@ class SampleMarket {
       'state': 'INSTALLED',
       'installed': '1.0.0',
     },
+    {
+      ..._plain(
+        'wordperch-music-files',
+        'music',
+        'Music files',
+        'OTHER',
+        'Play your own music while you read',
+        gets: ['Albums, playlists and songs from folders on your server'],
+        know: ['It plays MP3, M4A, FLAC, WAV, Ogg and Opus files.'],
+      ),
+      'sees': [
+        'The files in the folders you choose. It can’t change them, and nothing leaves your server.',
+      ],
+      'data': null,
+      'permissions': ['storage', 'folders:read'],
+      'state': 'INSTALLED',
+      'installed': '1.0.0',
+    },
   ];
   final _reads = <String, int>{};
   bool _automatic = false;
@@ -78,22 +96,26 @@ class SampleMarket {
       'rejected': false,
       'later': false,
     },
-    {
-      'kind': 'PROGRAM',
-      'id': 'claude',
-      'name': 'Claude',
-      'icon': 'claude',
-      'from': '2.1.4',
-      'to': '2.1.9',
-      'permissions': _permissions,
-      'asks': <String>[],
-      'terms': _terms,
-      'automatic': true,
-      'rejected': false,
-      'later': false,
-    },
+    _update('wordperch-codex', 'ChatGPT', 'chatgpt', '1.1.0', '1.1.2'),
+    _update(
+      'wordperch-opencode',
+      'OpenRouter / API keys',
+      'openrouter',
+      '1.1.0',
+      '1.1.1',
+    ),
   ];
   final _recent = <Json>[
+    {
+      'kind': 'PLUGIN',
+      'id': 'wordperch-music-files',
+      'name': 'Music files',
+      'icon': 'music',
+      'to': '1.0.0',
+      'how': 'AUTOMATIC',
+      'at': 1798020000,
+      'canGoBack': false,
+    },
     {
       'kind': 'PLUGIN',
       'id': 'wordperch-stump',
@@ -106,6 +128,27 @@ class SampleMarket {
       'canGoBack': true,
     },
   ];
+
+  static Json _update(
+    String id,
+    String name,
+    String icon,
+    String from,
+    String to,
+  ) => {
+    'kind': 'PLUGIN',
+    'id': id,
+    'name': name,
+    'icon': icon,
+    'from': from,
+    'to': to,
+    'permissions': _permissions,
+    'asks': <String>[],
+    'terms': _terms,
+    'automatic': true,
+    'rejected': false,
+    'later': false,
+  };
 
   static Json _plain(
     String id,
@@ -189,6 +232,67 @@ class SampleMarket {
     };
   }
 
+  static const _stopped = {
+    'steps': [
+      {'step': 'PLUGIN', 'state': 'DONE'},
+      {'step': 'DOWNLOAD', 'state': 'STOPPED'},
+    ],
+    'problem':
+        'The download from Anomaly didn’t finish. Check this server’s internet connection, then try again. The version you have still works.',
+  };
+  final _tried = <String>{};
+
+  Json? _itemOf(Object? id) =>
+      _items.where((item) => item['id'] == id).firstOrNull;
+
+  void _begin(Json one) {
+    _reads['update ${one['id']}'] = 0;
+    one['progress'] = _progress(0);
+    if (_itemOf(one['id']) case final item? when item['program'] != null) {
+      item
+        ..['state'] = 'INSTALLING'
+        ..['progress'] = one['progress'];
+    }
+  }
+
+  void _advanceUpdates() {
+    for (final one in [..._available]) {
+      final id = one['id'] as String;
+      final read = _reads['update $id'];
+      if (read == null) continue;
+      final item = _itemOf(id);
+      if (read < 9) {
+        _reads['update $id'] = read + 1;
+        one['progress'] = _progress(read + 1);
+        if (item?['state'] == 'INSTALLING') item?['progress'] = one['progress'];
+        if (id != 'wordperch-opencode' || read < 3 || !_tried.add(id)) continue;
+        _reads.remove('update $id');
+        one['progress'] = _stopped;
+        item
+          ?..remove('progress')
+          ..['state'] = 'UPDATE'
+          ..['problem'] = _stopped['problem'];
+        continue;
+      }
+      _reads.remove('update $id');
+      _available.remove(one);
+      final program = item?['program'];
+      item
+        ?..remove('progress')
+        ..remove('problem')
+        ..['state'] = 'INSTALLED'
+        ..['installed'] = one['to'];
+      if (program is Json) program['installed'] = program['version'];
+      _recent.insert(0, {
+        for (final key in ['kind', 'id', 'name', 'icon', 'from', 'to'])
+          key: one[key],
+        'how': 'OWNER',
+        'at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        'canGoBack': true,
+      });
+    }
+  }
+
   void _advance() {
     for (final item in _items) {
       if (item['state'] != 'INSTALLING') continue;
@@ -209,12 +313,12 @@ class SampleMarket {
   SampleMarket() {
     for (final item in _items) {
       final program = item['program'];
-      if (program is! Json || program['id'] == 'codex') continue;
-      final version = program['id'] == 'claude' ? '2.1.4' : '2.1.9';
+      if (program is! Json || program['id'] == 'claude') continue;
       item
-        ..['state'] = 'INSTALLED'
-        ..['installed'] = '1.0.0'
-        ..['program'] = {...program, 'accepted': true, 'installed': version};
+        ..['state'] = 'UPDATE'
+        ..['installed'] = '1.1.0'
+        ..['version'] = item['id'] == 'wordperch-codex' ? '1.1.2' : '1.1.1'
+        ..['program'] = {...program, 'accepted': true, 'installed': '2.1.4'};
     }
   }
 
@@ -225,11 +329,21 @@ class SampleMarket {
     if (id == null) {
       if (method != 'GET') return null;
       _advance();
+      _advanceUpdates();
       return {'items': _items, 'unread': <Json>[]};
     }
     final item = _items.where((item) => item['id'] == id).firstOrNull;
     if (item == null) return null;
     switch ((method, parts.elementAtOrNull(3))) {
+      case ('POST', 'get') when item['state'] == 'UPDATE':
+        _available.where((one) => one['id'] == id).forEach(_begin);
+      case ('POST', 'cancel') when _reads.remove('update $id') != null:
+        item
+          ..remove('progress')
+          ..['state'] = 'UPDATE';
+        for (final one in _available) {
+          if (one['id'] == id) one.remove('progress');
+        }
       case ('POST', 'get'):
         final program = item['program'] is Json;
         item
@@ -253,15 +367,18 @@ class SampleMarket {
       if (method == 'PUT' && input is Json) {
         _automatic = input['automatic'] == true;
       }
+      if (method == 'GET') _advanceUpdates();
       if (method == 'POST') {
-        _available.removeWhere((one) => (one['asks'] as List).isEmpty);
+        _available
+            .where((one) => (one['asks'] as List).isEmpty)
+            .forEach(_begin);
         return {'started': <String>[], 'failed': <Json>[]};
       }
     } else if (method == 'POST' && parts.length == 5) {
       final id = parts[3];
       switch (parts[4]) {
         case 'update':
-          _available.removeWhere((one) => one['id'] == id);
+          _available.where((one) => one['id'] == id).forEach(_begin);
         case 'later':
           for (final one in _available) {
             if (one['id'] == id) one['later'] = true;

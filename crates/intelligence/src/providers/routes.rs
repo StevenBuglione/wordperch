@@ -9,7 +9,7 @@ use super::plugged::PluggedProvider;
 use super::readers::ReaderProviders;
 use super::task::{Draft, StudyItem, TaskRequest, TaskResult};
 use super::{BoxFuture, Declaration};
-use crate::catalog::{Model, ModelOption, account_of};
+use crate::catalog::{self, Model, ModelOption, account_of};
 use crate::gate::{self, Receipt};
 use crate::providers::pattern::Pattern;
 use crate::tasks::model::TaskProvider;
@@ -20,8 +20,8 @@ pub type ModelsFn = Arc<dyn Fn(&str) -> Vec<Model> + Send + Sync>;
 pub type LearnFn = Arc<dyn Fn(&str) -> BoxFuture<'static, ()> + Send + Sync>;
 
 const UNAVAILABLE: &str = "local_provider_unavailable";
-pub const CODEX_DEFAULT_LABEL: &str = "Codex's choice";
-pub const CODEX_DEFAULT_ABOUT: &str = "Codex picks the model for your plan.";
+pub const CODEX_DEFAULT_LABEL: &str = catalog::CHATGPT_CHOOSES;
+pub const CODEX_DEFAULT_ABOUT: &str = "ChatGPT picks the model for your plan.";
 
 static OPENROUTER_MODEL: LazyLock<Pattern> =
     LazyLock::new(|| Pattern::new(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}/[A-Za-z0-9][A-Za-z0-9_.:-]{0,119}$"));
@@ -103,7 +103,7 @@ impl AccountRoute {
 
     fn shown(&self, reader: &str, model: &str) -> String {
         let listed = self.models(reader).into_iter().find(|m| m.id == model);
-        listed.map_or_else(|| model.to_owned(), |m| m.label)
+        listed.map_or_else(|| catalog::shown(model).to_owned(), |m| m.label)
     }
 
     pub fn provider(&self, reader: &str, model: &str) -> TaskProvider {

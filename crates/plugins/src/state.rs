@@ -115,8 +115,10 @@ pub fn delete(store: &Store, id: &str) -> Result<(), StoreError> {
     store.write(|db| {
         db.execute("DELETE FROM plugin_installation WHERE id = ?", [id])
             .map_err(from_sql)?;
-        db.execute("DELETE FROM plugin_storage WHERE plugin_id = ?", [id])
-            .map_err(from_sql)?;
+        for table in ["plugin_storage", "plugin_record", "plugin_folder"] {
+            db.execute(&format!("DELETE FROM {table} WHERE plugin_id = ?"), [id])
+                .map_err(from_sql)?;
+        }
         Ok(())
     })
 }

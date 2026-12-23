@@ -1,6 +1,8 @@
 #![expect(clippy::unwrap_used, reason = "tests fail by panicking")]
 
 mod common;
+#[path = "market/moving.rs"]
+mod moving;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -23,6 +25,7 @@ use wordperch_plugins_api::market::Decision;
 use wordperch_testkit::registry::{Artifact, Entry, Registry, Serving, Signing};
 
 const CLAUDE: &str = "wordperch-claude";
+const FILES: &str = "wordperch-music-files";
 const KIND: PluginUpdateKind = PluginUpdateKind::Plugin;
 
 fn repository() -> PathBuf {
@@ -68,14 +71,17 @@ impl Shop {
     }
 
     fn stocked(&self, version: &str, permissions: &[&str]) -> Market {
-        let bytes = lab_with(version, LAB, permissions);
-        std::fs::write(self.shelf.path().join("lab.wasm"), &bytes).unwrap();
+        self.stocked_with(LAB, &lab_with(version, LAB, permissions))
+    }
+
+    fn stocked_with(&self, id: &str, bytes: &[u8]) -> Market {
+        std::fs::write(self.shelf.path().join("lab.wasm"), bytes).unwrap();
         let catalog = serde_json::json!({"format": 1, "items": [{
-            "id": LAB, "file": "lab.wasm", "category": "BOOK_DETAILS", "icon": "lab", "name": "The Lab",
+            "id": id, "file": "lab.wasm", "category": "BOOK_DETAILS", "icon": "lab", "name": "The Lab",
             "summary": "One line", "gets": ["Something"], "know": [], "sees": ["Titles"],
         }]});
         std::fs::write(self.shelf.path().join(CATALOG_FILE), catalog.to_string()).unwrap();
-        self.market(self.shelf.path(), &[sha256(&bytes)])
+        self.market(self.shelf.path(), &[sha256(bytes)])
     }
 
     fn block(&self, serial: i64, more: &serde_json::Value, by: Option<&Registry>) {
@@ -159,6 +165,7 @@ async fn the_marketplace_works_with_nothing_to_paste_and_nothing_installed() {
             ("wordperch-opencode", MarketplaceCategory::Ai, MarketplaceState::Get),
             ("wordperch-stump", MarketplaceCategory::Libraries, MarketplaceState::Get),
             ("openlibrary", MarketplaceCategory::BookDetails, MarketplaceState::Get),
+            (FILES, MarketplaceCategory::Other, MarketplaceState::Get),
             (KAVITA, MarketplaceCategory::Libraries, MarketplaceState::Get),
             (S3_STORAGE, MarketplaceCategory::Other, MarketplaceState::Get),
             (VOICE_SERVICE, MarketplaceCategory::Voices, MarketplaceState::Get),
@@ -421,86 +428,6 @@ async fn connectors_in_use_are_adopted_once_and_a_missing_shelf_is_tried_again()
     shop.lab.host.uninstall(CLAUDE, false).await.unwrap();
     assert_eq!(market.adopt(&used).await.unwrap(), Vec::<String>::new());
     assert_eq!(market.connectors().len(), 1, "a removed one stays removed");
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_part_of_the_server_in_use_becomes_a_plugin_once_and_one_not_in_use_is_only_offered() {
-    let shop = Shop::new();
-    let none = Vec::<String>::new();
-    let parts = [(KAVITA, false), (S3_STORAGE, true), (VOICE_SERVICE, true)];
-    let missing = shop.market(Path::new("/nowhere/shelf"), &[]);
-    missing.settle(&parts).unwrap();
-    assert_eq!(code(missing.adopt_waiting().await), "shelf_unavailable");
-    assert_eq!(shop.lab.host.list().unwrap(), []);
-
-    let market = shop.shipping();
-    market.settle(&parts).unwrap();
-    assert_eq!(market.adopt_waiting().await.unwrap(), [S3_STORAGE, VOICE_SERVICE]);
-    for id in [S3_STORAGE, VOICE_SERVICE] {
-        assert_eq!(market.need(id).unwrap(), None);
-        let info = shop.lab.host.info(id).unwrap().unwrap();
-        assert_eq!((info.status, info.granted), (PluginStatus::Active, info.permissions));
-    }
-    let need = market.need(KAVITA).unwrap().unwrap();
-    assert_eq!((need.name.as_str(), need.state), ("Kavita", MarketplaceState::Get));
-
-    market.settle(&parts).unwrap();
-    assert_eq!(market.adopt_waiting().await.unwrap(), none);
-    shop.lab.host.set_enabled(S3_STORAGE, false).await.unwrap();
-    assert_eq!(market.need(S3_STORAGE).unwrap().unwrap().state, MarketplaceState::Off);
-    shop.lab.host.uninstall(S3_STORAGE, true).await.unwrap();
-    market.settle(&[(KAVITA, true), (S3_STORAGE, true)]).unwrap();
-    assert_eq!(market.adopt_waiting().await.unwrap(), none);
-    assert_eq!(
-        shop.lab.host.info(S3_STORAGE).unwrap(),
-        None,
-        "a removed one stays removed"
-    );
-    assert_eq!(shop.lab.host.info(KAVITA).unwrap(), None);
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_restored_backup_gets_back_the_plugins_it_ran_and_none_that_were_removed() {
-    let shop = Shop::new();
-    let market = shop.shipping();
-    let kept: [(&str, &[&str]); 3] = [
-        (KAVITA, &["library:provide", "library:write"]),
-        (S3_STORAGE, &["network:service"]),
-        (VOICE_SERVICE, &["network:service", "text:read"]),
-    ];
-    for (id, permissions) in kept {
-        market.get(id, &asked("1.0.0", permissions), OWNER).await.unwrap();
-    }
-    shop.lab.host.uninstall(S3_STORAGE, true).await.unwrap();
-    for id in [KAVITA, VOICE_SERVICE] {
-        std::fs::remove_file(shop.lab.dir.path().join("plugins").join(format!("{id}.wasm"))).unwrap();
-    }
-    shop.lab.host.reconcile().await.unwrap();
-    assert_eq!(shop.lab.host.list().unwrap(), []);
-    assert_eq!(market.adopt_waiting().await.unwrap(), Vec::<String>::new());
-
-    wordperch_plugins::versions::note_restore(&shop.lab.store).unwrap();
-    assert_eq!(market.adopt_waiting().await.unwrap(), [KAVITA, VOICE_SERVICE]);
-    assert_eq!(market.need(KAVITA).unwrap(), None);
-    shop.lab.host.uninstall(KAVITA, true).await.unwrap();
-    assert_eq!(market.adopt_waiting().await.unwrap(), Vec::<String>::new());
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_voice_service_set_under_live_voice_needs_nothing_from_its_plugins_page() {
-    let shop = Shop::new();
-    let market = shop.shipping();
-    let request = asked("1.0.0", &["network:service", "text:read"]);
-    assert!(shop.lab.host.voice_format(VOICE_SERVICE).is_none());
-    let info = market.get(VOICE_SERVICE, &request, OWNER).await.unwrap();
-    assert_eq!(
-        (info.status, info.settings.unwrap_or_default()),
-        (PluginStatus::Active, Vec::new())
-    );
-    assert!(shop.lab.host.voice_format(VOICE_SERVICE).is_some());
-    assert_eq!(shop.lab.host.voices().len(), 0);
-    shop.lab.host.set_enabled(VOICE_SERVICE, false).await.unwrap();
-    assert!(shop.lab.host.voice_format(VOICE_SERVICE).is_none());
 }
 
 #[test]

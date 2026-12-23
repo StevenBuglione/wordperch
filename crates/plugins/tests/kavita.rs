@@ -12,5 +12,5 @@ wordperch_testkit::library_contract!(ContractIds::Numbers, async {
         .open_provider(KAVITA, &kavita.base(), None)
         .await
         .expect("the installed plugin");
-    Subject::new(provider).keeping(kavita)
+    Subject::new(provider).keeping((kavita, lab))
 });

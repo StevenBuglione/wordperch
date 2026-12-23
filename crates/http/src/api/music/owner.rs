@@ -1,61 +1,41 @@
 use std::sync::Arc;
 
-use axum::http::StatusCode;
 use axum::http::request::Parts;
-use axum::response::{IntoResponse as _, Response};
-use wordperch_contract::types::{AdminMusic, AdminMusicSource, MusicFolder, MusicFolderChoice, MusicReaders};
-use wordperch_music_api::{Access as _, Folder, Folders as _};
-use wordperch_store::{Error, now};
+use axum::response::Response;
+use wordperch_contract::types::{AdminMusic, AdminMusicSource, MusicReaders};
+use wordperch_music_api::Access as _;
+use wordperch_store::now;
 
 use super::player::Player;
 use super::{installed, no_source};
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Stop, ok, owner_session, trusted, untrusted};
+use crate::api::plugins;
 
 const MOST_READERS: usize = 1000;
-
-fn folder(folder: Folder) -> MusicFolder {
-    MusicFolder {
-        id: folder.id,
-        directory: folder.directory,
-        tracks: folder.tracks,
-        playlists: folder.playlists,
-        unplayable: folder.unplayable,
-        waiting: folder.waiting,
-        skipped: folder.skipped,
-        scanned_at: folder.scanned_at,
-        failure: folder.failure,
-    }
-}
 
 async fn shown<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     let found = installed(api, None).await?;
     let ids: Vec<String> = found.iter().map(|found| found.id.clone()).collect();
-    let root = api.config.music.clone();
-    let (overview, listeners) = api
+    let listeners = api
         .db(move |store| {
             store.read(|db| {
                 let listeners = ids.iter().map(|id| S::Music::listeners(db, id));
-                let listeners = listeners.collect::<wordperch_store::Result<Vec<_>>>()?;
-                Ok::<_, Error>((S::Music::overview(db, &root)?, listeners))
+                listeners.collect::<wordperch_store::Result<Vec<_>>>()
             })
         })
         .await?;
-    let sources = found
-        .into_iter()
-        .zip(listeners)
-        .map(|(found, readers)| AdminMusicSource {
+    let mut sources = Vec::new();
+    for (found, readers) in found.into_iter().zip(listeners) {
+        sources.push(AdminMusicSource {
+            folders: plugins::folders(api, &found.id).await?,
             id: found.id,
             name: found.name,
             readers,
         });
-    Ok(ok(&AdminMusic {
-        reachable: overview.reachable,
-        folders: overview.folders.into_iter().map(folder).collect(),
-        available: overview.available,
-        sources: sources.collect(),
-    }))
+    }
+    Ok(ok(&AdminMusic { sources }))
 }
 
 pub(super) async fn overview<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
@@ -68,31 +48,6 @@ async fn changing<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), S
         return Err(untrusted());
     }
     owner_session(api, parts).await
-}
-
-pub(super) async fn add<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    changing(api, &call.parts).await?;
-    let choice: MusicFolderChoice = call.json(4096, "invalid_music_request").await?;
-    let root = api.config.music.clone();
-    api.db(move |store| store.write(|tx| S::Music::choose(tx, &root, &choice.directory, now())))
-        .await?;
-    api.music.look.notify_one();
-    shown(api).await
-}
-
-pub(super) async fn remove<S: Services>(api: &Arc<Api<S>>, parts: &Parts, folder: String) -> Result<Response, Stop> {
-    changing(api, parts).await?;
-    let removed = api.db(move |store| store.write(|tx| S::Music::remove(tx, &folder)));
-    if !removed.await? {
-        return Err(Stop::Fail(Error::Failure("music_folder_not_found")));
-    }
-    shown(api).await
-}
-
-pub(super) async fn scan<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    changing(api, parts).await?;
-    api.music.look.notify_one();
-    Ok(StatusCode::ACCEPTED.into_response())
 }
 
 async fn silence<S: Services>(api: &Arc<Api<S>>, reader: &str, source: &str) -> Result<(), Stop> {
