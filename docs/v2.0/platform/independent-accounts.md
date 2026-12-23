@@ -19,6 +19,12 @@ The owner selects **Invite to WordPerch** on the existing reader. The reader sig
 
 The reader ID, notes, progress, vault entries and permissions stay with their original owner. The previous Kavita sign-in remains available for an upgraded reader with a valid link. A new reader connecting a library grants access to that library only. Losing the grant invalidates provider sessions. A WordPerch session can still open personal data. Connecting the library again requires a verified credential for the expected upstream identity.
 
+### The person who runs the server
+
+The admin needs no invitation. Run `wordperch admin appoint` on the server computer, then open **Settings → Finish your WordPerch account** on the phone that is signed in with Kavita. Choose a username and password and save the recovery code. The reader keeps the same ID, so notes, progress, reading time, vault entries, AI sign-ins and permissions stay, and the phone can open **Your server**. Entering a code from `wordperch admin recover` leads to the same page. See [Becoming the admin with a new account](devices.md#becoming-the-admin-with-a-new-account).
+
+**Settings → Account** then shows the WordPerch username. Kavita stays under **Library & downloads** as the source of the books.
+
 ## Recovery and boundaries
 
 - **Reset password** takes the username, the one-use recovery code and a new password. Save the new code. Recovery expires reader sessions, paired displays and registered passkeys. Sign in again. **Sign out everywhere** expires sessions and pairings without changing credentials.
