@@ -1,6 +1,7 @@
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use wordperch_store::{Error, Result};
 
+use crate::catalog::shown;
 use crate::consents;
 
 pub use crate::gate::{DAY, MONTH};
@@ -14,8 +15,12 @@ const RECEIPT: &str = "id,task,model,destination,state,started_at,provider,charg
 currency,reported_model,resolution,compares";
 
 fn receipt(row: &Row<'_>) -> rusqlite::Result<Receipt> {
-    let model: String = row.get("model")?;
-    let reported: Option<String> = row.get("reported_model")?;
+    let named = |column: &str| -> rusqlite::Result<Option<String>> {
+        let model: Option<String> = row.get(column)?;
+        Ok(model.map(|model| shown(&model).to_owned()))
+    };
+    let model = named("model")?.unwrap_or_default();
+    let reported = named("reported_model")?;
     Ok(Receipt {
         id: row.get("id")?,
         task: row.get("task")?,
