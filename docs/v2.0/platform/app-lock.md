@@ -1,0 +1,37 @@
+# Locking the phone app
+
+Decision record for [#321](https://github.com/StevenBuglione/wordperch/issues/321). Someone who hands over an unlocked phone, or leaves it on a table, can keep WordPerch closed with its own password, Face ID, Touch ID or a fingerprint.
+
+## What it protects
+
+The lock is a privacy cover. It stops a person holding the unlocked phone from opening WordPerch. It doesn't encrypt saved books, notes or settings, which rely on the phone's own storage encryption and passcode. It doesn't change the account, its password or anything on the server.
+
+Some things stay visible outside the app:
+
+- News notifications can show their text on the phone. Tapping one waits until the app is unlocked.
+- While something plays, the phone's lock screen and media controls show its title and cover, and they keep working.
+
+## Decision
+
+- **Off until chosen.** Settings → Account → **App lock** turns it on after a password is typed twice. A password has at least six characters. Six digits on a number pad is the default, and **Use a longer password** accepts any text.
+- **One lock for each phone.** Every account and server on the phone shares it.
+- **When it locks.** A new start is always locked. **Always ask** locks as soon as the app is left. With it off, the app locks after five minutes away, measured by the phone's running time so changing the clock has no effect. Time that can't be read locks.
+- **Face ID and fingerprints.** They are offered when the phone has them set up, and the password always works. The prompt starts once by itself. After a refusal it waits for a tap, or for the next real absence. Adding a face or fingerprint to the phone turns this off until the password is entered and it's turned on again. Android needs version 11 or newer and a sensor the system rates as strong.
+- **Wrong passwords.** The first two cost nothing. The next waits are 5, 15 and 30 seconds, then 1, 5 and 15 minutes, then an hour each time. An attempt is saved before it's checked, so closing the app doesn't avoid it. Restarting the phone starts the current wait again.
+- **Changes.** Turning the lock off, or changing any part of it, asks for the password or Face ID first.
+- **Forgot password?** After a confirmation that names any notes, cards or reading places not yet sent, WordPerch signs out and removes the lock, saved books and reading settings from this phone. The server's address stays filled in for the next sign-in. Without a connection the phone still forgets its session, but the server keeps it until it expires or someone uses **Sign out everywhere**.
+
+## How it works
+
+- **The password** is never stored, sent or logged. The phone's secure storage holds a random salt and the result of PBKDF2-HMAC-SHA256 with 600,000 rounds, worked out by the system's own library away from the interface. The number of rounds is stored with it.
+- **Face ID and fingerprints** release a random secret from the Keychain or Android Keystore, and its hash is compared with the saved one. A "yes" alone doesn't open the app.
+- **If the saved lock can't be read or is damaged,** the app stays covered. Forgot password still works.
+- **The cover** sits above every page and dialog. After a cold start the app isn't built until it's unlocked. When it locks later, the app stays in memory, so listening, a conversation and an unfinished note continue, but it isn't drawn and can't take focus or be read by VoiceOver or TalkBack.
+- **The app switcher** shows a plain cover. On Android 12 and older this also blocks screenshots and screen recordings of WordPerch while the lock is on. Android 13 and newer, and iPhone, still allow them.
+- **Spotlight** lists no WordPerch books on an iPhone while the lock is on.
+
+The rules are in [the lock's domain model](../../../apps/flutter/lib/domain/app_lock.dart), storage in [the keeper](../../../apps/flutter/lib/data/app_lock.dart) and the screens in [the lock folder](../../../apps/flutter/lib/reader/lock). The bridge in [biometrics.dart](../../../apps/flutter/lib/data/biometrics.dart) is shared with other features.
+
+## Limits
+
+The lock is for phones. Tablets, the web and TV don't show it. Face ID, Touch ID, fingerprints and the app switcher need checking on real phones.

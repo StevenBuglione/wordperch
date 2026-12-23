@@ -126,6 +126,7 @@ class Vault implements CookieVault {
   Future<void> write(String origin, String? value) async => value == null
       ? _storage.delete(key: await _key(origin))
       : _storage.write(key: await _key(origin), value: value);
+  Future<void> clear() => _storage.deleteAll();
 }
 
 typedef Installation = ({Uri? server, bool tv});

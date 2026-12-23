@@ -18,6 +18,7 @@ import 'i18n/language_picker.dart';
 import 'inbox.dart';
 import 'intelligence/accounts.dart';
 import 'library_session.dart';
+import 'lock/app_lock_page.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'pairing.dart';
 import 'passkey_settings.dart';
@@ -282,6 +283,7 @@ class _ReaderSettingsState extends State<ReaderSettings> {
               else
                 SettingsItem(name, detail: w.clientReadingAccount),
               if (session.access.browser) ProviderSignIn(session.access),
+              if (AppLockRow.offered(context)) group([const AppLockRow()]),
               if (style == null) ...[
                 group([
                   LanguagePicker(session.account),
