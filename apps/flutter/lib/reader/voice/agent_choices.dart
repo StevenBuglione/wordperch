@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:material_ui/material_ui.dart';
 
 import '../../approval/provider_mark.dart';
@@ -51,6 +52,7 @@ class _AgentsState extends State<AgentChoices> {
   final picked = <String, String?>{};
   String? shown, message;
   bool busy = false;
+  Future<void> _kept = Future.value();
   late final sampler = VoiceSampler(widget.desk, () => voiceAudio(context));
 
   @override
@@ -97,6 +99,30 @@ class _AgentsState extends State<AgentChoices> {
         }
         return now;
       });
+
+  Future<void> keep(VoiceAgentInfo agent) async {
+    final (desk, before) = (widget.desk, _kept);
+    final done = Completer<void>();
+    _kept = done.future;
+    await before;
+    final voice = voiceOf(agent);
+    try {
+      final saved = desk.offer.current;
+      if (saved?.id == agent.id && saved?.voice == voice) return;
+      final now = await desk.change(agent, allowed: true, voice: voice);
+      if (!mounted) return;
+      setState(() {
+        shown = agent.id;
+        message = null;
+        found = SynchronousFuture(now);
+      });
+      widget.changed?.call();
+    } on Object catch (e) {
+      if (mounted) setState(() => message = humanError(e));
+    } finally {
+      done.complete();
+    }
+  }
 
   Future<void> connect(VoiceAgentInfo agent) => attempt(() async {
     final reader = widget.session.reader;
@@ -173,10 +199,9 @@ class _AgentsState extends State<AgentChoices> {
       agent,
       asks ? voiceOf(agent) : agent.voice,
       key: ValueKey(agent.id),
-      primary: !widget.talking,
       sampler: agent.samples == true && !asks ? sampler : null,
       browse: (id) => picked[agent.id] = id,
-      use: asks ? null : () => use(agent),
+      use: asks ? null : () => unawaited(keep(agent)),
     );
   }
 

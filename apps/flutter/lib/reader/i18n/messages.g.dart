@@ -5601,7 +5601,7 @@ class ReaderStrings {
   String get voiceNoteSaved => _language == 'es' ? "Nota guardada." : kDebugMode && _language == 'en-XA' ? "⟦Ñöţé šåʋéđ. ŏñé⟧" : "Note saved.";
   String get voiceNoteUndone => _language == 'es' ? "Nota eliminada." : kDebugMode && _language == 'en-XA' ? "⟦Ñöţé ŕéɱöʋéđ. ŏñé⟧" : "Note removed.";
   String get voiceOptions => _language == 'es' ? "Opciones de voz" : kDebugMode && _language == 'en-XA' ? "⟦Ṽöîçé öþţîöñš ŏñé⟧" : "Voice options";
-  String get voiceOutOfReach => _language == 'es' ? "Solo puedes hablar de lo que has leído hasta ahora." : kDebugMode && _language == 'en-XA' ? "⟦Ţåļķ çöʋéŕš öñļý ŵĥåţ ýöû’ʋé ŕéåđ šö ƒåŕ. ŏñé ţŵŏ ţĥŕé⟧" : "Talk covers only what you’ve read so far.";
+  String get voiceOutOfReach => _language == 'es' ? "No se encontró esta página. Cierra el libro, ábrelo de nuevo e inténtalo otra vez." : kDebugMode && _language == 'en-XA' ? "⟦Ţåļķ çöûļđñ’ţ ƒîñđ ţĥîš þåĝé. Çļöšé ţĥé ƀööķ, öþéñ îţ åĝåîñ åñđ ţŕý Ţåļķ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧" : "Talk couldn’t find this page. Close the book, open it again and try Talk.";
   String get voiceOwn => _language == 'es' ? "Su propia voz" : kDebugMode && _language == 'en-XA' ? "⟦Îţš öŵñ ʋöîçé ŏñé⟧" : "Its own voice";
   String get voicePaidReader => _language == 'es' ? "Pagas por el tiempo que hables." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû þåý ƒöŕ ţĥé ţîɱé ýöû ţåļķ. ŏñé ţŵŏ ţ⟧" : "You pay for the time you talk.";
   String get voicePauseAsk => _language == 'es' ? "¿Pausar la lectura?" : kDebugMode && _language == 'en-XA' ? "⟦Þåûšé ŕéåđîñĝ? ŏñé⟧" : "Pause reading?";
@@ -5614,13 +5614,11 @@ class ReaderStrings {
   String get voicePickInUse => _language == 'es' ? "Esta es tu voz" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš îš ýöûŕ ʋöîçé ŏñé ţ⟧" : "This is your voice";
   String get voicePickLimit => _language == 'es' ? "Has llegado a tu límite de IA por ahora, así que no se pueden reproducir voces nuevas." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû’ʋé ŕéåçĥéđ ýöûŕ ÅÎ ļîɱîţ ƒöŕ ñöŵ, šö ñéŵ ʋöîçéš çåñ’ţ ƀé þļåýéđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "You’ve reached your AI limit for now, so new voices can’t be played.";
   String get voicePickNext => _language == 'es' ? "Voz siguiente" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ ʋöîçé ŏñé⟧" : "Next voice";
-  String get voicePickOwn => _language == 'es' ? "Usar su propia voz" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé îţš öŵñ ʋöîçé ŏñé ţ⟧" : "Use its own voice";
   String get voicePickOwnNote => _language == 'es' ? "La voz que usa por sí mismo" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ʋöîçé îţ ûšéš ƀý îţšéļƒ ŏñé ţŵŏ⟧" : "The voice it uses by itself";
   String get voicePickPlan => _language == 'es' ? "Escuchar una voz por primera vez usa un poco de tu plan." : kDebugMode && _language == 'en-XA' ? "⟦Ĥéåŕîñĝ å ʋöîçé ƒöŕ ţĥé ƒîŕšţ ţîɱé ûšéš å ļîţţļé öƒ ýöûŕ þļåñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Hearing a voice for the first time uses a little of your plan.";
   String get voicePickPrevious => _language == 'es' ? "Voz anterior" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéʋîöûš ʋöîçé ŏñé⟧" : "Previous voice";
   String voicePickStop(Object? v1) => _language == 'es' ? "Detener $v1" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþ $v1 ŏñ⟧" : "Stop $v1";
-  String get voicePickSwipe => _language == 'es' ? "Toca una voz para escucharla y sigue deslizando para oír las siguientes." : kDebugMode && _language == 'en-XA' ? "⟦Ţåþ å ʋöîçé ţö ĥéåŕ îţ, ţĥéñ ķééþ šŵîþîñĝ ţö ĥéåŕ ţĥé ñéхţ öñéš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Tap a voice to hear it, then keep swiping to hear the next ones.";
-  String voicePickUse(Object? v1) => _language == 'es' ? "Usar $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé $v1 ŏ⟧" : "Use $v1";
+  String get voicePickSwipe => _language == 'es' ? "Desliza hasta la voz que quieras. Tócala para escucharla." : kDebugMode && _language == 'en-XA' ? "⟦Šŵîþé ţö ţĥé ʋöîçé ýöû ŵåñţ. Ţåþ îţ ţö ĥéåŕ îţ. ŏñé ţŵŏ ţĥŕéé⟧" : "Swipe to the voice you want. Tap it to hear it.";
   String get voiceReadAsk => _language == 'es' ? "¿Leer en voz alta desde aquí?" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ åļöûđ ƒŕöɱ ĥéŕé? ŏñé ţŵ⟧" : "Read aloud from here?";
   String get voiceReadingOn => _language == 'es' ? "Sigue la lectura." : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ öñ. ŏñé⟧" : "Reading on.";
   String get voiceReturnAsk => _language == 'es' ? "¿Volver a donde estabas?" : kDebugMode && _language == 'en-XA' ? "⟦Ĝö ƀåçķ ţö ŵĥéŕé ýöû ŵéŕé? ŏñé ţŵŏ⟧" : "Go back to where you were?";

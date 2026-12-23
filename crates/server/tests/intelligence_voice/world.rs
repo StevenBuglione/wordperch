@@ -1,5 +1,5 @@
 use std::future::Future;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 use wordperch_intelligence_api::voice::session::Backing;
 use wordperch_server::Domains;
@@ -75,9 +75,22 @@ pub(crate) struct World {
     pub(crate) turns: Arc<OneTurn>,
 }
 
+static MIGRATED: LazyLock<Vec<u8>> = LazyLock::new(|| {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(DATABASE_FILE);
+    migrated(&path);
+    std::fs::read(&path).unwrap()
+});
+
 pub(crate) fn database(dir: &std::path::Path) -> Arc<Store> {
     let path = dir.join(DATABASE_FILE);
-    let db = Connection::open(&path).unwrap();
+    std::fs::write(&path, &*MIGRATED).unwrap();
+    Arc::new(Store::open(&path).unwrap())
+}
+
+fn migrated(path: &std::path::Path) {
+    let db = Connection::open(path).unwrap();
+    db.pragma_update(None, "synchronous", "OFF").unwrap();
     db.execute_batch(
         "CREATE TABLE flyway_schema_history(installed_rank INT PRIMARY KEY, version TEXT, success BOOLEAN NOT NULL);",
     )
@@ -98,8 +111,7 @@ pub(crate) fn database(dir: &std::path::Path) -> Arc<Store> {
          INSERT INTO server_setting(name, value) VALUES('ai.codex_operator', 'ann'), ('ai.codex_voice', 'true');",
     )
     .unwrap();
-    drop(db);
-    Arc::new(Store::open(&path).unwrap())
+    db.close().unwrap();
 }
 
 pub(crate) async fn world() -> World {

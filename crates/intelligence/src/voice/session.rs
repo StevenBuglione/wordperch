@@ -44,6 +44,7 @@ const PAUSE: usize = 24_000;
 const PAUSES: usize = 2;
 
 pub async fn deny(socket: &impl Wire, code: &str, words: &str) {
+    tracing::info!(code, "a live talk was refused");
     socket
         .text(&json!({"type": "denied", "code": code, "reason": words}))
         .await;

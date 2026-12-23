@@ -23,7 +23,6 @@ class VoicePicker extends StatefulWidget {
     this.current, {
     required this.browse,
     required this.use,
-    this.primary = true,
     this.sampler,
     super.key,
   });
@@ -32,7 +31,6 @@ class VoicePicker extends StatefulWidget {
   final ValueChanged<String?> browse;
   final VoidCallback? use;
   final VoiceSampler? sampler;
-  final bool primary;
   @override
   State<VoicePicker> createState() => _VoicePickerState();
 }
@@ -41,7 +39,7 @@ class _VoicePickerState extends State<VoicePicker> {
   late int page = _of(widget.current);
   PageController? pages;
   double fraction = 0;
-  Timer? settled;
+  Timer? settled, keeping;
   bool hearing = false;
 
   List<SpeechVoice?> get voices => [null, ...widget.agent.voices];
@@ -55,6 +53,10 @@ class _VoicePickerState extends State<VoicePicker> {
   @override
   void dispose() {
     settled?.cancel();
+    if (keeping?.isActive ?? false) {
+      keeping!.cancel();
+      widget.use?.call();
+    }
     pages?.dispose();
     super.dispose();
   }
@@ -90,6 +92,8 @@ class _VoicePickerState extends State<VoicePicker> {
     Haptics.select();
     setState(() => page = next);
     widget.browse(shown?.id);
+    keeping?.cancel();
+    if (widget.use != null) keeping = Timer(_settle, () => widget.use?.call());
     final sampler = widget.sampler;
     settled?.cancel();
     if (sampler == null || !hearing) return;
@@ -330,25 +334,13 @@ class _VoicePickerState extends State<VoicePicker> {
                         ),
                       ],
                     ),
-                    if (widget.use case final use?) ...[
+                    if (widget.use != null) ...[
                       gap(8),
                       AnimatedSwitcher(
                         duration: motion(context, 180),
                         child: using
                             ? _Using(w.voicePickInUse)
-                            : SizedBox(
-                                key: const ValueKey('use'),
-                                width: double.infinity,
-                                child: action(
-                                  voice == null
-                                      ? w.voicePickOwn
-                                      : w.voicePickUse(voice.name_),
-                                  null,
-                                  use,
-                                  primary: widget.primary,
-                                  size: 50,
-                                ),
-                              ),
+                            : const SizedBox(key: ValueKey('use'), height: 50),
                       ),
                     ],
                     if (widget.sampler case final sampler?)
