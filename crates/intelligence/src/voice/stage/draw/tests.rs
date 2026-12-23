@@ -60,8 +60,7 @@ fn a_passage_is_the_books_own_words_or_nothing() {
 
 #[test]
 fn the_books_edge_shows_where_names_are_and_claims_nothing_else() {
-    let found =
-        drawn(json!({"kind": "edge", "names": ["Jory", "Mara’s"], "quotes": ["Mara found the key beside"]}));
+    let found = drawn(json!({"kind": "edge", "names": ["Jory", "Mara’s"], "quotes": ["Mara found the key beside"]}));
     let found = found.unwrap_or_else(|reason| unreachable!("{reason}"));
     assert_eq!(found.source, Source::Known);
     assert_eq!(found.data["people"][1]["id"], "Mara");
@@ -99,8 +98,7 @@ fn ties_say_what_is_quoted_read_or_imagined() {
         matches!(read, Ok(one) if one.source == Source::Reading && one.data["focus"] == "Jory"
         && one.plain == "Jory and Mara: hides it from her.")
     );
-    let whatif =
-        ties(json!([{"from": "Jory", "to": "the key", "label": "loses it", "cause": true, "imagined": true}]));
+    let whatif = ties(json!([{"from": "Jory", "to": "the key", "label": "loses it", "cause": true, "imagined": true}]));
     assert!(matches!(whatif, Ok(one) if one.source == Source::WhatIf && !one.plain.contains("key")));
     let quoted = ties(json!([{"from": "Jory", "to": "Mara", "quote": "She told Jory nothing at all"}]));
     assert!(matches!(quoted, Ok(one) if one.data["links"][0]["source"] == "quoted" && one.quoted.is_some()));
