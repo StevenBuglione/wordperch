@@ -503,7 +503,9 @@ fn with_tidying() -> Session {
 #[tokio::test]
 async fn a_failed_tidying_says_why_and_can_be_tried_again_once_per_try() {
     let session = with_tidying();
-    session.will(vec![say(&["I would rather not."])]);
+    let mut ahead = answer();
+    ahead["story"]["text"] = json!("It ends badly for Corvane.");
+    session.will(vec![Step::Fill(ahead)]);
     session.passes(0).await;
     let failed = newest(&session).await;
     assert_eq!((&failed["status"], &failed["kind"]), (&json!("failed"), &json!("tidy")));
@@ -546,6 +548,10 @@ async fn trying_again_after_the_book_was_made_private_sends_nothing() {
         format!("INSERT INTO ai_book_policy(principal_id,book_id,revision,private) VALUES('{ANN}','{BOOK}',1,1)");
     session.world.db.execute_batch(&hide).unwrap();
     let (status, refused) = again(&session, ANN, &failed).await;
-    assert_eq!((status, &refused["error"]), (999, &json!("x")), "{refused}");
+    assert_eq!(
+        (status, &refused["code"]),
+        (409, &json!("ai_task_not_retryable")),
+        "{refused}"
+    );
     assert_eq!(session.sent(), 1);
 }

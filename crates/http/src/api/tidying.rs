@@ -10,9 +10,7 @@ use wordperch_intelligence_api::assistant::models::{Form, ModelsCalls as _, TIDY
 use wordperch_intelligence_api::providers::task::Written;
 use wordperch_intelligence_api::spaces::SpacesCalls as _;
 use wordperch_intelligence_api::tasks::model::{Status, StepKind, Task, TaskKind};
-use wordperch_intelligence_api::tasks::problems::{
-    NOTES_CHANGED, NOTES_FULL, NOTES_MOVED_BACK, NOTES_UNUSABLE, UNUSABLE,
-};
+use wordperch_intelligence_api::tasks::problems::{NOTES_CHANGED, NOTES_FULL, NOTES_MOVED_BACK, NOTES_UNUSABLE};
 use wordperch_intelligence_api::tasks::store::{Handle as _, Start, Tasks as _};
 use wordperch_intelligence_api::threads::Threads as _;
 use wordperch_jobs_api::{Queue as _, Run, Share, Submission};
@@ -412,11 +410,7 @@ async fn asked<S: Services>(
         passages: asking.passages,
         operation: packet.operation.clone(),
     };
-    match S::AiModels::run_form::<Ports<S>>(&runner, choice, form).await {
-        Ok(filled) => Ok(filled.answer),
-        Err(Error::Failure(UNUSABLE)) => Err(Error::Failure(NOTES_UNUSABLE)),
-        Err(error) => Err(error),
-    }
+    Ok(S::AiModels::run_form::<Ports<S>>(&runner, choice, form).await?.answer)
 }
 
 #[cfg(test)]
