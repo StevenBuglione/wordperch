@@ -256,7 +256,7 @@ that doesn't ask gets the same messages as before.
 - Thinking passes only while the agent works. Talking over it, Stop, typing and the end of the call finish it at once.
 - It is never spoken, and never part of `answer`.
 - It is checked against [the reader's place](../intelligence/ai-tasks.md#thinking-and-the-readers-place), like a typed answer's.
-- It is saved in the chat, before the words of the answer it led to. If the reader interrupts, what was shown is kept.
+- It is saved in the chat with the steps, in the order they happened, before the words of the answer they led to. If the reader interrupts, what was shown is kept.
 
 ### Turn-taking
 
@@ -334,7 +334,8 @@ passage, no book tools, no pictures and no actions. The screen acts through `spe
 ### The words are saved in the chat
 
 A live conversation is a chat that is spoken. What the reader and the voice say is saved as ordinary messages, so it can be
-read, searched, continued by typing, exported and deleted like any other chat. The backup and restore rules are the same too.
+read, searched, continued by typing and deleted like any other chat. The backup and restore rules are the same too. No
+chat is in the reader's [data export](../../../crates/reading/src/export) yet.
 
 - **Which chat.** `open` can name one with `thread`. It must be the reader's own and about the same book. Otherwise the
   first saved words start a new one, and `saved` tells the app its id. Each message also arrives on the chat's event stream

@@ -82,10 +82,13 @@ async fn the_work_behind_a_spoken_question_is_shown_as_it_happens_and_saved_befo
     spoken.end(20).await;
     let answers = saved(&spoken.world);
     assert_eq!(answers.len(), 1, "{answers:?}");
-    assert_eq!(kinds(&answers[0]), ["reasoning", "tool_call", "tool_call", "text"]);
     assert_eq!(
-        (&answers[0][0]["source"], &answers[0][3]["text"]),
-        (&json!("summary"), &json!("Mara keeps the lamp."))
+        kinds(&answers[0]),
+        ["reasoning", "tool_call", "tool_call", "reasoning", "text"]
+    );
+    assert_eq!(
+        (&answers[0][3]["text"], &answers[0][4]["text"]),
+        (&json!("She walks early on"), &json!("Mara keeps the lamp."))
     );
 }
 

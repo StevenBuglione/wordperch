@@ -89,7 +89,7 @@ impl Subscriber for Log {
 }
 
 #[tokio::test]
-async fn thinking_arrives_in_pieces_between_the_steps_and_is_saved_before_them() {
+async fn a_reopened_chat_shows_thinking_and_steps_in_the_order_they_streamed() {
     let (world, thread) = reading().await;
     let live = world.follow(ANN);
     let asked = vec![
@@ -97,6 +97,8 @@ async fn thinking_arrives_in_pieces_between_the_steps_and_is_saved_before_them()
         think(&["look."]),
         Step::Call("list_chapters", json!({})),
         think(&["It swings early on."]),
+        Step::Call("get_chapter", json!({"chapter": 1})),
+        think(&["That is it."]),
         say(&["The lantern ", "swings."]),
     ];
     let answer = world.ask(ANN, &thread, "What does the lantern do?", asked).await;
@@ -121,17 +123,37 @@ async fn thinking_arrives_in_pieces_between_the_steps_and_is_saved_before_them()
             ("step", "running"),
             ("step", "done"),
             ("thinking", "It swings early on."),
+            ("step", "running"),
+            ("step", "done"),
+            ("thinking", "That is it."),
             ("text", "The lantern"),
             ("text", " swings."),
         ]
     );
-    let kinds: Vec<&str> = answer["parts"]
+    let path = format!("me/ai/threads/{thread}");
+    let (_, reopened) = world.send(ANN, Method::GET, &path, None).await;
+    let kept = reopened["messages"].as_array().unwrap().last().unwrap();
+    assert_eq!(kept["parts"], answer["parts"]);
+    let kept: Vec<(&str, &str)> = kept["parts"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|part| part["type"].as_str().unwrap())
+        .map(|part| {
+            let words = part.get("text").or_else(|| part.get("tool")).unwrap();
+            (part["type"].as_str().unwrap(), words.as_str().unwrap())
+        })
         .collect();
-    assert_eq!(kinds, ["reasoning", "tool_call", "text"]);
+    assert_eq!(
+        kept,
+        [
+            ("reasoning", "The reader asks about the lantern. Let me look."),
+            ("tool_call", "list_chapters"),
+            ("reasoning", "It swings early on."),
+            ("tool_call", "get_chapter"),
+            ("reasoning", "That is it."),
+            ("text", "The lantern swings."),
+        ]
+    );
     let part = thinking(&answer).unwrap();
     assert_eq!((&part["state"], &part["source"]), (&json!("done"), &json!("summary")));
     assert!(part["seconds"].as_i64().unwrap() >= 1, "{part}");
