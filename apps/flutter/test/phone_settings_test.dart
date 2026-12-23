@@ -89,12 +89,11 @@ final jargon = RegExp(
   caseSensitive: false,
 );
 
-Iterable<String> readerSources() =>
-    Directory('lib/reader')
-        .listSync(recursive: true)
-        .whereType<File>()
-        .map((file) => file.path)
-        .where((path) => path.endsWith('.dart'));
+Iterable<String> readerSources() => Directory('lib/reader')
+    .listSync(recursive: true)
+    .whereType<File>()
+    .map((file) => file.path)
+    .where((path) => path.endsWith('.dart'));
 
 void main() {
   test('Settings has eight rows for an admin and seven for everyone else', () {
