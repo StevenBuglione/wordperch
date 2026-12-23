@@ -11,6 +11,7 @@ import 'support/sources.dart';
 
 const settings = 'lib/reader/settings';
 const admin = 'lib/reader/admin';
+const market = 'lib/reader/market';
 
 const pageFiles = {
   SettingsRow.account: [
@@ -34,14 +35,23 @@ const placeFiles = {
   OwnerPlace.readers: ['$admin/readers.dart'],
   OwnerPlace.feedback: ['$admin/feedback.dart'],
   OwnerPlace.libraries: ['$admin/libraries.dart', '$admin/lending.dart'],
-  OwnerPlace.plugins: ['$admin/plugins.dart'],
+  OwnerPlace.plugins: [
+    '$market/plugins_page.dart',
+    '$market/item_page.dart',
+    '$market/updates_page.dart',
+    '$market/parts.dart',
+    '$market/progress.dart',
+  ],
   OwnerPlace.backups: ['$admin/backups.dart'],
   OwnerPlace.advanced: ['$admin/advanced.dart'],
   OwnerPlace.identity: ['$admin/identity.dart'],
   OwnerPlace.keys: ['$admin/keys.dart'],
   OwnerPlace.intelligence: ['$admin/intelligence.dart'],
   OwnerPlace.automations: ['$admin/metadata.dart'],
-  OwnerPlace.customPlugins: ['$admin/plugins.dart'],
+  OwnerPlace.customPlugins: [
+    '$market/custom_plugins_page.dart',
+    '$admin/plugins.dart',
+  ],
   OwnerPlace.jobs: ['$admin/jobs.dart'],
   OwnerPlace.settings: ['$admin/details.dart'],
 };
@@ -64,6 +74,8 @@ const plainFiles = [
   'lib/reader/connections/credentials.dart',
   'lib/reader/intelligence/accounts.dart',
   'lib/reader/intelligence/model_controls.dart',
+  '$market/ai_to_add.dart',
+  '$market/sign_in_after.dart',
   '$admin/person_ai.dart',
   '$admin/permissions.dart',
   '$admin/folders.dart',
@@ -209,6 +221,7 @@ void main() {
   test('every admin task has a page on the phone that performs it', () {
     bool within(String path) =>
         path.startsWith('$admin/') && !path.endsWith('/slots.dart') ||
+        path.startsWith('$market/') ||
         path.startsWith('lib/data/') && !path.startsWith('lib/data/api');
     for (final task in AdminTask.values) {
       expect(task.place.onPhone, task.place, reason: task.name);
@@ -232,6 +245,7 @@ void main() {
     final covered = {
       for (final task in AdminTask.values) ...task.operations,
       ...removedFromPhone,
+      ...replacedByPlugins.keys,
     };
     final adminOnly = {
       for (final operation in Operation.values)
@@ -242,6 +256,7 @@ void main() {
         'lib/reader/owner_page.dart',
         into: (path) =>
             path.startsWith('$admin/') ||
+            path.startsWith('$market/') ||
             path.startsWith('lib/data/') && !path.startsWith('lib/data/api'),
       ))
         for (final use in RegExp(r'\.(\w+)').allMatches(source(path)))
@@ -249,6 +264,11 @@ void main() {
     };
     expect(used.length, greaterThan(60));
     expect(used.difference(covered), isEmpty);
+    final underPlugins = {
+      for (final task in AdminTask.values)
+        if (task.place == OwnerPlace.plugins) ...task.operations,
+    };
+    expect(underPlugins, containsAll(replacedByPlugins.values));
   });
 
   test('technical words stay inside Advanced', () {

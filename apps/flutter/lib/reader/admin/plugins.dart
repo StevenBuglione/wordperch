@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/picker.dart'
     if (dart.library.js_interop) '../../data/web_picker.dart';
+import '../../domain/marketplace.dart';
 import '../i18n/language.dart';
-import '../settings/phone_rows.dart';
 import 'card.dart';
 import 'common.dart';
 import 'decision.dart';
@@ -47,17 +47,17 @@ String pluginRefusal(
   _ => humanError(failure),
 };
 
-enum PluginPart { all, installed, custom }
-
 class OwnerPlugins extends StatelessWidget {
   const OwnerPlugins(
     this.api, {
     super.key,
     this.pick = pickPluginPackage,
-    this.part = PluginPart.all,
+    this.powers = const PluginPowers(),
+    this.unsettled = false,
   });
-  final PluginPart part;
   final Api api;
+  final bool unsettled;
+  final PluginPowers powers;
   final Future<Uint8List?> Function() pick;
 
   Future<void> install(ReaderStrings words, OwnerSectionState page) async {
@@ -99,70 +99,51 @@ class OwnerPlugins extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => OwnerSection(
-    api,
-    Operation.getAdminPlugins,
-    (c, data, page) {
-      final plugins = items(data, 'plugins');
-      final sources = part != PluginPart.installed;
-      final installed = part != PluginPart.custom;
-      final phone = part != PluginPart.all;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (sources)
-            OwnerAction(
-              context.words.clientInstallPlugin,
-              Icons.add,
-              () => install(context.words, page),
+  Widget build(
+    BuildContext context,
+  ) => OwnerSection(api, Operation.getAdminPlugins, (c, data, page) {
+    final plugins = [
+      for (final plugin in items(data, 'plugins'))
+        if (!unsettled ||
+            const {'AWAITING_APPROVAL', 'INVALID'}.contains(plugin['status']))
+          plugin,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (powers.install)
+          OwnerAction(
+            context.words.clientInstallPlugin,
+            Icons.add,
+            () => install(context.words, page),
+          ),
+        if (data['developer'] case final Json developer when powers.develop)
+          panel([
+            OwnerToggle(
+              title: context.words.adminDeveloperPlugins,
+              subtitle: [
+                if (developer['kept'] == true)
+                  context.words.adminDeveloperPluginsKept,
+                context.words.adminDeveloperPluginsHelp,
+              ].join(' '),
+              value: developer['on'] == true,
+              onChanged: (on) =>
+                  page.send(Operation.setPluginDeveloper, body: {'on': on}),
             ),
-          if (sources)
-            if (data['developer'] case final Json developer)
-              panel([
-                OwnerToggle(
-                  title: context.words.adminDeveloperPlugins,
-                  subtitle: [
-                    if (developer['kept'] == true)
-                      context.words.adminDeveloperPluginsKept,
-                    context.words.adminDeveloperPluginsHelp,
-                  ].join(' '),
-                  value: developer['on'] == true,
-                  onChanged: (on) =>
-                      page.send(Operation.setPluginDeveloper, body: {'on': on}),
-                ),
-              ]),
-          if (part == PluginPart.custom)
-            for (final plugin in plugins)
-              if (plugin['status'] == 'AWAITING_APPROVAL')
-                _Plugin(plugin, page, key: ValueKey(plugin['id'])),
-          if (installed) ...[
-            if (!phone) section(context.words.adminInstalled),
-            if (plugins.isEmpty) empty(context.words.clientNoPluginsInstalled),
-            for (final plugin in plugins)
-              _Plugin(
-                plugin,
-                page,
-                key: ValueKey((
-                  plugin['id'],
-                  plugin['version'],
-                  plugin['status'],
-                )),
-              ),
-          ],
-          if (part == PluginPart.installed)
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(20, 10, 18, 0),
-              child: text(
-                context.words.serverPluginsNote,
-                PhoneType.note,
-                color: muted,
-              ),
-            ),
-          if (sources) PluginRegistries(page),
-        ],
-      );
-    },
-  );
+          ]),
+        if (!unsettled) section(context.words.adminInstalled),
+        if (!unsettled && plugins.isEmpty)
+          empty(context.words.clientNoPluginsInstalled),
+        for (final plugin in plugins)
+          _Plugin(
+            plugin,
+            page,
+            key: ValueKey((plugin['id'], plugin['version'], plugin['status'])),
+          ),
+        if (powers.browse) PluginRegistries(page),
+      ],
+    );
+  });
 }
 
 class _Plugin extends StatefulWidget {
@@ -226,7 +207,7 @@ class _PluginState extends State<_Plugin> {
           supplied(context, plugin),
           permissions(context, plugin),
           if (!waiting && settings.isNotEmpty)
-            _Settings(settings, id, widget.page),
+            PluginSettings(settings, id, widget.page),
         ],
         if (waiting)
           actions([
@@ -282,16 +263,16 @@ String pluginState(String status) {
   return words.isEmpty ? '' : words[0].toUpperCase() + words.substring(1);
 }
 
-class _Settings extends StatefulWidget {
-  const _Settings(this.fields, this.id, this.page);
+class PluginSettings extends StatefulWidget {
+  const PluginSettings(this.fields, this.id, this.page, {super.key});
   final List<Json> fields;
   final String id;
   final OwnerSectionState page;
   @override
-  State<_Settings> createState() => _SettingsState();
+  State<PluginSettings> createState() => _PluginSettingsState();
 }
 
-class _SettingsState extends State<_Settings> {
+class _PluginSettingsState extends State<PluginSettings> {
   final values = <String, String>{};
   final editors = <String, TextEditingController>{};
   @override

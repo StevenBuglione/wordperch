@@ -8,6 +8,7 @@ import '../components.dart';
 import '../connections/credentials.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../market/ai_to_add.dart';
 import '../panel_row.dart';
 import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
@@ -123,7 +124,21 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
         : 'Intelligence';
     final body = Pending(request, (list) {
       final accounts = chat ? chatAccounts(list.all).toList() : list.all;
-      if (accounts.isEmpty && chat) {
+      final mobile = displayOf(context).mobile;
+      final offers = mobile && !widget.session.api.isDisplay
+          ? AiToAdd(
+              widget.session.api,
+              alone: accounts.isEmpty,
+              added: ({required connected}) {
+                if (chat && connected) {
+                  Navigator.pop(context);
+                } else {
+                  reload();
+                }
+              },
+            )
+          : null;
+      if (accounts.isEmpty && chat && offers == null) {
         return Notice(context.words.aiConnectNone);
       }
       final phone = !chat && displayOf(context).mobile;
@@ -180,12 +195,13 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
                 ),
               ),
             ),
-          if (chat && displayOf(context).mobile)
+          if (chat && mobile && entries.isNotEmpty)
             PhoneGroup(entries, indent: 70)
           else if (phone && entries.isNotEmpty)
             PhoneGroup(entries, title: context.words.clientAccounts, indent: 64)
           else
             ...entries,
+          ?offers,
           if (!chat)
             for (final secret in list.retired)
               VaultRow(widget.session, secret, reload, manage: list.personal),

@@ -105,4 +105,5 @@ pub trait Subscription<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debu
 
 pub trait StoreCalls<D: Db, I: Hosts<D>> {
     fn sweep(db: &D::Conn, now: i64) -> Result<usize, D::Failure>;
+    fn active_since(db: &D::Conn, millis: i64) -> Result<bool, D::Failure>;
 }

@@ -4,6 +4,8 @@ mod editions;
 mod facts;
 #[path = "readers/history.rs"]
 mod history;
+#[path = "readers/plugin_facts.rs"]
+mod plugin_facts;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -11,9 +13,14 @@ use std::fmt::Write as _;
 use rusqlite::Connection;
 use rusqlite::types::Value;
 
-use editions::EDITION_FACTS;
-use facts::FACTS;
 pub(crate) use history::HISTORY;
+
+pub(crate) fn facts() -> impl Iterator<Item = &'static Fact> {
+    facts::FACTS
+        .iter()
+        .chain(plugin_facts::PLUGIN_FACTS)
+        .chain(editions::EDITION_FACTS)
+}
 
 pub(crate) struct Fact {
     pub(crate) name: &'static str,
@@ -69,10 +76,6 @@ pub(crate) fn rows(db: &Connection, sql: &str) -> Rows {
         })
         .unwrap_or_else(|e| panic!("{sql}: {e}"));
     rows.collect::<Result<_, _>>().unwrap_or_else(|e| panic!("{sql}: {e}"))
-}
-
-pub(crate) fn facts() -> impl Iterator<Item = &'static Fact> {
-    FACTS.iter().chain(EDITION_FACTS)
 }
 
 pub(crate) fn read(db: &Connection, version: u64) -> BTreeMap<&'static str, Rows> {

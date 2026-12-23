@@ -40,7 +40,7 @@ extension OwnerPlaceLook on OwnerPlace {
     OwnerPlace.backups => w.backupsTitle,
     OwnerPlace.advanced => w.phoneAdvanced,
     OwnerPlace.automations => w.serverAutomaticTasks,
-    OwnerPlace.customPlugins => w.serverCustomPlugins,
+    OwnerPlace.customPlugins => w.marketCustom,
   };
 
   ReaderLocation location(ReaderStrings w, {bool phone = false}) =>

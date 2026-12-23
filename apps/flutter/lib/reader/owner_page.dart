@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/access.dart';
 import '../data/setup.dart';
+import '../domain/marketplace.dart' show storeBuild;
 import '../ui/glass_menu.dart';
 import '../ui/menu_button.dart';
 import '../ui/wp_glyph.dart';
@@ -28,6 +29,8 @@ import 'admin/server_home.dart';
 import 'admin/settings.dart';
 import 'admin/slots.dart';
 import 'i18n/language.dart';
+import 'market/custom_plugins_page.dart';
+import 'market/plugins_page.dart';
 import 'session_host.dart';
 import 'settings/heading.dart';
 import 'settings/phone_rows.dart';
@@ -166,11 +169,14 @@ class _OwnerPage extends State<OwnerPage> {
       OwnerPlace.identity => OwnerIdentity(api, edits: edits),
       OwnerPlace.home => OwnerHome(api),
       OwnerPlace.intelligence => OwnerIntelligence(api),
-      OwnerPlace.plugins when phone => OwnerPlugins(
-        api,
-        part: PluginPart.installed,
-      ),
-      OwnerPlace.plugins => OwnerPlugins(api),
+      OwnerPlace.plugins when phone => _PhonePlugins(api),
+      OwnerPlace.plugins =>
+        displayOf(context).readerChrome
+            ? PluginsBody(api)
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [PluginsBody(api, custom: false), OwnerPlugins(api)],
+              ),
       OwnerPlace.jobs => OwnerJobs(api),
       OwnerPlace.keys => OwnerKeys(api),
       OwnerPlace.settings when phone => OwnerDetails(api),
@@ -179,7 +185,7 @@ class _OwnerPage extends State<OwnerPage> {
       OwnerPlace.backups => BackupsPage(api, framed: false),
       OwnerPlace.advanced => OwnerAdvanced(api, openPhone),
       OwnerPlace.automations => MetadataJobs(api),
-      OwnerPlace.customPlugins => OwnerPlugins(api, part: PluginPart.custom),
+      OwnerPlace.customPlugins => CustomPluginsBody(api),
     };
   }
 
@@ -406,4 +412,26 @@ class _OwnerPage extends State<OwnerPage> {
       ],
     );
   }
+}
+
+class _PhonePlugins extends StatelessWidget {
+  const _PhonePlugins(this.api);
+  final Api api;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      PluginsBody(api, custom: false),
+      if (!storeBuild)
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 18, 24),
+          child: text(
+            context.words.serverPluginsNote,
+            PhoneType.note,
+            color: muted,
+          ),
+        ),
+    ],
+  );
 }

@@ -10,7 +10,7 @@ final serverReview = <OwnerStep>[
   for (final (id, title, scene, mark) in const [
     ('people', 'People', 'adminReaders', 'row:Messages from readers'),
     ('libraries', 'Libraries', 'adminLibraries', 'text:Replace Kavita'),
-    ('plugins', 'Plugins', 'adminPlugins', 'text:Catalog'),
+    ('plugins', 'Plugins', 'adminPlugins', 'Open Library'),
     ('backups', 'Backups', 'adminBackups', 'text:Back up now'),
     ('updates', 'Updates', 'admin', 'text:How to update'),
     ('advanced', 'Advanced', 'adminAdvanced', 'row:Company sign-in and groups'),
@@ -77,7 +77,7 @@ final ownerReview = <OwnerStep>[
     ('identity', 'Sign-in', 'adminIdentity', 'Identity provider'),
     ('home', 'Home', 'adminHome', 'Preview'),
     ('ai', 'AI and X-Ray', 'adminAi', 'Agent programs'),
-    ('plugins', 'Plugins', 'adminPlugins', 'Install plugin'),
+    ('plugins', 'Plugins', 'adminPlugins', 'Open Library'),
     ('jobs', 'Jobs', 'adminJobs', 'Refresh sample library'),
     ('keys', 'API keys', 'adminKeys', 'New administrator key'),
     ('feedback', 'Feedback', 'adminFeedback', 'Reply'),

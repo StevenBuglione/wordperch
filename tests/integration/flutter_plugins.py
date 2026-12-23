@@ -55,6 +55,7 @@ def upload(browser, wp, owner, width, height, errors):
             click(page, "Custom plugins")
         else:
             click(page, "Plugins")
+            page.get_by_role("button", name=re.compile("^Custom plugins")).first.click()
         expect(button(page, "Install plugin")).to_be_visible()
 
         def send(name, data):
@@ -79,6 +80,15 @@ def upload(browser, wp, owner, width, height, errors):
         toast(JAVA)
         listed = {p["id"] for p in wp.request("admin/plugins", session=owner)[0]["plugins"]}
         assert listed == {"fixture.probe"}, listed
+        if width < 600:
+            click(page, "Back")
+            click(page, "Back")
+            click(page, "Plugins")
+            page.get_by_role("button", name=re.compile("^Probe")).first.click()
+            click(page, "Allow")
+            expect(button(page, "Turn off")).to_be_visible()
+            plugins = wp.request("admin/plugins", session=owner)[0]["plugins"]
+            assert [p["status"] for p in plugins] == ["ACTIVE"], plugins
         wp.request("admin/plugins/fixture.probe", method="DELETE", session=owner, status=204)
     except Exception:
         print(page.locator("body").aria_snapshot()[-850:], flush=True)

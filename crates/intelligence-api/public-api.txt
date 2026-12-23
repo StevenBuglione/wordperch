@@ -427,6 +427,7 @@ settings::impl AiOptions::fn open_code_refusal (& self , open_code : & ReaderOpe
 settings::impl AiOptions::fn read (var : & impl Fn (& str) -> Option < String >) -> Self
 settings::impl Providers::fn read (var : & impl Fn (& str) -> Option < String >) -> Self
 settings::trait SettingsCalls< D : Db , I : Hosts < D > >
+settings::trait SettingsCalls< D : Db , I : Hosts < D > >::fn chosen_providers (db : & D :: Conn) -> Result < Vec < String > , D :: Failure >
 settings::trait SettingsCalls< D : Db , I : Hosts < D > >::fn codex_operator (db : & D :: Conn) -> Result < Option < String > , D :: Failure >
 settings::trait SettingsCalls< D : Db , I : Hosts < D > >::fn read (db : & D :: Conn , providers : & Providers) -> Result < Body , D :: Failure >
 settings::trait SettingsCalls< D : Db , I : Hosts < D > >::fn reader_open_code (db : & D :: Conn) -> Result < ReaderOpenCode , D :: Failure >
@@ -603,6 +604,7 @@ tasks::store::trait Handle< D : Db , I : Hosts < D > >::fn running (& self , kin
 tasks::store::trait Handle< D : Db , I : Hosts < D > >::fn stopped (& self) -> bool
 tasks::store::trait Handle< D : Db , I : Hosts < D > >::fn text (& self , delta : & str)
 tasks::store::trait StoreCalls< D : Db , I : Hosts < D > >
+tasks::store::trait StoreCalls< D : Db , I : Hosts < D > >::fn active_since (db : & D :: Conn , millis : i64) -> Result < bool , D :: Failure >
 tasks::store::trait StoreCalls< D : Db , I : Hosts < D > >::fn sweep (db : & D :: Conn , now : i64) -> Result < usize , D :: Failure >
 tasks::store::trait Subscription< D : Db , I : Hosts < D > >
 tasks::store::trait Subscription< D : Db , I : Hosts < D > >::fn next (& mut self) -> impl Future < Output = Option < Event > > + Send

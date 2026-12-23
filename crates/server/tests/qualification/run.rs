@@ -159,7 +159,7 @@ fn hosting(bench: &Bench, facts: ImageFacts) -> Hosting {
         proxy: proxy(&bench.vendor),
         prepare: bundled_prepare_image(&bench.runtime),
         runs: Arc::new(AgentRuns::default()),
-        harnesses: wordperch_plugins::harness::Shipped::shared(),
+        harnesses: crate::support::shelf::harnesses(),
     }
 }
 

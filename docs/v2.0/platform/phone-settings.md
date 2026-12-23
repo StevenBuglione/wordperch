@@ -19,7 +19,7 @@ Spacing, margins and alignment are in the book's **Aa** menu only.
 
 ## Your server
 
-The first line says **Everything's running**, or a card names each problem the server found, with the fix and **Not now**. What setup left comes next, with **I'm done**. Below it are People, Libraries, Plugins, Backups, Updates, the server's name and Advanced.
+The first line says **Everything's running**, or a card names each problem the server found, with the fix and **Not now**. What setup left comes next, with **I'm done**. Below it are People, Libraries, Plugins, Backups, Updates, the server's name and Advanced. **Updates** is about WordPerch on the server; plugins have their own **Plugin updates** page, inside Plugins.
 
 | Before | On a phone now |
 | --- | --- |
@@ -27,7 +27,8 @@ The first line says **Everything's running**, or a card names each problem the s
 | Feedback | **People → Messages from readers** |
 | Server settings → Readers can lend books | **Libraries** |
 | Jobs → Back up now | **Backups**, which also restores and deletes them |
-| Plugins → Install plugin, registries, developer switch | **Advanced → Custom plugins** |
+| Plugins → Install plugin, registries, developer switch | **Advanced → Custom plugins**. Once allowed, a custom plugin is listed under Plugins |
+| AI programs: install, update, go back, turn off | **Plugins**, on the AI's own page and under Plugin updates |
 | Sign-in, group permissions | **Advanced → Company sign-in and groups** |
 | AI and X-Ray | **Advanced → AI programs and services** |
 | AI and X-Ray → preparation jobs | **Advanced → Automatic tasks** |

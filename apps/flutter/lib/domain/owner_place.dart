@@ -111,6 +111,18 @@ enum AdminTask {
     'adminPluginDisable',
     'adminPluginSettings',
     'deleteAdminPluginsId',
+    'getMarketplace',
+    'getMarketplaceItem',
+    'cancelMarketplaceItem',
+    'removeMarketplaceItem',
+  }),
+  updatePlugins(OwnerPlace.plugins, {
+    'getPluginUpdates',
+    'setPluginUpdates',
+    'updateAllPlugins',
+    'updatePlugin',
+    'postponePluginUpdate',
+    'goBackPluginUpdate',
   }),
   installPlugins(OwnerPlace.customPlugins, {
     'adminInstallPlugin',
@@ -145,11 +157,8 @@ enum AdminTask {
   }),
   aiPrograms(OwnerPlace.intelligence, {
     'adminAgentRuntime',
-    'adminUpdateAgentImage',
-    'adminRollBackAgentImage',
     'adminSetAgentRecipeRegistry',
     'adminForgetAgentRecipeRegistry',
-    'adminApproveAgentDownload',
     'adminSettings',
     'updateAdminSettings',
   }),
@@ -182,6 +191,12 @@ enum AdminTask {
 }
 
 const removedFromPhone = {'addAdminHomeDate', 'removeAdminHomeDate'};
+
+const replacedByPlugins = {
+  'adminUpdateAgentImage': 'updatePlugin',
+  'adminRollBackAgentImage': 'goBackPluginUpdate',
+  'adminApproveAgentDownload': 'getMarketplaceItem',
+};
 
 enum ServerNeed { setup, library, people }
 

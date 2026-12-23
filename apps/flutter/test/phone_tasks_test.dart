@@ -35,11 +35,11 @@ void main() {
       planted(
         'lib/reader/owner_page.dart',
         (code) => code.replaceAll(
-          RegExp(r"^import 'admin/plugins\.dart';\n", multiLine: true),
+          RegExp(r"^import 'admin/keys\.dart';\n", multiLine: true),
           '',
         ),
       ),
-      contains(startsWith('adminPluginApprove ')),
+      contains(startsWith('adminApiKeyRevoke ')),
     );
   });
 
@@ -75,7 +75,7 @@ void main() {
       planted(
         'lib/reader/admin/plugins.dart',
         (code) => code.replaceFirst(
-          'case final Json developer)',
+          'case final Json developer when powers.develop)',
           'case final Json developer when kIsWeb)',
         ),
       ),

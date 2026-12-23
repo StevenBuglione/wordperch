@@ -106,8 +106,10 @@ pub trait Vault<D: Db> {
         now: i64,
     ) -> Result<bool, D::Failure>;
     fn statuses(db: &D::Conn, principal: &str, now: i64) -> Result<Vec<Status>, D::Failure>;
+    fn providers(db: &D::Conn, kind: &str) -> Result<Vec<String>, D::Failure>;
     fn slot_of(db: &D::Conn, principal: &str, handle: &str) -> Result<Option<(String, String)>, D::Failure>;
     fn remove(tx: &D::Tx<'_>, principal: &str, handle: &str, now: i64) -> Result<(), D::Failure>;
+    fn remove_every(tx: &D::Tx<'_>, kind: &str, provider: &str, now: i64) -> Result<usize, D::Failure>;
     fn needs_relink(tx: &D::Tx<'_>, principal: &str, slot: Slot, now: i64) -> Result<(), D::Failure>;
     fn opened(
         db: &D::Conn,
