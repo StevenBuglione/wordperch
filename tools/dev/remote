@@ -25,6 +25,7 @@ import contextlib
 import importlib.machinery
 import importlib.util
 import os
+import secrets
 import shlex
 import socket
 import socketserver
@@ -63,6 +64,9 @@ class Tunnel(socketserver.StreamRequestHandler):
         request = self.rfile.readline(8192).decode("latin-1").split()
         while self.rfile.readline(8192) not in (b"\r\n", b"\n", b""):
             pass
+        if request[:1] == ["PING"]:
+            self.wfile.write(f"{self.server.name}\r\n".encode())
+            return
         host, _, port = (request[1] if len(request) > 1 else "").rpartition(":")
         if request[:1] != ["CONNECT"] or port != "443" or not host:
             self.wfile.write(b"HTTP/1.1 403 Forbidden\r\n\r\n")
@@ -97,6 +101,10 @@ class Tunnel(socketserver.StreamRequestHandler):
 class Relay(socketserver.ThreadingTCPServer):
     daemon_threads = True
 
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.name = secrets.token_hex(8)
+
 
 def relayed(m, slot=0):
     """Start a relay for a machine without internet; return the forward, and the shell prefix the job needs."""
@@ -108,8 +116,10 @@ def relayed(m, slot=0):
     proxy = f"http://127.0.0.1:{port}"
     java = (f"-Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort={port} -Dhttp.proxyHost=127.0.0.1 "
             f"-Dhttp.proxyPort={port} -Dhttp.nonProxyHosts=localhost|127.*|[::1]")
-    # Wait for the forward, which runs on its own SSH connection (see execute), before the job starts.
-    ready = (f"ok=; for i in $(seq 75); do if (exec 3<>/dev/tcp/127.0.0.1/{port}) 2>/dev/null; then ok=1; break; fi; "
+    # Wait for the forward, which runs on its own SSH connection (see execute), before the job starts. The relay has
+    # to give its own name: another job's leftover forward also accepts connections, but leads nowhere.
+    ask = f"exec 3<>/dev/tcp/127.0.0.1/{port} && printf 'PING\\r\\n\\r\\n' >&3 && read -r -t 2 name <&3 && echo \"$name\""
+    ready = (f"ok=; for i in $(seq 75); do if [ \"$( ({ask}) 2>/dev/null | tr -d '\\r')\" = {server.name} ]; then ok=1; break; fi; "
              f"sleep 0.2; done; [ -n \"$ok\" ] || {{ echo \"The download relay didn't come up on port {port}\" >&2; exit 97; }}; ")
     # A Gradle daemon keeps the proxy port it started with, so each slot keeps its own daemons;
     # the caches in GRADLE_USER_HOME stay shared.
@@ -136,8 +146,9 @@ def execute(name, m, remote, stdin=None):
         forward, env = relayed(m, slot or 0)
         # The relay gets its own SSH connection. On the job's connection, a Gradle daemon's idle
         # keep-alive tunnel would keep SSH (and the machine's lock) open after the job had finished.
-        tunnel = forward and subprocess.Popen([*SSH, "-N", "-o", "ExitOnForwardFailure=yes", "-R", forward, m["ssh"]],
-                                              stdin=subprocess.DEVNULL)
+        # It lasts as long as `cat` has input, so it also closes when this process is killed.
+        tunnel = forward and subprocess.Popen([*SSH, "-o", "ExitOnForwardFailure=yes", "-R", forward, m["ssh"], "cat"],
+                                              stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
         try:
             script = f"bash -lc {shlex.quote(TOOLS_ENV + env + remote)}"
             return subprocess.run([*SSH, *tty, m["ssh"], script], stdin=stdin).returncode
