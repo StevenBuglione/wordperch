@@ -229,7 +229,7 @@ async fn a_book_made_private_during_the_answer_ends_its_thinking() {
         think(&["The lantern swings beside Mara. "]),
         say(&["She walks."]),
     ];
-    world.begin(ANN, &thread, "Who is Mara?", asked).await;
+    world.ask(ANN, &thread, "Who is Mara?", asked).await;
     let shown = streamed(&live.await);
     assert!(!shown.contains("swings beside"), "{shown}");
     assert_eq!(kept_in(&world.db, "walks by the stones."), ["ai_message"]);
