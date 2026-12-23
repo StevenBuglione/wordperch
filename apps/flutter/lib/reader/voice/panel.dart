@@ -5,6 +5,7 @@ import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'agents.dart';
 import 'conversation.dart';
+import 'deed_card.dart';
 import 'phone_talk.dart';
 import 'status.dart';
 import 'wave.dart';
@@ -34,6 +35,7 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    talk.deeds?.onPlaying = finish;
   }
 
   @override
@@ -48,6 +50,7 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    talk.deeds?.onPlaying = null;
     draft.dispose();
     super.dispose();
   }
@@ -73,7 +76,7 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: talk,
+    listenable: Listenable.merge([talk, talk.deeds]),
     builder: (context, _) {
       if (widget.jacket case final cover?) {
         return PhoneTalk(
@@ -141,6 +144,7 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
           ),
           if (talk.hearing.trim().isNotEmpty || talk.lines.isNotEmpty)
             _Transcript(talk),
+          if (talk.deeds case final deeds?) DeedCard(deeds),
           text(
             context.words.clientScopeThisBookOnly,
             13,

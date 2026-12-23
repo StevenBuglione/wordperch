@@ -11,6 +11,7 @@ import '../notes/writing.dart';
 
 import 'agents.dart';
 import 'conversation.dart';
+import 'deed_card.dart';
 import 'status.dart';
 import 'voice_controls.dart';
 import 'wave.dart';
@@ -96,6 +97,7 @@ class PhoneTalk extends StatelessWidget {
     final listening = talk.phase == TalkPhase.listening;
     final empty = talk.lines.isEmpty && talk.hearing.trim().isEmpty;
     final active = listening || talk.answering;
+    final asking = large && (talk.deeds?.latest != null);
     return LayoutBuilder(
       builder: (context, box) {
         final compact = box.maxHeight < 494 || keyboard;
@@ -217,7 +219,7 @@ class PhoneTalk extends StatelessWidget {
               ),
             ),
             if (listening && !phone) VoiceIndicator(talk),
-            if (!compact && (phone || !empty))
+            if (!compact && !asking && (phone || !empty))
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
@@ -228,6 +230,14 @@ class PhoneTalk extends StatelessWidget {
                   output,
                   options: options,
                   brief: phone && large,
+                ),
+              ),
+            if (talk.deeds case final deeds?)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: DeedCard(
+                  deeds,
+                  tallest: tight ? box.maxHeight * .4 : box.maxHeight * .5,
                 ),
               ),
             Padding(
@@ -252,7 +262,7 @@ class PhoneTalk extends StatelessWidget {
                     : null,
               ),
             ),
-            if (pinnedPrivacy)
+            if (pinnedPrivacy && !asking)
               Padding(
                 padding: const EdgeInsets.fromLTRB(32, 0, 32, 10),
                 child: text(

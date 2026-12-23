@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../data/voice_agents.dart';
 import '../../data/voice_wire.dart';
 import 'audio.dart';
+import 'deeds.dart';
 
 enum TalkPhase {
   connecting,
@@ -32,10 +33,12 @@ class Conversation extends ChangeNotifier {
     this.simulated = false,
     this.language = '',
     this.actions = const {},
+    this.deeds,
   });
   final bool simulated;
   final String language;
   final VoiceActions actions;
+  final VoiceDeeds? deeds;
   final Future<VoiceWire> Function() _open;
   final VoiceAudio _audio;
   final VoiceAgentInfo agent;
@@ -127,6 +130,8 @@ class Conversation extends ChangeNotifier {
           language: language.isEmpty ? null : language,
           actions: _able.isEmpty ? null : _able,
           numbered: true,
+          tracked: deeds == null ? null : true,
+          until: deeds?.until,
         ),
       );
     } on Object {
@@ -136,7 +141,9 @@ class Conversation extends ChangeNotifier {
 
   List<String> get _able => [
     for (final action in agent.actions)
-      if (actions.containsKey(action)) action,
+      if (deeds != null && VoiceDeeds.can.contains(action) ||
+          actions.containsKey(action))
+        action,
   ];
 
   void _lost({bool denied = false}) {
@@ -243,6 +250,7 @@ class Conversation extends ChangeNotifier {
 
   void _asked(String words) {
     acted = null;
+    deeds?.heardMore();
     _answeredTurn = false;
     _mayPlayTail = false;
     lines.add((reader: true, text: words, stopped: false));
@@ -285,6 +293,9 @@ class Conversation extends ChangeNotifier {
       case VoiceConnected(:final numbered, :final actions):
         _numbered = numbered == true;
         _offered = {...?actions};
+        if (_at case final at?) {
+          deeds?.attach(_send, (href: at.href, offset: at.offset));
+        }
         if (phase == TalkPhase.connecting) _enter(TalkPhase.ready);
       case VoiceDenied(:final code):
         refusal = code;
@@ -296,8 +307,16 @@ class Conversation extends ChangeNotifier {
         if (answer > _stopped) _stopped = answer;
       case VoiceSpeaking(:final answer):
         _sounding = answer;
+      case final VoiceAction asked when asked.id != null:
+        unawaited(deeds?.perform(asked, wanted: _stopping == 0));
       case VoiceAction(:final action):
         if (_stopping == 0) unawaited(_act(action));
+      case final VoiceQuestion question:
+        deeds?.asked(question);
+      case final VoiceUnclear message:
+        deeds?.unclear(message);
+      case final VoiceOutcome outcome:
+        deeds?.became(outcome);
       case VoiceHeard(:final text, final_: final done):
         if (_stopping == 0) _heard(text, done: done);
       case VoiceAnswer(:final text, final_: final done, :final answer):
@@ -351,6 +370,7 @@ class Conversation extends ChangeNotifier {
   void _disconnect() {
     _session++;
     _timer?.cancel();
+    deeds?.detach();
     _wire?.close();
     _wire = null;
     _cancel();

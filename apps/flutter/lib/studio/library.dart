@@ -373,7 +373,9 @@ class StudioLibrary {
       final values = (jsonDecode(r.body) as Json)['values'] as Json;
       _talk.off = (values['voice.talk'] ?? _talk.switched) == 'off';
     }
-    if (path.startsWith('me/voice/agents') && !tv) {
+    if ((path.startsWith('me/voice/agents') ||
+            path.startsWith('me/voice/actions')) &&
+        !tv) {
       return _talk.reply(path, r.method, r.body, state);
     }
     if (path == 'me/voice') {

@@ -41,7 +41,7 @@ SYNTHETIC = """() => {
 
 
 AGENT = dict(id="server", name="Home voice", destination="voice.home:8000", kept="Nothing", paidBy="OWNER",
-             languages=[], voices=[], typed=True, interrupts=True, actions=["bookmark"])
+             languages=[], voices=[], typed=True, interrupts=True, actions=["bookmark", "note", "back"])
 
 
 def verify(engine, width, height):
@@ -57,7 +57,7 @@ def verify(engine, width, height):
                 command = json.loads(data)
                 commands.append(command)
                 if command["type"] == "open":
-                    socket.send('{"type":"connected","numbered":true,"actions":["bookmark"]}')
+                    socket.send('{"type":"connected","numbered":true,"actions":["bookmark","note","back"]}')
             socket.on_message(receive)
 
         page = open_reader(browser, wp.origin, width, height, errors, service_workers="block")
@@ -73,6 +73,12 @@ def verify(engine, width, height):
                 route.fulfill(json={"chosen": "server", "agents": [dict(AGENT, allowed=bool(changes))]})
             page.route("**/api/v2/me/voice/agents", agents)
             page.route("**/api/v2/me/voice/agents/server", agents)
+            undone = []
+
+            def receipts(route):
+                undone.append((route.request.method, route.request.url.rsplit("/", 1)[1]))
+                route.fulfill(json=dict(id=undone[-1][1], action="bookmark", target="m", undone=True, undoable=False))
+            page.route("**/api/v2/me/voice/actions/*", receipts)
             page.route_web_socket("**/api/v2/me/voice/live", wire)
             page.evaluate(SYNTHETIC)
             click(page, "Start" if width < 900 else "Start reading")
@@ -88,7 +94,8 @@ def verify(engine, width, height):
             assert changes == [dict(allowed=True, destination="voice.home:8000", chosen=True)], changes
             expect(page.get_by_text("Your voice and this passage go to voice.home:8000.").last).to_be_visible()
             assert commands == [dict(type="open", bookId=book, href=commands[0]["href"], offset=0, replies="spoken",
-                                     agent="server", language=commands[0]["language"], actions=["bookmark"], numbered=True)]
+                                     agent="server", language=commands[0]["language"], actions=["bookmark", "note", "back"], numbered=True,
+                                     tracked=True)]
             assert commands[0]["href"]
             click(page, "Speak")
             expect(button(page, "Stop listening")).to_be_visible()
@@ -120,8 +127,28 @@ def verify(engine, width, height):
             click(page, "Send")
             wires[-1].send('{"type":"speaking","answer":2}')
             wires[-1].send(bytes(480))
-            wires[-1].send('{"type":"action","action":"bookmark","turn":3}')
+            wires[-1].send('{"type":"outcome","id":"k1","action":"bookmark","state":"saved","undo":true}')
             expect(page.get_by_text("Bookmark added.").last).to_be_visible()
+            click(page, "Undo")
+            expect(page.get_by_text("Bookmark removed.").last).to_be_visible()
+            assert undone == [("DELETE", "k1")]
+            here = dict(href=commands[0]["href"], offset=0)
+            wires[-1].send(json.dumps(dict(type="question", id="n1", action="note", place=here, words="Mara lied",
+                                           quote="A synthetic line.")))
+            expect(page.get_by_text("Save this note?").last).to_be_visible()
+            assert not any(command["type"] == "confirm" for command in commands)
+            click(page, "Save")
+            assert commands[-1] == dict(type="confirm", id="n1", yes=True)
+            assert "Note saved." not in page.locator("body").aria_snapshot()
+            wires[-1].send('{"type":"outcome","id":"n1","action":"note","state":"saved","undo":true}')
+            expect(page.get_by_text("Note saved.").last).to_be_visible()
+            wires[-1].send(json.dumps(dict(type="action", id="m1", action="back", place=here)))
+            page.wait_for_timeout(500)
+            assert commands[-1] == dict(type="performed", id="m1", done=True, playing=False, **here), commands[-1]
+            assert "Back to where you were" not in page.locator("body").aria_snapshot()
+            wires[-1].send(json.dumps(dict(type="outcome", id="m1", action="back", state="done", undo=True, playing=False,
+                                           place=here)))
+            expect(button(page, "Back to where you were")).to_be_visible()
             assert page.evaluate("device.played") == 1
             assert "Too late." not in page.locator("body").aria_snapshot()
             click(page, "Text only")
@@ -139,7 +166,7 @@ def verify(engine, width, height):
             assert commands[-1] == dict(type="end") and len(pcm) == 1
             expect(button(page, "Reading mode")).to_be_visible()
             assert not errors, errors
-            print(engine.name, "Talk gate, agreement, late audio, bookmark, explicit capture, PCM, transcript, text, reconnect and late permission passed", flush=True)
+            print(engine.name, "Talk gate, agreement, late audio, bookmark, note, move and Undo, explicit capture, PCM, transcript, text, reconnect and late permission passed", flush=True)
         except Exception:
             print(errors, page.locator("body").aria_snapshot()[-1250:], flush=True)
             raise

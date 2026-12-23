@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../data/voice_agents.dart';
+import '../../data/voice_receipts.dart';
 import '../../domain/text_anchor.dart';
 import '../artwork.dart';
 import '../components.dart';
@@ -13,9 +14,12 @@ import '../place_store.dart';
 import '../reading_session.dart';
 import 'agent_choices.dart';
 import 'conversation.dart';
+import 'deeds.dart';
 import 'panel.dart';
 import 'phone_talk.dart';
+import 'reader_hands.dart';
 import 'scope.dart';
+import 'status.dart';
 
 export 'scope.dart' show VoiceScope;
 
@@ -55,7 +59,13 @@ Future<void> talkHere(
   reader.stopVoice?.call();
   reader.pause();
   final (href, words) = (reader.href, reader.text);
+  final deeds = VoiceDeeds(
+    SessionHands(reader, places, (href: href, offset: offset)),
+    VoiceReceipts(session.api),
+    until: selected?.end,
+  );
   final talk = _Talk(
+    deeds: deeds,
     session: session,
     book: book,
     desk: desk,
@@ -77,13 +87,49 @@ Future<void> talkHere(
     if (asks && !await chooseAgent(context, session, desk)) return;
     final agent = desk.offer.current;
     if (agent == null || !context.mounted) return;
-    if (!await talk.hold(context, agent) || !context.mounted) return;
+    final again = await talk.hold(context, agent);
+    if (!context.mounted) return;
+    if (!again) return afterTalk(context, deeds);
     asks = true;
   }
 }
 
+Future<void> afterTalk(BuildContext context, VoiceDeeds deeds) async {
+  if (deeds.readsOn) {
+    deeds.readsOn = false;
+    await deeds.hands.play();
+  }
+  await deeds.settled;
+  if (!context.mounted) return;
+  final w = context.words;
+  final deed = deeds.latest;
+  final offer = switch (deed) {
+    VoiceDeed(undoable: true) => (label: w.voiceUndo, tap: deeds.undo),
+    VoiceDeed(state: DeedState.unknown) => (
+      label: w.voiceCheck,
+      tap: deeds.checkAgain,
+    ),
+    _ when deeds.wayBack != null => (label: w.voiceBackHere, tap: deeds.goBack),
+    _ => null,
+  };
+  if (offer == null) return;
+  final line = deed?.said(w) ?? '';
+  toast(
+    context,
+    line.isEmpty ? w.voiceMoved : line,
+    action: (
+      label: offer.label,
+      tap: () async {
+        await offer.tap();
+        if (context.mounted) await afterTalk(context, deeds);
+      },
+    ),
+  );
+}
+
 class _Talk {
   const _Talk({
+    required this.deeds,
     required this.session,
     required this.book,
     required this.desk,
@@ -92,6 +138,7 @@ class _Talk {
     required this.excerpt,
     required this.actions,
   });
+  final VoiceDeeds deeds;
   final LibrarySession session;
   final CatalogBook book;
   final VoiceDesk desk;
@@ -103,13 +150,14 @@ class _Talk {
   Future<bool> hold(BuildContext context, VoiceAgentInfo agent) async {
     final factory = context.getInheritedWidgetOfExactType<VoiceScope>();
     final talk =
-        factory?.create(agent) ??
+        factory?.create(agent, deeds) ??
         Conversation(
           session.api.openReaderVoice,
           voiceAudio(context),
           agent,
           language: Localizations.localeOf(context).toLanguageTag(),
           actions: actions,
+          deeds: deeds,
         );
     var again = false;
     final options = desk.offer.choice ? () => again = true : null;
