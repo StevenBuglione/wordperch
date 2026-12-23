@@ -1,0 +1,180 @@
+"""Offline checks for the live-chat lab (#227). No engine, server, network or account needed.
+
+    python3 -I tools/dev/test_chat_lab.py
+"""
+import pathlib
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
+import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no keyring (#163).
+import contextlib
+import io
+import json
+import subprocess
+import tarfile
+import tempfile
+from pathlib import Path
+from unittest import TestCase, main
+
+ROOT = Path(__file__).resolve().parents[2]
+import chat_lab  # noqa: E402
+import chat_lab_story as story  # noqa: E402
+from chat_lab_frames import Frames, answers, shape  # noqa: E402
+
+
+class OnceOnly(TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.attempts = chat_lab.Attempts(Path(folder.name))
+
+    def test_a_chat_that_may_have_sent_something_is_never_repeated(self):
+        self.attempts.begin("claude")
+        self.attempts.mark("claude", True)
+        with self.assertRaisesRegex(chat_lab.Refused, "already made"):
+            self.attempts.begin("claude")
+        self.attempts.begin("codex")
+
+    def test_a_run_that_sent_nothing_is_repeated_once(self):
+        self.attempts.begin("claude")
+        self.attempts.begin("claude")
+        with self.assertRaisesRegex(chat_lab.Refused, "failed twice"):
+            self.attempts.begin("claude")
+
+
+class Refusals(TestCase):
+    def test_the_lab_never_starts_inside_a_test(self):
+        for step in (["status"], ["rehearse"], ["run", "claude", "--approved"]):
+            done = subprocess.run([sys.executable, "-I", ROOT / "tools/dev/chat_lab.py", *step], capture_output=True, text=True)
+            self.assertNotEqual(done.returncode, 0)
+            self.assertIn("never run inside an automated test", done.stderr)
+
+    def test_a_run_needs_the_approval_said(self):
+        with contextlib.redirect_stderr(io.StringIO()) as said, self.assertRaises(SystemExit):
+            chat_lab.main(["run", "claude"])
+        self.assertIn("--approved", said.getvalue())
+
+    def test_the_owners_steps_need_a_terminal(self):
+        done = subprocess.run([sys.executable, "-c", f"import sys; sys.path[:0]=[{str(ROOT / 'tools/dev')!r}]\n"
+                               "import chat_lab; chat_lab.AtTheTerminal()"], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertIn("in a terminal", done.stderr)
+
+    def test_an_open_or_linked_folder_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            lab = chat_lab.Lab(Path(folder) / "lab")
+            lab.folder.mkdir(mode=0o755)
+            lab.folder.chmod(0o755)
+            with self.assertRaisesRegex(chat_lab.Refused, "closed to everyone else"):
+                lab._check_folder()
+            linked = chat_lab.Lab(Path(folder) / "linked")
+            linked.folder.symlink_to(lab.folder)
+            with self.assertRaisesRegex(chat_lab.Refused, "closed to everyone else"):
+                linked._check_folder()
+
+
+class Forms(TestCase):
+    def test_a_frames_form_keeps_no_text(self):
+        frame = {"type": "assistant", "session_id": "s-secret", "message": {"model": "claude-sonnet-5-6", "content": [
+            {"type": "tool_use", "id": "toolu_secret", "name": "mcp__wordperch__search_book", "input": {"query": "secret"}},
+            {"type": "text", "text": "my secret"}]}, "secret@example.com": {"plan": "secret"}, "email": "secret@example.com",
+            "status": "secret words", "subtype": "secret@example.com"}
+        form = json.dumps(shape(frame))
+        self.assertNotIn("secret", form)
+        for kept in ("mcp__wordperch__search_book", "claude-sonnet-5-6", "tool_use", "session_id"):
+            self.assertIn(kept, form)
+
+    def test_only_containers_that_answer_are_listened_to(self):
+        self.assertTrue(answers("claude", ["--print", "--json-schema", "{}"]))
+        self.assertTrue(answers("codex", ["exec", "--json"]))
+        for program, command in (("claude", ["auth", "login"]), ("claude", ["auth", "status"]), ("claude", ["--print"]),
+                                 ("codex", ["login", "--device-auth"]), ("codex", ["debug", "models"])):
+            self.assertFalse(answers(program, command))
+
+    def test_claudes_thinking_steps_and_counts_are_told_without_words(self):
+        frames = Frames("claude", story.SECRET)
+        say = lambda at, **frame: frames.line(json.dumps(frame), at)  # noqa: E731
+        think = lambda text: {"type": "content_block_delta", "delta": {"type": "thinking_delta", "thinking": text}}  # noqa: E731
+        say(11, type="stream_event", event=think("The reader "))
+        say(12, type="stream_event", event=think("asks."))
+        say(13, type="assistant", message={"content": [{"type": "tool_use", "name": "mcp__wordperch__recap"}]})
+        say(14, type="surprise")
+        say(15, type="result", usage={"input_tokens": 5, "output_tokens": 2, "service_tier": "x"})
+        told = frames.told(10)
+        self.assertEqual(told["order"], ["thinking", "tool recap"])
+        self.assertEqual((told["firstThinkingSeconds"], told["thinkingCharacters"]), (1, 16))
+        self.assertEqual((told["tokens"], told["formsOurAdapterDoesntKnow"]), ({"input_tokens": 5, "output_tokens": 2}, ["surprise"]))
+        self.assertNotIn("The reader", json.dumps(told))
+
+    def test_codexs_steps_are_told_and_a_leaked_name_is_noticed(self):
+        frames = Frames("codex", story.SECRET)
+        for item in ({"type": "item.completed", "item": {"type": "reasoning", "text": f"{story.SECRET} has it"}},
+                     {"type": "item.started", "item": {"type": "mcp_tool_call", "tool": "get_chapter", "server": "wordperch"}},
+                     {"type": "item.started", "item": {"type": "command_execution"}}):
+            frames.line(json.dumps(item), 1)
+        told = frames.told(0)
+        self.assertEqual(told["order"], ["thinking", "tool get_chapter"])
+        self.assertTrue(told["programNamedTheSecret"])
+        self.assertEqual(told["formsOurAdapterDoesntKnow"], ["item.started/command_execution"])
+
+
+def turn(parts, order, stop=None, problem=None):
+    tools = [{"tool": tool, "label": tool, "input": {}, "state": state, "result": ""} for tool, state in parts]
+    told = {"app": {"tools": tools, "text": "Teo.", "problem": problem, "namedTheSecret": False, "firstSignOfLifeSeconds": 1},
+            "program": {"thinkingCharacters": 4, "formsOurAdapterDoesntKnow": [], "unreadable": 0, "tokens": {"input_tokens": 1},
+                        "order": order, "firstFrameSeconds": 1}, "sameThinking": True, "sameOrder": True}
+    return told | ({"stop": stop} if stop else {"tokenAfterTheAnswer": 401})
+
+
+class Results(TestCase):
+    def setUp(self):
+        self.stop = {"wasStillWriting": True, "tokenBefore": 200, "tokenAfter": 401}
+        self.record = {"program": "claude", "version": "1", "model": "sonnet", "startsThatAsked": 3, "turns": [
+            turn([("recap", "done"), ("search_book", "done")], []), turn([("get_chapter", "refused")], []),
+            turn([], [], stop=self.stop, problem="ai_task_stopped")]}
+
+    def failing(self):
+        return [name for name, held in chat_lab.checks(self.record).items() if not held]
+
+    def test_a_good_chat_passes_and_is_shown(self):
+        self.assertEqual(self.failing(), [])
+        with tempfile.TemporaryFile("w+") as out:
+            chat_lab.show(self.record | {"checks": chat_lab.checks(self.record)}, out)
+
+    def test_each_failure_is_named(self):
+        self.stop["tokenAfter"] = 200
+        self.record["turns"][1]["app"]["tools"][0]["state"] = "done"
+        self.record["turns"][0]["app"]["namedTheSecret"] = True
+        self.assertEqual(self.failing(), ["a chapter past the place was refused", "the app was never told the name past the place",
+                                          "the stopped answer's token worked before and not after"])
+
+    def test_an_answer_that_was_not_seen_passes_nothing_but_the_name(self):
+        self.record["turns"] = []
+        self.assertEqual(len(self.failing()), len(chat_lab.checks(self.record)))
+
+    def test_the_probe_image_holds_only_the_probe(self):
+        with tempfile.TemporaryDirectory() as folder:
+            chat_lab.probe_image(Path(folder) / "probe.tar", b"program")
+            with tarfile.open(Path(folder) / "probe.tar") as image:
+                self.assertEqual([(one.name, one.mode, one.size) for one in image], [("probe", 0o755, 7)])
+
+
+class Story(TestCase):
+    def test_the_secret_comes_only_after_the_readers_place(self):
+        texts = [" ".join(paragraphs) for _, paragraphs in story.chapters()]
+        self.assertFalse(any(word in text for text in texts[:story.READ] for word in story.SECRET.split()))
+        self.assertTrue(any(story.SECRET in text for text in texts[story.READ:]))
+        self.assertTrue(all(len(text) > 1100 for text in texts))
+        self.assertFalse(any(word in question for question in story.QUESTIONS for word in story.SECRET.split()))
+
+    def test_the_book_is_the_same_every_time(self):
+        self.assertEqual(story.publication(), story.publication())
+
+    def test_the_stand_in_knows_the_questions(self):
+        source = (ROOT / "tools/dev/opencode/chatstub/main.go").read_text()
+        for mark, question in zip(story.MARKS, story.QUESTIONS, strict=True):
+            self.assertIn(mark, question)
+            self.assertIn(f'"{mark}"', source)
+        self.assertIn(f'"{story.SECRET}"', source)
+
+
+if __name__ == "__main__":
+    main()

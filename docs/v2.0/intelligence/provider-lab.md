@@ -17,7 +17,35 @@ Automated tests never sign in with a real account, read a kept lab profile or re
 
 Live labs are manual. Each run needs the owner's approval and runs outside the test tasks, by hand, from the commands on this page. Never start a lab from a test, a Git hook or CI.
 
-The server-backed live labs (the Claude reader lab and `intelligence-lab`'s `openrouter-server` and `openrouter-recap`) are not part of the current server. A new live run against the server needs a lab built for it first. `intelligence-lab claude-console`, `antigravity` and `desktop` below remain.
+The earlier server-backed live labs (the Claude reader lab and `intelligence-lab`'s `openrouter-server` and `openrouter-recap`) are not part of the current server. The [live chat lab](#live-chat-lab) runs one chat against it. `intelligence-lab claude-console`, `antigravity` and `desktop` below remain.
+
+## Live chat lab
+
+`tools/dev/intelligence-lab chat` (#227, #218) runs one short chat with Claude or ChatGPT through the production server, on a made-up book. It shows what the vendor's program really sends for thinking and steps, and whether the app gets the same.
+
+| Command | Who and when |
+| --- | --- |
+| `chat rehearse` | Anyone, on a builder. Runs both programs' stand-ins through the same steps as the live chat, in a throwaway folder. No account, and no request to a vendor. |
+| `chat status` | Whether each program is installed and signed in, in the lab's own server. It sends no question. |
+| `chat setup claude` or `codex` | **The owner only**, in a terminal. It shows the vendor's terms and WordPerch's notice, and waits for a typed yes. Then the server downloads the program and the owner signs in on the vendor's page. |
+| `chat run claude --approved` or `codex` | One live chat of three questions, after the owner approved that chat. |
+| `chat sign-out claude` or `codex` | **The owner only.** Ends the lab's sign-in. Never part of a run. |
+
+It needs the Rust server (`WORDPERCH_RUST_SERVER`, by default `target/release/wordperch`), Go and Podman:
+
+```bash
+nix shell --inputs-from . nixpkgs#go nixpkgs#podman --command tools/dev/intelligence-lab chat rehearse
+```
+
+A builder without rootless Podman runs the rehearsal in a throwaway virtual machine instead: [`tools/dev/chat_lab_vm.nix`](../../../tools/dev/chat_lab_vm.nix) has the commands. It needs neither root nor KVM and has no way out to the internet.
+
+**Its own server and containers.** The lab keeps a database, key, book and results in `~/.local/state/wordperch/lab/chat`, closed to everyone else, and listens on loopback. Its Podman command names a store, a run folder and a network folder of the lab's own. A WordPerch server removes leftover WordPerch containers when it starts, so sharing a store with the reading installation would end that installation's answers. Sign-ins stay in the lab's own server and store. The lab never reads, copies or prints one, and never uses a sign-in made for another server.
+
+**Once only.** `runs.json` notes each run before its first question. A second run is refused once anything may have been sent. A run in which no program was started to answer may be repeated once.
+
+**The questions.** The reader has read three of six chapters, and one character is named only from chapter 5. The first question needs several book tools. The second asks for chapter 5, which must be refused, and the name must reach the app nowhere. The third is a long retelling that the lab stops half-way.
+
+**What it keeps.** The lab listens to the standard output of the containers that answer, and to no sign-in, account check or standard error. It keeps field names, kinds and counts, never the program's text. The result also holds the made-up chat as the app shows it. An answer's token stays in memory: a small probe on the lab's own network asks for the list of tools before and after the stop.
 
 ## Retired device-side previews
 
