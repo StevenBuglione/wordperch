@@ -12,7 +12,7 @@ There is no WordPerch registry yet, and nothing has been published. So the serve
 - **Adding an item** takes its package, its line in the reviewed list and its entry in `shelf.json`. An entry with `"offByDefault": true` stays hidden until the operator names its id in `WORDPERCH_SHELF_ENABLED` (comma-separated). Antigravity is the only such entry. It brings its own [`supply`](harness-contract.md), so its page shows the terms from its package before anything is installed.
 - **Shelf first.** The marketplace lists the shelf, then each registry the owner added. If both offer the same id, the shelf's is used. Items from an added registry say that WordPerch hasn't reviewed them, unless one of WordPerch's own keys signed them.
 
-The Claude, Codex and OpenCode connectors are on the shelf and no longer in the server binary. A new server has none installed. Kavita stays built in, and so does the format WordPerch speaks to an owner's own [voice service](voice-agents.md), so **Voices** is empty until a voice plugin is published.
+No plugin is in the server binary. The AI connectors, [Kavita](kavita-component.md), [S3 storage](backup-storage.md), [music files](background-music.md) and the connector for an owner's own [voice service](voice-agents.md) are all on the shelf, and a new server has none of them installed. [The plugin kit](plugin-kit.md#every-plugin-is-on-the-plugins-page) has the rule and the checks behind it.
 
 ## Installing an AI
 
@@ -39,6 +39,29 @@ On its first start after the upgrade, a server turns every AI it already uses in
 - Each connector is settled once. The server remembers that, so one the admin later removes doesn't come back.
 - A missing or unreadable shelf changes nothing. It's logged, and the next start tries again.
 - `WORDPERCH_AI_PROVIDERS` still counts on the start that first sees it. After that the installed plugin decides, so **taking an AI out of the setting no longer turns it off**. Turn it off or remove it under Plugins.
+
+## What was part of the server before
+
+Kavita, S3 storage and the voice service connector used to be compiled in, where nobody could see or remove them ([#349](https://github.com/StevenBuglione/wordperch/issues/349)). On its first start after the upgrade, a server installs and turns on each one it uses, with the permissions the built-in one had.
+
+| Plugin | In use if |
+| --- | --- |
+| Kavita | `WORDPERCH_KAVITA_URL` is set, or the server has a first library or any other Kavita library |
+| S3 storage | Copies elsewhere is set up |
+| Your own voice service | A voice service is saved under Live voice |
+
+- Nothing moves. The library's address and keys, each reader's account, the storage's details, its recovery key and the voice service's address and key stay where they were, sealed as before.
+- It needs no internet, because the packages come from the shelf beside the server. If the shelf is missing, nothing changes and the next start tries again.
+- Each one is settled once, as `plugins.adopt.<id>` in `server_setting`. A plugin the admin removes later stays removed, and one that wasn't in use is only offered. Music files use the same record, written by their [migration](extension-points.md#moving-a-part-of-the-server-into-a-plugin).
+- After a restore, plugins that were on in the backup but whose packages aren't on this server come back from the shelf, once.
+
+## Offered where it's needed
+
+The page that needs a plugin offers it as its first step. **Copy backups to storage**, **Add Kavita** and the voice service's form show what the plugin can see, install it or turn it on, and continue. The server says which plugin a page lacks in `storagePlugin` (backups) and `plugin` (libraries, library kinds and the voice service), with its state and any problem.
+
+## Turning off and removing
+
+An item's `stops` says what stops and what is kept, by kind of plugin ([`kinds.rs`](../../../crates/plugins/src/kinds.rs)). The app shows it before turning a plugin off or removing it. `keeps` is true when the plugin has settings, keys or data of its own. Only then does **Remove** also ask whether to delete them. Removing a plugin never deletes books, reading progress, copies elsewhere, recovery keys or saved connection details.
 
 ## Updates and going back
 
@@ -99,6 +122,9 @@ A [store build](store-compliance.md#the-store-build) has none of the installing 
 All with stand-in vendors, synthetic packages and keys, a fake container engine and sealed homes. No vendor program, account or hosted registry was used.
 
 - [`crates/plugins/tests/market.rs`](../../../crates/plugins/tests/market.rs): the shelf, exact approval, updates, going back, custom plugins, block lists and adoption.
+- [`every_kind.rs`](../../../crates/http/src/api/marketplace/tests/every_kind.rs): one plugin of every kind runs, is listed, and can be turned off and removed. [`installed_plugins.rs`](../../../crates/architecture/tests/installed_plugins.rs): no crate embeds a package or makes one run except through the installed plugins, and every folder under `plugins` is on the shelf or is a sample, fixture or part of the kit.
+- [`parts.rs`](../../../crates/http/src/api/marketplace/tests/parts.rs) and [`restores/plugin.rs`](../../../crates/server/tests/restores/plugin.rs): the move for each former part, with its settings and keys unchanged, and what happens while it is off or removed. [`restores/upgraded.rs`](../../../crates/server/tests/restores/upgraded.rs) rehearses the upgrade with an older server; run it as [Kavita's page](kavita-component.md#isolated-verification) says.
+- [`plugin_pages_test.dart`](../../../apps/flutter/test/plugin_pages_test.dart): setting up S3 storage from Backups, turning it off, and a library whose plugin is off.
 - [`crates/http/src/api/marketplace/tests`](../../../crates/http/src/api/marketplace/tests): the install steps, cancelling, failures, removal, program updates, an AI's plugin and program updating and going back together, the overnight round, and an upgrade that starts from earlier data.
 - [`crates/architecture/tests/names.rs`](../../../crates/architecture/tests/names.rs): no text for people says Codex or OpenCode, apart from the listed exceptions.
 - [`apps/flutter/test/marketplace_test.dart`](../../../apps/flutter/test/marketplace_test.dart) and [`store_build_test.dart`](../../../apps/flutter/test/store_build_test.dart): what each state offers, and the store build.
