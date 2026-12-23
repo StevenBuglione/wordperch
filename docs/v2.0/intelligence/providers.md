@@ -365,6 +365,8 @@ Over ACP the program names each call in `name`, with its input in `rawInput`. It
 - The log and the diagnostics name the tool only if it is in the fixed list of the program's own tools. Anything else is `other`.
 - The reader is told that the model tried something WordPerch doesn't allow, and can ask again.
 
+Tools that load up front share a limit, and the program drops what doesn't fit without saying so. Others measured about 58 KB in 1.5.25, and 16 KB in 1.5.12. A chat's tools take about 13 KB, and the picture tools a spoken conversation adds take 11 KB. Two tests keep them under 14 KB and 12 KB.
+
 CLI 1.5.29 ignores the permission rules in `settings.json` over ACP; [1.5.30 fixes that](https://antigravity.google/changelog). Until the pinned program is updated, the answer to each request and the container are what keep its own tools out of a typed chat.
 
 These forms come from public recordings of CLI 1.5.27 and 1.6.1, replayed with made-up words in `crates/plugins/tests/antigravity_forms.rs`. Plugin 1.1.1 ended every one of those answers and 1.1.2 completes them. They haven't been recorded from 1.5.29 on a WordPerch server.

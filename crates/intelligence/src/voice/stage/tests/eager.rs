@@ -14,5 +14,5 @@ fn antigravity_loads_the_picture_tools_up_front_and_they_fit() {
         assert_eq!(loaded[tool.name]["eager"], true, "{}", tool.name);
         size += tool.name.len() + tool.description.len() + tool.schema.len();
     }
-    assert!(size < 5_000, "{size}");
+    assert!(size < 12_000, "{size}");
 }
