@@ -19,7 +19,7 @@ Spacing, margins and alignment are in the book's **Aa** menu only.
 
 ## Your server
 
-The first line says **Everything's running** or lists what needs attention. Below it are People, Libraries, Plugins, Backups, Updates, the server's name and Advanced.
+The first line says **Everything's running** or lists what needs attention: unfinished setup, a library that can't be reached, a nearly full disk, plugins waiting for approval or nobody invited yet. Below it are People, Libraries, Plugins, Backups, Updates, the server's name and Advanced.
 
 | Before | On a phone now |
 | --- | --- |
@@ -29,7 +29,7 @@ The first line says **Everything's running** or lists what needs attention. Belo
 | Jobs → Back up now | **Backups** |
 | Plugins → Install plugin, registries, developer switch | **Advanced → Custom plugins** |
 | Sign-in, group permissions | **Advanced → Company sign-in and groups** |
-| AI and X-Ray | **Advanced → AI programs** |
+| AI and X-Ray | **Advanced → AI programs and services** |
 | AI and X-Ray → preparation jobs | **Advanced → Automatic tasks** |
 | Jobs | **Advanced → Activity** |
 | API keys | **Advanced → API keys** |

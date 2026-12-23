@@ -181,11 +181,18 @@ enum AdminTask {
 
 const removedFromPhone = {'addAdminHomeDate', 'removeAdminHomeDate'};
 
-enum ServerAlert { setup, library, disk, plugins, people }
+List<String> librariesAway(Map<String, dynamic> page) => [
+  for (final library in page['libraries'] as List? ?? const [])
+    if (library is Map && library['state'] == 'unavailable')
+      library['name'] as String? ?? '',
+];
+
+enum ServerAlert { setup, library, away, disk, plugins, people }
 
 List<ServerAlert> serverAlerts(
   Map<String, dynamic> overview, {
   bool setupLeft = false,
+  Iterable<String> away = const [],
 }) {
   final health = overview['health'];
   final disk = health is Map ? health['diskPercent'] : null;
@@ -194,6 +201,7 @@ List<ServerAlert> serverAlerts(
   return [
     if (setupLeft) ServerAlert.setup,
     if (!connected && !setupLeft) ServerAlert.library,
+    if (away.isNotEmpty) ServerAlert.away,
     if (disk is int && disk >= 90) ServerAlert.disk,
     if (waiting is int && waiting > 0) ServerAlert.plugins,
     if (connected && !setupLeft && overview['readers'] == 0) ServerAlert.people,

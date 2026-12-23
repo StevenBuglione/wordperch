@@ -9,6 +9,7 @@ Object ownerData(String name) => switch (name) {
     'books': 13,
     'readers': 2,
     'devices': 1,
+    'pluginsWaiting': 1,
     'health': {'memoryPercent': 30},
   },
   'admin/libraries' => <String, dynamic>{
@@ -45,6 +46,15 @@ Object ownerData(String name) => switch (name) {
     'readers': <Json>[
       {'id': 'user', 'name': 'A reader', 'active': true},
     ],
+  },
+  'admin/readers/user/permissions' => <String, dynamic>{
+    'permissions': <String, dynamic>{
+      'download': true,
+      'upload': true,
+      'metadata': true,
+      'intelligence': true,
+    },
+    'setBy': 'owner',
   },
   'admin/sign-in' => <String, dynamic>{
     'source': 'environment',
@@ -307,6 +317,7 @@ class SampleOwner {
         'id': 'backup-${++_number}',
         'kind': 'backup',
         'title': 'Sample backup',
+        'finishedAt': _now,
         'state': 'done',
       });
     } else {

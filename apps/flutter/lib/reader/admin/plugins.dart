@@ -149,7 +149,14 @@ class OwnerPlugins extends StatelessWidget {
               ),
           ],
           if (part == PluginPart.installed)
-            text(context.words.serverPluginsNote, PhoneType.note, color: muted),
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 10, 18, 0),
+              child: text(
+                context.words.serverPluginsNote,
+                PhoneType.note,
+                color: muted,
+              ),
+            ),
           if (sources) PluginRegistries(page),
         ],
       );

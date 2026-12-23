@@ -24,7 +24,7 @@ class ServerStatus extends StatefulWidget {
 }
 
 class _ServerStatusState extends State<ServerStatus> {
-  late final Future<List<String>> left = _left();
+  late final facts = (_left(), _away()).wait;
 
   Future<List<String>> _left() async {
     try {
@@ -40,12 +40,20 @@ class _ServerStatusState extends State<ServerStatus> {
     }
   }
 
+  Future<List<String>> _away() async {
+    try {
+      return librariesAway(await widget.api.get(Operation.adminLibraries));
+    } on Object catch (_) {
+      return [];
+    }
+  }
+
   @override
   Widget build(BuildContext context) => FutureBuilder(
-    future: left,
-    builder: (context, setup) {
+    future: facts,
+    builder: (context, found) {
       final w = context.words;
-      final steps = setup.data ?? const [];
+      final (steps, away) = found.data ?? (const <String>[], const <String>[]);
       final overview = widget.overview;
       final waiting = overview['pluginsWaiting'] as int? ?? 0;
       final dark = Tones.of(context).isDark;
@@ -61,7 +69,11 @@ class _ServerStatusState extends State<ServerStatus> {
             onTap: onTap,
           );
       final rows = [
-        for (final kind in serverAlerts(overview, setupLeft: steps.isNotEmpty))
+        for (final kind in serverAlerts(
+          overview,
+          setupLeft: steps.isNotEmpty,
+          away: away,
+        ))
           switch (kind) {
             ServerAlert.setup => alert(
               w.serverFinishSetup,
@@ -70,6 +82,11 @@ class _ServerStatusState extends State<ServerStatus> {
             ),
             ServerAlert.library => alert(
               w.clientConnectYourFirstLibrary,
+              onTap: () => widget.open(OwnerPlace.libraries),
+            ),
+            ServerAlert.away => alert(
+              w.serverLibraryAway,
+              detail: away.join(', '),
               onTap: () => widget.open(OwnerPlace.libraries),
             ),
             ServerAlert.disk => alert(w.clientStorageIsNearlyFullCheckTheDisk),
@@ -86,6 +103,8 @@ class _ServerStatusState extends State<ServerStatus> {
       return PhoneGroup(
         rows.isNotEmpty
             ? rows
+            : !found.hasData
+            ? [PhoneRow(w.adminChecking)]
             : [
                 PhoneRow(
                   w.serverRunning,

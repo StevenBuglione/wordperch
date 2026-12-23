@@ -23,7 +23,7 @@ def verify(browser, width, height):
                 node => (node.getAttribute('aria-label') || node.innerText || '').includes(name))""", arg=text)
 
         phone = width < 600
-        advanced = {"Sign-in": "Company sign-in and groups", "AI and X-Ray": "AI programs", "Jobs": "Activity",
+        advanced = {"Sign-in": "Company sign-in and groups", "AI and X-Ray": "AI programs and services", "Jobs": "Activity",
                     "API keys": "API keys", "Custom plugins": "Custom plugins", "Settings": "Server details"}
         places = {"Readers and devices": "People", "Settings": "Server settings"}
 

@@ -347,6 +347,16 @@ void main() {
       }),
       [ServerAlert.disk, ServerAlert.plugins, ServerAlert.people],
     );
+    final away = librariesAway({
+      'libraries': [
+        {'name': 'Kavita', 'state': null},
+        {'name': 'Family stories', 'state': 'connected'},
+        {'name': 'Old shelf', 'state': 'disabled'},
+        {'name': 'Research archive', 'state': 'unavailable'},
+      ],
+    });
+    expect(away, ['Research archive']);
+    expect(serverAlerts(fine, away: away), [ServerAlert.away]);
     expect(serverAlerts({'health': null}), [ServerAlert.library]);
     expect(serverAlerts({'kavitaOrigin': null}, setupLeft: true), [
       ServerAlert.setup,

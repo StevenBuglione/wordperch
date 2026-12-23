@@ -2806,5 +2806,9 @@
   "serverNameMissing": {
     "en": "Not set",
     "es": "Sin nombre"
+  },
+  "serverLibraryAway": {
+    "en": "A library needs attention",
+    "es": "Una biblioteca necesita atención"
   }
 }

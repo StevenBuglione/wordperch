@@ -113,21 +113,22 @@ class _PhoneSettingsState extends State<PhoneSettings> {
     final sheet = ModalRoute.of(context) is ModalBottomSheetRoute;
     final name = session.reader.name;
     final rows = SettingsRow.visible(admin: admin);
-    Widget item(SettingsRow row) => PhoneRow(
+    Widget item(SettingsRow row, int? paired) => PhoneRow(
       row.title(w),
       leading: PreferenceIcon(row.name, row.icon),
-      value: row == SettingsRow.devices ? _devices() : null,
+      value: row == SettingsRow.devices && paired != 0
+          ? paired?.toString()
+          : null,
       onTap: () => open(row),
     );
-    Widget group(Set<SettingsRow> wanted) => PhoneGroup(
-      [for (final row in rows.where(wanted.contains)) item(row)],
+    Widget group(Set<SettingsRow> wanted, [int? paired]) => PhoneGroup(
+      [for (final row in rows.where(wanted.contains)) item(row, paired)],
       indent: 62,
       elevated: sheet,
     );
     return FutureBuilder(
       future: summary,
       builder: (context, facts) {
-        _paired = facts.data?.devices;
         return PhoneSettingsPage(w.settingsTitle, [
           PhoneGroup([
             PhoneRow(
@@ -143,13 +144,10 @@ class _PhoneSettingsState extends State<PhoneSettings> {
             SettingsRow.devices,
             SettingsRow.notifications,
             SettingsRow.library,
-          }),
+          }, facts.data?.devices),
           group({SettingsRow.server, SettingsRow.help}),
         ], sheet: sheet);
       },
     );
   }
-
-  int? _paired;
-  String? _devices() => _paired?.toString();
 }

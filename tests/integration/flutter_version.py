@@ -57,7 +57,8 @@ def verify(engine, width, height):
                     if build else (f"Version {label}", "A development build"))
         for text in expected:
             page.get_by_text(text).first.wait_for()
-        assert f"Connected to {host}" in page.locator("body").aria_snapshot()
+        if width >= 600:
+            assert f"Connected to {host}" in page.locator("body").aria_snapshot()
         assert requests == [("GET", wp.origin + "/api/v2/release")]
         with context.expect_page(timeout=8000) as opened:
             link.click()

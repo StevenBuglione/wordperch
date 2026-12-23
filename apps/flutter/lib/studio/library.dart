@@ -449,7 +449,19 @@ class StudioLibrary {
         },
         'settings': _preferences,
         'revision': _revision,
-        'models': <Json>[],
+        'models': <Json>[
+          if (state == 'owner')
+            for (final name in ['Claude Opus', 'Claude Haiku'])
+              {
+                'id': 'account:sample-${name.split(' ').last.toLowerCase()}',
+                'label': name,
+                'service': 'Claude',
+                'destination': 'anthropic',
+                'billing': 'claude-plan',
+                'status': 'ready',
+                'tasks': ['explain', 'ask', 'recap', 'quiz', 'xray', 'word'],
+              },
+        ],
       });
     }
     if (path.startsWith('me/ai/')) {

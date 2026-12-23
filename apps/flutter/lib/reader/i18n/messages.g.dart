@@ -3166,6 +3166,7 @@ class ReaderStrings {
   String get serverGroupTitle => _language == 'es' ? "¿Cambiar esto solo para una persona?" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåñĝé ţĥîš ƒöŕ öñé þéŕšöñ? ŏñé ţŵŏ⟧" : "Change this for one person?";
   String get serverGroupYes => _language == 'es' ? "Cambiar" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåñĝé ŏñ⟧" : "Change";
   String get serverLastBackup => _language == 'es' ? "Última copia" : kDebugMode && _language == 'en-XA' ? "⟦Ļåšţ ƀåçķûþ ŏñé⟧" : "Last backup";
+  String get serverLibraryAway => _language == 'es' ? "Una biblioteca necesita atención" : kDebugMode && _language == 'en-XA' ? "⟦Å ļîƀŕåŕý ñééđš åţţéñţîöñ ŏñé ţŵŏ⟧" : "A library needs attention";
   String get serverMessages => _language == 'es' ? "Mensajes de los lectores" : kDebugMode && _language == 'en-XA' ? "⟦Ṁéššåĝéš ƒŕöɱ ŕéåđéŕš ŏñé ţŵ⟧" : "Messages from readers";
   String get serverNameMissing => _language == 'es' ? "Sin nombre" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ šéţ ŏñ⟧" : "Not set";
   String get serverNoBackup => _language == 'es' ? "Ninguna todavía" : kDebugMode && _language == 'en-XA' ? "⟦Ñöñé ýéţ ŏñ⟧" : "None yet";

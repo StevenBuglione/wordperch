@@ -10,7 +10,7 @@ final serverReview = <OwnerStep>[
   for (final (id, title, scene, mark) in const [
     ('people', 'People', 'adminReaders', 'row:Messages from readers'),
     ('libraries', 'Libraries', 'adminLibraries', 'text:Replace Kavita'),
-    ('plugins', 'Plugins', 'adminPlugins', 'text:Cover colors'),
+    ('plugins', 'Plugins', 'adminPlugins', 'text:Catalog'),
     ('backups', 'Backups', 'adminBackups', 'text:Back up now'),
     ('updates', 'Updates', 'adminUpdates', 'text:Release notes'),
     ('advanced', 'Advanced', 'adminAdvanced', 'row:Company sign-in and groups'),
@@ -31,7 +31,12 @@ final serverReview = <OwnerStep>[
           'Identity provider',
         ),
         ('keys', 'API keys', 'adminKeys', 'New administrator key'),
-        ('ai', 'AI programs', 'adminAi', 'Agent programs'),
+        (
+          'ai',
+          'AI programs and services',
+          'adminAi',
+          'Allow readers to connect OpenCode',
+        ),
         ('jobs', 'Activity', 'adminJobs', 'Refresh sample library'),
         ('details', 'Server details', 'adminSettings', 'System health'),
       ]) ...[
