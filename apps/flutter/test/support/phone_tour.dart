@@ -75,6 +75,7 @@ class PhoneTour {
     List<String> path = const [],
     String? layout,
     Map<String, Object> replies = const {},
+    Map<String, String> settings = const {},
   }) async {
     final insets = const FakeViewPadding(top: 59, bottom: 34);
     tester.view
@@ -89,6 +90,7 @@ class PhoneTour {
       if (welcomed) 'welcomed': '1',
       'ui.language': 'en',
       'mode': appearance,
+      ...settings,
     });
     await storage.isolate(() async {
       final library = StudioLibrary(

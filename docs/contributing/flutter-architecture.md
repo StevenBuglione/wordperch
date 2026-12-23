@@ -41,9 +41,15 @@ On a phone, a page's content scrolls from the top edge of the screen to the bott
 - Tapping the tab that is already open, or the clock on an iPhone, takes the page to its top through `climb` in `lib/reader/climb.dart`. It moves the first upright list in view, except in an open book, where `KeepsPlace` protects the reader's place. While the bar is folded, the first tap unfolds it.
 - The clock, signal and battery turn light or dark to suit what is behind them. `ClockInk` looks at four spots on every frame it draws. A surface that isn't the page's own colour has to say what it is: `ToneGround` for a plain colour, `Grounded` with a `PictureGround` for a cover. The system allows one colour for the whole row, so `clockInk` picks the one that reads at more of the spots.
 
-The open book keeps its fade above the reading timeline, because the print there isn't a list passing under a bar. The listening guide has none: its controls and its X-Ray panel are glass.
+The open book follows the same rule on an upright phone, and so does the listening guide.
 
-`test/bar_background_test.dart` opens the phone pages in every appearance, at rest and scrolled. It fails if anything is painted there, or if a page stops short of either edge of the screen. Add a new phone page to it.
+- When the chapter scrolls, `PageRoom` gives `PageBody` the whole screen and says how much space to leave before the first line and after the last. Print passes under the clock, the buttons and the dock. The title and chapter number scroll away with the first lines, and the title returns in glass with the controls. The end of the chapter stops above the dock.
+- In Pages, nothing passes under a bar. `pageBottomInset` always reserves the dock's height, so a page holds the same lines whether the controls are shown or not.
+- The progress line and percentage sit inside the dock. With the controls hidden, a scrolling page shows neither, unless **Settings → Reading → Show progress in the player** is on. Then the percentage floats in a small piece of glass.
+
+An upright tablet, a phone on its side and a wide browser still use the older shading behind their page controls.
+
+`test/bar_background_test.dart` opens the phone pages in every appearance, at rest and scrolled. It fails if anything is painted there, or if a page stops short of either edge of the screen. Add a new phone page to it. `test/reading_edges_test.dart` does the same for the open book in both layouts, at two widths and two text sizes, and checks that no line rests under the dock.
 
 `test/page_tops_test.dart` opens every phone page, sheet and menu listed in `test/support/phone_pages.dart` in the running application with sample books, a 59-point status bar and a 34-point home indicator. At rest the first content must start below the title and buttons. At the end of the scroll the last content must clear the bottom bar. `page_tops_small_test.dart` repeats this at 375 by 667 and `page_tops_large_text_test.dart` at twice the text size. A final check reads the source of `lib/reader` and fails when a class builds a page that no entry opens, so add each new page to the list, or to `unopened` with the reason. That check recognizes the shared page frames. It can't see a sheet or full-screen view built from other widgets, so add those by hand.
 

@@ -106,7 +106,9 @@ void checkPageTops(Size screen, {double textScale = 1}) {
           final upward = measure.direction == AxisDirection.up;
           Future<void> reach({required bool top}) async {
             if (position == null) return;
-            for (var i = 0; i < 6; i++) {
+            for (var i = 0, last = double.nan; i < 40; i++) {
+              if (i > 5 && position.pixels == last) break;
+              last = position.pixels;
               final end = top == upward
                   ? position.maxScrollExtent
                   : position.minScrollExtent;

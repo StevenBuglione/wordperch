@@ -73,6 +73,14 @@ PhonePage _link(
   replies: replies,
 );
 
+PhonePage _reading(String name, List<String> then) =>
+    PhonePage(name, (tour) async {
+      await tour.visit(['reader', 'test']);
+      await tour.tester.tapAt(const Offset(200, 430));
+      await tour.settle();
+      await tour.steps(then);
+    });
+
 PhonePage _server(
   String name,
   String path, [
@@ -406,22 +414,15 @@ final phonePages = <PhonePage>[
     await t.settle();
     await t.tapStarting('The old map shows a bridge');
   }),
-  PhonePage('The page', (t) => t.visit(['reader', 'test']), flows: false),
-  _link(
-    'Page contents',
-    ['reader', 'test'],
-    then: ['Reading mode', 'Contents'],
-  ),
+  PhonePage('The page', (t) => t.visit(['reader', 'test'])),
+  _reading('The page with its controls', []),
+  _reading('Page contents', ['Reading mode', 'Contents']),
   _link('Page display', ['reader', 'test'], then: ['Display']),
-  _link('X-Ray', ['reader', 'test'], then: ['Reading mode', 'X-Ray']),
+  _reading('X-Ray', ['Reading mode', 'X-Ray']),
   _link('Page layout', ['reader', 'test'], then: ['Display', 'Page layout']),
-  _link('Listening', ['reader', 'test'], then: ['Reading mode', 'Listen']),
-  _link(
-    'Listening guide',
-    ['reader', 'test'],
-    then: ['Reading mode', 'Listen', 'More', 'X-Ray'],
-  ),
-  _link('Focus', ['reader', 'test'], then: ['Reading mode', 'Focus']),
+  _reading('Listening', ['Reading mode', 'Listen']),
+  _reading('Listening guide', ['Reading mode', 'Listen', 'More', 'X-Ray']),
+  _reading('Focus', ['Reading mode', 'Focus']),
   PhonePage('End of a chapter in Focus', (t) async {
     showGeneralDialog<NextChoice>(
       context: t.context,

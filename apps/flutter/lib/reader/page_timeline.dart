@@ -8,6 +8,18 @@ import 'focus/chapter_clock.dart';
 import 'i18n/language.dart';
 import 'reading_session.dart';
 
+String pageProgressLabel(
+  BuildContext context,
+  ReadingSession r, {
+  double? preview,
+}) {
+  final percent = ((preview ?? r.fraction) * 100).round();
+  final left = r.remaining.chapter;
+  return left == null || preview != null
+      ? '$percent%'
+      : context.words.readerChapterBriefMinutesLeft(percent, left);
+}
+
 class PageTimeline extends StatefulWidget {
   const PageTimeline(
     this.reader, {
@@ -17,12 +29,13 @@ class PageTimeline extends StatefulWidget {
     this.hideInfo,
     this.onPreview,
     required this.showLabel,
+    this.docked = false,
     super.key,
   });
   final ReadingSession reader;
   final VoidCallback? open, toggleInfo, hideInfo;
   final ValueChanged<double?>? onPreview;
-  final bool showLabel;
+  final bool showLabel, docked;
   final Color foreground;
   @override
   State<PageTimeline> createState() => _PageTimeline();
@@ -51,12 +64,9 @@ class _PageTimeline extends State<PageTimeline> {
     final fraction = preview ?? r.fraction;
     final percent = (fraction * 100).round();
     final clock = r.focus && d.mobile;
-    final left = clock ? null : r.remaining.chapter;
     final label = clock
         ? chapterClock(words, r, preview: preview)
-        : left == null || preview != null
-        ? '$percent%'
-        : words.readerChapterBriefMinutesLeft(percent, left);
+        : pageProgressLabel(context, r, preview: preview);
     final original = r.focus ? d.mobile : d.readerChrome && r.prefs.line == 0;
     final track = LinearProgressIndicator(
       semanticsLabel: words.clientChapterProgress,
@@ -108,7 +118,8 @@ class _PageTimeline extends State<PageTimeline> {
         ],
       );
     }
-    return LayoutBuilder(
+    final showLabel = widget.showLabel;
+    final slider = LayoutBuilder(
       builder: (context, box) {
         void move(double x) => setState(() {
           preview = (x / box.maxWidth).clamp(0.0, 1.0);
@@ -118,12 +129,12 @@ class _PageTimeline extends State<PageTimeline> {
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (clock && widget.showLabel)
+            if (clock && showLabel)
               gap(1.4 * (MediaQuery.textScalerOf(context).scale(13) - 13)),
             Semantics(
               container: true,
               slider: true,
-              value: clock && widget.showLabel ? label : '$percent%',
+              value: clock && showLabel ? label : '$percent%',
               increasedValue: '${(percent + 5).clamp(0, 100)}%',
               decreasedValue: '${(percent - 5).clamp(0, 100)}%',
               label: r.focus
@@ -153,7 +164,7 @@ class _PageTimeline extends State<PageTimeline> {
                       setState(() => preview = null);
                     },
                     child: SizedBox(
-                      height: 48,
+                      height: widget.docked ? 44 : 48,
                       child: Stack(
                         alignment: Alignment.center,
                         clipBehavior: Clip.none,
@@ -171,7 +182,7 @@ class _PageTimeline extends State<PageTimeline> {
                                 ),
                               ),
                             ),
-                          if (preview != null || widget.showLabel)
+                          if (!widget.docked && (preview != null || showLabel))
                             Positioned(
                               right: 0,
                               left: clock ? 0 : null,
@@ -194,6 +205,41 @@ class _PageTimeline extends State<PageTimeline> {
           ],
         );
       },
+    );
+    if (!widget.docked) return slider;
+    final resting = showLabel ? pageProgressLabel(context, r) : '100%';
+    Widget figure(String value) => Text(
+      value,
+      maxLines: 1,
+      textAlign: TextAlign.end,
+      style: type(
+        13,
+        weight: FontWeight.w500,
+        color: ink,
+      ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+    );
+    return LayoutBuilder(
+      builder: (context, box) => Row(
+        children: [
+          Expanded(child: slider),
+          gap(12),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: box.maxWidth * .56),
+            child: ExcludeSemantics(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Stack(
+                  alignment: AlignmentDirectional.centerEnd,
+                  children: [
+                    Visibility.maintain(visible: false, child: figure(resting)),
+                    figure(showLabel || preview != null ? label : '$percent%'),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

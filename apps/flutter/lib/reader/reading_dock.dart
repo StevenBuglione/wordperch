@@ -20,12 +20,14 @@ class ReadingDock extends StatefulWidget {
     this.chooseMode,
     this.close,
     this.initiallyChoosing = false,
+    this.progress,
   });
   final ReadingSession reader;
   final VoidCallback contents;
   final VoidCallback? ask, xray, talk, chooseMode, close;
   final ValueChanged<BuildContext>? display;
   final bool initiallyChoosing;
+  final Widget? progress;
   @override
   State<ReadingDock> createState() => _ReadingDock();
 }
@@ -92,6 +94,7 @@ class _ReadingDock extends State<ReadingDock> {
           choosing: choosing,
           toggle: toggle,
           dismiss: dismiss,
+          progress: widget.progress,
         ),
       );
     }

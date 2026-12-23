@@ -6,6 +6,7 @@ import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../i18n/language.dart';
 import '../listen_controller.dart';
+import '../page_room.dart';
 import '../reading_session.dart';
 import 'chapter_clock.dart';
 
@@ -96,19 +97,9 @@ class _ProgressPopoverState extends State<ProgressPopover> {
         container: true,
         child: GestureDetector(
           onTap: hide,
-          child: Container(
-            padding: EdgeInsets.symmetric(
-              vertical: tv ? 22 : 12,
-              horizontal: tv ? 28 : 16,
-            ),
-            decoration: BoxDecoration(
-              color: Tones.of(context) == Tones.paper
-                  ? Colors.white
-                  : const Color(0xff242426),
-              border: Border.all(color: glass),
-              borderRadius: BorderRadius.circular(tv ? 24 : 16),
-            ),
-            child: small
+          child: _card(
+            context,
+            small
                 ? Wrap(spacing: 20, children: lines.map(part).toList())
                 : Column(
                     mainAxisSize: MainAxisSize.min,
@@ -119,6 +110,28 @@ class _ProgressPopoverState extends State<ProgressPopover> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _card(BuildContext context, Widget child) {
+    final tv = widget.tv;
+    final inner = Padding(
+      padding: EdgeInsets.symmetric(
+        vertical: tv ? 22 : 12,
+        horizontal: tv ? 28 : 16,
+      ),
+      child: child,
+    );
+    if (pageMeetsEdges(context)) return GlassSurface(radius: 16, child: inner);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Tones.of(context) == Tones.paper
+            ? Colors.white
+            : const Color(0xff242426),
+        border: Border.all(color: glass),
+        borderRadius: BorderRadius.circular(tv ? 24 : 16),
+      ),
+      child: inner,
     );
   }
 }

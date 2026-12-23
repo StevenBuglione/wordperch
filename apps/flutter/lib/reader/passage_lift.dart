@@ -51,39 +51,3 @@ class PassageLift extends StatelessWidget {
     ),
   );
 }
-
-class PassageEdge extends StatelessWidget {
-  const PassageEdge(this.window, this.paper, {super.key});
-  final PassageWindow window;
-  final Color paper;
-
-  @override
-  Widget build(BuildContext context) => Positioned(
-    top: window.height - 44,
-    left: 0,
-    right: 0,
-    height: 44,
-    child: IgnorePointer(
-      child: AnimatedBuilder(
-        animation: window.level,
-        builder: (context, child) => DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                paper.withAlpha(0),
-                paper.withValues(
-                  alpha: const Interval(
-                    .65,
-                    1,
-                  ).transform(window.level.value.clamp(0.0, 1.0)),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-}

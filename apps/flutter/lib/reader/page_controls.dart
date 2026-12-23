@@ -14,9 +14,10 @@ import 'i18n/language.dart';
 import 'library_session.dart';
 import 'page_heading.dart';
 import 'page_icons.dart';
+import 'page_room.dart';
 import 'page_timeline.dart';
+import 'page_tone.dart';
 import 'page_turn.dart';
-import 'page_underlay.dart';
 import 'places.dart';
 import 'quiet_page.dart';
 import 'reading_dock.dart';
@@ -149,11 +150,11 @@ class PageControls extends StatelessWidget {
         !d.couch &&
         (!short || d.w >= 650) &&
         (portrait || MediaQuery.textScalerOf(context).scale(1) <= 1.25) &&
-        d.w >= 360;
-    final onPaper = portrait && d.mobile && docked;
+        (d.w >= 360 || pageMeetsEdges(context));
+    final onPaper = pageMeetsEdges(context) && !d.couch;
     final buttonInk = onPaper ? ink : Colors.white;
     final dockInset = docked && d.w < 380 ? 12.0 : margin;
-    final actions = FutureBuilder<VoiceDesk?>(
+    Widget actions([Widget? progress]) => FutureBuilder<VoiceDesk?>(
       future: ask == null ? null : account,
       builder: (_, s) => ReadingDock(
         r,
@@ -170,6 +171,7 @@ class PageControls extends StatelessWidget {
             : () => open(() => talk(s.data!)),
         close: hide,
         initiallyChoosing: showModes,
+        progress: progress,
       ),
     );
     final top = pageHeadingHeight(context);
@@ -181,12 +183,48 @@ class PageControls extends StatelessWidget {
     final fade = (1 - fadeDepth / d.h).clamp(.36, .67);
     final solid = (1 - solidDepth / d.h).clamp(.60, .83);
     final timelineWidth = pageTimelineWidth(context);
+    Widget closeButton() => GlassSurface(
+      child: pageButton(
+        words.clientCloseBook,
+        PageIcon.chevronLeft,
+        back,
+        tint: buttonInk,
+      ),
+    );
+    List<Widget> tools() => [
+      GlassSurface(child: BookmarkButton(places, r)),
+      gap(8),
+      Builder(
+        builder: (anchor) => GlassSurface(
+          child: pageButton(
+            words.readerChromeMore,
+            PageIcon.ellipsis,
+            () => more(anchor, hasBookmark: true),
+            tint: buttonInk,
+          ),
+        ),
+      ),
+    ];
+    Widget timeline(
+      VoidCallback toggle,
+      VoidCallback hideInfo, {
+      bool docked = false,
+    }) => PageTimeline(
+      r,
+      foreground: buttonInk,
+      showLabel: progress,
+      docked: docked,
+      toggleInfo: toggle,
+      hideInfo: hideInfo,
+    );
     final panel = Padding(
       padding: EdgeInsets.fromLTRB(
         dockInset,
         0,
         dockInset,
-        d.wideBrowser
+        onPaper
+            ? dockMargin(MediaQuery.paddingOf(context).bottom)
+            : d.wideBrowser
             ? 26
             : d.narrow && !short
             ? 18
@@ -221,29 +259,32 @@ class PageControls extends StatelessWidget {
                       display(),
                     ],
                   ),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: d.short ? 470 : timelineWidth,
-                  ),
-                  child: TapRegion(
-                    groupId: r,
-                    child: PageTimeline(
-                      r,
-                      foreground: buttonInk,
-                      showLabel: progress,
-                      toggleInfo: toggle,
-                      hideInfo: hideInfo,
+                if (onPaper)
+                  actions(
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: timeline(toggle, hideInfo, docked: true),
+                    ),
+                  )
+                else ...[
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: d.short ? 470 : timelineWidth,
+                    ),
+                    child: TapRegion(
+                      groupId: r,
+                      child: timeline(toggle, hideInfo),
                     ),
                   ),
-                ),
-                gap(
-                  slim
-                      ? 4
-                      : portrait
-                      ? 0
-                      : 10,
-                ),
-                actions,
+                  gap(
+                    slim
+                        ? 4
+                        : portrait
+                        ? 0
+                        : 10,
+                  ),
+                  actions(),
+                ],
               ],
             ),
           ),
@@ -358,91 +399,92 @@ class PageControls extends StatelessWidget {
                       r.turnPage?.call(next);
                     },
                   ),
-                Align(
-                  alignment: Alignment.topCenter,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: d.narrow
-                          ? d.inset
-                          : compact
-                          ? 12
-                          : margin - 10,
-                      vertical: d.narrow && !short
-                          ? 16
-                          : d.wideBrowser
-                          ? 20
-                          : d.panelLayout
-                          ? 9
-                          : anchored
-                          ? (top - 44) / 2
-                          : compact || short
-                          ? 8
-                          : 20,
-                    ),
-                    child: Row(
-                      children: [
-                        if (docked) ...[
-                          GlassSurface(
-                            child: pageButton(
-                              words.clientCloseBook,
-                              PageIcon.chevronLeft,
-                              back,
-                              tint: buttonInk,
-                            ),
-                          ),
-                          SizedBox(
-                            width: portrait && question == null ? 62 : 10,
-                          ),
-                          Expanded(
-                            child:
-                                question ??
-                                text(
-                                  book.title,
-                                  16,
-                                  lines: 1,
-                                  bold: true,
-                                  align: TextAlign.center,
+                SafeArea(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: d.narrow
+                            ? d.inset
+                            : compact
+                            ? 12
+                            : margin - 10,
+                        vertical: d.narrow && !short
+                            ? 16
+                            : d.wideBrowser
+                            ? 20
+                            : d.panelLayout
+                            ? 9
+                            : anchored || onPaper
+                            ? (top - 44) / 2
+                            : compact || short
+                            ? 8
+                            : 20,
+                      ),
+                      child: onPaper
+                          ? SizedBox(
+                              height: 44,
+                              child: NavigationToolbar(
+                                middleSpacing: 10,
+                                leading: closeButton(),
+                                middle: question ?? _FloatingTitle(book.title),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: tools(),
                                 ),
-                          ),
-                          gap(10),
-                          GlassSurface(child: BookmarkButton(places, r)),
-                          gap(8),
-                          Builder(
-                            builder: (anchor) => GlassSurface(
-                              child: pageButton(
-                                words.readerChromeMore,
-                                PageIcon.ellipsis,
-                                () => more(anchor, hasBookmark: true),
-                                tint: buttonInk,
                               ),
+                            )
+                          : Row(
+                              children: [
+                                if (docked) ...[
+                                  closeButton(),
+                                  SizedBox(
+                                    width: portrait && question == null
+                                        ? 62
+                                        : 10,
+                                  ),
+                                  Expanded(
+                                    child:
+                                        question ??
+                                        text(
+                                          book.title,
+                                          16,
+                                          lines: 1,
+                                          bold: true,
+                                          align: TextAlign.center,
+                                        ),
+                                  ),
+                                  gap(10),
+                                  ...tools(),
+                                ] else ...[
+                                  pageButton(
+                                    words.clientCloseBook,
+                                    PageIcon.chevronLeft,
+                                    back,
+                                  ),
+                                  Expanded(
+                                    child: question ?? const SizedBox.shrink(),
+                                  ),
+                                  Builder(
+                                    builder: (anchor) => pageButton(
+                                      words.readerChromeMore,
+                                      PageIcon.ellipsis,
+                                      () => more(anchor),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
-                          ),
-                        ] else ...[
-                          pageButton(
-                            words.clientCloseBook,
-                            PageIcon.chevronLeft,
-                            back,
-                          ),
-                          Expanded(child: question ?? const SizedBox.shrink()),
-                          Builder(
-                            builder: (anchor) => pageButton(
-                              words.readerChromeMore,
-                              PageIcon.ellipsis,
-                              () => more(anchor),
-                            ),
-                          ),
-                        ],
-                      ],
                     ),
                   ),
                 ),
-                Padding(
-                  padding: EdgeInsets.only(top: compact || short ? 65 : 88),
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: onPaper
-                        ? PageUnderlay(paper: paper, child: panel)
-                        : panel,
+                SafeArea(
+                  child: Padding(
+                    padding: EdgeInsets.only(top: compact || short ? 65 : 88),
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: panel,
+                    ),
                   ),
                 ),
               ],
@@ -451,6 +493,29 @@ class PageControls extends StatelessWidget {
       ],
     );
   }
+}
+
+class _FloatingTitle extends StatelessWidget {
+  const _FloatingTitle(this.title);
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    heightFactor: 1,
+    child: GlassSurface(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: text(title, 16, lines: 1, bold: true),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _RevealControls extends StatefulWidget {

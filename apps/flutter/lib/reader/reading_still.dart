@@ -14,6 +14,7 @@ import 'page_body.dart';
 import 'page_format.dart';
 import 'page_heading.dart';
 import 'page_icons.dart';
+import 'page_room.dart';
 import 'quiet_page.dart';
 import 'reading_dock.dart';
 import 'reading_session.dart';
@@ -42,7 +43,11 @@ class ReadingStill extends StatefulWidget {
         viewport.size.height -
         viewport.padding.vertical -
         pageHeadingHeight(context) -
-        pageBottomInset(context);
+        pageBottomInset(
+          context,
+          paged: chapter.look.paged,
+          safeBottom: viewport.padding.bottom,
+        );
     final r = ReadingSession.still(session.api, session.reader.id, chapter);
     try {
       final format = PageFormat(context, r);
@@ -109,6 +114,8 @@ class _ReadingStill extends State<ReadingStill> {
         : ColoredBox(
             color: PageTone.of(r).palette(context).background,
             child: SafeArea(
+              top: !pageMeetsEdges(context),
+              bottom: !pageMeetsEdges(context),
               child: QuietPage(
                 session,
                 spot.book,

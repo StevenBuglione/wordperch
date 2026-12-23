@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data/device_storage.dart';
 import 'data/reading_settings.dart';
+import 'domain/personalization.dart';
 import 'reader/admin/plugins.dart' show pickPluginPackage;
 import 'reader/application.dart';
 import 'reader/device_style.dart';
@@ -48,6 +49,11 @@ Future<void> _start() async {
     if (scene == 'pdf') 'reader.pdfView.test': 'original',
     if (query['theme'] == 'paper') 'mode': 'PAPER',
     'reader.theme': ?query['page'],
+    'reader.layout': ?query['layout'],
+    if (query['progress'] == 'on')
+      Personalization.key: Personalization.defaults
+          .change('playerProgress', true)
+          .stored,
     if (query['theme'] == 'contrast') 'mode': 'CONTRAST',
   });
   await storage.isolate(() async {

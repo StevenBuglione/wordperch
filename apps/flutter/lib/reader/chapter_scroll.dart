@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/text_anchor.dart';
 import 'page_layout.dart';
+import 'page_room.dart';
 import 'passage_lift.dart';
 
 class ChapterScroll extends StatefulWidget {
@@ -12,6 +13,7 @@ class ChapterScroll extends StatefulWidget {
     this.surface,
     this.end,
     this.changed, {
+    this.room,
     this.remote,
     this.passage,
     this.selection,
@@ -20,6 +22,7 @@ class ChapterScroll extends StatefulWidget {
     super.key,
   });
   final PageLayout layout;
+  final PageRoom? room;
   final PassageWindow? passage;
   final ReadRange? selection;
   final bool showContext;
@@ -83,13 +86,28 @@ class _ChapterScroll extends State<ChapterScroll> {
   void initState() {
     super.initState();
     widget.remote?.call(turn);
+    scroll.addListener(follow);
+    widget.passage?.level.addListener(follow);
     queue(false);
+  }
+
+  void follow() {
+    if (!scroll.hasClients) return;
+    final raised = lift * (widget.passage?.level.value.clamp(0.0, 1.0) ?? 0);
+    widget.room?.scrolled.value = base + scroll.offset + raised;
   }
 
   @override
   void didUpdateWidget(ChapterScroll old) {
     super.didUpdateWidget(old);
     widget.remote?.call(turn);
+    if (widget.passage?.level != old.passage?.level) {
+      old.passage?.level.removeListener(follow);
+      widget.passage?.level.addListener(follow);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) follow();
+      });
+    }
     if (widget.location != old.location && widget.location != reported) {
       turnId++;
       final target = geometry.position(widget.location) - base;
@@ -113,9 +131,12 @@ class _ChapterScroll extends State<ChapterScroll> {
           !scroll.position.hasContentDimensions) {
         return;
       }
+      follow();
       final range = geometry.visible(
         base + scroll.offset,
-        scroll.position.viewportDimension,
+        widget.room == null
+            ? scroll.position.viewportDimension
+            : widget.layout.size.height,
       );
       final changed = moved;
       moved = false;
@@ -126,6 +147,7 @@ class _ChapterScroll extends State<ChapterScroll> {
 
   @override
   void dispose() {
+    widget.passage?.level.removeListener(follow);
     scroll.dispose();
     super.dispose();
   }
@@ -174,25 +196,33 @@ class _ChapterScroll extends State<ChapterScroll> {
         }
         return false;
       },
-      child: CustomScrollView(
-        primary: false,
-        physics: widget.remote != null
-            ? const NeverScrollableScrollPhysics()
-            : null,
-        controller: scroll,
-        center: center,
-        slivers: [
-          if (origin > 0)
-            SliverList.builder(
-              itemCount: origin,
-              itemBuilder: (_, i) => tile(origin - i - 1),
-            ),
-          SliverList.builder(
-            key: center,
-            itemBuilder: (_, i) => tile(origin + i),
-          ),
-          SliverToBoxAdapter(child: widget.end),
-        ],
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final top = widget.room?.top ?? 0, clear = widget.room?.clear ?? 0;
+          return CustomScrollView(
+            primary: false,
+            physics: widget.remote != null
+                ? const NeverScrollableScrollPhysics()
+                : null,
+            controller: scroll,
+            center: center,
+            anchor: top / box.maxHeight,
+            slivers: [
+              if (top > 0) SliverToBoxAdapter(child: SizedBox(height: top)),
+              if (origin > 0)
+                SliverList.builder(
+                  itemCount: origin,
+                  itemBuilder: (_, i) => tile(origin - i - 1),
+                ),
+              SliverList.builder(
+                key: center,
+                itemBuilder: (_, i) => tile(origin + i),
+              ),
+              SliverToBoxAdapter(child: widget.end),
+              if (clear > 0) SliverToBoxAdapter(child: SizedBox(height: clear)),
+            ],
+          );
+        },
       ),
     ),
   );

@@ -878,9 +878,11 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                           child: body,
                         ),
                       if (busy)
-                        const Align(
-                          alignment: Alignment.topCenter,
-                          child: LinearProgressIndicator(),
+                        const SafeArea(
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: LinearProgressIndicator(),
+                          ),
                         ),
                     ],
                   );
