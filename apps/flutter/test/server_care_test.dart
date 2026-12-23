@@ -195,5 +195,9 @@ void main() {
     });
     expect((newer.latest, newer.notes), ('1.1.0', null));
     expect(newer.install, ServerInstall.other);
+    expect(
+      [for (final install in ServerInstall.values) install.command != null],
+      [true, false, false],
+    );
   });
 }

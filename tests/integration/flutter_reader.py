@@ -3,7 +3,7 @@ from contextlib import ExitStack
 import re
 from urllib.parse import urlsplit
 
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 
 from flutter_contract import reading_server
 

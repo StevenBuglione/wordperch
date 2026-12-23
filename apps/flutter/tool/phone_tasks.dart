@@ -10,29 +10,31 @@ const adminSources = [
   'lib/reader/owner_page.dart',
 ];
 const withoutScreen = {
-  'adminPasskeyChallenge':
-      'a phone app has no passkeys; it opens Your server with Face ID',
-  'openAdminWithPasskey':
-      'a phone app has no passkeys; it opens Your server with Face ID',
-  'adminIntelligence': 'the phone reads the same settings from adminSettings',
-  'listProviderGrants': 'per-reader program access has no screen anywhere yet',
-  'changeProviderGrant': 'per-reader program access has no screen anywhere yet',
-  'listAdminAiTasks': 'the server-wide AI task list has no screen anywhere yet',
-  'cancelAdminAiTask':
-      'the server-wide AI task list has no screen anywhere yet',
-  'getAdminCuratorGrants': 'curator access has no screen anywhere yet',
-  'putAdminCuratorGrantsId': 'curator access has no screen anywhere yet',
-  'getAdminMusic':
-      'music has no screens yet; the owner sees pictures of them first (#113)',
-  'addAdminMusicFolder':
-      'music has no screens yet; the owner sees pictures of them first (#113)',
-  'removeAdminMusicFolder':
-      'music has no screens yet; the owner sees pictures of them first (#113)',
-  'scanAdminMusic':
-      'music has no screens yet; the owner sees pictures of them first (#113)',
-  'setAdminMusicReaders':
-      'music has no screens yet; the owner sees pictures of them first (#113)',
+  'adminPasskeyChallenge': _passkey,
+  'openAdminWithPasskey': _passkey,
+  'adminIntelligence': _oldBuilds,
+  'listProviderGrants': _oldBuilds,
+  'changeProviderGrant': _oldBuilds,
+  'listAdminAiTasks': _automatic,
+  'cancelAdminAiTask': _automatic,
+  'getAdminCuratorGrants': _curators,
+  'putAdminCuratorGrantsId': _curators,
+  'getAdminMusic': _music,
+  'addAdminMusicFolder': _music,
+  'removeAdminMusicFolder': _music,
+  'scanAdminMusic': _music,
+  'setAdminMusicReaders': _music,
 };
+const _passkey =
+    'no app asks for it: phones open Your server with Face ID or a fingerprint, browsers with the password';
+const _oldBuilds =
+    'always answers with nothing, or a refusal, for builds from before local models went; no build now asks';
+const _automatic =
+    'the only AI work without a reader is chapter summaries, which Automatic tasks shows and stops';
+const _music =
+    'music has no screens yet; the owner sees pictures of them first (#113)';
+const _curators =
+    'lets a reader share summaries with everyone, which no app offers yet';
 const notOnPhones = {
   'watchBooks': 'dropping files on a window needs a mouse; Choose books works',
 };

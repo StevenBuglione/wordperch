@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../data/api.dart';
 import '../domain/reading_pace.dart';
+import '../domain/store_build.dart';
 import 'book_lists.dart';
 import 'catalogue.dart';
 import 'conversations.dart';
@@ -139,14 +140,18 @@ class StudioLibrary {
     };
   }
 
-  Api open({required bool tv, http.Client Function(http.Client)? wrap}) =>
-      fixture(
-        wrap: wrap,
-        tv: tv,
-        strict: false,
-        intercept: handle,
-        ask: state != 'restricted',
-      );
+  Api open({
+    required bool tv,
+    http.Client Function(http.Client)? wrap,
+    bool store = storeBuild,
+  }) => fixture(
+    store: store,
+    wrap: wrap,
+    tv: tv,
+    strict: false,
+    intercept: handle,
+    ask: state != 'restricted',
+  );
 
   Future<http.Response?> handle(http.Request r) async {
     final path = r.url.path

@@ -16,6 +16,7 @@ use workspace_hack as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 
+const CLOCK_SLACK: i64 = 3_600;
 const SHARE_WHERE: &str = "kind=?1 AND substr(subject, 1, length(?2))=?2";
 
 pub fn waiting(db: &Connection, share: Share<'_>) -> rusqlite::Result<bool> {
@@ -138,11 +139,11 @@ pub fn submit(
     Ok(id.to_owned())
 }
 
-fn finished_since(db: &Connection, kind: &str, subject: &str, since: i64) -> rusqlite::Result<bool> {
+fn finished_within(db: &Connection, kind: &str, subject: &str, within: i64, now: i64) -> rusqlite::Result<bool> {
     Ok(db
         .query_row(
-            "SELECT 1 FROM server_job WHERE kind=? AND subject=? AND finished_at >= ? LIMIT 1",
-            params![kind, subject, since],
+            "SELECT 1 FROM server_job WHERE kind=? AND subject=? AND finished_at BETWEEN ? AND ? LIMIT 1",
+            params![kind, subject, now - within, now + CLOCK_SLACK],
             |_| Ok(()),
         )
         .optional()?
@@ -150,7 +151,7 @@ fn finished_since(db: &Connection, kind: &str, subject: &str, since: i64) -> rus
 }
 
 pub fn wants(db: &Connection, kind: &str, subject: &str, within: i64, now: i64) -> rusqlite::Result<bool> {
-    Ok(open_state(db, kind, subject)?.is_none() && !finished_since(db, kind, subject, now - within)?)
+    Ok(open_state(db, kind, subject)?.is_none() && !finished_within(db, kind, subject, within, now)?)
 }
 
 pub fn submit_unless_finished(
@@ -159,7 +160,7 @@ pub fn submit_unless_finished(
     within: i64,
     now: i64,
 ) -> rusqlite::Result<Option<String>> {
-    if open_state(db, job.kind, job.subject)?.is_none() && finished_since(db, job.kind, job.subject, now - within)? {
+    if open_state(db, job.kind, job.subject)?.is_none() && finished_within(db, job.kind, job.subject, within, now)? {
         return Ok(None);
     }
     submit(db, job, now).map(Some)

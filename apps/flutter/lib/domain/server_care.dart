@@ -42,7 +42,14 @@ class ServerAlert {
   ];
 }
 
-enum ServerInstall { container, nix, other }
+enum ServerInstall {
+  container('docker compose pull\ndocker compose up -d'),
+  nix(null),
+  other(null);
+
+  const ServerInstall(this.command);
+  final String? command;
+}
 
 class ServerUpdate {
   ServerUpdate.from(Json data)

@@ -124,9 +124,22 @@ pub(crate) fn plans(smoke: SmokeFn) -> PlanSource {
     })
 }
 
+pub(crate) fn open_reviewed(state: &Path, vendor: &Vendor) -> Recipes {
+    let trust = Trust::default().with_wordperch_keys_for_tests(vendor.registry.keys());
+    Recipes::open(state, trust).allowing_loopback_for_tests()
+}
+
 pub(crate) async fn hosted(state: &Path, vendor: &Vendor, smoke: SmokeFn) -> (FakeEngine, AgentHost) {
+    hosted_with(state, vendor, smoke, open(state)).await
+}
+
+pub(crate) async fn hosted_with(
+    state: &Path,
+    vendor: &Vendor,
+    smoke: SmokeFn,
+    recipes: Recipes,
+) -> (FakeEngine, AgentHost) {
     let engine = FakeEngine::start(state).unwrap();
-    let recipes = open(state);
     vendor.follow(&recipes).await;
     let engines = Engines::at(vec![EngineSocket::private(engine.socket())]);
     let host = AgentHost::on(engines, Arc::new(|_| None), state, plans(smoke), recipes)

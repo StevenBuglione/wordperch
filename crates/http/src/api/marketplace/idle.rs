@@ -6,7 +6,6 @@ use wordperch_core::java;
 use wordperch_intelligence_api::tasks::store::{StoreCalls as _, now_ms};
 use wordperch_plugins_api::market::Market as _;
 use wordperch_reading_api::stats::StatsCalls as _;
-use wordperch_store::now;
 
 use super::updates;
 use crate::Services;
@@ -29,9 +28,7 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
                 refresh_blocks(&api).await;
                 checked = Some(Instant::now());
             }
-            if night(now()) {
-                round(&api, now_ms(), &mut failed).await;
-            }
+            look(&api, now_ms(), &mut failed).await;
             drop(api);
             tokio::time::sleep(LOOK_EVERY).await;
         }
@@ -51,7 +48,11 @@ pub(super) fn night(seconds: i64) -> bool {
     NIGHT.contains(&(local.rem_euclid(DAY_SECONDS) / 3600))
 }
 
-pub(super) async fn round<S: Services>(api: &Arc<Api<S>>, at: i64, failed: &mut BTreeSet<String>) -> bool {
+pub(super) async fn look<S: Services>(api: &Arc<Api<S>>, at: i64, failed: &mut BTreeSet<String>) -> bool {
+    night(at.div_euclid(1000)) && round(api, at, failed).await
+}
+
+async fn round<S: Services>(api: &Arc<Api<S>>, at: i64, failed: &mut BTreeSet<String>) -> bool {
     let Some(plugins) = api.running_plugins().await else {
         return false;
     };

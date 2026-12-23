@@ -1,0 +1,168 @@
+# What runs each test file. tools/dev/test-files reads this and fails when a test file is missing from it.
+# See docs/contributing/parallel-work.md.
+#
+# A new test_*.py, *.test.mjs or Go test needs no entry: tools/dev/test-files finds and runs it.
+
+# Python tests that run where the gate's Git clone is, beside the builder. A builder has only a copy of the files.
+clone = [
+  "tests/integration/test_frozen_clients.py", # reads the whole history
+  "tests/integration/test_git_hooks.py",      # needs Lefthook
+  "tests/integration/test_household.py",      # six of its rehearsals need user namespaces, which the builders refuse
+  "tests/integration/test_remote_sync.py",    # tools/dev/remote asks Git which files to send
+]
+
+# Scripts that check the gate's own server and web reader once both are built.
+server = [
+  "tests/integration/database_backup.py",
+  "tests/integration/flutter_contract.py",
+  "tests/integration/kavita_component.py",
+  "tests/integration/unified_library.py",
+  "tests/integration/wasm_library.py",
+]
+
+# Tests that another part of the gate runs.
+[[elsewhere]]
+by = "cargo nextest and the doctests in tools/dev/rust-gate"
+files = ["crates/**", "tools/board/**"]
+
+[[elsewhere]]
+by = "cargo test on the plugins' workspace in tools/dev/rust-gate"
+files = ["plugins/**"]
+
+[[elsewhere]]
+by = "tools/dev/rust-gate, on a builder with Nix"
+files = ["tests/integration/test_plugin_kit.py"]
+
+[[elsewhere]]
+by = "tools/dev/rust-gate conformance-run"
+files = ["tests/integration/conformance.py"]
+
+[[elsewhere]]
+by = "flutter test in tools/dev/flutter-review check"
+files = ["apps/flutter/test/**"]
+
+# Files in tests/integration that check nothing themselves.
+[[helper]]
+why = "a stand-in service, a fixture or shared code that the checks import or start"
+files = [
+  "tests/integration/FlutterPushKeys.java",
+  "tests/integration/android_emulator.py",
+  "tests/integration/browser.py",
+  "tests/integration/flutter_signin.swift",
+  "tests/integration/intelligence_demo.py",
+  "tests/integration/oidc_provider.py",
+  "tests/integration/receivers.py",
+  "tests/integration/router.py",
+  "tests/integration/seed_managed_kavita.py",
+  "tests/integration/serve.py",
+  "tests/integration/server_image.py",
+  "tests/integration/servers.py",
+  "tests/integration/study_fixture.py",
+  "tests/integration/tv_study.py",
+  "tests/integration/voice_peer.js",
+]
+
+# Checks a person starts, and why the gate doesn't.
+[[by_hand]]
+why = "drives a real browser, which the builders don't have"
+files = [
+  "tests/integration/browser_startup.py",
+  "tests/integration/contract_reader.py",
+  "tests/integration/flutter_accounts.py",
+  "tests/integration/flutter_activity.py",
+  "tests/integration/flutter_alerts.py",
+  "tests/integration/flutter_archive.py",
+  "tests/integration/flutter_automations.py",
+  "tests/integration/flutter_book_answer.py",
+  "tests/integration/flutter_chats.py",
+  "tests/integration/flutter_citation.py",
+  "tests/integration/flutter_dictation.py",
+  "tests/integration/flutter_editor.py",
+  "tests/integration/flutter_evidence.py",
+  "tests/integration/flutter_finish.py",
+  "tests/integration/flutter_firefox.py",
+  "tests/integration/flutter_focus.py",
+  "tests/integration/flutter_folder_library.py",
+  "tests/integration/flutter_fonts.py",
+  "tests/integration/flutter_grants.py",
+  "tests/integration/flutter_highlights.py",
+  "tests/integration/flutter_history.py",
+  "tests/integration/flutter_home.py",
+  "tests/integration/flutter_independent_accounts.py",
+  "tests/integration/flutter_install.py",
+  "tests/integration/flutter_language.py",
+  "tests/integration/flutter_layout.py",
+  "tests/integration/flutter_library_recovery.py",
+  "tests/integration/flutter_listen.py",
+  "tests/integration/flutter_loans.py",
+  "tests/integration/flutter_lookup.py",
+  "tests/integration/flutter_markup.py",
+  "tests/integration/flutter_model_menu.py",
+  "tests/integration/flutter_motion.py",
+  "tests/integration/flutter_notebook.py",
+  "tests/integration/flutter_owner.py",
+  "tests/integration/flutter_pages.py",
+  "tests/integration/flutter_pair.py",
+  "tests/integration/flutter_pane.py",
+  "tests/integration/flutter_plugins.py",
+  "tests/integration/flutter_queues.py",
+  "tests/integration/flutter_reader.py",
+  "tests/integration/flutter_receipt.py",
+  "tests/integration/flutter_review.py",
+  "tests/integration/flutter_saved.py",
+  "tests/integration/flutter_setup.py",
+  "tests/integration/flutter_shell_update.py",
+  "tests/integration/flutter_shelves.py",
+  "tests/integration/flutter_spending.py",
+  "tests/integration/flutter_startup.py",
+  "tests/integration/flutter_study.py",
+  "tests/integration/flutter_suggestion_retry.py",
+  "tests/integration/flutter_usage.py",
+  "tests/integration/flutter_vault.py",
+  "tests/integration/flutter_version.py",
+  "tests/integration/flutter_voice.py",
+  "tests/integration/note_suggestions.py",
+  "tests/integration/queue_visibility.py",
+  "tests/integration/study_home.py",
+]
+
+[[by_hand]]
+why = "needs an Android emulator, a simulator, a TV or an iPhone"
+files = [
+  "apps/flutter/ios/AccountsTests/PlanChecks.swift",
+  "apps/flutter/ios/RunnerTests/RunnerTests.swift",
+  "tests/integration/flutter_android_editor.py",
+  "tests/integration/flutter_android_startup.py",
+  "tests/integration/flutter_apple.py",
+  "tests/integration/flutter_bravia.py",
+  "tests/integration/flutter_bravia_navigation.py",
+  "tests/integration/flutter_iphone.py",
+  "tests/integration/flutter_native.py",
+  "tests/integration/flutter_safari.py",
+]
+
+[[by_hand]]
+why = "needs a container engine"
+files = [
+  "tests/integration/agent_engine.py",
+  "tests/integration/flutter_container.py",
+  "tests/integration/flutter_kavita.py",
+  "tests/integration/install.mjs",
+  "tests/integration/kavita_contract.py",
+  "tests/integration/offhost_restore.py",
+  "tests/integration/portable_restore.py",
+  "tests/integration/stump_library.py",
+  "tests/integration/upgrade_restore.py",
+]
+
+[[by_hand]]
+why = "downloads and runs publishing tools and a registry"
+files = ["tests/integration/agent_recipes.py", "tests/integration/plugin_registry.py"]
+
+[[by_hand]]
+why = "reads the archived Playground, which no build ships"
+files = ["apps/flutter/tool/playground_semantics_test.dart"]
+
+[[by_hand]]
+why = "checks the WordPerch Preview install, which holds a real library, from tools/release/preview"
+files = ["tests/integration/preview_checks.py"]

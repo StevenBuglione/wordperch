@@ -76,9 +76,11 @@
     <string name="update_unknown">No newer version has been found.</string>
     <string name="update_off_note">This server doesn’t look for new versions.</string>
     <string name="update_how">How to update</string>
-    <string name="update_how_container">Pull the newest WordPerch image where your server runs, then start the container again. With Docker Compose, that’s “docker compose pull” and “docker compose up -d”. Your books and notes stay.</string>
-    <string name="update_how_nix">Move the WordPerch package in your Nix configuration to %1$s, then rebuild. Your books and notes stay.</string>
-    <string name="update_how_other">Get version %1$s the same way you installed this one, then start the server again. Your books and notes stay.</string>
+    <string name="update_how_container">Pull the newest WordPerch image where your server runs, then start the container again. With Docker Compose:</string>
+    <string name="update_how_nix">Move the WordPerch package in your Nix configuration to %1$s, then rebuild.</string>
+    <string name="update_how_other">Get version %1$s the same way you installed this one, then start the server again.</string>
+    <string name="update_who">The person who installed this server updates it. Your books and notes stay.</string>
+    <string name="update_where">The steps are in %1$s.</string>
     <string name="update_backup_first">Back up before you update.</string>
     <string name="update_notes">See what’s new</string>
 </resources>

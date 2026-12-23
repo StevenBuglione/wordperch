@@ -14,9 +14,9 @@ class PluginRefusal implements Exception {
 }
 
 class PluginShop {
-  const PluginShop(this.api, {this.powers = const PluginPowers()});
+  const PluginShop(this.api);
   final Api api;
-  final PluginPowers powers;
+  PluginPowers get powers => api.powers;
 
   Uri get webPage => api.server.replace(
     pathSegments: [
@@ -76,10 +76,8 @@ class PluginShop {
   Future<PluginUpdates> setAutomatic(bool on) =>
       ApiCalls(api).setPluginUpdates(body: PluginUpdatesChange(automatic: on));
 
-  Future<List<PluginUpdateFailure>> updateAll() async {
-    _mayInstall();
-    return (await ApiCalls(api).updateAllPlugins()).failed;
-  }
+  Future<List<PluginUpdateFailure>> updateAll() async =>
+      (await ApiCalls(api).updateAllPlugins()).failed;
 
   Future<PluginUpdates> update(PluginUpdate update) async =>
       PluginUpdates.fromJson(
@@ -121,16 +119,11 @@ class PluginShop {
     'id': id,
   };
 
-  void _mayInstall() {
-    if (!powers.install) throw const ApiFailure(403, 'not_in_this_app');
-  }
-
   Future<Json> _change(
     Operation operation, {
     required Map<String, String> path,
     Json? body,
   }) async {
-    _mayInstall();
     final reply = await api.call(
       operation,
       path: path,

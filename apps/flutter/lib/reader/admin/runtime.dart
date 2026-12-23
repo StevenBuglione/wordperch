@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../domain/marketplace.dart' show storeBuild;
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
@@ -21,7 +20,7 @@ class ContainerStatus extends StatelessWidget {
     (c, data, page) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!storeBuild && !displayOf(c).readerChrome)
+        if (api.powers.install && !displayOf(c).readerChrome)
           AgentPrograms(data, page),
         SandboxActivity(data, page),
       ],
@@ -123,7 +122,8 @@ class _SandboxDetails extends StatelessWidget {
                 if (image case final Json image)
                   SelectableText('${h['label']} · ${imageLabel(image)}'),
           ]),
-        if (recipes != null) AgentRegistry(recipes['registry'] as Json?, page),
+        if (recipes != null && page.api.powers.browse)
+          AgentRegistry(recipes['registry'] as Json?, page),
         if (runs.isNotEmpty) section(context.words.adminColumnRecentRuns),
         for (final run in runs.take(6))
           panel([
