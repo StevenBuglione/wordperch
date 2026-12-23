@@ -3,6 +3,7 @@ package com.wordperch.app;
 import android.media.AudioFormat;
 import android.media.AudioTimestamp;
 import android.media.AudioTrack;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import java.util.concurrent.ExecutorService;
@@ -28,13 +29,15 @@ final class VoiceSpeaker {
 
     private AudioTrack openTrack() {
         int min = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
-        return new AudioTrack.Builder()
+        AudioTrack opened = new AudioTrack.Builder()
                 .setAudioAttributes(VoiceRoute.attributes(conversation.getAsBoolean()))
                 .setAudioFormat(new AudioFormat.Builder().setSampleRate(RATE)
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .setBufferSizeInBytes(Math.max(RATE, min)).build();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) opened.setStartThresholdInFrames(RATE / 25);
+        return opened;
     }
 
     void write(int id, byte[] pcm) {

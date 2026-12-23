@@ -46,7 +46,9 @@ final class CallChecks {
     NotificationCenter.default.addObserver(
       forName: .AVAudioEngineConfigurationChange, object: nil, queue: nil
     ) { _ in checks.lock.withLock { checks.announced.append(Date()) } }
+    checks.speechLeavesInShortPieces()
     let delay = checks.usualDelay()
+    checks.callSoundsAreWhole()
     let changes = checks.endingCallsAsAudioChanges(after: delay, seconds: 25)
     let steady = checks.changesInAnUndisturbedCall()
     guard changes > 20, steady < 4 else {
@@ -55,6 +57,64 @@ final class CallChecks {
     }
     print("Voice checks passed: \(checks.id) calls, \(changes) audio changes, \(steady) in an undisturbed call")
     exit(0)
+  }
+
+  private func fail(_ words: String) -> Never {
+    print("Voice checks failed: \(words)")
+    exit(1)
+  }
+
+  private func speechLeavesInShortPieces() {
+    let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
+    let slice = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 480)!
+    slice.frameLength = 480
+    var pieces: [(milliseconds: Double, late: Double)] = []
+    var fed = Date()
+    let ear = Ear(format, WireVoice(rate: 24_000)) { bytes in
+      self.lock.withLock { pieces.append((Double(bytes.count) / 48, Date().timeIntervalSince(fed) * 1000)) }
+    }!
+    let begun = Date()
+    for i in 0..<100 {
+      for frame in 0..<480 { slice.floatChannelData![0][frame] = Float(sin(Double(i * 480 + frame) * 0.0576)) * 0.5 }
+      block(until: begun + Double(i + 1) * 0.01)
+      lock.withLock { fed = Date() }
+      ear.take(slice.audioBufferList, 480)
+    }
+    wait(0.1)
+    let total = pieces.map(\.milliseconds).reduce(0, +)
+    let longest = pieces.map(\.milliseconds).max() ?? 0
+    let late = pieces.map(\.late).sorted()
+    print("Speech pieces: \(pieces.count) in 1 s, longest \(Int(longest)) ms, \(Int(total)) ms in all, "
+      + "ready \(String(format: "%.2f", late[late.count / 2])) ms after the last sample")
+    guard longest < 45, total > 975, total < 1001 else { fail("speech pieces") }
+  }
+
+  private func callSoundsAreWhole() {
+    let long = 9_600
+    let tone = (0..<long).flatMap { i -> [UInt8] in
+      let sample = Int16(sin(Double(i) * 0.13) * 8_000)
+      return [UInt8(truncatingIfNeeded: sample), UInt8(truncatingIfNeeded: sample >> 8)]
+    }
+    for _ in 0..<5 {
+      _ = startCall()
+      let engine = bridge.engine!
+      let mixed = engine.mainMixerNode.outputFormat(forBus: 0).sampleRate
+      var heard: [Float] = []
+      engine.mainMixerNode.installTap(onBus: 0, bufferSize: 4_800, format: nil) { [lock] buffer, _ in
+        let samples = UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength))
+        lock.withLock { heard.append(contentsOf: samples) }
+      }
+      app.call("play", ["id": id, "pcm": FlutterStandardTypedData(bytes: Data(tone)), "whole": true])
+      wait(1.2)
+      app.call("release")
+      let sound = lock.withLock { heard }
+      let first = sound.firstIndex { abs($0) > 0.002 } ?? 0
+      let last = sound.lastIndex { abs($0) > 0.002 } ?? 0
+      let milliseconds = Double(last - first) * 1000 / mixed
+      print("Call sound: \(Int(milliseconds)) of 400 ms without a break")
+      guard abs(milliseconds - 400) < 12 else { fail("a call sound was cut") }
+      wait(0.05)
+    }
   }
 
   private func wait(_ seconds: Double) { RunLoop.main.run(until: Date() + seconds) }

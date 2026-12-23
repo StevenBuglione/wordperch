@@ -2095,10 +2095,6 @@
     "en": "Voice options",
     "es": "Opciones de voz"
   },
-  "voiceOwn": {
-    "en": "Its own voice",
-    "es": "Su propia voz"
-  },
   "voiceBookmarks": {
     "en": "It can add a bookmark here when you ask.",
     "es": "Puede añadir un marcador aquí si se lo pides."
@@ -2735,10 +2731,6 @@
     "en": "This is your voice",
     "es": "Esta es tu voz"
   },
-  "voicePickOwnNote": {
-    "en": "The voice it uses by itself",
-    "es": "La voz que usa por sí mismo"
-  },
   "voicePickAll": {
     "en": "All voices",
     "es": "Todas las voces"
@@ -2754,6 +2746,26 @@
   "voicePickSwipe": {
     "en": "Swipe to the voice you want. Tap it to hear it.",
     "es": "Desliza hasta la voz que quieras. Tócala para escucharla."
+  },
+  "voicePickAfterCall": {
+    "en": "You can hear the voices again after your call.",
+    "es": "Podrás volver a escuchar las voces después de la llamada."
+  },
+  "voicePickKept": {
+    "en": "The voice didn’t change. %1$s is still in use.",
+    "es": "La voz no cambió. Se sigue usando %1$s."
+  },
+  "voicePickKeptPlain": {
+    "en": "The voice didn’t change",
+    "es": "La voz no cambió"
+  },
+  "voicePickSaving": {
+    "en": "Changing the voice",
+    "es": "Cambiando la voz"
+  },
+  "voicePickLoading": {
+    "en": "Getting the voice ready",
+    "es": "Preparando la voz"
   },
   "voicePickPlan": {
     "en": "Hearing a voice for the first time uses a little of your plan.",

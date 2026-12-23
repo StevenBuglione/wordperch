@@ -43,7 +43,7 @@ class StagedWire implements VoiceWire {
       timer.cancel();
     }
     _pending.clear();
-    sound.talking = false;
+    sound.mouth.talking = false;
     _busy = false;
   }
 
@@ -82,7 +82,7 @@ class StagedWire implements VoiceWire {
         if (!_busy) _wait(first: _next == 0);
       case 'mute':
         _open = false;
-        if (sound.talking) _quiet();
+        if (sound.mouth.talking) _quiet();
       case 'cancel':
         _quiet();
         _tell(VoiceStopped(answer: _answer));
@@ -115,7 +115,7 @@ class StagedWire implements VoiceWire {
   }
 
   void _hear(String asked, Beat beat) {
-    _busy = sound.talking = true;
+    _busy = sound.mouth.talking = true;
     final turn = ++_turn;
     _at(120, () => _tell(VoiceSpeech(turn: turn, answer: _answer)));
     var time = 120;
@@ -127,7 +127,7 @@ class StagedWire implements VoiceWire {
         );
       });
     }
-    _at(time + 200, () => sound.talking = false);
+    _at(time + 200, () => sound.mouth.talking = false);
     _at(time + 420, () {
       _tell(VoiceHeard(text: asked, final_: true, turn: turn));
     });

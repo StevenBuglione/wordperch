@@ -10,6 +10,7 @@ class LiveMotion extends ChangeNotifier {
   double hush = 0;
   double _tail = 0, _outward = 0, _drift = 3, _spin = 0, _gather = 0;
   bool still = false;
+  (OrbPose, double, double)? _shown;
   LivePhase phase = LivePhase.connecting;
 
   static double _life(LivePhase phase) => switch (phase) {
@@ -19,7 +20,7 @@ class LiveMotion extends ChangeNotifier {
     _ => 1,
   };
 
-  void advance(
+  bool advance(
     double seconds,
     LivePhase next, {
     required double input,
@@ -28,8 +29,11 @@ class LiveMotion extends ChangeNotifier {
   }) {
     phase = next;
     time += seconds;
-    double near(double from, double to, double speed) =>
-        from + (to - from) * (1 - math.exp(-seconds * speed));
+    double near(double from, double to, double speed) {
+      final now = from + (to - from) * (1 - math.exp(-seconds * speed));
+      return (to - now).abs() < .001 ? to : now;
+    }
+
     final heard = switch (next) {
       LivePhase.speaking => output,
       LivePhase.listening ||
@@ -58,8 +62,15 @@ class LiveMotion extends ChangeNotifier {
       final turn = .55 + .55 * level + .95 * _gather;
       _spin = (_spin + seconds * turn * life) % (2 * math.pi);
     }
+    final now = (pose, scale, hush);
+    if (now == _shown) return false;
+    _shown = now;
     notifyListeners();
+    return true;
   }
+
+  bool get lively =>
+      level > .04 || _gather > .05 || phase == LivePhase.speaking;
 
   double get breath => .5 - .5 * math.cos(time * 1.15);
 

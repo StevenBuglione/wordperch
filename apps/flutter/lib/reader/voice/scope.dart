@@ -10,6 +10,9 @@ import 'conversation.dart';
 import 'deeds.dart';
 import 'native_audio.dart' if (dart.library.js_interop) 'browser_audio.dart';
 
+typedef MakeTalk =
+    Conversation Function(VoiceAgentInfo, VoiceDeeds?, VoiceAudio audio);
+
 class VoiceScope extends InheritedWidget {
   const VoiceScope(
     this.create, {
@@ -20,7 +23,7 @@ class VoiceScope extends InheritedWidget {
   });
   final VoidCallback? Function(BuildContext, LibrarySession, CatalogBook)?
   bookAction;
-  final Conversation Function(VoiceAgentInfo, VoiceDeeds?) create;
+  final MakeTalk create;
   final VoiceAudio Function()? audio;
   @override
   bool updateShouldNotify(VoiceScope old) =>
@@ -49,7 +52,8 @@ class _OverMusic implements VoiceAudio {
   @override
   void play(Uint8List pcm, VoidCallback drained) => _audio.play(pcm, drained);
   @override
-  void chime(Uint8List pcm) => _audio.chime(pcm);
+  void chime(Uint8List pcm, {VoidCallback? over}) =>
+      _audio.chime(pcm, over: over);
   @override
   void silence() => _audio.silence();
   @override

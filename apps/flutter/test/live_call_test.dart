@@ -7,18 +7,18 @@ import 'package:wordperch_playground/data/voice_agents.dart';
 import 'package:wordperch_playground/reader/live/orb.dart';
 import 'package:wordperch_playground/reader/live/stage.dart';
 import 'package:wordperch_playground/reader/voice/audio.dart';
-
 import 'package:wordperch_playground/reader/voice/scope.dart';
 import 'package:wordperch_playground/reader/voice/tones.dart';
 import 'package:wordperch_playground/studio/chat_preview/live.dart';
 import 'package:wordperch_playground/studio/library.dart';
+import 'package:wordperch_playground/ui/growing_glass.dart';
 
 import 'support/phone_tour.dart';
 
 const phone = Size(402, 874);
 
 class Phone extends PreviewSound {
-  Phone(this.answers);
+  Phone(this.answers, {super.mouth});
   final List<Microphone> answers;
   final sounds = <Object>[];
 
@@ -32,7 +32,10 @@ class Phone extends PreviewSound {
   }
 
   @override
-  void chime(Uint8List pcm) => sounds.add(pcm);
+  void chime(Uint8List pcm, {VoidCallback? over}) {
+    sounds.add(pcm);
+    super.chime(pcm, over: over);
+  }
 
   @override
   Future<void> release([Uint8List? last]) {
@@ -50,13 +53,14 @@ class Line {
     final talks = PreviewTalks(() => library.books)
       ..hold = PreviewHold.listening;
     return VoiceScope(
-      (agent, deeds) {
+      (agent, deeds, audio) {
         agents.add(agent);
-        final phone = Phone(answers);
-        phones.add(phone);
-        return talks.create(agent, deeds, phone);
+        return talks.create(agent, deeds, audio);
       },
-      audio: PreviewSound.new,
+      audio: () {
+        phones.add(Phone(answers, mouth: talks.mouth));
+        return phones.last;
+      },
       child: app,
     );
   }
@@ -159,6 +163,53 @@ void main() {
     );
   });
 
+  testWidgets('opening the controls keeps the buttons already made', (
+    tester,
+  ) async {
+    await call(tester, (tour, line) async {
+      await controls(tour);
+      final orb = tester.state(find.byType(LiveOrb).last);
+      final panel = tester.state(find.byType(GrowingGlass));
+      await tester.tapAt(const Offset(200, 90));
+      await tour.settle(10);
+      expect(tester.state(find.byType(LiveOrb).last), same(orb));
+      expect(tester.state(find.byType(GrowingGlass)), same(panel));
+      await controls(tour);
+      expect(tester.state(find.byType(LiveOrb).last), same(orb));
+      expect(tester.state(find.byType(GrowingGlass)), same(panel));
+    });
+  });
+
+  testWidgets('tapping the orb midway turns the controls around smoothly', (
+    tester,
+  ) async {
+    await call(tester, (tour, line) async {
+      Rect shape() => tester
+          .widget<GrowingGlass>(find.byType(GrowingGlass))
+          .shape()
+          .outerRect;
+      Future<void> tap() =>
+          tester.tapAt(tester.getCenter(find.byType(LiveOrb).last));
+      await controls(tour);
+      await tester.tapAt(const Offset(200, 90));
+      await tour.settle(10);
+      await tap();
+      const frame = Duration(milliseconds: 16);
+      final heights = <double>[];
+      for (var i = 0; i < 40; i++) {
+        if (i == 14 || i == 20) await tap();
+        await tester.pump(frame);
+        if (shape().height > 0) heights.add(shape().height);
+      }
+      final steps = [
+        for (var i = 1; i < heights.length; i++) heights[i] - heights[i - 1],
+      ];
+      for (var i = 1; i < steps.length; i++) {
+        expect((steps[i] - steps[i - 1]).abs(), lessThan(7), reason: '$steps');
+      }
+    });
+  });
+
   testWidgets('a muted call keeps Unmute in sight', (tester) async {
     await call(tester, (tour, line) async {
       await controls(tour);
@@ -168,6 +219,9 @@ void main() {
       await photograph(tour, 'call-6-muted');
       await tour.tap('Unmute');
       await tour.settle(60);
+      expect(named('Mute').hitTestable(), findsOneWidget);
+      await tour.tester.tapAt(const Offset(200, 90));
+      await tour.settle(20);
       expect(named('Mute').hitTestable(), findsNothing);
     });
   });

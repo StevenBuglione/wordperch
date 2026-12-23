@@ -156,7 +156,7 @@ void main() {
       late final VoiceAudio audio;
       await t.pumpWidget(
         VoiceScope(
-          (_, _) => throw StateError('unused'),
+          (_, _, _) => throw StateError('unused'),
           audio: () => device,
           child: Builder(
             builder: (context) {

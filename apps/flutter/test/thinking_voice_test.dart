@@ -146,7 +146,7 @@ Future<void> calling(
     textScale: textScale,
     appearance: appearance,
     around: (app, _) => VoiceScope(
-      (agent, deeds) => Conversation(
+      (agent, deeds, _) => Conversation(
         () async {
           sockets.add(Socket());
           return sockets.last;

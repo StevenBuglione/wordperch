@@ -43,7 +43,7 @@ class DeviceAudio implements VoiceAudio {
   @override
   void silence() => _browser.silence();
   @override
-  void chime(Uint8List pcm) => play(pcm, () {});
+  void chime(Uint8List pcm, {VoidCallback? over}) => play(pcm, over ?? () {});
   @override
   Future<void> release([Uint8List? last]) async {
     if (_leaving) return;

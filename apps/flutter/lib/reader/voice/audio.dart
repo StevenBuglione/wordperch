@@ -31,7 +31,7 @@ abstract interface class VoiceAudio {
   Future<Microphone> hear(ValueChanged<Uint8List> chunk, {Lost? lost});
   void stopHearing();
   void play(Uint8List pcm, VoidCallback drained);
-  void chime(Uint8List pcm);
+  void chime(Uint8List pcm, {VoidCallback? over});
   void silence();
   Future<void> release([Uint8List? last]);
 }

@@ -26,7 +26,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final saved = <String?>[];
-    String? voice;
+    String? voice = 'alto';
     final api = Api(
       Uri.parse('https://reader.invalid'),
       client: MockClient((request) async {
@@ -90,13 +90,22 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('every choice has a name and the one in use comes first', (
+    t,
+  ) async {
+    await open(t);
+    expect(find.text('Alto'), findsOneWidget);
+    expect(find.text(w.voicePickAt('1', '3')), findsOneWidget);
+    expect(find.text(w.voicePickInUse), findsOneWidget);
+  });
+
   testWidgets('the voice swiped to is saved and shown as chosen', (t) async {
     final saved = await open(t);
     expect(find.text(w.voicePickInUse), findsOneWidget);
     await swipe(t);
     await t.pump(const Duration(milliseconds: 500));
     await t.pumpAndSettle();
-    expect(saved, ['alto']);
+    expect(saved, ['bass']);
     expect(find.text(w.voicePickInUse), findsOneWidget);
   });
 
@@ -109,7 +118,7 @@ void main() {
     await t.pumpAndSettle();
     await t.pump(const Duration(milliseconds: 500));
     await t.pumpAndSettle();
-    expect(saved, ['bass']);
+    expect(saved, ['tenor']);
   });
 
   testWidgets('leaving at once still keeps the voice', (t) async {
@@ -117,7 +126,7 @@ void main() {
     await swipe(t);
     await t.pumpWidget(const SizedBox.shrink());
     await t.pumpAndSettle();
-    expect(saved, ['alto']);
+    expect(saved, ['bass']);
   });
 
   testWidgets('a voice that was not saved never looks chosen', (t) async {
