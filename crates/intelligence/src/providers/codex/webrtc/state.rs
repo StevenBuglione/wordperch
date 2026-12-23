@@ -1,6 +1,9 @@
+use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
+
+use super::{KEPT_MIC_SAMPLES, LATE_MIC_SAMPLES};
 
 const TRAIL_SILENCE_FRAMES: u32 = 15;
 const TRAIL_MAX: Duration = Duration::from_secs(3);
@@ -10,21 +13,28 @@ const YIELD_GAP: Duration = Duration::from_millis(250);
 enum Words {
     #[default]
     Coming,
+    Begun,
     Said,
     Stopped,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum Gate {
+    #[default]
+    Open,
+    Asked,
+    Muted,
 }
 
 #[derive(Debug, Default)]
 pub(super) struct Answers {
     current: u32,
-    asked: bool,
-    muted: bool,
+    gate: Gate,
     talked_over: Option<Instant>,
     unfinished: bool,
     replied: bool,
     audio_open: bool,
     words: Words,
-    wordless: bool,
     ended_at: Option<Instant>,
     trailing_silence: u32,
     pub(super) sent_in_answer: usize,
@@ -32,15 +42,25 @@ pub(super) struct Answers {
 
 impl Answers {
     const fn begins(&self) -> bool {
-        self.asked || (!self.muted && (self.current == 0 || (matches!(self.words, Words::Said) && !self.audio_open)))
+        match self.gate {
+            Gate::Asked => true,
+            Gate::Muted => false,
+            Gate::Open => self.current == 0 || (matches!(self.words, Words::Said) && !self.audio_open),
+        }
+    }
+
+    const fn muted(&self) -> bool {
+        matches!(self.gate, Gate::Muted)
+    }
+
+    const fn wording(&self) -> bool {
+        matches!(self.words, Words::Coming | Words::Begun)
     }
 
     fn begin(&mut self) {
         self.current += 1;
-        self.asked = false;
-        self.muted = false;
+        self.gate = Gate::Open;
         self.talked_over = None;
-        self.wordless = true;
         self.replied = true;
         self.audio_open = true;
         self.words = Words::Coming;
@@ -52,23 +72,25 @@ impl Answers {
     pub(super) fn transcript(&mut self, last: bool) -> Option<u32> {
         if last && self.unfinished {
             self.unfinished = false;
-            if self.wordless || self.muted {
+            if self.muted() || matches!(self.words, Words::Coming | Words::Stopped) {
                 return None;
             }
         }
-        if self.words == Words::Stopped && !self.asked {
+        if self.words == Words::Stopped && self.gate != Gate::Asked {
             return None;
         }
         if self.begins() {
             self.begin();
         }
-        self.wordless &= self.muted;
+        if self.words == Words::Coming && !self.muted() {
+            self.words = Words::Begun;
+        }
         if last {
             self.words = Words::Said;
             self.ended_at = Some(Instant::now());
             self.trailing_silence = 0;
         }
-        (!self.muted).then_some(self.current)
+        (!self.muted()).then_some(self.current)
     }
 
     fn trail_open(&mut self, voiced: bool, now: Instant) -> bool {
@@ -92,7 +114,7 @@ impl Answers {
     }
 
     pub(super) fn audio(&mut self, voiced: bool, now: Instant) -> Option<u32> {
-        if self.muted && !self.resumes(voiced, now) {
+        if self.muted() && !self.resumes(voiced, now) {
             return None;
         }
         if self.audio_open {
@@ -119,10 +141,10 @@ impl Answers {
     }
 
     pub(super) const fn talked_over(&mut self, now: Instant) {
-        if self.audio_open || (matches!(self.words, Words::Coming) && !self.muted && self.current > 0) {
+        if self.audio_open || (self.wording() && !self.muted() && self.current > 0) {
             self.interrupt();
         }
-        if self.muted {
+        if self.muted() {
             self.talked_over = Some(now);
         }
         self.replied = false;
@@ -135,20 +157,18 @@ impl Answers {
     }
 
     pub(super) const fn interrupt(&mut self) {
-        if self.current > 0 && !self.muted && matches!(self.words, Words::Coming) {
+        if self.current > 0 && !self.muted() && self.wording() {
             self.words = Words::Stopped;
             self.unfinished = true;
         }
-        self.muted = true;
+        self.gate = Gate::Muted;
         self.talked_over = None;
-        self.asked = false;
         self.audio_open = false;
         self.ended_at = None;
     }
 
     pub(super) const fn ask(&mut self) {
-        self.asked = true;
-        self.muted = false;
+        self.gate = Gate::Asked;
         self.talked_over = None;
     }
 }
@@ -201,6 +221,12 @@ pub(super) fn take_utf16(text: &str, units: usize) -> &str {
 )]
 pub(super) fn to_i16(sample: f32) -> i16 {
     (sample.clamp(-1.0, 1.0) * 32_767.0).round() as i16
+}
+
+pub(super) fn catch_up(microphone: &mut VecDeque<f32>) {
+    if microphone.len() > LATE_MIC_SAMPLES {
+        microphone.drain(..microphone.len() - KEPT_MIC_SAMPLES);
+    }
 }
 
 #[cfg(test)]
@@ -271,6 +297,19 @@ mod tests {
     }
 
     #[test]
+    fn words_of_the_old_answer_that_end_after_the_question_are_not_the_reply() {
+        let (mut answers, start) = answering();
+        answers.talked_over(start);
+        answers.turn_ended();
+        assert_eq!(answers.transcript(true), None);
+        assert_eq!(answers.audio(true, start + FRAME), Some(2));
+        assert_eq!(
+            (answers.transcript(false), answers.transcript(true)),
+            (Some(2), Some(2))
+        );
+    }
+
+    #[test]
     fn a_question_written_down_late_does_not_split_its_answer() {
         let (mut answers, now) = (Answers::default(), Instant::now());
         answers.talked_over(now);
@@ -278,5 +317,20 @@ mod tests {
         answers.turn_ended();
         assert_eq!(answers.transcript(false), Some(1));
         assert_eq!(answers.transcript(true), Some(1));
+    }
+
+    #[test]
+    fn a_late_microphone_catches_up_and_a_second_of_silence_drops_no_words() {
+        let words = std::iter::repeat_n(0.5, 9_600);
+        let mut microphone: VecDeque<f32> = words.chain(std::iter::repeat_n(0.0, 24_000)).collect();
+        catch_up(&mut microphone);
+        assert_eq!(microphone.len(), 33_600, "muting sends a second of silence at once");
+        microphone.extend(std::iter::repeat_n(0.25, 24_000));
+        catch_up(&mut microphone);
+        assert_eq!(microphone.len(), KEPT_MIC_SAMPLES);
+        assert!(
+            microphone.iter().all(|sample| (sample - 0.25).abs() < f32::EPSILON),
+            "the newest sound"
+        );
     }
 }

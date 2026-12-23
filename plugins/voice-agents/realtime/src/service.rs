@@ -75,17 +75,19 @@ impl Voices {
             match caught {
                 Caught::Piece(text) => {
                     out.extend(self.starts(&item));
-                    if !text.trim().is_empty() {
-                        out.push(json!({"type": format!("{HEARD}.delta"), "item_id": item, "delta": text}));
-                    }
+                    let words = !text.trim().is_empty();
+                    out.extend(
+                        words.then(|| json!({"type": format!("{HEARD}.delta"), "item_id": item, "delta": text})),
+                    );
+                }
+                Caught::Line(text) if text.trim().is_empty() => {
+                    self.turns += 1;
+                    out.push(json!({"type": "input_audio_buffer.committed", "item_id": item}));
+                    out.push(json!({"type": format!("{HEARD}.completed"), "item_id": item, "transcript": ""}));
                 }
                 Caught::Line(text) => {
                     self.turns += 1;
                     out.push(json!({"type": "input_audio_buffer.committed", "item_id": item}));
-                    if text.trim().is_empty() {
-                        out.push(json!({"type": format!("{HEARD}.completed"), "item_id": item, "transcript": ""}));
-                        continue;
-                    }
                     let mut answer = self.answer(&text);
                     let late = answer.split_off(2);
                     out.extend(answer);

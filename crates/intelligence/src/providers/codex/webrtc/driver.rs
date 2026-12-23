@@ -12,10 +12,10 @@ use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot};
 use wordperch_harness_api::{Failure, Outcome, Output, Problem};
 
-use super::state::{Answers, Turns, nested_str, take_utf16, to_i16};
+use super::state::{Answers, Turns, catch_up, nested_str, take_utf16, to_i16};
 use super::{
-    CHANNEL_LABEL, Command, FIRST_CHUNK_BYTES, FLUSH_IDLE, FRAME_SAMPLES, KEPT_MIC_SAMPLES, LATE_MIC_SAMPLES,
-    MAX_DECODE_SAMPLES, MAX_TEXT, MAX_UDP, READY_GRACE, RTP_FRAME_STEP, SILENCE_PEAK, STREAM_CHUNK_BYTES,
+    CHANNEL_LABEL, Command, FIRST_CHUNK_BYTES, FLUSH_IDLE, FRAME_SAMPLES, MAX_DECODE_SAMPLES, MAX_TEXT, MAX_UDP,
+    READY_GRACE, RTP_FRAME_STEP, SILENCE_PEAK, STREAM_CHUNK_BYTES,
 };
 
 enum DrainStep {
@@ -420,9 +420,7 @@ impl Driver {
             let sample = i16::from_le_bytes([lo, hi]);
             self.mic.push_back(f32::from(sample) / 32_768.0);
         }
-        if self.mic.len() > LATE_MIC_SAMPLES {
-            self.mic.drain(..self.mic.len() - KEPT_MIC_SAMPLES);
-        }
+        catch_up(&mut self.mic);
     }
 
     fn send_opus_frame(&mut self, now: Instant) {

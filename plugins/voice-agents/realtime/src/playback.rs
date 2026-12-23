@@ -42,8 +42,10 @@ impl Playback {
             return None;
         }
         let heard = self.sent.saturating_sub(left) / BYTES_IN_A_MILLISECOND;
-        Some(json!({"type": "conversation.item.truncate", "item_id": item, "content_index": self.part,
-            "audio_end_ms": heard}))
+        Some(
+            json!({"type": "conversation.item.truncate", "item_id": item, "content_index": self.part,
+            "audio_end_ms": heard}),
+        )
     }
 }
 
@@ -65,8 +67,10 @@ mod tests {
         playback.passes(SECOND);
         assert_eq!(
             playback.cut(),
-            Some(json!({"type": "conversation.item.truncate", "item_id": "a", "content_index": 0,
-                "audio_end_ms": 1_000}))
+            Some(
+                json!({"type": "conversation.item.truncate", "item_id": "a", "content_index": 0,
+                "audio_end_ms": 1_000})
+            )
         );
         assert_eq!(playback.cut(), None, "once");
     }
