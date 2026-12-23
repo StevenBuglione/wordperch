@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/notebook_visuals/book_map.dart';
 import '../../../domain/notebook_visuals/note_source.dart';
+import '../../../domain/notebook_visuals/told.dart';
 import '../../press.dart';
 import 'copy.dart';
 import 'look.dart';
@@ -155,22 +156,18 @@ class ThingCard extends StatelessWidget {
       ),
     );
     final sources = moment?.sources ?? const <NoteSource>[];
-    final told = [
-      thing.name,
-      words,
-      ...more,
-    ].map((part) => part.replaceFirst(RegExp(r'[.\s]+$'), '')).join('. ');
+    final spoken = told([thing.name, words, ...more]);
     if (open == null || sources.isEmpty) {
       return Semantics(
         container: true,
         liveRegion: true,
-        label: '$told. ${from ?? ''}',
+        label: told([spoken, from ?? '']),
         excludeSemantics: true,
         child: body,
       );
     }
     return Press(
-      '$told. ${copy.openSource(from!)}',
+      '$spoken ${copy.openSource(from!)}',
       () => open!(sources),
       body,
       radius: 22,

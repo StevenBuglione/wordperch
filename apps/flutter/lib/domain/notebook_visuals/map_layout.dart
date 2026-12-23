@@ -153,6 +153,19 @@ class MapLayout {
       } else if (!tie.open) {
         total += 24;
       }
+      if (tie.label case final label?) {
+        final bare = lengthOf(tie.path) - math.min(label.width, label.height);
+        if (bare < 26) total += 26 - bare;
+        final near = label.grown(9, 7);
+        for (final other in ties.skip(i + 1)) {
+          if (other.label?.meets(near) ?? false) total += 22;
+        }
+      }
+      for (final thing in things) {
+        if (tie.tie.touches(thing.thing.id)) continue;
+        final near = thing.name.grown(8, 5);
+        if (tie.path.any(near.holds)) total += 16;
+      }
       for (final other in ties.skip(i + 1)) {
         if (tie.path.isEmpty || other.path.isEmpty) continue;
         total += meetings(tie.path, other.path) * 14;

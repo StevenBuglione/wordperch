@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../domain/notebook_visuals/book_map.dart';
 import '../../../domain/notebook_visuals/map_layout.dart';
 import '../../../domain/notebook_visuals/spring.dart';
+import '../../../domain/notebook_visuals/told.dart';
 import '../../haptics.dart';
 import '../../press.dart';
 import 'copy.dart';
@@ -169,6 +170,7 @@ class _MapCanvasState extends State<MapCanvas>
   late final clock = SpringClock(this);
   late List<Spring> seen, gone, rings;
   late List<TieMotion> ties;
+  final kept = <int, ({String told, bool here, bool chosen, Widget child})>{};
   bool ready = false;
 
   MapFrame get frame => widget.frame;
@@ -203,6 +205,7 @@ class _MapCanvasState extends State<MapCanvas>
 
   void _load() {
     clock.clear();
+    kept.clear();
     final count = frame.layout.things.length;
     seen = List.generate(count, (_) => clock.add(0, pace: 15, damping: .74));
     gone = List.generate(count, (_) => clock.add(0, pace: 8));
@@ -255,12 +258,12 @@ class _MapCanvasState extends State<MapCanvas>
     super.dispose();
   }
 
-  String _told(MapThing thing) => [
+  String _told(MapThing thing) => told([
     thing.name,
     ?thing.at(widget.chapter)?.words,
     for (final tie in frame.map.tiesOf(thing.id, widget.chapter))
       widget.copy.relation(tie.words, tie.other.name),
-  ].map((part) => part.replaceFirst(RegExp(r'[.\s]+$'), '')).join('. ');
+  ]);
 
   @override
   Widget build(BuildContext context) {
@@ -310,20 +313,28 @@ class _MapCanvasState extends State<MapCanvas>
   Widget _thing(int i, PlacedThing placed) {
     final id = placed.thing.id;
     final here = placed.thing.at(widget.chapter) != null;
+    final spoken = _told(placed.thing), chosen = id == widget.chosen;
+    final before = kept[i];
+    if (before != null &&
+        before.told == spoken &&
+        before.here == here &&
+        before.chosen == chosen) {
+      return before.child;
+    }
     final wide = placed.name.width > placed.radius * 2
         ? placed.name.width
         : placed.radius * 2;
-    return ExcludeSemantics(
+    final child = ExcludeSemantics(
       excluding: !here,
       child: IgnorePointer(
         ignoring: !here,
         child: ExcludeFocus(
           excluding: !here,
           child: Semantics(
-            selected: id == widget.chosen,
+            selected: chosen,
             sortKey: OrdinalSortKey(frame.order[id]!.toDouble()),
             child: Press(
-              _told(placed.thing),
+              spoken,
               () {
                 Haptics.select();
                 widget.choose(id);
@@ -349,6 +360,8 @@ class _MapCanvasState extends State<MapCanvas>
         ),
       ),
     );
+    kept[i] = (told: spoken, here: here, chosen: chosen, child: child);
+    return child;
   }
 }
 

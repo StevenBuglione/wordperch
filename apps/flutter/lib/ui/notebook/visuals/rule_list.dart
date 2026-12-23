@@ -2,6 +2,7 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/notebook_visuals/note_sheet.dart';
+import '../../../domain/notebook_visuals/told.dart';
 import '../../cover_tint.dart';
 import '../../haptics.dart';
 import '../../press.dart';
@@ -203,7 +204,7 @@ class _Rule extends StatelessWidget {
         CustomSemanticsAction(label: copy.removeRule): remove,
       },
       child: Press(
-        trouble == null ? rule.words : '${rule.words}. $trouble',
+        trouble == null ? rule.words : told([rule.words, trouble]),
         edit,
         _Line(
           glyph: trouble == null ? Icons.check : Icons.error_outline,

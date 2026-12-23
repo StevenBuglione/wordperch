@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/notebook_visuals/note_sheet.dart';
@@ -113,7 +114,7 @@ class _NoteSheetViewState extends State<NoteSheetView>
     return MovingStage(
       plan: plan,
       children: [
-        for (final child in [
+        for (final (i, child) in [
           Semantics(
             header: true,
             child: Text(note.title, style: look.spoken(26)),
@@ -136,27 +137,29 @@ class _NoteSheetViewState extends State<NoteSheetView>
           for (final point in note.points) ...[
             Text(point.words, style: look.line),
             Text(point.words, style: told),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (point.heading case final heading?)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 5),
-                    child: Text(
-                      heading,
-                      style: look.strong.copyWith(height: 1.24),
+            MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (point.heading case final heading?)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 5),
+                      child: Text(
+                        heading,
+                        style: look.strong.copyWith(height: 1.24),
+                      ),
                     ),
-                  ),
-                Text(point.words, style: told),
-                if (point.question case final question?)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 9),
-                    child: Text(
-                      question,
-                      style: look.small.copyWith(color: look.first),
+                  Text(point.words, style: told),
+                  if (point.question case final question?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 9),
+                      child: Text(
+                        question,
+                        style: look.small.copyWith(color: look.first),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
             if (point.question case final question?) ...[
               Text(question, style: asked),
@@ -166,8 +169,12 @@ class _NoteSheetViewState extends State<NoteSheetView>
               const SizedBox.shrink(),
             ],
           ],
-        ])
-          RepaintBoundary(child: child),
+        ].indexed)
+          Semantics(
+            container: true,
+            sortKey: OrdinalSortKey(plan.turnOf(i)),
+            child: RepaintBoundary(child: child),
+          ),
       ],
     );
   }
@@ -369,6 +376,17 @@ class _SheetPlan extends StagePlan {
 
   Pose _flat(Offset at, double alpha) =>
       (at: at, scale: 1, turn: 0, alpha: alpha * _fade);
+
+  double turnOf(int child) {
+    if (child == 0) return -2;
+    if (child == 1) return layout == SheetLayout.questions ? 1e6 : -1;
+    final point = (child - _lead) ~/ _each;
+    return switch ((child - _lead) % _each) {
+      3 => 1e5 + point,
+      4 => point * 2,
+      _ => point * 2 + 1,
+    }.toDouble();
+  }
 
   @override
   bool present(int child) {

@@ -224,7 +224,7 @@ List<Map<String, int>> seatThings(
     seat.join(' '): (whole(), [...seat]),
   };
   final first = [...seat];
-  for (var start = 0; start < (count < 14 ? 7 : 3) && tries > 0; start++) {
+  for (var start = 0; start < (count < 14 ? 14 : 3) && tries > 0; start++) {
     seat.setAll(0, first);
     for (var turn = 0; turn < tries; turn++) {
       final a = dice.below(count);
@@ -265,7 +265,7 @@ List<Map<String, int>> seatThings(
       return order != 0 ? order : a.$2.join(' ').compareTo(b.$2.join(' '));
     });
   return [
-    for (final (_, seat) in ranked.take(count < 14 ? 5 : 2))
+    for (final (_, seat) in ranked.take(count < 14 ? 10 : 2))
       {for (final (i, thing) in things.indexed) thing.id: seat[i]},
   ];
 }

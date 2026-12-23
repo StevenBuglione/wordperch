@@ -507,7 +507,7 @@ class _InAir extends CustomPainter {
     final light = flight.arrival.light;
     final inked = flight.score.inked;
     if (light == null || inked.isEmpty) return;
-    const life = .55, every = .022;
+    const life = .55, every = .014;
     final begin = inked.first.start - .3, end = inked.last.start;
     final paint = Paint();
     final count = ((end - begin) / every).ceil();
@@ -530,7 +530,7 @@ class _InAir extends CustomPainter {
       paint.color = flight.hot.withValues(alpha: math.sin(age * math.pi) * .9);
       canvas.drawCircle(
         light + way * eased + side * sway,
-        1 + (i % 3) * .5,
+        1 + (i % 4) * .4,
         paint,
       );
     }

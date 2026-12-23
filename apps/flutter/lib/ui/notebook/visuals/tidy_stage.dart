@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/notebook_visuals/note_source.dart';
 import '../../../domain/notebook_visuals/same_items.dart';
 import '../../../domain/notebook_visuals/tidying.dart';
+import '../../../domain/notebook_visuals/told.dart';
 import '../../cover_tint.dart';
 import '../../haptics.dart';
 import '../../press.dart';
@@ -124,7 +126,7 @@ class _TidyStageState extends State<TidyStage>
     return MovingStage(
       plan: plan,
       children: [
-        for (final child in [
+        for (final (i, child) in [
           _Heading(
             copy.keptWhileReading,
             copy.scraps(widget.scraps.length),
@@ -158,8 +160,12 @@ class _TidyStageState extends State<TidyStage>
                   ? null
                   : () => widget.openNote!(note),
             ),
-        ])
-          RepaintBoundary(child: child),
+        ].indexed)
+          Semantics(
+            container: true,
+            sortKey: OrdinalSortKey(i.toDouble()),
+            child: RepaintBoundary(child: child),
+          ),
       ],
     );
   }
@@ -405,7 +411,8 @@ class _TidyPlan extends StagePlan {
     if (source == null || !moving || _quietly || score.acts.isEmpty) return;
     final from = toLocal(source);
     final begin = score.acts.first.start, end = score.acts.last.rise;
-    const life = .72, count = 72;
+    const life = .8;
+    final count = ((end - begin) * 64).ceil();
     final paint = Paint();
     for (var i = 0; i < count; i++) {
       final born = begin + (end - begin) * i / count;
@@ -421,12 +428,12 @@ class _TidyPlan extends StagePlan {
       final off = to - from;
       final side = Offset(-off.dy, off.dx) / math.max(1, off.distance);
       final sway =
-          math.sin(i * 2.399) * 15 * math.sin(age * math.pi) +
+          math.sin(i * 2.399) * 17 * math.sin(age * math.pi) +
           math.sin(along * math.pi) * 22;
       paint.color = look.hot.withValues(alpha: math.sin(age * math.pi) * .9);
       canvas.drawCircle(
         from + off * along + side * sway,
-        1 + (i % 3) * .5,
+        1 + (i % 4) * .4,
         paint,
       );
     }
@@ -501,7 +508,13 @@ class ScrapCard extends StatelessWidget {
     );
     return open == null
         ? MergeSemantics(child: card)
-        : Press('${scrap.words} $from', open!, card, radius: 20, grow: false);
+        : Press(
+            told([scrap.words, from]),
+            open!,
+            card,
+            radius: 20,
+            grow: false,
+          );
   }
 }
 
@@ -528,7 +541,7 @@ class TidiedCard extends StatelessWidget {
           TidiedKind.question => copy.question,
         };
     final linked = note.linkedTo;
-    final told = switch (note.kind) {
+    final under = switch (note.kind) {
       TidiedKind.question => copy.waiting,
       _ when linked != null =>
         '${copy.keptFrom(note.from.length)}. ${copy.linkedTo(linked)}',
@@ -564,7 +577,7 @@ class TidiedCard extends StatelessWidget {
                   gap: 8,
                   color: look.first,
                 ),
-                Expanded(child: Text(told, style: look.onTint)),
+                Expanded(child: Text(under, style: look.onTint)),
               ],
             ),
           ],
@@ -574,7 +587,7 @@ class TidiedCard extends StatelessWidget {
     return open == null
         ? MergeSemantics(child: card)
         : Press(
-            '$kind. ${note.title}. $told',
+            told([kind, note.title, under]),
             open!,
             card,
             radius: 24,
