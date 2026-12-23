@@ -21,6 +21,7 @@ import 'library_notice.dart';
 import 'library_session.dart';
 import 'on_tv.dart';
 import 'page_top.dart';
+import 'phone_chrome.dart';
 import 'plugins/views.dart';
 import 'shelf_navigation.dart';
 
@@ -55,8 +56,10 @@ class DiscoveryView extends StatelessWidget {
       session.home,
       (home) {
         final d = displayOf(context), book = home.featured;
+        final portrait = d.mobile && !d.short;
         final rows =
-            StyleScope.of(context)?.settings.homeRows ?? HomeRows.read(null);
+            (StyleScope.of(context)?.settings.homeRows ?? HomeRows.read(null))
+                .arranged(phone: portrait);
         if (!home.hasBooks) return HomeStatus(session, home: home);
         return ReachTop(
           (context, status) => RefreshIndicator(
@@ -70,7 +73,7 @@ class DiscoveryView extends StatelessWidget {
             child: ListView(
               key: const PageStorageKey('discovery'),
               controller: scroll,
-              clipBehavior: d.mobile && !d.short ? Clip.none : Clip.hardEdge,
+              clipBehavior: portrait ? Clip.none : Clip.hardEdge,
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
                 if (status > 0) SizedBox(height: status),
@@ -166,7 +169,13 @@ class DiscoveryView extends StatelessWidget {
                       ),
                 if (d.couch && !session.offline)
                   PluginSurface(PluginViews(session.api, PluginSlot.home)),
-                gap(d.mobile ? 148 : 108),
+                gap(
+                  portrait
+                      ? PhoneChrome.clearanceOf(context) + 20
+                      : d.mobile
+                      ? 148
+                      : 108,
+                ),
               ],
             ),
           ),
