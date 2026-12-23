@@ -941,7 +941,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         active: selected == Destination.ask,
         history: showingHistory,
         toggleHistory: showHistory,
-        study: () => openStudyNote(due: true),
         safeBottom: widget.safeBottom,
         talk: (back) => ChatPage(
           hub.desk,

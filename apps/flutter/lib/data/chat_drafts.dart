@@ -49,9 +49,11 @@ class ChatDrafts {
   }
 
   Future<void> keep(String thread, ChatDraft draft, {String? place}) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final next = draft.stamped(all[thread], now);
     _waiting
       ..remove(thread)
-      ..[thread] = draft;
+      ..[thread] = next;
     if (place != null) _next = place;
     return _writing ??= _drain().whenComplete(() => _writing = null);
   }

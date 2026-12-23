@@ -58,20 +58,26 @@ class ChatActions extends StatelessWidget {
       width: 250,
       lifted: child,
       items: [
-        GlassMenuItem(
-          ChatChange.pin,
-          chat.pinned ? w.aiUnpin : w.aiChatsPinShort,
-          chat.pinned ? Icons.push_pin : Icons.push_pin_outlined,
-        ),
-        GlassMenuItem(
-          ChatChange.unread,
-          chat.unread ? w.aiChatsMarkRead : w.aiChatsMarkUnread,
-          chat.unread
-              ? Icons.mark_chat_read_outlined
-              : Icons.mark_chat_unread_outlined,
-        ),
-        GlassMenuItem(ChatChange.rename, w.aiChatsRename, Icons.edit_outlined),
-        null,
+        if (!chat.begun) ...[
+          GlassMenuItem(
+            ChatChange.pin,
+            chat.pinned ? w.aiUnpin : w.aiChatsPinShort,
+            chat.pinned ? Icons.push_pin : Icons.push_pin_outlined,
+          ),
+          GlassMenuItem(
+            ChatChange.unread,
+            chat.unread ? w.aiChatsMarkRead : w.aiChatsMarkUnread,
+            chat.unread
+                ? Icons.mark_chat_read_outlined
+                : Icons.mark_chat_unread_outlined,
+          ),
+          GlassMenuItem(
+            ChatChange.rename,
+            w.aiChatsRename,
+            Icons.edit_outlined,
+          ),
+          null,
+        ],
         GlassMenuItem(
           ChatChange.delete,
           w.adminDelete,
@@ -100,9 +106,13 @@ class ChatActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = context.words;
     final names = {
-      ChatChange.pin: chat.pinned ? w.aiUnpin : w.aiChatsPinShort,
-      ChatChange.unread: chat.unread ? w.aiChatsMarkRead : w.aiChatsMarkUnread,
-      ChatChange.rename: w.aiChatsRename,
+      if (!chat.begun) ...{
+        ChatChange.pin: chat.pinned ? w.aiUnpin : w.aiChatsPinShort,
+        ChatChange.unread: chat.unread
+            ? w.aiChatsMarkRead
+            : w.aiChatsMarkUnread,
+        ChatChange.rename: w.aiChatsRename,
+      },
       ChatChange.delete: w.adminDelete,
     };
     return Semantics(
@@ -115,12 +125,13 @@ class ChatActions extends StatelessWidget {
         opened: opened,
         tucked: tucked,
         actions: [
-          (
-            label: names[ChatChange.pin]!,
-            icon: chat.pinned ? Icons.push_pin : Icons.push_pin_outlined,
-            color: const Color(0xff6f7683),
-            run: () => run(context, ChatChange.pin),
-          ),
+          if (!chat.begun)
+            (
+              label: names[ChatChange.pin]!,
+              icon: chat.pinned ? Icons.push_pin : Icons.push_pin_outlined,
+              color: const Color(0xff6f7683),
+              run: () => run(context, ChatChange.pin),
+            ),
           (
             label: names[ChatChange.delete]!,
             icon: Icons.delete_outline,

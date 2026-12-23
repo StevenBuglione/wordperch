@@ -1,3 +1,4 @@
+import 'chat_draft.dart';
 import 'wire_values.dart';
 
 typedef ChatVolume = ({String? id, String title});
@@ -7,6 +8,7 @@ class SavedChat {
     : id = row['id'] as String,
       title = (row['title'] as String? ?? '').trim(),
       later = row['later'] == true,
+      begun = row['begun'] == true,
       at = DateTime.fromMillisecondsSinceEpoch(row['updatedAt'] as int),
       pinned = row['pinned'] == true,
       live = row['liveTask'] != null,
@@ -17,10 +19,21 @@ class SavedChat {
           ? null
           : _said(row['preview'] as String?, row['mode'] as String?),
       books = _books(row);
+
+  factory SavedChat.begun(String key, ChatDraft draft) => SavedChat({
+    'id': key,
+    'begun': true,
+    'draft': draft.line,
+    'updatedAt': draft.at ?? 0,
+    if (draft.book case (:final id, :final title)) ...{
+      'book': id,
+      'bookTitle': title,
+    },
+  });
   final Json row;
   final String id, title;
   final DateTime at;
-  final bool pinned, live, unread, later;
+  final bool pinned, live, unread, later, begun;
   final String? said, found, draft;
   final List<ChatVolume> books;
 
@@ -31,6 +44,7 @@ class SavedChat {
     return wanted.isEmpty ||
         [
           title,
+          ?draft,
           ?said,
           ?found,
           for (final book in books) book.title,
@@ -108,7 +122,7 @@ List<ChatSpan> chatSpans(Iterable<SavedChat> chats, DateTime now) {
   }
   for (final chat in chats) {
     if (chat.pinned) continue;
-    final recent = daysSince(chat.at, now) < 7;
+    final recent = chat.begun || daysSince(chat.at, now) < 7;
     final age = recent ? ChatAge.recent : ChatAge.month;
     final month = recent ? null : DateTime(chat.at.year, chat.at.month);
     final last = spans.lastOrNull;
@@ -152,6 +166,7 @@ List<ChatGroup> chatGroupsByBook(Iterable<SavedChat> chats) {
   );
   for (final group in found.values) {
     group.chats.sort((a, b) {
+      if (a.begun != b.begun) return first(a.begun, b.begun);
       final kept = first(a.pinned, b.pinned);
       return kept != 0 ? kept : b.at.compareTo(a.at);
     });

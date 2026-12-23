@@ -40,6 +40,7 @@ class ChatDraft {
     this.model,
     this.queue = const [],
     this.spot = 0,
+    this.at,
   });
   final String text;
   final List<ChatAttachment> attachments;
@@ -48,6 +49,7 @@ class ChatDraft {
   final ModelId? model;
   final List<QueuedWords> queue;
   final double spot;
+  final int? at;
 
   bool get unsent => text.trim().isNotEmpty || attachments.isNotEmpty;
   bool get empty =>
@@ -57,6 +59,21 @@ class ChatDraft {
     final words = text.trim().replaceAll(RegExp(r'\s+'), ' ');
     return words.isNotEmpty ? words : attachments.firstOrNull?.title ?? '';
   }
+
+  ChatDraft stamped(ChatDraft? before, int now) => ChatDraft(
+    text,
+    attachments,
+    cursor: cursor,
+    book: book,
+    model: model,
+    queue: queue,
+    spot: spot,
+    at: !unsent
+        ? null
+        : before != null && before.line == line
+        ? before.at ?? now
+        : now,
+  );
 
   static ChatDraft? fromJson(Object? json) {
     if (json is! Json || json['text'] is! String) return null;
@@ -87,6 +104,7 @@ class ChatDraft {
         final num at when at > 0 => at.toDouble(),
         _ => 0,
       },
+      at: json['at'] is int ? json['at'] as int : null,
     );
   }
 
@@ -99,6 +117,7 @@ class ChatDraft {
     if (model case final model?) 'model': choice(model),
     if (queue.isNotEmpty) 'queue': [for (final item in queue) item.toJson()],
     if (spot > 0) 'spot': spot.round(),
+    'at': ?at,
   };
 }
 

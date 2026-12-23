@@ -13,6 +13,7 @@ import '../composer/panels.dart' show pickHighlight;
 import '../i18n/language.dart';
 import '../phone_chrome.dart';
 import 'actions.dart';
+import 'cards.dart';
 import 'cover.dart';
 import 'dock_edge.dart';
 import 'group.dart';
@@ -31,13 +32,12 @@ class RoomPage extends StatefulWidget {
     this.room, {
     required this.open,
     required this.back,
-    required this.study,
     super.key,
   });
   final ChatRooms rooms;
   final ChatRoom room;
   final ValueChanged<SavedChat> open;
-  final VoidCallback back, study;
+  final VoidCallback back;
 
   @override
   State<RoomPage> createState() => RoomPageState();
@@ -64,6 +64,13 @@ class RoomPageState extends State<RoomPage> {
 
   void _recall() => unawaited(_load());
 
+  Future<void> _review() async {
+    if (widget.room case BookRoom(:final id)) {
+      await reviewBook(context, rooms.desk.session, id);
+      await _load();
+    }
+  }
+
   Future<void> _load() async {
     if (widget.room case BookRoom(:final id)) {
       try {
@@ -87,7 +94,7 @@ class RoomPageState extends State<RoomPage> {
   }
 
   List<SavedChat> get chats => [
-    for (final chat in rooms.chats ?? const <SavedChat>[])
+    for (final chat in rooms.chatsIn(widget.room) ?? const <SavedChat>[])
       if (switch (widget.room) {
         BookRoom(:final id) => chat.about(id),
         ProjectRoom(:final project) => project.holds(chat),
@@ -362,7 +369,7 @@ class RoomPageState extends State<RoomPage> {
       (w.studyRecap, Icons.history, () => act(ChatAction.recap)),
       (w.aiBookPeople, Icons.people_outline, () => act(ChatAction.people)),
       (w.studyQuiz, Icons.help_outline, () => act(ChatAction.quiz)),
-      if (due > 0) (w.aiBookDue(due, due), Icons.style_outlined, widget.study),
+      if (due > 0) (w.aiBookDue(due, due), Icons.style_outlined, _review),
     ];
     return AnimatedSize(
       duration: motion(context, 260),

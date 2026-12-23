@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../../data/api.dart';
 import '../../reader/voice/conversation.dart';
 import 'answers.dart';
+import 'cards.dart';
 import 'chats.dart';
 import 'covers.dart';
 
@@ -212,6 +213,21 @@ class ChatPreviewClient extends http.BaseClient {
     return _reply({'agents': _agents, 'chosen': speaker});
   }
 
+  Future<http.StreamedResponse> _notebook(http.BaseRequest request) async {
+    if (state.offline) throw http.ClientException('offline', request.url);
+    if (request is http.Request && request.method == 'POST') {
+      final grade = jsonDecode(request.body) as Json;
+      sampleCards.graded(grade['reviewId'] as String);
+      return _reply({'review': grade});
+    }
+    final reply = await http.Response.fromStream(await inner.send(request));
+    final page = jsonDecode(reply.body) as Json;
+    return _reply({
+      ...page,
+      'notes': [...sampleCards.notes, ...page['notes'] as List],
+    });
+  }
+
   int get _now => DateTime.now().millisecondsSinceEpoch;
 
   SampleHistory? _stocked;
@@ -334,6 +350,9 @@ class ChatPreviewClient extends http.BaseClient {
     }
     if (path.endsWith('/sample') && path.startsWith('me/voice/')) {
       return http.StreamedResponse(Stream.value(List.filled(148000, 0)), 200);
+    }
+    if (path == 'notebook' || path == 'notebook/review') {
+      return _notebook(request);
     }
     if (!path.startsWith('me/ai/')) return inner.send(request);
     if (state.offline) throw http.ClientException('offline', request.url);

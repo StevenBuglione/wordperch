@@ -225,6 +225,7 @@
     <string name="ai_chats_rename_title">⟦Ñåɱé ţĥîš çĥåţ ŏñé⟧</string>
     <string name="ai_chats_pin_short">⟦Þîñ ŏ⟧</string>
     <string name="ai_chats_deleted">⟦Çĥåţ đéļéţéđ ŏñé⟧</string>
+    <string name="ai_chats_draft_deleted">⟦Đŕåƒţ đéļéţéđ ŏñé⟧</string>
     <string name="ai_chats_draft">⟦Đŕåƒţ ŏñ⟧</string>
     <string name="ai_chats_return">⟦Ɓåçķ ţö %1$s ŏñ⟧</string>
     <string name="ai_chats_first_title">⟦Åšķ åƀöûţ ŵĥåţ ýöû’ŕé ŕéåđîñĝ ŏñé ţŵŏ ţ⟧</string>

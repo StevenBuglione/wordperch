@@ -247,6 +247,7 @@
     <string name="ai_chats_rename_title">Ponle nombre a este chat</string>
     <string name="ai_chats_pin_short">Fijar</string>
     <string name="ai_chats_deleted">Chat eliminado</string>
+    <string name="ai_chats_draft_deleted">Borrador eliminado</string>
     <string name="ai_chats_draft">Borrador</string>
     <string name="ai_chats_return">Volver a %1$s</string>
     <string name="ai_chats_first_title">Pregunta sobre lo que lees</string>

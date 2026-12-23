@@ -57,13 +57,26 @@ class ChatRooms extends ChangeNotifier {
   ChatRoom? room;
   String? from;
   bool through = false;
+  String? _held;
+  int _drafts = 0;
 
-  List<SavedChat>? get chats => _loaded == null
+  List<SavedChat>? get chats => chatsIn(null);
+
+  List<SavedChat>? chatsIn(ChatRoom? place) => _loaded == null
       ? null
       : [
+          ..._begun(switch (place) {
+            BookRoom(:final id) => 'book:$id',
+            _ => _held ?? desk.place,
+          }),
           for (final chat in _loaded!)
             if (chat.id != removed?.id) _marked(chat),
         ];
+
+  Iterable<SavedChat> _begun(String held) => [
+    for (final MapEntry(:key, :value) in desk.begun.entries)
+      if (key != held && key != removed?.id) SavedChat.begun(key, value),
+  ]..sort((a, b) => b.at.compareTo(a.at));
 
   SavedChat _marked(SavedChat chat) {
     final draft = desk.draftOf(chat.id)?.line;
@@ -79,7 +92,7 @@ class ChatRooms extends ChangeNotifier {
       (from != null || desk.unsent);
 
   void depart() {
-    from = desk.place;
+    from = _held = desk.place;
     through = room == null;
   }
 
@@ -90,6 +103,8 @@ class ChatRooms extends ChangeNotifier {
     await _free();
     if (_closed || room != null) return;
     await desk.back(key);
+    _held = desk.place;
+    _publish();
   }
 
   bool get offline => desk.offline;
@@ -156,6 +171,11 @@ class ChatRooms extends ChangeNotifier {
   }
 
   void _arrived() {
+    final drafts = Object.hashAll(desk.begun.keys);
+    if (_drafts != drafts) {
+      _drafts = drafts;
+      _publish();
+    }
     final waited = arriving;
     if (waited == null || desk.chat.busy) return;
     if (desk.chat.thread?['id'] == waited.id) {
@@ -197,10 +217,22 @@ class ChatRooms extends ChangeNotifier {
     if (!_closed) desk.removeListener(look);
   }
 
+  Future<bool> _continue(SavedChat chat) async {
+    arriving = null;
+    _publish();
+    await _free();
+    if (_closed || arriving != null) return true;
+    desk.writing.value = true;
+    await desk.back(chat.id);
+    return true;
+  }
+
   Future<bool> open(SavedChat chat) async {
+    _held ??= desk.place;
     mark(chat.id, unread: false);
     fromList = true;
     through = false;
+    if (chat.begun) return _continue(chat);
     if (desk.chat.thread?['id'] == chat.id && !desk.chat.busy) {
       arriving = null;
       desk.writing.value = true;
@@ -224,6 +256,7 @@ class ChatRooms extends ChangeNotifier {
   }
 
   void enter(ChatRoom next) {
+    _held ??= desk.place;
     room = next;
     through = false;
     seat();
@@ -308,7 +341,9 @@ class ChatRooms extends ChangeNotifier {
         if (other.id != chat.id) other,
     ];
     removed = null;
+    if (chat.begun) desk.forget(chat.id);
     _publish();
+    if (chat.begun) return;
     try {
       if (from == chat.id) from = null;
       await remote.remove(chat.id);

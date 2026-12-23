@@ -11,8 +11,11 @@ String monthTitle(BuildContext context, DateTime month, DateTime now) {
   return '${named[0].toUpperCase()}${named.substring(1)}';
 }
 
-String chatName(BuildContext context, SavedChat chat) =>
-    chat.title.isEmpty ? context.words.aiChatsLater : chat.title;
+String chatName(BuildContext context, SavedChat chat) => chat.begun
+    ? context.words.aiNewChat
+    : chat.title.isEmpty
+    ? context.words.aiChatsLater
+    : chat.title;
 
 String chatTime(BuildContext context, DateTime at, DateTime now) {
   final locale = MaterialLocalizations.of(context);

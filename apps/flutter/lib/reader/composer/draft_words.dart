@@ -38,7 +38,7 @@ class DraftWords extends StatelessWidget {
         style: type(
           size,
           book: book,
-          color: book ? muted : tone.coverCaption,
+          color: book ? tone.secondary : tone.coverCaption,
           height: height,
         ),
       ),

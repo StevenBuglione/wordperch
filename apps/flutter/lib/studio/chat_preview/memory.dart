@@ -1,6 +1,7 @@
 import '../../data/api.dart';
 import '../../domain/chat_memory.dart';
 import '../../reader/chats/memory.dart';
+import 'cards.dart';
 
 class SampleSpaces extends BookSpaces {
   var _known = <Json>[
@@ -76,7 +77,7 @@ class SampleSpaces extends BookSpaces {
           },
         ],
       },
-      'cardsDue': 5,
+      'cardsDue': sampleCards.due,
       'hasRecap': true,
       'hasQuiz': true,
     });

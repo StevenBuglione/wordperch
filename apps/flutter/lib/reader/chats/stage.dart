@@ -20,14 +20,12 @@ class ChatStage extends StatefulWidget {
     required this.history,
     required this.toggleHistory,
     required this.talk,
-    required this.study,
     required this.safeBottom,
     super.key,
   });
   final ChatRooms rooms;
   final bool active, history;
   final ValueChanged<bool> toggleHistory;
-  final VoidCallback study;
   final double safeBottom;
   final Widget Function(VoidCallback? back) talk;
 
@@ -101,6 +99,7 @@ class ChatStageState extends State<ChatStage> {
     rooms
       ..fromList = true
       ..through = false;
+    if (rooms.removed?.begun ?? false) unawaited(rooms.finish());
     rooms.desk.fresh();
     moving = false;
     widget.toggleHistory(false);
@@ -201,7 +200,6 @@ class ChatStageState extends State<ChatStage> {
                   room,
                   open: (chat) => unawaited(_choose(chat)),
                   back: _leave,
-                  study: widget.study,
                 ),
               ),
             Pane(

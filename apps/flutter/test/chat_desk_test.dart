@@ -9,6 +9,8 @@ import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/offline/storage.dart';
 import 'package:wordperch_playground/domain/chat_attachment.dart';
+import 'package:wordperch_playground/domain/chat_shelf.dart';
+import 'package:wordperch_playground/reader/chats/rooms.dart';
 import 'package:wordperch_playground/reader/composer/desk.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
 
@@ -22,7 +24,7 @@ CatalogBook _book(String id) =>
 class _Server {
   bool offline = false, refuses = false;
   final live = <String>{};
-  final asked = <String>[];
+  final asked = <String>[], removed = <String>[];
   final threads = <String, Json>{
     for (final id in ['a', 'b']) id: _thread(id),
   };
@@ -75,6 +77,13 @@ class _Server {
         'favorites': <Json>[],
         'recent': <Json>[],
       });
+    }
+    if (path == 'me/ai/threads' && request.method == 'GET') {
+      return _reply({'threads': threads.values.toList()});
+    }
+    if (request.method == 'DELETE') {
+      removed.add(path);
+      return _reply(<String, Object?>{});
     }
     if (path == 'me/ai/threads') {
       if (refuses) return _reply({'code': 'unavailable'}, 503);
@@ -308,6 +317,79 @@ void main() {
       desk.clear();
       await rest();
       expect(store.data['chat.drafts'] ?? '', isNot(contains('this')));
+    });
+  });
+
+  group('an unsent new chat', () {
+    Future<ChatRooms> shelf(ChatDesk desk) async {
+      final rooms = ChatRooms(desk);
+      addTearDown(rooms.dispose);
+      await rooms.load();
+      return rooms;
+    }
+
+    test('shows in the list once another chat is in the bar', () async {
+      final desk = await start();
+      final rooms = await shelf(desk);
+      desk.begin(_book('x'));
+      type(desk, 'Is he lying?');
+      rooms.depart();
+      expect(rooms.chats!.where((chat) => chat.begun), isEmpty);
+      await desk.open('a');
+      rooms.depart();
+      final row = rooms.chats!.first;
+      expect(row.begun, isTrue);
+      expect(row.draft, 'Is he lying?');
+      expect(row.books.single.id, 'x');
+      expect(chatGroupsByBook(rooms.chats!).first.chats.first.id, row.id);
+      await rooms.open(row);
+      expect(desk.draft.text, 'Is he lying?');
+      expect(desk.book?.id, 'x');
+    });
+
+    test('shows in its book, except the one being written there', () async {
+      final desk = await start();
+      final rooms = await shelf(desk);
+      desk.begin(_book('x'));
+      type(desk, 'From outside');
+      desk.startIn(_book('x'));
+      type(desk, 'From the book');
+      await desk.open('a');
+      rooms.depart();
+      expect(rooms.chats!.where((chat) => chat.begun), hasLength(2));
+      final inside = rooms.chatsIn(const BookRoom('x', 'Book x'))!;
+      expect(inside.where((chat) => chat.begun).single.draft, 'From outside');
+    });
+
+    test('is deleted for good only after undo has passed', () async {
+      final desk = await start();
+      final rooms = await shelf(desk);
+      type(desk, 'Never mind');
+      await desk.open('a');
+      rooms
+        ..depart()
+        ..remove(rooms.chats!.first);
+      expect(rooms.chats!.where((chat) => chat.begun), isEmpty);
+      rooms.undo();
+      expect(rooms.chats!.first.draft, 'Never mind');
+      rooms.remove(rooms.chats!.first);
+      await rooms.finish();
+      desk.fresh();
+      expect(desk.draft.text, isEmpty);
+      expect(server.removed, isEmpty);
+    });
+
+    test('keeps the time it was last written', () async {
+      final desk = await start();
+      type(desk, 'Yesterday');
+      final written = desk.begun['']!.at;
+      expect(written, isNotNull);
+      await rest();
+      await desk.open('a');
+      await desk.back('');
+      expect(desk.begun['']!.at, written);
+      type(desk, 'Yesterday and today');
+      expect(desk.begun['']!.at, greaterThan(written!));
     });
   });
 

@@ -28,7 +28,9 @@ class UndoBar extends StatelessWidget {
                 duration: motion(context, 260),
                 switchInCurve: const Cubic(.3, 1.2, .4, 1),
                 transitionBuilder: (child, t) => FadeTransition(
-                  opacity: t.drive(CurveTween(curve: const Interval(0, .6))),
+                  opacity: t.drive(
+                    Animatable.fromCallback((at) => (at / .6).clamp(0.0, 1.0)),
+                  ),
                   child: ScaleTransition(
                     scale: t.drive(Tween(begin: .86, end: 1)),
                     child: child,
@@ -50,7 +52,9 @@ class UndoBar extends StatelessWidget {
                                 children: [
                                   Flexible(
                                     child: text(
-                                      w.aiChatsDeleted,
+                                      rooms.removed?.begun ?? false
+                                          ? w.aiChatsDraftDeleted
+                                          : w.aiChatsDeleted,
                                       16,
                                       weight: FontWeight.w500,
                                       lines: 1,

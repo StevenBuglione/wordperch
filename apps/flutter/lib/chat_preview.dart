@@ -4,6 +4,7 @@ import 'dart:js_interop';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'data/catalog.dart';
 import 'data/device_storage.dart';
 import 'data/reading_settings.dart';
 import 'domain/chat_attachment.dart';
@@ -139,6 +140,7 @@ class PreviewSteps {
   static const names = {
     'chats': 'Chats',
     'return': 'Chats, with a draft',
+    'begun': 'Chats, with an unsent new chat',
     'space': 'A book’s space',
     'known': 'What I know',
     'search': 'Search chats',
@@ -347,11 +349,27 @@ class PreviewSteps {
       chat.write('Is the ferryman lying about the lower gate?');
       await Future<void>.delayed(const Duration(milliseconds: 600));
     }
+    if (name == 'begun') {
+      stage?.rooms.leave();
+      stage?.toggleHistory(false);
+      chat
+        ..begin(
+          CatalogBook.fromJson({
+            'id': 'test',
+            'title': 'The River Gate',
+            'library': '',
+          }),
+        )
+        ..write('Is the ferryman lying about the lower gate?');
+      await chat.open('estuary');
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+    }
     final page = stage!;
     final rooms = page.rooms..leave();
     final list = const {
       'chats',
       'return',
+      'begun',
       'space',
       'known',
       'search',
@@ -373,7 +391,7 @@ class PreviewSteps {
       workspace?.stopListening();
     }
     switch (name) {
-      case 'chats' || 'return' || 'one' || 'none':
+      case 'chats' || 'return' || 'begun' || 'one' || 'none':
         break;
       case 'search':
         final search = _find(

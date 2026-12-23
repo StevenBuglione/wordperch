@@ -479,6 +479,11 @@ class ChatDesk extends ChangeNotifier {
     focus.requestFocus();
   }
 
+  Map<String, ChatDraft> get begun => {
+    for (final MapEntry(:key, :value) in _drafts.all.entries)
+      if (_new(key) && value.unsent) key: value,
+  };
+
   String? get waiting {
     if (_new(_key) && unsent) return _key;
     if (draftOf('') != null) return '';
