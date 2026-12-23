@@ -7,6 +7,7 @@ use serde_json::{Map, Value, json};
 use crate::{Refused, matches, pattern};
 
 pub const LABEL: &str = "dev.wordperch.agent";
+pub const OWNER: &str = "dev.wordperch.agent.installation";
 pub const PREFIX: &str = "wp-agent-";
 pub const PROFILE: &str = "/profile";
 pub const AGENT_USER: &str = "1000:1000";
@@ -209,6 +210,13 @@ pub fn spec(run: &Run) -> Value {
     );
     body.insert("HostConfig".into(), host_config(run, &network_mode, memory));
     Value::Object(body)
+}
+
+pub fn owned(mut spec: Value, installation: &str) -> Value {
+    if let Some(labels) = spec.get_mut("Labels").and_then(Value::as_object_mut) {
+        labels.insert(OWNER.to_owned(), json!(installation));
+    }
+    spec
 }
 
 fn host_config(run: &Run, network_mode: &str, memory: i64) -> Value {

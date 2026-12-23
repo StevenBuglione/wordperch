@@ -22,7 +22,7 @@ use sha2::Digest as _;
 use wordperch_agents::discovery::{EngineSocket, EngineStatus};
 use wordperch_agents::images::{ImageFacts, ProgramSource};
 use wordperch_agents::runs::AgentRuns;
-use wordperch_agents::runtime::AgentRuntime;
+use wordperch_agents::runtime::{AgentRuntime, Installation};
 use wordperch_agents::service::Engines;
 use wordperch_harness_api::AccountState;
 use wordperch_intelligence::providers::claude::BinaryRefusal::{
@@ -87,7 +87,7 @@ async fn world() -> World {
     let engine = FakeEngine::start(dir.path()).unwrap();
     let status = Engines::at(vec![EngineSocket::private(engine.socket())]).detect().await;
     assert!(matches!(status, EngineStatus::Ready { .. }), "{status:?}");
-    let runtime = AgentRuntime::new(status, &[7u8; 32]).unwrap();
+    let runtime = AgentRuntime::new(status, &[7u8; 32], &Installation::named("test").unwrap()).unwrap();
     engine.image(
         "wp/claude:test",
         json!({"dev.wordperch.harness": "claude", claude::LABEL: program_sha(), claude::LAUNCH_LABEL: "1a".repeat(32)}),

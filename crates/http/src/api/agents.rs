@@ -111,6 +111,7 @@ async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Arc<AgentHost>, String>
     };
     let trust = Trust::allowing(Arc::new(developer)).supplying(S::supplied_programs(Arc::clone(&harnesses)));
     let host = AgentHost::system(env, &api.config.state, S::agent_plans(harnesses), trust).await?;
+    host.clear_earlier(&super::marketplace::readers(api).await).await;
     super::marketplace::adopt_signed_in(api, &host).await;
     Ok(Arc::new(host))
 }

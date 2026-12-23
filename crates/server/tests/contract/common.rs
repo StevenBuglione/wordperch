@@ -7,7 +7,7 @@ use serde_json::{Map, Value, json};
 use wordperch_agents::discovery::{EngineSocket, EngineStatus};
 use wordperch_agents::images::ImageFacts;
 use wordperch_agents::runs::AgentRuns;
-use wordperch_agents::runtime::AgentRuntime;
+use wordperch_agents::runtime::{AgentRuntime, Installation};
 use wordperch_agents::service::Engines;
 use wordperch_intelligence::providers::hosting::Hosting;
 use wordperch_testkit::engine::FakeEngine;
@@ -42,7 +42,7 @@ pub(crate) async fn engine() -> Bench {
     let engine = FakeEngine::start(dir.path()).unwrap();
     let status = Engines::at(vec![EngineSocket::private(engine.socket())]).detect().await;
     assert!(matches!(status, EngineStatus::Ready { .. }), "{status:?}");
-    let runtime = AgentRuntime::new(status, &[7u8; 32]).unwrap();
+    let runtime = AgentRuntime::new(status, &[7u8; 32], &Installation::named("test").unwrap()).unwrap();
     engine.image("wp/prepare:test", json!({}));
     Bench {
         _dir: dir,
