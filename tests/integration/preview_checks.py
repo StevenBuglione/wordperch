@@ -150,12 +150,21 @@ def web(engines):
                 p.wait_for_timeout(550)
                 assert p.evaluate("crossOriginIsolated")
                 go("Ask")
-                p.get_by_role("textbox", name=re.compile(r"^Ask ")).first.wait_for()
-                go("Choose a book")
+                # A phone whose reader has no AI account shows a button to connect one where the box would be.
+                ask = p.get_by_role("textbox", name=re.compile(r"^Ask ")).first
+                ask.or_(button("Connect an AI account")).first.wait_for()
+                # The chat is about the open book, or about none until one is chosen.
+                p.get_by_role("button", name=re.compile(r"(^Choose a book|, Another book)$")).first.click()
+                p.wait_for_timeout(510)
                 go("Close")
                 go("Chats")
                 button("New chat").wait_for()
                 go("Close")
+                if device.get("is_mobile"):
+                    # Its box reaches under the button beside it, so this taps the end that can be seen.
+                    box = button("Show tabs").bounding_box()
+                    p.touchscreen.tap(box["x"] + 25, box["y"] + box["height"] / 2)
+                    p.wait_for_timeout(900)
                 go("Notebook")
                 p.get_by_role("button", name=re.compile(r"^Highlights(?: Highlights)?$")).click()
                 button("Notes").wait_for()
