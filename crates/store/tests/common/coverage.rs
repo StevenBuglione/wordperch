@@ -1,12 +1,9 @@
 use std::collections::BTreeSet;
 
-use crate::readers::FACTS;
+use crate::readers::facts;
 
 pub(crate) fn checked() -> BTreeSet<String> {
-    FACTS
-        .iter()
-        .flat_map(|fact| tables_read_by(fact.sql(u64::MAX)))
-        .collect()
+    facts().flat_map(|fact| tables_read_by(fact.sql(u64::MAX))).collect()
 }
 
 fn tables_read_by(sql: &str) -> Vec<String> {
@@ -54,6 +51,16 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
             "note_search_fts_data",
             "note_search_fts_docsize",
             "note_search_fts_idx",
+        ],
+    ),
+    (
+        "the index of what was said in chats, kept from the messages by triggers",
+        &[
+            "ai_message_search",
+            "ai_message_search_config",
+            "ai_message_search_data",
+            "ai_message_search_docsize",
+            "ai_message_search_idx",
         ],
     ),
     (
