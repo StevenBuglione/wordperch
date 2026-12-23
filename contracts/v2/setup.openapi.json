@@ -5657,6 +5657,345 @@
         }
       }
     },
+    "/api/v2/auth/session": {
+      "get": {
+        "operationId": "sessionState",
+        "summary": "Whether this sign-in is still active, and if not whether it was ended from another device",
+        "responses": {
+          "200": {
+            "description": "The sign-in",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SessionState"}}}
+          },
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/devices": {
+      "get": {
+        "operationId": "listMyDevices",
+        "summary": "Every phone, tablet, browser and TV signed in to this account",
+        "responses": {
+          "200": {
+            "description": "The devices",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SignedInDevices"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/devices/sign-out-others": {
+      "post": {
+        "operationId": "signOutMyOtherDevices",
+        "summary": "End every other sign-in of this account, TVs included",
+        "responses": {
+          "204": {"description": "Signed out"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/devices/{id}": {
+      "put": {
+        "operationId": "renameMyDevice",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DeviceName"}}}
+        },
+        "responses": {
+          "204": {"description": "Renamed"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "signOutMyDevice",
+        "summary": "End one sign-in with its notifications and its access to administration",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "204": {"description": "Signed out"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/devices/{id}/test": {
+      "post": {
+        "operationId": "testMyDevice",
+        "summary": "Send a test notification to one device",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "The outcome",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PushTestResult"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/readers/{id}/devices": {
+      "get": {
+        "operationId": "adminReaderDevices",
+        "summary": "Someone's devices: name, type and last activity only",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "The devices",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HouseholdDevices"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/readers/{id}/devices/{device}": {
+      "delete": {
+        "operationId": "adminSignOutReaderDevice",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "device", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "204": {"description": "Signed out"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/admin": {
+      "get": {
+        "operationId": "adminAccess",
+        "summary": "Whether this account and device may open administration",
+        "responses": {
+          "200": {
+            "description": "The access",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminAccess"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/admin/open": {
+      "post": {
+        "operationId": "openAdmin",
+        "summary": "Confirm it is the admin on a trusted device and open administration for an hour",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminOpenRequest"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Open, with a session cookie",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDeviceSecret"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/admin/passkey/challenge": {
+      "post": {
+        "operationId": "adminPasskeyChallenge",
+        "responses": {
+          "200": {
+            "description": "A challenge bound to this sign-in",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PasskeyChallenge"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/admin/passkey/open": {
+      "post": {
+        "operationId": "openAdminWithPasskey",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PasskeyFinish"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Open, with a session cookie",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDeviceSecret"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/admin/request": {
+      "post": {
+        "operationId": "askForAdmin",
+        "summary": "Ask a trusted device to approve this one",
+        "responses": {
+          "200": {
+            "description": "The request",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminApproval"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/admin/request/finish": {
+      "post": {
+        "operationId": "finishAdminRequest",
+        "summary": "Take the approval once and become trusted",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminApprovalFinish"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Trusted",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDeviceSecret"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/admin/requests": {
+      "get": {
+        "operationId": "adminRequests",
+        "summary": "The devices asking to be trusted, for a trusted device to answer",
+        "responses": {
+          "200": {
+            "description": "The requests",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminApprovalRequests"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/admin/requests/{id}": {
+      "post": {
+        "operationId": "answerAdminRequest",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDecision"}}}
+        },
+        "responses": {
+          "204": {"description": "Answered"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/link": {
+      "post": {
+        "operationId": "linkAdminAccount",
+        "summary": "Link the reading account signed in here as the admin and trust this device",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminTrustRequest"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Linked",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDeviceSecret"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "unlinkAdminAccount",
+        "summary": "Remove the linked account and every trusted device",
+        "responses": {
+          "204": {"description": "Unlinked"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/trusted-devices": {
+      "get": {
+        "operationId": "adminTrustedDevices",
+        "summary": "The devices that may open administration",
+        "responses": {
+          "200": {
+            "description": "The devices",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TrustedAdminDevices"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/trusted-devices/{id}": {
+      "delete": {
+        "operationId": "adminDistrustDevice",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "204": {"description": "Removed"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/reader/capabilities": {
       "get": {
         "operationId": "readerCapabilities",
@@ -9048,6 +9387,27 @@
           }
         }
       },
+      "AdminAccess": {
+        "type": "object",
+        "required": ["linked", "trusted", "open", "canLink", "canAsk", "password", "passkey", "deviceSecret"],
+        "properties": {
+          "linked": {"type": "boolean", "description": "Whether this reading account is the admin"},
+          "trusted": {"type": "boolean", "description": "Whether this device may open administration"},
+          "open": {"type": "boolean", "description": "Whether administration is open on this device now"},
+          "canLink": {
+            "type": "boolean",
+            "description": "Whether the open administration here can link this account and trust this device"
+          },
+          "canAsk": {"type": "boolean", "description": "Whether another trusted device can approve this one"},
+          "password": {"type": "boolean", "description": "Whether the account has a WordPerch password to confirm with"},
+          "passkey": {"type": "boolean", "description": "Whether the account has a passkey to confirm with"},
+          "deviceSecret": {"type": "boolean", "description": "Whether this device was given a secret to confirm with"},
+          "approval": {
+            "oneOf": [{"$ref": "#/components/schemas/AdminApproval"}, {"type": "null"}],
+            "description": "This device's own request to be trusted"
+          }
+        }
+      },
       "AdminAiTasks": {
         "type": "object",
         "properties": {
@@ -9056,6 +9416,40 @@
           "readersRunning": {"type": "integer"}
         }
       },
+      "AdminApproval": {
+        "type": "object",
+        "required": ["id", "state", "requestedAt", "expiresAt"],
+        "properties": {
+          "id": {"type": "string"},
+          "state": {"$ref": "#/components/schemas/AdminApprovalStatus"},
+          "requestedAt": {"type": "integer", "format": "int64"},
+          "expiresAt": {"type": "integer", "format": "int64"}
+        }
+      },
+      "AdminApprovalFinish": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "deviceSecret"],
+        "properties": {"id": {"type": "string"}, "deviceSecret": {"type": "boolean"}}
+      },
+      "AdminApprovalRequest": {
+        "type": "object",
+        "required": ["id", "kind", "account", "requestedAt", "expiresAt"],
+        "properties": {
+          "id": {"type": "string"},
+          "device": {"type": ["string", "null"]},
+          "kind": {"$ref": "#/components/schemas/SignedInDeviceKind"},
+          "account": {"type": "string"},
+          "requestedAt": {"type": "integer", "format": "int64"},
+          "expiresAt": {"type": "integer", "format": "int64"}
+        }
+      },
+      "AdminApprovalRequests": {
+        "type": "object",
+        "required": ["requests"],
+        "properties": {"requests": {"type": "array", "items": {"$ref": "#/components/schemas/AdminApprovalRequest"}}}
+      },
+      "AdminApprovalStatus": {"type": "string", "enum": ["waiting", "approved", "refused"]},
       "AdminCredential": {
         "type": "object",
         "additionalProperties": false,
@@ -9067,11 +9461,40 @@
           "updatedAt": {"type": "integer"}
         }
       },
+      "AdminDecision": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["decision"],
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/AdminDecisionChoice",
+            "description": "sign_out refuses and ends the asking device's sign-in"
+          },
+          "password": {
+            "type": ["string", "null"],
+            "description": "Approving needs exactly one of password and deviceSecret",
+            "format": "password",
+            "maxLength": 1024
+          },
+          "deviceSecret": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9_-]{43}$"}
+        }
+      },
+      "AdminDecisionChoice": {"type": "string", "enum": ["approve", "refuse", "sign_out"]},
       "AdminDevice": {
         "type": "object",
         "additionalProperties": false,
         "required": ["id", "name", "expiresAt"],
         "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "expiresAt": {"type": "integer"}}
+      },
+      "AdminDeviceSecret": {
+        "type": "object",
+        "properties": {
+          "deviceSecret": {
+            "type": ["string", "null"],
+            "description": "Shown once. The server keeps only its verifier.",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          }
+        }
       },
       "AdminHome": {
         "type": "object",
@@ -9249,6 +9672,19 @@
           "failed": {"type": "integer"}
         }
       },
+      "AdminOpenRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Exactly one of password and deviceSecret",
+        "properties": {
+          "password": {"type": ["string", "null"], "format": "password", "maxLength": 1024},
+          "deviceSecret": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9_-]{43}$"},
+          "newDeviceSecret": {
+            "type": "boolean",
+            "description": "With a password, replace this device's secret, for example after its enrolled faces changed"
+          }
+        }
+      },
       "AdminOverview": {
         "type": "object",
         "additionalProperties": false,
@@ -9304,6 +9740,17 @@
         "additionalProperties": false,
         "required": ["readers"],
         "properties": {"readers": {"type": "array", "items": {"$ref": "#/components/schemas/AdminReader"}}}
+      },
+      "AdminTrustRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["deviceSecret"],
+        "properties": {
+          "deviceSecret": {
+            "type": "boolean",
+            "description": "Ask for a secret to keep in the device's secure storage behind Face ID or a fingerprint. Without one, the account needs a WordPerch password."
+          }
+        }
       },
       "AgentActivity": {
         "type": "object",
@@ -10987,6 +11434,12 @@
           "activeJobs": {"type": "array", "items": {"$ref": "#/components/schemas/MetadataJobSummary"}}
         }
       },
+      "DeviceName": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 60}}
+      },
       "DisplayApproval": {
         "type": "object",
         "required": ["code"],
@@ -11752,6 +12205,22 @@
           "books": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}}
         }
       },
+      "HouseholdDevice": {
+        "type": "object",
+        "description": "What an admin sees of someone else's device. Never an address, a location or a book.",
+        "required": ["id", "kind"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": ["string", "null"]},
+          "kind": {"$ref": "#/components/schemas/SignedInDeviceKind"},
+          "lastActiveAt": {"type": ["integer", "null"], "format": "int64"}
+        }
+      },
+      "HouseholdDevices": {
+        "type": "object",
+        "required": ["devices"],
+        "properties": {"devices": {"type": "array", "items": {"$ref": "#/components/schemas/HouseholdDevice"}}}
+      },
       "IdentitySetup": {
         "type": "object",
         "additionalProperties": false,
@@ -11818,13 +12287,17 @@
         "required": ["id", "kind", "title", "body", "at", "unread"],
         "properties": {
           "id": {"type": "string"},
-          "kind": {"type": "string", "enum": ["book", "books", "xray", "admin", "reply", "loan", "draft"]},
+          "kind": {"type": "string", "enum": ["book", "books", "xray", "admin", "reply", "loan", "draft", "security"]},
           "title": {"type": "string"},
           "body": {"type": "string"},
           "bookId": {"type": ["string", "null"]},
           "at": {"type": "integer"},
           "unread": {"type": "boolean"},
-          "waitsFor": {"type": ["integer", "null"]}
+          "waitsFor": {"type": ["integer", "null"]},
+          "deviceId": {
+            "type": ["string", "null"],
+            "description": "The device a security notice is about, while it is still signed in. \"It isn't me\" signs it out."
+          }
         }
       },
       "IntelligenceChange": {
@@ -13680,6 +14153,17 @@
           }
         }
       },
+      "SessionState": {
+        "type": "object",
+        "required": ["state"],
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/SessionStatus",
+            "description": "signed_out_remotely means this sign-in was ended from another device, so the app deletes the books it saved here"
+          }
+        }
+      },
+      "SessionStatus": {"type": "string", "enum": ["signed_in", "signed_out", "signed_out_remotely"]},
       "SettingInfo": {
         "type": "object",
         "required": ["spec", "isSet"],
@@ -13971,6 +14455,41 @@
           "username": {"type": ["string", "null"], "maxLength": 128},
           "password": {"type": ["string", "null"], "format": "password", "maxLength": 256},
           "invitation": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9_-]{43}$"}
+        }
+      },
+      "SignedInDevice": {
+        "type": "object",
+        "required": ["id", "kind", "current"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {
+            "type": ["string", "null"],
+            "description": "The name its reader chose, or the one the device gave. Null until a sign-in made before devices had names is next used."
+          },
+          "kind": {"$ref": "#/components/schemas/SignedInDeviceKind"},
+          "signedInAt": {"type": ["integer", "null"], "format": "int64"},
+          "lastActiveAt": {
+            "type": ["integer", "null"],
+            "description": "When it last used this server, to within a few minutes",
+            "format": "int64"
+          },
+          "current": {"type": "boolean", "description": "Whether this is the device asking"},
+          "reading": {
+            "type": ["string", "null"],
+            "description": "The book open on a TV now. Only its own reader is told."
+          }
+        }
+      },
+      "SignedInDeviceKind": {"type": "string", "enum": ["unknown", "phone", "tablet", "browser", "tv"]},
+      "SignedInDevices": {
+        "type": "object",
+        "required": ["devices"],
+        "properties": {
+          "devices": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/SignedInDevice"},
+            "description": "This device first, then the most recently used"
+          }
         }
       },
       "SourceReplacementInput": {
@@ -14421,6 +14940,26 @@
         "type": "object",
         "required": ["id", "label"],
         "properties": {"id": {"type": "string"}, "label": {"type": "string"}}
+      },
+      "TrustedAdminDevice": {
+        "type": "object",
+        "required": ["id", "kind", "trustedAt", "current"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": ["string", "null"]},
+          "kind": {"$ref": "#/components/schemas/SignedInDeviceKind"},
+          "trustedAt": {"type": "integer", "format": "int64"},
+          "lastActiveAt": {"type": ["integer", "null"], "format": "int64"},
+          "current": {"type": "boolean"}
+        }
+      },
+      "TrustedAdminDevices": {
+        "type": "object",
+        "required": ["devices"],
+        "properties": {
+          "account": {"type": ["string", "null"], "description": "The reading account linked as the admin"},
+          "devices": {"type": "array", "items": {"$ref": "#/components/schemas/TrustedAdminDevice"}}
+        }
       },
       "UpNextOrder": {
         "type": "object",

@@ -1,3 +1,36 @@
+admin_trust::# [derive (Clone , Copy)] pub enum Proof < 'a > { Password (& 'a str) , DeviceSecret (& 'a str) , Passkey (& 'a Confirmed) , }
+admin_trust::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum ApprovalState { Waiting , Approved , Refused , }
+admin_trust::# [derive (Debug , Clone , Copy)] pub enum Decision < 'a > { Approve (Proof < 'a >) , Refuse , SignOut , }
+admin_trust::# [derive (Debug , Clone , PartialEq , Eq , Default)] # [expect (clippy :: struct_excessive_bools , reason = "each is an independent fact the app shows")] pub struct Access { pub linked : bool , pub trusted : bool , pub password : bool , pub passkey : bool , pub device_secret : bool , pub can_ask : bool , pub approval : Option < Approval > , }
+admin_trust::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Approval { pub id : String , pub state : ApprovalState , pub requested_at : i64 , pub expires_at : i64 , }
+admin_trust::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Trusted { pub id : String , pub name : Option < String > , pub kind : Kind , pub trusted_at : i64 , pub last_active_at : Option < i64 > , pub current : bool , }
+admin_trust::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Waiting { pub id : String , pub device : Option < String > , pub kind : Kind , pub account : String , pub requested_at : i64 , pub expires_at : i64 , }
+admin_trust::const APPROVAL_SECONDS: i64
+admin_trust::const LOCKED_SECONDS: i64
+admin_trust::const MAX_FAILURES: i64
+admin_trust::const OPEN_SECONDS: i64
+admin_trust::const REFUSED_SECONDS: i64
+admin_trust::impl Opened : std :: fmt :: Debug
+admin_trust::impl Opened::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+admin_trust::impl Proof < '_ > : std :: fmt :: Debug
+admin_trust::impl Proof < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+admin_trust::pub struct Opened { pub session : String , pub device_secret : Option < String > , }
+admin_trust::trait AdminTrust< D : Db >
+admin_trust::trait AdminTrust< D : Db >::fn access (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Access , D :: Failure >
+admin_trust::trait AdminTrust< D : Db >::fn account (db : & D :: Conn) -> Result < Option < String > , D :: Failure >
+admin_trust::trait AdminTrust< D : Db >::fn approvers (db : & D :: Conn , now : i64) -> Result < Vec < (String , [u8 ; 32]) > , D :: Failure >
+admin_trust::trait AdminTrust< D : Db >::fn ask (tx : & D :: Tx < '_ > , token : Option < & str > , now : i64) -> Result < Approval , D :: Failure >
+admin_trust::trait AdminTrust< D : Db >::fn decide (store : & D :: Store , token : Option < & str > , id : & str , decision : Decision < '_ > , now : i64 ,) -> Result < Option < [u8 ; 32] > , D :: Failure >
+admin_trust::trait AdminTrust< D : Db >::fn distrust (tx : & D :: Tx < '_ > , id : & str , now : i64) -> Result < () , D :: Failure >
+admin_trust::trait AdminTrust< D : Db >::fn finish (tx : & D :: Tx < '_ > , token : Option < & str > , id : & str , with_secret : bool , now : i64 ,) -> Result < Option < String > , D :: Failure >
+admin_trust::trait AdminTrust< D : Db >::fn link (tx : & D :: Tx < '_ > , owner : Option < & str > , token : Option < & str > , with_secret : bool , now : i64 ,) -> Result < Option < String > , D :: Failure >
+admin_trust::trait AdminTrust< D : Db >::fn linked_accounts (db : & D :: Conn) -> Result < Vec < String > , D :: Failure >
+admin_trust::trait AdminTrust< D : Db >::fn open (store : & D :: Store , token : Option < & str > , proof : Proof < '_ > , new_secret : bool , now : i64 ,) -> Result < Opened , D :: Failure >
+admin_trust::trait AdminTrust< D : Db >::fn trusted (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Vec < Trusted > , D :: Failure >
+admin_trust::trait AdminTrust< D : Db >::fn unlink (tx : & D :: Tx < '_ > , now : i64) -> Result < () , D :: Failure >
+admin_trust::trait AdminTrust< D : Db >::fn waiting (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Vec < Waiting > , D :: Failure >
+contract::devices::fn a_device_is_listed_renamed_and_signed_out_by_its_reader < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Devices < D > + OidcSignIn < D > ,
+contract::devices::fn only_the_linked_reader_can_ask_a_trusted_device < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : AdminTrust < D > + Devices < D > + OidcSignIn < D > ,
 contract::oidc::fn a_due_sign_in_is_confirmed_or_rejected < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : ProviderSessions < D > + OidcSignIn < D > + Reader < D > + Owner < D > ,
 contract::oidc::fn a_pending_sign_in_is_taken_once_with_its_binding < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : OidcSignIn < D > ,
 contract::oidc::fn a_provider_identity_links_to_one_reader < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : OidcSignIn < D > + OwnerReaders < D > ,
@@ -10,6 +43,28 @@ contract::sessions::fn a_key_grant_has_no_session_digest < 'c , D , A > (tx : & 
 contract::sessions::fn a_key_is_created_used_and_revoked < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Keys < D > + Common < D > ,
 contract::sessions::fn a_reader_session_grants_its_reader_until_sign_out < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Reader < D > + OidcSignIn < D > ,
 contract::sessions::fn an_invitation_needs_an_owner_session < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Invitations < D > + Owner < D > + OidcSignIn < D > + Common < D > + crate :: local :: Local < D > ,
+devices::# [derive (Debug , Clone , Copy , Default)] pub struct Agent < 'a > { pub kind : Option < & 'a str > , pub name : Option < & 'a str > , pub user_agent : Option < & 'a str > , }
+devices::# [derive (Debug , Clone , Copy , PartialEq , Eq , Default)] pub enum Kind { # [default] Unknown , Phone , Tablet , Browser , Tv , }
+devices::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Session { SignedIn , SignedOut , SignedOutRemotely , }
+devices::# [derive (Debug , Clone , PartialEq , Eq , Default)] pub struct Described { pub kind : Kind , pub name : Option < String > , }
+devices::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Arrival { pub principal : String , pub device : String , pub described : Described , pub others : bool , }
+devices::# [derive (Debug , Clone , PartialEq , Eq)] pub struct SignedIn { pub id : String , pub name : Option < String > , pub kind : Kind , pub signed_in_at : Option < i64 > , pub last_active_at : Option < i64 > , pub current : bool , }
+devices::const ACTIVE_SECONDS: i64
+devices::const NAME_UNITS: usize
+devices::impl Kind::const fn as_str (self) -> & 'static str
+devices::impl Kind::fn of (text : & str) -> Self
+devices::trait Devices< D : Db >
+devices::trait Devices< D : Db >::fn active (tx : & D :: Tx < '_ > , token : & str , television : bool , described : & Described , now : i64) -> Result < () , D :: Failure >
+devices::trait Devices< D : Db >::fn arrived (tx : & D :: Tx < '_ > , token : & str , replaced : Option < & str > , described : & Described , now : i64 ,) -> Result < Option < Arrival > , D :: Failure >
+devices::trait Devices< D : Db >::fn describe (agent : Agent < '_ >) -> Described
+devices::trait Devices< D : Db >::fn due (db : & D :: Conn , token : & str , television : bool , now : i64) -> Result < bool , D :: Failure >
+devices::trait Devices< D : Db >::fn end (tx : & D :: Tx < '_ > , principal : & str , id : & str , now : i64) -> Result < Option < [u8 ; 32] > , D :: Failure >
+devices::trait Devices< D : Db >::fn end_others (tx : & D :: Tx < '_ > , principal : & str , keep : & [u8 ; 32] , now : i64) -> Result < Vec < [u8 ; 32] > , D :: Failure >
+devices::trait Devices< D : Db >::fn id_of (db : & D :: Conn , session : & [u8 ; 32]) -> Result < Option < String > , D :: Failure >
+devices::trait Devices< D : Db >::fn list (db : & D :: Conn , principal : & str , current : Option < & [u8 ; 32] > , now : i64) -> Result < Vec < SignedIn > , D :: Failure >
+devices::trait Devices< D : Db >::fn rename (tx : & D :: Tx < '_ > , principal : & str , id : & str , name : & str , now : i64) -> Result < () , D :: Failure >
+devices::trait Devices< D : Db >::fn session (db : & D :: Conn , token : & str , now : i64) -> Result < Session , D :: Failure >
+devices::trait Devices< D : Db >::fn session_of (db : & D :: Conn , principal : & str , id : & str , now : i64) -> Result < Option < [u8 ; 32] > , D :: Failure >
 display::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct Candidate { pub id : String , pub name : String , pub expires_at : i64 , }
 display::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct Code { pub id : String , pub code : String , pub proof : String , pub expires_at : i64 , }
 display::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct Device { pub id : String , pub name : String , pub expires_at : i64 , pub permissions : Option < ReaderPermissions > , }
@@ -186,6 +241,7 @@ owner_readers::trait OwnerReaders< D : Db >::fn name (db : & D :: Conn , id : & 
 owner_readers::trait OwnerReaders< D : Db >::fn oidc_linked (db : & D :: Conn , id : & str) -> Result < bool , D :: Failure >
 owner_readers::trait OwnerReaders< D : Db >::fn set_sign_in_email (tx : & D :: Tx < '_ > , id : & str , email : Option < & str > , now : i64) -> Result < bool , D :: Failure >
 owner_readers::trait OwnerReaders< D : Db >::fn sign_in_email (db : & D :: Conn , id : & str) -> Result < Option < String > , D :: Failure >
+passkeys::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Confirmed { pub principal : String , pub session : [u8 ; 32] , }
 passkeys::impl Ceremony : Debug
 passkeys::impl Ceremony::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 passkeys::impl Proof < '_ > : Debug
@@ -196,6 +252,8 @@ passkeys::trait Passkeys< D : Db >
 passkeys::trait Passkeys< D : Db >::fn authenticate (& self , store : & D :: Store , origin : & str , proof : Proof < '_ > , now : i64) -> Result < String , D :: Failure >
 passkeys::trait Passkeys< D : Db >::fn challenge (& self , origin : & str , now : i64) -> Result < Ceremony , D :: Failure >
 passkeys::trait Passkeys< D : Db >::fn clear (& self , store : & D :: Store , token : & str , password : & str , now : i64) -> Result < () , D :: Failure >
+passkeys::trait Passkeys< D : Db >::fn confirm (& self , store : & D :: Store , origin : & str , token : & str , proof : Proof < '_ > , now : i64 ,) -> Result < Confirmed , D :: Failure >
+passkeys::trait Passkeys< D : Db >::fn confirm_challenge (& self , store : & D :: Store , origin : & str , token : & str , now : i64) -> Result < Ceremony , D :: Failure >
 passkeys::trait Passkeys< D : Db >::fn register (& self , store : & D :: Store , origin : & str , token : & str , password : & str , now : i64 ,) -> Result < Ceremony , D :: Failure >
 passkeys::trait Passkeys< D : Db >::fn save (& self , store : & D :: Store , origin : & str , token : & str , proof : Proof < '_ > , now : i64) -> Result < () , D :: Failure >
 permissions::# [expect (clippy :: struct_excessive_bools , reason = "the table's own columns")] # [derive (Debug , Clone , PartialEq , Eq)] pub struct Stored { pub libraries : Option < Vec < String > > , pub download : bool , pub upload : bool , pub metadata : bool , pub intelligence : bool , pub daily_requests : Option < i64 > , pub monthly_requests : Option < i64 > , }

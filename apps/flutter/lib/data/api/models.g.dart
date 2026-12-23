@@ -128,6 +128,54 @@ final class AccountRecoveryCode {
   };
 }
 
+final class AdminAccess {
+  const AdminAccess({
+    required this.linked,
+    required this.trusted,
+    required this.open,
+    required this.canLink,
+    required this.canAsk,
+    required this.password,
+    required this.passkey,
+    required this.deviceSecret,
+    this.approval,
+  });
+
+  factory AdminAccess.fromJson(Json json) => AdminAccess(
+    linked: switch (json['linked']) { final v? => v as bool, _ => throw const FormatException('linked') },
+    trusted: switch (json['trusted']) { final v? => v as bool, _ => throw const FormatException('trusted') },
+    open: switch (json['open']) { final v? => v as bool, _ => throw const FormatException('open') },
+    canLink: switch (json['canLink']) { final v? => v as bool, _ => throw const FormatException('canLink') },
+    canAsk: switch (json['canAsk']) { final v? => v as bool, _ => throw const FormatException('canAsk') },
+    password: switch (json['password']) { final v? => v as bool, _ => throw const FormatException('password') },
+    passkey: switch (json['passkey']) { final v? => v as bool, _ => throw const FormatException('passkey') },
+    deviceSecret: switch (json['deviceSecret']) { final v? => v as bool, _ => throw const FormatException('deviceSecret') },
+    approval: switch (json['approval']) { null => null, final v => AdminApproval.fromJson(v as Json) },
+  );
+
+  final bool linked;
+  final bool trusted;
+  final bool open;
+  final bool canLink;
+  final bool canAsk;
+  final bool password;
+  final bool passkey;
+  final bool deviceSecret;
+  final AdminApproval? approval;
+
+  Json toJson() => {
+    'linked': linked,
+    'trusted': trusted,
+    'open': open,
+    'canLink': canLink,
+    'canAsk': canAsk,
+    'password': password,
+    'passkey': passkey,
+    'deviceSecret': deviceSecret,
+    if (approval != null) 'approval': approval!.toJson(),
+  };
+}
+
 final class AdminAiTasks {
   const AdminAiTasks({
     this.running,
@@ -150,6 +198,122 @@ final class AdminAiTasks {
     if (recent != null) 'recent': [for (final e in recent!) e.toJson()],
     if (readersRunning != null) 'readersRunning': readersRunning!,
   };
+}
+
+final class AdminApproval {
+  const AdminApproval({
+    required this.id,
+    required this.state,
+    required this.requestedAt,
+    required this.expiresAt,
+  });
+
+  factory AdminApproval.fromJson(Json json) => AdminApproval(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    state: switch (json['state']) { final v? => AdminApprovalStatus.fromJson(v), _ => throw const FormatException('state') },
+    requestedAt: switch (json['requestedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('requestedAt') },
+    expiresAt: switch (json['expiresAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('expiresAt') },
+  );
+
+  final String id;
+  final AdminApprovalStatus state;
+  final int requestedAt;
+  final int expiresAt;
+
+  Json toJson() => {
+    'id': id,
+    'state': state.toJson(),
+    'requestedAt': requestedAt,
+    'expiresAt': expiresAt,
+  };
+}
+
+final class AdminApprovalFinish {
+  const AdminApprovalFinish({
+    required this.id,
+    required this.deviceSecret,
+  });
+
+  factory AdminApprovalFinish.fromJson(Json json) => AdminApprovalFinish(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    deviceSecret: switch (json['deviceSecret']) { final v? => v as bool, _ => throw const FormatException('deviceSecret') },
+  );
+
+  final String id;
+  final bool deviceSecret;
+
+  Json toJson() => {
+    'id': id,
+    'deviceSecret': deviceSecret,
+  };
+}
+
+final class AdminApprovalRequest {
+  const AdminApprovalRequest({
+    required this.id,
+    this.device,
+    required this.kind,
+    required this.account,
+    required this.requestedAt,
+    required this.expiresAt,
+  });
+
+  factory AdminApprovalRequest.fromJson(Json json) => AdminApprovalRequest(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    device: switch (json['device']) { null => null, final v => v as String },
+    kind: switch (json['kind']) { final v? => SignedInDeviceKind.fromJson(v), _ => throw const FormatException('kind') },
+    account: switch (json['account']) { final v? => v as String, _ => throw const FormatException('account') },
+    requestedAt: switch (json['requestedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('requestedAt') },
+    expiresAt: switch (json['expiresAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('expiresAt') },
+  );
+
+  final String id;
+  final String? device;
+  final SignedInDeviceKind kind;
+  final String account;
+  final int requestedAt;
+  final int expiresAt;
+
+  Json toJson() => {
+    'id': id,
+    if (device != null) 'device': device!,
+    'kind': kind.toJson(),
+    'account': account,
+    'requestedAt': requestedAt,
+    'expiresAt': expiresAt,
+  };
+}
+
+final class AdminApprovalRequests {
+  const AdminApprovalRequests({
+    required this.requests,
+  });
+
+  factory AdminApprovalRequests.fromJson(Json json) => AdminApprovalRequests(
+    requests: switch (json['requests']) { final v? => [for (final e in v as List) AdminApprovalRequest.fromJson(e as Json)], _ => throw const FormatException('requests') },
+  );
+
+  final List<AdminApprovalRequest> requests;
+
+  Json toJson() => {
+    'requests': [for (final e in requests) e.toJson()],
+  };
+}
+
+enum AdminApprovalStatus {
+  waiting('waiting'),
+  approved('approved'),
+  refused('refused');
+
+  const AdminApprovalStatus(this.wire);
+  final String wire;
+
+  static AdminApprovalStatus fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown AdminApprovalStatus: $value'),
+  );
+
+  String toJson() => wire;
 }
 
 enum AdminCredentialKind {
@@ -211,6 +375,46 @@ final class AdminCredential {
   };
 }
 
+final class AdminDecision {
+  const AdminDecision({
+    required this.decision,
+    this.password,
+    this.deviceSecret,
+  });
+
+  factory AdminDecision.fromJson(Json json) => AdminDecision(
+    decision: switch (json['decision']) { final v? => AdminDecisionChoice.fromJson(v), _ => throw const FormatException('decision') },
+    password: switch (json['password']) { null => null, final v => v as String },
+    deviceSecret: switch (json['deviceSecret']) { null => null, final v => v as String },
+  );
+
+  final AdminDecisionChoice decision;
+  final String? password;
+  final String? deviceSecret;
+
+  Json toJson() => {
+    'decision': decision.toJson(),
+    if (password != null) 'password': password!,
+    if (deviceSecret != null) 'deviceSecret': deviceSecret!,
+  };
+}
+
+enum AdminDecisionChoice {
+  approve('approve'),
+  refuse('refuse'),
+  signOut('sign_out');
+
+  const AdminDecisionChoice(this.wire);
+  final String wire;
+
+  static AdminDecisionChoice fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown AdminDecisionChoice: $value'),
+  );
+
+  String toJson() => wire;
+}
+
 final class AdminDevice {
   const AdminDevice({
     required this.id,
@@ -232,6 +436,22 @@ final class AdminDevice {
     'id': id,
     'name': name_,
     'expiresAt': expiresAt,
+  };
+}
+
+final class AdminDeviceSecret {
+  const AdminDeviceSecret({
+    this.deviceSecret,
+  });
+
+  factory AdminDeviceSecret.fromJson(Json json) => AdminDeviceSecret(
+    deviceSecret: switch (json['deviceSecret']) { null => null, final v => v as String },
+  );
+
+  final String? deviceSecret;
+
+  Json toJson() => {
+    if (deviceSecret != null) 'deviceSecret': deviceSecret!,
   };
 }
 
@@ -670,6 +890,30 @@ final class AdminMetadataJobs {
   };
 }
 
+final class AdminOpenRequest {
+  const AdminOpenRequest({
+    this.password,
+    this.deviceSecret,
+    this.newDeviceSecret,
+  });
+
+  factory AdminOpenRequest.fromJson(Json json) => AdminOpenRequest(
+    password: switch (json['password']) { null => null, final v => v as String },
+    deviceSecret: switch (json['deviceSecret']) { null => null, final v => v as String },
+    newDeviceSecret: switch (json['newDeviceSecret']) { null => null, final v => v as bool },
+  );
+
+  final String? password;
+  final String? deviceSecret;
+  final bool? newDeviceSecret;
+
+  Json toJson() => {
+    if (password != null) 'password': password!,
+    if (deviceSecret != null) 'deviceSecret': deviceSecret!,
+    if (newDeviceSecret != null) 'newDeviceSecret': newDeviceSecret!,
+  };
+}
+
 final class AdminOverview {
   const AdminOverview({
     required this.version,
@@ -779,6 +1023,22 @@ final class AdminReaders {
 
   Json toJson() => {
     'readers': [for (final e in readers) e.toJson()],
+  };
+}
+
+final class AdminTrustRequest {
+  const AdminTrustRequest({
+    required this.deviceSecret,
+  });
+
+  factory AdminTrustRequest.fromJson(Json json) => AdminTrustRequest(
+    deviceSecret: switch (json['deviceSecret']) { final v? => v as bool, _ => throw const FormatException('deviceSecret') },
+  );
+
+  final bool deviceSecret;
+
+  Json toJson() => {
+    'deviceSecret': deviceSecret,
   };
 }
 
@@ -5453,6 +5713,22 @@ final class DeletedScheduleView {
   };
 }
 
+final class DeviceName {
+  const DeviceName({
+    required this.name_,
+  });
+
+  factory DeviceName.fromJson(Json json) => DeviceName(
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+  );
+
+  final String name_;
+
+  Json toJson() => {
+    'name': name_,
+  };
+}
+
 final class DisplayApproval {
   const DisplayApproval({
     required this.code,
@@ -7558,6 +7834,50 @@ final class HomeShelf {
   };
 }
 
+final class HouseholdDevice {
+  const HouseholdDevice({
+    required this.id,
+    this.name_,
+    required this.kind,
+    this.lastActiveAt,
+  });
+
+  factory HouseholdDevice.fromJson(Json json) => HouseholdDevice(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { null => null, final v => v as String },
+    kind: switch (json['kind']) { final v? => SignedInDeviceKind.fromJson(v), _ => throw const FormatException('kind') },
+    lastActiveAt: switch (json['lastActiveAt']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String id;
+  final String? name_;
+  final SignedInDeviceKind kind;
+  final int? lastActiveAt;
+
+  Json toJson() => {
+    'id': id,
+    if (name_ != null) 'name': name_!,
+    'kind': kind.toJson(),
+    if (lastActiveAt != null) 'lastActiveAt': lastActiveAt!,
+  };
+}
+
+final class HouseholdDevices {
+  const HouseholdDevices({
+    required this.devices,
+  });
+
+  factory HouseholdDevices.fromJson(Json json) => HouseholdDevices(
+    devices: switch (json['devices']) { final v? => [for (final e in v as List) HouseholdDevice.fromJson(e as Json)], _ => throw const FormatException('devices') },
+  );
+
+  final List<HouseholdDevice> devices;
+
+  Json toJson() => {
+    'devices': [for (final e in devices) e.toJson()],
+  };
+}
+
 enum IdentitySetupSource {
   environment('environment'),
   admin('admin');
@@ -7768,7 +8088,8 @@ enum InboxItemKind {
   admin('admin'),
   reply('reply'),
   loan('loan'),
-  draft('draft');
+  draft('draft'),
+  security('security');
 
   const InboxItemKind(this.wire);
   final String wire;
@@ -7791,6 +8112,7 @@ final class InboxItem {
     required this.at,
     required this.unread,
     this.waitsFor,
+    this.deviceId,
   });
 
   factory InboxItem.fromJson(Json json) => InboxItem(
@@ -7802,6 +8124,7 @@ final class InboxItem {
     at: switch (json['at']) { final v? => (v as num).toInt(), _ => throw const FormatException('at') },
     unread: switch (json['unread']) { final v? => v as bool, _ => throw const FormatException('unread') },
     waitsFor: switch (json['waitsFor']) { null => null, final v => (v as num).toInt() },
+    deviceId: switch (json['deviceId']) { null => null, final v => v as String },
   );
 
   final String id;
@@ -7812,6 +8135,7 @@ final class InboxItem {
   final int at;
   final bool unread;
   final int? waitsFor;
+  final String? deviceId;
 
   Json toJson() => {
     'id': id,
@@ -7822,6 +8146,7 @@ final class InboxItem {
     'at': at,
     'unread': unread,
     if (waitsFor != null) 'waitsFor': waitsFor!,
+    if (deviceId != null) 'deviceId': deviceId!,
   };
 }
 
@@ -12792,6 +13117,38 @@ final class ServerSettings {
   };
 }
 
+final class SessionState {
+  const SessionState({
+    required this.state,
+  });
+
+  factory SessionState.fromJson(Json json) => SessionState(
+    state: switch (json['state']) { final v? => SessionStatus.fromJson(v), _ => throw const FormatException('state') },
+  );
+
+  final SessionStatus state;
+
+  Json toJson() => {
+    'state': state.toJson(),
+  };
+}
+
+enum SessionStatus {
+  signedIn('signed_in'),
+  signedOut('signed_out'),
+  signedOutRemotely('signed_out_remotely');
+
+  const SessionStatus(this.wire);
+  final String wire;
+
+  static SessionStatus fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown SessionStatus: $value'),
+  );
+
+  String toJson() => wire;
+}
+
 final class SettingInfo {
   const SettingInfo({
     required this.spec,
@@ -13707,6 +14064,80 @@ final class SignInRequest {
     if (username != null) 'username': username!,
     if (password != null) 'password': password!,
     if (invitation != null) 'invitation': invitation!,
+  };
+}
+
+final class SignedInDevice {
+  const SignedInDevice({
+    required this.id,
+    this.name_,
+    required this.kind,
+    this.signedInAt,
+    this.lastActiveAt,
+    required this.current,
+    this.reading,
+  });
+
+  factory SignedInDevice.fromJson(Json json) => SignedInDevice(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { null => null, final v => v as String },
+    kind: switch (json['kind']) { final v? => SignedInDeviceKind.fromJson(v), _ => throw const FormatException('kind') },
+    signedInAt: switch (json['signedInAt']) { null => null, final v => (v as num).toInt() },
+    lastActiveAt: switch (json['lastActiveAt']) { null => null, final v => (v as num).toInt() },
+    current: switch (json['current']) { final v? => v as bool, _ => throw const FormatException('current') },
+    reading: switch (json['reading']) { null => null, final v => v as String },
+  );
+
+  final String id;
+  final String? name_;
+  final SignedInDeviceKind kind;
+  final int? signedInAt;
+  final int? lastActiveAt;
+  final bool current;
+  final String? reading;
+
+  Json toJson() => {
+    'id': id,
+    if (name_ != null) 'name': name_!,
+    'kind': kind.toJson(),
+    if (signedInAt != null) 'signedInAt': signedInAt!,
+    if (lastActiveAt != null) 'lastActiveAt': lastActiveAt!,
+    'current': current,
+    if (reading != null) 'reading': reading!,
+  };
+}
+
+enum SignedInDeviceKind {
+  unknown('unknown'),
+  phone('phone'),
+  tablet('tablet'),
+  browser('browser'),
+  tv('tv');
+
+  const SignedInDeviceKind(this.wire);
+  final String wire;
+
+  static SignedInDeviceKind fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown SignedInDeviceKind: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class SignedInDevices {
+  const SignedInDevices({
+    required this.devices,
+  });
+
+  factory SignedInDevices.fromJson(Json json) => SignedInDevices(
+    devices: switch (json['devices']) { final v? => [for (final e in v as List) SignedInDevice.fromJson(e as Json)], _ => throw const FormatException('devices') },
+  );
+
+  final List<SignedInDevice> devices;
+
+  Json toJson() => {
+    'devices': [for (final e in devices) e.toJson()],
   };
 }
 
@@ -14846,6 +15277,62 @@ final class TrialChoice {
   Json toJson() => {
     'id': id,
     'label': label,
+  };
+}
+
+final class TrustedAdminDevice {
+  const TrustedAdminDevice({
+    required this.id,
+    this.name_,
+    required this.kind,
+    required this.trustedAt,
+    this.lastActiveAt,
+    required this.current,
+  });
+
+  factory TrustedAdminDevice.fromJson(Json json) => TrustedAdminDevice(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { null => null, final v => v as String },
+    kind: switch (json['kind']) { final v? => SignedInDeviceKind.fromJson(v), _ => throw const FormatException('kind') },
+    trustedAt: switch (json['trustedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('trustedAt') },
+    lastActiveAt: switch (json['lastActiveAt']) { null => null, final v => (v as num).toInt() },
+    current: switch (json['current']) { final v? => v as bool, _ => throw const FormatException('current') },
+  );
+
+  final String id;
+  final String? name_;
+  final SignedInDeviceKind kind;
+  final int trustedAt;
+  final int? lastActiveAt;
+  final bool current;
+
+  Json toJson() => {
+    'id': id,
+    if (name_ != null) 'name': name_!,
+    'kind': kind.toJson(),
+    'trustedAt': trustedAt,
+    if (lastActiveAt != null) 'lastActiveAt': lastActiveAt!,
+    'current': current,
+  };
+}
+
+final class TrustedAdminDevices {
+  const TrustedAdminDevices({
+    this.account,
+    required this.devices,
+  });
+
+  factory TrustedAdminDevices.fromJson(Json json) => TrustedAdminDevices(
+    account: switch (json['account']) { null => null, final v => v as String },
+    devices: switch (json['devices']) { final v? => [for (final e in v as List) TrustedAdminDevice.fromJson(e as Json)], _ => throw const FormatException('devices') },
+  );
+
+  final String? account;
+  final List<TrustedAdminDevice> devices;
+
+  Json toJson() => {
+    if (account != null) 'account': account!,
+    'devices': [for (final e in devices) e.toJson()],
   };
 }
 
