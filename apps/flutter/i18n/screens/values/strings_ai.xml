@@ -292,6 +292,7 @@
     <string name="ai_book_forget_all_title">Forget everything about this book?</string>
     <string name="ai_book_by_you">Corrected by you</string>
     <string name="ai_book_known_later">More will show as you read on.</string>
+    <string name="ai_book_known_only_later">WordPerch is keeping something from later in this book. It will show here as you read on.</string>
     <string name="ai_book_marks">Highlights and notes</string>
     <string name="ai_book_chapter">Chapter %1$s</string>
     <string name="ai_book_forget_all_body">Nothing said in these chats so far will be learned from again. The chats stay, and new questions can teach WordPerch something new. This can’t be undone.</string>
