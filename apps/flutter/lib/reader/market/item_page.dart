@@ -88,7 +88,10 @@ class _PluginItemPageState extends State<PluginItemPage> {
     final everything = await ownerDecision(
       context,
       w.marketRemoveTitle(item.name_),
-      item.isAi ? w.marketRemoveAi : w.marketRemovePlain,
+      [
+        ?item.stops,
+        item.isAi ? w.marketRemoveAi : w.marketRemovePlain,
+      ].join('\n\n'),
       item.isAi ? w.marketRemoveDelete : w.marketRemoveDeleteData,
       alternative: item.isAi ? w.marketRemoveKeep : w.marketRemoveKeepData,
       destructive: true,
@@ -105,6 +108,31 @@ class _PluginItemPageState extends State<PluginItemPage> {
       return;
     }
     setState(() => _signIn = null);
+  }
+
+  Future<void> _switch(
+    MarketplaceItem item,
+    LiveState<MarketplaceItem> live,
+  ) async {
+    final off = item.state == MarketplaceState.off;
+    final stops = item.stops;
+    if (!off && stops != null) {
+      final w = context.words;
+      final agreed = await confirm(
+        context,
+        w.marketTurnOffTitle(item.name_),
+        stops,
+        w.marketTurnOff,
+      );
+      if (!agreed || !mounted) return;
+    }
+    await live.change(() async {
+      await shop.api.call(
+        off ? Operation.adminPluginEnable : Operation.adminPluginDisable,
+        path: {'id': item.id},
+      );
+      return null;
+    });
   }
 
   @override
@@ -242,17 +270,7 @@ class _PluginItemPageState extends State<PluginItemPage> {
           off ? w.marketTurnOn : w.marketTurnOff,
           tint: Tones.of(context).accent,
           disclosure: false,
-          onTap: live.changing
-              ? null
-              : () => live.change(() async {
-                  await shop.api.call(
-                    off
-                        ? Operation.adminPluginEnable
-                        : Operation.adminPluginDisable,
-                    path: {'id': item.id},
-                  );
-                  return null;
-                }),
+          onTap: live.changing ? null : () => unawaited(_switch(item, live)),
         ),
       PhoneRow(
         w.commonRemove,

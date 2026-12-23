@@ -13,6 +13,7 @@ export '../data/api/models.g.dart'
         MarketplaceStepState,
         PluginChange,
         PluginChangeHow,
+        PluginNeed,
         PluginPayer,
         PluginUpdate,
         PluginUpdateFailure,
@@ -42,6 +43,13 @@ extension MarketplaceItemFacts on MarketplaceItem {
       state != MarketplaceState.installing &&
       state != MarketplaceState.stopped;
 
+  bool get runs => switch (state) {
+    MarketplaceState.installed ||
+    MarketplaceState.update ||
+    MarketplaceState.needsSettings => installed != null,
+    _ => false,
+  };
+
   bool get isInstalling => state == MarketplaceState.installing;
 
   bool get ownFile => installed != null && registry == null && !reviewed;
@@ -62,6 +70,11 @@ extension MarketplaceItemFacts on MarketplaceItem {
 
   MarketplaceAction allowed(PluginPowers powers) =>
       next.installs && !powers.install ? MarketplaceAction.open : next;
+}
+
+extension PluginNeedFacts on PluginNeed {
+  bool get off => state == MarketplaceState.off;
+  bool get missing => state == MarketplaceState.get;
 }
 
 extension MarketplaceProgressFacts on MarketplaceProgress {

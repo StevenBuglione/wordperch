@@ -6,6 +6,7 @@ import '../../data/setup.dart';
 import '../../data/setup_books.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import '../market/part.dart';
 import '../phone_sign_in.dart';
 import '../settings/phone_rows.dart';
 import 'problem.dart';
@@ -99,6 +100,11 @@ class _BooksStepState extends State<BooksStep> {
     if (mounted) reveal(result);
   });
 
+  Future<void> chooseKavita() => run(() async {
+    final ready = await addPartById(context, widget.session.api, kavitaPlugin);
+    if (ready && mounted) show(_Books.kavita);
+  });
+
   Future<void> connect() => run(() async {
     final session = widget.session;
     await session.connect(address.text, key.text);
@@ -166,7 +172,7 @@ class _BooksStepState extends State<BooksStep> {
           w.setupPhoneBooksKavita,
           subtitle: w.setupPhoneBooksKavitaNote,
           leading: const PreferenceIcon('connections', Icons.link),
-          onTap: busy ? null : () => show(_Books.kavita),
+          onTap: busy ? null : chooseKavita,
         ),
       ], indent: 64),
     ],

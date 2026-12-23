@@ -5290,5 +5290,73 @@
   "focusTurnEnd": {
     "en": "The End",
     "es": "Fin"
+  },
+  "marketTurnOffTitle": {
+    "en": "Turn off %1$s?",
+    "es": "¿Desactivar %1$s?"
+  },
+  "partInstallTitle": {
+    "en": "Install %1$s first",
+    "es": "Instala antes %1$s"
+  },
+  "partInstallBody": {
+    "en": "It’s a plugin. You can turn it off or remove it later under Plugins.",
+    "es": "Es un complemento. Puedes desactivarlo o quitarlo después en Complementos."
+  },
+  "partInstall": {
+    "en": "Install and continue",
+    "es": "Instalar y continuar"
+  },
+  "partTurnOnTitle": {
+    "en": "Turn on %1$s first",
+    "es": "Activa antes %1$s"
+  },
+  "partTurnOnBody": {
+    "en": "This needs the plugin, and it’s turned off. Nothing else changes when you turn it on.",
+    "es": "Esto necesita el complemento, que está desactivado. Al activarlo no cambia nada más."
+  },
+  "partTurnOn": {
+    "en": "Turn on and continue",
+    "es": "Activar y continuar"
+  },
+  "partOpen": {
+    "en": "Open it in Plugins",
+    "es": "Abrir en Complementos"
+  },
+  "partOpenBody": {
+    "en": "Its page under Plugins says what’s wrong.",
+    "es": "Su página en Complementos indica qué ocurre."
+  },
+  "partNowhere": {
+    "en": "Your server can’t offer this plugin right now. Try again in a moment.",
+    "es": "Tu servidor no puede ofrecer este complemento ahora. Vuelve a intentarlo en un momento."
+  },
+  "partMissing": {
+    "en": "%1$s isn’t installed",
+    "es": "%1$s no está instalado"
+  },
+  "partOff": {
+    "en": "%1$s is turned off",
+    "es": "%1$s está desactivado"
+  },
+  "partStopped": {
+    "en": "%1$s isn’t working",
+    "es": "%1$s no funciona"
+  },
+  "copiesPluginNote": {
+    "en": "New backups aren’t being copied. The copies already made stay where they are.",
+    "es": "Las copias de seguridad nuevas no se envían. Las que ya se enviaron siguen donde están."
+  },
+  "copiesFaultPlugin": {
+    "en": "The S3 storage plugin isn’t running. Turn it on or install it under Plugins.",
+    "es": "El complemento de almacenamiento S3 no está funcionando. Actívalo o instálalo en Complementos."
+  },
+  "libraryPluginNote": {
+    "en": "Its books won’t open until it’s back, except copies already saved on this server. Reading progress, notes and accounts are kept.",
+    "es": "Sus libros no se abrirán hasta que vuelva, salvo las copias ya guardadas en este servidor. Se conservan el progreso, las notas y las cuentas."
+  },
+  "adminVoicePlugin": {
+    "en": "Live voice through your own service needs its plugin. The address and key are kept.",
+    "es": "La voz en directo con tu propio servicio necesita su complemento. La dirección y la clave se conservan."
   }
 }

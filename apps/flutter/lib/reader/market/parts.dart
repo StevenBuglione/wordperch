@@ -19,6 +19,9 @@ class MarketIcon extends StatelessWidget {
   static (IconData, Color) _drawn(String name) => switch (name) {
     'stump' => (Icons.library_books_outlined, const Color(0xffff8b12)),
     'open_library' => (Icons.menu_book_outlined, const Color(0xff3979ea)),
+    'kavita' => (Icons.menu_book_outlined, const Color(0xff4ac694)),
+    's3_storage' => (Icons.cloud_outlined, const Color(0xff2f80ed)),
+    'voice_service' => (Icons.mic_none, const Color(0xff8b5cf6)),
     'voice' => (Icons.graphic_eq, const Color(0xffef3261)),
     _ => (Icons.extension_outlined, const Color(0xff00a5b9)),
   };

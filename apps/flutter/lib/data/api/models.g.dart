@@ -818,6 +818,7 @@ final class AdminLibrary {
     this.accounts = false,
     this.readerAccounts = false,
     this.linkedReaders = 0,
+    this.plugin,
   });
 
   factory AdminLibrary.fromJson(Json json) => AdminLibrary(
@@ -831,6 +832,7 @@ final class AdminLibrary {
     accounts: switch (json['accounts']) { null => false, final v => v as bool },
     readerAccounts: switch (json['readerAccounts']) { null => false, final v => v as bool },
     linkedReaders: switch (json['linkedReaders']) { null => 0, final v => (v as num).toInt() },
+    plugin: switch (json['plugin']) { null => null, final v => PluginNeed.fromJson(v as Json) },
   );
 
   final String id;
@@ -843,6 +845,7 @@ final class AdminLibrary {
   final bool accounts;
   final bool readerAccounts;
   final int linkedReaders;
+  final PluginNeed? plugin;
 
   Json toJson() => {
     'id': id,
@@ -855,6 +858,7 @@ final class AdminLibrary {
     'accounts': accounts,
     'readerAccounts': readerAccounts,
     'linkedReaders': linkedReaders,
+    if (plugin != null) 'plugin': plugin!.toJson(),
   };
 }
 
@@ -9688,6 +9692,7 @@ final class LibraryKind {
     required this.example,
     this.credential,
     this.accounts = false,
+    this.plugin,
   });
 
   factory LibraryKind.fromJson(Json json) => LibraryKind(
@@ -9697,6 +9702,7 @@ final class LibraryKind {
     example: switch (json['example']) { final v? => v as String, _ => throw const FormatException('example') },
     credential: switch (json['credential']) { null => null, final v => v as String },
     accounts: switch (json['accounts']) { null => false, final v => v as bool },
+    plugin: switch (json['plugin']) { null => null, final v => PluginNeed.fromJson(v as Json) },
   );
 
   final String id;
@@ -9705,6 +9711,7 @@ final class LibraryKind {
   final String example;
   final String? credential;
   final bool accounts;
+  final PluginNeed? plugin;
 
   Json toJson() => {
     'id': id,
@@ -9713,6 +9720,7 @@ final class LibraryKind {
     'example': example,
     if (credential != null) 'credential': credential!,
     'accounts': accounts,
+    if (plugin != null) 'plugin': plugin!.toJson(),
   };
 }
 
@@ -9884,6 +9892,7 @@ final class MarketplaceItem {
     required this.gets,
     required this.know,
     required this.sees,
+    this.stops,
     this.data,
     required this.permissions,
     required this.reviewed,
@@ -9908,6 +9917,7 @@ final class MarketplaceItem {
     gets: switch (json['gets']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('gets') },
     know: switch (json['know']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('know') },
     sees: switch (json['sees']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('sees') },
+    stops: switch (json['stops']) { null => null, final v => v as String },
     data: switch (json['data']) { null => null, final v => PluginData.fromJson(v as Json) },
     permissions: switch (json['permissions']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('permissions') },
     reviewed: switch (json['reviewed']) { final v? => v as bool, _ => throw const FormatException('reviewed') },
@@ -9931,6 +9941,7 @@ final class MarketplaceItem {
   final List<String> gets;
   final List<String> know;
   final List<String> sees;
+  final String? stops;
   final PluginData? data;
   final List<String> permissions;
   final bool reviewed;
@@ -9954,6 +9965,7 @@ final class MarketplaceItem {
     'gets': gets,
     'know': know,
     'sees': sees,
+    if (stops != null) 'stops': stops!,
     if (data != null) 'data': data!.toJson(),
     'permissions': permissions,
     'reviewed': reviewed,
@@ -12354,6 +12366,34 @@ final class PluginList {
     'plugins': [for (final e in plugins) e.toJson()],
     'retainedAfterUnload': retainedAfterUnload,
     if (developer != null) 'developer': developer!.toJson(),
+  };
+}
+
+final class PluginNeed {
+  const PluginNeed({
+    required this.id,
+    required this.name_,
+    required this.state,
+    this.problem,
+  });
+
+  factory PluginNeed.fromJson(Json json) => PluginNeed(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    state: switch (json['state']) { final v? => MarketplaceState.fromJson(v), _ => throw const FormatException('state') },
+    problem: switch (json['problem']) { null => null, final v => v as String },
+  );
+
+  final String id;
+  final String name_;
+  final MarketplaceState state;
+  final String? problem;
+
+  Json toJson() => {
+    'id': id,
+    'name': name_,
+    'state': state.toJson(),
+    if (problem != null) 'problem': problem!,
   };
 }
 
@@ -15582,6 +15622,7 @@ final class ServerBackups {
     this.restore,
     this.storage,
     this.fetching,
+    this.storagePlugin,
   });
 
   factory ServerBackups.fromJson(Json json) => ServerBackups(
@@ -15592,6 +15633,7 @@ final class ServerBackups {
     restore: switch (json['restore']) { null => null, final v => RestoreStatus.fromJson(v as Json) },
     storage: switch (json['storage']) { null => null, final v => BackupStorage.fromJson(v as Json) },
     fetching: switch (json['fetching']) { null => null, final v => CopyFetch.fromJson(v as Json) },
+    storagePlugin: switch (json['storagePlugin']) { null => null, final v => PluginNeed.fromJson(v as Json) },
   );
 
   final List<SavedBackup> backups;
@@ -15601,6 +15643,7 @@ final class ServerBackups {
   final RestoreStatus? restore;
   final BackupStorage? storage;
   final CopyFetch? fetching;
+  final PluginNeed? storagePlugin;
 
   Json toJson() => {
     'backups': [for (final e in backups) e.toJson()],
@@ -15610,6 +15653,7 @@ final class ServerBackups {
     if (restore != null) 'restore': restore!.toJson(),
     if (storage != null) 'storage': storage!.toJson(),
     if (fetching != null) 'fetching': fetching!.toJson(),
+    if (storagePlugin != null) 'storagePlugin': storagePlugin!.toJson(),
   };
 }
 
@@ -19601,6 +19645,7 @@ final class VoiceService {
     this.agent,
     required this.agents,
     this.ownerVoices,
+    this.plugin,
   });
 
   factory VoiceService.fromJson(Json json) => VoiceService(
@@ -19612,6 +19657,7 @@ final class VoiceService {
     agent: switch (json['agent']) { null => null, final v => v as String },
     agents: switch (json['agents']) { final v? => [for (final e in v as List) VoiceAgentName.fromJson(e as Json)], _ => throw const FormatException('agents') },
     ownerVoices: switch (json['ownerVoices']) { null => null, final v => [for (final e in v as List) OwnerVoice.fromJson(e as Json)] },
+    plugin: switch (json['plugin']) { null => null, final v => PluginNeed.fromJson(v as Json) },
   );
 
   final String address;
@@ -19622,6 +19668,7 @@ final class VoiceService {
   final String? agent;
   final List<VoiceAgentName> agents;
   final List<OwnerVoice>? ownerVoices;
+  final PluginNeed? plugin;
 
   Json toJson() => {
     'address': address,
@@ -19632,6 +19679,7 @@ final class VoiceService {
     if (agent != null) 'agent': agent!,
     'agents': [for (final e in agents) e.toJson()],
     if (ownerVoices != null) 'ownerVoices': [for (final e in ownerVoices!) e.toJson()],
+    if (plugin != null) 'plugin': plugin!.toJson(),
   };
 }
 

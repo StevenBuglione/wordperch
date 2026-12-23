@@ -1,4 +1,5 @@
 import 'backup_storage.dart';
+import 'marketplace.dart';
 import 'wire_values.dart';
 
 enum BackupOrigin { manual, nightly, beforeRestore }
@@ -34,6 +35,10 @@ class ServerBackups {
         final Json storage => BackupStorage.from(storage),
         _ => null,
       },
+      storagePlugin = switch (data['storagePlugin']) {
+        final Json need => PluginNeed.fromJson(need),
+        _ => null,
+      },
       fetching = CopyShare.from(data['fetching'] as Json?),
       unfetched = CopyTrouble.from(data['fetching'] as Json?);
 
@@ -41,6 +46,7 @@ class ServerBackups {
   final Json? running, failed, restore;
   final bool nightly, copies;
   final BackupStorage? storage;
+  final PluginNeed? storagePlugin;
   final CopyShare? fetching;
   final CopyTrouble? unfetched;
 
