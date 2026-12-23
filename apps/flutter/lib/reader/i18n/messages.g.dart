@@ -2511,7 +2511,6 @@ class ReaderStrings {
   String notebookLookMoreScraps(int count, Object? v1) => _language == 'es' ? (count == 1 ? "Y $v1 más" : "Y $v1 más") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦Åñđ $v1 ɱöŕé ŏñé⟧" : "⟦Åñđ $v1 ɱöŕé ŏñé⟧") : (count == 1 ? "And $v1 more" : "And $v1 more");
   String get notebookLookNotYet => _language == 'es' ? "Aún no aparece en el libro." : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ îñ ţĥé ƀööķ ýéţ. ŏñé ţŵ⟧" : "Not in the book yet.";
   String notebookLookOpenSource(Object? v1) => _language == 'es' ? "Abrir: $v1" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ: $v1 ŏñ⟧" : "Open: $v1";
-  String notebookLookPeople(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 nota sobre personas" : "$v1 notas sobre personas") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 ñöţé åƀöûţ þéöþļé ŏñé ţ⟧" : "⟦$v1 ñöţéš åƀöûţ þéöþļé ŏñé ţŵ⟧") : (count == 1 ? "$v1 note about people" : "$v1 notes about people");
   String get notebookLookPerson => _language == 'es' ? "Personas" : kDebugMode && _language == 'en-XA' ? "⟦Þéöþļé ŏñ⟧" : "People";
   String get notebookLookPutBack => _language == 'es' ? "Todo vuelve a estar como lo dejaste" : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķ ţö ĥöŵ ýöû ļéƒţ îţ ŏñé ţŵŏ⟧" : "Back to how you left it";
   String get notebookLookQuestion => _language == 'es' ? "Pregunta" : kDebugMode && _language == 'en-XA' ? "⟦Ǫûéšţîöñ ŏñ⟧" : "Question";

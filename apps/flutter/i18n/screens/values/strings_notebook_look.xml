@@ -48,10 +48,6 @@
         <item quantity="one">%1$d idea</item>
         <item quantity="other">%1$d ideas</item>
     </plurals>
-    <plurals name="notebook_look_people">
-        <item quantity="one">%1$d note about people</item>
-        <item quantity="other">%1$d notes about people</item>
-    </plurals>
     <plurals name="notebook_look_questions">
         <item quantity="one">%1$d question</item>
         <item quantity="other">%1$d questions</item>

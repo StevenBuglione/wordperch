@@ -74,8 +74,6 @@ class ReaderNotebookCopy implements NotebookCopy {
   String tidiedInto(TidyCount count) {
     final parts = [
       if (count.ideas > 0) words.notebookLookIdeas(count.ideas, count.ideas),
-      if (count.people > 0)
-        words.notebookLookPeople(count.people, count.people),
       if (count.questions > 0)
         words.notebookLookQuestions(count.questions, count.questions),
     ];

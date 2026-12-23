@@ -1,3 +1,4 @@
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../reader/i18n/language.dart';
@@ -6,10 +7,14 @@ import '../../ui/glass_surface.dart';
 import '../../ui/notebook/visuals/book_map_view.dart';
 import '../../ui/notebook/visuals/finished_book_body.dart';
 import '../../ui/notebook/visuals/look.dart';
+import '../../ui/notebook/visuals/spoken_line.dart';
 import '../../ui/press.dart';
 import 'ground.dart';
+import 'parts.dart';
 import 'sample.dart';
 import 'words.dart';
+
+typedef SpokenArrival = ({String words, WordsArrival arrival});
 
 enum ReviewPart { whole, tidy, quiet, talk, layout }
 
@@ -29,6 +34,7 @@ class ReviewState extends ChangeNotifier {
   double scale;
   final map = BookMapController();
   final scroll = ScrollController();
+  final spoken = ValueNotifier<List<SpokenArrival>>(const []);
   final cue = ValueNotifier<({String name, int turn})>((name: '', turn: 0));
 
   NotebookSample get sample =>
@@ -52,6 +58,7 @@ class ReviewState extends ChangeNotifier {
     switch (name) {
       case 'book':
         book = value;
+        spoken.value = const [];
         map
           ..chosen = null
           ..chapter = null;
@@ -67,6 +74,9 @@ class ReviewState extends ChangeNotifier {
         return map.turnTo(int.parse(value));
       case 'choose':
         return map.choose(value);
+      case 'slow':
+        timeDilation = double.parse(value);
+        return;
       case 'scroll':
         return scroll.jumpTo(
           double.parse(value).clamp(0, scroll.position.maxScrollExtent),
@@ -95,7 +105,7 @@ class ReviewPage extends StatelessWidget {
         children: [
           SampleGround(look, tint),
           CustomScrollView(
-            key: ValueKey((review.book, review.part)),
+            key: ValueKey((review.book, review.part, review.paper)),
             controller: review.scroll,
             slivers: [
               const SliverToBoxAdapter(child: SizedBox(height: 118)),
@@ -103,6 +113,12 @@ class ReviewPage extends StatelessWidget {
               const SliverToBoxAdapter(child: SizedBox(height: 150)),
             ],
           ),
+          if (review.part == ReviewPart.talk || review.part == ReviewPart.tidy)
+            StandInLight(
+              review,
+              look,
+              key: ValueKey((review.book, review.part)),
+            ),
           if (!review.bare) _Controls(review, look),
         ],
       ),
@@ -116,7 +132,13 @@ class ReviewPage extends StatelessWidget {
     NotebookSample sample,
     CoverTint tint,
   ) => switch (review.part) {
-    _ => [
+    ReviewPart.talk => [_boxed(TalkPart(review, look: look, tint: tint))],
+    ReviewPart.tidy ||
+    ReviewPart.quiet => [_boxed(TidyPart(review, tint: tint, copy: copy))],
+    ReviewPart.layout => [
+      _boxed(LayoutPart(review, look: look, tint: tint, copy: copy)),
+    ],
+    ReviewPart.whole => [
       FinishedBookBody(
         book: sample.finished,
         tint: tint,
@@ -137,6 +159,11 @@ class ReviewPage extends StatelessWidget {
     ],
   };
 }
+
+Widget _boxed(Widget child) => SliverPadding(
+  padding: const EdgeInsets.symmetric(horizontal: NotebookLook.margin),
+  sliver: SliverToBoxAdapter(child: child),
+);
 
 class _Controls extends StatelessWidget {
   const _Controls(this.review, this.look);

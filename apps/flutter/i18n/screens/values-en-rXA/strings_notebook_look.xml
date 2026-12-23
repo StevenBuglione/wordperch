@@ -49,10 +49,6 @@
         <item quantity="one">⟦%1$d îđéå ŏñ⟧</item>
         <item quantity="other">⟦%1$d îđéåš ŏñ⟧</item>
     </plurals>
-    <plurals name="notebook_look_people">
-        <item quantity="one">⟦%1$d ñöţé åƀöûţ þéöþļé ŏñé ţ⟧</item>
-        <item quantity="other">⟦%1$d ñöţéš åƀöûţ þéöþļé ŏñé ţŵ⟧</item>
-    </plurals>
     <plurals name="notebook_look_questions">
         <item quantity="one">⟦%1$d ǫûéšţîöñ ŏñé⟧</item>
         <item quantity="other">⟦%1$d ǫûéšţîöñš ŏñé⟧</item>

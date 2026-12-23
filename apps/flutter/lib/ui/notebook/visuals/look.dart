@@ -154,14 +154,24 @@ class NotebookLook {
     border: Border.all(color: edge),
   );
 
-  BoxDecoration tinted(Color color, {double radius = 24}) => BoxDecoration(
+  TextStyle get onTint =>
+      small.copyWith(color: Color.lerp(quiet, ink, paper ? .55 : .62));
+
+  BoxDecoration tinted(
+    Color color, {
+    double radius = 24,
+    double strength = 1,
+  }) => BoxDecoration(
     borderRadius: BorderRadius.circular(radius),
     gradient: LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
       colors: [
-        Color.alphaBlend(color.withValues(alpha: paper ? .26 : .34), surface),
-        Color.alphaBlend(color.withValues(alpha: paper ? .10 : .10), surface),
+        Color.alphaBlend(
+          color.withValues(alpha: (paper ? .26 : .34) * strength),
+          surface,
+        ),
+        Color.alphaBlend(color.withValues(alpha: .10 * strength), surface),
       ],
     ),
     border: Border.all(color: edge),

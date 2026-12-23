@@ -6,6 +6,12 @@ class Scrap {
   const Scrap(this.id, this.words, this.source);
   final String id, words;
   final NoteSource source;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Scrap && other.id == id && other.words == words;
+  @override
+  int get hashCode => Object.hash(id, words);
 }
 
 enum TidiedKind { idea, person, question }
@@ -23,13 +29,25 @@ class TidiedNote {
   final TidiedKind kind;
   final Set<String> from;
   final String? about, linkedTo;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TidiedNote &&
+      other.id == id &&
+      other.kind == kind &&
+      other.title == title &&
+      other.about == about &&
+      other.linkedTo == linkedTo &&
+      other.from.length == from.length &&
+      other.from.containsAll(from);
+  @override
+  int get hashCode => Object.hash(id, kind, title, about, linkedTo);
 }
 
-typedef TidyCount = ({int ideas, int people, int questions, int scraps});
+typedef TidyCount = ({int ideas, int questions, int scraps});
 
 TidyCount countTidied(List<TidiedNote> notes, int scraps) => (
-  ideas: notes.where((note) => note.kind == TidiedKind.idea).length,
-  people: notes.where((note) => note.kind == TidiedKind.person).length,
+  ideas: notes.where((note) => note.kind != TidiedKind.question).length,
   questions: notes.where((note) => note.kind == TidiedKind.question).length,
   scraps: scraps,
 );
@@ -92,15 +110,17 @@ class TidyScore {
       final own = [
         for (final (scrap, group) in cast.groups.indexed)
           if (group == i) scrap,
+        if (i == count - 1 && cast.waiting > 0) cast.scraps.length,
       ];
       final gathered = own.isEmpty ? .16 : .54 + (own.length - 1) * gap;
       acts.add((start: at, rise: at + gathered, scraps: own));
       at += gathered + .46;
     }
-    return TidyScore._(acts, at + .5);
+    final late = math.max(0, notes - count) * lag;
+    return TidyScore._(acts, at + .5 + late);
   }
 
-  static const gap = .10, fly = .76, rise = .75;
+  static const gap = .10, fly = .76, rise = .75, lag = .09;
 
   final List<Act> acts;
   final double length;
