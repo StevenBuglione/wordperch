@@ -790,12 +790,6 @@ class NotePageViewState extends State<NotePageView>
             _ => 6,
           },
         ),
-        padding: prompt
-            ? const EdgeInsets.symmetric(horizontal: 6)
-            : EdgeInsets.fromLTRB(10, 5, switch (held.kind) {
-                LineKind.picture || LineKind.divider => 10,
-                _ => 24,
-              }, 6),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(prompt ? 28 : 16),
           color: chosen && !prompt
@@ -803,21 +797,25 @@ class NotePageViewState extends State<NotePageView>
               : look.tone.ink.withValues(alpha: 0),
           border: Border.all(
             strokeAlign: BorderSide.strokeAlignOutside,
-            color: look.tone.ink.withValues(alpha: chosen ? .15 : 0),
+            color: look.tone.ink.withValues(alpha: chosen && !prompt ? .15 : 0),
           ),
         ),
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            line,
+            Padding(
+              padding: prompt
+                  ? const EdgeInsets.symmetric(horizontal: 6)
+                  : EdgeInsets.fromLTRB(10, 5, switch (held.kind) {
+                      LineKind.picture || LineKind.divider => 10,
+                      _ => 24,
+                    }, 6),
+              child: line,
+            ),
             if (chosen)
               PositionedDirectional(
-                end: prompt
-                    ? -4
-                    : held.kind == LineKind.picture
-                    ? -10
-                    : -24,
-                top: prompt ? 0 : -5,
+                end: prompt ? 2 : 0,
+                top: 0,
                 child: _Grip(
                   index,
                   look.tone.ink,
@@ -827,12 +825,8 @@ class NotePageViewState extends State<NotePageView>
               )
             else if (held.byAgent)
               PositionedDirectional(
-                end: prompt
-                    ? 8
-                    : held.kind == LineKind.picture
-                    ? -4
-                    : -18,
-                top: prompt ? 12 : 9,
+                end: prompt ? 14 : 6,
+                top: prompt ? 12 : 14,
                 child: Semantics(
                   label: w.pagesByWordPerch,
                   child: Container(

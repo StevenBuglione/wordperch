@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/notebook/page_desk.dart';
 import 'package:wordperch_playground/data/notebook/page_writer.dart';
 import 'package:wordperch_playground/domain/notebook/block.dart';
+import 'package:wordperch_playground/reader/notebook/page/picture.dart';
 import 'package:wordperch_playground/reader/notebook/page/tools.dart';
 import 'package:wordperch_playground/reader/notebook/page/view.dart';
 import 'package:wordperch_playground/reader/notebook/stage.dart';
@@ -148,6 +149,89 @@ void main() {
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await tour.settle(20);
       expect((await desk.home()).recent.length, before);
+    });
+  });
+
+  testWidgets('search finds words on pages and in older highlights', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, screen: const Size(422, 884), (tour) async {
+      await tour.visit(['notebook']);
+      await tour.tap('Search your notebook');
+      await tour.settle();
+      await tester.enterText(find.byType(EditableText), 'wider');
+      await tour.settle(20);
+      expect(find.text('Why Mara trusts the map'), findsOneWidget);
+      await tester.enterText(find.byType(EditableText), 'glasshouse');
+      await tour.settle(20);
+      expect(find.text('Highlights and notes'), findsOneWidget);
+    });
+  });
+
+  testWidgets('a line moves, links and goes without dragging', (tester) async {
+    await open(tester, 'trust', (tour, desk) async {
+      Future<void> grip(String line) async {
+        await tester.tapAt(
+          tester.getTopLeft(
+                find.textContaining(line, findRichText: true).first,
+              ) +
+              const Offset(20, 10),
+        );
+        await tour.settle();
+        await tour.tap('Move or change this line');
+      }
+
+      final moved = blocks()[5].id;
+      await grip('Low tide comes');
+      await tour.tap('Move up');
+      expect(blocks()[4].id, moved);
+      await tour.tap('Move or change this line');
+      await tour.tap('Link to a page');
+      await tour.settle(20);
+      await tour.tap('The ferryman');
+      await tour.settle(20);
+      expect(blocks()[5].linked, 'keeper');
+      await tour.tap('Undo');
+      await tour.settle();
+      expect(blocks()[5].linked, isNull);
+      await grip('Low tide comes');
+      await tour.tap('Delete this line');
+      expect(blocks().any((block) => block.id == moved), isFalse);
+      await tour.tap('Undo');
+      await tour.settle();
+      expect(blocks()[4].id, moved);
+    });
+  });
+
+  testWidgets('tapping a picture opens its words', (tester) async {
+    await open(tester, 'trust', (tour, desk) async {
+      await tester.scrollUntilVisible(
+        find.byType(PagePicture),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(NotePageView).last,
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tour.settle();
+      await tester.tapAt(
+        tester.getTopLeft(find.byType(PagePicture)) + const Offset(60, 20),
+      );
+      await tour.settle(20);
+      final name = find.byWidgetPredicate(
+        (widget) =>
+            widget is EditableText && widget.controller.text == 'Out of date',
+      );
+      expect(name, findsOneWidget);
+      await tester.enterText(name, 'Older than the bridge');
+      await tour.tap('Done');
+      await tour.settle(20);
+      expect(
+        '${blocks().firstWhere((b) => b.kind == LineKind.picture).fields}',
+        contains('Older than the bridge'),
+      );
     });
   });
 }

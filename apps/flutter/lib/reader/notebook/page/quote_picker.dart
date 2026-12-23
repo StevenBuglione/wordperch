@@ -97,7 +97,9 @@ class _QuotePickerState extends State<_QuotePicker> {
             itemBuilder: (context, i) {
               if (i > 0) {
                 final note = found![i - 1];
-                final said = readingCopy(note.body);
+                final said = readingCopy(
+                  note.body,
+                ).replaceAll(RegExp(r'\s*\n\s*'), ' ').trim();
                 return Press(
                   note.quote,
                   () => _choose(note),

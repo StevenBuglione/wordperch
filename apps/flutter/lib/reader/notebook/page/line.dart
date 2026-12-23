@@ -289,31 +289,34 @@ class PageLine extends StatelessWidget {
               gap(8),
               Text(given, style: type(17, height: 1.42, color: look.tone.ink)),
             ],
-            Press(
-              given.isEmpty
-                  ? context.words.pagesAnswer
-                  : context.words.pagesChangeAnswer,
-              answer,
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  widthFactor: 1,
-                  child: Text(
-                    given.isEmpty
-                        ? context.words.pagesAnswer
-                        : context.words.pagesChangeAnswer,
-                    style: type(
-                      14,
-                      weight: FontWeight.w600,
-                      color: look.accent,
+            if (given.isEmpty && block.text.trim().isEmpty)
+              gap(10)
+            else
+              Press(
+                given.isEmpty
+                    ? context.words.pagesAnswer
+                    : context.words.pagesChangeAnswer,
+                answer,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    widthFactor: 1,
+                    child: Text(
+                      given.isEmpty
+                          ? context.words.pagesAnswer
+                          : context.words.pagesChangeAnswer,
+                      style: type(
+                        14,
+                        weight: FontWeight.w600,
+                        color: look.accent,
+                      ),
                     ),
                   ),
                 ),
+                grow: false,
+                radius: 8,
               ),
-              grow: false,
-              radius: 8,
-            ),
           ],
         ),
       ),

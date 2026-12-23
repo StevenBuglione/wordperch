@@ -159,15 +159,24 @@ class NotesPills extends StatelessWidget {
   final String writeLabel, talkLabel;
 
   @override
-  Widget build(BuildContext context) => IntrinsicHeight(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 10,
-      children: [
-        if (talk case final talk?)
-          Expanded(child: NotesPill(talkLabel, talk, first: true)),
-        Expanded(child: NotesPill(writeLabel, write, first: talk == null)),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final pills = [
+      if (talk case final talk?) NotesPill(talkLabel, talk, first: true),
+      NotesPill(writeLabel, write, first: talk == null),
+    ];
+    if (MediaQuery.textScalerOf(context).scale(16) > 23) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: pills,
+      );
+    }
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [for (final pill in pills) Expanded(child: pill)],
+      ),
+    );
+  }
 }

@@ -52,7 +52,7 @@ class _Person extends StatelessWidget {
       name,
       open,
       SizedBox(
-        width: MediaQuery.textScalerOf(context).scale(68).clamp(68, 104),
+        width: MediaQuery.textScalerOf(context).scale(68).clamp(68, 148),
         child: Column(
           spacing: 8,
           children: [
