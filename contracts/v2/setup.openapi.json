@@ -17170,7 +17170,10 @@
             "description": "Language tags it speaks; empty when it speaks any"
           },
           "voices": {"type": "array", "items": {"$ref": "#/components/schemas/SpeechVoice"}},
-          "voice": {"type": "string", "description": "The voice this reader picked"},
+          "voice": {
+            "type": "string",
+            "description": "The voice it talks in: the one this reader picked, or else its first. Absent when it lists none."
+          },
           "samples": {
             "type": "boolean",
             "description": "Whether the reader can hear a sample of each voice before picking one"
@@ -17600,7 +17603,7 @@
         "properties": {
           "voice": {
             "type": "string",
-            "description": "One of the agent's voices. Left out for the voice it uses by itself."
+            "description": "One of the agent's voices. Left out for its first, or for its own when it lists none."
           },
           "language": {"type": "string", "description": "The language to hear it in, as a language tag such as en-GB"}
         }

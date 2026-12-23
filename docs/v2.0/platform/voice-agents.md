@@ -60,7 +60,12 @@ take no taps that would need words. Without voices there is no voice list. Stop 
 
 An agent program that also talks, such as Codex, lists its voices in the `voices` field of its `harness` part. The picked
 voice's `id` takes the place of `$voice` in the `conversation` arguments. An argument group with `$voice` is left out when
-the reader keeps the agent's own voice, and a voice the manifest doesn't list never reaches the command line.
+the manifest lists no voices, and a voice the manifest doesn't list never reaches the command line.
+
+An agent that lists voices is always opened with one: the reader's pick or, without one, the first in its list. A saved
+voice that is no longer listed gives way to that first voice too. Talks, samples and the owner's test all use this rule,
+so put the voice you want readers to meet first. `GET /api/v2/me/voice/agents` names it in `voice`. An agent that lists no
+voices speaks in its own, and `voice` is then absent.
 
 [`plugins/samples/hello-talk`](../../../plugins/samples/hello-talk) is a complete sample. It uses only the SDK, speaks a
 small format of its own and offers two agents.

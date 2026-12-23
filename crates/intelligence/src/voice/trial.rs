@@ -14,6 +14,7 @@ pub async fn trial(agent: &dyn VoiceAgent, ask: bool) -> Result<Trial, Failure> 
         instructions: super::instructions(&[], false),
         context: super::context("a sample book", PASSAGE),
         language: "en".to_owned(),
+        voice: agent.abilities().voice(None),
         ..Conversation::default()
     };
     let mut talking = agent.open("", talk, None).await?;

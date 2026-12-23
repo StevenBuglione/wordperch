@@ -79,6 +79,13 @@ pub struct Abilities {
     pub thinking: Thinking,
 }
 
+impl Abilities {
+    pub fn voice(&self, picked: Option<&str>) -> Option<String> {
+        let named = picked.and_then(|id| self.voices.iter().find(|voice| voice.id == id));
+        named.or_else(|| self.voices.first()).map(|voice| voice.id.clone())
+    }
+}
+
 impl From<&VoiceSpec> for Abilities {
     fn from(spec: &VoiceSpec) -> Self {
         Self {

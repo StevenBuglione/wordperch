@@ -255,6 +255,15 @@ impl Booth<'_> {
         self.client.put(self.cx.reader(), AGENT, change)
     }
 
+    fn session(&self) -> anyhow::Result<String> {
+        let sent = self.server.heard();
+        let update = sent
+            .iter()
+            .rev()
+            .find(|message| *message.at("type") == "session.update");
+        Ok(update.context("no session was asked for")?.to_string())
+    }
+
     fn say(&self, open: &Value, frames: usize) -> anyhow::Result<Reply> {
         let ask = json!({"type": "text", "text": WORDS});
         let send = [Frame::Text(open.to_string()), Frame::Text(ask.to_string())];
@@ -348,6 +357,8 @@ fn connected(booth: &Booth<'_>) -> anyhow::Result<()> {
     let asked = booth.server.asked();
     let last = asked.last().context("nothing was asked")?;
     ensure!(*last == format!("/v1/realtime?model=small Bearer {KEY}"), "{last}");
+    let session = booth.session()?;
+    ensure!(session.contains("alto"), "a test without its first voice: {session}");
     Ok(())
 }
 
@@ -358,6 +369,7 @@ fn agreed(booth: &Booth<'_>) -> anyhow::Result<()> {
         agent.at("allowed") == false && agent.at("paidBy") == "OWNER" && agent.at("typed") == true,
         "{agent}"
     );
+    ensure!(agent.at("voice") == "alto", "no voice was picked: {agent}");
     ensure!(booth.server.address().starts_with(&destination), "{agent}");
     let before = booth.server.asked().len();
     let words = format!(
@@ -419,13 +431,35 @@ fn sampled(booth: &Booth<'_>) -> anyhow::Result<()> {
     );
     refused(&hear("nobody")?, 422, "invalid_voice_request")?;
     hear("alto")?.expect(200)?;
-    let sent = booth.server.heard();
-    let session = sent
-        .iter()
-        .rev()
-        .find(|message| *message.at("type") == "session.update");
-    let session = session.context("no session was asked for")?.to_string();
+    let session = booth.session()?;
     ensure!(session.contains("alto"), "{session}");
+    replaced(booth)
+}
+
+fn replaced(booth: &Booth<'_>) -> anyhow::Result<()> {
+    let list = |voices: Value| {
+        let address = format!("ws://{}/v1", booth.server.address());
+        let service = json!({"address": address, "model": "small", "voices": voices});
+        booth
+            .client
+            .put(As::Cookie(&booth.owner), SERVICE, &service)?
+            .expect(200)
+    };
+    list(json!(["tenor", "alto"]))?;
+    let agent = booth.agent()?;
+    ensure!(agent.at("voice") == "tenor", "a voice that is gone was kept: {agent}");
+    booth
+        .client
+        .post(booth.cx.reader(), SAMPLE, &json!({"language": "en"}))?
+        .expect(200)?;
+    let session = booth.session()?;
+    ensure!(session.contains("tenor"), "{session}");
+    list(json!([]))?;
+    let agent = booth.agent()?;
+    ensure!(agent.get("voice").is_none(), "an unlisted voice: {agent}");
+    list(json!(["alto", "bass"]))?;
+    let agent = booth.agent()?;
+    ensure!(agent.at("voice") == "bass", "the picked voice was lost: {agent}");
     Ok(())
 }
 
@@ -465,12 +499,7 @@ fn answered(booth: &Booth<'_>) -> anyhow::Result<()> {
     let gone = booth.say(&open, 4)?;
     let first = gone.json()?.at("frames").at(0);
     ensure!(first.at("code") == "voice_agent_not_found", "{first}");
-    let sent = booth.server.heard();
-    let update = sent
-        .iter()
-        .rev()
-        .find(|message| *message.at("type") == "session.update");
-    let session = update.context("no session was asked for")?.to_string();
+    let session = booth.session()?;
     ensure!(session.contains("bass") && session.contains("bookmark"), "{session}");
     Ok(())
 }

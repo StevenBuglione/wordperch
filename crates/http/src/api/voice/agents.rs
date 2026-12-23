@@ -91,7 +91,8 @@ impl Listed {
 
     fn voice(&self, found: &Found) -> Option<String> {
         let chosen = self.chosen.as_ref().filter(|chosen| found.is(&chosen.agent));
-        chosen.and_then(|chosen| chosen.voice.clone())
+        let saved = chosen.and_then(|chosen| chosen.voice.as_deref());
+        found.agent.abilities().voice(saved)
     }
 
     fn shown(&self) -> VoiceAgents {
@@ -133,7 +134,7 @@ fn told(found: &Found, voice: Option<String>) -> VoiceAgentInfo {
         allowed: about.asks.then_some(found.allowed),
         saves: about.asks.then_some(found.saves),
         languages: abilities.languages.clone(),
-        voice: voice.filter(|id| abilities.voices.iter().any(|voice| voice.id == *id)),
+        voice,
         voices: voices.collect(),
         samples: abilities.typed,
         typed: abilities.typed,

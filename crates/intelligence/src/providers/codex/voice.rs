@@ -185,10 +185,9 @@ impl CodexVoice {
         if let Some(desk) = &desk {
             talk.tools = desk.tools.clone();
         }
-        let picked = talk.voice.as_deref();
-        let voice = picked.filter(|id| harness.spec.voices.iter().any(|voice| voice.id == *id));
+        let voice = self.abilities.voice(talk.voice.as_deref());
         let values = Values {
-            voice,
+            voice: voice.as_deref(),
             model: talk.model.as_deref(),
             tools: desk.as_ref().map(Connected::server),
             ..Values::default()
