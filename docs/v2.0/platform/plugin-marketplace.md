@@ -42,11 +42,11 @@ On its first start after the upgrade, a server turns every AI it already uses in
 
 ## Updates and going back
 
-Plugins and AI programs share one page and the same rules.
+Plugins and AI programs share one page and the same rules. **An AI is one item with one name.** Its plugin and the program it runs share one row, one **Update** with one progress bar, and one line under Recent updates. The name is the shelf's, such as ChatGPT or OpenRouter / API keys, also for changes recorded earlier as Codex or OpenCode. The row carries the plugin's versions, or the program's when only the program changed. The program updates first and the plugin follows. If either part fails, the other goes back, the row says why and offers **Try again**, and the version before keeps running. A plugin that names its own program version goes first, because its program is known only once it runs.
 
 - **Check before replacing.** A new plugin version has to load, pass its contract check and finish its migrations. A new program has to pass its image check. If one fails, the version before keeps running and the page says why.
 - **Asking for more waits.** A new permission, address, data recipient or payer, or new terms, waits for the admin. The current version keeps working. **Not now** puts that version off.
-- **Go back** restores the version before with what it was allowed, and records the version it left. That version is never installed again by itself. The admin can still choose it.
+- **Go back** restores the version before with what it was allowed, and records the version it left. That version is never installed again by itself. The admin can still choose it. For an AI it covers what changed: both parts if they updated together, otherwise only the one that did. Only an AI's newest change can be undone, and only while the server still has every version it needs, so plugin and program always match.
 - **Custom plugins never update themselves**, whether uploaded or from a registry the owner added.
 
 ### Automatic updates
@@ -90,7 +90,7 @@ Migrations V97 and V98 hold the previous version, the admin's choices, recent ch
 
 ## In the app
 
-`apps/flutter/lib/reader/market` has the pages, drawn for a phone: Plugins, an item with its install steps, Plugin updates, and Custom plugins for uploads, the developer switch and added registries. On a phone, Custom plugins is under [Your server → Advanced](phone-settings.md) and lists only what still waits for approval, because allowed plugins are managed under Plugins. A plugin from the admin's own file is approved with `adminPluginApprove`, since no shelf or registry offers it. On other displays the same plain list sits above the earlier Plugins screen. Settings → Intelligence offers an admin the AIs that aren't installed yet and continues into sign-in. A reader is told to ask the person who runs the server.
+`apps/flutter/lib/reader/market` has the pages, drawn for a phone: Plugins, an item with its install steps, Plugin updates, and Custom plugins for uploads, the developer switch and added registries. An installed plugin is listed once, under Installed. On a phone, Custom plugins is under [Your server → Advanced](phone-settings.md) and lists only what still waits for approval, because allowed plugins are managed under Plugins. A plugin from the admin's own file is approved with `adminPluginApprove`, since no shelf or registry offers it. On other displays the same plain list sits above the earlier Plugins screen. Settings → Intelligence offers an admin the AIs that aren't installed yet and continues into sign-in. A reader is told to ask the person who runs the server.
 
 A [store build](store-compliance.md#the-store-build) has none of the installing parts.
 
@@ -99,5 +99,6 @@ A [store build](store-compliance.md#the-store-build) has none of the installing 
 All with stand-in vendors, synthetic packages and keys, a fake container engine and sealed homes. No vendor program, account or hosted registry was used.
 
 - [`crates/plugins/tests/market.rs`](../../../crates/plugins/tests/market.rs): the shelf, exact approval, updates, going back, custom plugins, block lists and adoption.
-- [`crates/http/src/api/marketplace/tests`](../../../crates/http/src/api/marketplace/tests): the install steps, cancelling, failures, removal, program updates, the overnight round, and an upgrade that starts from earlier data.
+- [`crates/http/src/api/marketplace/tests`](../../../crates/http/src/api/marketplace/tests): the install steps, cancelling, failures, removal, program updates, an AI's plugin and program updating and going back together, the overnight round, and an upgrade that starts from earlier data.
+- [`crates/architecture/tests/names.rs`](../../../crates/architecture/tests/names.rs): no text for people says Codex or OpenCode, apart from the listed exceptions.
 - [`apps/flutter/test/marketplace_test.dart`](../../../apps/flutter/test/marketplace_test.dart) and [`store_build_test.dart`](../../../apps/flutter/test/store_build_test.dart): what each state offers, and the store build.

@@ -25,7 +25,7 @@ fn a_providers_own(code: &str) -> Option<u16> {
         | "sign_in_setting" => 409,
         "sign_in_failed" | "sign_in_code_format" => 422,
         "busy" | "sign_in_busy" | "quota" => 429,
-        "unavailable" | "failed" => 503,
+        "unavailable" | "failed" | "not_allowed" => 503,
         _ => return None,
     })
 }

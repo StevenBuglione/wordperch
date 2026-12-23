@@ -84,7 +84,10 @@ async fn the_plan_waits_for_the_owners_archive_and_builds_the_image_from_it() {
     let version = world.engine.created().pop().unwrap();
     assert_eq!(version["Cmd"], json!(["--version"]));
     world.engine.script(&id(OPENCODE), Transcript::new(0).stdout("2.4.0\n"));
-    assert_eq!((plan.smoke)(id(OPENCODE)).await, ["OpenCode reported another version"]);
+    assert_eq!(
+        (plan.smoke)(id(OPENCODE)).await,
+        ["OpenRouter's program reported another version"]
+    );
 }
 
 fn approved(program: &str, state: &std::path::Path) -> wordperch_agents::recipes::book::Recipes {

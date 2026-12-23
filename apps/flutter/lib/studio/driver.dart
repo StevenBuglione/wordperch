@@ -424,7 +424,7 @@ class Driver {
     if (scene == 'account' || scene.startsWith('connect')) {
       final service = scene == 'connectKey'
           ? 'text:OpenRouter'
-          : 'text:ChatGPT|text:ChatGPT · Codex';
+          : 'text:ChatGPT';
       if (preset(display()).mobile) {
         await _wait('row:AI accounts');
         await Future<void>.delayed(const Duration(milliseconds: 510));

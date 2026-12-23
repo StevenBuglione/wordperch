@@ -50,6 +50,7 @@ impl Market {
     }
 
     pub fn with_shelf(store: Arc<Store>, host: Host, registries: Registries, shelf: Shelf) -> Self {
+        host.call_as_on_the_shelf(shelf.called());
         Self {
             store,
             host,
@@ -251,8 +252,8 @@ impl Market {
             out.push(PluginChange {
                 kind: change.kind,
                 icon: self.icon(&change.id),
+                name: self.shelf.entry(&change.id).map_or(change.name, |entry| entry.name),
                 id: change.id,
-                name: change.name,
                 from: change.from,
                 to: change.to,
                 how: change.how,

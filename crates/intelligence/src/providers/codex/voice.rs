@@ -166,7 +166,7 @@ impl CodexVoice {
     async fn connect_webrtc(&self, pending: PendingWebRtc, opened: &Talk) -> Result<WebRtcSession, Failure> {
         let Some(answer) = opened.reply().map(str::to_owned) else {
             tracing::warn!("codex voice opened without webrtc answer");
-            return Err(Failure::with(Problem::Failed, "Codex returned no voice answer"));
+            return Err(Failure::with(Problem::Failed, "ChatGPT returned no voice answer"));
         };
         pending.connect(&answer, self.reply).await.map_err(|refused| {
             tracing::warn!(problem = ?refused.problem, detail = ?refused.detail, "codex webrtc connect failed");
@@ -194,7 +194,7 @@ impl CodexVoice {
     async fn greet(&self, harness: &Arc<Loaded>, step: Step, talk: Conversation) -> Result<(Talk, Step), Failure> {
         let Some(program) = step.running() else {
             finish(step).await;
-            return Err(Failure::with(Problem::Failed, "Codex did not start"));
+            return Err(Failure::with(Problem::Failed, "ChatGPT did not start"));
         };
         match Talk::open(harness, program, talk, self.reply).await {
             Ok(opened) => Ok((opened, step)),

@@ -6,9 +6,22 @@ pub(crate) const ANSWER: &str = "By the river.";
 pub(crate) const HOLD: &str = "Take your time.";
 
 #[derive(Debug, Clone)]
+pub(crate) struct Pending {
+    request: Value,
+    call: Value,
+    left: Vec<Value>,
+}
+
+#[derive(Debug, Clone)]
 pub(crate) struct Agy {
     pub(crate) signed_in: bool,
     pub(crate) tool: Option<String>,
+    pub(crate) unasked: bool,
+    pub(crate) lazy: bool,
+    pub(crate) answer: &'static str,
+    pub(crate) ran: Vec<String>,
+    pub(crate) eager: Option<Value>,
+    pub(crate) pending: Option<Pending>,
     pub(crate) mode: &'static str,
     pub(crate) model: String,
     pub(crate) held: Option<Value>,
@@ -19,6 +32,12 @@ impl Default for Agy {
         Self {
             signed_in: true,
             tool: None,
+            unasked: false,
+            lazy: false,
+            answer: ANSWER,
+            ran: Vec::new(),
+            eager: None,
+            pending: None,
             mode: "default",
             model: FIRST.to_owned(),
             held: None,
@@ -34,15 +53,79 @@ fn chunk(kind: &str, text: &str) -> Value {
     update(&json!({"sessionUpdate": kind, "content": {"type": "text", "text": text}}))
 }
 
-fn title(tool: &str) -> String {
-    if tool == "run_command" {
-        tool.to_owned()
-    } else {
-        format!("mcp_wordperch_{tool}")
+fn with(call: &Value, fields: &Value) -> Value {
+    let mut call = call.clone();
+    if let (Some(call), Some(fields)) = (call.as_object_mut(), fields.as_object()) {
+        call.extend(fields.clone());
     }
+    call
+}
+
+fn own(tool: &str) -> Option<Value> {
+    let input = match tool {
+        "run_command" => {
+            json!({"CommandLine": "Run mcp_wordperch_search_book", "WaitMsBeforeAsync": 2000, "toolSummary": "Search"})
+        }
+        "read_file" => json!({"Path": "/home/agent/.gemini/antigravity-cli/settings.json"}),
+        _ => return None,
+    };
+    let (kind, title) = if tool == "read_file" {
+        ("read", "File settings.json")
+    } else {
+        ("execute", "Run mcp_wordperch_search_book")
+    };
+    Some(json!({"name": tool, "args": input, "kind": kind, "title": title, "rawInput": input}))
 }
 
 impl Agy {
+    fn call(&self, tool: &str) -> Value {
+        let call = own(tool).unwrap_or_else(|| {
+            if self.eager.is_some() && !self.lazy {
+                let input = json!({"query": "key", "toolSummary": "Book search"});
+                let name = format!("mcp_wordperch_{tool}");
+                let title = format!("Run {name}");
+                return json!({"name": name, "args": input, "kind": "other", "title": title, "rawInput": input});
+            }
+            let input = json!({"Arguments": {"query": "key"}, "ServerName": "wordperch", "ToolName": tool});
+            let title = format!("MCP Tool {tool}");
+            json!({"name": "call_mcp_tool", "args": input, "kind": "execute", "title": title, "rawInput": input})
+        });
+        with(&call, &json!({"toolCallId": "8ced3896"}))
+    }
+
+    fn step(kind: &str, call: &Value, fields: &Value) -> Value {
+        update(&with(&with(call, &json!({"sessionUpdate": kind})), fields))
+    }
+
+    fn ran(&mut self, call: &Value) -> [Value; 2] {
+        self.ran.push(call["name"].as_str().unwrap_or_default().to_owned());
+        let result = json!({"status": "completed", "rawOutput": "Found.",
+            "content": [{"type": "content", "content": {"type": "text", "text": "Found."}}]});
+        [
+            Self::step("tool_call_update", call, &json!({"status": "in_progress"})),
+            Self::step("tool_call_update", call, &result),
+        ]
+    }
+
+    fn told(&mut self, asked: &Value) -> Vec<Value> {
+        let Some(Pending { call, mut left, .. }) = self.pending.take_if(|pending| pending.request == asked["id"])
+        else {
+            return Vec::new();
+        };
+        let mut said = if asked.pointer("/result/outcome/optionId") == Some(&json!("allow")) {
+            self.ran(&call).to_vec()
+        } else {
+            let denied = "user denied permission. Do not attempt to circumvent this denial.";
+            vec![Self::step(
+                "tool_call_update",
+                &call,
+                &json!({"status": "failed", "rawOutput": denied}),
+            )]
+        };
+        said.append(&mut left);
+        said
+    }
+
     fn options(&self) -> Value {
         json!([
             {"id": "mode", "name": "Mode", "category": "mode", "type": "select", "currentValue": self.mode,
@@ -62,18 +145,36 @@ impl Agy {
         let text = if sent.contains("JSON Schema") {
             json!({"meaning": "She hid it.", "evidence": "Mara left the key"}).to_string()
         } else {
-            ANSWER.to_owned()
+            self.answer.to_owned()
         };
-        let called = self.tool.iter().flat_map(|tool| {
-            let call = |kind: &str, status: &str| {
-                update(&json!({"sessionUpdate": kind, "toolCallId": "t1", "title": title(tool), "status": status}))
-            };
-            [call("tool_call", "pending"), call("tool_call_update", "completed")]
-        });
         let mut said = vec![chunk("agent_thought_chunk", "The passage names a river.")];
-        said.extend(called);
-        said.push(chunk("agent_message_chunk", &text));
-        said.push(json!({"jsonrpc": "2.0", "id": id, "result": {"stopReason": "end_turn"}}));
+        let left = vec![
+            chunk("agent_message_chunk", &text),
+            json!({"jsonrpc": "2.0", "id": id, "result": {"stopReason": "end_turn"}}),
+        ];
+        let Some(tool) = self.tool.clone() else {
+            said.extend(left);
+            return said;
+        };
+        let call = self.call(&tool);
+        said.push(Self::step("tool_call", &call, &json!({"status": "pending"})));
+        if self.unasked {
+            said.extend(self.ran(&call));
+            said.extend(left);
+            return said;
+        }
+        let asking = json!({"sessionUpdate": "tool_call", "status": "pending"});
+        said.push(
+            json!({"jsonrpc": "2.0", "id": "1", "method": "session/request_permission", "params": {
+            "sessionId": "s-5eedc000", "toolCall": with(&call, &asking), "options": [
+                {"optionId": "allow", "name": "Allow", "kind": "allow_once"},
+                {"optionId": "deny", "name": "Deny", "kind": "reject_once"}]}}),
+        );
+        self.pending = Some(Pending {
+            request: json!("1"),
+            call,
+            left,
+        });
         said
     }
 
@@ -91,7 +192,11 @@ impl Agy {
                     json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32000, "message": "Authentication required"}}),
                 ]
             }
-            Some("session/new") => reply(json!({"sessionId": "s-5eedc000", "configOptions": self.options()})),
+            Some("session/new") => {
+                let eager = asked.pointer("/params/_meta/antigravity/eagerMcpServers");
+                self.eager = eager.filter(|eager| **eager == json!(["wordperch"])).cloned();
+                reply(json!({"sessionId": "s-5eedc000", "configOptions": self.options()}))
+            }
             Some("session/set_config_option") => {
                 let picked = asked.pointer("/params/value").and_then(Value::as_str);
                 picked.unwrap_or_default().clone_into(&mut self.model);
@@ -106,7 +211,8 @@ impl Agy {
                 held.map(|id| json!({"jsonrpc": "2.0", "id": id, "result": {"stopReason": "cancelled"}}))
                     .collect()
             }
-            _ => Vec::new(),
+            Some(_) => Vec::new(),
+            None => self.told(&asked),
         }
     }
 }
