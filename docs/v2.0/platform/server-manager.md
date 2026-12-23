@@ -1,0 +1,145 @@
+# The server manager
+
+WordPerch installs, updates, goes back and uninstalls through one program, the manager ([#343](https://github.com/StevenBuglione/wordperch/issues/343), part 1 of [#342](https://github.com/StevenBuglione/wordperch/issues/342)). People and agents use it as the `wordperch` command. The phone's Update button ([#346](https://github.com/StevenBuglione/wordperch/issues/346)) and a desktop app ([#348](https://github.com/StevenBuglione/wordperch/issues/348)) will call the same library. This page records how it works and why. [Install and update WordPerch](../../../deploy/server-manager.md) is the guide for people.
+
+## The bundle
+
+A bundle is one uncompressed tar file, `wordperch-<version>-<build>-linux-<processor>.tar`, with four entries in this order:
+
+| Entry | What it is |
+| --- | --- |
+| `wordperch` | The manager. `tar -xf <bundle> wordperch` is all a new computer needs before `./wordperch install --file <bundle>` |
+| `manifest.json` | Format, version, build, commit, system, processor, oldest glibc, the database versions it opens, and the size and SHA-256 of everything else |
+| `manifest.json.sigstore` | A cosign signature of the manifest's digest. Missing in a local build |
+| `files.tar.zst` | The server, the content helper, pdfium, the agent helpers, the plugin shelf, the web reader, time zones and certificates |
+
+Signing the manifest signs the whole bundle, because the manifest names every other byte. A link, a file the manifest doesn't list or a path outside the release folder is refused.
+
+`tools/release/bundle` builds one from a commit. Times, owners and order in both archives are fixed, so the same commit gives the same bytes.
+
+### Running without Nix
+
+The Nix package links into `/nix/store`, so it can't run on another distribution. These were the choices:
+
+| Choice | Result |
+| --- | --- |
+| Everything static, with musl | The server would work. The content helper loads pdfium at run time, which a static program can't do. musl also ignores the host's name service, so a Kavita at `nas.local` wouldn't be found |
+| Copy the Nix closure and start each program through its loader | Works, but the server's `/proc/self/exe` is then the loader, and the server finds its helper, agent programs and shelf beside itself. It would also use the bundle's name service instead of the host's |
+| **Build against an old glibc with `cargo-zigbuild`; keep a private closure for pdfium only** | Chosen. The server, manager and helper are ordinary programs that need glibc 2.28 and nothing else. One x86-64 computer builds them for ARM too |
+
+pdfium from nixpkgs is built against a newer glibc than any stable distribution has. The helper therefore starts through the loader and glibc that ship in `lib/pdfium`, beside pdfium and its libraries. It is a separate process with no network or name lookups, so the host's libraries don't matter to it. `bin/wordperch-content-helper` is a three-line `/bin/sh` script that does this. The household's Nix build is unchanged.
+
+The agent programs are static Go for both processors. The server has Mozilla's root certificates built in. AI sandbox images copy a certificate file from the host, and its place differs between distributions, so the bundle carries one and the manager names it. The bundle also carries the time-zone database, as the Nix package does.
+
+### Signatures
+
+The check is the one plugins and agent recipes use: a cosign bundle with a P-256 key, verified offline by `crates/artifacts`. WordPerch's own public keys are built in, and there are none until the owner makes the release key. `install --key FILE` also trusts a key of your own, for people who build or mirror WordPerch, and records it.
+
+- A bundle with no signature is refused unless `--unsigned` is given each time. `wordperch status`, the server's log and `GET /api/v2/release` then say it is a local build.
+- A bundle with a signature that doesn't check is always refused. `--unsigned` doesn't change that.
+
+## Two programs, one command name
+
+The manager is `wordperch-manager`, a different program from the server it replaces. In a managed installation, `~/.local/bin/wordperch` is the manager.
+
+- `install`, `update`, `rollback`, `status`, `start`, `stop`, `uninstall` and `schema` are its own.
+- `admin`, `backup`, `plugins`, `agents` and `relay` go to the installed server's own `wordperch`, unchanged, with the installation's folders set. `wordperch admin password` works without naming a folder. While an update runs, these wait their turn like any other change.
+- The server's program keeps its name inside the release, `bin/wordperch`. The household's `./start admin password`, the container image and `nix build .#wordperch-server` don't change.
+
+The manager lives in its own folder and only moves forward. An update finishes with the manager that began it. The new release's manager then takes over if it can read the installation's records. A rollback keeps the newer manager, so it can always read what it wrote.
+
+## What an installation holds
+
+Everything is in one folder, `~/.local/share/wordperch`, readable only by its owner:
+
+| Path | What it is |
+| --- | --- |
+| `installation.json` | What the manager made, including the two unit files and the command outside this folder, and which release came before |
+| `operation.json` | The change now running or the last one, with every step |
+| `lock` | Held by whichever change is running |
+| `releases/<name>/`, `current` | Unpacked bundles, and a link to the one that runs |
+| `manager/<name>/`, `manager/current` | The manager |
+| `data/` | The database, key, plugins, music and originals |
+| `backups/` | One backup from just before each of the last updates |
+| `kept/` | What was written after a backup that the server went back to |
+| `settings.env` | Optional `WORDPERCH_*` settings, one per line |
+
+Two user units run it: `wordperch.service` is the server, and `wordperch-update.service` carries out a change. A user service needs lingering to start with the computer. The manager turns it on, which most distributions allow without a password. If not, the result says so and gives the command.
+
+## An update
+
+The command checks the bundle, writes down what it will do and starts `wordperch-update.service`, then shows its progress. Closing the terminal doesn't stop the update, and a request from the server itself can use the same path because the service isn't part of the server's.
+
+| Step | What happens | If it fails or the power goes |
+| --- | --- | --- |
+| `check` | Signature, processor, version, database range, checksums, free space | Nothing has changed |
+| `unpack` | The release goes into its own folder, every file checked | Removed |
+| `rehearse` | The running server's data is backed up to a scratch folder. The new server opens that copy, upgrades it, becomes ready and stops | Removed. The old server never stopped |
+| `stop` | The old server stops | It starts again |
+| `backup` | A verified backup of the database, key and plugins | The old server starts again |
+| `switch` | `current` points to the new release | From here an interrupted update goes on |
+| `start` | The new server starts and upgrades the live database | Goes back |
+| `ready` | It answers as the new build, is ready and serves the reader's own files | Goes back |
+| `keep` | The previous release and its backup are recorded, older ones removed | Finished next time |
+
+The rule after an interruption is short: before `switch` the update is undone, after it the update goes on from where it was. Writes may have been made on the new version by then, so going on loses nothing. Each step is written to disk before it begins, and doing a step twice gives the same result as doing it once.
+
+Three things pick up an interrupted change:
+
+- systemd restarts `wordperch-update.service` if it is killed.
+- After a power cut, `wordperch.service` starts through the manager. It puts files in order before the server opens the data, then starts the update service.
+- Any `wordperch` command that changes something finishes an interrupted change first.
+
+**The rehearsal** sets `WORDPERCH_REHEARSAL=1`, with an empty `PATH` and no session folder. The server then upgrades and serves as usual but starts none of its background work, so a copy never syncs a library, sends a notification or touches the AI sandboxes of the server beside it. A network namespace would be stronger, but Ubuntu doesn't let ordinary users make one.
+
+**The backup** is the server's own snapshot plus the key and plugin packages. Originals never change once stored, so the backup links to them instead of copying.
+
+## Going back
+
+`wordperch rollback` returns to the release before the last update. A failed update does the same by itself.
+
+If the older release can open the database, only the program changes and everything written stays. If the update changed the database, the older release refuses it, so the data returns to the backup:
+
+1. The newer server's `backup export-since` writes what readers did since the backup to `kept/<time>/writes.json`: positions, bookmarks, notes and highlights. The answer says how many there were.
+2. The newer server's `backup return-to` copies the backup's database and brings over what must not go back in time: who is signed in, which devices are connected, and access withdrawn since. It keeps what the older version has a place for.
+3. The whole newer database moves to `kept/<time>/` too, because the writes file doesn't cover everything, such as chats.
+4. The older database takes its place in one rename.
+
+`wordperch backup import-writes <file>` adds the saved writes to the older version. The manager suggests it and never does it by itself. If the newer server can't run steps 1 and 2, the backup is put back as it was and the whole newer database is still kept.
+
+The version gone back from is recorded, so an automatic update won't choose it again.
+
+AI sign-ins live in the person's own Podman volumes. No step touches them.
+
+## Removing things
+
+The manager deletes only what `installation.json` or a release's manifest says it made. Before deleting anything it looks at everything, and refuses the whole request when it finds a link, a file of another owner, another file system, a path outside its folder or, in a release, a file the manifest doesn't name. Links are never followed.
+
+`uninstall` removes the programs, units and command, and keeps `data`, `backups`, `kept` and `settings.env`. Installing again adopts them. `uninstall --delete-data` lists what would go with its size and needs the folder's name typed, or `--confirm` with the same name when there is no terminal.
+
+## Answers for people and programs
+
+Without `--json` a command prints a few plain lines. With it, standard output holds one JSON document and progress goes to standard error, one document per line. `wordperch schema` prints the JSON Schema, which is also in [`contracts/manager/v1.schema.json`](../../../contracts/manager/v1.schema.json).
+
+A problem has a stable `code`, what happened, the likely cause, the command that fixes it if there is one, whether it is safe to try again and whether a person is needed. All of it comes from one `Code` type in `crates/manager-api`, and the code doesn't compile without an entry for each. [#344](https://github.com/StevenBuglione/wordperch/issues/344) adds to it.
+
+| Exit status | Meaning |
+| --- | --- |
+| 0 | Done, or nothing to do |
+| 1 | Something unexpected failed |
+| 2 | The command line is wrong |
+| 3 | The bundle was refused. Nothing changed |
+| 4 | This computer or installation isn't ready for it. Nothing changed |
+| 5 | Another change is running |
+| 6 | The new version didn't work out. The one before is running |
+| 7 | The server isn't running and needs attention |
+
+A command never waits for typing without a terminal.
+
+## Where the code is
+
+- [`crates/manager-api`](../../../crates/manager-api): requests, answers, problems, steps and the `Manager` trait. No input or output, so the server's HTTP crate can use it.
+- [`crates/manager`](../../../crates/manager): the work. It prints nothing, reads no terminal and never exits. `tests/manager.rs` in the architecture crate keeps it that way. Everything outside the installation's folder goes through its `Host` trait: systemd, the server's commands and the readiness check. Tests run every step against a stand-in host with real databases.
+- [`crates/manager-cli`](../../../crates/manager-cli): the `wordperch-manager` program: arguments, words and exit statuses.
+
+A bundle comes from a `Source`. A local file is the only one now; releases from GitHub ([#347](https://github.com/StevenBuglione/wordperch/issues/347)) will be another, and everything after it is the same.
