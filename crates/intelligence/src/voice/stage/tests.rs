@@ -3,6 +3,8 @@ use std::collections::BTreeMap;
 use super::book::tests::book;
 use super::*;
 
+mod shared;
+
 const LARGEST_EVENT: usize = 32 * 1_024;
 
 fn stage() -> Stage {

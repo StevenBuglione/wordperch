@@ -1,176 +1,81 @@
-use std::collections::HashSet;
-use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::LazyLock;
 
 use regex::Regex;
 use wordperch_core::utf16;
 
-const RUN: usize = 6;
+use super::ahead::{Ahead, Met, Past, RUN, plain, words};
+
 const LONGEST_SENTENCE: usize = 600;
-
-static CHAPTER: LazyLock<Option<Regex>> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(?:chapters?|ch\.|cap[ií]tulos?|chapitres?|kapitels?|capitol[oi])\s+([0-9]{1,4}|[a-z]+)(?:\s*(?:-|–|to|and)\s*([0-9]{1,4}))?")
-        .ok()
-});
-static ENDS: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r#"[.!?…。！？]+["'”’»)\]*_]*\s|\n"#).ok());
-
-const NUMBERS: [&str; 20] = [
-    "one",
-    "two",
-    "three",
-    "four",
-    "five",
-    "six",
-    "seven",
-    "eight",
-    "nine",
-    "ten",
-    "eleven",
-    "twelve",
-    "thirteen",
-    "fourteen",
-    "fifteen",
-    "sixteen",
-    "seventeen",
-    "eighteen",
-    "nineteen",
-    "twenty",
+const SMALL_WORD: usize = 3;
+const LEAST_HEADING: usize = 3;
+const LINKS: [&str; 14] = [
+    "and", "but", "so", "then", "or", "y", "pero", "und", "aber", "et", "mais", "e", "ma", "because",
 ];
+const PRONOUNS: [&str; 62] = [
+    "he", "she", "they", "it", "him", "her", "them", "his", "hers", "its", "their", "theirs", "this", "that", "these",
+    "those", "who", "whose", "él", "ella", "ellos", "ellas", "ello", "esto", "eso", "este", "esta", "ese", "esa", "su",
+    "sus", "er", "sie", "es", "ihr", "ihre", "ihm", "ihn", "sein", "seine", "dieser", "diese", "dieses", "il", "elle",
+    "ils", "elles", "ce", "cela", "cette", "son", "sa", "ses", "leur", "leurs", "lui", "lei", "loro", "egli", "suo",
+    "sua", "questo",
+];
+
+static ENDS: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r#"[.!?…。！？]+["'”’»)\]*_]*\s|\n"#).ok());
 
 #[derive(Debug, Clone, Default)]
 pub struct Unread {
-    names: HashSet<String>,
-    runs: HashSet<u64>,
-    up_to: i32,
-    latin: bool,
-    unknowable: bool,
-    finished: bool,
-}
-
-fn joins(c: char) -> bool {
-    matches!(c, '\'' | '’')
-}
-
-fn bare(word: &str) -> &str {
-    let word = word.trim_matches(joins);
-    word.strip_suffix("'s")
-        .or_else(|| word.strip_suffix("’s"))
-        .unwrap_or(word)
-}
-
-fn words(text: &str) -> impl Iterator<Item = &str> {
-    let pieces = text.split(|c: char| !c.is_alphanumeric() && !joins(c));
-    pieces.map(bare).filter(|word| !word.is_empty())
-}
-
-fn titled(word: &str) -> String {
-    let mut letters = word.chars();
-    let first = letters.next().into_iter().flat_map(char::to_uppercase);
-    first.chain(letters.flat_map(char::to_lowercase)).collect()
-}
-
-fn parts(text: &str) -> impl Iterator<Item = &str> {
-    words(text).flat_map(|word| word.split(joins))
-}
-
-fn name(word: &str) -> Option<String> {
-    let capital = word.starts_with(char::is_uppercase) && word.chars().count() > 1;
-    capital.then(|| titled(word))
-}
-
-fn lowered(text: &str) -> Vec<String> {
-    words(text).map(str::to_lowercase).collect()
-}
-
-fn run(words: &[String]) -> u64 {
-    let mut hasher = DefaultHasher::new();
-    words.hash(&mut hasher);
-    hasher.finish()
-}
-
-fn runs(text: &str) -> HashSet<u64> {
-    lowered(text).windows(RUN).map(run).collect()
-}
-
-fn letters(text: &str) -> (usize, usize, usize) {
-    text.chars()
-        .filter(|c| c.is_alphabetic())
-        .fold((0, 0, 0), |(all, cased, latin), c| {
-            (
-                all + 1,
-                cased + usize::from(c.is_lowercase() || c.is_uppercase()),
-                latin + usize::from(c < '\u{250}'),
-            )
-        })
+    ahead: Ahead,
+    met: Met,
 }
 
 impl Unread {
-    pub fn new(read: &[&str], ahead: &[&str], said: &[&str], up_to: Option<i32>) -> Self {
-        let known = || read.iter().chain(said);
-        let (mut all, mut cased, mut latin) = (0, 0, 0);
-        for text in ahead {
-            let (more, with_case, with_latin) = letters(text);
-            all += more;
-            cased += with_case;
-            latin += with_latin;
-        }
-        let mut names: HashSet<String> = ahead.iter().flat_map(|text| parts(text)).filter_map(name).collect();
-        for word in known().flat_map(|text| parts(text)) {
-            names.remove(&titled(word));
-        }
-        for word in ahead.iter().flat_map(|text| parts(text)) {
-            if word.starts_with(char::is_lowercase) {
-                names.remove(&titled(word));
-            }
-        }
-        let mut kept: HashSet<u64> = ahead.iter().flat_map(|text| runs(text)).collect();
-        for text in known() {
-            for known in runs(text) {
-                kept.remove(&known);
-            }
-        }
-        Self {
-            names,
-            runs: kept,
-            up_to: up_to.unwrap_or(0),
-            latin: latin * 2 > all,
-            unknowable: cased * 2 < all,
-            finished: all == 0 && !read.is_empty(),
-        }
+    pub const fn of(ahead: Ahead, met: Met) -> Self {
+        Self { ahead, met }
+    }
+
+    #[cfg(test)]
+    fn new(read: &[&str], ahead: &[&str], said: &[&str], up_to: Option<i32>) -> Self {
+        Self::of(Ahead::new(read, ahead), Met::new(read, said, up_to))
     }
 
     pub fn unknown() -> Self {
-        Self {
-            unknowable: true,
-            ..Self::default()
-        }
+        Self::default()
     }
+}
 
-    fn later(&self, sentence: &str) -> bool {
-        let Some(chapter) = CHAPTER.as_ref() else { return true };
-        chapter.captures_iter(sentence).any(|found| {
-            let number = |group: usize| {
-                let told = found.get(group)?.as_str().to_lowercase();
-                let named = || NUMBERS.iter().position(|name| *name == told).map(|at| at + 1);
-                let number = told.parse::<usize>().ok().or_else(named)?;
-                i32::try_from(number).ok()
-            };
-            [number(1), number(2)].into_iter().flatten().any(|at| at > self.up_to)
-        })
-    }
+fn follows(sentence: &str, met: &Met) -> bool {
+    let found = plain(sentence);
+    let first = found.iter().find(|word| !LINKS.contains(&word.as_str()));
+    let first = first.and_then(|word| word.split('\'').next());
+    first.is_some_and(|word| PRONOUNS.contains(&word)) && !met.named(sentence)
+}
 
-    fn tells(&self, before: &[String], sentence: &str) -> bool {
-        if self.finished {
-            return false;
+fn heading(sentence: &str) -> bool {
+    let sentence = sentence.trim();
+    let marked = sentence.starts_with('#') || sentence.starts_with("**") && sentence.ends_with("**");
+    let title = sentence.trim_matches(['*', '#', '_', ' ', ':']);
+    let found = words(title);
+    let small = |word: &str| word.chars().count() <= SMALL_WORD;
+    let capital = |word: &str| word.starts_with(char::is_uppercase);
+    let ends = title.ends_with(['.', '!', '?', '…']);
+    let capitals = found.iter().filter(|word| capital(word.said)).count();
+    let every = found.iter().all(|word| small(word.said) || capital(word.said));
+    !ends && every && capitals >= if marked { 2 } else { LEAST_HEADING }
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum Shown {
+    #[default]
+    Nothing,
+    Going,
+    Broken,
+}
+
+impl Shown {
+    const fn interrupted(self) -> Self {
+        match self {
+            Self::Nothing => Self::Nothing,
+            Self::Going | Self::Broken => Self::Broken,
         }
-        let (all, _, latin) = letters(sentence);
-        if self.unknowable || self.later(sentence) || all > 0 && (latin * 2 > all) != self.latin {
-            return true;
-        }
-        let mut said = before.to_vec();
-        said.extend(lowered(sentence));
-        let met = |word: &str| name(word).is_none_or(|name| !self.names.contains(&name));
-        !parts(sentence).all(met) || said.windows(RUN).any(|words| self.runs.contains(&run(words)))
     }
 }
 
@@ -178,8 +83,8 @@ impl Unread {
 pub struct Thoughts {
     held: String,
     before: Vec<String>,
-    begun: bool,
-    broken: bool,
+    shown: Shown,
+    left_out: bool,
     over: bool,
 }
 
@@ -205,7 +110,7 @@ impl Thoughts {
     pub fn pause(&mut self, unread: &Unread) -> String {
         let held = std::mem::take(&mut self.held);
         let said = self.say(&held, unread);
-        self.broken = self.begun;
+        self.shown = self.shown.interrupted();
         said
     }
 
@@ -226,21 +131,33 @@ impl Thoughts {
         if self.over || utf16::is_blank(sentence) {
             return String::new();
         }
-        if unread.tells(&self.before, sentence) {
-            self.over = true;
-            self.held.clear();
-            return String::new();
-        }
-        self.before.extend(lowered(sentence));
+        let past = unread.ahead.judge(&unread.met, &self.before, sentence);
+        self.before.extend(plain(sentence));
         let extra = self.before.len().saturating_sub(RUN - 1);
         self.before.drain(..extra);
-        let words = sentence.trim_start();
-        let said = match (self.begun, self.broken) {
-            (false, _) => words.to_owned(),
-            (true, true) => format!("\n\n{words}"),
-            (true, false) => sentence.to_owned(),
+        let left_out = match past {
+            Ok(()) => self.left_out && follows(sentence, &unread.met),
+            Err(Past::Stranger(_)) => !heading(sentence),
+            Err(Past::Chapter(_) | Past::Words | Past::Name(_) | Past::Script(_) | Past::Unsure(_)) => {
+                self.over = true;
+                self.held.clear();
+                return String::new();
+            }
         };
-        (self.begun, self.broken) = (true, false);
+        self.left_out = left_out;
+        if left_out {
+            if sentence.trim_end().contains('\n') {
+                self.shown = self.shown.interrupted();
+            }
+            return String::new();
+        }
+        let words = sentence.trim_start();
+        let said = match self.shown {
+            Shown::Nothing => words.to_owned(),
+            Shown::Broken => format!("\n\n{words}"),
+            Shown::Going => sentence.to_owned(),
+        };
+        self.shown = Shown::Going;
         said
     }
 }
@@ -363,5 +280,60 @@ mod tests {
         let (unread, mut thoughts) = (unread(), Thoughts::default());
         let long = "lamp ".repeat(130);
         assert_ne!(thoughts.push(&long, &unread), "");
+    }
+
+    #[test]
+    fn words_of_the_conversation_itself_cost_no_sentence() {
+        let met = Met::new(&[READ], &["Title: The Ninth Stair"], Some(3)).setting_aside(&["Ada Winter", "Claude"]);
+        let unread = Unread::of(Ahead::new(&[READ], &["Then Claude came. April wept."]), met);
+        for text in [
+            "The author, Ada Winter, wrote it in English.",
+            "I read The Ninth Stair on a Thursday in May.",
+        ] {
+            assert_eq!(told(&[text], &unread), (text.to_owned(), false));
+        }
+        for text in ["I am Claude.", "Then April came."] {
+            assert_eq!(told(&[text], &unread), (String::new(), true), "a name ahead: {text}");
+        }
+    }
+
+    #[test]
+    fn a_heading_is_judged_by_its_words() {
+        for heading in [
+            "**Weighing Duty Against the Lamp**",
+            "## Tracing Loyalty",
+            "Comparing Loyalty With Duty",
+        ] {
+            let text = format!("{heading}\nMara lit it.");
+            assert_eq!(told(&[&text], &unread()), (text, false));
+        }
+        assert_eq!(
+            told(&["**Weighing Osric's Motives**\n"], &unread()),
+            (String::new(), true)
+        );
+        for sentence in [
+            "Ask Saruman",
+            "**It is Saruman's Doing.**",
+            "**It sounds like Saruman**",
+        ] {
+            assert_eq!(told(&[sentence], &unread()), (String::new(), false), "{sentence}");
+        }
+    }
+
+    #[test]
+    fn what_is_said_about_a_stranger_goes_with_the_stranger() {
+        let stranger = "It sounds like Saruman.";
+        for (after, shown) in [
+            ("He is her father.", ""),
+            ("And he's her father.", ""),
+            ("He is her father. They hid it for years.", ""),
+            ("He is her father. The lamp is lit.", "The lamp is lit."),
+            ("The river is near.", "The river is near."),
+            ("She then asks Mara.", "She then asks Mara."),
+        ] {
+            let text = format!("{stranger} {after}");
+            assert_eq!(told(&[&text], &unread()), (shown.to_owned(), false), "{after}");
+        }
+        assert_eq!(told(&["He waited."], &unread()).0, "He waited.");
     }
 }
