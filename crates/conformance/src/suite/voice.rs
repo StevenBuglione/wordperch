@@ -459,7 +459,7 @@ fn saved(booth: &Booth<'_>) -> anyhow::Result<()> {
     ];
     let talk = Talk {
         send: &send,
-        frames: 8,
+        frames: 40,
         seconds: 5,
     };
     let reply = booth.client.websocket(reader, LIVE, None, talk)?;
