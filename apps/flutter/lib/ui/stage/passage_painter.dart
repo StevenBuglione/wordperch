@@ -4,7 +4,6 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'anchors.dart';
-import 'copy.dart';
 import 'glide.dart';
 import 'look.dart';
 import 'passage.dart';
@@ -134,9 +133,15 @@ class PassageType {
 }
 
 class PassagePainter extends CustomPainter {
-  PassagePainter(this.set, this.glide, this.look, {required this.carried})
-    : super(repaint: glide.clock);
+  PassagePainter(
+    this.set,
+    this.glide,
+    this.look, {
+    required this.carried,
+    required this.hint,
+  }) : super(repaint: glide.clock);
   final bool carried;
+  final String hint;
   final PassageType set;
   final Glide<Object> glide;
   final StageLook look;
@@ -232,7 +237,7 @@ class PassagePainter extends CustomPainter {
           rect: Offset.zero & size,
           properties: SemanticsProperties(
             label: set.words.map((w) => w.text).join(' '),
-            hint: StageCopy.whatHappens,
+            hint: hint,
             textDirection: TextDirection.ltr,
           ),
         ),

@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'copy.dart';
 import 'glide.dart';
 import 'look.dart';
 import 'passage_painter.dart';
@@ -117,7 +116,7 @@ class _PassagePictureState extends State<PassagePicture>
               RegExp(r'[^\p{L}\p{N}’-]', unicode: true),
               '',
             );
-            scope.touch('word:$plain', plain, StageCopy.what(plain));
+            scope.touch('word:$plain', plain, scope.copy.what(plain));
           },
           child: RepaintBoundary(
             child: CustomPaint(
@@ -127,6 +126,7 @@ class _PassagePictureState extends State<PassagePicture>
                 glide,
                 scope.look,
                 carried: scope.carried == 'quote',
+                hint: scope.copy.whatHappens,
               ),
             ),
           ),

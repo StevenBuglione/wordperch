@@ -6,6 +6,8 @@ import '../../../ui/settling_text.dart';
 import '../../../ui/stage/anchors.dart';
 import '../../../ui/stage/edge_words.dart';
 import '../../../ui/stage/look.dart';
+import '../../i18n/language.dart';
+import 'copy.dart';
 import 'footnote.dart';
 import 'run.dart';
 import 'words.dart';
@@ -134,6 +136,7 @@ class _LiveSceneState extends State<LiveScene>
               cover: widget.cover,
               book: show.moments.isEmpty ? widget.book : null,
               touch: widget.run.touch,
+              copy: ReaderStageCopy(context.words),
               child: Semantics(
                 container: true,
                 explicitChildNodes: true,

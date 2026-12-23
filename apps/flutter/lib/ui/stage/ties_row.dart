@@ -12,13 +12,14 @@ class TieRow extends StatelessWidget {
     required this.on,
     required this.named,
     required this.big,
+    required this.told,
     required this.touched,
     super.key,
   });
   final TieNode node;
   final String label;
   final bool focused;
-  final double on, named, big;
+  final double on, named, big, told;
   final VoidCallback touched;
 
   @override
@@ -73,11 +74,21 @@ class TieRow extends StatelessWidget {
             ),
           ),
         ),
+        if (told > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Opacity(
+              opacity: ((told - .3) / .7).clamp(0, 1),
+              child: Text('“${node.line}”', style: look.kept()),
+            ),
+          ),
       ],
     );
     return Semantics(
       button: true,
-      label: named < 1 ? '' : '${node.name}. $label',
+      label: named < 1
+          ? ''
+          : '${node.name}. $label${told > 0 ? '. ${node.line}' : ''}',
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,

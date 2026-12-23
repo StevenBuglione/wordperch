@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/edge_layout.dart';
-import 'copy.dart';
 import 'edge_painter.dart';
 import 'look.dart';
 
@@ -23,15 +22,15 @@ class EdgeHeading extends StatelessWidget {
     final still = scope.still;
     final read = layout.chapters.length;
     final detail = switch (people) {
-      [] => StageCopy.read(read),
+      [] => scope.copy.read(read),
       [final one] => switch (layout.chaptersOf(one).length) {
-        0 => StageCopy.barely,
-        final all when all == read => StageCopy.always,
-        final some => StageCopy.some(some, read),
+        0 => scope.copy.barely,
+        final all when all == read => scope.copy.always,
+        final some => scope.copy.some(some, read),
       },
       [final a, final b, ...] => switch (layout.together(a, b).length) {
-        0 => StageCopy.never,
-        final shared => StageCopy.together(shared),
+        0 => scope.copy.never,
+        final shared => scope.copy.together(shared),
       },
     };
     Widget name(EdgePerson person, Color color, {bool end = false}) =>
@@ -40,7 +39,7 @@ class EdgeHeading extends StatelessWidget {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () =>
-                scope.touch(person.id, null, StageCopy.tellMe(person.name)),
+                scope.touch(person.id, null, scope.copy.tellMe(person.name)),
             child: Opacity(
               opacity: scope.carried == person.id ? 0 : 1,
               child: AnchorText(
@@ -103,11 +102,11 @@ class EdgeQuote extends StatelessWidget {
       top: geometry.gapTop,
       left: StageLook.margin + EdgeGeometry.inset,
       right: StageLook.margin,
-      height: EdgeGeometry.parted * open,
+      height: geometry.parted * open,
       child: ClipRect(
         child: OverflowBox(
-          minHeight: EdgeGeometry.parted,
-          maxHeight: EdgeGeometry.parted,
+          minHeight: geometry.parted,
+          maxHeight: geometry.parted,
           child: Opacity(
             opacity: shown,
             child: Align(
@@ -139,7 +138,8 @@ class EdgeLens extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = StageScope.of(context).look;
+    final scope = StageScope.of(context);
+    final look = scope.look;
     final number = layout.slices[slice].chapter;
     final chapter = layout.chapters.firstWhere((c) => c.number == number);
     return Positioned(
@@ -152,13 +152,13 @@ class EdgeLens extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            chapter.title.isEmpty ? StageCopy.chapter(number) : chapter.title,
+            chapter.title.isEmpty ? scope.copy.chapter(number) : chapter.title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: look.name(),
           ),
           if (chapter.title.isNotEmpty)
-            Text(StageCopy.chapter(number), style: look.small()),
+            Text(scope.copy.chapter(number), style: look.small()),
         ],
       ),
     );

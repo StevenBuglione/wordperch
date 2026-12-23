@@ -4,6 +4,7 @@ import '../cover_tint.dart';
 import '../tones.dart';
 import '../typography.dart';
 import 'anchors.dart';
+import 'copy.dart';
 
 class StageLook {
   const StageLook({
@@ -89,6 +90,7 @@ class StageScope extends InheritedWidget {
     required this.look,
     required this.touch,
     required this.anchors,
+    required this.copy,
     required super.child,
     this.still = false,
     this.carried,
@@ -100,6 +102,7 @@ class StageScope extends InheritedWidget {
   });
   final StageLook look;
   final StageAnchors anchors;
+  final StageCopy copy;
   final String? carried;
   final bool leaving;
   final int? reading;

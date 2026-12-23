@@ -31,6 +31,11 @@ class Glide<K> {
     Map<K, double> waits = const {},
     Duration time = StageLook.moving,
   }) {
+    if (!still &&
+        next.isNotEmpty &&
+        next.entries.every((goal) => _to[goal.key] == goal.value)) {
+      return;
+    }
     final now = {
       for (final key in {..._to.keys, ...next.keys})
         key: _to.containsKey(key) ? of(key) : entering[key] ?? next[key] ?? 0.0,

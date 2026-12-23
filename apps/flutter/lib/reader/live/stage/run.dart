@@ -17,7 +17,6 @@ class StageRun extends ChangeNotifier {
     _follow();
   }
   final LiveTalk talk;
-  final seat = GlobalKey();
   StageShow show = StageShow();
   StageReel _reel = StageReel();
   Conversation? _from;
@@ -62,6 +61,7 @@ class StageRun extends ChangeNotifier {
     final now = spoken;
     if (now == _said) return;
     _said = now;
+    opened |= speaking && now.length > 16;
     notifyListeners();
   }
 
@@ -82,7 +82,7 @@ class StageRun extends ChangeNotifier {
       }
     }
     _cues();
-    opened |= show.live != null || (answer?.text.isNotEmpty ?? false);
+    opened |= show.live != null || speaking && spoken.length > 16;
     notifyListeners();
   }
 

@@ -51,7 +51,7 @@ A picture travels as [A2UI](https://a2ui.org) 1.0 messages inside a cue. The cue
 
 | Event | Carries | On the stage |
 | --- | --- | --- |
-| Look | `looking` | "Reading chapter 6" stands under the picture, and that chapter's lines stir on Edge. No spinner is drawn. |
+| Look | `looking` | The status word becomes "Reading chapter 6" while the microphone stays open, and that chapter's lines stir on Edge. No spinner is drawn. |
 | Expect | `"expect": true` | A picture is on its way. What's on the stage stays. |
 | Show | `createSurface`, new id | The picture arrives. The one before it becomes a moment. |
 | Change | `createSurface`, same id | The same picture transforms in place. Everything unchanged stays where it is. |
@@ -113,19 +113,19 @@ The reader's own book, seen from its edge. It opens from the closed cover. Each 
 
 ### Ties
 
-Names and what joins them. One name is at the center, and a follow-up moves on across the same web.
+Names in one column and the lines that join them. The name being talked about is on top, and each other name says what it is to that one. A follow-up brings another name to the top, and the same lines move with it. While the voice dwells on one tie, that line is bright and the others rest.
 
-`nodes` (`{id, name, detail}`), `links` (`{from, to, label, kind, source}`, where `kind` is `tie` or `cause`), `focus`, `shape` (`web` or `ring`, for a cause that comes back round), `blanks` (ids whose names are hidden until the reader says them), `lit` (ids to dwell on), `title` (optional).
+`nodes` (`{id, name, detail, line}`, where `line` is optional: the book's own words about them, shown at once when the reader taps the name), `links` (`{from, to, label, kind, source}`, where `kind` is `tie` or `cause`), `focus`, `shape` (`web` or `ring`, for a cause that comes back round), `blanks` (ids whose names are hidden until the reader says them), `lit` (the ids at both ends of the tie being talked about, or empty), `told` (the id whose `line` is open, or empty), `title` (optional).
 
 ### Place
 
-A chart of a place, in a box 100 wide and 130 high.
+A chart of a place, in a box 100 wide and 130 high. Send only what the text supports: which side of the water something is on, what lies between, what has gone. It is always marked as the agent's reading, because the book's words never fix exact distances. A way that has gone isn't drawn. One that is imagined is dashed.
 
 `line` (optional, the quoted sentence it grew from), `waters` (`{path, width}`), `ways` (`{id, path, state}`, where `state` is `there`, `gone` or `imagined`), `places` (`{id, name, x, y}`), `people` (`{id, name, at}`, where `at` is a place's id), `rise` (0 to 1, how far the water has spread), `focus`.
 
 ### Count
 
-A quantity that grows, as points of light. When there are a thousand, the view pulls back and they become one point.
+A quantity that grows, with one point for each thing counted. The crowd spreads from a corner. When it no longer fits, the view pulls back and the earlier crowd shrinks into that corner, still brighter than the rest. Past 12,000 the points close up into bands, one for each round of growth.
 
 `line` (optional, the quoted sentence it grew from), `one` and `many` (what is counted), `start`, `every` (the time one round takes), `unit` (what time is counted in), `end`, `time` (where the clock is), `control` (`{id, label, value, min, max, step}`), `kept` (0 to 1, the share still lit), `hidden` (boolean, holds the count back while the reader predicts). After `time`, the count is `start × (control ÷ 2) ^ (time ÷ every)`. The app calculates it, so the reader's hand never waits for a model.
 

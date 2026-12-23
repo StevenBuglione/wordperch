@@ -89,7 +89,12 @@ class ReadingSettings {
       return ReadingSettings._(
         book,
         await read([
-          if (book == null) ...['welcomed', 'ui.language', 'serverName'],
+          if (book == null) ...[
+            'welcomed',
+            'live.met',
+            'ui.language',
+            'serverName',
+          ],
           for (final name in accessibility) 'a11y.$name',
           'mode',
           if (book == null) ...['home.rows', Personalization.key],
@@ -162,6 +167,8 @@ class ReadingSettings {
 
   bool get welcomed => _values.containsKey('welcomed');
   void welcome() => _apply({'welcomed': '1'});
+  bool get metLive => _values.containsKey('live.met');
+  void meetLive() => _apply({'live.met': '1'});
   Appearance get appearance =>
       Appearance.values.where((m) => m.key == _values['mode']).firstOrNull ??
       Appearance.dark;

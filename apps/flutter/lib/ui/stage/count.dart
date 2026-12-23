@@ -4,7 +4,6 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/growth.dart';
-import 'copy.dart';
 import 'count_painter.dart';
 import 'dial.dart';
 import 'edge_words.dart';
@@ -50,7 +49,6 @@ class CountPicture extends StatefulWidget {
 class _CountPictureState extends State<CountPicture>
     with SingleTickerProviderStateMixin {
   late final Ticker ticker = createTicker(_tick);
-  final field = PointField();
   Duration last = Duration.zero;
   late double each = widget.control?.value ?? 2;
   double time = 0, pace = 0;
@@ -66,7 +64,6 @@ class _CountPictureState extends State<CountPicture>
     time = 0;
     veil = widget.hidden ? 1 : 0;
     pace = widget.time;
-    field.set(growth.after(time));
   }
 
   @override
@@ -85,7 +82,6 @@ class _CountPictureState extends State<CountPicture>
   @override
   void dispose() {
     ticker.dispose();
-    field.dispose();
     super.dispose();
   }
 
@@ -95,9 +91,6 @@ class _CountPictureState extends State<CountPicture>
       each = holding ? each : widget.control?.value ?? each;
       kept = widget.kept ?? 1;
       veil = widget.hidden ? 1 : 0;
-      field
-        ..set(growth.after(time), still: true)
-        ..dress(kept, veil);
       return;
     }
     if (ticker.isActive) return;
@@ -120,13 +113,8 @@ class _CountPictureState extends State<CountPicture>
     time = left.abs() <= step ? widget.time : time + left.sign * step;
     kept = near(kept, widget.kept ?? 1, 2.6);
     veil = near(veil, widget.hidden ? 1 : 0, 5);
-    field
-      ..set(growth.after(time))
-      ..dress(kept, veil);
-    final busy = field.advance(seconds);
     setState(() {});
-    if (!busy &&
-        !holding &&
+    if (!holding &&
         time == widget.time &&
         each == wanted &&
         kept == (widget.kept ?? 1) &&
@@ -140,14 +128,8 @@ class _CountPictureState extends State<CountPicture>
     final scope = StageScope.of(context);
     final look = scope.look;
     final count = growth.after(time);
-    final level = tally(count).level;
     final number = spoken(count);
-    final size = switch (level) {
-      1 => StageCopy.thousand,
-      2 => StageCopy.million,
-      3 => StageCopy.billion,
-      _ => null,
-    };
+    final many = count > CountPainter.single;
     final control = widget.control;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -179,37 +161,53 @@ class _CountPictureState extends State<CountPicture>
                 ),
               ),
               Text(
-                '${number == '1' ? widget.one : widget.many} after ${time.round()} ${widget.unit}',
+                scope.copy.after(
+                  number == '1' ? widget.one : widget.many,
+                  '${time.round()}',
+                  widget.unit,
+                ),
                 style: look.detail(),
               ),
             ],
           ),
         ),
+        const SizedBox(height: 14),
         Expanded(
-          child: RepaintBoundary(
-            child: CustomPaint(
-              painter: CountPainter(field, look),
-              child: Align(
-                alignment: Alignment.bottomLeft,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    StageLook.margin,
-                    0,
-                    StageLook.margin,
-                    8,
-                  ),
-                  child: AnimatedSwitcher(
-                    duration: scope.still ? Duration.zero : StageLook.arriving,
-                    child: Text(
-                      size == null || widget.hidden
-                          ? ''
-                          : StageCopy.eachPoint(size, widget.many),
-                      key: ValueKey(widget.hidden ? 0 : level),
-                      style: look.small(),
-                    ),
-                  ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: StageLook.margin),
+            child: RepaintBoundary(
+              child: CustomPaint(
+                size: Size.infinite,
+                painter: CountPainter(
+                  growth: growth,
+                  count: count,
+                  kept: kept,
+                  veil: veil,
+                  look: look,
                 ),
               ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            StageLook.margin,
+            10,
+            StageLook.margin,
+            0,
+          ),
+          child: AnimatedSwitcher(
+            duration: scope.still ? Duration.zero : StageLook.arriving,
+            layoutBuilder: (now, before) => Stack(
+              alignment: Alignment.centerLeft,
+              children: [...before, ?now],
+            ),
+            child: Text(
+              many
+                  ? scope.copy.oneBand('${widget.every.round()}', widget.unit)
+                  : scope.copy.onePoint(widget.one),
+              key: ValueKey(many),
+              style: look.small(),
             ),
           ),
         ),
@@ -234,7 +232,7 @@ class _CountPictureState extends State<CountPicture>
                 scope.touch(
                   control.id,
                   value,
-                  StageCopy.setTo(control.label, StageDial.written(value)),
+                  scope.copy.setTo(control.label, StageDial.written(value)),
                 );
               },
             ),

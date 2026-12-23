@@ -12,7 +12,6 @@ import '../i18n/language.dart';
 import '../intelligence/accounts.dart';
 import '../library_session.dart';
 import '../listening_dock.dart';
-import '../live/stage/mount.dart';
 import '../live/talk.dart';
 import 'desk.dart';
 import 'dock.dart';
@@ -42,12 +41,7 @@ class ChatHub {
     connect: connect,
     phrase: phrase,
   );
-  late final live = LiveTalk(
-    desk,
-    listening: listening,
-    read: read,
-    slots: stageSlots(),
-  );
+  late final live = LiveTalk(desk, listening: listening, read: read);
 
   void _remember() {
     final id = desk.chat.thread?['id'] as String?;

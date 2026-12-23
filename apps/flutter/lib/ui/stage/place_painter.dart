@@ -166,22 +166,13 @@ class PlacePainter extends CustomPainter {
           );
         }
       }
-      if (there > .01 || way.state == 'gone') {
+      if (there > .01) {
         final solid = Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = road
           ..strokeCap = StrokeCap.round
-          ..color = look.ink.withValues(
-            alpha: math.max(
-              math.min(1, there * 3),
-              way.state == 'gone' ? .5 : 0,
-            ),
-          );
-        final stub = math.min(12.0, metric.length * .1);
-        final half = math.max(
-          metric.length / 2 * there,
-          way.state == 'gone' ? stub : 0.0,
-        );
+          ..color = look.ink.withValues(alpha: math.min(1, there * 3));
+        final half = metric.length / 2 * there;
         canvas
           ..drawPath(metric.extractPath(0, half), solid)
           ..drawPath(

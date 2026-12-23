@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/ties.dart';
 import '../haptics.dart';
-import 'copy.dart';
 import 'glide.dart';
 import 'look.dart';
 import 'ties_painter.dart';
@@ -18,12 +17,13 @@ class TiesPicture extends StatefulWidget {
     required this.ring,
     required this.blanks,
     required this.lit,
+    this.told,
     this.title,
     super.key,
   });
   final List<TieNode> nodes;
   final List<TieLink> links;
-  final String? focus, title;
+  final String? focus, title, told;
   final bool ring;
   final Set<String> blanks, lit;
 
@@ -36,18 +36,23 @@ class _TiesPictureState extends State<TiesPicture>
   late final glide = Glide<Object>(this);
   List<String> order = const [];
   bool started = false;
+  String? open;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (started) return;
     started = true;
+    open = widget.told;
     _aim();
   }
 
   @override
   void didUpdateWidget(TiesPicture old) {
     super.didUpdateWidget(old);
+    if (old.told != widget.told || old.focus != widget.focus) {
+      open = widget.told;
+    }
     _aim();
   }
 
@@ -69,7 +74,8 @@ class _TiesPictureState extends State<TiesPicture>
       next[(id, 'row')] = row.toDouble();
       next[(id, 'on')] = widget.lit.isEmpty || widget.lit.contains(id)
           ? 1
-          : .34;
+          : .56;
+      next[(id, 'told')] = id == open ? 1 : 0;
       next[(id, 'big')] = id == widget.focus && !widget.ring ? 1 : 0;
       next[(id, 'named')] = widget.blanks.contains(id) ? 0 : 1;
       if (before.contains(id)) continue;
@@ -80,8 +86,9 @@ class _TiesPictureState extends State<TiesPicture>
       fresh++;
     }
     for (final link in widget.links) {
-      final near =
-          widget.ring || link.from == widget.focus || link.to == widget.focus;
+      final near = widget.lit.isEmpty
+          ? widget.ring || link.from == widget.focus || link.to == widget.focus
+          : widget.lit.contains(link.from) && widget.lit.contains(link.to);
       next[tieKey(link)] = 1;
       entering[tieKey(link)] = 0;
       next[(tieKey(link), 'near')] = near ? 1 : 0;
@@ -100,73 +107,113 @@ class _TiesPictureState extends State<TiesPicture>
     );
   }
 
+  void _touch(TieNode node, StageScope scope) {
+    Haptics.select();
+    setState(
+      () => open = open == node.id || node.line.isEmpty ? null : node.id,
+    );
+    _aim();
+    scope.touch(
+      node.id,
+      null,
+      widget.ring ? scope.copy.what(node.name) : scope.copy.who(node.name),
+    );
+  }
+
+  double _line(TieNode node, double wide, TextScaler scaler, StageLook look) {
+    if (node.line.isEmpty) return 0;
+    final painter = TextPainter(
+      text: TextSpan(text: '“${node.line}”', style: look.kept()),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout(maxWidth: wide);
+    final tall = painter.height + 18;
+    painter.dispose();
+    return tall;
+  }
+
   @override
   Widget build(BuildContext context) {
     final scope = StageScope.of(context);
-    final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final scaler = MediaQuery.textScalerOf(context);
     return LayoutBuilder(
       builder: (context, box) {
-        final top = widget.title == null ? 0.0 : 64.0;
-        final count = math.max(1, order.length);
-        final tall = math.min(
-          large ? 150.0 : 118.0,
-          (box.maxHeight - top) / (count + .1),
-        );
+        final wide = box.maxWidth - TiesPainter.gutter - StageLook.margin;
+        final lines = {
+          for (final node in widget.nodes)
+            node.id: _line(node, wide, scaler, scope.look),
+        };
         return AnimatedBuilder(
           animation: glide.clock,
-          builder: (context, _) => Stack(
-            fit: StackFit.expand,
-            clipBehavior: Clip.none,
-            children: [
-              if (widget.title case final title?)
-                Positioned(
-                  left: StageLook.margin,
-                  right: StageLook.margin,
-                  top: 0,
-                  child: Text(title, style: scope.look.title()),
-                ),
-              RepaintBoundary(
-                child: CustomPaint(
-                  painter: TiesPainter(
-                    links: widget.links,
-                    glide: glide,
-                    look: scope.look,
-                    top: top,
-                    tall: tall,
-                    ring: widget.ring,
+          builder: (context, _) {
+            final extra = {
+              for (final MapEntry(:key, :value) in lines.entries)
+                key: value * glide.of((key, 'told')),
+            };
+            final more = extra.values.fold(0.0, (sum, one) => sum + one);
+            final top = widget.title == null ? 0.0 : scaler.scale(32) + 32;
+            final count = math.max(1, order.length);
+            final least = scaler.scale(62) + 18;
+            final tall = math.max(
+              least,
+              math.min(168.0, (box.maxHeight - top - more) / count),
+            );
+            final rows = (top: top, tall: tall, extra: extra);
+            final whole = math.max(box.maxHeight, top + tall * count + more);
+            final picture = SizedBox(
+              height: whole,
+              child: Stack(
+                fit: StackFit.expand,
+                clipBehavior: Clip.none,
+                children: [
+                  if (widget.title case final title?)
+                    Positioned(
+                      left: StageLook.margin,
+                      right: StageLook.margin,
+                      top: 0,
+                      child: Text(title, style: scope.look.title()),
+                    ),
+                  RepaintBoundary(
+                    child: CustomPaint(
+                      painter: TiesPainter(
+                        links: widget.links,
+                        glide: glide,
+                        look: scope.look,
+                        rows: rows,
+                      ),
+                    ),
                   ),
-                ),
+                  for (final node in widget.nodes)
+                    Positioned(
+                      key: ValueKey(node.id),
+                      left: TiesPainter.gutter,
+                      right: StageLook.margin,
+                      top: tieTop(glide, rows, node.id),
+                      height: tall + extra[node.id]!,
+                      child: TieRow(
+                        node: node,
+                        label: widget.ring || node.id == widget.focus
+                            ? node.detail
+                            : tieLabel(
+                                widget.links,
+                                widget.focus ?? '',
+                                node.id,
+                              ),
+                        focused: !widget.ring && node.id == widget.focus,
+                        on: glide.of((node.id, 'on')),
+                        named: glide.of((node.id, 'named')),
+                        big: glide.of((node.id, 'big')),
+                        told: glide.of((node.id, 'told')),
+                        touched: () => _touch(node, scope),
+                      ),
+                    ),
+                ],
               ),
-              for (final node in widget.nodes)
-                Positioned(
-                  key: ValueKey(node.id),
-                  left: TiesPainter.gutter,
-                  right: StageLook.margin,
-                  top: top + glide.of((node.id, 'row')) * tall,
-                  height: tall,
-                  child: TieRow(
-                    node: node,
-                    label: widget.ring || node.id == widget.focus
-                        ? node.detail
-                        : tieLabel(widget.links, widget.focus ?? '', node.id),
-                    focused: !widget.ring && node.id == widget.focus,
-                    on: glide.of((node.id, 'on')),
-                    named: glide.of((node.id, 'named')),
-                    big: glide.of((node.id, 'big')),
-                    touched: () {
-                      Haptics.select();
-                      scope.touch(
-                        node.id,
-                        null,
-                        widget.ring
-                            ? StageCopy.what(node.name)
-                            : StageCopy.who(node.name),
-                      );
-                    },
-                  ),
-                ),
-            ],
-          ),
+            );
+            return whole <= box.maxHeight + 1
+                ? picture
+                : SingleChildScrollView(child: picture);
+          },
         );
       },
     );

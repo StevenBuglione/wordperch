@@ -30,21 +30,24 @@ class EdgeCover extends StatelessWidget {
     return Positioned.fromRect(
       rect: at,
       child: IgnorePointer(
-        child: Transform(
-          alignment: Alignment.bottomCenter,
-          transform: Matrix4.identity()
-            ..setEntry(3, 2, .0011)
-            ..rotateX(-turned * math.pi / 2),
-          child: ClipRRect(
-            borderRadius: const BorderRadius.horizontal(
-              left: Radius.circular(4),
-              right: Radius.circular(8),
-            ),
-            child: Image(
-              image: cover,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-              excludeFromSemantics: true,
+        child: Opacity(
+          opacity: (arrival * 7).clamp(0, 1),
+          child: Transform(
+            alignment: Alignment.bottomCenter,
+            transform: Matrix4.identity()
+              ..setEntry(3, 2, .0011)
+              ..rotateX(-turned * math.pi / 2),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.horizontal(
+                left: Radius.circular(4),
+                right: Radius.circular(8),
+              ),
+              child: Image(
+                image: cover,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                excludeFromSemantics: true,
+              ),
             ),
           ),
         ),

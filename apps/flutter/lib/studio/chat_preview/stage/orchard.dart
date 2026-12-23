@@ -100,13 +100,31 @@ Map<String, Object?> _edge(List<Object?> people, [String open = '']) => {
 };
 
 const _names = {
-  'tomas': {'id': 'tomas', 'name': 'Tomas', 'detail': 'Keeper of the orchard'},
-  'ruth': {'id': 'ruth', 'name': 'Ruth', 'detail': 'Owns the orchard'},
-  'nell': {'id': 'nell', 'name': 'Nell', 'detail': 'Ruth’s daughter'},
+  'tomas': {
+    'id': 'tomas',
+    'name': 'Tomas',
+    'detail': 'Keeper of the orchard',
+    'line': 'Tomas talked to the trees in winter and to no one in summer.',
+  },
+  'ruth': {
+    'id': 'ruth',
+    'name': 'Ruth',
+    'detail': 'Owns the orchard',
+    'line': 'Ruth counted the trees every morning, as if one might have left.',
+  },
+  'nell': {
+    'id': 'nell',
+    'name': 'Nell',
+    'detail': 'Ruth’s daughter',
+    'line':
+        'Cut where it hurts the tree least, Tomas told her, and then be quick.',
+  },
   'idris': {
     'id': 'idris',
     'name': 'Idris',
     'detail': 'Ruth’s son, Nell’s brother',
+    'line':
+        'Idris left by the kitchen door whenever Tomas came in by the other.',
   },
 };
 
@@ -130,7 +148,14 @@ const _sides = {
   },
 };
 
-Map<String, Object?> _web(List<String> who, String focus) => {
+Map<String, Object?> _web(
+  List<String> who,
+  String focus, {
+  List<String> lit = const [],
+  String told = '',
+}) => {
+  'lit': lit,
+  'told': told,
   'nodes': [for (final id in who) _names[id]],
   'links': [
     for (final id in who)
@@ -164,7 +189,7 @@ final orchardScript = StageScript(
       'ties',
       'Ties',
       'Tomas works for Ruth, who owns the orchard.',
-      _web(['tomas', 'ruth'], 'tomas'),
+      _web(['tomas', 'ruth'], 'tomas', lit: ['tomas', 'ruth']),
       source: StageSource.reading,
       from: 'tomas',
     ),
@@ -172,22 +197,55 @@ final orchardScript = StageScript(
       'ties',
       'Ties',
       'Tomas works for Ruth, and taught her daughter Nell.',
-      _web(['tomas', 'ruth', 'nell'], 'tomas'),
+      _web(['tomas', 'ruth', 'nell'], 'tomas', lit: ['tomas', 'nell']),
       source: StageSource.reading,
     ),
     'three': cue(
       'ties',
       'Ties',
       'Tomas works for Ruth, taught Nell, and isn’t speaking to Idris.',
-      _web(['tomas', 'ruth', 'nell', 'idris'], 'tomas'),
+      _web(
+        ['tomas', 'ruth', 'nell', 'idris'],
+        'tomas',
+        lit: ['tomas', 'idris'],
+      ),
       source: StageSource.reading,
     ),
     'idris': cue(
       'ties',
       'Ties',
       'Idris is Ruth’s son and Nell’s brother. He and Tomas aren’t speaking.',
-      _web(['tomas', 'ruth', 'nell', 'idris'], 'idris'),
+      _web(
+        ['tomas', 'ruth', 'nell', 'idris'],
+        'idris',
+        lit: ['tomas', 'idris'],
+      ),
       source: StageSource.reading,
+    ),
+    'family': cue(
+      'ties',
+      'Ties',
+      'Idris hasn’t told Nell, his sister, or Ruth, his mother.',
+      _web(
+        ['tomas', 'ruth', 'nell', 'idris'],
+        'idris',
+        lit: ['idris', 'nell', 'ruth'],
+      ),
+      source: StageSource.reading,
+    ),
+    'told': cue(
+      'ties',
+      'Ties',
+      'Ruth, in chapter 1: Ruth counted the trees every morning, as if one might have left.',
+      _web(
+        ['tomas', 'ruth', 'nell', 'idris'],
+        'idris',
+        lit: ['ruth'],
+        told: 'ruth',
+      ),
+      source: StageSource.quoted,
+      chapter: 1,
+      quote: 'Ruth counted the trees every morning, as if one might have left.',
     ),
     'both': cue(
       'edge',
@@ -215,12 +273,12 @@ final orchardScript = StageScript(
       think: 700,
     ),
     Beat(
-      '[[idris]]Because Idris found the ladder. He was first to the barn that night, and it was standing just where Tomas always left it. He’s never asked about it out loud. Not to his sister, and not to Ruth.',
+      '[[idris]]Because Idris found the ladder. He was first to the barn that night, and it was standing just where Tomas always left it. He’s never asked about it out loud. [[family]]Not to his sister, and not to Ruth.',
       asked: 'Why aren’t they speaking?',
       think: 1100,
     ),
     Beat(
-      '[[both]]Ruth. She and Tomas share a lot of pages, and they never once argue. [[wages]]This is the closest they come. It’s wages day, and there’s a letter that neither of them will mention.',
+      '[[told]]That’s how you first meet her. Counting. [[wait 700]][[both]]She and Tomas share a lot of pages, and they never once argue. [[wages]]This is the closest they come. It’s wages day, and there’s a letter that neither of them will mention.',
       touch: 'ruth',
       think: 350,
     ),

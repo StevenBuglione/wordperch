@@ -1,4 +1,4 @@
-typedef TieNode = ({String id, String name, String detail});
+typedef TieNode = ({String id, String name, String detail, String line});
 typedef TieLink = ({
   String from,
   String to,

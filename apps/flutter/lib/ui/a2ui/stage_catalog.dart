@@ -21,7 +21,16 @@ final stageCatalog = CatalogImplementation(
 const stageProps = <String, List<String>>{
   'Passage': ['heading', 'text', 'quote', 'lifted', 'lit', 'echo', 'echoFrom'],
   'Edge': ['title', 'chapters', 'people', 'moments', 'open', 'left'],
-  'Ties': ['title', 'nodes', 'links', 'focus', 'shape', 'blanks', 'lit'],
+  'Ties': [
+    'title',
+    'nodes',
+    'links',
+    'focus',
+    'shape',
+    'blanks',
+    'lit',
+    'told',
+  ],
   'Place': ['line', 'waters', 'ways', 'places', 'people', 'rise', 'focus'],
   'Count': [
     'line',
@@ -122,12 +131,14 @@ final _ties = storyCard(
     ring: p.string('shape') == 'ring',
     blanks: p.words('blanks').toSet(),
     lit: p.words('lit').toSet(),
+    told: _filled(p.string('told')),
     nodes: [
       for (final row in p.rows('nodes'))
         (
           id: row.text('id'),
           name: row.text('name'),
           detail: row.text('detail'),
+          line: row.text('line'),
         ),
     ],
     links: [

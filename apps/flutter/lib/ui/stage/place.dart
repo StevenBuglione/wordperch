@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../haptics.dart';
-import 'copy.dart';
 import 'edge_words.dart';
 import 'glide.dart';
 import 'look.dart';
@@ -141,7 +140,7 @@ class _PlacePictureState extends State<PlacePicture>
                             scope.touch(
                               spot.id,
                               null,
-                              StageCopy.what(spot.name),
+                              scope.copy.what(spot.name),
                             );
                           },
                         ),

@@ -7,131 +7,118 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/growth.dart';
 import 'look.dart';
 
-class PointField extends ChangeNotifier {
-  int level = 0;
-  double points = 2, kept = 1, veil = 0;
-  double pull = 1;
-  bool outward = true;
-
-  void set(double count, {bool still = false}) {
-    final next = tally(count);
-    if (next.level != level && !still) {
-      outward = next.level > level;
-      pull = 0;
-    }
-    if (still) pull = 1;
-    level = next.level;
-    points = next.points;
-  }
-
-  void dress(double kept, double veil) {
-    this.kept = kept;
-    this.veil = veil;
-    notifyListeners();
-  }
-
-  bool advance(double seconds) {
-    if (pull < 1) pull = math.min(1, pull + seconds / .75);
-    notifyListeners();
-    return pull < 1;
-  }
-}
-
 class CountPainter extends CustomPainter {
-  CountPainter(this.field, this.look) : super(repaint: field);
-  final PointField field;
+  const CountPainter({
+    required this.growth,
+    required this.count,
+    required this.kept,
+    required this.veil,
+    required this.look,
+  });
+  final Growth growth;
+  final double count, kept, veil;
   final StageLook look;
-  static final _turn = math.pi * (3 - math.sqrt(5));
+
+  static const fits = 2600.0, single = 12000;
+  static final Float32List _places = _scatter();
+
+  static Float32List _scatter() {
+    final golden = (math.sqrt(5) - 1) / 2;
+    final places = Float32List(single * 2);
+    for (var i = 0; i < single; i++) {
+      final far = math.sqrt(i + .5);
+      final turn = (i * golden) % 1 * math.pi / 2;
+      places[i * 2] = far * math.cos(turn);
+      places[i * 2 + 1] = -far * math.sin(turn);
+    }
+    return places;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final reach = math.min(size.width * .44, size.height * .43);
-    final middle = Offset(size.width / 2, size.height * .47);
-    final pull = StageLook.settle.transform(field.pull);
-    if (field.pull < 1) {
-      final (many, scale) = field.outward
-          ? (1000.0, 1 - pull * .985)
-          : (1.0, 1 + pull * 24);
-      _draw(canvas, middle, reach, many, scale, 1 - pull);
-    }
-    final from = field.outward ? 1.0 + 2.2 * (1 - pull) : pull;
-    _draw(
-      canvas,
-      middle,
-      reach,
-      math.max(1, field.points),
-      from,
-      field.pull >= 1 ? 1 : pull,
-    );
+    if (count < .5 || size.isEmpty) return;
+    final whole = math.min(size.width, size.height);
+    final reach = whole * crowdReach(count, fits);
+    canvas
+      ..save()
+      ..translate(0, size.height);
+    final lost = 1 - kept;
+    if (lost > .001) _crowd(canvas, reach, .16, 1);
+    _crowd(canvas, reach, 1, kept);
+    canvas.restore();
   }
 
-  void _draw(
-    Canvas canvas,
-    Offset middle,
-    double reach,
-    double many,
-    double scale,
-    double alpha,
-  ) {
-    if (alpha <= .01 || scale <= 0) return;
-    final whole = many.floor();
-    final gap = math.min(52, reach / math.sqrt(math.max(1, many)));
-    final wide = (gap * .5).clamp(2.6, 15.0) * math.min(1.6, scale);
-    final kept = field.kept >= 1
-        ? whole + 1
-        : math.max(0, (field.kept * many).round());
-    final bright = Float32List((math.min(kept, whole) + 1) * 2);
-    final gone = Float32List(math.max(0, whole - kept) * 2);
-    var b = 0, g = 0;
-    Offset place(int i) {
-      final far = gap * math.sqrt(i + .5) * scale;
-      return middle + Offset.fromDirection(i * _turn, far);
+  void _crowd(Canvas canvas, double reach, double strength, double part) {
+    if (part <= 0) return;
+    final color = Color.lerp(look.first, look.ink, .25)!;
+    final ends = growth.bands(count);
+    final crowded = (count / fits).clamp(0.0, 1.0);
+    final far = count <= single
+        ? 0.0
+        : (math.log(count / single) / math.log(4)).clamp(0.0, 1.0);
+    final shade = strength * (1 - veil * .82);
+    double lit(int band) {
+      final age = ends.length - 1 - band;
+      return (1 - crowded * .52 * math.exp(-age * .5)) * shade;
     }
 
-    for (var i = 0; i < whole; i++) {
-      final at = place(i);
-      if (i < kept) {
-        bright[b++] = at.dx;
-        bright[b++] = at.dy;
-      } else {
-        gone[g++] = at.dx;
-        gone[g++] = at.dy;
+    if (far > 0) {
+      final close = (math.log(count / single) / math.log(300)).clamp(0.0, 1.0);
+      final tone = (.34 + .5 * close) * far;
+      canvas.save();
+      if (part < 1) {
+        final edge = reach * math.sqrt(part);
+        canvas.clipPath(
+          Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: edge)),
+        );
       }
+      var inner = 0.0;
+      for (final (band, end) in ends.indexed) {
+        final outer = reach * math.sqrt(end / count);
+        if (outer < 1) continue;
+        final middle = (inner + outer) / 2;
+        canvas.drawArc(
+          Rect.fromCircle(center: Offset.zero, radius: middle),
+          -math.pi / 2,
+          math.pi / 2,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = outer - inner
+            ..color = color.withValues(alpha: tone * lit(band)),
+        );
+        inner = outer;
+      }
+      canvas.restore();
     }
+    if (far >= 1) return;
+    final scale = reach / math.sqrt(math.max(1, count));
+    final wide = math.max(.9, math.min(11, scale * .55));
     final paint = Paint()
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = wide;
-    final shade = alpha * (1 - field.veil * .82);
-    if (g > 0) {
+      ..strokeWidth = wide / scale;
+    final shown = math.min(single, (count * part).round());
+    canvas
+      ..save()
+      ..scale(scale);
+    var from = 0;
+    for (final (band, end) in ends.indexed) {
+      final until = math.min(shown, end.round());
+      if (until <= from) continue;
       canvas.drawRawPoints(
         ui.PointMode.points,
-        Float32List.sublistView(gone, 0, g),
-        paint..color = look.ink.withValues(alpha: .13 * shade),
+        Float32List.sublistView(_places, from * 2, until * 2),
+        paint..color = color.withValues(alpha: lit(band) * (1 - far)),
       );
+      from = until;
     }
-    if (b > 0) {
-      canvas.drawRawPoints(
-        ui.PointMode.points,
-        Float32List.sublistView(bright, 0, b),
-        paint
-          ..color = Color.lerp(
-            look.first,
-            look.ink,
-            .25,
-          )!.withValues(alpha: shade),
-      );
-    }
-    final part = many - whole;
-    if (part > .02 && whole < kept) {
-      canvas.drawCircle(
-        place(whole),
-        wide / 2 * part,
-        Paint()..color = look.first.withValues(alpha: shade * part),
-      );
-    }
+    canvas.restore();
   }
 
   @override
   bool shouldRepaint(CountPainter old) =>
-      old.field != field || old.look != look;
+      old.count != count ||
+      old.kept != kept ||
+      old.veil != veil ||
+      old.look != look;
 }

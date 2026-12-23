@@ -5,7 +5,7 @@ import '../../../kit.dart';
 import '../../../ui/haptics.dart';
 import '../../../ui/stage/look.dart';
 import '../../../ui/wp_glyph.dart';
-import 'copy.dart';
+import '../../i18n/language.dart';
 import 'run.dart';
 
 class StageFootnote extends StatelessWidget {
@@ -19,34 +19,30 @@ class StageFootnote extends StatelessWidget {
     final show = run.show;
     final event = show.shown?.event;
     final blue = GlassSurface.selection(context);
-    final (String words, Color color, VoidCallback? tap) = switch (event) {
+    final words = context.words;
+    final (String note, Color color, VoidCallback? tap) = switch (event) {
       _ when show.looking != null => (
-        LiveCopy.backToNow,
+        words.liveBackToNow,
         blue,
         () => run.look(null),
       ),
       _ when run.next != null => (
-        LiveCopy.next(run.next!.words),
+        words.liveNext(run.next!.words),
         look.ink,
         null,
       ),
-      _ when run.reading != null => (
-        LiveCopy.reading(run.reading!),
-        look.quiet,
-        null,
-      ),
       StageEvent(source: StageSource.quoted, chapter: final int chapter) => (
-        LiveCopy.chapter(chapter),
+        words.liveChapter(chapter),
         blue,
         open,
       ),
       StageEvent(source: StageSource.whatIf) => (
-        LiveCopy.whatIf,
+        words.liveWhatIf,
         look.quiet,
         null,
       ),
       StageEvent(source: StageSource.reading) => (
-        LiveCopy.readingOf(run.talk.agent?.name_ ?? ''),
+        words.liveReadingOf(run.talk.agent?.name_ ?? ''),
         look.quiet,
         null,
       ),
@@ -59,7 +55,7 @@ class StageFootnote extends StatelessWidget {
           WpGlyph(Icons.menu_book_outlined, size: 17, color: color),
           gap(7),
         ],
-        Flexible(child: Text(words, maxLines: 1, style: look.small(color))),
+        Flexible(child: Text(note, maxLines: 1, style: look.small(color))),
         if (tap != null) ...[
           gap(2),
           WpGlyph(Icons.chevron_right, size: 15, color: color),
@@ -69,7 +65,7 @@ class StageFootnote extends StatelessWidget {
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.4,
       child: SizedBox(
-        height: 44,
+        height: 64,
         child: AnimatedSwitcher(
           duration: motion(context, 320),
           layoutBuilder: (now, before) => Stack(
@@ -77,12 +73,12 @@ class StageFootnote extends StatelessWidget {
             children: [...before, ?now],
           ),
           child: Padding(
-            key: ValueKey(words),
-            padding: const EdgeInsets.symmetric(horizontal: StageLook.margin),
+            key: ValueKey(note),
+            padding: const EdgeInsets.fromLTRB(StageLook.margin, 0, 104, 0),
             child: tap == null
                 ? line
                 : Press(
-                    words,
+                    note,
                     () {
                       Haptics.press();
                       tap();

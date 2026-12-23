@@ -6,19 +6,20 @@ class Growth {
 
   double after(double time) =>
       start * math.pow(math.max(0, each) / 2, time / every);
-}
 
-typedef Tally = ({int level, double points});
-
-Tally tally(double count) {
-  var level = 0;
-  var points = math.max(0, count).toDouble();
-  while (points >= 1000 && level < 3) {
-    points /= 1000;
-    level++;
+  List<double> bands(double count) {
+    final times = each / 2;
+    if (times <= 1.001 || start <= 0) return [count];
+    final ends = <double>[];
+    for (var end = start; end < count && ends.length < 64; end *= times) {
+      ends.add(end);
+    }
+    return ends..add(count);
   }
-  return (level: level, points: points);
 }
+
+double crowdReach(double count, double fits) =>
+    count >= fits ? 1 : math.pow(math.max(0, count) / fits, .32).toDouble();
 
 String spoken(double count) {
   if (count >= 999500000) return '${_short(count / 1e9)} billion';

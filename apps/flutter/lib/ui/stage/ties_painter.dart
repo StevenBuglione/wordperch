@@ -7,25 +7,37 @@ import '../../domain/ties.dart';
 import 'glide.dart';
 import 'look.dart';
 
-(String, String, String) tieKey(TieLink link) => (link.from, link.to, 'link');
+(String, String, String) tieKey(TieLink link) =>
+    link.cause || link.from.compareTo(link.to) < 0
+    ? (link.from, link.to, 'link')
+    : (link.to, link.from, 'link');
+
+typedef TieRows = ({double top, double tall, Map<String, double> extra});
+
+double tieTop(Glide<Object> glide, TieRows rows, String id) {
+  final row = glide.of((id, 'row'));
+  var y = rows.top + row * rows.tall;
+  for (final MapEntry(key: other, value: extra) in rows.extra.entries) {
+    if (other == id) continue;
+    y += extra * (row - glide.of((other, 'row'))).clamp(0.0, 1.0);
+  }
+  return y;
+}
 
 class TiesPainter extends CustomPainter {
   TiesPainter({
     required this.links,
     required this.glide,
     required this.look,
-    required this.top,
-    required this.tall,
-    required this.ring,
+    required this.rows,
   }) : super(repaint: glide.clock);
   final List<TieLink> links;
   final Glide<Object> glide;
   final StageLook look;
-  final double top, tall;
-  final bool ring;
+  final TieRows rows;
   static const gutter = 86.0, _join = 72.0;
 
-  double _y(String id) => top + glide.of((id, 'row')) * tall + 18;
+  double _y(String id) => tieTop(glide, rows, id) + 18;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -72,8 +84,8 @@ class TiesPainter extends CustomPainter {
     final from = _y(link.from), to = _y(link.to);
     final far = (to - from).abs();
     if (far < 2) return;
-    final rows = far / math.max(1, tall);
-    final bulge = (14 + 13 * rows).clamp(14.0, 48.0);
+    final away = far / math.max(1, rows.tall);
+    final bulge = (14 + 13 * away).clamp(14.0, 48.0);
     final turn = math.min(bulge, far / 2);
     final way = to > from ? 1.0 : -1.0;
     final left = _join - bulge;
@@ -93,10 +105,10 @@ class TiesPainter extends CustomPainter {
     final color = Color.lerp(look.quiet, look.first, near)!;
     final line = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = StageLook.stroke
+      ..strokeWidth = StageLook.stroke + near * .75
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
-      ..color = color.withValues(alpha: on * (.3 + .7 * near));
+      ..color = color.withValues(alpha: on * (.26 + .74 * near));
     final end = (metric.length - (link.cause ? 9 : 0)) * grown;
     if (link.imagined) {
       for (var at = 0.0; at < end; at += 9) {

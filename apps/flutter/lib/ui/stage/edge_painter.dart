@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/edge_layout.dart';
-import 'copy.dart';
 import 'edge_cover.dart';
 import 'glide.dart';
 import 'look.dart';
@@ -16,26 +15,35 @@ class EdgeGeometry {
     required this.left,
     required this.open,
     required this.at,
+    required this.parted,
     this.lens,
   }) {
+    final count = layout.slices.length;
     final gap = open * parted + (lens == null ? 0 : lensed);
+    final apart = between * (1 - open * .6);
     final room =
         size.height -
         board * 2 -
         14 -
         rest -
-        between * (layout.starts.length - 1);
-    pitch = (room - gap) / layout.slices.length;
+        apart * (layout.starts.length - 1) -
+        gap;
+    pitch = room / count;
+    final near = [
+      for (var i = 0; i < count; i++)
+        1 + open * 2.2 * math.exp(-(i - at).abs() / 3.2),
+    ];
+    final share = room / near.fold(0, (sum, much) => sum + much);
+    group = math.max(1, (3.2 / math.max(.1, share)).ceil());
     var y = board + 7.0;
     var chapter = 0;
-    for (var i = 0; i < layout.slices.length; i++) {
+    for (var i = 0; i < count; i++) {
       if (chapter + 1 < layout.starts.length &&
           i == layout.starts[chapter + 1]) {
         chapter++;
-        y += between;
+        y += apart;
       }
-      final here = open > 0 && i == at.round();
-      if (here) {
+      if (open > 0 && i == at.round()) {
         gapTop = y;
         y += open * parted;
       }
@@ -43,22 +51,37 @@ class EdgeGeometry {
         gapTop = y;
         y += lensed;
       }
-      ys.add(y + pitch / 2);
-      y += pitch;
+      final own = share * near[i];
+      ys.add(y + own / 2);
+      y += own;
     }
     place = y + 5;
   }
-  static const board = 5.0, between = 7.0, parted = 176.0, lensed = 62.0;
+  static const board = 5.0, between = 7.0, lensed = 62.0;
   static const inset = 34.0;
   final EdgeLayout layout;
   final Size size;
-  final double left, open, at;
+  final double left, open, at, parted;
   final int? lens;
   final ys = <double>[];
   late final double pitch;
   double gapTop = 0, place = 0;
 
-  double get rest => left <= 0 ? 0 : 46 + 40 * left.clamp(0, 1);
+  late final int group;
+
+  double get rest =>
+      left <= 0 ? 0 : (46 + 40 * left.clamp(0, 1)) * (1 - open * .55);
+
+  double shown(int i) => i % group == 0 || (i - at).abs() < 5 ? 1 : 1 - open;
+
+  double much(int i, double Function(int) of) {
+    if (open <= 0 || group == 1 || (i - at).abs() < 5) return of(i);
+    var most = of(i);
+    for (var k = i + 1; k < i + group && k < ys.length; k++) {
+      most = math.max(most, of(k));
+    }
+    return of(i) + (most - of(i)) * open;
+  }
 
   int nearest(double y) {
     var best = 0;
@@ -76,6 +99,7 @@ class EdgePainter extends CustomPainter {
     this.look,
     this.arrival, {
     required this.start,
+    required this.here,
     this.reading,
     this.scan = 0,
   });
@@ -85,6 +109,7 @@ class EdgePainter extends CustomPainter {
   final double arrival, scan;
   final int? reading;
   final Rect start;
+  final String here;
 
   static double _between(double a, double b, double t) => a + (b - a) * t;
 
@@ -126,7 +151,11 @@ class EdgePainter extends CustomPainter {
     cover(fan(0));
     cover(fan(size.height - EdgeGeometry.board));
 
-    final fine = math.min(StageLook.stroke, g.pitch * .42 * (.4 + .6 * spread));
+    final fine = _between(
+      math.min(StageLook.stroke, g.pitch * .42 * (.4 + .6 * spread)),
+      1,
+      g.open,
+    );
     final page = Paint()
       ..strokeWidth = fine
       ..strokeCap = StrokeCap.round;
@@ -143,7 +172,10 @@ class EdgePainter extends CustomPainter {
       canvas.drawLine(
         Offset(x0, line),
         Offset(x1, line),
-        page..color = look.ink.withValues(alpha: (faint + under) * seen),
+        page
+          ..color = look.ink.withValues(
+            alpha: (faint + under) * seen * g.shown(i),
+          ),
       );
     }
 
@@ -164,18 +196,21 @@ class EdgePainter extends CustomPainter {
     final middleX = x0 + width / 2;
     for (var i = 0; i < g.ys.length; i++) {
       final y = fan(g.ys[i]);
-      final a = glide.of((0, i)), b = glide.of((1, i)), both = glide.of((2, i));
+      if (g.shown(i) <= .01) continue;
+      final a = g.much(i, (k) => glide.of((0, k)));
+      final b = g.much(i, (k) => glide.of((1, k)));
+      final both = g.much(i, (k) => glide.of((2, k)));
       final near = g.open > 0
           ? 1 - ((i - g.at).abs() / 5).clamp(0.0, 1.0)
           : 0.0;
-      final strength = dim + (1 - dim) * near;
+      final strength = (dim + (1 - dim) * near) * g.shown(i);
       if (both > .02) {
         final reach = width / 2 * both;
         canvas.drawLine(
           Offset(middleX - reach, y),
           Offset(middleX + reach, y),
           Paint()
-            ..strokeWidth = fine + math.min(both, g.pitch * .2)
+            ..strokeWidth = fine + math.min(both, g.pitch * .2) * (1 - g.open)
             ..strokeCap = StrokeCap.round
             ..shader = ui.Gradient.linear(
               Offset(x0, y),
@@ -221,7 +256,16 @@ class EdgePainter extends CustomPainter {
         ..dispose();
     }
 
+    final opened = g.open > 0 ? g.layout.slices[g.at.round()].chapter : null;
     for (final (i, chapter) in g.layout.chapters.indexed) {
+      if (chapter.number == opened) {
+        write(
+          '${chapter.number}',
+          look.small(look.ink.withValues(alpha: words * g.open)),
+          Offset(StageLook.margin, g.gapTop + g.parted * g.open / 2),
+        );
+      }
+      if (g.open >= 1) continue;
       final start = g.layout.starts[i];
       final last = i + 1 < g.layout.starts.length
           ? g.layout.starts[i + 1]
@@ -229,7 +273,7 @@ class EdgePainter extends CustomPainter {
       if ((last - start) * g.pitch < 13) continue;
       write(
         '${chapter.number}',
-        look.small(look.quiet.withValues(alpha: words)),
+        look.small(look.quiet.withValues(alpha: words * (1 - g.open))),
         Offset(StageLook.margin, fan(g.ys[start]) + 2),
       );
     }
@@ -247,7 +291,7 @@ class EdgePainter extends CustomPainter {
       );
       final label = TextPainter(
         text: TextSpan(
-          text: StageCopy.here,
+          text: here,
           style: look.small(look.ink.withValues(alpha: words)),
         ),
         textDirection: TextDirection.ltr,

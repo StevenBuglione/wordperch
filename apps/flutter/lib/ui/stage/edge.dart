@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/edge_layout.dart';
 import '../haptics.dart';
-import 'copy.dart';
 import 'edge_cover.dart';
 import 'edge_painter.dart';
 import 'edge_words.dart';
@@ -45,7 +44,7 @@ class _EdgePictureState extends State<EdgePicture>
   late EdgeLayout layout = EdgeLayout(widget.chapters);
   int? held;
   EdgeMoment? shown;
-  bool started = false;
+  bool started = false, filled = false;
 
   EdgeMoment? get moment =>
       widget.moments.where((m) => m.id == widget.open).firstOrNull;
@@ -68,12 +67,15 @@ class _EdgePictureState extends State<EdgePicture>
     started = true;
     _aim(still: true, blank: !still);
     if (still) {
+      filled = true;
       arrive.value = 1;
       return;
     }
     arrive.forward().ignore();
     Future<void>.delayed(const Duration(milliseconds: 1150), () {
-      if (mounted) _aim(still: false);
+      if (!mounted) return;
+      filled = true;
+      _aim(still: StageScope.of(context).still);
     }).ignore();
   }
 
@@ -83,7 +85,7 @@ class _EdgePictureState extends State<EdgePicture>
     if (old.chapters.length != widget.chapters.length) {
       layout = EdgeLayout(widget.chapters);
     }
-    _aim(still: StageScope.of(context).still);
+    if (filled) _aim(still: StageScope.of(context).still);
   }
 
   @override
@@ -139,6 +141,10 @@ class _EdgePictureState extends State<EdgePicture>
     open: held == null ? glide.of('open') : 0,
     at: glide.of('at'),
     lens: held,
+    parted: math.min(
+      size.height * .5,
+      MediaQuery.textScalerOf(context).scale(26) / 26 * 176,
+    ),
   );
 
   void _hold(Offset at, Size size) {
@@ -160,14 +166,14 @@ class _EdgePictureState extends State<EdgePicture>
         .toList();
     final scope = StageScope.of(context);
     if (near.isEmpty) {
-      scope.touch('chapter:$chapter', chapter, StageCopy.inChapter(chapter));
+      scope.touch('chapter:$chapter', chapter, scope.copy.inChapter(chapter));
     } else {
       near.sort(
         (a, b) => (layout.sliceOf(a.chapter, a.at) - at).abs().compareTo(
           (layout.sliceOf(b.chapter, b.at) - at).abs(),
         ),
       );
-      scope.touch(near.first.id, chapter, StageCopy.whatHappens);
+      scope.touch(near.first.id, chapter, scope.copy.whatHappens);
     }
   }
 
@@ -233,6 +239,7 @@ class _EdgePictureState extends State<EdgePicture>
                                 scope.look,
                                 arrive.value,
                                 start: start,
+                                here: scope.copy.here,
                                 reading: scope.reading,
                                 scan: scope.still ? .5 : scan.value,
                               ),

@@ -1,0 +1,113 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/widgets.dart';
+
+typedef OrbPose = ({
+  double drift,
+  double core,
+  double rim,
+  double spin,
+  double gather,
+  double life,
+});
+
+typedef OrbTint = ({Color first, Color second, bool paper});
+
+class OrbLight {
+  OrbLight(ui.FragmentProgram program) : _shader = program.fragmentShader();
+  final ui.FragmentShader _shader;
+  static const margin = 1.7;
+  static final program = ValueNotifier<ui.FragmentProgram?>(null);
+  static bool _asked = false;
+
+  static void prepare() {
+    if (_asked) return;
+    _asked = true;
+    unawaited(_load());
+  }
+
+  static Future<void> _load() async {
+    try {
+      program.value = await ui.FragmentProgram.fromAsset('shaders/orb.frag');
+    } on Object catch (error) {
+      debugPrint('Orb light unavailable. Using a plain gradient. $error');
+    }
+  }
+
+  void paint(
+    Canvas canvas,
+    Offset center,
+    double radius,
+    double ratio,
+    OrbPose pose,
+    OrbTint tint,
+  ) {
+    final wide = radius * 2 * margin * ratio;
+    final values = [
+      wide,
+      wide,
+      pose.drift,
+      pose.core,
+      pose.rim,
+      pose.spin,
+      pose.gather,
+      pose.life,
+      if (tint.paper) 1.0 else 0.0,
+      tint.first.r,
+      tint.first.g,
+      tint.first.b,
+      tint.second.r,
+      tint.second.g,
+      tint.second.b,
+    ];
+    for (final (i, value) in values.indexed) {
+      _shader.setFloat(i, value);
+    }
+    canvas
+      ..save()
+      ..translate(center.dx - radius * margin, center.dy - radius * margin)
+      ..scale(1 / ratio)
+      ..drawRect(Offset.zero & Size.square(wide), Paint()..shader = _shader)
+      ..restore();
+  }
+
+  static void plain(
+    Canvas canvas,
+    Offset center,
+    double radius,
+    OrbPose pose,
+    OrbTint tint,
+  ) {
+    const grey = Color(0xff5b5b63);
+    final first = Color.lerp(grey, tint.first, pose.life)!;
+    final second = Color.lerp(grey, tint.second, pose.life)!;
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          center.translate(0, radius * .3),
+          radius * 1.3,
+          [
+            Color.lerp(first, const Color(0xffffffff), .3 + .4 * pose.core)!,
+            first,
+            second,
+          ],
+          const [0, .45, 1],
+        ),
+    );
+  }
+
+  void dispose() => _shader.dispose();
+}
+
+Color orbColor(Color color, {required double light}) {
+  final own = HSLColor.fromColor(color);
+  if (own.saturation < .09) return own.withLightness(light).toColor();
+  return own
+      .withSaturation(math.min(.80, math.max(.44, own.saturation)))
+      .withLightness(light)
+      .toColor();
+}
