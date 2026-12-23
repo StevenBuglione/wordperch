@@ -18,6 +18,7 @@ import 'reading_actions.dart';
 import 'sample_accounts.dart';
 import 'sample_books.dart';
 import 'sample_chapter.dart';
+import 'sample_devices.dart';
 import 'sample_talk.dart';
 import 'study.dart';
 
@@ -46,6 +47,7 @@ class StudioLibrary {
   final chats = SampleChats();
   final _reading = SampleReadingActions();
   final _owner = SampleOwner();
+  late final _devices = SampleDevices(state);
   final study = SampleStudy();
   bool _signedOut;
   late bool _administers = state == 'owner';
@@ -229,6 +231,7 @@ class StudioLibrary {
         return http.Response('{"code":"claim_invalid_or_expired"}', 401);
       }
       _administers = true;
+      _devices.open = true;
       return http.Response('{"state":"owner_ready"}', 201);
     }
     if (path == 'setup/status') return jsonReply({'state': 'owner_ready'});
@@ -244,6 +247,46 @@ class StudioLibrary {
         'kavita': true,
         if (state == 'owner') 'wordPerch': true,
       });
+    }
+    if (path == 'auth/session') {
+      return jsonReply({'state': _signedOut ? 'signed_out' : 'signed_in'});
+    }
+    if (!tv && !_signedOut && path == 'me/devices' && r.method == 'GET') {
+      return jsonReply({
+        'devices': _devices.list(
+          paired: _display.paired,
+          reading: sampleBooks.first.title,
+        ),
+      });
+    }
+    if (!tv && !_signedOut && path == 'me/devices/sample-tv') {
+      return _display.reply(r.method, 'devices/sample-tv', const {}) == true
+          ? http.Response('', 204)
+          : http.Response('{}', 404);
+    }
+    if (!tv &&
+        !_signedOut &&
+        (path.startsWith('me/devices/') ||
+            path.startsWith('me/admin') ||
+            _administers &&
+                (path == 'admin/link' ||
+                    path.startsWith('admin/trusted-devices') ||
+                    RegExp(r'^admin/readers/[^/]+/devices$').hasMatch(path)))) {
+      final result = _devices.reply(
+        r.method,
+        path,
+        r.body.isEmpty ? <String, dynamic>{} : jsonDecode(r.body) as Json,
+      );
+      if (result == null) {
+        return http.Response(
+          path == 'me/admin/open'
+              ? '{"code":"admin_proof_rejected"}'
+              : '{"code":"admin_device_not_trusted"}',
+          403,
+        );
+      }
+      if (path == 'me/admin/open') _administers = true;
+      return result == true ? http.Response('', 204) : jsonReply(result);
     }
     if (path.startsWith('admin/') || path.startsWith('metadata/')) {
       if (!_administers || tv || _signedOut) {
@@ -281,6 +324,7 @@ class StudioLibrary {
     }
     if (path == 'me/inbox' && !tv && !_signedOut && r.method == 'GET') {
       final items = [
+        if (state == 'trustedPhone') SampleDevices.notice,
         if (books.isNotEmpty) ...[
           {
             'id': 'library',

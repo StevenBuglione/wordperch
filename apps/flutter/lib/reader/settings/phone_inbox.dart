@@ -13,13 +13,15 @@ class PhoneInbox extends StatelessWidget {
     this.entries,
     this.markRead,
     this.refresh,
-    this.open, {
+    this.open,
+    this.secure, {
     super.key,
   });
   final List<News> entries;
   final VoidCallback markRead;
   final RefreshCallback? refresh;
   final ValueChanged<String> open;
+  final ValueChanged<News> secure;
 
   @override
   Widget build(BuildContext context) {
@@ -99,7 +101,11 @@ class PhoneInbox extends StatelessWidget {
                 row.title,
                 subtitle: row.body,
                 leading: _NewsSymbol(row),
-                onTap: id == null ? null : () => open(id),
+                onTap: row.security
+                    ? () => secure(row)
+                    : id == null
+                    ? null
+                    : () => open(id),
               ),
             ],
           ),
@@ -172,6 +178,7 @@ class _NewsSymbol extends StatelessWidget {
       'xray' => ('xray', Icons.center_focus_weak),
       'draft' => ('notes', Icons.edit_note_outlined),
       'loan' => ('connections', Icons.book_outlined),
+      'security' => ('identity', Icons.shield_outlined),
       _ => ('feedback', Icons.mail_outline),
     };
     return Semantics(
