@@ -10,9 +10,9 @@ use super::{AccountsOf, Filter, ThreadList, Threads, preview};
 use crate::tasks::model::Thread;
 
 const FOUND_LINE: usize = 200;
-const FENCE: &str = "WITH fence(book,edition,section,spot) AS (SELECT value->>'$.book', value->>'$.edition',
-    value->>'$.section', value->>'$.offset' FROM json_each(?)) ";
-const PLACED: &str = "SELECT 1 FROM ai_place p JOIN fence f ON f.edition=p.edition_id AND f.book=t.book_id
+const FENCE: &str = "fence(book,edition,section,spot) AS (SELECT value->>'$.book', value->>'$.edition',
+    value->>'$.section', value->>'$.offset' FROM json_each(?))";
+const PLACED: &str = "ai_place p JOIN fence f ON f.edition=p.edition_id AND f.book=t.book_id
     WHERE (p.section,p.utf16_offset)<=(f.section,f.spot)";
 
 struct Seen {
@@ -21,7 +21,9 @@ struct Seen {
 }
 
 fn guard(subject: &str, id: &str) -> String {
-    format!(" AND (t.book_id IS NULL OR EXISTS ({PLACED} AND p.subject='{subject}' AND p.subject_id={id}))")
+    format!(
+        " AND (t.book_id IS NULL OR EXISTS (SELECT 1 FROM {PLACED} AND p.subject='{subject}' AND p.subject_id={id}))"
+    )
 }
 
 fn line_of(text: &str) -> Option<String> {
@@ -101,13 +103,14 @@ impl Threads {
     fn fenced(&self, db: &Connection, clause: &str, args: &[&dyn ToSql]) -> Result<Vec<Thread>> {
         let columns = format!(
             ", t.book_id IS NULL OR NOT EXISTS (SELECT 1 FROM ai_message m WHERE m.thread_id=t.id)
-                OR EXISTS ({PLACED} AND p.subject='title' AND p.subject_id=t.id),
-            CASE WHEN t.book_id IS NULL OR EXISTS ({PLACED} AND p.subject='message' AND p.subject_id=
+                OR EXISTS (SELECT 1 FROM {PLACED} AND p.subject='title' AND p.subject_id=t.id),
+            CASE WHEN t.book_id IS NULL OR EXISTS (SELECT 1 FROM {PLACED} AND p.subject='message' AND p.subject_id=
                 (SELECT m.id FROM ai_message m WHERE m.thread_id=t.id ORDER BY m.seq DESC LIMIT 1)) THEN t.last_line
             ELSE (SELECT substr(m.text,1,400) FROM ai_message m WHERE m.thread_id=t.id
-                AND EXISTS ({PLACED} AND p.subject='message' AND p.subject_id=m.id) ORDER BY m.seq DESC LIMIT 1) END"
+                AND EXISTS (SELECT 1 FROM {PLACED} AND p.subject='message' AND p.subject_id=m.id)
+                ORDER BY m.seq DESC LIMIT 1) END"
         );
-        self.rows(db, (FENCE, &columns), clause, args, |r| {
+        self.rows(db, (&["WITH", FENCE, ""].join(" "), &columns), clause, args, |r| {
             Ok(Seen {
                 titled: r.get(12)?,
                 line: r.get::<_, Option<String>>(13)?.as_deref().and_then(line_of),
@@ -135,7 +138,7 @@ fn found(
             value->>'$.section', value->>'$.offset' FROM json_each(coalesce(:fences,'[]')))
          SELECT m.thread_id, m.text, max(m.seq) FROM ai_message m JOIN ai_thread t ON t.id=m.thread_id
             WHERE t.principal_id=:reader AND {said} AND (:fences IS NULL OR t.book_id IS NULL
-                OR EXISTS ({PLACED} AND p.subject='message' AND p.subject_id=m.id))
+                OR EXISTS (SELECT 1 FROM {PLACED} AND p.subject='message' AND p.subject_id=m.id))
             GROUP BY m.thread_id"
     ))?;
     let mut rows = statement.query(named_params! {":fences": fences, ":reader": reader, ":said": phrase.or(like)})?;

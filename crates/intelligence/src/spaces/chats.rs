@@ -12,6 +12,8 @@ use super::{SAID, TITLED, VISIBLE, book_of};
 use crate::tasks::model::{Message, Part};
 use crate::threads::messages_where;
 
+const FORGOTTEN_START: &str = "EXISTS (SELECT 1 FROM ai_message f WHERE f.thread_id=t.id AND f.kept_out=1
+    AND f.seq=(SELECT min(g.seq) FROM ai_message g WHERE g.thread_id=t.id))";
 const LISTED: usize = 20;
 const FOUND: usize = 12;
 const BRIEF_CHATS: usize = 8;
@@ -40,13 +42,6 @@ fn chat(r: &Row<'_>) -> rusqlite::Result<Chat> {
     })
 }
 
-fn titled() -> String {
-    format!(
-        "CASE WHEN {TITLED} AND NOT EXISTS (SELECT 1 FROM ai_message f WHERE f.thread_id=t.id AND f.kept_out=1
-            AND f.seq=(SELECT min(g.seq) FROM ai_message g WHERE g.thread_id=t.id)) THEN t.title END"
-    )
-}
-
 fn first_line(text: &str) -> String {
     utf16::lines(text)
         .into_iter()
@@ -65,12 +60,12 @@ fn others(
     most: usize,
 ) -> Result<Vec<Chat>> {
     let mut statement = db.prepare_cached(&format!(
-        "SELECT t.id, {title}, l.id, substr(l.text,1,400), l.role, l.created_at FROM ai_thread t
+        "SELECT t.id, CASE WHEN {TITLED} AND NOT {FORGOTTEN_START} THEN t.title END,
+            l.id, substr(l.text,1,400), l.role, l.created_at FROM ai_thread t
             JOIN ai_message l ON l.id=(SELECT m.id FROM ai_message m WHERE m.thread_id=t.id AND {SAID} AND {VISIBLE}
                 ORDER BY m.seq DESC LIMIT 1)
             WHERE t.principal_id=:reader AND t.book_id=:book AND t.id<>:thread AND (:before IS NULL OR l.created_at<:before)
-            ORDER BY l.created_at DESC, t.id LIMIT :most",
-        title = titled()
+            ORDER BY l.created_at DESC, t.id LIMIT :most"
     ))?;
     let rows = statement.query_map(
         named_params! {
@@ -243,11 +238,11 @@ pub fn search_chats(db: &Connection, space: &Space, at: &Fence, ledger: &mut Led
         return Err(Error::Failure("chat_search_short"));
     }
     let mut statement = db.prepare_cached(&format!(
-        "SELECT t.id, {title}, m.id, m.text, m.role, m.created_at FROM ai_message_search
+        "SELECT t.id, CASE WHEN {TITLED} AND NOT {FORGOTTEN_START} THEN t.title END,
+            m.id, m.text, m.role, m.created_at FROM ai_message_search
             JOIN ai_message m ON m.rowid=ai_message_search.rowid JOIN ai_thread t ON t.id=m.thread_id
             WHERE ai_message_search MATCH :words AND t.principal_id=:reader AND t.book_id=:book AND t.id<>:thread
-            AND {SAID} AND {VISIBLE} ORDER BY m.created_at DESC, m.seq DESC LIMIT :most",
-        title = titled()
+            AND {SAID} AND {VISIBLE} ORDER BY m.created_at DESC, m.seq DESC LIMIT :most"
     ))?;
     let mut found = Vec::new();
     for joined in [" AND ", " OR "] {
