@@ -1,0 +1,9 @@
+{
+  "title": "background-music",
+  "about": "plays background music while someone reads",
+  "sdk": "wordperch-plugin",
+  "dependencies": [
+    "serde",
+    "serde_json"
+  ]
+}

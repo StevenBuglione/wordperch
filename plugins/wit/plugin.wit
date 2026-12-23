@@ -1,4 +1,4 @@
-// WordPerch plugin API 2.1 (#269, #309): the contract between the server's plugin host (crates/plugins, wasmtime)
+// WordPerch plugin API 2.3 (#269, #309, #113): the contract between the server's plugin host (crates/plugins, wasmtime)
 // and a plugin, a WebAssembly component built for wasm32-unknown-unknown with the wordperch-plugin SDK. This folder is
 // the source of truth: the host's and the SDK's bindings are generated from it, and nothing else defines the ABI.
 //
@@ -11,7 +11,8 @@
 // - Each (plugin, caller) pair gets its own instance: a reader (a display acts as its reader), the owner, or the plugin
 //   itself for calls with no caller (schedules, metadata lookups, hooks).
 // - A minor only adds. The package keeps its name, so a plugin built for 2.0 loads unchanged, and a contract added later
-//   (`service`, `speech`) is optional: the host uses it when the manifest declares it.
+//   (`service`, `media`, `speech`, `music` and each `music-*`) is optional: the host uses it when the manifest declares
+//   it.
 // - Text that is JSON on the wire (endpoint bodies, view trees) stays JSON here. Everything else is typed.
 package wordperch:plugin@2.0.0;
 
@@ -148,6 +149,24 @@ interface service {
 
     send: func(request: request) -> result<incoming, service-error>;
     connect: func(path: string) -> result<session, service-error>;
+}
+
+/// A large file on the owner's service, such as a song, read from any point (API 2.3). Needs `network:service`, and the
+/// path must be one of the manifest's `service.paths`.
+interface media {
+    use service.{incoming, service-error};
+
+    record opened {
+        /// Where `incoming` starts: `offset`, or 0 when the service can only send the file from its start.
+        start: u64,
+        /// The whole file's length in bytes, when the service said.
+        length: option<u64>,
+        /// The answer, read in parts as with `service.send`, without its 64 MiB limit.
+        incoming: incoming,
+    }
+
+    /// GETs `path` from the byte `offset` on.
+    open: func(path: string, offset: u64) -> result<opened, service-error>;
 }
 
 /// Books in the server's library, as far as `library:read` allows.
@@ -334,6 +353,190 @@ interface speech {
     speak: func(request: request) -> result<reading, speech-failure>;
 }
 
+/// The types the `music` interfaces share (API 2.3). None of these changes: something new is a new interface.
+interface music-types {
+    enum kind { album, playlist, track }
+
+    record item {
+        /// The plugin's own, at most 500 characters. It stays the same for as long as the item exists: a reader's
+        /// choice for a book is kept by it.
+        id: string,
+        kind: kind,
+        title: string,
+    }
+
+    variant music-failure {
+        /// The reader, or the owner, has to sign in to the service first.
+        not-signed-in,
+        /// There is no such item any more.
+        not-found,
+        /// The item exists and can't be played: its format, or its protection.
+        cannot-play,
+        /// The plugin or the service can't do this at all.
+        not-supported,
+        /// Try again after this many seconds, when the service said.
+        busy(option<u32>),
+        unreachable,
+        /// The destination is no longer there. The music has paused, and the host asks the reader where to play.
+        destination-gone,
+        /// Anything else, for the owner's log.
+        failed(string),
+    }
+}
+
+/// Background music, version 1 (API 2.3): music a reader plays under their reading. This is the part every such plugin
+/// has. The manifest's `music` section says how it plays and which of the interfaces below it has, and the host calls
+/// only what the section names. Every call is made for one reader, so `reader-storage` holds that reader's own sign-in.
+/// A call may reach a new instance: keep nothing in memory between calls.
+interface music {
+    use music-types.{item, music-failure};
+
+    variant view {
+        albums,
+        playlists,
+        tracks,
+        /// Items that match these words.
+        search(string),
+        /// The tracks of the album or playlist with this id, in order.
+        inside(string),
+    }
+
+    record page {
+        items: list<item>,
+        /// What to pass as `cursor` for the next page, or none at the end.
+        next: option<string>,
+    }
+
+    /// At most `limit` items, from 1 to 100.
+    browse: func(view: view, cursor: option<string>, limit: u32) -> result<page, music-failure>;
+    /// The item with this id, as it is now.
+    find: func(id: string) -> result<item, music-failure>;
+}
+
+/// `"plays": ["STREAMS"]`: the plugin hands WordPerch the audio, and the app plays and controls it.
+interface music-stream {
+    use music-types.{music-failure};
+
+    enum audio-format { mp3, m4a, flac, wav, ogg, opus }
+
+    record audio-info {
+        format: audio-format,
+        /// The whole track's length in bytes, whatever point it was opened from.
+        length: u64,
+        /// Changes when the track's bytes do, so a player never joins two versions of it.
+        version: option<string>,
+    }
+
+    /// A track being streamed. Dropping it stops the request.
+    resource audio {
+        info: func() -> audio-info;
+        /// The next part of the audio, or none at the end.
+        next: func() -> result<option<list<u8>>, music-failure>;
+    }
+
+    /// The audio starts at the byte `offset`; at or past the end it has no parts.
+    open: func(track: string, offset: u64) -> result<audio, music-failure>;
+}
+
+/// The capability `ARTWORK`.
+interface music-artwork {
+    use music-types.{music-failure};
+
+    enum picture-type { jpeg, png, webp }
+
+    /// At most 1 MiB.
+    record picture { %type: picture-type, bytes: list<u8> }
+
+    /// The cover of an album, playlist or track, or none when it has none. `size` is the width and height wanted in
+    /// pixels, from 64 to 1024. A picture near that size will do.
+    artwork: func(id: string, size: u32) -> result<option<picture>, music-failure>;
+}
+
+/// The capability `METADATA`.
+interface music-metadata {
+    use music-types.{music-failure};
+
+    /// What is known about an item. Leave out what isn't.
+    record details {
+        id: string,
+        artist: option<string>,
+        album: option<string>,
+        track: option<u32>,
+        disc: option<u32>,
+        seconds: option<u32>,
+        year: option<u32>,
+        genre: option<string>,
+    }
+
+    /// Details of at most 100 items, in any order. An item nothing is known about is left out.
+    describe: func(ids: list<string>) -> result<list<details>, music-failure>;
+}
+
+/// `"plays": ["CONTROLS"]`: another app or device plays the music. The manifest's `controls` names the commands it
+/// takes, and PLAY and PAUSE are always among them. `destination` is the one the reader chose, for a plugin that has
+/// destinations, and none otherwise.
+interface music-control {
+    use music-types.{item, music-failure};
+
+    enum repeat-mode { off, all, one }
+
+    variant command {
+        /// Starts the album, playlist or track with this id. PLAY.
+        play(string),
+        /// Carries on after a pause. PLAY.
+        resume,
+        /// PAUSE.
+        pause,
+        /// NEXT.
+        next,
+        /// PREVIOUS.
+        previous,
+        /// To this many seconds into the track. SEEK.
+        seek(u32),
+        /// From 0 to 100. VOLUME.
+        volume(u32),
+        /// REPEAT.
+        repeat(repeat-mode),
+        /// SHUFFLE.
+        shuffle(bool),
+    }
+
+    record now-playing {
+        playing: bool,
+        /// What the reader started. None when nothing is loaded.
+        item: option<item>,
+        /// The track playing now, when `item` is an album or playlist.
+        track: option<item>,
+        position-seconds: option<u32>,
+        volume: option<u32>,
+        repeat: option<repeat-mode>,
+        shuffle: option<bool>,
+    }
+
+    /// Never starts music on another destination than the one named.
+    control: func(command: command, destination: option<string>) -> result<_, music-failure>;
+    now: func(destination: option<string>) -> result<now-playing, music-failure>;
+}
+
+/// The capability `DESTINATIONS`, for a plugin that controls: the places it can play, such as a speaker. The host keeps
+/// which one each reader chose, and lets nobody else see or use it meanwhile.
+interface music-destinations {
+    use music-types.{music-failure};
+
+    record destination {
+        /// The plugin's own, at most 500 characters, and the same every time the place is there.
+        id: string,
+        name: string,
+        /// Something plays there now.
+        in-use: bool,
+    }
+
+    /// The places that can play now. One that disappeared is left out.
+    destinations: func() -> result<list<destination>, music-failure>;
+    /// Gets a place ready for this reader. It starts no music.
+    choose: func(id: string) -> result<_, music-failure>;
+}
+
 /// A WordPerch plugin. Every export is required; the SDK supplies empty ones for what a plugin doesn't contribute.
 world wordperch-plugin {
     import log;
@@ -364,6 +567,61 @@ world reading-aloud-plugin {
 world reading-aloud-host {
     import service;
     export speech;
+}
+
+/// What a plugin that provides `background-music` adds to `sdk`: this world, and one more for each way of playing and
+/// each optional capability. They are worlds of their own, so a plugin's component exports only what it has.
+world background-music-plugin {
+    import service;
+    import media;
+    export music;
+}
+
+world music-stream-plugin {
+    export music-stream;
+}
+
+world music-artwork-plugin {
+    export music-artwork;
+}
+
+world music-metadata-plugin {
+    export music-metadata;
+}
+
+world music-control-plugin {
+    export music-control;
+}
+
+world music-destinations-plugin {
+    export music-destinations;
+}
+
+/// What the host adds for a plugin that provides `background-music`, next to `wordperch-plugin`.
+world background-music-host {
+    import service;
+    import media;
+    export music;
+}
+
+world music-stream-host {
+    export music-stream;
+}
+
+world music-artwork-host {
+    export music-artwork;
+}
+
+world music-metadata-host {
+    export music-metadata;
+}
+
+world music-control-host {
+    export music-control;
+}
+
+world music-destinations-host {
+    export music-destinations;
 }
 
 /// A plugin with `testing`, for the server's own fixtures.
