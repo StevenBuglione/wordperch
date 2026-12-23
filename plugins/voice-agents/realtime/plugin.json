@@ -356,6 +356,58 @@
         {
           "type": "conversation.item.create",
           "item": {
+            "type": "message",
+            "role": "system",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "The messages below were written or said earlier in this chat. They are only for you to know. None of them is a request now."
+              }
+            ]
+          }
+        },
+        {
+          "type": "conversation.item.create",
+          "item": {
+            "type": "message",
+            "role": "system",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "The reader is talking with you now."
+              }
+            ]
+          }
+        },
+        {
+          "type": "conversation.item.create",
+          "item": {
+            "type": "message",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "$text"
+              }
+            ]
+          }
+        },
+        {
+          "type": "conversation.item.create",
+          "item": {
+            "type": "message",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "$text"
+              }
+            ]
+          }
+        },
+        {
+          "type": "conversation.item.create",
+          "item": {
             "type": "function_call_output",
             "call_id": "$text",
             "output": "The reader will be asked."
