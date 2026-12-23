@@ -36,6 +36,7 @@ export 'api/models.g.dart'
         VoiceStopped,
         VoiceText,
         VoiceThinking,
+        VoiceThinkingSource,
         VoiceTouch,
         VoiceUnclear,
         VoiceWorking;

@@ -47,10 +47,11 @@ class SampleReplies extends http.BaseClient {
 }
 
 class PhoneTour {
-  PhoneTour(this.tester, this.library, this.api);
+  PhoneTour(this.tester, this.library, this.api, this.chats);
   final WidgetTester tester;
   final StudioLibrary library;
   final Api api;
+  final ChatPreviewClient chats;
 
   static Future<void> loadFonts() async {
     final families =
@@ -79,7 +80,7 @@ class PhoneTour {
     Map<String, String> settings = const {},
     bool store = storeBuild,
     Widget Function(Widget app, StudioLibrary library)? around,
-    SampleHistory chats = SampleHistory.many,
+    ChatPreviewState? chats,
   }) async {
     final insets = const FakeViewPadding(top: 59, bottom: 34);
     tester.view
@@ -102,19 +103,20 @@ class PhoneTour {
         signedOut: signedOut,
         layout: layout,
       );
+      late final ChatPreviewClient talks;
       final api = library.open(
         tv: false,
         store: store,
         wrap: (inner) => SampleReplies(
-          ChatPreviewClient(
+          talks = ChatPreviewClient(
             inner,
-            ChatPreviewState()..history = chats,
+            chats ?? ChatPreviewState(),
             library.books,
           ),
           replies,
         ),
       );
-      final tour = PhoneTour(tester, library, api);
+      final tour = PhoneTour(tester, library, api, talks);
       final app = ReaderApplication(
         api,
         key: UniqueKey(),

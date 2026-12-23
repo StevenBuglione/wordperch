@@ -7,6 +7,7 @@ import '../../../data/voice_agents.dart';
 import '../../../data/voice_wire.dart';
 import '../../../domain/stage_event.dart';
 import '../live.dart';
+import '../thinking/scripts.dart';
 import 'script.dart';
 
 class StagedWire implements VoiceWire {
@@ -65,7 +66,16 @@ class StagedWire implements VoiceWire {
     final asked = jsonDecode(message) as Json;
     switch (asked['type']) {
       case 'open':
-        _at(900, () => _tell(const VoiceConnected(numbered: true, live: true)));
+        _at(
+          900,
+          () => _tell(
+            VoiceConnected(
+              numbered: true,
+              live: true,
+              thinks: asked['thinks'] == true,
+            ),
+          ),
+        );
       case 'listen':
         _open = true;
         if (_wanted case (final beat, final cue)) return _hold(beat, cue);
@@ -240,6 +250,20 @@ class StagedWire implements VoiceWire {
   void jump(int beat, String? cue) {
     _wanted = (beat, cue);
     if (_open) _hold(beat, cue);
+  }
+
+  void ask(int beat, ThinkingReplay replay) {
+    _quiet();
+    _held = _busy = true;
+    final turn = ++_turn;
+    _tell(VoiceSpeech(turn: turn, answer: _answer));
+    _tell(
+      VoiceHeard(text: script.beats[beat].asked!, final_: true, turn: turn),
+    );
+    _at(60, () => replayWork(replay, _tell, _at));
+    if (replay.until == null) {
+      _at(replay.script.answers, () => _say(script.beats[beat]));
+    }
   }
 
   void _hold(int beat, String? cue) {

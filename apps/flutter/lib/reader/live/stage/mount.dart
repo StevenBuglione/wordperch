@@ -8,6 +8,7 @@ import '../../../ui/haptics.dart';
 import '../../../ui/settling_text.dart';
 import '../../../ui/stage/look.dart';
 import '../../i18n/language.dart';
+import '../../thinking/aloud.dart';
 import '../../voice/live.dart';
 import '../talk.dart';
 import 'scene.dart';
@@ -39,6 +40,7 @@ class LiveArea extends StatelessWidget {
           right: StageLook.margin,
           top: room.orb.bottom + 34,
           child: IgnorePointer(
+            ignoring: run.opened || run.thinking == null,
             child: Opacity(
               opacity: room.shown,
               child: AnimatedOpacity(
@@ -103,7 +105,22 @@ class LiveArea extends StatelessWidget {
       optical: true,
     );
     if (asked.isNotEmpty) {
-      return SettlingText(asked, style: style);
+      final thinking = talk.stage.thinking;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SettlingText(asked, style: style),
+          if (thinking != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: SpokenThinkingLine(
+                thinking,
+                open: false,
+                toggle: talk.stage.watch,
+              ),
+            ),
+        ],
+      );
     }
     return Text(
       title == null

@@ -7,6 +7,7 @@ import '../../data/voice_agents.dart';
 import '../../data/voice_receipts.dart';
 import '../../domain/reader_citation.dart';
 import '../../domain/stage_event.dart';
+import '../../domain/thinking.dart';
 import '../composer/desk.dart';
 import '../composer/extras.dart';
 import '../i18n/language.dart';
@@ -38,6 +39,7 @@ typedef _Face = ({
   int lines,
   bool playing,
   int? chapter,
+  Thinking? thinking,
   Cited? cited,
   String? thread,
 });
@@ -207,7 +209,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
               able: const ['bookmark', 'note', 'undo'],
             );
       deeds?.addListener(notifyListeners);
-      final now = talk = _create!(agent, deeds);
+      final now = talk = _create!(agent, deeds)..watchesWork = true;
       now
         ..addListener(_changed)
         ..state.addListener(_changed);
@@ -261,6 +263,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
       lines: now.lines.length,
       playing: now.playing,
       chapter: shown.chapter,
+      thinking: shown.thinking,
       cited: shown.cited,
       thread: shown.thread,
     );
@@ -356,6 +359,8 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     expanded = false;
     notifyListeners();
   }
+
+  void stageChanged() => notifyListeners();
 
   void showCaptions({required bool on}) {
     captions = on;

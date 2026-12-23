@@ -13,6 +13,7 @@ import '../../reader/voice/conversation.dart';
 import '../../reader/voice/deeds.dart';
 import '../sample_chapter.dart';
 import 'answers.dart';
+import 'thinking/scripts.dart';
 
 enum PreviewHold {
   connecting,
@@ -69,6 +70,7 @@ class PreviewTalks {
   PreviewTalks(this.books);
   final List<Json> Function() books;
   PreviewHold? hold;
+  ThinkingReplay? replay;
   int opened = 0;
 
   Conversation create(
@@ -110,6 +112,31 @@ Uint8List previewTone(double level) {
 double _speech(int tick) {
   final beat = math.sin(tick * .93).abs() * (.6 + .4 * math.sin(tick * .31));
   return .5 + .36 * beat;
+}
+
+void replayWork(
+  ThinkingReplay replay,
+  void Function(VoiceServerMessage) tell,
+  void Function(num, VoidCallback) at,
+) {
+  final ThinkingReplay(:script, :until) = replay;
+  tell(const VoiceWorking(on: true));
+  for (final moment in script.moments) {
+    if (until != null && moment.at > until) break;
+    final part = moment.part;
+    at(until == null ? moment.at : 0, () {
+      if (part['type'] == 'tool_call') {
+        tell(VoiceStep.fromJson({'type': 'step', 'call': part}));
+        return;
+      }
+      tell(
+        VoiceThinking(
+          text: part['text'] as String,
+          source: VoiceThinkingSource.fromJson(part['source']!),
+        ),
+      );
+    });
+  }
 }
 
 class PreviewSound implements VoiceAudio {
@@ -218,7 +245,13 @@ class _PreviewWire implements VoiceWire {
         if (talks.hold == PreviewHold.reconnecting && talks.opened > 1) return;
         _at(
           1100,
-          () => _tell(const VoiceConnected(numbered: true, live: true)),
+          () => _tell(
+            VoiceConnected(
+              numbered: true,
+              live: true,
+              thinks: asked['thinks'] == true,
+            ),
+          ),
         );
       case 'listen':
         _open = true;
@@ -358,6 +391,13 @@ class _PreviewWire implements VoiceWire {
           _tell(VoiceSpeech(turn: turn, answer: 0));
           _tell(VoiceHeard(text: line.asked, final_: false, turn: turn));
         });
+      case PreviewHold.thinking when this.talks.replay != null:
+        final replay = this.talks.replay!;
+        _at(100, asked);
+        _at(160, () => replayWork(replay, _tell, _at));
+        if (replay.until == null) {
+          _at(160 + replay.script.answers, () => _say(line));
+        }
       case PreviewHold.thinking:
         for (var i = 0; i < 40; i++) {
           _at(i * 15000 + 100, asked);

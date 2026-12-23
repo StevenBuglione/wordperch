@@ -1,0 +1,364 @@
+import 'dart:ui' show Tristate;
+
+import 'package:flutter/semantics.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/chats/stage.dart';
+import 'package:wordperch_playground/reader/composer/dock.dart';
+import 'package:wordperch_playground/reader/device_style.dart';
+import 'package:wordperch_playground/reader/live/orb.dart';
+import 'package:wordperch_playground/reader/live/talk.dart';
+import 'package:wordperch_playground/reader/thinking/line.dart';
+import 'package:wordperch_playground/reader/thinking/trail.dart';
+import 'package:wordperch_playground/reader/voice/conversation.dart';
+import 'package:wordperch_playground/reader/voice/live.dart';
+import 'package:wordperch_playground/reader/voice/scope.dart';
+import 'package:wordperch_playground/studio/chat_preview/stage/script.dart';
+import 'package:wordperch_playground/studio/chat_preview/stage/scripts.dart';
+import 'package:wordperch_playground/ui/stage/edge_words.dart';
+
+import 'support/phone_tour.dart';
+import 'support/voice.dart';
+
+const phone = Size(402, 874);
+const question = 'Why does the old map matter so much?';
+
+class Call {
+  Call(this.tour, this.live);
+  final PhoneTour tour;
+  final LiveTalk live;
+  late Socket wire;
+  int turn = 0;
+
+  WidgetTester get tester => tour.tester;
+
+  Future<void> pass(int milliseconds) async {
+    for (var at = 0; at < milliseconds; at += 50) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  Future<void> say(Map<String, Object> message) async {
+    wire.say(message);
+    await pass(100);
+  }
+
+  Future<void> ask(String words) async {
+    turn++;
+    await say({'type': 'speech', 'turn': turn, 'answer': turn - 1});
+    await say({'type': 'heard', 'turn': turn, 'text': words, 'final': true});
+    await say({'type': 'working', 'on': true});
+  }
+
+  Future<void> think(String words, {String source = 'raw'}) =>
+      say({'type': 'thinking', 'text': words, 'source': source});
+
+  Future<void> step(String label, String state) => say({
+    'type': 'step',
+    'call': {
+      'type': 'tool_call',
+      'callId': 'one',
+      'tool': 'get_chapter',
+      'label': label,
+      'state': state,
+    },
+  });
+
+  Future<void> answer(String words) async {
+    await say({'type': 'working', 'on': false});
+    await say({'type': 'speaking', 'answer': turn});
+    wire.incoming.add(List.filled(4800, 0));
+    await say({
+      'type': 'answer',
+      'answer': turn,
+      'text': words,
+      'final': false,
+    });
+  }
+
+  Future<void> open() async {
+    await tester.tap(find.byType(ThinkingLine).hitTestable());
+    await pass(1200);
+  }
+
+  Finder asked(String words) => find.byWidgetPredicate(
+    (widget) => widget is Semantics && widget.properties.label == words,
+  );
+
+  double get top => tester.getTopLeft(asked(question).hitTestable().first).dy;
+
+  Finder get lineShown => live.stage.opened
+      ? find.byType(ThinkingLine).last
+      : find.byType(ThinkingLine).first;
+
+  String get line => [
+    for (final text in tester.widgetList<RichText>(
+      find.descendant(of: lineShown, matching: find.byType(RichText)),
+    ))
+      text.text.toPlainText(),
+  ].where((words) => words.length > 1).last;
+
+  Rect get orb => tester.getRect(find.byType(LiveOrb).last);
+}
+
+Future<void> calling(
+  WidgetTester tester,
+  Future<void> Function(Call call) body, {
+  bool thinks = true,
+  double textScale = 1,
+  String appearance = 'DARK',
+}) async {
+  Call? call;
+  final sockets = <Socket>[];
+  await PhoneTour.run(
+    tester,
+    (tour) async {
+      await tour.tap('Chats');
+      final stage = tester.widget<ChatStage>(find.byType(ChatStage));
+      final live = tester.widget<ChatDock>(find.byType(ChatDock)).live!;
+      final now = call = Call(tour, live);
+      tour.chats.allow(yes: true);
+      stage.rooms.desk
+        ..clear()
+        ..begin(tour.book);
+      await live.findVoices();
+      await tour.settle();
+      live.start(tester.element(find.byType(ChatStage)));
+      await now.pass(600);
+      now.wire = sockets.last;
+      await now.say({
+        'type': 'connected',
+        'numbered': true,
+        'live': true,
+        if (thinks) 'thinks': true,
+      });
+      await now.pass(6000);
+      try {
+        await body(now);
+      } finally {
+        live
+          ..end().ignore()
+          ..gone();
+        await tour.settle();
+      }
+    },
+    screen: phone,
+    textScale: textScale,
+    appearance: appearance,
+    around: (app, _) => VoiceScope(
+      (agent, deeds) => Conversation(
+        () async {
+          sockets.add(Socket());
+          return sockets.last;
+        },
+        Device(),
+        agent,
+        deeds: deeds,
+      ),
+      child: app,
+    ),
+  );
+  expect(call, isNotNull);
+}
+
+void main() {
+  setUpAll(PhoneTour.loadFonts);
+
+  testWidgets('one line waits under the question, clear of the orb', (
+    tester,
+  ) async {
+    await calling(tester, (call) async {
+      await call.ask(question);
+      await call.pass(1200);
+      expect(call.line, 'Thinking');
+      await call.think('The map is the first thing Mara trusts. ');
+      await call.pass(1500);
+      expect(call.line, 'The map is the first thing Mara trusts.');
+      final line = tester.getRect(call.lineShown);
+      expect(line.top, greaterThan(call.orb.bottom));
+      expect(find.byType(ThinkingTrail), findsNothing);
+      expect(call.live.stage.opened, isFalse);
+    });
+  });
+
+  testWidgets('opening moves the question up and closes with the answer', (
+    tester,
+  ) async {
+    await calling(tester, (call) async {
+      await call.ask(question);
+      await call.think('The map is the first thing Mara trusts. ');
+      await call.step('Reading chapter 2', 'running');
+      await call.pass(1500);
+      expect(call.line, 'Reading chapter 2');
+      final centred = call.orb;
+      await call.open();
+      expect(call.live.stage.opened, isTrue);
+      expect(call.orb.width, lessThan(centred.width / 2));
+      expect(call.orb.top, greaterThan(centred.bottom));
+      expect(find.byType(ThinkingTrail), findsOneWidget);
+      final trail = tester.getRect(find.byType(ThinkingTrail));
+      expect(trail.top, lessThan(phone.height * .5));
+      expect(trail.bottom, lessThan(call.orb.top));
+      await call.step('Read chapter 2', 'done');
+      await call.pass(500);
+      expect(find.text('Read chapter 2'), findsOneWidget);
+      await call.answer('Because it is the first thing that can be wrong.');
+      await call.pass(900);
+      expect(find.byType(ThinkingTrail), findsNothing);
+      expect(find.byType(ThinkingLine).hitTestable(), findsNothing);
+    });
+  });
+
+  testWidgets('a picture steps aside when the thinking opens', (tester) async {
+    await calling(tester, (call) async {
+      call.live.stage.show.apply(
+        eventOf(stageScripts['tomas']!.cues.values.first, 0, 0),
+      );
+      call.live.stage.opened = true;
+      await call.ask(question);
+      await call.step('Reading chapter 5', 'running');
+      await call.pass(1500);
+      expect(call.live.stage.show.shown, isNotNull);
+      final line = tester.getRect(find.byType(ThinkingLine).last);
+      expect(line.right, lessThanOrEqualTo(call.orb.left));
+      expect(line.bottom, greaterThan(call.orb.top - 20));
+      await call.open();
+      expect(find.byType(ThinkingTrail), findsOneWidget);
+      expect(
+        tester.getRect(find.byType(ThinkingTrail)).top,
+        lessThan(phone.height * .5),
+      );
+      final faded = tester.widget<AnimatedOpacity>(
+        find
+            .ancestor(
+              of: find.byType(StageArea),
+              matching: find.byType(AnimatedOpacity),
+            )
+            .first,
+      );
+      expect(faded.opacity, 0);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('steps alone, and nothing kept from the question before', (
+    tester,
+  ) async {
+    await calling(tester, (call) async {
+      await call.ask(question);
+      await call.step('Reading chapter 1', 'running');
+      await call.pass(1400);
+      expect(call.line, 'Reading chapter 1');
+      await call.ask('Who drew it?');
+      await call.pass(1400);
+      expect(call.live.stage.thinking!.empty, isTrue);
+      expect(call.line, 'Thinking');
+    });
+  });
+
+  testWidgets('talking over it or Stop ends it at once', (tester) async {
+    await calling(tester, (call) async {
+      await call.ask(question);
+      await call.think('The map is the first thing Mara trusts. ');
+      await call.pass(900);
+      await call.open();
+      call.live.interrupt();
+      await call.pass(600);
+      expect(call.live.stage.thinking, isNull);
+      expect(find.byType(ThinkingTrail), findsNothing);
+      await call.think('Too late. ');
+      expect(find.textContaining('Too late'), findsNothing);
+    });
+  });
+
+  testWidgets('leaving the app ends it, and coming back is calm', (
+    tester,
+  ) async {
+    await calling(tester, (call) async {
+      await call.ask(question);
+      await call.think('The map is the first thing Mara trusts. ');
+      await call.pass(900);
+      call.live.didChangeAppLifecycleState(AppLifecycleState.paused);
+      await call.pass(400);
+      expect(call.live.stage.thinking, isNull);
+      call.live.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await call.pass(900);
+      expect(find.byType(ThinkingLine).hitTestable(), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('an older server shows no line at all', (tester) async {
+    await calling(tester, thinks: false, (call) async {
+      await call.ask(question);
+      await call.think('This must not be shown. ');
+      await call.pass(1500);
+      expect(call.live.phase, LivePhase.thinking);
+      expect(find.byType(ThinkingLine), findsNothing);
+    });
+  });
+
+  testWidgets('the trail stays where the reader scrolled it', (tester) async {
+    await calling(tester, (call) async {
+      await call.ask(question);
+      for (var i = 0; i < 24; i++) {
+        await call.think('Thought number $i is long enough for a line. ');
+        await call.think('\n\n');
+      }
+      await call.pass(900);
+      await call.open();
+      final trail = find.byType(ThinkingTrail);
+      expect(tester.getRect(trail).bottom, lessThan(call.orb.top));
+      await tester.dragFrom(const Offset(200, 600), const Offset(0, 160));
+      await call.pass(900);
+      final held = tester.getRect(trail).top;
+      for (var i = 0; i < 4; i++) {
+        await call.think('Another thought that takes up a line. ');
+        await call.think('\n\n');
+      }
+      await call.pass(900);
+      expect(tester.getRect(trail).top, closeTo(held, 1));
+    });
+  });
+
+  testWidgets('a screen reader hears the state once', (tester) async {
+    final handle = tester.ensureSemantics();
+    await calling(tester, (call) async {
+      await call.ask(question);
+      await call.think('The map is the first thing Mara trusts. ');
+      await call.pass(1500);
+      final node = tester.getSemantics(find.byType(ThinkingLine).hitTestable());
+      expect(node.label, 'Thinking. Show the thinking');
+      expect(node.flagsCollection.isLiveRegion, isFalse);
+      expect(node.flagsCollection.isExpanded, Tristate.isFalse);
+      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    });
+    handle.dispose();
+  });
+
+  testWidgets('Spanish', (tester) async {
+    await calling(tester, (call) async {
+      StyleScope.of(
+        tester.element(find.byType(ChatStage)),
+      )!.change((settings) => settings.setLanguage('es'));
+      await call.ask(question);
+      await call.step('Reading chapter 2', 'running');
+      await call.pass(1500);
+      expect(call.line, 'Leyendo el capítulo 2');
+    });
+  });
+
+  for (final appearance in ['DARK', 'PAPER']) {
+    testWidgets('fits at twice the text size, $appearance', (tester) async {
+      await calling(tester, textScale: 2, appearance: appearance, (call) async {
+        await call.ask(question);
+        await call.think('The map is the first thing Mara trusts. ');
+        await call.step('Reading chapter 2', 'running');
+        await call.pass(1500);
+        await call.open();
+        expect(find.byType(ThinkingTrail), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    });
+  }
+}

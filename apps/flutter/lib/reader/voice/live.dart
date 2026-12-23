@@ -1,5 +1,6 @@
 import '../../data/voice_agents.dart';
 import '../../domain/stage_event.dart';
+import '../../domain/thinking.dart';
 import 'conversation.dart';
 
 enum LivePhase {
@@ -51,6 +52,7 @@ typedef LiveVoice = ({
   String? voice,
   bool working,
   int? chapter,
+  Thinking? thinking,
   Cited? cited,
   bool saves,
   String? thread,
@@ -88,6 +90,7 @@ LiveVoice liveVoice(
   voice: _voice(talk.agent),
   working: talk.working,
   chapter: talk.chapter,
+  thinking: talk.sharesWork ? talk.thinking : null,
   cited: talk.cited,
   saves: talk.saves,
   thread: talk.thread,

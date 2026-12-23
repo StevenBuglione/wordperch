@@ -277,6 +277,8 @@ that doesn't ask gets the same messages as before.
 - It is checked against [the reader's place](../intelligence/ai-tasks.md#thinking-and-the-readers-place), like a typed answer's.
 - It is saved in the chat with the steps, in the order they happened, before the words of the answer they led to. If the reader interrupts, what was shown is kept.
 
+On a phone, the call screen shows this as one line under the question. Opening it moves the orb to its corner and the question to the top, and a picture steps aside. It closes when the answer starts. `Conversation.sharesWork` says whether the server agreed to `thinks`. Without it, the call screen looks as it did before.
+
 ### Turn-taking
 
 There is no setting. Each agent decides when a turn is over, with the most natural mode it says it has:

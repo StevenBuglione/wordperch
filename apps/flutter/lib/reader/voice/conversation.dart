@@ -7,6 +7,7 @@ import '../../data/api.dart' show Json;
 import '../../data/voice_agents.dart';
 import '../../data/voice_wire.dart';
 import '../../domain/stage_event.dart';
+import '../../domain/thinking.dart';
 import '../../domain/voice_playback.dart';
 import '../live/stage/feed.dart';
 import 'audio.dart';
@@ -87,6 +88,9 @@ class Conversation extends ChangeNotifier implements StageFeed {
   final _shows = StreamController<StageEvent>.broadcast();
   int _finishedAt = 0;
   bool working = false, saves = false;
+  bool watchesWork = false, sharesWork = false;
+  Thinking thinking = Thinking.none;
+  ThinkingLog _work = ThinkingLog();
   int? chapter;
   String? thread;
   int _reported = 0;
@@ -255,6 +259,8 @@ class Conversation extends ChangeNotifier implements StageFeed {
     _numbered = _live = _talkedOver = _begun = saves = false;
     _rang = microphoneFailed = false;
     _ringing = 0;
+    sharesWork = false;
+    _wonder();
     _quoted.clear();
     _starts.clear();
     _works(on: false);
@@ -297,6 +303,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
           until: deeds?.until,
           live: true,
           shows: true,
+          thinks: watchesWork ? true : null,
           saves: true,
           thread: thread,
         ),
@@ -552,6 +559,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
   void _asked(String words) {
     _linger.drop();
     acted = null;
+    _wonder();
     deeds?.heardMore();
     _answeredTurn = false;
     _mayPlayTail = false;
@@ -565,6 +573,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
     if (answer > _stopped) _stopped = answer;
     _talkedOver = playing || _partial;
     _hush();
+    _wonder();
     _turn = turn;
     hearing = '';
     _starts
@@ -614,6 +623,18 @@ class Conversation extends ChangeNotifier implements StageFeed {
     _saying = answer;
     _answeredTurn = _partial = false;
     _quoted.clear();
+  }
+
+  void _wonder() {
+    _work = ThinkingLog();
+    thinking = Thinking.none;
+  }
+
+  void _follows(void Function() add) {
+    if (_stopping > 0 || !sharesWork) return;
+    add();
+    thinking = _work.read(ThinkingState.working);
+    notifyListeners();
   }
 
   void _works({required bool on, int? at}) {
@@ -687,10 +708,12 @@ class Conversation extends ChangeNotifier implements StageFeed {
         :final actions,
         :final live,
         saves: final keeps,
+        :final thinks,
       ):
         _numbered = numbered == true;
         _live = _numbered && live == true;
         saves = keeps == true;
+        sharesWork = _live && watchesWork && thinks == true;
         _again = false;
         _offered = {...?actions};
         if (_at case final at?) {
@@ -725,8 +748,16 @@ class Conversation extends ChangeNotifier implements StageFeed {
         _shown(frame);
       case final VoiceWorking now:
         _worked(now);
-      case VoiceThinking() || VoiceStep():
-        return;
+      case VoiceThinking(:final text, :final source):
+        _follows(
+          () => _work.thought(
+            text,
+            summary: source == VoiceThinkingSource.summary,
+            at: _now(),
+          ),
+        );
+      case VoiceStep(:final call):
+        _follows(() => _work.step(call.toJson()));
       case VoiceSaved(thread: final chat):
         thread = chat;
         notifyListeners();

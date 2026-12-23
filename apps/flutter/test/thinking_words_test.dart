@@ -1,0 +1,101 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/domain/thinking.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
+import 'package:wordperch_playground/reader/thinking/words.dart';
+
+const english = [
+  'Reading chapter 4',
+  'Read chapter 4',
+  'Searching the book',
+  'Searched the book',
+  'Searching the book for “the map”',
+  'Searched the book for “the map”',
+  'Looking at the chapters',
+  'Looked at the chapters',
+  'Looking up Mara',
+  'Looked up Mara',
+  'Going over chapter 2',
+  'Went over chapter 2',
+  'Going over chapters 2 to 5',
+  'Went over chapters 2 to 5',
+  'Going over the book so far',
+  'Went over the book so far',
+  'Going over the book from chapter 2',
+  'Going over the book up to chapter 5',
+  'Looking through your library',
+  'Looked through your library',
+  'Looking through your other chats',
+  'Looked through your other chats',
+  'Reading your notes',
+  'Read your notes',
+  'Reading back over this chat',
+  'Read back over this chat',
+  'Keeping something for next time',
+  'Kept something for next time',
+  'Forgetting what you asked',
+  'Forgot what you asked',
+  'Reading the passage',
+  'Read the passage',
+  "You haven't read that far yet",
+  'You keep this book private from AI',
+  'This chat is about one book only',
+  'AI is turned off for you on this server',
+  "That looks private, so it wasn't kept",
+  "You didn't ask to forget anything",
+  "You didn't ask for that",
+  'This answer has used all its lookups',
+  'Not finished',
+  'No matches',
+  '1 match',
+  '12 matches',
+  'Not met yet',
+  '3 mentions',
+  '2 notes',
+];
+
+void main() {
+  final en = const ReaderStrings('en');
+  final es = const ReaderStrings('es');
+
+  test('every line the server writes has Spanish words', () {
+    for (final line in english) {
+      expect(es.said(line), isNot(line), reason: line);
+    }
+  });
+
+  test('names and numbers carry over', () {
+    expect(en.said('Looking up Mara'), contains('Mara'));
+    expect(es.said('Searched the book for “the map”'), contains('the map'));
+    expect(es.said('12 matches'), contains('12'));
+  });
+
+  test('a line this app does not know is shown as sent', () {
+    expect(es.said('Weighing the anchor'), 'Weighing the anchor');
+  });
+
+  test('a long wait is told in minutes', () {
+    final thinking = Thinking(
+      [Thought('Hm.', summary: false)],
+      state: ThinkingState.done,
+      seconds: 72,
+    );
+    expect(en.settled(thinking), 'Thought for 1:12');
+    expect(
+      en.settled(thinking, aloud: true),
+      'Thought for 1 minute 12 seconds',
+    );
+  });
+
+  test('a failed look is told in plain words, not the model’s', () {
+    final step = ThinkingStep.read(const {
+      'callId': 'c1',
+      'tool': 'get_chapter',
+      'label': 'Reading chapter 10',
+      'state': 'failed',
+      'result':
+          "That chapter or offset doesn't exist in what the reader has read",
+    })!;
+    expect(const ReaderStrings('en').foundBy(step), 'That didn’t work');
+    expect(const ReaderStrings('es').foundBy(step), 'No funcionó');
+  });
+}
