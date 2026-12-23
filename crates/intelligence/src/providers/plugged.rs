@@ -319,7 +319,7 @@ impl Inner {
                 reasoning: String::new(),
             })
         } else {
-            format.draft(text, "")
+            format.answered(text, "")
         };
         let draft = draft.ok_or_else(|| Failure::with(Problem::Failed, "the answer has another shape"))?;
         let units = |count: Option<u64>| count.and_then(|count| i64::try_from(count).ok());

@@ -364,7 +364,7 @@ impl Inner {
         } else {
             Some(answered.text)
         };
-        let draft = text.and_then(|text| format.draft(&text, ""));
+        let draft = text.and_then(|text| format.answered(&text, ""));
         let units = |count: Option<u64>| count.and_then(|count| i64::try_from(count).ok());
         Ok(TaskResult {
             draft: draft.ok_or_else(|| Failure::with(Problem::Failed, "the answer has another shape"))?,

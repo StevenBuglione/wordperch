@@ -60,7 +60,7 @@ fn drafted(request: &TaskRequest, format: &RouterFormat, text: &str) -> Result<D
         });
     }
     let text = if format.prose() { text } else { unfenced(text) };
-    let draft = format.draft(text, "");
+    let draft = format.answered(text, "");
     draft.ok_or_else(|| CodexFailure::new(CodexProblem::Failed, "the answer has another shape"))
 }
 

@@ -226,7 +226,7 @@ impl OpenRouter {
         }
         let draft = prepared
             .format
-            .draft(&answer.content, &answer.reasoning)
+            .answered(&answer.content, &answer.reasoning)
             .ok_or_else(|| Failure::with(Problem::Failed, format!("{} didn't follow the schema", answer.id)))?;
         let draft = task::check(&prepared.request, draft)?;
         Ok(TaskResult {
