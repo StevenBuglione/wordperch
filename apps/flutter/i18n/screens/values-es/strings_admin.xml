@@ -703,9 +703,9 @@
 
     <!-- OpenCode for readers (#207) -->
     <string name="admin_opencode_invalid_model">Usa el nombre exacto de un modelo gratuito de OpenRouter. Termina en :free.</string>
-    <string name="admin_opencode_readers">OpenCode para lectores</string>
-    <string name="admin_opencode_switch">Permitir que los lectores conecten OpenCode</string>
-    <string name="admin_opencode_note">OpenCode ejecuta las solicitudes de cada lector en tu servidor con un servicio que conecta en Ajustes → Inteligencia. OpenRouter, con su propia clave, es el primero. Solo modelos gratuitos está activado para cada clave salvo que su lector lo desactive. Los libros privados nunca se envían.</string>
+    <string name="admin_opencode_readers">OpenRouter para lectores</string>
+    <string name="admin_opencode_switch">Permitir que los lectores conecten OpenRouter</string>
+    <string name="admin_opencode_note">Cada lector conecta OpenRouter con su propia clave en Ajustes → Inteligencia, y tu servidor ejecuta sus solicitudes. Solo modelos gratuitos está activado para cada clave salvo que su lector lo desactive. Los libros privados nunca se envían.</string>
     <string name="admin_opencode_fixed">Lo define el entorno de tu servidor. Cámbialo allí.</string>
     <string name="admin_opencode_fixed_model">Lo define el entorno de tu servidor, con %1$s. Cámbialo allí.</string>
     <string name="admin_free_trade_off">Los modelos gratuitos pueden guardar y usar lo que envías para mejorar su servicio. Las respuestas pueden ser más lentas o tener límites de uso.</string>
@@ -716,19 +716,19 @@
 
     <!-- The operator's ChatGPT plan through Codex (#170) -->
     <string name="admin_codex_operator">El plan de ChatGPT del operador</string>
-    <string name="admin_codex_switch">Permitir el plan de ChatGPT del operador a través de Codex</string>
-    <string name="admin_codex_not_offered">Primero necesita Codex en los contenedores de agentes de tu servidor.</string>
+    <string name="admin_codex_switch">Permitir el plan de ChatGPT del operador</string>
+    <string name="admin_codex_not_offered">Primero hay que instalar ChatGPT en tu servidor.</string>
     <string name="admin_codex_on">Activado para %1$s, que gestiona este servidor. Los demás lectores ven que no está disponible para su cuenta.</string>
     <string name="admin_codex_on_you">Activado para ti, que gestionas este servidor. Los demás lectores ven que no está disponible para su cuenta.</string>
     <string name="admin_codex_off">Desactivado. Al activarlo, tú, el lector con la sesión iniciada aquí, serás la única persona que puede usarlo.</string>
-    <string name="admin_codex_term_plan">Tu propio plan de ChatGPT, a través del programa Codex de OpenAI en el servidor que gestionas: OpenAI lo documenta para tu propia máquina sin pantalla.</string>
+    <string name="admin_codex_term_plan">Tu propio plan de ChatGPT, a través del propio programa de OpenAI en el servidor que gestionas: OpenAI lo documenta para tu propia máquina sin pantalla.</string>
     <string name="admin_codex_term_only_you">Solo tú puedes iniciar sesión en él aquí. Las cuentas de otras personas esperan la respuesta de OpenAI sobre servidores compartidos.</string>
     <string name="admin_codex_term_explain">Explicar se ejecuta con él en el entorno aislado, con el pasaje que elegiste, y también la voz de abajo cuando está activada. Ambos cuentan para los límites de tu plan.</string>
     <string name="admin_codex_term_vault">Tu inicio de sesión se queda en el almacén cifrado de este servidor. Cualquiera que controle el servidor o sus copias de seguridad podría usarlo.</string>
     <string name="admin_codex_needs_reader">Primero inicia sesión en el lector con tu propia cuenta en este navegador y luego actívalo.</string>
     <string name="admin_rollback_nothing">No hay nada a lo que volver.</string>
     <string name="admin_codex_voice_needs_operator">Activa primero el plan de ChatGPT del operador.</string>
-    <string name="admin_codex_voice_switch">Permitir la voz de ChatGPT del operador a través de Codex</string>
+    <string name="admin_codex_voice_switch">Permitir la voz de ChatGPT del operador</string>
     <string name="admin_codex_voice_needs_plan">Primero activa el plan de arriba.</string>
     <!-- %1$s is the operator's name. -->
     <string name="admin_codex_voice_on">Activada para %1$s, en su propio teléfono, tableta o computadora, nunca en una TV.</string>
@@ -737,5 +737,5 @@
     <string name="admin_codex_voice_term_personal">Solo para uso no comercial. Los términos de OpenAI limitan la voz de ChatGPT a un uso no comercial, como tu propia lectura en casa.</string>
     <string name="admin_codex_voice_term_microphone">El micrófono solo se abre después de tocar Hablar, para una pregunta cada vez, y el lector muestra cuándo está escuchando.</string>
     <string name="admin_codex_voice_term_no_audio">No se guarda ningún audio. Tu voz y la respuesta pasan por la memoria de tu servidor; tu historial solo guarda cuándo empezó y terminó cada conversación.</string>
-    <string name="admin_codex_voice_term_allowance">Usa la asignación de Codex de tu plan, que OpenAI cuenta por minutos para la voz.</string>
+    <string name="admin_codex_voice_term_allowance">Usa la asignación de tu plan, que OpenAI cuenta por minutos para la voz.</string>
 </resources>

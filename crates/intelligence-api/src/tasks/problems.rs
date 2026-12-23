@@ -7,7 +7,8 @@ pub const UNUSABLE: &str = "ai_answer_unusable";
 pub const EMPTY: &str = "ai_answer_empty";
 pub const BUDGET: &str = "ai_turn_budget";
 
-pub const RETRYABLE: [&str; 11] = [
+pub const RETRYABLE: [&str; 12] = [
+    "provider_not_allowed",
     "local_provider_unavailable",
     "provider_outcome_unknown",
     "server_restarted",
@@ -79,6 +80,10 @@ macro_rules! plan_words {
                 $name,
                 " couldn’t finish this answer. Try again, or choose another model."
             ),
+            "not_allowed" => concat!(
+                $name,
+                " tried something WordPerch doesn’t allow, so this answer was stopped. Try again, or choose another model."
+            ),
             "outcome_unknown" => concat!($name, " stopped partway. Check your plan’s usage before trying again."),
             "busy" => concat!($name, " is still working on your last request. Try again in a moment."),
             "unsupported" => concat!($name, " can’t do this in WordPerch. Choose another model."),
@@ -135,10 +140,10 @@ fn account_problem(reason: &str) -> Option<&'static str> {
         STOPPED => "Stopped. Nothing more will be sent.",
         "openrouter_free_busy" => "Free models are busy right now. Try again shortly. Nothing was sent.",
         "openrouter_free_consent_required" => {
-            "Accept the free-models notice in Settings → Intelligence → OpenCode → OpenRouter, or turn off Free models only. Nothing was sent."
+            "Accept the free-models notice in Settings → Intelligence → OpenRouter, or turn off Free models only. Nothing was sent."
         }
         "openrouter_spend_limits_required" => {
-            "Set a spending limit for your OpenRouter key in Settings → Intelligence → OpenCode → OpenRouter. With Free models only off, it can use paid models. Nothing was sent."
+            "Set a spending limit for your OpenRouter key in Settings → Intelligence → OpenRouter. With Free models only off, it can use paid models. Nothing was sent."
         }
         "intelligence_account_required" => {
             "The AI account you chose for this isn’t offered by your server any more. Choose another in Settings, under Intelligence. Nothing was sent."
@@ -305,6 +310,7 @@ mod tests {
                 "agreement_required",
                 "agreement_changed",
                 "adults_only",
+                "not_allowed",
             ] {
                 let code = codes::code(provider, ending);
                 assert_ne!(words(code), VAGUE, "{code}");
@@ -318,6 +324,8 @@ mod tests {
         assert!(words("codex_signed_out").starts_with("ChatGPT is signed out"));
         assert!(words("claude_account").starts_with("Your Claude plan"));
         assert!(words("codex_unavailable").contains("setting it up or updating it"));
+        assert!(words("provider_not_allowed").contains("this answer was stopped. Try again"));
+        assert_eq!(outcome("provider_not_allowed"), Status::Failed);
         assert_ne!(words(UNUSABLE), VAGUE);
         assert_ne!(words(BUDGET), VAGUE);
     }

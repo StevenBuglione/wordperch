@@ -77,6 +77,21 @@ class SampleChats {
       },
     ],
   };
+  static const chatGpt = {
+    'id': 'account:codex',
+    'provider': 'openai',
+    'label': 'ChatGPT',
+    'monogram': 'CG',
+    'costLine': 'Uses your plan’s limits',
+    'privacyLine': 'Sent to OpenAI under your account’s settings',
+    'models': [
+      {
+        'id': 'automatic',
+        'label': 'ChatGPT’s choice',
+        'description': 'ChatGPT picks the model for your plan.',
+      },
+    ],
+  };
   static final _studying = RegExp(
     'recap|catch me up|who’s who|quiz|pilot',
     caseSensitive: false,
@@ -137,7 +152,9 @@ class SampleChats {
   Object? reply(String method, String path, Json input, List<Json> library) {
     if (path == 'me/ai/models') {
       return {
-        'accounts': [if (connected) account],
+        'accounts': [
+          if (connected) ...[account, chatGpt],
+        ],
         'defaults': {if (connected) 'ask': choice},
         'favorites': favorites,
         'recent': [if (connected) choice],

@@ -23,7 +23,7 @@ pub fn unpack(archive: &[u8]) -> Result<Vec<u8>, String> {
     flate2::read::GzDecoder::new(archive)
         .take(u64::try_from(MAX_BINARY + (1 << 20)).unwrap_or(u64::MAX))
         .read_to_end(&mut tar)
-        .map_err(|_| "The Codex archive is not a gzip'd tar".to_owned())?;
+        .map_err(|_| "The ChatGPT archive is not a gzip'd tar".to_owned())?;
     let files = tar::read(&tar, MAX_BINARY).map_err(|e| e.0)?;
     let mut files = files.into_iter();
     match (files.next(), files.next()) {
@@ -36,7 +36,7 @@ pub fn unpack(archive: &[u8]) -> Result<Vec<u8>, String> {
         {
             Ok(only.bytes)
         }
-        _ => Err("The Codex archive does not hold exactly one Codex program".to_owned()),
+        _ => Err("The ChatGPT archive does not hold exactly one program".to_owned()),
     }
 }
 
@@ -140,7 +140,7 @@ pub fn qualification(runtime: AgentRuntime, version: String, prepare: ImageFn, p
 }
 
 async fn qualify(runtime: AgentRuntime, expected: &str, prepare: ImageFn, proxy: ProxyFn, image: &str) -> Vec<String> {
-    let did_not_start = |message: &str| vec![format!("Codex did not start: {message}")];
+    let did_not_start = |message: &str| vec![format!("ChatGPT did not start: {message}")];
     let reader = match wordperch_store::uuid() {
         Ok(id) => format!("qualification-{id}"),
         Err(_) => return did_not_start("no random id"),
@@ -157,7 +157,7 @@ async fn qualify(runtime: AgentRuntime, expected: &str, prepare: ImageFn, proxy:
     drop(containers.remove_volume(&reader).await);
     match checked {
         Ok(printed) if printed.contains(expected) => Vec::new(),
-        Ok(_) => vec!["Codex reported another version".to_owned()],
+        Ok(_) => vec!["ChatGPT reported another version".to_owned()],
         Err(message) => did_not_start(&message),
     }
 }

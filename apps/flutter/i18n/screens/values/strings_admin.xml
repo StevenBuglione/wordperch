@@ -791,11 +791,11 @@
     <string name="admin_claude_confirm">I’ve reviewed these, and Anthropic’s terms apply to my own use. Turn on</string>
     <string name="admin_not_now">Not now</string>
 
-    <!-- OpenCode for readers (#207) -->
+    <!-- OpenRouter for readers (#207) -->
     <string name="admin_opencode_invalid_model">Use a free model’s exact name from OpenRouter. It ends in :free.</string>
-    <string name="admin_opencode_readers">OpenCode for readers</string>
-    <string name="admin_opencode_switch">Allow readers to connect OpenCode</string>
-    <string name="admin_opencode_note">OpenCode runs each reader’s requests on your server with a service they connect in Settings → Intelligence. OpenRouter, with their own key, is the first. Free models only is on for every key unless its reader turns it off. Private books are never sent.</string>
+    <string name="admin_opencode_readers">OpenRouter for readers</string>
+    <string name="admin_opencode_switch">Allow readers to connect OpenRouter</string>
+    <string name="admin_opencode_note">Each reader connects OpenRouter with their own key in Settings → Intelligence, and your server runs their requests. Free models only is on for every key unless its reader turns it off. Private books are never sent.</string>
     <string name="admin_opencode_fixed">Set by your server’s environment. Change it there.</string>
     <!-- %1$s is the free model's name. -->
     <string name="admin_opencode_fixed_model">Set by your server’s environment, on %1$s. Change it there.</string>
@@ -807,20 +807,20 @@
 
     <!-- The operator's ChatGPT plan through Codex (#170) -->
     <string name="admin_codex_operator">The operator’s ChatGPT plan</string>
-    <string name="admin_codex_switch">Allow the operator’s ChatGPT plan through Codex</string>
-    <string name="admin_codex_not_offered">Needs Codex on your server’s agent containers first.</string>
+    <string name="admin_codex_switch">Allow the operator’s ChatGPT plan</string>
+    <string name="admin_codex_not_offered">Needs ChatGPT installed on your server first.</string>
     <!-- %1$s is the operator's name. -->
     <string name="admin_codex_on">On for %1$s, who runs this server. Other readers see it isn’t available for their account.</string>
     <string name="admin_codex_on_you">On for you, who runs this server. Other readers see it isn’t available for their account.</string>
     <string name="admin_codex_off">Off. Turning it on makes you, the reader signed in here, the only person who can use it.</string>
-    <string name="admin_codex_term_plan">Your own ChatGPT plan, through OpenAI’s own Codex program on the server you run: OpenAI documents this for your own headless machine.</string>
+    <string name="admin_codex_term_plan">Your own ChatGPT plan, through OpenAI’s own program on the server you run: OpenAI documents this for your own headless machine.</string>
     <string name="admin_codex_term_only_you">Only you can sign in to it here. Other people’s accounts wait for OpenAI’s answer on shared servers.</string>
     <string name="admin_codex_term_explain">Explain runs on it in the sandbox, with the passage you chose, and so does the voice below once it’s on. Both count against your plan’s limits.</string>
     <string name="admin_codex_term_vault">Your sign-in stays in this server’s encrypted vault. Anyone who controls the server or its backups could use it.</string>
     <string name="admin_codex_needs_reader">Sign in to the reader as yourself in this browser first, then turn this on.</string>
     <string name="admin_rollback_nothing">There is nothing to roll back to.</string>
     <string name="admin_codex_voice_needs_operator">Turn on the operator’s ChatGPT plan first.</string>
-    <string name="admin_codex_voice_switch">Allow the operator’s ChatGPT voice through Codex</string>
+    <string name="admin_codex_voice_switch">Allow the operator’s ChatGPT voice</string>
     <string name="admin_codex_voice_needs_plan">Needs the plan above on first.</string>
     <!-- %1$s is the operator's name. -->
     <string name="admin_codex_voice_on">On for %1$s, on their own phone, tablet or computer, never on a TV.</string>
@@ -829,5 +829,5 @@
     <string name="admin_codex_voice_term_personal">Non-commercial use only. OpenAI’s terms limit ChatGPT voice output to non-commercial use, such as your own reading at home.</string>
     <string name="admin_codex_voice_term_microphone">The microphone opens only after you tap Talk, for one question at a time, and the reader shows when it’s listening.</string>
     <string name="admin_codex_voice_term_no_audio">No audio is kept. Your speech and the voice pass through your server in memory; your history keeps only when each talk started and ended.</string>
-    <string name="admin_codex_voice_term_allowance">It uses your plan’s Codex allowance, which OpenAI counts by the minute for voice.</string>
+    <string name="admin_codex_voice_term_allowance">It uses your plan’s allowance, which OpenAI counts by the minute for voice.</string>
 </resources>

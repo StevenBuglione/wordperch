@@ -40,7 +40,12 @@ Future<void> inviteAccount(BuildContext context, OwnerSectionState page) async {
     context,
     title: w.setupPhoneInvited(name),
     secondary: w.adminCreateAnother,
-    content: _Code(page.api, code, link: page.api.server.scheme == 'https'),
+    content: _Code(
+      page.api,
+      code,
+      note: w.readerInviteHow,
+      link: page.api.server.scheme == 'https',
+    ),
   );
   if (again == true && context.mounted) await inviteAccount(context, page);
 }

@@ -10,6 +10,7 @@ const TEXT: &str = "text:read";
 pub const SINCE_MINOR: i32 = 1;
 const PROGRAM_FILES_SINCE: i32 = 2;
 const MUSIC_THINKING_AND_BACKUPS_SINCE: i32 = 3;
+const ALLOWANCES_SINCE: i32 = 4;
 
 pub const LIBRARY: &str = "library";
 pub const AGENT_HARNESS: &str = "agent-harness";
@@ -184,6 +185,9 @@ impl Declared<'_> {
             || self.voice.is_some_and(|voice| voice.thinking.is_some());
         if self.api_minor < MUSIC_THINKING_AND_BACKUPS_SINCE && thinks {
             out.push("thinking in harness.task, harness.conversation and voice needs \"apiMinor\": 3".into());
+        }
+        if self.api_minor < ALLOWANCES_SINCE && self.harness.is_some_and(HarnessSpec::allows_tools) {
+            out.push("$allowance in a harness protocol needs \"apiMinor\": 4".into());
         }
         self.provided(&mut out);
         let asks = self.permissions.iter().any(|permission| permission == SERVICE);

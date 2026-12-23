@@ -5016,8 +5016,8 @@
     "es": "Restablece tu contraseña"
   },
   "resetAbout": {
-    "en": "This signs you out everywhere and disconnects your TVs.",
-    "es": "Esto cierra tu sesión en todas partes y desconecta tus televisores."
+    "en": "This signs you out everywhere, disconnects your TVs and removes any passkeys.",
+    "es": "Esto cierra tu sesión en todas partes, desconecta tus televisores y quita las llaves de acceso que tengas."
   },
   "resetCodeMissing": {
     "en": "Enter your recovery code.",
@@ -5123,6 +5123,10 @@
     "en": "On the sign-in page, choose “Can’t sign in?”, then “Use a code from the admin”.",
     "es": "En la página de inicio de sesión, elige «¿No puedes iniciar sesión?» y luego «Usar un código del administrador»."
   },
+  "readerInviteHow": {
+    "en": "On the sign-in page, choose “I have an invitation” and enter this username and code.",
+    "es": "En la página de inicio de sesión, elige «Tengo una invitación» y escribe este nombre de usuario y el código."
+  },
   "readerCodeOnce": {
     "en": "Share it privately. It works once, for one hour.",
     "es": "Compártelo en privado. Funciona una vez, durante una hora."
@@ -5160,12 +5164,8 @@
     "es": "Elige una contraseña nueva"
   },
   "choosePasswordAbout": {
-    "en": "You stay signed in here. Your other devices and TVs are signed out.",
-    "es": "Tu sesión sigue abierta aquí. Se cierra en tus otros dispositivos y televisores."
-  },
-  "choosePasswordPasskeys": {
-    "en": "You stay signed in here. Your other devices and TVs are signed out, and your passkeys are removed.",
-    "es": "Tu sesión sigue abierta aquí. Se cierra en tus otros dispositivos y televisores, y se quitan tus llaves de acceso."
+    "en": "You stay signed in here. Your other devices and TVs are signed out, and any passkeys are removed.",
+    "es": "Tu sesión sigue abierta aquí. Se cierra en tus otros dispositivos y televisores, y se quitan las llaves de acceso que tengas."
   },
   "choosePasswordWith": {
     "en": "Continue with %1$s",
@@ -5502,5 +5502,9 @@
   "focusTurnEnd": {
     "en": "The End",
     "es": "Fin"
+  },
+  "marketRunsOn": {
+    "en": "Runs on %1$s’s program, version %2$s",
+    "es": "Funciona con el programa de %1$s, versión %2$s"
   }
 }

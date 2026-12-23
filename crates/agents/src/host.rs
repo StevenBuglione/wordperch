@@ -69,10 +69,14 @@ pub fn schedule(value: Option<&str>) -> Result<&'static str, String> {
 pub fn waiting(program: &str, version: &str) -> String {
     match program {
         "codex" => {
-            format!("Place OpenAI's Codex {version} archive on your server and set WORDPERCH_CODEX_ARCHIVE to it")
+            format!(
+                "Place OpenAI's archive of the ChatGPT program {version} on your server and set WORDPERCH_CODEX_ARCHIVE to it"
+            )
         }
         "opencode" => {
-            format!("Place OpenCode's {version} archive on your server and set WORDPERCH_OPENCODE_ARCHIVE to it")
+            format!(
+                "Place the archive of the OpenRouter program {version} on your server and set WORDPERCH_OPENCODE_ARCHIVE to it"
+            )
         }
         _ => VENDOR_WAITING.to_owned(),
     }

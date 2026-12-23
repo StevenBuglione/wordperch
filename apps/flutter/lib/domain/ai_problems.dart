@@ -62,6 +62,8 @@ String? aiProblem(String code) {
       '$name didn’t answer. Your server may still be setting it up or updating it. Try again in a few minutes.',
     'failed' =>
       '$name couldn’t finish this answer. Try again, or choose another model.',
+    'not_allowed' =>
+      '$name tried something WordPerch doesn’t allow, so this answer was stopped. Try again, or choose another model.',
     'outcome_unknown' =>
       '$name stopped partway. Check your plan’s usage before trying again.',
     'busy' =>

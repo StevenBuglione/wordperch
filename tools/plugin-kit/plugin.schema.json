@@ -37,7 +37,7 @@
       "type": "integer",
       "minimum": 0,
       "default": 0,
-      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 3."
+      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 4."
     },
     "description": {
       "type": "string",
@@ -354,7 +354,7 @@
                       "type": "array",
                       "minItems": 1,
                       "maxItems": 40,
-                      "description": "$text, $number, $id and $refusal stand for values, a name ending in ? may be left out, and [shape, \"$many\"] repeats.",
+                      "description": "$text, $number, $id, $refusal and $allowance stand for values, a name ending in ? may be left out, and [shape, \"$many\"] repeats.",
                       "items": {
                         "type": "object"
                       }
@@ -447,7 +447,7 @@
                       "type": "array",
                       "minItems": 1,
                       "maxItems": 40,
-                      "description": "$text, $number, $id and $refusal stand for values, a name ending in ? may be left out, and [shape, \"$many\"] repeats.",
+                      "description": "$text, $number, $id, $refusal and $allowance stand for values, a name ending in ? may be left out, and [shape, \"$many\"] repeats.",
                       "items": {
                         "type": "object"
                       }
@@ -540,7 +540,7 @@
                       "type": "array",
                       "minItems": 1,
                       "maxItems": 40,
-                      "description": "$text, $number, $id and $refusal stand for values, a name ending in ? may be left out, and [shape, \"$many\"] repeats.",
+                      "description": "$text, $number, $id, $refusal and $allowance stand for values, a name ending in ? may be left out, and [shape, \"$many\"] repeats.",
                       "items": {
                         "type": "object"
                       }
@@ -625,7 +625,7 @@
                       "type": "array",
                       "minItems": 1,
                       "maxItems": 40,
-                      "description": "$text, $number, $id and $refusal stand for values, a name ending in ? may be left out, and [shape, \"$many\"] repeats.",
+                      "description": "$text, $number, $id, $refusal and $allowance stand for values, a name ending in ? may be left out, and [shape, \"$many\"] repeats.",
                       "items": {
                         "type": "object"
                       }
@@ -1597,7 +1597,7 @@
               "items": {
                 "type": "object"
               },
-              "description": "Every message the plugin may send, with $text, $number, $id or $refusal where a value varies, and $function where it passes on the schema of one of WordPerch's functions."
+              "description": "Every message the plugin may send, with $text, $number, $id, $refusal or $allowance where a value varies, and $function where it passes on the schema of one of WordPerch's functions."
             }
           },
           "additionalProperties": false

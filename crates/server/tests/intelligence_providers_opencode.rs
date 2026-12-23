@@ -343,7 +343,7 @@ async fn any_other_tool_stops_the_task() {
     assert_eq!(failure.problem, Problem::OutcomeUnknown);
     assert_eq!(
         failure.detail.as_deref(),
-        Some("OpenCode used a tool that isn't WordPerch's")
+        Some("OpenRouter's program used a tool that isn't WordPerch's")
     );
 }
 
@@ -473,7 +473,7 @@ async fn a_readers_key_answers_through_the_gate_once_they_accepted_the_free_term
             provider.account.as_deref(),
             provider.free
         ),
-        ("Free · OpenRouter", Some("OpenCode"), Some("your key"), true)
+        ("Free · OpenRouter", None, Some("your key"), true)
     );
     let state: String = store
         .read(|db| {
