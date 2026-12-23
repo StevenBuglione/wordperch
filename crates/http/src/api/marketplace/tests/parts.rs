@@ -80,7 +80,7 @@ impl House {
 
     fn kept(&self) -> Vec<String> {
         [
-            "SELECT id || generation || coalesce(base_url,'') FROM library_connection ORDER BY id",
+            "SELECT id || coalesce(generation,'') || coalesce(base_url,'') FROM library_connection ORDER BY id",
             "SELECT id || upstream_id || active || hex(key_ciphertext) FROM library_reader ORDER BY id",
             "SELECT name || value FROM server_setting WHERE name LIKE 'voice.%'",
             "SELECT name || hex(ciphertext) FROM server_secret",
