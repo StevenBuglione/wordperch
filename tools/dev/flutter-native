@@ -122,7 +122,7 @@ else
     fi
   fi
   # Outside the checkout: every worktree on the Mac builds here in turn, never a release.
-  builds="$HOME/.cache/wordperch/ios-builds.noindex"
+  builds="${WORDPERCH_IOS_BUILDS:-$HOME/.cache/wordperch/ios-builds.noindex}"
   claim_reused "$builds/$folder" "$root"
   printf '%s\n' "$tools" >"$reuse/tools"
   stage_reader "$stage"
@@ -149,6 +149,8 @@ else
   product="$reuse/DerivedData/Build/Products/$configuration-$sdk/Runner.app"
   # The app is put together again from its parts every time, so nothing removed since can stay in it.
   rm -rf "$product"
+  # Flutter seals its framework before it removes assets that are gone, which would leave them in the seal.
+  rm -rf "$reuse/DerivedData/Build/Products/$configuration-$sdk/App.framework/flutter_assets"
   xcodebuild -quiet -workspace ios/Runner.xcworkspace -scheme Runner -configuration "$configuration" -sdk "$sdk" \
     -destination "generic/platform=$device" -derivedDataPath "$reuse/DerivedData" \
     -clonedSourcePackagesDirPath "$stage/build/ios/SourcePackages" COMPILER_INDEX_STORE_ENABLE=NO \

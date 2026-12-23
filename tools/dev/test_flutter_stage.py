@@ -260,6 +260,15 @@ class IphoneBuilds(unittest.TestCase):
         self.assertEqual("original lib/reader/page.dart\n", (self.built() / "lib/reader/page.dart").read_text())
         self.assertTrue((self.built() / "assets/inter.ttf").exists())
 
+    def test_assets_flutter_put_together_before_never_reach_the_next_seal(self):
+        self.native()
+        framework = self.builds / "iphone/current/DerivedData/Build/Products/Release-iphoneos/App.framework"
+        self.write(framework / "flutter_assets/assets/deleted.txt", "")
+        self.write(framework / "App", "")
+        self.native()
+        self.assertFalse((framework / "flutter_assets").exists())
+        self.assertTrue((framework / "App").exists())
+
     def test_builds_of_removed_checkouts_and_all_but_the_last_few_are_cleared(self):
         folder = self.root / "builds"
         checkouts = [self.root / f"checkout-{index}" for index in range(8)]
