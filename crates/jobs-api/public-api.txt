@@ -5,7 +5,7 @@
 # [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct ServerJob { pub id : String , pub kind : String , pub title : String , pub reader : Option < String > , pub state : String , pub done : i64 , pub total : Option < i64 > , pub eta_seconds : Option < i64 > , pub failure : Option < String > , pub advice : Option < String > , pub actions : Vec < & 'static str > , pub created_at : i64 , pub started_at : Option < i64 > , pub finished_at : Option < i64 > , }
 # [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct ServerJobs { pub jobs : Vec < ServerJob > , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Run { pub id : String , pub subject : String , pub principal : Option < String > , pub checkpoint : Option < String > , pub done : i64 , pub token : String , }
-alerts::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum AlertKind { BackupFailed , BackupMissing , DiskFull , LibrarySilent , ApprovalWaiting , ServerUpdate , }
+alerts::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum AlertKind { BackupFailed , BackupMissing , CopyFailed , CopyGone , DiskFull , LibrarySilent , ApprovalWaiting , ServerUpdate , }
 alerts::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Round { pub found : Vec < Finding > , pub unsure : Vec < (AlertKind , String) > , }
 alerts::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Finding { pub kind : AlertKind , pub subject : String , pub name : String , pub since : i64 , }
 alerts::# [derive (Debug , Clone , PartialEq , Eq)] pub struct KnownRelease { pub version : Option < String > , pub notes : Option < String > , pub checked_at : i64 , }
@@ -35,6 +35,7 @@ backup::const RESTORE_NO_SPACE: & str
 backup::const SUBJECT: & str
 backup::const TITLE: & str
 backup::fn restore_advice (reason : & str) -> & 'static str
+backup::fn surplus (saved : & [Saved]) -> Vec < String >
 backup::impl Origin::const fn name (self) -> & 'static str
 backup::impl Origin::fn of_subject (subject : & str) -> Self
 const MAX_ATTEMPTS: i64
@@ -58,6 +59,7 @@ kinds::impl Registered::fn pausable (self , id : & str) -> bool
 macro queue_contract
 pub use kinds :: { Kind , Registered } ;
 trait Backup< D : Db >
+trait Backup< D : Db >::fn adopt (directory : & std :: path :: Path , folder : & std :: path :: Path , made_at : i64) -> std :: io :: Result < String >
 trait Backup< D : Db >::fn due (saved : & [backup :: Saved] , clock : backup :: Clock) -> bool
 trait Backup< D : Db >::fn list_saved (directory : & std :: path :: Path) -> Vec < backup :: Saved >
 trait Backup< D : Db >::fn remove (directory : & std :: path :: Path , name : & str) -> std :: io :: Result < bool >

@@ -1,0 +1,18 @@
+{
+  "id": "hello-storage",
+  "name": "Hello Storage",
+  "version": "1.0.0",
+  "api": 2,
+  "apiMinor": 3,
+  "description": "Keeps encrypted copies of the server's backups on a file server you run. It is an example: it works with the small file API described in its source.",
+  "permissions": ["network:service"],
+  "provides": [{ "contract": "backup-storage", "version": 1 }],
+  "backupStorage": { "signs": "KEY" },
+  "data": {
+    "sends": "Encrypted copies of the server's backups. Only your recovery key opens them",
+    "to": "The file server the owner entered",
+    "kept": "Until WordPerch deletes an old copy",
+    "paidBy": "OWNER",
+    "signIn": "OWNER_KEY"
+  }
+}

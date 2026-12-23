@@ -1,5 +1,45 @@
 # [cfg (feature = "fixture")] pub use imports :: testing ;
 __private::pub use crate :: plugin :: Exports ;
+backup_storage::# [derive (Debug)] pub struct Content < 'a > (pub (crate) & 'a host :: Content) ;
+backup_storage::# [derive (Debug)] pub struct Receiver < 'a > (pub (crate) & 'a host :: Receiver) ;
+backup_storage::const LONGEST_NAME: usize
+backup_storage::const PART: u64
+backup_storage::const fn exported < T : exports :: Guest > ()
+backup_storage::impl < T : Exports >T : exports :: Guest
+backup_storage::impl < T : Exports >T::fn add (name : String , upload : String , part : u32 , held : & wire :: Content) -> Result < String , StorageFailure >
+backup_storage::impl < T : Exports >T::fn begin (name : String) -> Result < String , StorageFailure >
+backup_storage::impl < T : Exports >T::fn delete (name : String) -> Result < () , StorageFailure >
+backup_storage::impl < T : Exports >T::fn files (prefix : String , after : Option < String > , limit : u32) -> Result < Page , StorageFailure >
+backup_storage::impl < T : Exports >T::fn finish (name : String , upload : String , receipts : Vec < String >) -> Result < () , StorageFailure >
+backup_storage::impl < T : Exports >T::fn give_up (name : String , upload : String) -> Result < () , StorageFailure >
+backup_storage::impl < T : Exports >T::fn put (name : String , held : & wire :: Content) -> Result < () , StorageFailure >
+backup_storage::impl < T : Exports >T::fn read (name : String , offset : u64 , length : u64 , into : & wire :: Receiver) -> Result < () , StorageFailure >
+backup_storage::impl < T : Exports >T::fn unfinished (prefix : String) -> Result < Vec < Upload > , StorageFailure >
+backup_storage::impl Answer::const fn accepted (& self) -> bool
+backup_storage::impl Content < '_ >::fn size (& self) -> u64
+backup_storage::impl Receiver < '_ >::fn size (& self) -> u64
+backup_storage::impl Request::fn from (mut self , offset : u64 , length : u64) -> Self
+backup_storage::impl Request::fn new (method : Method , name : & str) -> Self
+backup_storage::impl Request::fn receive (& self , into : & Receiver < '_ >) -> Result < Answer , ServiceError >
+backup_storage::impl Request::fn send (& self , body : & [u8]) -> Result < Answer , ServiceError >
+backup_storage::impl Request::fn send_content (& self , content : & Content < '_ >) -> Result < Answer , ServiceError >
+backup_storage::impl Request::fn typed (mut self , content_type : & str) -> Self
+backup_storage::impl Request::fn with (mut self , name : & str , value : & str) -> Self
+backup_storage::impl StorageFailure : From < ServiceError >
+backup_storage::impl StorageFailure::const fn from_status (status : u16 , retry_after : Option < u32 >) -> Option < Self >
+backup_storage::impl StorageFailure::fn from (error : ServiceError) -> Self
+backup_storage::pub use exports :: { Page , StorageFailure , Stored , Upload } ;
+backup_storage::pub use wire :: { Answer , Method , Request } ;
+backup_storage::trait BackupStorage
+backup_storage::trait BackupStorage::fn add (& self , name : & str , upload : & str , part : u32 , content : & Content < '_ >) -> Result < String , StorageFailure >
+backup_storage::trait BackupStorage::fn begin (& self , name : & str) -> Result < String , StorageFailure >
+backup_storage::trait BackupStorage::fn delete (& self , name : & str) -> Result < () , StorageFailure >
+backup_storage::trait BackupStorage::fn finish (& self , name : & str , upload : & str , receipts : & [String]) -> Result < () , StorageFailure >
+backup_storage::trait BackupStorage::fn give_up (& self , name : & str , upload : & str) -> Result < () , StorageFailure >
+backup_storage::trait BackupStorage::fn list (& self , prefix : & str , after : Option < & str > , limit : u32) -> Result < Page , StorageFailure >
+backup_storage::trait BackupStorage::fn read (& self , name : & str , offset : u64 , length : u64 , into : & Receiver < '_ >) -> Result < () , StorageFailure >
+backup_storage::trait BackupStorage::fn store (& self , name : & str , content : & Content < '_ >) -> Result < () , StorageFailure >
+backup_storage::trait BackupStorage::fn unfinished (& self , prefix : & str) -> Result < Vec < Upload > , StorageFailure >
 contract::# [derive (Clone , Copy , Debug , PartialEq , Eq)] pub struct Shipped { pub contract : & 'static str , pub module : & 'static str , pub call : & 'static str , pub example : & 'static str , }
 contract::# [derive (Clone , Debug , PartialEq , Eq)] pub struct Finding { pub contract : String , pub problem : String , pub fix : String , }
 contract::background_music::artwork::fn a_cover_is_a_small_picture < P : Plugin + Music + Artwork + Default > (host : fn () -> TestHost < P >) -> Checked
@@ -20,7 +60,14 @@ contract::background_music::stream::fn a_track_cut_short_is_a_failure < P : Plug
 contract::background_music::stream::fn a_track_plays_from_any_point < P : Plugin + Music + Stream + Default > (host : fn () -> TestHost < P >) -> Checked
 contract::background_music::stream::fn only_audio_is_played < P : Plugin + Music + Stream + Default > (host : fn () -> TestHost < P >) -> Checked
 contract::background_music::stream::fn the_manifest_declares_it < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
-contract::const SHIPPED: [Shipped ; 6]
+contract::backup_storage::fn a_file_comes_back_as_it_was_sent < P : Plugin + BackupStorage + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::backup_storage::fn a_list_has_every_file_under_a_name_and_no_other < P : Plugin + BackupStorage + Default > (host : fn () -> TestHost < P > ,) -> Checked
+contract::backup_storage::fn a_missing_file_is_told_and_deleting_it_is_fine < P : Plugin + BackupStorage + Default > (host : fn () -> TestHost < P > ,) -> Checked
+contract::backup_storage::fn a_refusal_keeps_its_meaning < P : Plugin + BackupStorage + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::backup_storage::fn giving_up_leaves_no_parts_and_keeps_finished_files < P : Plugin + BackupStorage + Default > (host : fn () -> TestHost < P > ,) -> Checked
+contract::backup_storage::fn parts_become_one_file_only_when_finished < P : Plugin + BackupStorage + Default > (host : fn () -> TestHost < P > ,) -> Checked
+contract::backup_storage::fn the_manifest_declares_it < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::const SHIPPED: [Shipped ; 7]
 contract::fn hold (contract : & str , check : impl FnOnce () -> Checked)
 contract::fn run (contract : & str , check : impl FnOnce () -> Checked) -> Checked
 contract::impl Finding : fmt :: Display
@@ -49,18 +96,19 @@ macro __background_music_part
 macro __contract_tests
 macro __export_music
 macro background_music_contract
+macro backup_storage_contract
 macro export
 macro reading_aloud_contract
 macro reading_assistant_contract
 manifest::# [derive (Clone , Copy , Debug , Default , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "UPPERCASE")] pub enum SettingType { # [default] Text , Secret , Boolean , }
 manifest::# [derive (Clone , Debug , Default , PartialEq , Eq)] pub struct Report { pub problems : Vec < String > , pub advice : Vec < String > , }
 manifest::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (deny_unknown_fields)] pub struct SettingSpec { pub key : String , pub label : String , # [serde (default , rename = "type" , skip_serializing_if = "is_default")] pub kind : SettingType , # [serde (default , skip_serializing_if = "std::ops::Not::not")] pub required : bool , # [serde (default , skip_serializing_if = "String::is_empty")] pub help : String , }
-manifest::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Manifest { pub id : String , pub name : String , pub version : String , pub api : i32 , # [serde (default , skip_serializing_if = "is_default")] pub api_minor : i32 , # [serde (default , skip_serializing_if = "String::is_empty")] pub description : String , # [serde (default , skip_serializing_if = "String::is_empty")] pub author : String , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub permissions : Vec < String > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub settings : Vec < SettingSpec > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub provides : Vec < Provided > , # [serde (default , skip_serializing_if = "Option::is_none")] pub service : Option < ServiceSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub data : Option < DataUse > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub reads : Vec < String > , # [serde (default , skip_serializing_if = "Option::is_none")] pub harness : Option < HarnessSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub voice : Option < VoiceSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub music : Option < MusicSpec > , }
+manifest::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Manifest { pub id : String , pub name : String , pub version : String , pub api : i32 , # [serde (default , skip_serializing_if = "is_default")] pub api_minor : i32 , # [serde (default , skip_serializing_if = "String::is_empty")] pub description : String , # [serde (default , skip_serializing_if = "String::is_empty")] pub author : String , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub permissions : Vec < String > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub settings : Vec < SettingSpec > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub provides : Vec < Provided > , # [serde (default , skip_serializing_if = "Option::is_none")] pub service : Option < ServiceSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub data : Option < DataUse > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub reads : Vec < String > , # [serde (default , skip_serializing_if = "Option::is_none")] pub harness : Option < HarnessSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub voice : Option < VoiceSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub music : Option < MusicSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub backup_storage : Option < BackupStorageSpec > , }
 manifest::const API_MAJOR: i32
 manifest::const API_MINOR: i32
 manifest::const EVENTS_PREFIX: & str
 manifest::const EVENT_KINDS: [& str ; 6]
-manifest::const FIELDS: [& str ; 16]
+manifest::const FIELDS: [& str ; 17]
 manifest::const LIBRARY_READ: & str
 manifest::const NETWORK_PREFIX: & str
 manifest::const STORAGE: & str
@@ -69,13 +117,14 @@ manifest::declared::# [derive (Clone , Copy , Debug , Default , PartialEq , Eq ,
 manifest::declared::# [derive (Clone , Copy , Debug , Default , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "SCREAMING_SNAKE_CASE")] pub enum KeyUse { # [default] Optional , Required , None , }
 manifest::declared::# [derive (Clone , Copy , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "SCREAMING_SNAKE_CASE")] pub enum Payer { Nobody , Owner , Reader , }
 manifest::declared::# [derive (Clone , Copy , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "SCREAMING_SNAKE_CASE")] pub enum SignIn { None , OwnerKey , Reader , }
-manifest::declared::# [derive (Clone , Copy , Debug)] pub struct Declared < 'a > { pub api_minor : i32 , pub permissions : & 'a [String] , pub provides : & 'a [Provided] , pub service : Option < & 'a ServiceSpec > , pub data : Option < & 'a DataUse > , pub reads : & 'a [String] , pub harness : Option < & 'a HarnessSpec > , pub voice : Option < & 'a VoiceSpec > , pub music : Option < & 'a MusicSpec > , pub settings : & 'a [& 'a str] , }
+manifest::declared::# [derive (Clone , Copy , Debug)] pub struct Declared < 'a > { pub api_minor : i32 , pub permissions : & 'a [String] , pub provides : & 'a [Provided] , pub service : Option < & 'a ServiceSpec > , pub data : Option < & 'a DataUse > , pub reads : & 'a [String] , pub harness : Option < & 'a HarnessSpec > , pub voice : Option < & 'a VoiceSpec > , pub music : Option < & 'a MusicSpec > , pub backup_storage : Option < & 'a BackupStorageSpec > , pub settings : & 'a [& 'a str] , }
 manifest::declared::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (deny_unknown_fields)] pub struct Provided { pub contract : String , pub version : u32 , }
 manifest::declared::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct DataUse { pub sends : String , pub to : String , pub kept : String , pub paid_by : Payer , pub sign_in : SignIn , }
 manifest::declared::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct ServiceSpec { pub label : String , # [serde (default)] pub help : String , # [serde (default)] pub key : KeyUse , # [serde (default)] pub key_header : KeyHeader , pub paths : Vec < String > , }
 manifest::declared::const AGENT_HARNESS: & str
 manifest::declared::const BACKGROUND_MUSIC: & str
-manifest::declared::const CONTRACTS: [(& str , u32) ; 5]
+manifest::declared::const BACKUP_STORAGE: & str
+manifest::declared::const CONTRACTS: [(& str , u32) ; 6]
 manifest::declared::const LIBRARY: & str
 manifest::declared::const READING_ALOUD: & str
 manifest::declared::const SERVICE: & str
@@ -97,7 +146,8 @@ manifest::impl Manifest::fn problems (& self) -> Vec < String >
 manifest::impl Manifest::fn to_json (& self) -> String
 manifest::impl Report::fn ok (& self) -> bool
 manifest::impl SettingSpec::fn problems (& self) -> Vec < String >
-manifest::pub use declared :: { BACKGROUND_MUSIC , CONTRACTS , DataUse , Declared , KeyHeader , KeyUse , Payer , Provided , READING_ALOUD , SERVICE , ServiceSpec , SignIn , VOICE_AGENT , } ;
+manifest::pub use backup :: { BackupStorageSpec , FOLDER as BACKUP_FOLDER , StorageSigning , Turn } ;
+manifest::pub use declared :: { BACKGROUND_MUSIC , BACKUP_STORAGE , CONTRACTS , DataUse , Declared , KeyHeader , KeyUse , Payer , Provided , READING_ALOUD , SERVICE , ServiceSpec , SignIn , VOICE_AGENT , } ;
 manifest::pub use harness :: { Argument , HarnessSpec , Launch , ToolServer , Values } ;
 manifest::pub use music :: { MusicCapability , MusicControl , MusicList , MusicPlays , MusicSpec } ;
 manifest::pub use pages :: { Checkbox , Page , VendorChoice , VendorLink , VendorQuestion } ;
@@ -256,6 +306,7 @@ test_host::impl < P >TestHost < P >::fn fmt (& self , f : & mut std :: fmt :: Fo
 test_host::impl Restore : Drop
 test_host::impl Restore::fn drop (& mut self)
 test_host::pub struct TestHost < P > { state : Rc < RefCell < State > > , instances : RefCell < BTreeMap < String , Rc < Started < P > > > > , }
+test_host::pub use backups :: { Keeper , StandIn } ;
 test_host::pub use http :: { Recorded , Sent } ;
 test_host::pub use music :: Listener ;
 test_host::pub use service :: { ServiceAnswer , ServiceFault , ServiceSent , ServiceSession } ;

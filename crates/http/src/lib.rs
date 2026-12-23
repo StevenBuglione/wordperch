@@ -153,6 +153,11 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
         + 'static;
     type Telemetry: wordperch_telemetry_api::Settings<wordperch_store::Sqlite>;
     type TelemetryRecords: wordperch_telemetry_api::Records;
+    type BackupStorage: wordperch_backup_storage_api::Choices<wordperch_store::Sqlite>
+        + wordperch_backup_storage_api::Copier
+        + Send
+        + Sync
+        + 'static;
     type Study: wordperch_study_api::Common<wordperch_store::Sqlite>;
     type StudyBundle: wordperch_study_api::bundle::Bundle<wordperch_store::Sqlite>;
     type StudyEnrichments: wordperch_study_api::enrichments::Enrichments<wordperch_store::Sqlite>;
@@ -318,6 +323,7 @@ impl Services for Tested {
     type Jobs = wordperch_jobs::Jobs;
     type Telemetry = wordperch_telemetry::Telemetry;
     type TelemetryRecords = wordperch_telemetry::Kept;
+    type BackupStorage = wordperch_backup_storage::BackupStorage;
     type Study = wordperch_study::Study;
     type StudyBundle = wordperch_study::Study;
     type StudyEnrichments = wordperch_study::Study;

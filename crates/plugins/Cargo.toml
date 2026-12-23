@@ -19,6 +19,7 @@ workspace = true
 # wordperch:plugin/* and are compiled when installed and at start.
 wasmtime = { version = "=51.0.2", default-features = false, features = ["async", "component-model", "cranelift", "runtime", "std"] }
 base64 = "0.23"
+bytes = "1"
 regex = "1"
 # Plugins' outbound HTTPS (the `http` import), with rustls and ring.
 reqwest.workspace = true
@@ -35,6 +36,7 @@ tracing = "0.1"
 webpki-roots.workspace = true
 # OCI registries and cosign signatures (#307).
 wordperch-artifacts = { path = "../artifacts" }
+wordperch-backup-storage-api = { path = "../backup-storage-api" }
 wordperch-contract = { path = "../contract" }
 wordperch-crypto = { path = "../crypto" }
 wordperch-signals = { path = "../signals" }
@@ -52,6 +54,7 @@ wordperch-store = { path = "../store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+wordperch-backup-storage-api = { path = "../backup-storage-api", features = ["contract"] }
 wordperch-harness-api = { path = "../harness-api", features = ["contract"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 tokio-tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }

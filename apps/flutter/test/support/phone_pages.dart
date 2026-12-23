@@ -34,6 +34,7 @@ import 'package:wordperch_playground/reader/pairing.dart';
 import 'package:wordperch_playground/reader/passkey_settings.dart';
 import 'package:wordperch_playground/reader/tab_settings.dart';
 
+import 'backup_pages.dart';
 import 'lock.dart';
 import 'phone_tour.dart';
 
@@ -579,6 +580,7 @@ final phonePages = <PhonePage>[
   _server('Server name', '', ['Server name']),
   _server('Server update', '', ['Updates']),
   _server('A backup', 'backups', ['Nightly · 1.2 GB']),
+  ...backupPages,
   _server('Messages', 'feedback'),
   PhonePage(
     'A person’s devices',

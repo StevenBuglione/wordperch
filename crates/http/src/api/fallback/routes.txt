@@ -242,6 +242,19 @@ health
           problems
             {problem}
               (method:GET) *
+        backup-storage
+          (method:PUT) *
+          (method:DELETE) *
+          recovery-key
+            (method:POST) *
+          confirm
+            (method:POST) *
+          copy
+            (method:POST) *
+          find
+            (method:POST) *
+          restore
+            (method:POST) *
         alerts
           (method:GET) *
           {id}

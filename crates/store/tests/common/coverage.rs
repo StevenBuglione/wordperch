@@ -24,6 +24,10 @@ fn tables_read_by(sql: &str) -> Vec<String> {
 
 pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
     (
+        "where the server's encrypted copies go, and the keys for it; no backup holds them",
+        &["backup_storage", "backup_storage_former"],
+    ),
+    (
         "a session or a sign-in in progress; a restore ends them and people sign in again",
         &[
             "admin_session",

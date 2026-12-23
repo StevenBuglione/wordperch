@@ -14,6 +14,7 @@ layer = "adapter"
 workspace = true
 
 [dependencies]
+wordperch-backup-storage-api = { path = "../backup-storage-api" }
 wordperch-folders-api = { path = "../folders-api" }
 # `ws`: the reader's voice WebSocket (M8, #268); tokio-tungstenite underneath, no TLS.
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
@@ -70,6 +71,7 @@ wordperch-mcp-api = { path = "../mcp-api" }
 wordperch-plugins-api = { path = "../plugins-api" }
 
 [dev-dependencies]
+wordperch-backup-storage = { path = "../backup-storage" }
 wordperch-folders = { path = "../folders" }
 wordperch-intelligence = { path = "../intelligence" }
 wordperch-mcp = { path = "../mcp" }

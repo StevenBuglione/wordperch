@@ -28,6 +28,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "aead-stream"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a901e5bcd15b4a9555a8f17a608d28ef92cf77bc4aa3b4a0c1a3fce1a9cc0bac"
+dependencies = [
+ "aead",
+]
+
+[[package]]
 name = "aes"
 version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6087,6 +6096,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-backup-storage"
+version = "0.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "bytes",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "wordperch-backup-storage-api",
+ "wordperch-core",
+ "wordperch-crypto",
+ "wordperch-jobs-api",
+ "wordperch-store",
+ "workspace-hack",
+ "zeroize",
+]
+
+[[package]]
+name = "wordperch-backup-storage-api"
+version = "0.0.0"
+dependencies = [
+ "bytes",
+ "thiserror 2.0.21",
+ "wordperch-core",
+ "wordperch-crypto",
+ "workspace-hack",
+]
+
+[[package]]
 name = "wordperch-board"
 version = "0.0.0"
 dependencies = [
@@ -6184,6 +6226,7 @@ dependencies = [
 name = "wordperch-crypto"
 version = "0.0.0"
 dependencies = [
+ "aead-stream",
  "aes-gcm",
  "argon2 0.5.3",
  "base64 0.23.1",
@@ -6269,6 +6312,8 @@ dependencies = [
  "wordperch-accounts",
  "wordperch-accounts-api",
  "wordperch-agents",
+ "wordperch-backup-storage",
+ "wordperch-backup-storage-api",
  "wordperch-content",
  "wordperch-contract",
  "wordperch-core",
@@ -6528,6 +6573,7 @@ name = "wordperch-net"
 version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
+ "bytes",
  "futures-util",
  "reqwest",
  "ring",
@@ -6537,6 +6583,7 @@ dependencies = [
  "tokio",
  "tokio-tungstenite",
  "webpki-roots",
+ "wordperch-core",
  "workspace-hack",
  "zeroize",
 ]
@@ -6598,6 +6645,7 @@ name = "wordperch-plugins"
 version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
+ "bytes",
  "futures-util",
  "regex",
  "reqwest",
@@ -6615,6 +6663,7 @@ dependencies = [
  "wasmtime",
  "webpki-roots",
  "wordperch-artifacts",
+ "wordperch-backup-storage-api",
  "wordperch-contract",
  "wordperch-core",
  "wordperch-crypto",
@@ -6640,6 +6689,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "wordperch-backup-storage-api",
  "wordperch-contract",
  "wordperch-core",
  "wordperch-library-provider-api",
@@ -6708,6 +6758,7 @@ dependencies = [
  "tracing-subscriber",
  "wordperch-accounts",
  "wordperch-agents",
+ "wordperch-backup-storage",
  "wordperch-content",
  "wordperch-core",
  "wordperch-crypto",

@@ -14,6 +14,8 @@ use zeroize::Zeroizing;
 pub use session::{Message, Session};
 
 mod session;
+mod signing;
+pub mod storage;
 
 pub const MAX_SENT: usize = 1024 * 1024;
 pub const MAX_RECEIVED: u64 = 64 * 1024 * 1024;
@@ -150,6 +152,21 @@ fn base(address: &str) -> Result<Url, ServiceError> {
     Ok(base)
 }
 
+fn accepted_place(address: &str) -> Result<&str, ServiceError> {
+    let address = address.trim();
+    if !address.starts_with("https://") && !address.starts_with("http://") {
+        return Err(refused(
+            "Enter the storage address with https://, such as https://s3.example.com.",
+        ));
+    }
+    if address.parse::<Url>().is_err() {
+        return Err(refused(
+            "The storage address isn't valid. Enter it like https://s3.example.com.",
+        ));
+    }
+    base(address).map(|_| address)
+}
+
 fn tls(ca: Option<&str>) -> Result<rustls::ClientConfig, ServiceError> {
     let Some(pem) = ca.filter(|pem| !pem.trim().is_empty()) else {
         return Ok(crate::tls());
@@ -194,6 +211,10 @@ impl Service {
     }
 
     fn found_by(entered: &Entered<'_>, lookup: Lookup) -> Result<Self, ServiceError> {
+        Self::waiting(entered, lookup, Some(IDLE))
+    }
+
+    fn waiting(entered: &Entered<'_>, lookup: Lookup, idle: Option<Duration>) -> Result<Self, ServiceError> {
         let base = base(entered.address)?;
         let mut builder = Client::builder()
             .tls_backend_preconfigured(tls(entered.ca)?)
@@ -201,8 +222,10 @@ impl Service {
             .no_proxy()
             .http1_only()
             .user_agent("WordPerch")
-            .connect_timeout(CONNECT)
-            .read_timeout(IDLE);
+            .connect_timeout(CONNECT);
+        if let Some(idle) = idle {
+            builder = builder.read_timeout(idle);
+        }
         if base.scheme() == "http" {
             builder = builder.dns_resolver(Arc::new(HomeOnly(lookup)));
         }

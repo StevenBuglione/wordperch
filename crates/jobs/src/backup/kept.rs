@@ -6,9 +6,6 @@ use wordperch_core::java::{civil, epoch_day};
 use wordperch_jobs_api::backup::{Clock, Origin, Saved};
 use wordperch_store::snapshot::{self, STAGING_PREFIX};
 
-const NIGHTLIES: usize = 7;
-const WEEKS: usize = 4;
-const BEFORE_RESTORES: usize = 3;
 const HOUR: i64 = 3_600;
 const NIGHT: std::ops::RangeInclusive<i64> = 2..=5;
 const NIGHTLY_AGE: i64 = 20 * HOUR;
@@ -75,26 +72,6 @@ pub fn list(directory: &Path) -> Vec<Saved> {
         .collect();
     saved.sort_by(|a, b| b.at.cmp(&a.at).then_with(|| b.name.cmp(&a.name)));
     saved
-}
-
-pub fn surplus(saved: &[Saved]) -> Vec<String> {
-    let of = |origin: Origin| saved.iter().filter(move |found| found.origin == origin);
-    let mut weeks = Vec::new();
-    let mut surplus = Vec::new();
-    for old in of(Origin::Nightly).skip(NIGHTLIES) {
-        let week = (old.at.div_euclid(86_400) + 3).div_euclid(7);
-        if weeks.len() < WEEKS && !weeks.contains(&week) {
-            weeks.push(week);
-        } else {
-            surplus.push(old.name.clone());
-        }
-    }
-    surplus.extend(
-        of(Origin::BeforeRestore)
-            .skip(BEFORE_RESTORES)
-            .map(|old| old.name.clone()),
-    );
-    surplus
 }
 
 pub fn remove(directory: &Path, name: &str) -> io::Result<bool> {

@@ -1,0 +1,16 @@
+[package]
+name = "wordperch-s3-storage"
+description = "Keeps WordPerch's encrypted backup copies in S3 storage, Amazon's or any that speaks the same API."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+wordperch-plugin.workspace = true
+
+[lints]
+workspace = true

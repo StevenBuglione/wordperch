@@ -134,5 +134,6 @@ pub trait Backup<D: Db> {
     ) -> Result<Self::Manifest, backup::Ended>;
     fn list_saved(directory: &std::path::Path) -> Vec<backup::Saved>;
     fn remove(directory: &std::path::Path, name: &str) -> std::io::Result<bool>;
+    fn adopt(directory: &std::path::Path, folder: &std::path::Path, made_at: i64) -> std::io::Result<String>;
     fn due(saved: &[backup::Saved], clock: backup::Clock) -> bool;
 }

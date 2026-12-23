@@ -20,9 +20,12 @@ use wordperch_signals::event::{self, Outcome};
 use wordperch_signals::{Label, Name};
 
 mod aloud;
+mod backups;
 mod music;
 
 pub use aloud::Aloud;
+pub use backups::{Content, PluginStorage, Receiver};
+pub(crate) use backups::{Keeps, Turned};
 pub(crate) use music::PlaysMusic;
 pub use music::PluginMusic;
 
@@ -550,6 +553,7 @@ fn new_store(engine: &Engine, env: &Arc<Env>, caller: &Caller, limits: Limits) -
         deadline: Instant::now() + CALL_TIMEOUT,
         table: ResourceTable::new(),
         open: 0,
+        backups: None,
     };
     let mut store = Store::new(engine, state);
     store.limiter(|state| &mut state.limits);

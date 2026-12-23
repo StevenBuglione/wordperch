@@ -1768,6 +1768,41 @@ final class ApiCalls {
     return _decode(() => ServerUpdate.fromJson(_json(reply) as Json));
   }
 
+  Future<BackupStorageSaved> setBackupStorage({required BackupStorageChange body, String? reader}) async {
+    final reply = await api.call(Operation.setBackupStorage, body: body.toJson(), reader: reader);
+    return _decode(() => BackupStorageSaved.fromJson(_json(reply) as Json));
+  }
+
+  Future<ServerBackups> deleteBackupStorage({String? reader}) async {
+    final reply = await api.call(Operation.deleteBackupStorage, reader: reader);
+    return _decode(() => ServerBackups.fromJson(_json(reply) as Json));
+  }
+
+  Future<BackupStorageSaved> renewRecoveryKey({String? reader}) async {
+    final reply = await api.call(Operation.renewRecoveryKey, reader: reader);
+    return _decode(() => BackupStorageSaved.fromJson(_json(reply) as Json));
+  }
+
+  Future<ServerBackups> confirmRecoveryKey({required RecoveryKeyConfirmation body, String? reader}) async {
+    final reply = await api.call(Operation.confirmRecoveryKey, body: body.toJson(), reader: reader);
+    return _decode(() => ServerBackups.fromJson(_json(reply) as Json));
+  }
+
+  Future<ServerBackups> copyBackupNow({String? reader}) async {
+    final reply = await api.call(Operation.copyBackupNow, reader: reader);
+    return _decode(() => ServerBackups.fromJson(_json(reply) as Json));
+  }
+
+  Future<BackupCopies> findBackupCopies({required BackupCopySearch body, String? reader}) async {
+    final reply = await api.call(Operation.findBackupCopies, body: body.toJson(), reader: reader);
+    return _decode(() => BackupCopies.fromJson(_json(reply) as Json));
+  }
+
+  Future<ServerBackups> restoreBackupCopy({required BackupCopyRestore body, String? reader}) async {
+    final reply = await api.call(Operation.restoreBackupCopy, body: body.toJson(), reader: reader);
+    return _decode(() => ServerBackups.fromJson(_json(reply) as Json));
+  }
+
   Future<AdminOverview> adminOverview({String? reader}) async {
     final reply = await api.call(Operation.adminOverview, reader: reader);
     return _decode(() => AdminOverview.fromJson(_json(reply) as Json));
@@ -2778,6 +2813,13 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.serverAlerts, 200) => ServerAlerts.fromJson(json as Json),
     (Operation.snoozeServerAlert, 200) => ServerAlerts.fromJson(json as Json),
     (Operation.serverUpdate, 200) => ServerUpdate.fromJson(json as Json),
+    (Operation.setBackupStorage, 200) => BackupStorageSaved.fromJson(json as Json),
+    (Operation.deleteBackupStorage, 200) => ServerBackups.fromJson(json as Json),
+    (Operation.renewRecoveryKey, 200) => BackupStorageSaved.fromJson(json as Json),
+    (Operation.confirmRecoveryKey, 200) => ServerBackups.fromJson(json as Json),
+    (Operation.copyBackupNow, 202) => ServerBackups.fromJson(json as Json),
+    (Operation.findBackupCopies, 200) => BackupCopies.fromJson(json as Json),
+    (Operation.restoreBackupCopy, 202) => ServerBackups.fromJson(json as Json),
     (Operation.adminOverview, 200) => AdminOverview.fromJson(json as Json),
     (Operation.adminAgentRuntime, 200) => AgentRuntimeStatus.fromJson(json as Json),
     (Operation.adminRollBackAgentImage, 200) => json,

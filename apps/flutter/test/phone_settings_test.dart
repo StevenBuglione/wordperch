@@ -77,6 +77,7 @@ const plainFiles = [
   'lib/reader/intelligence/model_controls.dart',
   '$market/ai_to_add.dart',
   '$market/sign_in_after.dart',
+  '$admin/backup_copies.dart',
   '$admin/person_ai.dart',
   '$admin/permissions.dart',
   '$admin/folders.dart',

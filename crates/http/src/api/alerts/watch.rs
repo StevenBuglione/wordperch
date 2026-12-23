@@ -2,11 +2,14 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
+use wordperch_backup_storage_api::Status;
 use wordperch_jobs_api::alerts::{AlertKind, Finding, Round};
 
 const FULL: i64 = 90;
 const EMPTIER: i64 = 88;
 const STALE_BACKUP: i64 = 3 * 86_400;
+const LATE_COPY: i64 = 86_400;
+const GONE_COPY: i64 = 7 * 86_400;
 const SILENT_FOR: i64 = 15 * 60;
 const SILENT_TIMES: u32 = 3;
 
@@ -86,6 +89,7 @@ pub(super) struct Facts {
     pub(super) running_for: i64,
     pub(super) failed: Option<i64>,
     pub(super) newest: Option<i64>,
+    pub(super) copies: Option<Status>,
     pub(super) full: Option<i64>,
     pub(super) shelves: Vec<(String, String)>,
     pub(super) approvals: Vec<(String, String)>,
@@ -104,6 +108,9 @@ impl Facts {
             });
         };
         if let Some((kind, since)) = self.backups() {
+            find(kind, String::new(), String::new(), since);
+        }
+        for (kind, since) in self.copies.iter().flat_map(|status| copies(status, self.now)) {
             find(kind, String::new(), String::new(), since);
         }
         if let Some(full) = self.full.filter(|full| *full >= FULL) {
@@ -145,6 +152,18 @@ impl Facts {
     }
 }
 
+fn copies(status: &Status, now: i64) -> impl Iterator<Item = (AlertKind, i64)> {
+    let failed = status
+        .trouble
+        .filter(|trouble| trouble.problem.needs_the_owner() || now - trouble.since > LATE_COPY)
+        .map(|trouble| (AlertKind::CopyFailed, trouble.since));
+    let gone = status
+        .gone_at
+        .filter(|gone| now - gone < GONE_COPY)
+        .map(|gone| (AlertKind::CopyGone, gone));
+    failed.into_iter().chain(gone)
+}
+
 pub(super) fn age(state: &Path, started: Instant, now: i64) -> i64 {
     let up = i64::try_from(started.elapsed().as_secs()).unwrap_or(i64::MAX);
     let made = std::fs::metadata(state)
@@ -165,6 +184,14 @@ pub(super) fn words(found: &Finding) -> (String, &'static str) {
         AlertKind::BackupMissing => (
             "The server hasn't been backed up for three days".to_owned(),
             "New notes and reading places aren't backed up. Open Backups and choose Back up now.",
+        ),
+        AlertKind::CopyFailed => (
+            "Backups aren't being copied".to_owned(),
+            "The backups on the server are fine, but the storage you chose doesn't get them. Open Backups to see why.",
+        ),
+        AlertKind::CopyGone => (
+            "A backup copy is gone from your storage".to_owned(),
+            "WordPerch sent a new one. If you didn't delete it yourself, check who else can use that storage.",
         ),
         AlertKind::DiskFull => (
             format!("The server's disk is {name} full"),
@@ -187,6 +214,8 @@ pub(super) fn words(found: &Finding) -> (String, &'static str) {
 
 #[cfg(test)]
 mod tests {
+    use wordperch_backup_storage_api::{Problem, Trouble};
+
     use super::*;
 
     const NOW: i64 = 1_797_538_503;
@@ -224,6 +253,42 @@ mod tests {
             assert_eq!(kinds(failed(newest)), [(AlertKind::BackupFailed, NOW - 60)]);
         }
         assert_eq!(kinds(failed(Some(NOW - 30))), []);
+    }
+
+    #[test]
+    fn a_copy_that_fails_is_told_at_once_only_when_the_owner_must_act() {
+        let trouble = |problem, since| Facts {
+            copies: Some(Status {
+                address: "https://storage.example".to_owned(),
+                bucket: "bucket".to_owned(),
+                region: "synthetic-1".to_owned(),
+                key_id: "SYNTHETIC".to_owned(),
+                on: true,
+                unconfirmed: false,
+                last: None,
+                gone_at: Some(NOW - 6 * DAY),
+                trouble: Some(Trouble { problem, since }),
+                tried_at: None,
+            }),
+            ..healthy()
+        };
+        let gone = (AlertKind::CopyGone, NOW - 6 * DAY);
+        for problem in [Problem::KeyRefused, Problem::Full, Problem::Locked] {
+            assert_eq!(
+                kinds(trouble(problem, NOW - 5)),
+                [(AlertKind::CopyFailed, NOW - 5), gone]
+            );
+        }
+        assert_eq!(kinds(trouble(Problem::Unreachable, NOW - DAY)), [gone]);
+        let late = NOW - DAY - 1;
+        assert_eq!(
+            kinds(trouble(Problem::Unreachable, late)),
+            [(AlertKind::CopyFailed, late), gone]
+        );
+        let mut facts = trouble(Problem::Busy, NOW);
+        facts.now = NOW + DAY;
+        facts.newest = Some(NOW);
+        assert_eq!(kinds(facts), []);
     }
 
     #[test]

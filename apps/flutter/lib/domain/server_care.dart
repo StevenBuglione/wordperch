@@ -23,6 +23,8 @@ class ServerAlert {
   static const known = {
     'backup_failed',
     'backup_missing',
+    'copy_failed',
+    'copy_gone',
     'disk_full',
     'library_silent',
     'approval_waiting',
