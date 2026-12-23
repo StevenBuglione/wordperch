@@ -2,7 +2,7 @@
 import json
 from playwright.sync_api import expect, sync_playwright
 
-from flutter_reader import button, click, open_reader, reading_server
+from flutter_reader import button, choose_tab, click, open_reader, reading_server
 
 
 def verify(engine, width, height):
@@ -32,8 +32,9 @@ def verify(engine, width, height):
         page.route("**/intelligence/run", cached)
         page.route("**/me/intelligence/usage/*", read)
         try:
-            for label in ("Close book", "Back", "Notebook", "Chapter 1 The Lantern", "Explain"):
+            for label in ("Close book", "Back", "Notebook", "Chapter 1 The Lantern"):
                 click(page, label)
+            choose_tab(page, "Explain")
             expect(button(page, "About this answer")).to_be_visible()
             assert not reads
             click(page, "About this answer")

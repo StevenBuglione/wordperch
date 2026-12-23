@@ -23,6 +23,11 @@ def click(page, name):
     page.wait_for_timeout(350)
 
 
+def choose_tab(page, name):
+    page.get_by_role("tab", name=name, exact=True).click()
+    page.wait_for_timeout(350)
+
+
 def sign_out(page):
     """Sign out from the menu or Settings. A phone asks first."""
     click(page, "Sign out")

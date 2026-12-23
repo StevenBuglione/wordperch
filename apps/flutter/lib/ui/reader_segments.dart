@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsRole;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'adaptive.dart';
@@ -12,11 +14,12 @@ class ReaderSegments<T> extends StatefulWidget {
     required this.selected,
     required this.choose,
     this.prominent = false,
+    this.tabs = false,
     super.key,
   });
   final Map<T, String> values;
   final T selected;
-  final bool prominent;
+  final bool prominent, tabs;
   final ValueChanged<T> choose;
 
   @override
@@ -118,52 +121,58 @@ class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
                       ),
                     ),
                     IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final (n, key) in items.indexed)
-                            Expanded(
-                              child: Semantics(
-                                selected: n == index,
-                                inMutuallyExclusiveGroup: true,
-                                child: Press(
-                                  widget.values[key]!,
-                                  () => select(n),
-                                  Container(
-                                    constraints: BoxConstraints(
-                                      minHeight: target,
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 5,
-                                      vertical: 7,
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: text(
-                                        widget.values[key]!,
-                                        widget.prominent
-                                            ? 17
-                                            : phone
-                                            ? 14
-                                            : 15,
-                                        weight: phone && n != selected.round()
-                                            ? FontWeight.w500
-                                            : FontWeight.w600,
-                                        color: n == selected.round()
-                                            ? ink
-                                            : darkRail
-                                            ? tones.ink
-                                            : tones.secondary,
-                                        align: TextAlign.center,
+                      child: Semantics(
+                        role: widget.tabs ? SemanticsRole.tabBar : null,
+                        container: widget.tabs,
+                        explicitChildNodes: widget.tabs,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final (n, key) in items.indexed)
+                              Expanded(
+                                child: Semantics(
+                                  role: widget.tabs ? SemanticsRole.tab : null,
+                                  selected: n == index,
+                                  inMutuallyExclusiveGroup: true,
+                                  child: Press(
+                                    widget.values[key]!,
+                                    () => select(n),
+                                    Container(
+                                      constraints: BoxConstraints(
+                                        minHeight: target,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 5,
+                                        vertical: 7,
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: text(
+                                          widget.values[key]!,
+                                          widget.prominent
+                                              ? 17
+                                              : phone
+                                              ? 14
+                                              : 15,
+                                          weight: phone && n != selected.round()
+                                              ? FontWeight.w500
+                                              : FontWeight.w600,
+                                          color: n == selected.round()
+                                              ? ink
+                                              : darkRail
+                                              ? tones.ink
+                                              : tones.secondary,
+                                          align: TextAlign.center,
+                                        ),
                                       ),
                                     ),
+                                    grow: false,
                                   ),
-                                  grow: false,
                                 ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],
