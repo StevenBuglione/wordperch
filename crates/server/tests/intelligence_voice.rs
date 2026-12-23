@@ -97,7 +97,12 @@ async fn a_spoken_question_is_heard_answered_and_ends_with_a_receipt() {
     assert_eq!(start["threadId"], THREAD);
     assert_eq!(start["outputModality"], "audio");
     assert_eq!(start["clientManagedHandoffs"], false);
-    assert_eq!(start["prompt"], voice::instructions(&[], true));
+    assert_eq!(start["prompt"], voice::instructions(&[], true, "en"));
+    let told = start["prompt"].as_str().unwrap();
+    assert!(
+        told.contains("so speak English until they use another language"),
+        "{told}"
+    );
     let context = format!("The reader is reading The Lighthouse. The passage they have read up to:\n\n{PASSAGE}");
     assert_eq!(start["initialItems"], json!([{"role": "developer", "text": context}]));
     let audio = &sent[5]["params"]["audio"];

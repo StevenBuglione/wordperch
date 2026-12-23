@@ -13,6 +13,8 @@ Every voice can use all five kinds. What differs is time. So a conversation star
 
 A known picture never states a role, a relationship, or whether a name is a person or a place. "Appears with" is the most it can say. It must look finished with only a name, some chapters and one quote.
 
+When the reader asks to see something, the picture shows exactly that. Asked for the great houses and how they connect, the agent draws the houses and their ties, after looking up what it hasn't read. The brief it starts with covers only the pages around the reader's place, so it may not draw those pages instead. If the book hasn't told it yet, the voice says so and nothing is drawn. Titles, details and labels are in the language of the answer.
+
 ## An event
 
 A picture travels as [A2UI](https://a2ui.org) 1.0 messages inside a cue. The cue says when the picture belongs, and the messages say what it is.

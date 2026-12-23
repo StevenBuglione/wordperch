@@ -19,6 +19,10 @@ async fn a_voice_that_uses_the_tools_itself_reads_draws_and_acts_with_no_agent_b
         told.contains("draw one picture with show") && told.contains("bookmark"),
         "{told}"
     );
+    assert!(
+        told.contains("so speak English until they use another language"),
+        "{told}"
+    );
     assert_eq!(spoken.talk.work, "", "nothing is handed on");
 
     spoken.reader_says("Show me how Jory Vale knows Mara.").await;

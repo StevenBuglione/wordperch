@@ -18,8 +18,8 @@ const LONGEST_QUESTION: usize = 2_000;
 const LONGEST_ANSWER: usize = 4_000;
 const HOW: &str = "Asks the agent to look something up in the reader's books or to draw a picture about it. The reader \
 sees the picture by themselves, so don't mention it.";
-const QUESTION: &str = "The reader's whole request in their language, clear on its own: names in place of he, that or \
-there.";
+const QUESTION: &str = "The reader's whole request in the language they just used, clear on its own: names in place of \
+he, that or there, and everything they asked to see.";
 const EMPTY: &str = "That request was empty. Ask the reader what they want to know.";
 const FAILED: &str = "The agent couldn't answer. Tell the reader in a few words, and don't guess.";
 
@@ -80,6 +80,7 @@ struct Running {
 pub(super) struct Helper {
     backing: Arc<dyn Backing>,
     board: Arc<Board>,
+    language: String,
     trace: Trace,
     running: Option<Running>,
 }
@@ -108,10 +109,11 @@ fn question(arguments: &str) -> Option<String> {
 }
 
 impl Helper {
-    pub(super) fn new(backing: Arc<dyn Backing>, board: Arc<Board>, trace: Trace) -> Self {
+    pub(super) fn new(backing: Arc<dyn Backing>, board: Arc<Board>, language: &str, trace: Trace) -> Self {
         Self {
             backing,
             board,
+            language: language.to_owned(),
             trace,
             running: None,
         }
@@ -137,7 +139,7 @@ impl Helper {
                 id: id.clone(),
                 text,
                 aloud: Aloud {
-                    guide: work(false, self.board.shows(), None, None),
+                    guide: work((false, self.board.shows()), &self.language, None, None),
                     tools: Arc::<Turn>::clone(&turn),
                 },
                 over: Arc::clone(&turn.over),
@@ -159,7 +161,7 @@ impl Helper {
         let (text, state) = match answered {
             Ok(Ok(answer)) => (
                 format!(
-                    "The agent's answer, to say in your own short sentences:\n{}",
+                    "The agent's answer, to say in your own short sentences and in the language the reader just used:\n{}",
                     utf16::take(&answer, LONGEST_ANSWER)
                 ),
                 WorkState::Finished,

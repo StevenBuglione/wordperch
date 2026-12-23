@@ -99,7 +99,14 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
     let about = talk.agent.about();
     let backing = talk.backing.clone().filter(|_| talk.agent.abilities().functions);
     let mut live = Live {
-        helper: backing.map(|backing| Helper::new(backing, Arc::clone(&board), handle.signal.trace().clone())),
+        helper: backing.map(|backing| {
+            Helper::new(
+                backing,
+                Arc::clone(&board),
+                &talk.language,
+                handle.signal.trace().clone(),
+            )
+        }),
         about,
         typed: talk.agent.abilities().typed,
         task: Arc::clone(&handle),
