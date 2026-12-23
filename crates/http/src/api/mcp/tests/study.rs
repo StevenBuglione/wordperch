@@ -143,9 +143,11 @@ async fn nothing_differs_by_what_lies_ahead_of_the_reader() {
             ("start_study_session", book()),
         ] {
             let answer = agent.calls(tool, &arguments).await.to_string();
-            for secret in ["Corvane", "Epilogue", "Jory Vale", "Secret"] {
-                assert!(!answer.contains(secret), "{tool} tells {secret}: {answer}");
-            }
+            let secrets = ["Corvane", "Epilogue", "Jory Vale", "Secret"];
+            assert!(
+                !secrets.iter().any(|secret| answer.contains(secret)),
+                "{tool}: {answer}"
+            );
             all.push(answer);
         }
         assert!(all[2].contains("passage_not_read"), "{}", all[2]);

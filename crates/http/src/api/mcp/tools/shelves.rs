@@ -134,10 +134,10 @@ impl Change {
         }
     }
 
-    fn summary(self, title: &str, shelf: &str) -> String {
+    fn summary(self, title: &str, name: &str) -> String {
         match self {
-            Self::Add => format!("Added {title} to {shelf}"),
-            Self::Remove => format!("Took {title} out of {shelf}"),
+            Self::Add => format!("Added {title} to {name}"),
+            Self::Remove => format!("Took {title} out of {name}"),
         }
     }
 }

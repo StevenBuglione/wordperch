@@ -142,7 +142,7 @@ fn agents_ways(tool: &str) -> Vec<Value> {
             json!({"query": "Riverside"}),
             json!({"query": "Fenn"}),
         ],
-        "get_book" | "get_reading_position" => vec![book],
+        "get_book" | "get_reading_position" | "start_study_session" => vec![book],
         "list_notes" | "list_highlights" => vec![json!({}), book],
         "get_note" => vec![json!({"note_id": NOTE})],
         "get_passage" => vec![json!({"book_id": OTHER_BOOK, "section": 0})],
@@ -154,7 +154,6 @@ fn agents_ways(tool: &str) -> Vec<Value> {
         "get_shelf" => vec![json!({"shelf_id": SHELF}), json!({"shelf_id": SHELF, "offset": 1})],
         "create_collection" => vec![json!({"name": "River books"})],
         "add_to_collection" | "remove_from_collection" => vec![json!({"shelf_id": SHELF, "book_id": OTHER_BOOK})],
-        "start_study_session" => vec![book],
         new => panic!("say here how an agent could ask {new} about a private book"),
     }
 }

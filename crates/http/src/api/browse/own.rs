@@ -104,6 +104,16 @@ fn listed<S: Services>(
     })
 }
 
+fn shown_to_ai<S: Services>(db: &Connection, principal: &str, books: Vec<Book>) -> wordperch_store::Result<Vec<Book>> {
+    let mut shown = Vec::new();
+    for book in books {
+        if !S::LibraryEvents::private_book(db, principal, &book.id)? {
+            shown.push(book);
+        }
+    }
+    Ok(shown)
+}
+
 fn open_books<S: Services>(
     db: &Connection,
     view: &View,
@@ -122,11 +132,7 @@ fn open_books<S: Services>(
         let mut found = S::LibraryCatalogQuery::view_books(view, db, &page)?;
         let is_last = i64::try_from(found.rows.len()).unwrap_or(i64::MAX) < PAGE;
         after = found.keys.pop();
-        for book in found.rows {
-            if !S::LibraryEvents::private_book(db, principal, &book.id)? {
-                open.push(book);
-            }
-        }
+        open.extend(shown_to_ai::<S>(db, principal, found.rows)?);
         if is_last || after.is_none() {
             break;
         }
