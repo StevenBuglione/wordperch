@@ -76,7 +76,9 @@ small format of its own and offers two agents.
   other.
 - **Trust.** Plugins that WordPerch hasn't reviewed need the owner's developer setting, like any other plugin. A voice
   plugin may ask only for `network:service` and `text:read`.
-- **The book.** The server takes the passage from its own copy, only as far as the reader has read. A book the reader
+- **The book.** The server takes the passage from its own copy, only as far as the reader has read.
+  The page on the screen counts as read once it is turned, so a talk opened there starts with the text just before it.
+  In a book nobody has started, it starts without any text. Where the reader is never stops a talk. A book the reader
   keeps private from AI is refused. A talk about another book, or about none, gets
   [nothing about it](../intelligence/book-space.md#books-private-from-ai).
 - **Listening.** Audio passes only after the reader chooses Speak. In a [live conversation](#a-live-conversation) it then
@@ -210,8 +212,8 @@ Readers set Talk up in **Settings › Voice and chats**, and can change it under
 - **Talk about your book** turns Talk on or off. When it is off, the server refuses every talk, from any device.
 - **Voice agent** lists the agents by provider. An agent that needs an AI account offers to connect it there.
 
-Readers swipe through an agent's voices, hear each one and then choose it. The choice is saved on the server for each
-agent, so it applies on every device.
+Readers swipe through an agent's voices and can hear each one. The voice they stop on is saved, on the server for each
+agent, so it applies on every device. An agent that still needs the reader's agreement saves the voice with that agreement.
 
 `POST /api/v2/me/voice/agents/{agent}/sample` returns a short sentence in the asked voice and language, as 24 kHz PCM. An
 agent that takes typed questions offers samples. The server opens a talk with no book, asks for one fixed sentence and

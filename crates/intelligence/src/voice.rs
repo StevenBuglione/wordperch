@@ -3,6 +3,8 @@ use wordperch_store::{Error, Result};
 
 use crate::assistant;
 use crate::providers::formats::KNOWN;
+use wordperch_intelligence_api::rules::scope::Passage;
+use wordperch_intelligence_api::voice::Place;
 use wordperch_intelligence_api::voice::session::Ahead;
 
 mod board;
@@ -117,7 +119,10 @@ pub fn context(title: &str, passage: &str) -> String {
     if title.is_empty() {
         return "The reader has no book open here.".to_owned();
     }
-    format!("The reader is reading {title}. The passage on their screen:\n\n{passage}")
+    if passage.is_empty() {
+        return format!("The reader has just opened {title} and hasn't read any of it yet.");
+    }
+    format!("The reader is reading {title}. The passage they have read up to:\n\n{passage}")
 }
 
 pub fn passage<C: crate::Config>(db: &Connection, reader: &str, book: &str, href: &str, offset: i32) -> Result<String> {
@@ -127,11 +132,29 @@ pub fn passage<C: crate::Config>(db: &Connection, reader: &str, book: &str, href
     let edition =
         <C::Notes as wordperch_library_api::notes::Notes<wordperch_store::Sqlite>>::edition_for(db, reader, book)?
             .ok_or(Error::Failure("book_not_prepared"))?;
+    let place = Place {
+        href: href.to_owned(),
+        offset,
+    };
+    if !places::exists(db, &edition, &place)? {
+        return Err(Error::Failure("passage_out_of_reach"));
+    }
     let passages = assistant::read_scope::<C>(db, reader, &edition, book)?.passages;
-    let at = passages
-        .iter()
-        .position(|p| p.href == href && offset >= p.start && offset < p.end.max(p.start + 1))
-        .ok_or(Error::Failure("passage_out_of_reach"))?;
+    let hrefs = <C::Position as wordperch_reading_api::position::Position<wordperch_store::Sqlite>>::section_hrefs(
+        db, &edition,
+    )?;
+    let section = |href: &str| hrefs.iter().position(|known| known == href);
+    let here = section(href);
+    let reached = |p: &Passage| {
+        if p.href == href {
+            p.start <= offset
+        } else {
+            section(&p.href) < here
+        }
+    };
+    let Some(at) = passages.iter().rposition(reached) else {
+        return Ok(String::new());
+    };
     let mut joined: Vec<u16> = Vec::new();
     for (i, p) in passages
         .get(at.saturating_sub(2)..=at)

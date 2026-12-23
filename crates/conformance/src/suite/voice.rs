@@ -1,4 +1,5 @@
 mod saving;
+mod unread;
 
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
@@ -13,6 +14,7 @@ use super::{Context, Scenario, refused, text};
 use crate::client::{As, Client, Frame, Reply, Talk};
 use crate::json::Lookup as _;
 use saving::{kept, saved};
+use unread::unread;
 
 const AVAILABILITY: &str = "/api/v2/me/voice";
 const LIVE: &str = "/api/v2/me/voice/live";
@@ -281,6 +283,7 @@ fn talking(cx: &Context<'_>) -> anyhow::Result<()> {
     connected(&booth)?;
     agreed(&booth)?;
     answered(&booth)?;
+    unread(&booth)?;
     kept(&booth)?;
     saved(&booth)?;
     switched(&booth)?;

@@ -187,11 +187,11 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         Err(Fence::Denied(code)) => {
             return S::AiVoiceSession::deny(socket, code, voice::passage_words(code)).await;
         }
-        Err(Fence::Thrown) => return,
+        Err(Fence::Thrown) => return failed(socket, "the reader's place").await,
     };
     let tasks = match api.threads() {
         Ok(threads) => Arc::clone(threads.tasks()),
-        Err(_) => return,
+        Err(_) => return failed(socket, "the tasks").await,
     };
     let place = found.read.as_ref().and_then(|read| read.up_to);
     let past = match chat::past(api, &reader, &open, place, picked.found.agent.as_ref()).await {
@@ -199,10 +199,10 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         Err(Stop::Fail(Error::Failure(code))) => {
             return S::AiVoiceSession::deny(socket, code, voice::passage_words(code)).await;
         }
-        Err(_) => return,
+        Err(_) => return failed(socket, "the chat so far").await,
     };
     let Ok(id) = wordperch_store::uuid() else {
-        return;
+        return failed(socket, "an id").await;
     };
     let saves = past.saves.is_some();
     let (_ledger, known) = chat::remembered(api, &reader, &open, saves, &id).await.unzip();
@@ -237,6 +237,12 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         limits: voice::session::Limits::default(),
     };
     S::AiVoiceSession::talk::<Ports<S>>(talk, socket).await;
+}
+
+async fn failed(socket: &Socket, part: &str) {
+    tracing::warn!(part, "a live talk could not be prepared");
+    let closed = Outgoing::Close(voice::session::INTERNAL, String::new());
+    drop(socket.outgoing.send(closed).await);
 }
 
 async fn backing<S: Services>(
@@ -316,8 +322,7 @@ async fn admitted<S: Services>(
 async fn chosen<S: Services>(api: &Arc<Api<S>>, reader: &str, open: &voice::Open, socket: &Socket) -> Option<Picked> {
     let asked = open.agent.as_deref();
     let Ok(listed) = agents::listed(api, reader).await else {
-        let failed = Outgoing::Close(voice::session::INTERNAL, String::new());
-        drop(socket.outgoing.send(failed).await);
+        failed(socket, "the voices").await;
         return None;
     };
     let Some(picked) = listed.pick(asked) else {
