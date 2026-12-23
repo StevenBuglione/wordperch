@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notebook_look_chapter">Chapter %1$d</string>
+    <string name="notebook_look_chapter_slider">Chapter</string>
+    <string name="notebook_look_not_yet">Not in the book yet.</string>
+    <string name="notebook_look_map">Map of this book</string>
+    <string name="notebook_look_relation">%1$s: %2$s</string>
+    <string name="notebook_look_highlighted">You highlighted</string>
+    <string name="notebook_look_highlighted_in">You highlighted, chapter %1$d</string>
+    <string name="notebook_look_said">You said</string>
+    <string name="notebook_look_said_in">You said, chapter %1$d</string>
+    <string name="notebook_look_asked">You asked</string>
+    <string name="notebook_look_asked_in">You asked, chapter %1$d</string>
+    <string name="notebook_look_wrote">Your note</string>
+    <string name="notebook_look_wrote_in">Your note, chapter %1$d</string>
+    <string name="notebook_look_book">From the book</string>
+    <string name="notebook_look_book_in">The book, chapter %1$d</string>
+    <plurals name="notebook_look_sources">
+        <item quantity="one">From %1$d note</item>
+        <item quantity="other">From %1$d notes</item>
+    </plurals>
+    <string name="notebook_look_open_source">Open: %1$s</string>
+    <string name="notebook_look_made">What you made of it</string>
+    <plurals name="notebook_look_kept">
+        <item quantity="one">%1$d note, kept for you.</item>
+        <item quantity="other">%1$d notes, all kept for you.</item>
+    </plurals>
+    <string name="notebook_look_little">There isn’t much to go on, so this page is short.</string>
+    <string name="notebook_look_wondered">What you wondered</string>
+    <string name="notebook_look_still_open">The book never answers this.</string>
+    <string name="notebook_look_changed">Where you changed your mind</string>
+    <string name="notebook_look_meets">Meets another book</string>
+    <string name="notebook_look_before">First</string>
+    <string name="notebook_look_after">Then</string>
+    <string name="notebook_look_show_all">Show all %1$d</string>
+    <string name="notebook_look_show_fewer">Show fewer</string>
+    <string name="notebook_look_reading_kept">Kept while you read</string>
+    <plurals name="notebook_look_scraps">
+        <item quantity="one">%1$d scrap, just as you left it</item>
+        <item quantity="other">%1$d scraps, just as you left them</item>
+    </plurals>
+    <plurals name="notebook_look_more_scraps">
+        <item quantity="one">And %1$d more</item>
+        <item quantity="other">And %1$d more</item>
+    </plurals>
+    <string name="notebook_look_tidied">Tidied while you were away</string>
+    <plurals name="notebook_look_ideas">
+        <item quantity="one">%1$d idea</item>
+        <item quantity="other">%1$d ideas</item>
+    </plurals>
+    <plurals name="notebook_look_people">
+        <item quantity="one">%1$d note about people</item>
+        <item quantity="other">%1$d notes about people</item>
+    </plurals>
+    <plurals name="notebook_look_questions">
+        <item quantity="one">%1$d question</item>
+        <item quantity="other">%1$d questions</item>
+    </plurals>
+    <string name="notebook_look_and">%1$s and %2$s</string>
+    <plurals name="notebook_look_from_scraps">
+        <item quantity="one">%2$s, from %1$d scrap</item>
+        <item quantity="other">%2$s, from %1$d scraps</item>
+    </plurals>
+    <string name="notebook_look_idea">Idea</string>
+    <string name="notebook_look_person">People</string>
+    <string name="notebook_look_question">Question</string>
+    <plurals name="notebook_look_kept_from">
+        <item quantity="one">From %1$d thing you kept</item>
+        <item quantity="other">From %1$d things you kept</item>
+    </plurals>
+    <string name="notebook_look_linked">Linked to “%1$s”</string>
+    <string name="notebook_look_filed_people">Filed with the people in this book</string>
+    <string name="notebook_look_waiting">Waiting for the book to answer it</string>
+    <string name="notebook_look_undo">Undo</string>
+    <string name="notebook_look_undoing">Putting it back…</string>
+    <string name="notebook_look_put_back">Back to how you left it</string>
+    <plurals name="notebook_look_left_alone">
+        <item quantity="one">Back to how you left it, except %1$d line you changed since</item>
+        <item quantity="other">Back to how you left it, except %1$d lines you changed since</item>
+    </plurals>
+    <string name="notebook_look_layouts">How this note is laid out</string>
+    <string name="notebook_look_layout_kept">Kept for you</string>
+    <string name="notebook_look_layout_questions">Questions</string>
+    <string name="notebook_look_layout_cards">Idea cards</string>
+    <string name="notebook_look_in_short">In short:</string>
+    <string name="notebook_look_rules">Your rules</string>
+    <string name="notebook_look_add_rule">Add a rule</string>
+    <string name="notebook_look_rule_hint">Say or type a rule</string>
+    <string name="notebook_look_remove_rule">Remove this rule</string>
+    <string name="notebook_look_done">Done</string>
+</resources>
