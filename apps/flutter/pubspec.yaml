@@ -42,6 +42,7 @@ flutter:
   uses-material-design: true
   shaders:
     - shaders/orb.frag
+    - shaders/silk.frag
     - shaders/tab_ink.frag
   assets:
     - assets/
