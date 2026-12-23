@@ -2,10 +2,13 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use rusqlite::Connection;
 use wordperch_core::utf16;
+use wordperch_intelligence_api::rules::ahead::Met;
 use wordperch_intelligence_api::rules::spaces::KeyFilter;
 use wordperch_intelligence_api::rules::unread::{Thoughts, Unread};
 use wordperch_library_api::notes::Notes as _;
 use wordperch_store::{Result, Store};
+
+const OURS: &str = "WordPerch";
 
 type Load = fn(&Connection, &str, &str, &[String]) -> Result<Unread>;
 
@@ -30,29 +33,11 @@ fn load<C: crate::Config>(db: &Connection, reader: &str, book: &str, said: &[Str
         return Ok(Unread::unknown());
     };
     let scope = crate::assistant::read_scope::<C>(db, reader, &edition, book)?;
-    let sections: Vec<(String, String)> = db
-        .prepare("SELECT href, text FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
-        .query_map([&edition], |r| Ok((r.get(0)?, r.get(1)?)))?
-        .collect::<rusqlite::Result<_>>()?;
-    if sections.is_empty() {
-        return Ok(Unread::unknown());
-    }
+    let ahead = crate::voice::ahead::<C>(db, reader, &edition)?;
     let read: Vec<String> = scope.passages.iter().map(|p| utf16::from_units(&p.text)).collect();
-    let place = scope.passages.last();
-    let ahead: Vec<String> = match place.and_then(|p| sections.iter().position(|(href, _)| *href == p.href)) {
-        Some(at) => {
-            let end = place.and_then(|p| usize::try_from(p.end).ok()).unwrap_or(0);
-            let units = |text: &str| text.encode_utf16().skip(end).collect::<Vec<u16>>();
-            let rest = sections.get(at).map(|(_, text)| utf16::from_units(&units(text)));
-            let later = sections.iter().skip(at + 1).map(|(_, text)| text.clone());
-            rest.into_iter().chain(later).collect()
-        }
-        None => sections.into_iter().map(|(_, text)| text).collect(),
-    };
     let read: Vec<&str> = read.iter().map(String::as_str).collect();
-    let ahead: Vec<&str> = ahead.iter().map(String::as_str).collect();
-    let said: Vec<&str> = said.iter().map(String::as_str).collect();
-    Ok(Unread::new(&read, &ahead, &said, scope.up_to))
+    let said: Vec<&str> = said.iter().map(String::as_str).chain([OURS]).collect();
+    Ok(Unread::of(ahead, Met::new(&read, &said, scope.up_to)))
 }
 
 impl Guard {

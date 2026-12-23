@@ -24,12 +24,12 @@ fn ahead(book: &Book, key: &str, value: &Value) -> bool {
         Value::String(text) => match key {
             "quote" | "echo" | "quotes" => book.find(&words(text)).is_none(),
             "names" => book.known_name(text).is_none(),
-            _ => book.stranger(text).is_some(),
+            _ => book.past(text).is_some(),
         },
         Value::Array(all) => all.iter().any(|one| ahead(book, key, one)),
         Value::Object(fields) => fields
             .iter()
-            .any(|(key, one)| book.stranger(key).is_some() || ahead(book, key, one)),
+            .any(|(key, one)| book.past(key).is_some() || ahead(book, key, one)),
         Value::Null | Value::Bool(_) | Value::Number(_) => false,
     }
 }

@@ -1,5 +1,6 @@
 use serde_json::{Map, Value, json};
 use wordperch_core::utf16;
+use wordperch_intelligence_api::rules::ahead::Past;
 use wordperch_voice_api::Unmet;
 
 use super::asked::{Asked, Question};
@@ -78,6 +79,22 @@ fn fields(value: Value) -> Map<String, Value> {
     }
 }
 
+fn why(past: &Past) -> String {
+    match past {
+        Past::Name(word) | Past::Stranger(word) | Past::Script(Some(word)) => format!(
+            "“{word}” isn't in what the reader has read. If it's an ordinary word, write it in small letters. If it's a \
+             name, leave it out."
+        ),
+        Past::Chapter(chapter) => format!("The reader hasn't come to Chapter {chapter}. Leave it out."),
+        Past::Words | Past::Script(None) => {
+            "Those words aren't in what the reader has read. Say it another way, or leave it out.".to_owned()
+        }
+        Past::Unsure(_) => {
+            "WordPerch can't check names in this book. Quote it, or use only words the reader has read.".to_owned()
+        }
+    }
+}
+
 struct Artist<'a> {
     book: &'a Book,
 }
@@ -88,17 +105,9 @@ impl Artist<'_> {
         if !plain(text, longest) {
             return Err(wrong(format!("Keep every text plain and under {longest} characters.")));
         }
-        self.book.stranger(text).map_or_else(
+        self.book.past(text).map_or_else(
             || Ok(text.to_owned()),
-            |word| {
-                Err(unmet(
-                    "past_the_readers_place",
-                    format!(
-                        "“{word}” isn't in what the reader has read. If it's an ordinary word, write it in small letters. \
-                         If it's a name, leave it out."
-                    ),
-                ))
-            },
+            |past| Err(unmet("past_the_readers_place", why(&past))),
         )
     }
 

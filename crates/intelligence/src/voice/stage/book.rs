@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use wordperch_core::utf16;
+use wordperch_intelligence_api::rules::ahead::{Met, Past};
 use wordperch_intelligence_api::voice::session::Ahead;
 
 use super::words::{Word, owner, words};
@@ -68,11 +69,11 @@ pub(in crate::voice) struct Book {
     index: NameIndex,
     pages: Pages,
     vocabulary: HashMap<String, usize>,
-    title: HashSet<String>,
     lines: Vec<Line>,
     places: Vec<Vec<(usize, usize)>>,
     names: Vec<(Vec<String>, String)>,
     ahead: Ahead,
+    met: Met,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,9 +120,10 @@ impl Book {
             return None;
         }
         let index = NameIndex::new(&scope.passages);
+        let texts: Vec<String> = scope.passages.iter().map(|one| utf16::from_units(&one.text)).collect();
         let mut read = Lines::default();
-        for passage in &scope.passages {
-            read.add(&utf16::from_units(&passage.text));
+        for text in &texts {
+            read.add(text);
         }
         let Lines {
             vocabulary,
@@ -129,17 +131,18 @@ impl Book {
             places,
         } = read;
         let names = spoken(&index, &scope);
-        let title = words(title).into_iter().map(|word| word.plain).collect();
+        let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
+        let met = Met::new(&texts, &[title], scope.up_to);
         Some(Self {
             pages: Pages::new(&scope),
             scope,
             index,
             vocabulary,
-            title,
             lines,
             places,
             names,
             ahead,
+            met,
         })
     }
 
@@ -209,23 +212,14 @@ impl Book {
             .map(str::to_owned)
     }
 
-    fn has(&self, word: &str) -> bool {
-        let whole = self.vocabulary.contains_key(word) || self.title.contains(word);
-        whole || {
-            let bare = owner(word);
-            [bare.to_owned(), format!("{bare}'s")]
-                .iter()
-                .any(|form| self.vocabulary.contains_key(form) || self.title.contains(form))
-        }
+    pub(super) fn past(&self, text: &str) -> Option<Past> {
+        let past = self.ahead.judge(&self.met, &[], text).err();
+        past.filter(|past| !matches!(past, Past::Script(None) | Past::Unsure(None)))
     }
 
-    pub(super) fn stranger(&self, text: &str) -> Option<String> {
-        let telling = |word: &Word| !word.opens && !self.ahead.capital_nouns;
-        words(text)
-            .into_iter()
-            .filter(|word| word.capital() && !self.has(&word.plain))
-            .find(|word| telling(word) || self.ahead.names.contains(owner(&word.plain)))
-            .map(|word| word.said)
+    #[cfg(test)]
+    fn stranger(&self, text: &str) -> Option<String> {
+        self.past(text)?.word().map(str::to_owned)
     }
 
     #[cfg(test)]

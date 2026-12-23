@@ -1,4 +1,6 @@
 use wordperch_core::utf16;
+use wordperch_intelligence_api::rules::ahead;
+pub(super) use wordperch_intelligence_api::rules::ahead::owner;
 
 const BYTES_IN_A_MILLISECOND: usize = 48;
 
@@ -9,37 +11,10 @@ pub(super) struct Word {
     pub(super) said: String,
     pub(super) plain: String,
     pub(super) sound: usize,
-    pub(super) opens: bool,
-}
-
-impl Word {
-    pub(super) fn capital(&self) -> bool {
-        self.said.chars().nth(1).is_some() && self.said.starts_with(char::is_uppercase)
-    }
-
-    pub(super) fn shouted(&self) -> bool {
-        self.capital() && !self.said.contains(char::is_lowercase)
-    }
-}
-
-const fn joins(c: char) -> bool {
-    matches!(c, ' ' | '\u{a0}' | ',' | ';' | '-')
 }
 
 const fn quote(c: char) -> bool {
     matches!(c, '\'' | '\u{2019}')
-}
-
-fn inside(c: char) -> bool {
-    utf16::is_letter_or_digit(c) || matches!(c, '\u{0300}'..='\u{036f}')
-}
-
-pub(super) fn owner(word: &str) -> &str {
-    let word = word
-        .strip_suffix(['s', 'S'])
-        .filter(|rest| rest.ends_with(quote))
-        .unwrap_or(word);
-    word.trim_end_matches(quote)
 }
 
 fn plain(word: &str) -> String {
@@ -48,34 +23,14 @@ fn plain(word: &str) -> String {
 }
 
 pub(super) fn words(text: &str) -> Vec<Word> {
-    let mut out = Vec::new();
-    let mut word = String::new();
-    let (mut at, mut begins) = (0, 0);
-    let mut opens = true;
-    for c in text.chars().chain([' ']) {
-        if inside(c) || (quote(c) && !word.is_empty()) {
-            if word.is_empty() {
-                begins = at;
-            }
-            word.push(c);
-        } else if !word.is_empty() {
-            let said = word.trim_end_matches(quote).to_owned();
-            out.push(Word {
-                at: begins,
-                end: begins + utf16::utf16_len(&said),
-                plain: plain(&said),
-                said,
-                sound: 0,
-                opens,
-            });
-            word.clear();
-            opens = !joins(c);
-        } else {
-            opens |= !joins(c);
-        }
-        at += c.len_utf16();
-    }
-    out
+    let one = |word: ahead::Word<'_>| Word {
+        at: word.at,
+        end: word.at + utf16::utf16_len(word.said),
+        said: word.said.to_owned(),
+        plain: plain(word.said),
+        sound: 0,
+    };
+    ahead::words(text).into_iter().map(one).collect()
 }
 
 #[derive(Debug, Default)]
@@ -104,7 +59,7 @@ impl Said {
                 .unread
                 .char_indices()
                 .rev()
-                .find(|(_, c)| !inside(*c) && !quote(*c));
+                .find(|(_, c)| !ahead::inside(*c) && !quote(*c));
             gap.map_or(0, |(at, c)| at + c.len_utf8())
         };
         let left = self.unread.split_off(ends);

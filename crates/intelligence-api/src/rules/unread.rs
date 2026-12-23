@@ -1,176 +1,32 @@
-use std::collections::HashSet;
-use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::LazyLock;
 
 use regex::Regex;
 use wordperch_core::utf16;
 
-const RUN: usize = 6;
+use super::ahead::{Ahead, Met, Past, RUN, plain};
+
 const LONGEST_SENTENCE: usize = 600;
 
-static CHAPTER: LazyLock<Option<Regex>> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(?:chapters?|ch\.|cap[ií]tulos?|chapitres?|kapitels?|capitol[oi])\s+([0-9]{1,4}|[a-z]+)(?:\s*(?:-|–|to|and)\s*([0-9]{1,4}))?")
-        .ok()
-});
 static ENDS: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r#"[.!?…。！？]+["'”’»)\]*_]*\s|\n"#).ok());
-
-const NUMBERS: [&str; 20] = [
-    "one",
-    "two",
-    "three",
-    "four",
-    "five",
-    "six",
-    "seven",
-    "eight",
-    "nine",
-    "ten",
-    "eleven",
-    "twelve",
-    "thirteen",
-    "fourteen",
-    "fifteen",
-    "sixteen",
-    "seventeen",
-    "eighteen",
-    "nineteen",
-    "twenty",
-];
 
 #[derive(Debug, Clone, Default)]
 pub struct Unread {
-    names: HashSet<String>,
-    runs: HashSet<u64>,
-    up_to: i32,
-    latin: bool,
-    unknowable: bool,
-    finished: bool,
-}
-
-fn joins(c: char) -> bool {
-    matches!(c, '\'' | '’')
-}
-
-fn bare(word: &str) -> &str {
-    let word = word.trim_matches(joins);
-    word.strip_suffix("'s")
-        .or_else(|| word.strip_suffix("’s"))
-        .unwrap_or(word)
-}
-
-fn words(text: &str) -> impl Iterator<Item = &str> {
-    let pieces = text.split(|c: char| !c.is_alphanumeric() && !joins(c));
-    pieces.map(bare).filter(|word| !word.is_empty())
-}
-
-fn titled(word: &str) -> String {
-    let mut letters = word.chars();
-    let first = letters.next().into_iter().flat_map(char::to_uppercase);
-    first.chain(letters.flat_map(char::to_lowercase)).collect()
-}
-
-fn parts(text: &str) -> impl Iterator<Item = &str> {
-    words(text).flat_map(|word| word.split(joins))
-}
-
-fn name(word: &str) -> Option<String> {
-    let capital = word.starts_with(char::is_uppercase) && word.chars().count() > 1;
-    capital.then(|| titled(word))
-}
-
-fn lowered(text: &str) -> Vec<String> {
-    words(text).map(str::to_lowercase).collect()
-}
-
-fn run(words: &[String]) -> u64 {
-    let mut hasher = DefaultHasher::new();
-    words.hash(&mut hasher);
-    hasher.finish()
-}
-
-fn runs(text: &str) -> HashSet<u64> {
-    lowered(text).windows(RUN).map(run).collect()
-}
-
-fn letters(text: &str) -> (usize, usize, usize) {
-    text.chars()
-        .filter(|c| c.is_alphabetic())
-        .fold((0, 0, 0), |(all, cased, latin), c| {
-            (
-                all + 1,
-                cased + usize::from(c.is_lowercase() || c.is_uppercase()),
-                latin + usize::from(c < '\u{250}'),
-            )
-        })
+    ahead: Ahead,
+    met: Met,
 }
 
 impl Unread {
-    pub fn new(read: &[&str], ahead: &[&str], said: &[&str], up_to: Option<i32>) -> Self {
-        let known = || read.iter().chain(said);
-        let (mut all, mut cased, mut latin) = (0, 0, 0);
-        for text in ahead {
-            let (more, with_case, with_latin) = letters(text);
-            all += more;
-            cased += with_case;
-            latin += with_latin;
-        }
-        let mut names: HashSet<String> = ahead.iter().flat_map(|text| parts(text)).filter_map(name).collect();
-        for word in known().flat_map(|text| parts(text)) {
-            names.remove(&titled(word));
-        }
-        for word in ahead.iter().flat_map(|text| parts(text)) {
-            if word.starts_with(char::is_lowercase) {
-                names.remove(&titled(word));
-            }
-        }
-        let mut kept: HashSet<u64> = ahead.iter().flat_map(|text| runs(text)).collect();
-        for text in known() {
-            for known in runs(text) {
-                kept.remove(&known);
-            }
-        }
-        Self {
-            names,
-            runs: kept,
-            up_to: up_to.unwrap_or(0),
-            latin: latin * 2 > all,
-            unknowable: cased * 2 < all,
-            finished: all == 0 && !read.is_empty(),
-        }
+    pub const fn of(ahead: Ahead, met: Met) -> Self {
+        Self { ahead, met }
+    }
+
+    #[cfg(test)]
+    fn new(read: &[&str], ahead: &[&str], said: &[&str], up_to: Option<i32>) -> Self {
+        Self::of(Ahead::new(read, ahead), Met::new(read, said, up_to))
     }
 
     pub fn unknown() -> Self {
-        Self {
-            unknowable: true,
-            ..Self::default()
-        }
-    }
-
-    fn later(&self, sentence: &str) -> bool {
-        let Some(chapter) = CHAPTER.as_ref() else { return true };
-        chapter.captures_iter(sentence).any(|found| {
-            let number = |group: usize| {
-                let told = found.get(group)?.as_str().to_lowercase();
-                let named = || NUMBERS.iter().position(|name| *name == told).map(|at| at + 1);
-                let number = told.parse::<usize>().ok().or_else(named)?;
-                i32::try_from(number).ok()
-            };
-            [number(1), number(2)].into_iter().flatten().any(|at| at > self.up_to)
-        })
-    }
-
-    fn tells(&self, before: &[String], sentence: &str) -> bool {
-        if self.finished {
-            return false;
-        }
-        let (all, _, latin) = letters(sentence);
-        if self.unknowable || self.later(sentence) || all > 0 && (latin * 2 > all) != self.latin {
-            return true;
-        }
-        let mut said = before.to_vec();
-        said.extend(lowered(sentence));
-        let met = |word: &str| name(word).is_none_or(|name| !self.names.contains(&name));
-        !parts(sentence).all(met) || said.windows(RUN).any(|words| self.runs.contains(&run(words)))
+        Self::default()
     }
 }
 
@@ -226,14 +82,22 @@ impl Thoughts {
         if self.over || utf16::is_blank(sentence) {
             return String::new();
         }
-        if unread.tells(&self.before, sentence) {
-            self.over = true;
-            self.held.clear();
-            return String::new();
-        }
-        self.before.extend(lowered(sentence));
+        let past = unread.ahead.judge(&unread.met, &self.before, sentence);
+        self.before.extend(plain(sentence));
         let extra = self.before.len().saturating_sub(RUN - 1);
         self.before.drain(..extra);
+        match past {
+            Ok(()) => {}
+            Err(Past::Stranger(_)) => {
+                self.broken |= self.begun && sentence.trim_end().contains('\n');
+                return String::new();
+            }
+            Err(Past::Chapter(_) | Past::Words | Past::Name(_) | Past::Script(_) | Past::Unsure(_)) => {
+                self.over = true;
+                self.held.clear();
+                return String::new();
+            }
+        }
         let words = sentence.trim_start();
         let said = match (self.begun, self.broken) {
             (false, _) => words.to_owned(),

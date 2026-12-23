@@ -1,3 +1,5 @@
+pub use crate::rules::ahead::Ahead;
+
 use super::acts::Floor;
 use crate::Hosts;
 use crate::config::Config;
@@ -91,12 +93,6 @@ pub struct Question {
 pub trait Backing: Send + Sync {
     fn ask(&self, question: Question) -> BoxFuture<'static, Result<String, String>>;
     fn stop(&self, id: &str);
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Ahead {
-    pub names: std::collections::HashSet<String>,
-    pub capital_nouns: bool,
 }
 
 #[expect(

@@ -107,16 +107,27 @@ The paired TV has the same routes under `/api/v2/display/me/ai`, and answers Ask
 
 ## Thinking and the reader's place
 
-[#218](https://github.com/StevenBuglione/wordperch/issues/218). A model's thinking follows the rules of an answer. It is saved and deleted with the chat, is in backups like the rest of it, and is never read aloud or logged. The reader's [data export](../../../crates/reading/src/export) has no chats yet, so it has no thinking either. It is also harder to check: the program writes it, it quotes no passage, and a model that knows the book may think about its end. So the server checks it on its way to the app, for typed and spoken questions alike, in `rules/unread.rs` and `gate/thinking.rs`.
+[#218](https://github.com/StevenBuglione/wordperch/issues/218). A model's thinking follows the rules of an answer. It is saved and deleted with the chat, is in backups like the rest of it, and is never read aloud or logged. The reader's [data export](../../../crates/reading/src/export) has no chats yet, so it has no thinking either. It is also harder to check: the program writes it, it quotes no passage, and a model that knows the book may think about its end. So the server checks it on its way to the app, for typed and spoken questions alike, in `rules/ahead.rs`, `rules/unread.rs` and `gate/thinking.rs`.
 
 - **Whole sentences only.** A piece waits until its sentence is complete. What a check refuses never leaves the server, not even for a moment.
-- **One refusal ends the thinking of that answer.** What was shown stays, the rest is dropped, and the steps and the answer go on. The sentences after a spoiler usually go on about the same thing.
-- **What is refused:** a word with a capital letter that appears only in the unread text, and never in lower case there, which is how a new name looks; a chapter number past the reader's; six words in a row that appear only in the unread text; and a sentence in another script than the book's. Names and words the reader used themself are fine.
-- **Where it can't be checked, no words are shown,** only the steps. That is a chat without a book, a book whose text WordPerch doesn't have, and a book in a script without capital letters, such as Japanese. A chat without a book could otherwise think aloud about any book in the library. A finished book has nothing unread, so everything is shown.
+- **One rule judges it,** `rules/ahead.rs`, shared with the [live show's pictures and questions](live-show.md#limits). It says why a text may be ahead of the reader, or that it can't tell. Each caller decides what to do with that:
+
+  | What the rule finds, in the order it looks | Thinking | A picture or spoken question |
+  |---|---|---|
+  | A chapter number past the reader's | ends | refused |
+  | Six words in a row that appear only in the unread text | ends | refused |
+  | A word that looks like a name in the unread text and that the reader hasn't met | ends | refused |
+  | Another script than the book's | ends | shown, because the reader may speak another language than the book's, unless a new word has a capital inside a sentence |
+  | It can't tell: no text, or a script without capital letters, such as Arabic or Japanese | ends | refused, unless the reader has met every word |
+  | A capital inside a sentence, on a word the reader hasn't met. It may be a name from a sequel. Not judged in a language that capitalises every noun | the sentence is left out | refused |
+
+- **Ending is for the whole answer.** What was shown stays, the rest is dropped, and the steps and the answer go on. The sentences after a spoiler usually go on about the same thing. A sentence that is only left out doesn't end it.
+- **What looks like a name:** a word that always has a capital in the unread text, or that has one inside sentences more often than not. Names and words the reader used themself are fine.
+- **Where it can't be checked, no thinking is shown,** only the steps. A chat without a book counts too: it could otherwise think aloud about any book in the library. A finished book has nothing unread, so only names from elsewhere are left out.
 - **A book made private** while the answer is written ends its thinking at the next sentence.
 - **Later models never get it.** It isn't in the chat so far, in `read_conversation`, in what a book's chats share, or in search.
 
-**Limits.** A spoiler in the model's own words, with no unread name, isn't caught. Neither is one in another language with the book's script, or one about another book than the chat's. A name that is also an everyday word, such as Hope, isn't caught once the book uses the word. German nouns look like names, so more is refused there. The answer itself has the same first limit.
+**Limits.** A spoiler in the model's own words, with no unread name, isn't caught. Neither is one in another language with the book's script. A name from another book passes when it opens a sentence, and anywhere in a German book. A name that is also an everyday word, such as Hope, isn't caught once the reader has read the word. In German, a noun that so far appears only in the unread text is refused like a name. An ordinary word with a capital that the reader hasn't met, such as Gothic, costs its sentence. Chapter numbers in words are known in English, Spanish and German. The answer itself has the first limit too.
 
 Nothing in the server logs thinking, in any mode. If [#325](https://github.com/StevenBuglione/wordperch/issues/325) adds development logs, they must be off outside that mode.
 
