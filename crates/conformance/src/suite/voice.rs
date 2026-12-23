@@ -488,16 +488,14 @@ fn saved(booth: &Booth<'_>) -> anyhow::Result<()> {
         found.at("action") == "bookmark" && found.at("undoable") == true && found.at("undone") == false,
         "{found}"
     );
-    refused(
-        &booth.client.get(As::Cookie(&booth.owner), &path)?,
-        404,
-        "voice_action_not_found",
-    )?;
-    refused(
-        &booth.client.delete(As::Cookie(&booth.owner), &path)?,
-        404,
-        "voice_action_not_found",
-    )?;
+    let other = booth
+        .cx
+        .state
+        .get("other")
+        .context("the admission scenario admitted no second reader")?;
+    let other = As::Cookie(&other);
+    refused(&booth.client.get(other, &path)?, 404, "voice_action_not_found")?;
+    refused(&booth.client.delete(other, &path)?, 404, "voice_action_not_found")?;
     signed_out(booth.cx, &Method::DELETE, &path, None)?;
     for turn in ["first", "repeated"] {
         let undone = booth.client.delete(reader, &path)?.expect(200)?;
