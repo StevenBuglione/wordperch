@@ -17,6 +17,7 @@ import 'studio/chat_preview/status.dart';
 import 'studio/components.dart';
 import 'studio/driver.dart';
 import 'studio/library.dart';
+import 'studio/music/steps.dart';
 import 'studio/sample_plugins.dart';
 import 'studio/speech.dart';
 import 'studio/voice.dart';
@@ -138,6 +139,10 @@ Future<void> _start() async {
         accountMenu && query['state'] != 'loading') {
       try {
         await driver.prepare(scene);
+        if (canvas.currentContext case final root?
+            when musicScenes.contains(scene) && root.mounted) {
+          await showMusic(root, scene, query['step']);
+        }
       } on Object catch (error) {
         issue = error.toString();
       }

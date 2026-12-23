@@ -320,3 +320,17 @@ Studio exposes real reader surfaces, plus a kit catalog. It does not recreate ev
 Use the standard 402 × 874 iPhone first. Verify the button, the opening frames, the destination, cancellation, selection and the state on reopening. Compare the relevant Apple Music, Books and TV captures privately. Check reverse gestures, large text, keyboard insets, reduced motion and opaque surfaces before adapting the same controls to the remaining presets. A successful scripted navigation check alone cannot establish visual acceptance.
 
 Each fresh Studio library starts with disposable state. The five book shortcuts in Ask use excerpts from the synthetic chapter. My notes can read the sample reader's own notes only. Recent activity starts empty because no real model runs. Change privacy, reopen and check it, then add and remove a bookmark in Page, Listen, PDF, Comic and Scan. Verify the saved PDF excerpt contains words from the page. In the owner sample, check library order, reader linking, Home themes, freeze, settings, feedback and the job states. Retry and cancel act on sample rows only. Reset the scene to discard changes. These checks require no credentials and provide no evidence of live provider operation or server administration.
+
+## Music while reading
+
+These screens are drawings for [#113](https://github.com/StevenBuglione/wordperch/issues/113). They use the reader's own widgets with made-up albums, painted covers and no sound, and live only in `lib/studio/music`. Nothing in the shipped reader opens them yet.
+
+Open the reader build with one of these scenes and a `step`, for example `flutter/index.html?display=phone&scene=music&step=picker`. Add `theme=paper&page=paper` for light and `scale=2` for 200% text.
+
+| Scene | Steps |
+| --- | --- |
+| `musicBook` | The row in the book's panel |
+| `music` | `picker`, `search`, `nothing`, `album`, `chapters`, `select`, `reading`, `paused`, `card`, `speaker`, `places`, `bare`, `gone`, `emptyReader`, `emptyOwner` |
+| `musicFolders` | The owner's page, or `add` to choose a folder |
+
+`bare` is a source with no pictures, artist, next track, volume or speakers. `gone` is a speaker that stopped answering.
