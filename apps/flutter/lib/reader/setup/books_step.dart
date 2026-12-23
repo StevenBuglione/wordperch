@@ -117,7 +117,8 @@ class _BooksStepState extends State<BooksStep> {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    final problem = failure == null ? null : setupProblem(w, failure!);
+    final trouble = widget.session.keyMissing ?? failure;
+    final problem = trouble == null ? null : setupProblem(w, trouble);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (popped, _) {

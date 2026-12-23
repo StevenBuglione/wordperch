@@ -213,6 +213,8 @@ def server_env(web, state=STATE):
         "WORDPERCH_KEY_FILE": str(state / "key.tink"),
         "WORDPERCH_PLUGINS_DIR": str(state / "plugins"),
         "WORDPERCH_KAVITA_URL": "",
+        "WORDPERCH_UPDATE_CHECK": "off",
+        "WORDPERCH_NIGHTLY_BACKUPS": "off",
         "WORDPERCH_ALLOW_PRIVATE_HTTP": "true",
         "WORDPERCH_ALLOW_READER_ADMISSION": "true",
         "WORDPERCH_BASE_PATH": "",

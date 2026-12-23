@@ -16,8 +16,9 @@ use std::time::Duration;
 use anyhow::{Context as _, bail};
 use clap::{Parser, Subcommand};
 use tokio::sync::watch;
-use wordperch_http::api::ApiConfig;
+use wordperch_http::api::{ApiConfig, Upkeep};
 use wordperch_http::{FrontDoor, Release};
+use wordperch_store::replace::{Outcome, Restoration};
 
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
@@ -53,6 +54,8 @@ enum Plugins {
         grant: Vec<String>,
     },
 }
+
+const KEY_FILE: &str = "library.tink";
 
 struct Settings {
     bind: SocketAddr,
@@ -111,6 +114,7 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
         .map_err(anyhow::Error::msg)
         .context("the identity provider's settings")?;
     let plugins = plugins_folder(var("WORDPERCH_PLUGINS_DIR"), &state);
+    let key_file = var("WORDPERCH_KEY_FILE").map_or_else(|| state.join(KEY_FILE), PathBuf::from);
     let backups = match var("WORDPERCH_BACKUP_DIR") {
         Some(dir) => std::path::absolute(dir)?,
         None => state.join("backups"),
@@ -121,7 +125,7 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
         backups,
         origins,
         identity,
-        key_file: var("WORDPERCH_KEY_FILE").map(PathBuf::from),
+        key_file: Some(key_file),
         kavita_url: var("WORDPERCH_KAVITA_URL").filter(|v| !v.trim().is_empty()),
         kavita_ca: var("WORDPERCH_KAVITA_CA_FILE")
             .filter(|v| !v.trim().is_empty())
@@ -147,6 +151,7 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
                 Some(_) => anyhow::bail!("WORDPERCH_KAVITA_ADAPTER must be wasm or native"),
             },
         },
+        upkeep: Upkeep::read(&raw, VERSION.trim()),
     })
 }
 
@@ -179,19 +184,45 @@ fn main() -> anyhow::Result<ExitCode> {
         Some(Command::Plugins {
             action: Plugins::Install { file, grant },
         }) => install_plugin(&file, &grant),
-        None => {
-            let settings = Settings::from_env()?;
-            if let Err(problem) = migrate_store() {
-                return Ok(commands::refused(&problem));
-            }
-            wordperch_http::require_reader_client(&settings.web, voice_trial()).map_err(anyhow::Error::msg)?;
-            tokio::runtime::Builder::new_multi_thread()
-                .enable_all()
-                .build()?
-                .block_on(serve(settings))
-                .map(|()| ExitCode::SUCCESS)
+        None => run(),
+    }
+}
+
+enum Ended {
+    Stopped,
+    Restarting,
+}
+
+fn run() -> anyhow::Result<ExitCode> {
+    let mut stopping = None;
+    loop {
+        let settings = Settings::from_env()?;
+        if let Err(problem) = migrate_store() {
+            return Ok(commands::refused(&problem));
+        }
+        wordperch_http::require_reader_client(&settings.web, voice_trial()).map_err(anyhow::Error::msg)?;
+        let stop = match &stopping {
+            Some(stop) => watch::Receiver::clone(stop),
+            None => stopping.insert(watch_signals()?).clone(),
+        };
+        let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+        let ended = runtime.block_on(serve(settings, stop));
+        runtime.shutdown_timeout(Duration::from_secs(10));
+        match ended? {
+            Ended::Stopped => return Ok(ExitCode::SUCCESS),
+            Ended::Restarting => tracing::info!("starting again"),
         }
     }
+}
+
+fn watch_signals() -> anyhow::Result<watch::Receiver<bool>> {
+    let (stop, stopping) = watch::channel(false);
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+    std::thread::Builder::new().name("signals".to_owned()).spawn(move || {
+        runtime.block_on(shutdown_signal());
+        stop.send_replace(true);
+    })?;
+    Ok(stopping)
 }
 
 fn voice_trial() -> bool {
@@ -209,7 +240,9 @@ fn voice_trial() -> bool {
 
 fn migrate_store() -> Result<(), String> {
     let folders = wordperch_store::Folders::from_env().map_err(|error| error.to_string())?;
-    let migrated = wordperch_store::migrate(&folders.state, &folders.assets).map_err(|error| error.to_string())?;
+    let start = || open_store(&folders);
+    let (outcome, migrated) = Restoration::new(&folders.state, &folders.assets).open(&start)?;
+    tell_restore(outcome);
     let version = migrated
         .version
         .as_ref()
@@ -219,6 +252,25 @@ fn migrate_store() -> Result<(), String> {
     }
     tracing::info!(version, applied = migrated.applied, "the database is at its schema");
     Ok(())
+}
+
+fn tell_restore(outcome: Outcome) {
+    match outcome {
+        Outcome::Nothing => {}
+        Outcome::Restored => tracing::info!("the server now runs with the restored backup"),
+        Outcome::Failed(why) => tracing::warn!(why, "the backup was not restored; the server keeps what it had"),
+    }
+}
+
+fn open_store(folders: &wordperch_store::Folders) -> Result<wordperch_store::Migrated, String> {
+    let said = |error: &dyn std::fmt::Display| error.to_string();
+    let migrated = wordperch_store::migrate(&folders.state, &folders.assets).map_err(|error| said(&error))?;
+    let store = wordperch_store::Store::open(folders.state.join(wordperch_store::DATABASE_FILE))
+        .map_err(|error| said(&error))?;
+    store
+        .read(|db| wordperch_accounts::owner::name(db).map(drop))
+        .map_err(|error| said(&error))?;
+    Ok(migrated)
 }
 
 fn install_plugin(file: &std::path::Path, grants: &[String]) -> anyhow::Result<ExitCode> {
@@ -239,7 +291,8 @@ fn install_plugin(file: &std::path::Path, grants: &[String]) -> anyhow::Result<E
     Ok(ExitCode::SUCCESS)
 }
 
-async fn serve(settings: Settings) -> anyhow::Result<()> {
+async fn serve(settings: Settings, mut stop: watch::Receiver<bool>) -> anyhow::Result<Ended> {
+    let restart = settings.api.upkeep.restart.clone();
     let startup = wordperch_http::api::Startup::before_serving::<wordperch_server::Wired>(&settings.api);
     let listener = tokio::net::TcpListener::bind(settings.bind)
         .await
@@ -264,17 +317,20 @@ async fn serve(settings: Settings) -> anyhow::Result<()> {
     });
     tracing::info!(address = %settings.bind, "WordPerch is listening");
     commands::greet_first_owner(&reader);
-    let (closing_tx, mut closing) = watch::channel(false);
+    let (closing, mut told) = watch::channel(false);
     let server = axum::serve(listener, app).with_graceful_shutdown(async move {
-        shutdown_signal().await;
-        let _ = closing_tx.send(true);
+        drop(told.wait_for(|closing| *closing).await);
     });
     let server = tokio::spawn(async move { server.await });
-    drop(closing.wait_for(|closing| *closing).await);
+    let ended = tokio::select! {
+        _ = stop.wait_for(|stop| *stop) => Ended::Stopped,
+        () = restart.asked() => Ended::Restarting,
+    };
     tracing::info!("stopping");
+    closing.send_replace(true);
     drop(tokio::time::timeout(Duration::from_secs(10), server).await);
     closer.close().await;
-    Ok(())
+    Ok(ended)
 }
 
 async fn shutdown_signal() {
@@ -328,6 +384,25 @@ mod tests {
                 .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
         );
         assert_ne!(api_config(&config, 8785).unwrap().boot, boot);
+    }
+
+    #[test]
+    fn the_key_stays_where_the_person_put_it() {
+        let set = |name: &str| match name {
+            "WORDPERCH_STATE_DIR" => Some("/srv/state".to_owned()),
+            "WORDPERCH_KEY_FILE" => Some("/srv/secrets/mine.tink".to_owned()),
+            _ => None,
+        };
+        let file = |config: ApiConfig| config.key_file.unwrap();
+        assert_eq!(
+            file(api_config(&set, 8785).unwrap()),
+            PathBuf::from("/srv/secrets/mine.tink")
+        );
+        let unset = |name: &str| set(name).filter(|_| name != "WORDPERCH_KEY_FILE");
+        assert_eq!(
+            file(api_config(&unset, 8785).unwrap()),
+            PathBuf::from("/srv/state/library.tink")
+        );
     }
 
     #[test]

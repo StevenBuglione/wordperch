@@ -526,7 +526,7 @@ async fn store<S: Services>(
                         source_sha256: input.digest.clone(),
                         text_version: input.text_version.clone(),
                         layout,
-                        place_notice: carried.lost_place.then(|| "another_edition".to_owned()),
+                        place_notice: carried.place_notice(),
                     },
                     original != book,
                 ))

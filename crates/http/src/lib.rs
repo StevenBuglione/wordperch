@@ -142,6 +142,7 @@ fn json(status: StatusCode, body: String) -> Response {
 pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'static {
     type Jobs: wordperch_jobs_api::Queue<wordperch_store::Sqlite>
         + wordperch_jobs_api::Backup<wordperch_store::Sqlite>
+        + wordperch_jobs_api::alerts::Alerts<wordperch_store::Sqlite>
         + Send
         + Sync
         + 'static;

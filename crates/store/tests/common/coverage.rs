@@ -83,6 +83,10 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
         &["server_job"],
     ),
     (
+        "what the server told its owner and the newest version it saw; its next check finds both again",
+        &["server_alert", "server_release"],
+    ),
+    (
         "a live reading or voice session; a restore ends it",
         &[
             "reading_evidence_writer",

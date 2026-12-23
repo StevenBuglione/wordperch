@@ -1,5 +1,7 @@
 use workspace_hack as _;
 
+pub mod alerts;
+pub mod backup;
 #[cfg(feature = "contract")]
 pub mod contract;
 pub mod kinds;
@@ -79,18 +81,6 @@ pub struct ServerJobs {
     pub jobs: Vec<ServerJob>,
 }
 
-pub mod backup {
-    pub const KIND: &str = "backup";
-    pub const SUBJECT: &str = "server";
-    pub const TITLE: &str = "Back up the server";
-
-    #[derive(Debug, Clone, PartialEq, Eq)]
-    pub enum Ended {
-        Failed(&'static str),
-        Superseded,
-    }
-}
-
 pub trait Queue<D: Db> {
     fn waiting(db: &D::Conn, share: Share<'_>) -> Result<bool, D::Error>;
     fn claim(db: &D::Conn, share: Share<'_>, token: &str, now: i64) -> Result<Option<Run>, D::Error>;
@@ -138,8 +128,10 @@ pub trait Backup<D: Db> {
     type Manifest;
     fn run(
         store: &D::Store,
-        directory: &std::path::Path,
-        assets: &std::path::Path,
+        plan: backup::Plan<'_>,
         progress: &mut dyn FnMut(i64, i64) -> bool,
     ) -> Result<Self::Manifest, backup::Ended>;
+    fn list_saved(directory: &std::path::Path) -> Vec<backup::Saved>;
+    fn remove(directory: &std::path::Path, name: &str) -> std::io::Result<bool>;
+    fn due(saved: &[backup::Saved], clock: backup::Clock) -> bool;
 }

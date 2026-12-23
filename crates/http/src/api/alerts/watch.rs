@@ -1,0 +1,330 @@
+use std::collections::HashMap;
+use std::path::Path;
+use std::time::{Duration, Instant, UNIX_EPOCH};
+
+use wordperch_jobs_api::alerts::{AlertKind, Finding, Round};
+
+const FULL: i64 = 90;
+const EMPTIER: i64 = 88;
+const STALE_BACKUP: i64 = 3 * 86_400;
+const SILENT_FOR: i64 = 15 * 60;
+const SILENT_TIMES: u32 = 3;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Reached {
+    Answers,
+    Silent,
+    Unknown,
+}
+
+impl Reached {
+    pub(super) const fn when(answers: bool) -> Self {
+        if answers { Self::Answers } else { Self::Silent }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Heard {
+    Answers,
+    Silent { first: i64, times: u32, last: i64 },
+}
+
+#[derive(Debug, Default)]
+pub(super) struct Reaches {
+    begun: Option<Instant>,
+    heard: HashMap<String, Heard>,
+}
+
+impl Reaches {
+    pub(super) fn begin(&mut self, rest: Duration) -> bool {
+        let rested = self.begun.is_none_or(|at| at.elapsed() >= rest);
+        if rested {
+            self.begun = Some(Instant::now());
+        }
+        rested
+    }
+
+    pub(super) fn heard(&mut self, library: &str, reached: Reached, now: i64) {
+        let heard = match (reached, self.heard.get(library)) {
+            (Reached::Unknown, _) => return,
+            (Reached::Answers, _) => Heard::Answers,
+            (Reached::Silent, Some(Heard::Silent { first, times, .. })) => Heard::Silent {
+                first: *first,
+                times: times.saturating_add(1),
+                last: now,
+            },
+            (Reached::Silent, Some(Heard::Answers) | None) => Heard::Silent {
+                first: now,
+                times: 1,
+                last: now,
+            },
+        };
+        self.heard.insert(library.to_owned(), heard);
+    }
+
+    fn silent_since(&self, library: &str) -> Silence {
+        match self.heard.get(library) {
+            Some(Heard::Answers) => Silence::No,
+            Some(Heard::Silent { first, times, last }) if *times >= SILENT_TIMES && last - first >= SILENT_FOR => {
+                Silence::Since(*first)
+            }
+            Some(Heard::Silent { .. }) | None => Silence::Perhaps,
+        }
+    }
+}
+
+enum Silence {
+    No,
+    Perhaps,
+    Since(i64),
+}
+
+#[derive(Debug, Clone, Default)]
+pub(super) struct Facts {
+    pub(super) now: i64,
+    pub(super) nightly: bool,
+    pub(super) running_for: i64,
+    pub(super) failed: Option<i64>,
+    pub(super) newest: Option<i64>,
+    pub(super) full: Option<i64>,
+    pub(super) shelves: Vec<(String, String)>,
+    pub(super) approvals: Vec<(String, String)>,
+    pub(super) newer: Option<String>,
+}
+
+impl Facts {
+    pub(super) fn round(self, reaches: &Reaches) -> Round {
+        let mut round = Round::default();
+        let mut find = |kind, subject: String, name: String, since| {
+            round.found.push(Finding {
+                kind,
+                subject,
+                name,
+                since,
+            });
+        };
+        if let Some((kind, since)) = self.backups() {
+            find(kind, String::new(), String::new(), since);
+        }
+        if let Some(full) = self.full.filter(|full| *full >= FULL) {
+            find(AlertKind::DiskFull, String::new(), format!("{full}%"), self.now);
+        }
+        for (id, name) in self.approvals {
+            find(AlertKind::ApprovalWaiting, id, name, self.now);
+        }
+        if let Some(version) = self.newer {
+            find(AlertKind::ServerUpdate, version.clone(), version, self.now);
+        }
+        if self.full.is_none_or(|full| (EMPTIER..FULL).contains(&full)) {
+            round.unsure.push((AlertKind::DiskFull, String::new()));
+        }
+        for (id, name) in self.shelves {
+            match reaches.silent_since(&id) {
+                Silence::No => {}
+                Silence::Perhaps => round.unsure.push((AlertKind::LibrarySilent, id)),
+                Silence::Since(since) => round.found.push(Finding {
+                    kind: AlertKind::LibrarySilent,
+                    subject: id,
+                    name,
+                    since,
+                }),
+            }
+        }
+        round
+    }
+
+    fn backups(&self) -> Option<(AlertKind, i64)> {
+        let failed = self
+            .failed
+            .filter(|failed| self.newest.is_none_or(|newest| newest < *failed));
+        if let Some(failed) = failed {
+            return Some((AlertKind::BackupFailed, failed));
+        }
+        let last = self.newest.unwrap_or(self.now - self.running_for);
+        (self.nightly && self.now - last > STALE_BACKUP).then_some((AlertKind::BackupMissing, last))
+    }
+}
+
+pub(super) fn age(state: &Path, started: Instant, now: i64) -> i64 {
+    let up = i64::try_from(started.elapsed().as_secs()).unwrap_or(i64::MAX);
+    let made = std::fs::metadata(state)
+        .and_then(|folder| folder.created())
+        .ok()
+        .and_then(|made| made.duration_since(UNIX_EPOCH).ok())
+        .and_then(|made| i64::try_from(made.as_secs()).ok());
+    made.map_or(up, |made| (now - made).max(up))
+}
+
+pub(super) fn words(found: &Finding) -> (String, &'static str) {
+    let name = &found.name;
+    match found.kind {
+        AlertKind::BackupFailed => (
+            "The last backup didn't finish".to_owned(),
+            "New notes and reading places aren't backed up yet. Open Backups to try again.",
+        ),
+        AlertKind::BackupMissing => (
+            "The server hasn't been backed up for three days".to_owned(),
+            "New notes and reading places aren't backed up. Open Backups and choose Back up now.",
+        ),
+        AlertKind::DiskFull => (
+            format!("The server's disk is {name} full"),
+            "When it fills up, WordPerch can't save reading places or backups. Free some space on the server.",
+        ),
+        AlertKind::LibrarySilent => (
+            format!("{name} isn't answering"),
+            "Readers can't open books they haven't downloaded. Check that the library is running.",
+        ),
+        AlertKind::ApprovalWaiting => (
+            format!("{name} is waiting for your approval"),
+            "It stays off until you look at what it asks for.",
+        ),
+        AlertKind::ServerUpdate => (
+            format!("WordPerch {name} is available"),
+            "Open Your server to see what's new and how to update.",
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NOW: i64 = 1_797_538_503;
+    const DAY: i64 = 86_400;
+
+    fn healthy() -> Facts {
+        Facts {
+            now: NOW,
+            nightly: true,
+            running_for: 30 * DAY,
+            newest: Some(NOW - DAY),
+            full: Some(50),
+            ..Facts::default()
+        }
+    }
+
+    fn kinds(facts: Facts) -> Vec<(AlertKind, i64)> {
+        let round = facts.round(&Reaches::default());
+        round.found.iter().map(|found| (found.kind, found.since)).collect()
+    }
+
+    #[test]
+    fn a_healthy_server_needs_nothing() {
+        assert_eq!(kinds(healthy()), []);
+    }
+
+    #[test]
+    fn a_failed_backup_is_told_until_a_newer_one_is_there() {
+        let failed = |newest| Facts {
+            failed: Some(NOW - 60),
+            newest,
+            ..healthy()
+        };
+        for newest in [None, Some(NOW - 9 * DAY)] {
+            assert_eq!(kinds(failed(newest)), [(AlertKind::BackupFailed, NOW - 60)]);
+        }
+        assert_eq!(kinds(failed(Some(NOW - 30))), []);
+    }
+
+    #[test]
+    fn three_days_without_a_backup_are_told_where_the_server_makes_them() {
+        let old = NOW - 3 * DAY - 1;
+        let missing = |newest, running_for, nightly| {
+            kinds(Facts {
+                nightly,
+                running_for,
+                newest,
+                ..healthy()
+            })
+        };
+        assert_eq!(missing(Some(old), DAY, true), [(AlertKind::BackupMissing, old)]);
+        assert_eq!(
+            missing(None, 4 * DAY, true),
+            [(AlertKind::BackupMissing, NOW - 4 * DAY)]
+        );
+        assert_eq!(missing(None, DAY, true), []);
+        assert_eq!(missing(Some(NOW - 3 * DAY), DAY, true), []);
+        assert_eq!(missing(Some(old), DAY, false), []);
+    }
+
+    #[test]
+    fn a_disk_is_full_from_ninety_percent_and_stays_told_until_it_is_clearly_not() {
+        let at = |full| Facts { full, ..healthy() }.round(&Reaches::default());
+        let full = at(Some(93));
+        assert_eq!(full.found.len(), 1);
+        assert_eq!(
+            (full.found[0].kind, full.found[0].name.as_str()),
+            (AlertKind::DiskFull, "93%")
+        );
+        assert_eq!(at(Some(90)).found.len(), 1);
+        for unsure in [Some(89), Some(88), None] {
+            assert_eq!(at(unsure).found, []);
+            assert_eq!(at(unsure).unsure, [(AlertKind::DiskFull, String::new())]);
+        }
+        assert_eq!(at(Some(87)), Round::default());
+    }
+
+    #[test]
+    fn a_library_is_silent_after_a_quarter_of_an_hour_of_failures_in_a_row() {
+        let facts = || Facts {
+            shelves: vec![("k".to_owned(), "Kavita".to_owned())],
+            ..healthy()
+        };
+        let mut reaches = Reaches::default();
+        let unsure = [(AlertKind::LibrarySilent, "k".to_owned())];
+        assert_eq!(facts().round(&reaches).unsure, unsure, "nothing is known at the start");
+        reaches.heard("k", Reached::Answers, NOW);
+        assert_eq!(facts().round(&reaches), Round::default());
+        for minutes in [0, 5, 10] {
+            reaches.heard("k", Reached::Silent, NOW + minutes * 60);
+            reaches.heard("k", Reached::Unknown, NOW + minutes * 60);
+            assert_eq!(facts().round(&reaches).unsure, unsure);
+        }
+        reaches.heard("k", Reached::Silent, NOW + 15 * 60);
+        let round = facts().round(&reaches);
+        assert_eq!(
+            (round.found[0].kind, round.found[0].since),
+            (AlertKind::LibrarySilent, NOW)
+        );
+        reaches.heard("k", Reached::Answers, NOW + 16 * 60);
+        assert_eq!(facts().round(&reaches), Round::default());
+    }
+
+    #[test]
+    fn two_failures_far_apart_are_not_enough() {
+        let mut reaches = Reaches::default();
+        reaches.heard("k", Reached::Silent, NOW);
+        reaches.heard("k", Reached::Silent, NOW + 3_600);
+        assert!(matches!(reaches.silent_since("k"), Silence::Perhaps));
+    }
+
+    #[test]
+    fn approvals_and_newer_versions_are_told_one_by_one() {
+        let round = Facts {
+            approvals: vec![
+                ("a".to_owned(), "Maps".to_owned()),
+                ("b".to_owned(), "Words".to_owned()),
+            ],
+            newer: Some("1.2.0".to_owned()),
+            ..healthy()
+        }
+        .round(&Reaches::default());
+        let said: Vec<String> = round.found.iter().map(|found| words(found).0).collect();
+        assert_eq!(
+            said,
+            [
+                "Maps is waiting for your approval",
+                "Words is waiting for your approval",
+                "WordPerch 1.2.0 is available"
+            ]
+        );
+    }
+
+    #[test]
+    fn probes_rest_between_rounds() {
+        let mut reaches = Reaches::default();
+        assert!(reaches.begin(Duration::from_secs(60)));
+        assert!(!reaches.begin(Duration::from_secs(60)));
+        assert!(reaches.begin(Duration::ZERO));
+    }
+}

@@ -2,9 +2,9 @@ use axum::http::Method;
 
 use super::table::{intelligence, pages, segment};
 use super::{
-    Api, account, admin_access, agents, ai, ai_accounts, ai_settings, annotations, ask, assistant, automations, books,
-    catalog, covers, detail, home, jobs, library_setup, limit, mcp, metadata, opds, owner, plugins, push, readers,
-    reading, reading_apps, signed_in, speech, study, study_ops, voice,
+    Api, account, admin_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant, automations,
+    backups, books, catalog, covers, detail, home, jobs, library_setup, limit, mcp, metadata, opds, owner, plugins,
+    push, readers, reading, reading_apps, signed_in, speech, study, study_ops, updates, voice,
 };
 use crate::Services;
 
@@ -100,6 +100,9 @@ pub(super) enum Linked {
     Plugins(plugins::Route),
     Agents(agents::Route),
     Speech(speech::Route),
+    Backups(backups::Route),
+    Alerts(alerts::Route),
+    Update(updates::Route),
 }
 
 #[derive(Debug, Clone)]
@@ -368,6 +371,15 @@ fn administered(method: &Method, local: &str) -> Found {
     }
     if local.starts_with("admin/jobs") || local == "jobs" || local == "display/jobs" {
         return Found::of(jobs::route(method, local).map(|route| Route::Library(Library::Jobs(route))));
+    }
+    if local.starts_with("admin/backups") {
+        return Found::of(backups::route(method, local).map(|route| Route::Linked(Linked::Backups(route))));
+    }
+    if local.starts_with("admin/alerts") {
+        return Found::of(alerts::route(method, local).map(|route| Route::Linked(Linked::Alerts(route))));
+    }
+    if local == "admin/server-update" {
+        return Found::of(updates::route(method, local).map(|route| Route::Linked(Linked::Update(route))));
     }
     if local.starts_with("admin/agent-runtime") {
         return Found::of(agents::route(method, local).map(|route| Route::Linked(Linked::Agents(route))));

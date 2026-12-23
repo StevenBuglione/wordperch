@@ -86,4 +86,12 @@ void main() {
     expect(longEnoughPassword('a' * 15), isTrue);
     expect(longEnoughPassword('  ${'a' * 14}  '), isFalse);
   });
+
+  test('a missing server key is told apart from a lost one', () {
+    ServerKey read(String? key) => ServerKey.read({'key': ?key});
+    expect(read('ready'), ServerKey.ready);
+    expect(read('unavailable'), ServerKey.unavailable);
+    expect(read('lost'), ServerKey.lost);
+    expect(read(null), ServerKey.ready, reason: 'an older server says nothing');
+  });
 }

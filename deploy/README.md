@@ -14,11 +14,12 @@ Run these commands from the repository root with Docker Engine, Compose v2 and N
 docker tag "$(docker load -q -i "$(nix build --no-link --print-out-paths .#wordperch-image)" \
   | sed -n 's/^Loaded image: //p')" wordperch-server:local
 docker compose up --build -d --wait
-docker compose exec wordperch wordperch admin init-key
 docker compose logs wordperch
 ```
 
 Open `http://127.0.0.1:8785` on the Docker host or forward its loopback port from a headless host. A server that nobody owns prints a setup link and code each time it starts, unless an earlier code still works. Open the link, or paste it into the phone app once the server has an HTTPS address. Run `docker compose exec wordperch wordperch admin claim` for another code without a restart. See [household setup](../docs/v2.0/platform/household-setup.md) for the steps on a phone and in a browser. Setup remembers where it stopped, and server admin shows a **Finish setting up** card until it is done. The code expires after 15 minutes, can be used once, and accepts ten failed guesses before requiring a new code. Keep it, and the log that shows it, private. After establishing the owner, use `docker compose exec wordperch wordperch admin recover` to recover the existing owner session. Using that recovery code revokes prior owner sessions. It preserves the owner's identity.
+
+The first start makes the [encryption key](../docs/v2.0/platform/household-setup.md#the-encryption-key) in its own volume, so keep a copy of it apart from your database backups.
 
 The application uses distinct named volumes for state and assets. Use local disk for the SQLite volume. If you change the host port, update `WORDPERCH_HOST_PORT` before starting Compose and open that port in the browser. The readiness endpoint is `/health/ready`, which Compose's health check polls with the image's busybox `wget`. For a setup problem, check `docker compose ps` and `docker compose logs wordperch`.
 
@@ -28,11 +29,7 @@ Create a WordPerch account, save its recovery code and add a [managed or read-on
 
 ## Managed Kavita
 
-Set `KAVITA_BOOKS` to an existing EPUB directory and start `docker compose --profile kavita up --build -d --wait`. Open Kavita at `http://127.0.0.1:8786` on the host. Give Kavita the media path `/books` when creating a library and wait for its initial scan. Kavita has its own volume and stock account setup. Turn off **Send Data** in Kavita's admin settings for a local-only installation. The WordPerch server can reach this Compose service at `http://kavita:5000`. To try the reader shelf, initialize the encryption key once while the core is running:
-
-```sh
-docker compose exec wordperch wordperch admin init-key
-```
+Set `KAVITA_BOOKS` to an existing EPUB directory and start `docker compose --profile kavita up --build -d --wait`. Open Kavita at `http://127.0.0.1:8786` on the host. Give Kavita the media path `/books` when creating a library and wait for its initial scan. Kavita has its own volume and stock account setup. Turn off **Send Data** in Kavita's admin settings for a local-only installation. The WordPerch server can reach this Compose service at `http://kavita:5000`.
 
 Enable `WORDPERCH_ALLOW_PRIVATE_HTTP=true` in the Compose environment if using HTTP on the private managed network. Keep invitation-only admission for a private household. Set `WORDPERCH_ALLOW_READER_ADMISSION=true` to allow any verified user from the connected Kavita to join. Recreate the WordPerch container after changing those policy settings.
 
@@ -90,6 +87,17 @@ A sign-in through the provider lasts only while the provider keeps confirming it
 - **Back-channel logout, at once.** Register `<WORDPERCH_PUBLIC_ORIGIN><WORDPERCH_BASE_PATH>/api/v2/auth/oidc/backchannel-logout` as the client's back-channel logout URI. When an account signs out at the provider, or the provider ends its sessions, the sign-ins it names end straight away. Turn on the provider's session ID (`sid`) option so a single sign-out ends only that session.
 - **Refresh checks, within `WORDPERCH_OIDC_CHECK_MINUTES` plus a minute.** When the provider issues refresh tokens, WordPerch uses each sign-in's token on that interval. Some providers need the `offline_access` scope in `WORDPERCH_OIDC_SCOPES` for this. A refused token or a disabled account ends the sign-in. So does an account whose groups no longer grant a role. An administrator who is now only a reader loses the owner session and keeps reading. Refresh tokens are sealed with the installation key.
 - **The session window, within `WORDPERCH_OIDC_SESSION_HOURS`.** A sign-in the provider hasn't confirmed in that time ends, even if the provider can't be reached. Without refresh tokens, nothing renews a sign-in, so readers sign in again, and re-pair TVs, after that many hours.
+
+### Backups and updates
+
+The server backs itself up every night and checks once a day for a newer version. Neither needs setup. See [what it keeps and what it tells you](../docs/v2.0/WP-10-OPERATIONS.md).
+
+| Setting | Effect |
+|---|---|
+| `WORDPERCH_BACKUP_DIR` | Optional. Where backups go. Defaults to `backups` in the state folder. Another disk is safer. |
+| `WORDPERCH_NIGHTLY_BACKUPS` | Optional. Set to `off` if something else already backs this server up. |
+| `WORDPERCH_UPDATE_CHECK` | Optional. Set to `off` to never ask GitHub for newer versions. |
+| `WORDPERCH_UPDATE_URL` | Optional. Another address to ask, with GitHub's releases format. |
 
 ### Readers' automations
 

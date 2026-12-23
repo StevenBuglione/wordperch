@@ -241,7 +241,6 @@ try {
       {encoding: 'utf8', timeout: 120_000})
     assert.equal(seed.status, 0, seed.error?.message ?? seed.stderr)
     const readers = JSON.parse(seed.stdout)
-    assert.equal(compose('exec', '-T', 'wordperch', 'wordperch', 'admin', 'init-key'), '')
     await api('admin/library', {cookie: owner, body: {
       origin: externalStock ? `http://${project}-external-kavita:5000` : 'http://kavita:5000',
       authKey: readers.alice,

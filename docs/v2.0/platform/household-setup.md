@@ -14,6 +14,22 @@ When a server that nobody owns starts, it writes a setup link and code to its lo
 
 Anyone who can read the server's log during those 15 minutes can claim an unowned server. They could already run `wordperch admin claim`, so keep the log as private as the host.
 
+## The encryption key
+
+The installation key protects saved sign-ins, such as Kavita and AI accounts. A new server makes it at its first start, before anyone can sign in, so setup needs no command.
+
+- **Where.** At `WORDPERCH_KEY_FILE`, or `library.tink` in the state folder if that isn't set. WordPerch doesn't create missing folders, so an unmounted volume can't get a stray key.
+- **When.** Only if nothing exists at that path and the database holds nothing sealed with a key. Any existing file is left alone, even a damaged one. An installation that already has its key sees no change.
+- **How.** The key is written to a private temporary file (mode 0600), checked, then linked into place, which never replaces a file. The check and the write hold the database's write lock, so servers that start together share one key.
+- **A lost key.** If the file is missing but the database holds sealed data, WordPerch logs that the key is missing and never makes another. The server still runs without its libraries. Put the original file back and restart.
+- **A place it can't write.** The log names the path and the reason. The server still starts, so the owner can sign in and see what's wrong.
+
+The owner's setup progress carries `key`: `ready`, `unavailable` or `lost`. **Find your books** on a phone explains the last two in plain words.
+
+If the original key is gone for good, `wordperch admin init-key` makes a new one on purpose. Books and notes stay, but everyone links their accounts again. The command never replaces an existing file.
+
+`crates/store/src/sealed.rs` lists every column the key seals. A test fails when a migration adds a binary column that isn't listed as sealed or not. A sealed value stored as text has to be added by hand.
+
 ## On a phone
 
 **Set up your server** lists four steps with a check mark on each finished one. **Continue** opens the next step, and **Finish later** leaves without losing anything.

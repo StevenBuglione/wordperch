@@ -92,6 +92,11 @@ class SetupSession extends ChangeNotifier {
     }
   }
 
+  ServerKeyMissing? get keyMissing => switch (ServerKey.read(progress)) {
+    ServerKey.ready => null,
+    final key => ServerKeyMissing(lost: key == ServerKey.lost),
+  };
+
   void requireSuccess() {
     if (failure case final Object problem) {
       Error.throwWithStackTrace(problem, StackTrace.current);

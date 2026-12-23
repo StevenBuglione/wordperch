@@ -1,7 +1,8 @@
 use std::path::Path;
 
 use rusqlite::Connection;
-use wordperch_jobs_api::backup::Ended;
+use wordperch_jobs_api::alerts::{AlertKind, Alerts, Finding, KnownRelease, Round};
+use wordperch_jobs_api::backup::{Clock, Ended, Plan, Saved};
 use wordperch_jobs_api::{Action, Backup, Controlled, Queue, Registered, Run, ServerJob, Share, Submission};
 use wordperch_store::snapshot::Manifest;
 use wordperch_store::{Sqlite, Store};
@@ -107,12 +108,54 @@ impl Backup<Sqlite> for Jobs {
     type Manifest = Manifest;
 
     #[inline]
-    fn run(
-        store: &Store,
-        directory: &Path,
-        assets: &Path,
-        progress: &mut dyn FnMut(i64, i64) -> bool,
-    ) -> Result<Manifest, Ended> {
-        crate::backup::run(store, directory, assets, progress)
+    fn run(store: &Store, plan: Plan<'_>, progress: &mut dyn FnMut(i64, i64) -> bool) -> Result<Manifest, Ended> {
+        crate::backup::run(store, plan, progress)
+    }
+
+    #[inline]
+    fn list_saved(directory: &Path) -> Vec<Saved> {
+        crate::backup::list(directory)
+    }
+
+    #[inline]
+    fn remove(directory: &Path, name: &str) -> std::io::Result<bool> {
+        crate::backup::remove(directory, name)
+    }
+
+    #[inline]
+    fn due(saved: &[Saved], clock: Clock) -> bool {
+        crate::backup::due(saved, clock)
+    }
+}
+
+impl Alerts<Sqlite> for Jobs {
+    #[inline]
+    fn settle(db: &Connection, round: &Round) -> rusqlite::Result<Vec<Finding>> {
+        crate::alerts::settle(db, round)
+    }
+
+    #[inline]
+    fn standing(db: &Connection, now: i64) -> rusqlite::Result<Vec<Finding>> {
+        crate::alerts::standing(db, now)
+    }
+
+    #[inline]
+    fn snooze(db: &Connection, kind: AlertKind, subject: &str, until: i64) -> rusqlite::Result<bool> {
+        crate::alerts::snooze(db, kind, subject, until)
+    }
+
+    #[inline]
+    fn failed_backup(db: &Connection) -> rusqlite::Result<Option<i64>> {
+        crate::alerts::failed_backup(db)
+    }
+
+    #[inline]
+    fn release(db: &Connection) -> rusqlite::Result<Option<KnownRelease>> {
+        crate::alerts::release(db)
+    }
+
+    #[inline]
+    fn keep_release(db: &Connection, release: &KnownRelease) -> rusqlite::Result<()> {
+        crate::alerts::keep_release(db, release)
     }
 }

@@ -683,7 +683,8 @@
     <string name="setup_phone_more_books">Add more books</string>
     <!-- %1$s is a file name, or a count such as 3 files. -->
     <string name="setup_phone_files_refused">Couldn’t add %1$s. Choose EPUB, PDF, FB2 or comic files up to 128 MB.</string>
-    <string name="setup_phone_no_key">Your server needs its key first. Run “wordperch admin init-key” on it, then try again.</string>
+    <string name="setup_phone_no_key">Your server couldn’t save the key it protects sign-ins with. Its messages say which folder to fix. Fix it, restart WordPerch, then try again.</string>
+    <string name="setup_phone_lost_key">Your server’s key file is missing, and the sign-ins it saved can’t be opened without it. Put the file back, restart WordPerch, then try again.</string>
     <string name="setup_phone_ai">Connect an AI</string>
     <string name="setup_phone_ai_about">Ask about what you’re reading, with an account you already have.</string>
     <string name="setup_phone_ai_ready">Your AI is connected.</string>
