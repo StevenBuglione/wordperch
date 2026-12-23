@@ -162,26 +162,28 @@ pub(crate) fn same_books<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: 
 
 fn rows_with(db: &Connection, reader: &str, word: &str) -> Result<HashSet<i64>> {
     let long = word.chars().count() >= 3;
-    let (sql, wanted) = if long {
-        (
+    let mut statement = if long {
+        db.prepare_cached(
             "SELECT p.row FROM notebook_page p WHERE p.principal_id=?2 AND p.deleted_at IS NULL AND p.row IN
                 (SELECT rowid FROM notebook_page_search WHERE notebook_page_search MATCH ?1)
              UNION SELECT p.row FROM notebook_block b JOIN notebook_page p ON p.id=b.page_id
                 WHERE p.principal_id=?2 AND p.deleted_at IS NULL AND b.row IN
                 (SELECT rowid FROM notebook_block_search WHERE notebook_block_search MATCH ?1)",
-            format!("\"{}\"", word.replace('"', "\"\"")),
-        )
+        )?
     } else {
-        let word = word.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
-        (
+        db.prepare_cached(
             "SELECT p.row FROM notebook_page p WHERE p.principal_id=?2 AND p.deleted_at IS NULL AND
                 (p.title LIKE ?1 ESCAPE '\\' OR EXISTS
                     (SELECT 1 FROM notebook_block b WHERE b.page_id=p.id AND b.text LIKE ?1 ESCAPE '\\'))",
-            format!("%{word}%"),
-        )
+        )?
     };
-    Ok(db
-        .prepare_cached(sql)?
+    let wanted = if long {
+        format!("\"{}\"", word.replace('"', "\"\""))
+    } else {
+        let word = word.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
+        format!("%{word}%")
+    };
+    Ok(statement
         .query_map([wanted.as_str(), reader], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?)
 }
@@ -239,24 +241,23 @@ pub(crate) struct Only<'a> {
 
 pub(crate) fn listed(db: &Connection, reader: &str, only: &Only<'_>, most: usize) -> Result<NotePages> {
     let (at, id) = after(only.before)?;
-    let sql = if only.books.is_some() {
-        format!(
+    let mut statement = if only.books.is_some() {
+        db.prepare_cached(&format!(
             "SELECT {CARD} FROM notebook_page p WHERE p.principal_id=:reader AND p.deleted_at IS NULL
                 AND p.book_id IN (SELECT value FROM json_each(:books))
                 AND (:kind IS NULL OR p.kind=:kind)
                 AND (:rows IS NULL OR p.row IN (SELECT value FROM json_each(:rows)))
                 AND (p.updated_at, p.id)<(:at, :id) ORDER BY p.updated_at DESC, p.id DESC LIMIT :most"
-        )
+        ))?
     } else {
-        format!(
+        db.prepare_cached(&format!(
             "SELECT {CARD} FROM notebook_page p WHERE p.principal_id=:reader AND p.deleted_at IS NULL
                 AND :books IS NULL AND (:kind IS NULL OR p.kind=:kind)
                 AND (:rows IS NULL OR p.row IN (SELECT value FROM json_each(:rows)))
                 AND (p.updated_at, p.id)<(:at, :id) ORDER BY p.updated_at DESC, p.id DESC LIMIT :most"
-        )
+        ))?
     };
-    let mut pages = db
-        .prepare_cached(&sql)?
+    let mut pages = statement
         .query_map(
             named_params! {
                 ":reader": reader,

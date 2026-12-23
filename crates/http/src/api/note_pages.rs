@@ -6,7 +6,6 @@ use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::Response;
 use rusqlite::Connection;
-use serde::Serialize;
 use wordperch_accounts_api::reader::Grant;
 use wordperch_contract::types::{NotePageEdit, NotePageInput};
 use wordperch_notebook_api::{Draft, Edits, NewPage, Notebook as _, Operation, Outcome, PageEdit, Search, Step};
@@ -89,14 +88,14 @@ async fn answered<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: &Route
         Route::Home => {
             let read =
                 |db: &Connection, grant: &Grant, _: i64| S::Notebook::home::<Ports<S>>(db, &grant.id, now_millis());
-            reply(personal(api, &call.parts, false, false, read).await?)
+            Ok(ok(&personal(api, &call.parts, false, false, read).await?))
         }
         Route::List => list(api, &call.parts).await,
         Route::Create => create(api, call).await,
         Route::Page(page) => {
             let page = page.clone();
             let read = move |db: &Connection, grant: &Grant, _: i64| S::Notebook::page(db, &grant.id, &page);
-            reply(personal(api, &call.parts, false, false, read).await?)
+            Ok(ok(&personal(api, &call.parts, false, false, read).await?))
         }
         Route::Delete(page) => {
             let edits = Edits::by_hand(uuid()?, Step::Delete(page.clone()));
@@ -111,13 +110,9 @@ async fn answered<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: &Route
             let read = move |db: &Connection, grant: &Grant, _: i64| {
                 S::Notebook::journal::<Ports<S>>(db, &grant.id, &book, before.as_deref())
             };
-            reply(personal(api, &call.parts, false, false, read).await?)
+            Ok(ok(&personal(api, &call.parts, false, false, read).await?))
         }
     }
-}
-
-fn reply<T: Serialize>(value: T) -> Result<Response, Stop> {
-    Ok(ok(&value))
 }
 
 async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
@@ -129,7 +124,7 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
         before: wanted("before"),
     };
     let read = move |db: &Connection, grant: &Grant, _: i64| S::Notebook::pages::<Ports<S>>(db, &grant.id, &search);
-    reply(personal(api, parts, false, false, read).await?)
+    Ok(ok(&personal(api, parts, false, false, read).await?))
 }
 
 async fn history<S: Services>(api: &Arc<Api<S>>, parts: &Parts, page: String) -> Result<Response, Stop> {
@@ -142,7 +137,7 @@ async fn history<S: Services>(api: &Arc<Api<S>>, parts: &Parts, page: String) ->
         ),
     };
     let read = move |db: &Connection, grant: &Grant, _: i64| S::Notebook::history(db, &grant.id, &page, before);
-    reply(personal(api, parts, false, false, read).await?)
+    Ok(ok(&personal(api, parts, false, false, read).await?))
 }
 
 async fn markdown<S: Services>(api: &Arc<Api<S>>, parts: &Parts, page: String) -> Result<Response, Stop> {
@@ -252,4 +247,5 @@ async fn undo<S: Services>(api: &Arc<Api<S>>, parts: &Parts, change: String) -> 
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 mod tests;

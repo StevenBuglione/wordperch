@@ -475,11 +475,11 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
     (
         122,
         &[
-            r#"INSERT INTO notebook_page VALUES(7,'page-tide','alice','harbor','idea','agent','What the tide keeps','reader',NULL,2,'change-2','plain','agent','change-1',1,2,1700005000000,1700005100000,NULL,'change-1'),(9,'page-kay','alice',NULL,'person','reader','Kay','reader',NULL,1,'change-1','plain','reader','change-1',NULL,1,1700005000000,1700005000000,NULL,'change-1')"#,
+            "INSERT INTO notebook_page VALUES(7,'page-tide','alice','harbor','idea','agent','What the tide keeps','reader',NULL,2,'change-2','plain','agent','change-1',1,2,1700005000000,1700005100000,NULL,'change-1'),(9,'page-kay','alice',NULL,'person','reader','Kay','reader',NULL,1,'change-1','plain','reader','change-1',NULL,1,1700005000000,1700005000000,NULL,'change-1')",
             r#"INSERT INTO notebook_block VALUES(3,'page-tide','b1','i','paragraph','The tide keeps what Kay forgets.',0,NULL,'[{"end":32,"marks":{"href":"wordperch:page/page-kay"}}]','[{"kind":"note","id":"note-1","chapter":1}]','agent','[{"book":"harbor","edition":"harbor-e","section":0,"offset":40}]',1,'change-1','change-1'),(5,'page-kay','b1','i','mosaic','A kind this build has never heard of.',1,'{"tiles":3}',NULL,NULL,'reader',NULL,1,'change-1','change-1')"#,
             "INSERT INTO notebook_link VALUES('page-tide','b1','page-kay')",
             "INSERT INTO notebook_source VALUES('page-tide','b1',0,'note','note-1',1)",
-            r#"INSERT INTO notebook_change VALUES('change-1','alice','operation-1','4444','talk','Wrote two pages','Two ideas met','{}',1700005000000,NULL,NULL),('change-2','alice','operation-2','5555','reader',NULL,NULL,'{}',1700005100000,NULL,NULL)"#,
+            "INSERT INTO notebook_change VALUES('change-1','alice','operation-1','4444','talk','Wrote two pages','Two ideas met','{}',1700005000000,NULL,NULL),('change-2','alice','operation-2','5555','reader',NULL,NULL,'{}',1700005100000,NULL,NULL)",
             r#"INSERT INTO notebook_change_page VALUES('change-1','page-tide',0,1,'{"made":true}'),('change-1','page-kay',1,1,'{"made":true}'),('change-2','page-tide',0,2,'{"title":{}}')"#,
         ],
     ),

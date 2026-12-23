@@ -110,16 +110,18 @@ fn changes(db: &Connection, reader: &str) -> Result<Vec<Change>> {
         .collect::<rusqlite::Result<_>>()?)
 }
 
-fn owner(db: &Connection, sql: &str, id: &str) -> Result<Option<String>> {
-    Ok(db.prepare_cached(sql)?.query_row([id], |r| r.get(0)).optional()?)
-}
-
 fn page_owner(db: &Connection, id: &str) -> Result<Option<String>> {
-    owner(db, "SELECT principal_id FROM notebook_page WHERE id=?", id)
+    Ok(db
+        .query_row_cached("SELECT principal_id FROM notebook_page WHERE id=?", [id], |r| r.get(0))
+        .optional()?)
 }
 
 fn change_owner(db: &Connection, id: &str) -> Result<Option<String>> {
-    owner(db, "SELECT principal_id FROM notebook_change WHERE id=?", id)
+    Ok(db
+        .query_row_cached("SELECT principal_id FROM notebook_change WHERE id=?", [id], |r| {
+            r.get(0)
+        })
+        .optional()?)
 }
 
 fn renamed(value: &mut Value, ids: &HashMap<String, String>) {

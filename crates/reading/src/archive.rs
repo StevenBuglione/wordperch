@@ -1,3 +1,7 @@
+mod pretty;
+
+pub use pretty::pretty;
+
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use wordperch_store::CachedReads as _;
@@ -591,12 +595,4 @@ fn goodreads_rows(db: &Connection, rows: &[(String, Shelved)]) -> rusqlite::Resu
         );
     }
     Ok(out)
-}
-
-pub fn pretty<T: Serialize + ?Sized>(value: &T) -> serde_json::Result<String> {
-    let mut out = Vec::new();
-    let formatter = serde_json::ser::PrettyFormatter::with_indent(b"    ");
-    let mut serializer = serde_json::Serializer::with_formatter(&mut out, formatter);
-    value.serialize(&mut serializer)?;
-    Ok(String::from_utf8(out).unwrap_or_default())
 }
