@@ -28,6 +28,11 @@ class GitHookTests(unittest.TestCase):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, target)
+        # These two build Rust in the real repository. Their own rules are tested in xtask.
+        for name in ("comments", "ratchet"):
+            hook = self.root / "tools/git-hooks/pre-push" / name
+            hook.write_text("#!/bin/sh\nexit 0\n")
+            hook.chmod(0o755)
         self.run_cmd("git", "init", "-b", "main")
         self.run_cmd("git", "config", "user.name", "Fixture")
         self.run_cmd("git", "config", "user.email", "fixture@example.invalid")
