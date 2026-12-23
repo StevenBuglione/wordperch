@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
-import android.hardware.fingerprint.FingerprintManager
 import android.os.Build
 import android.os.CancellationSignal
 import android.security.keystore.KeyGenParameterSpec
@@ -57,7 +56,7 @@ class BiometricsBridge(private val activity: Activity, messenger: BinaryMessenge
         val secret = call.argument<String>("secret")
         when {
             call.method == "available" -> reply.success(kind())
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.P ->
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.R ->
                 reply.success(if (call.method == "release" || call.method == "forget") null else false)
             call.method == "confirm" && reason != null -> ask(reason, null) { passed, _ -> reply.success(passed) }
             call.method == "keep" && name != null && secret != null -> inBackground({ keep(name, secret) }, reply::success)
@@ -76,28 +75,18 @@ class BiometricsBridge(private val activity: Activity, messenger: BinaryMessenge
     }
 
     private fun kind(): String {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return "none"
-        val fingerprint = hasFingerprint()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return if (fingerprint) "fingerprint" else "none"
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return "none"
         val strong = activity.getSystemService(BiometricManager::class.java)
             ?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
         return when {
             strong != BiometricManager.BIOMETRIC_SUCCESS -> "none"
-            fingerprint -> "fingerprint"
+            activity.packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT) -> "fingerprint"
             activity.packageManager.hasSystemFeature(PackageManager.FEATURE_FACE) -> "face"
             else -> "none"
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun hasFingerprint(): Boolean = try {
-        activity.getSystemService(FingerprintManager::class.java)
-            ?.let { it.isHardwareDetected && it.hasEnrolledFingerprints() } == true
-    } catch (unavailable: SecurityException) {
-        false
-    }
-
-    @RequiresApi(Build.VERSION_CODES.P)
+    @RequiresApi(Build.VERSION_CODES.R)
     private fun ask(reason: String, cipher: Cipher?, done: (Boolean, Cipher?) -> Unit) {
         prompt?.cancel()
         val signal = CancellationSignal()
@@ -109,22 +98,20 @@ class BiometricsBridge(private val activity: Activity, messenger: BinaryMessenge
             if (prompt === signal) prompt = null
             done(passed, opened)
         }
-        val builder = BiometricPrompt.Builder(activity)
+        val dialog = BiometricPrompt.Builder(activity)
             .setTitle(reason)
+            .setConfirmationRequired(cipher == null)
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .setNegativeButton(activity.getString(android.R.string.cancel), activity.mainExecutor) { _, _ ->
                 finish(false, null)
             }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setConfirmationRequired(cipher == null)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            builder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-        }
+            .build()
         val answers = object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) =
                 finish(true, result.cryptoObject?.cipher)
 
             override fun onAuthenticationError(code: Int, message: CharSequence?) = finish(false, null)
         }
-        val dialog = builder.build()
         if (cipher == null) {
             dialog.authenticate(signal, activity.mainExecutor, answers)
         } else {
@@ -132,7 +119,7 @@ class BiometricsBridge(private val activity: Activity, messenger: BinaryMessenge
         }
     }
 
-    @RequiresApi(Build.VERSION_CODES.P)
+    @RequiresApi(Build.VERSION_CODES.R)
     private fun release(name: String, reason: String, reply: MethodChannel.Result) {
         inBackground({ opener(name) }) { cipher ->
             if (cipher == null) {
@@ -156,7 +143,7 @@ class BiometricsBridge(private val activity: Activity, messenger: BinaryMessenge
         }
     }
 
-    @RequiresApi(Build.VERSION_CODES.P)
+    @RequiresApi(Build.VERSION_CODES.R)
     private fun keep(name: String, secret: String): Boolean = try {
         forget(name)
         val rules = KeyGenParameterSpec.Builder(alias(name), KeyProperties.PURPOSE_DECRYPT)
@@ -164,10 +151,8 @@ class BiometricsBridge(private val activity: Activity, messenger: BinaryMessenge
             .setDigests(KeyProperties.DIGEST_SHA256)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_RSA_OAEP)
             .setUserAuthenticationRequired(true)
+            .setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)
             .setInvalidatedByBiometricEnrollment(true)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            rules.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)
-        }
         val pair = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA, STORE)
             .apply { initialize(rules.build()) }.generateKeyPair()
         val open = KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(pair.public.encoded))
