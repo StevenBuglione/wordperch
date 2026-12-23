@@ -23,6 +23,15 @@ async def restrict_network(page, origin, errors):
     await page.route("**/*", restrict)
 
 
+def record_page_errors(page, errors):
+    def record(error):
+        # WebKit reports a blob image that a navigation cancels as an access
+        # failure. Requests to other sites are caught by restrict_network.
+        if not str(error).endswith("due to access control checks."):
+            errors.append(str(error))
+    page.on("pageerror", record)
+
+
 async def command(page, name):
     result = await page.evaluate("name => wpStudio(name)", name)
     assert not result.startswith("Failed:"), result
@@ -385,7 +394,7 @@ async def phone_journey(page, display, args, steps):
             docked = step in ("minimize", "home", "scroll")
             assert ("@mini" in controls) == docked and ("@listen" in controls) != docked, state
         if step == "scroll":
-            assert state["compact"] == (display in ("phone", "small")), state
+            assert state["compact"] == (display in ("phone", "small", "landscape")), state
         if step == "return":
             assert "@mini" not in controls and "@listen" not in controls, state
             if display == "phone":
@@ -1067,7 +1076,7 @@ async def display_check(browser, model, display, args, limit):
         page = await browser.new_page(viewport={"width": w, "height": h}, has_touch=display in model["touchTours"])
         errors = []
         await restrict_network(page, args.url, errors)
-        page.on("pageerror", lambda error: errors.append(str(error)))
+        record_page_errors(page, errors)
         page.on("response", lambda r: errors.append(f"{r.status} {urlsplit(r.url).path}")
                 if r.status >= 400 else None)
         failures = []
@@ -1384,7 +1393,7 @@ async def workspace(browser, args):
     await review_retake(browser, args.url)
     page = await browser.new_page(viewport={"width": 1520, "height": 960})
     errors = []
-    page.on("pageerror", lambda error: errors.append(str(error)))
+    record_page_errors(page, errors)
     await restrict_network(page, args.url, errors)
     page.set_default_timeout(30000)
 

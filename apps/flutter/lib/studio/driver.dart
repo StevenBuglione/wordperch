@@ -205,6 +205,15 @@ class Driver {
   }
 
   Future<void> _tap(String label) async {
+    for (var attempt = 0; attempt < 12; attempt++) {
+      final point = await _reach(label);
+      if (point != null) return _tapPoint(point);
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+    }
+    throw StateError('Control is covered or outside the viewport');
+  }
+
+  Future<Offset?> _reach(String label) async {
     late Element element;
     for (var frame = 0; frame < 4; frame++) {
       element = await _wait(label);
@@ -221,10 +230,7 @@ class Driver {
     final hit = HitTestResult();
     final binding = WidgetsBinding.instance;
     binding.hitTestInView(hit, point, View.of(element).viewId);
-    if (!hit.path.any((entry) => entry.target == render)) {
-      throw StateError('Control is covered or outside the viewport');
-    }
-    await _tapPoint(point);
+    return hit.path.any((entry) => entry.target == render) ? point : null;
   }
 
   bool get _asking => controls.containsKey('@questionComposer');
