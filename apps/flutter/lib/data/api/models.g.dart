@@ -890,6 +890,58 @@ final class AdminMetadataJobs {
   };
 }
 
+final class AdminMusic {
+  const AdminMusic({
+    required this.reachable,
+    required this.folders,
+    required this.available,
+    required this.sources,
+  });
+
+  factory AdminMusic.fromJson(Json json) => AdminMusic(
+    reachable: switch (json['reachable']) { final v? => v as bool, _ => throw const FormatException('reachable') },
+    folders: switch (json['folders']) { final v? => [for (final e in v as List) MusicFolder.fromJson(e as Json)], _ => throw const FormatException('folders') },
+    available: switch (json['available']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('available') },
+    sources: switch (json['sources']) { final v? => [for (final e in v as List) AdminMusicSource.fromJson(e as Json)], _ => throw const FormatException('sources') },
+  );
+
+  final bool reachable;
+  final List<MusicFolder> folders;
+  final List<String> available;
+  final List<AdminMusicSource> sources;
+
+  Json toJson() => {
+    'reachable': reachable,
+    'folders': [for (final e in folders) e.toJson()],
+    'available': available,
+    'sources': [for (final e in sources) e.toJson()],
+  };
+}
+
+final class AdminMusicSource {
+  const AdminMusicSource({
+    required this.id,
+    required this.name_,
+    required this.readers,
+  });
+
+  factory AdminMusicSource.fromJson(Json json) => AdminMusicSource(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    readers: switch (json['readers']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('readers') },
+  );
+
+  final String id;
+  final String name_;
+  final List<String> readers;
+
+  Json toJson() => {
+    'id': id,
+    'name': name_,
+    'readers': readers,
+  };
+}
+
 final class AdminOpenRequest {
   const AdminOpenRequest({
     this.password,
@@ -5083,6 +5135,82 @@ final class BookMarksChange {
   };
 }
 
+final class BookMusic {
+  const BookMusic({
+    required this.on,
+    this.book,
+    required this.chapters,
+  });
+
+  factory BookMusic.fromJson(Json json) => BookMusic(
+    on: switch (json['on']) { final v? => v as bool, _ => throw const FormatException('on') },
+    book: switch (json['book']) { null => null, final v => MusicChoice.fromJson(v as Json) },
+    chapters: switch (json['chapters']) { final v? => [for (final e in v as List) ChapterMusic.fromJson(e as Json)], _ => throw const FormatException('chapters') },
+  );
+
+  final bool on;
+  final MusicChoice? book;
+  final List<ChapterMusic> chapters;
+
+  Json toJson() => {
+    'on': on,
+    if (book != null) 'book': book!.toJson(),
+    'chapters': [for (final e in chapters) e.toJson()],
+  };
+}
+
+final class BookMusicChange {
+  const BookMusicChange({
+    this.on,
+    this.set,
+    this.source,
+    this.item,
+    this.edition,
+    this.chapters,
+  });
+
+  factory BookMusicChange.fromJson(Json json) => BookMusicChange(
+    on: switch (json['on']) { null => null, final v => v as bool },
+    set: switch (json['set']) { null => null, final v => BookMusicSet.fromJson(v) },
+    source: switch (json['source']) { null => null, final v => v as String },
+    item: switch (json['item']) { null => null, final v => v as String },
+    edition: switch (json['edition']) { null => null, final v => v as String },
+    chapters: switch (json['chapters']) { null => null, final v => [for (final e in v as List) e as String] },
+  );
+
+  final bool? on;
+  final BookMusicSet? set;
+  final String? source;
+  final String? item;
+  final String? edition;
+  final List<String>? chapters;
+
+  Json toJson() => {
+    if (on != null) 'on': on!,
+    if (set != null) 'set': set!.toJson(),
+    if (source != null) 'source': source!,
+    if (item != null) 'item': item!,
+    if (edition != null) 'edition': edition!,
+    if (chapters != null) 'chapters': chapters!,
+  };
+}
+
+enum BookMusicSet {
+  music('music'),
+  none('none'),
+  nothing('nothing');
+
+  const BookMusicSet(this.wire);
+  final String wire;
+
+  static BookMusicSet fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown BookMusicSet: $value'),
+  );
+
+  String toJson() => wire;
+}
+
 final class BookPrivacy {
   const BookPrivacy({
     required this.revision,
@@ -5403,6 +5531,26 @@ final class ChapterMarkup {
   Json toJson() => {
     'href': href,
     'marks': [for (final e in marks) e.toJson()],
+  };
+}
+
+final class ChapterMusic {
+  const ChapterMusic({
+    required this.href,
+    required this.music,
+  });
+
+  factory ChapterMusic.fromJson(Json json) => ChapterMusic(
+    href: switch (json['href']) { final v? => v as String, _ => throw const FormatException('href') },
+    music: switch (json['music']) { final v? => MusicChoice.fromJson(v as Json), _ => throw const FormatException('music') },
+  );
+
+  final String href;
+  final MusicChoice music;
+
+  Json toJson() => {
+    'href': href,
+    'music': music.toJson(),
   };
 }
 
@@ -8439,6 +8587,7 @@ final class ImportReport {
     this.finishes,
     this.goals,
     this.shelves,
+    this.music,
     this.alreadyHere,
     this.missingBooks,
     this.unplaced,
@@ -8455,6 +8604,7 @@ final class ImportReport {
     finishes: switch (json['finishes']) { null => null, final v => (v as num).toInt() },
     goals: switch (json['goals']) { null => null, final v => (v as num).toInt() },
     shelves: switch (json['shelves']) { null => null, final v => (v as num).toInt() },
+    music: switch (json['music']) { null => null, final v => (v as num).toInt() },
     alreadyHere: switch (json['alreadyHere']) { null => null, final v => (v as num).toInt() },
     missingBooks: switch (json['missingBooks']) { null => null, final v => [for (final e in v as List) e as String] },
     unplaced: switch (json['unplaced']) { null => null, final v => [for (final e in v as List) e as String] },
@@ -8470,6 +8620,7 @@ final class ImportReport {
   final int? finishes;
   final int? goals;
   final int? shelves;
+  final int? music;
   final int? alreadyHere;
   final List<String>? missingBooks;
   final List<String>? unplaced;
@@ -8485,6 +8636,7 @@ final class ImportReport {
     if (finishes != null) 'finishes': finishes!,
     if (goals != null) 'goals': goals!,
     if (shelves != null) 'shelves': shelves!,
+    if (music != null) 'music': music!,
     if (alreadyHere != null) 'alreadyHere': alreadyHere!,
     if (missingBooks != null) 'missingBooks': missingBooks!,
     if (unplaced != null) 'unplaced': unplaced!,
@@ -9906,6 +10058,560 @@ final class ModelReview {
     'abstained': abstained,
     'coldP95Ms': coldP95Ms,
     'warmP95Ms': warmP95Ms,
+  };
+}
+
+enum MusicAction {
+  play('play'),
+  pause('pause'),
+  next('next'),
+  previous('previous'),
+  seek('seek'),
+  volume('volume'),
+  repeat('repeat'),
+  shuffle('shuffle');
+
+  const MusicAction(this.wire);
+  final String wire;
+
+  static MusicAction fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown MusicAction: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class MusicCapabilities {
+  const MusicCapabilities({
+    required this.streams,
+    required this.controls,
+    required this.lists,
+    required this.searches,
+    required this.artwork,
+    required this.metadata,
+    required this.destinations,
+    required this.actions,
+  });
+
+  factory MusicCapabilities.fromJson(Json json) => MusicCapabilities(
+    streams: switch (json['streams']) { final v? => v as bool, _ => throw const FormatException('streams') },
+    controls: switch (json['controls']) { final v? => v as bool, _ => throw const FormatException('controls') },
+    lists: switch (json['lists']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('lists') },
+    searches: switch (json['searches']) { final v? => v as bool, _ => throw const FormatException('searches') },
+    artwork: switch (json['artwork']) { final v? => v as bool, _ => throw const FormatException('artwork') },
+    metadata: switch (json['metadata']) { final v? => v as bool, _ => throw const FormatException('metadata') },
+    destinations: switch (json['destinations']) { final v? => v as bool, _ => throw const FormatException('destinations') },
+    actions: switch (json['actions']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('actions') },
+  );
+
+  final bool streams;
+  final bool controls;
+  final List<String> lists;
+  final bool searches;
+  final bool artwork;
+  final bool metadata;
+  final bool destinations;
+  final List<String> actions;
+
+  Json toJson() => {
+    'streams': streams,
+    'controls': controls,
+    'lists': lists,
+    'searches': searches,
+    'artwork': artwork,
+    'metadata': metadata,
+    'destinations': destinations,
+    'actions': actions,
+  };
+}
+
+final class MusicChapterChange {
+  const MusicChapterChange({
+    required this.edition,
+    required this.from,
+    required this.to,
+  });
+
+  factory MusicChapterChange.fromJson(Json json) => MusicChapterChange(
+    edition: switch (json['edition']) { final v? => v as String, _ => throw const FormatException('edition') },
+    from: switch (json['from']) { final v? => v as String, _ => throw const FormatException('from') },
+    to: switch (json['to']) { final v? => v as String, _ => throw const FormatException('to') },
+  );
+
+  final String edition;
+  final String from;
+  final String to;
+
+  Json toJson() => {
+    'edition': edition,
+    'from': from,
+    'to': to,
+  };
+}
+
+final class MusicChoice {
+  const MusicChoice({
+    required this.kind,
+    this.source,
+    this.item,
+    this.title,
+    required this.available,
+  });
+
+  factory MusicChoice.fromJson(Json json) => MusicChoice(
+    kind: switch (json['kind']) { final v? => MusicChoiceKind.fromJson(v), _ => throw const FormatException('kind') },
+    source: switch (json['source']) { null => null, final v => v as String },
+    item: switch (json['item']) { null => null, final v => v as String },
+    title: switch (json['title']) { null => null, final v => v as String },
+    available: switch (json['available']) { final v? => v as bool, _ => throw const FormatException('available') },
+  );
+
+  final MusicChoiceKind kind;
+  final String? source;
+  final String? item;
+  final String? title;
+  final bool available;
+
+  Json toJson() => {
+    'kind': kind.toJson(),
+    if (source != null) 'source': source!,
+    if (item != null) 'item': item!,
+    if (title != null) 'title': title!,
+    'available': available,
+  };
+}
+
+enum MusicChoiceKind {
+  album('album'),
+  playlist('playlist'),
+  track('track'),
+  none('none');
+
+  const MusicChoiceKind(this.wire);
+  final String wire;
+
+  static MusicChoiceKind fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown MusicChoiceKind: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class MusicCommand {
+  const MusicCommand({
+    required this.action,
+    this.item,
+    this.seconds,
+    this.volume,
+    this.repeat,
+    this.shuffle,
+  });
+
+  factory MusicCommand.fromJson(Json json) => MusicCommand(
+    action: switch (json['action']) { final v? => MusicAction.fromJson(v), _ => throw const FormatException('action') },
+    item: switch (json['item']) { null => null, final v => v as String },
+    seconds: switch (json['seconds']) { null => null, final v => (v as num).toInt() },
+    volume: switch (json['volume']) { null => null, final v => (v as num).toInt() },
+    repeat: switch (json['repeat']) { null => null, final v => MusicRepeat.fromJson(v) },
+    shuffle: switch (json['shuffle']) { null => null, final v => v as bool },
+  );
+
+  final MusicAction action;
+  final String? item;
+  final int? seconds;
+  final int? volume;
+  final MusicRepeat? repeat;
+  final bool? shuffle;
+
+  Json toJson() => {
+    'action': action.toJson(),
+    if (item != null) 'item': item!,
+    if (seconds != null) 'seconds': seconds!,
+    if (volume != null) 'volume': volume!,
+    if (repeat != null) 'repeat': repeat!.toJson(),
+    if (shuffle != null) 'shuffle': shuffle!,
+  };
+}
+
+final class MusicDestination {
+  const MusicDestination({
+    required this.id,
+    required this.name_,
+    required this.chosen,
+    required this.busy,
+  });
+
+  factory MusicDestination.fromJson(Json json) => MusicDestination(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    chosen: switch (json['chosen']) { final v? => v as bool, _ => throw const FormatException('chosen') },
+    busy: switch (json['busy']) { final v? => v as bool, _ => throw const FormatException('busy') },
+  );
+
+  final String id;
+  final String name_;
+  final bool chosen;
+  final bool busy;
+
+  Json toJson() => {
+    'id': id,
+    'name': name_,
+    'chosen': chosen,
+    'busy': busy,
+  };
+}
+
+final class MusicDestinationChoice {
+  const MusicDestinationChoice({
+    required this.destination,
+  });
+
+  factory MusicDestinationChoice.fromJson(Json json) => MusicDestinationChoice(
+    destination: switch (json['destination']) { final v? => v as String, _ => throw const FormatException('destination') },
+  );
+
+  final String destination;
+
+  Json toJson() => {
+    'destination': destination,
+  };
+}
+
+final class MusicDestinations {
+  const MusicDestinations({
+    required this.destinations,
+    this.lost,
+  });
+
+  factory MusicDestinations.fromJson(Json json) => MusicDestinations(
+    destinations: switch (json['destinations']) { final v? => [for (final e in v as List) MusicDestination.fromJson(e as Json)], _ => throw const FormatException('destinations') },
+    lost: switch (json['lost']) { null => null, final v => v as String },
+  );
+
+  final List<MusicDestination> destinations;
+  final String? lost;
+
+  Json toJson() => {
+    'destinations': [for (final e in destinations) e.toJson()],
+    if (lost != null) 'lost': lost!,
+  };
+}
+
+final class MusicDetails {
+  const MusicDetails({
+    this.artist,
+    this.album,
+    this.track,
+    this.disc,
+    this.seconds,
+    this.year,
+    this.genre,
+  });
+
+  factory MusicDetails.fromJson(Json json) => MusicDetails(
+    artist: switch (json['artist']) { null => null, final v => v as String },
+    album: switch (json['album']) { null => null, final v => v as String },
+    track: switch (json['track']) { null => null, final v => (v as num).toInt() },
+    disc: switch (json['disc']) { null => null, final v => (v as num).toInt() },
+    seconds: switch (json['seconds']) { null => null, final v => (v as num).toInt() },
+    year: switch (json['year']) { null => null, final v => (v as num).toInt() },
+    genre: switch (json['genre']) { null => null, final v => v as String },
+  );
+
+  final String? artist;
+  final String? album;
+  final int? track;
+  final int? disc;
+  final int? seconds;
+  final int? year;
+  final String? genre;
+
+  Json toJson() => {
+    if (artist != null) 'artist': artist!,
+    if (album != null) 'album': album!,
+    if (track != null) 'track': track!,
+    if (disc != null) 'disc': disc!,
+    if (seconds != null) 'seconds': seconds!,
+    if (year != null) 'year': year!,
+    if (genre != null) 'genre': genre!,
+  };
+}
+
+final class MusicFolder {
+  const MusicFolder({
+    required this.id,
+    required this.directory,
+    required this.tracks,
+    required this.playlists,
+    required this.unplayable,
+    required this.waiting,
+    required this.skipped,
+    this.scannedAt,
+    this.failure,
+  });
+
+  factory MusicFolder.fromJson(Json json) => MusicFolder(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    directory: switch (json['directory']) { final v? => v as String, _ => throw const FormatException('directory') },
+    tracks: switch (json['tracks']) { final v? => (v as num).toInt(), _ => throw const FormatException('tracks') },
+    playlists: switch (json['playlists']) { final v? => (v as num).toInt(), _ => throw const FormatException('playlists') },
+    unplayable: switch (json['unplayable']) { final v? => (v as num).toInt(), _ => throw const FormatException('unplayable') },
+    waiting: switch (json['waiting']) { final v? => (v as num).toInt(), _ => throw const FormatException('waiting') },
+    skipped: switch (json['skipped']) { final v? => (v as num).toInt(), _ => throw const FormatException('skipped') },
+    scannedAt: switch (json['scannedAt']) { null => null, final v => (v as num).toInt() },
+    failure: switch (json['failure']) { null => null, final v => v as String },
+  );
+
+  final String id;
+  final String directory;
+  final int tracks;
+  final int playlists;
+  final int unplayable;
+  final int waiting;
+  final int skipped;
+  final int? scannedAt;
+  final String? failure;
+
+  Json toJson() => {
+    'id': id,
+    'directory': directory,
+    'tracks': tracks,
+    'playlists': playlists,
+    'unplayable': unplayable,
+    'waiting': waiting,
+    'skipped': skipped,
+    if (scannedAt != null) 'scannedAt': scannedAt!,
+    if (failure != null) 'failure': failure!,
+  };
+}
+
+final class MusicFolderChoice {
+  const MusicFolderChoice({
+    required this.directory,
+  });
+
+  factory MusicFolderChoice.fromJson(Json json) => MusicFolderChoice(
+    directory: switch (json['directory']) { final v? => v as String, _ => throw const FormatException('directory') },
+  );
+
+  final String directory;
+
+  Json toJson() => {
+    'directory': directory,
+  };
+}
+
+final class MusicFollowed {
+  const MusicFollowed({
+    this.music,
+    required this.changed,
+    required this.started,
+  });
+
+  factory MusicFollowed.fromJson(Json json) => MusicFollowed(
+    music: switch (json['music']) { null => null, final v => MusicChoice.fromJson(v as Json) },
+    changed: switch (json['changed']) { final v? => v as bool, _ => throw const FormatException('changed') },
+    started: switch (json['started']) { final v? => v as bool, _ => throw const FormatException('started') },
+  );
+
+  final MusicChoice? music;
+  final bool changed;
+  final bool started;
+
+  Json toJson() => {
+    if (music != null) 'music': music!.toJson(),
+    'changed': changed,
+    'started': started,
+  };
+}
+
+final class MusicItem {
+  const MusicItem({
+    required this.id,
+    required this.kind,
+    required this.title,
+    this.details,
+  });
+
+  factory MusicItem.fromJson(Json json) => MusicItem(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    kind: switch (json['kind']) { final v? => MusicItemKind.fromJson(v), _ => throw const FormatException('kind') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    details: switch (json['details']) { null => null, final v => MusicDetails.fromJson(v as Json) },
+  );
+
+  final String id;
+  final MusicItemKind kind;
+  final String title;
+  final MusicDetails? details;
+
+  Json toJson() => {
+    'id': id,
+    'kind': kind.toJson(),
+    'title': title,
+    if (details != null) 'details': details!.toJson(),
+  };
+}
+
+enum MusicItemKind {
+  album('album'),
+  playlist('playlist'),
+  track('track');
+
+  const MusicItemKind(this.wire);
+  final String wire;
+
+  static MusicItemKind fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown MusicItemKind: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class MusicPage {
+  const MusicPage({
+    required this.items,
+    this.next,
+  });
+
+  factory MusicPage.fromJson(Json json) => MusicPage(
+    items: switch (json['items']) { final v? => [for (final e in v as List) MusicItem.fromJson(e as Json)], _ => throw const FormatException('items') },
+    next: switch (json['next']) { null => null, final v => v as String },
+  );
+
+  final List<MusicItem> items;
+  final String? next;
+
+  Json toJson() => {
+    'items': [for (final e in items) e.toJson()],
+    if (next != null) 'next': next!,
+  };
+}
+
+final class MusicPlaying {
+  const MusicPlaying({
+    required this.playing,
+    this.item,
+    this.track,
+    this.positionSeconds,
+    this.volume,
+    this.repeat,
+    this.shuffle,
+  });
+
+  factory MusicPlaying.fromJson(Json json) => MusicPlaying(
+    playing: switch (json['playing']) { final v? => v as bool, _ => throw const FormatException('playing') },
+    item: switch (json['item']) { null => null, final v => MusicItem.fromJson(v as Json) },
+    track: switch (json['track']) { null => null, final v => MusicItem.fromJson(v as Json) },
+    positionSeconds: switch (json['positionSeconds']) { null => null, final v => (v as num).toInt() },
+    volume: switch (json['volume']) { null => null, final v => (v as num).toInt() },
+    repeat: switch (json['repeat']) { null => null, final v => MusicRepeat.fromJson(v) },
+    shuffle: switch (json['shuffle']) { null => null, final v => v as bool },
+  );
+
+  final bool playing;
+  final MusicItem? item;
+  final MusicItem? track;
+  final int? positionSeconds;
+  final int? volume;
+  final MusicRepeat? repeat;
+  final bool? shuffle;
+
+  Json toJson() => {
+    'playing': playing,
+    if (item != null) 'item': item!.toJson(),
+    if (track != null) 'track': track!.toJson(),
+    if (positionSeconds != null) 'positionSeconds': positionSeconds!,
+    if (volume != null) 'volume': volume!,
+    if (repeat != null) 'repeat': repeat!.toJson(),
+    if (shuffle != null) 'shuffle': shuffle!,
+  };
+}
+
+final class MusicReaders {
+  const MusicReaders({
+    required this.readers,
+  });
+
+  factory MusicReaders.fromJson(Json json) => MusicReaders(
+    readers: switch (json['readers']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('readers') },
+  );
+
+  final List<String> readers;
+
+  Json toJson() => {
+    'readers': readers,
+  };
+}
+
+enum MusicRepeat {
+  off('off'),
+  all('all'),
+  one('one');
+
+  const MusicRepeat(this.wire);
+  final String wire;
+
+  static MusicRepeat fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown MusicRepeat: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class MusicSource {
+  const MusicSource({
+    required this.id,
+    required this.name_,
+    required this.destination,
+    this.kept,
+    required this.paidBy,
+    required this.can,
+  });
+
+  factory MusicSource.fromJson(Json json) => MusicSource(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    destination: switch (json['destination']) { final v? => v as String, _ => throw const FormatException('destination') },
+    kept: switch (json['kept']) { null => null, final v => v as String },
+    paidBy: switch (json['paidBy']) { final v? => PluginPayer.fromJson(v), _ => throw const FormatException('paidBy') },
+    can: switch (json['can']) { final v? => MusicCapabilities.fromJson(v as Json), _ => throw const FormatException('can') },
+  );
+
+  final String id;
+  final String name_;
+  final String destination;
+  final String? kept;
+  final PluginPayer paidBy;
+  final MusicCapabilities can;
+
+  Json toJson() => {
+    'id': id,
+    'name': name_,
+    'destination': destination,
+    if (kept != null) 'kept': kept!,
+    'paidBy': paidBy.toJson(),
+    'can': can.toJson(),
+  };
+}
+
+final class MusicSources {
+  const MusicSources({
+    required this.sources,
+  });
+
+  factory MusicSources.fromJson(Json json) => MusicSources(
+    sources: switch (json['sources']) { final v? => [for (final e in v as List) MusicSource.fromJson(e as Json)], _ => throw const FormatException('sources') },
+  );
+
+  final List<MusicSource> sources;
+
+  Json toJson() => {
+    'sources': [for (final e in sources) e.toJson()],
   };
 }
 
@@ -17309,6 +18015,7 @@ final class VoiceConnected extends VoiceServerMessage {
     this.actions,
     this.live,
     this.shows,
+    this.thinks,
     this.saves,
   });
 
@@ -17319,6 +18026,7 @@ final class VoiceConnected extends VoiceServerMessage {
     actions: switch (json['actions']) { null => null, final v => [for (final e in v as List) e as String] },
     live: switch (json['live']) { null => null, final v => v as bool },
     shows: switch (json['shows']) { null => null, final v => v as bool },
+    thinks: switch (json['thinks']) { null => null, final v => v as bool },
     saves: switch (json['saves']) { null => null, final v => v as bool },
   );
 
@@ -17326,6 +18034,7 @@ final class VoiceConnected extends VoiceServerMessage {
   final List<String>? actions;
   final bool? live;
   final bool? shows;
+  final bool? thinks;
   final bool? saves;
 
   @override
@@ -17335,6 +18044,7 @@ final class VoiceConnected extends VoiceServerMessage {
     if (actions != null) 'actions': actions!,
     if (live != null) 'live': live!,
     if (shows != null) 'shows': shows!,
+    if (thinks != null) 'thinks': thinks!,
     if (saves != null) 'saves': saves!,
   };
 }
@@ -17534,6 +18244,7 @@ final class VoiceOpen extends VoiceClientMessage {
     this.tracked,
     this.live,
     this.shows,
+    this.thinks,
     this.saves,
     this.thread,
   });
@@ -17553,6 +18264,7 @@ final class VoiceOpen extends VoiceClientMessage {
     tracked: switch (json['tracked']) { null => null, final v => v as bool },
     live: switch (json['live']) { null => null, final v => v as bool },
     shows: switch (json['shows']) { null => null, final v => v as bool },
+    thinks: switch (json['thinks']) { null => null, final v => v as bool },
     saves: switch (json['saves']) { null => null, final v => v as bool },
     thread: switch (json['thread']) { null => null, final v => v as String },
   );
@@ -17569,6 +18281,7 @@ final class VoiceOpen extends VoiceClientMessage {
   final bool? tracked;
   final bool? live;
   final bool? shows;
+  final bool? thinks;
   final bool? saves;
   final String? thread;
 
@@ -17587,6 +18300,7 @@ final class VoiceOpen extends VoiceClientMessage {
     if (tracked != null) 'tracked': tracked!,
     if (live != null) 'live': live!,
     if (shows != null) 'shows': shows!,
+    if (thinks != null) 'thinks': thinks!,
     if (saves != null) 'saves': saves!,
     if (thread != null) 'thread': thread!,
   };
@@ -17876,6 +18590,8 @@ sealed class VoiceServerMessage {
     'outcome' => VoiceOutcome.fromJson(json),
     'show' => VoiceShow.fromJson(json),
     'working' => VoiceWorking.fromJson(json),
+    'thinking' => VoiceThinking.fromJson(json),
+    'step' => VoiceStep.fromJson(json),
     'saved' => VoiceSaved.fromJson(json),
     'dropped' => VoiceDropped.fromJson(json),
     'denied' => VoiceDenied.fromJson(json),
@@ -18094,6 +18810,26 @@ final class VoiceSpeech extends VoiceServerMessage {
   };
 }
 
+final class VoiceStep extends VoiceServerMessage {
+  const VoiceStep({
+    required this.call,
+  });
+
+  factory VoiceStep.fromJson(Json json) => json['type'] != 'step'
+      ? throw const FormatException('type')
+      : VoiceStep(
+    call: switch (json['call']) { final v? => AiPart.fromJson(v as Json), _ => throw const FormatException('call') },
+  );
+
+  final AiPart call;
+
+  @override
+  Json toJson() => {
+    'type': 'step',
+    'call': call.toJson(),
+  };
+}
+
 final class VoiceStopped extends VoiceServerMessage {
   const VoiceStopped({
     required this.answer,
@@ -18155,6 +18891,45 @@ final class VoiceText extends VoiceClientMessage {
   Json toJson() => {
     'type': 'text',
     if (text != null) 'text': text!,
+  };
+}
+
+enum VoiceThinkingSource {
+  raw('raw'),
+  summary('summary');
+
+  const VoiceThinkingSource(this.wire);
+  final String wire;
+
+  static VoiceThinkingSource fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown VoiceThinkingSource: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class VoiceThinking extends VoiceServerMessage {
+  const VoiceThinking({
+    required this.text,
+    required this.source,
+  });
+
+  factory VoiceThinking.fromJson(Json json) => json['type'] != 'thinking'
+      ? throw const FormatException('type')
+      : VoiceThinking(
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+    source: switch (json['source']) { final v? => VoiceThinkingSource.fromJson(v), _ => throw const FormatException('source') },
+  );
+
+  final String text;
+  final VoiceThinkingSource source;
+
+  @override
+  Json toJson() => {
+    'type': 'thinking',
+    'text': text,
+    'source': source.toJson(),
   };
 }
 

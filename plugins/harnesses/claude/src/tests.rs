@@ -228,6 +228,7 @@ impl StandIn for Program {
         }
         let mut events = events();
         events[1]["claude_code_version"] = json!("1.0.0");
+        events.splice(2..2, thinking());
         if let Some(tool) = &self.tool {
             let name = if tool == "search_book" {
                 format!("mcp__wordperch__{tool}")
@@ -250,6 +251,66 @@ impl StandIn for Program {
             .fold(Said::default(), Said::line)
             .exit(0)
     }
+}
+
+fn streams(event: &Value) -> Value {
+    json!({"type": "stream_event", "session_id": SESSION, "parent_tool_use_id": null, "uuid": "u1", "event": event})
+}
+
+fn thinking() -> Vec<Value> {
+    let delta = |delta: &Value| streams(&json!({"type": "content_block_delta", "index": 0, "delta": delta}));
+    vec![
+        streams(&json!({"type": "message_start", "message": {"model": "claude-haiku-4-5"}})),
+        streams(
+            &json!({"type": "content_block_start", "index": 0, "content_block": {"type": "thinking", "thinking": ""}}),
+        ),
+        delta(&json!({"type": "thinking_delta", "thinking": "She leaves "})),
+        delta(&json!({"type": "thinking_delta", "thinking": "early."})),
+        delta(&json!({"type": "signature_delta", "signature": "c2ln"})),
+        said(&json!({"type": "thinking", "thinking": "She leaves early.", "signature": "c2ln"})),
+        streams(&json!({"type": "content_block_stop", "index": 0})),
+        json!({"type": "system", "subtype": "thinking_tokens", "session_id": SESSION, "estimated_tokens": 12}),
+        delta(&json!({"type": "input_json_delta", "partial_json": "{\"meaning\""})),
+        streams(&json!({"type": "content_block_stop", "index": 1})),
+    ]
+}
+
+fn thoughts(events: &[Value]) -> Vec<(String, bool)> {
+    let mut bench = asked(VERSION);
+    for event in events {
+        bench.line(event);
+    }
+    bench.handle(Input::Exited(Some(0)));
+    assert_eq!(bench.ending().unwrap(), Ok(output().to_string().as_str()));
+    let outputs = bench.outputs.into_iter().filter_map(|output| {
+        if let Output::Reasoning(piece) = output {
+            Some((piece.text, piece.last))
+        } else {
+            None
+        }
+    });
+    outputs.collect()
+}
+
+#[test]
+fn the_summary_of_its_thinking_arrives_in_pieces_and_only_once() {
+    let mut played = events();
+    played.splice(2..2, thinking());
+    let piece = |text: &str, last: bool| (text.to_owned(), last);
+    assert_eq!(
+        thoughts(&played),
+        [piece("She leaves ", false), piece("early.", false), piece("", true)]
+    );
+    let whole = said(&json!({"type": "thinking", "thinking": "She leaves early.", "signature": "c2ln"}));
+    let hidden = said(&json!({"type": "redacted_thinking", "data": "c2VjcmV0"}));
+    let omitted = said(&json!({"type": "thinking", "thinking": "", "signature": "c2ln"}));
+    let mut played = events();
+    played.splice(2..2, [whole, hidden, omitted]);
+    assert_eq!(
+        thoughts(&played),
+        [piece("She leaves early.", true)],
+        "a program that sends it whole"
+    );
 }
 
 wordperch_harness::agent_harness_contract!(Claude, Program, include_str!("../plugin.json"));

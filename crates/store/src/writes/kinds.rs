@@ -31,7 +31,7 @@ const fn kind(name: &'static str, table: &'static str, key: &'static [&'static s
     }
 }
 
-pub(super) const KINDS: [Kind; 15] = [
+pub(super) const KINDS: [Kind; 17] = [
     Kind {
         columns: &["href", "utf16_offset", "revision", "saved_at", "saved_by"],
         newer: &["saved_at", "revision"],
@@ -178,6 +178,21 @@ pub(super) const KINDS: [Kind; 15] = [
         newer: &["revision"],
         requires: &[("note_id", "reader_note")],
         ..kind("card reviews", "ai_card_review", &["note_id"])
+    },
+    Kind {
+        columns: &["kind", "source", "item", "title", "updated_at"],
+        newer: &["updated_at"],
+        removable: true,
+        ..kind(
+            "music choices",
+            "reader_music",
+            &["principal_id", "book_id", "edition_id", "href"],
+        )
+    },
+    Kind {
+        columns: &["switched_on", "updated_at"],
+        newer: &["updated_at"],
+        ..kind("music on or off", "reader_music_book", &["principal_id", "book_id"])
     },
 ];
 

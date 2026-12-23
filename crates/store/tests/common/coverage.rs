@@ -52,6 +52,14 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
         "an answer to an AI's vendor, which goes with the sign-in; a restore ends that and the reader is asked again",
         &["reader_ai_answer"],
     ),
+    (
+        "what a scan found in the owner's music folders, read again from the files",
+        &["music_track", "music_playlist", "music_playlist_entry"],
+    ),
+    (
+        "the speaker a reader chose; a restore ends it so music never starts there by itself",
+        &["music_destination"],
+    ),
     ("the schema history the walk itself reads", &["flyway_schema_history"]),
     (
         "text taken from the original EPUB, made again from the book",

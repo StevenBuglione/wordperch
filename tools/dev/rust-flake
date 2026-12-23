@@ -26,10 +26,12 @@ if [[ $kind == source ]]; then
     # What a plugin declares, which the host and the SDK read from one file.
     plugins/sdk/rust/src/manifest/declared.rs
     plugins/sdk/rust/src/manifest/harness.rs
+    plugins/sdk/rust/src/manifest/music.rs
     plugins/sdk/rust/src/manifest/pages.rs
     plugins/sdk/rust/src/manifest/protocol.rs
     plugins/sdk/rust/src/manifest/supply.rs
     plugins/sdk/rust/src/manifest/terminal.rs
+    plugins/sdk/rust/src/manifest/thinking.rs
     plugins/sdk/rust/src/manifest/voice.rs
     # The live voice checks the SDK and the server share (#311).
     plugins/sdk/harness/src/checks.rs

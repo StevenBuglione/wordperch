@@ -23,6 +23,9 @@ contract::archive::fn forgetting_a_book_keeps_the_rest_of_the_account < D , R > 
 contract::evidence::fn a_chapter_completes_only_once_it_is_read < D : Db , R : Position < D > + Evidence < D > > (db : & D :: Conn) -> Result < () , String > where D :: Failure : Debug ,
 contract::evidence::fn a_writer_acknowledges_its_batches_in_order < D : Db , R : Position < D > + Evidence < D > > (db : & D :: Conn ,) -> Result < () , String > where D :: Failure : Debug ,
 contract::evidence::fn counting_to_the_place_confirms_the_reach < D : Db , R : Position < D > + Evidence < D > > (db : & D :: Conn) -> Result < () , String > where D :: Failure : Debug ,
+contract::music::fn chapter_music_follows_a_changed_edition < D , R > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Failure : Debug , R : BookMusic < D > + Prepared < D > ,
+contract::music::fn chosen_music_is_exported_restored_and_forgotten < D , R > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Failure : Debug , D :: Error : Debug , R : BookMusic < D > + Export < D > + Restore < D > + Forget < D > ,
+contract::music::fn silence_is_a_choice_and_nothing_chosen_is_not < D , R > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Failure : Debug , R : BookMusic < D > ,
 contract::position::fn a_recovery_code_carries_a_place_to_a_new_server < D : Db , R : Position < D > > (db : & D :: Conn) -> Result < () , String > where D :: Failure : Debug ,
 contract::position::fn a_saved_place_reads_back_and_replays_for_its_operation < D : Db , R : Position < D > > (db : & D :: Conn) -> Result < () , String > where D :: Failure : Debug ,
 contract::position::fn a_tv_place_yields_to_a_newer_save_and_clamps_its_own < D : Db , R : Position < D > > (db : & D :: Conn) -> Result < () , String > where D :: Failure : Debug ,
@@ -127,6 +130,20 @@ marks::trait MarksCalls< D : Db >::fn marked (db : & D :: Conn , principal : & s
 marks::trait MarksCalls< D : Db >::fn marks (db : & D :: Conn , principal : & str , book : & str) -> Result < Marks , D :: Error >
 marks::trait MarksCalls< D : Db >::fn reorder_up_next (db : & D :: Conn , principal : & str , books : & [String] , now : i64) -> Result < () , D :: Error >
 marks::trait MarksCalls< D : Db >::fn start_over (db : & D :: Conn , principal : & str , book : & str) -> Result < () , D :: Error >
+music::# [derive (Debug , Clone , Copy , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "lowercase")] pub enum Kind { Album , Playlist , Track , None , }
+music::# [derive (Debug , Clone , Copy)] pub enum Part < 'a > { Book , Chapters { edition : & 'a str , hrefs : & 'a [String] } , }
+music::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Chosen { pub on : bool , pub book : Option < Choice > , pub chapters : Vec < (String , Choice) > , }
+music::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Choice { pub kind : Kind , pub source : String , pub item : String , pub title : String , }
+music::const MOST_CHAPTERS: usize
+music::impl Choice::const fn silence () -> Self
+music::impl Choice::fn valid (& self) -> bool
+music::impl Chosen::fn at (& self , href : & str) -> Option < & Choice >
+music::impl Kind::const fn name (self) -> & 'static str
+music::impl Kind::const fn of (name : & str) -> Option < Self >
+music::trait BookMusic< D : Db >
+music::trait BookMusic< D : Db >::fn choose (db : & D :: Conn , principal : & str , book : & str , part : Part < '_ > , choice : Option < & Choice > , now : i64 ,) -> Result < () , D :: Failure >
+music::trait BookMusic< D : Db >::fn chosen (db : & D :: Conn , principal : & str , book : & str , edition : Option < & str >) -> Result < Chosen , D :: Failure >
+music::trait BookMusic< D : Db >::fn switch (db : & D :: Conn , principal : & str , book : & str , on : bool , now : i64) -> Result < () , D :: Failure >
 position::# [derive (Debug , Clone , Copy)] pub struct TvSave < 'a > { pub href : & 'a str , pub offset : i32 , pub expected_revision : Option < i32 > , pub saved_by : Option < & 'a str > , }
 position::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Saved { Saved (Checkpoint) , Stale (Option < Checkpoint >) , Conflict , }
 position::# [derive (Debug , Clone , PartialEq , Eq)] pub struct RecoveryCode { pub code : String , pub expires_at : i64 , }
@@ -164,14 +181,15 @@ remote::trait Remote< D : Db >::fn is_uuid (text : & str) -> bool
 remote::trait Remote< D : Db >::fn now (db : & D :: Conn , principal : & str , device : & str , now : i64) -> Result < Now , D :: Failure >
 remote::trait Remote< D : Db >::fn opens (action : & str) -> Option < & str >
 remote::trait Remote< D : Db >::fn report (db : & D :: Conn , device : & str , principal : & str , report : & Report , now : i64 ,) -> Result < Vec < Request > , D :: Failure >
-restore::# [derive (Debug , Clone , Default , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct Report { pub notes : i32 , pub bookmarks : i32 , pub places : i32 , pub marks : i32 , pub ratings : i32 , pub chapters : i32 , pub reading_time : i32 , pub finishes : i32 , pub goals : i32 , pub shelves : i32 , pub already_here : i32 , pub missing_books : Vec < String > , pub unplaced : Vec < String > , }
+restore::# [derive (Debug , Clone , Default , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct Report { pub notes : i32 , pub bookmarks : i32 , pub places : i32 , pub marks : i32 , pub ratings : i32 , pub chapters : i32 , pub reading_time : i32 , pub finishes : i32 , pub goals : i32 , pub shelves : i32 , pub music : i32 , pub already_here : i32 , pub missing_books : Vec < String > , pub unplaced : Vec < String > , }
 restore::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Anchor { pub book_id : String , pub title : String , pub edition_sha256 : String , pub href : String , pub start : i32 , pub end : i32 , }
 restore::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Bookmark { pub anchor : Anchor , pub excerpt : String , # [serde (default)] pub chapter : Option < i32 > , pub created_at : i64 , }
 restore::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Chapter { pub book_id : String , pub title : String , pub edition_sha256 : String , pub href : String , pub completed_at : i64 , pub mode : String , }
 restore::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Finish { pub book_id : String , pub title : String , pub at : i64 , pub source : String , }
 restore::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Goals { # [serde (default)] pub books_per_year : Option < i32 > , # [serde (default)] pub minutes_per_day : Option < i32 > , }
-restore::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Incoming { # [serde (default = "format")] pub format : String , # [serde (default = "first_version")] pub version : i32 , # [serde (default)] pub exported_at : i64 , # [serde (default)] pub notes : Vec < Note > , # [serde (default)] pub bookmarks : Vec < Bookmark > , # [serde (default)] pub places : Vec < Place > , # [serde (default)] pub marks : Vec < Mark > , # [serde (default)] pub ratings : Vec < Rating > , # [serde (default)] pub chapters : Vec < Chapter > , # [serde (default)] pub reading_time : Vec < ReadingTime > , # [serde (default)] pub finishes : Vec < Finish > , # [serde (default)] pub goals : Option < Goals > , # [serde (default)] pub shelves : Vec < Shelf > , }
+restore::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Incoming { # [serde (default = "format")] pub format : String , # [serde (default = "first_version")] pub version : i32 , # [serde (default)] pub exported_at : i64 , # [serde (default)] pub notes : Vec < Note > , # [serde (default)] pub bookmarks : Vec < Bookmark > , # [serde (default)] pub places : Vec < Place > , # [serde (default)] pub marks : Vec < Mark > , # [serde (default)] pub ratings : Vec < Rating > , # [serde (default)] pub chapters : Vec < Chapter > , # [serde (default)] pub reading_time : Vec < ReadingTime > , # [serde (default)] pub finishes : Vec < Finish > , # [serde (default)] pub goals : Option < Goals > , # [serde (default)] pub shelves : Vec < Shelf > , # [serde (default)] pub music : Vec < Music > , }
 restore::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Mark { pub book_id : String , pub title : String , pub mark : String , pub at : i64 , }
+restore::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Music { pub book_id : String , pub title : String , # [serde (default)] pub href : String , pub kind : Kind , # [serde (default)] pub source : String , # [serde (default)] pub item : String , # [serde (default)] pub item_title : String , pub updated_at : i64 , }
 restore::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Note { pub id : String , pub anchor : Anchor , pub quote : String , pub body : String , # [serde (default)] pub chapter : Option < i32 > , # [serde (default)] pub tags : Vec < String > , pub created_at : i64 , pub updated_at : i64 , # [serde (default)] pub author : Option < String > , }
 restore::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Rating { pub book_id : String , pub title : String , pub rating : String , pub at : i64 , }
 restore::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase")] pub struct ReadingTime { pub book_id : String , pub title : String , pub hour : i64 , pub millis : i64 , pub words : i64 , }

@@ -1,18 +1,27 @@
 use serde::{Deserialize, Serialize};
 
 use super::harness::HarnessSpec;
+use super::music::MusicSpec;
 use super::voice::{MODEL_SETTING, VoiceSpec};
 
 pub const SERVICE: &str = "network:service";
 const TEXT: &str = "text:read";
 pub const SINCE_MINOR: i32 = 1;
 const PROGRAM_FILES_SINCE: i32 = 2;
+const MUSIC_AND_THINKING_SINCE: i32 = 3;
 
 pub const LIBRARY: &str = "library";
 pub const AGENT_HARNESS: &str = "agent-harness";
 pub const READING_ALOUD: &str = "reading-aloud";
 pub const VOICE_AGENT: &str = "voice-agent";
-pub const CONTRACTS: [(&str, u32); 4] = [(LIBRARY, 1), (AGENT_HARNESS, 1), (READING_ALOUD, 1), (VOICE_AGENT, 1)];
+pub const BACKGROUND_MUSIC: &str = "background-music";
+pub const CONTRACTS: [(&str, u32); 5] = [
+    (LIBRARY, 1),
+    (AGENT_HARNESS, 1),
+    (READING_ALOUD, 1),
+    (VOICE_AGENT, 1),
+    (BACKGROUND_MUSIC, 1),
+];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -87,6 +96,7 @@ pub struct Declared<'a> {
     pub reads: &'a [String],
     pub harness: Option<&'a HarnessSpec>,
     pub voice: Option<&'a VoiceSpec>,
+    pub music: Option<&'a MusicSpec>,
     pub settings: &'a [&'a str],
 }
 
@@ -166,6 +176,11 @@ impl Declared<'_> {
         if self.api_minor < PROGRAM_FILES_SINCE && self.harness.is_some_and(HarnessSpec::is_newer) {
             out.push("harness.models, terminal and ownerOnly, and sha512, files and disclosure in harness.supply, need \"apiMinor\": 2".into());
         }
+        let thinks = self.harness.is_some_and(HarnessSpec::names_thinking)
+            || self.voice.is_some_and(|voice| voice.thinking.is_some());
+        if self.api_minor < MUSIC_AND_THINKING_SINCE && thinks {
+            out.push("thinking in harness.task, harness.conversation and voice needs \"apiMinor\": 3".into());
+        }
         self.provided(&mut out);
         let asks = self.permissions.iter().any(|permission| permission == SERVICE);
         match (self.service, asks) {
@@ -189,7 +204,27 @@ impl Declared<'_> {
         }
         self.harnessed(&mut out);
         self.voiced(&mut out);
+        self.musical(&mut out);
         out
+    }
+
+    fn musical(&self, out: &mut Vec<String>) {
+        let provides = self.provides.iter().any(|one| one.contract == BACKGROUND_MUSIC);
+        if self.api_minor < MUSIC_AND_THINKING_SINCE && (provides || self.music.is_some()) {
+            out.push("music and 'background-music' need \"apiMinor\": 3".into());
+        }
+        let apart = |permission: &String| permission == "storage" || permission.starts_with("network:");
+        if provides && (self.provides.len() > 1 || !self.permissions.iter().all(apart)) {
+            out.push("a music plugin asks for 'storage' and 'network:' permissions only, and provides nothing else, because it never learns what is read".into());
+        }
+        match self.music {
+            Some(_) if !provides => out.push("music needs 'background-music' in provides".into()),
+            Some(music) => out.extend(music.problems()),
+            None if provides => {
+                out.push("background-music needs a music section that says how it plays and what it lists".into());
+            }
+            None => {}
+        }
     }
 
     fn voiced(&self, out: &mut Vec<String>) {

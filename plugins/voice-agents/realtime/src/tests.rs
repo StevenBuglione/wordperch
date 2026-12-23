@@ -71,6 +71,7 @@ fn numbers(bench: &Bench<Realtime>) -> Vec<u32> {
 }
 
 mod handing_on;
+mod refused;
 
 mod live_voice {
     use super::*;
@@ -79,6 +80,7 @@ mod live_voice {
         Rehearsed {
             actions: spec().actions,
             typed: spec().typed,
+            thinks: false,
             open: |operation| Rehearsal::new(greeted(operation, &greeting()), Voices::default()),
         }
     }

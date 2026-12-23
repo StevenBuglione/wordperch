@@ -1,0 +1,23 @@
+[package]
+name = "wordperch-music-api"
+description = "Background music's contract: the sources that stream or control music, the owner's folders and who may listen."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "api"
+
+[lints]
+workspace = true
+
+[features]
+contract = []
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+wordperch-core = { path = "../core" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

@@ -7,6 +7,7 @@ pub(crate) fn failure_status(code: &str) -> Option<u16> {
         .or_else(|| voice_conflicts(code))
         .or_else(|| provider_conflicts(code))
         .or_else(|| refused_input(code))
+        .or_else(|| music(code))
         .or_else(|| unreadable_books(code))
         .or_else(|| refused_requests(code))
         .or_else(|| unavailable(code))
@@ -273,6 +274,15 @@ fn refused_input(code: &str) -> Option<u16> {
     })
 }
 
+fn music(code: &str) -> Option<u16> {
+    Some(match code {
+        "music_source_not_found" | "music_folder_not_found" => 404,
+        "music_folder_overlaps" | "too_many_music_folders" => 409,
+        "music_folder_unavailable" | "invalid_music_choice" | "invalid_music_request" => 422,
+        _ => return None,
+    })
+}
+
 fn unreadable_books(code: &str) -> Option<u16> {
     Some(match code {
         "invalid_epub"
@@ -302,7 +312,6 @@ fn refused_requests(code: &str) -> Option<u16> {
         | "invalid_study_schedule"
         | "invalid_credential"
         | "invalid_query"
-        | "invalid_card"
         | "invalid_highlight_query"
         | "invalid_archive"
         | "invalid_catalog_query"

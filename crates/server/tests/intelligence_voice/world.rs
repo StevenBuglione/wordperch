@@ -21,6 +21,7 @@ use wordperch_intelligence::voice::session::{Limits, Reading};
 use wordperch_intelligence::voice::{self, Incoming, Outgoing, Talk, Wire};
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::voice::acts::Floor;
+use wordperch_intelligence_api::voice::session::Ahead;
 
 #[derive(Debug)]
 pub(crate) struct Socket {
@@ -318,11 +319,16 @@ impl World {
     }
 
     fn showing(&self, agent: Arc<dyn VoiceAgent>, reading: Reading) -> Talk {
-        let read = |db: &Connection| Intelligence::read_scope::<Domains>(db, "ann", "e1", "b1");
-        let read = self.store.read(read).unwrap();
+        let read = |db: &Connection| {
+            let read = Intelligence::read_scope::<Domains>(db, "ann", "e1", "b1")?;
+            Ok::<_, wordperch_store::Error>((read, voice::ahead::<Domains>(db, "ann", "e1")?))
+        };
+        let (read, ahead) = self.store.read(read).unwrap();
         Talk {
             read: Some(read),
+            ahead,
             shows: true,
+            thinks: true,
             ..self.asked(agent, "ann", Limits::default(), (true, true), reading)
         }
     }
@@ -346,11 +352,13 @@ impl World {
             title: "The Lighthouse".into(),
             passage: PASSAGE.into(),
             read: None,
+            ahead: Ahead::default(),
             saves: None,
             thread: None,
             earlier: Vec::new(),
             model: None,
             shows: false,
+            thinks: false,
             spoken: true,
             language: "en".into(),
             voice: None,

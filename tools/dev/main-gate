@@ -22,6 +22,7 @@ repo=$(git rev-parse --show-toplevel)
 home=${XDG_CACHE_HOME:-$HOME/.cache}/wordperch
 gate=$home/main-gate
 log=$home/main-gate.log
+clone=$home/main-gate-clone.out
 mkdir -p "$home"
 # One gate at a time: a second loop in the same checkout would corrupt both runs and the log.
 exec 9>"$home/main-gate.lock"
@@ -38,7 +39,20 @@ has_checks() {
   fi
 }
 check_commit() {
-  (cd "$gate" && tools/dev/remote run "$machine" -- tools/dev/flutter-gate)
+  # The tests that need this clone's history run here meanwhile; a commit from before tools/dev/test-files has none.
+  local beside= status=0
+  : >"$clone"
+  if [[ -x $gate/tools/dev/test-files ]]; then
+    (cd "$gate" && tools/dev/test-files run --clone) >"$clone" 2>&1 &
+    beside=$!
+  fi
+  (cd "$gate" && tools/dev/remote run "$machine" -- tools/dev/flutter-gate) || status=1
+  if [[ -n $beside ]] && ! wait "$beside"; then
+    echo 'main-gate: the tests in the clone failed' >>"$clone"
+    status=1
+  fi
+  cat "$clone"
+  return "$status"
 }
 while :; do
   git -C "$gate" fetch -q origin main || exit 1
@@ -54,6 +68,7 @@ while :; do
       result=FAIL
     fi
     failed=$(sed -n 's/^flutter-gate: failed lanes: //p' "$out" | tail -n 1)
+    ! grep -q '^main-gate: the tests in the clone failed$' "$out" || failed="${failed:+$failed }clone"
     printf '%s %s %s %dm %s | %s\n' "$result" "$head" "$(date +%FT%T)" $(((SECONDS - start) / 60)) \
       "$(git -C "$gate" log -1 --format=%s "$head" | cut -c1-80)" "$failed" >>"$log"
   fi

@@ -1,9 +1,9 @@
 {
   "id": "hello-talk",
   "name": "Hello Talk",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "api": 2,
-  "apiMinor": 1,
+  "apiMinor": 3,
   "description": "Talks about a passage through a small voice server you run. It shows how to teach WordPerch another live voice format.",
   "author": "WordPerch",
   "permissions": [
@@ -62,6 +62,7 @@
     ],
     "typed": true,
     "interrupts": true,
+    "thinking": "SUMMARY",
     "protocol": {
       "kind": "LINES",
       "lines": [

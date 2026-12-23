@@ -37,6 +37,7 @@ pub struct Open {
     pub tracked: bool,
     pub live: bool,
     pub shows: bool,
+    pub thinks: bool,
     pub saves: bool,
     pub thread: Option<String>,
 }
@@ -93,6 +94,7 @@ pub fn opening(frame: Option<&str>) -> Opening {
         tracked: open.get("tracked") == Some(&Value::Bool(true)),
         live,
         shows: live && open.get("shows") == Some(&Value::Bool(true)),
+        thinks: live && open.get("thinks") == Some(&Value::Bool(true)),
         saves,
         thread: string(&open, "thread").filter(|id| saves && (1..=64).contains(&id.len())),
     })
@@ -161,6 +163,7 @@ pub trait VoiceCalls<D: Db, I: Hosts<D>> {
         href: &str,
         offset: i32,
     ) -> Result<String, D::Failure>;
+    fn ahead<C: Config<D>>(db: &D::Conn, reader: &str, edition: &str) -> Result<session::Ahead, D::Failure>;
     fn receipt(db: &D::Conn, reader: &str, id: &str, now: i64) -> Result<Receipt, D::Failure>;
     fn undo<C: Config<D>>(db: &D::Conn, reader: &str, id: &str, now: i64) -> Result<Receipt, D::Failure>;
 }

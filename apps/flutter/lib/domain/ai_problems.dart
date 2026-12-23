@@ -12,6 +12,8 @@ String? aiProblem(String code) {
       'Connect an AI account in Settings, under AI accounts, to use this.',
     'ai_answer_empty' =>
       'The model didn’t answer this time. Try again or pick another model.',
+    'ai_turn_budget' =>
+      'This question took more time or more looking up than one answer may use. Try again, or ask about less at once.',
     'ai_answer_unusable' =>
       'The model answered, but WordPerch couldn’t match it to your book, so it isn’t shown. Try again or pick another model.',
     'intelligence_book_private' ||

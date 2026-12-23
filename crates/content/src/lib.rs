@@ -1,3 +1,4 @@
+pub mod audio;
 pub mod blocks;
 pub mod comic;
 pub mod ebooks;

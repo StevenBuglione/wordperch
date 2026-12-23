@@ -18,7 +18,7 @@ const readerTours = {
     ['close','Close Settings'],['reopen','Return to Account']
   ]},
   ask: {name:'Prepare a question', command:'askDraft', actions:[
-    ['books','Choose a book'],['prompt','Draft a recap request'],['models','Review models'],
+    ['books','Choose a book'],['prompt','Draft a question'],['models','Review models'],
     ['resume','Return to your draft'],['history','Open chat history'],['return','Resume the draft']
   ]},
   note: {name:'Review and trace a note', command:'reviewNote', actions:[

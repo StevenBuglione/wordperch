@@ -171,6 +171,7 @@ pub fn kavita_progress(
     connection: &str,
 ) -> rusqlite::Result<Vec<(String, KavitaProgress)>> {
     let mut out: Vec<(String, KavitaProgress)> = Vec::new();
+    let mut place: HashMap<String, usize> = HashMap::new();
     let mut statement = db.prepare_cached(
         "
             SELECT b.book_id, p.pages_read, b.pages, p.last_read_at FROM catalog_progress p
@@ -186,9 +187,11 @@ pub fn kavita_progress(
             pages: r.get::<_, Option<i32>>(2)?.unwrap_or(0),
             last_read_at: r.get(3)?,
         };
-        match out.iter_mut().find(|(known, _)| *known == id) {
-            Some(slot) => slot.1 = progress,
-            None => out.push((id, progress)),
+        if let Some(slot) = place.get(&id).and_then(|at| out.get_mut(*at)) {
+            slot.1 = progress;
+        } else {
+            place.insert(id.clone(), out.len());
+            out.push((id, progress));
         }
     }
     Ok(out)

@@ -13,6 +13,8 @@ mod session;
 mod supply;
 #[path = "../../../plugins/sdk/rust/src/manifest/terminal.rs"]
 mod terminal;
+#[path = "../../../plugins/sdk/rust/src/manifest/thinking.rs"]
+mod thinking;
 #[path = "../../../plugins/sdk/rust/src/manifest/voice.rs"]
 mod voice;
 
@@ -26,4 +28,5 @@ pub use session::{
 };
 pub use supply::{Disclosure, LibrarySource, ProgramSignIn, Source, Supply, SupplyLimits};
 pub use terminal::{OwnerOnly, Phrases, StatusReport, Terminal};
+pub use thinking::Thinking;
 pub use voice::{ACTIONS, MODEL_SETTING, VoiceName, VoiceSpec};

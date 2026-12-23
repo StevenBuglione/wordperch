@@ -1,5 +1,7 @@
 use serde_json::{Map, Value, json};
-use wordperch_harness::{AgentWork, Conversation, EarlierMessage, Output, Problem, Speaker, Tools, Usage, WorkState};
+use wordperch_harness::{
+    AgentWork, Conversation, EarlierMessage, Output, Piece, Problem, Speaker, Tools, Usage, WorkState,
+};
 
 const PAST: &str =
     "What follows was said earlier in this conversation. It is the past, for you to know. Don't answer it.";
@@ -13,6 +15,7 @@ struct Turn {
     id: String,
     calls: Vec<String>,
     early: bool,
+    thinking: bool,
 }
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -126,7 +129,9 @@ impl Backing {
                 self.counted(params);
                 Ok(Told::default())
             }
-            "item/started" | "item/completed" if self.works() => self.item(params),
+            "item/reasoning/summaryTextDelta" => Ok(self.thought(params)),
+            "item/reasoning/summaryPartAdded" => Ok(self.paused(params)),
+            "item/started" | "item/completed" if self.works() => self.item(method, params),
             _ => Ok(Told::default()),
         }
     }
@@ -149,6 +154,7 @@ impl Backing {
             id: id.to_owned(),
             calls: Vec::new(),
             early: !std::mem::take(&mut self.owed),
+            thinking: false,
         });
         Told {
             outputs: vec![work(id, WorkState::Started)],
@@ -193,11 +199,40 @@ impl Backing {
         }
     }
 
-    fn item(&mut self, params: &Map<String, Value>) -> Result<Told, Wrong> {
+    fn current(&mut self, params: &Map<String, Value>) -> Option<&mut Turn> {
+        self.turn.as_mut().filter(|turn| turn.id == text(params, "turnId"))
+    }
+
+    fn thought(&mut self, params: &Map<String, Value>) -> Told {
+        let words = text(params, "delta");
+        let Some(turn) = self.current(params).filter(|_| !words.is_empty()) else {
+            return Told::default();
+        };
+        turn.thinking = true;
+        Told {
+            outputs: vec![reasoning(words, false)],
+            ..Told::default()
+        }
+    }
+
+    fn paused(&mut self, params: &Map<String, Value>) -> Told {
+        let thinking = self.current(params).map(|turn| std::mem::take(&mut turn.thinking));
+        Told {
+            outputs: thinking
+                .is_some_and(|thinking| thinking)
+                .then(|| reasoning("", true))
+                .into_iter()
+                .collect(),
+            ..Told::default()
+        }
+    }
+
+    fn item(&mut self, method: &str, params: &Map<String, Value>) -> Result<Told, Wrong> {
         let Some(item) = params.get("item").and_then(Value::as_object) else {
             return Ok(Told::default());
         };
         match text(item, "type") {
+            "reasoning" if method == "item/completed" => Ok(self.paused(params)),
             "userMessage" | "agentMessage" | "reasoning" | "plan" | "hookPrompt" => Ok(Told::default()),
             "contextCompaction" => {
                 self.forgot = true;
@@ -229,6 +264,13 @@ impl Backing {
             ..Told::default()
         })
     }
+}
+
+fn reasoning(text: &str, last: bool) -> Output {
+    Output::Reasoning(Piece {
+        text: text.to_owned(),
+        last,
+    })
 }
 
 pub(crate) fn work(id: &str, state: WorkState) -> Output {

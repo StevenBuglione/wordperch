@@ -33,7 +33,7 @@ Commands read only what they need: the state and assets folders (`WORDPERCH_STAT
 
 ### Settings
 
-The server reads `WORDPERCH_*` environment variables: the bind address and port, `WORDPERCH_BASE_PATH`, `WORDPERCH_PUBLIC_ORIGIN`, `WORDPERCH_WEB_DIR` (the Flutter web reader), the state, assets, backup and plugins folders, the [plugin shelf](plugin-marketplace.md#the-shelf) (`WORDPERCH_SHELF_DIR`, and `WORDPERCH_SHELF_ENABLED` for items that are off by default), the key file, `WORDPERCH_KAVITA_URL` and `WORDPERCH_KAVITA_CA_FILE`, `WORDPERCH_CATALOG_PAGE_SIZE` (1 to 100, default 30), and the AI settings (`WORDPERCH_AI_PROVIDERS`, `WORDPERCH_OPENROUTER_BASE`, `WORDPERCH_MODEL_COMPARISON` and the agent settings). [Household setup](household-setup.md) and [deploy](../../../deploy/README.md) list what an install sets.
+The server reads `WORDPERCH_*` environment variables: the bind address and port, `WORDPERCH_BASE_PATH`, `WORDPERCH_PUBLIC_ORIGIN`, `WORDPERCH_WEB_DIR` (the Flutter web reader), the state, assets, backup and plugins folders, the owner's [music](background-music.md) (`WORDPERCH_MUSIC_DIR`), the [plugin shelf](plugin-marketplace.md#the-shelf) (`WORDPERCH_SHELF_DIR`, and `WORDPERCH_SHELF_ENABLED` for items that are off by default), the key file, `WORDPERCH_KAVITA_URL` and `WORDPERCH_KAVITA_CA_FILE`, `WORDPERCH_CATALOG_PAGE_SIZE` (1 to 100, default 30), and the AI settings (`WORDPERCH_AI_PROVIDERS`, `WORDPERCH_OPENROUTER_BASE`, `WORDPERCH_MODEL_COMPARISON` and the agent settings). [Household setup](household-setup.md) and [deploy](../../../deploy/README.md) list what an install sets.
 
 ### Start-up
 
@@ -60,6 +60,26 @@ Every request goes through the same steps before its route (`crates/http/src/api
 - **Private replies.** A reply that depends on who asks carries the private cache headers. Where a refusal comes after the reply was made private, they are sent twice; clients and the conformance suite expect this.
 - **Health.** `/health/live` answers once the process runs. `/health/ready` answers 200 `{"status":"ok"}` once the installation's row reads, else 503 `storage_unavailable`.
 - **The web reader's files** (`reader.rs`, `mimes.rs`): segments decoded, `.` and `..` resolved without leaving the folder, a folder serves its `index.html` or nothing, a `.gz` beside a file for a client that takes gzip, SHA-256 ETags and 304s.
+
+### Compressed replies
+
+`api/compress.rs` sends a reader's long JSON replies as gzip when the request's `Accept-Encoding` takes it. These are Home, the shelves, series, authors, lists, a book's page, notes and bookmarks, highlights, statistics, conversations, X-Ray and a book's text. The apps and browsers ask for gzip and unpack it on their own. A reply that could have been compressed says `Vary: Accept-Encoding` either way.
+
+These stay as they are:
+
+- anything under 1,400 bytes, which fits one network packet already;
+- replies with an `ETag` (a reading position), so the tag stays strong and `If-Match`, `If-None-Match` and 304 mean what they did;
+- anything but a 200, so ranges and refusals are untouched;
+- anything but JSON of a known length: event streams, live voice, covers, audio, downloads and exports.
+
+**BREACH.** Compression can give away a secret when one reply holds both the secret and text an attacker chooses, because a right guess makes the reply shorter. So the list names the routes that are compressed, and a new route is left out until someone adds it.
+
+- Sign-in, setup, invitations, passkeys, pairing, API keys, agents, reading-app passwords, one-time links and everything in Admin are never compressed. Neither is any reply that sets a cookie.
+- Search is never compressed: its reply repeats the words asked for, next to the reader's own library.
+- A shelf's `nextCursor` is sealed with a new nonce for every reply, so no two replies hold the same bytes to guess at.
+- The attack also needs a victim's browser to send many requests from another site. The session cookie is `SameSite=Strict`, so those arrive signed out.
+
+The level is 4. Of the levels measured (1, 2, 3, 4, 6 and 9), 1 makes the longest reply half as large again as 4 does. Going from 4 to 6 saves 5% more bytes there for a third more processor time, and 9 is slower than 6 and no smaller. A reply over 64 KB is compressed on a blocking thread, so it holds up nobody else. The sizes and times are in [the performance baseline](rust-baseline.md#compressed-replies).
 
 ### Rate limits
 
@@ -164,7 +184,7 @@ Preparing a book, and every route that reads a book's file, are in `crates/conte
 
 - **Text never moves.** A text version promises the same text, blocks, metadata, markup and layout for the same file. `tests/fixtures/formats/` records the expected output for every book in `tests/fixtures` and for a synthetic corpus of awkward inputs (`tests/fixtures/formats.py`); `./tools/verify fixture-parity` checks it. Generated files (converted EPUBs, drawn pages) are caches and may differ.
 - **The rules underneath** (`wordperch_content::java`): float formatting, UTF-8 decoding with replacements, `\s`, `\p{Z}` and digits from Unicode 13, simple case mapping, URI and URL decoding for hrefs, and the sort and map orders comic pages are listed in. `wordperch_content::zip` reads archives entry by entry from the central directory.
-- **Native code runs in a helper process.** pdfium (PDF) and UnRAR (CBR) are C and C++ libraries that read whatever a library holds, so the server never links them. For each such job it starts `wordperch-content-helper`, installed next to `wordperch` (or named by `WORDPERCH_CONTENT_HELPER`). It writes one JSON request to its standard input and reads one JSON reply (`wordperch_content::helper`, protocol 1). The helper caps its own address space, CPU time and file size and turns off core dumps before it reads anything. The server runs it with an empty environment, kills it at a timeout and stops reading past an output limit. A crash, a timeout or an unreadable reply fails that job only. The architecture tests keep `pdfium-render` and `unrar` in the helper. The helper does not yet confine what it can read (seccomp or Landlock); it is given paths the server checked.
+- **Native code runs in a helper process.** pdfium (PDF) and UnRAR (CBR) are C and C++ libraries that read whatever a library holds, so the server never links them. For each such job it starts `wordperch-content-helper`, installed next to `wordperch` (or named by `WORDPERCH_CONTENT_HELPER`). It writes one JSON request to its standard input and reads one JSON reply (`wordperch_content::helper`, protocol 1). The helper caps its own address space, CPU time and file size and turns off core dumps before it reads anything. The server runs it with an empty environment, kills it at a timeout and stops reading past an output limit. A crash, a timeout or an unreadable reply fails that job only. The tags and covers of the owner's [music files](background-music.md) are read there too: that library is Rust, but the files are as untrusted. The architecture tests keep `pdfium-render`, `unrar` and `symphonia` in the helper. The helper does not yet confine what it can read (seccomp or Landlock); it is given paths the server checked.
 - **Kavita's original.** `Kavita::download` streams `Download/chapter` to a file, hashing as it writes, at most 512 MiB, within 8 seconds. 401 and 403 are `download_denied`, 404 `book_not_found`, too large `epub_size_limit`, an empty or short body `incomplete_epub`, anything else `upstream_unavailable`.
 
 ### Preparing and the book routes
@@ -430,8 +450,8 @@ The device-side desktop connector is retired ([#171](https://github.com/StevenBu
 | `wordperch-store` | SQLite pool, transactions, the migration runner, backups |
 | `wordperch-crypto` | Tink-format AEAD, vault keys, token verifiers, signatures, Web Push |
 | `wordperch-content` | Book formats and fonts. Synchronous, no database. |
-| `wordperch-content-helper` | The program that runs one native format job (pdfium, UnRAR) outside the server, under resource limits |
-| `wordperch-accounts`, `-library`, `-reading`, `-study`, `-intelligence`, `-jobs`, `-notify`, `-opds` | One area each, with its SQL |
+| `wordperch-content-helper` | The program that runs one format job (pdfium, UnRAR, music tags) outside the server, under resource limits |
+| `wordperch-accounts`, `-library`, `-reading`, `-study`, `-intelligence`, `-jobs`, `-notify`, `-opds`, `-music` | One area each, with its SQL |
 | `wordperch-kavita`, `-library-protocol` | Upstream library adapters |
 | `wordperch-agents` | Container engine, recipes, volumes, egress, agent harnesses |
 | `wordperch-mcp`, `-openui`, `-plugins` | MCP server, the openui-lang parser, the WebAssembly host |
@@ -443,7 +463,7 @@ The [architecture tests](../../contributing/rust-architecture.md) in `crates/arc
 - axum only in the HTTP adapter and the binary;
 - wasmtime only in the plugin host;
 - bollard only in the agent runtime;
-- pdfium-render and unrar only in the content helper, which uses no IO crates and no workspace crate but `wordperch-content`;
+- pdfium-render, unrar and symphonia only in the content helper, which uses no IO crates and no workspace crate but `wordperch-content`;
 - no IO in the pure crates;
 - no process launcher in shipped code except the content helper's (`crates/architecture/tests/sources.rs`);
 - the conformance suite reaches the server only over HTTP.

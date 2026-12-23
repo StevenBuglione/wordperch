@@ -92,6 +92,8 @@ RUST_MIN_FREE_GB=20                       # refuse to build on a fuller disk
 
 `tools/dev/flutter-gate` runs it, so the main gate checks every `main` commit on the builder.
 
+Its perf lane counts the server's instructions per request: `rust-gate perf-run` on the fixture library, against this processor's baseline, and `rust-gate large-run` on a generated library of 20,000 books, against each path's ceiling. `rust-gate large-time` checks the same library against its [budgets in milliseconds](../v2.0/platform/large-libraries.md#budgets). Run that one by hand on an idle machine.
+
 `tools/dev/rust-gate check` stops before the release build. Use it in a task lane before handing work over: the main gate builds what ships for every `main` commit anyway.
 
 The plugin packages and the plugin kit check (`nix build .#plugin-fixtures` and `.#plugin-kit-templates`) share `.#guest-libraries`, every crate of `plugins/Cargo.lock` compiled once. Only a plugin manifest or the lock rebuilds it, so a change to a plugin or the SDK compiles only the plugins.
@@ -223,6 +225,7 @@ python3 tests/integration/conformance.py --load 30 --workers 8   # latency, thro
 | Readers' automations and push | [wordperch-notify](../../crates/notify), [decision record](../v2.0/platform/automations.md) |
 | Home's curated rows and the household edition | [home](../../crates/library/src/home), [decision record](../v2.0/platform/home-rows.md) |
 | Plugins: the WebAssembly host, views and signed registries | [wordperch-plugins](../../crates/plugins), [routes](../../crates/http/src/api/plugins), [views](../v2.0/platform/plugin-ui.md), [registries](../v2.0/platform/plugin-registry.md), [publisher guide](../v2.0/platform/plugin-publishing.md) |
+| Background music: the owner's files, who may listen, places to play and a reader's choices | [wordperch-music](../../crates/music), [the contract](../../crates/music-api), [choices](../../crates/reading/src/music.rs), [routes](../../crates/http/src/api/music.rs), [design and limits](../v2.0/platform/background-music.md) |
 | Lending, offline reading, fonts and shelves | [loans](../../crates/library/src/loans.rs), [offline](../../crates/library/src/offline.rs), [fonts](../../crates/library/src/fonts.rs), [shelves](../../crates/library/src/shelves.rs); [lending](../v2.0/platform/lending.md), [offline](../v2.0/platform/offline.md), [fonts](../v2.0/platform/reader-fonts.md), [shelves](../v2.0/platform/shelves.md) |
 | Reading statistics, series volumes and large libraries | [stats](../../crates/reading/src/stats.rs), [browse](../../crates/http/src/api/browse.rs), [search](../../crates/library/src/catalog/search.rs); [statistics](../v2.0/platform/reading-stats.md), [volumes](../v2.0/platform/series-volumes.md), [large libraries](../v2.0/platform/large-libraries.md) |
 | Readers' secrets: library accounts and AI keys | [vault](../../crates/accounts/src/vault.rs), [wordperch-crypto](../../crates/crypto), [decision record](../v2.0/platform/credential-vault.md) |

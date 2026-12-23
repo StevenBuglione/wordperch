@@ -25,6 +25,7 @@ address.
 |---|---|
 | `library` | Connects a library server that speaks the WordPerch Library Protocol. Change it for any other server. |
 | `reading-aloud` | Reads books aloud with a speech service that offers the common `v1/audio/speech` API. |
+| `background-music` | Plays music while someone reads, from a music server you run. Change it for any other source. |
 | `agent-harness` | Runs an AI vendor's own program in WordPerch's sandbox, with the reader's own sign-in. |
 | `assistant` | Writes study questions and chapter summaries, on a stand-in model until you add yours. |
 | `provider` | Installs, starts and logs one line. No server runs AI providers from plugins yet. |

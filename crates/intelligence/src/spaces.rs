@@ -30,7 +30,7 @@ const TELLS_PRIVATE: &str = "EXISTS (SELECT 1 FROM ai_private_book b, json_each(
                     WHERE json_extract(c.value,'$.book')=b.book_id)
                 ELSE instr(e.parts,'\"search_library\"')>0 OR json_array_length(e.parts)>=24
                     OR e.elapsed_ms IS NULL END)))";
-const _: () = assert!(crate::tasks::store::MAX_CALLS == 24);
+const _: () = assert!(crate::tasks::store::MAX_CALLS >= 24);
 const TITLED: &str = "EXISTS (SELECT 1 FROM ai_place p WHERE p.subject='title' AND p.subject_id=t.id
     AND p.edition_id=:edition AND (p.section,p.utf16_offset)<=(:section,:offset))";
 

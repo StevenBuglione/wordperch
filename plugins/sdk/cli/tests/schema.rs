@@ -1,5 +1,7 @@
 use serde_json::{Value, json};
-use wordperch_plugin::manifest::{self, API_MAJOR, FIELDS, Manifest};
+use wordperch_plugin::manifest::{
+    self, API_MAJOR, API_MINOR, FIELDS, Manifest, MusicCapability, MusicControl, MusicList, MusicPlays,
+};
 
 fn schema() -> Result<Value, Box<dyn std::error::Error>> {
     let path = format!(
@@ -33,7 +35,7 @@ fn the_fields_are_the_sdks() {
         .collect();
     let full = json!({"id": "anki-export", "name": "Anki export", "version": "1.0.0", "api": 2, "apiMinor": 1,
         "description": "Sends your highlights to Anki.", "author": "A reader", "permissions": ["storage"],
-        "settings": [{"key": "deck", "label": "Deck"}], "provides": [], "service": null, "data": null, "reads": [], "harness": null, "voice": null});
+        "settings": [{"key": "deck", "label": "Deck"}], "provides": [], "service": null, "data": null, "reads": [], "harness": null, "voice": null, "music": null});
     assert_eq!(manifest::check(&full.to_string()).1.problems, Vec::<String>::new());
     for field in FIELDS {
         let mut without = full.clone();
@@ -64,11 +66,13 @@ fn a_harness_section_has_the_fields_the_sdk_reads() {
     let harness = &schema["properties"]["harness"];
     let sample = include_str!("../../../samples/hello-agent/plugin.json");
     let mut manifest: Value = serde_json::from_str(sample).expect("the sample");
-    manifest["apiMinor"] = json!(2);
+    manifest["apiMinor"] = json!(3);
     let given = &mut manifest["harness"];
     given["conversation"] = given["task"].clone();
-    given["account"] = given["task"].clone();
-    given["models"] = given["task"].clone();
+    let mut told = given["task"].clone();
+    told.as_object_mut().expect("an object").remove("thinking");
+    given["account"] = told.clone();
+    given["models"] = told;
     given["conversation"]["arguments"] = json!(["talk", ["--voice", "$voice"]]);
     given["voices"] = json!([{"id": "calm", "name": "Calm", "description": "Steady and warm"}]);
     let supply = &mut given["supply"];
@@ -130,4 +134,35 @@ fn a_harness_section_has_the_fields_the_sdk_reads() {
             assert!(Manifest::parse(&without.to_string()).is_ok(), "harness{part}/{name}");
         }
     }
+}
+
+#[test]
+fn a_music_section_names_what_the_sdk_knows() {
+    let schema = schema().expect("the schema");
+    let today = schema["properties"]["apiMinor"]["description"].as_str().expect("text");
+    assert!(today.contains(&format!("Today's is {API_MINOR}.")), "{today}");
+    let music = &schema["properties"]["music"];
+    let named = |field: &str| music["properties"][field]["items"]["enum"].as_array().expect("names");
+    let full = json!({"plays": named("plays"), "lists": named("lists"), "searches": true,
+        "capabilities": named("capabilities"), "controls": named("controls")});
+    let mut manifest: Value =
+        serde_json::from_str(include_str!("../../../samples/hello-remote/plugin.json")).expect("the sample");
+    manifest["music"] = full.clone();
+    manifest["author"] = json!("A reader");
+    let report = manifest::check(&manifest.to_string()).1;
+    assert_eq!(
+        (report.problems, report.advice),
+        (Vec::<String>::new(), Vec::<String>::new())
+    );
+    let spec = Manifest::parse(&manifest.to_string())
+        .expect("a manifest")
+        .music
+        .expect("music");
+    assert!(!spec.plays.contains(&MusicPlays::Unknown) && !spec.lists.contains(&MusicList::Unknown));
+    assert!(!spec.capabilities.contains(&MusicCapability::Unknown) && !spec.controls.contains(&MusicControl::Unknown));
+    assert_eq!((spec.capabilities.len(), spec.controls.len()), (3, 8));
+    assert_eq!(
+        keys(&serde_json::to_value(&spec).expect("JSON")).len(),
+        keys(&full).len()
+    );
 }

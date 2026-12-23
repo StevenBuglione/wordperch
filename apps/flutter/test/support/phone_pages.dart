@@ -92,8 +92,8 @@ PhonePage _settings(
   await tour.steps(steps);
 }, replies: replies);
 
-PhonePage _tabs(String name, List<String> steps) =>
-    PhonePage(name, (tour) => tour.steps(steps));
+PhonePage _tabs(String name, List<String> steps, {String state = 'owner'}) =>
+    PhonePage(name, (tour) => tour.steps(steps), state: state);
 
 PhonePage _notes(String name, String tool) => PhonePage(name, (tour) async {
   await tour.visit(['notebook']);
@@ -397,6 +397,11 @@ final phonePages = <PhonePage>[
     'Is the keeper telling the truth',
   ]),
   _tabs('A book in Chats', ['Chats', 'All chats', 'A World of Tides']),
+  _tabs('A book with no picture in Chats', [
+    'Chats',
+    'All chats',
+    'A World of Tides',
+  ], state: 'missing'),
   PhonePage('What it knows', (t) async {
     await t.tap('Chats');
     await t.tap('All chats');
@@ -406,7 +411,7 @@ final phonePages = <PhonePage>[
     await t.settle();
     await t.tapStarting('The old map shows a bridge');
   }),
-  PhonePage('The page', (t) => t.visit(['reader', 'test']), flows: false),
+  PhonePage('The page', (t) => t.visit(['reader', 'test'])),
   _link(
     'Page contents',
     ['reader', 'test'],
@@ -570,6 +575,7 @@ final phonePages = <PhonePage>[
   _server('Add a library', 'libraries', ['Add WordPerch']),
   _server('Invite a reader', 'readers', ['Invite a WordPerch reader']),
   _server('Server name', '', ['Server name']),
+  _server('Server update', '', ['Updates']),
   _server('A backup', 'backups', ['Nightly · 1.2 GB']),
   _server('Messages', 'feedback'),
   PhonePage(

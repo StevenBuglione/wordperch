@@ -2,7 +2,7 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::LazyLock;
 
 use regex::Regex;
-use wordperch_plugins_api::types::{Contributions, Method};
+use wordperch_plugins_api::types::{Contributions, Method, ViewSlot};
 
 use crate::manifest::{EVENT_KINDS, EVENTS_PREFIX, LIBRARY_READ, TEXT_READ};
 
@@ -88,6 +88,16 @@ pub fn check(contributions: &Contributions, granted: &BTreeSet<String>) -> Resul
     Ok(())
 }
 
+pub fn apart_from_the_book(contributions: &Contributions) -> Result<(), String> {
+    let on_a_book = |slot| matches!(slot, ViewSlot::BookDetail | ViewSlot::Reader);
+    if contributions.views.iter().any(|view| on_a_book(view.slot)) {
+        return Err(
+            "A music plugin has no views on a book or in the reader, because it never learns what is read.".into(),
+        );
+    }
+    Ok(())
+}
+
 pub fn count(contributions: &Contributions) -> usize {
     contributions.endpoints.len()
         + contributions.views.len()
@@ -99,7 +109,7 @@ pub fn count(contributions: &Contributions) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use wordperch_plugins_api::types::{Access, Endpoint, Hook, MetadataSource, Schedule, View, ViewSlot};
+    use wordperch_plugins_api::types::{Access, Endpoint, Hook, MetadataSource, Schedule, View};
 
     fn empty() -> Contributions {
         Contributions {
@@ -193,6 +203,26 @@ mod tests {
             problem(twice, &[]).as_deref(),
             Some("The view a is already registered.")
         );
+    }
+
+    #[test]
+    fn a_music_plugin_has_no_view_that_opens_on_a_book() {
+        for (slot, fine) in [
+            (ViewSlot::Home, true),
+            (ViewSlot::Settings, true),
+            (ViewSlot::BookDetail, false),
+            (ViewSlot::Reader, false),
+        ] {
+            let shown = View {
+                slot,
+                ..view("a", vec![])
+            };
+            let views = Contributions {
+                views: vec![view("b", vec![]), shown],
+                ..empty()
+            };
+            assert_eq!(apart_from_the_book(&views).is_ok(), fine, "{slot:?}");
+        }
     }
 
     #[test]

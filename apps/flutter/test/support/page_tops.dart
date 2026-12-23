@@ -8,10 +8,10 @@ import 'package:wordperch_playground/ui/typography.dart';
 import 'page_measure.dart';
 import 'phone_pages.dart';
 import 'phone_tour.dart';
+import 'steady_binding.dart';
 
 const _above = 59.0, _below = 34.0, _backdrop = 700.0;
 final _pictures = Platform.environment['PAGE_PICTURES'];
-final _appearance = Platform.environment['PAGE_APPEARANCE'] ?? 'DARK';
 
 String _span(Piece piece) =>
     '${piece.name} (${piece.place.top.round()} to '
@@ -81,7 +81,12 @@ List<String> _cut(PageMeasure measure) {
   ];
 }
 
-void checkPageTops(Size screen, {double textScale = 1}) {
+void checkPageTops(
+  Size screen, {
+  double textScale = 1,
+  String appearance = 'DARK',
+}) {
+  SteadyTestBinding.ensureInitialized();
   setUpAll(PhoneTour.loadFonts);
   final seen = <String>{};
   var opened = 0;
@@ -106,7 +111,9 @@ void checkPageTops(Size screen, {double textScale = 1}) {
           final upward = measure.direction == AxisDirection.up;
           Future<void> reach({required bool top}) async {
             if (position == null) return;
-            for (var i = 0; i < 6; i++) {
+            for (var i = 0, last = double.nan; i < 40; i++) {
+              if (i > 5 && position.pixels == last) break;
+              last = position.pixels;
               final end = top == upward
                   ? position.maxScrollExtent
                   : position.minScrollExtent;
@@ -148,7 +155,7 @@ void checkPageTops(Size screen, {double textScale = 1}) {
         },
         screen: screen,
         textScale: textScale,
-        appearance: _appearance,
+        appearance: appearance,
         state: page.state,
         signedOut: page.signedOut,
         welcomed: page.welcomed,

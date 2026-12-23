@@ -9,7 +9,7 @@ from contextlib import contextmanager
 import os
 import subprocess
 
-from playwright.sync_api import sync_playwright
+from browser import sync_playwright
 
 from flutter_contract import reading_server
 from flutter_reader import accessible, button, click, focus_field, sign_out

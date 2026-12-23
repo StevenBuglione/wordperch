@@ -3,19 +3,22 @@ import 'package:material_ui/material_ui.dart';
 import '../kit.dart';
 import 'display_options.dart';
 import 'i18n/language.dart';
+import 'page_room.dart';
+import 'phone_reading_dock.dart';
 import 'reading_session.dart';
 
 class CarriedPlace extends StatefulWidget {
   const CarriedPlace(
     this.r, {
     required this.hidden,
+    required this.raised,
     required this.go,
     required this.contents,
     required this.close,
     super.key,
   });
   final ReadingSession r;
-  final bool hidden;
+  final bool hidden, raised;
   final Future<void> Function(int section, int offset) go;
   final VoidCallback contents, close;
   @override
@@ -81,11 +84,18 @@ class _CarriedPlaceState extends State<CarriedPlace> {
         : Tones.of(
             context,
           ).forPhone(increasedContrast: MediaQuery.highContrastOf(context));
-    return PositionedDirectional(
+    final clear = widget.raised
+        ? PhoneReadingDock.heightWithProgress + dockMargin(edges.bottom) + 10
+        : showPageProgress(context)
+        ? 54.0
+        : 14.0;
+    return AnimatedPositionedDirectional(
+      duration: motion(context, 200),
+      curve: Curves.easeOutCubic,
       start: 14,
       end: 14,
       top: player ? edges.top + 64 + heading : null,
-      bottom: player ? null : edges.bottom + 14,
+      bottom: player ? null : edges.bottom + clear,
       child: ToneScope(
         tone,
         child: IgnorePointer(

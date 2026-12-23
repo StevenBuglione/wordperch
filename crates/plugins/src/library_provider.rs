@@ -171,8 +171,11 @@ impl WasmLibraryProvider {
                 .map_err(|_| LibraryFailure::UNAVAILABLE)?;
             let request = self.remote.as_ref().map(|r| r.request(key, permit)).transpose()?;
             let link = if request.is_some() { "@reader" } else { key };
-            let mut guard = self.live.lock().await;
-            let mut live = match guard.take() {
+            let mut kept = match &self.remote {
+                Some(_) => None,
+                None => Some(self.live.lock().await),
+            };
+            let mut live = match kept.as_mut().and_then(|kept| kept.take()) {
                 Some(live) => live,
                 None => self.fresh().await?,
             };
@@ -194,8 +197,8 @@ impl WasmLibraryProvider {
             {
                 return Err(LibraryFailure::INCOMPLETE);
             }
-            if self.remote.is_none() {
-                *guard = Some(live);
+            if let Some(mut kept) = kept {
+                *kept = Some(live);
             }
             answer.map_err(|code| LibraryFailure::of(&code).unwrap_or(LibraryFailure::CONTRACT))
         });

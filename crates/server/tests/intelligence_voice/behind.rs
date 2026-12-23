@@ -27,6 +27,16 @@ fn tool(name: &str) -> String {
     line(&json!({"method": "item/started", "params": {"threadId": THREAD, "turnId": "turn-1", "item": item}}))
 }
 
+fn thinks(delta: &str) -> String {
+    let params = json!({"threadId": THREAD, "turnId": "turn-1", "itemId": "r1", "summaryIndex": 0, "delta": delta});
+    line(&json!({"method": "item/reasoning/summaryTextDelta", "params": params}))
+}
+
+fn raw(delta: &str) -> String {
+    let params = json!({"threadId": THREAD, "turnId": "turn-1", "itemId": "r1", "contentIndex": 0, "delta": delta});
+    line(&json!({"method": "item/reasoning/textDelta", "params": params}))
+}
+
 fn spent(input: u32, output: u32) -> String {
     let usage = json!({"total": {"inputTokens": input, "outputTokens": output}});
     let params = json!({"threadId": THREAD, "turnId": "turn-1", "tokenUsage": usage});
@@ -58,6 +68,9 @@ fn transcript() -> Transcript {
         .stdout(&said("user", "What comes after Alpha?", true))
         .stdout(&said("assistant", "Let me look. ", false))
         .stdout(&turn("started", "turn-1", "inProgress"))
+        .stdout(&raw("Alpha raw. "))
+        .stdout(&thinks("Alpha came "))
+        .stdout(&thinks("first. Then Epsilon. "))
         .stdout(&tool("search_book"))
         .input()
         .stdout(&said("assistant", "Beta does.", false))
@@ -135,6 +148,12 @@ async fn the_chats_agent_works_behind_the_voice_and_the_reader_can_talk_over_bot
     sound(&device).await;
     let working = until(&mut device, "working").await.pop().unwrap();
     assert_eq!(working["on"], true);
+    let thinking = until(&mut device, "thinking").await.pop().unwrap();
+    assert_eq!(
+        thinking,
+        json!({"type": "thinking", "text": "Alpha came first.", "source": "summary"}),
+        "Codex's summary, never its raw reasoning, and nothing unread"
+    );
 
     let asked = Instant::now();
     assert_eq!(show(&world, "Alpha one came first"), Ok("It's shown.".to_owned()));

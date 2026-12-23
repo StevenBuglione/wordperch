@@ -55,6 +55,18 @@ impl LiveTools for Turn {
             self.board.opened(chapter);
         }
     }
+
+    fn thought(&self, text: &str, summary: bool) {
+        if !self.over.load(Ordering::Acquire) {
+            self.board.thought(text, summary);
+        }
+    }
+
+    fn used(&self, step: &str) {
+        if !self.over.load(Ordering::Acquire) {
+            self.board.used(step);
+        }
+    }
 }
 
 struct Running {

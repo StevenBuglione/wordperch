@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use rusqlite::OptionalExtension as _;
 use tokio::sync::watch;
@@ -11,9 +12,11 @@ use super::{
 };
 use crate::spaces;
 use crate::tasks::model::Event;
-use crate::tasks::model::{Message, Part, Role, SendResult, Thread};
+use crate::tasks::model::{Message, Part, Role, SendResult, Status, Thread};
 use crate::tasks::problems::{STOPPED, words};
 use crate::tasks::store::Link;
+
+const WIND_DOWN: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy)]
 struct Sending<'a> {
@@ -141,11 +144,19 @@ impl Threads {
         let operation = asked.operation.clone();
         let started = std::time::Instant::now();
         tokio::spawn(async move {
-            let reply = tokio::select! {
+            let mut writing = answer(asked);
+            let written = tokio::select! {
                 biased;
-                _ = stopped.wait_for(|s| *s) => Err(Error::Failure(STOPPED)),
-                reply = answer(asked) => reply,
+                _ = stopped.wait_for(|s| *s) => None,
+                reply = &mut writing => Some(reply),
             };
+            let reply = if let Some(reply) = written {
+                reply
+            } else {
+                threads.wind_down(&operation, &mut writing).await;
+                Err(Error::Failure(STOPPED))
+            };
+            drop(writing);
             let reply = reply.unwrap_or_else(|failure| problem_answer(&failure));
             let elapsed = i64::try_from(started.elapsed().as_millis()).unwrap_or(i64::MAX);
             let finish = Arc::clone(&threads);
@@ -165,6 +176,15 @@ impl Threads {
                 .await,
             );
         });
+    }
+
+    async fn wind_down(&self, operation: &str, writing: &mut (impl Future<Output = Result<Answer>> + Send + Unpin)) {
+        let Some(handle) = self.tasks.running(operation) else {
+            return;
+        };
+        handle.cancel("reader");
+        drop(tokio::time::timeout(WIND_DOWN, writing).await);
+        handle.end(Status::Stopped, None);
     }
 
     fn finish(&self, sending: Sending<'_>, reply: Answer, elapsed: i64, accounts: &SharedAccounts) {

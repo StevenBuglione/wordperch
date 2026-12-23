@@ -16,36 +16,24 @@ import 'parts.dart';
 import 'updates_page.dart';
 
 class PluginsPage extends StatelessWidget {
-  const PluginsPage(
-    this.api, {
-    this.powers = const PluginPowers(),
-    this.custom = true,
-    super.key,
-  });
+  const PluginsPage(this.api, {this.custom = true, super.key});
   final Api api;
-  final PluginPowers powers;
   final bool custom;
 
   @override
-  Widget build(BuildContext context) => MarketPage(context.words.marketTitle, [
-    PluginsBody(api, powers: powers, custom: custom),
-  ]);
+  Widget build(BuildContext context) =>
+      MarketPage(context.words.marketTitle, [PluginsBody(api, custom: custom)]);
 }
 
 typedef _Shown = ({Marketplace shop, PluginUpdates? updates});
 
 class PluginsBody extends StatelessWidget {
-  const PluginsBody(
-    this.api, {
-    this.powers = const PluginPowers(),
-    this.custom = true,
-    super.key,
-  });
+  const PluginsBody(this.api, {this.custom = true, super.key});
   final Api api;
-  final PluginPowers powers;
   final bool custom;
 
-  PluginShop get shop => PluginShop(api, powers: powers);
+  PluginShop get shop => PluginShop(api);
+  PluginPowers get powers => api.powers;
 
   Future<_Shown> _load() async {
     final (found, updates) = await (
@@ -151,9 +139,8 @@ class PluginsBody extends StatelessWidget {
                     ? null
                     : const PreferenceIcon('plugins', Icons.extension_outlined),
                 subtitle: w.marketCustomHelp,
-                onTap: () => unawaited(
-                  _open(context, live, CustomPluginsPage(api, powers: powers)),
-                ),
+                onTap: () =>
+                    unawaited(_open(context, live, CustomPluginsPage(api))),
               ),
             ]),
         ],

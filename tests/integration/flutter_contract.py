@@ -11,13 +11,14 @@ from intelligence_demo import STORY, fixture_server, sample_publication, stop, s
 
 @contextmanager
 def reading_server(*, publication=None, owner=False, separate_libraries=False,
-                   markdown=False, setup_data=None, web_root=None, catalog=False):
+                   markdown=False, setup_data=None, web_root=None, catalog=False, series=1):
     with fixture_server(compare=True) as (tmp, books, server, _, env, wp):
         if web_root is not None:
             # Preserve the current/web link across a staged reader switch.
             env["WORDPERCH_WEB_DIR"] = str(web_root.absolute())
         books.separate_libraries = separate_libraries
         books.catalog = catalog
+        books.series = series
         books.epub = publication.read_bytes() if publication else sample_publication(
             ["The lantern by the quay glowed steadily. " * 260, STORY, "Jory watched Mara leave. Mara called to Jory. A last ferry crossed."]
         )
@@ -68,8 +69,9 @@ def run():
         log = Path(tmp) / "wire.ndjson"
         env = {**os.environ, "WORDPERCH_WIRE_LOG": str(log)}
         with reading_server() as (wp, book):
-            subprocess.run(["dart", "run", "tool/contract_probe.dart", wp.origin, book], cwd=root / "apps/flutter",
-                           check=True, timeout=90, env=env)
+            # Flutter's own test runner: the reader's data code uses Flutter, which plain Dart can't load.
+            subprocess.run(["flutter", "test", "--no-pub", "tool/contract_probe.dart"], cwd=root / "apps/flutter", check=True,
+                           timeout=240, env={**env, "WORDPERCH_PROBE_SERVER": wp.origin, "WORDPERCH_PROBE_BOOK": book})
         subprocess.run(["dart", "run", "tool/wire_check.dart", str(log)], cwd=root / "apps/flutter", check=True,
                        timeout=120)
 

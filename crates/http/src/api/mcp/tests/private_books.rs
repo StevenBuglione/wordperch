@@ -257,7 +257,6 @@ fn turns_ways(tool: &str) -> Vec<Value> {
             .collect(),
         "remember" => vec![json!({"text": "Likes the ferry scenes most.", "kind": "view"})],
         "forget" => vec![json!({"item": "k1"}), json!({"item": "k2"})],
-        "render_card" => vec![json!({"kind": "quiz", "data": {"title": "Bells"}})],
         "write_note" => vec![json!({"words": "Hm."})],
         new => panic!("say here how a chat could ask {new} about a private book"),
     }
@@ -270,9 +269,7 @@ fn every_turn_tool() -> BTreeSet<&'static str> {
         chats: true,
         passage: true,
     };
-    let mut names: BTreeSet<&str> = <Tested as Services>::McpTools::turn_names(every).into_iter().collect();
-    names.insert("render_card");
-    names
+    <Tested as Services>::McpTools::turn_names(every).into_iter().collect()
 }
 
 fn mint(world: &Space, book: Option<&str>, thread: &str, turn: &str) -> String {
@@ -343,7 +340,7 @@ fn asked(world: &Space) -> String {
 }
 
 fn look_everywhere(book: bool) -> Vec<Step> {
-    let without = ["search_library", "read_conversation", "render_card"];
+    let without = ["search_library", "read_conversation"];
     let changes = ["remember", "forget"];
     every_turn_tool()
         .into_iter()

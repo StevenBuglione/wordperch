@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use wordperch_core::utf16;
+use wordperch_intelligence_api::voice::session::Ahead;
 
 use super::words::{Word, owner, words};
 use crate::rules::names::NameIndex;
@@ -11,7 +12,6 @@ use crate::rules::scope::{Passage, Scope};
 const LEAST_MENTIONS: usize = 3;
 const LONGEST_EXCERPT: usize = 420;
 const LONGEST_NAME: usize = 80;
-const QUESTION_WORDS: [&str; 8] = ["how", "what", "when", "where", "which", "who", "whose", "why"];
 const ENDS: [u16; 4] = [0x2E, 0x21, 0x3F, 0x2026];
 const CLOSES: [u16; 5] = [0x22, 0x27, 0x29, 0x2019, 0x201D];
 
@@ -72,6 +72,7 @@ pub(in crate::voice) struct Book {
     lines: Vec<Line>,
     places: Vec<Vec<(usize, usize)>>,
     names: Vec<(Vec<String>, String)>,
+    ahead: Ahead,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -113,7 +114,7 @@ fn sentence(text: &[u16], (from, to): (usize, usize)) -> (usize, usize) {
 }
 
 impl Book {
-    pub(in crate::voice) fn new(scope: Scope, title: &str) -> Option<Self> {
+    pub(in crate::voice) fn new(scope: Scope, title: &str, ahead: Ahead) -> Option<Self> {
         if scope.up_to.is_none() || scope.passages.is_empty() {
             return None;
         }
@@ -138,6 +139,7 @@ impl Book {
             lines,
             places,
             names,
+            ahead,
         })
     }
 
@@ -218,10 +220,11 @@ impl Book {
     }
 
     pub(super) fn stranger(&self, text: &str) -> Option<String> {
+        let telling = |word: &Word| !word.opens && !self.ahead.capital_nouns;
         words(text)
             .into_iter()
-            .filter(|word| word.said.chars().count() > 1 && word.said.starts_with(char::is_uppercase))
-            .find(|word| !QUESTION_WORDS.contains(&owner(&word.plain)) && !self.has(&word.plain))
+            .filter(|word| word.capital() && !self.has(&word.plain))
+            .find(|word| telling(word) || self.ahead.names.contains(owner(&word.plain)))
             .map(|word| word.said)
     }
 
@@ -331,8 +334,18 @@ pub(super) mod tests {
         "That night Mara followed Jory down the stair. The tide was loud at Saltmere, and Jory never looked back.";
     const THIRD: &str = "Mara found the key beside the river. She told Jory nothing at all about it.";
 
+    const UNREAD: &str = "Corin drowned the lighthouse keeper at Thornmouth. Corin never spoke of it.";
+
     pub(in crate::voice::stage) fn book() -> Book {
         with(&[FIRST, SECOND, THIRD])
+    }
+
+    fn ahead(capital_nouns: bool) -> Ahead {
+        let unread = [("c4.xhtml".to_owned(), UNREAD.to_owned())];
+        Ahead {
+            capital_nouns,
+            ..super::super::ahead(&unread, None)
+        }
     }
 
     pub(in crate::voice::stage) fn with(chapters: &[&str]) -> Book {
@@ -348,7 +361,8 @@ pub(super) mod tests {
             passages: (1..).zip(chapters).map(passage).collect(),
             notes: Vec::new(),
         };
-        Book::new(scope, "The Lighthouse").unwrap_or_else(|| unreachable!("the reader has read three chapters"))
+        Book::new(scope, "The Lighthouse", ahead(false))
+            .unwrap_or_else(|| unreachable!("the reader has read three chapters"))
     }
 
     #[test]
@@ -389,7 +403,7 @@ pub(super) mod tests {
             }],
             notes: Vec::new(),
         };
-        let found = Book::new(scope, "Rain").and_then(|book| book.find(&words("the lamp under the")));
+        let found = Book::new(scope, "Rain", Ahead::default()).and_then(|book| book.find(&words("the lamp under the")));
         let found = found.map(|found| (found.text, found.mark));
         assert_eq!(
             found,
@@ -410,14 +424,38 @@ pub(super) mod tests {
             book.stranger("Corin did it").is_some(),
             "a new name can open the sentence"
         );
-        for asks in ["How many nights?", "Whose key?", "Why? What’s missing?"] {
-            assert_eq!(book.stranger(asks), None, "a question word is never a name");
+        for asks in [
+            "How many nights?",
+            "Why? What’s missing?",
+            "¿Cuántas noches?",
+            "Wie viele?",
+            "Whose key?",
+        ] {
+            assert_eq!(
+                book.stranger(asks),
+                None,
+                "a capital that opens a sentence tells nothing"
+            );
         }
         assert_eq!(book.stranger("Who will marry Corin?").as_deref(), Some("Corin"));
     }
 
     #[test]
+    fn where_every_noun_has_a_capital_only_names_ahead_are_strange() {
+        let book = Book {
+            ahead: ahead(true),
+            ..book()
+        };
+        assert_eq!(book.stranger("Wie viele Nächte wartet Mara?"), None);
+        assert_eq!(
+            book.stranger("Wie viele Nächte wartet Corin?").as_deref(),
+            Some("Corin")
+        );
+        assert_eq!(book.stranger("Das Haus in Thornmouth").as_deref(), Some("Thornmouth"));
+    }
+
+    #[test]
     fn a_reader_who_has_read_nothing_has_no_book_to_show() {
-        assert!(Book::new(Scope::default(), "The Lighthouse").is_none());
+        assert!(Book::new(Scope::default(), "The Lighthouse", Ahead::default()).is_none());
     }
 }

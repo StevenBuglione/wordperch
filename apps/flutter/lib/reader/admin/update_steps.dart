@@ -1,0 +1,68 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../domain/server_care.dart';
+import '../i18n/language.dart';
+import '../settings/phone_rows.dart';
+import 'common.dart';
+
+class UpdateSteps extends StatefulWidget {
+  const UpdateSteps(this.api, {super.key});
+  final Api api;
+
+  @override
+  State<UpdateSteps> createState() => _UpdateStepsState();
+}
+
+class _UpdateStepsState extends State<UpdateSteps> {
+  ServerUpdate? _update;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_look());
+  }
+
+  Future<void> _look() async {
+    try {
+      final data = await widget.api.get(Operation.serverUpdate);
+      if (mounted) setState(() => _update = ServerUpdate.from(data));
+    } on Object catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    final update = _update;
+    final latest = update?.latest;
+    if (update == null || latest == null) return const SizedBox.shrink();
+    final command = update.install.command;
+    return PhoneGroup(
+      [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              text(switch (update.install) {
+                ServerInstall.container => w.updateHowContainer,
+                ServerInstall.nix => w.updateHowNix(latest),
+                ServerInstall.other => w.updateHowOther(latest),
+              }, PhoneType.detail),
+              if (command != null) ...[
+                gap(12),
+                SelectableText(
+                  command,
+                  style: const TextStyle(fontFamily: 'monospace'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+      title: w.updateHow,
+      footer: w.updateBackupFirst,
+    );
+  }
+}

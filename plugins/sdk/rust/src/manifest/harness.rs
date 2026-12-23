@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::protocol::Protocol;
 use super::supply::Supply;
 use super::terminal::{OwnerOnly, Terminal};
+use super::thinking::Thinking;
 use super::voice::{VoiceName, voices};
 
 const MODEL: &str = "$model";
@@ -41,6 +42,8 @@ pub struct HarnessSpec {
 pub struct Launch {
     pub arguments: Vec<Argument>,
     pub protocol: Protocol,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thinking: Option<Thinking>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -196,6 +199,13 @@ impl HarnessSpec {
             || self.supply.as_ref().is_some_and(Supply::is_newer)
     }
 
+    pub fn names_thinking(&self) -> bool {
+        [&self.task, &self.conversation, &self.account, &self.models]
+            .into_iter()
+            .flatten()
+            .any(|launch| launch.thinking.is_some())
+    }
+
     pub fn listing(&self) -> Option<&Launch> {
         self.models.as_ref().or(self.account.as_ref())
     }
@@ -260,6 +270,13 @@ impl HarnessSpec {
         ] {
             out.extend(launch.iter().flat_map(|launch| launch.problems(name)));
         }
+        for (name, launch) in [("account", &self.account), ("models", &self.models)] {
+            if launch.as_ref().is_some_and(|launch| launch.thinking.is_some()) {
+                out.push(format!(
+                    "harness.{name}.thinking means nothing; only harness.task and harness.conversation think"
+                ));
+            }
+        }
         if self.task.as_ref().is_some_and(|task| !task.connects_tools()) {
             out.push(format!(
                 "harness.task must connect the program to WordPerch's tools; put {TOOLS_URL} and {TOOLS_TOKEN} in its \
@@ -292,6 +309,7 @@ mod tests {
                 Argument::WhenKnown(vec!["--tools".into(), "$toolsUrl".into(), "$toolsToken".into()]),
             ],
             protocol: Protocol::Prompt,
+            thinking: None,
         }
     }
 

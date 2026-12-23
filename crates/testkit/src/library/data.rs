@@ -282,7 +282,7 @@ fn book(id: i32, title: &'static str, number: Option<f64>) -> Book {
     }
 }
 
-fn epub(id: i32, title: &str) -> Vec<u8> {
+pub(crate) fn epub(id: i32, title: &str) -> Vec<u8> {
     let mut zip = Zip::default();
     zip.entry("mimetype", "application/epub+zip");
     zip.entry(

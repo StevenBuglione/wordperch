@@ -1,0 +1,29 @@
+{
+  "id": "hello-remote",
+  "name": "Hello Remote",
+  "version": "1.0.0",
+  "api": 2,
+  "apiMinor": 3,
+  "description": "Starts playlists on the speakers in your home. It is an example: it works with the small speaker API described in its source.",
+  "permissions": ["network:service"],
+  "provides": [{ "contract": "background-music", "version": 1 }],
+  "music": {
+    "plays": ["CONTROLS"],
+    "lists": ["PLAYLISTS"],
+    "capabilities": ["ARTWORK", "METADATA", "DESTINATIONS"],
+    "controls": ["PLAY", "PAUSE", "NEXT", "PREVIOUS", "SEEK", "VOLUME", "REPEAT", "SHUFFLE"]
+  },
+  "service": {
+    "label": "Speaker hub",
+    "help": "The hub's address, such as http://192.168.1.20:8090. Leave out v1.",
+    "key": "OPTIONAL",
+    "paths": ["v1/playlists", "v1/playlists/", "v1/details", "v1/art/", "v1/player", "v1/speakers", "v1/speakers/"]
+  },
+  "data": {
+    "sends": "Which playlist to play and where, and pause, skip and volume. Never what you read",
+    "to": "The speaker hub the owner entered",
+    "kept": "Nothing",
+    "paidBy": "NOBODY",
+    "signIn": "OWNER_KEY"
+  }
+}

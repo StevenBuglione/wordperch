@@ -105,7 +105,6 @@
       "invalid_bookmark": "A bookmark's quote must be 4 to 1000 characters copied from the book.",
       "invalid_catalog_query": "That search is too long.",
       "invalid_query": "Give a few words or a name to look for.",
-      "invalid_card": "A card's kind must be quiz, compare, timeline, character or recap, and its data an object of up to 16 KB.",
       "book_not_in_turn": "This turn is about one book only. Leave book_id out.",
       "turn_budget_used": "This turn has used its budget of tool calls or text. Answer from what you have.",
       "permission_denied": "The server's owner has turned AI off for this reader.",

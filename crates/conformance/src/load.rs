@@ -277,7 +277,7 @@ fn rank_index(rank: f64) -> usize {
     Duration::try_from_secs_f64(rank).map_or(0, |whole| usize::try_from(whole.as_secs()).unwrap_or(usize::MAX))
 }
 
-fn latency(ms: &mut [f64]) -> Latency {
+pub(crate) fn latency(ms: &mut [f64]) -> Latency {
     ms.sort_by(f64::total_cmp);
     let at = |q: f64| {
         let i = rank_index(((counted(ms.len()) - 1.0) * q).round());

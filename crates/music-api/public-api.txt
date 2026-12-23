@@ -1,0 +1,25 @@
+const OWN: & str
+contract::# [derive (Clone)] pub struct Bench { pub source : Arc < dyn Source > , pub provider : Arc < dyn Provider > , }
+contract::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Trouble { SignedOut , Busy , Down , MusicGone , }
+contract::async fn an_album_and_a_playlist_hold_their_tracks_in_order (bench : Bench)
+contract::async fn an_unknown_or_crafted_id_is_not_found (bench : Bench)
+contract::async fn search_finds_words_in_any_case (bench : Bench)
+contract::async fn small_pages_join_into_the_same_list (bench : Bench)
+contract::async fn trouble_keeps_its_meaning (bench : Bench)
+contract::async fn what_is_listed_can_be_found_again (bench : Bench)
+contract::impl Bench : std :: fmt :: Debug
+contract::impl Bench::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+contract::pub use access :: { one_reader_holds_a_place_at_a_time , only_the_readers_the_owner_chose_may_listen } ;
+contract::pub use capabilities :: { a_cover_is_a_picture_of_what_was_asked , a_player_does_only_what_it_names , a_player_plays_and_pauses , choosing_a_place_starts_nothing , details_say_who_plays_and_how_long , music_never_moves_when_its_place_disappears , what_is_not_declared_is_refused_without_asking , } ;
+contract::pub use shelf :: { ALBUM , ARTIST , GENRE , PLAYLIST , SONGS , Song , YEAR , wav } ;
+contract::pub use streaming :: { a_listener_who_leaves_ends_the_work , a_track_plays_from_any_byte , several_readers_listen_at_once } ;
+contract::trait Provider
+contract::trait Provider::fn asked (& self) -> usize
+contract::trait Provider::fn listeners (& self) -> usize
+contract::trait Provider::fn loses (& self , _destination : & str)
+contract::trait Provider::fn plays_at (& self , _destination : & str) -> bool
+contract::trait Provider::fn suffers (& self , trouble : Trouble) -> bool
+macro music_access_contract
+macro music_contract
+pub use folders :: { Access , Folder , Folders , HELD_FOR , MOST_FOLDERS , Overview , Place , Places , Report } ;
+pub use source :: { Audio , Capabilities , Command , Control , Destination , Details , Extra , Failure , Format , Info , Item , Kind , LARGEST_PICTURE , LARGEST_SIZE , LONGEST_ID , LONGEST_SEARCH , List , MOST_DESTINATIONS , MOST_ITEMS , Now , Page , Pending , Picture , PictureType , Plays , Repeat , SMALLEST_SIZE , Source , View , } ;

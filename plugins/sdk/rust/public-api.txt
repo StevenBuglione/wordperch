@@ -2,7 +2,25 @@
 __private::pub use crate :: plugin :: Exports ;
 contract::# [derive (Clone , Copy , Debug , PartialEq , Eq)] pub struct Shipped { pub contract : & 'static str , pub module : & 'static str , pub call : & 'static str , pub example : & 'static str , }
 contract::# [derive (Clone , Debug , PartialEq , Eq)] pub struct Finding { pub contract : String , pub problem : String , pub fix : String , }
-contract::const SHIPPED: [Shipped ; 5]
+contract::background_music::artwork::fn a_cover_is_a_small_picture < P : Plugin + Music + Artwork + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::background_music::artwork::fn a_web_page_is_not_a_cover < P : Plugin + Music + Artwork + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::background_music::artwork::fn the_manifest_declares_it < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::background_music::control::fn every_declared_control_works < P : Plugin + Music + Control + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::background_music::control::fn the_manifest_declares_it < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::background_music::control::fn what_is_playing_is_told < P : Plugin + Music + Control + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::background_music::destinations::fn a_destination_that_is_gone_is_told < P : Plugin + Music + Control + Destinations + Default > (host : fn () -> TestHost < P > ,) -> Checked
+contract::background_music::destinations::fn a_listed_destination_can_be_chosen < P : Plugin + Music + Destinations + Default > (host : fn () -> TestHost < P > ,) -> Checked
+contract::background_music::destinations::fn the_manifest_declares_it < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::background_music::fn a_refusal_keeps_its_meaning < P : Plugin + Music + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::background_music::fn the_manifest_declares_it < P : Plugin + Music + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::background_music::fn what_is_listed_can_be_chosen < P : Plugin + Music + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::background_music::metadata::fn details_belong_to_what_was_asked < P : Plugin + Music + Metadata + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::background_music::metadata::fn the_manifest_declares_it < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::background_music::stream::fn a_track_cut_short_is_a_failure < P : Plugin + Music + Stream + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::background_music::stream::fn a_track_plays_from_any_point < P : Plugin + Music + Stream + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::background_music::stream::fn only_audio_is_played < P : Plugin + Music + Stream + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::background_music::stream::fn the_manifest_declares_it < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::const SHIPPED: [Shipped ; 6]
 contract::fn hold (contract : & str , check : impl FnOnce () -> Checked)
 contract::fn run (contract : & str , check : impl FnOnce () -> Checked) -> Checked
 contract::impl Finding : fmt :: Display
@@ -27,19 +45,22 @@ contract::reading_assistant::fn an_unknown_assistant_is_refused < P : Plugin + D
 contract::reading_assistant::fn questions_quote_the_passage < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
 contract::reading_assistant::fn summaries_quote_the_passage < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
 contract::reading_assistant::fn the_passage_is_never_kept < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+macro __background_music_part
 macro __contract_tests
+macro __export_music
+macro background_music_contract
 macro export
 macro reading_aloud_contract
 macro reading_assistant_contract
 manifest::# [derive (Clone , Copy , Debug , Default , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "UPPERCASE")] pub enum SettingType { # [default] Text , Secret , Boolean , }
 manifest::# [derive (Clone , Debug , Default , PartialEq , Eq)] pub struct Report { pub problems : Vec < String > , pub advice : Vec < String > , }
 manifest::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (deny_unknown_fields)] pub struct SettingSpec { pub key : String , pub label : String , # [serde (default , rename = "type" , skip_serializing_if = "is_default")] pub kind : SettingType , # [serde (default , skip_serializing_if = "std::ops::Not::not")] pub required : bool , # [serde (default , skip_serializing_if = "String::is_empty")] pub help : String , }
-manifest::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Manifest { pub id : String , pub name : String , pub version : String , pub api : i32 , # [serde (default , skip_serializing_if = "is_default")] pub api_minor : i32 , # [serde (default , skip_serializing_if = "String::is_empty")] pub description : String , # [serde (default , skip_serializing_if = "String::is_empty")] pub author : String , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub permissions : Vec < String > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub settings : Vec < SettingSpec > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub provides : Vec < Provided > , # [serde (default , skip_serializing_if = "Option::is_none")] pub service : Option < ServiceSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub data : Option < DataUse > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub reads : Vec < String > , # [serde (default , skip_serializing_if = "Option::is_none")] pub harness : Option < HarnessSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub voice : Option < VoiceSpec > , }
+manifest::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Manifest { pub id : String , pub name : String , pub version : String , pub api : i32 , # [serde (default , skip_serializing_if = "is_default")] pub api_minor : i32 , # [serde (default , skip_serializing_if = "String::is_empty")] pub description : String , # [serde (default , skip_serializing_if = "String::is_empty")] pub author : String , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub permissions : Vec < String > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub settings : Vec < SettingSpec > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub provides : Vec < Provided > , # [serde (default , skip_serializing_if = "Option::is_none")] pub service : Option < ServiceSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub data : Option < DataUse > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub reads : Vec < String > , # [serde (default , skip_serializing_if = "Option::is_none")] pub harness : Option < HarnessSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub voice : Option < VoiceSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub music : Option < MusicSpec > , }
 manifest::const API_MAJOR: i32
 manifest::const API_MINOR: i32
 manifest::const EVENTS_PREFIX: & str
 manifest::const EVENT_KINDS: [& str ; 6]
-manifest::const FIELDS: [& str ; 15]
+manifest::const FIELDS: [& str ; 16]
 manifest::const LIBRARY_READ: & str
 manifest::const NETWORK_PREFIX: & str
 manifest::const STORAGE: & str
@@ -48,12 +69,13 @@ manifest::declared::# [derive (Clone , Copy , Debug , Default , PartialEq , Eq ,
 manifest::declared::# [derive (Clone , Copy , Debug , Default , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "SCREAMING_SNAKE_CASE")] pub enum KeyUse { # [default] Optional , Required , None , }
 manifest::declared::# [derive (Clone , Copy , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "SCREAMING_SNAKE_CASE")] pub enum Payer { Nobody , Owner , Reader , }
 manifest::declared::# [derive (Clone , Copy , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "SCREAMING_SNAKE_CASE")] pub enum SignIn { None , OwnerKey , Reader , }
-manifest::declared::# [derive (Clone , Copy , Debug)] pub struct Declared < 'a > { pub api_minor : i32 , pub permissions : & 'a [String] , pub provides : & 'a [Provided] , pub service : Option < & 'a ServiceSpec > , pub data : Option < & 'a DataUse > , pub reads : & 'a [String] , pub harness : Option < & 'a HarnessSpec > , pub voice : Option < & 'a VoiceSpec > , pub settings : & 'a [& 'a str] , }
+manifest::declared::# [derive (Clone , Copy , Debug)] pub struct Declared < 'a > { pub api_minor : i32 , pub permissions : & 'a [String] , pub provides : & 'a [Provided] , pub service : Option < & 'a ServiceSpec > , pub data : Option < & 'a DataUse > , pub reads : & 'a [String] , pub harness : Option < & 'a HarnessSpec > , pub voice : Option < & 'a VoiceSpec > , pub music : Option < & 'a MusicSpec > , pub settings : & 'a [& 'a str] , }
 manifest::declared::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (deny_unknown_fields)] pub struct Provided { pub contract : String , pub version : u32 , }
 manifest::declared::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct DataUse { pub sends : String , pub to : String , pub kept : String , pub paid_by : Payer , pub sign_in : SignIn , }
 manifest::declared::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct ServiceSpec { pub label : String , # [serde (default)] pub help : String , # [serde (default)] pub key : KeyUse , # [serde (default)] pub key_header : KeyHeader , pub paths : Vec < String > , }
 manifest::declared::const AGENT_HARNESS: & str
-manifest::declared::const CONTRACTS: [(& str , u32) ; 4]
+manifest::declared::const BACKGROUND_MUSIC: & str
+manifest::declared::const CONTRACTS: [(& str , u32) ; 5]
 manifest::declared::const LIBRARY: & str
 manifest::declared::const READING_ALOUD: & str
 manifest::declared::const SERVICE: & str
@@ -75,13 +97,86 @@ manifest::impl Manifest::fn problems (& self) -> Vec < String >
 manifest::impl Manifest::fn to_json (& self) -> String
 manifest::impl Report::fn ok (& self) -> bool
 manifest::impl SettingSpec::fn problems (& self) -> Vec < String >
-manifest::pub use declared :: { CONTRACTS , DataUse , Declared , KeyHeader , KeyUse , Payer , Provided , READING_ALOUD , SERVICE , ServiceSpec , SignIn , VOICE_AGENT , } ;
+manifest::pub use declared :: { BACKGROUND_MUSIC , CONTRACTS , DataUse , Declared , KeyHeader , KeyUse , Payer , Provided , READING_ALOUD , SERVICE , ServiceSpec , SignIn , VOICE_AGENT , } ;
 manifest::pub use harness :: { Argument , HarnessSpec , Launch , ToolServer , Values } ;
+manifest::pub use music :: { MusicCapability , MusicControl , MusicList , MusicPlays , MusicSpec } ;
 manifest::pub use pages :: { Checkbox , Page , VendorChoice , VendorLink , VendorQuestion } ;
 manifest::pub use protocol :: { Guard , Protocol } ;
 manifest::pub use supply :: { LibrarySource , ProgramSignIn , Source , Supply , SupplyLimits } ;
 manifest::pub use terminal :: { OwnerOnly , Phrases , StatusReport , Terminal } ;
+manifest::pub use thinking :: Thinking ;
 manifest::pub use voice :: { ACTIONS , AgentName , MODEL_SETTING , VoiceName , VoiceSpec } ;
+media::# [derive (Debug)] pub struct Media { length : Option < u64 > , before : u64 , ended : bool , incoming : Incoming , }
+media::fn open (path : & str , offset : u64) -> Result < Media , ServiceError >
+media::impl Media::const fn length (& self) -> Option < u64 >
+media::impl Media::fn answer (& self) -> Answer
+media::impl Media::fn read (& mut self) -> Result < Option < Vec < u8 > > , ServiceError >
+music::artwork::const fn exported < T : exports :: Guest > ()
+music::artwork::impl < T : Exports >T : exports :: Guest
+music::artwork::impl < T : Exports >T::fn artwork (id : String , size : u32) -> Result < Option < Picture > , MusicFailure >
+music::artwork::pub use exports :: { Picture , PictureType } ;
+music::artwork::trait Artwork
+music::artwork::trait Artwork::fn artwork (& self , id : & str , size : u32) -> Result < Option < Picture > , MusicFailure >
+music::const LARGEST_PICTURE: usize
+music::const LONGEST_ID: usize
+music::const MOST_ITEMS: u32
+music::control::const fn exported < T : exports :: Guest > ()
+music::control::impl < T : Exports >T : exports :: Guest
+music::control::impl < T : Exports >T::fn control (command : Command , destination : Option < String >) -> Result < () , MusicFailure >
+music::control::impl < T : Exports >T::fn now (destination : Option < String >) -> Result < NowPlaying , MusicFailure >
+music::control::pub use exports :: { Command , NowPlaying , RepeatMode } ;
+music::control::trait Control
+music::control::trait Control::fn control (& self , command : Command , destination : Option < & str >) -> Result < () , MusicFailure >
+music::control::trait Control::fn now (& self , destination : Option < & str >) -> Result < NowPlaying , MusicFailure >
+music::destinations::const fn exported < T : exports :: Guest > ()
+music::destinations::impl < T : Exports >T : exports :: Guest
+music::destinations::impl < T : Exports >T::fn choose (id : String) -> Result < () , MusicFailure >
+music::destinations::impl < T : Exports >T::fn destinations () -> Result < Vec < Destination > , MusicFailure >
+music::destinations::pub use exports :: Destination ;
+music::destinations::trait Destinations
+music::destinations::trait Destinations::fn choose (& self , id : & str) -> Result < () , MusicFailure >
+music::destinations::trait Destinations::fn destinations (& self) -> Result < Vec < Destination > , MusicFailure >
+music::impl AudioFormat::fn from_content_type (content_type : & str) -> Option < Self >
+music::impl MusicFailure : From < ServiceError >
+music::impl MusicFailure::const fn from_status (status : u16 , retry_after : Option < u32 >) -> Option < Self >
+music::impl MusicFailure::fn from (error : ServiceError) -> Self
+music::impl PictureType::fn from_content_type (content_type : & str) -> Option < Self >
+music::metadata::const fn exported < T : exports :: Guest > ()
+music::metadata::impl < T : Exports >T : exports :: Guest
+music::metadata::impl < T : Exports >T::fn describe (ids : Vec < String >) -> Result < Vec < Details > , MusicFailure >
+music::metadata::pub use exports :: Details ;
+music::metadata::trait Metadata
+music::metadata::trait Metadata::fn describe (& self , ids : & [String]) -> Result < Vec < Details > , MusicFailure >
+music::music::const fn exported < T : exports :: Guest > ()
+music::music::impl < T : Exports >T : exports :: Guest
+music::music::impl < T : Exports >T::fn browse (view : View , cursor : Option < String > , limit : u32) -> Result < Page , MusicFailure >
+music::music::impl < T : Exports >T::fn find (id : String) -> Result < Item , MusicFailure >
+music::music::pub use exports :: { Page , View } ;
+music::music::trait Music
+music::music::trait Music::fn browse (& self , view : View , cursor : Option < & str > , limit : u32) -> Result < Page , MusicFailure >
+music::music::trait Music::fn find (& self , id : & str) -> Result < Item , MusicFailure >
+music::pub use artwork :: { Artwork , Picture , PictureType } ;
+music::pub use control :: { Command , Control , NowPlaying , RepeatMode } ;
+music::pub use destinations :: { Destination , Destinations } ;
+music::pub use metadata :: { Details , Metadata } ;
+music::pub use music :: bindings :: wordperch :: plugin :: music_types :: { Item , Kind , MusicFailure } ;
+music::pub use music :: { Music , Page , View } ;
+music::pub use stream :: { AudioFormat , AudioInfo , Stream , Track } ;
+music::stream::# [doc (hidden)] pub struct Opened (RefCell < Box < dyn Track > >) ;
+music::stream::const fn exported < T : exports :: Guest > ()
+music::stream::impl < T : Exports >T : exports :: Guest
+music::stream::impl < T : Exports >T::fn open (track : String , offset : u64) -> Result < exports :: Audio , MusicFailure >
+music::stream::impl Opened : exports :: GuestAudio
+music::stream::impl Opened : std :: fmt :: Debug
+music::stream::impl Opened::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+music::stream::impl Opened::fn info (& self) -> AudioInfo
+music::stream::impl Opened::fn next (& self) -> Result < Option < Vec < u8 > > , MusicFailure >
+music::stream::pub use exports :: { AudioFormat , AudioInfo } ;
+music::stream::trait Stream
+music::stream::trait Stream::fn open (& self , track : & str , offset : u64) -> Result < Box < dyn Track > , MusicFailure >
+music::stream::trait Track
+music::stream::trait Track::fn info (& self) -> AudioInfo
+music::stream::trait Track::fn next (& mut self) -> Result < Option < Vec < u8 > > , MusicFailure >
 pub use bindings :: exports :: wordperch :: plugin :: assistants :: { Passage , Question , Summary } ;
 pub use bindings :: exports :: wordperch :: plugin :: endpoints :: { Request , Response } ;
 pub use bindings :: exports :: wordperch :: plugin :: hooks :: { EventBook , EventChapter , EventHighlight , EventQuiz , HookFailure , ReaderEvent , } ;
@@ -98,7 +193,7 @@ pub use router :: { Handler , Router , match_path } ;
 pub use speech :: { Audio , MOST_TEXT , Reading , SpeechFailure , SpeechRequest , Voice } ;
 pub use text :: java_double ;
 pub use view :: { ButtonStyle , ChoiceOption , TextStyle , ViewNode , limits as view_limits } ;
-service::# [derive (Debug)] pub struct Incoming (host :: Incoming) ;
+service::# [derive (Debug)] pub struct Incoming (pub (crate) host :: Incoming) ;
 service::# [derive (Debug)] pub struct Session (host :: Session) ;
 service::fn connect (path : & str) -> Result < Session , ServiceError >
 service::fn get (path : & str) -> Result < Incoming , ServiceError >
@@ -126,6 +221,7 @@ test_host::impl < P : Plugin + Default >TestHost < P >::fn call (& self , caller
 test_host::impl < P : Plugin + Default >TestHost < P >::fn call_with_body (& self , caller : & Caller , method : Method , path : & str , body : Option < & str > ,) -> Result < Response , CallError >
 test_host::impl < P : Plugin + Default >TestHost < P >::fn chapter_summary (& self , assistant : & str , passage : Passage , language : & str) -> Result < Summary , String >
 test_host::impl < P : Plugin + Default >TestHost < P >::fn deliver (& self , hook : & str , event : ReaderEvent) -> Result < () , HookFailure >
+test_host::impl < P : Plugin + Default >TestHost < P >::fn destination (& self) -> String
 test_host::impl < P : Plugin + Default >TestHost < P >::fn handle (& self , request : Request) -> Result < Response , String >
 test_host::impl < P : Plugin + Default >TestHost < P >::fn logs (& self) -> Vec < Logged >
 test_host::impl < P : Plugin + Default >TestHost < P >::fn lookup (& self , source : & str , query : BookQuery) -> Result < Vec < MetadataCandidate > , String >
@@ -149,6 +245,7 @@ test_host::impl < P : Plugin + Default >TestHost < P >::fn tick (& self , schedu
 test_host::impl < P : Plugin + Default >TestHost < P >::fn voices (& self) -> Result < Vec < Voice > , SpeechFailure >
 test_host::impl < P : Plugin + Default >TestHost < P >::fn with_answer (self , answer : Recorded) -> Self
 test_host::impl < P : Plugin + Default >TestHost < P >::fn with_book (self , book : BookFacts) -> Self
+test_host::impl < P : Plugin + Default >TestHost < P >::fn with_destination (self , id : & str) -> Self
 test_host::impl < P : Plugin + Default >TestHost < P >::fn with_service_answer (self , answer : ServiceAnswer) -> Self
 test_host::impl < P : Plugin + Default >TestHost < P >::fn with_service_fault (self , fault : ServiceFault) -> Self
 test_host::impl < P : Plugin + Default >TestHost < P >::fn with_service_session (self , session : ServiceSession) -> Self
@@ -160,6 +257,7 @@ test_host::impl Restore : Drop
 test_host::impl Restore::fn drop (& mut self)
 test_host::pub struct TestHost < P > { state : Rc < RefCell < State > > , instances : RefCell < BTreeMap < String , Rc < Started < P > > > > , }
 test_host::pub use http :: { Recorded , Sent } ;
+test_host::pub use music :: Listener ;
 test_host::pub use service :: { ServiceAnswer , ServiceFault , ServiceSent , ServiceSession } ;
 text::fn blank (text : & str) -> bool
 text::fn java_double (value : f64) -> String

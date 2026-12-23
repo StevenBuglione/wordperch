@@ -32,8 +32,10 @@ export 'api/models.g.dart'
         VoiceShow,
         VoiceSpeaking,
         VoiceSpeech,
+        VoiceStep,
         VoiceStopped,
         VoiceText,
+        VoiceThinking,
         VoiceTouch,
         VoiceUnclear,
         VoiceWorking;

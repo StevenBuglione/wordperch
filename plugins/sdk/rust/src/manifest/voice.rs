@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use super::protocol::Protocol;
+use super::thinking::Thinking;
 
 pub const ACTIONS: [&str; 9] = [
     "pause", "continue", "back", "forward", "chapter", "return", "bookmark", "note", "undo",
@@ -72,6 +73,8 @@ pub struct VoiceSpec {
     pub functions: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub actions: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thinking: Option<Thinking>,
     pub protocol: Protocol,
 }
 
@@ -181,6 +184,7 @@ mod tests {
             interrupts: true,
             functions: false,
             actions: vec!["bookmark".into()],
+            thinking: None,
             protocol: Protocol::Lines {
                 lines: vec![json!({"type": "ask", "text": "$text"})],
             },

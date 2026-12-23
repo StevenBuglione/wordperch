@@ -159,6 +159,72 @@ The three runs: start-up 35–42 ms, idle RSS 42.4–42.7 MiB, RSS after the loa
 | `GET /api/v2/release` | 0.09 ms | 0.12 ms | 0.15 ms |
 | `GET /api/v2/search` | 0.18 ms | 0.23 ms | 0.27 ms |
 
+## A library of 20,000 books
+
+The four paths of [large libraries](large-libraries.md), before and after the work for [#77](https://github.com/StevenBuglione/wordperch/issues/77), on 2026-12-23. The same benchmark measured both.
+
+```bash
+tools/dev/rust-gate conformance-build
+python3 tests/integration/large_library.py --passes 20   # time; rust-gate large-time
+python3 tests/integration/large_library.py --count       # work per request; rust-gate large-run
+python3 tests/integration/large_library.py --sizes       # reply sizes and each gzip level
+```
+
+- **Library.** 20,000 generated books behind the stand-in Kavita, on loopback. One reader sees all of it, with five books started. A second reader is limited to one library and an age.
+- **Build.** The `gate` profile (release optimisation, without fat LTO). Before is the server of `29d620b81` with the benchmark added.
+- **Transport.** HTTP/1.1 on loopback, one request at a time on one kept connection, timed to the last byte. The timed client doesn't ask for gzip.
+- **Machine.** A builder with 16 threads (Intel Core i7-11700K). Other work shared it: the 1-minute load average was 15 falling to 3 for the run before, and 16 falling to 8 for the run after. Each was measured twice, and these are the calmer runs.
+
+### Time
+
+320 requests for each path. The last column is the p95 of the path's slowest request, which is what the budget is held against.
+
+| Path | Budget | p50 before | p50 after | p95 before | p95 after | Slowest before | Slowest after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Home | 300 ms | 119.7 ms | 15.8 ms | 138.9 ms | 16.7 ms | 138.9 ms | 16.7 ms |
+| Catalog page | 150 ms | 28.7 ms | 28.6 ms | 56.5 ms | 56.2 ms | 62.9 ms | 62.3 ms |
+| Search | 200 ms | 24.9 ms | 11.8 ms | 81.5 ms | 66.5 ms | 87.6 ms | 69.9 ms |
+| Resume | 100 ms | 24.6 ms | 15.9 ms | 27.5 ms | 17.7 ms | 28.3 ms | 18.8 ms |
+
+While a refresh reads 9,000 changed series, with 13 to 15 requests for each path. These samples are small, so their p95 is close to the slowest request.
+
+| Path | Budget | p50 before | p50 after | p95 before | p95 after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Home | 300 ms | **488.0 ms** | 17.3 ms | **508.5 ms** | 19.1 ms |
+| Catalog page | 150 ms | 46.1 ms | 32.6 ms | 68.6 ms | 55.1 ms |
+| Search | 200 ms | 35.1 ms | 13.3 ms | 84.2 ms | 72.7 ms |
+| Resume | 100 ms | 65.3 ms | 49.9 ms | 93.0 ms | 61.2 ms |
+
+Home was over its budget, and one started book took 106 ms to resume. The first sync of the whole library took 138 s before and 40 s after.
+
+### Work per request
+
+The gate's measure, on the main gate's builder (32 threads). Kavita calls didn't change: two for Home, a page and a search, and eight for a resume.
+
+| Path | Requests | Before | After | Ceiling |
+| --- | ---: | ---: | ---: | ---: |
+| Home | 10 | 1,332 M | 163 M | 205 M |
+| Catalog page | 160 | 380 M | 381 M | 475 M |
+| Search | 100 | 358 M | 229 M | 285 M |
+| Resume | 50 | 49 M | 45 M | 56 M |
+
+The server from before the work fails this check for Home and search.
+
+On that builder, with a load average of 28 to 48, the same server before the work had a p95 of 299 ms for Home in one run and 237 ms in the next, and 228 ms and 81 ms for a resume. That is why the gate counts instructions instead of time.
+
+### Compressed replies
+
+Bytes and the shortest of 15 timings for each gzip level, on the 16-thread builder. The server uses level 4.
+
+| Reply | Plain | Level 1 | Level 2 | Level 4 | Level 6 | Level 9 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Home | 73,940 | 13,246 (0.07 ms) | 10,147 (0.12 ms) | 9,617 (0.19 ms) | 9,282 (0.24 ms) | 9,822 (0.46 ms) |
+| A page of books | 7,045 | 2,324 (0.02 ms) | 1,794 (0.02 ms) | 1,712 (0.03 ms) | 1,672 (0.03 ms) | 1,695 (0.04 ms) |
+| Every author | 181,772 | 70,796 (0.45 ms) | 50,226 (0.77 ms) | 47,221 (1.13 ms) | 45,851 (1.41 ms) | 47,966 (2.88 ms) |
+| Every series | 783,228 | 266,127 (1.62 ms) | 192,206 (2.78 ms) | 174,520 (4.12 ms) | 166,410 (5.54 ms) | 172,611 (10.72 ms) |
+
+Home goes out at 13% of its size, a page of books at 24% and the series list at 22%. Search stays plain, at 7 to 10 KB ([why](rust-server.md#compressed-replies)).
+
 ## Notes
 
 - **The Kavita stand-in.** The routes that ask it (a book, its bookmarks, Home, the library) keep a p50 of about 2 to 3 ms, most of it likely the stand-in's Python round trip. Their p95 and p99 stay within a few milliseconds of it.

@@ -72,6 +72,7 @@ impl wordperch_http::Services for Wired {
     type ReadingFeedback = wordperch_reading::Reading<wordperch_library::Library>;
     type ReadingForget = wordperch_reading::Reading<wordperch_library::Library>;
     type ReadingInbox = wordperch_reading::Reading<wordperch_library::Library>;
+    type ReadingMusic = wordperch_reading::Reading<wordperch_library::Library>;
     type ReadingMarks = wordperch_reading::Reading<wordperch_library::Library>;
     type ReadingPosition = wordperch_reading::Reading<wordperch_library::Library>;
     type ReadingPrepared = wordperch_reading::Reading<wordperch_library::Library>;
@@ -96,6 +97,7 @@ impl wordperch_http::Services for Wired {
     type PluginHost = wordperch_plugins::Host;
     type PluginRegistries = wordperch_plugins::registry::Registries;
     type PluginMarket = wordperch_plugins::market::Market;
+    type Music = wordperch_music::Music;
     type SpeechChoices = wordperch_speech::Speech;
     type SpeechConnect = wordperch_speech::Speech;
     type VoiceChoices = wordperch_intelligence::Intelligence;

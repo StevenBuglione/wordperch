@@ -19,6 +19,8 @@ wordperch-folders-api = { path = "../folders-api" }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
 base64 = "0.23"
 bytes = "1"
+# Long JSON replies (#77), with the zlib the rest of the server uses.
+flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs"] }
 # The voice socket's two halves (M8 slice 8).
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 getrandom = "0.4"
@@ -51,6 +53,7 @@ wordperch-store = { path = "../store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 wordperch-net = { path = "../net" }
 zeroize = "1.9"
+wordperch-music-api = { path = "../music-api" }
 wordperch-speech-api = { path = "../speech-api" }
 wordperch-voice-api = { path = "../voice-api" }
 wordperch-study-api = { path = "../study-api" }
@@ -78,6 +81,7 @@ wordperch-jobs = { path = "../jobs" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 tower = { version = "0.5", features = ["util"] }
 wordperch-study = { path = "../study" }
-wordperch-testkit = { path = "../testkit" }
+wordperch-testkit = { path = "../testkit", features = ["clock"] }
 wordperch-accounts = { path = "../accounts" }
+wordperch-music = { path = "../music" }
 wordperch-speech = { path = "../speech" }

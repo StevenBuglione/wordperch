@@ -1,9 +1,9 @@
 {
   "id": "wordperch-antigravity",
   "name": "Antigravity",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "api": 2,
-  "apiMinor": 2,
+  "apiMinor": 3,
   "description": "Answers with Google's own Antigravity CLI in WordPerch's sandbox, with each reader's own Google account.",
   "author": "WordPerch",
   "permissions": [],
@@ -23,6 +23,7 @@
   "harness": {
     "program": "antigravity",
     "task": {
+      "thinking": "SUMMARY",
       "arguments": [
         "acp",
         "--disable-telemetry",

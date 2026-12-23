@@ -41,13 +41,31 @@ On a phone, a page's content scrolls from the top edge of the screen to the bott
 - Tapping the tab that is already open, or the clock on an iPhone, takes the page to its top through `climb` in `lib/reader/climb.dart`. It moves the first upright list in view, except in an open book, where `KeepsPlace` protects the reader's place. While the bar is folded, the first tap unfolds it.
 - The clock, signal and battery turn light or dark to suit what is behind them. `ClockInk` looks at four spots on every frame it draws. A surface that isn't the page's own colour has to say what it is: `ToneGround` for a plain colour, `Grounded` with a `PictureGround` for a cover. The system allows one colour for the whole row, so `clockInk` picks the one that reads at more of the spots.
 
-The open book keeps its fade above the reading timeline, because the print there isn't a list passing under a bar. The listening guide has none: its controls and its X-Ray panel are glass.
+The open book follows the same rule on an upright phone, and so does the listening guide.
 
-`test/bar_background_test.dart` opens the phone pages in every appearance, at rest and scrolled. It fails if anything is painted there, or if a page stops short of either edge of the screen. Add a new phone page to it.
+- `PhoneReadingPage` (`lib/reader/phone_reading_page.dart`) draws the page and its controls. A book opens with the controls showing, so the reader sees where they are. Scrolling down hides all of them: Back, the title, the bookmark, More and the dock. A tap or a short scroll back up brings them back. The distances are the tab bar's, from `DockScroll`. In Pages, turning a page or a tap hides them, and a tap brings them back.
+- With the controls hidden, a page shows only the book. The one exception is a reader's own choice: with **Settings → Reading → Show progress in the player** on, the percentage floats in a small piece of glass.
+- `PhoneClock` (`lib/ui/phone_clock.dart`) hides the phone's clock and status icons with the controls, and shows them again with the controls, under a sheet and on leaving the page. Hiding them changes the safe area on some phones, so `PhoneReadingPage` keeps the tallest top inset it has seen for that screen size. The print doesn't move.
+- The controls stay while a screen reader is on (`accessibleNavigation`), and while a question about a passage is open. When hidden they stay in the accessibility tree and in the Tab order. Moving the keyboard to one of them brings them all back.
+- When the chapter scrolls, `PageRoom` gives `PageBody` the whole screen and says how much space to leave before the first line and after the last. The end of the chapter stops above the dock.
+- In Pages, nothing passes under a bar. `pageBottomInset` always reserves the dock's height, so a page holds the same lines whether the controls are shown or not.
+- The progress line and percentage sit inside the dock.
 
-`test/page_tops_test.dart` opens every phone page, sheet and menu listed in `test/support/phone_pages.dart` in the running application with sample books, a 59-point status bar and a 34-point home indicator. At rest the first content must start below the title and buttons. At the end of the scroll the last content must clear the bottom bar. `page_tops_small_test.dart` repeats this at 375 by 667 and `page_tops_large_text_test.dart` at twice the text size. A final check reads the source of `lib/reader` and fails when a class builds a page that no entry opens, so add each new page to the list, or to `unopened` with the reason. That check recognizes the shared page frames. It can't see a sheet or full-screen view built from other widgets, so add those by hand.
+An upright tablet, a phone on its side and a wide browser still use the older shading behind their page controls.
 
-Set `PAGE_PICTURES` to a folder to save each page at rest, scrolled and at its end. Set `PAGE_APPEARANCE=PAPER` for the light appearance.
+`test/bar_background_test.dart` opens the phone pages in every appearance, at rest and scrolled. It fails if anything is painted there, or if a page stops short of either edge of the screen. Add a new phone page to it. `test/reading_edges_test.dart` does the same for the open book in both layouts, at two widths and two text sizes, and checks that no line rests under the dock. `test/reading_controls_test.dart` checks hiding and showing the controls, the clock, the keyboard, a screen reader and Back.
+
+`test/page_tops_test.dart` opens every phone page, sheet and menu listed in `test/support/phone_pages.dart` in the running application with sample books, a 59-point status bar and a 34-point home indicator. At rest the first content must start below the title and buttons. At the end of the scroll the last content must clear the bottom bar. `page_tops_small_test.dart` repeats this at 375 by 667 and `page_tops_large_text_test.dart` at twice the text size. Each of the three has a `_light_test.dart` twin for the light appearance, in its own file so that `flutter test` runs them side by side. A final check reads the source of `lib/reader` and fails when a class builds a page that no entry opens, so add each new page to the list, or to `unopened` with the reason. That check recognizes the shared page frames. It can't see a sheet or full-screen view built from other widgets, so add those by hand.
+
+Set `PAGE_PICTURES` to a folder to save each page at rest, scrolled and at its end, and run the `_light_test.dart` file for the light appearance.
+
+A cover that is loading or missing shows the book's title on a plain cover. On a phone those words are part of the picture, so they keep their size at large text. The title beside the cover grows instead.
+
+## Screen readers behind a sheet
+
+Flutter 3.50.3 and 3.50.4 can throw `Null check operator used on a null value` in `PipelineOwner.flushSemantics` when a sheet, dialog or menu covers a page. It involves a button scrolled out of sight on the covered page, and depends on what else on that page changes in the same frames, so it comes and goes with timing. Only a phone with a screen reader or another accessibility service on runs that code. That frame's news for the screen reader is then lost. Flutter fixed it in [flutter/flutter#192724](https://github.com/flutter/flutter/pull/192724), which isn't in a stable release yet.
+
+`SteadySemantics` in `lib/ui/steady_semantics.dart` finishes such a frame straight away, for every sheet, dialog and menu. It keeps the identity of each item, so a screen reader stays where it was. Every entry point of the reader starts with `SteadyBinding.ensureInitialized()`. `test/steady_semantics_test.dart` opens two sheets that set it off. It also fails once Flutter no longer needs the help. Delete `SteadySemantics` then.
 
 Playwright's WebKit on Linux shows each WebGL frame only when the next one is drawn. With Reduce Motion on, a page that changes in a single frame therefore looks stale there until the next input. A plain WebGL page without Flutter does the same, so draw another frame before a WebKit screenshot, as `study_home.py` does.
 

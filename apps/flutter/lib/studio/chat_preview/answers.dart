@@ -50,6 +50,15 @@ ScriptedAnswer scriptedAnswer(String question, Json? book) {
       next: const ['I don’t know, tell me'],
     );
   }
+  if (gate && asks(['pilot'])) {
+    return (
+      steps: ['Checking your answer'],
+      body:
+          'That’s right.\n\nJory found two sheets in the box, one for each of them. He hasn’t said which one Mara is holding.\n\nNext question. What is missing from the river that her map still shows?',
+      cited: null,
+      next: const [],
+    );
+  }
   if (asks(['map', 'bridge', 'river'])) {
     return (
       steps: ['Searching the book', 'Reading chapter 1'],

@@ -55,7 +55,7 @@ pub fn book(db: &Connection, connection: &str, id: &str) -> rusqlite::Result<Opt
     use rusqlite::OptionalExtension as _;
     db.query_row_cached(
         &format!(
-            "SELECT {BOOK_COLUMNS}, b.age_rating {JOINED} WHERE b.book_id=? AND b.connection_id=? ORDER BY b.copy_id LIMIT 1"
+            "SELECT {BOOK_COLUMNS}, b.age_rating {JOINED} WHERE b.book_id=? AND +b.connection_id=? ORDER BY b.copy_id LIMIT 1"
         ),
         [id, connection],
         |r| read_book(r, 21),

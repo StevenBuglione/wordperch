@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import '../data/api.dart';
+import '../domain/store_build.dart';
 
 Api fixture({
   Future<http.Response?> Function(http.Request)? intercept,
@@ -13,6 +14,7 @@ Api fixture({
   bool ask = true,
   bool tv = false,
   bool strict = true,
+  bool store = storeBuild,
   List<Json> entries = const [],
   http.Client Function(http.Client)? wrap,
 }) {
@@ -75,6 +77,7 @@ Api fixture({
   return Api(
     Uri.parse('https://example.test'),
     isDisplay: tv,
+    powers: PluginPowers(store: store),
     client: (wrap ?? (client) => client)(
       MockClient((r) async {
         final reply = await intercept?.call(r);

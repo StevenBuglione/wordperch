@@ -3,12 +3,13 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
-use wordperch_harness_api::{Conversation, Input, Output, WorkState};
+use wordperch_harness_api::{Conversation, Input, Output, Thinking, WorkState};
+use wordperch_intelligence::providers::desk::sharing;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
-use wordperch_intelligence_api::providers::turns::{ToolFn, Turn, Turns as _};
+use wordperch_intelligence_api::providers::turns::{Turn, Turns as _};
 use wordperch_intelligence_api::rules::scope::Scope;
-use wordperch_intelligence_api::voice::session::{Incoming, Limits, Outgoing, Reading, SessionCalls as _, Wire};
-use wordperch_intelligence_api::voice::{self, Opening};
+use wordperch_intelligence_api::voice::session::{Ahead, Incoming, Limits, Outgoing, Reading, SessionCalls as _, Wire};
+use wordperch_intelligence_api::voice::{self, Opening, VoiceCalls as _};
 use wordperch_voice_api::{Abilities, About, Behind, Codes, Opened, Payer, Pending, Refusal, Talking, VoiceAgent};
 
 use super::*;
@@ -43,6 +44,7 @@ impl Mouth {
                 interrupts: true,
                 hands_off: !alone,
                 tools: alone,
+                thinking: if alone { Thinking::Steps } else { Thinking::Summary },
                 ..Abilities::default()
             },
             lines: Mutex::new(Some(lines)),
@@ -91,7 +93,6 @@ impl VoiceAgent for Mouth {
 
     fn open<'a>(&'a self, reader: &'a str, talk: Conversation, behind: Option<Behind>) -> Pending<'a, Opened> {
         let behind = behind.unwrap();
-        let used: ToolFn = Arc::new(|_| {});
         let turn = Turn {
             reader: reader.to_owned(),
             book: behind.book,
@@ -102,6 +103,7 @@ impl VoiceAgent for Mouth {
             spoken: true,
         };
         let desk = super::super::super::ai_turns::Desk(Arc::downgrade(&self.api));
+        let used = sharing(&turn);
         self.opened.send((desk.open(turn, used).token, talk)).unwrap();
         let lines = self.lines.lock().unwrap().take().unwrap();
         let talking: Box<dyn Talking> = Box::new(Lines(lines, self.said.clone()));
@@ -193,9 +195,14 @@ fn scope(db: &rusqlite::Connection, book: &str) -> Scope {
     <Tested as Services>::AiScope::read_scope::<crate::Ports<Tested>>(db, "r1", "e1", book).unwrap()
 }
 
+fn ahead(db: &rusqlite::Connection) -> Ahead {
+    <Tested as Services>::AiVoice::ahead::<crate::Ports<Tested>>(db, "r1", "e1").unwrap()
+}
+
 impl<W: Stage> Spoken<W> {
     async fn saving(world: W, thread: Option<&str>) -> Self {
-        let mut asked = json!({"type": "open", "bookId": LANTERN, "numbered": true, "live": true, "saves": true});
+        let mut asked =
+            json!({"type": "open", "bookId": LANTERN, "numbered": true, "live": true, "saves": true, "thinks": true});
         asked["thread"] = json!(thread);
         let Opening::Open(asked) = voice::opening(Some(&asked.to_string())) else {
             panic!("opens")
@@ -212,18 +219,18 @@ impl<W: Stage> Spoken<W> {
         let (say, said) = mpsc::unbounded_channel();
         let (open, mut opened) = mpsc::unbounded_channel();
         let agent = Mouth::new(world.api(), lines, say, open, alone);
-        let read = book.map(|book| scope(world.db(), book));
+        let (read, ahead) = book.map(|book| (scope(world.db(), book), ahead(world.db()))).unzip();
         let place = read.as_ref().and_then(|read| read.up_to);
         let past = match &asked {
-            Some(asked) => Some(
-                Box::pin(chat::past(world.api(), "r1", asked, place, &agent))
-                    .await
-                    .ok()
-                    .unwrap(),
-            ),
+            Some(asked) => {
+                let past = Box::pin(chat::past(world.api(), "r1", asked, place, &agent));
+                past.await.ok()
+            }
             None => None,
         };
+        assert_eq!(past.is_some(), asked.is_some());
         let (saves, earlier, model) = past.map_or_default(|past| (past.saves, past.earlier, past.model));
+        let thinks = asked.as_ref().is_none_or(|asked| asked.thinks);
         let remembers = book.is_some() && asked.as_ref().is_some_and(|asked| asked.saves);
         let thread = asked.and_then(|asked| asked.thread);
         let mut talk = Talk::<Tested> {
@@ -237,11 +244,13 @@ impl<W: Stage> Spoken<W> {
             title: book.map_or_else(String::new, |_| "The Lantern".into()),
             passage: String::new(),
             read,
+            ahead: ahead.unwrap_or_default(),
             saves,
             thread,
             earlier,
             model,
             shows: true,
+            thinks,
             spoken: true,
             language: "en".into(),
             voice: None,
@@ -519,6 +528,7 @@ mod alone;
 mod private_books;
 mod remembering;
 mod saving;
+mod thinking;
 
 impl World {
     fn reading() -> Self {

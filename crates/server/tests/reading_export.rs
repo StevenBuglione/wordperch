@@ -155,7 +155,11 @@ fn an_empty_account_exports_every_file() {
             .1
             .starts_with("{\n    \"format\": \"wordperch-reader-archive\",\n    \"version\": 1,")
     );
-    assert!(unzipped[6].1.ends_with("    \"goals\": null,\n    \"shelves\": []\n}"));
+    assert!(
+        unzipped[6]
+            .1
+            .ends_with("    \"goals\": null,\n    \"shelves\": [],\n    \"music\": []\n}")
+    );
 }
 
 #[test]

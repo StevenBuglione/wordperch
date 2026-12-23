@@ -51,6 +51,14 @@ class PlainCover extends StatelessWidget {
     final portrait = d.mobile && !d.short;
     final small = portrait && width < 60;
     final tone = Tones.of(context);
+    final words = text(
+      small ? initial(title) : title,
+      small ? width * .5 : size,
+      book: true,
+      lines: 5,
+      height: 1.15,
+      color: portrait ? tone.ink : muted,
+    );
     return Container(
       padding: EdgeInsets.all(width * .10),
       alignment: small ? Alignment.center : Alignment.bottomLeft,
@@ -66,14 +74,7 @@ class PlainCover extends StatelessWidget {
               )
             : null,
       ),
-      child: text(
-        small ? initial(title) : title,
-        small ? width * .5 : size,
-        book: true,
-        lines: 5,
-        height: 1.15,
-        color: portrait ? tone.ink : muted,
-      ),
+      child: d.mobile ? MediaQuery.withNoTextScaling(child: words) : words,
     );
   }
 }
@@ -317,6 +318,9 @@ class BookLight extends StatelessWidget {
                         detailsScroll: detailsScroll,
                         immediate: immediate,
                         spotlight: spotlight,
+                        ground: navigation && mobile
+                            ? Tones.of(context).navigationCanvas
+                            : base,
                       ),
                     );
                   },

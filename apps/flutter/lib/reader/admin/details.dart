@@ -4,6 +4,7 @@ import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
 import 'common.dart';
 import 'health.dart';
+import 'update_steps.dart';
 
 class OwnerDetails extends StatelessWidget {
   const OwnerDetails(this.api, {super.key});
@@ -28,6 +29,7 @@ class OwnerDetails extends StatelessWidget {
             if (overview['kavitaOrigin'] case final String origin)
               _Copyable('Kavita', origin),
           ]),
+          UpdateSteps(api),
           ServerHealthGroup(overview),
           PhoneGroup(
             [

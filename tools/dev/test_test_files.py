@@ -1,0 +1,95 @@
+"""Every test file is run by the gate or listed with a reason, and the runner notices a test that didn't run."""
+import pathlib
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
+import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no keyring (#163).
+import os
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+PASSES = "import unittest\nclass T(unittest.TestCase):\n    def test_it(self):\n        pass\n"
+SKIPS = PASSES.replace("    def", "    @unittest.skip('no')\n    def")
+
+
+class TestFilesTests(unittest.TestCase):
+    def setUp(self):
+        scratch = TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        (self.root / "tools/dev").mkdir(parents=True)
+        shutil.copy2(ROOT / "tools/dev/test-files", self.root / "tools/dev/test-files")
+        self.write("tests/integration/test_one.py", PASSES)
+        self.table("")
+
+    def write(self, name, text):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def table(self, text):
+        self.write("tests/gate.toml", text)
+
+    def call(self, *arguments):
+        done = subprocess.run([self.root / "tools/dev/test-files", *arguments], capture_output=True, text=True, timeout=60,
+                              env={**os.environ, "GIT_CEILING_DIRECTORIES": str(self.root.parent)})
+        return done.returncode, done.stdout + done.stderr
+
+    def test_this_repository_leaves_no_test_file_out(self):
+        done = subprocess.run([ROOT / "tools/dev/test-files", "check"], capture_output=True, text=True, timeout=60)
+        self.assertEqual(0, done.returncode, done.stderr)
+
+    def test_a_new_python_test_runs_without_being_listed(self):
+        self.write("tools/dev/test_two.py", PASSES)
+        code, output = self.call("run")
+        self.assertEqual(0, code, output)
+        self.assertIn("2 of 2 passed", output)
+
+    def test_a_test_file_nothing_runs_is_refused(self):
+        for name in ("tests/integration/reader_check.py", "apps/flutter/tool/spare_test.dart", "crates/new/src/tests.rs",
+                     "apps/flutter/ios/NewTests/Checks.swift", "apps/flutter/android/app/src/test/BridgeTest.kt"):
+            with self.subTest(name=name):
+                self.write(name, "")
+                code, output = self.call("check")
+                self.assertEqual(1, code)
+                self.assertIn(f"{name} is a test file that nothing runs", output)
+                self.assertEqual(1, self.call("run")[0])
+                (self.root / name).unlink()
+
+    def test_a_list_needs_reasons_and_real_files_and_no_repeats(self):
+        self.write("tests/integration/phone.py", "")
+        listed = '[[by_hand]]\nwhy = "%s"\nfiles = ["tests/integration/phone.py"%s]\n'
+        self.table(listed % ("needs a phone", ""))
+        self.assertEqual(0, self.call("check")[0])
+        for table, problem in ((listed % ("", ""), "has no reason"),
+                               (listed % ("needs a phone", ', "tests/integration/gone.py"'), "matches no test file"),
+                               (listed % ("a", "") + listed % ("b", ""), "2 times")):
+            with self.subTest(problem=problem):
+                self.table(table)
+                code, output = self.call("check")
+                self.assertEqual(1, code)
+                self.assertIn(problem, output)
+
+    def test_a_failure_or_a_file_with_no_tests_fails(self):
+        for text, said in ((PASSES.replace("pass", "self.fail('broken lamp')"), "broken lamp"), ("", "It ran no tests")):
+            with self.subTest(said=said):
+                self.write("tests/integration/test_one.py", text)
+                code, output = self.call("run")
+                self.assertEqual(1, code)
+                self.assertIn(said, output)
+                self.assertIn("failed: tests/integration/test_one.py", output)
+
+    def test_a_skipped_test_is_named_and_fails_where_nothing_else_can_run_it(self):
+        self.write("tests/integration/test_one.py", SKIPS)
+        code, output = self.call("run")
+        self.assertEqual(0, code, output)
+        self.assertIn("1 skipped here", output)
+        self.table('clone = ["tests/integration/test_one.py"]\n')
+        self.assertEqual(1, self.call("run", "--clone")[0])
+
+
+if __name__ == "__main__":
+    unittest.main()

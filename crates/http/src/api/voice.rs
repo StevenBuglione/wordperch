@@ -29,6 +29,7 @@ use serde_json::json;
 use socket::Socket;
 use wordperch_intelligence_api::voice;
 use wordperch_intelligence_api::voice::Opening;
+use wordperch_intelligence_api::voice::session::Ahead;
 use wordperch_intelligence_api::voice::session::Incoming;
 use wordperch_intelligence_api::voice::session::Outgoing;
 
@@ -218,11 +219,13 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         title: found.title,
         passage: found.passage,
         read: found.read,
+        ahead: found.ahead,
         saves: past.saves,
         thread: open.thread,
         earlier: past.earlier,
         model: past.model,
         shows: open.shows,
+        thinks: open.thinks,
         spoken: open.spoken,
         language: open.language,
         voice: picked.voice,
@@ -347,6 +350,7 @@ struct About {
     title: String,
     passage: String,
     read: Option<Scope>,
+    ahead: Ahead,
 }
 
 async fn fence<S: Services>(api: &Arc<Api<S>>, token: String, open: &voice::Open) -> Result<About, Fence> {
@@ -367,13 +371,19 @@ async fn fence<S: Services>(api: &Arc<Api<S>>, token: String, open: &voice::Open
     } else {
         None
     };
+    let shown = edition.clone().filter(|_| open.shows);
     let (id, href, offset) = (reader.grant.id.clone(), open.href.clone(), open.offset);
-    let (passage, read) = api
+    let (passage, read, ahead) = api
         .db(move |store| {
             store.read(|db| {
                 let passage = S::AiVoice::passage::<Ports<S>>(db, &id, &book, &href, offset)?;
                 let read = edition.map(|edition| S::AiScope::read_scope::<Ports<S>>(db, &id, &edition, &book));
-                Ok((passage, read.transpose()?))
+                let read = read.transpose()?;
+                let ahead = match &shown {
+                    Some(edition) => S::AiVoice::ahead::<Ports<S>>(db, &id, edition)?,
+                    None => Ahead::default(),
+                };
+                Ok((passage, read, ahead))
             })
         })
         .await
@@ -382,5 +392,6 @@ async fn fence<S: Services>(api: &Arc<Api<S>>, token: String, open: &voice::Open
         title: wordperch_core::utf16::take(&title, 200).into_owned(),
         passage,
         read,
+        ahead,
     })
 }

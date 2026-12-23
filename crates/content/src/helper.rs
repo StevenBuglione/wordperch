@@ -56,6 +56,14 @@ pub enum Job {
         extracted: Option<PathBuf>,
         output: PathBuf,
     },
+    AudioTags {
+        files: Vec<PathBuf>,
+    },
+    AudioCover {
+        from: crate::audio::CoverIn,
+        size: u32,
+        output: PathBuf,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -77,6 +85,7 @@ pub enum JobResult {
     PdfPage(crate::pdf::DrawnPage),
     Comic(crate::comic::ComicBook),
     ComicPage(crate::pdf::DrawnPage),
+    Audio(crate::audio::Answer),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

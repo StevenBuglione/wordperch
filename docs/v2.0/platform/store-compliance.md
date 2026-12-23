@@ -21,12 +21,12 @@ to the server's owner.
 
 ## The store build
 
-A build for a store is made with `--dart-define=WORDPERCH_STORE_BUILD=true`. That is the only setting, read by one constant (`storeBuild` in [`marketplace.dart`](../../../apps/flutter/lib/domain/marketplace.dart)). In such a build:
+A build for a store is made with `--dart-define=WORDPERCH_STORE_BUILD=true`. That is the only setting, read by one constant (`storeBuild` in [`store_build.dart`](../../../apps/flutter/lib/domain/store_build.dart)). In such a build:
 
 - Plugins lists what is installed, and an admin can still turn one off or remove it;
-- there is no list of plugins to install, no Get, Update, Go back or upload, no developer switch and no registries, and Settings → Intelligence offers no AI to install;
+- there is no list of plugins to install, no Get, Update, Go back, Allow or upload, and no developer switch. No page offers a registry, for plugins or for AI programs, and Settings → Intelligence offers no AI to install;
 - **Open in browser** opens the Plugins page of the owner's own server. It names no plugin and no price;
-- the code that asks the server to install or update refuses before sending anything.
+- the app's connection to the server refuses every request in [`store_rules.dart`](../../../apps/flutter/lib/data/store_rules.dart) before sending anything. The list covers installing, updating, approving, registries and the developer switch.
 
 Every other build, such as one the owner installs on their own phone, has all of it. `WORDPERCH_STORE_BUILD=true tools/dev/flutter-native android` (or `iphone`) passes the setting. Nothing sets it by default, because no store build has been made. **Whoever makes one must set it.**
 
@@ -87,7 +87,13 @@ to that agent.
 
 ## The check
 
-[`store_build_test.dart`](../../../apps/flutter/test/store_build_test.dart) checks that a store build has no browsing, install, update, upload or developer switch, on its screens and in its requests. Run it with and without the setting. Nothing checks a finished store package yet. Before a store submission, check that a store build:
+[`store_build_test.dart`](../../../apps/flutter/test/store_build_test.dart) checks a store build in three ways:
+
+- It opens every phone page in `test/support/phone_pages.dart`, and every administration page at tablet size, unfolds what is folded, and fails if a page offers to browse, install, update or add a registry. A new page has to join that list, or `page_tops_test.dart` fails.
+- Every admin request about plugins or AI programs must be marked as allowed or left out, and the ones left out are never sent. A new request fails the test until someone decides.
+- Only the files it names may ask for something a store build leaves out.
+
+Run it with and without the setting. Nothing checks a finished store package yet. Before a store submission, check that a store build:
 
 - doesn't depend on a plugin, the plugin host or the server's crates;
 - declares no Wasm runtime, JavaScript engine, web view, script host or compiler;

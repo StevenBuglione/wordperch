@@ -28,7 +28,7 @@ fn functions() -> Vec<VoiceFunction> {
 
 pub(super) fn board(talk: &Talk) -> Arc<Board> {
     let read = talk.read.clone().filter(|_| talk.shows);
-    let book = read.and_then(|read| Book::new(read, &talk.title));
+    let book = read.and_then(|read| Book::new(read, &talk.title, talk.ahead.clone()));
     Arc::new(Board::new(book, talk.shows))
 }
 

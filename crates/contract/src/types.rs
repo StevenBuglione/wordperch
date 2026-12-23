@@ -14,6 +14,7 @@ mod home;
 mod loans;
 mod me;
 mod metadata;
+mod music;
 mod note_drafts;
 mod notebook;
 mod notes;
@@ -143,6 +144,12 @@ pub use metadata::{
     MetadataBatchStatus, MetadataExportRequest, MetadataImportSummary, MetadataJobSummary, MetadataScheduleView,
     MetadataSelectionItem, UpdateMetadataScheduleRequest,
 };
+pub use music::{
+    AdminMusic, AdminMusicSource, BookMusic, BookMusicChange, BookMusicSet, ChapterMusic, MusicAction,
+    MusicCapabilities, MusicChapterChange, MusicChoice, MusicChoiceKind, MusicCommand, MusicDestination,
+    MusicDestinationChoice, MusicDestinations, MusicDetails, MusicFolder, MusicFolderChoice, MusicFollowed, MusicItem,
+    MusicItemKind, MusicPage, MusicPlaying, MusicReaders, MusicRepeat, MusicSource, MusicSources,
+};
 pub use note_drafts::NoteDrafts;
 pub use notebook::{CardGrade, CardReview, DisplayCinemaNote, NotebookPage};
 pub use notes::{
@@ -174,8 +181,8 @@ pub use voice::{
     VoiceAction, VoiceAnswer, VoiceAt, VoiceCancel, VoiceChooseReplies, VoiceClientMessage, VoiceConfirm,
     VoiceConnected, VoiceDenied, VoiceDropped, VoiceEnd, VoiceEnded, VoiceHeard, VoiceListen, VoiceLooking, VoiceOpen,
     VoiceOutcome, VoicePerformed, VoicePlace, VoicePlayed, VoiceQuestion, VoiceReceipt, VoiceReplies, VoiceSaved,
-    VoiceServerMessage, VoiceShow, VoiceSpan, VoiceSpeaking, VoiceStopped, VoiceText, VoiceTouch, VoiceUnclear,
-    VoiceWorking,
+    VoiceServerMessage, VoiceShow, VoiceSpan, VoiceSpeaking, VoiceStep, VoiceStopped, VoiceText, VoiceThinking,
+    VoiceTouch, VoiceUnclear, VoiceWorking,
 };
 
 pub fn register_all(registry: &mut crate::wire::Registry) {
@@ -188,6 +195,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     editions::register(registry);
     notebook::register(registry);
     speech::register(registry);
+    music::register(registry);
     setup::register(registry);
     signed_in::register(registry);
     admin::register_access(registry);

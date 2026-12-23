@@ -19,11 +19,19 @@ pub(crate) fn answered(line: &str) -> Vec<String> {
         "The passage says: ".to_owned(),
         passage.unwrap_or("nothing.").to_owned(),
     ];
+    let thoughts = [("I look for ", false), ("the first passage.", true)];
+    let thoughts = thoughts
+        .iter()
+        .map(|(text, last)| serde_json::json!({"kind": "thought", "text": text, "last": last}));
     let pieces = words
         .iter()
         .map(|text| serde_json::json!({"kind": "piece", "text": text}));
     let done = serde_json::json!({"kind": "done"});
-    pieces.chain([done]).map(|message| message.to_string()).collect()
+    thoughts
+        .chain(pieces)
+        .chain([done])
+        .map(|message| message.to_string())
+        .collect()
 }
 
 fn main() -> ExitCode {

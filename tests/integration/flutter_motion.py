@@ -5,41 +5,28 @@ not presented app frames or physical display latency. No installed app, real
 book, provider, service worker, system keyboard or remote server is used.
 """
 import argparse
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 import json
 from math import ceil
 import os
 from pathlib import Path
 import re
 import shutil
-import sqlite3
 from statistics import median
-from uuid import uuid4
+from time import monotonic, sleep
 
 from playwright.sync_api import expect, sync_playwright
 from flutter_home import SIZES
-from flutter_reader import accessible, button, reading_server
+from flutter_reader import accessible, button, reading_modes, reading_server
 from flutter_startup import sample
 
 
-def fill(db_path, key):
-    """Add scrollable synthetic covers to the disposable catalog."""
-    with closing(sqlite3.connect(db_path)) as db, db:
-        db.execute("PRAGMA foreign_keys=ON")
-        source, = db.execute("SELECT connection_id FROM library_copy WHERE id=?", (key,)).fetchone()
-        db.execute("UPDATE catalog_series SET added_at='2026-09-10' WHERE upstream_id=1")
-        for index in range(2, 62):
-            book = str(uuid4())
-            title = f"Volume {index:02d}"
-            db.execute("INSERT INTO library_series(id) VALUES(?)", (book,))
-            db.execute("""INSERT INTO library_copy(id,work_id,connection_id,upstream_series,link,linked_at)
-                          VALUES(?,?,?,?,'origin',0)""", (book, book, source, str(index)))
-            db.execute("""INSERT INTO catalog_series(connection_id,upstream_id,library_id,name,sort_name,
-                          added_at,changed_at,book_count,seen)
-                          VALUES(?,?,1,?,?,'2025-01-01','2025-01-01',1,1)""", (source, index, title, title.lower()))
-            db.execute("""INSERT INTO catalog_book(connection_id,upstream_series,upstream_chapter,copy_id,
-                          book_id,position,title,sort_title,added_at) VALUES(?,?,?,?,?,1,?,?,'2025-01-01')""",
-                       (source, str(index), str(index), book, book, title, title.lower()))
+def filled(wp, cookie, books):
+    """The disposable library once every synthetic book is indexed, so no measurement shares its time with the sync."""
+    deadline = monotonic() + 60 + books / 10
+    while (wp.request("books", session=cookie)[0].get("counts") or {}).get("all") != books:
+        assert monotonic() < deadline, "The synthetic library did not finish indexing"
+        sleep(.25)
 
 
 def report(values):
@@ -117,6 +104,9 @@ def journey(browser, context, origin, size):
         peaks.append(renderer_peak(browser))
 
     page = enter("library")
+    if width < 600:
+        # A phone's Library opens on its shelves. The whole grid is one step in.
+        tap(button(page, "Books"))
     book = button(page, "The Lantern")
     expect(book).to_be_in_viewport(timeout=15000)
     page.wait_for_timeout(600)
@@ -139,6 +129,7 @@ def journey(browser, context, origin, size):
         expect(button(page, "Display")).to_be_in_viewport(timeout=15000)
     page.wait_for_timeout(500)
     page.mouse.click(width / 2, height * .4)
+    reading_modes(page)
     mode = page.get_by_role("button", name="Focus", exact=True)
     expect(mode).to_be_in_viewport()
     page.wait_for_timeout(400)
@@ -179,12 +170,13 @@ def journey(browser, context, origin, size):
     return stats, max(peaks)
 
 
-def run(engine, preset, runs):
+def run(engine, preset, runs, books):
     size = SIZES[preset]
     for index in range(runs):
         # Use a separate server, browser and HTTP cache each time.
-        with reading_server(separate_libraries=True, setup_data=fill) as (wp, _):
+        with reading_server(separate_libraries=True, series=books) as (wp, _):
             _, cookie = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            filled(wp, cookie, books)
             key, value = cookie.split("=", 1)
             with engine.launch(executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
                                args=["--disable-background-networking", "--enable-unsafe-swiftshader"]) as browser:
@@ -197,7 +189,7 @@ def run(engine, preset, runs):
                 baseline = median(times["idle"])
                 frames = {k: dict(**report(v), skipped=sum(max(0, round(t / baseline)-1) for t in v))
                           for k, v in times.items()}
-                print(json.dumps(dict(preset=preset, run=index+1, cold=cold, warm=warm,
+                print(json.dumps(dict(preset=preset, books=books, run=index+1, cold=cold, warm=warm,
                                       peak_mib=peak, frames=frames)), flush=True)
                 ctx.close()
 
@@ -206,9 +198,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sizes", choices=SIZES, nargs="+", default=["phone", "tablet", "web"])
     parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--books", type=int, default=61, help="How many synthetic books the library holds")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be positive")
+    if args.books < 61:
+        parser.error("--books must be at least 61, enough to scroll at every size")
     with sync_playwright() as pw:
         for preset in args.sizes:
-            run(pw.chromium, preset, args.runs)
+            run(pw.chromium, preset, args.runs, args.books)

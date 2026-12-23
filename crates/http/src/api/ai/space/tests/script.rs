@@ -2,14 +2,16 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, Weak};
 
 use serde_json::{Value, json};
+use tokio::sync::Notify;
 use wordperch_intelligence::providers::accounts::Entry;
 use wordperch_intelligence::providers::readers::ReaderProviders;
 use wordperch_intelligence_api::gate::Usage;
 use wordperch_intelligence_api::providers::task::{Citation, Draft, TaskRequest, TaskResult};
-use wordperch_intelligence_api::providers::turns::Turns as _;
+use wordperch_intelligence_api::providers::turns::{ToolFn, Turns as _, Used};
 use wordperch_intelligence_api::providers::{
     AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Failure, Problem, SignIn,
 };
+use wordperch_intelligence_api::tasks::model::ToolState;
 
 use super::super::super::super::Api;
 use super::super::super::super::ai_turns::Desk;
@@ -19,10 +21,19 @@ use crate::Tested;
 pub(in crate::api) enum Step {
     Call(&'static str, Value),
     Say(Vec<&'static str>),
+    Think(Vec<&'static str>),
+    Private(&'static str),
+    Held(&'static str, Value),
+    Hang,
+    Nothing,
 }
 
 pub(in crate::api) fn say(pieces: &[&'static str]) -> Step {
     Step::Say(pieces.to_vec())
+}
+
+pub(in crate::api) fn think(pieces: &[&'static str]) -> Step {
+    Step::Think(pieces.to_vec())
 }
 
 pub(in crate::api) fn keep(text: &str) -> Step {
@@ -58,6 +69,10 @@ pub(in crate::api) struct Script {
     pub(in crate::api) steps: Mutex<VecDeque<Step>>,
     pub(in crate::api) asked: Mutex<Vec<Asked>>,
     pub(in crate::api) told: Mutex<Vec<Value>>,
+    pub(in crate::api) token: Mutex<String>,
+    pub(in crate::api) reached: Notify,
+    pub(in crate::api) hold: Mutex<Option<std::sync::mpsc::Receiver<()>>>,
+    pub(in crate::api) release: Mutex<Option<std::sync::mpsc::Sender<()>>>,
 }
 
 struct Scripted {
@@ -77,15 +92,66 @@ impl Scripted {
         body["result"]["structuredContent"].clone()
     }
 
+    fn listener(&self, request: &TaskRequest) -> ToolFn {
+        let (used, script) = (Arc::clone(&request.on_tool), Arc::clone(&self.script));
+        Arc::new(move |told: Used| {
+            let running = told.call.state == ToolState::Running;
+            used(told);
+            let held = script.hold.lock().unwrap().take_if(|_| running);
+            if let Some(held) = held {
+                script.reached.notify_one();
+                let _released = held.recv();
+            }
+        })
+    }
+
     async fn step(&self, token: &str, request: &TaskRequest, step: Step) -> String {
         match step {
+            Step::Nothing => String::new(),
+            Step::Private(book) => {
+                let hide = "INSERT INTO ai_book_policy(principal_id,book_id,revision,private) VALUES(?,?,1,1)";
+                let store = self.api.upgrade().unwrap().store().unwrap();
+                let (reader, book) = (request.reader.clone(), book.to_owned());
+                store
+                    .write(|tx| tx.execute(hide, [&reader, &book]).map_err(wordperch_store::Error::from))
+                    .unwrap();
+                String::new()
+            }
+            Step::Hang => {
+                self.script.reached.notify_one();
+                std::future::pending().await
+            }
+            Step::Held(tool, arguments) => {
+                let (release, held) = std::sync::mpsc::channel();
+                *self.script.hold.lock().unwrap() = Some(held);
+                *self.script.release.lock().unwrap() = Some(release);
+                let message = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                    "params": {"name": tool, "arguments": arguments}});
+                let answering = Desk(Weak::clone(&self.api)).answer(format!("Bearer {token}"), message.to_string());
+                drop(tokio::spawn(answering).await);
+                String::new()
+            }
             Step::Say(pieces) => said(request, &pieces),
+            Step::Think(pieces) => {
+                for piece in pieces {
+                    (request.on_reasoning)(piece, true);
+                }
+                String::new()
+            }
             Step::Call(tool, arguments) => {
                 let told = self.call(token, tool, &arguments).await;
                 self.script.told.lock().unwrap().push(told);
                 String::new()
             }
         }
+    }
+}
+
+struct Closing(Desk<Tested>, String);
+
+impl Drop for Closing {
+    fn drop(&mut self) {
+        self.0.close(&self.1);
     }
 }
 
@@ -108,7 +174,10 @@ impl AccountProvider for Scripted {
 
     fn run(&self, request: TaskRequest) -> BoxFuture<'_, Result<TaskResult, Failure>> {
         Box::pin(async move {
-            let opened = Desk(Weak::clone(&self.api)).open(request.turn(), Arc::clone(&request.on_tool));
+            let desk = Desk(Weak::clone(&self.api));
+            let opened = desk.open(request.turn(), self.listener(&request));
+            let _closing = Closing(desk, opened.token.clone());
+            self.script.token.lock().unwrap().clone_from(&opened.token);
             self.script.asked.lock().unwrap().push(Asked {
                 known: request.known.clone(),
                 earlier: request.earlier.iter().map(|turn| turn.text.clone()).collect(),
@@ -117,10 +186,11 @@ impl AccountProvider for Scripted {
             });
             let mut text = String::new();
             let steps: Vec<Step> = self.script.steps.lock().unwrap().drain(..).collect();
+            let silent = steps.iter().any(|step| matches!(step, Step::Nothing));
             for step in steps {
                 text.push_str(&self.step(&opened.token, &request, step).await);
             }
-            if text.is_empty() {
+            if text.is_empty() && !silent {
                 text.push_str(&said(&request, &["As you like."]));
             }
             Ok(TaskResult {

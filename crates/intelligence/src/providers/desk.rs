@@ -5,9 +5,12 @@ use wordperch_agents::bridge::{Bridges, PORT};
 use wordperch_agents::host::NO_ENGINE;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_harness_api::{ToolServer, Tools};
-use wordperch_intelligence_api::providers::turns::{SERVER, ToolFn, Turn, Turns};
+use wordperch_intelligence_api::providers::turns::{SERVER, ToolFn, Turn, Turns, Used};
 
 use super::task::TaskRequest;
+use crate::tasks::model::Part;
+use crate::tasks::store::short;
+use crate::tasks::wire::{Mode, text};
 
 #[derive(Clone)]
 enum Reach {
@@ -57,6 +60,13 @@ impl Drop for Connected {
     fn drop(&mut self) {
         self.turns.close(&self.tools.token);
     }
+}
+
+pub fn sharing(turn: &Turn) -> ToolFn {
+    let Some(live) = turn.live.clone() else {
+        return Arc::new(|_| {});
+    };
+    Arc::new(move |used: Used| live.used(&text(&Part::ToolCall(short(used.call)), Mode::Full)))
 }
 
 impl Desk {

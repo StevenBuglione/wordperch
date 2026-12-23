@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use wordperch_harness::bench::Bench;
 use wordperch_harness::{
-    AgentWork, Conversation, EarlierMessage, Input, Operation, Outcome, Output, Problem, Speaker, Tools, Usage,
+    AgentWork, Conversation, EarlierMessage, Input, Operation, Outcome, Output, Piece, Problem, Speaker, Tools, Usage,
     WorkState,
 };
 
@@ -279,4 +279,63 @@ fn what_the_reader_did_is_told_to_the_agent_behind_without_a_turn() {
     );
     assert_eq!(sent(&bench, "thread/realtime/appendText"), Vec::<Value>::new());
     assert_eq!(bench.refused, Vec::<String>::new());
+}
+
+fn thinks(bench: &mut Bench<Codex>, turn: &str, words: &str) {
+    let delta = json!({"turnId": turn, "itemId": "r1", "delta": words, "summaryIndex": 0});
+    tell(bench, "item/reasoning/summaryTextDelta", delta);
+}
+
+fn thought(text: &str, last: bool) -> Output {
+    Output::Reasoning(Piece {
+        text: text.into(),
+        last,
+    })
+}
+
+#[test]
+fn the_summary_of_its_thinking_arrives_in_pieces_and_the_raw_thinking_never() {
+    let mut bench = opened(asked());
+    let part = |index: u32| json!({"turnId": "w1", "itemId": "r1", "summaryIndex": index});
+    turn(&mut bench, "started", "w1", "inProgress");
+    tell(&mut bench, "item/reasoning/summaryPartAdded", part(0));
+    thinks(&mut bench, "w1", "Looking for ");
+    thinks(&mut bench, "w1", "the key.");
+    tell(&mut bench, "item/reasoning/summaryPartAdded", part(1));
+    thinks(&mut bench, "w1", "Reading on.");
+    let raw = json!({"turnId": "w1", "itemId": "r1", "delta": "secret", "contentIndex": 0});
+    tell(&mut bench, "item/reasoning/textDelta", raw);
+    let done = json!({"turnId": "w1", "item": {"id": "r1", "type": "reasoning", "summary": ["Looking for the key."]}});
+    tell(&mut bench, "item/completed", done);
+    assert_eq!(
+        bench.outputs,
+        [
+            work("w1", WorkState::Started),
+            thought("Looking for ", false),
+            thought("the key.", false),
+            thought("", true),
+            thought("Reading on.", false),
+            thought("", true),
+        ]
+    );
+}
+
+#[test]
+fn thinking_ends_with_the_turn_the_reader_stopped() {
+    let mut bench = opened(asked());
+    asks(&mut bench, "Who has the key?");
+    turn(&mut bench, "started", "w1", "inProgress");
+    thinks(&mut bench, "w1", "Looking.");
+    bench.handle(Input::Interrupt);
+    bench.outputs.clear();
+    thinks(&mut bench, "w1", "Still looking.");
+    asks(&mut bench, "And who is Mara?");
+    turn(&mut bench, "started", "w2", "inProgress");
+    thinks(&mut bench, "w1", "Late.");
+    thinks(&mut bench, "w2", "Someone new.");
+    let thoughts = bench
+        .outputs
+        .iter()
+        .filter(|output| matches!(output, Output::Reasoning(_)));
+    assert_eq!(thoughts.collect::<Vec<_>>(), [&thought("Someone new.", false)]);
 }

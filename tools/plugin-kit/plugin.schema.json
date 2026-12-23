@@ -37,7 +37,7 @@
       "type": "integer",
       "minimum": 0,
       "default": 0,
-      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 2."
+      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 3."
     },
     "description": {
       "type": "string",
@@ -151,7 +151,8 @@
               "library",
               "agent-harness",
               "reading-aloud",
-              "voice-agent"
+              "voice-agent",
+              "background-music"
             ]
           },
           "version": {
@@ -360,6 +361,14 @@
                   }
                 }
               ]
+            },
+            "thinking": {
+              "enum": [
+                "FULL",
+                "SUMMARY",
+                "STEPS"
+              ],
+              "description": "What the program shares of its thinking while it answers. FULL is the model's own thinking, SUMMARY is the provider's summary of it, and STEPS is no words, only the tools it uses. Needs apiMinor 3."
             }
           }
         },
@@ -445,6 +454,14 @@
                   }
                 }
               ]
+            },
+            "thinking": {
+              "enum": [
+                "FULL",
+                "SUMMARY",
+                "STEPS"
+              ],
+              "description": "What the agent behind the voice shares of its thinking. FULL is the model's own thinking, SUMMARY is the provider's summary of it, and STEPS is no words, only the tools it uses. Needs apiMinor 3."
             }
           }
         },
@@ -1583,6 +1600,84 @@
             }
           },
           "additionalProperties": false
+        },
+        "thinking": {
+          "enum": [
+            "FULL",
+            "SUMMARY",
+            "STEPS"
+          ],
+          "description": "What the voice shares of its thinking. FULL is the model's own thinking, SUMMARY is the provider's summary of it, and STEPS is no words, only the tools it uses. Needs apiMinor 3."
+        }
+      }
+    },
+    "music": {
+      "type": "object",
+      "description": "What a background-music plugin can do. WordPerch never calls or offers anything left out, and refuses a package that names something it doesn't export. Such a plugin asks for storage and network: permissions only and provides nothing else, because it never learns what is read.",
+      "additionalProperties": false,
+      "required": [
+        "plays",
+        "lists"
+      ],
+      "properties": {
+        "plays": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "STREAMS",
+              "CONTROLS"
+            ]
+          },
+          "description": "STREAMS sends audio for the reader's own device to play. CONTROLS tells another app or device what to play."
+        },
+        "lists": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "ALBUMS",
+              "PLAYLISTS",
+              "TRACKS"
+            ]
+          },
+          "description": "What a reader can choose from."
+        },
+        "searches": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether it answers a search."
+        },
+        "capabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "ARTWORK",
+              "METADATA",
+              "DESTINATIONS"
+            ]
+          },
+          "description": "ARTWORK sends covers, METADATA the artist, album, length and the like, and DESTINATIONS the places a CONTROLS plugin can play."
+        },
+        "controls": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "PLAY",
+              "PAUSE",
+              "NEXT",
+              "PREVIOUS",
+              "SEEK",
+              "VOLUME",
+              "REPEAT",
+              "SHUFFLE"
+            ]
+          },
+          "description": "What a CONTROLS plugin can tell the player. PLAY and PAUSE are needed."
         }
       }
     }

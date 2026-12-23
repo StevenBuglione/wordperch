@@ -3,8 +3,8 @@ use std::time::Duration;
 
 use serde_json::{Map, Value, json};
 use tokio::sync::{Notify, watch};
-use wordperch_harness_api::WorkState;
-use wordperch_voice_api::{Asked, LiveTool, LiveTools, Pending, Unmet};
+use wordperch_harness_api::{Input, WorkState};
+use wordperch_voice_api::{Asked, LiveTool, LiveTools, Pending, Talking, Unmet};
 
 use super::stage::{self, Book, Stage, Touched};
 
@@ -78,6 +78,18 @@ impl Board {
         std::mem::take(&mut self.state().frames)
     }
 
+    pub(super) async fn tell_refused(&self, talking: &mut dyn Talking) {
+        let refused = self.state().stage.refused();
+        let (asked, quiet): (Vec<_>, Vec<_>) = refused.into_iter().partition(|one| one.asks);
+        for refused in quiet {
+            talking.say(Input::Noticed(refused.words)).await;
+        }
+        for refused in asked {
+            let (call, text) = (refused.call, refused.words);
+            talking.say(Input::Returned { call, text }).await;
+        }
+    }
+
     pub(super) fn shows(&self) -> bool {
         self.state().stage.ready()
     }
@@ -121,8 +133,8 @@ impl Board {
         self.change(|state| state.stage.sounds(answer, bytes));
     }
 
-    pub(super) fn called(&self, answer: u32, name: &str, arguments: &str) {
-        self.change(|state| state.stage.called(answer, name, arguments));
+    pub(super) fn called(&self, answer: u32, asked: (&str, &str), arguments: &str) {
+        self.change(|state| state.stage.called(answer, asked, arguments));
     }
 
     pub(super) fn worked(&self, now: WorkState) {
@@ -155,13 +167,20 @@ impl Board {
 }
 
 impl State {
+    const fn working(&self) -> bool {
+        self.working && !self.cut
+    }
+
     fn turned(&mut self) {
         self.stage.turned();
         self.forget();
     }
 
     fn forget(&mut self) {
-        self.frames.retain(|frame| frame["type"] != "show");
+        self.frames.retain(|frame| {
+            let kind = frame["type"].as_str().unwrap_or_default();
+            !["show", "thinking", "step"].contains(&kind)
+        });
     }
 }
 
@@ -194,7 +213,7 @@ impl LiveTools for Board {
     fn opened(&self, chapter: i64) {
         let tells = self.tells;
         self.change(|state| {
-            if state.cut || !state.working {
+            if !state.working() {
                 return;
             }
             if tells {
@@ -203,6 +222,27 @@ impl LiveTools for Board {
                     .push(json!({"type": "working", "on": true, "chapter": chapter}));
             }
             state.stage.look(Some(chapter));
+        });
+    }
+
+    fn thought(&self, text: &str, summary: bool) {
+        let source = if summary { "summary" } else { "raw" };
+        self.change(|state| {
+            if state.working() && !text.is_empty() {
+                let frame = json!({"type": "thinking", "text": text, "source": source});
+                state.frames.push(frame);
+            }
+        });
+    }
+
+    fn used(&self, step: &str) {
+        let Ok(call) = serde_json::from_str::<Value>(step) else {
+            return;
+        };
+        self.change(|state| {
+            if state.working() {
+                state.frames.push(json!({"type": "step", "call": call}));
+            }
         });
     }
 }
