@@ -99,6 +99,9 @@ const states = {
   'editionStart': 'Another edition without the chapter',
   'owner': 'Sample owner',
   'restricted': 'Ask restricted',
+  'trustedPhone': 'Phone that opens Your server',
+  'newPhone': 'New phone for the admin',
+  'approval': 'Another phone asks',
 };
 const privateJourneys = {'From passage to note'};
 const journeys = <String, List<(String, String, String)>>{

@@ -12,6 +12,7 @@ import 'data/native_session.dart';
 import 'data/offline/book_files_host.dart';
 import 'data/offline/platform_store.dart';
 import 'data/offline/storage.dart';
+import 'data/this_device.dart';
 import 'kit.dart';
 import 'native/account_preview.dart';
 import 'native/background_inbox.dart';
@@ -89,6 +90,7 @@ class _NativeReader extends State<NativeReader> {
     isDisplay: tv,
     personal: accountPreview(address, tv: tv),
     cookies: NativeSession(address.origin, installations.vault),
+    device: thisDevice(tv: tv),
   );
   Future<void> restore() async {
     if (!busy) {

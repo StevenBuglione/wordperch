@@ -1,4 +1,5 @@
 mod admin;
+mod admin_access;
 mod assistant;
 mod auth;
 mod authors;
@@ -26,6 +27,7 @@ mod search;
 mod series;
 mod setup;
 mod showcase;
+mod signed_in;
 mod speech;
 mod voice;
 
@@ -57,6 +59,11 @@ pub use admin::{
     SourceReplacementPreviewArchived, SourceReplacementResult, UsageSpend, UsageSummary, UsageSummaryCostsItem,
     UsageSummaryLimits, WorkMatches, WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem,
     WorkMatchesLinksItemLink, WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
+};
+pub use admin_access::{
+    AdminAccess, AdminApproval, AdminApprovalFinish, AdminApprovalRequest, AdminApprovalRequests, AdminApprovalStatus,
+    AdminDecision, AdminDecisionChoice, AdminDeviceSecret, AdminOpenRequest, AdminTrustRequest, TrustedAdminDevice,
+    TrustedAdminDevices,
 };
 pub use assistant::{
     AssistantActionReceipt, AssistantCandidateOption, AssistantCitation, AssistantTurnRequest, AssistantTurnResponse,
@@ -153,6 +160,10 @@ pub use search::{PersonResult, PersonResultKind, SearchResults};
 pub use series::{SeriesDetail, SeriesGroup, SeriesGroupStatus, SeriesGroups};
 pub use setup::{ClaimRequest, SetupStatus, SetupStatusState};
 pub use showcase::Showcase;
+pub use signed_in::{
+    DeviceName, HouseholdDevice, HouseholdDevices, SessionState, SessionStatus, SignedInDevice, SignedInDeviceKind,
+    SignedInDevices,
+};
 pub use speech::{
     SpeechConsent, SpeechPassage, SpeechService, SpeechServiceChange, SpeechSpeaker, SpeechSpeakers, SpeechVoice,
     SpeechVoices,
@@ -177,6 +188,8 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     editions::register(registry);
     notebook::register(registry);
     speech::register(registry);
+    signed_in::register(registry);
+    admin_access::register(registry);
     voice::agents::register(registry);
     register_sr_to_vo(registry);
     register_wo_to_xr(registry);

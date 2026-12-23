@@ -3226,5 +3226,353 @@
   "marketManageAiHelp": {
     "en": "ChatGPT, Claude and others, under Plugins",
     "es": "ChatGPT, Claude y otras, en Complementos"
+  },
+  "devicesPhone": {
+    "en": "Phone",
+    "es": "Teléfono"
+  },
+  "devicesTablet": {
+    "en": "Tablet",
+    "es": "Tableta"
+  },
+  "devicesBrowser": {
+    "en": "Browser",
+    "es": "Navegador"
+  },
+  "devicesTv": {
+    "en": "TV",
+    "es": "TV"
+  },
+  "devicesUnknown": {
+    "en": "Unknown device",
+    "es": "Dispositivo desconocido"
+  },
+  "devicesNotUsedYet": {
+    "en": "Not used recently",
+    "es": "Sin uso reciente"
+  },
+  "devicesActiveNow": {
+    "en": "Active now",
+    "es": "Activo ahora"
+  },
+  "devicesConnect": {
+    "en": "Connect",
+    "es": "Conectar"
+  },
+  "devicesConnectNamed": {
+    "en": "Connect %1$s?",
+    "es": "¿Conectar %1$s?"
+  },
+  "devicesConnectTvNote": {
+    "en": "Open WordPerch on your TV to see its code.",
+    "es": "Abre WordPerch en tu TV para ver su código."
+  },
+  "devicesThisDevice": {
+    "en": "This device",
+    "es": "Este dispositivo"
+  },
+  "devicesHandhelds": {
+    "en": "Phones and tablets",
+    "es": "Teléfonos y tabletas"
+  },
+  "devicesTvs": {
+    "en": "TVs",
+    "es": "Televisores"
+  },
+  "devicesBrowsers": {
+    "en": "Browsers",
+    "es": "Navegadores"
+  },
+  "devicesOther": {
+    "en": "Other devices",
+    "es": "Otros dispositivos"
+  },
+  "devicesReading": {
+    "en": "Reading %1$s",
+    "es": "Leyendo %1$s"
+  },
+  "devicesReadingNow": {
+    "en": "Reading",
+    "es": "Leyendo"
+  },
+  "devicesSignOutOthers": {
+    "en": "Sign out all other devices",
+    "es": "Cerrar sesión en los demás dispositivos"
+  },
+  "devicesSignOutOthersAsk": {
+    "en": "Sign out all other devices?",
+    "es": "¿Cerrar sesión en los demás dispositivos?"
+  },
+  "devicesSignOutOthersNote": {
+    "en": "Only this device stays signed in. The others delete their saved books the next time they connect.",
+    "es": "Solo este dispositivo seguirá con la sesión iniciada. Los demás eliminarán sus libros guardados la próxima vez que se conecten."
+  },
+  "devicesSignOutOthersDo": {
+    "en": "Sign out",
+    "es": "Cerrar sesión"
+  },
+  "devicesSignedOutOthers": {
+    "en": "Your other devices are signed out",
+    "es": "Se cerró la sesión en tus otros dispositivos"
+  },
+  "devicesNeedsUpdate": {
+    "en": "Update your server to see your devices here.",
+    "es": "Actualiza tu servidor para ver aquí tus dispositivos."
+  },
+  "devicesNotificationsOff": {
+    "en": "Notifications are off on that device",
+    "es": "Las notificaciones están desactivadas en ese dispositivo"
+  },
+  "devicesGone": {
+    "en": "That device is already signed out",
+    "es": "Ese dispositivo ya cerró la sesión"
+  },
+  "devicesRename": {
+    "en": "Rename device",
+    "es": "Cambiar nombre"
+  },
+  "devicesNameTooLong": {
+    "en": "Use up to 60 characters",
+    "es": "Usa 60 caracteres como máximo"
+  },
+  "devicesTest": {
+    "en": "Send a test notification",
+    "es": "Enviar una notificación de prueba"
+  },
+  "devicesTestSent": {
+    "en": "Test sent",
+    "es": "Prueba enviada"
+  },
+  "devicesTestFailed": {
+    "en": "The test couldn’t be delivered",
+    "es": "No se pudo entregar la prueba"
+  },
+  "devicesSignOutNamed": {
+    "en": "Sign out %1$s?",
+    "es": "¿Cerrar sesión en %1$s?"
+  },
+  "devicesSignOutNote": {
+    "en": "Its notifications stop now. It deletes its saved books the next time it connects.",
+    "es": "Sus notificaciones se detienen ahora. Eliminará sus libros guardados la próxima vez que se conecte."
+  },
+  "devicesType": {
+    "en": "Type",
+    "es": "Tipo"
+  },
+  "devicesLastActive": {
+    "en": "Last active",
+    "es": "Última actividad"
+  },
+  "devicesDevice": {
+    "en": "Device",
+    "es": "Dispositivo"
+  },
+  "devicesNotMe": {
+    "en": "It isn’t me",
+    "es": "No soy yo"
+  },
+  "devicesItWasMe": {
+    "en": "It was me",
+    "es": "Fui yo"
+  },
+  "devicesSignedOut": {
+    "en": "Signed out",
+    "es": "Sesión cerrada"
+  },
+  "devicesOf": {
+    "en": "%1$s’s devices",
+    "es": "Dispositivos de %1$s"
+  },
+  "devicesNone": {
+    "en": "No devices signed in",
+    "es": "Ningún dispositivo con sesión iniciada"
+  },
+  "devicesSignOutTheirs": {
+    "en": "%1$s will need to sign in again on this device. Saved books are deleted the next time it connects.",
+    "es": "%1$s tendrá que volver a iniciar sesión en este dispositivo. Los libros guardados se eliminarán la próxima vez que se conecte."
+  },
+  "devicesHouseholdNote": {
+    "en": "You see a name, a type and when it was last used. Never where it is or what is being read.",
+    "es": "Ves un nombre, un tipo y cuándo se usó por última vez. Nunca dónde está ni qué se está leyendo."
+  },
+  "adminDoorFace": {
+    "en": "your face",
+    "es": "tu rostro"
+  },
+  "adminDoorFingerprint": {
+    "en": "your fingerprint",
+    "es": "tu huella digital"
+  },
+  "adminDoorPassword": {
+    "en": "your password",
+    "es": "tu contraseña"
+  },
+  "adminDoorTitle": {
+    "en": "Your server",
+    "es": "Tu servidor"
+  },
+  "adminDoorNote": {
+    "en": "Confirm it’s you to manage your server.",
+    "es": "Confirma que eres tú para administrar tu servidor."
+  },
+  "adminDoorReason": {
+    "en": "Open Your server",
+    "es": "Abrir Tu servidor"
+  },
+  "adminDoorOpenWith": {
+    "en": "Open with %1$s",
+    "es": "Abrir con %1$s"
+  },
+  "adminDoorUsePassword": {
+    "en": "Use your password",
+    "es": "Usar tu contraseña"
+  },
+  "adminDoorUseCode": {
+    "en": "Use a server code",
+    "es": "Usar un código del servidor"
+  },
+  "adminDoorPasswordTitle": {
+    "en": "Your WordPerch password",
+    "es": "Tu contraseña de WordPerch"
+  },
+  "adminDoorContinue": {
+    "en": "Continue",
+    "es": "Continuar"
+  },
+  "adminDoorNeedsPassword": {
+    "en": "This phone can’t confirm it’s you right now. Try again, or use a server code.",
+    "es": "Este teléfono no puede confirmar que eres tú en este momento. Inténtalo de nuevo o usa un código del servidor."
+  },
+  "adminDoorWrongPassword": {
+    "en": "That password isn’t right.",
+    "es": "Esa contraseña no es correcta."
+  },
+  "adminDoorLocked": {
+    "en": "Too many tries. Wait 15 minutes and try again.",
+    "es": "Demasiados intentos. Espera 15 minutos e inténtalo de nuevo."
+  },
+  "adminDoorNotTrusted": {
+    "en": "This phone can’t open Your server any more.",
+    "es": "Este teléfono ya no puede abrir Tu servidor."
+  },
+  "adminDoorAskTitle": {
+    "en": "Approve this phone",
+    "es": "Aprueba este teléfono"
+  },
+  "adminDoorAskNote": {
+    "en": "A device that already opens Your server can approve this one.",
+    "es": "Un dispositivo que ya abre Tu servidor puede aprobar este."
+  },
+  "adminDoorAsk": {
+    "en": "Ask my other device",
+    "es": "Preguntar a mi otro dispositivo"
+  },
+  "adminDoorWaiting": {
+    "en": "Waiting for approval",
+    "es": "Esperando aprobación"
+  },
+  "adminDoorWaitingNote": {
+    "en": "Open WordPerch on your other phone and answer “Is this you?” within five minutes.",
+    "es": "Abre WordPerch en tu otro teléfono y responde «¿Eres tú?» antes de cinco minutos."
+  },
+  "adminApprovalTitle": {
+    "en": "Is this you?",
+    "es": "¿Eres tú?"
+  },
+  "adminApprovalBody": {
+    "en": "Someone signed in to your account wants to open Your server on another device.",
+    "es": "Alguien con la sesión de tu cuenta iniciada quiere abrir Tu servidor en otro dispositivo."
+  },
+  "adminApprovalAccount": {
+    "en": "Account",
+    "es": "Cuenta"
+  },
+  "adminApprovalTime": {
+    "en": "Asked at",
+    "es": "Hora"
+  },
+  "adminApprovalYes": {
+    "en": "Yes, it’s me",
+    "es": "Sí, soy yo"
+  },
+  "adminApprovalNo": {
+    "en": "It isn’t me. Sign it out",
+    "es": "No soy yo. Cerrar esa sesión"
+  },
+  "adminApprovalReason": {
+    "en": "Approve your other device",
+    "es": "Aprobar tu otro dispositivo"
+  },
+  "adminApprovalDone": {
+    "en": "Approved",
+    "es": "Aprobado"
+  },
+  "adminApprovalOver": {
+    "en": "That request has ended. Ask again.",
+    "es": "Esa solicitud terminó. Vuelve a pedirlo."
+  },
+  "adminApprovalRefused": {
+    "en": "Your other device said no.",
+    "es": "Tu otro dispositivo dijo que no."
+  },
+  "adminLinkOffer": {
+    "en": "Next time, open with %1$s",
+    "es": "La próxima vez, abrir con %1$s"
+  },
+  "adminLinkNote": {
+    "en": "Makes the account you read with the admin, so you won’t need a server code on this device.",
+    "es": "Convierte la cuenta con la que lees en administradora, así no necesitarás un código del servidor en este dispositivo."
+  },
+  "adminLinkDone": {
+    "en": "You won’t need a server code here",
+    "es": "Aquí no necesitarás un código del servidor"
+  },
+  "adminLinkPasswordOnly": {
+    "en": "Linked. You’ll open it with your password",
+    "es": "Vinculada. La abrirás con tu contraseña"
+  },
+  "adminLinkNeedsPassword": {
+    "en": "Add a WordPerch password to your account first",
+    "es": "Primero añade una contraseña de WordPerch a tu cuenta"
+  },
+  "adminLinkElsewhere": {
+    "en": "Another account is already the admin",
+    "es": "Otra cuenta ya es la administradora"
+  },
+  "adminTrustedDevices": {
+    "en": "Devices that open Your server",
+    "es": "Dispositivos que abren Tu servidor"
+  },
+  "adminTrustedNone": {
+    "en": "No devices yet",
+    "es": "Aún no hay dispositivos"
+  },
+  "adminTrustedNoneNote": {
+    "en": "No reading account is linked, so opening Your server takes a server code.",
+    "es": "No hay ninguna cuenta de lectura vinculada, así que abrir Tu servidor requiere un código."
+  },
+  "adminTrustedNote": {
+    "en": "Signed in as %1$s. Each one still asks for Face ID, a fingerprint or the password.",
+    "es": "Con la sesión de %1$s. Cada uno sigue pidiendo Face ID, una huella o la contraseña."
+  },
+  "adminTrustedRemove": {
+    "en": "Remove %1$s?",
+    "es": "¿Quitar %1$s?"
+  },
+  "adminTrustedRemoveNote": {
+    "en": "It stays signed in for reading but can’t open Your server.",
+    "es": "Mantiene la sesión para leer, pero no podrá abrir Tu servidor."
+  },
+  "adminUnlinkAccount": {
+    "en": "Unlink account",
+    "es": "Desvincular cuenta"
+  },
+  "adminUnlinkAsk": {
+    "en": "Unlink %1$s?",
+    "es": "¿Desvincular %1$s?"
+  },
+  "adminUnlinkNote": {
+    "en": "Every device will need a server code to open Your server again.",
+    "es": "Todos los dispositivos necesitarán un código para volver a abrir Tu servidor."
   }
 }

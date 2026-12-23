@@ -6,6 +6,7 @@ import 'data/api.dart';
 import 'data/location.dart';
 import 'data/reader_link.dart';
 import 'data/reading_settings.dart';
+import 'data/this_device.dart';
 import 'data/web_history.dart';
 import 'domain/ai_account.dart';
 import 'domain/setup_plan.dart';
@@ -69,7 +70,7 @@ Future<void> startReader({Widget Function(Widget)? wrap}) async {
   WidgetsFlutterBinding.ensureInitialized();
   final style = DeviceStyle(await ReadingSettings.open(null));
   final reader = ReaderApplication(
-    Api(server, client: http.Client()),
+    Api(server, client: http.Client(), device: thisDevice(tv: false)),
     style: style,
     history: history,
     signInCode: result,
