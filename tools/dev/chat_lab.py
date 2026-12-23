@@ -96,7 +96,8 @@ def free_ports(count):
 # ---- Once only ----
 
 class Attempts:
-    """The runs made with each program. A run may be repeated once, and only if nothing can have been sent."""
+    """The runs made with each program. Each approval covers one chat that may have sent something. Under one approval a
+    run may be repeated once, and only if nothing can have been sent."""
 
     def __init__(self, folder):
         self.file = folder / "runs.json"
@@ -104,13 +105,15 @@ class Attempts:
     def _all(self):
         return json.loads(self.file.read_text()) if self.file.exists() else {}
 
-    def begin(self, program):
+    def begin(self, program, approval=1):
         kept = self._all()
         made = kept.setdefault(program, [])
-        require(all(one["sent"] is False for one in made),
-                f"The live chat with {PROGRAMS[program]} was already made. The approval covers one")
-        require(len(made) < 2, f"The live chat with {PROGRAMS[program]} failed twice. Another needs a new approval")
-        made.append({"at": int(time.time()), "sent": False})
+        chats = sum(one["sent"] for one in made)
+        require(chats < approval, f"The live chat with {PROGRAMS[program]} was already made. The approval covers one")
+        require(approval == chats + 1, f"Only {chats} live chats with {PROGRAMS[program]} were made, so this is approval {chats + 1}")
+        tried = sum(one.get("approval", 1) == approval for one in made)
+        require(tried < 2, f"The live chat with {PROGRAMS[program]} failed twice. Another needs a new approval")
+        made.append({"at": int(time.time()), "sent": False, "approval": approval})
         private(self.file, json.dumps(kept, indent=2))
 
     def mark(self, program, sent):
@@ -576,14 +579,14 @@ def load_probe(lab):
         require(done.returncode == 0, "The lab's own probe couldn't be put in its store")
 
 
-def run_chat(lab, program):
+def run_chat(lab, program, approval=1):
     """The three questions of one chat, and what was seen. Stops at the first answer that fails."""
     attempts = Attempts(lab.folder)
     ready = lab.status(program)
     require(ready["state"] == "ready", f"{PROGRAMS[program]} isn't installed in the lab. The owner runs setup first")
     require(ready["signIn"] == "connected", f"The lab has no working {PROGRAMS[program]} sign-in: {ready['signIn']}")
     load_probe(lab)
-    attempts.begin(program)
+    attempts.begin(program, approval)
     tap = Tap(lab.socket, story.SECRET)
     record = {"program": program, "version": ready["installed"], "at": time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime()),
               "model": MODELS[program] or "the program's own", "turns": []}
@@ -785,7 +788,8 @@ def main(arguments=None):
         step = steps.add_parser(name)
         step.add_argument("program", choices=PROGRAMS)
         if name == "run":
-            step.add_argument("--approved", action="store_true", required=True, help="the owner approved this one chat")
+            step.add_argument("--approved", nargs="?", const=1, type=int, required=True, metavar="N",
+                              help="the owner approved this one chat. N counts the owner's approvals, 1 for the first")
     options = parser.parse_args(arguments)
     os.umask(0o077)
     try:
@@ -808,7 +812,7 @@ def main(arguments=None):
             if options.step == "sign-out":
                 print(f"{PROGRAMS[options.program]}: {lab.sign_out(options.program)}")
                 return 0
-            record = run_chat(lab, options.program)
+            record = run_chat(lab, options.program, options.approved)
             show(record)
             return 1 if record.get("problem") else 0
     except Refused as refusal:

@@ -41,6 +41,17 @@ class OnceOnly(TestCase):
             self.attempts.begin("claude")
 
 
+    def test_each_new_approval_covers_exactly_one_more_chat(self):
+        self.attempts.begin("claude")
+        self.attempts.mark("claude", True)
+        with self.assertRaisesRegex(chat_lab.Refused, "this is approval 2"):
+            self.attempts.begin("claude", 3)
+        self.attempts.begin("claude", 2)
+        self.attempts.mark("claude", True)
+        with self.assertRaisesRegex(chat_lab.Refused, "already made"):
+            self.attempts.begin("claude", 2)
+
+
 class Refusals(TestCase):
     def test_the_lab_never_starts_inside_a_test(self):
         for step in (["status"], ["rehearse"], ["run", "claude", "--approved"]):
