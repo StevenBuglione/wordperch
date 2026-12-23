@@ -424,6 +424,6 @@ impl Stage {
         }
         let said = text(touch, "words");
         let fits = !said.is_empty() && check::plain(&said, tools::LONGEST_TOUCH);
-        fits.then(|| Touched::Asked(said))
+        fits.then_some(Touched::Asked(said))
     }
 }

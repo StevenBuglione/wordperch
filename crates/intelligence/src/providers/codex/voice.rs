@@ -111,7 +111,7 @@ impl CodexProvider {
                 typed: true,
                 interrupts: true,
                 functions: false,
-                works: true,
+                hands_off: true,
                 voices: voices.unwrap_or_default(),
                 ..Abilities::default()
             },
@@ -159,14 +159,14 @@ impl CodexVoice {
 
     async fn tools(&self, reader: &str, behind: Option<Behind>) -> Result<Option<Connected>, Failure> {
         let Some(behind) = behind else { return Ok(None) };
-        let live = Arc::clone(&behind.tools);
-        let used: ToolFn = Arc::new(move |call| live.used(&call.tool, &call.input));
+        let used: ToolFn = Arc::new(|_| {});
         let turn = Turn {
             reader: reader.to_owned(),
             book: behind.book,
             thread: behind.thread,
             id: behind.id,
             live: Some(behind.tools),
+            spoken: true,
         };
         let desk = self.provider.0.hosting.desk.take_turn(PROVIDER, turn, used).await;
         desk.map(Some).map_err(|refused| failure(&CodexFailure::from(refused)))
@@ -291,7 +291,7 @@ impl Talking for Live {
                     self.talk.say(Input::Stop).await;
                 }
                 other @ (Input::Line(_) | Input::Exited(_) | Input::Noticed(_) | Input::Returned { .. }) => {
-                    self.talk.say(other).await
+                    self.talk.say(other).await;
                 }
             }
         })

@@ -17,12 +17,12 @@ class PhoneAccountMenu extends StatelessWidget {
     Widget panel(bool quick, VoidCallback change) {
       final rows = quick
           ? [
+              (w.phoneThemeText, Icons.format_size, AccountAction.reading),
               (
-                w.settingsSectionReading,
-                Icons.menu_book_rounded,
-                AccountAction.reading,
+                w.phoneAiVoice,
+                Icons.auto_awesome_outlined,
+                AccountAction.voice,
               ),
-              (w.settingsSectionVoice, Icons.headphones, AccountAction.voice),
               (w.settingsAccount, Icons.person_outline, AccountAction.account),
             ]
           : [

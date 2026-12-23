@@ -9,7 +9,7 @@ String? aiProblem(String code) {
   final known = switch (code) {
     'ai_task_stopped' => 'Stopped. Nothing more will be sent.',
     'ai_model_required' =>
-      'Connect an AI account in Settings, under Intelligence, to use this.',
+      'Connect an AI account in Settings, under AI accounts, to use this.',
     'ai_answer_empty' =>
       'The model didn’t answer this time. Try again or pick another model.',
     'ai_answer_unusable' =>
@@ -19,7 +19,7 @@ String? aiProblem(String code) {
     'book_private_from_ai' =>
       'This book is kept private from AI. Nothing was sent.',
     'intelligence_account_required' || 'provider_not_found' =>
-      'The AI account chosen for this isn’t available any more. Choose another in Settings, under Intelligence.',
+      'The AI account chosen for this isn’t available any more. Choose another in Settings, under AI accounts.',
     'intelligence_limit_daily' =>
       'You’ve reached today’s AI limit. Nothing was sent.',
     'intelligence_limit_monthly' =>
@@ -31,17 +31,17 @@ String? aiProblem(String code) {
     'provider_task_unsupported' =>
       'This model can’t do that in WordPerch. Choose another model.',
     'remote_provider_consent_required' =>
-      'Allow your AI key in Settings, under Intelligence, before WordPerch sends it any text.',
+      'Allow your AI key in Settings, under AI accounts, before WordPerch sends it any text.',
     'openrouter_free_consent_required' =>
-      'Accept the free-models notice in Settings, under Intelligence, first.',
+      'Accept the free-models notice in Settings, under AI accounts, first.',
     'openrouter_spend_limits_required' =>
-      'Set a spending limit for your OpenRouter key in Settings, under Intelligence, first.',
+      'Set a spending limit for your OpenRouter key in Settings, under AI accounts, first.',
     'openrouter_free_busy' ||
     'local_provider_busy' => 'The model is busy. Try again in a moment.',
     'openrouter_credit' =>
       'Your OpenRouter key’s credit is used up. Raise it at openrouter.ai.',
     'openrouter_quota' =>
-      'This could cost more than your limit for one request. Raise it in Settings, under Intelligence.',
+      'This could cost more than your limit for one request. Raise it in Settings, under AI accounts.',
     'local_provider_unavailable' =>
       'The model didn’t answer. Try again in a moment.',
     _ => null,
@@ -53,7 +53,7 @@ String? aiProblem(String code) {
   final (name, plan) = named;
   return switch (code.substring(split + 1)) {
     'signed_out' =>
-      '$name is signed out. Sign in again in Settings, under Intelligence.',
+      '$name is signed out. Sign in again in Settings, under AI accounts.',
     'account' || 'quota' || 'credit' =>
       '$plan won’t answer right now. You may have reached its limit. Check your plan, or try again later.',
     'unavailable' =>

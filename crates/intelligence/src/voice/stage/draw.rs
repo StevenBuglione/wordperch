@@ -282,7 +282,7 @@ impl Artist<'_> {
             nodes.push(json!({"id": name, "name": name, "detail": detail}));
         }
         let there = |name: &str| nodes.iter().any(|node| node.get("id").is_some_and(|id| id == name));
-        let (mut links, mut lines, mut first) = (Vec::new(), Vec::new(), None);
+        let (mut joined, mut lines, mut first) = (Vec::new(), Vec::new(), None);
         for link in &asked.links {
             let (from, to) = (utf16::trim(&link.from), utf16::trim(&link.to));
             if !there(from) || !there(to) || from == to {
@@ -304,14 +304,14 @@ impl Artist<'_> {
                 (false, false) => sentence(&format!("{from} and {to}: {label}")),
             });
             let kind = if link.cause { "cause" } else { "tie" };
-            links.push(json!({"from": from, "to": to, "label": label, "kind": kind, "source": source}));
+            joined.push(json!({"from": from, "to": to, "label": label, "kind": kind, "source": source}));
         }
-        if nodes.len() < 2 || links.is_empty() {
+        if nodes.len() < 2 || joined.is_empty() {
             return Err(wrong("Ties need at least two nodes and one link."));
         }
         let focus = Some(utf16::trim(&asked.focus)).filter(|focus| there(focus));
         let focus = focus.map_or_else(
-            || links.first().and_then(|link| link.get("from")).cloned(),
+            || joined.first().and_then(|link| link.get("from")).cloned(),
             |one| Some(one.into()),
         );
         let title = self.head(&asked.title)?;
@@ -332,7 +332,7 @@ impl Artist<'_> {
             plain: format!("{} {told}", sentence(&title)).trim_start().to_owned(),
             quoted: first,
             data: fields(
-                json!({"title": title, "nodes": nodes, "links": links, "focus": focus.unwrap_or_default(),
+                json!({"title": title, "nodes": nodes, "links": joined, "focus": focus.unwrap_or_default(),
                 "shape": if asked.ring { "ring" } else { "web" }, "blanks": blanks, "lit": lit}),
             ),
         })

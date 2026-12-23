@@ -25,6 +25,7 @@ pub(super) struct Found {
 pub(super) struct Known {
     next: usize,
     quoted: usize,
+    quoting: Option<(usize, usize)>,
     quotes: HashSet<(String, i32)>,
     names: Vec<String>,
     changed: Option<usize>,
@@ -46,7 +47,9 @@ impl Known {
             let (Some(first), Some(last)) = (run.first(), run.last()) else {
                 continue;
             };
-            if self.told < MOST && self.quotes.insert((excerpt.href.clone(), excerpt.start)) {
+            let goes_on = self.quoting == at.checked_sub(1).map(|before| (before, excerpt.passage));
+            self.quoting = Some((at, excerpt.passage));
+            if !goes_on && self.told < MOST && self.quotes.insert((excerpt.href.clone(), excerpt.start)) {
                 self.told += 1;
                 found.push(Found {
                     subject: Subject::Quote(excerpt),
@@ -101,7 +104,7 @@ impl Known {
 
 #[cfg(test)]
 mod tests {
-    use super::super::book::tests::book;
+    use super::super::book::tests::{book, with};
     use super::*;
 
     fn told(found: Vec<Found>) -> Vec<(String, usize)> {
@@ -113,14 +116,18 @@ mod tests {
     }
 
     fn hear(pieces: &[&str], whole: &str) -> Vec<(String, usize)> {
-        let (book, mut known, mut said) = (book(), Known::default(), Said::default());
+        heard(&book(), pieces, whole)
+    }
+
+    fn heard(book: &Book, pieces: &[&str], whole: &str) -> Vec<(String, usize)> {
+        let (mut known, mut said) = (Known::default(), Said::default());
         let mut found = Vec::new();
         for piece in pieces {
             said.hear(piece, false);
-            found.extend(known.hear(&book, &said, false));
+            found.extend(known.hear(book, &said, false));
         }
         said.hear(whole, true);
-        found.extend(known.hear(&book, &said, true));
+        found.extend(known.hear(book, &said, true));
         told(found)
     }
 
@@ -149,6 +156,33 @@ mod tests {
         );
         assert_eq!(found, [("quote 2".to_owned(), 12)]);
         assert_eq!(subjects("he said to her that it was"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn one_long_quote_from_a_long_paragraph_is_shown_once() {
+        let sentence = "He hid the lamp under the narrow stair and told nobody where it was";
+        let long = format!("{}{sentence}. {}", "Rain fell. ".repeat(40), "Wind rose. ".repeat(40));
+        let book = with(&[&long]);
+        let whole = format!("It says {sentence}.");
+        assert_eq!(heard(&book, &[], &whole).len(), 1);
+        let pieces: Vec<&str> = whole.split_inclusive(' ').collect();
+        assert_eq!(heard(&book, &pieces, &whole).len(), 1);
+    }
+
+    #[test]
+    fn a_whole_name_at_the_end_of_a_piece_is_known_at_once() {
+        let gates: Vec<String> = (1..9)
+            .map(|n| format!("Gate {n}: today Jory Vale rang the ferry bell {n} times."))
+            .collect();
+        let book = with(&[&gates.join("\n\n")]);
+        let (mut known, mut said) = (Known::default(), Said::default());
+        said.hear("Let me look at Jory Vale. ", false);
+        assert_eq!(
+            told(known.hear(&book, &said, false)),
+            [("Jory Vale".to_owned(), 15)],
+            "{:?}",
+            book.names()
+        );
     }
 
     #[test]

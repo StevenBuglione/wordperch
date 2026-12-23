@@ -16,6 +16,7 @@ pub struct Turn {
     pub thread: Option<String>,
     pub id: String,
     pub live: Option<Arc<dyn LiveTools>>,
+    pub spoken: bool,
 }
 
 #[derive(Clone, Default, PartialEq, Eq)]

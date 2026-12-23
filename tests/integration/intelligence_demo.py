@@ -1077,6 +1077,7 @@ def fixture_server(*, compare=False):
         base = {"HOME": folder, "PATH": os.environ["PATH"], "LANG": "C.UTF-8"}
         env = dict(base, WORDPERCH_STATE_DIR=str(tmp / "db"), WORDPERCH_ASSETS_DIR=str(tmp / "assets"),
                    WORDPERCH_PLUGINS_DIR=str(tmp / "plugins"), WORDPERCH_WEB_DIR=str(web),
+                   WORDPERCH_SHELF_DIR=str(ROOT / "plugins/shelf"),
                    WORDPERCH_KEY_FILE=str(tmp / "key"), WORDPERCH_BIND_ADDRESS="127.0.0.1",
                    WORDPERCH_PORT=str(port), WORDPERCH_LOCAL_PORT=str(port),
                    WORDPERCH_ALLOW_READER_ADMISSION="true",

@@ -19,6 +19,7 @@ const BUDGET: TurnBudget = TurnBudget {
     whole: 40,
 };
 
+const READS: &str = "get_chapter";
 const TALK: TurnBudget = TurnBudget {
     calls: 24,
     chars: 400_000,
@@ -39,10 +40,11 @@ fn live(tools: &Arc<dyn LiveTools>) -> Live {
     Live {
         tools: listed.collect(),
         call: Arc::new(move |name, arguments| {
-            asked.call(name, arguments).map_err(|unmet| Unmet {
+            let told = asked.call(name, arguments).map_err(|unmet| Unmet {
                 reason: unmet.reason,
                 words: unmet.words,
-            })
+            })?;
+            Ok(serde_json::json!({ "message": told }).to_string())
         }),
     }
 }
@@ -54,6 +56,12 @@ fn plain(value: &Json) -> Option<String> {
         Json::String(text) | Json::Literal(text) => Some(text.clone()),
         Json::Null | Json::Array(_) | Json::Object(_) => None,
     }
+}
+
+fn chapter(event: &ToolEvent) -> Option<i64> {
+    let read = event.tool == READS && event.state == "done";
+    let (_, chapter) = event.args.iter().find(|(name, _)| read && name == "chapter")?;
+    plain(chapter)?.parse().ok()
 }
 
 fn shown<S: Services>(event: ToolEvent) -> ToolCall {
@@ -81,17 +89,27 @@ impl<S: Services> Turns for Desk<S> {
             return Opened::default();
         };
         let live = turn.live.as_ref().map(live);
-        let mut names = S::McpTools::turn_names(turn.book.is_some());
+        let tools = turn.live;
+        let reaches = |book: &str| api.floor.reaches(&turn.reader, book);
+        let acts = turn.book.as_deref().is_some_and(reaches);
+        let mut names = S::McpTools::turn_names(turn.book.is_some(), acts);
         names.extend(live.iter().flat_map(|live| live.tools.iter().map(|tool| tool.name)));
-        let budget = if live.is_some() { TALK } else { BUDGET };
+        let budget = if turn.spoken { TALK } else { BUDGET };
         let asked = TurnFor {
             reader: turn.reader,
             book: turn.book,
             thread: turn.thread,
             turn: turn.id,
             live,
+            spoken: turn.spoken,
+            acts,
         };
-        let listener = Box::new(move |event: ToolEvent| used(shown::<S>(event)));
+        let listener = Box::new(move |event: ToolEvent| {
+            if let Some((tools, chapter)) = tools.as_ref().zip(chapter(&event)) {
+                tools.opened(chapter);
+            }
+            used(shown::<S>(event));
+        });
         let Ok(token) = api.turns.mint(asked, budget, listener) else {
             return Opened::default();
         };

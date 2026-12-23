@@ -35,9 +35,12 @@ class EditionMap {
 
   Place? place(String old, String href, int offset, {bool before = false}) {
     if (offset < (before ? 1 : 0) || offset > old.length) return null;
-    if (!before && offset == old.length) {
-      final same = texts[href];
-      return same == null ? null : (file: href, at: same.length);
+    if (old.isEmpty) {
+      return texts[href]?.isEmpty == true ? (file: href, at: 0) : null;
+    }
+    final left = old.length - offset;
+    if (!before && (left == 0 || offset >= 16 && left < 16)) {
+      return place(old, href, offset, before: true);
     }
     for (final length in [160, 60, 24]) {
       var start = before ? math.max(0, offset - length) : offset;

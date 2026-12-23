@@ -97,11 +97,7 @@ mod tests {
         let mut passages = Vec::new();
         for chapter in 1..=chapters {
             for at in 0..paragraphs {
-                let name = if at % 7 == 3 {
-                    "Later that night Mara saw Jory. "
-                } else {
-                    ""
-                };
+                let name = ["", "Later that night Mara saw Jory. "][usize::from(at % 7 == 3)];
                 let text: Vec<u16> = format!("{}{name}{}", filler.repeat(3), filler.repeat(3))
                     .encode_utf16()
                     .collect();
@@ -133,7 +129,7 @@ mod tests {
         assert_eq!(places, [(1, true), (2, true)]);
         assert_eq!(pages.place(&scope, 10, 0), Some((2, 0.0)));
         assert_eq!(pages.chapters().map(|one| one.number).collect::<Vec<_>>(), [1, 2]);
-        assert!(pages.of(&scope, &names, |name| name == "Corin").is_empty());
+        assert_eq!(pages.of(&scope, &names, |name| name == "Corin").len(), 0);
     }
 
     #[test]

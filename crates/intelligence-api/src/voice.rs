@@ -3,19 +3,39 @@ use crate::config::Config;
 use serde_json::{Map, Value};
 use wordperch_core::db::Db;
 use wordperch_core::utf16;
+pub mod acts;
 pub mod session;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Open {
-    pub book: String,
+pub struct Place {
     pub href: String,
     pub offset: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Receipt {
+    pub id: String,
+    pub kind: String,
+    pub target: String,
+    pub undone: bool,
+    pub undoable: bool,
+}
+
+#[expect(clippy::struct_excessive_bools, reason = "the wire format's own fields")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Open {
+    pub book: Option<String>,
+    pub href: String,
+    pub offset: i32,
+    pub until: Option<i32>,
     pub spoken: bool,
     pub agent: Option<String>,
     pub language: String,
     pub actions: Vec<String>,
     pub numbered: bool,
+    pub tracked: bool,
     pub live: bool,
+    pub shows: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,33 +62,44 @@ pub fn opening(frame: Option<&str>) -> Opening {
     if string(&open, "type").as_deref() != Some("open") {
         return Opening::Denied("invalid_question", first);
     }
-    let Some(book) = string(&open, "bookId").filter(|b| (1..=128).contains(&utf16::utf16_len(b))) else {
+    let numbered = open.get("numbered") == Some(&Value::Bool(true));
+    let live = numbered && open.get("live") == Some(&Value::Bool(true));
+    let named = string(&open, "bookId");
+    let bookless = live && named.is_none();
+    let book = named.filter(|b| (1..=128).contains(&utf16::utf16_len(b)));
+    if book.is_none() && !bookless {
         return Opening::Denied("invalid_question", "No book");
-    };
+    }
     let offset = match open.get("offset") {
         None => -1,
         Some(Value::Object(_) | Value::Array(_)) => return Opening::Dropped,
         Some(value) => primitive(Some(value)).and_then(|v| int_or_null(&v)).unwrap_or(-1),
     };
-    let numbered = open.get("numbered") == Some(&Value::Bool(true));
     Opening::Open(Open {
         book,
         href: string(&open, "href").unwrap_or_default(),
         offset,
+        until: whole(&open, "until"),
         spoken: string(&open, "replies").as_deref() != Some("text"),
         agent: short(string(&open, "agent")),
         language: short(string(&open, "language")).unwrap_or_default(),
-        actions: named(open.get("actions")),
+        actions: listed(open.get("actions")),
         numbered,
-        live: numbered && open.get("live") == Some(&Value::Bool(true)),
+        tracked: open.get("tracked") == Some(&Value::Bool(true)),
+        live,
+        shows: live && open.get("shows") == Some(&Value::Bool(true)),
     })
+}
+
+pub fn whole(object: &Map<String, Value>, name: &str) -> Option<i32> {
+    object.get(name)?.as_i64().and_then(|n| i32::try_from(n).ok())
 }
 
 fn short(text: Option<String>) -> Option<String> {
     text.filter(|text| (1..=MAX_NAME).contains(&text.len()))
 }
 
-fn named(list: Option<&Value>) -> Vec<String> {
+fn listed(list: Option<&Value>) -> Vec<String> {
     let names = list.and_then(Value::as_array).into_iter().flatten();
     names
         .filter_map(|name| name.as_str().map(str::to_owned))
@@ -123,6 +154,8 @@ pub trait VoiceCalls<D: Db, I: Hosts<D>> {
         href: &str,
         offset: i32,
     ) -> Result<String, D::Failure>;
+    fn receipt(db: &D::Conn, reader: &str, id: &str, now: i64) -> Result<Receipt, D::Failure>;
+    fn undo<C: Config<D>>(db: &D::Conn, reader: &str, id: &str, now: i64) -> Result<Receipt, D::Failure>;
 }
 
 pub const NONE: &str = "No voice is set up on this server. The owner can add one in Admin, AI and X-Ray.";

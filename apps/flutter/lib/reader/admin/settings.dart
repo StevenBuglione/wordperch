@@ -5,6 +5,7 @@ import '../i18n/language.dart';
 import '../settings/phone_choice.dart';
 import '../settings/phone_rows.dart';
 import 'common.dart';
+import 'details.dart';
 
 class OwnerSettings extends StatelessWidget {
   const OwnerSettings(this.api, {super.key});
@@ -31,12 +32,6 @@ class OwnerSettings extends StatelessWidget {
       }
 
       const limits = [1, 2, 5, 10, 20, 50, 100];
-      const command = SelectableText(
-        'docker compose exec wordperch wordperch admin recover',
-        style: TextStyle(fontFamily: 'monospace'),
-      );
-      const recovery =
-          'If you lose this browser’s owner session, run this on the server host and enter the code on the setup page.';
       final w = context.words;
       final count = overview['signInCovers'] as int? ?? 0;
       final covers = count > 0
@@ -92,9 +87,14 @@ class OwnerSettings extends StatelessWidget {
               ),
             ], footer: w.clientLoansLast21DaysAndCanBe),
             PhoneGroup(
-              [const Padding(padding: EdgeInsets.all(18), child: command)],
+              [
+                const Padding(
+                  padding: EdgeInsets.all(18),
+                  child: ownerRecovery,
+                ),
+              ],
               title: w.adminOwnerAccess,
-              footer: recovery,
+              footer: ownerRecoveryNote,
             ),
           ],
         );
@@ -148,8 +148,8 @@ class OwnerSettings extends StatelessWidget {
       final recover = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          section(context.words.adminOwnerAccess, recovery),
-          panel([command]),
+          section(context.words.adminOwnerAccess, ownerRecoveryNote),
+          panel([ownerRecovery]),
         ],
       );
       return LayoutBuilder(

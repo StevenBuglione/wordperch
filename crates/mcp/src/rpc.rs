@@ -133,9 +133,16 @@ fn dispatch(caller: Caller<'_>, method: &str, params: &Json) -> Result<Dispatch,
             let asked = params.get("protocolVersion").and_then(Json::content);
             let version = asked.filter(|v| versions(caller).contains(v)).unwrap_or(VERSIONS[0]);
             let instructions = match caller {
-                Caller::Agent { .. } => tools::INSTRUCTIONS,
-                Caller::Turn { book: true, .. } => tools::TURN_INSTRUCTIONS,
-                Caller::Turn { book: false, .. } => tools::OPEN_TURN_INSTRUCTIONS,
+                Caller::Agent { .. } => tools::INSTRUCTIONS.to_owned(),
+                Caller::Turn {
+                    book: true, acts: true, ..
+                } => [tools::TURN_INSTRUCTIONS, tools::ACTS_INSTRUCTIONS].concat(),
+                Caller::Turn {
+                    book: true,
+                    acts: false,
+                    ..
+                } => tools::TURN_INSTRUCTIONS.to_owned(),
+                Caller::Turn { book: false, .. } => tools::OPEN_TURN_INSTRUCTIONS.to_owned(),
             };
             let result = json!({
                 "protocolVersion": version,
@@ -169,7 +176,7 @@ fn dispatch(caller: Caller<'_>, method: &str, params: &Json) -> Result<Dispatch,
 fn offered(caller: Caller<'_>) -> Vec<Tool> {
     match caller {
         Caller::Agent { allow_changes } => tools::agent_tools(allow_changes),
-        Caller::Turn { book, live } => tools::turn_tools(book)
+        Caller::Turn { book, acts, live } => tools::turn_tools(book, acts)
             .into_iter()
             .chain(live.iter().cloned())
             .collect(),
@@ -179,7 +186,7 @@ fn offered(caller: Caller<'_>) -> Vec<Tool> {
 fn callable(caller: Caller<'_>) -> Vec<Tool> {
     match caller {
         Caller::Agent { .. } => offered(caller),
-        Caller::Turn { live, .. } => tools::callable_tools()
+        Caller::Turn { acts, live, .. } => tools::callable_tools(acts)
             .into_iter()
             .chain(live.iter().cloned())
             .collect(),

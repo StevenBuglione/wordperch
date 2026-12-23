@@ -12,11 +12,14 @@ use wordperch_agents::images::ImageFacts;
 use wordperch_agents::runs::AgentRuns;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::service::Engines;
+use wordperch_intelligence::Intelligence;
 use wordperch_intelligence::providers::codex::{CodexProvider, Times, Vault, compact};
 use wordperch_intelligence::providers::hosting::Hosting;
 use wordperch_intelligence::tasks::store::Tasks;
-use wordperch_intelligence::voice::session::Limits;
+use wordperch_intelligence::voice::session::{Limits, Reading};
 use wordperch_intelligence::voice::{self, Incoming, Outgoing, Talk, Wire};
+use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
+use wordperch_intelligence_api::voice::acts::Floor;
 
 #[derive(Debug)]
 pub(crate) struct Socket {
@@ -35,6 +38,7 @@ impl Wire for Socket {
 }
 use wordperch_store::{DATABASE_FILE, Store, migrations};
 use wordperch_testkit::engine::{FakeEngine, Transcript};
+use wordperch_testkit::turns::OneTurn;
 use wordperch_voice_api::VoiceAgent;
 
 pub(crate) const PASSAGE: &str = "Jory keeps the key to the lighthouse, and nobody else knows where it hangs.";
@@ -65,6 +69,8 @@ pub(crate) struct World {
     pub(crate) provider: CodexProvider,
     pub(crate) tasks: Arc<Tasks>,
     pub(crate) image: String,
+    pub(crate) floor: Floor,
+    pub(crate) turns: Arc<OneTurn>,
 }
 
 pub(crate) fn database(dir: &std::path::Path) -> Arc<Store> {
@@ -118,10 +124,11 @@ pub(crate) async fn world() -> World {
         sha256: "00".repeat(32),
         signed: None,
     };
+    let turns = Arc::new(OneTurn::default());
     let hosting = Hosting {
         desk: wordperch_intelligence::providers::desk::Desk::at(
             wordperch_testkit::turns::ADDRESS,
-            wordperch_testkit::turns::OneTurn::shared(),
+            Arc::<OneTurn>::clone(&turns),
         ),
         runtime: Some(runtime),
         verified: Arc::new(move |_| {
@@ -134,7 +141,7 @@ pub(crate) async fn world() -> World {
             Box::pin(async move { Ok(prepare) })
         }),
         runs: Arc::new(AgentRuns::default()),
-        harnesses: wordperch_plugins::harness::Shipped::shared(),
+        harnesses: crate::shelf::harnesses(),
     };
     let times = Times {
         prompt: Duration::from_secs(5),
@@ -152,6 +159,8 @@ pub(crate) async fn world() -> World {
         provider,
         tasks,
         image,
+        floor: Floor::default(),
+        turns,
     }
 }
 
@@ -223,6 +232,16 @@ pub(crate) struct Device {
     pub(crate) session: tokio::task::JoinHandle<()>,
 }
 
+fn unmoved() -> Reading {
+    Reading {
+        href: "c1.xhtml".into(),
+        offset: 0,
+        until: None,
+        tracked: false,
+        signed_in: Arc::new(|| true),
+    }
+}
+
 impl World {
     pub(crate) fn folder(&self) -> &std::path::Path {
         self.dir.path()
@@ -240,11 +259,26 @@ impl World {
     }
 
     pub(crate) fn talk_with(&self, agent: Arc<dyn VoiceAgent>, reader: &str, limits: Limits, numbered: bool) -> Device {
-        self.conversation(agent, reader, limits, (numbered, false))
+        self.talk_reading(agent, reader, limits, numbered, unmoved())
+    }
+
+    pub(crate) fn talk_reading(
+        &self,
+        agent: Arc<dyn VoiceAgent>,
+        reader: &str,
+        limits: Limits,
+        numbered: bool,
+        reading: Reading,
+    ) -> Device {
+        self.conversation(agent, reader, limits, (numbered, false), reading)
     }
 
     pub(crate) fn live_with(&self, agent: Arc<dyn VoiceAgent>, limits: Limits) -> Device {
-        self.conversation(agent, "ann", limits, (true, true))
+        self.conversation(agent, "ann", limits, (true, true), unmoved())
+    }
+
+    pub(crate) fn live_reading(&self, agent: Arc<dyn VoiceAgent>, reading: Reading) -> Device {
+        self.conversation(agent, "ann", Limits::default(), (true, true), reading)
     }
 
     fn conversation(
@@ -253,24 +287,56 @@ impl World {
         reader: &str,
         limits: Limits,
         (numbered, live): (bool, bool),
+        reading: Reading,
     ) -> Device {
-        let (to, incoming) = mpsc::channel(16);
-        let (outgoing, from) = mpsc::channel(16);
-        let talk = Talk {
+        Self::begins(self.asked(agent, reader, limits, (numbered, live), reading))
+    }
+
+    pub(crate) fn shown(&self, agent: Arc<dyn VoiceAgent>, reading: Reading) -> Device {
+        let read = |db: &Connection| Intelligence::read_scope::<Domains>(db, "ann", "e1", "b1");
+        let read = self.store.read(read).unwrap();
+        Self::begins(Talk {
+            read: Some(read),
+            shows: true,
+            ..self.asked(agent, "ann", Limits::default(), (true, true), reading)
+        })
+    }
+
+    fn asked(
+        &self,
+        agent: Arc<dyn VoiceAgent>,
+        reader: &str,
+        limits: Limits,
+        (numbered, live): (bool, bool),
+        reading: Reading,
+    ) -> Talk {
+        Talk {
             tasks: Arc::clone(&self.tasks),
             agent,
             reader: reader.into(),
-            book: "b1".into(),
+            book: Some("b1".into()),
             title: "The Lighthouse".into(),
             passage: PASSAGE.into(),
+            read: None,
+            thread: None,
+            earlier: Vec::new(),
+            model: None,
+            shows: false,
             spoken: true,
             language: "en".into(),
             voice: None,
-            actions: vec!["bookmark".into()],
+            actions: wordperch_harness_api::ACTIONS.map(str::to_owned).to_vec(),
+            floor: self.floor.clone(),
             numbered,
+            reading,
             live,
             limits,
-        };
+        }
+    }
+
+    fn begins(talk: Talk) -> Device {
+        let (to, incoming) = mpsc::channel(16);
+        let (outgoing, from) = mpsc::channel(16);
         let session = tokio::spawn(async move {
             let mut socket = Socket { incoming, outgoing };
             voice::talk::<Domains>(talk, &mut socket).await;

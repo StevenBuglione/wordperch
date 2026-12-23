@@ -53,7 +53,7 @@ To use an existing Kavita server, set `WORDPERCH_DEV_KAVITA` to its origin befor
 
 - **Web** · Run `tools/dev/flutter-reader` to build `apps/flutter/build/reader`. Test setup, administration, keyboard controls and offline launches in the browser.
 - **Android** · Use `tools/dev/flutter-native android` for an unsigned release package or `tools/dev/flutter-native emulator` for an isolated preview. For a connected development emulator, use `adb -s <serial> reverse tcp:18791 tcp:18791`. Leave the household TV’s tunnel on port 18790 untouched. Read the [native checks](flutter-client.md#native-checks) before connecting a device.
-- **iPhone and iPad** · On macOS, use `tools/dev/flutter-native simulator` or `tools/dev/flutter-native iphone`. The device package is unsigned. Signing and distribution are separate steps.
+- **iPhone and iPad** · On macOS, use `tools/dev/flutter-native simulator` or `tools/dev/flutter-native iphone`. The device package is unsigned. Signing and distribution are separate steps. See [how these builds reuse work](ios-builds.md).
 - **Studio** · Use the [interactive reader review](../../apps/flutter/README.md). Its fixtures and simulated actions stay out of the production reader.
 
 ### Check a change

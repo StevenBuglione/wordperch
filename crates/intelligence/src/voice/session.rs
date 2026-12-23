@@ -2,26 +2,32 @@ use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
-use tokio::sync::watch;
+use tokio::sync::{mpsc, watch};
 use wordperch_harness_api::{
     ACTIONS, Conversation, Failure, Input, Outcome, Output, Problem, VoiceFunction, WorkState,
 };
 use wordperch_store::Error;
 use wordperch_voice_api::{About, Behind, Payer, Talking};
 
+use acting::Acting;
 use answers::Answers;
+use calls::Asked;
 use microphone::Microphone;
 
 use super::board::Board;
 use super::stage::{self, Book, Touched};
-use super::{context, instructions, parse, string, works};
+use super::{context, instructions, parse, string, work};
 use crate::gate::{self, Record, Usage};
 use crate::tasks::model::{Sent, Status, StepKind, TaskKind, TaskProvider};
 use crate::tasks::store::{Handle, Start};
 pub use wordperch_intelligence_api::voice::session::{INTERNAL, NORMAL, POLICY};
-pub use wordperch_intelligence_api::voice::session::{Incoming, Limits, Outgoing, Wire};
+pub use wordperch_intelligence_api::voice::session::{Incoming, Limits, Outgoing, Reading, Wire};
 
+mod acting;
 mod answers;
+mod calls;
+mod frames;
+mod kept;
 mod microphone;
 
 const MAX_TEXT: usize = 2_000;
@@ -55,32 +61,34 @@ fn functions() -> Vec<VoiceFunction> {
     tools.map(function).collect()
 }
 
-fn board(talk: &Talk, offered: Vec<String>) -> Arc<Board> {
+fn board(talk: &Talk) -> Arc<Board> {
     let read = talk.read.clone().filter(|_| talk.shows);
     let book = read.and_then(|read| Book::new(read, &talk.title));
-    Arc::new(Board::new(book, offered, talk.shows))
+    Arc::new(Board::new(book, talk.shows))
 }
 
 fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Conversation {
     let able = talk.agent.abilities();
     let voices = &able.voices;
-    let (instructions, work) = if able.works {
-        works(&offered, shows)
-    } else if able.functions && shows {
-        (format!("{} {}", instructions(&offered), stage::HOW), String::new())
-    } else {
-        (instructions(&offered), String::new())
-    };
+    let mut said = instructions(&offered, able.hands_off);
+    if able.functions && shows {
+        said = format!("{said} {}", stage::HOW);
+    }
+    let acts = talk.reading.tracked && talk.book.is_some();
     Conversation {
         functions: if able.functions && shows {
             functions()
         } else {
             Vec::new()
         },
-        work,
+        work: if able.hands_off {
+            work(acts, shows)
+        } else {
+            String::new()
+        },
         earlier: talk.earlier.clone(),
         tools: wordperch_harness_api::Tools::default(),
-        instructions,
+        instructions: said,
         context: context(&talk.title, &talk.passage),
         language: talk.language.clone(),
         model: talk.model.clone(),
@@ -94,10 +102,13 @@ fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Conversation 
 }
 
 fn offered(talk: &Talk) -> Vec<String> {
-    let able = talk.agent.abilities();
-    let asked = talk.actions.iter().filter(|action| ACTIONS.contains(&action.as_str()));
-    asked
-        .filter(|action| able.works || able.actions.contains(action))
+    if talk.agent.abilities().hands_off {
+        return Vec::new();
+    }
+    let able = &talk.agent.abilities().actions;
+    let known = able.iter().filter(|action| ACTIONS.contains(&action.as_str()));
+    known
+        .filter(|action| talk.actions.contains(action) && (talk.reading.tracked || *action == "bookmark"))
         .cloned()
         .collect()
 }
@@ -108,15 +119,19 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
     };
     let started = Instant::now();
     let actions = offered(&talk);
-    let board = board(&talk, actions.clone());
-    let behind = talk.agent.abilities().works.then(|| Behind {
+    let reader = talk.reader.as_str();
+    let board = board(&talk);
+    let (hands, mut calls) = calls::hands(talk.book.as_deref().unwrap_or_default());
+    let reached = talk.reading.tracked && talk.book.is_some();
+    let seat = reached.then(|| talk.floor.take(reader, hands));
+    let behind = talk.agent.abilities().hands_off.then(|| Behind {
         book: talk.book.clone(),
         thread: talk.thread.clone(),
         id: receipt.clone(),
         tools: Arc::<Board>::clone(&board),
     });
     let asked = conversation(&talk, actions.clone(), board.shows());
-    let opened = talk.agent.open(&talk.reader, asked, behind).await;
+    let opened = talk.agent.open(reader, asked, behind).await;
     let mut talking = match opened {
         Ok(opened) => opened,
         Err(failure) => return refused(&talk, socket, &receipt, &failure).await,
@@ -131,7 +146,7 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
         about,
         typed: talk.agent.abilities().typed,
         task: Arc::clone(&handle),
-        actions,
+        actions: Acting::new::<C>(&talk, handle.id(), actions),
         board,
         usage: Usage::default(),
         shows: talk.shows,
@@ -143,7 +158,8 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
     };
     socket.text(&live.connected()).await;
     handle.step(StepKind::Listening, "Listening", None);
-    let ending = live.run(talking.as_mut(), socket).await;
+    let ending = live.run::<C>(talking.as_mut(), socket, &mut calls).await;
+    drop(seat);
     talking.close().await;
     settle(&talk, &receipt, &live.usage);
     match ending {
@@ -250,11 +266,15 @@ fn start_task(talk: &Talk) -> Option<Arc<Handle>> {
     Some(handle)
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is one independent thing the app or the voice can do"
+)]
 struct Live<'a> {
     about: &'a About,
     typed: bool,
     task: Arc<Handle>,
-    actions: Vec<String>,
+    actions: Acting<'a>,
     board: Arc<Board>,
     usage: Usage,
     shows: bool,
@@ -269,6 +289,7 @@ enum Next {
     Frame(Option<Incoming>),
     Told(Option<Output>),
     Shown,
+    Called(Asked),
     Stopped,
     Waited,
 }
@@ -283,7 +304,7 @@ impl Live<'_> {
     fn connected(&self) -> Value {
         let mut connected = json!({"type": "connected"});
         if self.numbered {
-            connected = json!({"type": "connected", "numbered": true, "actions": self.actions});
+            connected = json!({"type": "connected", "numbered": true, "actions": self.actions.gate.offered()});
         }
         if self.microphone.live()
             && let Some(fields) = connected.as_object_mut()
@@ -306,7 +327,12 @@ impl Live<'_> {
         ended
     }
 
-    async fn run(&mut self, talking: &mut dyn Talking, socket: &mut impl Wire) -> &'static str {
+    async fn run<C: crate::Config>(
+        &mut self,
+        talking: &mut dyn Talking,
+        socket: &mut impl Wire,
+        calls: &mut mpsc::Receiver<Asked>,
+    ) -> &'static str {
         let mut stop = self.task.stop_signal();
         let mut idle_until = now() + self.limits.idle;
         let end_at = now() + self.limits.max;
@@ -317,6 +343,7 @@ impl Live<'_> {
                 frame = socket.recv() => Next::Frame(frame),
                 () = self.board.ready() => Next::Shown,
                 output = talking.heard() => Next::Told(output),
+                Some(asked) = calls.recv() => Next::Called(asked),
                 () = stopped(&mut stop) => Next::Stopped,
                 () = tokio::time::sleep(Duration::from_secs(wait.max(1).unsigned_abs())) => Next::Waited,
             };
@@ -327,10 +354,16 @@ impl Live<'_> {
                     None
                 }
                 Next::Frame(Some(Incoming::Binary(_))) => None,
-                Next::Frame(Some(Incoming::Text(text))) => self.message(talking, socket, &text, &mut idle_until).await,
+                Next::Frame(Some(Incoming::Text(text))) => {
+                    self.message::<C>(talking, socket, &text, &mut idle_until).await
+                }
                 Next::Told(Some(output)) => {
                     idle_until = self.patience(&output, idle_until);
-                    self.forward(socket, output).await
+                    self.forward::<C>(socket, output).await
+                }
+                Next::Called(asked) => {
+                    idle_until = now() + self.limits.idle;
+                    self.act::<C>(socket, asked).await
                 }
                 Next::Shown => {
                     self.show(socket).await;
@@ -375,7 +408,7 @@ impl Live<'_> {
         None
     }
 
-    async fn message(
+    async fn message<C: crate::Config>(
         &mut self,
         talking: &mut dyn Talking,
         socket: &impl Wire,
@@ -400,6 +433,7 @@ impl Live<'_> {
                     self.microphone.finish();
                     *idle_until = now() + self.limits.idle;
                     let question = wordperch_core::utf16::take(question, MAX_TEXT);
+                    self.actions.wrote(&question);
                     talking.say(Input::Text(question.into_owned())).await;
                 }
             }
@@ -418,6 +452,7 @@ impl Live<'_> {
                 self.microphone.finish();
                 let answer = self.answers.stop();
                 self.board.stopped();
+                self.actions.gate.stopped();
                 if self.numbered {
                     socket.text(&json!({"type": "stopped", "answer": answer})).await;
                 }
@@ -425,7 +460,11 @@ impl Live<'_> {
             }
             Some("replies") => self.spoken = string(&message, "mode").as_deref() != Some("text"),
             Some("end") => return Some("ended"),
-            _ => {}
+            _ => {
+                for frame in self.actions.told::<C>(&message) {
+                    socket.text(&frame).await;
+                }
+            }
         }
         None
     }
@@ -436,6 +475,7 @@ impl Live<'_> {
             Some(Touched::Asked(words)) if self.typed => {
                 self.answers.ask();
                 self.board.typed();
+                self.actions.wrote(&words);
                 talking.say(Input::Text(words)).await;
             }
             Some(Touched::Asked(_)) | None => {}
@@ -449,40 +489,34 @@ impl Live<'_> {
         socket.text(&frame).await;
     }
 
-    async fn forward(&mut self, socket: &impl Wire, output: Output) -> Option<&'static str> {
+    async fn forward<C: crate::Config>(&mut self, socket: &impl Wire, output: Output) -> Option<&'static str> {
         match output {
             Output::Heard { turn, text, last } => {
-                self.board.heard(turn, last);
+                self.board.heard(turn);
+                let answered = self.actions.heard::<C>(turn, &text, last);
                 self.task.step(StepKind::Listening, "Listening", None);
                 if last {
                     self.microphone.finish();
                 }
                 self.heard(socket, turn, &text, last).await;
+                for frame in answered {
+                    socket.text(&frame).await;
+                }
             }
             Output::Answer { answer, text, last } => {
                 if self.answers.wanted(answer) {
-                    self.microphone.answering(!last);
-                    self.task.step(StepKind::Speaking, "Answering", None);
-                    let frame = json!({"type": "answer", "text": text, "final": last});
-                    self.tell(socket, frame, answer).await;
-                    self.board.answered(answer, &text, last);
-                    self.show(socket).await;
+                    self.answered(socket, answer, &text, last).await;
                 }
             }
             Output::Audio { answer, pcm } => {
-                let plays = self.answers.wanted(answer) && self.spoken;
-                if plays && self.answers.begins(answer) && self.numbered {
-                    self.tell(socket, json!({"type": "speaking"}), answer).await;
-                }
-                if plays {
-                    self.board.sounded(answer, pcm.len());
-                    socket.send(Outgoing::Binary(pcm)).await;
-                    self.show(socket).await;
+                if self.answers.wanted(answer) && self.spoken {
+                    self.sounded(socket, answer, pcm).await;
                 }
             }
             Output::Proposed { action, turn } => {
-                self.board.proposed(&action, turn);
-                self.show(socket).await;
+                for frame in self.actions.proposed::<C>(&action, turn) {
+                    socket.text(&frame).await;
+                }
             }
             Output::Called {
                 answer,
@@ -495,16 +529,7 @@ impl Live<'_> {
                     self.show(socket).await;
                 }
             }
-            Output::Work { state, .. } => {
-                self.board.worked(state);
-                if state == WorkState::Started {
-                    self.task.step(StepKind::Reading, "Looking it up", None);
-                }
-                self.show(socket).await;
-                if self.board.spent() {
-                    return Some("turn_limit");
-                }
-            }
+            Output::Work { state, .. } => return self.worked(socket, state).await,
             Output::Usage(spent) => self.spend(&spent),
             Output::Ended(Outcome::Failed(failure)) if failure.problem == Problem::SignedOut => {
                 return match self.about.sign_in.as_deref() {
@@ -523,6 +548,33 @@ impl Live<'_> {
             | Output::Models(_) => {}
         }
         None
+    }
+
+    async fn answered(&mut self, socket: &impl Wire, answer: u32, text: &str, last: bool) {
+        self.microphone.answering(!last);
+        self.task.step(StepKind::Speaking, "Answering", None);
+        let frame = json!({"type": "answer", "text": text, "final": last});
+        self.tell(socket, frame, answer).await;
+        self.board.answered(answer, text, last);
+        self.show(socket).await;
+    }
+
+    async fn sounded(&mut self, socket: &impl Wire, answer: u32, pcm: Vec<u8>) {
+        if self.answers.begins(answer) && self.numbered {
+            self.tell(socket, json!({"type": "speaking"}), answer).await;
+        }
+        self.board.sounded(answer, pcm.len());
+        socket.send(Outgoing::Binary(pcm)).await;
+        self.show(socket).await;
+    }
+
+    async fn worked(&self, socket: &impl Wire, state: WorkState) -> Option<&'static str> {
+        self.board.worked(state);
+        if state == WorkState::Started {
+            self.task.step(StepKind::Reading, "Looking it up", None);
+        }
+        self.show(socket).await;
+        self.board.spent().then_some("turn_limit")
     }
 
     fn spend(&mut self, spent: &wordperch_harness_api::Usage) {
@@ -551,6 +603,13 @@ impl Live<'_> {
         if last || !text.is_empty() {
             socket.text(&frame).await;
         }
+    }
+
+    async fn act<C: crate::Config>(&mut self, socket: &mut impl Wire, asked: Asked) -> Option<&'static str> {
+        for frame in self.actions.called::<C>(asked) {
+            socket.text(&frame).await;
+        }
+        None
     }
 
     async fn dropped(&self, socket: &impl Wire) -> Option<&'static str> {

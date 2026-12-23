@@ -12,6 +12,8 @@
 	<array>
 		<string>com.wordperch.app.inbox</string>
 	</array>
+	<key>NSFaceIDUsageDescription</key>
+	<string>WordPerch uses Face ID to check that it’s you. Your face data stays on your iPhone.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>WordPerch connects to your own server when it’s on your home network.</string>
 	<key>NSMicrophoneUsageDescription</key>

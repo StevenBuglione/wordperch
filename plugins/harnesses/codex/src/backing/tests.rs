@@ -271,7 +271,12 @@ fn what_the_reader_did_is_told_to_the_agent_behind_without_a_turn() {
     bench.handle(Input::Noticed("The reader set new lamps to 5.".into()));
     let told = &sent(&bench, "thread/inject_items")[1]["items"];
     assert_eq!(told[0]["role"], "developer");
-    assert!(told[0]["content"][0]["text"].as_str().unwrap().ends_with("The reader set new lamps to 5."));
+    assert!(
+        told[0]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .ends_with("The reader set new lamps to 5.")
+    );
     assert_eq!(sent(&bench, "thread/realtime/appendText"), Vec::<Value>::new());
     assert_eq!(bench.refused, Vec::<String>::new());
 }

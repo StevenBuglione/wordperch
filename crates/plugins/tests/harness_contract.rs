@@ -33,7 +33,7 @@ fn talk() -> Operation {
         voice: None,
         offer: None,
         actions: vec!["bookmark".into()],
-        functions: Vec::new(),
+        ..Conversation::default()
     })
 }
 

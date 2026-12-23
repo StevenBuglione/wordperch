@@ -156,6 +156,8 @@ impl World {
             thread: thread.map(str::to_owned),
             turn: turn.into(),
             live: None,
+            spoken: false,
+            acts: false,
         };
         let listener = Box::new(move |event| events.lock().unwrap().push(event));
         self.api.turns.mint(asked, budget, listener).unwrap()
@@ -409,3 +411,7 @@ async fn a_chat_without_a_book_sees_the_library_and_only_its_own_messages() {
     let last = events.last().unwrap();
     assert_eq!((last.state, last.card.is_some(), last.chars > 0), ("done", true, true));
 }
+
+#[path = "tests/acting.rs"]
+mod acting;
+mod spoken;

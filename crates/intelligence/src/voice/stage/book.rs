@@ -23,7 +23,7 @@ struct Line {
 #[derive(Debug, Default)]
 struct Lines {
     vocabulary: HashMap<String, usize>,
-    lines: Vec<Line>,
+    texts: Vec<Line>,
     places: Vec<Vec<(usize, usize)>>,
 }
 
@@ -35,7 +35,7 @@ impl Lines {
             self.places.push(Vec::new());
         }
         if let Some(places) = self.places.get_mut(id) {
-            places.push((self.lines.len(), at));
+            places.push((self.texts.len(), at));
         }
         id
     }
@@ -45,13 +45,13 @@ impl Lines {
         let spans = found.iter().map(|word| (word.at, word.end)).collect();
         let ids = found.into_iter().enumerate();
         let ids = ids.map(|(at, word)| self.known(word.plain, at)).collect();
-        self.lines.push(Line { ids, spans });
+        self.texts.push(Line { ids, spans });
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Excerpt {
-    passage: usize,
+    pub(super) passage: usize,
     from: usize,
     pub(super) chapter: i32,
     pub(super) href: String,
@@ -123,7 +123,7 @@ impl Book {
         }
         let Lines {
             vocabulary,
-            lines,
+            texts: lines,
             places,
         } = read;
         let names = spoken(&index, &scope);
@@ -222,6 +222,11 @@ impl Book {
             .filter(|word| word.said.chars().count() > 1 && word.said.starts_with(char::is_uppercase))
             .find(|word| !self.has(&word.plain))
             .map(|word| word.said)
+    }
+
+    #[cfg(test)]
+    pub(super) fn names(&self) -> &[(Vec<String>, String)] {
+        &self.names
     }
 
     pub(super) fn named(&self, said: &[Word], last: bool) -> Named<'_> {
@@ -326,7 +331,11 @@ pub(super) mod tests {
     const THIRD: &str = "Mara found the key beside the river. She told Jory nothing at all about it.";
 
     pub(in crate::voice::stage) fn book() -> Book {
-        let passage = |chapter, text: &str| Passage {
+        with(&[FIRST, SECOND, THIRD])
+    }
+
+    pub(in crate::voice::stage) fn with(chapters: &[&str]) -> Book {
+        let passage = |(chapter, text): (i32, &&str)| Passage {
             chapter,
             href: format!("c{chapter}.xhtml"),
             start: 10,
@@ -335,7 +344,7 @@ pub(super) mod tests {
         };
         let scope = Scope {
             up_to: Some(3),
-            passages: vec![passage(1, FIRST), passage(2, SECOND), passage(3, THIRD)],
+            passages: (1..).zip(chapters).map(passage).collect(),
             notes: Vec::new(),
         };
         Book::new(scope, "The Lighthouse").unwrap_or_else(|| unreachable!("the reader has read three chapters"))

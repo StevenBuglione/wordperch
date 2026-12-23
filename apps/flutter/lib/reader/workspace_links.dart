@@ -8,6 +8,7 @@ import '../data/catalog.dart';
 import '../data/free_models.dart';
 import '../data/notes.dart';
 import '../domain/ai_account.dart';
+import '../domain/settings_map.dart';
 import 'accessibility.dart';
 import 'annotation_editor.dart';
 import 'chat/terms.dart';
@@ -29,12 +30,12 @@ import 'note_suggestions.dart';
 import 'notes/passage_review.dart';
 import 'notes/writing.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
-import 'pairing.dart';
 import 'remote_screen.dart';
 import 'settings/frame.dart';
 import 'settings/heading.dart';
 import 'settings/reading.dart';
 import 'shelves.dart';
+import 'slots.dart';
 import 'typefaces.dart';
 
 class WorkspaceLinks {
@@ -55,7 +56,7 @@ class WorkspaceLinks {
   final Future<void> Function(CatalogBook, [String?]) read;
   final void Function(ReaderLocation) select;
   final void Function(ReaderLocation, CatalogBook?) ask;
-  final Widget Function() settings;
+  final Widget Function({String? initial}) settings;
   int _generation = 0;
 
   void cancel() => _generation++;
@@ -203,7 +204,10 @@ class WorkspaceLinks {
             );
           }
         case 'settings':
-          if (id == 'intelligence' && session.reader.canAsk) {
+          final phone = displayOf(context).mobile;
+          if (id == 'intelligence' &&
+              session.reader.canAsk &&
+              (!phone || handoff != null)) {
             page(IntelligenceAccounts(session, link: handoff), 'Intelligence');
           } else if (id == 'openrouter' &&
               session.reader.canAsk &&
@@ -219,14 +223,17 @@ class WorkspaceLinks {
             }
           } else if (id == 'fonts') {
             page(Typefaces(session.fonts), 'Fonts');
+          } else if (phone && id == 'devices') {
+            page(devicesPage(session, code: scan), 'Devices');
+          } else if (phone && settingsLinks[id] == SettingsRow.server) {
+            page(OwnerPage(session.access, reader: true), 'Your server');
+          } else if (phone && settingsLinks.containsKey(id)) {
+            page(settings(initial: id), 'Settings');
           } else if (id == 'home' && StyleScope.of(context) != null) {
             page(const HomeSettings(), 'Home');
           } else if (id == 'reading' && StyleScope.of(context) != null) {
             page(
               ReadingSettingsPage(
-                focusProfile: displayOf(context).mobile
-                    ? session.focusProfile
-                    : null,
                 fonts: session.fonts,
                 downloads: session.downloads,
               ),
@@ -235,7 +242,7 @@ class WorkspaceLinks {
           } else if (id == 'accessibility' && StyleScope.of(context) != null) {
             page(const AccessibilityPage(), 'Accessibility');
           } else if (id == 'devices' && !session.api.isDisplay) {
-            page(DevicesPage(session, initialCode: scan), 'Devices');
+            page(devicesPage(session, code: scan), 'Devices');
           } else if (active()) {
             unawaited(
               openSettingsMenu(

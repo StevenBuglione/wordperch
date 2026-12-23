@@ -18,7 +18,7 @@ pub struct Unmet {
 pub trait LiveTools: std::fmt::Debug + Send + Sync {
     fn offered(&self) -> Vec<LiveTool>;
     fn call(&self, name: &str, arguments: &str) -> Result<String, Unmet>;
-    fn used(&self, tool: &str, input: &str);
+    fn opened(&self, chapter: i64);
 }
 
 #[derive(Debug, Clone)]

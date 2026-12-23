@@ -52,9 +52,14 @@ else
         echo "Revision $revision has no VERSION file at the root: archive it with its own tools/release/ios-archive." >&2
         exit 1
     fi
+    scripts=(tools/dev/flutter-stage.sh tools/release/{ios-archive,flutter-archive})
+    # A phone-only retry can archive a revision from before this script existed.
+    if git cat-file -e "$revision:tools/dev/stage_reuse.py" 2>/dev/null; then
+        scripts+=(tools/dev/stage_reuse.py)
+    fi
     sources() {
         git archive "$revision" -- apps/flutter/{pubspec.yaml,pubspec.lock,assets,shaders,ios,lib} \
-            ':(exclude)apps/flutter/assets/*.jpg' VERSION tools/dev/flutter-stage.sh tools/release/{ios-archive,flutter-archive}
+            ':(exclude)apps/flutter/assets/*.jpg' VERSION "${scripts[@]}"
     }
     if [[ $# == 3 ]]; then
         [[ $3 =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.@-]+$ ]] || exit 2

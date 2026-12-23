@@ -49,6 +49,8 @@ def verify(engine, width, height):
             # Test the real catalog first. No provider sign-in is configured.
             with page.expect_response(lambda r: r.url == wp.origin + base) as result:
                 visit("#/settings/intelligence")
+                if width < 600:
+                    page.get_by_role("button", name=re.compile("^AI accounts")).first.click()
             assert result.value.ok
             expect(button(page, "Back")).to_be_visible()
             page.route(re.compile(re.escape(wp.origin + base) + r"(?:/claude/.*)?$"), fake)

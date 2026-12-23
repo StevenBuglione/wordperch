@@ -13,6 +13,13 @@ health
         status
           (method:GET) *
       admin
+        link
+          (method:POST) *
+          (method:DELETE) *
+        trusted-devices
+          (method:GET) *
+          {id}
+            (method:DELETE) *
         speech
           (method:GET) *
           (method:PUT) *
@@ -41,6 +48,10 @@ health
           (method:POST) *
         readers
           {id}
+            devices
+              (method:GET) *
+              {device}
+                (method:DELETE) *
             permissions
               (method:GET) *
               (method:PUT) *
@@ -92,6 +103,26 @@ health
             (method:POST) *
             {id}
               (method:DELETE) *
+        marketplace
+          (method:GET) *
+          {id}
+            (method:DELETE) *
+            get
+              (method:POST) *
+            cancel
+              (method:POST) *
+        plugin-updates
+          (method:GET) *
+          (method:PUT) *
+          (method:POST) *
+          {kind}
+            {id}
+              update
+                (method:POST) *
+              later
+                (method:POST) *
+              back
+                (method:POST) *
         plugin-developer
           (method:PUT) *
         plugin-registries
@@ -178,6 +209,19 @@ health
           (method:POST) *
           {id}
             (method:DELETE) *
+        backups
+          (method:GET) *
+          {name}
+            (method:DELETE) *
+            restore
+              (method:POST) *
+        alerts
+          (method:GET) *
+          {id}
+            snooze
+              (method:POST) *
+        server-update
+          (method:GET) *
         jobs
           (method:GET) *
           backup
@@ -191,6 +235,8 @@ health
         capabilities
           (method:GET) *
       auth
+        session
+          (method:GET) *
         passkeys
           register
             (method:POST) *
@@ -215,6 +261,32 @@ health
         methods
           (method:GET) *
       me
+        devices
+          (method:GET) *
+          sign-out-others
+            (method:POST) *
+          {id}
+            (method:PUT) *
+            (method:DELETE) *
+            test
+              (method:POST) *
+        admin
+          (method:GET) *
+          open
+            (method:POST) *
+          passkey
+            challenge
+              (method:POST) *
+            open
+              (method:POST) *
+          request
+            (method:POST) *
+            finish
+              (method:POST) *
+          requests
+            (method:GET) *
+            {id}
+              (method:POST) *
         speech
           (method:GET) *
           {speaker}
@@ -315,6 +387,10 @@ health
               (method:PUT) *
               sample
                 (method:POST) *
+          actions
+            {id}
+              (method:GET) *
+              (method:DELETE) *
           live
             (method:GET)
               (header:Connection = Upgrade)

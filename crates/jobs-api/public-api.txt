@@ -5,10 +5,37 @@
 # [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct ServerJob { pub id : String , pub kind : String , pub title : String , pub reader : Option < String > , pub state : String , pub done : i64 , pub total : Option < i64 > , pub eta_seconds : Option < i64 > , pub failure : Option < String > , pub advice : Option < String > , pub actions : Vec < & 'static str > , pub created_at : i64 , pub started_at : Option < i64 > , pub finished_at : Option < i64 > , }
 # [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct ServerJobs { pub jobs : Vec < ServerJob > , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Run { pub id : String , pub subject : String , pub principal : Option < String > , pub checkpoint : Option < String > , pub done : i64 , pub token : String , }
+alerts::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum AlertKind { BackupFailed , BackupMissing , DiskFull , LibrarySilent , ApprovalWaiting , ServerUpdate , }
+alerts::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Round { pub found : Vec < Finding > , pub unsure : Vec < (AlertKind , String) > , }
+alerts::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Finding { pub kind : AlertKind , pub subject : String , pub name : String , pub since : i64 , }
+alerts::# [derive (Debug , Clone , PartialEq , Eq)] pub struct KnownRelease { pub version : Option < String > , pub notes : Option < String > , pub checked_at : i64 , }
+alerts::const SNOOZE: i64
+alerts::impl AlertKind::const fn action (self) -> Option < & 'static str >
+alerts::impl AlertKind::const fn name (self) -> & 'static str
+alerts::impl AlertKind::fn parse (name : & str) -> Option < Self >
+alerts::trait Alerts< D : Db >
+alerts::trait Alerts< D : Db >::fn failed_backup (db : & D :: Conn) -> Result < Option < i64 > , D :: Error >
+alerts::trait Alerts< D : Db >::fn keep_release (db : & D :: Conn , release : & KnownRelease) -> Result < () , D :: Error >
+alerts::trait Alerts< D : Db >::fn release (db : & D :: Conn) -> Result < Option < KnownRelease > , D :: Error >
+alerts::trait Alerts< D : Db >::fn settle (db : & D :: Conn , round : & Round) -> Result < Vec < Finding > , D :: Error >
+alerts::trait Alerts< D : Db >::fn snooze (db : & D :: Conn , kind : AlertKind , subject : & str , until : i64) -> Result < bool , D :: Error >
+alerts::trait Alerts< D : Db >::fn standing (db : & D :: Conn , now : i64) -> Result < Vec < Finding > , D :: Error >
+backup::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Origin { Manual , Nightly , BeforeRestore , }
+backup::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Clock { pub now : i64 , pub hour : i64 , pub up : i64 , }
+backup::# [derive (Debug , Clone , Copy)] pub struct Plan < 'a > { pub directory : & 'a Path , pub assets : & 'a Path , pub origin : Origin , pub keep : Option < & 'a str > , }
 backup::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Ended { Failed (& 'static str) , Superseded , }
+backup::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Saved { pub name : String , pub origin : Origin , pub at : i64 , pub bytes : u64 , }
 backup::const KIND: & str
+backup::const NIGHTLY_REST: i64
+backup::const NIGHTLY_SUBJECT: & str
+backup::const NIGHTLY_TITLE: & str
+backup::const RESTORE_BACKUP_FAILED: & str
+backup::const RESTORE_NO_SPACE: & str
 backup::const SUBJECT: & str
 backup::const TITLE: & str
+backup::fn restore_advice (reason : & str) -> & 'static str
+backup::impl Origin::const fn name (self) -> & 'static str
+backup::impl Origin::fn of_subject (subject : & str) -> Self
 const MAX_ATTEMPTS: i64
 contract::fn a_cancelled_job_leaves_the_queue < D : Db , Q : Queue < D > > (db : & D :: Conn) -> Result < () , String > where D :: Error : Debug ,
 contract::fn a_claimed_job_runs_once_and_finishes < D : Db , Q : Queue < D > > (db : & D :: Conn) -> Result < () , String > where D :: Error : Debug ,
@@ -30,7 +57,10 @@ kinds::impl Registered::fn pausable (self , id : & str) -> bool
 macro queue_contract
 pub use kinds :: { Kind , Registered } ;
 trait Backup< D : Db >
-trait Backup< D : Db >::fn run (store : & D :: Store , directory : & std :: path :: Path , assets : & std :: path :: Path , progress : & mut dyn FnMut (i64 , i64) -> bool ,) -> Result < Self :: Manifest , backup :: Ended >
+trait Backup< D : Db >::fn due (saved : & [backup :: Saved] , clock : backup :: Clock) -> bool
+trait Backup< D : Db >::fn list_saved (directory : & std :: path :: Path) -> Vec < backup :: Saved >
+trait Backup< D : Db >::fn remove (directory : & std :: path :: Path , name : & str) -> std :: io :: Result < bool >
+trait Backup< D : Db >::fn run (store : & D :: Store , plan : backup :: Plan < '_ > , progress : & mut dyn FnMut (i64 , i64) -> bool ,) -> Result < Self :: Manifest , backup :: Ended >
 trait Backup< D : Db >::type type Manifest ;
 trait Queue< D : Db >
 trait Queue< D : Db >::fn claim (db : & D :: Conn , share : Share < '_ > , token : & str , now : i64) -> Result < Option < Run > , D :: Error >

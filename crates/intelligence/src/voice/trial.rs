@@ -11,7 +11,7 @@ const MOST: usize = 500;
 
 pub async fn trial(agent: &dyn VoiceAgent, ask: bool) -> Result<Trial, Failure> {
     let talk = Conversation {
-        instructions: super::instructions(&[]),
+        instructions: super::instructions(&[], false),
         context: super::context("a sample book", PASSAGE),
         language: "en".to_owned(),
         ..Conversation::default()

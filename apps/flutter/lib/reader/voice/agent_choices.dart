@@ -194,7 +194,10 @@ class _AgentsState extends State<AgentChoices> {
       if (agent.paidBy == PluginPayer.owner) w.listenServerPaidOwner,
       if (agent.paidBy == PluginPayer.reader && asks) w.voicePaidReader,
       w.voiceNeverKept,
-      if (agent.actions.contains('bookmark')) w.voiceBookmarks,
+      if (agent.actions.contains('note'))
+        w.voiceActions
+      else if (agent.actions.contains('bookmark'))
+        w.voiceBookmarks,
     ];
     return [
       if (agent.voices.isNotEmpty) voices(agent),

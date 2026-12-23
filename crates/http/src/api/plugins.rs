@@ -2,10 +2,11 @@ mod admin;
 mod endpoints;
 pub(super) mod library;
 mod providers;
-mod registries;
+pub(super) mod registries;
 mod suggestions;
 mod views;
 
+pub(super) use admin::host_failure;
 use std::sync::Arc;
 use std::time::Duration;
 use wordperch_accounts_api::owner::Owner as _;
@@ -18,6 +19,7 @@ use axum::response::Response;
 use serde::de::DeserializeOwned;
 use wordperch_plugins_api::host::{Host as _, HostError};
 use wordperch_plugins_api::library::{Caller, Library};
+use wordperch_plugins_api::market::Market as _;
 use wordperch_plugins_api::registry::{self, Gate, Registries as _};
 use wordperch_store::Error;
 
@@ -41,8 +43,9 @@ impl<S: Services> Default for Held<S> {
 
 #[derive(Debug)]
 pub(super) struct Plugins<S: Services> {
-    host: S::PluginHost,
-    registries: S::PluginRegistries,
+    pub(super) host: S::PluginHost,
+    pub(super) registries: S::PluginRegistries,
+    pub(super) market: S::PluginMarket,
     books: Arc<library::Books>,
 }
 
@@ -51,6 +54,7 @@ impl<S: Services> Clone for Plugins<S> {
         Self {
             host: self.host.clone(),
             registries: self.registries.clone(),
+            market: self.market.clone(),
             books: Arc::clone(&self.books),
         }
     }
@@ -61,7 +65,11 @@ impl<S: Services> Api<S> {
         self.running_plugins().await.map(|plugins| plugins.host)
     }
 
-    async fn running_plugins(self: &Arc<Self>) -> Option<Plugins<S>> {
+    pub(super) async fn plugin_market(self: &Arc<Self>) -> Option<S::PluginMarket> {
+        self.running_plugins().await.map(|plugins| plugins.market)
+    }
+
+    pub(super) async fn running_plugins(self: &Arc<Self>) -> Option<Plugins<S>> {
         match self.plugins.0.get_or_try_init(|| build(self)).await {
             Ok(plugins) => Some(plugins.clone()),
             Err(why) => {
@@ -87,7 +95,7 @@ async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins<S>, String> {
     let books = Arc::new(library::Books::new::<S>(Arc::clone(&store)));
     let library: Arc<dyn Library> = Arc::<library::Books>::clone(&books);
     let services = S::PluginHost::services(Arc::clone(&store), Some(library))?;
-    let registries = S::PluginRegistries::new(store).map_err(|failure| failure.detail)?;
+    let registries = S::PluginRegistries::new(Arc::clone(&store)).map_err(|failure| failure.detail)?;
     let folder = api.config.plugins.folder.clone();
     let host = tokio::task::spawn_blocking(move || S::PluginHost::open(folder, services))
         .await
@@ -97,9 +105,13 @@ async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins<S>, String> {
         tracing::warn!("the plugins folder could not be read: {why}");
     }
     host.watch();
+    let shelf = api.config.plugins.shelf.clone();
+    let market = S::PluginMarket::new(store, host.clone(), registries.clone(), shelf);
+    super::marketplace::adopt(api, &market).await;
     Ok(Plugins {
         host,
         registries,
+        market,
         books,
     })
 }
@@ -446,7 +458,7 @@ async fn owner_signed_in<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resul
         .is_some())
 }
 
-async fn owner_only<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), Stop> {
+pub(super) async fn owner_only<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), Stop> {
     if owner_signed_in(api, parts).await? {
         Ok(())
     } else {
@@ -454,7 +466,7 @@ async fn owner_only<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(),
     }
 }
 
-async fn source_owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), Stop> {
+pub(super) async fn source_owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
@@ -465,7 +477,11 @@ fn trusted_mutation<S: Services>(api: &Api<S>, parts: &Parts) -> Result<(), Stop
     if trusted(api, parts) { Ok(()) } else { Err(untrusted()) }
 }
 
-async fn source_request<T: DeserializeOwned>(call: &mut Call, code: &str, maximum: usize) -> Result<T, Stop> {
+pub(super) async fn source_request<T: DeserializeOwned>(
+    call: &mut Call,
+    code: &str,
+    maximum: usize,
+) -> Result<T, Stop> {
     let text = source_text(call, maximum).await?;
     serde_json::from_str(&text).map_err(|_| Stop::Reply(error(StatusCode::BAD_REQUEST, code)))
 }
@@ -484,7 +500,7 @@ async fn source_text(call: &mut Call, maximum: usize) -> Result<String, Stop> {
     })
 }
 
-async fn blocking<T: Send + 'static>(
+pub(super) async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, registry::Error<Error>> + Send + 'static,
 ) -> Result<T, Stop> {
     tokio::task::spawn_blocking(work)

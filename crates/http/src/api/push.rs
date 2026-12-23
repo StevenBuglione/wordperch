@@ -140,6 +140,11 @@ async fn test<S: Services>(api: &Arc<Api<S>>, parts: &Parts, device: String) -> 
     })
     .await?
     .ok_or(Stop::Fail(Error::Failure("push_device_not_found")))?;
+    let sent = send_test(api, found).await?;
+    Ok(ok(&TestResult { sent }))
+}
+
+pub(super) async fn send_test<S: Services>(api: &Arc<Api<S>>, found: Device) -> Result<bool, Stop> {
     let now = now();
     let key = vapid_key(api).await?;
     let message = S::NotifyPush::test_message(&found, now);
@@ -148,9 +153,55 @@ async fn test<S: Services>(api: &Arc<Api<S>>, parts: &Parts, device: String) -> 
         tracing::warn!(transport = %found.transport, error = error.as_deref().unwrap_or(""), "push test failed");
     }
     record(api, found, outcome, error, 0, now).await?;
-    Ok(ok(&TestResult {
-        sent: outcome == Outcome::Sent,
-    }))
+    Ok(outcome == Outcome::Sent)
+}
+
+pub(super) fn tell<S: Services>(api: &Arc<Api<S>>, devices: Vec<Device>, message: Message) {
+    if devices.is_empty() {
+        return;
+    }
+    let api = Arc::clone(api);
+    tokio::spawn(async move {
+        let mut key = None;
+        for device in devices {
+            let sent = deliver(&api, &mut key, &device, std::slice::from_ref(&message), message.at).await;
+            let recorded = match sent {
+                Ok((outcome, error)) => record(&api, device, outcome, error, 0, message.at).await,
+                Err(stop) => Err(stop),
+            };
+            if recorded.is_err() {
+                tracing::warn!("a security notice could not be pushed");
+            }
+        }
+    });
+}
+
+pub(super) async fn tell_reader<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &str,
+    kind: &str,
+    title: &str,
+    body: &str,
+) -> Result<(), Stop> {
+    let principal = reader.to_owned();
+    let found = api
+        .db(move |store| store.read(|db| Ok(S::NotifyPush::for_principal(db, &principal)?)))
+        .await?;
+    let start = now();
+    let message = Message {
+        id: format!("{kind}-{start}"),
+        kind: kind.to_owned(),
+        title: title.to_owned(),
+        body: body.to_owned(),
+        book: None,
+        at: start,
+    };
+    let mut key: Option<VapidKey> = None;
+    for device in found {
+        let (outcome, error) = deliver(api, &mut key, &device, std::slice::from_ref(&message), start).await?;
+        record(api, device, outcome, error, 0, start).await?;
+    }
+    Ok(())
 }
 
 async fn record<S: Services>(

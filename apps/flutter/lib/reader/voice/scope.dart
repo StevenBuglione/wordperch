@@ -5,6 +5,7 @@ import '../../data/voice_agents.dart';
 import '../library_session.dart';
 import 'audio.dart';
 import 'conversation.dart';
+import 'deeds.dart';
 import 'native_audio.dart' if (dart.library.js_interop) 'browser_audio.dart';
 
 class VoiceScope extends InheritedWidget {
@@ -17,7 +18,7 @@ class VoiceScope extends InheritedWidget {
   });
   final VoidCallback? Function(BuildContext, LibrarySession, CatalogBook)?
   bookAction;
-  final Conversation Function(VoiceAgentInfo) create;
+  final Conversation Function(VoiceAgentInfo, VoiceDeeds?) create;
   final VoiceAudio Function()? audio;
   @override
   bool updateShouldNotify(VoiceScope old) =>

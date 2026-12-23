@@ -59,12 +59,17 @@ fn show(spoken: bool) -> Value {
         "imagined": flag("True if the picture isn't what the book says."),
         "focus": text("The name in the middle, or the one to look at.")
     });
-    fields["control"] = json!({"type": "object", "additionalProperties": false,
+    let control = json!({"type": "object", "additionalProperties": false,
         "description": "count: one number the reader can move. Their value always stays.",
         "properties": {"label": text("What it is."), "value": number("Where it starts. 2 means doubling."),
             "min": number("The least."), "max": number("The most."), "step": number("One step.")}});
-    if spoken {
-        fields["words"] = said();
+    fields = with(fields, "control", control);
+    if spoken { with(fields, "words", said()) } else { fields }
+}
+
+fn with(mut fields: Value, name: &str, value: Value) -> Value {
+    if let Some(fields) = fields.as_object_mut() {
+        fields.insert(name.to_owned(), value);
     }
     fields
 }
@@ -79,16 +84,13 @@ fn schema(fields: &Value, required: &[&str]) -> String {
 
 pub(in crate::voice) fn tools(spoken: bool) -> Vec<LiveTool> {
     let picture = json!({"type": "string", "description": "The picture's name."});
-    let with = |mut fields: Value| {
-        fields["picture"] = picture.clone();
-        if spoken {
-            fields["words"] = said();
-        }
-        fields
+    let on = |fields: Value| {
+        let fields = with(fields, "picture", picture.clone());
+        if spoken { with(fields, "words", said()) } else { fields }
     };
-    let point = with(json!({"at": {"type": "string",
+    let point = on(json!({"at": {"type": "string",
         "description": "passage: words in the quote. edge: one of its quotes. ties and place: a name in it."}}));
-    let ask = with(
+    let ask = on(
         json!({"text": {"type": "string", "description": "A short question. Leave it empty to take the question away."},
         "choices": {"type": "array", "items": {"type": "string"}, "description": "Two to four short answers."}}),
     );

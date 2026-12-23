@@ -1,0 +1,300 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/access.dart';
+import '../../data/admin_door.dart';
+import '../../data/api.dart' show ApiFailure;
+import '../../data/biometrics.dart';
+import '../../kit.dart';
+import '../../ui/haptics.dart';
+import '../../ui/wp_glyph.dart';
+import '../components.dart';
+import '../devices/approval_prompt.dart';
+import '../devices/words.dart';
+import '../i18n/language.dart';
+import '../lock/scope.dart';
+import '../phone_sign_in.dart';
+import '../settings/item.dart';
+import '../settings/phone_rows.dart';
+import 'owner_sign_in.dart';
+
+class AdminEntrance extends StatefulWidget {
+  const AdminEntrance(this.access, {required this.entered, super.key});
+  final Access access;
+  final VoidCallback entered;
+  @override
+  State<AdminEntrance> createState() => _AdminEntrance();
+}
+
+class _AdminEntrance extends State<AdminEntrance> {
+  late final door = AdminDoor(widget.access.api);
+  late final _lock = AppLockScope.of(context);
+  AdminAccess? access;
+  BiometricKind kind = BiometricKind.none;
+  Timer? next;
+  String? problem;
+  bool loading = true, busy = false, code = false;
+  String? waiting;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(load());
+  }
+
+  @override
+  void dispose() {
+    next?.cancel();
+    super.dispose();
+  }
+
+  Future<void> load() async {
+    final lock = _lock;
+    AdminAccess? found;
+    var biometric = BiometricKind.none;
+    try {
+      found = await door.access();
+      biometric = await door.kind();
+    } on Object catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      access = found;
+      kind = biometric;
+      loading = false;
+      waiting = switch (found?.approval) {
+        final asked? when asked.state != AdminApprovalStatus.refused =>
+          asked.id,
+        _ => null,
+      };
+    });
+    if (waiting != null) {
+      follow();
+    } else if (found != null && found.trusted && found.deviceSecret) {
+      await lock?.whenOpen();
+      await open();
+    }
+  }
+
+  Future<void> run(Future<String?> Function() work) async {
+    if (busy || !mounted) return;
+    setState(() {
+      busy = true;
+      problem = null;
+    });
+    String? failure;
+    try {
+      failure = await work();
+    } on Object catch (e) {
+      failure = humanError(e);
+    }
+    if (!mounted) return;
+    setState(() {
+      busy = false;
+      problem = failure;
+    });
+  }
+
+  Future<void> open() => run(() async {
+    final w = context.words;
+    final held = access!;
+    final result = await door.openHere(held, w.adminDoorReason);
+    if (result == DoorResult.opened) {
+      enter();
+      return null;
+    }
+    if (result == DoorResult.needsPassword && held.password) {
+      return _withPassword();
+    }
+    return doorProblem(w, result);
+  });
+
+  Future<void> usePassword() => run(_withPassword);
+
+  Future<String?> _withPassword() async {
+    if (!mounted) return null;
+    final w = context.words;
+    final password = await adminPassword(context);
+    if (password == null) return null;
+    final result = await door.openWithPassword(password);
+    if (result == DoorResult.opened) enter();
+    return doorProblem(w, result);
+  }
+
+  void enter() {
+    if (!mounted) return;
+    Haptics.commit();
+    widget.entered();
+  }
+
+  Future<void> ask() => run(() async {
+    final asked = await door.ask();
+    if (!mounted) return null;
+    waiting = asked.id;
+    follow();
+    return null;
+  });
+
+  void follow() {
+    next?.cancel();
+    next = Timer(const Duration(seconds: 3), () => unawaited(poll()));
+  }
+
+  Future<void> poll() async {
+    final id = waiting;
+    if (id == null || !mounted) return;
+    final w = context.words;
+    AdminAccess? latest;
+    try {
+      latest = await door.access();
+    } on Object catch (_) {
+      follow();
+      return;
+    }
+    if (!mounted) return;
+    final approval = latest?.approval;
+    if (approval?.id == id && approval!.state == AdminApprovalStatus.waiting) {
+      follow();
+      return;
+    }
+    if (approval?.id != id || approval!.state == AdminApprovalStatus.refused) {
+      setState(() {
+        waiting = null;
+        access = latest;
+        problem = approval == null || approval.id != id
+            ? w.adminApprovalOver
+            : w.adminApprovalRefused;
+      });
+      return;
+    }
+    await run(() async {
+      try {
+        await door.finish(id);
+      } on ApiFailure catch (e) {
+        waiting = null;
+        return e.code == 'admin_needs_password'
+            ? w.adminLinkNeedsPassword
+            : w.adminApprovalOver;
+      }
+      waiting = null;
+      access = await door.access();
+      return null;
+    });
+    await _lock?.whenOpen();
+    if (mounted && access?.trusted == true) await open();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 80),
+        child: Center(child: CircularProgressIndicator.adaptive()),
+      );
+    }
+    final held = access;
+    if (code ||
+        held == null ||
+        !held.linked ||
+        !held.trusted && !held.canAsk && waiting == null) {
+      return OwnerSignIn(widget.access, entered: widget.entered);
+    }
+    final w = context.words;
+    final tones = Tones.of(context);
+    final asking = !held.trusted;
+    final secret = held.deviceSecret && kind != BiometricKind.none;
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            gap(28),
+            WpGlyph(
+              asking ? Icons.phone_iphone : Icons.shield_outlined,
+              size: 56,
+              color: tones.accent,
+            ),
+            gap(18),
+            Semantics(
+              header: true,
+              liveRegion: waiting != null,
+              child: text(
+                waiting != null
+                    ? w.adminDoorWaiting
+                    : asking
+                    ? w.adminDoorAskTitle
+                    : w.adminDoorTitle,
+                26,
+                bold: true,
+                align: TextAlign.center,
+              ),
+            ),
+            gap(8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: text(
+                waiting != null
+                    ? w.adminDoorWaitingNote
+                    : asking
+                    ? w.adminDoorAskNote
+                    : w.adminDoorNote,
+                PhoneType.row,
+                height: 1.35,
+                color: muted,
+                align: TextAlign.center,
+              ),
+            ),
+            gap(28),
+            if (problem case final message?)
+              Semantics(
+                liveRegion: true,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: text(
+                    message,
+                    PhoneType.heading,
+                    height: 1.3,
+                    color: tones.notice,
+                    align: TextAlign.center,
+                  ),
+                ),
+              ),
+            if (waiting != null)
+              const Center(child: CircularProgressIndicator.adaptive())
+            else if (asking)
+              PhoneSignInButton(busy: busy, submit: ask, label: w.adminDoorAsk)
+            else
+              PhoneSignInButton(
+                busy: busy,
+                submit: secret ? open : usePassword,
+                label: w.adminDoorOpenWith(
+                  biometricName(w, secret ? kind : BiometricKind.none),
+                ),
+              ),
+            gap(28),
+            PhoneGroup([
+              if (!asking && secret && held.password)
+                SettingsItem(
+                  w.adminDoorUsePassword,
+                  action: SettingAction.perform,
+                  onTap: busy ? null : usePassword,
+                ),
+              SettingsItem(
+                w.adminDoorUseCode,
+                action: SettingAction.perform,
+                onTap: busy
+                    ? null
+                    : () => setState(() {
+                        next?.cancel();
+                        code = true;
+                      }),
+              ),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+}

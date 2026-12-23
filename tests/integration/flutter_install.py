@@ -19,7 +19,7 @@ def verify(engine, base, *, setup=False):
         page.goto(base + ("#/setup" if setup else "#/notebook"))
         accessible(page)
         if setup:
-            button(page, "Set up your server").wait_for(timeout=20000)
+            page.get_by_role("heading", name="Set up your server", exact=True).wait_for(timeout=20000)
         else:
             key_choice(page)
         href = page.locator("link[rel=manifest]").evaluate("node => node.href")

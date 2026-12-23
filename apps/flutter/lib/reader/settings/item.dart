@@ -33,12 +33,7 @@ class SettingsItem extends StatelessWidget {
       final tint = switch (action) {
         SettingAction.open => null,
         SettingAction.perform => tone.accent,
-        SettingAction.destructive =>
-          tone == Tones.contrast
-              ? tone.ink
-              : tone == Tones.paper
-              ? const Color(0xffba1a1a)
-              : const Color(0xffff6961),
+        SettingAction.destructive => destructiveTint(context),
       };
       return PhoneRow(
         title,

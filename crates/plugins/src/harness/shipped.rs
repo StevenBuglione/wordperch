@@ -1,6 +1,7 @@
-use std::sync::{Arc, LazyLock};
+use std::collections::HashMap;
+use std::sync::Arc;
 
-use tokio::sync::OnceCell;
+use tokio::sync::{Mutex, OnceCell};
 use wordperch_harness_api::{Fault, Harness as _, HarnessSpec, Harnesses, Loaded, OperationKind, Pending, Supplied};
 use wordperch_plugins_api::host::VoiceFormat;
 
@@ -8,51 +9,36 @@ use super::{Bounds, Translator};
 use crate::host::Host;
 use crate::manifest::Manifest;
 use crate::package;
+use crate::shelf::Shelf;
 
-const PACKAGES: [(&str, &[u8]); 3] = [
-    (
-        "opencode",
-        include_bytes!("../../../../plugins/harnesses/opencode/wordperch-opencode.wasm"),
-    ),
-    (
-        "codex",
-        include_bytes!("../../../../plugins/harnesses/codex/wordperch-codex.wasm"),
-    ),
-    (
-        "claude",
-        include_bytes!("../../../../plugins/harnesses/claude/wordperch-claude.wasm"),
-    ),
-];
-
-#[derive(Debug, Default)]
-pub struct Shipped {
-    loaded: [OnceCell<Arc<Loaded>>; PACKAGES.len()],
+#[derive(Debug)]
+pub struct Shelved {
+    shelf: Shelf,
+    loaded: Mutex<HashMap<String, Arc<Loaded>>>,
 }
 
-static SHARED: LazyLock<Arc<Shipped>> = LazyLock::new(Arc::default);
-
-impl Shipped {
-    pub fn shared() -> Arc<Self> {
-        Arc::clone(&SHARED)
+impl Shelved {
+    pub fn new(shelf: Shelf) -> Self {
+        Self {
+            shelf,
+            loaded: Mutex::default(),
+        }
     }
-}
 
-fn load(program: &str, bytes: &[u8]) -> Option<(Manifest, HarnessSpec, Translator)> {
-    let engine = crate::engine::engine().ok()?;
-    let package = package::read(&engine, bytes, false).ok()?;
-    let mut manifest = package.manifest;
-    let spec = manifest.harness.take().filter(|spec| spec.program == program)?;
-    if !crate::reviewed::shipped(&package.sha256) {
-        return None;
+    async fn load(&self, program: &str) -> Result<Arc<Loaded>, Fault> {
+        let (stock, wanted) = (self.shelf.clone(), program.to_owned());
+        let read = tokio::task::spawn_blocking(move || {
+            let packages = stock.packages().ok()?;
+            let shelved = packages.into_iter().find(|one| one.connects() == Some(&wanted))?;
+            let engine = crate::engine::engine().ok()?;
+            let mut package = package::read(&engine, &shelved.bytes, false).ok()?;
+            let spec = package.manifest.harness.take()?;
+            let translator = Translator::of(engine, &package.component, Bounds::default()).ok()?;
+            Some((package.manifest, spec, translator))
+        });
+        let (manifest, spec, translator) = read.await.ok().flatten().ok_or(Fault::Unloaded)?;
+        loaded(manifest, spec, translator).await
     }
-    let translator = Translator::of(engine, &package.component, Bounds::default()).ok()?;
-    Some((manifest, spec, translator))
-}
-
-async fn shipped(program: &'static str, bytes: &'static [u8]) -> Result<Arc<Loaded>, Fault> {
-    let loading = tokio::task::spawn_blocking(move || load(program, bytes));
-    let (manifest, spec, translator) = loading.await.ok().flatten().ok_or(Fault::Unloaded)?;
-    loaded(manifest, spec, translator).await
 }
 
 pub(crate) async fn loaded(
@@ -83,45 +69,47 @@ pub(crate) async fn loaded(
     }))
 }
 
-impl Harnesses for Shipped {
+impl Harnesses for Shelved {
     fn find<'a>(&'a self, program: &'a str) -> Pending<'a, Arc<Loaded>> {
         Box::pin(async move {
-            let (cell, (name, bytes)) = self
-                .loaded
-                .iter()
-                .zip(PACKAGES)
-                .find(|(_, (name, _))| *name == program)
-                .ok_or(Fault::Unloaded)?;
-            cell.get_or_try_init(|| shipped(name, bytes)).await.map(Arc::clone)
+            let mut held = self.loaded.lock().await;
+            if let Some(ready) = held.get(program) {
+                return Ok(Arc::clone(ready));
+            }
+            let ready = self.load(program).await?;
+            held.insert(program.to_owned(), Arc::clone(&ready));
+            Ok(ready)
         })
     }
 }
 
 #[derive(Debug)]
 pub struct Installed {
-    shipped: Arc<Shipped>,
     host: Option<Host>,
 }
 
 impl Installed {
-    pub fn new(host: Option<Host>) -> Self {
-        Self {
-            shipped: Shipped::shared(),
-            host,
-        }
+    pub const fn new(host: Option<Host>) -> Self {
+        Self { host }
     }
 }
 
 impl Harnesses for Installed {
     fn find<'a>(&'a self, program: &'a str) -> Pending<'a, Arc<Loaded>> {
-        match &self.host {
-            Some(host) if PACKAGES.iter().all(|(name, _)| *name != program) => Box::pin(host.harness(program)),
-            _ => self.shipped.find(program),
-        }
+        Box::pin(async move {
+            match &self.host {
+                Some(host) => host.harness(program).await,
+                None => Err(Fault::Unloaded),
+            }
+        })
     }
 
     fn supplied(&self) -> Vec<Arc<Supplied>> {
         self.host.as_ref().map_or_default(Host::supplied_programs)
+    }
+
+    fn connected(&self) -> Option<Vec<String>> {
+        Some(self.host.as_ref().map_or_default(Host::connected_programs))
     }
 }
 

@@ -21,6 +21,10 @@ final class LibraryShelf {
     return true
   }
 
+  static func hide() {
+    index([])
+  }
+
   init(_ messenger: FlutterBinaryMessenger) {
     channel = FlutterMethodChannel(name: "wordperch/shelf", binaryMessenger: messenger)
     channel.setMethodCallHandler { call, reply in
@@ -30,7 +34,7 @@ final class LibraryShelf {
           reply(FlutterError(code: "invalid_shelf", message: nil, details: nil))
           return
         }
-        Self.index(books.compactMap(Self.item))
+        Self.index(LockBridge.guarding ? [] : books.compactMap(Self.item))
         reply(nil)
       case "clear":
         Self.waiting = nil

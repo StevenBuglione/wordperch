@@ -43,6 +43,13 @@ fn of_kind<'v>(inbox: &'v Value, kind: &str) -> Vec<&'v Value> {
         .collect()
 }
 
+fn about_reports(inbox: &Value) -> usize {
+    of_kind(inbox, "admin")
+        .into_iter()
+        .filter(|item| item.at("id").as_str().is_some_and(|id| id.starts_with("admin-")))
+        .count()
+}
+
 fn notify(cx: &Context<'_>, who: As<'_>, name: &str, value: &str) -> anyhow::Result<()> {
     send(
         cx,
@@ -114,13 +121,13 @@ fn answers_and_drafts(cx: &Context<'_>) -> anyhow::Result<()> {
     next_second();
     for (who, base) in [(cx.reader(), ME), (As::Cookie(&tv), TV)] {
         let read = inbox(cx, who, base)?;
-        ensure!(of_kind(&read, "admin").len() == 2, "{read}");
+        ensure!(about_reports(&read) == 2, "{read}");
         ensure!(of_kind(&read, "draft").len() == 2, "{read}");
     }
     notify(cx, cx.reader(), "notify.admin", "off")?;
     let quiet = inbox(cx, cx.reader(), ME)?;
     ensure!(
-        of_kind(&quiet, "admin").is_empty() && of_kind(&quiet, "reply").is_empty(),
+        about_reports(&quiet) == 0 && of_kind(&quiet, "reply").is_empty(),
         "{quiet}"
     );
     ensure!(

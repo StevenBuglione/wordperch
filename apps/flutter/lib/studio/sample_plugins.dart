@@ -23,7 +23,29 @@ class SamplePlugins {
     },
   ];
   final registries = <Json>[];
+  bool _used = true;
+  Json get _reader => {..._entry, 'on': _used};
+
+  Json? forReader(String method, String path, Json body) {
+    switch ((method, path)) {
+      case ('GET', 'me/plugins'):
+        return {
+          'plugins': [_reader],
+        };
+      case ('PUT', 'me/plugins/palette'):
+        _used = body['on'] == true;
+        return _reader;
+      default:
+        return null;
+    }
+  }
+
   int _next = 0;
+  bool _developer = false;
+  Json _list() => {
+    'plugins': installed,
+    'developer': {'on': _developer},
+  };
   void _install() {
     if (!installed.any((p) => p['id'] == _entry['id'])) {
       installed.insert(0, {..._entry, 'status': 'AWAITING_APPROVAL'});
@@ -39,8 +61,13 @@ class SamplePlugins {
   Json? reply(String method, String path, Object? input) {
     final parts = path.split('/');
     final id = parts.elementAtOrNull(2);
+    if (parts[1] == 'plugin-developer') {
+      if (method != 'PUT' || input is! Json) return null;
+      _developer = input['on'] == true;
+      return _list();
+    }
     if (parts[1] == 'plugins') {
-      if (id == null) return method == 'GET' ? {'plugins': installed} : null;
+      if (id == null) return method == 'GET' ? _list() : null;
       final plugin = installed.where((p) => p['id'] == id).firstOrNull;
       if (plugin == null) return null;
       if (method == 'DELETE' && parts.length == 3) {

@@ -50,7 +50,7 @@ handle: func(input: input) -> list<output>;
 - **`protocol`** lists what the translator may write:
   - `NOTHING`: no input at all.
   - `PROMPT`: the request's text, once, then the end of input.
-  - `LINES`: JSON messages. Each must match one of the listed shapes, in which `$text`, `$number`, `$id` and `$refusal`
+  - `LINES`: JSON messages. Each must match one of the listed shapes, in which `$text`, `$action`, `$number`, `$id` and `$refusal`
     are the only parts that may vary, and `?` marks a field that may be left out. Sandbox, tool and MCP fields are
     fixed values here.
 - **`supply`** is for a program WordPerch doesn't ship a recipe for: its name, vendor and terms, the vendor's https
@@ -93,6 +93,10 @@ writes those. So the server doesn't rely on it:
 installation to answer, and tests these limits with a stand-in for Podman.
 [`crates/plugins/tests/harness_contract.rs`](../../../crates/plugins/tests/harness_contract.rs) has the translator that
 misbehaves on request.
+
+### Where WordPerch's own connectors are
+
+The Claude, Codex and OpenCode translators ship as reviewed packages on the [shelf](plugin-marketplace.md#the-shelf), not in the server binary. One runs only while its plugin is installed and on.
 
 ### Who may add a program
 

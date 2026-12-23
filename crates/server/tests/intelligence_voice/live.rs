@@ -35,8 +35,13 @@ impl VoiceAgent for Polite {
         self.agent.refusal(reader)
     }
 
-    fn open<'a>(&'a self, reader: &'a str, talk: wordperch_harness_api::Conversation) -> Pending<'a, Opened> {
-        self.agent.open(reader, talk)
+    fn open<'a>(
+        &'a self,
+        reader: &'a str,
+        talk: wordperch_harness_api::Conversation,
+        behind: Option<wordperch_voice_api::Behind>,
+    ) -> Pending<'a, Opened> {
+        self.agent.open(reader, talk, behind)
     }
 }
 
@@ -52,11 +57,11 @@ async fn began(mut device: Device) -> Device {
     device
 }
 
-async fn say(device: &Device, words: &str) {
+pub(crate) async fn say(device: &Device, words: &str) {
     device.to.send(Incoming::Binary(speech(words, true))).await.unwrap();
 }
 
-async fn rest(device: &mut Device) -> Vec<Value> {
+pub(crate) async fn rest(device: &mut Device) -> Vec<Value> {
     let mut frames = Vec::new();
     while let Ok(Some(frame)) = tokio::time::timeout(QUIET, device.from.recv()).await {
         frames.push(match frame {
@@ -68,12 +73,12 @@ async fn rest(device: &mut Device) -> Vec<Value> {
     frames
 }
 
-fn sound_sent(server: &VoiceServer) -> usize {
+pub(crate) fn sound_sent(server: &VoiceServer) -> usize {
     let sent = server.heard();
     sent.iter().filter(|m| m["type"] == "input_audio_buffer.append").count()
 }
 
-fn of<'a>(frames: &'a [Value], kind: &str) -> Vec<&'a Value> {
+pub(crate) fn of<'a>(frames: &'a [Value], kind: &str) -> Vec<&'a Value> {
     frames.iter().filter(|frame| frame["type"] == kind).collect()
 }
 

@@ -4,9 +4,12 @@ import '../../data/reader_link.dart';
 import '../../data/wordperch_accounts.dart';
 import '../../ui/scan_code.dart';
 import '../i18n/language.dart';
+import '../settings/heading.dart';
 import 'card.dart';
 import 'common.dart';
+import 'household_devices.dart';
 import 'permissions.dart';
+import 'person_ai.dart';
 import 'phone_style.dart';
 import 'receipt.dart';
 
@@ -135,6 +138,7 @@ class OwnerReaders extends StatelessWidget {
     BuildContext context,
   ) => OwnerSection(api, Operation.adminReaders, (c, value, page) {
     final all = items(value, 'readers');
+    final phone = displayOf(c).mobile;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -191,17 +195,34 @@ class OwnerReaders extends StatelessWidget {
                         else
                           'Kavita',
                         if (r['oidcLinked'] == true) 'Identity provider',
-                        '${items(r, 'devices').length} devices',
+                        if (!phone) '${items(r, 'devices').length} devices',
                         if (usage[r['id']] case final totals?)
                           usageLabel(totals),
                       ].join(' · '),
                     ),
+                    if (phone && r['active'] != false)
+                      PersonAiSwitch(
+                        api,
+                        r['id'] as String,
+                        key: ValueKey((r['id'], page.data)),
+                      ),
                     actions([
                       if (r['wordPerchAccount'] == false && r['active'] == true)
                         TextButton(
                           onPressed: () => inviteAccount(c, page, r),
                           child: const Text('Invite to WordPerch'),
                         ),
+                      TextButton(
+                        onPressed: () => openPreference<void>(
+                          c,
+                          HouseholdDevicesPage(
+                            api,
+                            r['id'] as String,
+                            r['name'] as String,
+                          ),
+                        ),
+                        child: Text(context.words.settingsSectionDevices),
+                      ),
                       TextButton(
                         onPressed: () async {
                           final child = ReaderPermissions(
@@ -239,20 +260,22 @@ class OwnerReaders extends StatelessWidget {
             );
           },
         ),
-        section(context.words.settingsSectionDevices),
-        if (all.every((r) => items(r, 'devices').isEmpty))
-          empty(context.words.clientNoPairedDevices),
-        for (final r in all)
-          for (final d in items(r, 'devices'))
-            panel([
-              CardHeading(d['name'] as String, [
-                [
-                  r['name'],
-                  if (dateAt(context, d['expiresAt'] as int?) case final at?)
-                    'Expires $at',
-                ].join(' · '),
+        if (!phone) ...[
+          section(context.words.settingsSectionDevices),
+          if (all.every((r) => items(r, 'devices').isEmpty))
+            empty(context.words.clientNoPairedDevices),
+          for (final r in all)
+            for (final d in items(r, 'devices'))
+              panel([
+                CardHeading(d['name'] as String, [
+                  [
+                    r['name'],
+                    if (dateAt(context, d['expiresAt'] as int?) case final at?)
+                      'Expires $at',
+                  ].join(' · '),
+                ]),
               ]),
-            ]),
+        ],
       ],
     );
   });

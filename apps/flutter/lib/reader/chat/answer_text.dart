@@ -9,9 +9,10 @@ final _citations = RegExp(r'(?:\s?\[\d{1,3}\])+');
 final _number = RegExp(r'\d+');
 
 class AnswerText extends StatelessWidget {
-  const AnswerText(this.source, this.size, {super.key});
+  const AnswerText(this.source, this.size, {this.book = false, super.key});
   final String source;
   final double size;
+  final bool book;
 
   @override
   Widget build(BuildContext context) {
@@ -30,9 +31,10 @@ class AnswerText extends StatelessWidget {
     final tones = Tones.of(context);
     return type(
       at ?? size,
+      book: book,
       bold: bold || MediaQuery.maybeOf(context)?.boldText == true,
       optical: tones == Tones.phoneDark,
-      height: 1.45,
+      height: book ? 1.48 : 1.45,
       color: tones.ink,
     );
   }

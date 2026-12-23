@@ -92,7 +92,7 @@ fi
         # flutter-gate runs its checks as parallel lanes, so each run's steps come in any order.
         steps = (self.home / "steps").read_text().splitlines()
         run = sorted(["rust-conformance-build", "rust-check", "rust-ship", "review", "native", "reader",
-                      "rust-conformance-run"])
+                      "rust-conformance-run", "rust-perf-run"])
         self.assertEqual([sorted(steps[:len(run)]), sorted(steps[len(run):])], [run, run])
 
     def test_a_commit_without_the_flutter_checks_stops_the_gate(self):

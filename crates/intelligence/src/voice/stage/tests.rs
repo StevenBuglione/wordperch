@@ -42,8 +42,8 @@ fn cues(events: &[Value]) -> Vec<(&str, u64, u64, u64)> {
         .collect()
 }
 
-fn touch(surface: &str, thing: &str, value: Value, words: &str) -> Map<String, Value> {
-    let touch = json!({"surface": surface, "thing": thing, "value": value, "words": words});
+fn touch(surface: &str, thing: &str, value: impl Into<Value>, words: &str) -> Map<String, Value> {
+    let touch = json!({"surface": surface, "thing": thing, "value": value.into(), "words": words});
     touch.as_object().cloned().unwrap_or_default()
 }
 
@@ -156,7 +156,7 @@ fn the_readers_value_stays_in_every_later_picture() {
     let mut stage = stage();
     stage.hear(1, "It grows.", true);
     assert!(stage.call("show", &lamps()).is_ok());
-    let moved = stage.touched(&touch("agent-lamps", "control", json!(5), "What if it's 5?"));
+    let moved = stage.touched(&touch("agent-lamps", "control", 5, "What if it's 5?"));
     assert_eq!(moved, Some(Touched::Moved("The reader set “new lamps” to 5.".into())));
     stage.take();
     let control = json!({"label": "new lamps", "value": 1, "min": 0, "max": 6, "step": 1});
@@ -184,9 +184,9 @@ fn the_readers_value_stays_in_every_later_picture() {
         Some(5.0),
         "even drawn anew"
     );
-    let far = stage.touched(&touch("agent-lamps", "control", json!(900), ""));
+    let far = stage.touched(&touch("agent-lamps", "control", 900, ""));
     assert_eq!(far, Some(Touched::Moved("The reader set “new lamps” to 6.".into())));
-    assert_eq!(stage.touched(&touch("agent-lamps", "control", json!("lots"), "")), None);
+    assert_eq!(stage.touched(&touch("agent-lamps", "control", "lots", "")), None);
 }
 
 #[test]
@@ -287,7 +287,7 @@ fn played() -> Vec<Value> {
     stage.turned();
     stage.hear(2, "It grows.", true);
     assert!(stage.call("show", &lamps()).is_ok());
-    stage.touched(&touch("agent-lamps", "control", json!(4), ""));
+    stage.touched(&touch("agent-lamps", "control", 4, ""));
     assert!(stage.call("change", r#"{"picture": "lamps", "time": 4}"#).is_ok());
     assert!(
         stage

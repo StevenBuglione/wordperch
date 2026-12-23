@@ -45,7 +45,15 @@
     "interrupts": true,
     "functions": true,
     "actions": [
-      "bookmark"
+      "pause",
+      "continue",
+      "back",
+      "forward",
+      "chapter",
+      "return",
+      "bookmark",
+      "note",
+      "undo"
     ],
     "protocol": {
       "kind": "LINES",
@@ -58,7 +66,7 @@
             "tools?": [
               {
                 "type": "function",
-                "name": "bookmark",
+                "name": "$action",
                 "description": "$text",
                 "parameters": {
                   "type": "object",
@@ -208,7 +216,7 @@
             "tools?": [
               {
                 "type": "function",
-                "name": "bookmark",
+                "name": "$action",
                 "description": "$text",
                 "parameters": {
                   "type": "object",

@@ -14,8 +14,16 @@ const INVALID_REQUEST: i64 = -32_600;
 const METHOD_NOT_FOUND: i64 = -32_601;
 const INVALID_PARAMS: i64 = -32_602;
 const NOT_JSON_RPC: &str = "Not a JSON-RPC 2.0 message.";
-const TURN: Caller<'_> = Caller::Turn { book: true, live: &[] };
-const OPEN_TURN: Caller<'_> = Caller::Turn { book: false, live: &[] };
+const TURN: Caller<'_> = Caller::Turn {
+    book: true,
+    acts: false,
+    live: &[],
+};
+const OPEN_TURN: Caller<'_> = Caller::Turn {
+    book: false,
+    acts: false,
+    live: &[],
+};
 const READER: Caller<'_> = Caller::Agent { allow_changes: false };
 const CHANGES: Caller<'_> = Caller::Agent { allow_changes: true };
 const SUPPORTED: &str = "2025-06-18";

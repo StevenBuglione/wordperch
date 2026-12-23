@@ -2,7 +2,7 @@
 import re
 from playwright.sync_api import expect, sync_playwright
 
-from flutter_reader import accessible, button, click, open_reader, reading_server
+from flutter_reader import accessible, button, click, open_reader, reading_server, sign_out
 
 DEVICE = """() => {
   const log = window.alertLog = { asked: 0, subscriptions: 0, removed: 0 };
@@ -57,18 +57,21 @@ def verify(engine, width, height):
         accessible(page)
         try:
             page.get_by_role("button", name=re.compile("^Notifications( Inbox)?$")).first.click()
-            click(page, "New books Inbox only")
-            click(page, "All devices")
+            phone = page.viewport_size["width"] < 600
+            if not phone:
+                click(page, "New books Inbox only")
+                click(page, "All devices")
             toggle = page.get_by_role("switch", name=re.compile("^Alerts on this")).first
             expect(toggle).to_be_attached()
             assert not calls and not page.evaluate("alertLog.asked")
-            toggle.click()
+            (page.get_by_role("switch", name=re.compile("^New books")).first if phone else toggle).click()
             page.wait_for_function("alertLog.asked === 1")
             expect(toggle).not_to_be_checked()
             assert not calls and not page.evaluate("alertLog.subscriptions")
             toggle.click()
-            expect(button(page, "Send a test alert Checks that news reaches this " +
-                          ("phone" if width < 600 else "computer") + " while WordPerch is closed.")).to_be_attached()
+            device = "phone" if width < 600 else "(tablet|computer)"
+            expect(page.get_by_role("button", name=re.compile(
+                f"^Send a test alert Checks that news reaches this {device} while")).first).to_be_attached()
             assert len(calls) == 1 and calls[0][0] == "PUT"
             payload = calls[0][1]
             assert payload["transport"] == "webpush" and payload["endpoint"] == "https://synthetic.invalid/news"
@@ -83,7 +86,7 @@ def verify(engine, width, height):
             else:
                 click(page, "Home")
             click(page, "Account")
-            click(page, "Sign out")
+            sign_out(page)
             expect(button(page, "Sign in")).to_be_visible()
             assert [c[0] for c in calls] == ["PUT", "POST", "DELETE"]
             assert page.evaluate("alertLog.removed") == 1

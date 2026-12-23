@@ -986,7 +986,15 @@
           "type": "array",
           "items": {
             "enum": [
-              "bookmark"
+              "pause",
+              "continue",
+              "back",
+              "forward",
+              "chapter",
+              "return",
+              "bookmark",
+              "note",
+              "undo"
             ]
           },
           "description": "The actions it can propose. WordPerch checks each one."

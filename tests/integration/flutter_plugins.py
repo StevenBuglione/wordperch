@@ -50,7 +50,12 @@ def upload(browser, wp, owner, width, height, errors):
         page.goto(wp.origin + "/reader/")
         accessible(page)
         administration(page)
-        click(page, "Plugins")
+        if width < 600:
+            click(page, "Advanced")
+            click(page, "Custom plugins")
+        else:
+            click(page, "Plugins")
+            page.get_by_role("button", name=re.compile("^Custom plugins")).first.click()
         expect(button(page, "Install plugin")).to_be_visible()
 
         def send(name, data):
@@ -70,11 +75,20 @@ def upload(browser, wp, owner, width, height, errors):
         status, body = send(COMPONENT.name, COMPONENT.read_bytes())
         assert status == 201 and body["id"] == "fixture.probe" and body["status"] == "AWAITING_APPROVAL", (status, body)
         expect(page.get_by_text("Probe", exact=False).first).to_be_attached()
-        status, body = send("view-lab.jar", synthetic_jar())
+        status, body = send("view-lab.wasm", synthetic_jar())
         assert (status, body.get("code")) == (422, "invalid_plugin"), (status, body)
         toast(JAVA)
         listed = {p["id"] for p in wp.request("admin/plugins", session=owner)[0]["plugins"]}
         assert listed == {"fixture.probe"}, listed
+        if width < 600:
+            click(page, "Back")
+            click(page, "Back")
+            click(page, "Plugins")
+            page.get_by_role("button", name=re.compile("^Probe")).first.click()
+            click(page, "Allow")
+            expect(button(page, "Turn off")).to_be_visible()
+            plugins = wp.request("admin/plugins", session=owner)[0]["plugins"]
+            assert [p["status"] for p in plugins] == ["ACTIVE"], plugins
         wp.request("admin/plugins/fixture.probe", method="DELETE", session=owner, status=204)
     except Exception:
         print(page.locator("body").aria_snapshot()[-850:], flush=True)
@@ -100,7 +114,7 @@ def verify(engine, width, height):
             page.goto("about:blank")
             page.goto(wp.origin + "/reader/#/settings")
             accessible(page)
-            row("Library and server").click()
+            row("Library & downloads" if width < 600 else "Library and server").click()
             expect(row("Counter")).to_be_visible()
             expect(page.get_by_text("For the owner", exact=False)).to_have_count(0)
             expect(row("Plain address")).to_have_count(0)

@@ -1,0 +1,197 @@
+use crate::operations::{Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::types as t;
+
+pub(in crate::operations) const PATHS: &[PathItem] = &[
+    PathItem {
+        path: "/api/v2/admin/backups",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Get,
+            id: "serverBackups",
+            summary: None,
+            description: Some(
+                "The backups in the server's backup directory, whether one is running, and how the last restore went. An app polls this while the server restores and restarts.",
+            ),
+            public: false,
+            parameters: &[],
+            body: None,
+            responses: &[
+                reply(
+                    "200",
+                    "The backups",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::ServerBackups>(),
+                    }],
+                ),
+                error("401"),
+                error("403"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
+        path: "/api/v2/admin/backups/{name}",
+        parameters: &[Parameter {
+            name: "name",
+            location: Location::Path,
+            required: Some(true),
+            description: Some("A backup from the list, by its exact name"),
+            deprecated: false,
+            schema: Schema::Json(r#"{"type": "string"}"#),
+        }],
+        operations: &[Operation {
+            method: Method::Delete,
+            id: "deleteServerBackup",
+            summary: None,
+            description: Some(
+                "Deletes one backup for good. It needs the owner's signed-in session; an API key isn't enough. The backup being restored can't be deleted.",
+            ),
+            public: false,
+            parameters: &[],
+            body: None,
+            responses: &[
+                reply(
+                    "200",
+                    "The backups that are left",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::ServerBackups>(),
+                    }],
+                ),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("409"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
+        path: "/api/v2/admin/backups/{name}/restore",
+        parameters: &[Parameter {
+            name: "name",
+            location: Location::Path,
+            required: Some(true),
+            description: Some("A backup from the list, by its exact name"),
+            deprecated: false,
+            schema: Schema::Json(r#"{"type": "string"}"#),
+        }],
+        operations: &[Operation {
+            method: Method::Post,
+            id: "restoreServerBackup",
+            summary: None,
+            description: Some(
+                "Puts the server back to a backup. It first backs up what is there now, prepares the chosen backup while still serving, then restarts. Everyone stays signed in. If any step fails, the server keeps what it had. It needs the owner's signed-in session; an API key isn't enough.",
+            ),
+            public: false,
+            parameters: &[],
+            body: None,
+            responses: &[
+                reply(
+                    "202",
+                    "The restore has started; poll the backups until it is done or failed",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::ServerBackups>(),
+                    }],
+                ),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("409"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
+        path: "/api/v2/admin/alerts",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Get,
+            id: "serverAlerts",
+            summary: None,
+            description: Some(
+                "What needs the owner: backups that fail, a nearly full disk, a library that doesn't answer, a plugin waiting for approval or a newer server version.",
+            ),
+            public: false,
+            parameters: &[],
+            body: None,
+            responses: &[
+                reply(
+                    "200",
+                    "The alerts",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::ServerAlerts>(),
+                    }],
+                ),
+                error("401"),
+                error("403"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
+        path: "/api/v2/admin/alerts/{id}/snooze",
+        parameters: &[Parameter {
+            name: "id",
+            location: Location::Path,
+            required: Some(true),
+            description: Some("The alert's id"),
+            deprecated: false,
+            schema: Schema::Json(r#"{"type": "string"}"#),
+        }],
+        operations: &[Operation {
+            method: Method::Post,
+            id: "snoozeServerAlert",
+            summary: None,
+            description: Some("Puts one alert off for three days. A problem that ends and begins again is told anew."),
+            public: false,
+            parameters: &[],
+            body: None,
+            responses: &[
+                reply(
+                    "200",
+                    "The alerts that are left",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::ServerAlerts>(),
+                    }],
+                ),
+                error("401"),
+                error("403"),
+                error("404"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
+        path: "/api/v2/admin/server-update",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Get,
+            id: "serverUpdate",
+            summary: None,
+            description: Some(
+                "The version this server runs and the newest one published, as the server last found out.",
+            ),
+            public: false,
+            parameters: &[],
+            body: None,
+            responses: &[
+                reply(
+                    "200",
+                    "The versions",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::ServerUpdate>(),
+                    }],
+                ),
+                error("401"),
+                error("403"),
+            ],
+            display: Display::No,
+        }],
+    },
+];

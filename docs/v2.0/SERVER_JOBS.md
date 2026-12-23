@@ -8,9 +8,11 @@ Long-running work on the server runs as jobs (#150). The owner watches and steer
 | --- | --- | --- | --- |
 | `catalog_sync`: Sync the library | A signed-in request when the reader's catalog is older than 15 minutes, as before | Yes | The series already read. A sync reads again only series Kavita says changed. |
 | `pdf_pages`: Draw the pages of a PDF or comic | A reader opening a page that isn't drawn yet. It is queued at most once a day per book and width, so a job the owner cancelled doesn't come back on the next page turn. | Yes | The first page not yet kept in `staging/pages` |
-| `backup`: Back up the server | **Back up now** in Admin → Jobs | No. It can be cancelled between steps. | The start. Half-written staging from an interrupted run is removed first. |
+| `backup`: Back up the server | **Back up now**, or the server itself between 2 and 6 a.m. when the last nightly backup is 20 hours old. A server that is off at night backs up when it has been on for an hour and the last one is 36 hours old. | No. It can be cancelled between steps. | The start. Half-written staging from an interrupted run is removed first. |
 
-A backup writes the same verified snapshot as `wordperch backup create-with-originals`. It goes to a new `wordperch-<UTC time>` folder in `WORDPERCH_BACKUP_DIR`, which defaults to `<state>/backups`. Only the server's user can read that folder. A cancelled or interrupted backup leaves no folder behind. Copy finished backups off the machine as described in [operations](WP-10-OPERATIONS.md).
+A backup writes the same verified snapshot as `wordperch backup create-with-originals`. It goes to a new `wordperch-<UTC time>` folder in `WORDPERCH_BACKUP_DIR`, which defaults to `<state>/backups`. Only the server's user can read that folder. A cancelled or interrupted backup leaves no folder behind. Unchanged original books are hard links to the previous backup's copies, so another backup costs little more than the database. Copy finished backups off the machine as described in [operations](WP-10-OPERATIONS.md).
+
+A nightly backup's folder ends in `-nightly`, and one made before a restore ends in `-before-restore`. After each backup the server keeps the newest seven nightly backups, one for each of the four weeks before those, and the newest three made before a restore. It never deletes a backup the owner started. `WORDPERCH_NIGHTLY_BACKUPS=off` stops the nightly ones.
 
 Another lane can add a kind (offline caching for #93, say) by adding a `Kind` to `KINDS` and `Registered::kind` in `crates/jobs/src/kinds.rs`, and a runner that claims its jobs (`wordperch_jobs::claim`) and reports progress (`wordperch_jobs::report`). A run must leave finished work in place, so that the next run continues from it.
 

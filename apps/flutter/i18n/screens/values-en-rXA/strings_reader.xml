@@ -437,5 +437,19 @@
     <string name="reader_chapter_brief_under_a_minute">⟦%1$d% · &lt;1 ɱîñ ŏñé⟧</string>
     <string name="reader_chapter_brief_minutes_left">⟦%1$d% · %2$d ɱîñ ŏñ⟧</string>
     <string name="reader_selection_word">⟦Ŵöŕđ ŏ⟧</string>
+    <string name="reader_place_same_chapter">⟦Ýöû’ŕé åţ ţĥé šţåŕţ öƒ ţĥé šåɱé çĥåþţéŕ. ŏñé ţŵŏ ţĥŕé⟧</string>
+    <string name="reader_place_no_chapter">⟦Ţĥîš éđîţîöñ đöéšñ’ţ ĥåʋé ţĥåţ çĥåþţéŕ, šö ýöû’ŕé åţ ţĥé ƀéĝîññîñĝ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
+    <string name="reader_place_at_beginning">⟦Ýöû’ŕé åţ ţĥé ƀéĝîññîñĝ öƒ ţĥé ƀööķ. ŏñé ţŵŏ ţĥŕ⟧</string>
+    <string name="reader_place_go_to_start">⟦Ĝö ţö ţĥé ƀéĝîññîñĝ ŏñé ţŵ⟧</string>
+    <string name="reader_place_back_to_chapter">⟦Ɓåçķ ţö ţĥé çĥåþţéŕ ŏñé ţŵ⟧</string>
+    <string name="reader_place_choose">⟦Çĥööšé å þåššåĝé ŏñé ţ⟧</string>
+    <string name="reader_place_choose_other">⟦Çĥööšé åñöţĥéŕ þåššåĝé ŏñé ţŵŏ⟧</string>
+    <string name="reader_place_choose_hint">⟦Ţåþ ţĥé þåŕåĝŕåþĥ ýöûŕ ñöţé ƀéļöñĝš ţö. ŏñé ţŵŏ ţĥŕé⟧</string>
+    <string name="reader_place_explain">⟦Ţĥéšé ñöţéš ƀéļöñĝ ţö þåššåĝéš ţĥåţ åŕéñ’ţ îñ ţĥîš éđîţîöñ. Ţĥéý šţåý îñ Ñöţéš, åñđ ñöţĥîñĝ îš ĥîĝĥļîĝĥţéđ îñ ţĥé ƀööķ ûñţîļ ýöû þļåçé ţĥéɱ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñî⟧</string>
+    <string name="reader_place_none_waiting">⟦Éʋéŕý ñöţé ĥåš îţš þļåçé îñ ţĥîš éđîţîöñ. ŏñé ţŵŏ ţĥŕé⟧</string>
+    <string name="reader_place_your_passage">⟦Ýöûŕ þåššåĝé ŏñé⟧</string>
+    <string name="reader_place_closest">⟦Çļöšéšţ îñ ţĥîš éđîţîöñ ŏñé ţŵŏ⟧</string>
+    <string name="reader_place_closest_chapter">⟦Çļöšéšţ îñ ţĥîš éđîţîöñ, Çĥåþţéŕ %1$s ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="reader_place_no_match">⟦Ñöţĥîñĝ çļöšé ţö îţ îš îñ ţĥîš éđîţîöñ. ŏñé ţŵŏ ţĥŕé⟧</string>
     <string name="reader_place_other_edition">⟦Ýöûŕ þļåçé ŵåš îñ åñöţĥéŕ éđîţîöñ. ŏñé ţŵŏ ţĥ⟧</string>
 </resources>

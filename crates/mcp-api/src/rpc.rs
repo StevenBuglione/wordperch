@@ -36,7 +36,7 @@ impl Reply {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Caller<'a> {
     Agent { allow_changes: bool },
-    Turn { book: bool, live: &'a [Tool] },
+    Turn { book: bool, acts: bool, live: &'a [Tool] },
 }
 
 #[derive(Debug)]

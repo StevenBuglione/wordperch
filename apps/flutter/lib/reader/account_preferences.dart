@@ -11,12 +11,10 @@ import 'components.dart';
 import 'forget_book.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'settings/ask_history.dart';
 import 'settings/heading.dart';
 import 'settings/item.dart';
-import 'settings/notifications.dart';
-import 'settings/phone_choice.dart';
 import 'settings/phone_rows.dart';
-import 'shelves.dart';
 
 const _routes = {
   'inbox': 'Inbox only',
@@ -30,18 +28,10 @@ const _hours = {
   '22-7': '10 PM to 7 AM',
   '23-8': '11 PM to 8 AM',
 };
-const _retention = {
-  '7': '7 days',
-  '30': '30 days',
-  '90': '90 days',
-  '365': '1 year',
-  '0': 'Forever',
-};
 
 class SyncedPreferences extends StatelessWidget {
-  const SyncedPreferences(this.session, {this.voice, this.open, super.key});
+  const SyncedPreferences(this.session, {this.voice, super.key});
   final Widget? voice;
-  final BookAction? open;
   final LibrarySession session;
   @override
   Widget build(BuildContext context) {
@@ -61,66 +51,40 @@ class SyncedPreferences extends StatelessWidget {
           return changed;
         });
 
-        if (voice == null && displayOf(context).mobile) {
-          return PhoneNotifications(session, values, save, refresh, open: open);
-        }
-
         Widget setting(String key, String title, Values choices) {
           final current = values[key];
-          final phone = displayOf(context).mobile;
-          Future<void> choose([String? picked]) async {
-            final next =
-                picked ??
-                await showPanel<String>(
-                  context,
-                  Builder(
-                    builder: (c) => Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        text(title, 18, bold: true, align: TextAlign.center),
-                        gap(10),
-                        for (final entry in choices.entries)
-                          ListTile(
-                            title: Text(entry.value),
-                            autofocus: current == entry.key,
-                            selected: current == entry.key,
-                            trailing: current == entry.key
-                                ? const WpGlyph(Icons.check)
-                                : null,
-                            onTap: () => Navigator.pop(c, entry.key),
-                          ),
-                      ],
-                    ),
-                  ),
-                );
+          Future<void> choose() async {
+            final next = await showPanel<String>(
+              context,
+              Builder(
+                builder: (c) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    text(title, 18, bold: true, align: TextAlign.center),
+                    gap(10),
+                    for (final entry in choices.entries)
+                      ListTile(
+                        title: Text(entry.value),
+                        autofocus: current == entry.key,
+                        selected: current == entry.key,
+                        trailing: current == entry.key
+                            ? const WpGlyph(Icons.check)
+                            : null,
+                        onTap: () => Navigator.pop(c, entry.key),
+                      ),
+                  ],
+                ),
+              ),
+            );
             if (!context.mounted || next == null || next == current) return;
-            if (key == 'ask.keepDays' &&
-                next != '0' &&
-                (current == '0' ||
-                    int.parse(next) < (int.tryParse(current ?? '') ?? 365))) {
-              if (!await confirmChange(
-                context,
-                context.words.clientShortenAskHistory,
-                context.words.clientOlderEntriesMayBePermanentlyRemovedAcross,
-                context.words.clientChangeRetention,
-              )) {
-                return;
-              }
+            if (key == askHistoryKey &&
+                !await confirmAskHistory(context, current, next)) {
+              return;
             }
             await save(key, next);
           }
 
           final label = choices[current] ?? 'Default';
-          if (phone) {
-            final row = PhoneChoice(
-              title,
-              choices,
-              current,
-              choose,
-              fallback: label,
-            );
-            return voice == null ? row : PhoneGroup([row]);
-          }
           return ListTile(
             title: Text(title),
             subtitle: Text(label),
@@ -137,9 +101,9 @@ class SyncedPreferences extends StatelessWidget {
               voice!,
               if (session.reader.canAsk && !session.api.isDisplay)
                 setting(
-                  'ask.keepDays',
+                  askHistoryKey,
                   context.words.settingsKeepAskHistory,
-                  _retention,
+                  askHistoryDays,
                 ),
             ] else ...[
               AccountGroup(context.words.appTabLibrary, [
@@ -203,7 +167,7 @@ class YourData extends StatelessWidget {
             }.entries)
               SettingsItem(entry.value, value: '${data[entry.key] ?? 0}'),
           ]),
-          if (!account.api.isDisplay && !displayOf(context).mobile)
+          if (!account.api.isDisplay)
             ArchiveActions(session, onChange: () => update(account.data)),
           AccountGroup(context.words.settingsSectionPrivacy, [
             if (!account.api.isDisplay)
@@ -242,8 +206,6 @@ class YourData extends StatelessWidget {
                 },
               ),
           ]),
-          if (!account.api.isDisplay && displayOf(context).mobile)
-            ArchiveActions(session, onChange: () => update(account.data)),
         ],
       );
     },

@@ -25,6 +25,8 @@
 		C4F802BA71C0FC240E7D506F /* PlanModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4F802BA71C0FC240E7D506E /* PlanModels.swift */; };
 		C4F802BA71C0FC240E7D507F /* PlanRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4F802BA71C0FC240E7D507E /* PlanRuntime.swift */; };
 		DB184ED920A3CE154C8A11CF /* InboxRefresh.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB184ED920A3CE154C8A11CE /* InboxRefresh.swift */; };
+		C7A3210120A3CE154C8A11CF /* BiometricsBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A3210120A3CE154C8A11CE /* BiometricsBridge.swift */; };
+		C7A3210220A3CE154C8A11CF /* LockBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A3210220A3CE154C8A11CE /* LockBridge.swift */; };
 		DBBA3ED220A3CE154C8A11CF /* AlertBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBBA3ED220A3CE154C8A11CE /* AlertBridge.swift */; };
 		E92535C120A3CE154C8A11CF /* VoiceBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = E92535C120A3CE154C8A11CE /* VoiceBridge.swift */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
@@ -79,6 +81,8 @@
 		C4F802BA71C0FC240E7D506E /* PlanModels.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PlanModels.swift; sourceTree = WORDPERCH_ACCOUNTS; };
 		C4F802BA71C0FC240E7D507E /* PlanRuntime.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PlanRuntime.swift; sourceTree = WORDPERCH_ACCOUNTS; };
 		DB184ED920A3CE154C8A11CE /* InboxRefresh.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = InboxRefresh.swift; sourceTree = "<group>"; };
+		C7A3210120A3CE154C8A11CE /* BiometricsBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BiometricsBridge.swift; sourceTree = "<group>"; };
+		C7A3210220A3CE154C8A11CE /* LockBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LockBridge.swift; sourceTree = "<group>"; };
 		DBBA3ED220A3CE154C8A11CE /* AlertBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AlertBridge.swift; sourceTree = "<group>"; };
 		E92535C120A3CE154C8A11CE /* VoiceBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = VoiceBridge.swift; sourceTree = "<group>"; };
 		7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
@@ -168,6 +172,8 @@
 				C4F802BA71C0FC240E7D506E /* PlanModels.swift */,
 				C4F802BA71C0FC240E7D507E /* PlanRuntime.swift */,
 				DB184ED920A3CE154C8A11CE /* InboxRefresh.swift */,
+				C7A3210120A3CE154C8A11CE /* BiometricsBridge.swift */,
+				C7A3210220A3CE154C8A11CE /* LockBridge.swift */,
 				DBBA3ED220A3CE154C8A11CE /* AlertBridge.swift */,
 				E92535C120A3CE154C8A11CE /* VoiceBridge.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
@@ -344,6 +350,8 @@
 				C4F802BA71C0FC240E7D506F /* PlanModels.swift in Sources */,
 				C4F802BA71C0FC240E7D507F /* PlanRuntime.swift in Sources */,
 				DB184ED920A3CE154C8A11CF /* InboxRefresh.swift in Sources */,
+				C7A3210120A3CE154C8A11CF /* BiometricsBridge.swift in Sources */,
+				C7A3210220A3CE154C8A11CF /* LockBridge.swift in Sources */,
 				DBBA3ED220A3CE154C8A11CF /* AlertBridge.swift in Sources */,
 				E92535C120A3CE154C8A11CF /* VoiceBridge.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,

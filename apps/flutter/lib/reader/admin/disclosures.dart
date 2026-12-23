@@ -22,4 +22,4 @@ const claudeConfirm =
 const freeTrade =
     'Free models may keep and use what you send to improve their service. Answers can be slower or rate-limited.';
 const openNote =
-    'OpenCode runs each reader’s requests on your server with a service they connect in Settings → Intelligence. OpenRouter, with their own key, is the first. Free models only is on for every key unless its reader turns it off. Private books are never sent.';
+    'OpenCode runs each reader’s requests on your server with a service they connect in Settings. OpenRouter, with their own key, is the first. Free models only is on for every key unless its reader turns it off. Private books are never sent.';

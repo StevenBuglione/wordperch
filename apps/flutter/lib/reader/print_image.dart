@@ -200,8 +200,7 @@ class _PrintImage extends State<PrintImage> {
                           words,
                           [
                             for (final note in widget.notes)
-                              if (note.href == page.href &&
-                                  note.placement != 'unplaced')
+                              if (note.href == page.href && note.anchoredHere)
                                 (start: note.start, end: note.end),
                           ],
                           first == null || last == null

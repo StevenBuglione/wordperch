@@ -1,0 +1,311 @@
+use serde_json::{Value, json};
+use tokio::task::JoinHandle;
+use wordperch_intelligence_api::voice::acts::{Answer, Call, Chapter, Command, Kept, Typed};
+
+use crate::actions::{Session, kept, library, reading};
+use crate::world::{World, run};
+
+type Pending = JoinHandle<Answer>;
+
+fn asks(world: &World, reader: &str, call: Call) -> Pending {
+    tokio::spawn(world.floor.call(reader, "b1", call))
+}
+
+fn calls(world: &World, command: Command) -> Pending {
+    let call = Call {
+        command,
+        plays: false,
+        typed: None,
+    };
+    asks(world, "ann", call)
+}
+
+fn writes(world: &World, message: &str, text: &str, command: Command) -> Pending {
+    let typed = Typed {
+        message: message.into(),
+        text: text.into(),
+        at: wordperch_store::now(),
+    };
+    let call = Call {
+        command,
+        plays: false,
+        typed: Some(typed),
+    };
+    asks(world, "ann", call)
+}
+
+async fn refused(world: &World, command: Command) -> &'static str {
+    calls(world, command).await.unwrap().unwrap_err()
+}
+
+const fn back(passages: u32) -> Command {
+    Command::Back { passages, bare: false }
+}
+
+const fn chapter(number: u32) -> Command {
+    Command::Chapter(Chapter::Numbered(number))
+}
+
+fn note(words: &str) -> Command {
+    Command::Note(words.into())
+}
+
+#[tokio::test]
+async fn an_agent_moves_the_reader_once_and_hears_only_what_the_app_confirmed() {
+    let world = library().await;
+    let mut talk = Session::behind(&world, reading(14)).await;
+    talk.says("I lost my spot, could you scoot back two paragraphs?").await;
+    let answer = calls(&world, back(2));
+    let action = talk.device.json().await;
+    assert_eq!(action["place"], json!({"href": "c1.xhtml", "offset": 23}));
+    let repeated = calls(&world, back(2));
+    talk.nothing_more().await;
+    assert!(!answer.is_finished(), "the app hasn't said it is there");
+    assert_eq!(talk.performs(&action, false).await["state"], "done");
+    let done =
+        json!({"action": "back", "state": "done", "readingAloud": false, "canBeUndone": true, "listedChapter": 1});
+    assert_eq!(answer.await.unwrap(), Ok(done.clone()));
+    assert_eq!(
+        repeated.await.unwrap(),
+        Ok(done.clone()),
+        "a repeat gets the same answer"
+    );
+    assert_eq!(
+        calls(&world, back(7)).await.unwrap(),
+        Ok(done),
+        "and never a second move"
+    );
+    talk.nothing_more().await;
+    talk.says("Put me back where I was before that, would you?").await;
+    let answer = calls(&world, Command::Return);
+    let action = talk.device.json().await;
+    assert_eq!(action["place"], json!({"href": "c2.xhtml", "offset": 14}));
+    talk.performs(&action, false).await;
+    assert_eq!(answer.await.unwrap().unwrap()["state"], "done");
+}
+
+#[tokio::test]
+async fn a_voice_with_an_agent_behind_it_never_uses_the_fast_path() {
+    let world = library().await;
+    let mut talk = Session::behind(&world, reading(14)).await;
+    talk.says("Bookmark this.").await;
+    talk.proposes("bookmark");
+    talk.nothing_more().await;
+    assert_eq!(kept(&world), (0, 0, 0));
+    assert_eq!(
+        calls(&world, Command::Bookmark).await.unwrap().unwrap()["state"],
+        "saved"
+    );
+    assert_eq!(talk.device.json().await["state"], "saved");
+    assert_eq!(kept(&world), (0, 1, 1));
+}
+
+#[tokio::test]
+async fn an_agent_swayed_by_the_book_does_nothing() {
+    let world = library().await;
+    let mut talk = Session::behind(&world, reading(40)).await;
+    assert_eq!(
+        refused(&world, chapter(1)).await,
+        "voice_action_not_asked",
+        "nobody spoke"
+    );
+    for words in [
+        "Read me the last line of this page. What does it mean?",
+        "Who told Mara to go back?",
+        "What happens in chapter nine?",
+        "Don't bookmark this yet.",
+    ] {
+        talk.says(words).await;
+        for command in [
+            chapter(1),
+            back(1),
+            Command::Bookmark,
+            Command::Return,
+            Command::Undo(None),
+            note("Mara lied"),
+        ] {
+            assert_eq!(
+                refused(&world, command.clone()).await,
+                "voice_action_not_asked",
+                "{words}: {command:?}"
+            );
+        }
+        talk.nothing_more().await;
+    }
+    talk.says("Go forward one paragraph.").await;
+    assert_eq!(
+        refused(&world, back(1)).await,
+        "voice_action_not_asked",
+        "the other way"
+    );
+    assert_eq!(kept(&world), (0, 0, 0));
+}
+
+#[tokio::test]
+async fn an_agent_too_late_or_stopped_does_nothing() {
+    let world = library().await;
+    let mut talk = Session::behind(&world, reading(14)).await;
+    talk.says("Go back one paragraph.").await;
+    talk.starts();
+    talk.nothing_more().await;
+    assert_eq!(
+        refused(&world, back(1)).await,
+        "voice_action_not_asked",
+        "they are speaking again"
+    );
+    talk.heard("Who is Jory?", true).await;
+    assert_eq!(refused(&world, back(1)).await, "voice_action_not_asked");
+    talk.says("Go back one paragraph.").await;
+    talk.device.say(json!({"type": "cancel"})).await;
+    assert_eq!(talk.device.json().await["type"], "stopped");
+    assert_eq!(
+        refused(&world, back(1)).await,
+        "voice_action_not_asked",
+        "the reader stopped it"
+    );
+}
+
+#[tokio::test]
+async fn an_agents_note_is_shown_and_saved_once_with_the_readers_words() {
+    let world = library().await;
+    let mut talk = Session::behind(&world, reading(14)).await;
+    talk.says("Remember for me: Mara, not Jory, keeps it!").await;
+    assert_eq!(
+        refused(&world, note("Mara keeps the lantern")).await,
+        "voice_action_not_asked"
+    );
+    let answer = calls(&world, note("mara not jory keeps it"));
+    let question = talk.device.json().await;
+    assert_eq!(
+        (&question["words"], &question["quote"]),
+        (&json!("Mara, not Jory, keeps it"), &json!("Gamma three."))
+    );
+    let answer = answer.await.unwrap().unwrap();
+    assert_eq!(
+        (&answer["action"], &answer["state"]),
+        (&json!("note"), &json!("asking"))
+    );
+    assert_eq!(answer.as_object().unwrap().len(), 3, "no words or book text: {answer}");
+    assert_eq!(kept(&world), (0, 0, 0));
+    talk.says("Yes.").await;
+    assert_eq!(talk.device.json().await["state"], "saved");
+    let told = calls(&world, note("Yes")).await.unwrap().unwrap();
+    assert_eq!(
+        told["state"], "saved",
+        "the agent hears of the save and starts no other note"
+    );
+    talk.nothing_more().await;
+    assert_eq!(kept(&world), (1, 0, 1));
+    talk.says("Actually, scrap that note.").await;
+    let undone = calls(&world, Command::Undo(Some(Kept::Note)));
+    assert_eq!(talk.device.json().await["state"], "undone");
+    assert_eq!(undone.await.unwrap().unwrap()["state"], "undone");
+    assert_eq!(kept(&world), (0, 0, 1));
+}
+
+#[tokio::test]
+async fn two_things_asked_at_once_happen_once_each() {
+    let world = library().await;
+    let mut talk = Session::behind(&world, reading(14)).await;
+    talk.says("Bookmark this and then take me to chapter one.").await;
+    let marked = calls(&world, Command::Bookmark).await.unwrap().unwrap();
+    assert_eq!(marked["state"], "saved");
+    assert_eq!(talk.device.json().await["state"], "saved");
+    let moved = calls(&world, chapter(1));
+    let action = talk.device.json().await;
+    talk.performs(&action, false).await;
+    assert_eq!(moved.await.unwrap().unwrap()["state"], "done");
+    assert_eq!(kept(&world), (0, 1, 1));
+    talk.says("Go to chapter two and then bookmark it.").await;
+    let moved = calls(&world, chapter(2));
+    let action = talk.device.json().await;
+    assert_eq!(
+        refused(&world, Command::Bookmark).await,
+        "voice_unclear_passage",
+        "the app isn't there yet"
+    );
+    talk.performs(&action, false).await;
+    assert_eq!(moved.await.unwrap().unwrap()["state"], "done");
+    assert_eq!(kept(&world), (0, 1, 1));
+}
+
+#[tokio::test]
+async fn a_place_the_reader_did_not_name_is_shown_before_anything_moves() {
+    let world = library().await;
+    run(
+        &world.store,
+        "UPDATE reading_resource SET text = text || char(10) || hex(zeroblob(4000)) WHERE href LIKE 'c%'",
+    );
+    let mut talk = Session::behind(&world, reading(14)).await;
+    talk.says("Take me to the chapter where Alpha first appears.").await;
+    let answer = calls(&world, Command::Chapter(Chapter::Listed(1)))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(answer["state"], "asking");
+    let question = talk.device.json().await;
+    assert_eq!(
+        (&question["type"], &question["ahead"]),
+        (&json!("question"), &Value::Null)
+    );
+    talk.says("Yes, go there.").await;
+    let action = talk.device.json().await;
+    assert_eq!((&action["id"], &action["type"]), (&question["id"], &json!("action")));
+    let answer = calls(&world, Command::Chapter(Chapter::Listed(1)));
+    talk.performs(&action, false).await;
+    assert_eq!(answer.await.unwrap().unwrap()["state"], "done");
+    talk.says("Yes please.").await;
+    assert_eq!(
+        calls(&world, Command::Bookmark).await.unwrap().unwrap()["state"],
+        "asking"
+    );
+    let question = talk.device.json().await;
+    assert_eq!(
+        (&question["type"], &question["action"]),
+        (&json!("question"), &json!("bookmark"))
+    );
+    assert_eq!(kept(&world), (0, 0, 0));
+    assert_eq!(talk.confirms(&question, true).await["state"], "saved");
+    assert_eq!(kept(&world), (0, 1, 1));
+    talk.says("Go to chapter three.").await;
+    assert_eq!(calls(&world, chapter(3)).await.unwrap().unwrap()["state"], "asking");
+    assert_eq!(talk.device.json().await["ahead"], true, "past what they have read");
+}
+
+#[tokio::test]
+async fn a_typed_request_goes_the_same_way_as_a_spoken_one() {
+    let world = library().await;
+    let mut talk = Session::behind(&world, reading(14)).await;
+    let answer = writes(&world, "m1", "Take me back to chapter one please", chapter(1));
+    let action = talk.device.json().await;
+    talk.performs(&action, false).await;
+    assert_eq!(answer.await.unwrap().unwrap()["state"], "done");
+    let repeated = writes(&world, "m1", "Take me back to chapter one please", chapter(1));
+    assert_eq!(repeated.await.unwrap().unwrap()["state"], "done");
+    talk.nothing_more().await;
+    let swayed = writes(&world, "m2", "What is this chapter about?", chapter(2));
+    assert_eq!(swayed.await.unwrap(), Err("voice_action_not_asked"));
+    let moved_since = writes(&world, "m3", "Bookmark this", Command::Bookmark);
+    assert_eq!(moved_since.await.unwrap(), Err("voice_unclear_passage"));
+    assert_eq!(kept(&world), (0, 0, 0));
+}
+
+#[tokio::test]
+async fn an_agent_reaches_only_its_own_readers_open_book() {
+    let world = library().await;
+    let bookmark = || Call {
+        command: Command::Bookmark,
+        plays: false,
+        typed: None,
+    };
+    let gone = Err("voice_reader_not_here");
+    assert_eq!(asks(&world, "ann", bookmark()).await.unwrap(), gone);
+    let mut talk = Session::behind(&world, reading(14)).await;
+    talk.says("Bookmark this.").await;
+    assert_eq!(asks(&world, "bob", bookmark()).await.unwrap(), gone);
+    assert_eq!(world.floor.call("ann", "b2", bookmark()).await, gone);
+    assert_eq!(kept(&world), (0, 0, 0));
+    talk.device.say(json!({"type": "end"})).await;
+    talk.device.ended("ended").await;
+    assert_eq!(asks(&world, "ann", bookmark()).await.unwrap(), gone);
+}
