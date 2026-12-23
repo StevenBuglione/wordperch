@@ -14,10 +14,9 @@ use wordperch_store::Error;
 use wordperch_study_api::notes;
 
 use super::Api;
-use super::account::{Call, Private, Stop, finish, library, ok, owner, token, trusted, untrusted};
+use super::account::{Call, Private, Stop, finish, library, ok, sent_from_here, token, trusted, untrusted};
 use super::book::{checked_edition, in_edition};
 use super::catalog::reader;
-use super::edition::permitted;
 use super::reading::{href, private_no_content};
 use crate::Services;
 
@@ -82,7 +81,7 @@ pub(super) async fn serve<S: Services>(
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let (private, result) = match route {
-        Route::Models => (Private::After, models(api, &call.parts).await),
+        Route::Models => (Private::After, Ok(ok(&[(); 0]))),
         Route::Grants => (Private::Before, grants(api, &call.parts).await),
         Route::ChangeGrant => (Private::After, change_grant(api, &call.parts).await),
         route @ (Route::Notes(_)
@@ -97,17 +96,11 @@ pub(super) async fn serve<S: Services>(
     Ok(finish(private, result))
 }
 
-async fn models<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    super::account::owner_session(api, parts).await?;
-    Ok(ok(&[(); 0]))
-}
-
 fn model(parts: &Parts) -> Option<String> {
     super::reading::param(parts, "model")
 }
 
 async fn grants<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    owner(api, parts).await?;
     super::account::early(library(api).await)?;
     match model(parts) {
         Some(_) => Err(Stop::Fail(Error::Failure("provider_not_found"))),
@@ -116,10 +109,7 @@ async fn grants<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respons
 }
 
 async fn change_grant<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    if !trusted(api, parts) {
-        return Err(untrusted());
-    }
-    owner(api, parts).await?;
+    sent_from_here(api, parts)?;
     library(api).await?;
     Err(Stop::Fail(Error::Failure(match model(parts) {
         Some(_) => "provider_not_found",
@@ -154,7 +144,6 @@ fn job_id(id: &str) -> Result<(), Stop> {
 }
 
 async fn edition_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Route) -> Result<Response, Stop> {
-    permitted(api, &call.parts, |p| p.intelligence).await?;
     let change = matches!(
         route,
         Route::SaveNote(_) | Route::Revise { .. } | Route::CancelJob { .. }

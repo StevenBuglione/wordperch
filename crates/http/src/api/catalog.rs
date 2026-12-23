@@ -8,7 +8,6 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use wordperch_accounts_api::display::Display as _;
 use wordperch_accounts_api::keys::Keys as _;
-use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
@@ -31,9 +30,11 @@ use wordperch_library_api::catalog::query;
 use wordperch_library_api::catalog::sync::SyncState;
 use wordperch_library_api::{notes, suggestions};
 use wordperch_library_provider_api::AgeLimit;
+use wordperch_permissions_api::{Permission, Through};
 use wordperch_store::{Error, now};
 use zeroize::Zeroizing;
 
+use super::access::person_may;
 use super::account::{Call, Private, Stop, early, finish, ok, token};
 use super::catalog_sync::KIND;
 use super::{Api, browse, lists};
@@ -337,7 +338,7 @@ async fn reach<S: Services>(
         .db(move |store| {
             store.read(|db| {
                 let allowed = S::AccountsUpstream::scoped_sections(db, &p, &source, &raw)?;
-                let download = S::AccountsPermissions::read(db, &p)?.download;
+                let download = person_may::<S>(db, &p, Through::App, Permission::Download)?;
                 Ok((allowed, download))
             })
         })

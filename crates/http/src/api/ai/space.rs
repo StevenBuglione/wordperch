@@ -6,7 +6,6 @@ use axum::response::Response;
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_core::utf16;
 use wordperch_intelligence_api::spaces::{Fence, Mark, SharedLedger, Shelf, Space, SpacesCalls as _, open};
 use wordperch_intelligence_api::study::store::StoreCalls as _;
@@ -17,9 +16,11 @@ use wordperch_intelligence_api::threads::{Filter, Threads as _};
 use wordperch_library_api::events::Events as _;
 use wordperch_library_api::notebook::Notebook as _;
 use wordperch_library_api::notes::{Note, Notes as _};
+use wordperch_permissions_api::{Permission, Through};
 use wordperch_store::{Error, Store, now};
 
 use super::super::Api;
+use super::super::access::person_may;
 use super::super::account::{Call, Stop, id_in, no_content, ok};
 use super::super::book::series_name;
 use super::super::catalog;
@@ -106,7 +107,8 @@ pub(in crate::api) fn brief<S: Services>(
 }
 
 fn ai_on<S: Services>(db: &Connection, reader: &str, book: &str) -> wordperch_store::Result<bool> {
-    Ok(S::AccountsPermissions::read(db, reader)?.intelligence && !S::LibraryEvents::private_book(db, reader, book)?)
+    Ok(person_may::<S>(db, reader, Through::Agent, Permission::UseAi)?
+        && !S::LibraryEvents::private_book(db, reader, book)?)
 }
 
 struct Kept {

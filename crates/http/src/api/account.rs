@@ -316,6 +316,10 @@ pub(super) fn untrusted() -> Stop {
     Stop::Reply(error(StatusCode::FORBIDDEN, "untrusted_origin"))
 }
 
+pub(super) fn sent_from_here<S: Services>(api: &Api<S>, parts: &Parts) -> Result<(), Stop> {
+    if trusted(api, parts) { Ok(()) } else { Err(untrusted()) }
+}
+
 pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -376,9 +380,7 @@ async fn read<S: Services, T: Serialize + Send + 'static>(
 }
 
 async fn change_preferences<S: Services>(api: &Arc<Api<S>>, call: &mut Call, display: bool) -> Result<Response, Stop> {
-    if !trusted(api, &call.parts) {
-        return Err(untrusted());
-    }
+    sent_from_here(api, &call.parts)?;
     let change: account::Change = call.json(8_000, "invalid_preferences").await?;
     let values = change.values.0;
     let changed = personal(api, &call.parts, display, true, move |db, g, now| {
@@ -403,9 +405,7 @@ async fn reading_stats<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: b
 }
 
 async fn set_goals<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    if !trusted(api, &call.parts) {
-        return Err(untrusted());
-    }
+    sent_from_here(api, &call.parts)?;
     let change: stats::GoalsChange = call.json(1_000, "invalid_goals").await?;
     let token = token(api, &call.parts, false).await?;
     let goals = act(api, token, false, true, move |db, g, now| {
@@ -431,9 +431,7 @@ async fn book_marks<S: Services>(
 }
 
 async fn up_next<S: Services>(api: &Arc<Api<S>>, call: &mut Call, display: bool) -> Result<Response, Stop> {
-    if !trusted(api, &call.parts) {
-        return Err(untrusted());
-    }
+    sent_from_here(api, &call.parts)?;
     let order: marks::UpNextOrder = call.json(8_000, "invalid_preferences").await?;
     let token = token(api, &call.parts, display).await?;
     if !order.valid() {
@@ -447,9 +445,7 @@ async fn up_next<S: Services>(api: &Arc<Api<S>>, call: &mut Call, display: bool)
 }
 
 async fn inbox_seen<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
-    if !trusted(api, parts) {
-        return Err(untrusted());
-    }
+    sent_from_here(api, parts)?;
     let token = token(api, parts, display).await?;
     act(api, token, display, true, move |db, g, now| {
         Ok(S::LibraryInbox::seen(db, &g.id, now)?)
@@ -468,18 +464,6 @@ async fn device_now<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -
     })
     .await?;
     Ok(ok(&now))
-}
-
-pub(super) async fn owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), Stop> {
-    if super::script_keys::owner_key(parts) {
-        return Ok(());
-    }
-    owner_session(api, parts).await
-}
-
-pub(super) async fn owner_session<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), Stop> {
-    let token = cookie(&parts.headers, super::keys::OWNER_COOKIE).map(str::to_owned);
-    super::keys::owner_session(api, token).await.map_err(Stop::Reply)
 }
 
 pub(super) async fn library<S: Services>(api: &Api<S>) -> Result<(), Stop> {

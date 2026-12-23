@@ -1,15 +1,17 @@
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use wordperch_accounts_api::{permissions::Permissions as _, reader::Reader as _, upstream::Upstream as _};
+use wordperch_accounts_api::{reader::Reader as _, upstream::Upstream as _};
 use wordperch_folders_api::{Folders as _, Job, NATIVE, NativeProvider as _};
 use wordperch_kavita_api::client::Adapt as _;
 use wordperch_library_api::catalog::sync::{Finish, Sync as _};
 use wordperch_library_provider_api::LibrarySection;
+use wordperch_permissions_api::{Permission, Through};
 use wordperch_store::{Error, Result, now, now_millis};
 use zeroize::Zeroizing;
 
 use super::{Api, Reader, Services, Stop, Upstream};
+use crate::api::access::person_may;
 
 #[derive(Debug)]
 struct Cached<P> {
@@ -55,7 +57,8 @@ pub(super) async fn open<S: Services>(
                 let ids = sections.iter().map(|s| s.id.clone()).collect::<Vec<_>>();
                 let allowed = S::AccountsUpstream::allowed_sections(db, p, &ids)?;
                 sections.retain(|s| allowed.contains(&s.id));
-                Ok((sections, S::AccountsPermissions::read(db, p)?.download))
+                let can_download = person_may::<S>(db, p, Through::App, Permission::Download)?;
+                Ok((sections, can_download))
             })?;
             if let Some(hit) = held.iter().find(|hit| hit.principal == *p && hit.sections == sections) {
                 return Ok((hit.snapshot.clone(), sections, can_download));

@@ -80,7 +80,6 @@ pub trait Keys<D: Db> {
     fn revoke(db: &D::Tx<'_>, principal: Option<&str>, id: &str, now: i64) -> Result<(), D::Failure>;
     fn token_shaped(token: &str) -> bool;
     fn bearer(header: &str) -> Option<&str>;
-    fn scope_for(method: &str, path: &str) -> Option<&'static str>;
     fn authenticate(
         db: &D::Conn,
         token: &str,

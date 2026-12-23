@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -11,7 +13,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "getAdminPlugins",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -37,7 +39,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Installs a signed or unsigned WebAssembly plugin package (one component file, 64 MiB at most), which waits for the owner to approve its permissions. Java plugins no longer run: a JAR, as an older client sends it, is refused with 422 `invalid_plugin`, and any other media type with 415 `expected_plugin_package` (#269).",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -89,7 +91,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Lets plugins WordPerch hasn't reviewed run, or stops them. Turning it off keeps them installed with their data, grants and settings. It never changes what an approved plugin may do.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -123,7 +125,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "deleteAdminPluginsId",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[
                 Parameter {
                     name: "id",
@@ -165,7 +167,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "pluginRegistriesList",
                 summary: None,
                 description: Some("The plugin registries the owner trusts, with their keys' ids (#95)."),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -189,7 +191,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Adds a registry: the OCI address of its signed plugin catalog and the cosign public keys whose signatures to accept for it.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -247,7 +249,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "pluginRegistryRemove",
             summary: None,
             description: Some("Forgets a registry and its keys. Plugins installed from it keep running."),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: None,
             responses: &[reply("204", "Removed", &[]), error("403"), error("404")],
@@ -271,7 +273,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "What the registry lists now, each package checked against the owner's keys, this server's plugin API and what is installed.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: None,
             responses: &[
@@ -321,7 +323,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Downloads, checks and installs one listed package, approving exactly the permissions the owner saw. Unsigned, tampered or mislabelled packages, downgrades and ids taken by other plugins are refused.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -387,7 +389,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "adminPluginApprove",
             summary: None,
             description: Some("Grants the permissions the plugin asked for"),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -439,7 +441,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "adminPluginEnable",
             summary: None,
             description: Some("Turns the plugin on"),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -482,7 +484,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "adminPluginDisable",
             summary: None,
             description: Some("Turns the plugin off"),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -525,7 +527,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "adminPluginSettings",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,

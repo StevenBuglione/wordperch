@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -10,7 +12,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readingManifest",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[Parameter {
                 name: "edition",
                 location: Location::Path,
@@ -48,7 +50,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "A one-use link to the book's original file, for the device's own browser to download (#124).",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[Parameter {
                 name: "edition",
                 location: Location::Path,
@@ -85,7 +87,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "A prepared PDF's pages for reading in its original layout, with the reader's sign-in (#124).",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[Parameter {
                 name: "edition",
                 location: Location::Path,
@@ -123,7 +125,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "One page drawn at one of the layout's widths: PNG for a text PDF, JPEG for a scan. The ETag never changes for the same page and width.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[
                 Parameter {
                     name: "edition",
@@ -194,7 +196,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "The words on one page of a text PDF, each with where it is in its chapter's text and its box as fractions of the page, for drawing highlights over the page and choosing words on it (#124). A scan's pages have none.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[
                 Parameter {
                     name: "edition",
@@ -240,7 +242,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "getOriginalEpub",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[
                 Parameter {
                     name: "edition",
@@ -311,7 +313,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readBlock",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[
                 Parameter {
                     name: "edition",
@@ -357,7 +359,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerChapterMarkup",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[
                 Parameter {
                     name: "edition",
@@ -403,7 +405,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerBookImage",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[
                 Parameter {
                     name: "edition",
@@ -463,7 +465,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "getEditionsEditionReadRangesReach",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "edition",
                 location: Location::Path,
@@ -498,7 +500,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "getCompletedChapters",
             summary: None,
             description: Some("The chapters the reader completed: recorded ones, and any read through"),
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "edition",
                 location: Location::Path,
@@ -535,7 +537,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Records a chapter the reader read through as completed; refused with chapter_not_read until it is",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "edition",
                 location: Location::Path,

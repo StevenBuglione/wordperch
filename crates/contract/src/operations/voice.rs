@@ -1,4 +1,7 @@
-use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Response, Schema, error, reply};
+use super::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Response, Schema, error,
+    reply,
+};
 use crate::types as t;
 
 const SERVICE: Response = reply(
@@ -38,7 +41,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "getAdminVoice",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: None,
                 responses: &[SERVICE, error("401"), error("403")],
@@ -51,7 +54,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Connects a live voice service the owner runs or pays for. It takes realtime JSON events over a WebSocket. The server opens a session first, with no book and no sound, and saves nothing if that fails.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -76,7 +79,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "deleteAdminVoice",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: None,
                 responses: &[reply("204", "Done", &[]), error("401"), error("403")],
@@ -92,7 +95,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "setAdminVoiceFirst",
             summary: None,
             description: Some("Chooses the voice readers start with. A reader's own choice comes before it."),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -122,7 +125,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "Turns on a voice that only the server's owner may use, for the reader signed in here, once they agree to its points. It stays theirs until it is turned off. Turning it off ends a running conversation and forgets the agreement.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -152,7 +155,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "Asks the connected service a typed question about one made-up sentence and reports what it answered. Nothing from the library is sent and nothing is recorded.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: None,
             responses: &[
@@ -181,7 +184,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "getMeVoiceAgents",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[AGENTS, error("401")],
@@ -205,7 +208,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "Agrees to send the reader's voice and passages to the voice's destination, or takes that back, and can make it the one Talk uses.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -244,7 +247,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 description: Some(
                     "What a voice action saved, for an app that lost the answer. Kept for a day, and only for the reader who asked.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[],
                 body: None,
                 responses: &[RECEIPT, error("401"), error("404")],
@@ -257,7 +260,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Undoes one note or bookmark saved by voice in the last hour, and nothing else. A note that was changed since is kept: `voice_action_changed`. Asking again gives the same receipt.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[],
                 body: None,
                 responses: &[RECEIPT, error("401"), error("403"), error("404"), error("409")],
@@ -275,7 +278,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "Says that the reader may start a talk soon, so the server can get the chosen agent's empty sandbox ready. Nothing is sent to the agent's company, no talk starts and nothing is charged. The server clears the sandbox when no talk uses it within two minutes. The reply is the same when there is nothing to prepare: Talk is off, the agent can't be used or the reader hasn't agreed to it.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[],
             body: None,
             responses: &[reply("204", "Heard", &[]), error("401"), error("403")],
@@ -299,7 +302,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "Lets the reader hear one of the agent's voices say a set sentence. Nothing from the library is sent. The reader must have agreed to the agent's destination. The server keeps the sample in memory, so hearing it again asks nobody. The reply is 24 kHz 16-bit mono little-endian PCM, as in a talk.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[],
             body: Some(Body {
                 required: true,

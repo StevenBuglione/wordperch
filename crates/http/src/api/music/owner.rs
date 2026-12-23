@@ -11,7 +11,7 @@ use super::player::Player;
 use super::{installed, no_source};
 use crate::Services;
 use crate::api::Api;
-use crate::api::account::{Call, Stop, ok, owner_session, trusted, untrusted};
+use crate::api::account::{Call, Stop, ok, sent_from_here};
 
 const MOST_READERS: usize = 1000;
 
@@ -58,20 +58,12 @@ async fn shown<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     }))
 }
 
-pub(super) async fn overview<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    owner_session(api, parts).await?;
+pub(super) async fn overview<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     shown(api).await
 }
 
-async fn changing<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), Stop> {
-    if !trusted(api, parts) {
-        return Err(untrusted());
-    }
-    owner_session(api, parts).await
-}
-
 pub(super) async fn add<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    changing(api, &call.parts).await?;
+    sent_from_here(api, &call.parts)?;
     let choice: MusicFolderChoice = call.json(4096, "invalid_music_request").await?;
     let root = api.config.music.clone();
     api.db(move |store| store.write(|tx| S::Music::choose(tx, &root, &choice.directory, now())))
@@ -81,7 +73,7 @@ pub(super) async fn add<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Resu
 }
 
 pub(super) async fn remove<S: Services>(api: &Arc<Api<S>>, parts: &Parts, folder: String) -> Result<Response, Stop> {
-    changing(api, parts).await?;
+    sent_from_here(api, parts)?;
     let removed = api.db(move |store| store.write(|tx| S::Music::remove(tx, &folder)));
     if !removed.await? {
         return Err(Stop::Fail(Error::Failure("music_folder_not_found")));
@@ -90,7 +82,7 @@ pub(super) async fn remove<S: Services>(api: &Arc<Api<S>>, parts: &Parts, folder
 }
 
 pub(super) async fn scan<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    changing(api, parts).await?;
+    sent_from_here(api, parts)?;
     api.music.look.notify_one();
     Ok(StatusCode::ACCEPTED.into_response())
 }
@@ -115,7 +107,7 @@ async fn silence<S: Services>(api: &Arc<Api<S>>, reader: &str, source: &str) -> 
 }
 
 pub(super) async fn readers<S: Services>(api: &Arc<Api<S>>, call: &mut Call, source: String) -> Result<Response, Stop> {
-    changing(api, &call.parts).await?;
+    sent_from_here(api, &call.parts)?;
     let asked: MusicReaders = call.json(65_536, "invalid_music_request").await?;
     if asked.readers.len() > MOST_READERS {
         return Err(super::shelf::invalid());

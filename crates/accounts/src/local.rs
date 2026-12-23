@@ -151,7 +151,7 @@ pub fn replace_password(store: &Store, username: &str, password: &str, now: i64)
         if changed != 1 {
             return Err(Error::Failure(INVALID));
         }
-        owner::audit(tx, "account-password-replaced", now)?;
+        crate::owner::audit(tx, "account-password-replaced", now)?;
         Ok(replacement)
     })
 }

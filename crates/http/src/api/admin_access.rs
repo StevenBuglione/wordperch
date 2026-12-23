@@ -13,7 +13,6 @@ use wordperch_accounts_api::admin_trust::{
     Opened, Proof,
 };
 use wordperch_accounts_api::devices::Described;
-use wordperch_accounts_api::owner::Owner as _;
 use wordperch_accounts_api::passkeys::{self, Passkeys as _};
 use wordperch_contract::types::{
     AdminAccess, AdminAccountCreated, AdminAccountRequest, AdminApproval, AdminApprovalFinish, AdminApprovalRequest,
@@ -22,15 +21,16 @@ use wordperch_contract::types::{
 };
 use wordperch_crypto::tokens::verifier;
 use wordperch_notify_api::push::Push as _;
+use wordperch_permissions_api::Permission;
 use wordperch_store::{Error, Store, now};
 use zeroize::Zeroizing;
 
-use super::Api;
-use super::account::{Call, Private, Stop, finish as finished, no_content, ok, owner_session};
+use super::access::OWNER_COOKIE;
+use super::account::{Call, Private, Stop, finish as finished, no_content, ok};
 use super::sessions::signed_in_reply;
-use super::sign_in::OWNER_COOKIE;
 use super::signed_in::{Notice, device_words, kind, sent_origin, session_token};
-use super::support::{Cookie, cookie, cookie_first, error};
+use super::support::{Cookie, cookie_first, error};
+use super::{Api, access};
 use crate::Services;
 
 const INVALID: &str = "invalid_account_request";
@@ -108,10 +108,6 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     finished(Private::After, result)
 }
 
-fn owner_cookie(parts: &Parts) -> Option<String> {
-    cookie(&parts.headers, OWNER_COOKIE).map(str::to_owned)
-}
-
 fn approval(approval: Approval) -> AdminApproval {
     AdminApproval {
         id: approval.id,
@@ -127,7 +123,8 @@ fn approval(approval: Approval) -> AdminApproval {
 
 async fn access<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let token = session_token::<S>(parts)?;
-    let owner = owner_cookie(parts);
+    let owner = access::of(parts)?.opened().map(str::to_owned);
+    let open = access::of(parts)?.may::<S>(Permission::ManageServer);
     let handle = Arc::clone(api);
     let shown = api
         .db(move |store| {
@@ -143,7 +140,6 @@ async fn access<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respons
                     approval: asked,
                     appointed_until,
                 } = S::AccountsAdminTrust::access(db, Some(&token), now)?;
-                let open = S::AccountsOwner::for_session(db, owner.as_deref(), now)?.is_some();
                 let unclaimed = S::AccountsAdminTrust::account(db)?.is_none();
                 let can_link = open && !trusted && (linked || unclaimed);
                 Ok(AdminAccess {
@@ -432,8 +428,7 @@ async fn answer<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> 
 async fn link<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     sent_origin(api, &call.parts)?;
     let token = session_token::<S>(&call.parts)?;
-    let owner = owner_cookie(&call.parts);
-    owner_session(api, &call.parts).await?;
+    let owner = access::of(&call.parts)?.opened().map(str::to_owned);
     let AdminTrustRequest {
         password,
         after_code,
@@ -457,7 +452,7 @@ async fn link<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respons
 async fn account<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     let origin = sent_origin(api, &call.parts)?;
     let token = session_token::<S>(&call.parts)?;
-    let owner = owner_cookie(&call.parts);
+    let owner = access::of(&call.parts)?.opened().map(str::to_owned);
     let AdminAccountRequest {
         username,
         password,
@@ -510,14 +505,12 @@ async fn account<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Resp
 
 async fn unlink<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     sent_origin(api, parts)?;
-    owner_session(api, parts).await?;
     api.db(|store| store.write(|tx| S::AccountsAdminTrust::unlink(tx, now())))
         .await?;
     Ok(no_content())
 }
 
 async fn trusted_devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    owner_session(api, parts).await?;
     let token = session_token::<S>(parts).ok();
     let (account, trusted) = api
         .db(move |store| {
@@ -545,7 +538,6 @@ async fn trusted_devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resul
 
 async fn distrust<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     sent_origin(api, parts)?;
-    owner_session(api, parts).await?;
     api.db(move |store| store.write(|tx| S::AccountsAdminTrust::distrust(tx, &id, now())))
         .await?;
     Ok(no_content())

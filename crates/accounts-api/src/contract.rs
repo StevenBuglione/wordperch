@@ -109,6 +109,8 @@ macro_rules! accounts_contract {
         $crate::accounts_contract!(@check $db, $accounts, $fresh, $begin,
             sessions::an_invitation_needs_an_owner_session);
         $crate::accounts_contract!(@check $db, $accounts, $fresh, $begin,
+            sessions::a_person_is_known_by_their_session_until_it_ends);
+        $crate::accounts_contract!(@check $db, $accounts, $fresh, $begin,
             permissions::the_owner_lists_every_reader);
         $crate::accounts_contract!(@check $db, $accounts, $fresh, $begin,
             permissions::permissions_come_from_groups_until_the_owner_sets_them);

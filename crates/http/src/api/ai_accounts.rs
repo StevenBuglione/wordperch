@@ -15,10 +15,11 @@ use wordperch_intelligence_api::providers::AccountStatus;
 use wordperch_intelligence_api::providers::Surface;
 use wordperch_intelligence_api::providers::code;
 
+use wordperch_permissions_api::Permission;
 use wordperch_store::{Error, now};
 
 use super::Api;
-use super::account::{Call, Private, Stop, finish, id_in, no_content, ok, owner, token, trusted, untrusted};
+use super::account::{Call, Private, Stop, finish, id_in, no_content, ok, token, trusted, untrusted};
 use super::agents::HostStart;
 use super::support::{cookie, error};
 use crate::Services;
@@ -225,7 +226,7 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
         return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")));
     }
     let reader = reader(api, parts, !mine).await?;
-    let owns = mine && owner(api, parts).await.is_ok();
+    let owns = mine && super::access::of(parts)?.may::<S>(Permission::ManageServer);
     if owns {
         super::marketplace::claim(api, &reader).await?;
     }
@@ -380,7 +381,7 @@ async fn answer<S: Services>(api: &Arc<Api<S>>, call: &mut Call, provider: &str)
         return Err(Error::Failure(code(&entry.id, "sign_in_on_tv")).into());
     }
     let input: AiAnswer = call.json(512, code(&entry.id, "agreement_changed")).await?;
-    let owns = owner(api, &call.parts).await.is_ok();
+    let owns = super::access::of(&call.parts)?.may::<S>(Permission::ManageServer);
     let accounts = accounts(api).await?;
     api.db(move |_| accounts.answer_question(&entry.id, &reader, owns, &input.version, input.choice))
         .await?;
@@ -390,7 +391,7 @@ async fn answer<S: Services>(api: &Arc<Api<S>>, call: &mut Call, provider: &str)
 async fn begin<S: Services>(api: &Arc<Api<S>>, parts: &Parts, provider: &str) -> Result<Response, Stop> {
     guarded(trusted(api, parts))?;
     let (reader, surface) = signer(api, parts).await?;
-    if owner(api, parts).await.is_ok() {
+    if super::access::of(parts)?.may::<S>(Permission::ManageServer) {
         super::marketplace::claim(api, &reader).await?;
     }
     let entry = entry(api, provider).await?;

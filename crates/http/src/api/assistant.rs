@@ -22,7 +22,6 @@ use super::Api;
 use super::account::{Call, Private, Stop, act, early, finish, no_content, ok, token, trusted, untrusted};
 use super::book::{checked_edition, in_edition, with_book};
 use super::catalog::{Reader, reader};
-use super::edition::permitted;
 use super::reading::param;
 use crate::Ports;
 use crate::Services;
@@ -188,7 +187,6 @@ async fn search_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<R
 }
 
 async fn turn_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    permitted(api, &call.parts, |p| p.intelligence).await?;
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }

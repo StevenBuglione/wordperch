@@ -1,4 +1,6 @@
-use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use super::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(super) const PATHS: &[PathItem] = &[
@@ -10,7 +12,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "inviteAccount",
             summary: Some("Issue a one-hour invitation as the installation owner"),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManagePeople),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -49,7 +51,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "enrollAccount",
             summary: Some("Enroll a reader and issue a private recovery code and session cookie"),
             description: None,
-            public: false,
+            needs: Needs::Nobody("the invitation is the proof"),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -88,7 +90,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "finishAccount",
             summary: Some("Give the signed-in reader a WordPerch username, password and recovery code"),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -127,7 +129,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "signInWordPerch",
             summary: Some("Sign in to this installation with a WordPerch account"),
             description: None,
-            public: false,
+            needs: Needs::Nobody("it signs a person in"),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -166,7 +168,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "recoverAccount",
             summary: Some("Replace the password and recovery code and end reader sessions"),
             description: None,
-            public: false,
+            needs: Needs::Nobody("the recovery code is the proof"),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -205,7 +207,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "signOutEverywhere",
             summary: Some("Sign out this reader on all devices"),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: None,
             responses: &[
@@ -231,7 +233,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "beginPasskeyRegistration",
             summary: Some("Begin registering a passkey for the signed-in reader"),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -270,7 +272,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "savePasskey",
             summary: Some("Finish registering a passkey"),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -302,7 +304,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "beginPasskeySignIn",
             summary: Some("Request a one-time discoverable passkey challenge"),
             description: None,
-            public: false,
+            needs: Needs::Nobody("it signs a person in"),
             parameters: &[],
             body: None,
             responses: &[
@@ -335,7 +337,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "signInWithPasskey",
             summary: Some("Verify a passkey and start a reader session"),
             description: None,
-            public: false,
+            needs: Needs::Nobody("it signs a person in"),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -374,7 +376,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "clearPasskeys",
             summary: Some("Remove this reader’s passkeys after password confirmation"),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -406,7 +408,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "signOut",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Nobody("signing out twice is not an error"),
             parameters: &[],
             body: None,
             responses: &[reply("204", "Session removed", &[]), error("403")],
@@ -421,7 +423,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "signInMethods",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Nobody("the sign-in page asks which ways in there are"),
             parameters: &[],
             body: None,
             responses: &[reply(
@@ -445,7 +447,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "Browser navigation only. Starts an authorization-code flow with PKCE at the identity provider and binds it to this browser with a short-lived cookie. intent=link links the provider account to the signed-in reader.",
             ),
-            public: false,
+            needs: Needs::Nobody("it signs a person in"),
             parameters: &[Parameter {
                 name: "intent",
                 location: Location::Query,
@@ -478,7 +480,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "Where the identity provider returns the browser. Checks the state, browser binding, PKCE code exchange and ID token, then ends on the reader app with ?signin=signed_in, owner_signed_in, oidc_linked or a failure code. No token is put in the address.",
             ),
-            public: false,
+            needs: Needs::Nobody("it signs a person in"),
             parameters: &[
                 Parameter {
                     name: "state",
@@ -528,7 +530,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "The identity provider's back-channel logout (OpenID Connect Back-Channel Logout 1.0). The provider posts a signed logout token from its own server, with no cookie. WordPerch ends every sign-in the token names by account (sub) or provider session (sid), with the reader and owner sessions and TVs paired from them. A token is acted on once.",
             ),
-            public: false,
+            needs: Needs::Nobody("the identity provider signs its request"),
             parameters: &[],
             body: Some(Body {
                 required: true,

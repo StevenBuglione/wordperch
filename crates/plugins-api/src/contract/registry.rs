@@ -162,7 +162,10 @@ where
     assert_eq!((entry.installed.as_deref(), entry.action.as_str()), (None, "install"));
     installed::<D, H, R>(&registries, &registry.id, &host).await?;
     let running = some("running", host.plugin(GREETER))?;
-    assert_eq!(greet(&*running, &Caller::Owner).await?, Ok(("Hello, Ada".into(), 1)));
+    assert_eq!(
+        greet(&*running, &Caller::ServerCode).await?,
+        Ok(("Hello, Ada".into(), 1))
+    );
     let again = held("listing again", registries.listing(&registry.id, &host).await)?;
     let entry = greeter_entry(&again, &registry)?;
     assert_eq!(

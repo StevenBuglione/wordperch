@@ -13,7 +13,7 @@ use wordperch_jobs_api::{
 use wordperch_store::{Error, now};
 
 use super::Api;
-use super::account::{Call, Private, Stop, finish, ok, owner, token, trusted, untrusted};
+use super::account::{Call, Private, Stop, finish, ok, sent_from_here, token};
 use super::support::error;
 use crate::Services;
 
@@ -52,7 +52,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
     let result = match route {
-        Route::Admin => admin(api, &call.parts).await,
+        Route::Admin => admin(api).await,
         Route::Backup => start_backup(api, &call.parts).await,
         Route::Control { id, action } => control(api, &call.parts, id, action).await,
         Route::Reader { display } => mine(api, &call.parts, display).await,
@@ -74,21 +74,13 @@ async fn listed<S: Services>(api: &Arc<Api<S>>, registered: Registered) -> Resul
     Ok(ok(&ServerJobs { jobs }))
 }
 
-async fn admin<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    owner(api, parts).await?;
+async fn admin<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     let registered = registered(api).await;
     listed(api, registered).await
 }
 
-async fn source_owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), Stop> {
-    if !trusted(api, parts) {
-        return Err(untrusted());
-    }
-    owner(api, parts).await
-}
-
 async fn start_backup<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    source_owner(api, parts).await?;
+    sent_from_here(api, parts)?;
     let registered = registered(api).await;
     let id = wordperch_store::uuid()?;
     api.db(move |store| {
@@ -112,7 +104,7 @@ async fn start_backup<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<R
 }
 
 async fn control<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String, action: String) -> Result<Response, Stop> {
-    source_owner(api, parts).await?;
+    sent_from_here(api, parts)?;
     let Some(action) = Action::parse(&action) else {
         return Err(Stop::Reply(error(StatusCode::NOT_FOUND, "job_action_unknown")));
     };

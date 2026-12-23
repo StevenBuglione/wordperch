@@ -118,7 +118,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let result = match route {
-        Route::Overview => owner::overview(api, &call.parts).await,
+        Route::Overview => owner::overview(api).await,
         Route::AddFolder => owner::add(api, &mut call).await,
         Route::RemoveFolder(folder) => owner::remove(api, &call.parts, folder).await,
         Route::Scan => owner::scan(api, &call.parts).await,

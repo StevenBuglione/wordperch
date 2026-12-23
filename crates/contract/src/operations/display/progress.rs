@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -10,7 +12,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "getDisplayEditionsEditionSection",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[
                 Parameter {
                     name: "edition",
@@ -57,7 +59,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "putDisplayEditionsEditionProgress",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[Parameter {
                     name: "edition",
                     location: Location::Path,
@@ -97,7 +99,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "getDisplayEditionsEditionProgress",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[Parameter {
                     name: "edition",
                     location: Location::Path,
@@ -134,7 +136,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "getDisplayEditionsEditionReadRangesReach",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "edition",
                 location: Location::Path,
@@ -169,7 +171,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "postDisplayEditionsEditionReadRanges",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "edition",
                 location: Location::Path,
@@ -215,7 +217,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "postDisplayEditionsEditionReadRangesWriter",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "edition",
                 location: Location::Path,
@@ -261,7 +263,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "deleteDisplayEditionsEditionReadRangesWriterEpoch",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[
                 Parameter {
                     name: "edition",
@@ -301,7 +303,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "putDisplayNow",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -339,7 +341,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "getDisplayCompletedChapters",
             summary: None,
             description: Some("The chapters the TV's reader completed: recorded ones, and any read through"),
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "edition",
                 location: Location::Path,
@@ -376,7 +378,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Records a chapter the TV's reader read through as completed; refused with chapter_not_read until it is",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "edition",
                 location: Location::Path,
@@ -422,7 +424,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayChapterDebrief",
             summary: Some("A chapter's debrief for the reader shown on this TV, up to their confirmed reading."),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[
                 Parameter {
                     name: "id",

@@ -38,9 +38,9 @@ use wordperch_intelligence_api::voice::session::Outgoing;
 use wordperch_store::{Error, now};
 use wordperch_voice_api::VoiceAgent;
 
-use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, trusted};
-use super::support::cookie;
+use super::support::{cookie, failure};
+use super::{Api, access};
 use crate::Ports;
 use crate::Services;
 
@@ -144,6 +144,7 @@ async fn availability<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<R
 
 struct Connection {
     trusted: bool,
+    refused: Option<&'static str>,
     token: Option<String>,
     served: bool,
 }
@@ -155,8 +156,13 @@ async fn live<S: Services>(api: &Arc<Api<S>>, mut call: Call) -> Response {
         Ok(upgrade) => upgrade,
         Err(refused) => return refused.into_response(),
     };
+    let refused = match access::of(&call.parts) {
+        Ok(admitted) => admitted.refused(),
+        Err(error) => return failure(&error),
+    };
     let connection = Connection {
         trusted: trusted(api, &call.parts),
+        refused,
         token,
         served,
     };
@@ -329,6 +335,11 @@ async fn admitted<S: Services>(
     socket: &Socket,
 ) -> Option<(String, String)> {
     let token = connection.token.clone().filter(|_| connection.served);
+    if connection.refused == Some("permission_denied") {
+        S::AiVoiceSession::deny(socket, "permission_denied", voice::AI_OFF).await;
+        return None;
+    }
+    let token = token.filter(|_| connection.refused.is_none());
     let held = token.clone();
     let grant = api
         .db(move |store| S::AccountsReader::signed_in(store, held.as_deref(), false, now()))

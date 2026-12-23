@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -12,7 +14,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "The slots this reader may fill and the secrets they keep, never their values. Readers only; a paired TV can't reach it.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -57,7 +59,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Links a secret in this slot, or replaces the one there and keeps its handle. The secret is never returned. A Kavita key must belong to the account the reader signed in with (409 otherwise).",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -105,7 +107,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Removes one of the reader's secrets. Removing the Kavita account signs the reader out on every device.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: None,
             responses: &[
@@ -128,7 +130,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "The other libraries where the owner lets each reader link their own account (#186), and whether this reader has. Readers only.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: None,
             responses: &[
@@ -164,7 +166,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Links the reader's account on this library, or replaces it, once the library accepts the key. Its books then show for this reader alone, as that account allows. The key goes into the reader's vault slot library/member-<id> and is never returned.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -200,7 +202,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Unlinks it: the key leaves the reader's vault and the library's books leave their shelves. Their places and notes in those books stay.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -231,7 +233,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "The server's Web Push (VAPID) key, and whether the owner's iPhone and iPad relay is on.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: None,
             responses: &[
@@ -260,7 +262,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "The reader's passwords for other reading apps over OPDS (#129), with each one's latest downloads. Reader sessions only.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -284,7 +286,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Makes a password for one reading app. The secret is returned this once and stored only as a digest. It opens only /opds/.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -332,7 +334,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Revokes the password: the next request with it is refused. It stays listed with its downloads.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: None,
             responses: &[

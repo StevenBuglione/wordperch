@@ -11,7 +11,7 @@ use wordperch_store::now;
 use super::{READER_COOKIE, owner};
 use crate::Services;
 use crate::api::Api;
-use crate::api::account::{Call, Stop, owner_session, trusted, untrusted};
+use crate::api::account::{Call, Stop, sent_from_here};
 use crate::api::support::{cookie, error};
 
 async fn signed_in<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Option<String> {
@@ -46,10 +46,7 @@ pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Res
 }
 
 pub(super) async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
-    if !trusted(api, &call.parts) {
-        return Err(untrusted());
-    }
-    owner_session(api, &call.parts).await?;
+    sent_from_here(api, &call.parts)?;
     let change: OwnerVoiceChange = call.json(2048, "invalid_voice_request").await?;
     let accounts = crate::api::ai_accounts::accounts(api).await?;
     if change.on {

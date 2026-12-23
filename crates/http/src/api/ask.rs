@@ -35,7 +35,6 @@ use super::ai::connected::choice_for;
 use super::ai::space::brief;
 use super::book::with_book_titled;
 use super::catalog::{Reader, reader};
-use super::edition::permitted;
 use super::running::{self, Calls};
 use crate::{Ports, Services};
 pub(super) use aloud::aloud;
@@ -428,7 +427,6 @@ async fn ask_route<S: Services>(
     book: String,
     display: bool,
 ) -> Result<Response, Stop> {
-    permitted(api, &call.parts, |p| p.intelligence).await?;
     let (token, input): (_, AskInput) = write_request(api, call, display, "invalid_question").await?;
     let reader = reader(api, token, display).await?;
     Ok(ok(&ask(api, &reader, &book, input, None).await?))

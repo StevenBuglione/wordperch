@@ -11,7 +11,7 @@ use wordperch_contract::types as t;
 use wordperch_plugins_api::host::Host as _;
 
 use super::Api;
-use super::account::{Call, Private, Stop, finish, ok, owner, trusted, untrusted};
+use super::account::{Call, Private, finish, ok, sent_from_here};
 use super::support::{error, private, private_json};
 use crate::Services;
 
@@ -138,13 +138,12 @@ pub(super) async fn serve<S: Services>(
     let mut call = Call { parts, body };
     let result = async {
         let host = current(api).await;
-        owner(api, &call.parts).await?;
         Ok(match route {
             Route::Status => ok(&host.view().await),
             Route::Update(program) => update(&host, &program),
             Route::Rollback(program) => rollback(&host, &program).await,
             Route::Downloads(program) => {
-                sent_from_here(api, &call)?;
+                sent_from_here(api, &call.parts)?;
                 if host.recipes.program(&program).is_none() {
                     return Ok(not_found());
                 }
@@ -157,26 +156,18 @@ pub(super) async fn serve<S: Services>(
                 recipes(approved)
             }
             Route::UseRegistry => {
-                sent_from_here(api, &call)?;
+                sent_from_here(api, &call.parts)?;
                 let input: t::AgentRecipeRegistryInput = call.json(16_384, "invalid_registry").await?;
                 recipes(host.use_recipe_registry(&input.address, &input.public_keys).await)
             }
             Route::ForgetRegistry => {
-                sent_from_here(api, &call)?;
+                sent_from_here(api, &call.parts)?;
                 recipes(host.forget_recipe_registry().await)
             }
         })
     }
     .await;
     Ok(finish(Private::After, result))
-}
-
-fn sent_from_here<S: Services>(api: &Arc<Api<S>>, call: &Call) -> Result<(), Stop> {
-    if trusted(api, &call.parts) {
-        Ok(())
-    } else {
-        Err(untrusted())
-    }
 }
 
 fn recipes(changed: Result<t::AgentRecipes, wordperch_agents::Refused>) -> Response {

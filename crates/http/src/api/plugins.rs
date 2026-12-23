@@ -9,7 +9,6 @@ mod views;
 pub(super) use admin::host_failure;
 use std::sync::Arc;
 use std::time::Duration;
-use wordperch_accounts_api::owner::Owner as _;
 
 use axum::body::{Body, to_bytes};
 use axum::extract::Request;
@@ -17,16 +16,18 @@ use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use serde::de::DeserializeOwned;
+use wordperch_permissions_api::Permission;
 use wordperch_plugins_api::host::{Host as _, HostError};
 use wordperch_plugins_api::library::{Caller, Library};
 use wordperch_plugins_api::market::Market as _;
 use wordperch_plugins_api::registry::{self, Gate, Registries as _};
+use wordperch_plugins_api::types::Access;
 use wordperch_store::Error;
 
-use super::Api;
-use super::account::{Call, Private, Stop, finish, trusted, untrusted};
+use super::account::{Call, Private, Stop, finish};
 use super::catalog::Reader;
 use super::support::{cookie, error, internal, is_json};
+use super::{Api, access};
 use crate::Services;
 
 const READER_COOKIE: &str = "wordperch-reader";
@@ -352,7 +353,7 @@ async fn dispatch<S: Services>(
     route: Route,
 ) -> Result<Response, Stop> {
     match route {
-        Route::List => admin::list(api, plugins, &call.parts).await,
+        Route::List => admin::list(plugins).await,
         Route::Install => admin::install(api, plugins, call).await,
         Route::Developer => admin::developer(api, plugins, call).await,
         Route::Approve(id) => admin::approve(api, plugins, call, id).await,
@@ -360,10 +361,10 @@ async fn dispatch<S: Services>(
         Route::Disable(id) => admin::enable(api, plugins, &call.parts, id, false).await,
         Route::Settings(id) => admin::settings(api, plugins, call, id).await,
         Route::Uninstall(id) => admin::uninstall(api, plugins, &call.parts, id).await,
-        Route::Registries => registries::list(api, plugins, &call.parts).await,
+        Route::Registries => registries::list(plugins).await,
         Route::AddRegistry => registries::add(api, plugins, call).await,
         Route::RemoveRegistry(id) => registries::remove(api, plugins, &call.parts, id).await,
-        Route::Listing(id) => registries::listing(api, plugins, &call.parts, id).await,
+        Route::Listing(id) => registries::listing(plugins, id).await,
         Route::InstallFrom(id) => registries::install(api, plugins, call, id).await,
         Route::Mine => registries::mine(api, plugins, &call.parts).await,
         Route::Choose(id) => registries::choose(api, plugins, call, id).await,
@@ -403,57 +404,69 @@ async fn extension<S: Services>(
     }
 }
 
-#[derive(Clone)]
-pub(super) enum Who {
-    Owner,
-    Reader { reader: Box<Reader> },
+pub(super) struct Visitor {
+    person: Option<String>,
+    administers: bool,
+    reader: Option<Box<Reader>>,
 }
 
-impl Who {
-    fn plugin(&self) -> Caller {
-        match self {
-            Self::Owner => Caller::Owner,
-            Self::Reader { reader, .. } => Caller::Reader(reader.grant.id.clone()),
+impl Visitor {
+    pub(super) async fn of<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: bool) -> Result<Self, Stop> {
+        let admitted = access::of(parts)?;
+        let administers = admitted.may::<S>(Permission::ManageServer);
+        let reader = if administers && !book {
+            None
+        } else {
+            Some(Box::new(signed_in_reader(api, parts).await?))
+        };
+        Ok(Self {
+            person: admitted.who().id().map(str::to_owned),
+            administers,
+            reader,
+        })
+    }
+
+    fn reading(reader: Reader) -> Self {
+        Self {
+            person: Some(reader.grant.id.clone()),
+            administers: false,
+            reader: Some(Box::new(reader)),
         }
     }
 
-    fn reader(&self) -> Option<&str> {
-        match self {
-            Self::Owner => None,
-            Self::Reader { reader, .. } => Some(&reader.grant.id),
+    fn plugin(&self) -> Caller {
+        match &self.person {
+            Some(id) if self.administers => Caller::administrator(id),
+            Some(id) => Caller::person(id),
+            None if self.administers => Caller::ServerCode,
+            None => Caller::Plugin,
+        }
+    }
+
+    const fn may_reach(&self, needed: Access) -> bool {
+        match needed {
+            Access::Owner => self.administers,
+            Access::Reader => true,
         }
     }
 
     async fn gate<S: Services>(&self, plugins: &Plugins<S>) -> Result<Gate, Stop> {
         let registries = plugins.registries.clone();
-        let (owner, reader) = (matches!(self, Self::Owner), self.reader().map(str::to_owned));
-        blocking(move || registries.gate(owner, reader.as_deref())).await
+        let (administers, person) = (self.administers, self.person.clone());
+        blocking(move || registries.gate(administers, person.as_deref())).await
     }
 }
 
-pub(super) async fn caller<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Who, Stop> {
-    if owner_signed_in(api, parts).await? {
-        return Ok(Who::Owner);
-    }
-    signed_in_reader(api, parts).await
-}
-
-async fn signed_in_reader<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Who, Stop> {
+async fn signed_in_reader<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Reader, Stop> {
     let token = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);
     let tv = cookie(&parts.headers, DISPLAY_COOKIE).map(str::to_owned);
-    if token.is_none() && tv.is_none() {
+    if (token.is_none() && tv.is_none()) || !api.serves_library().await {
         return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")));
     }
-    if !api.serves_library().await {
-        return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")));
+    match token {
+        Some(token) => cookie_reader(api, Some(token)).await,
+        None => super::catalog::reader(api, tv, true).await,
     }
-    let reader = match token {
-        Some(token) => cookie_reader(api, Some(token)).await?,
-        None => super::catalog::reader(api, tv, true).await?,
-    };
-    Ok(Who::Reader {
-        reader: Box::new(reader),
-    })
 }
 
 async fn reader_token<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Option<String>, Stop> {
@@ -466,33 +479,6 @@ async fn reader_token<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<O
 
 async fn cookie_reader<S: Services>(api: &Arc<Api<S>>, token: Option<String>) -> Result<Reader, Stop> {
     super::catalog::reader(api, token, false).await
-}
-
-async fn owner_signed_in<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<bool, Stop> {
-    let token = cookie(&parts.headers, super::keys::OWNER_COOKIE).map(str::to_owned);
-    Ok(api
-        .db(move |store| store.read(|db| S::AccountsOwner::for_session(db, token.as_deref(), wordperch_store::now())))
-        .await?
-        .is_some())
-}
-
-pub(super) async fn owner_only<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), Stop> {
-    if owner_signed_in(api, parts).await? {
-        Ok(())
-    } else {
-        Err(Stop::Reply(error(StatusCode::FORBIDDEN, "owner_required")))
-    }
-}
-
-pub(super) async fn source_owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), Stop> {
-    if !trusted(api, parts) {
-        return Err(untrusted());
-    }
-    owner_only(api, parts).await
-}
-
-fn trusted_mutation<S: Services>(api: &Api<S>, parts: &Parts) -> Result<(), Stop> {
-    if trusted(api, parts) { Ok(()) } else { Err(untrusted()) }
 }
 
 pub(super) async fn source_request<T: DeserializeOwned>(

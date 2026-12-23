@@ -1,4 +1,4 @@
-use super::{Display, Media, Method, Operation, PathItem, Schema, reply};
+use super::{Display, Media, Method, Needs, Operation, PathItem, Schema, reply};
 use crate::types as t;
 
 pub(super) const PATHS: &[PathItem] = &[PathItem {
@@ -9,7 +9,7 @@ pub(super) const PATHS: &[PathItem] = &[PathItem {
         id: "release",
         summary: None,
         description: None,
-        public: true,
+        needs: Needs::Nobody("an app compares versions before it signs in"),
         parameters: &[],
         body: None,
         responses: &[reply(

@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -10,7 +12,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerExport",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "ticket",
                 location: Location::Query,
@@ -43,7 +45,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerForgetBook",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -75,7 +77,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerClearAskHistory",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: None,
             responses: &[reply("204", "Cleared", &[]), error("401"), error("403"), error("503")],
@@ -90,7 +92,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerExportLink",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: Some(Body {
                 required: false,
@@ -127,7 +129,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerInbox",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -153,7 +155,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerInboxSeen",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: None,
             responses: &[

@@ -6456,6 +6456,7 @@ dependencies = [
  "wordperch-core",
  "wordperch-crypto",
  "wordperch-net",
+ "wordperch-permissions-api",
  "wordperch-store",
  "workspace-hack",
  "zeroize",
@@ -6469,6 +6470,7 @@ dependencies = [
  "serde_json",
  "wordperch-core",
  "wordperch-crypto",
+ "wordperch-permissions-api",
  "workspace-hack",
  "zeroize",
 ]
@@ -6608,6 +6610,7 @@ version = "0.0.0"
 dependencies = [
  "serde",
  "serde_json",
+ "wordperch-core",
  "wordperch-wire-derive",
  "workspace-hack",
 ]

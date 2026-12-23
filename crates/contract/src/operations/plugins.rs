@@ -1,4 +1,6 @@
-use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use super::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 
 pub(super) const PATHS: &[PathItem] = &[PathItem {
     path: "/api/v2/plugins/{id}/api/{path}",
@@ -11,7 +13,7 @@ pub(super) const PATHS: &[PathItem] = &[PathItem {
             description: Some(
                 "An endpoint a plugin declares. What it takes and returns is the plugin's own; the server checks the caller, the plugin's access rule and, for writes, the origin.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::UsePlugins),
             parameters: &[
                 Parameter {
                     name: "id",
@@ -54,7 +56,7 @@ pub(super) const PATHS: &[PathItem] = &[PathItem {
             description: Some(
                 "An endpoint a plugin declares. What it takes and returns is the plugin's own; the server checks the caller, the plugin's access rule and, for writes, the origin.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::UsePlugins),
             parameters: &[
                 Parameter {
                     name: "id",
@@ -106,7 +108,7 @@ pub(super) const PATHS: &[PathItem] = &[PathItem {
             description: Some(
                 "An endpoint a plugin declares. What it takes and returns is the plugin's own; the server checks the caller, the plugin's access rule and, for writes, the origin.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::UsePlugins),
             parameters: &[
                 Parameter {
                     name: "id",
@@ -158,7 +160,7 @@ pub(super) const PATHS: &[PathItem] = &[PathItem {
             description: Some(
                 "An endpoint a plugin declares. What it takes and returns is the plugin's own; the server checks the caller, the plugin's access rule and, for writes, the origin.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::UsePlugins),
             parameters: &[
                 Parameter {
                     name: "id",

@@ -154,7 +154,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Send { id, display } => send_route(api, &mut call, id, display).await,
         Route::Space(route) => serve_space(api, &mut call, route).await,
         Route::Admin => {
-            let listed = admin_route(api, &call.parts).await;
+            let listed = admin_route(api).await;
             return Ok(finish(Private::After, listed));
         }
         Route::AdminCancel { id } => admin_cancel_route(api, &call.parts, id).await,
@@ -445,15 +445,13 @@ async fn favorites_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, displa
     Ok(reply(&input))
 }
 
-async fn admin_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    super::account::owner(api, parts).await?;
+async fn admin_route<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     let tasks = on_threads(api, |t| t.tasks().admin()).await?;
     Ok(reply(&tasks))
 }
 
 async fn admin_cancel_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     trust(api, parts)?;
-    super::account::owner(api, parts).await.map_err(again)?;
     id_in(&id, 1..=64, "ai_task_not_found")?;
     let task = on_threads(api, move |t| t.tasks().cancel_background(&id)).await?;
     Ok(reply(&task))

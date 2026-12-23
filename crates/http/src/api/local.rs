@@ -17,10 +17,10 @@ use wordperch_contract::types::{PasskeyChallenge, PasskeyFinish, PasskeyPassword
 use wordperch_store::{Error, Store, now};
 use zeroize::Zeroizing;
 
-use super::Api;
 use super::sessions::{reader_profile, signed_in_reply};
-use super::sign_in::{OWNER_COOKIE, READER_COOKIE};
-use super::support::{body, cookie, error, failure_after_private, header, private_json};
+use super::sign_in::READER_COOKIE;
+use super::support::{body, cookie, error, failure, failure_after_private, header, private_json};
+use super::{Api, access};
 use crate::Services;
 
 #[derive(Debug, Clone, Copy)]
@@ -204,7 +204,10 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let Some(origin) = header(request.headers(), header::ORIGIN).filter(|o| api.trusted(Some(o))) else {
         return error(StatusCode::FORBIDDEN, "untrusted_origin");
     };
-    let owner = cookie(request.headers(), OWNER_COOKIE).map(str::to_owned);
+    let owner = match access::of_request(&request) {
+        Ok(admitted) => admitted.opened().map(str::to_owned),
+        Err(e) => return failure(&e),
+    };
     let reader = cookie(request.headers(), READER_COOKIE).map(str::to_owned);
     let sent = if matches!(route, Route::Revoke | Route::Passkey(Passkey::Challenge)) {
         Vec::new()

@@ -8,14 +8,14 @@ use wordperch_core::utf16::utf16_len;
 use wordperch_plugins_api::host::Host as _;
 use wordperch_plugins_api::manifest::LIBRARY_READ;
 use wordperch_plugins_api::running::{CALL_TIMEOUT, CallError, RENDER_TIMEOUT, Running};
-use wordperch_plugins_api::types::{Access, BookQuery, View, ViewAction, ViewRequest, ViewSlot};
+use wordperch_plugins_api::types::{BookQuery, View, ViewAction, ViewRequest, ViewSlot};
 use wordperch_plugins_api::view::{ViewNode, ViewOut};
 use wordperch_store::Error;
 
-use super::{Plugins, Who, caller, signed_in_reader, source_request, trusted_mutation};
+use super::{Plugins, Visitor, source_request};
 use crate::Services;
 use crate::api::Api;
-use crate::api::account::{Call, Stop};
+use crate::api::account::{Call, Stop, sent_from_here};
 use crate::api::support::{error, private, private_json, query};
 
 fn slot(name: Option<&str>) -> Option<ViewSlot> {
@@ -30,27 +30,6 @@ fn slot(name: Option<&str>) -> Option<ViewSlot> {
 
 fn about_a_book(slot: ViewSlot) -> bool {
     matches!(slot, ViewSlot::BookDetail | ViewSlot::Reader)
-}
-
-struct Viewer {
-    who: Who,
-    owner: bool,
-}
-
-impl Viewer {
-    async fn of<S: Services>(api: &Arc<Api<S>>, parts: &Parts, slot: ViewSlot, who: Who) -> Result<Self, Stop> {
-        let owner = matches!(who, Who::Owner);
-        let who = if owner && about_a_book(slot) {
-            signed_in_reader(api, parts).await?
-        } else {
-            who
-        };
-        Ok(Self { who, owner })
-    }
-
-    fn may_see(&self, view: &View) -> bool {
-        self.owner || view.access != Access::Owner
-    }
 }
 
 #[derive(Serialize)]
@@ -69,28 +48,27 @@ pub(super) async fn list<S: Services>(
             "invalid_view_slot",
         )));
     };
-    let viewer = Viewer::of(api, parts, slot, caller(api, parts).await?).await?;
-    let who = &viewer.who;
+    let visitor = Visitor::of(api, parts, about_a_book(slot)).await?;
     let book_id = query(&parts.uri, "book");
     let href = query(&parts.uri, "href").filter(|h| slot == ViewSlot::Reader && utf16_len(h) <= 512);
-    let book = view_book(api, plugins, slot, who, book_id.as_deref()).await?;
-    let gate = who.gate(plugins).await?;
+    let book = view_book(api, plugins, slot, &visitor, book_id.as_deref()).await?;
+    let gate = visitor.gate(plugins).await?;
     let mut views = Vec::new();
     for running in plugins.host.running() {
         if !gate.serves(running.id()) {
             continue;
         }
         for view in &running.contributions().views {
-            if view.slot != slot || !viewer.may_see(view) {
+            if view.slot != slot || !visitor.may_reach(view.access) {
                 continue;
             }
             let request = ViewRequest {
-                caller: who.plugin(),
+                caller: visitor.plugin(),
                 book: readable(&*running, book.as_ref()),
                 book_id: book_id.clone(),
                 href: href.clone(),
             };
-            if let Some(shown) = render(&*running, who, view, request).await {
+            if let Some(shown) = render(&*running, &visitor, view, request).await {
                 views.push(shown);
             }
         }
@@ -98,9 +76,12 @@ pub(super) async fn list<S: Services>(
     Ok(private_json(StatusCode::OK, &Views { views }))
 }
 
-async fn render(running: &impl Running, who: &Who, view: &View, request: ViewRequest) -> Option<ViewOut> {
+async fn render(running: &impl Running, visitor: &Visitor, view: &View, request: ViewRequest) -> Option<ViewOut> {
     let id = running.id();
-    let tree = match running.render(&who.plugin(), &view.id, request, RENDER_TIMEOUT).await {
+    let tree = match running
+        .render(&visitor.plugin(), &view.id, request, RENDER_TIMEOUT)
+        .await
+    {
         Ok(tree) => tree?,
         Err(CallError::Unavailable | CallError::Timeout) => return None,
         Err(CallError::Failed(why)) => {
@@ -137,7 +118,7 @@ async fn view_book<S: Services>(
     api: &Arc<Api<S>>,
     plugins: &Plugins<S>,
     slot: ViewSlot,
-    who: &Who,
+    visitor: &Visitor,
     book: Option<&str>,
 ) -> Result<Option<BookQuery>, Stop> {
     if !about_a_book(slot) {
@@ -148,7 +129,7 @@ async fn view_book<S: Services>(
     if !api.serves_library().await {
         return Err(failure("reader_unavailable"));
     }
-    let Who::Reader { reader, .. } = who else {
+    let Some(reader) = &visitor.reader else {
         return Err(failure("sign_in_required"));
     };
     let title = crate::api::book::with_book_titled(api, reader, id).await?;
@@ -190,8 +171,7 @@ pub(super) async fn act<S: Services>(
     id: String,
     view_id: String,
 ) -> Result<Response, Stop> {
-    trusted_mutation(api, &call.parts)?;
-    let who = caller(api, &call.parts).await?;
+    sent_from_here(api, &call.parts)?;
     let input: ActionInput = source_request(call, "invalid_view_action", 16_384).await?;
     let slot = slot(Some(&input.slot)).filter(|_| {
         action_name(&input.action)
@@ -204,9 +184,8 @@ pub(super) async fn act<S: Services>(
             "invalid_view_action",
         )));
     };
-    let viewer = Viewer::of(api, &call.parts, slot, who).await?;
-    let who = &viewer.who;
-    let gate = who.gate(plugins).await?;
+    let visitor = Visitor::of(api, &call.parts, about_a_book(slot)).await?;
+    let gate = visitor.gate(plugins).await?;
     let found = plugins
         .host
         .plugin(&id)
@@ -223,8 +202,8 @@ pub(super) async fn act<S: Services>(
     let Some((running, view)) = found else {
         return Err(Stop::Reply(error(StatusCode::NOT_FOUND, "plugin_view_not_found")));
     };
-    let book = view_book(api, plugins, slot, who, input.book.as_deref()).await?;
-    if !viewer.may_see(&view) {
+    let book = view_book(api, plugins, slot, &visitor, input.book.as_deref()).await?;
+    if !visitor.may_reach(view.access) {
         return Ok(twice(error(StatusCode::FORBIDDEN, "owner_required")));
     }
     if !view.actions.contains(&input.action) {
@@ -233,7 +212,7 @@ pub(super) async fn act<S: Services>(
     let action = ViewAction {
         action: input.action,
         request: ViewRequest {
-            caller: who.plugin(),
+            caller: visitor.plugin(),
             book: readable(&*running, book.as_ref()),
             book_id: input.book,
             href: input.href.filter(|_| slot == ViewSlot::Reader),
@@ -241,7 +220,7 @@ pub(super) async fn act<S: Services>(
         on: input.on,
         value: input.value,
     };
-    let answer = running.act(&who.plugin(), &view.id, action, CALL_TIMEOUT).await;
+    let answer = running.act(&visitor.plugin(), &view.id, action, CALL_TIMEOUT).await;
     Ok(acted(&*running, &view, answer))
 }
 

@@ -1,4 +1,4 @@
-use super::{Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use super::{Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Schema, error, reply};
 use crate::types as t;
 
 pub(super) const PATHS: &[PathItem] = &[
@@ -10,7 +10,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "showcase",
             summary: None,
             description: None,
-            public: true,
+            needs: Needs::Nobody("the sign-in page shows covers"),
             parameters: &[],
             body: None,
             responses: &[reply(
@@ -32,7 +32,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "showcaseCover",
             summary: None,
             description: None,
-            public: true,
+            needs: Needs::Nobody("the sign-in page shows covers"),
             parameters: &[Parameter {
                 name: "slot",
                 location: Location::Path,

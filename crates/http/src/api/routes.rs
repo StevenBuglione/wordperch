@@ -1,5 +1,6 @@
 use axum::http::Method;
 
+use super::access::Manner;
 use super::table::{intelligence, pages, segment};
 use super::{
     Api, account, admin_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant, automations,
@@ -144,6 +145,18 @@ impl Route {
             self,
             Self::SignIn(SignIn::OidcStart | SignIn::OidcCallback | SignIn::OidcLogout)
         )
+    }
+
+    pub(super) const fn answers_for_itself(&self) -> bool {
+        self.mcp() || self.opds() || matches!(self, Self::Setup(Setup::Retired))
+    }
+
+    pub(super) const fn manner(&self) -> Manner {
+        if matches!(self, Self::Assisted(Assisted::Voice(voice::Route::Live))) {
+            Manner::Socket
+        } else {
+            Manner::Request
+        }
     }
 
     pub(super) const fn mcp(&self) -> bool {

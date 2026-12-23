@@ -12,7 +12,7 @@ use wordperch_reading_api::remote::Remote as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
-use axum::http::{Method, StatusCode, header};
+use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -25,8 +25,7 @@ use wordperch_library_api::showcase::Covers as _;
 use wordperch_store::{Error, now};
 
 use super::Api;
-use super::account::{Call, Private, Stop, finish, ok, owner, owner_session, untrusted};
-use super::script_keys;
+use super::account::{Call, Private, Stop, finish, ok, sent_from_here};
 use super::support::{error, failure_after_private};
 use crate::Ports;
 use crate::Services;
@@ -62,9 +61,9 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let result = match route {
-        Route::Overview => overview(api, &call.parts).await,
-        Route::Readers => readers(api, &call.parts).await,
-        Route::Permissions(id) => permissions(api, &call.parts, id).await,
+        Route::Overview => overview(api).await,
+        Route::Readers => readers(api).await,
+        Route::Permissions(id) => permissions(api, id).await,
         Route::ChangePermissions(id) => change_permissions(api, &mut call, id).await,
         Route::GroupPermissions(id) => group_permissions(api, &call.parts, id).await,
         Route::Unlink(id) => unlink(api, &call.parts, id).await,
@@ -87,8 +86,7 @@ struct Overview {
     health: Health,
 }
 
-async fn overview<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    owner(api, parts).await?;
+async fn overview<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     let served = api.serves_library().await;
     let counts = api
         .db(|store| store.read(|db| S::AccountsOwnerReaders::counts(db, now())))
@@ -133,8 +131,7 @@ async fn overview<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respo
     }))
 }
 
-async fn readers<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    owner(api, parts).await?;
+async fn readers<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     let readers = api
         .db(|store| store.read(|db| S::AccountsOwnerReaders::list(db, now())))
         .await?;
@@ -149,25 +146,13 @@ fn reader_id<S: Services>(id: &str) -> Result<(), Stop> {
     }
 }
 
-async fn source_owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: &str) -> Result<(), Stop> {
-    if !script_keys::owner_key(parts) {
-        let origin = parts.headers.get(header::ORIGIN).and_then(|v| v.to_str().ok());
-        if !api.trusted(origin) {
-            return Err(untrusted());
-        }
-        owner_session(api, parts).await?;
-    }
-    reader_id::<S>(id)
-}
-
 fn known<S: Services>(db: &rusqlite::Connection, id: &str) -> wordperch_store::Result<()> {
     S::AccountsOwnerReaders::name(db, id)?
         .map(drop)
         .ok_or(Error::Failure("provider_reader_not_found"))
 }
 
-async fn permissions<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
-    owner(api, parts).await?;
+async fn permissions<S: Services>(api: &Arc<Api<S>>, id: String) -> Result<Response, Stop> {
     reader_id::<S>(&id)?;
     page(api, id).await
 }
@@ -230,7 +215,8 @@ impl PermissionsInput {
 }
 
 async fn change_permissions<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
-    source_owner(api, &call.parts, &id).await?;
+    sent_from_here(api, &call.parts)?;
+    reader_id::<S>(&id)?;
     let input: PermissionsInput = call.json(16_384, "invalid_permissions").await?;
     if !input.valid() {
         return Err(Stop::Reply(error(
@@ -252,7 +238,8 @@ async fn change_permissions<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id:
 }
 
 async fn group_permissions<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
-    source_owner(api, parts, &id).await?;
+    sent_from_here(api, parts)?;
+    reader_id::<S>(&id)?;
     let reader = id.clone();
     api.db(move |store| {
         store.write(|tx| {
@@ -274,7 +261,8 @@ async fn group_permissions<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: St
 }
 
 async fn unlink<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
-    source_owner(api, parts, &id).await?;
+    sent_from_here(api, parts)?;
+    reader_id::<S>(&id)?;
     let reader = id.clone();
     api.db(move |store| {
         store.write(|tx| {

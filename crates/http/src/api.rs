@@ -3,6 +3,7 @@
     reason = "a handler hands an unclaimed request back to the fallback router by value; boxing it would allocate on every pass"
 )]
 
+mod access;
 mod account;
 mod admin_access;
 mod agents;

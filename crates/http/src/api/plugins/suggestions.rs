@@ -9,7 +9,7 @@ use wordperch_plugins_api::host::Host as _;
 use wordperch_plugins_api::running::{CallError, LOOKUP_TIMEOUT, Running as _};
 use wordperch_plugins_api::types::{BookQuery, MetadataCandidate};
 
-use super::{Plugins, Who, cookie_reader, reader_token};
+use super::{Plugins, Visitor, cookie_reader, reader_token};
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::Stop;
@@ -25,10 +25,7 @@ pub(super) async fn serve<S: Services>(
     let reader = cookie_reader(api, token).await?;
     let title = crate::api::book::with_book_titled(api, &reader, &book).await?;
     plugins.books.saw(&reader.grant.id, &book);
-    let who = Who::Reader {
-        reader: Box::new(reader),
-    };
-    let gate = who.gate(plugins).await?;
+    let gate = Visitor::reading(reader).gate(plugins).await?;
     let query = BookQuery {
         title,
         authors: Vec::new(),

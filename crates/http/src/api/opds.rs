@@ -12,9 +12,11 @@ use axum::response::{IntoResponse as _, Response};
 use rusqlite::Connection;
 use wordperch_accounts_api::reading_apps::{Fetch, Login};
 use wordperch_core::utf16;
+use wordperch_permissions_api::{Permission, Through};
 use wordperch_store::{Error, now};
 
 use super::Api;
+use super::access::person_may;
 use super::account::{Call, Private, Stop, finish, library};
 use super::catalog::scheduled;
 use super::support::private;
@@ -91,6 +93,7 @@ async fn answer<S: Services>(api: &Arc<Api<S>>, parts: &Parts, route: Route) -> 
     let cursor = param(parts, "cursor").filter(|c| utf16::utf16_len(c) <= browse::MAX_CURSOR);
     let access = authenticate(api, parts).await?;
     let principal = access.principal.as_str();
+    may(api, principal, &route).await?;
     match route {
         Route::Redirect | Route::Root => Ok(root(api)),
         Route::Shelf { reading } => shelf(api, principal, reading, cursor.as_deref()).await,
@@ -123,6 +126,23 @@ async fn authenticate<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<A
         .db(move |store| store.write(|tx| access::<S>(tx, &login, &secret, now())))
         .await?;
     access.ok_or_else(refused)
+}
+
+async fn may<S: Services>(api: &Arc<Api<S>>, principal: &str, route: &Route) -> Result<(), Stop> {
+    let principal = principal.to_owned();
+    let needed = if matches!(route, Route::File(_)) {
+        Permission::Download
+    } else {
+        Permission::ReadLibrary
+    };
+    let allowed = api
+        .db(move |store| store.read(|db| person_may::<S>(db, &principal, Through::ReadingApp, needed)))
+        .await?;
+    match needed {
+        _ if allowed => Ok(()),
+        Permission::Download => Err(Stop::Fail(Error::Failure("download_denied"))),
+        _ => Err(refused()),
+    }
 }
 
 fn access<S: Services>(

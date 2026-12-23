@@ -195,7 +195,7 @@ async fn check(case: &Value) {
     let candidates: Vec<Value> = found.unwrap().iter().map(candidate).collect();
     assert_eq!(Value::from(candidates), case["candidates"], "{name}: candidates");
 
-    let reader = Caller::Reader(READER.into());
+    let reader = Caller::person(READER);
     let facts = running
         .render(&reader, "book-facts", view_request(query(case)), RENDER_TIMEOUT)
         .await

@@ -181,6 +181,7 @@ pub trait VoiceCalls<D: Db, I: Hosts<D>> {
 
 pub const NONE: &str = "No voice is set up on this server. The owner can add one in Admin, AI and X-Ray.";
 pub const OFF: &str = "You turned Talk off. Turn it on in Settings, Voice and chats.";
+pub const AI_OFF: &str = "AI is turned off for you on this server.";
 pub const SIGN_IN: &str = "Sign in to WordPerch, then try Talk again.";
 pub const NO_SUCH_AGENT: &str = "That voice isn't available any more. Choose another one.";
 

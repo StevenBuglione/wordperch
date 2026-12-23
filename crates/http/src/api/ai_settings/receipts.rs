@@ -23,7 +23,6 @@ use crate::api::Api;
 use crate::api::account::{Call, Private, Stop, act, early, id_in, no_content, ok, token, trusted, untrusted};
 use crate::api::book::with_book;
 use crate::api::catalog::reader;
-use crate::api::edition::permitted;
 use crate::api::support::{cookie, error};
 
 const READER_COOKIE: &str = "wordperch-reader";
@@ -48,7 +47,6 @@ pub(super) async fn book_privacy<S: Services>(api: &Arc<Api<S>>, call: &mut Call
 }
 
 async fn change_privacy<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String) -> Result<Response, Stop> {
-    permitted(api, &call.parts, |p| p.intelligence).await?;
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }

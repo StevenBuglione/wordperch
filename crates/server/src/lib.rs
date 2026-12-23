@@ -35,6 +35,7 @@ impl wordperch_http::Services for Wired {
     type AccountsProviderSessions = wordperch_accounts::Accounts;
     type AccountsReader = wordperch_accounts::Accounts;
     type AccountsReadingApps = wordperch_accounts::Accounts;
+    type AccountsStanding = wordperch_accounts::Accounts;
     type AccountsUpstream = wordperch_accounts::Accounts;
     type AccountsVault = wordperch_accounts::Accounts;
     type AccountsOidc = wordperch_accounts::oidc::Client;

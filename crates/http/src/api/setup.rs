@@ -89,7 +89,7 @@ pub(super) async fn claim<S: Services>(api: &Arc<Api<S>>, request: Request) -> R
             );
             let reply = private_json(StatusCode::CREATED, &serde_json::json!({ "state": "owner_ready" }));
             let cookie = Cookie {
-                name: "wordperch-owner",
+                name: super::access::OWNER_COOKIE,
                 value: &session,
                 max_age: stay.seconds(),
                 expires_epoch: false,

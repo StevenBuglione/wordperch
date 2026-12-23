@@ -3,7 +3,6 @@ use std::sync::{Arc, Mutex, OnceLock};
 use wordperch_accounts_api::identity::Identity as _;
 use wordperch_accounts_api::local::Local as _;
 use wordperch_accounts_api::outside::OutsideIdentity as _;
-use wordperch_accounts_api::owner::Owner as _;
 use wordperch_accounts_api::reader::Reader as _;
 
 use axum::extract::Request;
@@ -21,7 +20,6 @@ use super::Api;
 use super::support::{body, cookie, error, failure, failure_after_private, private, private_json, text};
 use crate::Services;
 
-pub(super) const OWNER_COOKIE: &str = "wordperch-owner";
 pub(super) const READER_COOKIE: &str = "wordperch-reader";
 
 #[derive(Debug)]
@@ -109,36 +107,10 @@ impl<S: Services> Api<S> {
         })
         .await
     }
-
-    async fn owner_signed_in(self: &Arc<Self>, token: Option<String>) -> wordperch_store::Result<bool> {
-        self.db(move |store| {
-            store.read(|db| S::AccountsOwner::for_session(db, token.as_deref(), wordperch_store::now()))
-        })
-        .await
-        .map(|owner| owner.is_some())
-    }
 }
 
 fn origin(headers: &HeaderMap) -> Option<&str> {
     headers.get(header::ORIGIN).and_then(|v| v.to_str().ok())
-}
-
-async fn owner<S: Services>(api: &Arc<Api<S>>, headers: &HeaderMap) -> Result<(), Response> {
-    match api
-        .owner_signed_in(cookie(headers, OWNER_COOKIE).map(str::to_owned))
-        .await
-    {
-        Ok(true) => Ok(()),
-        Ok(false) => Err(error(StatusCode::FORBIDDEN, "owner_required")),
-        Err(e) => Err(failure(&e)),
-    }
-}
-
-async fn source_owner<S: Services>(api: &Arc<Api<S>>, headers: &HeaderMap) -> Result<(), Response> {
-    if !api.trusted(origin(headers)) {
-        return Err(error(StatusCode::FORBIDDEN, "untrusted_origin"));
-    }
-    owner(api, headers).await
 }
 
 #[derive(Serialize)]
@@ -243,10 +215,7 @@ pub(super) async fn unlink<S: Services>(api: &Arc<Api<S>>, request: Request) -> 
     }
 }
 
-pub(super) async fn admin<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
-    if let Err(refused) = owner(api, request.headers()).await {
-        return refused;
-    }
+pub(super) async fn admin<S: Services>(api: &Arc<Api<S>>) -> Response {
     let key = api.installation_key();
     setup(api, key).await
 }
@@ -257,8 +226,8 @@ async fn input<T: serde::de::DeserializeOwned>(request: Request, maximum: usize,
 }
 
 pub(super) async fn save<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
-    if let Err(refused) = source_owner(api, request.headers()).await {
-        return refused;
+    if !api.trusted(origin(request.headers())) {
+        return error(StatusCode::FORBIDDEN, "untrusted_origin");
     }
     let key = api.installation_key();
     let change: identity::Change = match input(request, 16_384, "oidc_misconfigured").await {
@@ -312,8 +281,8 @@ pub(super) async fn save<S: Services>(api: &Arc<Api<S>>, request: Request) -> Re
 }
 
 pub(super) async fn remove<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
-    if let Err(refused) = source_owner(api, request.headers()).await {
-        return refused;
+    if !api.trusted(origin(request.headers())) {
+        return error(StatusCode::FORBIDDEN, "untrusted_origin");
     }
     let key = api.installation_key();
     let reader = Arc::clone(api);
@@ -330,8 +299,8 @@ pub(super) async fn remove<S: Services>(api: &Arc<Api<S>>, request: Request) -> 
 }
 
 pub(super) async fn groups<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
-    if let Err(refused) = source_owner(api, request.headers()).await {
-        return refused;
+    if !api.trusted(origin(request.headers())) {
+        return error(StatusCode::FORBIDDEN, "untrusted_origin");
     }
     let key = api.installation_key();
     let groups: Vec<identity::GroupPermissionInput> = match input(request, 65_536, "invalid_permissions").await {

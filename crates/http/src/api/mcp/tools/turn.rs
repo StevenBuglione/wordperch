@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::spaces::SpacesCalls as _;
 use wordperch_intelligence_api::threads::{ReaderAccounts as _, Threads as _};
@@ -19,9 +18,11 @@ use wordperch_mcp_api::json::Json;
 use wordperch_mcp_api::rpc::{Arguments, Bad, Call};
 use wordperch_mcp_api::tools::{CHAPTER_CHARS, MESSAGE_CHARS, PASSAGE_TOOL};
 use wordperch_mcp_api::turn::{Live, ToolEvent, TurnGrant, Unmet};
+use wordperch_permissions_api::{Permission, Through};
 use wordperch_store::Error;
 
 use super::super::super::Api;
+use super::super::super::access::person_may;
 use super::super::super::account::Stop;
 use super::super::super::book::with_book_titled;
 use super::super::super::catalog::scheduled;
@@ -319,7 +320,7 @@ async fn in_book<S: Services>(
 }
 
 fn allowed<S: Services>(db: &Connection, reader: &str, book: Option<&str>) -> wordperch_store::Result<()> {
-    if !S::AccountsPermissions::read(db, reader)?.intelligence {
+    if !person_may::<S>(db, reader, Through::Agent, Permission::UseAi)? {
         return Err(Error::Failure("permission_denied"));
     }
     book.map_or(Ok(()), |book| open_to_ai::<S>(db, reader, book))
