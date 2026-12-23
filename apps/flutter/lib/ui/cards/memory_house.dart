@@ -235,9 +235,10 @@ class _MemoryHouseState extends State<MemoryHouse> {
                   f.text('room'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: type(13, weight: FontWeight.w600).copyWith(
-                    shadows: const [Shadow(blurRadius: 6)],
-                  ),
+                  style: type(
+                    13,
+                    weight: FontWeight.w600,
+                  ).copyWith(shadows: const [Shadow(blurRadius: 6)]),
                 ),
               ),
             ),

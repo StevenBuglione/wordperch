@@ -36,10 +36,7 @@ class BookPack {
   ];
   List<Message> rows2(Message from, String key) => _rows(from[key]);
 
-  late final scenes = [
-    for (final card in _cards)
-      ?card(this),
-  ];
+  late final scenes = [for (final card in _cards) ?card(this)];
 
   StudioScene scene(String name, String heading, String about, Play play) =>
       StudioScene('$id-$name', heading, about, play, tint: tint);
