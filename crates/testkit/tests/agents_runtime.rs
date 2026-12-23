@@ -192,7 +192,7 @@ async fn images_are_built_verified_updated_and_rolled_back() {
     assert_eq!(
         mismatch,
         ImageUpdate::Failed {
-            reasons: vec!["The program does not match the recipe's SHA-256".into()],
+            reasons: vec!["The program does not match the recipe's checksum".into()],
             kept: Some(one.clone()),
         }
     );

@@ -25,7 +25,7 @@ const MIN_PROCESSES: i64 = 16;
 
 static VERSION: LazyLock<Option<Regex>> =
     LazyLock::new(|| pattern("^(0|[1-9][0-9]{0,8})(\\.(0|[1-9][0-9]{0,8})){1,3}$"));
-static SHA256: LazyLock<Option<Regex>> = LazyLock::new(|| pattern("^[0-9a-f]{64}$"));
+static CHECKSUM: LazyLock<Option<Regex>> = LazyLock::new(|| pattern("^(?:[0-9a-f]{64}|[0-9a-f]{128})$"));
 static ADDRESS: LazyLock<Option<Regex>> = LazyLock::new(|| pattern("^https?://[A-Za-z0-9._:/+~-]{1,300}$"));
 static LOOPBACK: LazyLock<Option<Regex>> = LazyLock::new(|| pattern("^http://127\\.0\\.0\\.1:[0-9]{1,5}/"));
 static LIBRARY: LazyLock<Option<Regex>> =
@@ -271,8 +271,10 @@ impl Download {
         let companions = self.companions.iter().map(|c| &c.sha256);
         let checksums = self.libraries.iter().map(|l| &l.sha256).chain(companions);
         let checksums = checksums.chain([&self.sha256]);
-        if !checksums.into_iter().all(|sum| matches(&SHA256, sum)) {
-            return Err(Refused::new("The recipe has a checksum that isn't a SHA-256"));
+        if !checksums.into_iter().all(|sum| matches(&CHECKSUM, sum)) {
+            return Err(Refused::new(
+                "The recipe has a checksum that isn't a SHA-256 or a SHA-512",
+            ));
         }
         self.check_libraries(known, platform, addresses)
     }

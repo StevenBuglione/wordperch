@@ -385,8 +385,8 @@ impl RecipeImages {
     }
 
     async fn build(&self, recipe: &ImageRecipe, program: &[u8], layout: &LayoutFn) -> Result<String, String> {
-        if crate::sha256(program) != recipe.sha256 {
-            return Err("The program does not match the recipe's SHA-256".into());
+        if !wordperch_artifacts::checksum::matches(program, &recipe.sha256) {
+            return Err("The program does not match the recipe's checksum".into());
         }
         let unbuilt = |e: &str| format!("The image could not be built: {}", short(e));
         let plan = layout(program).map_err(|e| unbuilt(&e))?;

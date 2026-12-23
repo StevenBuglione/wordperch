@@ -417,20 +417,17 @@ impl Recipes {
     }
 
     pub fn digest(&self, file: &Path) -> std::io::Result<String> {
-        self.digests.of(file)
+        self.digests.of(file, "")
     }
 
     pub fn matching(&self, program: &str, platform: &str, file: &Path) -> Option<Chosen> {
         let mut known = self.known(program);
         known.retain(|chosen| chosen.document.downloads.contains_key(platform));
         if known.len() > 1 || self.approval(program).is_some() {
-            let digest = self.digest(file).ok()?;
+            self.digest(file).ok()?;
             known.retain(|chosen| {
-                chosen
-                    .document
-                    .downloads
-                    .get(platform)
-                    .is_some_and(|d| d.sha256 == digest)
+                let download = chosen.document.downloads.get(platform);
+                download.is_some_and(|d| self.digests.matches(file, &d.sha256))
             });
         }
         known.into_iter().next()

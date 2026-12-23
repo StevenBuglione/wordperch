@@ -49,7 +49,7 @@ func unpack(args []string, in io.Reader, to string) error {
 		return err
 	}
 	defer root.Close()
-	archive, left := tar.NewReader(in), int64(unpackLimit)
+	archive, left, placed := tar.NewReader(in), int64(unpackLimit), map[string]bool{}
 	for {
 		entry, err := archive.Next()
 		if errors.Is(err, io.EOF) {
@@ -61,6 +61,11 @@ func unpack(args []string, in io.Reader, to string) error {
 		if !filepath.IsLocal(entry.Name) {
 			return errors.New("the archive names a path outside the profile")
 		}
+		name := filepath.Clean(entry.Name)
+		if placed[name] {
+			return errors.New("the archive names a path twice")
+		}
+		placed[name] = true
 		if left -= entry.Size; left < 0 {
 			return errors.New("the archive is too large")
 		}
@@ -79,6 +84,10 @@ func place(root *os.Root, entry *tar.Header, content io.Reader) error {
 		}
 		return nil
 	case tar.TypeReg:
+		// A file from an earlier run is replaced, never followed or written into: a link there goes with it.
+		if err := root.Remove(entry.Name); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 		file, err := root.OpenFile(entry.Name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 		if err != nil {
 			return err
