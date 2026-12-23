@@ -102,6 +102,20 @@ String? plainLine(String? words) {
   return line.isEmpty ? null : line;
 }
 
+final _sentence = RegExp(
+  r'(?<!\b(?:Mr|Mrs|Ms|Dr|St|Sr|Sra|Jr|vs|etc|No))[.!?…]+["”’»)]*(?=\s)',
+);
+
+String gist(String line, {int limit = 96}) {
+  if (line.length <= limit) return line;
+  final end = _sentence
+      .allMatches(line)
+      .map((match) => match.end)
+      .where((end) => end <= limit)
+      .lastOrNull;
+  return end == null || end < 40 ? line : line.substring(0, end);
+}
+
 enum ChatAge { pinned, recent, month }
 
 typedef ChatSpan = ({ChatAge age, DateTime? month, List<SavedChat> chats});
@@ -158,7 +172,44 @@ class ChatGroup {
   bool get pinned => chats.any((chat) => chat.pinned);
   DateTime get at =>
       chats.map((c) => c.at).reduce((a, b) => a.isAfter(b) ? a : b);
+
+  GroupFace get face {
+    int rank(SavedChat chat) => chat.begun
+        ? 0
+        : chat.draft != null
+        ? 1
+        : chat.unread
+        ? 2
+        : chat.live
+        ? 3
+        : chat.later
+        ? 5
+        : 4;
+    final lead = chats.reduce((a, b) {
+      final order = rank(a) - rank(b);
+      return order < 0 || order == 0 && !b.at.isAfter(a.at) ? a : b;
+    });
+    final others = chats.where((chat) => !identical(chat, lead));
+    final kept = [...others.where((chat) => chat.pinned)];
+    final rest = others.where((chat) => !chat.pinned);
+    final drafts = rest.where((chat) => chat.draft != null).length;
+    return (
+      lead: lead,
+      pinned: kept,
+      rest: rest.length,
+      drafts: drafts,
+      unread: rest.where((c) => c.draft == null && c.unread).length,
+    );
+  }
 }
+
+typedef GroupFace = ({
+  SavedChat lead,
+  List<SavedChat> pinned,
+  int rest,
+  int drafts,
+  int unread,
+});
 
 List<ChatGroup> chatGroupsByBook(Iterable<SavedChat> chats) {
   final found = <String, ChatGroup>{};

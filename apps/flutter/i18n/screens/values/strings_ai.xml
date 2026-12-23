@@ -257,7 +257,7 @@
     <string name="ai_chats_and_more">%1$s and %2$s more</string>
     <string name="ai_book_chats">Chats</string>
     <string name="ai_book_first">Your chats about this book will be kept here.</string>
-    <string name="ai_book_known">What I know so far</string>
+    <string name="ai_book_known">What WordPerch remembers</string>
     <string name="ai_book_known_note">Taken from your chats about this book, up to the page you’re on. Tap a line to correct it or have it forgotten.</string>
     <string name="ai_book_known_none">Nothing kept about this book</string>
     <string name="ai_book_correct">Correct</string>
@@ -268,6 +268,14 @@
     <string name="ai_book_people">Who’s who</string>
     <string name="ai_project_first">Chats in this project know about each other and its books.</string>
     <string name="ai_chats_more">%1$s more</string>
+    <plurals name="ai_chats_more_drafts">
+        <item quantity="one">%1$d draft</item>
+        <item quantity="other">%1$d drafts</item>
+    </plurals>
+    <plurals name="ai_chats_more_unread">
+        <item quantity="one">%1$d new answer</item>
+        <item quantity="other">%1$d new answers</item>
+    </plurals>
     <string name="ai_chats_about">Chats about %1$s</string>
     <string name="ai_book_open_chat">Open chat</string>
     <string name="ai_book_forget_title">Forget this?</string>

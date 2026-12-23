@@ -402,7 +402,10 @@ class _CollectionPage extends State<CollectionPage> {
             CoverGrid(widget.session, visible, openBook),
           SliverToBoxAdapter(
             child: Column(
-              children: [gap(d.mobile ? 6 : 40), const CollectionClearance()],
+              children: [
+                gap(CollectionChrome.of(context) == null ? 40 : 6),
+                const CollectionClearance(),
+              ],
             ),
           ),
         ],

@@ -40,6 +40,7 @@ class ChatsPage extends StatefulWidget {
 class ChatsPageState extends State<ChatsPage> {
   final scroll = ScrollController();
   final opened = ValueNotifier<Object?>(null);
+  final spread = <String>{};
   late final search = ChatSearch(widget.rooms);
   ChatRooms get rooms => widget.rooms;
 
@@ -202,6 +203,8 @@ class ChatsPageState extends State<ChatsPage> {
             opened: opened,
             open: widget.open,
             enter: widget.enter,
+            spread: spread.contains(_name(span.groups[i])),
+            spreadOut: () => setState(() => spread.add(_name(span.groups[i]))),
           ),
         ),
       );

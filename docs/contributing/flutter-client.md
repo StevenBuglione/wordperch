@@ -167,12 +167,14 @@ The redesigned phone chat waits for the owner's approval behind one build switch
 - **Player.** The bar above the tabs is always the book being read, from the same `shelfPlayer` and `ScrollingPhoneBar` as the other tabs. `ChatDesk.fold` carries how far it has folded, so the round button beside it can take the place Search has elsewhere. Nothing else belongs in that bar.
 - **Write button.** `lib/reader/composer/write_button.dart` is the round button beside the tabs. It goes back to the chat just left when that chat has unsent text, then to an unsent new chat, then to an empty one. During a call it shows the voice and returns to the call.
 - **Swipe.** A swipe from the trailing edge brings back the chat just left, with or without text. Android can claim that edge for its own Back, so the write button and the row have to be enough without it.
+- **One chat for each book.** `ChatGroup.face` in `lib/domain/chat_shelf.dart` picks it: an unsent draft first, then a new answer, then the newest chat. Other pinned chats keep a one-line row. The rest sit behind "2 more", which says when a draft or a new answer is among them. It opens the book's page, or unfolds in place for chats about several books or none.
+- **Previews.** `gist` ends a preview after a whole sentence when one fits.
 - **Drafts.** Every chat keeps its text, cursor, attachments and scroll position on the device. An unsent new chat is a row in its book's group, marked Draft.
 - **Delete.** A deleted chat waits six seconds for Undo before the server hears about it.
 - **Sources.** An answer that used an earlier chat links to it. The link loses its action when that chat is deleted.
 - **Days.** A conversation names the day only where it changes.
 
-A book's page, what WordPerch knows about the book and projects show sample data in the preview only. `BookSpaces` in `lib/reader/chats/memory.dart` is the interface a real source has to implement.
+A book's page, What WordPerch remembers and projects show sample data in the preview only. `BookSpaces` in `lib/reader/chats/memory.dart` is the interface a real source has to implement.
 
 `LiveTalk` in `lib/reader/live/talk.dart` owns a call. It opens a `Conversation` at the reader's place, reads `Conversation.state` and acts through its methods. Talk counts as Speak, so the microphone opens when the connection is ready. The privacy rules in [Talk about this passage](#talk-about-this-passage) hold: a voice that needs consent asks before anything is sent, a lost connection waits for Try again, and the microphone stays closed after the app has been in the background. Minimizing keeps the call on. The Talk button, the round button beside the tabs or the mini player then shows it, and a pill does where none of them is on screen. Reading aloud pauses for a call and continues after it.
 

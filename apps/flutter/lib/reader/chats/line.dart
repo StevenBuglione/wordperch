@@ -68,9 +68,11 @@ class ChatLine extends StatelessWidget {
     this.timed = true,
     this.snug = false,
     this.words = '',
+    this.lines = 2,
     super.key,
   });
   final SavedChat chat;
+  final int lines;
   final DateTime now;
   final bool leading, timed, snug;
   final String words;
@@ -108,22 +110,18 @@ class ChatLine extends StatelessWidget {
                 : snug
                 ? 16
                 : 16.5,
-            lines: leading || large ? 2 : 1,
+            lines: lines,
             book: true,
           )
         : FoundWords(
-            chat.found ?? chat.said ?? '',
+            chat.found ?? gist(chat.said ?? '', limit: leading ? 78 : 96),
             words,
             size: leading
                 ? 18
                 : snug
                 ? 16
                 : 16.5,
-            lines: leading
-                ? 2
-                : large
-                ? 2
-                : 1,
+            lines: lines,
           );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -138,13 +136,9 @@ class ChatLine extends StatelessWidget {
                 ChatTitle(
                   chat.id,
                   chatName(context, chat),
-                  size: leading
-                      ? 20
-                      : snug
-                      ? 16
-                      : 17,
+                  size: leading ? 20 : 17,
                   weight: leading ? FontWeight.w700 : FontWeight.w600,
-                  lines: leading || large ? 2 : 1,
+                  lines: leading || snug || large ? 2 : 1,
                 ),
               ),
             ),
@@ -248,6 +242,40 @@ class FoundWords extends StatelessWidget {
       ),
       maxLines: lines,
       overflow: TextOverflow.ellipsis,
+    );
+  }
+}
+
+class PinnedLine extends StatelessWidget {
+  const PinnedLine(this.chat, {super.key});
+  final SavedChat chat;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = Tones.of(context);
+    return Row(
+      children: [
+        WpGlyph(
+          Icons.push_pin,
+          size: MediaQuery.textScalerOf(context).scale(13).clamp(13, 21),
+          color: chat.unread ? tone.accent : tone.secondary,
+        ),
+        gap(6),
+        Expanded(
+          child: text(
+            chatName(context, chat),
+            15,
+            weight: chat.unread ? FontWeight.w600 : FontWeight.w500,
+            color: tone.coverCaption,
+            tracking: -.15,
+            lines: 1,
+          ),
+        ),
+        if (chat.draft != null) ...[
+          gap(8),
+          text(context.words.aiChatsDraft, 14, color: tone.accent),
+        ],
+      ],
     );
   }
 }

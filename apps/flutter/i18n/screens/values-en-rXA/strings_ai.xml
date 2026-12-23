@@ -235,7 +235,7 @@
     <string name="ai_chats_and_more">⟦%1$s åñđ %2$s ɱöŕé ŏñé⟧</string>
     <string name="ai_book_chats">⟦Çĥåţš ŏñ⟧</string>
     <string name="ai_book_first">⟦Ýöûŕ çĥåţš åƀöûţ ţĥîš ƀööķ ŵîļļ ƀé ķéþţ ĥéŕé. ŏñé ţŵŏ ţĥŕéé⟧</string>
-    <string name="ai_book_known">⟦Ŵĥåţ Î ķñöŵ šö ƒåŕ ŏñé ţ⟧</string>
+    <string name="ai_book_known">⟦Ŵĥåţ ŴöŕđÞéŕçĥ ŕéɱéɱƀéŕš ŏñé ţŵŏ⟧</string>
     <string name="ai_book_known_note">⟦Ţåķéñ ƒŕöɱ ýöûŕ çĥåţš åƀöûţ ţĥîš ƀööķ, ûþ ţö ţĥé þåĝé ýöû’ŕé öñ. Ţåþ å ļîñé ţö çöŕŕéçţ îţ öŕ ĥåʋé îţ ƒöŕĝöţţéñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ⟧</string>
     <string name="ai_book_known_none">⟦Ñöţĥîñĝ ķéþţ åƀöûţ ţĥîš ƀööķ ŏñé ţŵŏ⟧</string>
     <string name="ai_book_correct">⟦Çöŕŕéçţ ŏñ⟧</string>
@@ -246,6 +246,14 @@
     <string name="ai_book_people">⟦Ŵĥö’š ŵĥö ŏñé⟧</string>
     <string name="ai_project_first">⟦Çĥåţš îñ ţĥîš þŕöĵéçţ ķñöŵ åƀöûţ éåçĥ öţĥéŕ åñđ îţš ƀööķš. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
     <string name="ai_chats_more">⟦%1$s ɱöŕé ŏñ⟧</string>
+    <plurals name="ai_chats_more_drafts">
+        <item quantity="one">⟦%1$d đŕåƒţ ŏñ⟧</item>
+        <item quantity="other">⟦%1$d đŕåƒţš ŏñ⟧</item>
+    </plurals>
+    <plurals name="ai_chats_more_unread">
+        <item quantity="one">⟦%1$d ñéŵ åñšŵéŕ ŏñé⟧</item>
+        <item quantity="other">⟦%1$d ñéŵ åñšŵéŕš ŏñé⟧</item>
+    </plurals>
     <string name="ai_chats_about">⟦Çĥåţš åƀöûţ %1$s ŏñé⟧</string>
     <string name="ai_book_open_chat">⟦Öþéñ çĥåţ ŏñé⟧</string>
     <string name="ai_book_forget_title">⟦Ƒöŕĝéţ ţĥîš? ŏñé⟧</string>

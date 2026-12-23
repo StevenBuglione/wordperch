@@ -31,8 +31,12 @@ class ChatGroupView extends StatelessWidget {
     required this.opened,
     required this.open,
     required this.enter,
+    required this.spread,
+    required this.spreadOut,
     super.key,
   });
+  final bool spread;
+  final VoidCallback spreadOut;
   final ChatRooms rooms;
   final ChatGroup group;
   final DateTime now;
@@ -52,13 +56,13 @@ class ChatGroupView extends StatelessWidget {
         ? 76.0
         : first
         ? (wide * .31).clamp(104.0, 128.0)
-        : (wide * .22).clamp(76.0, 92.0);
-    final many = group.chats.length;
-    final shown = first && !large ? 2 : 3;
+        : (wide * .25).clamp(84.0, 104.0);
+    final face = group.face;
+    final lead = face.lead;
     final session = rooms.desk.session;
-    final go = room == null ? () => open(group.chats.first) : () => enter(room);
     final alone = group.books.isEmpty;
-    Widget line(SavedChat chat, int i) => ChatActions(
+    final go = room == null ? () => open(lead) : () => enter(room);
+    Widget actions(SavedChat chat, Widget child) => ChatActions(
       rooms,
       chat,
       key: ValueKey(chat.id),
@@ -66,14 +70,19 @@ class ChatGroupView extends StatelessWidget {
       opened: opened,
       tucked: !alone && !large,
       label: ChatLine.label(context, chat, now),
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: first && i == 0 ? 4 : 6),
+      child: child,
+    );
+    Widget line(SavedChat chat, {bool leading = false}) => actions(
+      chat,
+      Padding(
+        padding: EdgeInsets.symmetric(vertical: leading ? 4 : 5),
         child: ChatLine(
           chat,
           now,
-          leading: first && i == 0,
-          timed: alone || i > 0,
+          leading: leading,
+          timed: alone || !identical(chat, lead),
           snug: !alone && !large,
+          lines: 3,
         ),
       ),
     );
@@ -112,7 +121,7 @@ class ChatGroupView extends StatelessWidget {
             if (!large) ...[
               gap(10),
               text(
-                chatTime(context, group.chats.first.at, now),
+                chatTime(context, lead.at, now),
                 14,
                 color: muted,
                 tracking: -.05,
@@ -125,24 +134,54 @@ class ChatGroupView extends StatelessWidget {
       grow: false,
       radius: 8,
     );
+    final more = [
+      w.aiChatsMore(face.rest),
+      if (face.drafts > 0) w.aiChatsMoreDrafts(face.drafts, face.drafts),
+      if (face.unread > 0) w.aiChatsMoreUnread(face.unread, face.unread),
+    ];
     final lines = [
-      for (final (i, chat) in group.chats.take(shown).indexed) line(chat, i),
-      if (many > shown && room != null)
-        Press(
-          w.aiChatsMore(many - shown),
-          go,
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: text(
-              w.aiChatsMore(many - shown),
-              16,
-              color: Tones.of(context).accent,
-              weight: FontWeight.w500,
+      line(lead, leading: first),
+      if (spread)
+        for (final chat in group.chats)
+          if (!identical(chat, lead)) line(chat),
+      if (!spread) ...[
+        for (final chat in face.pinned)
+          actions(
+            chat,
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              child: PinnedLine(chat),
             ),
           ),
-          grow: false,
-          radius: 8,
-        ),
+        if (face.rest > 0)
+          Press(
+            more.join(', '),
+            room == null ? spreadOut : go,
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              child: Text.rich(
+                TextSpan(
+                  text: more.first,
+                  children: [
+                    for (final part in more.skip(1))
+                      TextSpan(
+                        text: ' · $part',
+                        style: TextStyle(color: Tones.of(context).accent),
+                      ),
+                  ],
+                ),
+                style: type(
+                  15,
+                  color: Tones.of(context).coverCaption,
+                  weight: FontWeight.w500,
+                  tracking: -.15,
+                ),
+              ),
+            ),
+            grow: false,
+            radius: 8,
+          ),
+      ],
     ];
     if (alone) {
       return Column(
@@ -171,7 +210,7 @@ class ChatGroupView extends StatelessWidget {
               Expanded(child: caption),
             ],
           ),
-          Column(children: lines),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: lines),
         ],
       );
     }

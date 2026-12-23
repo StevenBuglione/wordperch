@@ -63,6 +63,58 @@ void main() {
     expect([for (final c in groups.first.chats) c.id], ['older', 'new']);
   });
 
+  test('a book shows its newest chat, with drafts and new answers first', () {
+    GroupFace face(List<Map<String, Object>> rows) => chatGroupsByBook([
+      for (final (i, row) in rows.indexed)
+        SavedChat({
+          'id': '$i',
+          'title': '$i',
+          'updatedAt': 100 - i,
+          'book': 'a',
+          'bookTitle': 'A',
+          ...row,
+        }),
+    ]).single.face;
+    final plain = face([{}, {}, {}]);
+    expect(plain.lead.id, '0');
+    expect((plain.rest, plain.drafts, plain.unread), (2, 0, 0));
+    final kept = face([
+      {},
+      {'pinned': true},
+      {},
+    ]);
+    expect(kept.lead.id, '0');
+    expect([for (final chat in kept.pinned) chat.id], ['1']);
+    expect(kept.rest, 1);
+    final waiting = face([
+      {},
+      {'unread': true},
+      {'draft': 'Why'},
+      {'unread': true},
+      {'draft': 'Who'},
+    ]);
+    expect(waiting.lead.id, '2');
+    expect((waiting.rest, waiting.drafts, waiting.unread), (4, 1, 2));
+    expect(
+      face([
+        {'later': true},
+        {},
+      ]).lead.id,
+      '1',
+    );
+  });
+
+  test('a preview ends with a whole sentence when one fits', () {
+    const two = 'Both families give up the land. In Orchard it is a relief.';
+    expect(gist(two), two);
+    expect(
+      gist('$two In the other book nobody says out loud what it was.'),
+      two,
+    );
+    final long = 'Mr. Linden ${'walks on and on ' * 9}until dawn.';
+    expect(gist(long), long);
+  });
+
   test('books named in another order share one group', () {
     final groups = chatGroupsByBook([
       chat('1', books: ['a', 'b']),

@@ -149,7 +149,7 @@ class PreviewSteps {
     'return': 'Chats, with a draft',
     'begun': 'Chats, with an unsent new chat',
     'space': 'A book’s space',
-    'known': 'What I know',
+    'known': 'What WordPerch remembers',
     'search': 'Search chats',
     'one': 'One chat',
     'idle': 'Chats, no book being read',
