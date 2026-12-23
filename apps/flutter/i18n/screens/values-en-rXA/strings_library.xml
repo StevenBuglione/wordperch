@@ -131,6 +131,10 @@
         <item quantity="other">⟦%1$s, %2$s ƀööķš ŏñ⟧</item>
     </plurals>
     <string name="library_book_chapters">⟦Çĥåþţéŕš ŏñ⟧</string>
+    <plurals name="library_book_earlier_chapters">
+        <item quantity="one">⟦%1$d éåŕļîéŕ çĥåþţéŕ ŏñé ţ⟧</item>
+        <item quantity="other">⟦%1$d éåŕļîéŕ çĥåþţéŕš ŏñé ţ⟧</item>
+    </plurals>
     <string name="library_book_notebook">⟦Ñöţéƀööķ ŏñ⟧</string>
     <string name="library_book_guide">⟦Ɓööķ ĝûîđé ŏñé⟧</string>
     <string name="library_book_before_you_begin">⟦Ɓéƒöŕé ýöû ƀéĝîñ ŏñé ţ⟧</string>

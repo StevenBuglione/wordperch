@@ -283,7 +283,7 @@ class CoverStage extends StatelessWidget {
                   : d.couch
                   ? 108
                   : d.mobile
-                  ? (d.h * .098).clamp(66, 86)
+                  ? 60
                   : d.compactTablet
                   ? 82
                   : d.tabletTools

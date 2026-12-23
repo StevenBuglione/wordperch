@@ -146,6 +146,10 @@
         <item quantity="other">%1$s, %2$s books</item>
     </plurals>
     <string name="library_book_chapters">Chapters</string>
+    <plurals name="library_book_earlier_chapters">
+        <item quantity="one">%1$d earlier chapter</item>
+        <item quantity="other">%1$d earlier chapters</item>
+    </plurals>
     <string name="library_book_notebook">Notebook</string>
     <string name="library_book_guide">Book guide</string>
     <string name="library_book_before_you_begin">Before you begin</string>

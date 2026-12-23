@@ -1966,6 +1966,7 @@ class ReaderStrings {
   String libraryBookCount(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 libro" : "$v1 libros") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 ƀööķ ŏñ⟧" : "⟦$v1 ƀööķš ŏñ⟧") : (count == 1 ? "$v1 book" : "$v1 books");
   String libraryBookDownloadFailed(Object? v1) => _language == 'es' ? "No se pudo descargar. $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ'ţ đöŵñļöåđ îţ. $v1 ŏñé ţŵŏ⟧" : "Couldn't download it. $v1";
   String get libraryBookDownloadOriginal => _language == 'es' ? "Descargar el original" : kDebugMode && _language == 'en-XA' ? "⟦Đöŵñļöåđ öŕîĝîñåļ ŏñé ţ⟧" : "Download original";
+  String libraryBookEarlierChapters(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 capítulo anterior" : "$v1 capítulos anteriores") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 éåŕļîéŕ çĥåþţéŕ ŏñé ţ⟧" : "⟦$v1 éåŕļîéŕ çĥåþţéŕš ŏñé ţ⟧") : (count == 1 ? "$v1 earlier chapter" : "$v1 earlier chapters");
   String libraryBookFactAuthors(int count) => _language == 'es' ? (count == 1 ? "Autor" : "Autores") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦Åûţĥöŕ ŏñ⟧" : "⟦Åûţĥöŕš ŏñ⟧") : (count == 1 ? "Author" : "Authors");
   String get libraryBookFactGenres => _language == 'es' ? "Géneros" : kDebugMode && _language == 'en-XA' ? "⟦Ĝéñŕéš ŏñ⟧" : "Genres";
   String get libraryBookFactLanguage => _language == 'es' ? "Idioma" : kDebugMode && _language == 'en-XA' ? "⟦Ļåñĝûåĝé ŏñ⟧" : "Language";
