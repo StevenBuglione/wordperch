@@ -1314,16 +1314,13 @@ class NotePageViewState extends State<NotePageView>
                             child: _linked(context, look, now),
                           ),
                         SliverToBoxAdapter(
-                          child: ListenableBuilder(
-                            listenable: Listenable.merge([live]),
-                            builder: (context, _) => SizedBox(
-                              height: math.max(
-                                math.max(keys, edge.bottom) + 180,
-                                live?.active ?? false
-                                    ? PageTalk.wordsRoom(context)
-                                    : 0,
-                              ),
-                            ),
+                          child: SizedBox(
+                            height:
+                                math.max(keys, edge.bottom) +
+                                math.max(
+                                  180,
+                                  MediaQuery.sizeOf(context).height * .5,
+                                ),
                           ),
                         ),
                       ],
