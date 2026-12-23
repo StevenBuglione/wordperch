@@ -276,7 +276,7 @@ pub struct SetupChange {
     #[wire(
         optional,
         nullable,
-        schema = r#"{"enum": ["library", "preview", "invite", "read", null]}"#
+        schema = r#"{"enum": ["library", "preview", "ai", "invite", "read", null]}"#
     )]
     pub step: Option<serde_json::Value>,
     #[wire(schema = r#"{"enum": ["skip", "done", "resume", "dismiss"]}"#)]
@@ -308,6 +308,13 @@ pub struct SetupProgress {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub next: Option<String>,
+    #[wire(
+        optional,
+        description = "Connecting an AI, which is optional and never holds up the other steps.",
+        schema = r#"{"enum": ["done", "skipped", "todo"]}"#
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ai: Option<serde_json::Value>,
     #[serde(default)]
     #[wire(optional, nullable)]
     pub found: Option<SetupFound>,

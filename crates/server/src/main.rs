@@ -253,6 +253,8 @@ async fn serve(settings: Settings) -> anyhow::Result<()> {
         build,
         changelog: release::CHANGELOG.map(str::to_owned),
     };
+    let public = settings.api.origins.last().cloned().unwrap_or_default();
+    let reader = format!("{public}{}/reader/", settings.base);
     let (app, closer) = wordperch_http::serving::<wordperch_server::Wired>(FrontDoor {
         base: settings.base,
         web: settings.web,
@@ -261,6 +263,7 @@ async fn serve(settings: Settings) -> anyhow::Result<()> {
         startup,
     });
     tracing::info!(address = %settings.bind, "WordPerch is listening");
+    commands::greet_first_owner(&reader);
     let (closing_tx, mut closing) = watch::channel(false);
     let server = axum::serve(listener, app).with_graceful_shutdown(async move {
         shutdown_signal().await;

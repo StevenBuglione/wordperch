@@ -4,6 +4,7 @@ use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use wordperch_accounts::owner::{self, FirstStart};
 use wordperch_store::snapshot::{self, SnapshotError};
 use wordperch_store::{DATABASE_FILE, Folders, Store};
 
@@ -136,9 +137,39 @@ fn now() -> String {
 fn issue(recovery: bool) -> Result<Option<String>, String> {
     let (store, _) = store()?;
     store
-        .write(|tx| wordperch_accounts::owner::issue(tx, recovery, wordperch_store::now()))
+        .write(|tx| owner::issue(tx, recovery, wordperch_store::now()))
         .map(Some)
         .map_err(|e| e.to_string())
+}
+
+pub(crate) fn greet_first_owner(reader: &str) {
+    let offered = store().and_then(|(store, _)| {
+        store
+            .write(|tx| owner::first_start(tx, wordperch_store::now()))
+            .map_err(|e| e.to_string())
+    });
+    match offered {
+        Ok(FirstStart::Owned) => {}
+        Ok(FirstStart::CodeWaiting) => tracing::info!(
+            "this server has no owner yet; the setup code you already have still works, or run `wordperch admin claim` for another"
+        ),
+        Ok(FirstStart::Issued(code)) => drop(writeln!(io::stderr(), "{}", welcome(reader, &code))),
+        Err(problem) => tracing::warn!(problem, "could not make a setup code; run `wordperch admin claim`"),
+    }
+}
+
+fn welcome(reader: &str, code: &str) -> String {
+    let minutes = owner::CODE_SECONDS / 60;
+    let how = if reader.starts_with("https:") {
+        "Paste this link into the WordPerch app, or open it in a browser:"
+    } else {
+        "Open this link in a browser on this computer:"
+    };
+    format!(
+        "\n  Set up WordPerch\n\n  {how}\n  \
+         {reader}#/setup?code={code}\n\n  Or enter this setup code:\n  {code}\n\n  \
+         It works once, for {minutes} minutes. Restart WordPerch for a new one. Keep it private.\n"
+    )
 }
 
 fn init_key(file: Option<OsString>) -> Result<(), String> {
@@ -242,6 +273,20 @@ mod tests {
         assert_eq!(
             file_error(path, &io::Error::from_raw_os_error(30)),
             "/x/key: Read-only file system"
+        );
+    }
+
+    #[test]
+    fn the_first_start_message_carries_a_link_the_app_can_read() {
+        let code = "c".repeat(43);
+        let said = welcome("https://books.example.com/team/reader/", &code);
+        assert!(said.contains(&format!("https://books.example.com/team/reader/#/setup?code={code}\n")));
+        assert!(said.contains("works once, for 15 minutes"));
+        assert!(said.contains("into the WordPerch app"));
+        let local = welcome("http://localhost:8785/reader/", &code);
+        assert!(
+            !local.contains("into the WordPerch app"),
+            "the app only opens secure addresses"
         );
     }
 
