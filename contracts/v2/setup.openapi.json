@@ -325,7 +325,7 @@
             "name": "q",
             "in": "query",
             "required": false,
-            "description": "Words in a title or anything said.",
+            "description": "Words in a title or anything said, up to the reader's place in each book.",
             "schema": {"type": "string"}
           },
           {
@@ -578,6 +578,97 @@
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/ai/books/{book}/space": {
+      "get": {
+        "operationId": "readerAiBookSpace",
+        "summary": "One book's page in a single read (#323): its chats, what they have settled, notes, highlights, cards due, and whether a recap or quiz exists.",
+        "parameters": [
+          {
+            "name": "book",
+            "in": "path",
+            "required": true,
+            "description": "The book's id.",
+            "schema": {"type": "string"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The book's space",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiBookSpace"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "406": {"description": "The request accepts no JSON"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/ai/books/{book}/known": {
+      "delete": {
+        "operationId": "forgetReaderAiBook",
+        "summary": "Forgets everything the chats about a book have settled. The chats stay; what they say so far is never learned from or read by another chat again.",
+        "parameters": [
+          {
+            "name": "book",
+            "in": "path",
+            "required": true,
+            "description": "The book's id.",
+            "schema": {"type": "string"}
+          }
+        ],
+        "responses": {
+          "204": {"description": "Forgotten"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "406": {"description": "The request accepts no JSON"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/ai/known/{id}": {
+      "patch": {
+        "operationId": "correctReaderAiKnown",
+        "summary": "Puts an item in the reader's own words, which no chat changes.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "description": "The item's id.", "schema": {"type": "string"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiKnownChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The item",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiKnown"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "406": {"description": "The request accepts no JSON"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "forgetReaderAiKnown",
+        "summary": "Forgets an item. The question and answer it came from are never read by another chat, and their chat is never learned from again.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "description": "The item's id.", "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "204": {"description": "Forgotten"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "406": {"description": "The request accepts no JSON"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -4522,7 +4613,7 @@
             "name": "q",
             "in": "query",
             "required": false,
-            "description": "Words in a title or anything said.",
+            "description": "Words in a title or anything said, up to the reader's place in each book.",
             "schema": {"type": "string"}
           },
           {
@@ -6938,6 +7029,19 @@
           "schema": {"type": "string"}
         }
       ],
+      "get": {
+        "operationId": "serverBackupEffects",
+        "description": "Whose way of signing in would change if this backup were restored now, to show before the owner confirms. It needs the owner's signed-in session; an API key isn't enough.",
+        "responses": {
+          "200": {
+            "description": "What restoring it would change",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BackupEffects"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      },
       "delete": {
         "operationId": "deleteServerBackup",
         "description": "Deletes one backup for good. It needs the owner's signed-in session; an API key isn't enough. The backup being restored can't be deleted.",
@@ -6965,7 +7069,7 @@
       ],
       "post": {
         "operationId": "restoreServerBackup",
-        "description": "Puts the server back to a backup. It first backs up what is there now, prepares the chosen backup while still serving, then restarts. Everyone stays signed in. If any step fails, the server keeps what it had. It needs the owner's signed-in session; an API key isn't enough.",
+        "description": "Puts the server back to a backup. It first backs up what is there now, prepares the chosen backup while still serving, then restarts. Everyone stays signed in, and access taken away since the backup, such as a revoked key or a removed passkey, stays away. If any step fails, the server keeps what it had. It needs the owner's signed-in session; an API key isn't enough.",
         "responses": {
           "202": {
             "description": "The restore has started; poll the backups until it is done or failed",
@@ -10405,6 +10509,56 @@
           "result": {"type": ["string", "null"]}
         }
       },
+      "AiBookSpace": {
+        "type": "object",
+        "description": "Everything the reader has around one book, as of their current place (#323). Chats, items and notes past it are left out and only counted.",
+        "required": [
+          "book",
+          "title",
+          "ai",
+          "chats",
+          "chatCount",
+          "laterChats",
+          "archivedChats",
+          "known",
+          "laterKnown",
+          "notes",
+          "highlights",
+          "cardsDue",
+          "hasRecap",
+          "hasQuiz"
+        ],
+        "properties": {
+          "book": {"type": "string"},
+          "title": {"type": "string"},
+          "ai": {
+            "type": "boolean",
+            "description": "false when AI is off for this book or reader; chats and known are then empty."
+          },
+          "chats": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AiThread"},
+            "description": "Up to 50 chats, pinned first, then the most recently used. Archived chats aren't here."
+          },
+          "chatCount": {
+            "type": "integer",
+            "description": "Every chat the list is taken from: up to the reader's place and not archived."
+          },
+          "laterChats": {"type": "integer", "description": "Chats that wait until the reader gets further."},
+          "archivedChats": {"type": "integer"},
+          "known": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AiKnown"},
+            "description": "What the chats have settled about the reader's reading, newest first."
+          },
+          "laterKnown": {"type": "integer", "description": "Items that wait until the reader gets further."},
+          "notes": {"$ref": "#/components/schemas/AiSpaceNotes"},
+          "highlights": {"$ref": "#/components/schemas/AiSpaceNotes"},
+          "cardsDue": {"type": "integer", "description": "Study cards of this book due now."},
+          "hasRecap": {"type": "boolean", "description": "The reader saved a recap of this book."},
+          "hasQuiz": {"type": "boolean", "description": "The reader has started a quiz on this book."}
+        }
+      },
       "AiCode": {"type": "object", "required": ["code"], "properties": {"code": {"type": "string", "maxLength": 2048}}},
       "AiConnection": {
         "type": "object",
@@ -10488,6 +10642,40 @@
         "type": "object",
         "required": ["reference"],
         "properties": {"reference": {"type": "string", "maxLength": 256}}
+      },
+      "AiKnown": {
+        "type": "object",
+        "description": "One plain sentence the reader's chats about a book share.",
+        "required": ["id", "text", "kind", "byReader", "createdAt", "updatedAt", "sources"],
+        "properties": {
+          "id": {"type": "string"},
+          "text": {"type": "string"},
+          "kind": {"type": "string", "description": "interest, view, question or settled."},
+          "byReader": {
+            "type": "boolean",
+            "description": "The reader corrected it: these are their own words, and no chat changes them."
+          },
+          "createdAt": {"type": "integer", "format": "int64"},
+          "updatedAt": {"type": "integer", "format": "int64"},
+          "sources": {"type": "array", "items": {"$ref": "#/components/schemas/AiKnownSource"}}
+        }
+      },
+      "AiKnownChange": {
+        "type": "object",
+        "required": ["text"],
+        "properties": {
+          "text": {"type": "string", "description": "The reader's own sentence, up to 200 characters on one line."}
+        }
+      },
+      "AiKnownSource": {
+        "type": "object",
+        "description": "The chat and the reader's message an item was learned from.",
+        "required": ["thread", "message", "title"],
+        "properties": {
+          "thread": {"type": "string"},
+          "message": {"type": "string"},
+          "title": {"type": "string", "description": "The chat's title."}
+        }
       },
       "AiMessage": {
         "type": "object",
@@ -10578,7 +10766,7 @@
       },
       "AiPart": {
         "type": "object",
-        "description": "One part of a message, told apart by type: text (text), citation (label, chapter, quote, href, start, end, n), openui (program, components), action (action), followups (items), card (kind, data: a feature's whole answer), problem (code, message, retryable), reasoning (text, seconds, state, source, startedAt: the model's own, only as its provider returned it) or tool_call (callId, tool, label, input, state, result, count, chars, seconds). In a message: reasoning, tool calls, text, citations, cards, problem.",
+        "description": "One part of a message, told apart by type: text (text), citation (label, chapter, quote, href, start, end, n; one from another of the reader's chats has origin, thread and messageId in place of href, start and end), openui (program, components), action (action), followups (items), card (kind, data: a feature's whole answer), problem (code, message, retryable), reasoning (text, seconds, state, source, startedAt: the model's own, only as its provider returned it) or tool_call (callId, tool, label, input, state, result, count, chars, seconds). In a message: reasoning, tool calls, text, citations, cards, problem.",
         "required": ["type"],
         "properties": {
           "type": {
@@ -10610,6 +10798,15 @@
           "count": {"type": ["integer", "null"]},
           "chars": {"type": ["integer", "null"]},
           "n": {"type": ["integer", "null"], "description": "A citation's marker in the answer's text, such as [2]."},
+          "origin": {
+            "type": ["string", "null"],
+            "description": "chat for a citation of another of the reader's chats; left out for the book."
+          },
+          "thread": {
+            "type": ["string", "null"],
+            "description": "The chat a citation links to. None once that chat is deleted."
+          },
+          "messageId": {"type": ["string", "null"], "description": "The message in that chat."},
           "program": {"type": "string"},
           "components": {"type": "array", "items": {"type": "string"}},
           "action": {"$ref": "#/components/schemas/AiAction"},
@@ -10709,6 +10906,38 @@
           }
         }
       },
+      "AiSpaceNote": {
+        "type": "object",
+        "required": ["id", "quote", "text", "href", "start", "end", "updatedAt"],
+        "properties": {
+          "id": {"type": "string"},
+          "quote": {"type": "string", "description": "Up to 300 characters."},
+          "text": {
+            "type": "string",
+            "description": "What the reader wrote, up to 300 characters; empty for a highlight."
+          },
+          "chapter": {
+            "type": ["integer", "null"],
+            "description": "The chapter's number, counted from the start of the book."
+          },
+          "href": {"type": "string"},
+          "start": {"type": "integer"},
+          "end": {"type": "integer"},
+          "updatedAt": {"type": "integer", "format": "int64"}
+        }
+      },
+      "AiSpaceNotes": {
+        "type": "object",
+        "required": ["count", "newest"],
+        "properties": {
+          "count": {"type": "integer", "description": "Those up to the reader's place."},
+          "newest": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AiSpaceNote"},
+            "description": "The three most recently changed."
+          }
+        }
+      },
       "AiStep": {
         "type": "object",
         "required": ["kind", "label", "at"],
@@ -10805,12 +11034,12 @@
       },
       "AiTaskEvent": {
         "type": "object",
-        "description": "One line of the task stream, told apart by type: snapshot (tasks), task (task), step (id, step), text (id, delta), reasoning (id, delta, source), tool (id, call), ping, thread (thread) or message (message).",
+        "description": "One line of the task stream, told apart by type: snapshot (tasks), task (task), step (id, step), text (id, delta), reasoning (id, delta, source), tool (id, call), ping, thread (thread), message (message) or space (book): what a book's page shows has changed, so read it again.",
         "required": ["type"],
         "properties": {
           "type": {
             "type": "string",
-            "enum": ["snapshot", "task", "step", "text", "reasoning", "tool", "ping", "thread", "message"]
+            "enum": ["snapshot", "task", "step", "text", "reasoning", "tool", "ping", "thread", "message", "space"]
           },
           "tasks": {"type": "array", "items": {"$ref": "#/components/schemas/AiTask"}},
           "task": {"$ref": "#/components/schemas/AiTask"},
@@ -10820,7 +11049,8 @@
           "source": {"type": "string", "enum": ["raw", "summary"]},
           "call": {"$ref": "#/components/schemas/AiPart"},
           "thread": {"$ref": "#/components/schemas/AiThread"},
-          "message": {"$ref": "#/components/schemas/AiMessage"}
+          "message": {"$ref": "#/components/schemas/AiMessage"},
+          "book": {"type": "string"}
         }
       },
       "AiTaskProvider": {
@@ -10867,7 +11097,16 @@
             "description": "The mode and the live state or last answer, \"Ask · writing\"."
           },
           "liveTask": {"type": ["string", "null"], "description": "The task writing an answer now."},
-          "messages": {"type": "integer", "default": 0}
+          "messages": {"type": "integer", "default": 0},
+          "later": {
+            "type": "boolean",
+            "description": "In a list: the chat begins past the reader's current place in its book. Its title is then a plain neutral one for older apps, and its last line is left out; write your own words instead.",
+            "default": false
+          },
+          "match": {
+            "type": "string",
+            "description": "In a search: the line of a question or an answer the words were found in, up to 200 characters. Absent when only the title matched, and for a chat marked later."
+          }
         }
       },
       "AiThreadChange": {
@@ -11362,6 +11601,23 @@
         "properties": {
           "state": {"type": "string", "enum": ["delivered", "skipped", "retrying", "failed"]},
           "detail": {"type": ["string", "null"]}
+        }
+      },
+      "BackupEffects": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["passwords", "passkeys"],
+        "properties": {
+          "passwords": {
+            "type": ["array", "null"],
+            "items": {"type": "string"},
+            "description": "The people whose password in this backup isn't the one they have now, by name. null when the server couldn't tell."
+          },
+          "passkeys": {
+            "type": ["array", "null"],
+            "items": {"type": "string"},
+            "description": "The people with a passkey in this backup that has been removed since. It stays removed. null when the server couldn't tell."
+          }
         }
       },
       "BlockDescriptor": {
@@ -14606,7 +14862,21 @@
           },
           "at": {"type": "integer", "description": "When it reached this state, in Unix seconds"},
           "reason": {"type": ["string", "null"], "description": "Why it failed, as a code"},
-          "advice": {"type": ["string", "null"], "description": "What to do about the failure"}
+          "advice": {"type": ["string", "null"], "description": "What to do about the failure"},
+          "accessKept": {
+            "type": ["boolean", "null"],
+            "description": "Once done: whether access taken away since the backup stayed away: revoked keys and app passwords, removed passkeys, agent tokens that may no longer make changes and narrower permissions. false when the server couldn't read all of it, so some may be back."
+          },
+          "passwords": {
+            "type": ["array", "null"],
+            "items": {"type": "string"},
+            "description": "Once done: the people whose password went back to the one in the backup. null when the server couldn't tell, and for an API key."
+          },
+          "passkeys": {
+            "type": ["array", "null"],
+            "items": {"type": "string"},
+            "description": "Once done: the people with a passkey in the backup that was removed since and stays removed. They sign in with the password or recovery code from the backup. null when the server couldn't tell, and for an API key."
+          }
         }
       },
       "SavedBackup": {

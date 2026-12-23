@@ -9,6 +9,7 @@ use super::{
     ANSWERED, AccountsOf, Answer, Answerer, Outgoing, Question, RETRYABLE, SharedAccounts, Threads, UNTITLED, Writing,
     choice_text, clean_title, insert, lock, messages, usable, uuid_shaped,
 };
+use crate::spaces;
 use crate::tasks::model::Event;
 use crate::tasks::model::{Message, Part, Role, SendResult, Thread};
 use crate::tasks::problems::{STOPPED, words};
@@ -183,7 +184,7 @@ impl Threads {
             })
         });
         parts.extend(reply.parts);
-        let answer = Message {
+        let mut answer = Message {
             id: wordperch_store::uuid().unwrap_or_else(|_| operation.to_owned()),
             thread: id.to_owned(),
             role: Role::Assistant,
@@ -205,6 +206,9 @@ impl Threads {
                 .is_some();
             if exists {
                 insert(tx, reader, &answer)?;
+                spaces::copy_places(tx, operation, &answer.id)?;
+                spaces::raise(tx, &answer.id, reply.depends.as_ref())?;
+                spaces::name_sources(tx, reader, None, std::slice::from_mut(&mut answer))?;
                 tx.execute(
                     "UPDATE ai_thread SET updated_at=?, last_line=? WHERE id=?",
                     rusqlite::params![answer.created_at, first_line, id],
@@ -240,6 +244,7 @@ fn problem_answer(failure: &Error) -> Answer {
         }],
         scope: None,
         line: None,
+        depends: None,
     }
 }
 

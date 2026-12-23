@@ -65,7 +65,13 @@ fn chapter(event: &ToolEvent) -> Option<i64> {
 }
 
 fn shown<S: Services>(event: ToolEvent) -> ToolCall {
-    let input: Vec<String> = event.args.iter().filter_map(|(_, value)| plain(value)).collect();
+    let told = |name: &str| match event.tool.as_str() {
+        "remember" => name == "text" && event.state == "done",
+        "list_chats" | "read_chat" => false,
+        _ => true,
+    };
+    let args = event.args.iter().filter(|(name, _)| told(name));
+    let input: Vec<String> = args.filter_map(|(_, value)| plain(value)).collect();
     ToolCall {
         label: S::McpTools::turn_title(&event.tool).to_owned(),
         call_id: event.call_id,

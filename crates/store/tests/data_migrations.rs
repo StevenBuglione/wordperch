@@ -312,3 +312,41 @@ fn chapters_already_read_through_count_as_completed() {
     assert_eq!(rows(&db, "SELECT count(*) FROM confirmed_reading_range"), [[i(3)]]);
     sound(&db);
 }
+
+#[test]
+fn chats_kept_before_search_existed_are_indexed_by_their_own_rows() {
+    let message = |id: &str, seq: i32, text: &str| {
+        format!(
+            "INSERT INTO ai_message(id,thread_id,principal_id,role,parts,text,created_at,seq)
+                VALUES('{id}','t','ada','reader','[]','{text}',1,{seq});"
+        )
+    };
+    let (_dir, db) = upgraded(
+        "101",
+        &format!(
+            "INSERT INTO library_connection(id, generation, base_url) VALUES('c', 1, 'https://library.test');
+             INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active)
+                VALUES('ada','c','1','Ada',X'00',1);
+             INSERT INTO ai_thread(id,principal_id,title,mode,created_at,updated_at) VALUES('t','ada','Bells','ask',1,1);
+             {}{}{}
+             DELETE FROM ai_message WHERE id='gone';",
+            message("gone", 1, "Who rang the bell?"),
+            message("lantern", 2, "Why the lantern?"),
+            message("bell", 3, "Whose bell is it?"),
+        ),
+    );
+    db.execute(
+        "INSERT INTO ai_message_search(ai_message_search,rank) VALUES('integrity-check',1)",
+        [],
+    )
+    .unwrap();
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT m.id FROM ai_message_search s JOIN ai_message m ON m.rowid=s.rowid WHERE ai_message_search MATCH 'bell'"
+        ),
+        [[t("bell")]]
+    );
+    assert_eq!(rows(&db, "SELECT count(*) FROM ai_message WHERE kept_out=1"), [[i(0)]]);
+    sound(&db);
+}

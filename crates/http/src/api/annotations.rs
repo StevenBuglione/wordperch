@@ -239,10 +239,12 @@ async fn change_note<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String
         expected: expected(&call.parts, "X-WordPerch-Reader"),
         ..Gate::default()
     };
-    let note = act(api, token, false, gate, true, move |db, g, now| {
-        S::LibraryNotes::change(db, &g.id, &id, &change.body, now, change.expected_revision)
+    let (reader, note) = act(api, token, false, gate, true, move |db, g, now| {
+        let note = S::LibraryNotes::change(db, &g.id, &id, &change.body, now, change.expected_revision)?;
+        Ok((g.id.clone(), note))
     })
     .await?;
+    api.space_changed(&reader, &note.book_id);
     Ok(ok(&note))
 }
 
@@ -254,10 +256,15 @@ async fn delete_note<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) 
         expected: expected(parts, "X-WordPerch-Reader"),
         ..Gate::default()
     };
-    act(api, token, false, gate, true, move |db, g, _| {
-        S::LibraryNotes::delete(db, &g.id, &id)
+    let (reader, book) = act(api, token, false, gate, true, move |db, g, _| {
+        let book = S::LibraryNotes::one(db, &g.id, &id)?.map(|(note, _)| note.book_id);
+        S::LibraryNotes::delete(db, &g.id, &id)?;
+        Ok((g.id.clone(), book))
     })
     .await?;
+    if let Some(book) = book {
+        api.space_changed(&reader, &book);
+    }
     Ok(no_content())
 }
 
@@ -284,10 +291,12 @@ async fn restore_note<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: Strin
     path_id(&id, "note_not_found")?;
     let restore: Restore = call.json(1_000, "invalid_note").await?;
     let token = token(api, &call.parts, false).await?;
-    let note = act(api, token, false, Gate::default(), true, move |db, g, now| {
-        S::LibraryNotes::restore(db, &g.id, &id, restore.revision, restore.expected_revision, now)
+    let (reader, note) = act(api, token, false, Gate::default(), true, move |db, g, now| {
+        let note = S::LibraryNotes::restore(db, &g.id, &id, restore.revision, restore.expected_revision, now)?;
+        Ok((g.id.clone(), note))
     })
     .await?;
+    api.space_changed(&reader, &note.book_id);
     Ok(ok(&note))
 }
 
@@ -307,12 +316,14 @@ async fn place_note<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String)
     path_id(&id, "note_not_found")?;
     let place: notes::Place = call.json(2_000, "invalid_note").await?;
     let token = token(api, &call.parts, false).await?;
-    let note = act(api, token, false, Gate::default(), true, move |db, g, now| {
+    let (reader, note) = act(api, token, false, Gate::default(), true, move |db, g, now| {
         let book = S::LibraryNotes::book_of(db, &id)?;
         let edition = S::LibraryNotes::edition_for(db, &g.id, &book)?.ok_or(Error::Failure("note_not_found"))?;
-        S::LibraryNotes::place(db, &g.id, &id, &edition, &place, now)
+        let note = S::LibraryNotes::place(db, &g.id, &id, &edition, &place, now)?;
+        Ok((g.id.clone(), note))
     })
     .await?;
+    api.space_changed(&reader, &note.book_id);
     Ok(ok(&note))
 }
 
@@ -320,10 +331,14 @@ async fn accept<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
     write_allowed(api, &call.parts).await?;
     let request: suggestions::Accept = call.json(16_000, "invalid_note").await?;
     let token = token(api, &call.parts, false).await?;
-    let accepted = act(api, token, false, Gate::default(), true, move |db, g, now| {
-        S::LibrarySuggestions::accept(db, &g.id, &request, now)
+    let (reader, accepted) = act(api, token, false, Gate::default(), true, move |db, g, now| {
+        Ok((g.id.clone(), S::LibrarySuggestions::accept(db, &g.id, &request, now)?))
     })
     .await?;
+    let books: std::collections::BTreeSet<&str> = accepted.changed.iter().map(|note| note.book_id.as_str()).collect();
+    for book in books {
+        api.space_changed(&reader, book);
+    }
     Ok(ok(&accepted))
 }
 
@@ -395,10 +410,14 @@ async fn grade<S: Services>(api: &Arc<Api<S>>, call: &mut Call, display: bool) -
         ..Gate::default()
     };
     let token = token(api, &call.parts, display).await?;
-    let review = act(api, token, display, gate, true, move |db, g, now| {
-        S::LibraryNotebook::grade(db, &g.id, &grade, now)
+    let (reader, book, review) = act(api, token, display, gate, true, move |db, g, now| {
+        let book = S::LibraryNotebook::book_of_review(db, &g.id, &grade.review_id)?;
+        Ok((g.id.clone(), book, S::LibraryNotebook::grade(db, &g.id, &grade, now)?))
     })
     .await?;
+    if let Some(book) = book {
+        api.space_changed(&reader, &book);
+    }
     Ok(ok(&review))
 }
 

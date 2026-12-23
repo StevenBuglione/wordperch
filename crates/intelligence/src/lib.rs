@@ -13,6 +13,7 @@ pub mod preferences;
 pub mod providers;
 pub use wordperch_intelligence_api::rules;
 pub mod settings;
+pub mod spaces;
 pub mod study;
 pub mod tasks;
 pub mod threads;

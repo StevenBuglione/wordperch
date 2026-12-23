@@ -435,4 +435,13 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             "UPDATE reading_checkpoint SET section_only=1 WHERE principal_id='bob'",
         ],
     ),
+    (
+        104,
+        &[
+            "INSERT INTO ai_memory VALUES('item-1','alice','book','harbor','view','Suspects the gulls.','Suspects the gulls.',1,1700003200,1700003300)",
+            "INSERT INTO ai_memory_source VALUES('item-1','message-1')",
+            "INSERT INTO ai_place VALUES('item','item-1','harbor-e',0,40,1),('message','message-1','harbor-e',0,40,1),('title','thread-1','harbor-e',NULL,0,0)",
+            "INSERT INTO ai_forgotten VALUES('alice','message','message-long-gone',1700003400)",
+        ],
+    ),
 ];

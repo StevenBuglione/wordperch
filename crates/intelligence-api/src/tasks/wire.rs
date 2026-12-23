@@ -50,6 +50,14 @@ impl Obj {
     }
 
     #[must_use]
+    pub(crate) fn some(self, key: &str, value: Option<&str>) -> Self {
+        match value {
+            Some(value) => self.put(key, value),
+            None => self,
+        }
+    }
+
+    #[must_use]
     pub fn def(self, key: &str, value: impl Into<Value>, default: bool) -> Self {
         if self.lean && default {
             self

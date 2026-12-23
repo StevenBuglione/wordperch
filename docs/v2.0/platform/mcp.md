@@ -57,11 +57,16 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   | `search_library` | Books in the reader's library, by title, author or series |
   | `read_conversation` | Earlier messages of this chat, listed or whole |
   | `list_notes` | The reader's notes in the book |
+  | `list_chats`, `search_chats`, `read_chat` | The reader's other chats about the book, up to their place |
+  | `remember` | Keeps one sentence for this book's chats |
+
+  The last four work only while the reader's own question is being answered. [A book's chats share what they know](../intelligence/book-space.md) has their rules.
 
   A chat without a book gets `search_library` and `read_conversation` only. `render_card` still exists but isn't listed, because the app can't draw a card a model made.
 
-  None of these writes. Changes stay behind the reader's **Allow changes** and their own tokens, or
-  [act for the reader](#acting-for-the-reader).
+  Of these, only `remember` writes, and only its one sentence, which the reader sees and can correct or forget. Every
+  other change stays behind the reader's **Allow changes** and their own tokens, or
+  [acts for the reader](#acting-for-the-reader).
 - **The fence, in the tools.** Every call rebuilds the reader's Ask scope (`crates/http/src/api/mcp/tools.rs`). That is the same `ask_scope` and `confirmed_reach` place that Ask, X-Ray and recaps use. So a call:
   - never returns text past the reader's place;
   - refuses a chapter past it with `passage_not_read`;

@@ -17,6 +17,7 @@ alerts::trait Alerts< D : Db >
 alerts::trait Alerts< D : Db >::fn failed_backup (db : & D :: Conn) -> Result < Option < i64 > , D :: Error >
 alerts::trait Alerts< D : Db >::fn keep_release (db : & D :: Conn , release : & KnownRelease) -> Result < () , D :: Error >
 alerts::trait Alerts< D : Db >::fn release (db : & D :: Conn) -> Result < Option < KnownRelease > , D :: Error >
+alerts::trait Alerts< D : Db >::fn set_aside (db : & D :: Conn , now : i64) -> Result < Vec < Finding > , D :: Error >
 alerts::trait Alerts< D : Db >::fn settle (db : & D :: Conn , round : & Round) -> Result < Vec < Finding > , D :: Error >
 alerts::trait Alerts< D : Db >::fn snooze (db : & D :: Conn , kind : AlertKind , subject : & str , until : i64) -> Result < bool , D :: Error >
 alerts::trait Alerts< D : Db >::fn standing (db : & D :: Conn , now : i64) -> Result < Vec < Finding > , D :: Error >

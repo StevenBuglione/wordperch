@@ -5,6 +5,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use wordperch_store::{Error, Result, Sqlite};
 
+use crate::rules::spaces::KeyFilter;
+
 use crate::providers::{TaskRequest, TaskResult};
 use crate::tasks::model::{Origin, Sent, StepKind};
 use crate::tasks::problems::STOPPED;
@@ -275,6 +277,19 @@ impl Sender<Reply> for Plain<'_> {
     }
 }
 
+#[derive(Default)]
+struct Streamed {
+    text: Mutex<KeyFilter>,
+    reasoning: Mutex<KeyFilter>,
+}
+
+fn sent(filter: &Mutex<KeyFilter>, delta: &str, send: impl FnOnce(&str)) {
+    let clean = filter.lock().unwrap_or_else(PoisonError::into_inner).push(delta);
+    if !clean.is_empty() {
+        send(&clean);
+    }
+}
+
 struct Tasked<'a> {
     account: &'a dyn Account<Sqlite, crate::Intelligence>,
     reader: &'a str,
@@ -293,12 +308,32 @@ impl Sender<TaskResult> for Tasked<'_> {
         request.thread = task.thread;
         let tools = Arc::clone(receipt.task());
         request.on_tool = Arc::new(move |call| tools.tool(call));
-        if self.stream {
+        let keyed = request.book.is_some() && request.thread.is_some();
+        if !self.stream {
+            return self.account.run(self.reader, request, receipt);
+        }
+        if !keyed {
             let (text, reasoning) = (Arc::clone(receipt.task()), Arc::clone(receipt.task()));
             request.on_text = Arc::new(move |delta: &str| text.text(delta));
             request.on_reasoning = Arc::new(move |delta: &str, summary: bool| reasoning.reasoning(delta, summary));
+            return self.account.run(self.reader, request, receipt);
         }
-        self.account.run(self.reader, request, receipt)
+        let streamed = Arc::new(Streamed::default());
+        let (text, filter) = (Arc::clone(receipt.task()), Arc::clone(&streamed));
+        request.on_text = Arc::new(move |delta: &str| sent(&filter.text, delta, |clean| text.text(clean)));
+        let (reasoning, filter) = (Arc::clone(receipt.task()), Arc::clone(&streamed));
+        request.on_reasoning = Arc::new(move |delta: &str, summary: bool| {
+            sent(&filter.reasoning, delta, |clean| reasoning.reasoning(clean, summary));
+        });
+        let handle = Arc::clone(receipt.task());
+        Box::pin(async move {
+            let result = self.account.run(self.reader, request, receipt).await;
+            let rest = streamed.text.lock().unwrap_or_else(PoisonError::into_inner).finish();
+            if !rest.is_empty() {
+                handle.text(&rest);
+            }
+            result
+        })
     }
 }
 

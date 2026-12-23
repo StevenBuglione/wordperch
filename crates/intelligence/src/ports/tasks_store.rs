@@ -30,6 +30,10 @@ impl wordperch_intelligence_api::tasks::store::Tasks<wordperch_store::Sqlite, cr
         Tasks::store(self)
     }
     #[inline]
+    fn announce(&self, reader: &str, event: Event) {
+        self.announce(reader, event);
+    }
+    #[inline]
     fn running(&self, id: &str) -> Option<Arc<Handle>> {
         Tasks::running(self, id)
     }

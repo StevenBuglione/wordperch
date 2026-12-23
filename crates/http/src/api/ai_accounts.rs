@@ -73,6 +73,13 @@ impl<S: Services> Default for Held<S> {
     }
 }
 
+#[cfg(test)]
+impl<S: Services> Held<S> {
+    pub(super) fn holding(accounts: Accounts<S>) -> Self {
+        Self(tokio::sync::OnceCell::new_with(Some(Arc::new(accounts))))
+    }
+}
+
 impl<S: Services> std::fmt::Debug for Held<S> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_tuple("Held").field(&self.0).finish()

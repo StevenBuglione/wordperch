@@ -88,7 +88,7 @@ pub enum AiMessageRole {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 #[wire(
-    description = "One part of a message, told apart by type: text (text), citation (label, chapter, quote, href, start, end, n), openui (program, components), action (action), followups (items), card (kind, data: a feature's whole answer), problem (code, message, retryable), reasoning (text, seconds, state, source, startedAt: the model's own, only as its provider returned it) or tool_call (callId, tool, label, input, state, result, count, chars, seconds). In a message: reasoning, tool calls, text, citations, cards, problem."
+    description = "One part of a message, told apart by type: text (text), citation (label, chapter, quote, href, start, end, n; one from another of the reader's chats has origin, thread and messageId in place of href, start and end), openui (program, components), action (action), followups (items), card (kind, data: a feature's whole answer), problem (code, message, retryable), reasoning (text, seconds, state, source, startedAt: the model's own, only as its provider returned it) or tool_call (callId, tool, label, input, state, result, count, chars, seconds). In a message: reasoning, tool calls, text, citations, cards, problem."
 )]
 pub struct AiPart {
     pub r#type: AiPartType,
@@ -151,6 +151,18 @@ pub struct AiPart {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, nullable)]
     pub n: Option<i64>,
+    #[wire(description = "chat for a citation of another of the reader's chats; left out for the book.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, nullable)]
+    pub origin: Option<String>,
+    #[wire(description = "The chat a citation links to. None once that chat is deleted.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, nullable)]
+    pub thread: Option<String>,
+    #[wire(description = "The message in that chat.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, nullable)]
+    pub message_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub program: Option<String>,
@@ -422,6 +434,18 @@ pub struct AiThread {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "0")]
     pub messages: Option<i64>,
+    #[wire(
+        description = "In a list: the chat begins past the reader's current place in its book. Its title is then a plain neutral one for older apps, and its last line is left out; write your own words instead."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, default = "false")]
+    pub later: Option<bool>,
+    #[wire(
+        description = "In a search: the line of a question or an answer the words were found in, up to 200 characters. Absent when only the title matched, and for a chat marked later."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub r#match: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

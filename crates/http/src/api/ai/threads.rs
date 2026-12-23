@@ -10,6 +10,8 @@ use wordperch_intelligence_api::assistant::answers;
 use wordperch_intelligence_api::assistant::models::Chat;
 use wordperch_intelligence_api::rules::conversation::message_text;
 use wordperch_intelligence_api::rules::history::history;
+use wordperch_intelligence_api::rules::spaces::with_sources;
+use wordperch_intelligence_api::spaces::{SharedLedger, open};
 use wordperch_intelligence_api::tasks::model::{Message, Part, Role};
 use wordperch_store::Error;
 
@@ -19,6 +21,7 @@ use super::super::ask::Turned;
 use super::super::reading::param;
 use super::super::support::private;
 use super::connected::connected;
+use super::space;
 use super::{account_ids, accounts, again, early_reader, on_threads, reader_id, reply, trust};
 use crate::Services;
 use crate::hosts::{Answerer, SharedAccounts};
@@ -29,17 +32,18 @@ pub(super) async fn threads_route<S: Services>(
     display: bool,
 ) -> Result<Response, Stop> {
     let (reader, _) = early_reader(api, parts, display).await?;
-    let filter = Filter {
+    let mut filter = Filter {
         book: param(parts, "book"),
         mode: param(parts, "mode"),
         q: param(parts, "q"),
         archived: param(parts, "archived").as_deref() == Some("true"),
+        fences: None,
     };
     let ids = account_ids(api, &reader).await?;
     let list = on_threads(api, move |t| {
-        t.tasks()
-            .store()
-            .read(|db| t.list(db, &reader, &filter, &accounts::<S>(reader.clone(), ids.clone())))
+        let store = t.tasks().store();
+        filter.fences = Some(space::fences::<S>(store, &reader, filter.book.as_deref())?);
+        store.read(|db| t.list(db, &reader, &filter, &accounts::<S>(reader.clone(), ids.clone())))
     })
     .await?;
     Ok(reply(&list))
@@ -85,9 +89,10 @@ pub(super) async fn thread_route<S: Services>(
     id_in(&id, 1..=64, "ai_thread_not_found")?;
     let ids = account_ids(api, &reader).await?;
     let page = on_threads(api, move |t| {
-        t.tasks()
-            .store()
-            .read(|db| t.page(db, &reader, &id, &accounts::<S>(reader.clone(), ids.clone())))
+        let store = t.tasks().store();
+        let mut page = store.read(|db| t.page(db, &reader, &id, &accounts::<S>(reader.clone(), ids.clone())))?;
+        space::name_sources::<S>(store, &reader, page.thread.book.as_deref(), &mut page.messages)?;
+        Ok(page)
     })
     .await?;
     Ok(reply(&page))
@@ -105,7 +110,11 @@ pub(super) async fn change_route<S: Services>(
     id_in(&id, 1..=64, "ai_thread_not_found")?;
     let ids = account_ids(api, &reader).await?;
     let thread = on_threads(api, move |t| {
-        t.change(&reader, &id, &input, &accounts::<S>(reader.clone(), ids.clone()))
+        let thread = t.change(&reader, &id, &input, &accounts::<S>(reader.clone(), ids.clone()))?;
+        if let (Some(_), Some(book)) = (&input.title, &thread.book) {
+            space::settle::<S>(t.tasks().store(), &reader, book, Some(&id))?;
+        }
+        Ok(thread)
     })
     .await?;
     Ok(reply(&thread))
@@ -242,6 +251,24 @@ async fn thread_answer<S: Services>(
     let Some(book) = question.thread.book.clone() else {
         return open_answer(api, token, display, question).await;
     };
+    let reader = super::super::catalog::reader(api, token, display).await?;
+    let id = reader.grant.id.clone();
+    space::begin(api, &id, &book).await?;
+    let opened = api.ledgers.open(&id, &question.thread.id, &question.operation);
+    let answered = book_answer(api, &reader, &book, display, &question, &opened.ledger).await;
+    let depends = space::finish(api, &id, &book).await?;
+    let answer = with_sources(answered?, &open(&opened.ledger));
+    Ok(wordperch_intelligence_api::threads::Answer { depends, ..answer })
+}
+
+async fn book_answer<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &super::super::catalog::Reader,
+    book: &str,
+    display: bool,
+    question: &Question,
+    ledger: &SharedLedger,
+) -> Result<wordperch_intelligence_api::threads::Answer, Stop> {
     let text = text_of(&question.message);
     let choice = Some(question.choice.account.clone());
     match question.thread.mode.as_str() {
@@ -260,8 +287,8 @@ async fn thread_answer<S: Services>(
                 operation_id: Some(question.operation.clone()),
                 model: question.choice.model.clone(),
             };
-            let reader = super::super::catalog::reader(api, token, display).await?;
-            let answer = Box::pin(super::super::ask::ask(api, &reader, &book, input, Some(&question))).await?;
+            let chat = super::super::ask::InChat { question, ledger };
+            let answer = Box::pin(super::super::ask::ask(api, reader, book, input, Some(chat))).await?;
             Ok(answers::ask_parts(&answer))
         }
         "words" if !display => {
@@ -276,9 +303,8 @@ async fn thread_answer<S: Services>(
                 model: question.choice.model.clone(),
             };
             let dictionary = super::super::ask::dictionary()?;
-            let reader = super::super::catalog::reader(api, token, display).await?;
             let link = Some(&question.link);
-            let word = Box::pin(super::super::ask::word(api, &reader, &book, input, dictionary, link)).await?;
+            let word = Box::pin(super::super::ask::word(api, reader, book, input, dictionary, link)).await?;
             Ok(answers::word_parts(&word))
         }
         _ => Err(Stop::Fail(Error::Failure("ai_thread_mode_unsupported"))),

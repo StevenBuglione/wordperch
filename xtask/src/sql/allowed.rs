@@ -78,7 +78,7 @@ pub(crate) const BUILT: &[Allowed] = &[
     ),
     allow(
         "crates/intelligence/src/threads.rs",
-        "Threads::read",
+        "Threads::rows",
         "a fixed query around the condition each caller passes",
     ),
     allow(

@@ -8,7 +8,8 @@
 Installs into ~/wordperch-tools (or WORDPERCH_TOOLS):
   - Eclipse Temurin JDK 17 from the Adoptium API, checked against its published SHA-256;
   - Android command-line tools from Google's repository index, checked against its SHA-1;
-  - the SDK packages tools/android/sdk.nix pins: platforms 36, 37.0, 37.1 and 37.2 and build-tools 36.0.0.
+  - the SDK packages tools/android/flutter-sdk.nix and sdk.nix pin: platforms 35, 36, 37.0, 37.1 and 37.2,
+    build-tools 36.0.0, NDK 28.2.13676358 and CMake 3.22.1.
 Then writes ~/wordperch-tools/env.sh with JAVA_HOME, ANDROID_HOME and a Gradle home of its own, whose
 daemon memory suits the machine.
 
@@ -23,6 +24,11 @@ Nix daemon can't download (their internet comes through tools/dev/remote's relay
 
 installs only what the Rust tests load at run time, into ~/wordperch-tools/libraries: PDFium and the IANA time
 zones with their old names, such as US/Eastern, which Ubuntu leaves out. The Nix shell brings its own.
+
+    python3 tools/dev/builder-setup --check-android
+
+installs nothing. It fails, naming what is missing, unless ANDROID_HOME holds every package a Flutter Android build
+needs. tools/dev/flutter-native runs it first, because Flutter and Gradle would download the rest on their own.
 
     python3 tools/dev/builder-setup --flutter
 
@@ -49,9 +55,12 @@ from pathlib import Path
 
 PREFIX = Path(os.environ.get("WORDPERCH_TOOLS", Path.home() / "wordperch-tools"))
 REPOSITORY = "https://dl.google.com/android/repository/"
-# The packages tools/android/sdk.nix pins. Google's channel now lists the 37.x minor platforms too.
-PACKAGES = ["platforms;android-36", "platforms;android-37.0", "platforms;android-37.1", "platforms;android-37.2",
-            "build-tools;36.0.0"]
+# What a Flutter Android build uses, at the versions tools/android/flutter-sdk.nix pins: the app, its plugins and the
+# native code of one of them. tools/dev/test_builder_setup.py keeps the two lists in step.
+FLUTTER_PACKAGES = ["platforms;android-35", "platforms;android-36", "platforms;android-37.0", "build-tools;36.0.0",
+                    "ndk;28.2.13676358", "cmake;3.22.1"]
+# tools/android/sdk.nix pins these as well. Google's channel now lists the 37.x minor platforms too.
+PACKAGES = FLUTTER_PACKAGES + ["platforms;android-37.1", "platforms;android-37.2"]
 
 
 def get(url):
@@ -215,6 +224,22 @@ def flutter():
     print(f"Flutter {version} ready in {home}")
 
 
+def absent(sdk: Path, packages):
+    """An interrupted download leaves a folder without the record of what it holds."""
+    return [p for p in packages if not any((sdk / p.replace(";", "/") / f).is_file()
+                                           for f in ("source.properties", "package.xml"))]
+
+
+def check_android():
+    if not os.environ.get("ANDROID_HOME"):
+        sys.exit("ANDROID_HOME is not set, so the Android SDK can't be checked. Nothing was built or downloaded.")
+    sdk = Path(os.environ["ANDROID_HOME"])
+    if missing := absent(sdk, FLUTTER_PACKAGES):
+        sys.exit(f"The Android SDK in {sdk} is missing {', '.join(missing)}. Nothing was built or downloaded.\n"
+                 "Install them with: tools/dev/remote setup <machine> --accept-android-license\n"
+                 "This accepts Google's Android SDK license, so the machine's owner has to agree first.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--accept-android-license", action="store_true",
@@ -222,7 +247,11 @@ def main():
     parser.add_argument("--rust", action="store_true", help="Install only the Rust gate's toolchain")
     parser.add_argument("--flutter", action="store_true", help="Install only the pinned Flutter SDK")
     parser.add_argument("--libraries", action="store_true", help="Install only PDFium and the time zones the tests load")
+    parser.add_argument("--check-android", action="store_true",
+                        help="Install nothing: fail unless ANDROID_HOME has what an Android build needs")
     arg = parser.parse_args()
+    if arg.check_android:
+        return check_android()
     if arg.rust:
         return rust()
     if arg.flutter:
@@ -243,8 +272,7 @@ def main():
     run("--licenses", input="y\n" * 20, text=True, stdout=subprocess.DEVNULL)
     run(*PACKAGES, stdout=subprocess.DEVNULL)
     # sdkmanager exits 0 even when it can't find a package, so check what arrived.
-    missing = [p for p in PACKAGES if not (sdk / p.replace(";", "/")).is_dir()]
-    if missing:
+    if missing := absent(sdk, PACKAGES):
         sys.exit(f"sdkmanager didn't install {', '.join(missing)}")
 
     # WordPerch keeps its own Gradle home: its caches stay apart from other projects on the machine, and

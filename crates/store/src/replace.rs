@@ -1,5 +1,9 @@
 mod carry;
+mod foreseen;
+mod narrowed;
+mod passwords;
 mod status;
+mod withdrawn;
 
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Write as _};
@@ -15,7 +19,9 @@ use crate::migration::{Migration, migrations};
 use crate::snapshot::{self, Manifest, SnapshotError, is_regular};
 use crate::store::{DATABASE_FILE, UPGRADE_COPY};
 
-pub use status::{Phase, STATUS_FILE, Status, record, status};
+pub use foreseen::{Foreseen, foreseen};
+pub use status::{Effects, Phase, STATUS_FILE, Status, record, status};
+pub use withdrawn::{KEY_WITHDRAWN, PASSKEY_REMOVED};
 
 pub const STAGED: &str = "restore-next";
 pub const BEFORE_RESTORE: &str = "wordperch.before-restore.sqlite3";
@@ -243,7 +249,8 @@ impl<'a> Restoration<'a> {
         snapshot::inspect(&staged)?;
         remove_if_present(&self.previous())?;
         self.fold_upgrade_copy()?;
-        carry::today(&current, &staged)?;
+        let effects = carry::today(&current, &staged)?;
+        self.record_effects(effects)?;
         (self.passed)(Step::SignInsKept);
         single_file(&staged)?;
         single_file(&current)?;
@@ -273,7 +280,9 @@ impl<'a> Restoration<'a> {
     }
 
     fn finish(&self) -> Result<(), RestoreError> {
-        self.record_end(Phase::Done, None)?;
+        let effects = status(self.state).and_then(|found| found.effects);
+        let done = Status::new(self.backup(), Phase::Done, None);
+        record(self.state, &Status { effects, ..done })?;
         (self.passed)(Step::Finished);
         self.discard()?;
         Ok(())
@@ -305,9 +314,18 @@ impl<'a> Restoration<'a> {
         Ok(())
     }
 
+    fn backup(&self) -> String {
+        status(self.state).map_or_else(String::new, |found| found.backup)
+    }
+
+    fn record_effects(&self, effects: Effects) -> io::Result<()> {
+        let restarting = Status::new(self.backup(), Phase::Restarting, None);
+        let effects = Some(effects);
+        record(self.state, &Status { effects, ..restarting })
+    }
+
     fn record_end(&self, phase: Phase, reason: Option<&str>) -> io::Result<()> {
-        let backup = status(self.state).map_or_else(String::new, |found| found.backup);
-        record(self.state, &Status::new(backup, phase, reason))
+        record(self.state, &Status::new(self.backup(), phase, reason))
     }
 
     pub fn discard(&self) -> io::Result<()> {

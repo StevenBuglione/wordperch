@@ -64,6 +64,39 @@ pub struct RestoreStatus {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub advice: Option<String>,
+    #[wire(
+        description = "Once done: whether access taken away since the backup stayed away: revoked keys and app passwords, removed passkeys, agent tokens that may no longer make changes and narrower permissions. false when the server couldn't read all of it, so some may be back."
+    )]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub access_kept: Option<bool>,
+    #[wire(
+        description = "Once done: the people whose password went back to the one in the backup. null when the server couldn't tell, and for an API key."
+    )]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub passwords: Option<Vec<String>>,
+    #[wire(
+        description = "Once done: the people with a passkey in the backup that was removed since and stays removed. They sign in with the password or recovery code from the backup. null when the server couldn't tell, and for an API key."
+    )]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub passkeys: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BackupEffects {
+    #[wire(
+        description = "The people whose password in this backup isn't the one they have now, by name. null when the server couldn't tell."
+    )]
+    #[wire(nullable)]
+    pub passwords: Option<Vec<String>>,
+    #[wire(
+        description = "The people with a passkey in this backup that has been removed since. It stays removed. null when the server couldn't tell."
+    )]
+    #[wire(nullable)]
+    pub passkeys: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

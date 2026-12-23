@@ -65,6 +65,16 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "the index of what was said in chats, kept from the messages by triggers",
+        &[
+            "ai_message_search",
+            "ai_message_search_config",
+            "ai_message_search_data",
+            "ai_message_search_docsize",
+            "ai_message_search_idx",
+        ],
+    ),
+    (
         "a receipt that answers a retried request, not the data it wrote",
         &[
             "reading_checkpoint_receipt",

@@ -1624,6 +1624,74 @@ final class AiAction {
   };
 }
 
+final class AiBookSpace {
+  const AiBookSpace({
+    required this.book,
+    required this.title,
+    required this.ai,
+    required this.chats,
+    required this.chatCount,
+    required this.laterChats,
+    required this.archivedChats,
+    required this.known,
+    required this.laterKnown,
+    required this.notes,
+    required this.highlights,
+    required this.cardsDue,
+    required this.hasRecap,
+    required this.hasQuiz,
+  });
+
+  factory AiBookSpace.fromJson(Json json) => AiBookSpace(
+    book: switch (json['book']) { final v? => v as String, _ => throw const FormatException('book') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    ai: switch (json['ai']) { final v? => v as bool, _ => throw const FormatException('ai') },
+    chats: switch (json['chats']) { final v? => [for (final e in v as List) AiThread.fromJson(e as Json)], _ => throw const FormatException('chats') },
+    chatCount: switch (json['chatCount']) { final v? => (v as num).toInt(), _ => throw const FormatException('chatCount') },
+    laterChats: switch (json['laterChats']) { final v? => (v as num).toInt(), _ => throw const FormatException('laterChats') },
+    archivedChats: switch (json['archivedChats']) { final v? => (v as num).toInt(), _ => throw const FormatException('archivedChats') },
+    known: switch (json['known']) { final v? => [for (final e in v as List) AiKnown.fromJson(e as Json)], _ => throw const FormatException('known') },
+    laterKnown: switch (json['laterKnown']) { final v? => (v as num).toInt(), _ => throw const FormatException('laterKnown') },
+    notes: switch (json['notes']) { final v? => AiSpaceNotes.fromJson(v as Json), _ => throw const FormatException('notes') },
+    highlights: switch (json['highlights']) { final v? => AiSpaceNotes.fromJson(v as Json), _ => throw const FormatException('highlights') },
+    cardsDue: switch (json['cardsDue']) { final v? => (v as num).toInt(), _ => throw const FormatException('cardsDue') },
+    hasRecap: switch (json['hasRecap']) { final v? => v as bool, _ => throw const FormatException('hasRecap') },
+    hasQuiz: switch (json['hasQuiz']) { final v? => v as bool, _ => throw const FormatException('hasQuiz') },
+  );
+
+  final String book;
+  final String title;
+  final bool ai;
+  final List<AiThread> chats;
+  final int chatCount;
+  final int laterChats;
+  final int archivedChats;
+  final List<AiKnown> known;
+  final int laterKnown;
+  final AiSpaceNotes notes;
+  final AiSpaceNotes highlights;
+  final int cardsDue;
+  final bool hasRecap;
+  final bool hasQuiz;
+
+  Json toJson() => {
+    'book': book,
+    'title': title,
+    'ai': ai,
+    'chats': [for (final e in chats) e.toJson()],
+    'chatCount': chatCount,
+    'laterChats': laterChats,
+    'archivedChats': archivedChats,
+    'known': [for (final e in known) e.toJson()],
+    'laterKnown': laterKnown,
+    'notes': notes.toJson(),
+    'highlights': highlights.toJson(),
+    'cardsDue': cardsDue,
+    'hasRecap': hasRecap,
+    'hasQuiz': hasQuiz,
+  };
+}
+
 final class AiCode {
   const AiCode({
     required this.code,
@@ -1848,6 +1916,86 @@ final class AiHandoffRedeem {
 
   Json toJson() => {
     'reference': reference,
+  };
+}
+
+final class AiKnown {
+  const AiKnown({
+    required this.id,
+    required this.text,
+    required this.kind,
+    required this.byReader,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.sources,
+  });
+
+  factory AiKnown.fromJson(Json json) => AiKnown(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+    kind: switch (json['kind']) { final v? => v as String, _ => throw const FormatException('kind') },
+    byReader: switch (json['byReader']) { final v? => v as bool, _ => throw const FormatException('byReader') },
+    createdAt: switch (json['createdAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('createdAt') },
+    updatedAt: switch (json['updatedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('updatedAt') },
+    sources: switch (json['sources']) { final v? => [for (final e in v as List) AiKnownSource.fromJson(e as Json)], _ => throw const FormatException('sources') },
+  );
+
+  final String id;
+  final String text;
+  final String kind;
+  final bool byReader;
+  final int createdAt;
+  final int updatedAt;
+  final List<AiKnownSource> sources;
+
+  Json toJson() => {
+    'id': id,
+    'text': text,
+    'kind': kind,
+    'byReader': byReader,
+    'createdAt': createdAt,
+    'updatedAt': updatedAt,
+    'sources': [for (final e in sources) e.toJson()],
+  };
+}
+
+final class AiKnownChange {
+  const AiKnownChange({
+    required this.text,
+  });
+
+  factory AiKnownChange.fromJson(Json json) => AiKnownChange(
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+  );
+
+  final String text;
+
+  Json toJson() => {
+    'text': text,
+  };
+}
+
+final class AiKnownSource {
+  const AiKnownSource({
+    required this.thread,
+    required this.message,
+    required this.title,
+  });
+
+  factory AiKnownSource.fromJson(Json json) => AiKnownSource(
+    thread: switch (json['thread']) { final v? => v as String, _ => throw const FormatException('thread') },
+    message: switch (json['message']) { final v? => v as String, _ => throw const FormatException('message') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+  );
+
+  final String thread;
+  final String message;
+  final String title;
+
+  Json toJson() => {
+    'thread': thread,
+    'message': message,
+    'title': title,
   };
 }
 
@@ -2166,6 +2314,9 @@ final class AiPart {
     this.count,
     this.chars,
     this.n,
+    this.origin,
+    this.thread,
+    this.messageId,
     this.program,
     this.components,
     this.action,
@@ -2197,6 +2348,9 @@ final class AiPart {
     count: switch (json['count']) { null => null, final v => (v as num).toInt() },
     chars: switch (json['chars']) { null => null, final v => (v as num).toInt() },
     n: switch (json['n']) { null => null, final v => (v as num).toInt() },
+    origin: switch (json['origin']) { null => null, final v => v as String },
+    thread: switch (json['thread']) { null => null, final v => v as String },
+    messageId: switch (json['messageId']) { null => null, final v => v as String },
     program: switch (json['program']) { null => null, final v => v as String },
     components: switch (json['components']) { null => null, final v => [for (final e in v as List) e as String] },
     action: switch (json['action']) { null => null, final v => AiAction.fromJson(v as Json) },
@@ -2227,6 +2381,9 @@ final class AiPart {
   final int? count;
   final int? chars;
   final int? n;
+  final String? origin;
+  final String? thread;
+  final String? messageId;
   final String? program;
   final List<String>? components;
   final AiAction? action;
@@ -2257,6 +2414,9 @@ final class AiPart {
     if (count != null) 'count': count!,
     if (chars != null) 'chars': chars!,
     if (n != null) 'n': n!,
+    if (origin != null) 'origin': origin!,
+    if (thread != null) 'thread': thread!,
+    if (messageId != null) 'messageId': messageId!,
     if (program != null) 'program': program!,
     if (components != null) 'components': components!,
     if (action != null) 'action': action!.toJson(),
@@ -2561,6 +2721,70 @@ final class AiSignInStarted {
   };
 }
 
+final class AiSpaceNote {
+  const AiSpaceNote({
+    required this.id,
+    required this.quote,
+    required this.text,
+    this.chapter,
+    required this.href,
+    required this.start,
+    required this.end,
+    required this.updatedAt,
+  });
+
+  factory AiSpaceNote.fromJson(Json json) => AiSpaceNote(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    quote: switch (json['quote']) { final v? => v as String, _ => throw const FormatException('quote') },
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+    chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
+    href: switch (json['href']) { final v? => v as String, _ => throw const FormatException('href') },
+    start: switch (json['start']) { final v? => (v as num).toInt(), _ => throw const FormatException('start') },
+    end: switch (json['end']) { final v? => (v as num).toInt(), _ => throw const FormatException('end') },
+    updatedAt: switch (json['updatedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('updatedAt') },
+  );
+
+  final String id;
+  final String quote;
+  final String text;
+  final int? chapter;
+  final String href;
+  final int start;
+  final int end;
+  final int updatedAt;
+
+  Json toJson() => {
+    'id': id,
+    'quote': quote,
+    'text': text,
+    if (chapter != null) 'chapter': chapter!,
+    'href': href,
+    'start': start,
+    'end': end,
+    'updatedAt': updatedAt,
+  };
+}
+
+final class AiSpaceNotes {
+  const AiSpaceNotes({
+    required this.count,
+    required this.newest,
+  });
+
+  factory AiSpaceNotes.fromJson(Json json) => AiSpaceNotes(
+    count: switch (json['count']) { final v? => (v as num).toInt(), _ => throw const FormatException('count') },
+    newest: switch (json['newest']) { final v? => [for (final e in v as List) AiSpaceNote.fromJson(e as Json)], _ => throw const FormatException('newest') },
+  );
+
+  final int count;
+  final List<AiSpaceNote> newest;
+
+  Json toJson() => {
+    'count': count,
+    'newest': [for (final e in newest) e.toJson()],
+  };
+}
+
 enum AiStepKind {
   waiting('waiting'),
   finding('finding'),
@@ -2829,7 +3053,8 @@ enum AiTaskEventType {
   tool('tool'),
   ping('ping'),
   thread('thread'),
-  message('message');
+  message('message'),
+  space('space');
 
   const AiTaskEventType(this.wire);
   final String wire;
@@ -2869,6 +3094,7 @@ final class AiTaskEvent {
     this.call,
     this.thread,
     this.message,
+    this.book,
   });
 
   factory AiTaskEvent.fromJson(Json json) => AiTaskEvent(
@@ -2882,6 +3108,7 @@ final class AiTaskEvent {
     call: switch (json['call']) { null => null, final v => AiPart.fromJson(v as Json) },
     thread: switch (json['thread']) { null => null, final v => AiThread.fromJson(v as Json) },
     message: switch (json['message']) { null => null, final v => AiMessage.fromJson(v as Json) },
+    book: switch (json['book']) { null => null, final v => v as String },
   );
 
   final AiTaskEventType type;
@@ -2894,6 +3121,7 @@ final class AiTaskEvent {
   final AiPart? call;
   final AiThread? thread;
   final AiMessage? message;
+  final String? book;
 
   Json toJson() => {
     'type': type.toJson(),
@@ -2906,6 +3134,7 @@ final class AiTaskEvent {
     if (call != null) 'call': call!.toJson(),
     if (thread != null) 'thread': thread!.toJson(),
     if (message != null) 'message': message!.toJson(),
+    if (book != null) 'book': book!,
   };
 }
 
@@ -2984,6 +3213,8 @@ final class AiThread {
     this.preview,
     this.liveTask,
     this.messages = 0,
+    this.later = false,
+    this.match,
   });
 
   factory AiThread.fromJson(Json json) => AiThread(
@@ -3000,6 +3231,8 @@ final class AiThread {
     preview: switch (json['preview']) { null => null, final v => v as String },
     liveTask: switch (json['liveTask']) { null => null, final v => v as String },
     messages: switch (json['messages']) { null => 0, final v => (v as num).toInt() },
+    later: switch (json['later']) { null => false, final v => v as bool },
+    match: switch (json['match']) { null => null, final v => v as String },
   );
 
   final String id;
@@ -3015,6 +3248,8 @@ final class AiThread {
   final String? preview;
   final String? liveTask;
   final int messages;
+  final bool later;
+  final String? match;
 
   Json toJson() => {
     'id': id,
@@ -3030,6 +3265,8 @@ final class AiThread {
     if (preview != null) 'preview': preview!,
     if (liveTask != null) 'liveTask': liveTask!,
     'messages': messages,
+    'later': later,
+    if (match != null) 'match': match!,
   };
 }
 
@@ -4354,6 +4591,26 @@ final class AutomationTestResult {
   Json toJson() => {
     'state': state.toJson(),
     if (detail != null) 'detail': detail!,
+  };
+}
+
+final class BackupEffects {
+  const BackupEffects({
+    required this.passwords,
+    required this.passkeys,
+  });
+
+  factory BackupEffects.fromJson(Json json) => BackupEffects(
+    passwords: switch (json['passwords']) { null => null, final v => [for (final e in v as List) e as String] },
+    passkeys: switch (json['passkeys']) { null => null, final v => [for (final e in v as List) e as String] },
+  );
+
+  final List<String>? passwords;
+  final List<String>? passkeys;
+
+  Json toJson() => {
+    'passwords': passwords == null ? null : passwords!,
+    'passkeys': passkeys == null ? null : passkeys!,
   };
 }
 
@@ -13240,6 +13497,9 @@ final class RestoreStatus {
     required this.at,
     this.reason,
     this.advice,
+    this.accessKept,
+    this.passwords,
+    this.passkeys,
   });
 
   factory RestoreStatus.fromJson(Json json) => RestoreStatus(
@@ -13248,6 +13508,9 @@ final class RestoreStatus {
     at: switch (json['at']) { final v? => (v as num).toInt(), _ => throw const FormatException('at') },
     reason: switch (json['reason']) { null => null, final v => v as String },
     advice: switch (json['advice']) { null => null, final v => v as String },
+    accessKept: switch (json['accessKept']) { null => null, final v => v as bool },
+    passwords: switch (json['passwords']) { null => null, final v => [for (final e in v as List) e as String] },
+    passkeys: switch (json['passkeys']) { null => null, final v => [for (final e in v as List) e as String] },
   );
 
   final String backup;
@@ -13255,6 +13518,9 @@ final class RestoreStatus {
   final int at;
   final String? reason;
   final String? advice;
+  final bool? accessKept;
+  final List<String>? passwords;
+  final List<String>? passkeys;
 
   Json toJson() => {
     'backup': backup,
@@ -13262,6 +13528,9 @@ final class RestoreStatus {
     'at': at,
     if (reason != null) 'reason': reason!,
     if (advice != null) 'advice': advice!,
+    if (accessKept != null) 'accessKept': accessKept!,
+    if (passwords != null) 'passwords': passwords!,
+    if (passkeys != null) 'passkeys': passkeys!,
   };
 }
 

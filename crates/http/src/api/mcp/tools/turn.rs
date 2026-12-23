@@ -31,6 +31,8 @@ use super::{Fail, books_json, failure, search};
 use crate::hosts::ReaderAccounts;
 use crate::{Ports, Services};
 
+mod chats;
+
 pub(super) struct Answer {
     pub(super) json: String,
     pub(super) count: Option<i32>,
@@ -211,6 +213,9 @@ async fn book_tool<S: Services>(
         "list_notes" => {
             let limit = args.int("limit", 1, 100)?.unwrap_or(30);
             in_book(api, grant, book, move |b| notes::<S>(&b, limit, left)).await
+        }
+        "list_chats" | "search_chats" | "read_chat" | "remember" => {
+            chats::chat_tool(api, grant, book, name, args).await
         }
         _ => Err(Fail::Stop(super::super::super::account::misrouted())),
     }

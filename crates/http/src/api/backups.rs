@@ -25,6 +25,7 @@ const NIGHTLY_LOOK: Duration = Duration::from_secs(60);
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     List,
+    Effects(String),
     Delete(String),
     Restore(String),
 }
@@ -36,6 +37,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     let rest = local.strip_prefix("admin/backups/")?;
     match (method, rest.strip_suffix("/restore")) {
         (&Method::POST, Some(name)) => super::segment(name).map(Route::Restore),
+        (&Method::GET, None) => super::segment(rest).map(Route::Effects),
         (&Method::DELETE, None) => super::segment(rest).map(Route::Delete),
         _ => None,
     }
@@ -94,6 +96,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let call = Call { parts, body };
     let result = match route {
         Route::List => list(api, &call.parts).await,
+        Route::Effects(name) => effects(api, &call.parts, name).await,
         Route::Delete(name) => delete(api, &call.parts, name).await,
         Route::Restore(name) => restore(api, &call.parts, name).await,
     };
@@ -113,7 +116,14 @@ fn refuse(status: StatusCode, code: &str) -> Stop {
 
 async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
-    Ok(ok(&listed(api).await?))
+    let mut found = listed(api).await?;
+    if super::script_keys::owner_key(parts)
+        && let Some(restore) = &mut found.restore
+    {
+        restore.passwords = None;
+        restore.passkeys = None;
+    }
+    Ok(ok(&found))
 }
 
 async fn listed<S: Services>(api: &Arc<Api<S>>) -> Result<Listing, Stop> {
@@ -173,7 +183,21 @@ fn shown(saved: Saved) -> t::SavedBackup {
     }
 }
 
+async fn effects<S: Services>(api: &Arc<Api<S>>, parts: &Parts, name: String) -> Result<Response, Stop> {
+    signed_in_owner(api, parts).await?;
+    known(api, &name).await?;
+    let backup = api.config.backups.join(name);
+    let found = api
+        .db(move |store| store.read(|db| Ok(replace::foreseen(db, &backup))))
+        .await?
+        .inspect_err(|error| tracing::warn!(%error, "A backup's sign-ins could not be compared"))
+        .ok();
+    let (passwords, passkeys) = found.map_or((None, None), |found| (found.passwords, found.passkeys));
+    Ok(ok(&t::BackupEffects { passwords, passkeys }))
+}
+
 fn restore_status(status: Status) -> t::RestoreStatus {
+    let effects = status.effects.filter(|_| status.phase == Phase::Done);
     t::RestoreStatus {
         backup: status.backup,
         state: match status.phase {
@@ -188,6 +212,9 @@ fn restore_status(status: Status) -> t::RestoreStatus {
             .as_deref()
             .map(|reason| backup::restore_advice(reason).to_owned()),
         reason: status.reason,
+        access_kept: effects.as_ref().map(|found| found.access_kept),
+        passwords: effects.as_ref().and_then(|found| found.passwords.clone()),
+        passkeys: effects.and_then(|found| found.passkeys),
     }
 }
 

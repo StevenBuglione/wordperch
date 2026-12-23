@@ -349,6 +349,29 @@ pub fn cards(db: &Connection, principal: &str, due: bool, limit: i32, now: i64) 
         .collect::<rusqlite::Result<_>>()?)
 }
 
+pub fn notes_due(db: &Connection, principal: &str, book: &str, now: i64) -> Result<Vec<String>> {
+    let book = crate::works::canonical(db, book)?;
+    Ok(db
+        .prepare_cached(
+            "SELECT n.id FROM ai_card_review c JOIN reader_note n ON n.id=c.note_id AND n.principal_id=c.principal_id
+             WHERE c.principal_id=?1 AND c.due_at<=?3
+                AND (n.book_id=?2 OR n.book_id IN (SELECT alias FROM work_alias WHERE work_id=?2))",
+        )?
+        .query_map(params![principal, book, now], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+pub fn book_of_review(db: &Connection, principal: &str, review: &str) -> Result<Option<String>> {
+    Ok(db
+        .query_row_cached(
+            "SELECT n.book_id FROM ai_card_review c JOIN reader_note n ON n.id=c.note_id
+             WHERE c.principal_id=? AND c.id=?",
+            [principal, review],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
 pub fn cards_due(db: &Connection, principal: &str, now: i64) -> Result<i64> {
     Ok(db.query_row_cached(
         "SELECT count(*) FROM ai_card_review WHERE principal_id=? AND due_at<=?",

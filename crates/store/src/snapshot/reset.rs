@@ -47,7 +47,7 @@ pub(crate) const KEPT_TODAY: [&str; 15] = [
     "plugin_block_list",
 ];
 
-pub(crate) const ADDED_TODAY: [&str; 1] = ["signed_out_session"];
+pub(crate) const ADDED_TODAY: [&str; 2] = ["signed_out_session", "ai_forgotten"];
 
 pub(super) fn reset(file: &Path) -> Result<(), SnapshotError> {
     let mut db = Connection::open(file)?;
