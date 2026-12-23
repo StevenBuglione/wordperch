@@ -456,12 +456,7 @@ where
     let away = parsed("the library away", &M::library_unavailable())?;
     assert_eq!(field(&away, "/structuredContent/error"), "library_unavailable");
     assert_eq!(field(&away, "/isError"), true);
-    for reason in [
-        "book_not_found",
-        "passage_not_read",
-        "book_private_from_ai",
-        "passage_allowance_used",
-    ] {
+    for reason in ["book_not_found", "passage_not_read", "passage_allowance_used"] {
         let explained = M::explain(reason);
         assert!(!explained.is_empty() && explained != reason, "{reason}");
         let refused = parsed(reason, &M::refused(reason))?;

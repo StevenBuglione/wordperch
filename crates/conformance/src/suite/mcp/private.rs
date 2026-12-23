@@ -6,7 +6,7 @@ use super::{Context, call, failed, result, token};
 use crate::json::Lookup as _;
 
 pub(super) fn private_book(cx: &Context<'_>) -> anyhow::Result<()> {
-    cx.pace("agents", 30)?;
+    cx.pace("agents", 40)?;
     let (editor, _) = token(cx, true)?;
     let made = result(&call(cx, &editor, "create_collection", &json!({"name": "Kept apart"}))?)?;
     let shelf = made.at("shelf").at("id").clone();
@@ -25,6 +25,7 @@ pub(super) fn private_book(cx: &Context<'_>) -> anyhow::Result<()> {
         revision += 1;
     }
     let mut told = Vec::new();
+    let mut never = Vec::new();
     for tool in [
         "get_book",
         "get_reading_position",
@@ -35,6 +36,7 @@ pub(super) fn private_book(cx: &Context<'_>) -> anyhow::Result<()> {
         "start_study_session",
     ] {
         told.push((tool, call(cx, &editor, tool, &book)?));
+        never.push(call(cx, &editor, tool, &json!({"book_id": "never-was"}))?);
     }
     let section = json!({"book_id": cx.book, "section": 0});
     told.push(("get_passage", call(cx, &editor, "get_passage", &section)?));
@@ -55,8 +57,15 @@ pub(super) fn private_book(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     let kept = result(&call(cx, &editor, "get_shelf", &json!({"shelf_id": shelf}))?)?;
     change(revision + 1, false)?.expect(200)?;
+    for ((tool, reply), unknown) in told.iter().zip(&never) {
+        let (private, unknown) = (reply.json()?, unknown.json()?);
+        ensure!(
+            private.at("result") == unknown.at("result"),
+            "{tool} tells a private book from one that never was: {private} {unknown}"
+        );
+    }
     for (tool, reply) in &told {
-        failed(reply, "book_private_from_ai").with_context(|| (*tool).to_owned())?;
+        failed(reply, "book_not_found").with_context(|| (*tool).to_owned())?;
         let words = reply.json()?.at("result").to_string();
         let named = title.as_str().is_some_and(|title| words.contains(title));
         ensure!(!named, "{tool} names a private book: {words}");

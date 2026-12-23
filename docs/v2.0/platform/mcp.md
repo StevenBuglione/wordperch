@@ -52,9 +52,12 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   - A note's quote and a bookmark's quote must be found in read text. A bookmark without a quote goes at the reader's saved place.
 - **Books private from AI.** For an agent, a book the reader keeps private from AI doesn't exist.
   - `search_library`, `list_notes`, `list_highlights` and `get_study_cards` leave it out, and no answer says that something was left out. The tools' own descriptions say that private books are never listed.
-  - Any tool given its id answers `book_private_from_ai`, with no title or other detail. `get_note` answers `note_not_found` for a note in it. Nothing is written to it.
+  - Any tool given its id answers exactly as it does for an id that never existed: `book_not_found`, in the same words. `get_note` answers `note_not_found` for a note in it. Nothing is written to it.
+  - The server swaps a private book's id for a new random one before the tool runs, so the tool does the same checks and lookups as for an unknown id. An argument that is wrong for an unknown id is wrong in the same way for a private one.
   - `get_shelf` leaves it out before it counts a page, so its pages and `more` are the same as if the book weren't on the shelf.
-  - The check runs before every tool that takes a `book_id`, under every id the book goes by when the reader has joined two copies. It counts from the next call after the reader changes the switch.
+  - The check covers every id the book goes by when the reader has joined two copies. It counts from the next call after the reader changes the switch, and tools that write or quote check again as they do so.
+  - The token's log lists what an agent read or changed. Refused calls aren't in it, so a request for a private book isn't either.
+  - A chat whose own book turns private while an answer is being written gets `book_not_found` from every tool that works on the book, its passage or the chat. `search_library` goes on without the book. The reader still sees the plain reason on the step in their chat: "You keep this book private from AI".
   - Chats follow the same rule: see [what a chat leaves out](../intelligence/book-space.md#books-private-from-ai).
 - **No full-book export.** `get_passage` returns at most 2,000 characters a call. Each token may quote at most 12,000 characters of one book in 24 hours. After that it gets `passage_allowance_used`. `recap` counts against the same allowance and returns at most 6,000 characters a call. A range that needs more gets `recap_too_wide`. Each quote is logged against the token with its length, so the reader sees what was quoted. Notes, highlights and metadata are the reader's own data and have no allowance.
 - **Writes.** `create_note` adds a note on a read passage. The reader sees it with their own notes, and study can use it. `add_bookmark` bookmarks a read quote or the reader's place. Each change is recorded under the token that made it: tool, book, a one-line summary and the time.
@@ -94,7 +97,7 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
 - **The fence, in the tools.** Every call rebuilds the reader's Ask scope (`crates/http/src/api/mcp/tools.rs`). That is the same `ask_scope` and `confirmed_reach` place that Ask, X-Ray and recaps use. So a call:
   - never returns text past the reader's place;
   - refuses a chapter past it with `passage_not_read`;
-  - stops as soon as the book is made private from AI, the reader loses the library, or the owner turns AI off.
+  - finds no such book as soon as it is made private from AI, and stops when the reader loses the library, or the owner turns AI off.
 
   Results that carry book text are marked as untrusted.
 - **Budget.** A turn has 40 calls, 400,000 characters and 600 seconds.
@@ -205,12 +208,12 @@ The conformance suite's MCP scenarios ([`suite/mcp.rs`](../../../crates/conforma
 - the tool list with and without Allow changes;
 - library and age narrowing;
 - the passage fence, the per-call limit and the daily allowance;
-- books private from AI: every tool refuses the book's id, and no list or search shows it;
+- books private from AI: a tool given the book's id answers as it does for an id that never existed, and no list or search shows it;
 - notes, highlights, study cards, writes and their log;
 - the owner's AI switch;
 - protocol versions, notifications, batches, parse errors, `Origin`, `GET` and `DELETE`, body size and `no-store`.
 
-[`mcp/tests/private_books.rs`](../../../crates/http/src/api/mcp/tests/private_books.rs) makes a book private and calls every tool an agent or a chat has, and reads everything a provider receives, looking for the book's title, author, id, text and notes. It takes the tools from the server's own list, so a new tool fails the test until someone says how it could be asked about a private book.
+[`mcp/tests/private_books.rs`](../../../crates/http/src/api/mcp/tests/private_books.rs) makes a book private and calls every tool an agent or a chat has, and reads everything a provider receives, looking for the book's title, author, id, text and notes. It also compares whole answers for the private book's id and for one that never existed, with right and wrong arguments, with and without Allow changes. It takes the tools from the server's own list, so a new tool fails the test until someone says how it could be asked about a private book.
 
 [`mcp/tests/shelves.rs`](../../../crates/http/src/api/mcp/tests/shelves.rs) and [`mcp/tests/study.rs`](../../../crates/http/src/api/mcp/tests/study.rs) cover the shelf, study and recap tools and a note's author ([#203](https://github.com/StevenBuglione/wordperch/issues/203)). They compare whole answers with and without a private book, and with different text ahead of the reader. They also check that starting a quiz writes to no AI table and asks no model.
 

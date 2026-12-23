@@ -182,9 +182,11 @@ pub(super) async fn note<S: Services>(
     let p = access.principal.clone();
     let found = api
         .db(move |store| {
-            store.read(|db| match S::LibraryNotes::one(db, &p, &id)? {
-                Some((note, _)) if !S::LibraryEvents::private_book(db, &p, &note.book_id)? => Ok(Some(note)),
-                _ => Ok(None),
+            store.read(|db| {
+                let note = S::LibraryNotes::one(db, &p, &id)?.map(|(note, _)| note);
+                let book = note.as_ref().map_or("", |note| note.book_id.as_str());
+                let private = S::LibraryEvents::private_book(db, &p, book)?;
+                Ok(note.filter(|_| !private))
             })
         })
         .await?;

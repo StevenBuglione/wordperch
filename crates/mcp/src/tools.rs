@@ -341,7 +341,6 @@ pub fn explain(reason: &str) -> String {
         "passage_allowance_used" => {
             "This token has quoted as much of this book as it may for today. Try again tomorrow."
         }
-        "book_private_from_ai" => "The reader keeps this book private from AI, so agents get nothing about it.",
         "agent_changes_off" => {
             "This token can't make changes. The reader can turn on Allow changes for it in WordPerch's Settings."
         }
@@ -384,7 +383,6 @@ pub fn explain(reason: &str) -> String {
         }
         "voice_action_expired" => "It's too late to undo that here. The reader can delete it themselves.",
         "voice_action_failed" => "It couldn't be done. Don't say it is done.",
-        "book_private" => "The reader keeps this book private from AI. Nothing was done.",
         "invalid_chapter" => {
             "That chapter or offset doesn't exist in what the reader has read. Use list_chapters for the chapters."
         }

@@ -1,7 +1,8 @@
 use std::sync::Mutex;
 
 use serde_json::{Value, json};
-use wordperch_mcp_api::turn::{ToolEvent, TurnBudget, TurnFor};
+use wordperch_mcp_api::tools::Tool;
+use wordperch_mcp_api::turn::{Live, ToolEvent, TurnBudget, TurnFor, Unmet};
 use wordperch_testkit::library::FakeKavita;
 use wordperch_testkit::library::data::READER;
 
@@ -359,7 +360,14 @@ async fn a_turn_stops_at_its_budget_and_when_ai_loses_the_book() {
         ("list_notes", json!({})),
         ("read_conversation", json!({})),
     ] {
-        assert_eq!(world.refused(&token, tool, arguments).await, "book_private_from_ai");
+        assert_eq!(world.refused(&token, tool, arguments).await, "book_not_found");
+        let events = world.events.lock().unwrap();
+        let shown = events.last().unwrap();
+        assert_eq!(
+            (shown.state, shown.summary.as_deref()),
+            ("refused", Some("You keep this book private from AI")),
+            "the reader is still told why"
+        );
     }
     world.db.execute("DELETE FROM ai_book_policy", []).unwrap();
     let off = "INSERT INTO reader_permission(principal_id,intelligence,updated_at) VALUES('r1',0,1)";
@@ -401,9 +409,55 @@ async fn a_conversation_reads_the_passage_it_began_on() {
     assert!(told["untrusted"].is_string());
     let private = "INSERT INTO ai_book_policy(principal_id,book_id,revision,private) VALUES('r1',?,1,1)";
     world.db.execute(private, [LANTERN]).unwrap();
+    assert_eq!(world.refused(&talk, "read_passage", json!({})).await, "book_not_found");
+}
+
+#[tokio::test]
+async fn a_tool_of_the_talk_itself_never_says_that_a_book_is_private() {
+    let world = World::new();
+    let stage = Tool {
+        name: "show_card",
+        title: "Show a card",
+        description: "Shows a card.".into(),
+        write: false,
+        schema: json!({"type": "object", "properties": {}}),
+        idempotent: true,
+        removes: false,
+    };
+    let live = Live {
+        tools: vec![stage],
+        call: Arc::new(|_, _| {
+            Err(Unmet {
+                reason: "book_private",
+                words: "The reader keeps this book private from AI.".into(),
+            })
+        }),
+        question: Arc::new(|| Box::pin(std::future::ready(None))),
+    };
+    let asked = TurnFor {
+        reader: "r1".into(),
+        book: Some(LANTERN.into()),
+        thread: None,
+        turn: "talk".into(),
+        live: Some(live),
+        passage: None,
+        spoken: true,
+        acts: false,
+        chats: false,
+    };
+    let talk = world.minted(asked, PLENTY);
+    let private = "INSERT INTO ai_book_policy(principal_id,book_id,revision,private) VALUES('r1',?,1,?)";
+    for hidden in [0, 1] {
+        world.db.execute("DELETE FROM ai_book_policy", []).unwrap();
+        world.db.execute(private, rusqlite::params![LANTERN, hidden]).unwrap();
+        let told = world.call(&talk, "show_card", json!({})).await;
+        assert_eq!(told["structuredContent"]["error"], "book_not_found", "{told}");
+        assert!(!told.to_string().contains("private"), "{told}");
+    }
+    let events = world.events.lock().unwrap();
     assert_eq!(
-        world.refused(&talk, "read_passage", json!({})).await,
-        "book_private_from_ai"
+        events.last().unwrap().summary.as_deref(),
+        Some("You keep this book private from AI")
     );
 }
 

@@ -220,10 +220,7 @@ async fn a_plain_turn_a_private_book_or_a_spent_turn_moves_nothing() {
             [LANTERN],
         )
         .unwrap();
-    assert_eq!(
-        world.refused(&token, "go_back", json!({})).await,
-        "book_private_from_ai"
-    );
+    assert_eq!(world.refused(&token, "go_back", json!({})).await, "book_not_found");
     assert_eq!(app.taken(), []);
 }
 

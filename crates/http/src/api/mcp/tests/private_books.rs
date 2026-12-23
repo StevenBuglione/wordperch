@@ -197,7 +197,7 @@ async fn an_agent_learns_nothing_of_a_private_book_from_any_tool() {
             let expected = match (tool.as_str(), &arguments["book_id"]) {
                 ("get_note", _) => json!("note_not_found"),
                 (_, Value::Null) => Value::Null,
-                _ => json!("book_private_from_ai"),
+                _ => json!("book_not_found"),
             };
             assert_eq!(
                 told["structuredContent"]["error"], expected,
@@ -210,6 +210,63 @@ async fn an_agent_learns_nothing_of_a_private_book_from_any_tool() {
     let books = agent.calls("search_library", &json!({})).await;
     let books = books["structuredContent"]["books"].as_array().unwrap().clone();
     assert!(books.iter().any(|book| book["id"] == BOOK), "{books:?}");
+}
+
+fn odd_ways(book: &str) -> Vec<(&'static str, Value)> {
+    vec![
+        ("get_passage", json!({"book_id": book})),
+        ("get_passage", json!({"book_id": book, "section": -1})),
+        (
+            "get_passage",
+            json!({"book_id": book, "section": 0, "offset": 9_000_000}),
+        ),
+        ("list_notes", json!({"book_id": book, "limit": 0})),
+        ("create_note", json!({"book_id": book, "quote": "Zy", "note": "Hm."})),
+        ("add_bookmark", json!({"book_id": book, "quote": "Zy"})),
+        ("recap", json!({"book_id": book, "from": 900, "to": 1})),
+        ("start_study_session", json!({"book_id": book, "questions": 99})),
+        ("add_to_collection", json!({"shelf_id": "shelf-none", "book_id": book})),
+        ("get_book", json!({"book_id": book, "color": "red"})),
+    ]
+}
+
+#[tokio::test]
+async fn an_agent_hears_the_same_of_a_private_book_as_of_one_that_never_was() {
+    const NEVER: &str = "never-was";
+    let world = library();
+    shelve(&world, ANN, SHELF, &[BOOK, OTHER_BOOK]);
+    hide(&world, OTHER_BOOK);
+    let log = || world.count("SELECT count(*) FROM agent_activity");
+    let before = log();
+    let (changes, reads) = (Agent::new(&world), Agent::named(&world, ANN, "Reader", false));
+    for agent in [&changes, &reads] {
+        let mut compared = 0;
+        let asked = agent.tools().await;
+        let usual = asked
+            .iter()
+            .flat_map(|tool| agents_ways(tool).into_iter().map(|way| (tool.clone(), way)));
+        let odd = odd_ways(OTHER_BOOK)
+            .into_iter()
+            .map(|(tool, way)| (tool.to_owned(), way));
+        for (tool, private) in usual.chain(odd).filter(|(_, way)| way.get("book_id").is_some()) {
+            let mut never = private.clone();
+            never["book_id"] = json!(NEVER);
+            let answers = [agent.calls(&tool, &private).await, agent.calls(&tool, &never).await];
+            assert_eq!(answers[0], answers[1], "{tool} {private}");
+            assert!(
+                !answers[0].to_string().contains(NEVER),
+                "{tool} repeats the id it was given"
+            );
+            compared += 1;
+        }
+        assert!(compared >= 16, "{compared}");
+        let notes = [NOTE, "note-that-never-was"].map(|note| json!({"note_id": note}));
+        assert_eq!(
+            agent.calls("get_note", &notes[0]).await,
+            agent.calls("get_note", &notes[1]).await
+        );
+    }
+    assert_eq!(log(), before, "neither is in the log");
 }
 
 #[tokio::test]
@@ -227,7 +284,7 @@ async fn a_book_is_private_under_every_id_it_goes_by() {
         for (tool, asked) in tools.into_iter().flat_map(|tool| [(tool, alias), (tool, work)]) {
             let told = agent.calls(tool, &json!({"book_id": asked})).await;
             let error = &told["structuredContent"]["error"];
-            assert_eq!(error, "book_private_from_ai", "{tool} {asked} with {hidden} private");
+            assert_eq!(error, "book_not_found", "{tool} {asked} with {hidden} private");
         }
         let notes = agent.calls("list_highlights", &json!({})).await;
         assert_eq!(notes["structuredContent"]["highlights"], json!([]));
@@ -303,15 +360,34 @@ async fn a_running_turn_loses_its_book_at_the_next_call_of_any_tool() {
     let told = turn_calls(&world, &token, "read_passage", &json!({})).await;
     assert!(told.to_string().contains("Zyra"), "{told}");
     hide(&world, OTHER_BOOK);
+    let never = mint(&world, Some("never-was"), &thread, "never");
     for tool in every_turn_tool() {
         for arguments in turns_ways(tool) {
             let told = turn_calls(&world, &token, tool, &arguments).await;
-            assert_eq!(
-                told["structuredContent"]["error"], "book_private_from_ai",
-                "{tool}: {told}"
-            );
             tells_nothing(tool, &told.to_string());
+            if ["read_passage", "read_conversation"].contains(&tool) {
+                assert_eq!(told["structuredContent"]["error"], "book_not_found", "{tool}: {told}");
+            } else {
+                let expected = turn_calls(&world, &never, tool, &arguments).await;
+                assert_eq!(told, expected, "{tool} {arguments}");
+            }
         }
+    }
+}
+
+#[tokio::test]
+async fn a_chat_about_another_book_hears_the_same_of_a_private_id_as_of_any_other() {
+    let world = library();
+    let thread = world.chat(ANN).await;
+    hide(&world, OTHER_BOOK);
+    let token = mint(&world, Some(BOOK), &thread, "other");
+    for tool in ["list_chapters", "recap", "list_notes", "list_chats"] {
+        let mut answers = Vec::new();
+        for id in [OTHER_BOOK, "never-was"] {
+            answers.push(turn_calls(&world, &token, tool, &json!({"book_id": id})).await);
+        }
+        assert_eq!(answers[0]["structuredContent"]["error"], "book_not_in_turn", "{tool}");
+        assert_eq!(answers[0], answers[1], "{tool}");
     }
 }
 

@@ -97,7 +97,6 @@
       "note_not_found": "There's no such note, or it's in a book this reader can't see or keeps private from AI.",
       "passage_not_read": "That text is past what the reader has read, or they haven't opened the book yet. Agents only see text the reader has read.",
       "passage_allowance_used": "This token has quoted as much of this book as it may for today. Try again tomorrow.",
-      "book_private_from_ai": "The reader keeps this book private from AI, so agents get nothing about it.",
       "agent_changes_off": "This token can't make changes. The reader can turn on Allow changes for it in WordPerch's Settings.",
       "reading_place_required": "The reader has no saved place in this book yet. Give a quote to bookmark instead.",
       "invalid_passage": "That section or range doesn't exist in this book. Use get_book for the sections.",
