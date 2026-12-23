@@ -43,6 +43,8 @@ let compatible = false;
 try { compatible = sessionStorage.getItem('wordperch.compatible') === '1'; } catch (_) {}
 const config = {
   canvasKitBaseUrl: 'canvaskit/',
+  // Letters of other scripts come from this server, one small file at a time, when a page first needs them.
+  fontFallbackBaseUrl: 'letters/@LETTERS@/',
   canvasKitForceCpuOnly: webKit,
   forceSingleThreadedSkwasm: webKit,
   wasmAllowList: { webkit: webKit && webKitWasm() },
