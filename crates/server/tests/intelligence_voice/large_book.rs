@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use wordperch_intelligence::Intelligence;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::rules::book_tools;
+use wordperch_intelligence_api::rules::brief::{Near, brief};
 use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_server::Domains;
 
@@ -140,4 +141,12 @@ async fn how_long_the_books_tools_take_on_a_large_book() {
     });
     timed("xray, a first name", || book_tools::xray(&scope, "Wren").unwrap());
     timed("xray, a full name", || book_tools::xray(&scope, &two).unwrap());
+    let near = Near {
+        at: scope.passages.len() - 1,
+        chapters: whole(CHAPTERS).try_into().unwrap(),
+    };
+    let told = timed("the brief a call opens with", || {
+        brief(&scope, near, "The Lighthouse").unwrap()
+    });
+    eprintln!("the brief holds {} characters", told.chars().count());
 }

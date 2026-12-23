@@ -150,7 +150,7 @@ async fn signing_out_takes_a_waiting_home_with_it() {
         began.elapsed() < Duration::from_secs(1),
         "it doesn't wait for the home to expire"
     );
-    assert!(world.engine.volumes().is_empty());
+    assert_eq!(world.engine.volumes(), Vec::<String>::new());
 }
 
 #[tokio::test]
@@ -159,7 +159,6 @@ async fn a_home_that_cannot_be_filled_is_replaced() {
     world.link().await;
     readied(&world).await;
     world.engine.queue(&id("wp/prepare:test"), Transcript::new(1));
-    world.engine.queue(&world.image, conversation());
     over(connected(&world).await).await;
     assert_eq!(count(&world, "POST /volumes/create"), 2);
     assert_eq!(world.engine.containers(), 0, "the container that waited for it is gone");

@@ -44,6 +44,7 @@ use wordperch_testkit::engine::{FakeEngine, Transcript};
 use wordperch_testkit::turns::OneTurn;
 use wordperch_voice_api::VoiceAgent;
 
+pub(crate) const BRIEF: &str = "The Lighthouse\nThey are at chapter 1, of 1 chapters.";
 pub(crate) const PASSAGE: &str = "Jory keeps the key to the lighthouse, and nobody else knows where it hangs.";
 pub(crate) const THREAD: &str = "thread-voice";
 
@@ -369,6 +370,7 @@ impl World {
         let (read, ahead) = self.store.read(read).unwrap();
         Talk {
             read: Some(read),
+            brief: Some(BRIEF.into()),
             ahead,
             shows: true,
             thinks: true,
@@ -395,6 +397,7 @@ impl World {
             title: "The Lighthouse".into(),
             passage: PASSAGE.into(),
             read: None,
+            brief: None,
             ahead: Ahead::default(),
             saves: None,
             thread: None,

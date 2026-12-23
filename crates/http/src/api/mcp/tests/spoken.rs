@@ -222,10 +222,7 @@ impl<W: Stage> Spoken<W> {
         let (read, ahead) = book.map(|book| (scope(world.db(), book), ahead(world.db()))).unzip();
         let place = read.as_ref().and_then(|read| read.up_to);
         let past = match &asked {
-            Some(asked) => {
-                let past = Box::pin(chat::past(world.api(), "r1", asked, place, &agent));
-                past.await.ok()
-            }
+            Some(asked) => Box::pin(chat::past(world.api(), "r1", asked, place, &agent)).await.ok(),
             None => None,
         };
         assert_eq!(past.is_some(), asked.is_some());
@@ -244,6 +241,7 @@ impl<W: Stage> Spoken<W> {
             title: book.map_or_else(String::new, |_| "The Lantern".into()),
             passage: String::new(),
             read,
+            brief: None,
             ahead: ahead.unwrap_or_default(),
             saves,
             thread,
