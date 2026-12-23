@@ -75,7 +75,6 @@ class ResumeStrip extends ShelfPlayer {
       preview: ReadingStill(session, spot, key: ObjectKey(spot)),
       dismiss: dismiss,
       child: GlassSurface.dock(
-        captioned: true,
         child: SizedBox(
           height: PortraitDock.height,
           child: Row(

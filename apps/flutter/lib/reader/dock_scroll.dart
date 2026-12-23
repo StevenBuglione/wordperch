@@ -10,6 +10,9 @@ class DockScroll extends StatefulWidget {
   static DockScrollState of(BuildContext context) =>
       context.findAncestorStateOfType<DockScrollState>()!;
 
+  static DockScrollState? maybeOf(BuildContext context) =>
+      context.findAncestorStateOfType<DockScrollState>();
+
   static Widget content(Widget child) =>
       Builder(builder: (context) => of(context).observe(context, child));
 

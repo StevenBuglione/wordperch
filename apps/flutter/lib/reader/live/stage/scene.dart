@@ -20,6 +20,7 @@ class LiveScene extends StatefulWidget {
     required this.captions,
     required this.open,
     required this.book,
+    required this.over,
     required this.under,
     this.cover,
     super.key,
@@ -29,7 +30,7 @@ class LiveScene extends StatefulWidget {
   final bool captions;
   final ValueChanged<StageEvent> open;
   final Rect book;
-  final double under;
+  final double over, under;
   final ImageProvider? cover;
 
   @override
@@ -175,6 +176,7 @@ class _LiveSceneState extends State<LiveScene>
               clipBehavior: Clip.none,
               children: [
                 Positioned.fill(
+                  top: -widget.over,
                   bottom: -widget.under - StageFootnote.height,
                   child: IgnorePointer(
                     ignoring: picture != null,
@@ -185,6 +187,7 @@ class _LiveSceneState extends State<LiveScene>
                           ? SpokenWords(
                               run,
                               look,
+                              over: widget.over,
                               under: widget.under + StageFootnote.height,
                             )
                           : null,

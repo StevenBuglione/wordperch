@@ -19,7 +19,7 @@ enum Destination {
     Destination.library => words.appTabLibrary,
     Destination.series => words.appTabSeries,
     Destination.authors => words.appTabAuthors,
-    Destination.ask => words.appTabAsk,
+    Destination.ask => words.appTabChats,
     Destination.notebook => words.appTabNotes,
   };
   static Destination byId(String id) =>

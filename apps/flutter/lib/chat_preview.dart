@@ -9,20 +9,28 @@ import 'data/device_storage.dart';
 import 'data/reading_settings.dart';
 import 'domain/chat_attachment.dart';
 import 'reader/application.dart';
+import 'reader/chats/page.dart';
+import 'reader/chats/room_page.dart';
+import 'reader/chats/rooms.dart';
+import 'reader/chats/search.dart';
+import 'reader/chats/stage.dart';
 import 'reader/composer/desk.dart';
 import 'reader/composer/dock.dart';
 import 'reader/composer/extras.dart';
-import 'reader/composer/page.dart';
 import 'reader/device_style.dart';
+import 'reader/dock_scroll.dart';
 import 'reader/listen_view.dart';
 import 'reader/live/talk.dart';
+import 'reader/reading_spot.dart';
 import 'reader/voice/live.dart';
 import 'reader/voice/talk.dart';
 import 'reader/workspace_control.dart';
 import 'speech/speaker.dart';
 import 'speech/speech_input.dart';
+import 'studio/chat_preview/chats.dart';
 import 'studio/chat_preview/frame.dart';
 import 'studio/chat_preview/live.dart';
+import 'studio/chat_preview/project.dart';
 import 'studio/chat_preview/server.dart';
 import 'studio/chat_preview/speech.dart';
 import 'studio/chat_preview/stage/books.dart';
@@ -46,13 +54,14 @@ Future<void> _start() async {
     'welcomed': '1',
     'ui.language': 'en',
     if (query.containsKey('met')) 'live.met': '1',
-    if (query['theme'] == 'paper') 'mode': 'PAPER',
+    if (query['theme'] case final theme?) 'mode': theme.toUpperCase(),
   });
   await storage.isolate(() async {
     WidgetsFlutterBinding.ensureInitialized();
     final style = DeviceStyle(await ReadingSettings.open(null));
     final library = StudioLibrary('standard');
-    final server = ChatPreviewState();
+    final server = ChatPreviewState()
+      ..change(slow: query['state'] == 'loading');
     late final ChatPreviewClient client;
     final look = PreviewLook(
       width: double.tryParse(query['w'] ?? '') ?? 402,
@@ -108,7 +117,9 @@ Future<void> _start() async {
       ),
     );
     await steps.settled();
-    if (query['state'] case final String name) await steps.show(name);
+    if (query['state'] case final String name when name != 'loading') {
+      await steps.show(name);
+    }
     final show = Zone.current.bindUnaryCallback<Future<void>, String>(
       steps.show,
     );
@@ -139,8 +150,27 @@ class PreviewSteps {
   final PreviewLook look;
   StagedConversation? staged;
   String? script;
+  ReadingSpot? _spot;
 
   static const names = {
+    'chats': 'Chats',
+    'return': 'Chats, with a draft',
+    'begun': 'Chats, with an unsent new chat',
+    'space': 'A book’s space',
+    'known': 'What WordPerch remembers',
+    'learned': 'Something new is remembered',
+    'space-new': 'A book without chats',
+    'space-loading': 'A book, slow connection',
+    'space-offline': 'A book, offline',
+    'space-failed': 'A book that won’t load',
+    'space-off': 'A book with AI off',
+    'search': 'Search chats',
+    'one': 'One chat',
+    'idle': 'Chats, no book being read',
+    'long': 'A longer conversation',
+    'loading': 'Slow connection',
+    'none': 'No chats yet',
+    'project': 'A project',
     'new': 'New chat',
     'conversation': 'A conversation',
     'answering': 'Answering',
@@ -201,16 +231,27 @@ class PreviewSteps {
     (title: 'Reduced motion', run: () => look.change(still: !look.still)),
   ];
 
-  ChatDesk? get desk {
-    ChatDesk? found;
-    void visit(Element element) {
-      if (element.widget case final ChatPage page) found = page.desk;
-      if (found == null) element.visitChildren(visit);
-    }
+  ChatStage? get stage => _find(
+    (element) => element.widget is ChatStage,
+    (element) => element.widget as ChatStage,
+  );
 
-    root.currentContext?.visitChildElements(visit);
-    return found;
-  }
+  ChatDesk? get desk => stage?.rooms.desk;
+
+  ChatSearch? get search => _find(
+    (element) => element.widget is ChatsPage,
+    (element) => ((element as StatefulElement).state as ChatsPageState).search,
+  );
+
+  void _unfold() => _find(
+    (element) => element.widget is DockScroll,
+    (element) => (element as StatefulElement).state as DockScrollState,
+  )?.reset();
+
+  void _enter(ChatRoom room) => _find(
+    (element) => element.widget is ChatStage,
+    (element) => (element as StatefulElement).state as ChatStageState,
+  )?.enter(room);
 
   T? _find<T>(bool Function(Element element) wanted, T Function(Element) take) {
     T? found;
@@ -305,7 +346,7 @@ class PreviewSteps {
       workspace?.showChat();
       chat
         ..clear()
-        ..fresh(own);
+        ..begin(own);
       chat.focus.unfocus();
       client.speaker = stageScripts[name]!.turns ? 'home' : 'chatgpt';
       client.allow(yes: true);
@@ -368,16 +409,120 @@ class PreviewSteps {
     workspace?.showChat();
     if (chat.chat.responding) await chat.chat.stop();
     chat.focus.unfocus();
+    final host = _find((element) => element.widget is ChatStage, (e) => e);
+    if (host != null) Navigator.of(host).popUntil((route) => route.isFirst);
     if (server.offline || !server.connected) {
       server.change(offline: false, connected: true);
       chat.reachable = true;
       await chat.chat.refreshModels();
     }
+    server.change(slow: name.endsWith('loading'), fails: false);
+    client.memory.turnOff('test', off: false);
+    server.history = switch (name) {
+      'none' || 'space-new' => SampleHistory.none,
+      'one' => SampleHistory.one,
+      _ => SampleHistory.many,
+    };
+    final session = chat.session;
+    _spot ??= session.readingSpot.value;
+    if (session.readingSpot.value == null) session.rememberReading(_spot);
     chat.clear();
+    if (search?.open ?? false) search?.stop();
+    _unfold();
+    if (name == 'return') {
+      stage?.rooms.leave();
+      stage?.toggleHistory(false);
+      await chat.open('crossing');
+      chat.write('Is the ferryman lying about the lower gate?');
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+    }
+    if (name == 'begun') {
+      stage?.rooms.leave();
+      stage?.toggleHistory(false);
+      chat
+        ..begin(
+          CatalogBook.fromJson({
+            'id': 'test',
+            'title': 'The River Gate',
+            'library': '',
+          }),
+        )
+        ..write('Is the ferryman lying about the lower gate?');
+      await chat.open('estuary');
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+    }
+    final page = stage!;
+    final rooms = page.rooms..leave();
+    final list = const {
+      'chats',
+      'return',
+      'begun',
+      'space',
+      'space-new',
+      'space-loading',
+      'space-offline',
+      'space-failed',
+      'space-off',
+      'known',
+      'learned',
+      'search',
+      'one',
+      'idle',
+      'loading',
+      'none',
+      'project',
+    }.contains(name);
+    if (page.history != list) page.toggleHistory(list);
+    rooms.fromList = false;
+    if (list) {
+      await rooms.load();
+      for (final sample in sampleChats) {
+        rooms.mark(sample.id, unread: sample.unread);
+      }
+      chat.writing.value = false;
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+    }
     if (!name.toLowerCase().endsWith('listening')) {
       workspace?.stopListening();
     }
     switch (name) {
+      case 'chats' || 'return' || 'begun' || 'one' || 'none' || 'loading':
+        break;
+      case 'idle':
+        chat.session.rememberReading(null);
+      case 'long':
+        await chat.open('estuary');
+      case 'search':
+        search
+          ?..start()
+          ..field.text = 'water';
+      case 'space' || 'space-loading':
+        _enter(const BookRoom('test', 'The River Gate'));
+      case 'space-new':
+        _enter(const BookRoom('v6', 'The Watchmaker'));
+      case 'space-offline':
+        server.change(offline: true);
+        chat.reachable = false;
+        _enter(const BookRoom('test', 'The River Gate'));
+      case 'space-failed':
+        server.change(fails: true);
+        _enter(const BookRoom('test', 'The River Gate'));
+      case 'space-off':
+        client.memory.turnOff('test', off: true);
+        _enter(const BookRoom('test', 'The River Gate'));
+      case 'learned':
+        _enter(const BookRoom('test', 'The River Gate'));
+        await Future<void>.delayed(const Duration(milliseconds: 1400));
+        client.learn();
+      case 'known':
+        _enter(const BookRoom('test', 'The River Gate'));
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+        _find(
+          (element) => element.widget is RoomPage,
+          (element) => (element as StatefulElement).state as RoomPageState,
+        )?.showWhatIsKnown();
+      case 'project':
+        _enter(const SampleProject());
       case 'talk':
         chat.fresh();
         talk();

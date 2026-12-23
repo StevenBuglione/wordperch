@@ -11,6 +11,7 @@ import 'i18n/language.dart';
 import 'library_session.dart';
 import 'note_list.dart';
 import 'notebook_index.dart';
+import 'page_top.dart';
 
 class NoteSearch extends StatelessWidget {
   const NoteSearch(this.index, this.search, this.find, {super.key});
@@ -277,6 +278,69 @@ class NoteBrowser extends StatelessWidget {
         ),
       ),
     );
+    final choices = Row(
+      spacing: tv ? 14 : 8,
+      children: [
+        if (multiple)
+          filter(index.book ?? w.notesAllBooks, true, index.source != null),
+        filter(
+          filterLabel(w, index.filter),
+          false,
+          index.filter != NoteFilter.all,
+        ),
+        if (index.pins.ids.isNotEmpty || index.filter == NoteFilter.pinned)
+          circle(
+            index.filter == NoteFilter.pinned
+                ? w.notesShowAll
+                : w.notesShowPinned,
+            Icons.bookmark_border,
+            () => index.narrow(
+              index.filter == NoteFilter.pinned
+                  ? NoteFilter.all
+                  : NoteFilter.pinned,
+              index.source,
+            ),
+            primary: index.filter == NoteFilter.pinned,
+            size: tv ? 62 : 44,
+          )
+        else if (!multiple)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: text(
+              w.notesResultsCount(count, count),
+              tv ? 24 : 15,
+              color: muted,
+              lines: 1,
+            ),
+          ),
+      ],
+    );
+    Widget notes(Widget? above) => NoteList(
+      index,
+      open,
+      session: session,
+      chosen: chosen,
+      leading: waiting == 0 && reviews == 0 && above == null
+          ? leading
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ?above,
+                if (reviews > 0)
+                  text(
+                    w.notesReviewsWaiting(reviews, reviews),
+                    tv ? 23 : 14,
+                    color: muted,
+                  ),
+                if (waiting > 0)
+                  text(w.notesNotesWaiting(waiting, waiting), 14, color: muted),
+                ?leading,
+              ],
+            ),
+      selected: split ? focus : null,
+      onHover: tv ? peek : null,
+    );
+    if (PageTop.of(context) != null) return notes(choices);
     return LayoutBuilder(
       builder: (context, box) {
         final small = box.maxHeight < (tv ? 320 : 185);
@@ -285,79 +349,8 @@ class NoteBrowser extends StatelessWidget {
           spacing: tv ? 14 : 8,
           children: [
             if (search != null && box.maxHeight >= 66) search!,
-            if (!small)
-              Row(
-                spacing: tv ? 14 : 8,
-                children: [
-                  if (multiple)
-                    filter(
-                      index.book ?? w.notesAllBooks,
-                      true,
-                      index.source != null,
-                    ),
-                  filter(
-                    filterLabel(w, index.filter),
-                    false,
-                    index.filter != NoteFilter.all,
-                  ),
-                  if (index.pins.ids.isNotEmpty ||
-                      index.filter == NoteFilter.pinned)
-                    circle(
-                      index.filter == NoteFilter.pinned
-                          ? w.notesShowAll
-                          : w.notesShowPinned,
-                      Icons.bookmark_border,
-                      () => index.narrow(
-                        index.filter == NoteFilter.pinned
-                            ? NoteFilter.all
-                            : NoteFilter.pinned,
-                        index.source,
-                      ),
-                      primary: index.filter == NoteFilter.pinned,
-                      size: tv ? 62 : 44,
-                    )
-                  else if (!multiple)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: text(
-                        w.notesResultsCount(count, count),
-                        tv ? 24 : 15,
-                        color: muted,
-                        lines: 1,
-                      ),
-                    ),
-                ],
-              ),
-            Expanded(
-              child: NoteList(
-                index,
-                open,
-                session: session,
-                chosen: chosen,
-                leading: waiting == 0 && reviews == 0
-                    ? leading
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (reviews > 0)
-                            text(
-                              w.notesReviewsWaiting(reviews, reviews),
-                              tv ? 23 : 14,
-                              color: muted,
-                            ),
-                          if (waiting > 0)
-                            text(
-                              w.notesNotesWaiting(waiting, waiting),
-                              14,
-                              color: muted,
-                            ),
-                          ?leading,
-                        ],
-                      ),
-                selected: split ? focus : null,
-                onHover: tv ? peek : null,
-              ),
-            ),
+            if (!small) choices,
+            Expanded(child: notes(null)),
           ],
         );
       },

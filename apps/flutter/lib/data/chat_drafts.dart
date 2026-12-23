@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../domain/chat_attachment.dart';
+import '../domain/chat_draft.dart';
 import 'api.dart';
 import 'offline/storage.dart';
 
@@ -8,8 +8,13 @@ class ChatDrafts {
   ChatDrafts(this.store, this.owner);
   final QueueStore? store;
   final String owner;
-  static const _key = 'chat.drafts';
+  static const _key = 'chat.drafts', _place = 'chat.place';
   Map<String, ChatDraft> _drafts = const {};
+  String? _last, _next;
+  final _waiting = <String, ChatDraft>{}, _held = <String, ChatDraft>{};
+  Future<void>? _writing;
+
+  Map<String, ChatDraft> get all => {..._drafts, ..._held, ..._waiting};
 
   static Map<String, ChatDraft> decode(String? raw) {
     if (raw == null) return const {};
@@ -32,26 +37,65 @@ class ChatDrafts {
         });
 
   Future<ChatDraft?> read(String thread) async {
+    final waiting = _waiting[thread] ?? _held[thread];
+    if (waiting != null) return waiting.empty ? null : waiting;
     await _access((_) {});
-    return _drafts[thread];
+    return _waiting[thread] ?? _drafts[thread];
   }
 
-  Future<void> keep(String thread, ChatDraft draft) => _access((bucket) {
-    _drafts = keepDraft(_drafts, thread, draft);
-    bucket?[_key] = encode(_drafts);
-  });
+  Future<String?> place() async {
+    await _access((_) {});
+    return _next ?? _last;
+  }
 
-  Future<void> _access(void Function(Map<String, String?>? bucket) use) async {
+  Future<void> keep(String thread, ChatDraft draft, {String? place}) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final next = draft.stamped(all[thread], now);
+    _waiting
+      ..remove(thread)
+      ..[thread] = next;
+    if (place != null) _next = place;
+    return _writing ??= _drain().whenComplete(() => _writing = null);
+  }
+
+  Future<void> _drain() async {
+    while (_waiting.isNotEmpty) {
+      final batch = {..._held, ..._waiting};
+      final place = _next;
+      final kept = await _access((bucket) {
+        for (final MapEntry(:key, :value) in batch.entries) {
+          _drafts = keepDraft(_drafts, key, value);
+        }
+        bucket?[_key] = encode(_drafts);
+        if (place != null) bucket?[_place] = _last = place;
+      });
+      _waiting.removeWhere((key, value) => identical(batch[key], value));
+      _held.clear();
+      if (!kept) {
+        _held.addAll(batch);
+      } else if (_next == place) {
+        _next = null;
+      }
+    }
+  }
+
+  Future<bool> _access(void Function(Map<String, String?>? bucket) use) async {
     final storage = store;
-    if (storage == null) return use(null);
+    if (storage == null) {
+      use(null);
+      return true;
+    }
+    var mine = false;
     try {
-      await storage.access(['notes.lastReader', _key], (bucket) {
-        final mine = bucket['notes.lastReader'] == owner;
+      await storage.access(['notes.lastReader', _key, _place], (bucket) {
+        mine = bucket['notes.lastReader'] == owner;
         _drafts = mine ? decode(bucket[_key]) : const {};
+        _last = mine ? bucket[_place] : null;
         use(mine ? bucket : null);
       });
+      return mine;
     } on Object catch (_) {
-      use(null);
+      return false;
     }
   }
 }

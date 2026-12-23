@@ -284,7 +284,7 @@
     <string name="reader_xray_strip_description">⟦Ṁéñţîöñš ƀý çĥåþţéŕ, Çĥåþţéŕš 1 ţö %1$d ŏñé ţŵŏ ţĥ⟧</string>
     <string name="reader_xray_chapter_here">⟦Çĥåþţéŕ %1$d, ŵĥéŕé ýöû åŕé ŏñé ţŵŏ⟧</string>
     <string name="reader_xray_catch_up_title">⟦Х-Ŕåý çöʋéŕš ŵĥåţ ýöû'ʋé ŕéåđ îñ ŴöŕđÞéŕçĥ ŏñé ţŵŏ ţĥŕéé⟧</string>
-    <string name="reader_xray_catch_up_body">⟦Ýöûŕ þļåçé îš ƒûŕţĥéŕ öñ. Îƒ ýöû ŕéåđ ţĥé þåŕţ ƀéƒöŕé îţ šöɱéŵĥéŕé éļšé, çöûñţ îţ åš ŕéåđ šö Х-Ŕåý, Åšķ åñđ šéåŕçĥ îñçļûđé îţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥ⟧</string>
+    <string name="reader_xray_catch_up_body">⟦Ýöûŕ þļåçé îš ƒûŕţĥéŕ öñ. Îƒ ýöû ŕéåđ ţĥé þåŕţ ƀéƒöŕé îţ šöɱéŵĥéŕé éļšé, çöûñţ îţ åš ŕéåđ šö Х-Ŕåý, çĥåţš åñđ šéåŕçĥ îñçļûđé îţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥ⟧</string>
     <string name="reader_xray_counting">⟦Çöûñţîñĝ… ŏñé⟧</string>
     <string name="reader_xray_count_up">⟦Çöûñţ ûþ ţö ɱý þļåçé ŏñé ţŵ⟧</string>
     <string name="reader_xray_count_failed">⟦Çöûļđñ'ţ çöûñţ îţ. %1$s ŏñé ţŵ⟧</string>

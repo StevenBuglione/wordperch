@@ -42,12 +42,13 @@ class NotebookPage extends StatefulWidget {
     this.ask,
     this.details,
     this.inspect,
+    this.busy,
     this.library,
     this.hasBook = false,
     super.key,
   });
   final BookAction? read, details;
-  final ValueChanged<bool>? inspect;
+  final ValueChanged<bool>? inspect, busy;
   final VoidCallback? library;
   final bool hasBook;
   final void Function(CatalogBook, String, String?)? visit;
@@ -64,7 +65,7 @@ class NotebookPageState extends State<NotebookPage> {
   String? selected;
   bool hideList = false;
   bool browsing = false;
-  bool _inspect = false;
+  bool _inspect = false, _busy = false;
   Set<String>? chosen;
   void choose(Json item) {
     final n = index.catalog.byId[item['id']];
@@ -109,6 +110,14 @@ class NotebookPageState extends State<NotebookPage> {
     _inspect = value;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _inspect == value) widget.inspect?.call(value);
+    });
+  }
+
+  void updateBusy(bool value) {
+    if (value == _busy) return;
+    _busy = value;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _busy == value) widget.busy?.call(value);
     });
   }
 
@@ -459,6 +468,7 @@ class NotebookPageState extends State<NotebookPage> {
       final single = !split && detail;
       final collapsible = split && !tv && chosen == null && focus != null;
       updateChrome(single);
+      updateBusy(single || chosen != null);
       final empty =
           index.catalog.entries.isEmpty &&
           !index.loading &&
@@ -509,6 +519,8 @@ class NotebookPageState extends State<NotebookPage> {
           hideList: collapsible && hideList,
           split: split && !recent,
           single: single,
+          held: !recent || chosen != null,
+          inset: searching ? 6 : 18,
           toolbar: NotesToolbar(
             index,
             recent: recent && chosen == null,

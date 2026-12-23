@@ -54,7 +54,7 @@ Tests use stand-in providers with synthetic tokens. No real provider or account 
 - [`providers_readers.rs`](../../../crates/intelligence/tests/providers_readers.rs): sign-ins belong to one reader and expire, and a QR reference is redeemed once, by the same reader.
 - [`providers_codex.rs`](../../../crates/server/tests/intelligence_providers_codex.rs): a device sign-in connects the reader, a waiting sign-in holds the reader's step until cancelled, the device prompt is read only from OpenAI's hosts, a refreshed sign-in is written back only for the same account, and a refused sign-in asks the reader to sign in again.
 - `DeviceSignIn::problems` in the provider contract kit ([`declaration.rs`](../../../crates/testkit/src/provider/declaration.rs)) refuses device sign-in endpoints off their host or over http, and a declaration with both or neither of a client id and a registration endpoint.
-- [`reader_accounts_test.dart`](../../../apps/flutter/test/reader_accounts_test.dart) checks each device's connection sheet and its states in the Flutter client.
+- No automated test covers the connection sheet in the Flutter client since the screen tests were removed on December 22, 2026. Check it in WordPerch Studio.
 
 The generic device-code route for a declared provider, with one-time client registration and the refresh sweep, is not in the current server. Codex runs its own device sign-in.
 
@@ -82,7 +82,7 @@ The generic device-code route for a declared provider, with one-time client regi
   - a wrong code ends the sign-in;
   - the owner's session is refused;
   - the TV may only show a QR code, which only its reader's phone redeems, once and in time.
-- **Screens.** The Flutter account tests ([`reader_accounts_test.dart`](../../../apps/flutter/test/reader_accounts_test.dart)) check the connection sheet and its wording on each device size.
+- **Screens.** No automated test covers the connection sheet since the screen tests were removed on December 22, 2026. Check it and its wording in WordPerch Studio on each device size.
 
 ## Still to do
 

@@ -18,7 +18,7 @@ use wordperch_agents::images::{ImageFacts, ImageUpdate, MemoryLedger, ProgramSou
 use wordperch_agents::recipes::book::{Recipes, Trust};
 use wordperch_agents::recipes::document::Addresses;
 use wordperch_agents::runs::AgentRuns;
-use wordperch_agents::runtime::AgentRuntime;
+use wordperch_agents::runtime::{AgentRuntime, Installation};
 use wordperch_agents::service::Engines;
 use wordperch_agents::sha256;
 use wordperch_agents::updates::HarnessPlan;
@@ -135,7 +135,7 @@ async fn installed(program_sha256: &str) -> World {
     let recipes = Recipes::open(lab.dir.path(), trust).allowing_loopback_for_tests();
     let engine = FakeEngine::start(lab.dir.path()).unwrap();
     let status = Engines::at(vec![EngineSocket::private(engine.socket())]).detect().await;
-    let runtime = AgentRuntime::new(status, &[7u8; 32]).unwrap();
+    let runtime = AgentRuntime::new(status, &[7u8; 32], &Installation::named("test").unwrap()).unwrap();
     let images = RecipeImages::new(runtime.clone(), Arc::new(MemoryLedger::default()), BTreeSet::new())
         .trusting(Arc::new(|_| true));
     let trust_store = lab.dir.path().join("trust.crt");

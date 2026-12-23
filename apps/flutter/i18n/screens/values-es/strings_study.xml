@@ -38,7 +38,7 @@
     <string name="study_read_ahead">¿Leíste más en otro sitio?</string>
     <string name="study_more_to_read">Falta un poco más por leer</string>
     <string name="study_history_failed">No se pudo actualizar tu historial de lectura. Inténtalo de nuevo cuando tengas conexión.</string>
-    <string name="study_ahead_message">Tu posición guardada va por delante de tu historial de lectura. Si has leído todo hasta ahí, puedes contar esas páginas para los resúmenes, los cuestionarios y Preguntar.</string>
+    <string name="study_ahead_message">Tu posición guardada va por delante de tu historial de lectura. Si has leído todo hasta ahí, puedes contar esas páginas para los resúmenes, los cuestionarios y los chats.</string>
     <string name="study_unable_finish">No se pudo terminar este repaso.</string>
     <string name="study_restore_review">Recuperar repaso</string>
     <string name="study_continue_reading">Seguir leyendo</string>
@@ -137,7 +137,7 @@
     <!-- Ask -->
     <string name="study_ask_unreachable">No se pudo conectar con tu servidor</string>
     <string name="study_ask_open_book">Abre un libro para preguntar sobre él</string>
-    <string name="study_ask_open_book_detail">Preguntar responde a preguntas sobre el libro que estás leyendo, a partir de las páginas que has leído.</string>
+    <string name="study_ask_open_book_detail">Un chat responde a preguntas sobre el libro que estás leyendo, a partir de las páginas que has leído.</string>
     <string name="study_go_to_library">Ir a tu biblioteca</string>
     <string name="study_ask_about">Preguntar sobre %1$s</string>
     <string name="study_ask_about_this_book">Preguntar sobre este libro</string>

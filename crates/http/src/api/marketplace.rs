@@ -22,7 +22,7 @@ use super::plugins::{Plugins, owner_only, source_owner, source_request};
 use super::support::{error, private, private_json, query};
 use crate::Services;
 
-pub(super) use adoption::{adopt, adopt_signed_in, connected_programs, providers};
+pub(super) use adoption::{adopt, adopt_signed_in, connected_programs, providers, readers};
 pub(super) use install::{claim, connect};
 pub(super) use updates::Updating;
 

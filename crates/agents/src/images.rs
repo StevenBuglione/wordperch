@@ -11,7 +11,7 @@ use crate::cache::Supply;
 use crate::progress::{Cancelled, Install, Phase};
 use crate::recipes::ImageRecipe;
 use crate::recipes::book::SignedRecipe;
-use crate::runtime::{AgentRuntime, ImageBuild};
+use crate::runtime::{AgentRuntime, CLAIMED, ImageBuild, Released};
 use crate::sandbox::AGENT_USER;
 use crate::supervisor::BoxFuture;
 use crate::tar::TarEntry;
@@ -419,8 +419,10 @@ impl RecipeImages {
         labels.insert(VERSION_LABEL.into(), recipe.version.clone());
         labels.insert(REVISION_LABEL.into(), recipe.revision.clone());
         labels.insert(SHA256_LABEL.into(), recipe.sha256.clone());
+        labels.insert(CLAIMED.into(), "1".into());
         let from = recipe.base_image.clone().unwrap_or_else(|| "scratch".into());
-        self.runtime
+        let image = self
+            .runtime
             .build_image(ImageBuild {
                 tag: &recipe.tag(),
                 files: &plan.files,
@@ -430,7 +432,11 @@ impl RecipeImages {
                 from: &from,
             })
             .await
-            .map_err(|e| unbuilt(e.message()))
+            .map_err(|e| unbuilt(e.message()))?;
+        if self.tidies {
+            self.runtime.claim(&image).await.map_err(|e| unbuilt(e.message()))?;
+        }
+        Ok(image)
     }
 
     fn follow(&self, recipe: &ImageRecipe, entry: Option<LedgerEntry>) {
@@ -518,7 +524,8 @@ impl RecipeImages {
             return;
         }
         let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
-        while !self.runtime.remove_image(image).await.unwrap_or(true) && tokio::time::Instant::now() < deadline {
+        while matches!(self.runtime.release(image).await, Ok(Released::Busy)) && tokio::time::Instant::now() < deadline
+        {
             tokio::time::sleep(Duration::from_millis(250)).await;
         }
     }
@@ -556,8 +563,15 @@ impl RecipeImages {
             return;
         }
         for image in self.runtime.images(PROGRAM_LABEL, program).await.unwrap_or_default() {
-            if !keep.contains(&image.as_str()) {
-                drop(self.runtime.remove_image(&image).await);
+            if keep.contains(&image.as_str()) {
+                continue;
+            }
+            if let Ok(Released::MaybeUsedElsewhere) = self.runtime.release(&image).await {
+                tracing::info!(
+                    program,
+                    image,
+                    "an image built by an earlier WordPerch was kept: another WordPerch server may still use it"
+                );
             }
         }
     }

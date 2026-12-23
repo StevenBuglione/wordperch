@@ -36,7 +36,7 @@
 - TV focus lands on the first choice, then on **Continue** after an answer. Reduce Motion removes the fade.
 - Quiz pages still pass the study quality bar, and the replay scorecard stays at "enable".
 
-**Verification:** `tools/dev/rust-gate check` runs the server's study tests ([`study.rs`](../../../crates/server/tests/intelligence_study.rs)) and the study quality checks. `tools/dev/flutter-review check` runs the Flutter study tests, including [`study_interaction_test.dart`](../../../apps/flutter/test/study_interaction_test.dart) and [`study_test.dart`](../../../apps/flutter/test/study_test.dart). Use synthetic text only.
+**Verification:** `tools/dev/rust-gate check` runs the server's study tests ([`study.rs`](../../../crates/server/tests/intelligence_study.rs)) and the study quality checks. `tools/dev/flutter-review check` runs the Flutter study tests, including [`reader_study_test.dart`](../../../apps/flutter/test/reader_study_test.dart) and [`study_forms_test.dart`](../../../apps/flutter/test/study_forms_test.dart). Use synthetic text only.
 
 ## Later
 

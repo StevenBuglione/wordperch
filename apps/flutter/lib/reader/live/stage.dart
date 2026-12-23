@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/voice_agents.dart';
 import '../../kit.dart';
 import '../../ui/cover_tint.dart';
+import '../../ui/ground.dart';
 import '../../ui/haptics.dart';
 import '../../ui/paper_glow.dart';
 import '../artwork.dart';
@@ -411,6 +412,11 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
                         navigation: true,
                         dim: .1,
                       ),
+                      if (veil > .5)
+                        Grounded(
+                          PlainGround.of(tone.navigationCanvas),
+                          child: const SizedBox.expand(),
+                        ),
                       if (tone == Tones.paper) PaperGlow(tint),
                       ColoredBox(
                         color: tone.navigationCanvas.withValues(

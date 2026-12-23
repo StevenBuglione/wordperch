@@ -135,37 +135,6 @@ class _PhoneListeningGuideState extends State<PhoneListeningGuide> {
     );
   }
 
-  Widget backdrop(BuildContext context, double y) {
-    final tone = Tones.of(context);
-    final solid =
-        AccessScope.opaque(context) ||
-        tone == Tones.contrast ||
-        MediaQuery.highContrastOf(context);
-    final color = tone.navigationCanvas;
-    return Positioned(
-      top: y - 104,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      child: IgnorePointer(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              stops: const [0, .26, 1],
-              colors: [
-                color.withValues(alpha: 0),
-                color.withValues(alpha: solid ? 1 : .56),
-                color.withValues(alpha: solid ? 1 : .8),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget stage(
     BuildContext context,
     EdgeInsets safe,
@@ -175,7 +144,6 @@ class _PhoneListeningGuideState extends State<PhoneListeningGuide> {
   ) {
     return Stack(
       children: [
-        backdrop(context, y),
         Positioned(
           left: 0,
           right: 0,
@@ -185,10 +153,23 @@ class _PhoneListeningGuideState extends State<PhoneListeningGuide> {
         ),
         Positioned(
           top: y,
-          left: safe.left + inset,
-          right: safe.right + inset,
-          bottom: 0,
-          child: _Reveal(widget.child, lift: true),
+          left: safe.left + inset - 8,
+          right: safe.right + inset - 8,
+          bottom: math.max(12, safe.bottom - 14),
+          child: _Reveal(
+            GlassSurface(
+              radius: 30,
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: true,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 9, 14, 0),
+                  child: widget.child,
+                ),
+              ),
+            ),
+            lift: true,
+          ),
         ),
       ],
     );
@@ -332,38 +313,41 @@ class _GuideTransport extends StatelessWidget {
                   if (b.maxHeight >= 56)
                     ListenableBuilder(
                       listenable: player,
-                      builder: (c, _) => Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        spacing: tight ? 0 : 20,
-                        children: [
-                          PhoneTransport(
-                            w.clientPreviousSentence,
-                            TransportMark.previous,
-                            () => player.skip(-1),
-                            mini: true,
-                            size: 28,
+                      builder: (c, _) => GlassSurface.dock(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: tight ? 0 : 14,
+                            children: [
+                              PhoneTransport(
+                                w.clientPreviousSentence,
+                                TransportMark.previous,
+                                () => player.skip(-1),
+                                mini: true,
+                                size: 28,
+                              ),
+                              PhoneTransport(
+                                player.canPause
+                                    ? w.readerPlaybackPause
+                                    : w.settingsPlay,
+                                player.canPause
+                                    ? TransportMark.pause
+                                    : TransportMark.play,
+                                player.toggle,
+                                mini: true,
+                                size: 30,
+                              ),
+                              PhoneTransport(
+                                w.clientNextSentence,
+                                TransportMark.next,
+                                () => player.skip(1),
+                                mini: true,
+                                size: 28,
+                              ),
+                            ],
                           ),
-                          GlassSurface.dock(
-                            child: PhoneTransport(
-                              player.canPause
-                                  ? w.readerPlaybackPause
-                                  : w.settingsPlay,
-                              player.canPause
-                                  ? TransportMark.pause
-                                  : TransportMark.play,
-                              player.toggle,
-                              mini: true,
-                              size: 30,
-                            ),
-                          ),
-                          PhoneTransport(
-                            w.clientNextSentence,
-                            TransportMark.next,
-                            () => player.skip(1),
-                            mini: true,
-                            size: 28,
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                 ],

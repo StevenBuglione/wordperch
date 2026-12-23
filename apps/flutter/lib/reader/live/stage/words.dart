@@ -9,10 +9,16 @@ import '../../../ui/stage/look.dart';
 import 'run.dart';
 
 class SpokenWords extends StatefulWidget {
-  const SpokenWords(this.run, this.look, {required this.under, super.key});
+  const SpokenWords(
+    this.run,
+    this.look, {
+    required this.over,
+    required this.under,
+    super.key,
+  });
   final StageRun run;
   final StageLook look;
-  final double under;
+  final double over, under;
 
   @override
   State<SpokenWords> createState() => _SpokenWordsState();
@@ -42,7 +48,8 @@ class _SpokenWordsState extends State<SpokenWords> {
           whole is! RenderBox) {
         return;
       }
-      final top = box.localToGlobal(Offset.zero, ancestor: whole).dy;
+      final top =
+          box.localToGlobal(Offset.zero, ancestor: whole).dy - widget.over;
       final foot = top + box.size.height;
       final by = foot - room * .74 > 0
           ? foot - room * .74
@@ -76,59 +83,48 @@ class _SpokenWordsState extends State<SpokenWords> {
     final speaking = widget.run.speaking;
     return LayoutBuilder(
       builder: (context, box) {
-        final room = box.maxHeight - widget.under;
+        final room = box.maxHeight - widget.over - widget.under;
         _follow(room);
-        return ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0x00000000), Color(0xff000000)],
-            stops: [0, .08],
-          ).createShader,
-          child: ScrollConfiguration(
-            behavior: ScrollConfiguration.of(
-              context,
-            ).copyWith(scrollbars: false),
-            child: SingleChildScrollView(
-              controller: scroll,
-              physics: const BouncingScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(
-                StageLook.margin,
-                room * .2,
-                StageLook.margin,
-                room * .5 + widget.under,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (reader != null && reader.text.isNotEmpty)
-                    _Line(
-                      key: lines.isEmpty ? newest : const ValueKey('asked'),
-                      lit: lines.isEmpty ? 1 : .42,
-                      child: SettlingText(
-                        reader.text,
-                        style: look.title().copyWith(
-                          fontSize: 30,
-                          fontWeight: FontWeight.w600,
-                        ),
+        return ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+          child: SingleChildScrollView(
+            controller: scroll,
+            physics: const BouncingScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(
+              StageLook.margin,
+              room * .2 + widget.over,
+              StageLook.margin,
+              room * .5 + widget.under,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (reader != null && reader.text.isNotEmpty)
+                  _Line(
+                    key: lines.isEmpty ? newest : const ValueKey('asked'),
+                    lit: lines.isEmpty ? 1 : .42,
+                    child: SettlingText(
+                      reader.text,
+                      style: look.title().copyWith(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                  for (final (i, line) in lines.indexed)
-                    _Line(
-                      key: i == lines.length - 1 ? newest : ValueKey(i),
-                      lit: widget.run.stopped
-                          ? .42
-                          : !speaking || i == lines.length - 1
-                          ? 1
-                          : .42,
-                      child: Padding(
-                        padding: EdgeInsets.only(top: i == 0 ? 30 : 20),
-                        child: SettlingText(line, style: look.spoken(35)),
-                      ),
+                  ),
+                for (final (i, line) in lines.indexed)
+                  _Line(
+                    key: i == lines.length - 1 ? newest : ValueKey(i),
+                    lit: widget.run.stopped
+                        ? .42
+                        : !speaking || i == lines.length - 1
+                        ? 1
+                        : .42,
+                    child: Padding(
+                      padding: EdgeInsets.only(top: i == 0 ? 30 : 20),
+                      child: SettlingText(line, style: look.spoken(35)),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
         );

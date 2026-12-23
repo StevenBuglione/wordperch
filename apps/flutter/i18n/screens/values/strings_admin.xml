@@ -205,7 +205,7 @@
     <string name="admin_permissions_metadata">Edit metadata</string>
     <string name="admin_permissions_metadata_detail">Change book details and run metadata jobs.</string>
     <string name="admin_permissions_intelligence">Intelligence</string>
-    <string name="admin_permissions_intelligence_detail">Ask, study, recaps and the other AI features.</string>
+    <string name="admin_permissions_intelligence_detail">Chats, study, recaps and the other AI features.</string>
     <string name="admin_permissions_limits">AI request limits</string>
     <string name="admin_permissions_each_day">Each day</string>
     <string name="admin_permissions_each_month">Each month</string>

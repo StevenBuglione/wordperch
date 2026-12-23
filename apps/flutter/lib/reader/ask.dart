@@ -246,7 +246,11 @@ class AskPageState extends State<AskPage> {
           final m = controller;
           final display = displayOf(context);
           final tv = display.couch;
-          final title = m.thread?['title'] as String? ?? modeName(m.mode);
+          final title =
+              m.thread?['title'] as String? ??
+              (widget.paneHeader != null && m.mode == 'ask'
+                  ? context.words.appTabChats
+                  : modeName(m.mode));
           return LayoutBuilder(
             builder: (c, box) {
               final tight = box.maxHeight < 240;
@@ -510,7 +514,7 @@ class AskPageState extends State<AskPage> {
               );
               if (conversation) {
                 final showCover = m.messages.isEmpty && m.bookContext != null;
-                if (portrait) {
+                if (display.mobile) {
                   final edge = PhoneChrome.backgroundOf(context);
                   return Stack(
                     fit: StackFit.expand,
@@ -524,7 +528,7 @@ class AskPageState extends State<AskPage> {
                         child: IgnorePointer(
                           child: BookLight(
                             widget.session,
-                            showCover ? m.book : null,
+                            portrait && showCover ? m.book : null,
                             ColoredBox(
                               color: Tones.of(
                                 context,

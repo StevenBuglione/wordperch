@@ -92,7 +92,8 @@ A paired TV has none of these.
 - **Rules:** `crates/intelligence-api/src/rules/spaces.rs` (keys, likeness, what is refused) and `spaces.rs` (spaces, places and the turn's ledger).
 - **Storage:** `crates/intelligence/src/spaces/`: `places.rs`, `memory.rs`, `chats.rs`. The list and its search are in `threads/list.rs`.
 - **HTTP:** `crates/http/src/api/ai/space.rs` and `crates/http/src/api/mcp/tools/turn/chats.rs`.
-- **Tests:** `crates/http/src/api/ai/space/tests/` runs real sends against a scripted provider and a fake library, one file for each group of rules on this page. `crates/http/src/api/mcp/tests/spoken/remembering.rs` does the same for a talk with a simulated voice.
+- **App:** `apps/flutter/lib/reader/chats/`. `memory.dart` (`BookMemory`) holds what the server said about each book, reads it again on a `space` event, and shows a correction or a forgotten line at once, putting it back if the server refuses. `rooms.dart` has the page's chats and counts, `room_page.dart` the page and `known.dart` the sheet to correct and forget. With AI off the page still offers to forget the book.
+- **Tests:** `apps/flutter/test/book_memory_test.dart` for the app. For the server, `crates/http/src/api/ai/space/tests/` runs real sends against a scripted provider and a fake library, one file for each group of rules on this page. `crates/http/src/api/mcp/tests/spoken/remembering.rs` does the same for a talk with a simulated voice.
 
 `ai_message_search` points at `ai_message` by its row number. Backups and restores copy pages, so the numbers stay, and tests check the index after both a restore and the upgrade of an older database. Anything that rebuilds that table or runs `VACUUM` must also run `INSERT INTO ai_message_search(ai_message_search) VALUES ('rebuild')`.
 
@@ -100,5 +101,6 @@ A paired TV has none of these.
 
 - A `project` in `ai_memory.space`'s check, `Space::Project`, and who belongs to it.
 - Which books each chat in a project draws on, and those books in `AiThread`.
+- A `ChatRoom` in the app beside `BookRoom`. The only one now is `SampleProject` in `lib/studio/chat_preview`, for the design preview.
 - A place in each of those books for a message or item. `ai_place` can already hold several rows. The queries here ask for one book's place and would have to ask for all of them.
 - Paging past 200 chats in a list and 50 on a page.

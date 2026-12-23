@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../data/catalog.dart';
 import '../../data/chat_drafts.dart';
@@ -8,6 +9,7 @@ import '../../data/conversations.dart';
 import '../../data/offline/platform_store.dart';
 import '../../data/offline/storage.dart';
 import '../../domain/chat_attachment.dart';
+import '../../domain/chat_draft.dart';
 import '../ask_controller.dart';
 import '../library_session.dart';
 
@@ -15,14 +17,36 @@ enum ComposerPanel { none, add, actions, models }
 
 enum ThinkingLevel { faster, balanced, deeper }
 
-class Outgoing {
-  Outgoing(this.text, this.attachments, this.asked);
-  final String text;
-  final List<ChatAttachment> attachments;
-  final String? asked;
+class Outgoing extends QueuedWords {
+  Outgoing(super.text, super.attachments, super.asked);
   String? problem;
 
   String get question => composedQuestion(text, attachments, asked: asked);
+}
+
+class _Moment {
+  const _Moment(
+    this.ask, {
+    required this.attachments,
+    required this.queue,
+    required this.outgoing,
+    required this.spot,
+    required this.declined,
+    required this.chose,
+    required this.recalled,
+  });
+  final AskMoment ask;
+  final List<ChatAttachment> attachments;
+  final List<Outgoing> queue;
+  final Outgoing? outgoing;
+  final double spot;
+  final bool declined, chose, recalled;
+
+  bool get unsent =>
+      ask.draft.text.trim().isNotEmpty ||
+      attachments.isNotEmpty ||
+      queue.isNotEmpty ||
+      outgoing != null;
 }
 
 class ChatDesk extends ChangeNotifier {
@@ -31,7 +55,10 @@ class ChatDesk extends ChangeNotifier {
     required this.consent,
     required this.connect,
     required this.phrase,
-  }) : chat = AskController(
+    this.resumes = false,
+    QueueStore? store,
+  }) : _store = store,
+       chat = AskController(
          Conversations(session.api, session.reader.id),
          feed: session.activity,
        ) {
@@ -40,11 +67,13 @@ class ChatDesk extends ChangeNotifier {
       ..draft.addListener(_wrote);
     focus.addListener(_focused);
     unawaited(chat.refreshModels());
-    unawaited(_restore());
+    unawaited(_wake());
     unawaited(_suggest());
   }
 
   final LibrarySession session;
+  final bool resumes;
+  final QueueStore? _store;
   final Future<bool> Function() consent;
   final Future<void> Function() connect;
   final String Function(ChatAction action) phrase;
@@ -55,18 +84,26 @@ class ChatDesk extends ChangeNotifier {
   final sent = ValueNotifier<int>(0);
   final moved = ValueNotifier<int>(0);
   final panel = ValueNotifier(ComposerPanel.none);
+  final pull = ValueNotifier<double?>(null);
+  final fold = ValueNotifier<double>(0);
   late final _drafts = ChatDrafts(
-    platformStore(),
+    _store ?? platformStore(),
     ownerKey(session.api.server, session.reader.id, display: false),
   );
 
   List<ChatAttachment> attachments = const [];
   List<Outgoing> queue = const [];
   Outgoing? outgoing;
+  String? _wanted;
   bool _unreachable = false, _closed = false, _declined = false;
   bool _wasAnswering = false;
-  Timer? _saving;
+  bool _chose = false, _moving = false, _recalled = false;
+  double spot = 0;
+  static const _most = 12;
+  final _moments = <String, _Moment>{};
   String _key = '';
+  String get place => _key;
+  static bool _new(String key) => key.isEmpty || key.startsWith('book:');
 
   TextEditingController get draft => chat.draft;
   bool get answering => chat.responding || chat.busy && outgoing != null;
@@ -84,7 +121,11 @@ class ChatDesk extends ChangeNotifier {
     if (_unreachable == !value) return;
     _unreachable = !value;
     _publish();
-    if (value) unawaited(chat.refreshModels());
+    if (!value) return;
+    unawaited(chat.refreshModels());
+    if (_wanted case final id? when !unsent && !chat.busy) {
+      unawaited(_wake(id));
+    }
   }
 
   void _publish() {
@@ -110,33 +151,192 @@ class ChatDesk extends ChangeNotifier {
     } on Object catch (_) {}
   }
 
-  Future<void> _restore() async {
-    final key = _key;
-    final saved = await _drafts.read(key);
-    if (_closed || key != _key || hasDraft || saved == null) return;
-    attachments = saved.attachments;
-    draft.value = TextEditingValue(
-      text: saved.text,
-      selection: TextSelection.collapsed(offset: saved.text.length),
-    );
+  Future<void> _wake([String? known]) async {
+    final turn = moved.value;
+    final at = known ?? (resumes ? await _drafts.place() : null);
+    if (_closed || turn != moved.value) return;
+    if (at != null && !_new(at)) {
+      _wanted = at;
+      if (await _open(at)) _wanted = null;
+      return;
+    }
+    if (at != null) _key = at;
+    await _restore(chosen: true);
     _publish();
   }
 
+  Future<void> _restore({bool chosen = false}) async {
+    final key = _key;
+    final saved = await _drafts.read(key);
+    if (_closed || key != _key) return;
+    _recalled = true;
+    if (saved == null || unsent) return;
+    if (_new(key)) {
+      if (!saved.unsent && saved.queue.isEmpty && !chosen) return;
+      _seat(saved);
+    }
+    spot = saved.spot;
+    attachments = saved.attachments;
+    queue = [
+      for (final item in saved.queue)
+        Outgoing(item.text, item.attachments, item.asked),
+    ];
+    final moving = _moving;
+    _moving = true;
+    draft.value = TextEditingValue(
+      text: saved.text,
+      selection: TextSelection.collapsed(
+        offset: saved.cursor ?? saved.text.length,
+      ),
+    );
+    _moving = moving;
+    _publish();
+    _resend();
+  }
+
+  void _seat(ChatDraft saved) {
+    _chose = true;
+    chat.pick(saved.model);
+    final book = saved.book;
+    if (book == null) {
+      _declined = true;
+      return chat.selectBook(null);
+    }
+    chat.selectBook(
+      CatalogBook.fromJson({'id': book.id, 'title': book.title, 'library': ''}),
+    );
+    unawaited(_fill(book.id));
+  }
+
+  Future<void> _fill(String id) async {
+    try {
+      final book = await session.catalog.book(id);
+      if (!_closed && chat.thread == null && chat.book?.id == id) {
+        chat.selectBook(book);
+      }
+    } on Object catch (_) {}
+  }
+
+  ChatDraft get _record {
+    final failed = !hasDraft && outgoing?.problem != null ? outgoing : null;
+    final fresh = chat.thread == null && (unsent || _chose);
+    final at = draft.selection.baseOffset;
+    return ChatDraft(
+      failed?.text ?? draft.text,
+      failed?.attachments ?? attachments,
+      cursor: failed == null && at >= 0 && at < draft.text.length ? at : null,
+      book: fresh && chat.book != null
+          ? (id: chat.book!.id, title: chat.book!.title)
+          : null,
+      model: fresh ? chat.picked : null,
+      queue: queue,
+      spot: chat.thread == null ? 0 : spot,
+    );
+  }
+
+  bool get unsent => hasDraft || queue.isNotEmpty || outgoing != null;
+
+  ChatDraft? draftOf(String key) {
+    final found = key == _key && !_moving ? _record : _drafts.all[key];
+    return found != null && found.unsent ? found : null;
+  }
+
   void _wrote() {
-    _saving?.cancel();
-    _saving = Timer(const Duration(milliseconds: 500), _keep);
+    if (!_moving) _keep();
   }
 
   void _keep() {
-    _saving?.cancel();
-    _saving = null;
-    unawaited(_drafts.keep(_key, ChatDraft(draft.text, attachments)));
+    if (!_recalled && !unsent) return;
+    unawaited(
+      _drafts.keep(_key, _record, place: resumes ? _wanted ?? _key : null),
+    );
+  }
+
+  void rest(double at) {
+    if (spot == at || _moving) return;
+    spot = at;
+    _keep();
+  }
+
+  String _hold() {
+    _moments
+      ..remove(_key)
+      ..[_key] = _Moment(
+        chat.moment,
+        attachments: attachments,
+        queue: queue,
+        outgoing: outgoing,
+        spot: spot,
+        declined: _declined,
+        chose: _chose,
+        recalled: _recalled,
+      );
+    while (_moments.length > _most) {
+      _moments.remove(
+        _moments.entries.where((e) => !e.value.unsent).firstOrNull?.key ??
+            _moments.keys.first,
+      );
+    }
+    _keep();
+    return _key;
+  }
+
+  void _show(String key, _Moment saved) {
+    _moving = true;
+    _key = key;
+    _recalled = saved.recalled;
+    attachments = saved.attachments;
+    queue = saved.queue;
+    outgoing = saved.outgoing;
+    spot = saved.spot;
+    _declined = saved.declined;
+    _chose = saved.chose;
+    _wasAnswering = false;
+    moved.value++;
+    chat.resume(saved.ask);
+    _moving = false;
+    _keep();
+    _publish();
+    if (_recalled) {
+      _resend();
+    } else {
+      unawaited(_restore(chosen: true));
+    }
+  }
+
+  void _blank(String key, [CatalogBook? book]) {
+    _moving = true;
+    _key = key;
+    _recalled = _declined = _chose = _wasAnswering = false;
+    attachments = const [];
+    queue = const [];
+    outgoing = null;
+    spot = 0;
+    moved.value++;
+    chat.reset(book);
+    _moving = false;
+  }
+
+  void _resend() {
+    if (queue.isNotEmpty && !_moving && !chat.responding) {
+      scheduleMicrotask(_next);
+    }
   }
 
   void _changed() {
     if (_closed) return;
     final id = chat.thread?['id'] as String?;
-    if (id != null && id != _key && !chat.busy) _key = id;
+    if (id != null && id != _key && !chat.busy && !_moving && _new(_key)) {
+      unawaited(_drafts.keep(_key, const ChatDraft('', [])));
+      _moments.remove(_key);
+      _key = id;
+      _recalled = true;
+      _keep();
+    }
+    if (chat.picked != null && !_chose && !_moving) {
+      _chose = true;
+      _keep();
+    }
     final answering = chat.responding;
     if (_wasAnswering && !answering && queue.isNotEmpty) {
       scheduleMicrotask(_next);
@@ -164,6 +364,7 @@ class ChatDesk extends ChangeNotifier {
 
   void useBook(CatalogBook? next) {
     _declined = next == null;
+    _chose = true;
     if (next == null) {
       chat.removeBook();
     } else if (chat.thread == null) {
@@ -179,6 +380,7 @@ class ChatDesk extends ChangeNotifier {
         ),
       );
     }
+    _keep();
   }
 
   void write(String words) {
@@ -209,6 +411,7 @@ class ChatDesk extends ChangeNotifier {
     if (words == null) clear();
     if (chat.responding || chat.busy) {
       queue = [...queue, item];
+      _keep();
       _publish();
       return;
     }
@@ -220,13 +423,17 @@ class ChatDesk extends ChangeNotifier {
       for (final waiting in queue)
         if (!identical(waiting, item)) waiting,
     ];
+    _keep();
     _publish();
   }
 
   void _next() {
-    if (_closed || chat.responding || chat.busy || queue.isEmpty) return;
+    if (_closed || _moving || chat.responding || chat.busy || queue.isEmpty) {
+      return;
+    }
     final item = queue.first;
     queue = queue.sublist(1);
+    _keep();
     unawaited(_deliver(item));
   }
 
@@ -247,6 +454,7 @@ class ChatDesk extends ChangeNotifier {
     } else {
       item.problem = chat.error ?? '';
     }
+    _keep();
     _publish();
   }
 
@@ -272,39 +480,123 @@ class ChatDesk extends ChangeNotifier {
     focus.requestFocus();
   }
 
-  void fresh([CatalogBook? book]) {
-    if (chat.busy) return;
-    panel.value = ComposerPanel.none;
-    _keep();
-    moved.value++;
-    final keep = book ?? chat.book;
-    _key = '';
-    queue = const [];
-    outgoing = null;
-    attachments = const [];
-    writing.value = true;
-    chat.reset(keep);
-    if (keep == null) unawaited(_suggest());
-    unawaited(_restore());
+  Map<String, ChatDraft> get begun => {
+    for (final MapEntry(:key, :value) in _drafts.all.entries)
+      if (_new(key) && value.unsent) key: value,
+  };
+
+  String? get waiting {
+    if (_new(_key) && unsent) return _key;
+    if (draftOf('') != null) return '';
+    return {
+      ..._drafts.all.keys,
+      ..._moments.keys,
+    }.where((key) => _new(key) && draftOf(key) != null).lastOrNull;
   }
 
-  Future<void> open(String id) async {
+  void fresh() {
+    if (chat.busy) return;
+    writing.value = true;
+    renew();
+  }
+
+  void renew() {
     if (chat.busy) return;
     panel.value = ComposerPanel.none;
-    _keep();
-    moved.value++;
-    _key = id;
-    queue = const [];
-    outgoing = null;
-    attachments = const [];
+    _wanted = null;
+    if (waiting case final key?) {
+      if (key == _key) return _publish();
+      return unawaited(back(key));
+    }
+    if (_key.isNotEmpty) _hold();
+    final keep = chat.book;
+    _blank('', keep);
+    _recalled = true;
+    if (keep == null) unawaited(_suggest());
+  }
+
+  void startIn(CatalogBook book) {
+    final key = 'book:${book.id}';
+    if (chat.busy || _key == key) return;
+    panel.value = ComposerPanel.none;
     writing.value = true;
-    await chat.load(id);
-    if (!_closed) await _restore();
+    _wanted = null;
+    _hold();
+    if (_moments[key] case final saved?) return _show(key, saved);
+    _blank(key, book);
+    unawaited(_restore());
+    if (book.library.isEmpty) unawaited(_fill(book.id));
+  }
+
+  void begin([CatalogBook? book]) {
+    if (chat.busy) return;
+    panel.value = ComposerPanel.none;
+    writing.value = true;
+    _wanted = null;
+    _hold();
+    final taken = draftOf('') != null;
+    _blank(taken ? 'book:${const Uuid().v4()}' : '', book);
+    _recalled = true;
+  }
+
+  Future<void> open(String id, {bool writing = true}) async {
+    if (chat.busy) return;
+    panel.value = ComposerPanel.none;
+    if (writing) this.writing.value = true;
+    _wanted = null;
+    await _open(id);
+  }
+
+  Future<bool> _open(String id) async {
+    if (_key == id && chat.thread != null) {
+      await chat.load(id, update: true);
+      return true;
+    }
+    final from = _hold();
+    if (_moments[id] case final saved?) {
+      _show(id, saved);
+      return true;
+    }
+    _blank(id);
+    _moving = true;
+    final loading = chat.load(id, keepDraft: true);
+    await _restore();
+    await loading;
+    _moving = false;
+    if (_closed) return false;
+    if (chat.thread?['id'] == id) {
+      _keep();
+      _publish();
+      _resend();
+      return true;
+    }
+    final problem = chat.error;
+    if (_moments[from] case final saved?) _show(from, saved);
+    chat.error = problem;
+    _publish();
+    return false;
+  }
+
+  Future<void> back(String key) async {
+    if (key == _key || chat.busy) return;
+    if (!_new(key)) {
+      await _open(key);
+      return;
+    }
+    _hold();
+    if (_moments[key] case final saved?) return _show(key, saved);
+    _blank(key);
+    await _restore(chosen: true);
+  }
+
+  void forget(String id) {
+    _moments.remove(id);
+    unawaited(_drafts.keep(id, const ChatDraft('', [])));
   }
 
   @override
   void dispose() {
-    _keep();
+    if (!_moving) _keep();
     _closed = true;
     chat.dispose();
     focus.dispose();
@@ -313,6 +605,8 @@ class ChatDesk extends ChangeNotifier {
     sent.dispose();
     moved.dispose();
     panel.dispose();
+    pull.dispose();
+    fold.dispose();
     super.dispose();
   }
 }

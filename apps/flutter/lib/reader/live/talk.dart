@@ -68,7 +68,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   VoiceDeeds? deeds;
   SaveTalk? _save;
   _Face? _face;
-  String? _thread;
+  String? _thread, _from;
   bool expanded = false, leaving = false, asking = false;
   bool captions = false;
   bool lost = false;
@@ -172,6 +172,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     _resume = player?.canPause ?? false;
     if (_resume) player!.pause();
     _thread = desk.chat.thread?['id'] as String?;
+    _from = desk.place;
     _past.clear();
     leaving = lost = _spoken = _saved = false;
     _joined = null;
@@ -382,7 +383,9 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     try {
       final thread = _saved ? _thread : await _keep(moments);
-      if (thread != null && !desk.chat.busy) await desk.open(thread);
+      if (thread != null && !desk.chat.busy && desk.place == _from) {
+        await desk.open(thread, writing: false);
+      }
     } on Object catch (_) {}
     if (expanded) {
       await Future<void>.delayed(const Duration(milliseconds: 260));

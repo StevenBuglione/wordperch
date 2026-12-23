@@ -133,38 +133,3 @@ enum ChatAction {
     return values.where((action) => action.command.startsWith(word));
   }
 }
-
-class ChatDraft {
-  const ChatDraft(this.text, this.attachments);
-  final String text;
-  final List<ChatAttachment> attachments;
-  bool get empty => text.trim().isEmpty && attachments.isEmpty;
-
-  static ChatDraft? fromJson(Object? json) {
-    if (json is! Json || json['text'] is! String) return null;
-    return ChatDraft(json['text'] as String, [
-      for (final item in items(json, 'attachments'))
-        ?ChatAttachment.fromJson(item),
-    ]);
-  }
-
-  Json toJson() => {
-    'text': text,
-    if (attachments.isNotEmpty)
-      'attachments': [for (final item in attachments) item.toJson()],
-  };
-}
-
-Map<String, ChatDraft> keepDraft(
-  Map<String, ChatDraft> drafts,
-  String thread,
-  ChatDraft draft, {
-  int most = 30,
-}) {
-  final next = {...drafts}..remove(thread);
-  if (!draft.empty) next[thread] = draft;
-  while (next.length > most) {
-    next.remove(next.keys.first);
-  }
-  return next;
-}

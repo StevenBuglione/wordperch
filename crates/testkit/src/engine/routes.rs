@@ -20,24 +20,20 @@ pub(super) fn route(engine: &str, request: &Request, state: &Mutex<State>) -> Re
                 state
                     .images
                     .iter()
-                    .map(|(reference, labels)| json!({"Id": image_id(reference), "Labels": labels}))
+                    .map(|(reference, labels)| json!({"Id": image_id(reference), "Labels": labels, "RepoTags": state.names_of(reference)}))
                     .collect(),
             ),
         ),
         ("GET", ["images", name @ .., "json"]) => match known(&state, &name.join("/")) {
             Some(reference) => reply(
                 200,
-                json!({"Id": image_id(&reference), "Config": {"Labels": state.images.get(&reference)}}),
+                json!({"Id": image_id(&reference), "Config": {"Labels": state.images.get(&reference)},
+                    "RepoTags": state.names_of(&reference)}),
             ),
             None => reply(404, json!({"message": "no such image"})),
         },
-        ("DELETE", ["images", name @ ..]) => match known(&state, &name.join("/")) {
-            Some(reference) => {
-                state.images.remove(&reference);
-                reply(200, json!([{"Deleted": image_id(&reference)}]))
-            }
-            None => reply(404, json!({"message": "no such image"})),
-        },
+        ("DELETE", ["images", name @ ..]) => remove_image(&mut state, &name.join("/")),
+        ("POST", ["images", name @ .., "tag"]) => tag_image(&mut state, &name.join("/"), request),
         ("POST", ["build"]) => build(&mut state, request),
         ("POST", ["volumes", "create"]) => {
             let name = field(request, "Name");
@@ -136,9 +132,8 @@ fn containers(request: &Request, segments: &[&str], state: &mut State) -> Reply 
 }
 
 fn create(state: &mut State, request: &Request) -> Reply {
-    state.next += 1;
-    let id = format!("c{}", state.next);
     let spec = request.json().unwrap_or(Value::Null);
+    let id = state.keep_container(&spec);
     let image = spec.get("Image").and_then(Value::as_str).unwrap_or_default().to_owned();
     let queued = state
         .queues
@@ -149,7 +144,6 @@ fn create(state: &mut State, request: &Request) -> Reply {
         .or_else(|| program.and_then(|p| p.start(&spec)))
         .unwrap_or_else(|| state.scripts.get(&image).cloned().unwrap_or_default());
     state.assigned.insert(id.clone(), assigned);
-    state.containers.insert(id.clone(), spec);
     reply(201, json!({"Id": id, "Warnings": []}))
 }
 
@@ -177,10 +171,41 @@ fn attach(state: &State, id: &str, spec: &Value) -> Reply {
 }
 
 fn known(state: &State, name: &str) -> Option<String> {
-    if state.images.contains_key(name) {
-        return Some(name.to_owned());
+    if let Some(reference) = state.names.get(name) {
+        return Some(reference.clone());
     }
     state.images.keys().find(|r| image_id(r) == name).cloned()
+}
+
+fn remove_image(state: &mut State, name: &str) -> Reply {
+    let Some(reference) = known(state, name) else {
+        return reply(404, json!({"message": "no such image"}));
+    };
+    let names = state.names_of(&reference);
+    if names.len() > 1 && !state.names.contains_key(name) {
+        return reply(409, json!({"message": "the image has more than one name"}));
+    }
+    if names.len() > 1 {
+        state.names.remove(name);
+        return reply(200, json!([{"Untagged": name}]));
+    }
+    state.names.retain(|_, named| *named != reference);
+    state.images.remove(&reference);
+    reply(200, json!([{"Deleted": image_id(&reference)}]))
+}
+
+fn tag_image(state: &mut State, name: &str, request: &Request) -> Reply {
+    let Some(reference) = known(state, name) else {
+        return reply(404, json!({"message": "no such image"}));
+    };
+    let query = request.target.split_once('?').map_or("", |(_, query)| query);
+    let asked = |key: &str| {
+        let value = query.split('&').find_map(|part| part.strip_prefix(key));
+        value.map_or_else(String::new, decode)
+    };
+    let name = format!("{}:{}", asked("repo="), asked("tag="));
+    state.names.insert(name, reference);
+    empty(201)
 }
 
 fn build(state: &mut State, request: &Request) -> Reply {
@@ -203,7 +228,7 @@ fn build(state: &mut State, request: &Request) -> Reply {
             labels.insert(key, value);
         }
     }
-    state.images.insert(tag.clone(), Value::Object(labels));
+    state.keep_image(&tag, Value::Object(labels));
     let id = image_id(&tag);
     reply(200, json!({"stream": format!("Successfully built {}", &id[7..19])}))
 }

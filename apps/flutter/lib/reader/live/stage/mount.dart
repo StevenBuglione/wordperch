@@ -74,6 +74,7 @@ class LiveArea extends StatelessWidget {
                     captions: talk.captions,
                     open: (source) => unawaited(talk.readSource(source)),
                     cover: room.cover,
+                    over: room.top,
                     under: room.bottom,
                     book: Rect.fromCenter(
                       center: from.translate(0, -room.top),

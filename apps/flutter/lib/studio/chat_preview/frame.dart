@@ -4,8 +4,10 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../ui/adaptive.dart';
+import '../../ui/clock_ink.dart';
 import '../../ui/typography.dart';
 import 'keyboard.dart';
+import 'status.dart';
 
 typedef PreviewStep = ({String title, VoidCallback run});
 
@@ -148,6 +150,7 @@ class _PhoneState extends State<_Phone> with SingleTickerProviderStateMixin {
     vsync: this,
     duration: const Duration(milliseconds: 300),
   );
+  final ink = ValueNotifier(Brightness.light);
 
   @override
   void initState() {
@@ -159,6 +162,7 @@ class _PhoneState extends State<_Phone> with SingleTickerProviderStateMixin {
   void dispose() {
     FocusManager.instance.removeListener(check);
     rise.dispose();
+    ink.dispose();
     super.dispose();
   }
 
@@ -194,8 +198,12 @@ class _PhoneState extends State<_Phone> with SingleTickerProviderStateMixin {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              DisplayScope(false, phoneScreen: true, child: app!),
-              const _Status(),
+              ClockInk(
+                resting: widget.paper() ? Brightness.dark : Brightness.light,
+                show: (next) => ink.value = next,
+                child: DisplayScope(false, phoneScreen: true, child: app!),
+              ),
+              PreviewStatus(ink),
               if (rise.value > 0)
                 Positioned(
                   left: 0,
@@ -230,29 +238,4 @@ class _PhoneState extends State<_Phone> with SingleTickerProviderStateMixin {
       child: widget.app,
     );
   }
-}
-
-class _Status extends StatelessWidget {
-  const _Status();
-
-  @override
-  Widget build(BuildContext context) => Positioned(
-    top: 14,
-    left: 0,
-    right: 0,
-    child: IgnorePointer(
-      child: ExcludeSemantics(
-        child: Center(
-          child: Container(
-            width: 122,
-            height: 35,
-            decoration: BoxDecoration(
-              color: Colors.black,
-              borderRadius: BorderRadius.circular(20),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
 }

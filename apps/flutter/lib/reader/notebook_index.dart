@@ -106,6 +106,11 @@ class NotebookIndex extends ChangeNotifier {
   List<Json> get due =>
       visible.where(isDue).toList()
         ..sort((a, b) => _dueAt(a).compareTo(_dueAt(b)));
+  List<Json> dueIn(String book) => [
+    for (final card in due)
+      if (card['bookId'] == book) card,
+  ];
+
   int _dueAt(Json n) {
     final at = (n['review'] as Json)['dueAt'] as int? ?? 0;
     return at > 0 ? at : 9007199254740991;

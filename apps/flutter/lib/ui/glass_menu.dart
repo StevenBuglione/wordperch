@@ -282,7 +282,7 @@ Future<T?> showGlassPopover<T>(
                   if (ModalRoute.isCurrentOf(c) == true) Navigator.pop(c);
                 },
               ),
-              _MenuPanel(
+              GlassMenuPanel(
                 target,
                 origin,
                 math.min(
@@ -301,24 +301,25 @@ Future<T?> showGlassPopover<T>(
   );
 }
 
-class _MenuPanel extends StatefulWidget {
-  const _MenuPanel(
+class GlassMenuPanel extends StatefulWidget {
+  const GlassMenuPanel(
     this.trigger,
     this.origin,
     this.width,
     this.animation,
-    this.builder,
-  );
+    this.builder, {
+    super.key,
+  });
   final Animation<double> animation;
   final WidgetBuilder builder;
   final Rect trigger;
   final AlignmentDirectional origin;
   final double width;
   @override
-  State<_MenuPanel> createState() => _PanelState();
+  State<GlassMenuPanel> createState() => _PanelState();
 }
 
-class _PanelState extends State<_MenuPanel> {
+class _PanelState extends State<GlassMenuPanel> {
   CurvedAnimation timing() => CurvedAnimation(
     parent: widget.animation,
     curve: Curves.linear,
@@ -328,7 +329,7 @@ class _PanelState extends State<_MenuPanel> {
   late CurvedAnimation animation = timing();
 
   @override
-  void didUpdateWidget(_MenuPanel oldWidget) {
+  void didUpdateWidget(GlassMenuPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.animation != widget.animation) {
       animation.dispose();

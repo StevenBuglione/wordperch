@@ -4,6 +4,7 @@ import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/cover_light.dart';
+import '../ui/ground.dart';
 import 'book_route.dart';
 import 'collection_chrome.dart';
 import 'device_style.dart';
@@ -26,6 +27,57 @@ Widget linkedJacket(BuildContext context, BookCover cover, {Key? key}) {
   );
 }
 
+class PlainCover extends StatelessWidget {
+  const PlainCover(this.title, this.width, {super.key});
+  final String title;
+  final double width;
+
+  static String initial(String title) {
+    const skipped = {'the', 'a', 'an'};
+    final words = title.split(' ').where((word) => word.isNotEmpty);
+    final word =
+        words.where((w) => !skipped.contains(w.toLowerCase())).firstOrNull ??
+        words.firstOrNull;
+    return word == null ? '' : word.characters.first.toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final longest = title
+        .split(' ')
+        .fold<int>(1, (n, word) => word.length > n ? word.length : n);
+    final size = (width * 1.6 / longest).clamp(0.0, width * .16);
+    final d = displayOf(context);
+    final portrait = d.mobile && !d.short;
+    final small = portrait && width < 60;
+    final tone = Tones.of(context);
+    return Container(
+      padding: EdgeInsets.all(width * .10),
+      alignment: small ? Alignment.center : Alignment.bottomLeft,
+      decoration: BoxDecoration(
+        color: tone == Tones.paper
+            ? const Color(0xffe5e1db)
+            : const Color(0xff2c2c2e),
+        gradient: portrait && tone == Tones.phoneDark
+            ? const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xff313943), Color(0xff15191f)],
+              )
+            : null,
+      ),
+      child: text(
+        small ? initial(title) : title,
+        small ? width * .5 : size,
+        book: true,
+        lines: 5,
+        height: 1.15,
+        color: portrait ? tone.ink : muted,
+      ),
+    );
+  }
+}
+
 class BookCover extends StatelessWidget {
   const BookCover(
     this.session,
@@ -41,37 +93,9 @@ class BookCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = height * (lifted ? .704 : .675);
-    final longest = book.title
-        .split(' ')
-        .fold<int>(1, (n, word) => word.length > n ? word.length : n);
-    final size = (width * 1.6 / longest).clamp(0.0, width * .16);
     final d = displayOf(context);
     final portrait = d.mobile && !d.short;
-    final tone = Tones.of(context);
-    final fallback = Container(
-      padding: EdgeInsets.all(width * .10),
-      alignment: Alignment.bottomLeft,
-      decoration: BoxDecoration(
-        color: tone == Tones.paper
-            ? const Color(0xffe5e1db)
-            : const Color(0xff2c2c2e),
-        gradient: portrait && tone == Tones.phoneDark
-            ? const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xff313943), Color(0xff15191f)],
-              )
-            : null,
-      ),
-      child: text(
-        book.title,
-        size,
-        book: true,
-        lines: 5,
-        height: 1.15,
-        color: portrait ? tone.ink : muted,
-      ),
-    );
+    final fallback = PlainCover(book.title, width);
     final radius = BorderRadius.circular(
       lifted ? (height < 300 ? 8 : 11) : height * .037,
     );
@@ -180,17 +204,25 @@ class CoverImage extends StatelessWidget {
               );
             }
             session.rememberCover(id, provider);
+            final shown = Grounded(
+              PictureGround(
+                provider,
+                provider.imageProvider,
+                Size(width, height ?? width / .675),
+              ),
+              child: child,
+            );
             if (!reveal ||
                 sync ||
                 previous != null ||
                 MediaQuery.disableAnimationsOf(context)) {
-              return child;
+              return shown;
             }
             return TweenAnimationBuilder<double>(
               duration: const Duration(milliseconds: 210),
               tween: Tween(begin: 0, end: 1),
               curve: Curves.easeOut,
-              child: child,
+              child: shown,
               builder: (_, opacity, image) => opacity == 1
                   ? image!
                   : Stack(
@@ -231,8 +263,8 @@ class BookLight extends StatelessWidget {
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      ColoredBox(
-        color: navigation
+      ToneGround(
+        navigation
             ? Tones.of(context).navigationCanvas
             : Tones.of(context).canvas,
       ),

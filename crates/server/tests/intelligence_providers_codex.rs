@@ -21,7 +21,7 @@ use sha2::Digest as _;
 use wordperch_agents::discovery::{EngineSocket, EngineStatus};
 use wordperch_agents::images::ImageFacts;
 use wordperch_agents::runs::AgentRuns;
-use wordperch_agents::runtime::AgentRuntime;
+use wordperch_agents::runtime::{AgentRuntime, Installation};
 use wordperch_agents::service::Engines;
 use wordperch_agents::tar::{self, TarEntry};
 use wordperch_intelligence::providers::codex::{
@@ -105,7 +105,7 @@ async fn world() -> World {
     let engine = FakeEngine::start(dir.path()).unwrap();
     let status = Engines::at(vec![EngineSocket::private(engine.socket())]).detect().await;
     assert!(matches!(status, EngineStatus::Ready { .. }), "{status:?}");
-    let runtime = AgentRuntime::new(status, &[7u8; 32]).unwrap();
+    let runtime = AgentRuntime::new(status, &[7u8; 32], &Installation::named("test").unwrap()).unwrap();
     engine.image("wp/codex:test", json!({"dev.wordperch.harness": "codex"}));
     engine.image("wp/prepare:test", json!({}));
     let (image, prepare) = (id("wp/codex:test"), id("wp/prepare:test"));

@@ -12,6 +12,7 @@ import 'cover_press.dart';
 import 'cover_stage.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'settings/heading.dart';
 import 'shelves.dart';
 
 double libraryInset(BuildContext context) {
@@ -28,11 +29,13 @@ Future<void> showBookGrid(BuildContext context, String title, CoverGrid grid) =>
           title,
           CustomScrollView(
             slivers: [
+              const SliverToBoxAdapter(child: HeadingRoom()),
               const SliverToBoxAdapter(child: SizedBox(height: 16)),
               grid,
               const SliverToBoxAdapter(child: CollectionClearance()),
             ],
           ),
+          flows: true,
         ),
       ),
       allowSnapshotting: false,

@@ -96,7 +96,15 @@ class ReturnToFilter extends StatelessWidget {
       child: ListenableBuilder(
         listenable: scroll,
         child: Center(
-          child: circle(context.words.clientFindATitle, Icons.search, reveal),
+          child: GlassSurface(
+            overArtwork: true,
+            child: circle(
+              context.words.clientFindATitle,
+              Icons.search,
+              reveal,
+              flat: true,
+            ),
+          ),
         ),
         builder: (_, child) {
           final visible = scroll.hasClients && scroll.offset > 200;

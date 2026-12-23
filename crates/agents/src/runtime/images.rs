@@ -37,7 +37,7 @@ impl std::fmt::Debug for ImageBuild<'_> {
     }
 }
 
-fn check_reference(reference: &str) -> Result<(), Refused> {
+pub(super) fn check_reference(reference: &str) -> Result<(), Refused> {
     if matches(&IMAGE_REFERENCE, reference) && !reference.contains("..") {
         Ok(())
     } else {
@@ -149,17 +149,5 @@ impl AgentRuntime {
             .filter(|image| labels_of(image.get("Labels")).get(label).map(String::as_str) == Some(value))
             .filter_map(|image| image.get("Id").and_then(Value::as_str).map(image_id))
             .collect())
-    }
-
-    pub async fn remove_image(&self, image: &str) -> Result<bool, Error> {
-        check_reference(image)?;
-        if self.labels(image).await?.get(LABEL).map(String::as_str) != Some("image") {
-            return Err(Error::refused(format!("sandbox: WordPerch did not build {image}")));
-        }
-        let reply = self
-            .api()?
-            .call("DELETE", &format!("/images/{image}"), None, &[200, 404, 409])
-            .await?;
-        Ok(reply.status != 409)
     }
 }
