@@ -271,6 +271,35 @@ void main() {
     });
   });
 
+  testWidgets('leaving the app and coming back finds the answer', (
+    tester,
+  ) async {
+    await chatting(tester, (chat) async {
+      await chat.ask('thinking');
+      await chat.pass(3000);
+      for (final state in const [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      chat.tour.chats.hangUp();
+      await chat.pass(6000);
+      for (final state in const [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await chat.pass(14000);
+      expect(chat.line, 'Thought for 10 s · Read 3 chapters');
+      expect(chat.words('Keep an eye on that empty corner'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   testWidgets('the page stays where the reader scrolled it', (tester) async {
     await chatting(tester, (chat) async {
       unawaited(chat.desk.open('crossing'));

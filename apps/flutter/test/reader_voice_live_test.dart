@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/data/api.dart' show Json;
 import 'package:wordperch_playground/data/voice_agents.dart';
 import 'package:wordperch_playground/domain/stage_event.dart';
 import 'package:wordperch_playground/domain/voice_playback.dart';
@@ -876,5 +877,61 @@ void main() {
     now += 900;
     await t.pump(const Duration(milliseconds: meterStep));
     expect(state().cited?.quote, 'second');
+  });
+
+  group('the work behind an answer', () {
+    Json opened() =>
+        wire().sent.whereType<Json>().firstWhere((m) => m['type'] == 'open');
+    void works() {
+      wire().say({'type': 'thinking', 'text': 'Mara asks.', 'source': 'raw'});
+      wire().say({
+        'type': 'step',
+        'call': {
+          'type': 'tool_call',
+          'callId': 'c1',
+          'tool': 'get_chapter',
+          'label': 'Reading chapter 1',
+          'state': 'running',
+        },
+      });
+    }
+
+    Future<void> starts(WidgetTester t, {bool? thinks}) async {
+      await talk.start(at);
+      wire().say({
+        'type': 'connected',
+        'numbered': true,
+        'live': true,
+        'thinks': ?thinks,
+      });
+      await t.pump();
+      await asked(t, 1, 'Who is Mara?');
+      await working(t);
+      works();
+      await t.pump();
+    }
+
+    testWidgets('is not asked for by a screen that cannot show it', (t) async {
+      await starts(t, thinks: true);
+      expect(opened().containsKey('thinks'), isFalse);
+      expect(state().thinking, isNull);
+      talk.end();
+    });
+
+    testWidgets('is shown once both sides agree', (t) async {
+      talk.watchesWork = true;
+      await starts(t, thinks: true);
+      expect(opened()['thinks'], isTrue);
+      expect(state().thinking!.parts, hasLength(2));
+      talk.end();
+    });
+
+    testWidgets('is left out with an older server', (t) async {
+      talk.watchesWork = true;
+      await starts(t);
+      expect(state().thinking, isNull);
+      expect(state().phase, LivePhase.thinking);
+      talk.end();
+    });
   });
 }

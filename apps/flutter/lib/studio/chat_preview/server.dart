@@ -642,7 +642,7 @@ class ChatPreviewClient extends http.BaseClient {
     void stopped() => _finish(
       id,
       task,
-      'stopped',
+      script.problem.code == 'ai_task_stopped' ? 'stopped' : 'failed',
       '',
       work: script.saved(until: until ?? now),
       elapsed: until ?? now,
@@ -658,9 +658,16 @@ class ChatPreviewClient extends http.BaseClient {
                 'type': 'reasoning',
                 'id': task,
                 'delta': part['text'],
-                'source': part['source'],
+                if (part['source'] != 'raw') 'source': part['source'],
               }
-            : {'type': 'tool', 'id': task, 'call': part},
+            : {
+                'type': 'tool',
+                'id': task,
+                'call': {
+                  for (final MapEntry(:key, :value) in part.entries)
+                    if (key != 'type' && value != 'running') key: value,
+                },
+              },
       );
     }
     if (!await reach(cut ?? script.answers) || cut != null) return stopped();
@@ -747,7 +754,7 @@ class ChatPreviewClient extends http.BaseClient {
       for (final part in (answer['parts'] as List).cast<Json>())
         if (elapsed == null || part['text'] != '') part,
       if (elapsed != null)
-        {'type': 'problem', 'code': problem?.code, 'text': problem?.text},
+        {'type': 'problem', 'code': problem?.code, 'message': problem?.text},
     ];
     if (elapsed != null) answer['elapsedMs'] = elapsed;
     _messages[id]!.add(answer);

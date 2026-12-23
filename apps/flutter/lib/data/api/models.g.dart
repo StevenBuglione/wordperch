@@ -3322,7 +3322,7 @@ final class AiTaskEvent {
     step: switch (json['step']) { null => null, final v => AiStep.fromJson(v as Json) },
     delta: switch (json['delta']) { null => null, final v => v as String },
     source: switch (json['source']) { null => null, final v => AiTaskEventSource.fromJson(v) },
-    call: switch (json['call']) { null => null, final v => AiPart.fromJson(v as Json) },
+    call: switch (json['call']) { null => null, final v => AiToolCall.fromJson(v as Json) },
     thread: switch (json['thread']) { null => null, final v => AiThread.fromJson(v as Json) },
     message: switch (json['message']) { null => null, final v => AiMessage.fromJson(v as Json) },
     book: switch (json['book']) { null => null, final v => v as String },
@@ -3335,7 +3335,7 @@ final class AiTaskEvent {
   final AiStep? step;
   final String? delta;
   final AiTaskEventSource? source;
-  final AiPart? call;
+  final AiToolCall? call;
   final AiThread? thread;
   final AiMessage? message;
   final String? book;
@@ -3548,6 +3548,72 @@ final class AiThreads {
 
   Json toJson() => {
     if (threads != null) 'threads': [for (final e in threads!) e.toJson()],
+  };
+}
+
+enum AiToolCallState {
+  streaming('streaming'),
+  done('done'),
+  running('running'),
+  failed('failed'),
+  refused('refused');
+
+  const AiToolCallState(this.wire);
+  final String wire;
+
+  static AiToolCallState fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown AiToolCallState: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class AiToolCall {
+  const AiToolCall({
+    required this.callId,
+    required this.tool,
+    required this.label,
+    this.input,
+    this.state,
+    this.result,
+    this.count,
+    this.chars,
+    this.seconds,
+  });
+
+  factory AiToolCall.fromJson(Json json) => AiToolCall(
+    callId: switch (json['callId']) { final v? => v as String, _ => throw const FormatException('callId') },
+    tool: switch (json['tool']) { final v? => v as String, _ => throw const FormatException('tool') },
+    label: switch (json['label']) { final v? => v as String, _ => throw const FormatException('label') },
+    input: switch (json['input']) { null => null, final v => v as String },
+    state: switch (json['state']) { null => null, final v => AiToolCallState.fromJson(v) },
+    result: switch (json['result']) { null => null, final v => v as String },
+    count: switch (json['count']) { null => null, final v => (v as num).toInt() },
+    chars: switch (json['chars']) { null => null, final v => (v as num).toInt() },
+    seconds: switch (json['seconds']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String callId;
+  final String tool;
+  final String label;
+  final String? input;
+  final AiToolCallState? state;
+  final String? result;
+  final int? count;
+  final int? chars;
+  final int? seconds;
+
+  Json toJson() => {
+    'callId': callId,
+    'tool': tool,
+    'label': label,
+    if (input != null) 'input': input!,
+    if (state != null) 'state': state!.toJson(),
+    if (result != null) 'result': result!,
+    if (count != null) 'count': count!,
+    if (chars != null) 'chars': chars!,
+    if (seconds != null) 'seconds': seconds!,
   };
 }
 

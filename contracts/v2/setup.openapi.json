@@ -11696,7 +11696,7 @@
           "step": {"$ref": "#/components/schemas/AiStep"},
           "delta": {"type": "string"},
           "source": {"type": "string", "enum": ["raw", "summary"]},
-          "call": {"$ref": "#/components/schemas/AiPart"},
+          "call": {"$ref": "#/components/schemas/AiToolCall"},
           "thread": {"$ref": "#/components/schemas/AiThread"},
           "message": {"$ref": "#/components/schemas/AiMessage"},
           "book": {"type": "string"}
@@ -11778,6 +11778,22 @@
       "AiThreads": {
         "type": "object",
         "properties": {"threads": {"type": "array", "items": {"$ref": "#/components/schemas/AiThread"}}}
+      },
+      "AiToolCall": {
+        "type": "object",
+        "description": "One look the model takes while it works. A look without a state is still going on.",
+        "required": ["callId", "tool", "label"],
+        "properties": {
+          "callId": {"type": "string"},
+          "tool": {"type": "string"},
+          "label": {"type": "string"},
+          "input": {"type": "string"},
+          "state": {"type": "string", "enum": ["streaming", "done", "running", "failed", "refused"]},
+          "result": {"type": ["string", "null"]},
+          "count": {"type": ["integer", "null"]},
+          "chars": {"type": ["integer", "null"]},
+          "seconds": {"type": ["integer", "null"]}
+        }
       },
       "ApiKey": {
         "type": "object",

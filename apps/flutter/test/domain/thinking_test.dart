@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/data/api/models.g.dart';
 import 'package:wordperch_playground/domain/task_state.dart';
 import 'package:wordperch_playground/domain/thinking.dart';
 import 'package:wordperch_playground/domain/wire_values.dart';
@@ -179,6 +183,50 @@ void main() {
       });
       text('The book');
       expect(state.answer('t'), 'The book');
+    });
+  });
+
+  group('what a server really sends', () {
+    final recorded =
+        jsonDecode(
+              File(
+                '../../tests/fixtures/intelligence/stream.json',
+              ).readAsStringSync(),
+            )
+            as Json;
+    final frames = {
+      for (final frame in items(recorded, 'frames'))
+        if (jsonDecode((frame['line'] as String).trim()) case final Json line
+            when const {
+              'step',
+              'text',
+              'reasoning',
+              'tool',
+            }.contains(line['type']))
+          frame['name'] as String: line,
+    };
+    test('every line about the work is understood', () {
+      for (final MapEntry(key: name, value: line) in frames.entries) {
+        expect(() => AiTaskEvent.fromJson(line), returnsNormally, reason: name);
+      }
+    });
+    test('a look without a state is still going on', () {
+      final state = TaskState();
+      void hears(String name) =>
+          state.apply(AiTaskEvent.fromJson(frames[name]!).toJson());
+      state.apply({
+        'type': 'task',
+        'task': {'id': 't1', 'status': 'running', 'startedAt': 1},
+      });
+      hears('reasoning, raw by default');
+      hears('tool, smallest');
+      final [thought as Thought, look as ThinkingStep] = state
+          .thinking('t1')
+          .parts;
+      expect(thought.summary, isFalse);
+      expect(look.running, isTrue);
+      hears('tool, refused');
+      expect(state.thinking('t1').steps.single.state, LookState.refused);
     });
   });
 
