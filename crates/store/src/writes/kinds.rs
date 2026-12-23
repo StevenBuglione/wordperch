@@ -61,6 +61,7 @@ pub(super) const KINDS: [Kind; 17] = [
             "updated_at",
             "placement",
             "revision",
+            "author",
         ],
         newer: &["updated_at", "revision"],
         removable: true,

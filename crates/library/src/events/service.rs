@@ -16,4 +16,9 @@ impl wordperch_library_api::events::Events<Sqlite> for crate::Library {
     fn ids_of_book(db: &Connection, book: &str) -> rusqlite::Result<Vec<String>> {
         super::ids_of_book(db, book)
     }
+
+    #[inline]
+    fn private_books(db: &Connection, principal: &str) -> rusqlite::Result<Vec<String>> {
+        super::private_books(db, principal)
+    }
 }

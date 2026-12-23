@@ -107,16 +107,59 @@ The paired TV has the same routes under `/api/v2/display/me/ai`, and answers Ask
 
 ## Thinking and the reader's place
 
-[#218](https://github.com/StevenBuglione/wordperch/issues/218). A model's thinking follows the rules of an answer. It is saved and deleted with the chat, is in backups like the rest of it, and is never read aloud or logged. The reader's [data export](../../../crates/reading/src/export) has no chats yet, so it has no thinking either. It is also harder to check: the program writes it, it quotes no passage, and a model that knows the book may think about its end. So the server checks it on its way to the app, for typed and spoken questions alike, in `rules/unread.rs` and `gate/thinking.rs`.
+[#218](https://github.com/StevenBuglione/wordperch/issues/218). A model's thinking follows the rules of an answer. It is saved and deleted with the chat, is in backups like the rest of it, and is never read aloud or logged. The reader's [data export](../../../crates/reading/src/export) has no chats yet, so it has no thinking either. It is also harder to check: the program writes it, it quotes no passage, and a model that knows the book may think about its end. So the server checks it on its way to the app, for typed and spoken questions alike, in `rules/ahead.rs`, `rules/unread.rs` and `gate/thinking.rs`.
 
 - **Whole sentences only.** A piece waits until its sentence is complete. What a check refuses never leaves the server, not even for a moment.
-- **One refusal ends the thinking of that answer.** What was shown stays, the rest is dropped, and the steps and the answer go on. The sentences after a spoiler usually go on about the same thing.
-- **What is refused:** a word with a capital letter that appears only in the unread text, and never in lower case there, which is how a new name looks; a chapter number past the reader's; six words in a row that appear only in the unread text; and a sentence in another script than the book's. Names and words the reader used themself are fine.
-- **Where it can't be checked, no words are shown,** only the steps. That is a chat without a book, a book whose text WordPerch doesn't have, and a book in a script without capital letters, such as Japanese. A chat without a book could otherwise think aloud about any book in the library. A finished book has nothing unread, so everything is shown.
+- **One rule judges it,** `rules/ahead.rs`, shared with the [live show's pictures and questions](live-show.md#limits). It says why a text may be ahead of the reader, or that it can't tell. Each caller decides what to do with that:
+
+  | What the rule finds, in the order it looks | Thinking | A picture or spoken question |
+  |---|---|---|
+  | A chapter number past the reader's | ends | refused |
+  | Six words in a row that appear only in the unread text, or [a longer run of characters](#scripts-without-spaces) where words have no spaces | ends | refused |
+  | A word that looks like a name in the unread text and that the reader hasn't met | ends | refused |
+  | Another script than the book's | ends | shown, because the reader may speak another language than the book's, unless a new word has a capital inside a sentence |
+  | It can't tell: no text, or a script with spaces but no capital letters, such as Arabic or Hebrew | ends | refused, unless the reader has met every word |
+  | It can't tell: a script without spaces, such as Chinese, Japanese or Thai, where nothing above was found | ends | shown |
+  | A capital inside a sentence, on a word the reader hasn't met. It may be a name from a sequel. Not judged in a language that capitalises every noun | the sentence is left out, unless it is a heading in title case | refused |
+
+- **Ending is for the whole answer.** What was shown stays, the rest is dropped, and the steps and the answer go on. The sentences after a spoiler usually go on about the same thing. A sentence that is only left out doesn't end it, but the sentences after it that open with a pronoun and name nobody go too: "It sounds like Saruman. He is her father." loses both.
+- **What looks like a name:** a word that always has a capital in the unread text, or that has one inside sentences more often than not. Names and words the reader used themself are fine.
+- **Words of the conversation itself cost no sentence:** the book's title and writers, the model's and WordPerch's names, weekdays, months and languages. If the unread text has one of them as a name, such as a character called April, it is still refused.
+- **Where it can't be checked, no thinking is shown,** only the steps. A chat without a book counts too: it could otherwise think aloud about any book in the library. A finished book has nothing unread, so only names from elsewhere are left out.
 - **A book made private** while the answer is written ends its thinking at the next sentence.
 - **Later models never get it.** It isn't in the chat so far, in `read_conversation`, in what a book's chats share, or in search.
 
-**Limits.** A spoiler in the model's own words, with no unread name, isn't caught. Neither is one in another language with the book's script, or one about another book than the chat's. A name that is also an everyday word, such as Hope, isn't caught once the book uses the word. German nouns look like names, so more is refused there. The answer itself has the same first limit.
+**Limits.** A spoiler in the model's own words, with no unread name, isn't caught. Neither is one in another language with the book's script. A name from another book passes when it opens a sentence, and anywhere in a German book. A name that is also an everyday word, such as Hope, isn't caught once the reader has read the word. In German, a noun that so far appears only in the unread text is refused like a name. An ordinary word with a capital that the reader hasn't met, such as Gothic, costs its sentence. After a sentence is left out, one that opens with a pronoun but has a known name ("He is Mara's father") is still shown. Chapter numbers in words are known in English, Spanish and German. The answer itself has the first limit too.
+
+### Scripts without spaces
+
+Chinese, Japanese, Thai, Lao, Khmer and Burmese put no spaces between words, so a picture or a question is judged by what can be known. It is refused for a later chapter in the language's own numerals (第十二章, บทที่ ๑๒), for a name found as below, and for a long run of characters that appears only in the unread text. A quote must be in the read text, character for character. Everything else is shown.
+
+**How long a run.** The lengths come from public-domain books, cut at 10%, 30% and 60% (Thai at 10% and 30%). The table shows how many ordinary sentences from other books would be refused, at worst. Chinese: 三國演義, 紅樓夢 and 老殘遊記 against stories by Lu Xun, 儒林外史 and 老殘遊記. Japanese: five novels by Sōseki and Tōson and a translation of Les Misérables, against Dazai, Akutagawa and Miyazawa. Thai: สามก๊ก and ไซอิ๋ว against Aesop's fables. A script with the same rule did the counting, not the server.
+
+| Characters | 5 | 6 | 7 | 8 | 10 | 12 | 14 | 16 | Used |
+|---|---|---|---|---|---|---|---|---|---|
+| Chinese | 9.1% | 2.2% | 0.3% | 0.0% | 0.0% | | | | 8 |
+| Japanese | 65.4% | 40.8% | 20.6% | 9.0% | 1.1% | 0.1% | | | 10 |
+| Thai | | | | 32.8% | 8.0% | 2.1% | 0.7% | 0.4% | 16 |
+
+A Thai vowel or tone mark counts with its consonant. Lao, Khmer and Burmese use Thai's length without a measurement of their own.
+
+**Names.** Chinese and Japanese names of two or three characters can often be caught, not always. A piece of two or three Chinese characters counts as a name ahead if the reader hasn't met it and:
+
+- it comes up at least five times in the unread text;
+- at that rate it would have come up at least four times in what was read;
+- it makes up at least a fifth of the uses of its rarest character.
+
+A katakana word of three characters or more counts if it comes up three times ahead and never before.
+
+| Read so far | Chinese names caught | Ordinary Chinese sentences refused | Ordinary Japanese sentences refused |
+|---|---|---|---|
+| 10% | 59 of 101 | 0.0% to 9.4% | 0.2% to 2.4% |
+| 30% | 59 of 72 | 0.4% to 1.9% | 0.1% to 1.8% |
+| 60% | 25 of 31 | 0.1% to 1.8% | 0.1% to 1.2% |
+
+The names are a hand-made list of characters who first appear after the cut and come up at least five times. The highest figures, 9.4% and 6.3%, are both against 儒林外史; the rest at 10% are under 3%. Few late Japanese names were available: 29 of 48 were caught over all three cuts, on a list with a few common words in it and no katakana names. Not caught: a name that comes up rarely, one written partly in hiragana (お秀, よし子), one of a single character, and most names while the reader is in the first pages. Thai, Lao, Khmer and Burmese names aren't looked for. An ordinary word that keeps coming up only ahead is refused like a name.
 
 Nothing in the server logs thinking, in any mode. If [#325](https://github.com/StevenBuglione/wordperch/issues/325) adds development logs, they must be off outside that mode.
 

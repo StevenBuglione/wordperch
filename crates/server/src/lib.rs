@@ -40,6 +40,7 @@ impl wordperch_http::Services for Wired {
     type AccountsVault = wordperch_accounts::Accounts;
     type AccountsOidc = wordperch_accounts::oidc::Client;
     type LibraryBookmarks = wordperch_library::Library;
+    type LibraryCatalog = wordperch_library::Library;
     type LibraryCatalogQuery = wordperch_library::Library;
     type LibraryCatalogSearch = wordperch_library::Library;
     type LibraryCatalogStates = wordperch_library::Library;

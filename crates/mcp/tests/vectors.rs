@@ -125,7 +125,7 @@ fn replies_match_the_vectors() {
 #[test]
 fn the_tool_list_is_valid_mcp() {
     for (offered, count) in [
-        (tools::agent_tools(true), 10),
+        (tools::agent_tools(true), 17),
         (tools::turn_tools(BOOK), 8),
         (tools::turn_tools(CHATS), 13),
         (tools::turn_tools(ACTS), 17),

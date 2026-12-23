@@ -101,7 +101,7 @@ async fn a_refused_lookup_is_streamed_and_saved_as_refused_with_its_reason() {
         Step::Call("search_book", json!({"query": "lantern"})),
         say(&["I can't see that yet."]),
     ];
-    world.begin(ANN, &thread, "What happens in chapter 3?", asked).await;
+    world.ask(ANN, &thread, "What happens in chapter 3?", asked).await;
     let events = live.await;
     let refused: Vec<(&str, &str)> = events
         .iter()
@@ -118,6 +118,8 @@ async fn a_refused_lookup_is_streamed_and_saved_as_refused_with_its_reason() {
         ("search_book", "You keep this book private from AI"),
     ];
     assert_eq!(refused, expected);
+    let heard = world.script.told.lock().unwrap().last().unwrap().to_string();
+    assert!(heard.contains("no such book") && !heard.contains("private"), "{heard}");
     world.db.execute("DELETE FROM ai_book_policy", []).unwrap();
     let answer = world.answered(ANN, &thread).await;
     let saved: Vec<(&str, &str)> = steps(&answer)

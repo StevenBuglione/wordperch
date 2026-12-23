@@ -243,8 +243,8 @@ fn unabsorb(db: &Connection, principal: &str, a: &Absorbed) -> Result<()> {
     }
     let n = &a.note;
     db.execute(
-        "INSERT INTO reader_note(id, principal_id, book_id, edition_id, href, start_offset, end_offset, quote, body, chapter, created_at, updated_at, revision)
-         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO reader_note(id, principal_id, book_id, edition_id, href, start_offset, end_offset, quote, body, chapter, created_at, updated_at, revision, author)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         params![
             n.id,
             principal,
@@ -258,7 +258,8 @@ fn unabsorb(db: &Connection, principal: &str, a: &Absorbed) -> Result<()> {
             n.chapter,
             n.created_at,
             n.updated_at,
-            n.revision
+            n.revision,
+            n.author
         ],
     )?;
     db.execute(

@@ -1,12 +1,12 @@
 # Connect an AI app to WordPerch
 
-An AI app that speaks the Model Context Protocol (MCP) can look up your books, notes, highlights, study cards and reading progress in WordPerch. With your permission, it can also add notes and bookmarks. It sees only what you can see, and it quotes only what you've already read. The [decision record](mcp.md) has the details.
+An AI app that speaks the Model Context Protocol (MCP) can look up your books, notes, highlights, study cards and reading progress in WordPerch. With your permission, it can also add notes and bookmarks, keep your collections and start a quiz for you. It sees only what you can see, and it quotes only what you've already read. The [decision record](mcp.md) has the details.
 
 ## Make a token
 
 1. In WordPerch, open **Settings → Library and server → AI agents**. The page appears on phones, tablets and the web. If it's missing, your server's owner has turned AI off for you.
 2. Copy the **MCP address**. It is your server's address followed by `/mcp`, for example `https://books.example.com/mcp`.
-3. Name the agent, for example *Desk assistant*. Turn on **Allow changes** only if it should add notes and bookmarks. You can change this later.
+3. Name the agent, for example *Desk assistant*. Turn on **Allow changes** only if it should add notes and bookmarks, change your collections or start quizzes. You can change this later.
 4. Select **Make token** and copy the token, which starts with `wpa_`. It's shown once. If you lose it, revoke it and make another.
 
 Each app gets its own token. The AI agents page lists what each one quoted and changed, and **Revoke** stops it at its next call.
@@ -68,9 +68,17 @@ Clients that support only stdio can use the same `mcp-remote` bridge as Claude D
 | `list_notes`, `get_note`, `list_highlights` | Your notes and highlights |
 | `get_study_cards` | Your study cards, soonest due first |
 | `get_passage` | A short passage from what you've read |
+| `recap` | What it needs to write you a recap of the chapters you've read |
+| `list_shelves`, `get_shelf` | Your own shelves and collections, and the books on them |
 | `create_note`, `add_bookmark` | With Allow changes on: a note or bookmark on what you've read |
+| `create_collection`, `add_to_collection`, `remove_from_collection` | With Allow changes on: makes a collection, and puts books in or takes them out |
+| `start_study_session` | With Allow changes on: starts a quiz that you answer in WordPerch |
 
-An agent can't read past your place, and it can quote at most 2,000 characters at a time and 12,000 characters of a book a day. A book you keep private from AI doesn't exist for agents: they can't find it, and they learn nothing about it, not even its title. They can't delete or change anything you made.
+A note an agent adds says so in your notebook: *Added by* and the name you gave its token.
+
+An agent never uses the AI accounts set up in WordPerch. Recaps come from the agent's own AI, and quizzes from the book itself.
+
+An agent can't read past your place, and it can quote at most 2,000 characters at a time and 12,000 characters of a book a day. A book you keep private from AI doesn't exist for agents: they can't find it, and they learn nothing about it, not even its title. They can take a book out of a collection when you allow changes. They can't delete or change your notes, highlights or shelves, or see shelves other readers share with you.
 
 ## If it doesn't connect
 

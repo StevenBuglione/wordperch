@@ -92,6 +92,7 @@ catalog::trait OpenRouterList< D : Db , I : Hosts < D > >::fn all (& self) -> im
 config::trait Config< D : Db >
 config::trait Config< D : Db >::type type Account : Account < D > ;
 config::trait Config< D : Db >::type type Bookmarks : Bookmarks < D > ;
+config::trait Config< D : Db >::type type Catalog : Catalog < D > ;
 config::trait Config< D : Db >::type type Events : Events < D > ;
 config::trait Config< D : Db >::type type Evidence : Evidence < D > ;
 config::trait Config< D : Db >::type type Loans : Loans < D > ;
@@ -311,6 +312,22 @@ providers::turns::trait Turns::fn answer (& self , authorization : String , body
 providers::turns::trait Turns::fn close (& self , token : & str)
 providers::turns::trait Turns::fn open (& self , turn : Turn , used : ToolFn) -> Opened
 providers::turns::trait Turns::fn renew (& self , token : & str)
+rules::ahead::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub enum Writing { # [default] Unreadable , Nothing , Latin , Other , WithoutCapitals , Chinese , Japanese , WithoutSpaces , }
+rules::ahead::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Word < 'a > { pub at : usize , pub said : & 'a str , pub opens : bool , }
+rules::ahead::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Ahead { pub names : HashSet < String > , pub capital_nouns : bool , pub runs : Arc < HashSet < u64 > > , pub writing : Writing , }
+rules::ahead::# [derive (Debug , Clone , Default)] pub struct Met { words : HashSet < String > , aside : HashSet < String > , runs : HashSet < u64 > , up_to : i32 , }
+rules::ahead::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Past { Chapter (i32) , Words , Name (String) , Script (Option < String >) , Unsure (Option < String >) , Stranger (String) , }
+rules::ahead::const RUN: usize
+rules::ahead::fn inside (c : char) -> bool
+rules::ahead::fn owner (word : & str) -> & str
+rules::ahead::fn plain (text : & str) -> Vec < String >
+rules::ahead::fn words (text : & str) -> Vec < Word < '_ > >
+rules::ahead::impl Ahead::fn judge (& self , met : & Met , before : & [String] , text : & str) -> Result < () , Past >
+rules::ahead::impl Ahead::fn new (read : & [& str] , ahead : & [& str]) -> Self
+rules::ahead::impl Met::fn named (& self , text : & str) -> bool
+rules::ahead::impl Met::fn new (read : & [& str] , said : & [& str] , up_to : Option < i32 >) -> Self
+rules::ahead::impl Met::fn setting_aside (mut self , words : & [& str]) -> Self
+rules::ahead::impl Past::fn word (& self) -> Option < & str >
 rules::ask::# [derive (Debug , Clone , Default , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , default)] pub struct Draft { pub title : String , pub subtitle : String , pub facts : Vec < String > , pub because : String , pub moments : Vec < DraftMoment > , pub follow_ups : Vec < String > , pub open_ui : Option < String > , }
 rules::ask::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Prose { pub text : String , pub reasoning : String , }
 rules::ask::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] pub struct DraftMoment { pub excerpt : i32 , pub label : String , }
@@ -436,12 +453,12 @@ rules::turns::fn equals_ignoring_case (text : & [u16] , word : & str) -> bool
 rules::turns::fn lookup_terms (query : & str) -> Vec < String >
 rules::turns::fn ordinal (query : & [u16]) -> Option < i32 >
 rules::turns::fn pace (query : & [u16]) -> Option < i32 >
-rules::unread::# [derive (Debug , Clone , Default)] pub struct Unread { names : HashSet < String > , runs : HashSet < u64 > , up_to : i32 , latin : bool , unknowable : bool , finished : bool , }
-rules::unread::# [derive (Debug , Default)] pub struct Thoughts { held : String , before : Vec < String > , begun : bool , broken : bool , over : bool , }
+rules::unread::# [derive (Debug , Clone , Default)] pub struct Unread { ahead : Ahead , met : Met , }
+rules::unread::# [derive (Debug , Default)] pub struct Thoughts { held : String , before : Vec < String > , shown : Shown , left_out : bool , over : bool , }
 rules::unread::impl Thoughts::const fn over (& self) -> bool
 rules::unread::impl Thoughts::fn pause (& mut self , unread : & Unread) -> String
 rules::unread::impl Thoughts::fn push (& mut self , piece : & str , unread : & Unread) -> String
-rules::unread::impl Unread::fn new (read : & [& str] , ahead : & [& str] , said : & [& str] , up_to : Option < i32 >) -> Self
+rules::unread::impl Unread::const fn of (ahead : Ahead , met : Met) -> Self
 rules::unread::impl Unread::fn unknown () -> Self
 rules::words::# [derive (Debug , Clone , Default , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , default)] pub struct WordDraft { pub part_of_speech : String , pub definition : String , pub translation : String , pub sentence : String , }
 rules::words::# [derive (Debug , Clone , Default)] pub struct Dictionary { entries : HashMap < String , (String , String) > , }
@@ -831,18 +848,22 @@ voice::acts::# [derive (Clone , Default)] pub struct Floor (Open) ;
 voice::acts::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Chapter { Numbered (u32) , Listed (u32) , Next , Previous , Start , }
 voice::acts::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Kept { Note , Bookmark , }
 voice::acts::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Command { Pause , Continue , Back { passages : u32 , bare : bool } , Forward { passages : u32 } , Chapter (Chapter) , Return , Bookmark , Note (String) , Undo (Option < Kept >) , }
-voice::acts::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Call { pub command : Command , pub plays : bool , pub typed : Option < Typed > , }
-voice::acts::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Typed { pub message : String , pub text : String , pub at : i64 , }
+voice::acts::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Source { Said (u64) , Typed (Typed) , }
+voice::acts::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Call { pub command : Command , pub plays : bool , pub source : Source , }
+voice::acts::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Typed { pub message : String , pub text : String , }
 voice::acts::const MOST_PASSAGES: u32
 voice::acts::const MOST_WORDS: i32
 voice::acts::impl Command::const fn moves (& self) -> bool
 voice::acts::impl Command::const fn name (& self) -> & 'static str
+voice::acts::impl Command::const fn steers (& self) -> bool
 voice::acts::impl Command::fn agrees (& self , proposed : & str) -> bool
 voice::acts::impl Floor : std :: fmt :: Debug
 voice::acts::impl Floor::fn call (& self , reader : & str , book : & str , call : Call) -> BoxFuture < 'static , Answer >
 voice::acts::impl Floor::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 voice::acts::impl Floor::fn reaches (& self , reader : & str , book : & str) -> bool
 voice::acts::impl Floor::fn take (& self , reader : & str , hands : Arc < dyn Hands >) -> Seat
+voice::acts::impl Floor::fn turn (& self , reader : & str , book : & str) -> Option < u64 >
+voice::acts::impl Floor::fn wrote (& self , reader : & str , message : & str)
 voice::acts::impl Kept::const fn name (self) -> & 'static str
 voice::acts::impl Seat : Drop
 voice::acts::impl Seat : std :: fmt :: Debug
@@ -853,6 +874,8 @@ voice::acts::pub type Answer = Result < Value , & 'static str > ;
 voice::acts::trait Hands
 voice::acts::trait Hands::fn book (& self) -> & str
 voice::acts::trait Hands::fn call (& self , call : Call) -> BoxFuture < 'static , Answer >
+voice::acts::trait Hands::fn turn (& self) -> u64
+voice::acts::trait Hands::fn wrote (& self , message : & str)
 voice::const MAX_HREF: usize
 voice::const MAX_OFFSET: i32
 voice::const NONE: & str
@@ -869,7 +892,6 @@ voice::fn string (object : & Map < String , Value > , name : & str) -> Option < 
 voice::fn whole (object : & Map < String , Value > , name : & str) -> Option < i32 >
 voice::session::# [derive (Clone)] pub struct Reading { pub href : String , pub offset : i32 , pub until : Option < i32 > , pub tracked : bool , pub signed_in : std :: sync :: Arc < dyn Fn () -> bool + Send + Sync > , }
 voice::session::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Limits { pub max : i64 , pub idle : i64 , pub listen : i64 , }
-voice::session::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Ahead { pub names : std :: collections :: HashSet < String > , pub capital_nouns : bool , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Incoming { Text (String) , Binary (Vec < u8 >) , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Outgoing { Text (String) , Binary (Vec < u8 >) , Close (u16 , String) , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Unheard { Limit (& 'static str) , Failed (Failure) , }
@@ -891,6 +913,7 @@ voice::session::impl Reading : std :: fmt :: Debug
 voice::session::impl Reading::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 voice::session::pub struct Sample < D : Db , I : Hosts < D > > { pub tasks : std :: sync :: Arc < I :: Tasks > , pub agent : std :: sync :: Arc < dyn VoiceAgent > , pub reader : String , pub voice : Option < String > , pub language : String , }
 voice::session::pub struct Saves < D : Db , I : Hosts < D > > { pub threads : std :: sync :: Arc < I :: Threads > , pub accounts : SharedAccounts < D , I :: ReaderAccounts > , pub choice : Option < ModelChoice > , }
+voice::session::pub use crate :: rules :: ahead :: Ahead ;
 voice::session::trait Backing
 voice::session::trait Backing::fn ask (& self , question : Question) -> BoxFuture < 'static , Result < String , String > >
 voice::session::trait Backing::fn stop (& self , id : & str)

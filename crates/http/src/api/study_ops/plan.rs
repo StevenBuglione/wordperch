@@ -65,6 +65,10 @@ struct Work {
 }
 
 impl<S: Services> Planned<S> {
+    pub(super) const fn fresh(&self) -> bool {
+        self.work.is_some()
+    }
+
     pub(super) fn ticket(&self) -> wordperch_intelligence_api::study::operations::Plan {
         wordperch_intelligence_api::study::operations::Plan {
             preview: self.preview.clone(),
@@ -146,7 +150,12 @@ fn check(input: &StudyRequest) -> std::result::Result<(), Stop> {
 const LENSES: [&str; 7] = ["meaning", "simple", "context", "people", "reason", "analogy", "terms"];
 
 pub(super) fn require_current<S: Services>(db: &Connection, reader: &Reader, now: i64) -> Result<()> {
-    if S::AccountsReader::still_current(db, &reader.grant, &reader.connection, now)? {
+    let live = if reader.scheduled {
+        crate::api::prepare::still::<S>(db, reader)?
+    } else {
+        S::AccountsReader::still_current(db, &reader.grant, &reader.connection, now)?
+    };
+    if live {
         Ok(())
     } else {
         Err(Error::Failure("sign_in_required"))

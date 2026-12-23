@@ -471,4 +471,5 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             "INSERT INTO reader_music_book VALUES('alice','harbor',1,1700004600)",
         ],
     ),
+    (115, &["UPDATE reader_note SET author='Desk helper' WHERE id='note-2'"]),
 ];

@@ -2,12 +2,35 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use rusqlite::Connection;
 use wordperch_core::utf16;
+use wordperch_intelligence_api::rules::ahead::Met;
 use wordperch_intelligence_api::rules::spaces::KeyFilter;
 use wordperch_intelligence_api::rules::unread::{Thoughts, Unread};
+use wordperch_library_api::catalog::Catalog as _;
 use wordperch_library_api::notes::Notes as _;
 use wordperch_store::{Result, Store};
 
-type Load = fn(&Connection, &str, &str, &[String]) -> Result<Unread>;
+const CONVERSING: [&str; 18] = [
+    "WordPerch",
+    "Anthropic",
+    "Claude",
+    "Opus",
+    "Sonnet",
+    "Haiku",
+    "Fable",
+    "OpenAI",
+    "ChatGPT",
+    "GPT",
+    "Codex",
+    "Google",
+    "Antigravity",
+    "Gemini",
+    "OpenRouter",
+    "DeepSeek",
+    "Mistral",
+    "Qwen",
+];
+
+type Load = fn(&Connection, &str, &str, (&[String], Option<&str>)) -> Result<Unread>;
 
 #[derive(Default)]
 struct State {
@@ -21,39 +44,31 @@ pub(crate) struct Guard {
     reader: String,
     book: Option<String>,
     said: Vec<String>,
+    model: Option<String>,
     load: Load,
     state: Mutex<State>,
     why: OnceLock<&'static str>,
 }
 
-fn load<C: crate::Config>(db: &Connection, reader: &str, book: &str, said: &[String]) -> Result<Unread> {
+fn load<C: crate::Config>(
+    db: &Connection,
+    reader: &str,
+    book: &str,
+    (said, model): (&[String], Option<&str>),
+) -> Result<Unread> {
     let Some(edition) = C::Notes::edition_for(db, reader, book)? else {
         return Ok(Unread::unknown());
     };
     let scope = crate::assistant::read_scope::<C>(db, reader, &edition, book)?;
-    let sections: Vec<(String, String)> = db
-        .prepare("SELECT href, text FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
-        .query_map([&edition], |r| Ok((r.get(0)?, r.get(1)?)))?
-        .collect::<rusqlite::Result<_>>()?;
-    if sections.is_empty() {
-        return Ok(Unread::unknown());
-    }
+    let ahead = crate::voice::ahead::<C>(db, reader, &edition)?;
     let read: Vec<String> = scope.passages.iter().map(|p| utf16::from_units(&p.text)).collect();
-    let place = scope.passages.last();
-    let ahead: Vec<String> = match place.and_then(|p| sections.iter().position(|(href, _)| *href == p.href)) {
-        Some(at) => {
-            let end = place.and_then(|p| usize::try_from(p.end).ok()).unwrap_or(0);
-            let units = |text: &str| text.encode_utf16().skip(end).collect::<Vec<u16>>();
-            let rest = sections.get(at).map(|(_, text)| utf16::from_units(&units(text)));
-            let later = sections.iter().skip(at + 1).map(|(_, text)| text.clone());
-            rest.into_iter().chain(later).collect()
-        }
-        None => sections.into_iter().map(|(_, text)| text).collect(),
-    };
     let read: Vec<&str> = read.iter().map(String::as_str).collect();
-    let ahead: Vec<&str> = ahead.iter().map(String::as_str).collect();
     let said: Vec<&str> = said.iter().map(String::as_str).collect();
-    Ok(Unread::new(&read, &ahead, &said, scope.up_to))
+    let writers = C::Catalog::writers(db, book)?;
+    let writers = writers.iter().map(String::as_str);
+    let conversing: Vec<&str> = writers.chain(CONVERSING).chain(model).collect();
+    let met = Met::new(&read, &said, scope.up_to).setting_aside(&conversing);
+    Ok(Unread::of(ahead, met))
 }
 
 impl Guard {
@@ -68,9 +83,17 @@ impl Guard {
             reader: reader.to_owned(),
             book: book.map(str::to_owned),
             said,
+            model: None,
             load: load::<C>,
             state: Mutex::default(),
             why: OnceLock::new(),
+        }
+    }
+
+    pub(crate) fn answered_by(self, model: Option<&str>) -> Self {
+        Self {
+            model: model.map(str::to_owned),
+            ..self
         }
     }
 
@@ -117,7 +140,9 @@ impl Guard {
         let Some(book) = self.book.as_deref() else {
             return Unread::unknown();
         };
-        let loaded = self.store.read(|db| (self.load)(db, &self.reader, book, &self.said));
+        let loaded = self
+            .store
+            .read(|db| (self.load)(db, &self.reader, book, (&self.said, self.model.as_deref())));
         loaded.unwrap_or_else(|_| Unread::unknown())
     }
 

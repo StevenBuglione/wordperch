@@ -188,6 +188,13 @@ class NoteDetail extends StatelessWidget {
                                   color: muted,
                                   lines: 1,
                                 ),
+                                if (note.author.isNotEmpty)
+                                  text(
+                                    w.notesAddedBy(note.author),
+                                    tv ? 21 : 14,
+                                    color: muted,
+                                    lines: 2,
+                                  ),
                                 if (note.elsewhere)
                                   text(
                                     w.notesAnchoredElsewhere,

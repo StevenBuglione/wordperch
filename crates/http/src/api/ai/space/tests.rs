@@ -1,3 +1,4 @@
+mod acts;
 mod boundaries;
 mod chats;
 mod memory;

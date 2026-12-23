@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 use tokio::task::JoinHandle;
-use wordperch_intelligence_api::voice::acts::{Answer, Call, Chapter, Command, Kept, Typed};
+use wordperch_intelligence_api::voice::acts::{Answer, Call, Chapter, Command, Kept, Source, Typed};
 
 use crate::actions::{Session, kept, library, reading};
 use crate::world::{World, run};
@@ -15,21 +15,21 @@ fn calls(world: &World, command: Command) -> Pending {
     let call = Call {
         command,
         plays: false,
-        typed: None,
+        source: Source::Said(world.floor.turn("ann", "b1").unwrap()),
     };
     asks(world, "ann", call)
 }
 
 fn writes(world: &World, message: &str, text: &str, command: Command) -> Pending {
+    world.floor.wrote("ann", message);
     let typed = Typed {
         message: message.into(),
         text: text.into(),
-        at: wordperch_store::now(),
     };
     let call = Call {
         command,
         plays: false,
-        typed: Some(typed),
+        source: Source::Typed(typed),
     };
     asks(world, "ann", call)
 }
@@ -285,9 +285,10 @@ async fn a_typed_request_goes_the_same_way_as_a_spoken_one() {
     talk.nothing_more().await;
     let swayed = writes(&world, "m2", "What is this chapter about?", chapter(2));
     assert_eq!(swayed.await.unwrap(), Err("voice_action_not_asked"));
-    let moved_since = writes(&world, "m3", "Bookmark this", Command::Bookmark);
-    assert_eq!(moved_since.await.unwrap(), Err("voice_unclear_passage"));
     assert_eq!(kept(&world), (0, 0, 0));
+    let after_the_move = writes(&world, "m3", "Bookmark this", Command::Bookmark);
+    assert_eq!(after_the_move.await.unwrap().unwrap()["state"], "saved");
+    assert_eq!(kept(&world), (0, 1, 1));
 }
 
 #[tokio::test]
@@ -296,7 +297,7 @@ async fn an_agent_reaches_only_its_own_readers_open_book() {
     let bookmark = || Call {
         command: Command::Bookmark,
         plays: false,
-        typed: None,
+        source: Source::Said(1),
     };
     let gone = Err("voice_reader_not_here");
     assert_eq!(asks(&world, "ann", bookmark()).await.unwrap(), gone);

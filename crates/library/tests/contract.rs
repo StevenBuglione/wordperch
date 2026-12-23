@@ -7,6 +7,8 @@ use rusqlite::Connection;
 use wordperch_library::Library;
 use wordperch_library::showcase::Showcase;
 use wordperch_library_api::library_contract;
+use wordperch_library_api::notes::{Input, Note, Notes};
+use wordperch_library_api::suggestions::{Accept, Suggestions};
 use wordperch_store::{Sqlite, migrations};
 
 const SEED: &str = "
@@ -50,6 +52,45 @@ fn fresh() -> Connection {
 
 fn folder() -> tempfile::TempDir {
     tempfile::tempdir().unwrap()
+}
+
+fn noted(db: &Connection, author: Option<&str>, body: &str, now: i64) -> Note {
+    let input = Input {
+        href: "c1.xhtml".into(),
+        start: 4,
+        end: 11,
+        quote: "lantern".into(),
+        body: body.into(),
+        chapter: Some(1),
+        id: None,
+        author: author.map(str::to_owned),
+    };
+    <Library as Notes<Sqlite>>::insert(db, "reader", "book-lantern", "edition", &input, now).unwrap()
+}
+
+#[test]
+fn merged_notes_keep_their_authors_and_get_them_back_when_undone() {
+    let db = fresh();
+    let agents = noted(&db, Some("Desk helper"), "Why does it stay lit?", 100);
+    let own = noted(&db, None, "Ask about the oil.", 200);
+    let everyone: Option<&std::collections::HashSet<String>> = None;
+    let offered = <Library as Suggestions<Sqlite>>::list(&db, "reader", everyone, 300).unwrap();
+    let merge = offered.iter().find(|s| s.kind == "merge").unwrap();
+    let accept = Accept {
+        operation: "00000000-0000-4000-8000-0000000000b1".into(),
+        ids: vec![merge.id.clone()],
+    };
+    let done = <Library as Suggestions<Sqlite>>::accept(&db, "reader", &accept, 400).unwrap();
+    let kept = done.changed.first().unwrap();
+    let written = |id: &str| if id == agents.id { &agents.author } else { &own.author };
+    assert_eq!(&kept.author, written(&kept.id));
+    let undone = <Library as Notes<Sqlite>>::restore(&db, "reader", &kept.id, 1, kept.revision, 500).unwrap();
+    assert_eq!(&undone.author, written(&undone.id));
+    let back = <Library as Notes<Sqlite>>::for_book(&db, "reader", "book-lantern").unwrap();
+    assert_eq!(back.len(), 2);
+    for note in &back {
+        assert_eq!(&note.author, written(&note.id));
+    }
 }
 
 library_contract!(Sqlite, Library, Showcase, fresh(), folder());

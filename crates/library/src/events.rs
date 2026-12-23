@@ -116,3 +116,9 @@ pub fn ids_of_book(db: &Connection, book: &str) -> rusqlite::Result<Vec<String>>
     .query_map([book], |r| r.get(0))?
     .collect()
 }
+
+pub fn private_books(db: &Connection, principal: &str) -> rusqlite::Result<Vec<String>> {
+    db.prepare_cached("SELECT DISTINCT book_id FROM ai_private_book WHERE principal_id=?")?
+        .query_map([principal], |r| r.get(0))?
+        .collect()
+}

@@ -1,67 +1,27 @@
-use std::collections::HashMap;
-
 use wordperch_core::utf16;
 use wordperch_intelligence_api::voice::session::Ahead;
 
-use super::words::{owner, words};
-
-const LEAST_WORDS: usize = 400;
-const NOUNS_IN: usize = 8;
-
-#[derive(Debug, Default)]
-struct Seen {
-    small: usize,
-    within: usize,
-    capital: usize,
+fn split(text: &str, offset: i32) -> (String, String) {
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let at = usize::try_from(offset).unwrap_or_default().min(units.len());
+    let (read, left) = units.split_at(at);
+    (utf16::from_units(read), utf16::from_units(left))
 }
 
-fn unread(text: &str, offset: i32) -> String {
-    let from = usize::try_from(offset).unwrap_or_default();
-    utf16::from_units(&text.encode_utf16().skip(from).collect::<Vec<_>>())
-}
-
-fn share_of_capitals(sections: &[(String, String)]) -> bool {
-    let (mut all, mut capitals) = (0_usize, 0_usize);
-    for word in sections.iter().flat_map(|(_, text)| words(text)) {
-        if !word.opens && !word.shouted() {
-            all += 1;
-            capitals += usize::from(word.capital());
-        }
-    }
-    all >= LEAST_WORDS && capitals * NOUNS_IN >= all
+fn texts(sections: &[(String, String)]) -> Vec<&str> {
+    sections.iter().map(|(_, text)| text.as_str()).collect()
 }
 
 pub(in crate::voice) fn ahead(sections: &[(String, String)], place: Option<(&str, i32)>) -> Ahead {
-    let place = place.and_then(|(href, offset)| {
-        let at = sections.iter().position(|(section, _)| section == href)?;
-        Some((at, offset))
-    });
-    let mut seen: HashMap<String, Seen> = HashMap::new();
-    for (at, (_, text)) in sections.iter().enumerate() {
-        let left = match place {
-            Some((reached, _)) if at < reached => continue,
-            Some((reached, offset)) if at == reached => unread(text, offset),
-            Some(_) | None => text.clone(),
-        };
-        for word in words(&left) {
-            let one = seen.entry(owner(&word.plain).to_owned()).or_default();
-            if word.capital() {
-                one.capital += 1;
-                one.within += usize::from(!word.opens && !word.shouted());
-            } else {
-                one.small += 1;
-            }
-        }
-    }
-    let named = |one: &Seen| one.capital > 0 && one.small == 0 || one.within > one.small;
-    Ahead {
-        names: seen
-            .into_iter()
-            .filter(|(_, one)| named(one))
-            .map(|(word, _)| word)
-            .collect(),
-        capital_nouns: share_of_capitals(sections),
-    }
+    let at = place.and_then(|(href, _)| sections.iter().position(|(section, _)| section == href));
+    let (before, rest) = sections.split_at(at.unwrap_or(0));
+    let (Some(_), Some((_, offset)), Some(((_, here), after))) = (at, place, rest.split_first()) else {
+        return Ahead::new(&[], &texts(sections));
+    };
+    let (read, left) = split(here, offset);
+    let read: Vec<&str> = texts(before).into_iter().chain([read.as_str()]).collect();
+    let left: Vec<&str> = [left.as_str()].into_iter().chain(texts(after)).collect();
+    Ahead::new(&read, &left)
 }
 
 #[cfg(test)]

@@ -57,7 +57,6 @@ fn refusals(code: &str) -> Option<u16> {
         | "loan_age_limit"
         | "lending_off"
         | "agent_changes_off"
-        | "book_private_from_ai"
         | "passage_not_read"
         | "voice_owner_only"
         | "ai_sign_in_on_tv"

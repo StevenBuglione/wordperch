@@ -57,6 +57,7 @@ impl<'a> Thinking<'a> {
         let guard = self.guard.get_or_insert_with(|| {
             let (reader, book) = (&self.talk.reader, self.talk.book.as_deref());
             (self.begin)(self.talk.tasks.store(), reader, book, self.said.clone())
+                .answered_by(self.talk.model.as_deref())
         });
         let said = guard.push(text);
         if last { said + &guard.pause() } else { said }

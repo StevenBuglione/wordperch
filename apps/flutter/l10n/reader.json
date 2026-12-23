@@ -567,9 +567,9 @@
     "en": "Let your scripts read your library, notes and progress, or add notes.",
     "es": "Permite que tus scripts lean tu biblioteca, notas y progreso, o añadan notas."
   },
-  "clientLetsTheAgentAddNotesAndBookmarks": {
-    "en": "Lets the agent add notes and bookmarks. Off, it can only read.",
-    "es": "Permite que el asistente añada notas y marcadores. Si lo desactivas, solo podrá leer."
+  "clientLetsTheAgentMakeChanges": {
+    "en": "Lets the agent add notes, bookmarks and collections, and start quizzes. Off, it can only read.",
+    "es": "Permite que el asistente añada notas, marcadores y colecciones, y empiece cuestionarios. Si lo desactivas, solo podrá leer."
   },
   "clientLibraryAPIKey": {
     "en": "Library API key",

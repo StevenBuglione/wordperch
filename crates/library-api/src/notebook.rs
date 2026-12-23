@@ -39,6 +39,8 @@ pub struct Entry {
     pub revision: Option<i32>,
     pub review: Option<Review>,
     pub placement: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
 }
 
 impl Entry {
@@ -64,6 +66,7 @@ impl Entry {
             revision: None,
             review: None,
             placement: None,
+            author: None,
         }
     }
 
@@ -79,6 +82,7 @@ impl Entry {
             revision: Some(n.revision),
             review,
             placement: n.placement,
+            author: n.author,
             quote: Some(n.quote),
             book_id: Some(n.book_id),
             body: n.body,

@@ -22,6 +22,8 @@ pub struct Note {
     pub placement: Option<String>,
     #[serde(default = "first_revision")]
     pub revision: i32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
 }
 
 pub const fn first_revision() -> i32 {
@@ -48,6 +50,9 @@ impl Note {
         }
         if self.revision != 1 {
             out.insert("revision".into(), self.revision.into());
+        }
+        if let Some(author) = &self.author {
+            out.insert("author".into(), author.clone().into());
         }
         serde_json::Value::Object(out)
     }
@@ -107,6 +112,8 @@ pub struct Input {
     pub chapter: Option<i32>,
     #[serde(default)]
     pub id: Option<String>,
+    #[serde(skip)]
+    pub author: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

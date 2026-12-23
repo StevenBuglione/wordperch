@@ -6,4 +6,9 @@ impl wordperch_library_api::catalog::Catalog<Sqlite> for crate::Library {
     fn title(db: &Connection, book: &str) -> rusqlite::Result<String> {
         super::title(db, book)
     }
+
+    #[inline]
+    fn writers(db: &Connection, book: &str) -> rusqlite::Result<Vec<String>> {
+        super::writers(db, book)
+    }
 }

@@ -3,6 +3,8 @@ mod acts;
 mod marks;
 mod notebook;
 mod quote;
+mod shelves;
+mod study;
 mod turn;
 mod watched;
 
@@ -18,10 +20,11 @@ use wordperch_reading_api::evidence::Evidence as _;
 use wordperch_reading_api::position::Position as _;
 
 use wordperch_library_api::shelves::JavaDouble;
+use wordperch_mcp_api::json::Json;
 use wordperch_mcp_api::rpc::{Arguments, Bad, Call};
 use wordperch_mcp_api::tokens::AgentAccess;
 use wordperch_mcp_api::tools::AGENT_PASSAGE_CHARS;
-use wordperch_store::{Error, now};
+use wordperch_store::{Error, now, uuid};
 
 use super::super::Api;
 use super::super::account::Stop;
@@ -33,6 +36,7 @@ use crate::Services;
 use marks::{bookmark, create_note};
 use notebook::{distinct, note, notes_of, titles, visible};
 use quote::{Quoted, find_read, is_high_surrogate, quote, unit};
+use shelves::Change;
 pub(super) use watched::turn;
 
 enum Fail {
@@ -72,20 +76,43 @@ pub(super) async fn agent<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, 
     }
 }
 
+const NO_SUCH_BOOK: &str = "book_not_found";
+
 fn open_to_ai<S: Services>(db: &Connection, principal: &str, book: &str) -> wordperch_store::Result<()> {
     if S::LibraryEvents::private_book(db, principal, book)? {
-        return Err(Error::Failure("book_private_from_ai"));
+        return Err(Error::Failure(NO_SUCH_BOOK));
     }
     Ok(())
 }
 
-async fn run<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, call: &Call) -> Result<String, Fail> {
-    let args = Arguments::new(&call.arguments, &call.tool)?;
-    if let Some(book) = args.string("book_id", 200)? {
-        let principal = access.principal.clone();
-        api.db(move |store| store.read(|db| open_to_ai::<S>(db, &principal, &book)))
-            .await?;
+fn book_ai_knows<S: Services>(db: &Connection, principal: &str, book: String) -> wordperch_store::Result<String> {
+    if S::LibraryEvents::private_book(db, principal, &book)? {
+        return uuid();
     }
+    Ok(book)
+}
+
+async fn arguments_ai_may_ask<S: Services>(
+    api: &Arc<Api<S>>,
+    access: &AgentAccess,
+    call: &Call,
+) -> Result<Vec<(String, Json)>, Fail> {
+    let mut arguments = call.arguments.clone();
+    let asked = Arguments::new(&call.arguments, &call.tool)?.string("book_id", 200)?;
+    if let Some(book) = asked {
+        let principal = access.principal.clone();
+        let known = api
+            .db(move |store| store.read(|db| book_ai_knows::<S>(db, &principal, book)))
+            .await?;
+        arguments.retain(|(name, _)| name != "book_id");
+        arguments.push(("book_id".into(), Json::String(known)));
+    }
+    Ok(arguments)
+}
+
+async fn run<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, call: &Call) -> Result<String, Fail> {
+    let arguments = arguments_ai_may_ask(api, access, call).await?;
+    let args = Arguments::new(&arguments, &call.tool)?;
     let structured = match call.tool.name {
         "search_library" => books_json(&search(api, &access.principal, &args).await?),
         "list_notes" => notes_of(api, access, &args, true).await?,
@@ -95,6 +122,13 @@ async fn run<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, call: &Call) 
         "get_study_cards" => cards(api, access, &args).await?,
         "create_note" => create_note(api, access, &args).await?,
         "add_bookmark" => bookmark(api, access, &args).await?,
+        "recap" => Box::pin(study::recap(api, access, &args)).await?,
+        "list_shelves" => shelves::list(api, access).await?,
+        "get_shelf" => Box::pin(shelves::books(api, access, &args)).await?,
+        "create_collection" => shelves::create(api, access, &args).await?,
+        "add_to_collection" => shelves::change(api, access, &args, Change::Add).await?,
+        "remove_from_collection" => shelves::change(api, access, &args, Change::Remove).await?,
+        "start_study_session" => Box::pin(study::start(api, access, &args)).await?,
         "get_book" => to_json(&agent_book(api, access, &args).await?)?,
         "get_reading_position" => to_json(&agent_book(api, access, &args).await?.position())?,
         _ => return Err(Fail::Stop(super::super::account::misrouted())),

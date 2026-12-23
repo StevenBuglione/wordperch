@@ -252,12 +252,8 @@ pub async fn run_task<C: crate::Config>(
     };
     let guard = stream.then(|| {
         let said = said_so_far(&request, about.as_deref());
-        Arc::new(Guard::new::<C>(
-            gated.tasks.store(),
-            &call.reader,
-            call.book.as_deref(),
-            said,
-        ))
+        let guard = Guard::new::<C>(gated.tasks.store(), &call.reader, call.book.as_deref(), said);
+        Arc::new(guard.answered_by(Some(&call.choice.model)))
     });
     let tasked = Tasked {
         account,

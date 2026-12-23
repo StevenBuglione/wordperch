@@ -106,7 +106,7 @@ async fn in_space<S: Services>(
     write: bool,
     work: impl FnOnce(Seen<'_>) -> wordperch_store::Result<Told> + Send + 'static,
 ) -> Result<Answer, Fail> {
-    admitted(api, grant).await?;
+    let book = admitted(api, grant).await?.unwrap_or_else(|| book.to_owned());
     let ledger = api.ledgers.of(&grant.reader, &grant.turn);
     let ledger = ledger.ok_or_else(|| failure("chats_unavailable"))?;
     if let Some(live) = &grant.live {
@@ -114,8 +114,8 @@ async fn in_space<S: Services>(
         open(&ledger).asks(&asked.thread, &asked.message);
     }
     let reader = scheduled(api, &grant.reader).await?;
-    with_book_titled(api, &reader, book).await?;
-    let (id, book) = (grant.reader.clone(), book.to_owned());
+    with_book_titled(api, &reader, &book).await?;
+    let id = grant.reader.clone();
     let told = api
         .db(move |store| {
             settle::<S>(store, &id, &book, None)?;
