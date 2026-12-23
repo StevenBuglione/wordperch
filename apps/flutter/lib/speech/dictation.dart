@@ -6,5 +6,6 @@ abstract interface class Dictation {
   factory Dictation() => platform.create();
   Future<bool> available();
   Future<String?> listen();
+  void stop();
   void cancel();
 }
