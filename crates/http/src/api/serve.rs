@@ -8,8 +8,9 @@ use super::table::admits;
 use super::{
     Api, Respelled, account, admin_access, admission, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask,
     assistant, automations, backups, books, catalog, compress, copies, covers, detail, diagnostics, display, home,
-    jobs, keys, library_setup, limit, marketplace, mcp, metadata, music, oidc, opds, owner, plugins, push, readers,
-    reading, reading_apps, script_keys, sessions, setup, sign_in, signed_in, speech, study, study_ops, updates, voice,
+    jobs, keys, library_setup, limit, marketplace, mcp, metadata, music, new_password, oidc, opds, owner, plugins,
+    push, readers, reading, reading_apps, script_keys, sessions, setup, sign_in, signed_in, speech, study, study_ops,
+    updates, voice,
 };
 use crate::Services;
 
@@ -88,6 +89,7 @@ impl<S: Services> Api<S> {
             Route::SignIn(route) => Ok(Box::pin(self.sign_in(request, route)).await),
             Route::SignedIn(route) => Ok(Box::pin(signed_in::serve(self, request, route)).await),
             Route::AdminAccess(route) => Ok(Box::pin(admin_access::serve(self, request, route)).await),
+            Route::NewPassword => Ok(Box::pin(new_password::serve(self, request)).await),
             Route::Library(route) => Box::pin(self.library(request, route)).await,
             Route::Linked(route) => Box::pin(self.linked(request, route)).await,
             Route::Assisted(route) => Box::pin(self.assisted(request, route)).await,

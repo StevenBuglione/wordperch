@@ -113,7 +113,7 @@ fn owner_cookie(parts: &Parts) -> Option<String> {
     cookie(&parts.headers, OWNER_COOKIE).map(str::to_owned)
 }
 
-fn passwords_allowed<S: Services>(api: &Api<S>, store: &Store) -> wordperch_store::Result<bool> {
+pub(super) fn passwords_allowed<S: Services>(api: &Api<S>, store: &Store) -> wordperch_store::Result<bool> {
     let key = api.installation_key();
     store.read(|db| S::AccountsIdentity::password_sign_in(db, &api.config.identity, key.as_deref()))
 }

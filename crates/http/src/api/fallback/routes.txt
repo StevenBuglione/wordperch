@@ -301,6 +301,8 @@ health
         methods
           (method:GET) *
       me
+        password
+          (method:POST) *
         diagnostics
           (method:GET) *
           (method:DELETE) *

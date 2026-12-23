@@ -3323,6 +3323,30 @@
         }
       }
     },
+    "/api/v2/me/password": {
+      "post": {
+        "operationId": "choosePassword",
+        "summary": "Choose a new WordPerch password, keep this device signed in and sign the others out",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewPasswordRequest"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The new recovery code; the earlier one stops working",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccountRecoveryCode"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/account-invitations": {
       "post": {
         "operationId": "inviteAccount",
@@ -10741,12 +10765,16 @@
       "AccountInvitationRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["username"],
         "properties": {
-          "username": {"type": "string", "minLength": 3, "maxLength": 64},
+          "username": {
+            "type": "string",
+            "description": "Left out for a reader who already has a username",
+            "minLength": 3,
+            "maxLength": 64
+          },
           "readerId": {
             "type": "string",
-            "description": "Existing reader who must also prove control of their active session"
+            "description": "An existing reader. One with a WordPerch account chooses a new password with the code; one without must also be signed in"
           }
         }
       },
@@ -15218,6 +15246,21 @@
           }
         }
       },
+      "NewPasswordRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Exactly one of the current password and this device's administration secret proves who is asking",
+        "required": ["newPassword"],
+        "properties": {
+          "newPassword": {"type": "string", "format": "password", "minLength": 15},
+          "password": {"type": "string", "description": "The password in use until now", "format": "password"},
+          "deviceSecret": {
+            "type": "string",
+            "description": "The secret of a device trusted for administration, when the old password is forgotten",
+            "format": "password"
+          }
+        }
+      },
       "NextIssue": {
         "type": "object",
         "required": ["book"],
@@ -16119,7 +16162,8 @@
         "required": ["code", "expiresAt"],
         "properties": {
           "code": {"type": "string", "pattern": "^[A-Za-z0-9_-]{43}$"},
-          "expiresAt": {"type": "integer", "description": "UTC Unix seconds", "format": "int64"}
+          "expiresAt": {"type": "integer", "description": "UTC Unix seconds", "format": "int64"},
+          "username": {"type": "string", "description": "The username the code is for"}
         }
       },
       "ReaderNote": {

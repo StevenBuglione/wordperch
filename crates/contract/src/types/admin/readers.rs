@@ -306,6 +306,9 @@ pub struct ReaderInvitation {
     #[wire(description = "UTC Unix seconds")]
     #[wire(format = "int64")]
     pub expires_at: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, description = "The username the code is for")]
+    pub username: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

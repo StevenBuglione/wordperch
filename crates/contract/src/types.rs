@@ -70,8 +70,8 @@ pub use assistant::{
     AssistantActionReceipt, AssistantCandidateOption, AssistantCitation, AssistantTurnRequest, AssistantTurnResponse,
 };
 pub use auth::{
-    AccountEnrollment, AccountInvitationRequest, AccountLogin, AccountRecovery, AccountRecoveryCode, OidcMethod,
-    PasskeyChallenge, PasskeyFinish, PasskeyPassword, SignInMethods, SignInRequest,
+    AccountEnrollment, AccountInvitationRequest, AccountLogin, AccountRecovery, AccountRecoveryCode,
+    NewPasswordRequest, OidcMethod, PasskeyChallenge, PasskeyFinish, PasskeyPassword, SignInMethods, SignInRequest,
 };
 pub use authors::{Author, AuthorDetail, Authors};
 pub use books::{
@@ -529,6 +529,7 @@ fn register_se_to_sp(registry: &mut crate::wire::Registry) {
     registry.include::<AccountEnrollment>();
     registry.include::<AccountLogin>();
     registry.include::<AccountRecovery>();
+    registry.include::<NewPasswordRequest>();
     registry.include::<AccountRecoveryCode>();
     registry.include::<SignInMethods>();
     registry.include::<SignInRequest>();

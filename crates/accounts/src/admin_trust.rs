@@ -10,6 +10,7 @@ use wordperch_store::{CachedReads as _, Store};
 pub(crate) use appointment::withdraw;
 pub use appointment::{Appointment, SignedInPhone, appoint, begin};
 pub use approval::{approvers, ask, decide, finish, waiting};
+pub(crate) use proof::{WRONG, checked};
 pub use wordperch_accounts_api::admin_trust::{
     APPOINTMENT_SECONDS, APPROVAL_SECONDS, Access, Approval, ApprovalState, Decision, LOCKED_SECONDS, MAX_FAILURES,
     NewAdmin, NewAdminGrounds, NewAdminRequest, OPEN_SECONDS, Opened, Proof, REFUSED_SECONDS, Trusted, Waiting,
@@ -59,6 +60,14 @@ fn is_admin(db: &Connection, principal: &str) -> Result<bool> {
     )?)
 }
 
+pub(crate) fn not_the_admin(db: &Connection, principal: &str) -> Result<()> {
+    if is_admin(db, principal)? {
+        Err(Error::Failure("admin_account_protected"))
+    } else {
+        Ok(())
+    }
+}
+
 fn is_trusted(db: &Connection, session: &[u8; 32]) -> Result<bool> {
     Ok(db.query_row_cached(
         "SELECT EXISTS(SELECT 1 FROM admin_trusted_device WHERE verifier=?)",
@@ -97,9 +106,15 @@ fn others_trusted(db: &Connection, session: &[u8; 32], now: i64) -> Result<bool>
 pub fn access(db: &Connection, token: Option<&str>, now: i64) -> Result<Access> {
     let person = person(db, token, now)?;
     let password = local::enrolled(db, &person.principal)?;
+    let passkey = db.query_row_cached(
+        "SELECT EXISTS(SELECT 1 FROM reader_passkey WHERE principal_id=?)",
+        [&person.principal],
+        |row| row.get(0),
+    )?;
     if !is_admin(db, &person.principal)? {
         return Ok(Access {
             password,
+            passkey,
             appointed_until: appointment::until(db, &person, now)?.filter(|_| !password),
             ..Access::default()
         });
@@ -111,11 +126,6 @@ pub fn access(db: &Connection, token: Option<&str>, now: i64) -> Result<Access> 
             |row| row.get(0),
         )
         .optional()?;
-    let passkey = db.query_row_cached(
-        "SELECT EXISTS(SELECT 1 FROM reader_passkey WHERE principal_id=?)",
-        [&person.principal],
-        |row| row.get(0),
-    )?;
     Ok(Access {
         linked: true,
         trusted: secret.is_some(),
@@ -176,7 +186,7 @@ pub fn confirm_password(store: &Store, token: Option<&str>, password: &str, now:
         Ok::<_, Error>((person, kept.ok_or(Error::Failure("admin_needs_password"))?))
     })?;
     if password.len() > 1024 || !wordperch_crypto::password::matches(password, Some(&kept)) {
-        return Err(proof::WRONG);
+        return Err(WRONG);
     }
     Ok(Confirmed {
         principal: person.principal,
@@ -213,7 +223,7 @@ pub fn link(
     }
     let person = person(tx, token, now)?;
     if !proof::fresh(confirmed, &person) {
-        return Err(proof::WRONG);
+        return Err(WRONG);
     }
     if !is_admin(tx, &person.principal)? {
         make_admin(tx, &person, now)?;
@@ -241,7 +251,7 @@ pub fn unlink(tx: &Transaction<'_>, now: i64) -> Result<()> {
 }
 
 pub fn open(store: &Store, token: Option<&str>, proof: Proof<'_>, new_secret: bool, now: i64) -> Result<Opened> {
-    proof::checked(store, token, proof, now, |tx, person| {
+    checked(store, token, proof, now, |tx, person| {
         let device = person.session.as_slice();
         tx.execute("DELETE FROM admin_session WHERE expiry<=?", [now])?;
         tx.execute(

@@ -165,6 +165,7 @@ enum Operation {
   deleteMetadataSchedule('DELETE', '/api/v2/metadata/schedules/{id}'),
   exportMetadataBundle('POST', '/api/v2/metadata/exports'),
   importMetadataBundle('POST', '/api/v2/metadata/imports'),
+  choosePassword('POST', '/api/v2/me/password'),
   inviteAccount('POST', '/api/v2/admin/account-invitations'),
   enrollAccount('POST', '/api/v2/auth/enroll'),
   signInWordPerch('POST', '/api/v2/auth/wordperch'),

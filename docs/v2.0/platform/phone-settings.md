@@ -8,7 +8,7 @@ An admin sees ten rows. Everyone else sees nine, without Your server.
 
 | Row | What it holds |
 | --- | --- |
-| Account | Profile, sign-in, passkeys, [App lock](app-lock.md), **Your data**, sign out. **Advanced** has the reader's own automations and scripts. |
+| Account | Profile, sign-in, password, passkeys, [App lock](app-lock.md), **Your data**, sign out. **Advanced** has the reader's own automations and scripts. |
 | Inbox | New books, guides, replies and sign-in notices, with the number not read yet. |
 | Reading activity | Time read, streaks, finished books and goals. |
 | Theme & text | App theme, text size, font, the reader's own fonts, Focus theme, language, and switches for what the device can't tell us. |

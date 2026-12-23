@@ -10,7 +10,7 @@ const TOKEN: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
 fn invitation(store: &Store, owner: &str, username: &str, reader: Option<&str>) -> String {
     store
-        .write(|tx| local::invite(tx, Some(owner), username, reader, NOW))
+        .write(|tx| local::invite(tx, Some(owner), Some(username), reader, NOW))
         .unwrap()
         .code
 }
@@ -84,7 +84,7 @@ fn invitations_require_owner_are_named_expiring_and_cannot_be_replayed() {
     let (_dir, store) = store();
     let admin = signed_in_owner(&store, NOW);
     assert!(matches!(
-        store.write(|tx| local::invite(tx, None, "Ada", None, NOW)),
+        store.write(|tx| local::invite(tx, None, Some("Ada"), None, NOW)),
         Err(Error::Failure("owner_required"))
     ));
     let code = invitation(&store, &admin, "Ada", None);
@@ -99,7 +99,7 @@ fn invitations_require_owner_are_named_expiring_and_cannot_be_replayed() {
     assert!(local::enroll(&store, request("Ada", &code, None), NOW).is_err());
     assert!(
         store
-            .write(|tx| local::invite(tx, Some(&admin), "ada", None, NOW))
+            .write(|tx| local::invite(tx, Some(&admin), Some("ada"), None, NOW))
             .is_err()
     );
     store

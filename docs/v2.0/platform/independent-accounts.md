@@ -25,6 +25,35 @@ The admin needs no invitation. Run `wordperch admin appoint` on the server compu
 
 **Settings → Account** then shows the WordPerch username. Kavita stays under **Library & downloads** as the source of the books.
 
+## Choosing a new password
+
+Every page that makes or changes a password lets the person see it as they type. The next page shows the username, password and recovery code together and can copy each of them. The app never relies on a password manager offering to save them, because a self-hosted address can't be listed in the iPhone app's associated domains.
+
+**Settings → Account → Password** chooses a new password with one of two proofs:
+
+| Who | Proof |
+| --- | --- |
+| The admin, on a phone that opens **Your server** with Face ID or a fingerprint | The phone's own secret, released by its prompt. The old password isn't needed. |
+| Anyone signed in | Their current password |
+
+`POST /api/v2/me/password` takes `newPassword` with either `deviceSecret` or `password`. One transaction:
+
+- replaces the password and the recovery code
+- removes the account's passkeys and any code the admin made for it that hasn't been used
+- signs out the reader's other devices and paired TVs
+
+The device it was chosen on stays signed in and keeps its trust and its secret. The page says all this before the person continues.
+
+It refuses an untrusted device that sends a secret, a TV, an API key, an expired session and anyone signed out. Five wrong proofs lock that sign-in for 15 minutes, and all attempts on the server share a rate limit. The audit records `account-password-changed` and `account-password-refused` with the time only. The count for current passwords is kept in memory, so a restart clears it.
+
+### When the old password is forgotten
+
+1. **The recovery code.** **Forgot your password?** on the same page, or **Reset password** on the sign-in page.
+2. **A code from the admin.** In **Your server → People**, **New sign-in code** makes a code for one reader's username. It works once, for one hour. The reader enters it with a new password under **I have an invitation**, or under **Forgot your password?** on a device that is still signed in, which then stays signed in. The admin never sees or chooses the password. The old password keeps working until the code is used. The audit records `reader-account-reset`.
+3. **The server computer.** `wordperch admin password` replaces the admin's password when there is no phone and no recovery code either. It keeps every device signed in.
+
+People never makes a code for the linked admin's own account. `POST /api/v2/admin/account-invitations` answers `admin_account_protected`, so an administration session someone left open can't take over that account.
+
 ## Recovery and boundaries
 
 - **Reset password** takes the username, the one-use recovery code and a new password. Save the new code. Recovery expires reader sessions, paired displays and registered passkeys. Sign in again. **Sign out everywhere** expires sessions and pairings without changing credentials.

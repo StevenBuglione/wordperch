@@ -50,20 +50,20 @@ final class AccountEnrollment {
 
 final class AccountInvitationRequest {
   const AccountInvitationRequest({
-    required this.username,
+    this.username,
     this.readerId,
   });
 
   factory AccountInvitationRequest.fromJson(Json json) => AccountInvitationRequest(
-    username: switch (json['username']) { final v? => v as String, _ => throw const FormatException('username') },
+    username: switch (json['username']) { null => null, final v => v as String },
     readerId: switch (json['readerId']) { null => null, final v => v as String },
   );
 
-  final String username;
+  final String? username;
   final String? readerId;
 
   Json toJson() => {
-    'username': username,
+    if (username != null) 'username': username!,
     if (readerId != null) 'readerId': readerId!,
   };
 }
@@ -11315,6 +11315,30 @@ final class NewLibrary {
   };
 }
 
+final class NewPasswordRequest {
+  const NewPasswordRequest({
+    required this.newPassword,
+    this.password,
+    this.deviceSecret,
+  });
+
+  factory NewPasswordRequest.fromJson(Json json) => NewPasswordRequest(
+    newPassword: switch (json['newPassword']) { final v? => v as String, _ => throw const FormatException('newPassword') },
+    password: switch (json['password']) { null => null, final v => v as String },
+    deviceSecret: switch (json['deviceSecret']) { null => null, final v => v as String },
+  );
+
+  final String newPassword;
+  final String? password;
+  final String? deviceSecret;
+
+  Json toJson() => {
+    'newPassword': newPassword,
+    if (password != null) 'password': password!,
+    if (deviceSecret != null) 'deviceSecret': deviceSecret!,
+  };
+}
+
 final class NextIssue {
   const NextIssue({
     required this.book,
@@ -13684,19 +13708,23 @@ final class ReaderInvitation {
   const ReaderInvitation({
     required this.code,
     required this.expiresAt,
+    this.username,
   });
 
   factory ReaderInvitation.fromJson(Json json) => ReaderInvitation(
     code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
     expiresAt: switch (json['expiresAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('expiresAt') },
+    username: switch (json['username']) { null => null, final v => v as String },
   );
 
   final String code;
   final int expiresAt;
+  final String? username;
 
   Json toJson() => {
     'code': code,
     'expiresAt': expiresAt,
+    if (username != null) 'username': username!,
   };
 }
 

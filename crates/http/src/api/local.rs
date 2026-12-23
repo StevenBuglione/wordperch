@@ -121,7 +121,7 @@ fn execute<S: Services>(
                 S::AccountsLocal::invite(
                     tx,
                     request.owner.as_deref(),
-                    &data.username,
+                    data.username.as_deref(),
                     data.reader_id.as_deref(),
                     time,
                 )

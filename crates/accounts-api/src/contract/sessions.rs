@@ -259,7 +259,7 @@ where
     assert_eq!(held("owner", <A as Owner<D>>::name(db))?.as_deref(), Some(OWNER));
     refused(
         "independent enrollment needs an owner",
-        <A as crate::local::Local<D>>::invite(tx, None, "Newcomer", None, NOW),
+        <A as crate::local::Local<D>>::invite(tx, None, Some("Newcomer"), None, NOW),
         "owner_required",
     )?;
     refused(

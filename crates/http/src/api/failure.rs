@@ -203,6 +203,7 @@ fn admin_conflicts(code: &str) -> Option<u16> {
     matches!(
         code,
         "admin_linked_elsewhere"
+            | "admin_account_protected"
             | "admin_needs_password"
             | "admin_code_needed"
             | "admin_not_appointed"

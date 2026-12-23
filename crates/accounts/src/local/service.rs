@@ -1,6 +1,5 @@
 use rusqlite::{Connection, Transaction};
-use wordperch_accounts_api::invitations::Invitation;
-use wordperch_accounts_api::local::{Enrolled, Enrollment};
+use wordperch_accounts_api::local::{Enrolled, Enrollment, Invitation, NewPassword, Renewed};
 use wordperch_accounts_api::reader::Grant;
 use wordperch_store::{Result, Sqlite, Store};
 
@@ -9,7 +8,7 @@ impl wordperch_accounts_api::local::Local<Sqlite> for crate::Accounts {
     fn invite(
         tx: &Transaction<'_>,
         owner: Option<&str>,
-        username: &str,
+        username: Option<&str>,
         reader: Option<&str>,
         now: i64,
     ) -> Result<Invitation> {
@@ -29,6 +28,11 @@ impl wordperch_accounts_api::local::Local<Sqlite> for crate::Accounts {
     #[inline]
     fn recover(store: &Store, username: &str, code: &str, password: &str, now: i64) -> Result<String> {
         super::recover(store, username, code, password, now)
+    }
+
+    #[inline]
+    fn choose_password(store: &Store, request: NewPassword<'_>, now: i64) -> Result<Renewed> {
+        super::choose_password(store, request, now)
     }
 
     #[inline]

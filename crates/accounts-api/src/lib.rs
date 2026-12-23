@@ -1,6 +1,7 @@
 use workspace_hack as _;
 
 pub mod admin_trust;
+pub mod attempts;
 #[cfg(feature = "contract")]
 pub mod contract;
 pub mod devices;

@@ -809,6 +809,11 @@ final class ApiCalls {
     return _decode(() => MetadataImportSummary.fromJson(_json(reply) as Json));
   }
 
+  Future<AccountRecoveryCode> choosePassword({required NewPasswordRequest body, String? reader}) async {
+    final reply = await api.call(Operation.choosePassword, body: body.toJson(), reader: reader);
+    return _decode(() => AccountRecoveryCode.fromJson(_json(reply) as Json));
+  }
+
   Future<ReaderInvitation> inviteAccount({required AccountInvitationRequest body, String? reader}) async {
     final reply = await api.call(Operation.inviteAccount, body: body.toJson(), reader: reader);
     return _decode(() => ReaderInvitation.fromJson(_json(reply) as Json));
@@ -2663,6 +2668,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.updateMetadataSchedule, 200) => MetadataScheduleView.fromJson(json as Json),
     (Operation.deleteMetadataSchedule, 200) => DeletedScheduleView.fromJson(json as Json),
     (Operation.importMetadataBundle, 200) => MetadataImportSummary.fromJson(json as Json),
+    (Operation.choosePassword, 200) => AccountRecoveryCode.fromJson(json as Json),
     (Operation.inviteAccount, 200) => ReaderInvitation.fromJson(json as Json),
     (Operation.enrollAccount, 200) => AccountRecoveryCode.fromJson(json as Json),
     (Operation.signInWordPerch, 200) => Reader.fromJson(json as Json),

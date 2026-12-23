@@ -35,6 +35,7 @@ pub(super) const fn readable(route: &Route) -> bool {
         | Route::SignIn(_)
         | Route::SignedIn(_)
         | Route::AdminAccess(_)
+        | Route::NewPassword
         | Route::Linked(_) => false,
     }
 }
