@@ -44,6 +44,7 @@ mod marketplace;
 mod mcp;
 mod metadata;
 mod music;
+mod note_pages;
 mod oidc;
 mod opds;
 mod owner;

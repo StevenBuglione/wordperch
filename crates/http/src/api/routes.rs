@@ -3,8 +3,9 @@ use axum::http::Method;
 use super::table::{intelligence, pages, segment};
 use super::{
     Api, account, admin_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant, automations,
-    backups, books, catalog, covers, detail, home, jobs, library_setup, limit, marketplace, mcp, metadata, music, opds,
-    owner, plugins, push, readers, reading, reading_apps, signed_in, speech, study, study_ops, updates, voice,
+    backups, books, catalog, covers, detail, home, jobs, library_setup, limit, marketplace, mcp, metadata, music,
+    note_pages, opds, owner, plugins, push, readers, reading, reading_apps, signed_in, speech, study, study_ops,
+    updates, voice,
 };
 use crate::Services;
 
@@ -102,6 +103,7 @@ pub(super) enum Linked {
     Agents(agents::Route),
     Speech(speech::Route),
     Music(music::Route),
+    NotePages(note_pages::Route),
     Backups(backups::Route),
     Alerts(alerts::Route),
     Update(updates::Route),
@@ -367,6 +369,9 @@ fn administered(method: &Method, local: &str) -> Found {
     }
     if local.starts_with("me/push/") {
         return Found::of(push::route(method, local).map(|route| Route::Linked(Linked::Push(route))));
+    }
+    if local == "me/notebook" || local.starts_with("me/notebook/") {
+        return Found::of(note_pages::route(method, local).map(|route| Route::Linked(Linked::NotePages(route))));
     }
     if local.starts_with("me/automations") {
         return Found::of(automations::route(method, local).map(|route| Route::Linked(Linked::Automations(route))));

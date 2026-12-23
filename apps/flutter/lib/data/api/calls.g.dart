@@ -2398,6 +2398,55 @@ final class ApiCalls {
     await api.call(Operation.deleteNoteDraftsDraft, path: {'draft': draft}, reader: reader);
   }
 
+  Future<NotebookHome> readerNotebookHome({String? reader}) async {
+    final reply = await api.call(Operation.readerNotebookHome, reader: reader);
+    return _decode(() => NotebookHome.fromJson(_json(reply) as Json));
+  }
+
+  Future<NotePages> readerNotePages({String? q, String? book, String? kind, String? before, String? reader}) async {
+    final reply = await api.call(Operation.readerNotePages, query: {'q': ?q, 'book': ?book, 'kind': ?kind, 'before': ?before}, reader: reader);
+    return _decode(() => NotePages.fromJson(_json(reply) as Json));
+  }
+
+  Future<NotePageChanged> createNotePage({required NotePageInput body, String? reader}) async {
+    final reply = await api.call(Operation.createNotePage, body: body.toJson(), reader: reader);
+    return _decode(() => NotePageChanged.fromJson(_json(reply) as Json));
+  }
+
+  Future<NotePage> readerNotePage({required String page, String? reader}) async {
+    final reply = await api.call(Operation.readerNotePage, path: {'page': page}, reader: reader);
+    return _decode(() => NotePage.fromJson(_json(reply) as Json));
+  }
+
+  Future<NotePageChanged> deleteNotePage({required String page, String? reader}) async {
+    final reply = await api.call(Operation.deleteNotePage, path: {'page': page}, reader: reader);
+    return _decode(() => NotePageChanged.fromJson(_json(reply) as Json));
+  }
+
+  Future<NotePageHistory> notePageHistory({required String page, int? before, String? reader}) async {
+    final reply = await api.call(Operation.notePageHistory, path: {'page': page}, query: {'before': ?before?.toString()}, reader: reader);
+    return _decode(() => NotePageHistory.fromJson(_json(reply) as Json));
+  }
+
+  Future<NotePageChanged> changeNotePage({required String page, required NotePageEdit body, String? reader}) async {
+    final reply = await api.call(Operation.changeNotePage, path: {'page': page}, body: body.toJson(), reader: reader);
+    return _decode(() => NotePageChanged.fromJson(_json(reply) as Json));
+  }
+
+  Future<Reply> notePageMarkdown({required String page, String? reader}) async {
+    return api.call(Operation.notePageMarkdown, path: {'page': page}, reader: reader);
+  }
+
+  Future<NotePageUndone> undoNotePageChange({required String change, String? reader}) async {
+    final reply = await api.call(Operation.undoNotePageChange, path: {'change': change}, reader: reader);
+    return _decode(() => NotePageUndone.fromJson(_json(reply) as Json));
+  }
+
+  Future<BookJournal> readerBookJournal({required String book, String? before, String? reader}) async {
+    final reply = await api.call(Operation.readerBookJournal, path: {'book': book}, query: {'before': ?before}, reader: reader);
+    return _decode(() => BookJournal.fromJson(_json(reply) as Json));
+  }
+
   Future<PluginViews> pluginViews({required String slot, String? book, String? href, String? reader}) async {
     final reply = await api.call(Operation.pluginViews, query: {'slot': slot, 'book': ?book, 'href': ?href}, reader: reader);
     return _decode(() => PluginViews.fromJson(_json(reply) as Json));
@@ -2828,6 +2877,15 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.readerStudyCancel, 200) => StudyOperation.fromJson(json as Json),
     (Operation.postAssistantTurns, 200) => AssistantTurnResponse.fromJson(json as Json),
     (Operation.getNoteDrafts, 200) => NoteDrafts.fromJson(json as Json),
+    (Operation.readerNotebookHome, 200) => NotebookHome.fromJson(json as Json),
+    (Operation.readerNotePages, 200) => NotePages.fromJson(json as Json),
+    (Operation.createNotePage, 201) => NotePageChanged.fromJson(json as Json),
+    (Operation.readerNotePage, 200) => NotePage.fromJson(json as Json),
+    (Operation.deleteNotePage, 200) => NotePageChanged.fromJson(json as Json),
+    (Operation.notePageHistory, 200) => NotePageHistory.fromJson(json as Json),
+    (Operation.changeNotePage, 200) => NotePageChanged.fromJson(json as Json),
+    (Operation.undoNotePageChange, 200) => NotePageUndone.fromJson(json as Json),
+    (Operation.readerBookJournal, 200) => BookJournal.fromJson(json as Json),
     (Operation.pluginViews, 200) => PluginViews.fromJson(json as Json),
     (Operation.pluginViewAction, 200) => PluginViewOut.fromJson(json as Json),
     (Operation.pluginEndpointGet, 200) => json,
