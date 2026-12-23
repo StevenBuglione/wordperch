@@ -6,7 +6,7 @@ use wordperch_library_api::shelves::Shelves as _;
 use std::sync::Arc;
 
 use rusqlite::Connection;
-use wordperch_library_api::catalog::query::{Book, Query, View};
+use wordperch_library_api::catalog::query::{Query, View};
 use wordperch_library_api::shelves;
 use wordperch_store::Error;
 
@@ -16,8 +16,6 @@ use super::super::catalog::Reader;
 use super::shelf::{Lists, Owner, shelf_query, split};
 use super::{ShelfBook, shelf_book, view};
 use crate::Services;
-
-const PAGE: i64 = 200;
 
 pub(in crate::api) struct Listing {
     pub(in crate::api) shelf: shelves::Shelf,
@@ -92,50 +90,24 @@ fn listed<S: Services>(
         sort: "shelf".into(),
         ..Query::default()
     };
-    let query = shelf_query::<S>(db, owner, id, by_shelf, lists, None)?;
-    let found = open_books::<S>(db, asked.view, owner.principal, &query, skip + take + 1)?;
-    let books = found.iter().skip(skip).take(take);
+    let mut query = shelf_query::<S>(db, owner, id, by_shelf, lists, None)?;
+    query
+        .except
+        .get_or_insert_default()
+        .extend(S::LibraryEvents::private_books(db, owner.principal)?);
+    let page = Query {
+        offset: i64::try_from(skip).unwrap_or(i64::MAX),
+        limit: i64::try_from(take + 1).unwrap_or(i64::MAX),
+        ..query
+    };
+    let found = S::LibraryCatalogQuery::view_books(asked.view, db, &page)?.rows;
     Ok(Listing {
         shelf,
-        more: found.len() > skip + take,
-        books: books
+        more: found.len() > take,
+        books: found
+            .iter()
+            .take(take)
             .map(|book| shelf_book(book, asked.libraries, states.get(&book.id)))
             .collect(),
     })
-}
-
-fn shown_to_ai<S: Services>(db: &Connection, principal: &str, books: Vec<Book>) -> wordperch_store::Result<Vec<Book>> {
-    let mut shown = Vec::new();
-    for book in books {
-        if !S::LibraryEvents::private_book(db, principal, &book.id)? {
-            shown.push(book);
-        }
-    }
-    Ok(shown)
-}
-
-fn open_books<S: Services>(
-    db: &Connection,
-    view: &View,
-    principal: &str,
-    query: &Query,
-    wanted: usize,
-) -> wordperch_store::Result<Vec<Book>> {
-    let mut open = Vec::new();
-    let mut after = None;
-    while open.len() < wanted {
-        let page = Query {
-            after,
-            limit: PAGE,
-            ..query.clone()
-        };
-        let mut found = S::LibraryCatalogQuery::view_books(view, db, &page)?;
-        let is_last = i64::try_from(found.rows.len()).unwrap_or(i64::MAX) < PAGE;
-        after = found.keys.pop();
-        open.extend(shown_to_ai::<S>(db, principal, found.rows)?);
-        if is_last || after.is_none() {
-            break;
-        }
-    }
-    Ok(open)
 }
