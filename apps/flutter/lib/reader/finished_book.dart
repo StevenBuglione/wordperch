@@ -100,14 +100,22 @@ class _FinishedBook extends State<FinishedBook> {
           widget.session,
           book,
           SafeArea(
+            top: !d.mobile,
+            bottom: !d.mobile,
             child: Stack(
               children: [
                 Positioned.fill(
                   child: SingleChildScrollView(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: d.mobile ? 20 : 40,
-                      vertical: tv ? 64 : 52,
-                    ),
+                    padding:
+                        EdgeInsets.symmetric(
+                          horizontal: d.mobile ? 20 : 40,
+                          vertical: tv ? 64 : 52,
+                        ) +
+                        (d.mobile
+                            ? MediaQuery.paddingOf(
+                                context,
+                              ).copyWith(left: 0, right: 0)
+                            : EdgeInsets.zero),
                     child: Center(
                       child: ConstrainedBox(
                         constraints: BoxConstraints(maxWidth: tv ? 1040 : 700),
@@ -274,7 +282,7 @@ class _FinishedBook extends State<FinishedBook> {
                 if (!tv)
                   Positioned(
                     left: 14,
-                    top: 6,
+                    top: 6 + (d.mobile ? MediaQuery.paddingOf(context).top : 0),
                     child: circle(
                       context.words.commonClose,
                       Icons.close,

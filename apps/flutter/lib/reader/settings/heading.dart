@@ -33,6 +33,15 @@ class PreferencePage extends StatelessWidget {
     this.underHeader = false,
     super.key,
   });
+
+  PreferencePage.flowing(
+    this.title,
+    WidgetBuilder content, {
+    this.actions = const [],
+    super.key,
+  }) : underHeader = true,
+       content = Builder(builder: content);
+
   final String title;
   final Widget content;
   final bool underHeader;
@@ -88,6 +97,55 @@ class UnderHeading extends StatelessWidget {
             ),
             Positioned(top: status, left: 0, right: 0, child: header),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class UnderFloating extends StatefulWidget {
+  const UnderFloating(this.header, this.child, {this.floats = true, super.key});
+  final Widget header, child;
+  final bool floats;
+
+  @override
+  State<UnderFloating> createState() => _UnderFloatingState();
+}
+
+class _UnderFloatingState extends State<UnderFloating> {
+  final _kept = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final child = KeyedSubtree(key: _kept, child: widget.child);
+    if (!widget.floats) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          widget.header,
+          Expanded(child: child),
+        ],
+      );
+    }
+    return RidingTitles(
+      child: Scaffold(
+        primary: false,
+        backgroundColor: Colors.transparent,
+        extendBodyBehindAppBar: true,
+        resizeToAvoidBottomInset: false,
+        appBar: PreferredSize(
+          preferredSize: Size.fromHeight(MediaQuery.sizeOf(context).height / 2),
+          child: widget.header,
+        ),
+        body: Builder(
+          builder: (context) => _Room(
+            MediaQuery.paddingOf(context).top,
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: child,
+            ),
+          ),
         ),
       ),
     );

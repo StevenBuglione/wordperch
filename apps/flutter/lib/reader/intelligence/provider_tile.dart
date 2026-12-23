@@ -12,7 +12,8 @@ class ProviderTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
-    final mark = ProviderMark.of(account.id);
+    final mark =
+        ProviderMark.of(account.id) ?? ProviderMark.of(account.harness);
     return ExcludeSemantics(
       child: Container(
         width: side,

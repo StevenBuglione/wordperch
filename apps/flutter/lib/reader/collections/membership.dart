@@ -4,6 +4,7 @@ import '../../data/api.dart';
 import '../../data/discovery.dart';
 import '../../kit.dart';
 import '../account_controls.dart';
+import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 
@@ -71,7 +72,7 @@ class _Membership extends State<Membership> {
           return fetch();
         });
         return ListView(
-          padding: const EdgeInsets.all(18),
+          padding: flowInsets(context, const EdgeInsets.all(18)),
           children: [
             for (final row in rows)
               CheckboxListTile(

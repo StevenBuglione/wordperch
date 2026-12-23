@@ -1,0 +1,615 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/data/catalog.dart';
+import 'package:wordperch_playground/reader/account_enrollment.dart';
+import 'package:wordperch_playground/reader/account_preferences.dart';
+import 'package:wordperch_playground/reader/activity_page.dart';
+import 'package:wordperch_playground/reader/admin/household_devices.dart';
+import 'package:wordperch_playground/reader/admin/matches.dart';
+import 'package:wordperch_playground/reader/admin/permissions.dart';
+import 'package:wordperch_playground/reader/admin/provider_review.dart';
+import 'package:wordperch_playground/reader/admin/trusted_devices.dart';
+import 'package:wordperch_playground/reader/chat/phone_passage.dart';
+import 'package:wordperch_playground/reader/chat/phone_sheet.dart';
+import 'package:wordperch_playground/reader/chat/pick_book.dart';
+import 'package:wordperch_playground/reader/chats/page.dart';
+import 'package:wordperch_playground/reader/chats/rooms.dart';
+import 'package:wordperch_playground/reader/collections/arrange.dart';
+import 'package:wordperch_playground/reader/collections/membership.dart';
+import 'package:wordperch_playground/reader/collections/shelf_editor.dart';
+import 'package:wordperch_playground/reader/composer/hub.dart';
+import 'package:wordperch_playground/reader/connections/library.dart';
+import 'package:wordperch_playground/reader/cover_grid.dart';
+import 'package:wordperch_playground/reader/debrief.dart';
+import 'package:wordperch_playground/reader/focus/next.dart';
+import 'package:wordperch_playground/reader/forget_book.dart';
+import 'package:wordperch_playground/reader/inbox.dart';
+import 'package:wordperch_playground/reader/lock/app_lock_page.dart';
+import 'package:wordperch_playground/reader/lock/lock_screen.dart';
+import 'package:wordperch_playground/reader/lock/password_pages.dart';
+import 'package:wordperch_playground/reader/note_comparison.dart';
+import 'package:wordperch_playground/reader/notebook.dart';
+import 'package:wordperch_playground/reader/notes/passage_picker.dart';
+import 'package:wordperch_playground/reader/pairing.dart';
+import 'package:wordperch_playground/reader/passkey_settings.dart';
+import 'package:wordperch_playground/reader/tab_settings.dart';
+
+import 'lock.dart';
+import 'phone_tour.dart';
+
+class PhonePage {
+  const PhonePage(
+    this.name,
+    this.open, {
+    this.state = 'owner',
+    this.signedOut = false,
+    this.welcomed = true,
+    this.path = const [],
+    this.layout,
+    this.replies = const {},
+    this.flows = true,
+  });
+  final String name, state;
+  final bool signedOut, welcomed, flows;
+  final List<String> path;
+  final String? layout;
+  final Map<String, Object> replies;
+  final Future<void> Function(PhoneTour tour) open;
+}
+
+PhonePage _link(
+  String name,
+  List<String> path, {
+  String state = 'owner',
+  List<String> then = const [],
+  Map<String, Object> replies = const {},
+}) => PhonePage(
+  name,
+  (tour) async {
+    await tour.visit(path);
+    await tour.steps(then);
+  },
+  state: state,
+  replies: replies,
+);
+
+PhonePage _server(
+  String name,
+  String path, [
+  List<String> then = const [],
+  Map<String, Object> replies = const {},
+]) => PhonePage(name, (tour) async {
+  await tour.visit(['admin', path]);
+  await tour.steps(then);
+}, replies: replies);
+
+PhonePage _settings(
+  String name,
+  List<String> steps, [
+  Map<String, Object> replies = const {},
+]) => PhonePage(name, (tour) async {
+  await tour.visit(['settings']);
+  await tour.steps(steps);
+}, replies: replies);
+
+PhonePage _tabs(String name, List<String> steps) =>
+    PhonePage(name, (tour) => tour.steps(steps));
+
+PhonePage _notes(String name, String tool) => PhonePage(name, (tour) async {
+  await tour.visit(['notebook']);
+  tour.start(
+    tour.tester.state<NotebookPageState>(find.byType(NotebookPage)).tool(tool),
+  );
+  await tour.settle();
+});
+
+const _shelf = <String, Object>{
+  'me/shelves/sample': {
+    'id': 'sample',
+    'name': 'Winter reading',
+    'kind': 'collection',
+    'mine': true,
+    'books': 12,
+    'description': 'For long evenings.',
+  },
+  'me/lists/sample': {
+    'id': 'sample',
+    'title': 'Book club',
+    'books': <Object>[],
+  },
+};
+
+const _grant = {
+  'id': 'one',
+  'label': 'Kitchen tablet',
+  'login': 'reader-1',
+  'hint': '8f2c',
+  'scopes': ['library:read', 'notes:read'],
+  'createdAt': 1766000000,
+};
+
+final _connections = <String, Object>{
+  'me/reading-apps': {
+    'passwords': [_grant],
+  },
+  'me/keys': {
+    'keys': [_grant],
+    'libraries': <Object>[],
+  },
+  'me/agents': {
+    'tokens': [_grant],
+  },
+  'me/automations': {
+    'targets': [
+      {'target': 'webhook', 'label': 'Webhook', 'available': true},
+      {'target': 'readwise', 'label': 'Readwise', 'available': true},
+    ],
+    'automations': [
+      {
+        'id': 'one',
+        'label': 'Highlights to my notes',
+        'target': 'webhook',
+        'events': ['highlight.created'],
+        'paused': false,
+      },
+    ],
+  },
+  'me/fonts': {
+    'fonts': [
+      for (final (id, family) in [('a', 'Literata'), ('b', 'Atkinson')])
+        {
+          'id': id,
+          'family': family,
+          'style': 'Regular',
+          'weight': 400,
+          'format': 'ttf',
+          'fileName': '$family.ttf',
+          'size': 180000,
+          'sha256': 'sample',
+          'createdAt': 1766000000,
+        },
+    ],
+    'maxFileBytes': 10485760,
+    'maxFonts': 20,
+    'maxTotalBytes': 52428800,
+  },
+};
+
+final _pluginViews = <String, Object>{
+  'plugin-views': {
+    'views': [
+      {
+        'plugin': 'palette',
+        'view': 'colors',
+        'pluginName': 'Cover colors',
+        'node': {
+          'type': 'section',
+          'title': 'Cover colors',
+          'children': [
+            {'type': 'text', 'text': 'Colors taken from the cover.'},
+            for (final name in _colors)
+              {'type': 'row', 'label': name, 'value': 'On'},
+          ],
+        },
+      },
+    ],
+  },
+};
+const _colors = [
+  'Amber',
+  'Birch',
+  'Cobalt',
+  'Dune',
+  'Ember',
+  'Fern',
+  'Garnet',
+  'Heather',
+  'Indigo',
+  'Jade',
+];
+
+const _remote = <String, Object>{
+  'devices/sample-tv/now': {
+    'deviceId': 'sample-tv',
+    'device': 'Living room',
+    'live': true,
+    'mode': 'listen',
+    'playing': true,
+    'bookId': 'test',
+    'title': 'The River Gate',
+    'chapter': 'The crossing',
+    'href': 'a',
+    'passage': 'Mara traced the tide lines on the map.',
+    'passageStart': 0,
+    'passageEnd': 38,
+  },
+};
+
+const _loan = <String, Object>{
+  'books/test/loans': {
+    'enabled': true,
+    'lent': <Object>[],
+    'candidates': [
+      {'id': 'kim', 'name': 'Kim'},
+      {'id': 'sam', 'name': 'Sam'},
+    ],
+  },
+};
+
+final phonePages = <PhonePage>[
+  _tabs('Home', []),
+  _tabs('Library', ['Library']),
+  _tabs('Search', ['Search']),
+  _link('Search results', ['search', 'river']),
+  _link('Authors', ['authors']),
+  _link('Series', ['series']),
+  _link('An author', ['shelf', 'author', '003', 'Mae Linden']),
+  _link('A series', ['shelf', 'series', '12', 'The Harbour novels']),
+  _link('Up next', ['shelf', 'upnext']),
+  _link('A shelf', ['shelf', 'shelf', 'sample', 'Shelf'], replies: _shelf),
+  _link('A reading list', [
+    'shelf',
+    'list',
+    'sample',
+    'Reading list',
+  ], replies: _shelf),
+  PhonePage('A new shelf', (t) => t.show(ShelfEditor(t.session, false))),
+  PhonePage('A new smart shelf', (t) => t.show(ShelfEditor(t.session, true))),
+  _link('Book details', ['book', 'test']),
+  _link('About a book', ['book', 'test'], then: ['Details']),
+  _link('Notes in a book', ['book', 'test'], then: ['Notes']),
+  _link(
+    'Lend a book',
+    ['book', 'test'],
+    then: ['Book actions', 'Lend'],
+    replies: _loan,
+  ),
+  _link(
+    'Add to a collection',
+    ['book', 'test'],
+    then: ['Book actions', 'Add', 'Add to collection'],
+  ),
+  _link('Book actions', ['book', 'test'], then: ['Book actions']),
+  _tabs('A book’s recap', ['Chats', 'All chats', 'A World of Tides', 'Recap']),
+  _tabs('Who’s who', ['Chats', 'All chats', 'A World of Tides', 'Who’s who']),
+  _tabs('A quiz', ['Chats', 'All chats', 'A World of Tides', 'Quiz']),
+  _tabs('Account menu', ['Account']),
+  _tabs('A chat’s models', ['Chats', 'Opus 5.6']),
+  _link(
+    'A note’s explanation',
+    ['notebook'],
+    then: ['The missing bridge', 'Explain'],
+  ),
+  _link(
+    'A note’s practice',
+    ['notebook'],
+    then: ['The missing bridge', 'Practice'],
+  ),
+  PhonePage('Reading goals', (t) async {
+    await t.show(ActivityPage(t.session, (_) {}));
+    await t.tap('Reading goals');
+  }),
+  PhonePage(
+    'Shelves for a book',
+    (t) => t.show(Membership(t.session, 'test', lists: false)),
+  ),
+  PhonePage(
+    'Lists for a book',
+    (t) => t.show(Membership(t.session, 'test', lists: true)),
+  ),
+  PhonePage('Arrange', (t) => t.show(Arrange(t.session))),
+  PhonePage('Devices signed in', (t) => t.show(DevicesPage(t.session))),
+  PhonePage('Every cover', (t) async {
+    t.start(
+      showBookGrid(
+        t.context,
+        'Recently added',
+        CoverGrid(t.session, [
+          for (final book in t.library.books) CatalogBook.fromJson(book),
+        ], (_) {}),
+      ),
+    );
+    await t.settle();
+  }),
+  PhonePage('Passkeys', (t) => t.panel(PasskeySettings(t.api))),
+  _link(
+    'Models and privacy',
+    ['notebook'],
+    then: [
+      'The missing bridge',
+      'Explain',
+      'Sources only',
+      'Models and privacy',
+    ],
+  ),
+  _link('Finished book', ['finished', 'test']),
+  PhonePage(
+    'Chapter recap',
+    (t) => t.show(Debrief(t.session, t.book, 1, (_, _) {})),
+  ),
+  _link('Notebook', ['notebook']),
+  _link('A note', ['notebook'], then: ['The missing bridge']),
+  _link(
+    'A note, edited',
+    ['notebook'],
+    then: ['The missing bridge', 'Edit note'],
+  ),
+  _link('A new note', ['notebook'], then: ['New note']),
+  _notes('Drafts', 'drafts'),
+  _notes('Practice notes', 'practice'),
+  _notes('Review cards', 'review'),
+  _notes('Suggestions from Notebook', 'suggestions'),
+  _notes('Export notes', 'export'),
+  _link(
+    'Searching notes',
+    ['notebook'],
+    then: ['Search notes, books or #tags'],
+  ),
+  PhonePage('Suggested changes to notes', (t) async {
+    await t.visit(['notebook']);
+    final notebook = t.tester.state<NotebookPageState>(
+      find.byType(NotebookPage),
+    );
+    notebook.chosen = {'n'};
+    t.start(notebook.suggest());
+    await t.settle();
+  }),
+  PhonePage(
+    'Two versions of a note',
+    (t) => t.show(
+      NoteComparison(t.session.notes, const {
+        'id': 'n',
+        'bookId': 'test',
+        'body': 'A map can be precise and still be out of date.',
+      }),
+    ),
+  ),
+  _link('Highlights', ['highlights']),
+  _link('Note suggestions', ['note-suggestions']),
+  _link('Review passages', ['place-notes', 'test']),
+  _link('Finish a draft', ['finish-note', 'desk']),
+  _link('Note history', ['note-history', 'n']),
+  PhonePage(
+    'Choose a passage',
+    (t) => t.show(PassagePicker(t.api, book: 'test', quote: 'the river')),
+  ),
+  PhonePage('Choose a paragraph', (t) async {
+    await t.show(PassagePicker(t.api, book: 'test', quote: 'the river'));
+    await t.tap('The map room');
+  }),
+  _tabs('Chats', ['Chats']),
+  _link('All chats', ['chats']),
+  PhonePage('A new chat on a page', (t) => t.show(ChatRoute(t.session))),
+  PhonePage('Choose a book', (t) async {
+    t.start(
+      showChatSheet<ChatChoice>(
+        t.context,
+        'Choose a book',
+        (scroll) => ChatBookPicker(t.session, scroll: scroll),
+      ),
+    );
+    await t.settle();
+  }),
+  _tabs('A chat', [
+    'Chats',
+    'All chats',
+    'The Last Light',
+    'Is the keeper telling the truth',
+  ]),
+  _tabs('A book in Chats', ['Chats', 'All chats', 'A World of Tides']),
+  PhonePage('What it knows', (t) async {
+    await t.tap('Chats');
+    await t.tap('All chats');
+    t.tester
+        .widget<ChatsPage>(find.byType(ChatsPage))
+        .enter(const BookRoom('test', 'The River Gate'));
+    await t.settle();
+    await t.tapStarting('The old map shows a bridge');
+  }),
+  PhonePage('The page', (t) => t.visit(['reader', 'test']), flows: false),
+  _link(
+    'Page contents',
+    ['reader', 'test'],
+    then: ['Reading mode', 'Contents'],
+  ),
+  _link('Page display', ['reader', 'test'], then: ['Display']),
+  _link('X-Ray', ['reader', 'test'], then: ['Reading mode', 'X-Ray']),
+  _link('Page layout', ['reader', 'test'], then: ['Display', 'Page layout']),
+  _link('Listening', ['reader', 'test'], then: ['Reading mode', 'Listen']),
+  _link(
+    'Listening guide',
+    ['reader', 'test'],
+    then: ['Reading mode', 'Listen', 'More', 'X-Ray'],
+  ),
+  _link('Focus', ['reader', 'test'], then: ['Reading mode', 'Focus']),
+  PhonePage('End of a chapter in Focus', (t) async {
+    showGeneralDialog<NextChoice>(
+      context: t.context,
+      pageBuilder: (_, _, _) => const FocusNext(1, review: true, tv: false),
+    ).ignore();
+    await t.settle();
+  }),
+  PhonePage('A passage', (t) async {
+    showPhonePassage(
+      t.context,
+      label: 'Chapter 1',
+      quote: 'Mara traced the tide lines on the map.',
+      canAnnotate: true,
+    ).ignore();
+    await t.settle();
+  }),
+  PhonePage('Terms to review', (t) async {
+    reviewProvider(t.context, 'Sample provider', [
+      'It receives the passage you choose.',
+      'It keeps nothing.',
+    ], 'Agree').ignore();
+    await t.settle();
+  }),
+  _link('Inbox', ['inbox']),
+  PhonePage('Your reading', (t) => t.show(ActivityPage(t.session, (_) {}))),
+  _link('Remote', ['remote', 'sample-tv'], replies: _remote),
+  _link('Export', ['export']),
+  _settings('Settings', []),
+  _settings('Account', ['Account']),
+  _settings('Your data', ['Account', 'Your data']),
+  _settings('Account, Advanced', ['Account', 'Advanced']),
+  _settings('Automations', [
+    'Account',
+    'Advanced',
+    'Automations',
+  ], _connections),
+  _settings('Your scripts', [
+    'Account',
+    'Advanced',
+    'Your scripts',
+  ], _connections),
+  _settings('Theme and text', ['Theme & text']),
+  _settings('Your fonts', ['Theme & text', 'Your fonts'], _connections),
+  _settings('AI and voice', ['AI & voice']),
+  _settings('AI accounts', ['AI & voice', 'AI accounts']),
+  _settings('What AI has read', ['AI & voice', 'What AI has read']),
+  _settings('AI apps', ['AI & voice', 'Other AI apps'], _connections),
+  _settings('Devices', ['Devices']),
+  _settings('Notifications', ['Notifications']),
+  _settings('Library and downloads', ['Library & downloads']),
+  _settings('Your libraries', ['Library & downloads', 'Your libraries']),
+  _settings('Reading apps', [
+    'Library & downloads',
+    'Other reading apps',
+  ], _connections),
+  _settings('A font', ['Theme & text', 'Your fonts', 'Literata'], _connections),
+  _settings('Focus theme', ['Theme & text', 'Focus theme']),
+  _settings('Plugin access', ['Library & downloads', 'Plugin access']),
+  _settings('Plugin settings', [
+    'Library & downloads',
+    'Cover colors',
+  ], _pluginViews),
+  _settings('A device', ['Devices', 'Kitchen iPad']),
+  _settings('Connect a TV', ['Devices', 'Connect TV']),
+  _settings('Voice choices', ['AI & voice', 'Voice']),
+  _settings('Choose a model', ['AI & voice', 'Model']),
+  _settings('An AI account', ['AI & voice', 'AI accounts', 'Claude']),
+  _settings('Connect an AI account', [
+    'AI & voice',
+    'AI accounts',
+    'Antigravity',
+    'Connect',
+  ]),
+  _settings('Connect with a key', [
+    'AI & voice',
+    'AI accounts',
+    'OpenRouter',
+    'Connect',
+  ]),
+  _settings('Recent AI activity', [
+    'AI & voice',
+    'AI accounts',
+    'Recent activity',
+  ]),
+  _settings('Export from settings', [
+    'Account',
+    'Your data',
+    'Export your data',
+  ]),
+  _settings('Forget a book from settings', [
+    'Account',
+    'Your data',
+    'Forget a book',
+  ]),
+  _settings('Help', ['Help']),
+  _settings('Contact the admin', ['Help', 'Contact your server’s admin']),
+  _settings('Licences', ['Help', 'Licenses']),
+  PhonePage('Forget a book', (t) => t.prefer(ForgetBook(t.session))),
+  PhonePage('Reading log', (t) => t.prefer(ReadingLog(t.session.account))),
+  PhonePage('Library accounts', (t) => t.prefer(LibraryConnections(t.session))),
+  PhonePage(
+    'Add a WordPerch sign-in',
+    (t) => t.show(AccountEnrollment(t.session.access, EnrollmentKind.upgrade)),
+  ),
+  PhonePage(
+    'Tabs',
+    (t) => t.show(TabSettings(chats: true, account: t.session.account)),
+  ),
+  PhonePage(
+    'Message about a book',
+    (t) => t.prefer(FeedbackPage(t.session.account, book: 'test')),
+  ),
+  PhonePage(
+    'App lock',
+    (t) async => t.prefer(AppLockPage(await LockFixture().locked())),
+  ),
+  PhonePage(
+    'Choose a lock password',
+    (t) => t.prefer(ChoosePasswordPage((_) async {})),
+  ),
+  PhonePage(
+    'Confirm the lock password',
+    (t) async => t.prefer(ConfirmPasswordPage(await LockFixture().locked())),
+  ),
+  PhonePage(
+    'Locked',
+    (t) async => t.show(LockScreen(await LockFixture().locked(), () async {})),
+  ),
+  _server('Your server', ''),
+  _server('People', 'readers'),
+  _server('Libraries', 'libraries'),
+  _server('Plugins', 'plugins'),
+  _server('Plugin updates', 'plugins', ['Plugin updates']),
+  _server('A plugin', 'plugins', ['ChatGPT']),
+  _server('An installed plugin', 'plugins', ['Claude']),
+  _server('Backups', '', ['Backups']),
+  _server('Server, Advanced', 'advanced'),
+  _server('Company sign-in', 'sign-in'),
+  _server('API keys', 'keys'),
+  _server('AI programs and services', 'ai'),
+  _server('Plugins from AI programs', 'ai', ['Add or remove an AI']),
+  _server('Automatic tasks', 'automations'),
+  _server('Custom plugins', 'custom-plugins'),
+  _server('Server activity', 'jobs'),
+  _server('Server details', 'settings'),
+  _server('Add a library', 'libraries', ['Add WordPerch']),
+  _server('Invite a reader', 'readers', ['Invite a WordPerch reader']),
+  _server('Server name', '', ['Server name']),
+  _server('A backup', 'backups', ['Nightly · 1.2 GB']),
+  _server('Messages', 'feedback'),
+  PhonePage(
+    'A person’s devices',
+    (t) => t.prefer(HouseholdDevicesPage(t.api, 'user', 'A reader')),
+  ),
+  PhonePage('Trusted devices', (t) => t.prefer(TrustedDevicesPage(t.api))),
+  PhonePage('Matching copies', (t) => t.show(LibraryMatches(t.api))),
+  PhonePage(
+    'A person’s permissions',
+    (t) => t.panel(ReaderPermissions(t.api, 'user', 'A reader')),
+  ),
+  PhonePage('Sign in', (_) async {}, signedOut: true),
+  PhonePage('Setup', (_) async {}, signedOut: true, path: const ['setup']),
+  PhonePage('Welcome', (_) async {}, welcomed: false),
+  PhonePage('No library yet', (_) async {}, state: 'independent'),
+  PhonePage('Empty library', (_) async {}, state: 'empty'),
+  PhonePage(
+    'Notebook without a library',
+    (t) => t.tap('Open Notebook'),
+    state: 'independent',
+  ),
+  PhonePage('Library key expired', (_) async {}, state: 'reconnect'),
+];
+
+const _wide = 'Only tablets, computers and TVs show it';
+const _device = 'Needs storage or accounts that only a real device has';
+
+const unopened = <String, String>{
+  'AccessibilityPage': _wide,
+  'ConnectedAccounts': _wide,
+  'CustomPluginsPage': _wide,
+  'DeviceAccountRow': _device,
+  'HomeSettings': _wide,
+  'OwnerField': 'The form it belongs to is Invite a reader',
+  'ReadingSettingsPage': _wide,
+  'SavedSettings': _device,
+  'SettingsFrame': _wide,
+  'VoiceSettings': _wide,
+  '_ArrangeTabs': _wide,
+  '_Detail': _wide,
+  '_KeyDialog': _wide,
+};

@@ -145,11 +145,12 @@ class _Review extends State<ProposalPage> {
     final notes = widget.selection.notes;
     final n = notes.length;
     final result = proposal;
+    final phone = displayOf(context).mobile;
     return PopScope(
       canPop: !busy,
-      child: Subpage(
+      child: Subpage.flowing(
         w.notesSuggestChanges,
-        Center(
+        (context) => Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 940),
             child: Padding(
@@ -159,7 +160,10 @@ class _Review extends State<ProposalPage> {
                 children: [
                   Expanded(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      padding: flowInsets(
+                        context,
+                        const EdgeInsets.symmetric(vertical: 16),
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: 14,
@@ -278,14 +282,16 @@ class _Review extends State<ProposalPage> {
                                   text(w.denied(reason), 14, color: muted),
                               ],
                             ],
+                          if (phone) footer(w),
                         ],
                       ),
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: footer(w),
-                  ),
+                  if (!phone)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: footer(w),
+                    ),
                 ],
               ),
             ),

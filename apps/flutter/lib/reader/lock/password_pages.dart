@@ -64,9 +64,9 @@ class _ChoosePasswordPage extends State<ChoosePasswordPage> {
     final w = context.words, repeating = first != null;
     return PopScope(
       canPop: !busy,
-      child: PreferencePage(
+      child: PreferencePage.flowing(
         w.lockTitle,
-        PasswordEntry(
+        (context) => PasswordEntry(
           key: ValueKey(step),
           code: code,
           heading: LockHeading(
@@ -143,9 +143,9 @@ class _ConfirmPasswordPage extends State<ConfirmPasswordPage> {
     listenable: Listenable.merge([keeper, wait]),
     builder: (context, _) {
       final w = context.words;
-      return PreferencePage(
+      return PreferencePage.flowing(
         w.lockTitle,
-        PasswordEntry(
+        (context) => PasswordEntry(
           key: entry,
           code: keeper.takesCode,
           heading: LockHeading(w.lockEnter),

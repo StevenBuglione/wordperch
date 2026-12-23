@@ -17,7 +17,7 @@ class Automations extends StatelessWidget {
     context.words.settingsAutomations,
     store.load,
     (c, snapshot, change) => SingleChildScrollView(
-      padding: const EdgeInsets.all(18),
+      padding: flowInsets(c, const EdgeInsets.all(18)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

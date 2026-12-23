@@ -194,6 +194,7 @@ class _Header extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           child: BarTitle(
+                            most: talking ? 1.2 : 1.35,
                             Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [

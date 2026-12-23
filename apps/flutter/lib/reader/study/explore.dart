@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../data/catalog.dart';
-import '../ask.dart';
+import '../asking_page.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -20,9 +20,12 @@ Future<void> exploreQuestion(
     if (context.mounted && book.id == bookId) {
       await showPage<void>(
         context,
-        Subpage(
+        askingPage(
+          context,
+          session,
           context.words.studyAsk,
-          AskPage(session, book: book, question: prompt, askNow: true),
+          book: book,
+          question: prompt,
         ),
       );
     }

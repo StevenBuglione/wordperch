@@ -58,6 +58,7 @@ class Arrange extends StatelessWidget {
           );
         }
         return ListView.builder(
+          padding: flowInsets(context, EdgeInsets.zero),
           itemCount: rows.length,
           itemBuilder: (context, i) {
             final entry = rows[i];

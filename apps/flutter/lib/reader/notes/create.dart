@@ -126,11 +126,11 @@ class _CreateNote extends State<CreateNote> {
           }
           final at = snapshot.data;
           if (at == null) {
-            return Subpage(
+            return Subpage.flowing(
               w.notesChoosePassage,
-              Center(
+              (context) => Center(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
+                  padding: flowInsets(context, const EdgeInsets.all(20)),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     spacing: 12,

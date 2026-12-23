@@ -7,7 +7,10 @@ enum ProviderMark {
   claude,
   antigravity;
 
+  static const _plugin = 'wordperch-';
+
   static ProviderMark? of(String? provider) => switch (provider) {
+    final id? when id.startsWith(_plugin) => of(id.substring(_plugin.length)),
     'openai' || 'chatgpt' || 'codex' => openai,
     'openrouter' => openrouter,
     'anthropic' || 'claude' => claude,

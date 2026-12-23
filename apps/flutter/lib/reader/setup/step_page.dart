@@ -34,59 +34,50 @@ class SetupStepPage extends StatelessWidget {
     final tone = Tones.of(context);
     return Scaffold(
       backgroundColor: preferenceBackground(context),
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            SettingsHeading(
-              bar,
-              leading: back == null
-                  ? const SizedBox(width: 44)
-                  : IgnorePointer(
-                      ignoring: busy,
-                      child: circle(
-                        context.words.commonBack,
-                        Icons.arrow_back_ios_new,
-                        back!,
-                      ),
+      body: UnderHeading(
+        SettingsHeading(
+          bar,
+          leading: back == null
+              ? const SizedBox(width: 44)
+              : IgnorePointer(
+                  ignoring: busy,
+                  child: circle(
+                    context.words.commonBack,
+                    Icons.arrow_back_ios_new,
+                    back!,
+                  ),
+                ),
+        ),
+        CustomScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            const SliverToBoxAdapter(child: HeadingRoom()),
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      displayOf(context).short ? 4 : 12,
+                      16,
+                      16 + MediaQuery.paddingOf(context).bottom,
                     ),
-            ),
-            Expanded(
-              child: CustomScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                slivers: [
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 520),
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            16,
-                            displayOf(context).short ? 4 : 12,
-                            16,
-                            16 + MediaQuery.paddingOf(context).bottom,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _heading(context, tone),
-                              ...children,
-                              if (problem case final message?)
-                                _Problem(message),
-                              const Spacer(),
-                              if (primary case final label?)
-                                _primary(context, label),
-                              if (secondary case final label?)
-                                _secondary(tone, label),
-                            ],
-                          ),
-                        ),
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _heading(context, tone),
+                        ...children,
+                        if (problem case final message?) _Problem(message),
+                        const Spacer(),
+                        if (primary case final label?) _primary(context, label),
+                        if (secondary case final label?)
+                          _secondary(tone, label),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ],

@@ -23,7 +23,7 @@ class LibraryAccounts extends StatelessWidget {
       account.libraries,
       (context, list, update) {
         return ListView(
-          padding: const EdgeInsets.all(20),
+          padding: flowInsets(context, const EdgeInsets.all(20)),
           children: [
             text(
               context.words.clientLinkYourOwnAccountToSeeIts,

@@ -114,13 +114,19 @@ class _CardRound extends State<CardRound> {
           : at == 1
           ? 'One card reviewed. Your next review is scheduled.'
           : '$at cards reviewed. Your next reviews are scheduled.';
-      return Subpage(
+      return Subpage.flowing(
         context.words.notesReview,
-        Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+        (context) => Center(
+          child: ListView(
+            shrinkWrap: true,
+            padding: flowInsets(context, const EdgeInsets.all(24)),
             children: [
-              text(context.words.studyAllCaughtUp, tv ? 54 : 32, book: true),
+              text(
+                context.words.studyAllCaughtUp,
+                tv ? 54 : 32,
+                book: true,
+                align: TextAlign.center,
+              ),
               gap(12),
               Semantics(
                 liveRegion: true,
@@ -132,13 +138,15 @@ class _CardRound extends State<CardRound> {
                 ),
               ),
               gap(26),
-              action(
-                context.words.commonDone,
-                Icons.check,
-                () => Navigator.pop(context),
-                primary: true,
-                first: true,
-                tv: tv,
+              Center(
+                child: action(
+                  context.words.commonDone,
+                  Icons.check,
+                  () => Navigator.pop(context),
+                  primary: true,
+                  first: true,
+                  tv: tv,
+                ),
               ),
             ],
           ),
@@ -154,11 +162,11 @@ class _CardRound extends State<CardRound> {
       3 => 14,
       _ => 30,
     };
-    return Subpage(
+    return Subpage.flowing(
       context.words.notesReview,
-      Center(
+      (context) => Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: flowInsets(context, const EdgeInsets.all(24)),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: tv ? 1000 : 700),
             child: Column(

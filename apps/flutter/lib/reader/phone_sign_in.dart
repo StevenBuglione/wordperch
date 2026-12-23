@@ -22,9 +22,15 @@ class PhoneSignIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final edge = MediaQuery.paddingOf(context);
     return SingleChildScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: EdgeInsets.fromLTRB(24, topInset(context), 24, 24),
+      padding: EdgeInsets.fromLTRB(
+        24,
+        topInset(context) + edge.top,
+        24,
+        24 + edge.bottom,
+      ),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 410),

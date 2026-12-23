@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api/calls.g.dart';
 import '../../data/api/models.g.dart' as wire;
 import '../account_controls.dart';
+import '../settings/heading.dart';
 import 'common.dart';
 
 class LibraryMatches extends StatelessWidget {
@@ -40,7 +41,7 @@ class LibraryMatches extends StatelessWidget {
           );
 
       return ListView(
-        padding: accountInsets(c),
+        padding: accountInsets(c) + HeadingRoom.inset(c),
         children: [
           section(
             'Possible matches',

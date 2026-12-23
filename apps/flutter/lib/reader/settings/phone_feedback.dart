@@ -59,11 +59,11 @@ class _PhoneFeedbackState extends State<PhoneFeedback> {
     return PopScope<void>(
       canPop: !widget.sending && empty,
       onPopInvokedWithResult: leave,
-      child: PreferencePage(
+      child: PreferencePage.flowing(
         widget.report ? w.clientReportABookIssue : w.settingsFeedback,
-        ListView(
+        (context) => ListView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: accountInsets(context),
+          padding: accountInsets(context) + HeadingRoom.inset(context),
           children: [
             if (!widget.report) ...[
               AbsorbPointer(

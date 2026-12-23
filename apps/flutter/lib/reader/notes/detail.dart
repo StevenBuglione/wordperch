@@ -5,6 +5,7 @@ import '../../data/api.dart';
 import '../../domain/note_facts.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
+import '../../ui/riding_title.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../device_style.dart';
@@ -12,6 +13,9 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../note_list.dart';
 import '../notebook_index.dart';
+import '../page_top.dart';
+import '../phone_chrome.dart';
+import '../settings/heading.dart';
 import '../study/entry_controls.dart';
 import '../study/layout.dart';
 import '../study/note_tabs.dart';
@@ -116,118 +120,121 @@ class NoteDetail extends StatelessWidget {
           : d.mobile
           ? t.navigationCanvas
           : t.canvas,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final tiny = box.maxHeight < 120;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (!tiny)
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    pad,
-                    d.short
-                        ? 4
-                        : split
-                        ? 30
-                        : 10,
-                    pad,
-                    d.short ? 2 : 10,
-                  ),
-                  child: Row(
-                    spacing: tv
-                        ? 18
-                        : box.maxWidth < 390
-                        ? 4
-                        : 10,
-                    children: [
-                      if (back != null)
-                        if (d.mobile)
-                          GlassSurface(
-                            child: circle(
+      child: ReachTop(
+        (context, status) => LayoutBuilder(
+          builder: (context, box) {
+            final tiny = box.maxHeight < 120;
+            final heading = tiny
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      pad,
+                      d.short
+                          ? 4
+                          : split
+                          ? 30
+                          : status + 10,
+                      pad,
+                      d.short ? 2 : 10,
+                    ),
+                    child: Row(
+                      spacing: tv
+                          ? 18
+                          : box.maxWidth < 390
+                          ? 4
+                          : 10,
+                      children: [
+                        if (back != null)
+                          if (d.mobile)
+                            GlassSurface(
+                              child: circle(
+                                w.notesBackToList,
+                                Icons.chevron_left,
+                                back!,
+                                flat: true,
+                              ),
+                            )
+                          else
+                            circle(
                               w.notesBackToList,
                               Icons.chevron_left,
                               back!,
-                              flat: true,
+                            ),
+                        if (split && note.note['bookId'] != null)
+                          NoteCover(session, note, tv ? 48 : 42),
+                        Expanded(
+                          child: RidingTitle(
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 4,
+                              children: [
+                                text(
+                                  note.book,
+                                  tv ? 25 : 17,
+                                  bold: true,
+                                  lines: d.short ? 1 : 2,
+                                ),
+                                text(
+                                  [
+                                    if (note.location.isNotEmpty) note.location,
+                                    kind,
+                                  ].join(d.mobile ? ' · ' : '  ·  '),
+                                  tv
+                                      ? 21
+                                      : d.mobile && d.w < 390
+                                      ? 13
+                                      : 14,
+                                  color: muted,
+                                  lines: 1,
+                                ),
+                                if (note.elsewhere)
+                                  text(
+                                    w.notesAnchoredElsewhere,
+                                    tv ? 21 : 14,
+                                    color: muted,
+                                    lines: 2,
+                                  ),
+                                if (queue != null && queue.contains(note.id))
+                                  Semantics(
+                                    container: true,
+                                    liveRegion: true,
+                                    child: text(
+                                      queue.conflict(note.id) == null
+                                          ? w.notesWaitingToSync
+                                          : w.notesChangedElsewhere,
+                                      14,
+                                      color: muted,
+                                      lines: d.short ? 1 : 2,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (d.mobile)
+                          GlassSurface(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: tools,
                             ),
                           )
                         else
-                          circle(w.notesBackToList, Icons.chevron_left, back!),
-                      if (split && note.note['bookId'] != null)
-                        NoteCover(session, note, tv ? 48 : 42),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 4,
-                          children: [
-                            text(
-                              note.book,
-                              tv ? 25 : 17,
-                              bold: true,
-                              lines: d.short ? 1 : 2,
-                            ),
-                            text(
-                              [
-                                if (note.location.isNotEmpty) note.location,
-                                kind,
-                              ].join(d.mobile ? ' · ' : '  ·  '),
-                              tv
-                                  ? 21
-                                  : d.mobile && d.w < 390
-                                  ? 13
-                                  : 14,
-                              color: muted,
-                              lines: 1,
-                            ),
-                            if (note.elsewhere)
-                              text(
-                                w.notesAnchoredElsewhere,
-                                tv ? 21 : 14,
-                                color: muted,
-                                lines: 2,
-                              ),
-                            if (queue != null && queue.contains(note.id))
-                              Semantics(
-                                container: true,
-                                liveRegion: true,
-                                child: text(
-                                  queue.conflict(note.id) == null
-                                      ? w.notesWaitingToSync
-                                      : w.notesChangedElsewhere,
-                                  14,
-                                  color: muted,
-                                  lines: d.short ? 1 : 2,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      if (d.mobile)
-                        GlassSurface(
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: tools,
-                          ),
-                        )
-                      else
-                        ...tools,
-                    ],
-                  ),
-                ),
-              Expanded(
-                child: NoteTabs(
-                  session,
-                  note.note,
-                  preview,
-                  inset: pad,
-                  reading: true,
-                  key: tabs,
-                ),
-              ),
-            ],
-          );
-        },
+                          ...tools,
+                      ],
+                    ),
+                  );
+            return NoteTabs(
+              session,
+              note.note,
+              preview,
+              heading: heading,
+              inset: pad,
+              reading: true,
+              key: tabs,
+            );
+          },
+        ),
       ),
     );
     return d.mobile ? StudyMotion(page) : page;
@@ -356,20 +363,22 @@ class NoteContent extends StatelessWidget {
       radius: 14,
     );
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        tv
-            ? 42
-            : split
-            ? 30
-            : 18,
-        d.short ? 10 : 18,
-        tv
-            ? 42
-            : split
-            ? 30
-            : 18,
-        split ? 32 : 60,
-      ),
+      padding:
+          EdgeInsets.fromLTRB(
+            tv
+                ? 42
+                : split
+                ? 30
+                : 18,
+            d.short ? 10 : 18,
+            tv
+                ? 42
+                : split
+                ? 30
+                : 18,
+            (split ? 32 : 60) + PhoneChrome.clearanceOf(context),
+          ) +
+          HeadingRoom.inset(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: tv ? 26 : 18,
